@@ -10,6 +10,8 @@ Gemacht für das Programmieren mit KI. Merged Claude Code oder Cursor ein paar P
 Schlägt ein Build fehl, legt **Für KI kopieren** den ersten Fehlerblock in die Zwischenablage, bereit, um ihn dem Agenten
 zurückzugeben.
 
+Eine Anleitung: [Aus VS Code, Cursor oder Windsurf deployen](https://deploycenter.app/de/anleitungen/aus-vs-code-cursor-oder-windsurf-deployen/).
+
 ## Was sie zeigt
 
 - **Statusleiste:** `⏳ 7 Commits warten` (`⏳ 3 wartend`, dann werden Projekte gezählt, wenn nicht für alle eine Zahl von Commits

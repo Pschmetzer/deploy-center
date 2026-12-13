@@ -2,11 +2,14 @@
 
 Die deutsche Fassung von [README.md](README.md).
 
+Eine Anleitung mit Beispielen: [Ein Deploy-Status-Badge in der README](https://deploycenter.app/de/anleitungen/deploy-status-badge-in-der-readme/).
+
 Das Skript schreibt ein SVG je Projekt in einen Ordner:
 
 ```bash
 integrations/badge/badge.sh badges/                  # jedes Projekt über deploys lesen
 deploys vercel list --json > v.json && integrations/badge/badge.sh badges/ v.json
+integrations/badge/badge.sh --lang de badges/        # deutsche Texte (auch DEPLOYS_LANG=de): live | 05.01.2027 · 4 Commits warten
 ```
 
 Ein Badge lautet zum Beispiel `deployed | 2027-01-05 · 4 commits waiting` (das Datum des Live-Deploys in UTC: Die Datei wird

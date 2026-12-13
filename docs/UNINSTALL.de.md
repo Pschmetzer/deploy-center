@@ -2,6 +2,8 @@
 
 Die deutsche Fassung von [UNINSTALL.md](UNINSTALL.md). Verlinkte Seiten ohne eigene deutsche Fassung sind englisch.
 
+Kürzer und mit Beispielen: [Deploy Center vollständig entfernen, ohne Reste](https://deploycenter.app/de/anleitungen/deploy-center-vollstaendig-entfernen/).
+
 Das Deinstallieren schaltet Auto-Deploy nicht wieder ein. Deine Projekte bleiben manuell, bis du sie wieder verbindest ([AUTO-DEPLOY.de.md](AUTO-DEPLOY.de.md)). Mach das zuerst, wenn du es willst, solange `~/.config/deploys/vercel-repos.json` noch sagt, aus welchem Repo jedes Projekt kam: `deploys vercel autodeploy-on --all` und `deploys render autodeploy-on --all`.
 
 ## 1. Stoppen, was von selbst läuft

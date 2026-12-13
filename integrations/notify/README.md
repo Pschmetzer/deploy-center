@@ -1,6 +1,7 @@
 # Daily summary
 
 The script posts one message to one webhook. It deploys nothing.
+A walk-through with examples: [Send each deploy to Slack, Discord, Teams or ntfy](https://deploycenter.app/guides/send-each-deploy-to-slack-discord-teams-or-ntfy/).
 
 ```
 Deploy Center, 2026-11-10 (UTC)

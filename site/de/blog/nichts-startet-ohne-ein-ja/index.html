@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nichts startet ohne ein Ja · Deploy Center</title>
+<meta name="description" content="Deploy Center schaltet Builds bei jedem Push ab, darf also nie selbst zu dem werden, was von allein baut. Wo das Ja steckt: --yes, ein Klick, Face ID, ein Zeitplan.">
+<meta name="author" content="Deploy Center">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://deploycenter.app/de/blog/nichts-startet-ohne-ein-ja/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/blog/nothing-starts-without-a-yes/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/blog/nichts-startet-ohne-ein-ja/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/blog/nothing-starts-without-a-yes/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Deploy Center">
+<meta property="og:locale" content="de_DE">
+<meta property="article:author" content="https://deploycenter.app/">
+<meta property="article:modified_time" content="2026-12-13">
+<meta property="article:published_time" content="2026-12-13">
+<meta property="og:title" content="Nichts startet ohne ein Ja · Deploy Center">
+<meta property="og:description" content="Deploy Center schaltet Builds bei jedem Push ab, darf also nie selbst zu dem werden, was von allein baut. Wo das Ja steckt: --yes, ein Klick, Face ID, ein Zeitplan.">
+<meta property="og:url" content="https://deploycenter.app/de/blog/nichts-startet-ohne-ein-ja/">
+<meta property="og:image" content="https://deploycenter.app/img/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Deploy Center: nicht mehr bei jedem Push für einen Build zahlen. Kostenlose Mac-App für Vercel und Render.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Nichts startet ohne ein Ja · Deploy Center">
+<meta name="twitter:description" content="Deploy Center schaltet Builds bei jedem Push ab, darf also nie selbst zu dem werden, was von allein baut. Wo das Ja steckt: --yes, ein Klick, Face ID, ein Zeitplan.">
+<meta name="twitter:image" content="https://deploycenter.app/img/og.png">
+<meta name="twitter:image:alt" content="Deploy Center: nicht mehr bei jedem Push für einen Build zahlen. Kostenlose Mac-App für Vercel und Render.">
+<link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<link rel="alternate" type="application/atom+xml" title="Deploy Center Blog (Deutsch)" href="/de/blog/feed.xml">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/site.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "Nichts startet ohne ein Ja",
+  "description": "Deploy Center schaltet Builds bei jedem Push ab, darf also nie selbst zu dem werden, was von allein baut. Wo das Ja steckt: --yes, ein Klick, Face ID, ein Zeitplan.",
+  "url": "https://deploycenter.app/de/blog/nichts-startet-ohne-ein-ja/",
+  "mainEntityOfPage": "https://deploycenter.app/de/blog/nichts-startet-ohne-ein-ja/",
+  "datePublished": "2026-12-13",
+  "dateModified": "2026-12-13",
+  "inLanguage": "de",
+  "image": "https://deploycenter.app/img/og.png",
+  "author": {
+   "@type": "Person",
+   "name": "Patrick Schmetzer",
+   "url": "https://github.com/Pschmetzer/deploy-center"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/",
+   "logo": {
+    "@type": "ImageObject",
+    "url": "https://deploycenter.app/img/icon-512.png"
+   }
+  },
+  "about": {
+   "@type": "SoftwareApplication",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/"
+  }
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "Fragt deploys rollback, bevor es startet?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Nein. Das Projekt zu nennen ist das Ja, es startet also sofort. Führ es vorher mit --dry-run aus, um das Deploy zu sehen, zu dem es zurückginge."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Kann Claude ohne mich deployen?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Nur, wenn du DEPLOYS_MCP_ALLOW_DEPLOY=1 setzt, und dann fragt der Server dich selbst vor jedem Deploy oder Rollback; ein Agent kann nicht für dich antworten."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Ist ein täglicher Zeitplan eine Ausnahme?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Nein. Er ist das Ja, das du beim Einrichten einmal gegeben hast. deploys schedule daily ist aus, bis du es einschaltest, und schedule skip-next lässt einen Lauf aus."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "Startseite",
+    "item": "https://deploycenter.app/de/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "Blog",
+    "item": "https://deploycenter.app/de/blog/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 3,
+    "name": "Nichts startet ohne ein Ja",
+    "item": "https://deploycenter.app/de/blog/nichts-startet-ohne-ein-ja/"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Zum Inhalt springen</a>
+<nav class="top" aria-label="Hauptmenü"><div class="wrap">
+  <a class="brand" href="/de/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <div class="links"><a href="/de/docs/">Doku</a><a href="/de/anleitungen/">Anleitungen</a><a href="/de/vercel-build-kosten-rechner/">Rechner</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
+</div></nav>
+
+<main id="main" class="wrap narrow"><article>
+<p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/blog/">Blog</a></p>
+<h1>Nichts startet ohne ein Ja</h1>
+<p class="answer">Deploy Center gibt es, damit ein Push keinen Build mehr startet. Das klappt nur, wenn Deploy Center selbst nie von allein einen startet. Jedes Deploy, jeder Rollback und jeder Abbruch wartet auf einen Menschen: einen Klick, einen Befehl mit <code>--yes</code>, Face ID oder einen Zeitplan, den du eingerichtet hast.</p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-13">13. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
+<p class="langnote"><a href="/blog/nothing-starts-without-a-yes/" hreflang="en" lang="en">English version</a></p>
+
+<h2 id="why">Warum das die Regel ist</h2>
+<p>Der ganze Sinn, Auto-Deploy abzuschalten, ist, dass ein Push keinen Build mehr startet. Ein Werkzeug, das dann nach eigenem Ermessen Builds startet, brächte die Rechnung und die Überraschung zurück. Deshalb braucht jede Aktion, die Geld kostet oder ändert, was live ist, ein Ja von einem Menschen: einen Klick, einen Befehl mit <code>--yes</code>, Face ID auf dem Telefon oder einen Zeitplan, den du selbst eingerichtet hast.</p>
+<h2 id="cli">Im Terminal: zuerst die Liste</h2>
+<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys deploy-changed              # die Liste: was live ginge, und warum
+deploys deploy-changed --yes        # jetzt startet es
+deploys rollback shop-web --dry-run # wohin ein Rollback zurückginge
+deploys rollback shop-web           # der Befehl ist das Ja</code></pre>
+<p><code>deploy-changed</code> ohne <code>--yes</code> zeigt, was gehen würde, und startet nichts. Ein einfaches <code>deploys deploy shop-web</code> oder <code>deploys rollback shop-web</code> nennt ein Projekt, also ist der Befehl selbst das Ja; <code>--dry-run</code> zeigt vorher das Ziel eines Rollbacks. In Skripten ändert sich nichts: Ein Skript tut nur, was du hineingeschrieben hast.</p>
+<h2 id="schedules">Zeitpläne sind ein Ja, das du einmal gibst</h2>
+<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">deploys schedule daily 09:00 --when-green   # das hast du einmal so gewählt
+deploys prepare on 08:30                    # prüft und speichert die Liste; startet nichts
+deploys speed set deploy off                # der Speed-Modus mergt, du deployst</code></pre>
+<p>Ein tägliches Deploy führt <code>deploy-changed --yes</code> aus, weil du es eingerichtet hast, und es bleibt aus, bis du das tust. <code>prepare</code> prüft morgens CI und das Deploy-Fenster und speichert, was live ginge, startet aber nichts, außer <code>--yes</code> steht im Eintrag. Die Pull-Request-Pflege und ihr Speed-Modus sind standardmäßig aus; der Speed-Modus deployt nach einer Runde, darum sagt er das und hat einen eigenen Schalter.</p>
+<h2 id="agents">Agenten und das Telefon</h2>
+<p>Claude liest über den <a href="/de/docs/integrations/mcp/">MCP-Server</a> alles, deployt, rollt zurück oder bricht aber nur ab, wenn <code>DEPLOYS_MCP_ALLOW_DEPLOY=1</code> gesetzt ist, und dann fragt der Server dich selbst vor jedem Aufruf, mit einem Kästchen „Yes, do it“, das das Projekt nennt, auch wenn die Werkzeugaufrufe des Agenten automatisch erlaubt sind. <a href="/de/docs/autofix/">Autofix</a> öffnet einen Pull Request mit einer Lösung und mergt oder deployt ihn nie. Auf dem iPhone wartet ein Deploy, ein Rollback oder ein Abbruch auf Face ID.</p>
+<h2 id="limits">Was es nicht ist</h2>
+<p>Es ist keine Grenze und keine Sperre für deine eigenen Entscheidungen: Sagst du Ja, geht es los, auch für viele Projekte auf einmal. Und es schützt nicht vor anderen Werkzeugen. Ein Vercel-Deploy-Hook, ein GitHub-Workflow oder der Klick eines Teammitglieds im Dashboard baut weiter; <code>deploys triggers</code> listet die Hooks und Workflows, die es sieht.</p>
+<h2 id="faq">Fragen</h2>
+  <details><summary>Fragt deploys rollback, bevor es startet?</summary><p>Nein. Das Projekt zu nennen ist das Ja, es startet also sofort. Führ es vorher mit <code>--dry-run</code> aus, um das Deploy zu sehen, zu dem es zurückginge.</p></details>
+  <details><summary>Kann Claude ohne mich deployen?</summary><p>Nur, wenn du <code>DEPLOYS_MCP_ALLOW_DEPLOY=1</code> setzt, und dann fragt der Server dich selbst vor jedem Deploy oder Rollback; ein Agent kann nicht für dich antworten.</p></details>
+  <details><summary>Ist ein täglicher Zeitplan eine Ausnahme?</summary><p>Nein. Er ist das Ja, das du beim Einrichten einmal gegeben hast. <code>deploys schedule daily</code> ist aus, bis du es einschaltest, und <code>schedule skip-next</code> lässt einen Lauf aus.</p></details>
+
+<div class="ctabox">
+  <h2>Du nutzt Vercel oder Render?</h2>
+  <p>Deploy Center schaltet Auto-Deploy bei Vercel und Render mit einem Klick ab, Netlify und andere Hosts sind optional, und es deployt, was sich geändert hat, wenn du es entscheidest. Kostenlos und Open Source für macOS.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Deploy Center für den Mac laden</a>
+    <a class="btn" href="https://github.com/Pschmetzer/deploy-center">Quellcode ansehen</a>
+  </div>
+</div>
+
+<p class="reference"><b>Nachschlagen:</b> <a href="/de/anleitungen/was-deploy-center-liest-speichert-und-sendet/">Was Deploy Center liest, speichert und sendet</a></p>
+
+<div class="related"><h2>Verwandt</h2><ul>
+  <li><a href="/de/anleitungen/was-deploy-center-liest-speichert-und-sendet/">Was Deploy Center liest, speichert und sendet, und wo deine Schlüssel liegen</a></li>
+  <li><a href="/de/anleitungen/deploy-zurueckrollen-vercel-render/">Einen schlechten Deploy bei Vercel oder Render zurückrollen</a></li>
+  <li><a href="/de/blog/rollback-ist-ein-plan-kein-knopf/">Ein Rollback ist ein Plan, kein Knopf</a></li>
+</ul></div>
+</article></main>
+
+<footer class="site"><div class="wrap">
+  <div class="cols">
+    <div><h2>Anleitungen</h2><ul>
+      <li><a href="/de/anleitungen/vercel-auto-deploy-abschalten/">Vercel-Auto-Deploy abschalten</a></li>
+      <li><a href="/de/anleitungen/vercel-bei-jedem-push-nicht-bauen/">Vercel nicht bei jedem Push bauen</a></li>
+      <li><a href="/de/anleitungen/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+      <li><a href="/de/anleitungen/render-auto-deploy-abschalten/">Render-Auto-Deploy abschalten</a></li>
+      <li><a href="/de/anleitungen/netlify-builds-stoppen/">Netlify-Builds stoppen</a></li>
+      <li><a href="/de/anleitungen/vercel-build-minuten-und-build-warteschlange/">Vercel-Build-Minuten und Build-Warteschlange</a></li>
+      <li><a href="/de/anleitungen/vercel-aus-github-actions-deployen/">Aus GitHub Actions auf Vercel deployen</a></li>
+      <li><a href="/de/anleitungen/vercel-vorschauen-fuer-bots-und-agenten-ueberspringen/">Vercel-Vorschauen für Bots überspringen</a></li>
+      <li><a href="/de/anleitungen/ignored-build-step-oder-auto-deploy-aus/">Ignored Build Step oder Auto-Deploy aus</a></li>
+      <li><a href="/de/anleitungen/cloudflare-pages-builds-stoppen/">Cloudflare-Pages-Builds stoppen</a></li>
+      <li><a href="/de/anleitungen/aws-amplify-auto-build-abschalten/">AWS Amplify Auto-Build abschalten</a></li>
+      <li><a href="/de/anleitungen/digitalocean-app-platform-builds-stoppen/">DigitalOcean-App-Platform-Builds stoppen</a></li>
+      <li><a href="/de/anleitungen/coolify-auto-deploy-aus/">Coolify: Auto Deploy aus</a></li>
+      <li><a href="/de/anleitungen/deploy-zurueckrollen-vercel-render/">Deploy bei Vercel oder Render zurückrollen</a></li>
+      <li><a href="/de/anleitungen/vercel-kosten-senken/">Vercel-Kosten senken</a></li>
+      <li><a href="/de/anleitungen/fehlgeschlagene-builds-mit-claude-autofix/">Fehlgeschlagene Builds mit Claude fixen</a></li>
+      <li><a href="/de/anleitungen/deploy-hooks-fuer-jeden-hoster/">Deploy-Hooks für jeden Hoster</a></li>
+      <li><a href="/de/claude-code/">Deploy Center + Claude Code</a></li>
+      <li><a href="/de/vercel-build-kosten-rechner/">Build-Kosten-Rechner</a></li>
+      <li><a href="/de/blog/ki-agenten-und-die-build-rechnung/">KI-Agenten und die Build-Rechnung</a></li>
+      <li><a href="/de/anleitungen/">Alle Anleitungen</a></li>
+    </ul></div>
+    <div><h2>Deploy Center</h2><ul>
+      <li><a href="/de/">Startseite</a></li>
+      <li><a href="/de/blog/">Blog</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download für den Mac</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md" lang="en">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+    <div><h2>Rechtliches</h2><ul>
+      <li><a href="/impressum.html">Impressum</a></li>
+      <li><a href="/datenschutz.html">Datenschutz</a></li>
+    </ul></div>
+  </div>
+  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
+</div></footer>
+<script src="/js/site.js" defer></script>
+</body>
+</html>

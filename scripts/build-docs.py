@@ -1157,6 +1157,7 @@ def footer_de():
     items += "".join(f'\n      <li><a href="{h}" lang="en">{html.escape(label)}</a></li>' for h, label in en)
     return ('<footer class="site"><div class="wrap">\n  <div class="cols">\n    <div><h2>Anleitungen</h2><ul>' + items +
             '\n    </ul></div>\n    <div><h2>Deploy Center</h2><ul>\n      <li><a href="/de/">Startseite</a></li>'
+            '\n      <li><a href="/de/blog/">Blog</a></li>'
             '\n      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download für den Mac</a></li>'
             '\n      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>'
             '\n      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md" lang="en">Changelog</a></li>'
@@ -1249,6 +1250,7 @@ def sync_install_copies(version):
 def sync_footer_guides():
     """Write FOOTER_GUIDES into the footer of every hand-written page that has a Guides column."""
     items = "".join(f'\n      <li><a href="{href}">{html.escape(label)}</a></li>' for href, label in FOOTER_GUIDES)
+    items += '\n      <li><a href="/guides/">All guides</a></li>'
     for dirpath, dirnames, filenames in os.walk(SITE):
         if os.path.abspath(dirpath) == os.path.abspath(OUT):
             dirnames[:] = []

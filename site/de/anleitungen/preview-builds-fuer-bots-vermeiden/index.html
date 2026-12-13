@@ -154,7 +154,7 @@
 <p class="langnote"><a href="/guides/skip-preview-builds-for-bots-netlify-cloudflare-render/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="who">1. Kenne die Branch-Namen</h2>
-<p>Bots und Agenten nutzen vorhersehbare Branch-Präfixe: <code>dependabot/…</code> bei Dependabot, <code>renovate/…</code> bei Renovate und bei Coding-Agenten das Präfix, das das Werkzeug verwendet, etwa <code>claude/…</code> oder <code>cursor/…</code>. Sieh dir die Branches in deinem eigenen Repository an und nimm diese Präfixe für die Regeln unten. Für Vercel siehe <a href="/guides/skip-vercel-previews-for-bots-and-agents/">die Vercel-Anleitung</a> (englisch).</p>
+<p>Bots und Agenten nutzen vorhersehbare Branch-Präfixe: <code>dependabot/…</code> bei Dependabot, <code>renovate/…</code> bei Renovate und bei Coding-Agenten das Präfix, das das Werkzeug verwendet, etwa <code>claude/…</code> oder <code>cursor/…</code>. Sieh dir die Branches in deinem eigenen Repository an und nimm diese Präfixe für die Regeln unten. Für Vercel siehe <a href="/de/anleitungen/vercel-vorschauen-fuer-bots-und-agenten-ueberspringen/">die Vercel-Anleitung</a>.</p>
 <h2 id="netlify">2. Netlify: ein Ignore-Skript</h2>
 <p>Netlify führt den <code>ignore</code>-Befehl vor jedem Build aus: Exit 0 bricht den Build ab, Exit 1 baut. Es setzt <code>BRANCH</code> auf den Branch, der gebaut wird.</p>
 <pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-toml"><span class="c"># netlify.toml</span>
@@ -166,11 +166,11 @@ case "$BRANCH" in
   dependabot/*|renovate/*|claude/*|cursor/*) exit 0 ;;
 esac
 exit 1</code></pre>
-<p>Teste es lokal mit <code>BRANCH=renovate/x bash scripts/netlify-ignore.sh; echo $?</code>; es sollte 0 ausgeben. Die abgebrochenen Builds erscheinen weiter in der Deploy-Liste. Nutzt du zusätzlich die Build-Hook-Regel aus <a href="/guides/netlify-stop-builds/">der Netlify-Anleitung</a> (englisch), lege beide Prüfungen in ein Skript, denn Netlify liest einen <code>ignore</code>-Befehl.</p>
+<p>Teste es lokal mit <code>BRANCH=renovate/x bash scripts/netlify-ignore.sh; echo $?</code>; es sollte 0 ausgeben. Die abgebrochenen Builds erscheinen weiter in der Deploy-Liste. Nutzt du zusätzlich die Build-Hook-Regel aus <a href="/de/anleitungen/netlify-builds-stoppen/">der Netlify-Anleitung</a>, lege beide Prüfungen in ein Skript, denn Netlify liest einen <code>ignore</code>-Befehl.</p>
 <h2 id="cloudflare">3. Cloudflare Pages: Preview-Branches begrenzen</h2>
-<p>Öffne im Pages-Projekt <b>Settings → Builds &amp; deployments</b> und sieh dir <b>Preview deployments</b> an. Bietet dein Dashboard eine Auswahl der Branches, nimm nur die Branches auf, die Menschen nutzen, oder schließe die Bot-Präfixe aus. Gibt es nur alle oder keine, stelle auf keine und öffne Previews von Hand. Cloudflare rechnet jeden Build auf ein monatliches Build-Limit an; übersprungene Previews lassen also auch Raum für die Builds, die zählen. Einzelheiten stehen in <a href="/guides/cloudflare-pages-stop-builds/">der Cloudflare-Pages-Anleitung</a> (englisch).</p>
+<p>Öffne im Pages-Projekt <b>Settings → Builds &amp; deployments</b> und sieh dir <b>Preview deployments</b> an. Bietet dein Dashboard eine Auswahl der Branches, nimm nur die Branches auf, die Menschen nutzen, oder schließe die Bot-Präfixe aus. Gibt es nur alle oder keine, stelle auf keine und öffne Previews von Hand. Cloudflare rechnet jeden Build auf ein monatliches Build-Limit an; übersprungene Previews lassen also auch Raum für die Builds, die zählen. Einzelheiten stehen in <a href="/de/anleitungen/cloudflare-pages-builds-stoppen/">der Cloudflare-Pages-Anleitung</a>.</p>
 <h2 id="render">4. Render: Previews haben eine eigene Einstellung</h2>
-<p>Ein Render-Dienst deployt den Branch, für den er eingerichtet ist; ein Push auf einen Bot-Branch baut ihn also nicht. Builds entstehen durch Pull-Request-Previews, eine eigene Einstellung je Dienst, durch Auto-Deploy des eigenen Branches des Dienstes und dadurch, dass Pull Requests der Bots in ihn gemergt werden. Schalte Pull-Request-Previews dort ab oder auf manuell, wo sie niemand prüft, und nimm <b>Build Filters</b> oder <code>[skip render]</code> für Commits, die keinen Build brauchen. Siehe <a href="/guides/render-auto-deploy-off/">die Render-Anleitung</a> (englisch).</p>
+<p>Ein Render-Dienst deployt den Branch, für den er eingerichtet ist; ein Push auf einen Bot-Branch baut ihn also nicht. Builds entstehen durch Pull-Request-Previews, eine eigene Einstellung je Dienst, durch Auto-Deploy des eigenen Branches des Dienstes und dadurch, dass Pull Requests der Bots in ihn gemergt werden. Schalte Pull-Request-Previews dort ab oder auf manuell, wo sie niemand prüft, und nimm <b>Build Filters</b> oder <code>[skip render]</code> für Commits, die keinen Build brauchen. Siehe <a href="/de/anleitungen/render-auto-deploy-abschalten/">die Render-Anleitung</a>.</p>
 <div class="note"><p><b>Abwägung.</b> Ein Bot-Pull-Request ohne Preview prüfst du anhand von Diff und CI. Ist ein Dependency-Update riskant, baue es von Hand: Das ist ein Deploy, den du gewählt hast, keiner pro Push.</p></div>
 <h2 id="dc">5. Sieh, was ein Push bauen würde</h2>
 <p><code>deploys hooks install</code> setzt einen Git-Pre-Push-Hook in ein Repository. Vor jedem Push zeigt er, welche Vercel- und Render-Builds der Push starten würde; so merkst du einen bauenden Bot-Branch, bevor er baut.</p>
@@ -193,12 +193,12 @@ exit 1</code></pre>
 <p class="reference"><b>Nachschlagen:</b> <a href="/de/docs/netlify/">Netlify in Deploy Center</a> · <a href="/de/docs/cloudflare-pages/">Cloudflare Pages in Deploy Center</a> · <a href="/de/docs/render/">Render in Deploy Center</a></p>
 
 <div class="related"><h2>Verwandt</h2><ul>
-  <li><a href="/guides/skip-vercel-previews-for-bots-and-agents/" lang="en">Skip Vercel previews for bots and agents</a></li>
+  <li><a href="/de/anleitungen/vercel-vorschauen-fuer-bots-und-agenten-ueberspringen/">Vercel-Vorschauen für Bots überspringen</a></li>
   <li><a href="/de/anleitungen/ignored-build-step-oder-auto-deploy-aus/">Ignored Build Step oder Auto-Deploy aus</a></li>
   <li><a href="/de/anleitungen/monorepo-unveraenderte-builds-ueberspringen/">Monorepo: nur die geänderte App bauen</a></li>
-  <li><a href="/guides/netlify-stop-builds/" lang="en">Stop Netlify builds</a></li>
-  <li><a href="/guides/cloudflare-pages-stop-builds/" lang="en">Stop Cloudflare Pages builds</a></li>
-  <li><a href="/guides/render-auto-deploy-off/" lang="en">Turn off Render auto-deploy</a></li>
+  <li><a href="/de/anleitungen/netlify-builds-stoppen/">Netlify-Builds bei jedem Push stoppen</a></li>
+  <li><a href="/de/anleitungen/cloudflare-pages-builds-stoppen/">Cloudflare Pages: Builds bei jedem Push stoppen</a></li>
+  <li><a href="/de/anleitungen/render-auto-deploy-abschalten/">Auto-Deploy bei Render abschalten</a></li>
 </ul></div>
 </article></main>
 
@@ -229,6 +229,7 @@ exit 1</code></pre>
     </ul></div>
     <div><h2>Deploy Center</h2><ul>
       <li><a href="/de/">Startseite</a></li>
+      <li><a href="/de/blog/">Blog</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download für den Mac</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md" lang="en">Changelog</a></li>

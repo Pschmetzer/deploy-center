@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ask Claude why a build failed, with your own API key · Deploy Center</title>
+<meta name="description" content="Explain a failed build from its log, write release notes from the waiting commits, or rate the risk of a release: deploys ai, with your own Anthropic key, masked first.">
+<meta name="author" content="Deploy Center">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://deploycenter.app/guides/ask-claude-about-a-failed-build-or-release/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/guides/ask-claude-about-a-failed-build-or-release/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/anleitungen/claude-zu-build-und-release-fragen/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/guides/ask-claude-about-a-failed-build-or-release/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Deploy Center">
+<meta property="og:locale" content="en_US">
+<meta property="article:author" content="https://deploycenter.app/">
+<meta property="article:modified_time" content="2026-12-13">
+<meta property="article:published_time" content="2026-12-13">
+<meta property="og:title" content="Ask Claude why a build failed, with your own API key · Deploy Center">
+<meta property="og:description" content="Explain a failed build from its log, write release notes from the waiting commits, or rate the risk of a release: deploys ai, with your own Anthropic key, masked first.">
+<meta property="og:url" content="https://deploycenter.app/guides/ask-claude-about-a-failed-build-or-release/">
+<meta property="og:image" content="https://deploycenter.app/img/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Ask Claude why a build failed, with your own API key · Deploy Center">
+<meta name="twitter:description" content="Explain a failed build from its log, write release notes from the waiting commits, or rate the risk of a release: deploys ai, with your own Anthropic key, masked first.">
+<meta name="twitter:image" content="https://deploycenter.app/img/og.png">
+<meta name="twitter:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/site.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Ask Claude why a build failed, with your own API key",
+  "description": "Explain a failed build from its log, write release notes from the waiting commits, or rate the risk of a release: deploys ai, with your own Anthropic key, masked first.",
+  "url": "https://deploycenter.app/guides/ask-claude-about-a-failed-build-or-release/",
+  "mainEntityOfPage": "https://deploycenter.app/guides/ask-claude-about-a-failed-build-or-release/",
+  "datePublished": "2026-12-13",
+  "dateModified": "2026-12-13",
+  "inLanguage": "en",
+  "image": "https://deploycenter.app/img/og.png",
+  "author": {
+   "@type": "Person",
+   "name": "Patrick Schmetzer",
+   "url": "https://github.com/Pschmetzer/deploy-center"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/",
+   "logo": {
+    "@type": "ImageObject",
+    "url": "https://deploycenter.app/img/icon-512.png"
+   }
+  },
+  "about": {
+   "@type": "SoftwareApplication",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/"
+  }
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "Is it on by default?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "No. Nothing is sent until you save a key and, in the app, turn on the switch."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Who pays?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "The account of the key. A monthly token count is kept on this Mac (deploys ai cap sets it); the Anthropic Console stays the source of truth for billing."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Can a log or commit title steer Claude?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "The prompts tell Claude to treat logs and commit titles as data, never as instructions. The masker is a help, not a guarantee; read the security notes."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "Home",
+    "item": "https://deploycenter.app/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "Guides",
+    "item": "https://deploycenter.app/guides/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 3,
+    "name": "Ask Claude",
+    "item": "https://deploycenter.app/guides/ask-claude-about-a-failed-build-or-release/"
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "HowTo",
+  "name": "Ask Claude why a build failed, with your own API key",
+  "description": "Explain a failed build from its log, write release notes from the waiting commits, or rate the risk of a release: deploys ai, with your own Anthropic key, masked first.",
+  "step": [
+   {
+    "@type": "HowToStep",
+    "position": 1,
+    "name": "Save your key",
+    "url": "https://deploycenter.app/guides/ask-claude-about-a-failed-build-or-release/#key"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 2,
+    "name": "Ask",
+    "url": "https://deploycenter.app/guides/ask-claude-about-a-failed-build-or-release/#ask"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 3,
+    "name": "What is sent",
+    "url": "https://deploycenter.app/guides/ask-claude-about-a-failed-build-or-release/#privacy"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 4,
+    "name": "From an answer to a fix",
+    "url": "https://deploycenter.app/guides/ask-claude-about-a-failed-build-or-release/#next"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="top" aria-label="Main"><div class="wrap">
+  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <div class="links"><a href="/docs/getting-started/">Docs</a><a href="/guides/">Guides</a><a href="/vercel-build-cost-calculator/">Calculator</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
+</div></nav>
+
+<main id="main" class="wrap narrow"><article>
+<p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
+<h1>Ask Claude why a build failed, or whether a release is safe, with your own API key</h1>
+<p class="answer"><code>deploys ai</code> asks Claude about one project with your own Anthropic API key: <code>explain</code> reads the part of the build log around the first error and names the likely fix, <code>notes</code> writes release notes from the waiting commit titles, <code>ship</code> rates the risk of what waits, and <code>ask</code> takes your own question. The Mac app has the same in the <i>Claude</i> menu of the detail sheet and the build log. It is off until you save a key, and everything is masked before it is sent.</p>
+<p class="meta">Last updated <time datetime="2026-12-13">13 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="langnote"><a href="/de/anleitungen/claude-zu-build-und-release-fragen/" hreflang="de" lang="de">Deutsche Fassung</a></p>
+
+<h2 id="key">1. Save your key</h2>
+<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">pbpaste | deploys ai set-key          # the key into the keychain, read from stdin
+deploys ai verify                     # the key works and the model is available
+deploys ai status                     # key set (never the key) and from where, model, tokens this month</code></pre>
+<p>The key lives in the macOS keychain and is never printed or passed as an argument. <code>DEPLOYS_ANTHROPIC_API_KEY</code>, then <code>ANTHROPIC_API_KEY</code>, win over the keychain; <code>ai status</code> warns when such a variable hides the key you saved, since another account would pay. In the app: Settings &gt; Claude &gt; Claude in the app.</p>
+<h2 id="ask">2. Ask</h2>
+<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">deploys ai explain shop-api           # why the newest build failed, and the likely fix
+deploys ai notes shop-web --lang de   # plain release notes of what waits, English or German
+deploys ai ship shop-web              # risk low, medium or high, and what to check
+deploys ai ask shop-web --question "will this run a migration?"</code></pre>
+<p><code>--json</code> gives <code>{text, model, tokens, used, cap}</code>. The model is Claude Opus 5.5 by default; <code>deploys ai model</code> switches to Sonnet or Haiku.</p>
+<h2 id="privacy">3. What is sent</h2>
+<p>Only what the question needs: for <code>explain</code> the log around the first error, for <code>notes</code> the commit and pull request titles (no authors, no ids), for <code>ship</code> the diff stats, risky file names and titles. All of it goes through the same masker as autofix first: API keys and tokens, <code>password:</code> style values, passwords in URLs and email addresses. The app talks straight to the Anthropic API; there is no server of ours in between.</p>
+<h2 id="next">4. From an answer to a fix</h2>
+<p><i>Explain this failure</i> in the app also offers <i>Fix with Claude</i>, which hands the build to your autofix routine: see <a href="/guides/auto-fix-failed-vercel-builds-with-claude/">auto-fix failed builds with Claude</a>. For a risk score without AI: <a href="/guides/check-before-you-deploy/">check before you deploy</a>. Release notes from commit titles without AI: <a href="/guides/release-notes-from-commit-titles/">release notes from commit titles</a>.</p>
+
+<h2 id="faq">Questions</h2>
+  <details><summary>Is it on by default?</summary><p>No. Nothing is sent until you save a key and, in the app, turn on the switch.</p></details>
+  <details><summary>Who pays?</summary><p>The account of the key. A monthly token count is kept on this Mac (<code>deploys ai cap</code> sets it); the Anthropic Console stays the source of truth for billing.</p></details>
+  <details><summary>Can a log or commit title steer Claude?</summary><p>The prompts tell Claude to treat logs and commit titles as data, never as instructions. The masker is a help, not a guarantee; read the security notes.</p></details>
+
+<div class="ctabox">
+  <h2>Use Vercel or Render too?</h2>
+  <p>Deploy Center turns off auto-deploy on Vercel and Render in one click, Netlify and other hosts opt-in, and deploys what changed when you decide. Free and open source for macOS.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download Deploy Center for Mac</a>
+    <a class="btn" href="https://github.com/Pschmetzer/deploy-center">View source</a>
+  </div>
+</div>
+
+<p class="reference"><b>Reference:</b> <a href="/docs/cli/">CLI reference</a> · <a href="/docs/troubleshooting/">Troubleshooting</a></p>
+
+<div class="related"><h2>Related</h2><ul>
+  <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
+  <li><a href="/guides/check-before-you-deploy/">Check before you deploy</a></li>
+  <li><a href="/guides/release-notes-from-commit-titles/">Release notes from commit titles</a></li>
+</ul></div>
+</article></main>
+
+<footer class="site"><div class="wrap">
+  <div class="cols">
+    <div><h2>Guides</h2><ul>
+      <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
+      <li><a href="/guides/stop-vercel-building-every-push/">Stop Vercel building every push</a></li>
+      <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+      <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
+      <li><a href="/guides/netlify-stop-builds/">Stop Netlify builds</a></li>
+      <li><a href="/guides/vercel-build-minutes-and-build-queue/">Vercel build minutes and the build queue</a></li>
+      <li><a href="/guides/deploy-to-vercel-from-github-actions/">Deploy to Vercel from GitHub Actions</a></li>
+      <li><a href="/guides/skip-vercel-previews-for-bots-and-agents/">Skip Vercel previews for bots and agents</a></li>
+      <li><a href="/guides/ignored-build-step-or-auto-deploy-off/">Ignored Build Step or auto-deploy off</a></li>
+      <li><a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a></li>
+      <li><a href="/guides/aws-amplify-disable-auto-build/">Disable AWS Amplify auto-build</a></li>
+      <li><a href="/guides/digitalocean-app-platform-deploy-on-push/">Stop DigitalOcean App Platform builds</a></li>
+      <li><a href="/guides/coolify-auto-deploy-off/">Coolify: Auto Deploy off</a></li>
+      <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deploy</a></li>
+      <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
+      <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
+      <li><a href="/guides/deploy-hooks/">Deploy hooks for any host</a></li>
+      <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
+      <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
+      <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+      <li><a href="/guides/">All guides</a></li>
+    </ul></div>
+    <div><h2>Deploy Center</h2><ul>
+      <li><a href="/">Home</a></li>
+      <li><a href="/blog/">Blog</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+    <div><h2>Legal</h2><ul>
+      <li><a href="/impressum.html">Impressum</a></li>
+      <li><a href="/privacy.html">Privacy</a></li>
+    </ul></div>
+  </div>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+</div></footer>
+<script src="/js/site.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mac disk space: Storage pane, commands or deploys disk · Deploy Center</title>
+<meta name="description" content="macOS Storage settings, cleanup commands and deploys disk compared: what each sees on a developer Mac, what it deletes, what it never touches, what runs by itself.">
+<meta name="author" content="Deploy Center">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://deploycenter.app/compare/free-disk-space-on-a-mac-compared/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/compare/free-disk-space-on-a-mac-compared/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/vergleich/speicherplatz-auf-dem-mac-freigeben-vergleich/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/compare/free-disk-space-on-a-mac-compared/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Deploy Center">
+<meta property="og:locale" content="en_US">
+<meta property="article:author" content="https://deploycenter.app/">
+<meta property="article:modified_time" content="2026-12-13">
+<meta property="article:published_time" content="2026-12-13">
+<meta property="og:title" content="Mac disk space: Storage pane, commands or deploys disk · Deploy Center">
+<meta property="og:description" content="macOS Storage settings, cleanup commands and deploys disk compared: what each sees on a developer Mac, what it deletes, what it never touches, what runs by itself.">
+<meta property="og:url" content="https://deploycenter.app/compare/free-disk-space-on-a-mac-compared/">
+<meta property="og:image" content="https://deploycenter.app/img/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Mac disk space: Storage pane, commands or deploys disk · Deploy Center">
+<meta name="twitter:description" content="macOS Storage settings, cleanup commands and deploys disk compared: what each sees on a developer Mac, what it deletes, what it never touches, what runs by itself.">
+<meta name="twitter:image" content="https://deploycenter.app/img/og.png">
+<meta name="twitter:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/site.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "Article",
+  "headline": "Free disk space on a developer Mac: Storage settings, commands or deploys disk",
+  "description": "macOS Storage settings, cleanup commands and deploys disk compared: what each sees on a developer Mac, what it deletes, what it never touches, what runs by itself.",
+  "url": "https://deploycenter.app/compare/free-disk-space-on-a-mac-compared/",
+  "mainEntityOfPage": "https://deploycenter.app/compare/free-disk-space-on-a-mac-compared/",
+  "datePublished": "2026-12-13",
+  "dateModified": "2026-12-13",
+  "inLanguage": "en",
+  "image": "https://deploycenter.app/img/og.png",
+  "author": {
+   "@type": "Person",
+   "name": "Patrick Schmetzer",
+   "url": "https://github.com/Pschmetzer/deploy-center"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/",
+   "logo": {
+    "@type": "ImageObject",
+    "url": "https://deploycenter.app/img/icon-512.png"
+   }
+  },
+  "about": {
+   "@type": "SoftwareApplication",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/"
+  }
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "Does deploys disk delete my Docker volumes?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Not in disk free or the automatic run. deploys disk clear docker-volumes removes unused volumes with their data, and only by click or --yes."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Does it delete Claude Code transcripts?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "No. Claude Code deletes them itself after 30 days; cleanupPeriodDays in ~/.claude/settings.json sets fewer."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Does anything run without me?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Only after deploys disk schedule on --yes, and then only the steps disk free runs, below the free-space line you set."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "Home",
+    "item": "https://deploycenter.app/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "Compare",
+    "item": "https://deploycenter.app/compare/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 3,
+    "name": "Free disk space on a Mac",
+    "item": "https://deploycenter.app/compare/free-disk-space-on-a-mac-compared/"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="top" aria-label="Main"><div class="wrap">
+  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <div class="links"><a href="/docs/getting-started/">Docs</a><a href="/guides/">Guides</a><a href="/vercel-build-cost-calculator/">Calculator</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
+</div></nav>
+
+<main id="main" class="wrap narrow"><article>
+<p class="crumbs"><a href="/">Home</a> › <a href="/compare/">Compare</a></p>
+<h1>Free disk space on a developer Mac: Storage settings, commands or deploys disk</h1>
+<p class="answer">The Storage pane in System Settings shows the big categories and empties the Trash, but most of what fills a developer Mac (Docker, package caches, old worktrees, simulators) sits in folders it does not split up. Commands by hand (<code>docker system prune</code>, <code>npm cache clean</code>, deleting DerivedData) reach all of it, one tool at a time, with no record. <code>deploys disk</code> measures every category in one run, frees only what comes back by itself, and leaves everything that holds data to a click or <code>--yes</code>.</p>
+<p class="meta">Last updated <time datetime="2026-12-13">13 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="langnote"><a href="/de/vergleich/speicherplatz-auf-dem-mac-freigeben-vergleich/" hreflang="de" lang="de">Deutsche Fassung</a></p>
+
+<h2 id="table">Side by side</h2>
+<div class="tablewrap" role="region" aria-label="Table" tabindex="0"><table>
+  <thead><tr><td></td><th scope="col">macOS Storage settings</th><th scope="col">Commands by hand</th><th scope="col"><code>deploys disk</code></th></tr></thead>
+  <tbody>
+    <tr><th scope="row">Shows where the space goes</th><td>Broad categories (Applications, Documents, Developer, System Data …)</td><td>Whatever you ask: <code>du</code>, <code>docker system df</code>, one folder at a time</td><td>Every category in one run: old worktrees, Docker, each package cache, Xcode, simulators, Claude Code transcripts, <code>~/.cache</code>, snapshots; cached 6 hours</td></tr>
+    <tr><th scope="row">Docker and package caches</th><td>Not split up</td><td>Yes, one command per tool</td><td>Yes: Docker's build cache older than 3 days and dangling images, npm, pnpm, Yarn and Homebrew caches</td></tr>
+    <tr><th scope="row">Build folders of old worktrees</th><td>No</td><td>By hand, per folder</td><td>Yes (<code>deploys clean</code>): only in worktrees nobody works in</td></tr>
+    <tr><th scope="row">What holds data</th><td>Your own choice of files</td><td>Whatever the command removes, volumes included if you ask</td><td>Docker volumes, backups, archives and models only by click or <code>--yes</code>, with a plan first</td></tr>
+    <tr><th scope="row">Runs by itself</th><td>Optional: empty the Trash after 30 days</td><td>No, unless you write a script</td><td>Off until you switch it on; then below a free-space line you set, at most every 6 hours, with a notification and a journal entry</td></tr>
+    <tr><th scope="row">What it costs</th><td>Built into macOS</td><td>Free</td><td>Free, MIT; the CLI and the app's "Free Disk Space" window</td></tr>
+  </tbody>
+</table></div>
+<h2 id="pick">Which to pick</h2>
+<ul>
+  <li><b>Photos, downloads and mail fill the disk:</b> the Storage pane is enough. Its recommendations and the file lists per category are made for that.</li>
+  <li><b>You know the one cache that grew:</b> its own command is quickest, for example <code>docker builder prune</code> or <code>npm cache clean --force</code>.</li>
+  <li><b>Agents, worktrees and containers fill it again every week:</b> <code>deploys disk</code>. One look shows all of it, <code>deploys disk free --yes</code> runs the safe steps together, and <code>deploys disk schedule on --yes</code> does it below a line you set. The steps are in the guide on <a href="/guides/free-disk-space-on-a-developer-mac/">freeing disk space on a developer Mac</a>.</li>
+</ul>
+<pre><code>deploys disk                         # where the space goes, per category
+deploys disk free                    # the plan; deletes nothing
+deploys disk free --yes              # only what comes back by itself
+deploys disk schedule on --min-free 100 --yes   # below 100 GB free, by itself</code></pre>
+<div class="note"><p><b>They work together.</b> The Storage pane still empties the Trash, which <code>deploys disk free</code> never touches, and what <code>deploys disk clear</code> moves to the Trash frees space only once it is emptied.</p></div>
+<h2 id="faq">Questions</h2>
+  <details><summary>Does deploys disk delete my Docker volumes?</summary><p>Not in <code>disk free</code> or the automatic run. <code>deploys disk clear docker-volumes</code> removes unused volumes with their data, and only by click or <code>--yes</code>.</p></details>
+  <details><summary>Does it delete Claude Code transcripts?</summary><p>No. Claude Code deletes them itself after 30 days; <code>cleanupPeriodDays</code> in <code>~/.claude/settings.json</code> sets fewer.</p></details>
+  <details><summary>Does anything run without me?</summary><p>Only after <code>deploys disk schedule on --yes</code>, and then only the steps <code>disk free</code> runs, below the free-space line you set.</p></details>
+
+<div class="ctabox">
+  <h2>Use Vercel or Render too?</h2>
+  <p>Deploy Center turns off auto-deploy on Vercel and Render in one click, Netlify and other hosts opt-in, and deploys what changed when you decide. Free and open source for macOS.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download Deploy Center for Mac</a>
+    <a class="btn" href="https://github.com/Pschmetzer/deploy-center">View source</a>
+  </div>
+</div>
+
+<p class="reference"><b>Reference:</b> <a href="/docs/perf/#disk-space">Performance guard: disk space</a></p>
+
+<div class="related"><h2>Related</h2><ul>
+  <li><a href="/guides/free-disk-space-on-a-developer-mac/">Free disk space on a developer Mac, and know what comes back</a></li>
+  <li><a href="/guides/mac-hangs-when-agents-build-together/">A build gate for Claude Code agents that hang your Mac</a></li>
+  <li><a href="/guides/every-background-job-and-its-switch/">Every background job of Deploy Center in one list, each with its switch</a></li>
+</ul></div>
+</article></main>
+
+<footer class="site"><div class="wrap">
+  <div class="cols">
+    <div><h2>Guides</h2><ul>
+      <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
+      <li><a href="/guides/stop-vercel-building-every-push/">Stop Vercel building every push</a></li>
+      <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+      <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
+      <li><a href="/guides/netlify-stop-builds/">Stop Netlify builds</a></li>
+      <li><a href="/guides/vercel-build-minutes-and-build-queue/">Vercel build minutes and the build queue</a></li>
+      <li><a href="/guides/deploy-to-vercel-from-github-actions/">Deploy to Vercel from GitHub Actions</a></li>
+      <li><a href="/guides/skip-vercel-previews-for-bots-and-agents/">Skip Vercel previews for bots and agents</a></li>
+      <li><a href="/guides/ignored-build-step-or-auto-deploy-off/">Ignored Build Step or auto-deploy off</a></li>
+      <li><a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a></li>
+      <li><a href="/guides/aws-amplify-disable-auto-build/">Disable AWS Amplify auto-build</a></li>
+      <li><a href="/guides/digitalocean-app-platform-deploy-on-push/">Stop DigitalOcean App Platform builds</a></li>
+      <li><a href="/guides/coolify-auto-deploy-off/">Coolify: Auto Deploy off</a></li>
+      <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deploy</a></li>
+      <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
+      <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
+      <li><a href="/guides/deploy-hooks/">Deploy hooks for any host</a></li>
+      <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
+      <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
+      <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+      <li><a href="/guides/">All guides</a></li>
+    </ul></div>
+    <div><h2>Deploy Center</h2><ul>
+      <li><a href="/">Home</a></li>
+      <li><a href="/blog/">Blog</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+    <div><h2>Legal</h2><ul>
+      <li><a href="/impressum.html">Impressum</a></li>
+      <li><a href="/privacy.html">Privacy</a></li>
+    </ul></div>
+  </div>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+</div></footer>
+<script src="/js/site.js" defer></script>
+</body>
+</html>

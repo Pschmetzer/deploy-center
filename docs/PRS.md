@@ -6,6 +6,8 @@ conflicts: it merges the base branch into a conflicting branch (with Claude Code
 GitHub bring branches that are behind up to date, and merges the ones that are green. Both automatic parts are off
 until you turn them on.
 
+A shorter walk-through with examples: [Keep pull requests conflict-free, merge the green ones](https://deploycenter.app/guides/keep-pull-requests-free-of-conflicts-and-merged/).
+
 ## In the terminal
 
 ```bash
@@ -21,6 +23,7 @@ deploys prs allow acme/web           # only these repos (empty: all of them)
 deploys prs deny acme/legacy         # never these
 deploys prs set perRun 2             # caps: resolves per pass, per day (perDay), merges per pass (mergesPerRun); 0 = no cap
 deploys prs set cloudResolve on      # what fails here goes to a Claude routine (off by default; see below)
+deploys prs-usage [--days 7] [--json] # Claude runs and tokens of the conflict fixes per repo (JSON: also the cost the CLI names)
 ```
 
 One GraphQL search, `is:pr is:open author:@me`, covers every repository, so nothing has to be set up first. It reads
@@ -99,6 +102,8 @@ often as it takes (no cap). With `cloudResolve` on and `autoResolve` off, confli
 runs on this Mac.
 
 ## Speed mode (a backlog)
+
+A shorter walk-through: [Clear a backlog of hundreds of pull requests](https://deploycenter.app/guides/clear-a-backlog-of-hundreds-of-pull-requests/).
 
 `deploys speed on` (or the bolt in the main window's header) is for a backlog of hundreds of pull requests. It is off by
 default. While it is on, launchd runs rounds without a pause instead of one pass every 5 minutes: GitHub is read once, and

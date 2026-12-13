@@ -43,6 +43,8 @@
   <url><loc>https://deploycenter.app/de/anleitungen/deploy-freeze-freitag/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/guides/deploy-status-page/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/deploy-statusseite-einrichten/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/deploy-status-badge-in-your-readme/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/deploy-status-badge-in-der-readme/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/guides/reduce-build-costs-netlify-render-cloudflare/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/build-kosten-senken-netlify-render-cloudflare/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/guides/deploy-only-when-ci-is-green/</loc><lastmod>2026-12-13</lastmod></url>
@@ -57,6 +59,10 @@
   <url><loc>https://deploycenter.app/de/vergleich/deploy-auf-abruf-vergleich/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/compare/scheduled-deploys-compared/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/vergleich/geplante-deploys-vergleich/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/compare/keep-pull-requests-mergeable-compared/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/vergleich/pull-requests-mergebar-halten-vergleich/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/compare/free-disk-space-on-a-mac-compared/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/vergleich/speicherplatz-auf-dem-mac-freigeben-vergleich/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/compare/status-page-compared/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/vergleich/statusseite-vergleich/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/blog/friday-freeze-is-a-setting/</loc><lastmod>2026-12-13</lastmod></url>
@@ -123,6 +129,8 @@
   <url><loc>https://deploycenter.app/guides/your-year-in-deploys/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/dein-jahr-in-deploys/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/woechentlicher-deploy-bericht/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/send-each-deploy-to-slack-discord-teams-or-ntfy/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/jeden-deploy-an-slack-discord-teams-oder-ntfy-senden/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/guides/tls-certificate-expiry-check/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/tls-zertifikat-ablauf-pruefen/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/guides/domain-registration-expiry-check/</loc><lastmod>2026-12-13</lastmod></url>
@@ -157,6 +165,72 @@
   <url><loc>https://deploycenter.app/de/anleitungen/projekt-sperren-oder-deploys-begrenzen/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/guides/planned-deploys-and-time-zones/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/geplante-deploys-und-zeitzonen/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/morning-and-evening-deploy-report/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/morgen-und-abendbericht-fuer-deploys/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/what-waits-and-how-long-it-takes/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/was-wartet-und-wie-lange-es-dauert/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/compare-staging-and-production/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/staging-und-produktion-vergleichen/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/weekly-or-monthly-deploy-report-csv/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/deploy-bericht-fuer-woche-oder-monat-als-csv/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/check-export-and-back-up-the-deploy-journal/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/deploy-journal-pruefen-exportieren-sichern/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/pin-a-known-good-commit/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/bekannt-guten-commit-merken/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/every-background-job-and-its-switch/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/alle-hintergrund-jobs-und-ihre-schalter/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/star-snooze-and-ignore-projects/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/projekte-markieren-pausieren-ausblenden/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/find-your-way-around-the-deploys-cli/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/zurechtfinden-in-der-deploys-cli/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/deploy-automatically-only-approved-commits/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/automatisch-deployen-nur-freigegebene-commits/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/health-score-for-each-project/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/gesundheitswert-fuer-jedes-projekt/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/keep-an-eye-on-claude-code-sessions/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/claude-code-sessions-im-blick/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/ask-claude-about-a-failed-build-or-release/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/claude-zu-build-und-release-fragen/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/projects-that-deploy-from-gitlab/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/projekte-die-von-gitlab-deployen/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/read-a-failed-build-log-quickly/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/fehlgeschlagenes-build-log-schnell-lesen/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/deploy-and-roll-back-from-your-iphone/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/vom-iphone-deployen-und-zurueckrollen/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/schedule-claude-code-to-work-on-your-repos/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/claude-code-nach-zeitplan-an-repos-arbeiten-lassen/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/keep-pull-requests-free-of-conflicts-and-merged/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/pull-requests-konfliktfrei-halten-und-mergen/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/keep-checkouts-on-origin-main-and-rescue-left-behind-work/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/checkouts-auf-origin-main-halten-und-arbeit-retten/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/move-deploy-center-to-a-new-mac/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/deploy-center-auf-einen-neuen-mac-umziehen/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/turn-auto-deploy-back-on/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/auto-deploy-wieder-einschalten/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/search-many-projects-with-operators/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/viele-projekte-mit-operatoren-durchsuchen/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/comment-what-a-pull-request-ships-with-claude/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/mit-claude-kommentieren-was-ein-pull-request-ausliefert/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/uninstall-deploy-center-completely/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/deploy-center-vollstaendig-entfernen/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/what-deploy-center-reads-stores-and-sends/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/was-deploy-center-liest-speichert-und-sendet/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/deploy-status-widgets-on-mac-and-iphone/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/deploy-widgets-auf-mac-und-iphone/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/see-and-deploy-from-vs-code-cursor-or-windsurf/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/aus-vs-code-cursor-oder-windsurf-deployen/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/verify-a-deploy-center-download/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/deploy-center-download-pruefen/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/deploys-and-costs-in-a-spreadsheet/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/deploys-und-kosten-in-einer-tabelle/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/use-deploys-in-scripts-exit-codes-and-json/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/deploys-in-skripten-exit-codes-und-json/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/clear-a-backlog-of-hundreds-of-pull-requests/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/rueckstau-von-hunderten-pull-requests-abarbeiten/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/github-api-rate-limit-with-many-repos/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/github-api-limit-bei-vielen-repos/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/roll-back-netlify-cloudflare-digitalocean-coolify-amplify/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/zurueckrollen-netlify-cloudflare-digitalocean-coolify-amplify/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/guides/find-projects-nobody-deploys/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/projekte-ohne-deploy-finden/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/guides/prometheus-metrics-for-deploys/</loc><lastmod>2026-12-13</lastmod></url>
@@ -193,6 +267,12 @@
   <url><loc>https://deploycenter.app/de/blog/das-deploy-journal-als-wochenrueckblick/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/blog/a-green-deploy-is-not-a-working-site/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/blog/gruener-deploy-ist-keine-funktionierende-seite/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/blog/ten-agents-one-main-branch/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/blog/zehn-agenten-ein-main-branch/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/blog/nothing-starts-without-a-yes/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/blog/nichts-startet-ohne-ein-ja/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/blog/what-coding-agents-leave-on-your-disk/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/blog/was-coding-agenten-auf-der-platte-lassen/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/compare/deploy-center-vs-ignored-build-step/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/vergleich/deploy-center-oder-ignored-build-step/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/compare/deploy-center-vs-github-actions-gating/</loc><lastmod>2026-12-13</lastmod></url>

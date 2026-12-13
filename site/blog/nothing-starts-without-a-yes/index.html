@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nothing starts without a yes · Deploy Center</title>
+<meta name="description" content="Deploy Center turns off builds on push, so it must never become the thing that builds on its own. Where the yes lives: --yes, a click, Face ID, an opt-in schedule.">
+<meta name="author" content="Deploy Center">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://deploycenter.app/blog/nothing-starts-without-a-yes/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/blog/nothing-starts-without-a-yes/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/blog/nichts-startet-ohne-ein-ja/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/blog/nothing-starts-without-a-yes/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Deploy Center">
+<meta property="og:locale" content="en_US">
+<meta property="article:author" content="https://deploycenter.app/">
+<meta property="article:modified_time" content="2026-12-13">
+<meta property="article:published_time" content="2026-12-13">
+<meta property="og:title" content="Nothing starts without a yes · Deploy Center">
+<meta property="og:description" content="Deploy Center turns off builds on push, so it must never become the thing that builds on its own. Where the yes lives: --yes, a click, Face ID, an opt-in schedule.">
+<meta property="og:url" content="https://deploycenter.app/blog/nothing-starts-without-a-yes/">
+<meta property="og:image" content="https://deploycenter.app/img/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Nothing starts without a yes · Deploy Center">
+<meta name="twitter:description" content="Deploy Center turns off builds on push, so it must never become the thing that builds on its own. Where the yes lives: --yes, a click, Face ID, an opt-in schedule.">
+<meta name="twitter:image" content="https://deploycenter.app/img/og.png">
+<meta name="twitter:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<link rel="alternate" type="application/atom+xml" title="Deploy Center blog" href="/blog/feed.xml">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/site.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "Nothing starts without a yes",
+  "description": "Deploy Center turns off builds on push, so it must never become the thing that builds on its own. Where the yes lives: --yes, a click, Face ID, an opt-in schedule.",
+  "url": "https://deploycenter.app/blog/nothing-starts-without-a-yes/",
+  "mainEntityOfPage": "https://deploycenter.app/blog/nothing-starts-without-a-yes/",
+  "datePublished": "2026-12-13",
+  "dateModified": "2026-12-13",
+  "inLanguage": "en",
+  "image": "https://deploycenter.app/img/og.png",
+  "author": {
+   "@type": "Person",
+   "name": "Patrick Schmetzer",
+   "url": "https://github.com/Pschmetzer/deploy-center"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/",
+   "logo": {
+    "@type": "ImageObject",
+    "url": "https://deploycenter.app/img/icon-512.png"
+   }
+  },
+  "about": {
+   "@type": "SoftwareApplication",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/"
+  }
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "Does deploys rollback ask before it starts?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "No. Naming the project is the yes, so it starts at once. Run it with --dry-run first to see the deploy it would go back to."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Can Claude deploy without me?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Only if you set DEPLOYS_MCP_ALLOW_DEPLOY=1, and then the server itself asks you before each deploy or rollback; an agent cannot answer for you."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Is a daily schedule an exception?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "No. It is the yes you gave once when you set it up. deploys schedule daily is off until you turn it on, and schedule skip-next skips one run."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "Home",
+    "item": "https://deploycenter.app/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "Blog",
+    "item": "https://deploycenter.app/blog/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 3,
+    "name": "Nothing starts without a yes",
+    "item": "https://deploycenter.app/blog/nothing-starts-without-a-yes/"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="top" aria-label="Main"><div class="wrap">
+  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <div class="links"><a href="/docs/getting-started/">Docs</a><a href="/guides/">Guides</a><a href="/vercel-build-cost-calculator/">Calculator</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
+</div></nav>
+
+<main id="main" class="wrap narrow"><article>
+<p class="crumbs"><a href="/">Home</a> › <a href="/blog/">Blog</a></p>
+<h1>Nothing starts without a yes</h1>
+<p class="answer">Deploy Center exists so that a push no longer starts a build. That only works if Deploy Center itself never starts one on its own. Every deploy, rollback and cancel waits for a person: a click, a command with <code>--yes</code>, Face ID, or a schedule you set up.</p>
+<p class="meta">Last updated <time datetime="2026-12-13">13 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="langnote"><a href="/de/blog/nichts-startet-ohne-ein-ja/" hreflang="de" lang="de">Deutsche Fassung</a></p>
+
+<h2 id="why">Why this is the rule</h2>
+<p>The whole point of turning auto-deploy off is that a push no longer starts a build. A tool that then starts builds on its own judgment would bring the bill and the surprise back. So every action that costs money or changes what is live needs a yes from a person: a click, a command with <code>--yes</code>, Face ID on the phone, or a schedule you set up yourself.</p>
+<h2 id="cli">In the terminal: the list first</h2>
+<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys deploy-changed              # the list: what would go live, and why
+deploys deploy-changed --yes        # now it starts
+deploys rollback shop-web --dry-run # what a rollback would go back to
+deploys rollback shop-web           # the command is the yes</code></pre>
+<p><code>deploy-changed</code> without <code>--yes</code> shows what would go and starts nothing. A plain <code>deploys deploy shop-web</code> or <code>deploys rollback shop-web</code> names one project, so the command itself is the yes; <code>--dry-run</code> shows a rollback's target first. In scripts nothing changes: a script only does what you wrote into it.</p>
+<h2 id="schedules">Schedules are a yes you give once</h2>
+<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">deploys schedule daily 09:00 --when-green   # you chose this, once
+deploys prepare on 08:30                    # checks and saves the list; starts nothing
+deploys speed set deploy off                # the speed mode merges, you deploy</code></pre>
+<p>A daily deploy runs <code>deploy-changed --yes</code> because you set it up, and it is off until you do. <code>prepare</code> checks CI and the deploy window in the morning and saves what would go live, but starts nothing unless <code>--yes</code> is stored in the entry. The pull request upkeep and its speed mode are off by default; the speed mode does deploy after a round, which is why it says so and has its own switch.</p>
+<h2 id="agents">Agents and the phone</h2>
+<p>Claude, through the <a href="/docs/integrations/mcp/">MCP server</a>, reads everything but deploys, rolls back or cancels only when <code>DEPLOYS_MCP_ALLOW_DEPLOY=1</code> is set, and then the server itself asks you before each one, with a "Yes, do it" box naming the project, even when the agent's tool calls are auto-approved. <a href="/docs/autofix/">Autofix</a> opens a pull request with a fix and never merges or deploys it. On the iPhone, a deploy, a rollback or a cancel waits for Face ID.</p>
+<h2 id="limits">What it is not</h2>
+<p>It is not a cap or a gate on your own decisions: once you say yes, it goes, also many projects at once. And it is no protection against other tools. A Vercel deploy hook, a GitHub workflow or a teammate's dashboard click still builds; <code>deploys triggers</code> lists the hooks and workflows it can see.</p>
+<h2 id="faq">Questions</h2>
+  <details><summary>Does deploys rollback ask before it starts?</summary><p>No. Naming the project is the yes, so it starts at once. Run it with <code>--dry-run</code> first to see the deploy it would go back to.</p></details>
+  <details><summary>Can Claude deploy without me?</summary><p>Only if you set <code>DEPLOYS_MCP_ALLOW_DEPLOY=1</code>, and then the server itself asks you before each deploy or rollback; an agent cannot answer for you.</p></details>
+  <details><summary>Is a daily schedule an exception?</summary><p>No. It is the yes you gave once when you set it up. <code>deploys schedule daily</code> is off until you turn it on, and <code>schedule skip-next</code> skips one run.</p></details>
+
+<div class="ctabox">
+  <h2>Use Vercel or Render too?</h2>
+  <p>Deploy Center turns off auto-deploy on Vercel and Render in one click, Netlify and other hosts opt-in, and deploys what changed when you decide. Free and open source for macOS.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download Deploy Center for Mac</a>
+    <a class="btn" href="https://github.com/Pschmetzer/deploy-center">View source</a>
+  </div>
+</div>
+
+<p class="reference"><b>Reference:</b> <a href="/guides/what-deploy-center-reads-stores-and-sends/">What Deploy Center reads, stores and sends, and where your keys live</a></p>
+
+<div class="related"><h2>Related</h2><ul>
+  <li><a href="/guides/what-deploy-center-reads-stores-and-sends/">What Deploy Center reads, stores and sends, and where your keys live</a></li>
+  <li><a href="/guides/roll-back-vercel-render-deployment/">How to roll back a bad deploy on Vercel or Render</a></li>
+  <li><a href="/blog/rollback-is-a-plan-not-a-button/">A rollback is a plan, not a button</a></li>
+</ul></div>
+</article></main>
+
+<footer class="site"><div class="wrap">
+  <div class="cols">
+    <div><h2>Guides</h2><ul>
+      <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
+      <li><a href="/guides/stop-vercel-building-every-push/">Stop Vercel building every push</a></li>
+      <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+      <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
+      <li><a href="/guides/netlify-stop-builds/">Stop Netlify builds</a></li>
+      <li><a href="/guides/vercel-build-minutes-and-build-queue/">Vercel build minutes and the build queue</a></li>
+      <li><a href="/guides/deploy-to-vercel-from-github-actions/">Deploy to Vercel from GitHub Actions</a></li>
+      <li><a href="/guides/skip-vercel-previews-for-bots-and-agents/">Skip Vercel previews for bots and agents</a></li>
+      <li><a href="/guides/ignored-build-step-or-auto-deploy-off/">Ignored Build Step or auto-deploy off</a></li>
+      <li><a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a></li>
+      <li><a href="/guides/aws-amplify-disable-auto-build/">Disable AWS Amplify auto-build</a></li>
+      <li><a href="/guides/digitalocean-app-platform-deploy-on-push/">Stop DigitalOcean App Platform builds</a></li>
+      <li><a href="/guides/coolify-auto-deploy-off/">Coolify: Auto Deploy off</a></li>
+      <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deploy</a></li>
+      <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
+      <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
+      <li><a href="/guides/deploy-hooks/">Deploy hooks for any host</a></li>
+      <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
+      <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
+      <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+      <li><a href="/guides/">All guides</a></li>
+    </ul></div>
+    <div><h2>Deploy Center</h2><ul>
+      <li><a href="/">Home</a></li>
+      <li><a href="/blog/">Blog</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+    <div><h2>Legal</h2><ul>
+      <li><a href="/impressum.html">Impressum</a></li>
+      <li><a href="/privacy.html">Privacy</a></li>
+    </ul></div>
+  </div>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+</div></footer>
+<script src="/js/site.js" defer></script>
+</body>
+</html>

@@ -4,6 +4,8 @@ Deploy Center für iPhone und iPad zeigt, was bei Vercel und Render wartet, baut
 ein Projekt nach Face ID zurück. Die App spricht mit deinen Schlüsseln direkt mit den Hosts und GitHub: kein Konto und
 kein Server von uns. Wie sie gebaut ist und warum, steht in [WIDGETS-IOS.de.md](WIDGETS-IOS.de.md).
 
+Kürzer und mit Beispielen: [Vom iPhone deployen und zurückrollen, mit Face ID](https://deploycenter.app/de/anleitungen/vom-iphone-deployen-und-zurueckrollen/).
+
 ## Mit dem Mac verbinden
 
 Die Mac-App gibt ihre Schlüssel ans Telefon weiter. Zwei Wege:
@@ -54,17 +56,31 @@ Nichts startet ohne Face ID (oder den Gerätecode):
 Ein hier gestarteter Deploy oder Rollback steht auf dem Sperrbildschirm und in der Dynamic Island, solange die App läuft.
 „Build abbrechen …“ bei einem laufenden Deploy öffnet die App, die genau wie ihr eigener Abbrechen-Knopf nach Face ID fragt.
 
+Face ID fällt auf den Gerätecode zurück. „Zum Deployen nur Face ID oder Touch ID (kein Code)“ in den Einstellungen
+nimmt diesen Rückweg weg, damit niemand deployen kann, der dir beim Eingeben des Codes zugesehen hat; den Code wieder
+zu erlauben fragt nach Face ID. Ist weder Face ID noch Touch ID eingerichtet, bleibt der Code der Weg hinein.
+
+Die App verfolgt einen Deploy, den sie gestartet hat, bis zu 20 Minuten, auch wenn sie zwischendurch geschlossen wurde:
+Der nächste Start nimmt ihn wieder auf, mit seiner Live-Aktivität. Im Hintergrund gibt iOS der App nur kurz Zeit (ab
+iOS 26 eine Aufgabe, deren Fortschritt das System zeigt); zugesagt ist beides nicht, darum kommt das Ende auch als
+Mitteilung.
+
 ## Mitteilungen, Widgets und Siri
 
 - **Mitteilungen.** Eine Aktualisierung im Hintergrund sagt, wenn etwas Neues wartet oder ein Build fehlschlug, je
   Projekt („Mitteilungen für dieses Projekt“). Die Mitteilung hat „Heute stumm“ und bei einem wartenden Projekt „Mit
-  Face ID deployen“, das die App öffnet und dort nach Face ID fragt.
+  Face ID deployen“, das die App öffnet und dort nach Face ID fragt. „Melden“ in den Einstellungen ist „Alles“ oder „Nur Fehler“. Ein
+  Fehler kommt mit Ton; die Nachricht, dass etwas wartet oder live ging, kommt leise, ohne Ton und ohne den Bildschirm
+  einzuschalten. Die Einstellungen zeigen auch, wann iOS die Prüfung im Hintergrund zuletzt laufen ließ, denn wie oft,
+  entscheidet iOS.
 - **Widgets.** „Deploy Center“ (was wartet), „Deploy Center, gefiltert“ (eine Plattform oder nur fehlgeschlagene Deploys), „Fehlgeschlagene Deploys“ und „Offene Ausfälle“ auf dem Home-Bildschirm; ab iOS 18 Steuerelemente
   für das Kontrollzentrum, den Sperrbildschirm und die Aktionstaste: was wartet, „Fehlgeschlagene Deploys“, „Projektstand“
   für ein Projekt deiner Wahl und „Jetzt aktualisieren“. Widgets halten keine Schlüssel. Ein wartendes Projekt im Widget hat einen Deploy-Knopf, der nur
   die Frage der App dazu öffnet; der Deploy startet nach einem Tipp dort und Face ID.
 - **Siri und Kurzbefehle.** „Was wartet in Deploy Center“, „Fehlgeschlagene Deploys in Deploy Center“ und „Heute live in
   Deploy Center“ antworten aus dem zuletzt gespeicherten Stand, mit seinem Alter. Deployen per Sprache gibt es nicht.
+- **Spotlight.** Projektnamen stehen in Spotlight und öffnen das Projekt. „Projekte nicht in Spotlight zeigen“ in den
+  Einstellungen nimmt sie heraus; Demo-Projekte kommen nie hinein.
 
 ## Schlüssel und Datenschutz
 
@@ -73,6 +89,9 @@ Einstellungen schlagen ein feingranulares GitHub-Token mit Nur-Lese-Rechten vor,
 darf. „Alle Schlüssel von diesem iPhone entfernen …“ löscht sie am Telefon; der Mac behält seine. Die App sammelt keine
 Daten ([Datenschutz](https://deploycenter.app/datenschutz.html)). „Fehler melden …“ in den Einstellungen öffnet ein
 GitHub-Issue mit Version, System und dem, was verbunden ist, nie einem Schlüssel oder Projektnamen.
+„Schlüssel testen“ fragt Vercel, Render und GitHub, wem jeder Schlüssel gehört (bei Vercel auch das Team), damit sich
+ein Tippfehler oder ein abgelaufenes Token dort zeigt und nicht als leere Liste. Die App folgt der Sprache des iPhones;
+„Sprache …“ öffnet die iOS-Einstellungen, wo Deploy Center → Sprache eine andere nur für diese App wählt.
 
 „Beim Öffnen entsperren“ fragt nach Face ID, wenn die App wieder nach vorn kommt. „Sperren nach“ legt fest, wie lange sie
 weg sein darf, bevor sie wieder fragt: sofort, nach 1 oder 5 Minuten. Eine längere Wartezeit schützt weniger, darum fragt

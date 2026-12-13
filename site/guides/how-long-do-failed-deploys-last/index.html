@@ -159,6 +159,12 @@
     "position": 3,
     "name": "What to do with it",
     "url": "https://deploycenter.app/guides/how-long-do-failed-deploys-last/#act"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 4,
+    "name": "Every outage, one by one",
+    "url": "https://deploycenter.app/guides/how-long-do-failed-deploys-last/#outages"
    }
   ]
  }
@@ -203,6 +209,18 @@ deploys recovery --json</code></pre>
   <li>Compare two months to see whether it gets better.</li>
 </ul>
 <p>Every number comes from the journal on your Mac. No network, no platform call, nothing is started.</p>
+
+<h2 id="outages">4. Every outage, one by one</h2>
+<p><code>deploys recovery</code> gives the typical time. <code>deploys outages</code> lists each outage with its start, end and length, longest first; an open one lasts until now and shows a claim when someone took it.</p>
+<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">deploys outages                  # every outage of the last 30 days, longest first
+deploys outages --open           # only the ones still open
+deploys outages --csv &gt; outages.csv
+deploys quiet-days               # days with no deploy and no failure</code></pre>
+<pre tabindex="0" role="region" aria-label="Code example 4"><code class="language-text">Outages of the last 30 days, longest first (UTC)
+  shop-api (Render): 3h 20m, 2026-12-09 14:02 to 2026-12-09 17:22
+  docs-web (Vercel): 12m, 2026-12-11 09:40 to 2026-12-11 09:52
+  shop-web (Vercel): 45m, OPEN since 2026-12-14 08:15 — claimed: kim looks at the lockfile</code></pre>
+<p>Only a deploy of the same project ends an outage. The CSV keeps text that could be a formula literal. <code>deploys quiet-days</code> shows the other side: the days (UTC) with neither a deploy nor a failure.</p>
 
 <h2 id="faq">Questions</h2>
   <details><summary>Is this the same as downtime?</summary><p>No. A failed build usually leaves the old version live. The number says how long the project had a failure that nobody had deployed past yet.</p></details>
@@ -252,9 +270,11 @@ deploys recovery --json</code></pre>
       <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
       <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
       <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+      <li><a href="/guides/">All guides</a></li>
     </ul></div>
     <div><h2>Deploy Center</h2><ul>
       <li><a href="/">Home</a></li>
+      <li><a href="/blog/">Blog</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
       <li><a href="/docs/changelog/">Changelog</a></li>

@@ -184,6 +184,14 @@ deploys plan --when-green        # die Liste mit Schätzung je Build, nichts sta
 deploys risk web &amp;&amp; deploys secrets web &amp;&amp; deploys deploy web</code></pre>
 <p>Ein rotes Risiko ist eine Information, keine Sperre: Du liest die Gründe und entscheidest. Kombiniere es mit <a href="/de/anleitungen/nur-bei-gruenem-ci-deployen/">CI, das grün sein muss</a>, und <a href="/de/anleitungen/automatischer-rollback-nach-deploy/">einer Rollback-Prüfung</a>.</p>
 
+<h2 id="checklist">5. Deine eigene Checkliste</h2>
+<p>Die Punkte, die nur du kennst, kommen auf eine Liste je Projekt, dazu <code>*</code>-Punkte für jedes Projekt. <code>deploys preview</code> zeigt sie vor einem Deploy.</p>
+<pre tabindex="0" role="region" aria-label="Codebeispiel 5"><code class="language-bash">deploys checklist add shop-web "Support vor einer Preisänderung informieren"
+deploys checklist add '*' "Die Migration noch einmal lesen"
+deploys checklist shop-web          # die Punkte für shop-web und die *-Punkte
+deploys checklist remove shop-web 1</code></pre>
+<p>Sie ist eine Erinnerung, nie eine Sperre: Nichts wartet auf ein Häkchen, und kein Deploy-Befehl liest sie. Ein Punkt hat höchstens 200 Zeichen, und ein Text, der wie ein Secret aussieht, wird abgelehnt.</p>
+
 <h2 id="faq">Fragen</h2>
   <details><summary>Stoppt ein rotes Risiko den Deploy?</summary><p>Nein. Es nennt ein Risiko und die Gründe. Du entscheidest, und <code>deploy-changed</code> ohne <code>--yes</code> zeigt es neben dem Projekt.</p></details>
   <details><summary>Welche Dateien machen einen Diff rot?</summary><p>Migrationen, ein Diff von mehr als 3000 Zeilen oder mindestens 100 Dateien. Lockfiles, <code>.env</code>-Dateien, Anbieter-Konfiguration und ein Diff über 500 Zeilen oder 30 Dateien machen ihn gelb.</p></details>
@@ -206,7 +214,8 @@ deploys risk web &amp;&amp; deploys secrets web &amp;&amp; deploys deploy web</c
   <li><a href="/de/anleitungen/automatischer-rollback-nach-deploy/">Automatisch zurückrollen, wenn ein Deploy die Seite kaputt macht</a></li>
   <li><a href="/de/anleitungen/deploy-warteschlange/">Deine Deploy-Warteschlange: gemergt, aber nicht live</a></li>
   <li><a href="/de/anleitungen/deploy-freeze-freitag/">Einen Deploy-Freeze für Freitagnachmittag einrichten</a></li>
-  <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/" lang="en">Auto-fix failed builds with Claude</a></li>
+  <li><a href="/de/anleitungen/fehlgeschlagene-builds-mit-claude-autofix/">Fehlgeschlagene Builds mit Claude fixen</a></li>
+  <li><a href="/de/anleitungen/staging-und-produktion-vergleichen/">Staging und Produktion nebeneinander vergleichen</a></li>
 </ul></div>
 </article></main>
 
@@ -237,6 +246,7 @@ deploys risk web &amp;&amp; deploys secrets web &amp;&amp; deploys deploy web</c
     </ul></div>
     <div><h2>Deploy Center</h2><ul>
       <li><a href="/de/">Startseite</a></li>
+      <li><a href="/de/blog/">Blog</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download für den Mac</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md" lang="en">Changelog</a></li>

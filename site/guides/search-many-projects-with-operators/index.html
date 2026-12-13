@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Search many projects: is:failed, is:migration, pr:42 · Deploy Center</title>
+<meta name="description" content="With dozens of projects, the search field finds what needs you: failed builds on one host, waiting migrations, where a pull request went live. Save what you repeat.">
+<meta name="author" content="Deploy Center">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://deploycenter.app/guides/search-many-projects-with-operators/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/guides/search-many-projects-with-operators/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/anleitungen/viele-projekte-mit-operatoren-durchsuchen/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/guides/search-many-projects-with-operators/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Deploy Center">
+<meta property="og:locale" content="en_US">
+<meta property="article:author" content="https://deploycenter.app/">
+<meta property="article:modified_time" content="2026-12-13">
+<meta property="article:published_time" content="2026-12-13">
+<meta property="og:title" content="Search many projects: is:failed, is:migration, pr:42 · Deploy Center">
+<meta property="og:description" content="With dozens of projects, the search field finds what needs you: failed builds on one host, waiting migrations, where a pull request went live. Save what you repeat.">
+<meta property="og:url" content="https://deploycenter.app/guides/search-many-projects-with-operators/">
+<meta property="og:image" content="https://deploycenter.app/img/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Search many projects: is:failed, is:migration, pr:42 · Deploy Center">
+<meta name="twitter:description" content="With dozens of projects, the search field finds what needs you: failed builds on one host, waiting migrations, where a pull request went live. Save what you repeat.">
+<meta name="twitter:image" content="https://deploycenter.app/img/og.png">
+<meta name="twitter:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/site.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Search many projects: is:failed, is:migration, pr:42",
+  "description": "With dozens of projects, the search field finds what needs you: failed builds on one host, waiting migrations, where a pull request went live. Save what you repeat.",
+  "url": "https://deploycenter.app/guides/search-many-projects-with-operators/",
+  "mainEntityOfPage": "https://deploycenter.app/guides/search-many-projects-with-operators/",
+  "datePublished": "2026-12-13",
+  "dateModified": "2026-12-13",
+  "inLanguage": "en",
+  "image": "https://deploycenter.app/img/og.png",
+  "author": {
+   "@type": "Person",
+   "name": "Patrick Schmetzer",
+   "url": "https://github.com/Pschmetzer/deploy-center"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/",
+   "logo": {
+    "@type": "ImageObject",
+    "url": "https://deploycenter.app/img/icon-512.png"
+   }
+  },
+  "about": {
+   "@type": "SoftwareApplication",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/"
+  }
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "Can a search start a deploy?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "No. Searching, saved searches and the palette lines only filter the list. A deploy still needs its own click and confirmation."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "What does is:auto show?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Projects the host still deploys on every push, so you can find the ones where auto-deploy is on."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Why does host:foo search as text?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "An operator with a host name Deploy Center does not know is treated as plain text. Use the CLI name of the platform, such as vercel or render."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "Home",
+    "item": "https://deploycenter.app/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "Guides",
+    "item": "https://deploycenter.app/guides/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 3,
+    "name": "Search with operators",
+    "item": "https://deploycenter.app/guides/search-many-projects-with-operators/"
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "HowTo",
+  "name": "Search many projects: is:failed, is:migration, pr:42",
+  "description": "With dozens of projects, the search field finds what needs you: failed builds on one host, waiting migrations, where a pull request went live. Save what you repeat.",
+  "step": [
+   {
+    "@type": "HowToStep",
+    "position": 1,
+    "name": "The operators",
+    "url": "https://deploycenter.app/guides/search-many-projects-with-operators/#ops"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 2,
+    "name": "Searches worth keeping",
+    "url": "https://deploycenter.app/guides/search-many-projects-with-operators/#examples"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 3,
+    "name": "Repo groups",
+    "url": "https://deploycenter.app/guides/search-many-projects-with-operators/#groups"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 4,
+    "name": "Search the logs, too",
+    "url": "https://deploycenter.app/guides/search-many-projects-with-operators/#logs"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="top" aria-label="Main"><div class="wrap">
+  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <div class="links"><a href="/docs/getting-started/">Docs</a><a href="/guides/">Guides</a><a href="/vercel-build-cost-calculator/">Calculator</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
+</div></nav>
+
+<main id="main" class="wrap narrow"><article>
+<p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
+<h1>Search many projects at once: is:failed, is:migration, pr:42 and more</h1>
+<p class="answer">The search field above the list filters as you type, over names, repos, notes, branches and commit text. Operators such as <code>is:failed</code>, <code>is:migration</code>, <code>host:render</code> or <code>pr:42</code> sit next to plain words. A search you repeat can be saved, and ⌥⌘F switches "failed only" on and off. Searching changes nothing.</p>
+<p class="meta">Last updated <time datetime="2026-12-13">13 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="langnote"><a href="/de/anleitungen/viele-projekte-mit-operatoren-durchsuchen/" hreflang="de" lang="de">Deutsche Fassung</a></p>
+
+<h2 id="ops">1. The operators</h2>
+<ul>
+  <li><code>is:failed</code>, <code>is:waiting</code>, <code>is:running</code>: the state of the last build.</li>
+  <li><code>is:stale</code>: the oldest waiting commit is older than the reminder's days (7 without one).</li>
+  <li><code>is:migration</code>: waiting changes touch database migrations.</li>
+  <li><code>is:pinned</code>, <code>is:auto</code> (the host deploys every push), <code>has:note</code>, <code>color:red</code>.</li>
+  <li><code>host:render</code>, <code>repo:shop-web</code>, <code>branch:dev</code>, <code>pr:42</code>.</li>
+</ul>
+<p>Everything that is not an operator is searched as text. A word in double quotes is never an operator, and <code>"my app"</code> is one phrase. A mistyped operator such as <code>is:faild</code> gets a "Did you mean is:failed?" button.</p>
+<h2 id="examples">2. Searches worth keeping</h2>
+<pre tabindex="0" role="region" aria-label="Code example"><code class="language-text">is:failed host:render        failed Render services
+is:waiting repo:shop-web     what waits in one repo
+is:migration                 waiting changes that touch database migrations
+pr:42                        where pull request 42 waits, or went live
+is:failed checkout           failed projects that mention "checkout"</code></pre>
+<p>The bookmark button next to the field saves the current search. A saved search is only text on this Mac; running it never deploys anything. The command palette lists each saved search as a line that fills the field.</p>
+<h2 id="groups">3. Repo groups</h2>
+<p>Projects that share a repo sit under one header. A click folds it, and the header counts its failed projects with <b>Tick failed N</b> next to <b>Tick N waiting</b>. Right-click a header for <b>Show only this repo</b>, which fills the search with <code>repo:name</code>.</p>
+<h2 id="logs">4. Search the logs, too</h2>
+<p>The command palette's <b>Search the logs of failed projects</b> searches every failed build log at once. Without a search text it groups failures by the same error line, so ten projects that fail the same way show up as one group.</p>
+
+<h2 id="faq">Questions</h2>
+  <details><summary>Can a search start a deploy?</summary><p>No. Searching, saved searches and the palette lines only filter the list. A deploy still needs its own click and confirmation.</p></details>
+  <details><summary>What does is:auto show?</summary><p>Projects the host still deploys on every push, so you can find the ones where auto-deploy is on.</p></details>
+  <details><summary>Why does host:foo search as text?</summary><p>An operator with a host name Deploy Center does not know is treated as plain text. Use the CLI name of the platform, such as <code>vercel</code> or <code>render</code>.</p></details>
+
+<div class="ctabox">
+  <h2>Use Vercel or Render too?</h2>
+  <p>Deploy Center turns off auto-deploy on Vercel and Render in one click, Netlify and other hosts opt-in, and deploys what changed when you decide. Free and open source for macOS.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download Deploy Center for Mac</a>
+    <a class="btn" href="https://github.com/Pschmetzer/deploy-center">View source</a>
+  </div>
+</div>
+
+<p class="reference"><b>Reference:</b> <a href="/docs/cli/">CLI reference</a> · <a href="/docs/troubleshooting/">Troubleshooting</a></p>
+
+<div class="related"><h2>Related</h2><ul>
+  <li><a href="/guides/star-snooze-and-ignore-projects/">Star, snooze and ignore projects</a></li>
+  <li><a href="/guides/read-a-failed-build-log-quickly/">Read a failed build log quickly</a></li>
+  <li><a href="/guides/find-projects-nobody-deploys/">Find projects nobody deploys</a></li>
+</ul></div>
+</article></main>
+
+<footer class="site"><div class="wrap">
+  <div class="cols">
+    <div><h2>Guides</h2><ul>
+      <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
+      <li><a href="/guides/stop-vercel-building-every-push/">Stop Vercel building every push</a></li>
+      <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+      <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
+      <li><a href="/guides/netlify-stop-builds/">Stop Netlify builds</a></li>
+      <li><a href="/guides/vercel-build-minutes-and-build-queue/">Vercel build minutes and the build queue</a></li>
+      <li><a href="/guides/deploy-to-vercel-from-github-actions/">Deploy to Vercel from GitHub Actions</a></li>
+      <li><a href="/guides/skip-vercel-previews-for-bots-and-agents/">Skip Vercel previews for bots and agents</a></li>
+      <li><a href="/guides/ignored-build-step-or-auto-deploy-off/">Ignored Build Step or auto-deploy off</a></li>
+      <li><a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a></li>
+      <li><a href="/guides/aws-amplify-disable-auto-build/">Disable AWS Amplify auto-build</a></li>
+      <li><a href="/guides/digitalocean-app-platform-deploy-on-push/">Stop DigitalOcean App Platform builds</a></li>
+      <li><a href="/guides/coolify-auto-deploy-off/">Coolify: Auto Deploy off</a></li>
+      <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deploy</a></li>
+      <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
+      <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
+      <li><a href="/guides/deploy-hooks/">Deploy hooks for any host</a></li>
+      <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
+      <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
+      <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+      <li><a href="/guides/">All guides</a></li>
+    </ul></div>
+    <div><h2>Deploy Center</h2><ul>
+      <li><a href="/">Home</a></li>
+      <li><a href="/blog/">Blog</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+    <div><h2>Legal</h2><ul>
+      <li><a href="/impressum.html">Impressum</a></li>
+      <li><a href="/privacy.html">Privacy</a></li>
+    </ul></div>
+  </div>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+</div></footer>
+<script src="/js/site.js" defer></script>
+</body>
+</html>

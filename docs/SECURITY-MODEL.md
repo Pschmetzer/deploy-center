@@ -2,6 +2,8 @@
 
 Deploy Center is a Mac app and a bash script that run as you, with your own logins. It has no server, no account and no telemetry. This page is the plain-language version; [SECURITY.md](../SECURITY.md) at the top of the repo has the full threat model, every host it talks to and how to report a problem.
 
+A shorter walk-through with examples: [What Deploy Center reads, stores and sends](https://deploycenter.app/guides/what-deploy-center-reads-stores-and-sends/).
+
 ## What it reads
 
 - **Your hosts**: project and service lists, deploys, build logs and the auto-deploy setting from Vercel, Render and the opt-in hosts ([providers/README.md](providers/README.md)), through the `vercel` CLI login or an API key you gave it.

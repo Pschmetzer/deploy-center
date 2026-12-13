@@ -165,6 +165,12 @@
     "position": 4,
     "name": "Keep a daily deploy safe",
     "url": "https://deploycenter.app/guides/scheduled-daily-deploy/#safe"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 5,
+    "name": "Get it ready instead of starting it",
+    "url": "https://deploycenter.app/guides/scheduled-daily-deploy/#prepare"
    }
   ]
  }
@@ -204,6 +210,14 @@ deploys schedule off                        # remove it</code></pre>
   <li>Add a health check that rolls back: <a href="/guides/automatic-rollback-after-deploy/">automatic rollback</a>.</li>
   <li>Turn off auto-deploy on the host, or pushes deploy on their own as well. <code>deploys triggers</code> lists builds nobody started from here.</li>
 </ol>
+
+<h2 id="prepare">5. Get it ready instead of starting it</h2>
+<p>Want the morning list without a deploy that starts on its own? <code>deploys prepare</code> runs at a set time, checks its conditions and saves what would go live. It starts nothing, unless the entry was saved with <code>--yes</code>; then it goes on to <code>deploy-changed --yes</code> with the same filters.</p>
+<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">deploys prepare on 08:30 --weekdays --when-green --no-freeze   # check each weekday morning, start nothing
+deploys prepare show                                          # what it got ready, and the command that starts it
+deploys prepare status
+deploys prepare off</code></pre>
+<p>With <code>--no-freeze</code> a run inside a closed deploy window does nothing and never uses <code>--force</code>. With <code>--when-green</code> only commits whose CI passed count. <code>deploys agenda</code> shows the next runs: <a href="/guides/planned-deploys-and-time-zones/">everything planned</a>.</p>
 
 <h2 id="faq">Questions</h2>
   <details><summary>Does Deploy Center deploy on a schedule by default?</summary><p>No. It deploys when you press Deploy or run a <code>deploys</code> command. The daily reminder in Settings is only a notification, and only when something waits. A scheduled deploy is something you set up yourself.</p></details>
@@ -254,9 +268,11 @@ deploys schedule off                        # remove it</code></pre>
       <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
       <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
       <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+      <li><a href="/guides/">All guides</a></li>
     </ul></div>
     <div><h2>Deploy Center</h2><ul>
       <li><a href="/">Home</a></li>
+      <li><a href="/blog/">Blog</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
       <li><a href="/docs/changelog/">Changelog</a></li>

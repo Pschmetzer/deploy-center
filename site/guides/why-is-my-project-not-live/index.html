@@ -101,6 +101,14 @@
      "@type": "Answer",
      "text": "deploys explain says why a project counts as changed: which commits and files are not live. deploys why says what stands between those changes and production."
     }
+   },
+   {
+    "@type": "Question",
+    "name": "Why does a project never show waiting commits?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "It may have no Git source at your host, so Deploy Center cannot tell which commits wait. deploys repo-match <project> names the three GitHub repos it most likely deploys from, by name, and the command that links one (deploys vercel map, or \"Link repo\" in the app). It links nothing by itself."
+    }
    }
   ]
  },
@@ -213,6 +221,7 @@ deploys why shop-web --json</code></pre>
   <details><summary>Does deploys why change anything?</summary><p>No. It reads and prints. Nothing starts a build, a deploy or a rollback without a click or a command with <code>--yes</code>.</p></details>
   <details><summary>Why does it say nothing holds it back, but the project is still not live?</summary><p>Then nobody started a deploy yet. Deploy Center deploys only when you click or run a command; nothing deploys by itself unless you turned on a schedule.</p></details>
   <details><summary>What is the difference to deploys explain?</summary><p><code>deploys explain</code> says why a project counts as changed: which commits and files are not live. <code>deploys why</code> says what stands between those changes and production.</p></details>
+  <details><summary>Why does a project never show waiting commits?</summary><p>It may have no Git source at your host, so Deploy Center cannot tell which commits wait. <code>deploys repo-match &lt;project&gt;</code> names the three GitHub repos it most likely deploys from, by name, and the command that links one (<code>deploys vercel map</code>, or "Link repo" in the app). It links nothing by itself.</p></details>
 
 <div class="ctabox">
   <h2>Use Vercel or Render too?</h2>
@@ -255,9 +264,11 @@ deploys why shop-web --json</code></pre>
       <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
       <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
       <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+      <li><a href="/guides/">All guides</a></li>
     </ul></div>
     <div><h2>Deploy Center</h2><ul>
       <li><a href="/">Home</a></li>
+      <li><a href="/blog/">Blog</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
       <li><a href="/docs/changelog/">Changelog</a></li>

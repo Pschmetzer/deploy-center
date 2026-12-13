@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A morning and an evening deploy report on your Mac · Deploy Center</title>
+<meta name="description" content="What happened overnight and what the day brought, as a few lines, a saved file and one notification: deploys morning and deploys evening, each on a daily schedule.">
+<meta name="author" content="Deploy Center">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://deploycenter.app/guides/morning-and-evening-deploy-report/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/guides/morning-and-evening-deploy-report/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/anleitungen/morgen-und-abendbericht-fuer-deploys/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/guides/morning-and-evening-deploy-report/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Deploy Center">
+<meta property="og:locale" content="en_US">
+<meta property="article:author" content="https://deploycenter.app/">
+<meta property="article:modified_time" content="2026-12-13">
+<meta property="article:published_time" content="2026-12-13">
+<meta property="og:title" content="A morning and an evening deploy report on your Mac · Deploy Center">
+<meta property="og:description" content="What happened overnight and what the day brought, as a few lines, a saved file and one notification: deploys morning and deploys evening, each on a daily schedule.">
+<meta property="og:url" content="https://deploycenter.app/guides/morning-and-evening-deploy-report/">
+<meta property="og:image" content="https://deploycenter.app/img/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="A morning and an evening deploy report on your Mac · Deploy Center">
+<meta name="twitter:description" content="What happened overnight and what the day brought, as a few lines, a saved file and one notification: deploys morning and deploys evening, each on a daily schedule.">
+<meta name="twitter:image" content="https://deploycenter.app/img/og.png">
+<meta name="twitter:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/site.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "A morning and an evening deploy report on your Mac",
+  "description": "What happened overnight and what the day brought, as a few lines, a saved file and one notification: deploys morning and deploys evening, each on a daily schedule.",
+  "url": "https://deploycenter.app/guides/morning-and-evening-deploy-report/",
+  "mainEntityOfPage": "https://deploycenter.app/guides/morning-and-evening-deploy-report/",
+  "datePublished": "2026-12-13",
+  "dateModified": "2026-12-13",
+  "inLanguage": "en",
+  "image": "https://deploycenter.app/img/og.png",
+  "author": {
+   "@type": "Person",
+   "name": "Patrick Schmetzer",
+   "url": "https://github.com/Pschmetzer/deploy-center"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/",
+   "logo": {
+    "@type": "ImageObject",
+    "url": "https://deploycenter.app/img/icon-512.png"
+   }
+  },
+  "about": {
+   "@type": "SoftwareApplication",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/"
+  }
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "Does the morning report deploy what waits?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "No. It names what waits and the command for it. Nothing starts without a click or a command with --yes."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Does it need the internet?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "The journal part does not. What still waits, and in the evening the merged and open pull requests, are asked online; --offline leaves them out."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Why are the merged pull requests a UTC day?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "GitHub's search reads a bare date as a UTC day, so the evening count uses the same day."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "Home",
+    "item": "https://deploycenter.app/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "Guides",
+    "item": "https://deploycenter.app/guides/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 3,
+    "name": "Morning and evening report",
+    "item": "https://deploycenter.app/guides/morning-and-evening-deploy-report/"
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "HowTo",
+  "name": "A morning and an evening deploy report on your Mac",
+  "description": "What happened overnight and what the day brought, as a few lines, a saved file and one notification: deploys morning and deploys evening, each on a daily schedule.",
+  "step": [
+   {
+    "@type": "HowToStep",
+    "position": 1,
+    "name": "The morning report",
+    "url": "https://deploycenter.app/guides/morning-and-evening-deploy-report/#morning"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 2,
+    "name": "The evening report",
+    "url": "https://deploycenter.app/guides/morning-and-evening-deploy-report/#evening"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 3,
+    "name": "Where the notification goes",
+    "url": "https://deploycenter.app/guides/morning-and-evening-deploy-report/#notify"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 4,
+    "name": "For the whole week",
+    "url": "https://deploycenter.app/guides/morning-and-evening-deploy-report/#more"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="top" aria-label="Main"><div class="wrap">
+  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <div class="links"><a href="/docs/getting-started/">Docs</a><a href="/guides/">Guides</a><a href="/vercel-build-cost-calculator/">Calculator</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
+</div></nav>
+
+<main id="main" class="wrap narrow"><article>
+<p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
+<h1>A morning and an evening deploy report on your Mac</h1>
+<p class="answer"><code>deploys morning</code> sums up the last 24 hours: what went live, what failed, merged pull requests, what went to autofix, the newest Codex bug scan and what still waits, with the things for you first and the command for each. <code>deploys evening</code> gives the figures of the day: pull requests merged per GitHub owner, went live, failed, fixed by autofix and still open. Each is a few lines, a saved file and one notification, and each can run every day. Both only read; nothing is started, merged or deployed.</p>
+<p class="meta">Last updated <time datetime="2026-12-13">13 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="langnote"><a href="/de/anleitungen/morgen-und-abendbericht-fuer-deploys/" hreflang="de" lang="de">Deutsche Fassung</a></p>
+
+<h2 id="morning">1. The morning report</h2>
+<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys morning                  # the last 24 hours, a text file and one notification
+deploys morning --offline        # without asking the hosts what still waits
+deploys morning schedule on      # every day at 08:00</code></pre>
+<p>The answer (made-up names):</p>
+<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">Deploy Center, the last 24 hours (until 2026-12-14 07:00 UTC)
+  1 thing for you:
+    shop-api failed to build  -&gt;  deploys logs shop-api
+  Deployed: 3 (shop-web, docs-web, shop-admin)
+  Failed: 1
+    shop-api (Render): build failed
+  Merged PRs: 2
+  Handed to autofix: 0
+  Still waiting: 1
+    shop-web (Vercel), 2 commits</code></pre>
+<p>The text goes to <code>morning/&lt;date&gt;.txt</code> in the config folder; the newest 30 are kept.</p>
+<h2 id="evening">2. The evening report</h2>
+<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">deploys evening                  # the day so far, since local midnight
+deploys evening last             # the newest saved report
+deploys evening schedule on 19:30</code></pre>
+<pre tabindex="0" role="region" aria-label="Code example 4"><code class="language-bash">Deploy Center, the day so far (2026-12-13 23:00 to 2026-12-14 18:30 UTC)
+  PRs merged: 9 (example-org 8, kim-dev 1) — GitHub, UTC day 2026-12-14; 4 by Deploy Center
+  Went live: 5 (shop-web, shop-api, docs-web)
+  Failed: 0
+  Fixed by autofix: 1 (shop-api)
+  Still open: 3 pull requests</code></pre>
+<p>Unless <code>--offline</code>, it asks GitHub for every pull request merged today (<code>deploys merges --days 1</code>, a UTC day) and your open ones. In the Mac app, Settings &gt; Deploy has the switch, the time and the newest report.</p>
+<h2 id="notify">3. Where the notification goes</h2>
+<p>One line goes to the Mac notification, and to your own command when you set <code>DEPLOYS_NOTIFY_CMD</code>, for example a post to the team chat. Both schedules are off until you turn them on (<code>schedule off</code> turns them off again, <code>schedule status</code> says when they run).</p>
+<h2 id="more">4. For the whole week</h2>
+<p>A digest over seven days: <a href="/guides/weekly-deploy-digest/">a weekly deploy digest</a>, or per owner: <a href="/guides/project-owners-and-digest-per-owner/">a digest per owner</a>. An AI agent with the <a href="/docs/integrations/mcp/">MCP server</a> reads both with <code>deploys_morning</code> and <code>deploys_evening</code>.</p>
+
+<h2 id="faq">Questions</h2>
+  <details><summary>Does the morning report deploy what waits?</summary><p>No. It names what waits and the command for it. Nothing starts without a click or a command with <code>--yes</code>.</p></details>
+  <details><summary>Does it need the internet?</summary><p>The journal part does not. What still waits, and in the evening the merged and open pull requests, are asked online; <code>--offline</code> leaves them out.</p></details>
+  <details><summary>Why are the merged pull requests a UTC day?</summary><p>GitHub's search reads a bare date as a UTC day, so the evening count uses the same day.</p></details>
+
+<div class="ctabox">
+  <h2>Use Vercel or Render too?</h2>
+  <p>Deploy Center turns off auto-deploy on Vercel and Render in one click, Netlify and other hosts opt-in, and deploys what changed when you decide. Free and open source for macOS.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download Deploy Center for Mac</a>
+    <a class="btn" href="https://github.com/Pschmetzer/deploy-center">View source</a>
+  </div>
+</div>
+
+<p class="reference"><b>Reference:</b> <a href="/docs/cli/">CLI reference</a> · <a href="/docs/troubleshooting/">Troubleshooting</a></p>
+
+<div class="related"><h2>Related</h2><ul>
+  <li><a href="/guides/weekly-deploy-digest/">A weekly deploy digest</a></li>
+  <li><a href="/guides/merged-pull-requests-per-day/">Merged pull requests a day</a></li>
+  <li><a href="/guides/daily-bug-scan-with-codex/">A daily bug scan with Codex</a></li>
+</ul></div>
+</article></main>
+
+<footer class="site"><div class="wrap">
+  <div class="cols">
+    <div><h2>Guides</h2><ul>
+      <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
+      <li><a href="/guides/stop-vercel-building-every-push/">Stop Vercel building every push</a></li>
+      <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+      <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
+      <li><a href="/guides/netlify-stop-builds/">Stop Netlify builds</a></li>
+      <li><a href="/guides/vercel-build-minutes-and-build-queue/">Vercel build minutes and the build queue</a></li>
+      <li><a href="/guides/deploy-to-vercel-from-github-actions/">Deploy to Vercel from GitHub Actions</a></li>
+      <li><a href="/guides/skip-vercel-previews-for-bots-and-agents/">Skip Vercel previews for bots and agents</a></li>
+      <li><a href="/guides/ignored-build-step-or-auto-deploy-off/">Ignored Build Step or auto-deploy off</a></li>
+      <li><a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a></li>
+      <li><a href="/guides/aws-amplify-disable-auto-build/">Disable AWS Amplify auto-build</a></li>
+      <li><a href="/guides/digitalocean-app-platform-deploy-on-push/">Stop DigitalOcean App Platform builds</a></li>
+      <li><a href="/guides/coolify-auto-deploy-off/">Coolify: Auto Deploy off</a></li>
+      <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deploy</a></li>
+      <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
+      <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
+      <li><a href="/guides/deploy-hooks/">Deploy hooks for any host</a></li>
+      <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
+      <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
+      <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+      <li><a href="/guides/">All guides</a></li>
+    </ul></div>
+    <div><h2>Deploy Center</h2><ul>
+      <li><a href="/">Home</a></li>
+      <li><a href="/blog/">Blog</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+    <div><h2>Legal</h2><ul>
+      <li><a href="/impressum.html">Impressum</a></li>
+      <li><a href="/privacy.html">Privacy</a></li>
+    </ul></div>
+  </div>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+</div></footer>
+<script src="/js/site.js" defer></script>
+</body>
+</html>

@@ -2,6 +2,90 @@
 
 ## Unreleased
 - Mac and iPhone: `file:` search, "What does this migration do?" and "Ask Claude about the state" (prepared questions, you send them), who did it in the history, "run now" for guard and reports, the risk of waiting changes on the iPhone, account name in the header, tabs in the toolbar in compact mode, "merged PRs not live".
+- Website: a guide to the VS Code, Cursor and Windsurf extension (what waits in the status bar, deploy after a confirmation, the build error for your agent), in English and German.
+- Website: a guide to deploy status badges in a README with `integrations/badge` (per project, plus failure rate, saving and last deploy), in English and German.
+- Website: a guide to sending a daily summary and each finished deploy to Slack, Discord, Teams, ntfy or e-mail with `integrations/notify` (routes, quiet hours, the URL kept secret), in English and German.
+- Website: the iPhone guide answers whether someone who saw your passcode can deploy, in English and German.
+- Docs: the badge and digest READMEs say how to get German texts (`--lang de`, `DEPLOYS_LANG=de`).
+- Docs: the iPhone page names the passcode switch for deploys, "Failures only" notifications, Spotlight, "Test the keys", the language setting and how long a started deploy is followed.
+- Website: 21 guides that no other guide linked are now listed under Related in one or two neighbouring guides, in English and German.
+- Website: the guides closest to ten blog posts link them under Related, in English and German.
+- Website: the guides closest to each comparison page link it under Related, in English and German.
+- Website: a blog post, "What coding agents leave on your disk", on worktrees, caches and the line between what comes back by itself and what holds data, in English and German.
+- Website: a comparison of the macOS Storage settings, cleanup commands by hand and `deploys disk` for freeing disk space on a developer Mac, in English and German.
+- Docs: troubleshooting explains a refused rescue, a checkout that `repos status` marks `needs-hand`, and a file `settings import` does not take (English and German).
+- Website: the German home page's structured data points its help link at the German docs.
+- Website: German guides, blog posts and comparisons link the German version of a guide where one exists (63 links that went to the English page), and drop the "(englisch)" notes that no longer apply.
+- Website: the German home page footer links the German versions of its guides and the German twin of its blog post, instead of the English pages.
+- Website: the press kit's platforms name the iPhone and iPad app (iOS 18 or later, built from source until it is in the App Store), in English and German.
+- Website: a comparison of GitHub auto-merge, a merge queue and `deploys prs` for keeping pull requests mergeable, in English and German.
+- Website: the footer of every guide, blog and comparison page links the blog, and the English Guides column ends with All guides (as the German one does).
+- Website: the English home page footer links Compare, Blog, Press and All guides, as the German one does.
+- Website: a blog post, "Nothing starts without a yes", on where Deploy Center waits for a person (`--yes`, a click, Face ID, schedules you set up, the MCP switch) and what that does not cover, in English and German.
+- Website: the pull request guide answers what the conflict fixes use (`deploys prs-usage`), in English and German.
+- FAQ: four new questions, on moving to a new Mac, the waiting counts that pause near GitHub's API limit, `deploys` in scripts and work a session left behind (English and German).
+- Docs: troubleshooting and the counting rules link the guide to GitHub's API rate limit (English and German).
+- Website: a guide to GitHub's API rate limit with many repos (`deploys github-budget`, ETags that cost nothing, fewer reads under 1000 and branch heads only under 300, `--no-github`), in English and German.
+- README-CLI: the command table names `settings` and `export` (English and German).
+- README: the feature list names the iPhone and iPad app, and the add-ons name Alfred, SwiftBar and the shell prompt segment (English and German).
+- Docs: the speed mode section, the exit codes and the export schema link their new guides.
+- Website: a guide to clearing a backlog of hundreds of pull requests with the speed mode (`deploys speed`: workers, the load guard, focus, the auto mode, and that it deploys unless `speed set deploy off`), in English and German.
+- Website: a blog post, "Ten agents, one main branch", on keeping pull requests mergeable, checkouts current and left-behind work rescued when many Claude Code sessions share a repo (`deploys prs`, `deploys repos`, `deploy-changed`), in English and German.
+- Docs: the German repo upkeep page says that a public repo is named before a rescue, that a folder with changes is never cleaned away, and how to get a deleted branch back from `repos-clean-branches.log`.
+- Docs: the pull request page lists `deploys prs-usage`, which shows the Claude runs and tokens of the conflict fixes per repo (English and German).
+- Website: a guide to using deploys in scripts (exit codes per command, `--json` with jq, checks that fail on purpose), in English and German.
+- Website: a guide to exporting the deploy journal and Vercel costs to a spreadsheet with `deploys export` (CSV or JSON, fixed columns, masked secrets), in English and German.
+- Website: the guide to moving to a new Mac uses `deploys settings export` and `import` (all 28 settings files, with `settings diff`), and `config export` only for the remembered Vercel repos.
+- Docs: the pages on tasks, pull request upkeep, repo upkeep, search, the security model, uninstalling, the iPhone and GitLab link their shorter guide (English and German).
+- Website: the home page's feature list names "New since last good" in build logs and the search operators, with links to their guides (English and German).
+- Website: the guides index has two new sections, "Claude, agents and pull requests" and "The app, the iPhone and your Mac", so "Deploy safely" is about deploying again (English and German).
+- Website: a guide to verifying a Deploy Center download (SHA-256, codesign, spctl and stapler, the CLI's checksums.txt), in English and German.
+- Website: a guide to the deploy status widgets on the Mac and the iPhone (each widget, controls, what a widget can and cannot do), in English and German.
+- Website: a guide to what Deploy Center reads, stores and sends (keychain, config folder, journal, destinations, what it never does on its own), in English and German.
+- Website: a guide to uninstalling Deploy Center completely (auto-deploy first, background jobs, add-ons, app and CLI, keys and config), in English and German.
+- Website: a guide to a "What this ships" comment on every pull request with Claude Code in GitHub Actions (`examples/claude-pr-ship-check.yml`), in English and German.
+- Docs: the search page names the buttons as the app shows them ("Tick N waiting", the German log search and failed-only labels).
+- Website: a guide to searching many projects with operators (`is:failed`, `is:migration`, `pr:42` …), saved searches, repo groups and the log search, in English and German.
+- Website: a guide to turning auto-deploy back on (guard first, `autodeploy-on` per host, Netlify and Blueprints, `autodeploy allow` for a few hours), in English and German.
+- Website: a guide to moving Deploy Center to a new Mac (`deploys config export` and `import`, the journal, keys, `deploys where`), in English and German.
+- Website: a guide to keeping local checkouts on origin/main and rescuing left-behind work (`deploys repos` sync, stranded, rescue, clean), in English and German.
+- Website: a guide to keeping pull requests free of conflicts and merging the green ones (`deploys prs`, cloudResolve, speed mode), in English and German.
+- Website: a guide to scheduling Claude Code to work on your repos (`deploys tasks`: routine, blocks and presets, schedule, what it never does), in English and German.
+- Docs: the CLI page no longer says `deploys rollback` asks first; it starts at once, so run `--dry-run` first.
+- Website: a guide to rolling back on Netlify, Cloudflare Pages, DigitalOcean, Coolify and AWS Amplify (`deploys rollback`, which hosts rebuild), in English and German.
+- Website: a guide to deploying and rolling back from the iPhone with Face ID (connect, Live Activity, widgets, Siri, hide names), in English and German.
+
+- Docs: the integrations overview's MCP row names the site and repo checks, the ten prompts and that stopping a build also needs `DEPLOYS_MCP_ALLOW_DEPLOY=1`, in English and German.
+
+- Docs: the integrations overview and the home page name the VS Code extension's newer commands (Is This Commit Live Yet?, Why Is It Not Live?, the site and repo checks), in English and German.
+
+- Docs: the Claude Code page lists the plugin's thirteen commands and two agents instead of "four commands", in English and German.
+
+- Docs: the integrations overview counts Raycast's 18 commands (Is It Live?, Site Checks, Repo Checks) and every Alfred filter, in English and German.
+- Website: a guide to reading a failed build log quickly (errors only, New since last good, Copy for Claude, `deploys logs --grep`), in English and German.
+- Website: a guide to projects that deploy from GitLab: glab or a read_api token, what is read and what differs from GitHub, in English and German.
+- Website: the guide to turning off Vercel auto-deploy covers `deploys autodeploy allow`, auto-deploy on for a few hours, in English and German.
+- Website: a guide to `deploys ai`, asking Claude why a build failed or whether a release is safe with your own API key, in English and German.
+- Website: the guide "Why is my project not live?" answers why a project never shows waiting commits, with `deploys repo-match`, in English and German.
+- Website: the disk space guide covers `deploys worktree-deps`, node_modules as an APFS clone for new worktrees, in English and German.
+- Website: the CLI guide mentions `deploys self-update --check`, in English and German.
+- Website: a guide to keeping an eye on many Claude Code sessions: `deploys sessions`, `control` and `local-sessions`, in English and German.
+- Website: the guide to freeing disk space covers `deploys clean`, build output and merged worktrees of old git worktrees, in English and German.
+- Website: a guide to `deploys health` and `deploys weeks`, a health score from 0 to 100 per project, in English and German.
+- Website: the guide to how long failed deploys last covers `deploys outages` and `deploys quiet-days`, in English and German.
+- Website: the guide to a daily scheduled deploy covers `deploys prepare`, a morning job that gets a deploy ready and starts it only when told to, in English and German.
+- Website: a guide to `deploys autoship`, deploying by itself only when every waiting commit is approved, in English and German.
+- Website: a guide to finding your way around the CLI: `deploys setup`, `tips`, `more`, `whatsnew`, `shortcuts`, `--help` and tab completion, in English and German.
+- Website: a guide to `deploys star`, `deploys snooze` and `deploys ignore`, keeping a long project list short, in English and German.
+- Website: a guide to `deploys jobs`, every background job with its switch, in English and German.
+- Website: a guide to `deploys pin`, remembering a known-good commit and going back to it, in English and German.
+- Website: a guide to the deploy journal: `journal verify`, `journal-check`, export, monthly report, backup and restore, in English and German. The deploy report guide mentions View > Report in the Mac app.
+- Website: a guide to `deploys report` and `deploys by-platform`, a weekly or monthly deploy report as text, JSON or CSV and the numbers per host, in English and German.
+- Website: a guide to `deploys compare`, staging and production side by side, in English and German.
+- Website: the guide to forecasting the monthly Vercel build bill covers `deploys team-budget`, one limit per Vercel team, in English and German.
+- Website: a guide to `deploys now` and `deploys eta`, what waits to go live and how long it will take, in English and German.
+- Website: a guide to `deploys morning` and `deploys evening`, a morning and an evening deploy report on your Mac, in English and German.
+- Website: the guide "Check before you deploy" covers `deploys checklist`, your own points per project, in English and German.
 - Website: a guide to `deploys agenda` and `deploys zones`, everything planned and the deploy window in your team's time zones, in English and German.
 - Website: a guide to `deploys lock` and `deploys limit`, closing one project or braking a loop of deploys, in English and German.
 - Website: a guide to `deploys codex`, a daily bug scan of your repos with Codex and a fix PR for one finding, in English and German.

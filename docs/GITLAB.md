@@ -6,6 +6,8 @@ repo is on GitLab (gitlab.com or your own GitLab) it now reads GitLab for this, 
 reads GitHub. The app needs no change: `vercel json`, `render json`, `changed --json` and
 `details` give the same fields for both.
 
+A shorter walk-through with examples: [Projects on GitLab: what waits, and its merge requests](https://deploycenter.app/guides/projects-that-deploy-from-gitlab/).
+
 ## Set up
 
 Either of these works. With both, glab is used.

@@ -94,6 +94,7 @@ unpack, and put the folder anywhere; run `deploys` from inside it (it reads `VER
 | `tasks` (your prompts for a Claude routine on a schedule) | [docs/TASKS.md](docs/TASKS.md) |
 | `disk` (what is taking space, what can come back) | [docs/CLI.md](docs/CLI.md#disk-what-is-gone-for-good-what-can-come-back) |
 | `site-check` (fifteen checks of the production sites) and `repo-check` (the GitHub repos), each also one check at a time | [docs/CLI.md](docs/CLI.md) |
+| `settings` (this Mac's settings as one file for another Mac, dated backups, `diff`), `export` (journal and Vercel costs as CSV or JSON) | [docs/CLI.md](docs/CLI.md), [moving to a new Mac](https://deploycenter.app/guides/move-deploy-center-to-a-new-mac/) |
 
 ## First steps
 

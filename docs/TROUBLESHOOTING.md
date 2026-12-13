@@ -164,7 +164,7 @@ gh auth login
 
 ### "GitHub's hourly budget is nearly spent …"
 
-GitHub allows a fixed number of API calls per hour for your login. Under 300 left, Deploy Center reads only the newest commit of each branch and skips the counts. They come back when the hour resets. `deploys github-budget` shows what is left.
+GitHub allows a fixed number of API calls per hour for your login. Under 300 left, Deploy Center reads only the newest commit of each branch and skips the counts. They come back when the hour resets. `deploys github-budget` shows what is left. More: [GitHub's API rate limit with many repos](https://deploycenter.app/guides/github-api-rate-limit-with-many-repos/).
 
 ## GitLab
 
@@ -422,6 +422,20 @@ the Mac is short of memory or CPU (`deploys perf status`). A normal pass that ho
 `deploys prs` lists your open pull requests and what blocks each one. Green pull requests are merged only with
 `deploys prs set autoMerge on`, and conflicts are fixed only with `deploys prs set autoResolve on`; both are off
 until you turn them on. Repos on the deny list (`deploys prs deny <repo>`) are skipped. [PRS.md](PRS.md)
+
+## Repo upkeep and settings files
+
+### "Not rescued: the changes in … hold something that must not be pushed"
+
+`deploys repos rescue` found a file name that looks like a secret (`.env`, `*.pem`, `*.key`, `id_rsa`, `credentials` …), text that looks like a token or a private key, a file over 5 MB, more than 300 files or a nested repository; the lines below the message name them. Add build output to `.gitignore`, move a secret out of the folder, then run the rescue again. The size limits are `DEPLOYS_STRANDED_MAX_FILES` and `DEPLOYS_STRANDED_MAX_KB`. See [REPOS.md](REPOS.md#left-behind-work-and-its-rescue).
+
+### `deploys repos status` says `needs-hand`
+
+The checkout has uncommitted changes, a merge or rebase that is running, conflicts, or an ignored local file that switching would overwrite; the note next to it says which. `repos sync` never moves such a checkout. Commit or stash the changes (or let `deploys repos rescue` push them to a draft pull request), finish the merge, then sync again.
+
+### "… is not a Deploy Center settings file (deploys settings export)"
+
+`deploys settings import` and `settings diff` take only a file that `deploys settings export` or `settings backup` wrote. A file from `deploys config export` goes to `deploys config import`. "… holds a name that is not a setting that travels" means the file was edited by hand; nothing was changed.
 
 ## Still stuck?
 
