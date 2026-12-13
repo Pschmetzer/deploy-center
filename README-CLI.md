@@ -83,10 +83,16 @@ unpack, and put the folder anywhere; run `deploys` from inside it (it reads `VER
 | `costs`, `ledger`, `price`, `budget` | [docs/SAVINGS.md](docs/SAVINGS.md), [docs/CLI.md](docs/CLI.md) |
 | `journal`, `triggers`, `certs`, `metrics`, `creds`, `schedule`, `watch` | [docs/CLI.md](docs/CLI.md), [docs/JOURNAL.md](docs/JOURNAL.md) |
 | `team`, `config` | [docs/TEAM.md](docs/TEAM.md) |
-| `providers`, `netlify`, `cloudflare`, `amplify`, `coolify`, `hook` | [docs/PROVIDERS.md](docs/PROVIDERS.md), [docs/providers/](docs/providers/README.md) |
+| `providers`, `netlify`, `cloudflare`, `amplify`, `coolify`, `fly`, `railway`, `heroku`, `firebase`, `ghpages`, `koyeb`, `northflank`, `deno`, `hook` | [docs/PROVIDERS.md](docs/PROVIDERS.md), [docs/providers/](docs/providers/README.md) |
 | `gitlab` | [docs/GITLAB.md](docs/GITLAB.md) |
 | `hooks install` (a Git hook in one repo) and the `hooks.d` folder (scripts around a deploy) | [docs/CLI.md](docs/CLI.md) |
 | `control` (Claude Code sessions: list, send, abort, clean) | [Claude Code sessions](#claude-code-sessions) below |
+| `prs` (pull request upkeep, `speed` for backlogs) | [docs/PRS.md](docs/PRS.md) |
+| `perf` (performance guard: Mac status, Docker, simulator and cache cleanup) | [docs/PERF.md](docs/PERF.md) |
+| `repos` (checkouts, clean-up, rescue into draft PRs) | [docs/REPOS.md](docs/REPOS.md) |
+| `local-sessions`, `desktop-sessions` | [docs/LOCAL-SESSIONS.md](docs/LOCAL-SESSIONS.md) |
+| `tasks` (your prompts for a Claude routine on a schedule) | [docs/TASKS.md](docs/TASKS.md) |
+| `disk` (what is taking space, what can come back) | [docs/CLI.md](docs/CLI.md#disk-what-is-gone-for-good-what-can-come-back) |
 
 ## First steps
 

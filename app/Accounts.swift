@@ -155,20 +155,16 @@ struct AccountsCard: View {
                         }
                         if host == h.id {
                             TextField(L("Name, e.g. Work", "Name, z. B. Arbeit"), text: $label)
+                                .onSubmit { save(h.id) }
                             SecureField(L("API key (saved in the keychain only)", "API-Schlüssel (nur im Schlüsselbund)"), text: $key)
+                                .onSubmit { save(h.id) }
                             HStack {
-                                Button(L("Save account", "Konto speichern")) {
-                                    if Accounts.add(host: h.id, label: label, key: key) { label = ""; key = ""; host = ""; message = nil }
-                                    else {
-                                        message = KeychainSecrets.lastFailure.map { L("The keychain refused the key: \($0)", "Der Schlüsselbund hat den Schlüssel abgelehnt: \($0)") }
-                                            ?? L("Name or key not usable, or the name exists.", "Name oder Schlüssel unbrauchbar, oder der Name existiert schon.")
-                                    }
-                                    tick += 1
-                                }
+                                Button(L("Save account", "Konto speichern")) { save(h.id) }
                                 Button(L("Cancel", "Abbrechen")) { host = ""; label = ""; key = "" }
                             }
                         } else {
-                            Button(L("Add an account …", "Konto hinzufügen …")) { host = h.id }.buttonStyle(.link)
+                            // A name or key typed for another host must never be saved under this one.
+                            Button(L("Add an account …", "Konto hinzufügen …")) { label = ""; key = ""; message = nil; host = h.id }.buttonStyle(.link)
                         }
                     }
                     .id(tick)
@@ -192,5 +188,14 @@ struct AccountsCard: View {
                        "Der Schlüssel von \(r.label) wird aus dem Schlüsselbund gelöscht und lässt sich nicht wiederherstellen. Ein Schlüssel, den das Skript schon nutzt, bleibt dort aktiv, bis du auf ein anderes Konto wechselst."))
             }
         }
+    }
+
+    private func save(_ h: String) {
+        if Accounts.add(host: h, label: label, key: key) { label = ""; key = ""; host = ""; message = nil }
+        else {
+            message = KeychainSecrets.lastFailure.map { L("The keychain refused the key: \($0)", "Der Schlüsselbund hat den Schlüssel abgelehnt: \($0)") }
+                ?? L("Name or key not usable, or the name exists.", "Name oder Schlüssel unbrauchbar, oder der Name existiert schon.")
+        }
+        tick += 1
     }
 }
