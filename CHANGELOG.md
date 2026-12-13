@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- MCP server: `deploys_env_check` gives agents `deploys env-check <project>` (read-only).
 - CLI: `control history --days N`, `--csv` and a total line under `--summary`; `control list --failed`; `shortcuts --markdown`.
 - CLI: a damaged `oncall.json`, `owners.json`, `team-budgets.json` or `snoozed.json` is no longer overwritten; `oncall clear` keeps a copy; `settings export` carries slo, oncall, zones, merges, prs, speed and disk settings and `lint` checks more files; `perf install --yes` without flags keeps what was on.
 
