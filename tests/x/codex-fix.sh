@@ -26,7 +26,7 @@ g -C "$tmp/roots/wiki" remote add origin https://git.example.invalid/acme-test/w
 sha="$(g -C "$tmp/roots/shop" rev-parse HEAD)"
 jq -n --arg s "$tmp/roots/shop" --arg w "$tmp/roots/wiki" --arg sha "$sha" '{at:"2026-01-02T06:00:00Z", dryRun:false, findings:4, repos:[
   {repo:"shop", path:$s, status:"scanned", from:null, to:$sha, findings:[
-    {severity:"low", file:"a.js", line:3, title:"off by one", detail:"the loop stops early"},
+    {severity:"low", file:"a.js", line:3, title:"off by one near sk-ant-api03-BBBBBBBBBBBBBBBBBBBB", detail:"the loop stops early"},
     {severity:"high", file:"b.js", line:9, title:"null deref", detail:"crashes when the cart is empty; the test key is sk-ant-api03-AAAAAAAAAAAAAAAAAAAA"}]},
   {repo:"docs", path:"/nowhere", status:"unchanged", findings:[]},
   {repo:"wiki", path:$w, status:"scanned", from:null, to:$sha, findings:[{severity:"medium", file:"a.js", line:1, title:"t", detail:"d"}]},
@@ -36,6 +36,9 @@ jq -n --arg s "$tmp/roots/shop" --arg w "$tmp/roots/wiki" --arg sha "$sha" '{at:
 t="$(cli codex last)"
 has "last: numbered, high first" "$t" "#1 [high] b.js:9  null deref"
 has "last: the low one is #2" "$t" "#2 [low] a.js:3  off by one"
+expect "last --repo --severity: narrowed, the numbers kept" "$(cli codex last --json --repo wiki --severity medium | jq -c '[.repos[] | (.findings // [])[] | .n]')" '[3]'
+has "last --severity in text: the number kept" "$(cli codex last --severity low)" "#2 [low]"
+cli codex last --severity urgent >/dev/null 2>&1; expect "last: an unknown severity is usage" "$?" "2"
 has "last: the next repo goes on counting" "$t" "#3 [medium]"
 has "last: how to fix one" "$t" "deploys codex fix <n>"
 expect "last --json: the numbers" "$(cli codex last --json | jq -c '[.repos[] | (.findings // [])[] | .n]')" '[1,2,3,4]'
@@ -79,6 +82,13 @@ o="$(CODE=500 cli codex fix 2 2>&1)"; expect "a refused fire: exit 1" "$?" "1"
 has "a refused fire: says so" "$o" "HTTP 500"
 expect "a refused fire: recorded as failed" "$(jq -c '[(.fixes | length), .fixes[-1].status, .fixes[-1].n]' "$DEPLOYS_CONFIG/codex-fixes.json")" '[2,"failed",2]'
 expect "no limit: the same finding again" "$(cli codex fix 1 --json | jq -r .status)" "fired"
+o="$(DEPLOYS_NOTIFY=1 DEPLOYS_NOTIFY_CMD="cat > $tmp/note" cli codex fix 2 2>&1; cat "$tmp/note")"
+has "the notification names the finding" "$o" "Codex finding 2"
+case "$o$(cat "$DEPLOYS_CONFIG/codex-fixes.json")" in *BBBBBBBBBBBBBBBBBBBB*) fail "a key in the title reaches neither the notification nor the record" "it does" ;;
+  *) ok "a key in the title reaches neither the notification nor the record" ;; esac
+before="$(jq '.fixes | length' "$DEPLOYS_CONFIG/codex-fixes.json")"
+cli codex fix 1 >/dev/null 2>&1 & cli codex fix 2 >/dev/null 2>&1 & cli codex fix 1 >/dev/null 2>&1 & wait
+expect "three fixes at once: all three recorded" "$(jq '.fixes | length' "$DEPLOYS_CONFIG/codex-fixes.json")" "$((before + 3))"
 
 has "another host: GitHub only" "$(cli codex fix 3 2>&1)" "GitHub repos only"
 has "a checkout that is gone" "$(cli codex fix 4 2>&1)" "is not there any more"

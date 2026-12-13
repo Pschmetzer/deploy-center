@@ -508,12 +508,15 @@ async function jsonListOf(args, filter, { timeoutMs = TIMEOUT_MS } = {}) {
   return out;
 }
 
-// deploys_codex_last: the newest saved scan, narrowed by repo and severity. No scan yet is an answer ({scan:null}),
-// not an error. Too long for one answer: the details are left out first (the titles and numbers stay).
+// deploys_codex_last: the newest saved scan, narrowed by repo and severity. The CLI narrows it before it is read
+// (a large scan then still answers for one repo) and keeps each finding's number; it is narrowed here once more for an
+// older CLI. No scan yet is an answer ({scan:null}), not an error. Too long for one answer: the details are left out
+// first, then whole findings from the end, counted in `omitted`; the answer stays JSON.
+const CODEX_REPO_RE = /^[A-Za-z0-9._][A-Za-z0-9._ -]{0,99}$/;
 async function codexLast(a = {}) {
-  const args = ["codex", "last", "--json"];
-  if (a.repo !== undefined && (typeof a.repo !== "string" || !/^[A-Za-z0-9._][A-Za-z0-9._-]{0,99}$/.test(a.repo))) throw new ToolError("repo is a repo's folder name: letters, digits, . _ -");
+  if (a.repo !== undefined && (typeof a.repo !== "string" || !CODEX_REPO_RE.test(a.repo))) throw new ToolError("repo is a repo's folder name: letters, digits, spaces, . _ -");
   if (a.severity !== undefined && !["high", "medium", "low"].includes(a.severity)) throw new ToolError("severity is high, medium or low.");
+  const args = ["codex", "last", "--json", ...(a.repo !== undefined ? ["--repo", a.repo] : []), ...(a.severity !== undefined ? ["--severity", a.severity] : [])];
   const r = await runDeploys(args);
   if (r.timedOut) throw new ToolError(describeFailure(args, r));
   if (r.code !== 0 && !r.stdout.trim()) {
@@ -537,12 +540,26 @@ async function codexLast(a = {}) {
     });
   const out = { at: doc?.at ?? null, findings: doc?.findings ?? 0, shown: repos.reduce((n, x) => n + x.findings.length, 0), repos };
   let text = JSON.stringify(out);
-  if (text.length > MAX_OUTPUT) {
-    const short = { ...out, repos: repos.map((x) => ({ ...x, findings: x.findings.map(({ detail, ...f }) => f) })),
-      note: "The details were left out to fit; ask for one repo or one severity to get them." };
-    text = fitJson(short, args);
+  if (text.length <= MAX_OUTPUT) return text;
+  const short = { ...out, repos: repos.map((x) => ({ ...x, findings: x.findings.map(({ detail, ...f }) => f) })),
+    note: "The details were left out to fit; ask for one repo or one severity to get them." };
+  text = JSON.stringify(short);
+  // Still too long: whole findings go, from the last repo backwards, until it fits.
+  let omitted = 0;
+  while (text.length > MAX_OUTPUT) {
+    const last = [...short.repos].reverse().find((x) => x.findings.length > 0);
+    if (!last) break;
+    last.findings.pop();
+    omitted++;
+    short.shown = out.shown - omitted;
+    short.omitted = omitted;
+    short.note = `The details and the last ${omitted} finding(s) were left out to fit; ask for one repo or one severity to get them.`;
+    text = JSON.stringify(short);
   }
-  return text;
+  if (text.length <= MAX_OUTPUT) return text;
+  // Not even the repos fit: the counts alone, still JSON.
+  return JSON.stringify({ at: out.at, findings: out.findings, shown: 0, omitted: out.shown,
+    note: "Too long for one answer even without findings; ask for one repo or one severity (or raise DEPLOYS_MCP_MAX_OUTPUT)." });
 }
 
 function fitJson(list, args, max = MAX_OUTPUT) {
@@ -1681,7 +1698,7 @@ const tools = [
     inputSchema: {
       type: "object",
       properties: {
-        repo: { type: "string", pattern: "^[A-Za-z0-9._][A-Za-z0-9._-]{0,99}$", description: "Only this repo (its folder name, as the scan lists it)." },
+        repo: { type: "string", pattern: "^[A-Za-z0-9._][A-Za-z0-9._ -]{0,99}$", description: "Only this repo (its folder name, as the scan lists it)." },
         severity: { type: "string", enum: ["high", "medium", "low"], description: "Only findings of this severity." },
       },
       additionalProperties: false,

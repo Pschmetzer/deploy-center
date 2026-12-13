@@ -515,6 +515,9 @@ check("journal report passes the month", !r.error && /2026-03/.test(r.text) && c
   check("codex_last: severity narrows", cxHigh.structured?.shown === 1 && cxHigh.structured?.repos?.[0]?.findings?.[0]?.n === 1 && cxHigh.structured?.findings === 3, cxHigh.text);
   const cxRepo = await s.call("deploys_codex_last", { repo: "blog" });
   check("codex_last: repo narrows", cxRepo.structured?.repos?.length === 1 && cxRepo.structured?.repos?.[0]?.repo === "blog", cxRepo.text);
+  check("codex_last: repo and severity go to the CLI, which narrows before reading", /codex last --json --repo blog\n/.test(callLog()) && /codex last --json --severity high\n/.test(callLog()), callLog());
+  const cxSpace = await s.call("deploys_codex_last", { repo: "my shop" });
+  check("codex_last: a folder name with a space is accepted", !cxSpace.error && cxSpace.structured?.shown === 0, cxSpace.text);
   check("codex_last: a repo that looks like an option is refused", (await s.call("deploys_codex_last", { repo: "--all" })).error === true);
   check("codex_last: an unknown severity is refused", (await s.call("deploys_codex_last", { severity: "urgent" })).error === true);
   const pr = await s.call("deploys_prs");
@@ -1040,6 +1043,19 @@ r = await s.call("deploys_deploy", { project: "app-web" });
 check("a name on two platforms is refused", r.error && /more than one platform/.test(r.text) && !callLog().includes("deploy-json"), r.text);
 r = await s.call("deploys_rollback", { project: "api" });
 check("rollback of a Render service", !r.error && JSON.parse(r.text).platform === "render" && callLog().includes("render rollback api"), r.text);
+s.stop();
+
+// A scan longer than one answer: still JSON, the details left out first, then whole findings, counted.
+s = start({ DEPLOYS_MCP_MAX_OUTPUT: "560" });
+await s.init();
+r = await s.call("deploys_codex_last");
+check("codex_last: too long stays JSON with the findings it could keep", !r.error && r.structured?.findings === 3 && r.structured?.omitted > 0 &&
+  r.structured?.shown === 3 - r.structured?.omitted && !/"detail"/.test(r.text) && r.structured?.repos?.[0]?.findings?.[0]?.n === 1, r.text);
+s.stop();
+s = start({ DEPLOYS_MCP_MAX_OUTPUT: "250" });
+await s.init();
+r = await s.call("deploys_codex_last");
+check("codex_last: far too long: the counts alone, still JSON", !r.error && r.structured?.findings === 3 && r.structured?.shown === 0 && r.structured?.omitted === 3, r.text);
 s.stop();
 
 // No Codex bug scan yet: an answer, not an error.
