@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- `deploys notfound-check`: does a page that does not exist answer 404, or 200 (a soft 404) or a server error? Also the eleventh check of `deploys site-check` and the app's "Site checks" card.
 - Widgets (Mac): the disk numbers in the autopilot state follow the disk again, not only the reading at launch.
 - Website: a guide to `deploys actions-audit` and `deploys branch-protection`, risky workflows and unprotected branches, in English and German.
 - `deploys tls-check`: whether the production sites still accept TLS 1.0 or 1.1, speak TLS 1.3, HTTP/2 and offer HTTP/3; also the tenth check of `deploys site-check` and the app's "Site checks" card.

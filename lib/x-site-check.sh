@@ -1,22 +1,22 @@
 # shellcheck shell=bash
-# lib/x-site-check.sh — `deploys site-check`: the ten checks of the production sites in one run.
+# lib/x-site-check.sh — `deploys site-check`: the eleven checks of the production sites in one run.
 #
 #   deploys site-check [<project>...] [--exit-zero] [--json]
 #
 # Runs `deploys dns-check`, `seo-check`, `headers-check`, `redirect-check`, `mixed-content`, `cookie-check`,
-# `cache-check`, `compress-check`, `meta-check` and `tls-check` side by side (the named projects for the nine that take
-# them) and prints one line per check with what needs a look. --json: {dns, seo, headers, redirects, mixed, cookies,
-# cache, compression, meta, tls, problems}, each the check's own JSON (null when it could not run). Exit 1 when one of them found a problem
+# `cache-check`, `compress-check`, `meta-check`, `tls-check` and `notfound-check` side by side (the named projects for
+# the ten that take them) and prints one line per check with what needs a look. --json: {dns, seo, headers, redirects,
+# mixed, cookies, cache, compression, meta, tls, notfound, problems}, each the check's own JSON (null when it could not run). Exit 1 when one of them found a problem
 # (--exit-zero: 0 all the same). The Mac app's "Site checks" card in Settings → Platforms runs the same. Reads only.
 # Sourced by deploys; uses SELF, die_usage, json.
-# x-command: site-check | the DNS, search-engine, security-header, redirect, mixed-content, cookie, cache, compression, head-tag and TLS checks of the production sites in one run | deploys site-check [<project>...] [--exit-zero] [--json]
+# x-command: site-check | the DNS, search-engine, security-header, redirect, mixed-content, cookie, cache, compression, head-tag, TLS and missing-page checks of the production sites in one run | deploys site-check [<project>...] [--exit-zero] [--json]
 
-# site_check_from <dns> <seo> <headers> <redirects> [<mixed>] [<cookies>] [<cache>] [<compression>] [<meta>] [<tls>]: the combined JSON (each may be "null"). Pure.
+# site_check_from <dns> <seo> <headers> <redirects> [<mixed>] [<cookies>] [<cache>] [<compression>] [<meta>] [<tls>] [<notfound>]: the combined JSON (each may be "null"). Pure.
 site_check_from() {
-  jq -nc --argjson d "$1" --argjson s "$2" --argjson h "$3" --argjson r "$4" --argjson m "${5:-null}" --argjson c "${6:-null}" --argjson k "${7:-null}" --argjson z "${8:-null}" --argjson g "${9:-null}" --argjson v "${10:-null}" \
-    '{dns: $d, seo: $s, headers: $h, redirects: $r, mixed: $m, cookies: $c, cache: $k, compression: $z, meta: $g, tls: $v,
-      problems: (($d.problems // 0) + ($s.hidden // 0) + ($h.weak // 0) + ($r.problems // 0) + ($m.blocked // 0) + ($c.weak // 0) + ($k.problems // 0) + ($z.problems // 0) + ($g.problems // 0) + ($v.problems // 0)),
-      failed: [("dns-check", $d), ("seo-check", $s), ("headers-check", $h), ("redirect-check", $r), ("mixed-content", $m), ("cookie-check", $c), ("cache-check", $k), ("compress-check", $z), ("meta-check", $g), ("tls-check", $v)] | [range(0; length; 2) as $i | select(.[$i + 1] == null) | .[$i]]}'
+  jq -nc --argjson d "$1" --argjson s "$2" --argjson h "$3" --argjson r "$4" --argjson m "${5:-null}" --argjson c "${6:-null}" --argjson k "${7:-null}" --argjson z "${8:-null}" --argjson g "${9:-null}" --argjson v "${10:-null}" --argjson n "${11:-null}" \
+    '{dns: $d, seo: $s, headers: $h, redirects: $r, mixed: $m, cookies: $c, cache: $k, compression: $z, meta: $g, tls: $v, notfound: $n,
+      problems: (($d.problems // 0) + ($s.hidden // 0) + ($h.weak // 0) + ($r.problems // 0) + ($m.blocked // 0) + ($c.weak // 0) + ($k.problems // 0) + ($z.problems // 0) + ($g.problems // 0) + ($v.problems // 0) + ($n.problems // 0)),
+      failed: [("dns-check", $d), ("seo-check", $s), ("headers-check", $h), ("redirect-check", $r), ("mixed-content", $m), ("cookie-check", $c), ("cache-check", $k), ("compress-check", $z), ("meta-check", $g), ("tls-check", $v), ("notfound-check", $n)] | [range(0; length; 2) as $i | select(.[$i + 1] == null) | .[$i]]}'
 }
 
 site_check_print() {
@@ -42,11 +42,13 @@ site_check_print() {
         (if .meta.problems == 0 then "title, viewport, canonical and preview image in order" else "\(.meta.problems) to fix: \([.meta.sites[] | select((.problems | length) > 0) | .project] | join(", "))" end) end),
     "  TLS             " + (if .tls == null then "could not run (deploys tls-check)" else
         (if .tls.problems == 0 then "no site accepts TLS 1.0 or 1.1" else "\(.tls.problems) accept TLS 1.0 or 1.1: \([.tls.sites[] | select((.problems | length) > 0) | .project] | join(", "))" end) end),
-    (if .problems > 0 then "Details: deploys dns-check, seo-check, headers-check, redirect-check, mixed-content, cookie-check, cache-check, compress-check, meta-check, tls-check. Nothing was changed." else empty end)' <<<"$1"
+    "  Missing pages   " + (if .notfound == null then "could not run (deploys notfound-check)" else
+        (if .notfound.problems == 0 then "a missing page answers 404" else "\(.notfound.problems) do not answer 404: \([.notfound.sites[] | select((.problems | length) > 0) | .project] | join(", "))" end) end),
+    (if .problems > 0 then "Details: deploys dns-check, seo-check, headers-check, redirect-check, mixed-content, cookie-check, cache-check, compress-check, meta-check, tls-check, notfound-check. Nothing was changed." else empty end)' <<<"$1"
 }
 
 x_site_check_main() {
-  local zero=0 names=() t out usage="Usage: deploys site-check [<project>...] [--exit-zero] [--json]" d s h r m c k z g v
+  local zero=0 names=() t out usage="Usage: deploys site-check [<project>...] [--exit-zero] [--json]" d s h r m c k z g v n
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --exit-zero) zero=1 ;;
@@ -67,6 +69,7 @@ x_site_check_main() {
   "$SELF" compress-check ${names[@]+"${names[@]}"} --json --exit-zero > "$t/z" 2>/dev/null &
   "$SELF" meta-check ${names[@]+"${names[@]}"} --json --exit-zero > "$t/g" 2>/dev/null &
   "$SELF" tls-check ${names[@]+"${names[@]}"} --json --exit-zero > "$t/v" 2>/dev/null &
+  "$SELF" notfound-check ${names[@]+"${names[@]}"} --json --exit-zero > "$t/n" 2>/dev/null &
   wait
   d="$(jq -c 'select(type == "object")' "$t/d" 2>/dev/null)"; [ -n "$d" ] || d=null
   s="$(jq -c 'select(type == "object")' "$t/s" 2>/dev/null)"; [ -n "$s" ] || s=null
@@ -78,8 +81,9 @@ x_site_check_main() {
   z="$(jq -c 'select(type == "object")' "$t/z" 2>/dev/null)"; [ -n "$z" ] || z=null
   g="$(jq -c 'select(type == "object")' "$t/g" 2>/dev/null)"; [ -n "$g" ] || g=null
   v="$(jq -c 'select(type == "object")' "$t/v" 2>/dev/null)"; [ -n "$v" ] || v=null
+  n="$(jq -c 'select(type == "object")' "$t/n" 2>/dev/null)"; [ -n "$n" ] || n=null
   rm -rf "$t"
-  out="$(site_check_from "$d" "$s" "$h" "$r" "$m" "$c" "$k" "$z" "$g" "$v")"
+  out="$(site_check_from "$d" "$s" "$h" "$r" "$m" "$c" "$k" "$z" "$g" "$v" "$n")"
   if [ "${json:-0}" = 1 ]; then echo "$out"; else site_check_print "$out"; fi
   [ "$zero" = 1 ] || [ "$(jq .problems <<<"$out")" = 0 ] || return 1
 }
