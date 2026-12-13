@@ -83,7 +83,7 @@
     "name": "Enthält der Export meine Schlüssel?",
     "acceptedAnswer": {
      "@type": "Answer",
-     "text": "Nein. Schlüssel liegen im Schlüsselbund und werden nie in die Datei geschrieben; der Import lehnt eine Datei ab, die etwas enthält, das wie einer aussieht."
+     "text": "Nein. Schlüssel liegen im Schlüsselbund und werden nie in die Datei geschrieben; eine Datei, die etwas enthält, das wie einer aussieht, bleibt draußen."
     }
    },
    {
@@ -99,7 +99,7 @@
     "name": "Kann ich einen Import rückgängig machen?",
     "acceptedAnswer": {
      "@type": "Answer",
-     "text": "Ja. Jede Datei, die er ersetzt, bleibt daneben als <name>.bak.<UTC-Zeit>."
+     "text": "Ja. Jede Datei, die er ersetzt, bleibt daneben als .bak-Kopie. deploys settings backup hält außerdem datierte Kopien."
     }
    }
   ]
@@ -173,19 +173,21 @@
 <main id="main" class="wrap narrow"><article>
 <p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
 <h1>Deploy Center auf einen neuen Mac umziehen: Einstellungen, Journal und Schlüssel</h1>
-<p class="answer"><code>deploys config export</code> schreibt die Einstellungen dieses Macs (Anbieter, Preise, Regeln, Budget, Deploy-Fenster, Überschreibungen und die gemerkten Vercel-Repos) in eine JSON-Datei, ohne Schlüssel, Journal oder Hook-URLs. Auf dem neuen Mac zeigt <code>deploys config import</code>, was sich ändern würde, und schreibt erst mit <code>--yes</code>. Das Journal zieht mit <code>journal backup</code> und <code>restore</code> um; Schlüssel richtest du aus dem Schlüsselbund oder per Anmeldung neu ein.</p>
+<p class="answer"><code>deploys settings export</code> schreibt die Einstellungen dieses Macs (Regeln, Deploy-Fenster, Budget, Gruppen, Preise, ausgeblendete Projekte, Aufgaben, den Wächter und mehr) in eine JSON-Datei, ohne Schlüssel, Tokens, Webhook-URLs oder Journal. Auf dem neuen Mac schreibt <code>deploys settings import</code> erst mit <code>--yes</code>; <code>deploys config export</code> trägt die gemerkten Vercel-Repos. Das Journal zieht mit <code>journal backup</code> und <code>restore</code> um; Schlüssel richtest du aus dem Schlüsselbund oder per Anmeldung neu ein.</p>
 <p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-13">13. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
 <p class="langnote"><a href="/guides/move-deploy-center-to-a-new-mac/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="export">1. Auf dem alten Mac</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys config export ~/Desktop/deploys-settings.json   # Einstellungen, ohne Schlüssel, ohne Journal
-deploys journal backup --dir /Volumes/Backup/deploys      # eine geprüfte Kopie des Journals</code></pre>
-<p>Der Export enthält keine Schlüssel, die Datei lässt sich also gefahrlos kopieren. <code>deploys config</code> zeigt jede wirksame Einstellung und woher sie kommt, falls du vorher prüfen willst.</p>
+<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys settings export --out ~/Desktop/deploys-settings.json   # Einstellungen, ohne Schlüssel, ohne Journal
+deploys config export ~/Desktop/deploys-repos.json               # auch die gemerkten Vercel-Repos
+deploys journal backup --dir /Volumes/Backup/deploys             # eine geprüfte Kopie des Journals</code></pre>
+<p>Der Export enthält keine Schlüssel, die Datei lässt sich also gefahrlos kopieren. <code>deploys settings list</code> nennt die Dateien, die mitreisen. Die gemerkten Vercel-Repos sind nicht darunter, also nimmt <code>config export</code> sie mit.</p>
 <h2 id="import">2. Auf dem neuen Mac</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">deploys config import ~/Desktop/deploys-settings.json        # was sich ändern würde; schreibt nichts
-deploys config import ~/Desktop/deploys-settings.json --yes  # schreiben (die alten Dateien bleiben als .bak)
-deploys journal restore /Volumes/Backup/deploys/<file>       # was sich ändern würde; --yes setzt sie ein</code></pre>
-<p>Der Import lehnt eine Datei ab, in der etwas wie ein Schlüssel oder Token aussieht, und nennt die Zeile. Bei einer Journal-Kopie wird die Kette geprüft; das vorhandene Journal wird gesichert, bevor es ersetzt wird.</p>
+<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">deploys settings diff ~/Desktop/deploys-settings.json          # Feld für Feld, was sich ändern würde
+deploys settings import ~/Desktop/deploys-settings.json --yes   # schreiben (die alten Dateien bleiben als .bak)
+deploys config import ~/Desktop/deploys-repos.json --yes        # die Vercel-Repos
+deploys journal restore /Volumes/Backup/deploys/<file>          # was sich ändern würde; --yes setzt sie ein</code></pre>
+<p>Eine Datei, in der etwas wie ein Schlüssel oder Token aussieht, wird ausgelassen oder abgelehnt. Bei einer Journal-Kopie wird die Kette geprüft; das vorhandene Journal wird gesichert, bevor es ersetzt wird.</p>
 <h2 id="keys">3. Neu anmelden</h2>
 <pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">deploys where              # Konfig-Ordner, Version, wer wo angemeldet ist
 deploys doctor --text      # was fehlt, mit der Lösung für jedes
@@ -199,9 +201,9 @@ pbpaste | deploys vercel set-key   # ein Schlüssel in den Schlüsselbund, von s
 </ul>
 
 <h2 id="faq">Fragen</h2>
-  <details><summary>Enthält der Export meine Schlüssel?</summary><p>Nein. Schlüssel liegen im Schlüsselbund und werden nie in die Datei geschrieben; der Import lehnt eine Datei ab, die etwas enthält, das wie einer aussieht.</p></details>
+  <details><summary>Enthält der Export meine Schlüssel?</summary><p>Nein. Schlüssel liegen im Schlüsselbund und werden nie in die Datei geschrieben; eine Datei, die etwas enthält, das wie einer aussieht, bleibt draußen.</p></details>
   <details><summary>Ist das Journal im Export?</summary><p>Nein. Zieh es mit <code>deploys journal backup</code> und <code>deploys journal restore</code> um, das seine Kette prüft.</p></details>
-  <details><summary>Kann ich einen Import rückgängig machen?</summary><p>Ja. Jede Datei, die er ersetzt, bleibt daneben als <code>&lt;name&gt;.bak.&lt;UTC-Zeit&gt;</code>.</p></details>
+  <details><summary>Kann ich einen Import rückgängig machen?</summary><p>Ja. Jede Datei, die er ersetzt, bleibt daneben als <code>.bak</code>-Kopie. <code>deploys settings backup</code> hält außerdem datierte Kopien.</p></details>
 
 <div class="ctabox">
   <h2>Du nutzt Vercel oder Render?</h2>
