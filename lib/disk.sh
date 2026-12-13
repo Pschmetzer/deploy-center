@@ -128,8 +128,12 @@ disk_tmp_old() {
 disk_du() {
   local t="$1" out rc; shift
   [ $# -gt 0 ] || { echo "0 0"; return 0; }
-  out="$(perl -e 'alarm shift; exec @ARGV' "$t" nice -n 19 du -sk "$@" 2>/dev/null)"; rc=$?
-  printf '%s %s\n' "$(printf '%s\n' "$out" | awk '{s+=$1} END{print s+0}')" "$([ "$rc" -ge 128 ] && echo 1 || echo 0)"
+  # perl's alarm ends du with a signal (rc 128+); without perl, timeout(1) answers 124.
+  if command -v perl >/dev/null 2>&1; then out="$(perl -e 'alarm shift; exec @ARGV' "$t" nice -n 19 du -sk "$@" 2>/dev/null)"; rc=$?
+  elif command -v timeout >/dev/null 2>&1; then out="$(timeout "$t" nice -n 19 du -sk "$@" 2>/dev/null)"; rc=$?
+  elif command -v gtimeout >/dev/null 2>&1; then out="$(gtimeout "$t" nice -n 19 du -sk "$@" 2>/dev/null)"; rc=$?
+  else out="$(nice -n 19 du -sk "$@" 2>/dev/null)"; rc=$?; fi
+  printf '%s %s\n' "$(printf '%s\n' "$out" | awk '{s+=$1} END{print s+0}')" "$({ [ "$rc" -ge 128 ] || [ "$rc" = 124 ]; } && echo 1 || echo 0)"
 }
 
 # "1.2GB" / "512.3MB" / "0B" (docker system df) -> kb
@@ -175,7 +179,7 @@ disk_measure_one() {  # disk_measure_one <id> <seconds> <dir>
   esac
   local old=0; [ "$id" != xcode ] || old="$(disk_xcode_old_kb)"  # here: inside this category's time limit
   jq -nc --arg id "$id" --argjson kb "${kb:-0}" --argjson to "${to:-0}" --argjson parts "$parts" --argjson old "${old:-0}" \
-    --argjson paths "$(printf '%s\n' "${paths[@]+"${paths[@]}"}" | sed "s#^$HOME#~#" | jq -Rsc 'split("\n") | map(select(length > 0))')" \
+    --argjson paths "$(printf '%s\n' "${paths[@]+"${paths[@]}"}" | jq -Rsc --arg h "$HOME" 'split("\n") | map(select(length > 0) | if . == $h or startswith($h + "/") then "~" + .[($h | length):] else . end)')" \
     '{id:$id, kb:$kb, timedOut:($to == 1), paths:$paths, parts:$parts} + (if $id == "xcode" then {oldKB:$old} else {} end)' > "$dir/$id.json.tmp" && mv -f "$dir/$id.json.tmp" "$dir/$id.json"
 }
 

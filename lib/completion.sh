@@ -36,7 +36,7 @@ rules:check
 price:set unset
 nightly:on off review status
 budget:set off
-journal:verify export report search
+journal:verify export report backup restore
 idle:--days --json
 local-sessions:stop set config --json --yes
 creds:--max-age --json
@@ -81,14 +81,14 @@ completion:zsh bash fish
 self-update:--check --json
 exit-codes:"
     # The flags of a command or provider verb (third place on): "<verb>:<flags>". Offered after a word that starts with -.
-    flags_table="deploy:--preview --sha --wait --timeout --dry-run --force --yes --no-cache --json
+    flags_table="deploy:--preview --sha --wait --timeout --dry-run --force --no-cache --json
 deploy-changed:--yes --dry-run --when-green --wait --strict --by-rules --skip-failed --between --only --exclude --platform --max --wait-for-window --force --json
 watch:--preview --timeout --interval --quiet --json --and
 verify:--path --expect --follow --tries --every --need --max-time --match --header --cert-days --warmup --retry-connrefused --watch-timeout --rollback-after --no-rollback --url --json
 logs:--id --runtime --follow --grep --json
 rollback:--yes --dry-run --to --json
 cancel:--yes --json
-status:--json --no-github --watch --interval --platform
+status:--json --no-github --watch --interval
 history:--failed --json
 open:--dashboard --repo --print
 risk:--json
@@ -97,7 +97,7 @@ autodeploy-on:--yes --dry-run
 ai:--question --lang --json
 autofix:--dry-run --only --again --preview --json
 ci:--wait --exit-code --json
-changed:--json --no-github --platform --min-age --sort
+changed:--json --platform --min-age --sort
 notes:--json --days
 diff:--json
 costs:--json

@@ -72,7 +72,7 @@ No key is ever printed.
 
   deploys verify <p> [\-\-path /health]       after a deploy: ask the site 3 times; on 5xx or no answer
     [\-\-rollback\-after 10] [\-\-no\-rollback] [\-\-watch\-timeout 30m]   count down, then roll back (Ctrl\-C stops it)
-    [\-\-expect 200|2xx] [\-\-follow]          only that status is healthy; follow up to 3 redirects
+    [\-\-expect 200|2xx] [\-\-follow]          only that status is healthy; redirects: up to 5 (the default)
     [\-\-tries 3] [\-\-every 5] [\-\-need 1] [\-\-max\-time 20] [\-\-warmup 30s] [\-\-retry\-connrefused] [\-\-match <text>] [\-\-header 'Name: part'] [\-\-cert\-days n] [\-\-url <address>]
   deploys secrets <project>|\-\-stdin [\-\-json]  added lines that look like a key or token (exit 1: a gate for scripts)
   deploys risk <project> [\-\-json]           green/yellow/red for what waits: migrations, lockfiles, config, size
@@ -252,7 +252,7 @@ In the config folder (DEPLOYS_CONFIG, default ~/.config/deploys):
   heroku       list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
   hook         list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor add remove rm
   koyeb        list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
-  netlify      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor previews
+  netlify      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on previews
   northflank   list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
   railway      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
   render       list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on forget\-key

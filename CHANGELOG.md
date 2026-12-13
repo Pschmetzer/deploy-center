@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- CLI: `secrets` no longer flags e-mail addresses or long lines; a Claude question that went out and got no answer is not sent again; `deploy-changed --when-green` skips a project when the window closed while it waited; `certs` asks six hosts at once; `logs web foo` says the count must be a number; locks take names with spaces; `schedule every` takes `--wait-for-window`; `rollback`/`cancel` keep `--json` and `--force`; GitLab details name a failed compare.
 - A second rollback no longer brings the broken deploy back (Cloudflare Pages, Coolify, Amplify, Heroku, Firebase, Railway, DigitalOcean, Render); Render service lookups that fail stop the command; a Vercel start is not repeated because this Mac's clock runs ahead; Deno Deploy asks for the newest deploys first.
 - Mac app settings: commas can be typed in rule fields and rules can be reordered; the deploy window takes "9:00" and edits holiday dates; added team repos can be removed; the auto-deploy switch says why it is grey; Repo Upkeep shows local times, names each state and resets its switch on failure.
 - Mac app: outdated performance figures show grey; the performance panel scrolls on small screens; its history, cooling and relief lists are read in the background; a Docker stack in use says "Stop anyway"; the guard's last run says "3 matches".
