@@ -185,6 +185,8 @@
   <url><loc>https://deploycenter.app/de/anleitungen/claude-zu-build-und-release-fragen/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/guides/projects-that-deploy-from-gitlab/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/projekte-die-von-gitlab-deployen/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/read-a-failed-build-log-quickly/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/fehlgeschlagenes-build-log-schnell-lesen/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/guides/find-projects-nobody-deploys/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/projekte-ohne-deploy-finden/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/guides/prometheus-metrics-for-deploys/</loc><lastmod>2026-12-13</lastmod></url>
