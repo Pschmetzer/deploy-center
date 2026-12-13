@@ -5,7 +5,7 @@
 
 # One list of "files that change how it runs" (re_*), used by risk and by details .risky.
 # What a pending diff touches, from a GitHub comparison (its .files): migrations are red, lockfiles,
-# environment files and config yellow, a large diff yellow and a very large one red. The worst wins.
+# environment files, config and a large diff yellow. The worst wins: only migrations are red, size alone never is.
 # Each reason has a kind, so the app can say it in its own language.
 # shellcheck disable=SC2089,SC2090  # a jq program, handed to jq as one argument
 RISK_DEF='def re_mig: "(^|/)(migrations?|migrate|prisma|drizzle|alembic|flyway|liquibase)/|(^|/)db/seeds?(/|\\.rb$)|(^|/)[0-9]+[_-][^/]*\\.sql$|(^|/)(schema\\.(prisma|rb)|atlas\\.hcl|structure\\.dump)$";
@@ -33,7 +33,7 @@ RISK_DEF='def re_mig: "(^|/)(migrations?|migrate|prisma|drizzle|alembic|flyway|l
       (if ($rt | length) > 0 then {kind:"runtime", level:"yellow", files:$rt[0:10], text:"runtime version changed: \(some($rt))"} else empty end),
       (if ($env | length) > 0 then {kind:"env", level:"yellow", files:$env[0:10], text:"environment files: \(some($env))"} else empty end),
       (if ($cfg | length) > 0 then {kind:"config", level:"yellow", files:$cfg[0:10], text:"build or platform config: \(some($cfg))"} else empty end),
-      (if $sized > 3000 or $n >= 100 then {kind:"size", level:"red", files:[], text:"a very large diff: \($n) files, \($sized) lines"}
+      (if $sized > 3000 or $n >= 100 then {kind:"size", level:"yellow", files:[], text:"a very large diff: \($n) files, \($sized) lines"}
        elif $sized > 500 or $n > 30 then {kind:"size", level:"yellow", files:[], text:"a large diff: \($n) files, \($sized) lines"} else empty end) ] as $r
   | {level:(if any($r[]; .level == "red") then "red" elif ($r | length) > 0 then "yellow" else "green" end),
      reasons:$r, files:$n, lines:$lines,
