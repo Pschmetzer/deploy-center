@@ -1,5 +1,7 @@
 # pre-push hook
 
+A walk-through with examples: [See how many builds a git push starts, before it does](https://deploycenter.app/guides/see-how-many-builds-a-push-starts-before-you-push/).
+
 Before a push, the hook says how many builds the push would start on projects that still deploy
 on push:
 

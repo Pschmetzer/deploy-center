@@ -1,5 +1,7 @@
 # Claude Code plugin
 
+A walk-through with examples: [The Claude Code plugin: deploy only after your yes](https://deploycenter.app/guides/claude-code-plugin-deploy-only-after-your-yes/).
+
 Deploy Center works with Claude Code. This plugin teaches Claude how the `deploys` CLI fits into
 your work: after a push it says what is waiting to go live, it reads failed build logs and fixes
 them, and it deploys only after you say yes. Nothing here turns auto-deploy back on.

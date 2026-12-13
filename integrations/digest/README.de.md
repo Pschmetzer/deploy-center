@@ -2,6 +2,8 @@
 
 Die deutsche Fassung von [README.md](README.md).
 
+Eine Anleitung mit Beispielen: [Agenten-Deploys einmal am Tag per Digest freigeben](https://deploycenter.app/de/anleitungen/agenten-deploys-einmal-am-tag-per-digest-freigeben/).
+
 Coding-Agenten (Claude Code, Cursor, Codex, Devin, Bots wie Dependabot) pushen viele Male am Tag. Mit Auto-Deploy aus warten ihre
 Commits. Einmal am Tag sagt dieser Digest je Projekt, was wartet: wie viele Commits von Agenten kamen und wie viele von Menschen, die
 Pull Requests und was du zuerst prüfen solltest. Ein Mensch gibt mit einem Klick frei, und erst dann wird etwas deployt.

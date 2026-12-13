@@ -2,6 +2,8 @@
 
 Die deutsche Fassung von [README.md](README.md).
 
+Eine Anleitung mit Beispielen: [Deploy-Berichte mit Docker auf einem Server](https://deploycenter.app/de/anleitungen/deploy-berichte-mit-docker-auf-einem-server/).
+
 Das Image enthält die CLI `deploys` und was sie unter Linux braucht: bash, jq, curl, git, gh, `column` und eine fest
 eingestellte Version der Vercel-CLI.
 

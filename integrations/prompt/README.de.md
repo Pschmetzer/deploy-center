@@ -1,5 +1,7 @@
 # Shell-Prompt und tmux
 
+Eine Anleitung mit Beispielen: [Deploys in Raycast, Alfred, SwiftBar und im Prompt](https://deploycenter.app/de/anleitungen/deploys-in-raycast-alfred-swiftbar-und-im-prompt/).
+
 Ein kurzer Baustein für deinen Shell-Prompt oder die tmux-Statuszeile: `✗1 ⚙1 ⏳3` (neuester Deploy fehlgeschlagen,
 baut, Commits warten; eine Zahl, die 0 ist, fehlt), nichts, wenn alles live ist. Für alle, die im Terminal leben. Er
 deployt nichts.
