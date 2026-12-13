@@ -116,8 +116,10 @@ a different one needs `DEPLOYS_BIN`.
 | `deploys_env_age(project?, days?, all?)` | `deploys env-age --json` | Variable names not changed for 180 days, a reminder to rotate keys. Never a value. |
 | `deploys_ci_minutes(days?, repo?, price?)` | `deploys ci-minutes --json` | GitHub Actions minutes per repo and workflow, the most first; with `price` the cost. An estimate, not the bill. |
 | `deploys_desktop_today()` | `deploys desktop-sessions today --json` | The Claude desktop sessions that finished today: time, title, project, summary, pull requests. |
-| `deploys_site_check(project?)` | `deploys site-check --exit-zero --json` | DNS, search engines, security headers and redirects of the production sites in one run, as the Mac app's "Site checks" card. |
+| `deploys_site_check(project?)` | `deploys site-check --exit-zero --json` | DNS, search engines, security headers, redirects, mixed content, cookies and caching of the production sites in one run, as the Mac app's "Site checks" card. |
 | `deploys_link_check(project?, max?, external?)` | `deploys link-check --exit-zero --json` | Broken links on the production sites: the home page's links and the sitemap. |
+| `deploys_cache_check(project?)` | `deploys cache-check --exit-zero --json` | Cache-Control of the production pages and assets: does a deploy reach browsers at once? |
+| `deploys_cookie_check(project?)` | `deploys cookie-check --exit-zero --json` | Secure, HttpOnly and SameSite of the cookies the production sites set. Names only, never a value. |
 | `deploys_mixed_content(project?)` | `deploys mixed-content --exit-zero --json` | http:// scripts, styles, images and frames on the https production sites. |
 | `deploys_page_weight(project?)` | `deploys page-weight --no-save --json` | How many bytes each production home page ships (HTML, JS, CSS) and how much it grew. Never saves. |
 | `deploys_runtimes(warn?)` | `deploys runtimes --exit-zero --json` | The Node and Python version each repo pins and when its support ends. |

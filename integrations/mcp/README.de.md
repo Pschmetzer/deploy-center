@@ -120,8 +120,10 @@ Die Beschreibungen, die der Agent sieht, sind englisch. Diese Tabelle sagt auf D
 | `deploys_env_age(project?, days?, all?)` | `deploys env-age --json` | Variablennamen, die seit 180 Tagen nicht geändert wurden, als Erinnerung, Schlüssel zu tauschen. Nie ein Wert. |
 | `deploys_ci_minutes(days?, repo?, price?)` | `deploys ci-minutes --json` | GitHub-Actions-Minuten je Repo und Workflow, die meisten zuerst; mit `price` die Kosten. Eine Schätzung, nicht die Rechnung. |
 | `deploys_desktop_today()` | `deploys desktop-sessions today --json` | Die Claude-Desktop-Sessions, die heute fertig wurden: Uhrzeit, Titel, Projekt, Zusammenfassung, Pull Requests. |
-| `deploys_site_check(project?)` | `deploys site-check --exit-zero --json` | DNS, Suchmaschinen, Sicherheits-Header und Weiterleitungen der Produktionsseiten in einem Lauf, wie die Karte „Seiten-Checks“ der Mac-App. |
+| `deploys_site_check(project?)` | `deploys site-check --exit-zero --json` | DNS, Suchmaschinen, Sicherheits-Header, Weiterleitungen, gemischte Inhalte, Cookies und Caching der Produktionsseiten in einem Lauf, wie die Karte „Seiten-Checks“ der Mac-App. |
 | `deploys_link_check(project?, max?, external?)` | `deploys link-check --exit-zero --json` | Kaputte Links auf den Produktionsseiten: die Links der Startseite und die Sitemap. |
+| `deploys_cache_check(project?)` | `deploys cache-check --exit-zero --json` | Cache-Control der Produktionsseiten und -Dateien: Erreicht ein Deploy die Browser sofort? |
+| `deploys_cookie_check(project?)` | `deploys cookie-check --exit-zero --json` | Secure, HttpOnly und SameSite der Cookies, die die Produktionsseiten setzen. Nur Namen, nie ein Wert. |
 | `deploys_mixed_content(project?)` | `deploys mixed-content --exit-zero --json` | http://-Skripte, -Styles, -Bilder und -Frames auf den https-Produktionsseiten. |
 | `deploys_page_weight(project?)` | `deploys page-weight --no-save --json` | Wie viele Bytes jede Produktions-Startseite ausliefert (HTML, JS, CSS) und wie viel sie gewachsen ist. Speichert nie. |
 | `deploys_runtimes(warn?)` | `deploys runtimes --exit-zero --json` | Die Node- und Python-Version, die jedes Repo festlegt, und wann ihre Unterstützung endet. |

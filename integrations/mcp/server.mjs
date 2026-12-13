@@ -1015,6 +1015,28 @@ const tools = [
     run: async (a) => JSON.stringify(await jsonOf(["link-check", ...(a.project !== undefined && a.project !== null ? [checkProject(a.project)] : []), "--max", String(checkRange(a.max, "max", 60, 1000)), ...(a.external === true ? ["--external"] : []), "--exit-zero", "--json"])),
   },
   {
+    name: "deploys_cache_check",
+    description:
+      "Does a deploy reach browsers at once? (deploys cache-check --exit-zero --json). The Cache-Control of each production home page and up to six of its same-site scripts and style sheets. " +
+      "A problem: HTML kept longer than five minutes without revalidation, or an asset without a content hash in its name kept for a day or more. Notes: HTML without Cache-Control, a hashed asset kept less than a day. " +
+      "Most problems first. Read-only. Returns {sites: [{project, url, html, assets, problems}], problems}.",
+    inputSchema: { type: "object", properties: { project: { ...projectProp, description: "Only this project." } }, additionalProperties: false },
+    annotations: { title: "Caching after a deploy", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["cache-check", ...(a.project !== undefined && a.project !== null ? [checkProject(a.project)] : []), "--exit-zero", "--json"])),
+  },
+  {
+    name: "deploys_cookie_check",
+    description:
+      "Secure, HttpOnly and SameSite of the cookies the production sites set on their home page (deploys cookie-check --exit-zero --json). Weak: a cookie without Secure on an https site, " +
+      "or a session-like one (session, sid, auth, token, jwt, login in the name) that scripts can read. Other missing flags are notes. Cookie names only, never a value. Most weak first. Read-only. " +
+      "Returns {sites: [{project, url, reached, weak, cookies: [{name, secure, httpOnly, sameSite, state, problems, notes}]}], cookies, weak}.",
+    inputSchema: { type: "object", properties: { project: { ...projectProp, description: "Only this project." } }, additionalProperties: false },
+    annotations: { title: "Cookie flags", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["cookie-check", ...(a.project !== undefined && a.project !== null ? [checkProject(a.project)] : []), "--exit-zero", "--json"])),
+  },
+  {
     name: "deploys_mixed_content",
     description:
       "http:// scripts, styles, images, frames, media and fonts on the https production sites (deploys mixed-content --exit-zero --json). Browsers block scripts, styles and frames loaded that way " +
@@ -1142,9 +1164,9 @@ const tools = [
   {
     name: "deploys_site_check",
     description:
-      "The four checks of the production sites in one run (deploys site-check --exit-zero --json): DNS (deploys_dns_check), search engines (deploys_seo_check), security headers (deploys_headers_check) " +
-      "and redirects (deploys_redirect_check), side by side. What the Mac app's \"Site checks\" card shows. Read-only: nothing is changed. " +
-      "Returns {dns, seo, headers, redirects, problems, failed}: each the check's own JSON, null for one that could not run (named in failed); problems added up.",
+      "The seven checks of the production sites in one run (deploys site-check --exit-zero --json): DNS (deploys_dns_check), search engines (deploys_seo_check), security headers (deploys_headers_check), " +
+      "redirects (deploys_redirect_check), mixed content (deploys_mixed_content), cookies (deploys_cookie_check) and caching (deploys_cache_check), side by side. What the Mac app's \"Site checks\" card shows. Read-only: nothing is changed. " +
+      "Returns {dns, seo, headers, redirects, mixed, cookies, cache, problems, failed}: each the check's own JSON, null for one that could not run (named in failed); problems added up.",
     inputSchema: { type: "object", properties: { project: { ...projectProp, description: "Only this project (DNS always covers every custom domain)." } }, additionalProperties: false },
     annotations: { title: "Site checks", ...READ },
     json: true,
