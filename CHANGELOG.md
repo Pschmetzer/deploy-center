@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Website: a guide to exporting the deploy journal and Vercel costs to a spreadsheet with `deploys export` (CSV or JSON, fixed columns, masked secrets), in English and German.
 - Website: the guide to moving to a new Mac uses `deploys settings export` and `import` (all 28 settings files, with `settings diff`), and `config export` only for the remembered Vercel repos.
 - Docs: the pages on tasks, pull request upkeep, repo upkeep, search, the security model, uninstalling, the iPhone and GitLab link their shorter guide (English and German).
 - Website: the home page's feature list names "New since last good" in build logs and the search operators, with links to their guides (English and German).
