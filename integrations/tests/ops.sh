@@ -373,13 +373,13 @@ expect "hooks.json: the push hook stays first" "$(jq -r '.hooks.PostToolUse[0].h
 expect "plugin.json: deploy_gate and failure_hint are on by default" "$(jq -r '[.userConfig.deploy_gate.default, .userConfig.failure_hint.default] | join(" ")' "$plug/.claude-plugin/plugin.json")" "true true"
 for f in before-deploy.sh after-failure.sh deploys-call.sh; do [ -x "$plug/scripts/$f" ] && ok "plugin: scripts/$f is executable" || fail "plugin: scripts/$f is executable" "not +x"; done
 # The skills: format, read-only, and no deploy command in allowed-tools.
-for s in deploys-precheck deploys-diagnose deploys-incident deploys-weekly; do
+for s in deploys-precheck deploys-diagnose deploys-incident deploys-weekly deploys-sites deploys-repos; do
   f="$plug/skills/$s/SKILL.md"; fm="$(awk 'NR==1{next} /^---$/{exit} {print}' "$f")"
   [ "$(head -1 "$f")" = --- ] && grep -qE '^description: .{20,}' <<<"$fm" && ok "skill $s: has frontmatter and a description" || fail "skill $s: has frontmatter and a description" "missing"
   grep -q '^disable-model-invocation: true' "$f" && ok "skill $s: only the user runs it" || fail "skill $s: only the user runs it" "model-invocable"
   tools="$(sed -nE 's/^allowed-tools: *//p' <<<"$fm")"
   case "$tools" in *deploy-changed*|*"deploys deploy"*|*rollback*|*autodeploy*|*guard*|*autofix*|*verify*|*cancel*|*ignore*) fail "skill $s: reading commands only" "$tools" ;; *) ok "skill $s: reading commands only" ;; esac
-  bad=""; for c in $(grep -oE 'Bash\(deploys [a-z-]+' <<<"$tools" | sed 's/Bash(deploys //'); do grep -qE "^#   deploys $c( |\$)" "$here/../deploys" || bad="$bad $c"; done
+  bad=""; for c in $(grep -oE 'Bash\(deploys [a-z-]+' <<<"$tools" | sed 's/Bash(deploys //'); do { grep -qE "^#   deploys $c( |\$)" "$here/../deploys" || grep -qE "^# x-command: $c \|" "$here/../lib/x-$c.sh" 2>/dev/null; } || bad="$bad $c"; done
   [ -z "$bad" ] && ok "skill $s: every command in allowed-tools exists in deploys" || fail "skill $s: every command in allowed-tools exists" "$bad"
   if grep -q '^argument-hint: .*<project>' "$f"; then
     grep -q 'That is not one project name' "$f" && ok "skill $s: refuses a project word that is not a plain name" || fail "skill $s: refuses a bad project word" missing
@@ -388,6 +388,8 @@ done
 grep -q 'Do not edit files' "$plug/skills/deploys-diagnose/SKILL.md" && ok "skill deploys-diagnose: changes nothing" || fail "skill deploys-diagnose: changes nothing" missing
 grep -q 'Do not edit files, do not deploy, do not roll back' "$plug/skills/deploys-incident/SKILL.md" && grep -q 'deploys logs $ARGUMENTS --runtime' "$plug/skills/deploys-incident/SKILL.md" && ok "skill deploys-incident: runtime log, changes nothing" || fail "skill deploys-incident: runtime log, changes nothing" missing
 grep -q 'Do not deploy anything' "$plug/skills/deploys-weekly/SKILL.md" && grep -q 'deploys report --week --json' "$plug/skills/deploys-weekly/SKILL.md" && ok "skill deploys-weekly: the week's report, deploys nothing" || fail "skill deploys-weekly: the week's report, deploys nothing" missing
+grep -q 'deploys site-check --exit-zero --json' "$plug/skills/deploys-sites/SKILL.md" && grep -q 'Do not' "$plug/skills/deploys-sites/SKILL.md" && ok "skill deploys-sites: every site check, changes nothing" || fail "skill deploys-sites: every site check, changes nothing" missing
+grep -q 'deploys repo-check --exit-zero --json' "$plug/skills/deploys-repos/SKILL.md" && grep -q 'Do not change anything on GitHub' "$plug/skills/deploys-repos/SKILL.md" && ok "skill deploys-repos: every repo check, changes nothing" || fail "skill deploys-repos: every repo check, changes nothing" missing
 grep -q 'deploy-changed. itself' "$plug/skills/deploys-precheck/SKILL.md" && ok "skill deploys-precheck: never deploy-changed" || fail "skill deploys-precheck: never deploy-changed" missing
 
 [ "${1:-}" = --quiet ] || { echo; if [ "$skips" -gt 0 ]; then echo "$skips skipped."; fi; [ "$fails" = 0 ] && echo "All passed." || echo "$fails failed."; }

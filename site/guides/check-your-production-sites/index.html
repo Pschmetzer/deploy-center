@@ -145,25 +145,25 @@
    {
     "@type": "HowToStep",
     "position": 1,
-    "name": "1. Run it",
+    "name": "Run it",
     "url": "https://deploycenter.app/guides/check-your-production-sites/#run"
    },
    {
     "@type": "HowToStep",
     "position": 2,
-    "name": "2. What each check looks at",
+    "name": "What each check looks at",
     "url": "https://deploycenter.app/guides/check-your-production-sites/#what"
    },
    {
     "@type": "HowToStep",
     "position": 3,
-    "name": "3. Fix what it finds",
+    "name": "Fix what it finds",
     "url": "https://deploycenter.app/guides/check-your-production-sites/#fix"
    },
    {
     "@type": "HowToStep",
     "position": 4,
-    "name": "4. In the Mac app and for agents",
+    "name": "In the Mac app and for agents",
     "url": "https://deploycenter.app/guides/check-your-production-sites/#app"
    }
   ]
@@ -181,12 +181,12 @@
 <main id="main" class="wrap narrow"><article>
 <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
 <h1>Check your production sites: DNS, SEO, headers</h1>
-<p class="answer"><code>deploys site-check</code> runs fourteen read-only checks on the production sites of your projects at once: whether each custom domain's DNS points at the host the project runs on, whether a site is hidden from search engines by accident, which security headers it sends (graded A to F), whether http:// and the www twin lead to one https address, whether a page loads anything over plain http://, which flags its cookies carry, whether a deploy reaches browsers at once, whether pages are sent compressed, and whether the head tags (title, viewport, canonical link, link preview) are in order, whether the old TLS 1.0 and 1.1 are still accepted, whether a missing page answers 404, whether a valid security.txt is there, whether the images have alt text and load at a sane size, and whether the sitemap loads and lists addresses that answer. It changes nothing.</p>
+<p class="answer"><code>deploys site-check</code> runs fifteen read-only checks on the production sites of your projects at once: whether each custom domain's DNS points at the host the project runs on, whether a site is hidden from search engines by accident, which security headers it sends (graded A to F), whether http:// and the www twin lead to one https address, whether a page loads anything over plain http://, which flags its cookies carry, whether a deploy reaches browsers at once, whether pages are sent compressed, and whether the head tags (title, viewport, canonical link, link preview) are in order, whether the old TLS 1.0 and 1.1 are still accepted, whether a missing page answers 404, whether a valid security.txt is there, whether the images have alt text and load at a sane size, whether the sitemap loads and lists addresses that answer, and whether links, buttons and form fields have names a screen reader can say. It changes nothing.</p>
 <p class="meta">Last updated <time datetime="2026-12-13">13 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
 <p class="langnote"><a href="/de/anleitungen/produktionsseiten-pruefen/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="run">1. Run it</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys site-check                # all fourteen, one line each
+<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys site-check                # all fifteen, one line each
 deploys site-check shop-web       # one project
 deploys dns-check
 deploys seo-check
@@ -202,6 +202,7 @@ deploys notfound-check
 deploys security-txt
 deploys image-check
 deploys sitemap-check
+deploys access-check
 deploys site-check --json</code></pre>
 <p>The answer looks like this (made-up projects and domains):</p>
 <pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">Site checks:
@@ -219,7 +220,8 @@ deploys site-check --json</code></pre>
   security.txt    valid where there is one; 2 sites have none
   Images          2 to fix: shop-web
   Sitemap         every site has one, its addresses answer
-Details: deploys dns-check, seo-check, headers-check, redirect-check, mixed-content, cookie-check, cache-check, compress-check, meta-check, tls-check, notfound-check, security-txt, image-check, sitemap-check. Nothing was changed.</code></pre>
+  Accessibility   1 to fix: shop-web
+Details: deploys dns-check, seo-check, headers-check, redirect-check, mixed-content, cookie-check, cache-check, compress-check, meta-check, tls-check, notfound-check, security-txt, image-check, sitemap-check, access-check. Nothing was changed.</code></pre>
 <p>Each check can run on its own, with its own details. With a problem the commands exit 1, so they fit a script or a CI step; <code>--exit-zero</code> keeps 0.</p>
 <h2 id="what">2. What each check looks at</h2>
 <ul>
@@ -237,6 +239,7 @@ Details: deploys dns-check, seo-check, headers-check, redirect-check, mixed-cont
 <li><b>security.txt</b> (<code>deploys security-txt</code>): <code>/.well-known/security.txt</code> (RFC 9116), where a researcher who finds a hole looks for an address. A problem: no Contact field, no Expires field, or an Expires date in the past. Notes: no file at all, Expires within 30 days or more than a year ahead.</li>
 <li><b>Images</b> (<code>deploys image-check</code>): the first 20 images of the home page, each fetched once. A problem: no alt attribute (screen readers read out the file name; <code>alt=""</code> is fine for a decorative image), an image that does not load, or one over 500 KB. Notes: no width and height (the page jumps while it loads), a JPEG or PNG over 100 KB (WebP or AVIF is usually far smaller).</li>
 <li><b>Sitemap</b> (<code>deploys sitemap-check</code>): the sitemap named in robots.txt, else <code>/sitemap.xml</code>; its addresses are counted and the first ten asked. A problem: a sitemap named in robots.txt that does not load as XML, addresses on another host (often staging), or addresses that answer 404 or 500. Notes: no sitemap at all, addresses that redirect (list the final ones), no lastmod, or a newest lastmod over 180 days old.</li>
+<li><b>Accessibility</b> (<code>deploys access-check</code>): the home page's HTML as served. A problem: a link or button with no text a screen reader could say (no words, no <code>aria-label</code>, no image with alt text inside), a form field with no label (a placeholder is not one), or a viewport that blocks zooming. Notes: no <code>&lt;h1&gt;</code> or more than one, heading levels that skip, iframes without a title. It is a first look, not an audit.</li>
 </ul>
 <h2 id="fix">3. Fix what it finds</h2>
 <p>The fixes are in the host's settings or in your build, never made by Deploy Center. Security headers go in the host's config: <code>headers</code> in <code>vercel.json</code>, <code>[[headers]]</code> in <code>netlify.toml</code>, or a <code>_headers</code> file on Netlify and Cloudflare Pages:</p>
@@ -249,7 +252,7 @@ Details: deploys dns-check, seo-check, headers-check, redirect-check, mixed-cont
   Permissions-Policy: camera=(), microphone=(), geolocation=()</code></pre>
 <p>Test a Content-Security-Policy on a preview first: a strict one can block your own scripts. For redirects, set one primary domain in the host's domain settings and let the other redirect to it. For a hidden site, remove the noindex or the <code>Disallow: /</code> from the production build. Certificates are covered in <a href="/guides/tls-certificate-expiry-check/">check when your TLS certificates expire</a>.</p>
 <h2 id="app">4. In the Mac app and for agents</h2>
-<p>The Mac app has a "Site checks" card in Settings → Platforms; "Check all" runs the same checks. An AI agent with the <a href="/docs/integrations/mcp/">MCP server</a> asks with <code>deploys_site_check</code>, or each check on its own: <code>deploys_dns_check</code>, <code>deploys_seo_check</code>, <code>deploys_headers_check</code>, <code>deploys_redirect_check</code>, <code>deploys_mixed_content</code>, <code>deploys_cookie_check</code>, <code>deploys_cache_check</code>, <code>deploys_compress_check</code>, <code>deploys_meta_check</code>, <code>deploys_tls_check</code>, <code>deploys_notfound_check</code>, <code>deploys_security_txt</code>, <code>deploys_image_check</code>, <code>deploys_sitemap_check</code>.</p>
+<p>The Mac app has a "Site checks" card in Settings → Platforms; "Check all" runs the same checks. An AI agent with the <a href="/docs/integrations/mcp/">MCP server</a> asks with <code>deploys_site_check</code>, or each check on its own: <code>deploys_dns_check</code>, <code>deploys_seo_check</code>, <code>deploys_headers_check</code>, <code>deploys_redirect_check</code>, <code>deploys_mixed_content</code>, <code>deploys_cookie_check</code>, <code>deploys_cache_check</code>, <code>deploys_compress_check</code>, <code>deploys_meta_check</code>, <code>deploys_tls_check</code>, <code>deploys_notfound_check</code>, <code>deploys_security_txt</code>, <code>deploys_image_check</code>, <code>deploys_sitemap_check</code>, <code>deploys_access_check</code>.</p>
 
 <h2 id="faq">Questions</h2>
   <details><summary>Does deploys site-check change anything?</summary><p>No. It reads DNS answers and fetches pages with curl. No record, header or setting is changed, and nothing starts a build, a deploy or a rollback without a click or a command with <code>--yes</code>.</p></details>

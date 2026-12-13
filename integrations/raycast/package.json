@@ -94,7 +94,14 @@
       "name": "site-checks",
       "title": "Site Checks",
       "subtitle": "Deploy Center",
-      "description": "DNS, search engines, security headers, redirects, mixed content, cookies, caching, compression and head tags of the production sites in one run. Only reads.",
+      "description": "DNS, search engines, security headers, redirects, mixed content, cookies, caching, compression, head tags, TLS, missing pages, security.txt, images, the sitemap and accessibility of the production sites in one run. Only reads.",
+      "mode": "view"
+    },
+    {
+      "name": "repo-checks",
+      "title": "Repo Checks",
+      "subtitle": "Deploy Center",
+      "description": "Security alerts, secret and code scanning, branch protection, risky workflows, runtimes, repo hygiene and bot pull requests of the projects' GitHub repos in one run. Only reads.",
       "mode": "view"
     },
     {

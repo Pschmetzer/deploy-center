@@ -370,6 +370,24 @@ export function isLiveText(r: IsLive, asked: string): { message: string; detail:
   return { message, detail: lines.join("\n") };
 }
 
+// ---- repo checks ----
+
+/** `deploys repo-check --markdown`: "## Repo checks: N problems" and one "- **Title** (needs a look): text" line per
+ *  check, as the message and plain lines under it. Null for anything else. */
+export function repoCheckText(md: string): { message: string; detail: string } | null {
+  const lines = md.split("\n");
+  const head = /^## Repo checks: (\d+) problems?$/.exec((lines[0] ?? "").trim());
+  if (!head) return null;
+  const n = Number(head[1]);
+  const rows: string[] = [];
+  for (const l of lines.slice(1)) {
+    const m = /^- \*\*(.+?)\*\*( \(needs a look\))?: (.*)$/.exec(l.trim());
+    if (m) rows.push(`${m[2] ? "⚠" : "✓"} ${plain(m[1], 40)}: ${plain(m[3], 300)}`);
+  }
+  const message = n ? count(n, "Repo checks: {0} problem.", "Repo checks: {0} problems.") : t("Repo checks: nothing to fix.");
+  return { message, detail: rows.join("\n") };
+}
+
 // ---- why not live ----
 
 export interface WhyCheck { check: string; holds: boolean; says: string; clear: string | null }
@@ -527,6 +545,13 @@ export function parseSiteCheck(stdout: string): SiteChecks | null {
       summary: n0(x.problems)
         ? count(n0(x.problems), "{0} thing to fix", "{0} things to fix")
         : without ? count(without, "In order where there is one; {0} site without", "In order where there is one; {0} sites without") : t("Every site has one, its addresses answer"),
+      rows: bad.map((s) => ({ title: s0(s.project), detail: strs(s.problems).join("; ") })),
+    };
+  });
+  add("a11y", t("Accessibility"), "access-check", (x) => {
+    const bad = recs(x.sites).filter((s) => strs(s.problems).length > 0);
+    return {
+      summary: n0(x.problems) ? count(n0(x.problems), "{0} thing to fix", "{0} things to fix") : t("Links, buttons and fields named, zoom allowed"),
       rows: bad.map((s) => ({ title: s0(s.project), detail: strs(s.problems).join("; ") })),
     };
   });

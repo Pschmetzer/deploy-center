@@ -175,6 +175,17 @@
 <pre tabindex="0" role="region" aria-label="Plugin install commands"><code class="language-text">/plugin marketplace add Pschmetzer/deploy-center
 /plugin install deploy-center@deploy-center</code></pre>
 <p>Then run <code>/deploy-center:deploys-waiting</code>, or see <a href="https://github.com/Pschmetzer/deploy-center/tree/main/integrations/claude-code">what the plugin contains</a>.</p>
+<p>The plugin's commands. Each reads only, except <code>deploys-fix</code>, which edits code, and <code>deploys-ship</code>, <code>deploys-rollback</code> and <code>deploys-sessions</code>, which act only after you answer yes:</p>
+<ul>
+  <li><code>deploys-waiting</code>, <code>deploys-status</code>: what waits to go live, what builds or failed.</li>
+  <li><code>deploys-precheck &lt;project&gt;</code>: before a deploy, the risk, the window and secrets in the diff. Ends with ship now, check first or wait.</li>
+  <li><code>deploys-diagnose &lt;project&gt;</code>, <code>deploys-fix &lt;project&gt;</code>: the first error of a failed build, and its fix in the current repository (never a deploy).</li>
+  <li><code>deploys-ship &lt;project&gt;</code>, <code>deploys-rollback &lt;project&gt;</code>: deploy or roll back after one yes.</li>
+  <li><code>deploys-incident &lt;project&gt;</code>: a live site errors. Who is on call, the deploy just before, the first runtime error, one way out.</li>
+  <li><code>deploys-sites [project]</code>: the fifteen <a href="/guides/check-your-production-sites/">site checks</a> in one run, and what to fix first.</li>
+  <li><code>deploys-repos</code>: <a href="/guides/github-repo-security-workflows-and-branch-protection/">security and hygiene of the GitHub repos</a> in one run.</li>
+  <li><code>deploys-weekly</code>, <code>deploys-notes &lt;project&gt;</code>, <code>deploys-sessions</code>: the last 7 days, the release notes of what waits, the Claude Code sessions that hang (ending one, or handing it a message, only after your yes).</li>
+</ul>
 <p><b>By hand</b>, from a clone of the repo:</p>
 <pre tabindex="0" role="region" aria-label="Manual MCP server setup"><code class="language-bash"><span class="c"># needs Node 18+; replace /path/to/deploy-center with your clone of the repo</span>
 cd /path/to/deploy-center/integrations/mcp &amp;&amp; npm ci
