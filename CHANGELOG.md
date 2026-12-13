@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Website: a guide to `deploys changelog`, release notes from commit titles before a deploy, in English and German.
 - Website: a guide to `deploys domains-expiry`, domains whose registration runs out soon, in English and German.
 - Website: a blog post, "A green deploy is not a working site", on what to check after a deploy (`deploys site-check`), in English and German.
 - `deploys autofix --only <platform> <name>`: a name with / ? % is refused first, also without a routine set (it said "No routine set").
