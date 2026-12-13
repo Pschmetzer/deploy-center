@@ -14,6 +14,10 @@ echo '{"daily":{"at":"18:00","args":[],"weekdays":true}}' > "$DEPLOYS_CONFIG/sch
 cli schedule skip-clear >/dev/null
 has "18:00 is still to come: today, then Monday and Tuesday (weekdays)" "$(cli schedule skip-next --days 3)" "skips 2026-12-11, 2026-12-14, 2026-12-15."
 cli schedule skip-next --days 0 >/dev/null 2>&1; expect "--days 0: exit 1" "$?" "1"
+cp "$DEPLOYS_CONFIG/schedule.json" "$tmp/sched.keep"
+echo '{"named":{"night":{"at":"03:00","args":[]},"noon":{"at":"12:00","args":[]}}}' > "$DEPLOYS_CONFIG/schedule.json"; cli schedule skip-clear >/dev/null
+has "named daily deploys only: the next day any of them runs" "$(cli schedule skip-next)" "skips 2026-12-11."
+cp "$tmp/sched.keep" "$DEPLOYS_CONFIG/schedule.json"; cli schedule skip-clear >/dev/null; cli schedule skip-next --days 3 >/dev/null
 # env, not `XPC_SERVICE_NAME=x cli`: the bash 3.2 of a Mac hands on the value macOS set.
 # the run of the job on a skipped day starts nothing and says so
 out="$(DEPLOYS_LOG_ROTATE=1 cli deploy-changed --yes 2>&1)"; rc=$?

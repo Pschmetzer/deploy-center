@@ -120,7 +120,7 @@ af_local_run() {
     # What is staged goes through the same look for keys and secret files as every other push of this tool.
     local bad=""
     ! declare -F stranded_check >/dev/null \
-      || bad="$(stranded_check "$work" "$(git -C "$work" -c core.quotePath=false diff --cached --name-only --diff-filter=ACMRT)" | head -n 1)"
+      || bad="$(stranded_check "$work" "$(git -C "$work" -c core.quotePath=false diff --cached --name-only --diff-filter=ACMRT)" | grep -E '^(secret-like file|looks like a key|nested repository|file name with a line break)' | head -n 1)" || bad=""
     if [ -n "$bad" ]; then
       rm -f "$body"
       af_local_end "$did" "Not pushed: $bad"
