@@ -35,6 +35,7 @@ expect "json: a time with an offset is read (12:05 at +02:00 is 10:05 UTC)" "$(n
 expect "json: auto follows disabledCI" "$(northflank_json | jq -c 'map({(.name): .auto}) | add')" '{"alpha":true,"beta":true,"delta":false,"epsilon":false,"gamma":false}'
 expect "json: an image service is shown, not deployable" "$(northflank_json | jq -c '.[] | select(.name == "epsilon") | [.deployable, .phase]')" "[false,null]"
 expect "json: a service with no build has no phase" "$(northflank_json | jq -c '.[] | select(.name == "delta") | [.phase, .fetchError]')" "[null,null]"
+expect "json: every row has a latestId key (IDEAS 34)" "$(northflank_json | jq -c 'map(has("latestId")) | unique')" "[true]"
 : > "$CALLS"; northflank_json >/dev/null
 expect "json: the second page was asked for with its cursor" "$(grep -c 'projects?per_page=100&cursor=c2' "$CALLS")" "1"
 expect "json: no build is read for an image service" "$(grep -c 'extra/services/epsilon/builds' "$CALLS")" "0"
@@ -100,6 +101,26 @@ done
 doc="$(northflank_doctor)"
 expect "doctor: key works and the count" "$(echo "$doc" | jq -c '[.key, .keyOk, .projects, .expiresAt, .rateLimit]')" '["env",true,2,null,null]'
 expect "doctor: a refused key is reported" "$(CURLSTUB=401 northflank_doctor | jq -c '[.keyOk, (.error | length > 0)]')" "[false,true]"
+
+# The token stays out of curl's environment (and jq's).
+cp "$tmp/bin/curl" "$tmp/curl.fake"
+printf '#!/bin/bash\nenv > "%s/curl.env"\nexec bash "%s/curl.fake" "$@"\n' "$tmp" "$tmp" > "$tmp/bin/curl"
+( unset HTTP_AUTH; northflank_call GET /projects >/dev/null )
+expect "the token is not in curl's environment" "$(grep -c '^HTTP_AUTH=' "$tmp/curl.env"):$([ -s "$tmp/curl.env" ] && echo seen)" "0:seen"
+cp "$tmp/curl.fake" "$tmp/bin/curl"
+
+# Through the CLI, as the integrations call it: a name is looked up, an unknown one never reaches a change.
+cli() { : > "$CALLS"; rm -rf "$tmp/cli/locks"; DEPLOYS_CONFIG="$tmp/cli" bash ./deploys northflank "$@" 2>&1; }
+DEPLOYS_CONFIG="$tmp/cli" bash ./deploys providers enable northflank >/dev/null 2>&1
+for n in alpha demo/alpha; do
+  out="$(cli deploy-json "$n")"
+  expect "cli deploy-json $n builds demo/alpha" "$?:$(grep -c '^curl POST .*/projects/demo/services/alpha/build$' "$CALLS")" "0:1"
+done
+out="$(cli deploy-json nope)"
+expect "cli deploy-json: an unknown name fails, nothing sent" "$?:$(grep -c '^curl POST' "$CALLS")" "1:0"
+has "cli deploy-json: and says so" "$out" 'No Northflank service named "nope"'
+out="$(cli deploy-json '../x')"
+expect "cli: .. stays refused" "$?:$(grep -c '^curl' "$CALLS")" "1:0"
 
 echo
 [ "$fails" = 0 ] && echo "All Northflank tests passed." || { echo "$fails failed."; exit 1; }

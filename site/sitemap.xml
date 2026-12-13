@@ -78,6 +78,10 @@
   <url><loc>https://deploycenter.app/guides/deploys-in-a-row-without-failure/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/deploys-in-folge-ohne-fehlschlag/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/guides/weekly-deploy-digest/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/dora-metrics-from-your-deploys/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/dora-kennzahlen-aus-deinen-deploys/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/is-my-commit-live-yet/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/ist-mein-commit-schon-live/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/woechentlicher-deploy-bericht/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/guides/tls-certificate-expiry-check/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/tls-zertifikat-ablauf-pruefen/</loc><lastmod>2026-12-13</lastmod></url>
@@ -213,6 +217,7 @@
   <url><loc>https://deploycenter.app/de/docs/getting-started/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/docs/integrations/alfred/</loc><lastmod>2026-12-12</lastmod></url>
   <url><loc>https://deploycenter.app/docs/integrations/swiftbar/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/docs/integrations/prompt/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/docs/integrations/vercel-shim/</loc><lastmod>2026-12-12</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/safe-start/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/first-start/</loc><lastmod>2026-12-13</lastmod></url>
@@ -281,6 +286,7 @@
   <url><loc>https://deploycenter.app/de/docs/integrations/vscode/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/integrations/alfred/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/integrations/swiftbar/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/docs/integrations/prompt/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/integrations/vercel-shim/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/integrations/docker/</loc><lastmod>2026-12-13</lastmod></url>
   <!-- /docs -->

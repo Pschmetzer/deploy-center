@@ -103,7 +103,7 @@ struct ProjectList: View {
                                 .accessibilityActions {
                                     if asks.canDeploy(p, store) { Button(L("Deploy …", "Deployen …")) { asks.deploy = p } }
                                     if asks.canRollBack(p, store) { Button(L("Roll back …", "Zurückrollen …")) { asks.askRollback(p, store) } }
-                                    if let d = p.domain, let url = URL(string: "https://" + d) {
+                                    if let d = p.shownDomain, let url = URL(string: "https://" + d) {
                                         Button(L("Open domain", "Domain öffnen")) { openURL(url) }
                                     }
                                 }
@@ -149,7 +149,7 @@ struct ProjectList: View {
         Button(role: .destructive) { asks.askRollback(p, store) } label: { Label(L("Roll back …", "Zurückrollen …"), systemImage: "arrow.uturn.backward") }
             .disabled(!asks.canRollBack(p, store))
             .accessibilityInputLabels([L("Roll back", "Zurückrollen")])
-        if let d = p.domain, let url = URL(string: "https://" + d) {
+        if let d = p.shownDomain, let url = URL(string: "https://" + d) {
             Button { openURL(url) } label: { Label(L("Open domain", "Domain öffnen"), systemImage: "safari") }
         }
         if p.group == .waiting {

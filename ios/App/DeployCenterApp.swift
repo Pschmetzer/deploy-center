@@ -80,10 +80,10 @@ enum QuickActions {
 
     static func update(_ projects: [PhoneProject]) {
         // Names on the home screen are visible without the app lock: not with "Lock when opened" or "Keep out of Spotlight".
-        let hide = PhoneStore.lockOnOpen || UserDefaults.standard.bool(forKey: "noSpotlight")
+        let hide = PhoneStore.hideNames || UserDefaults.standard.bool(forKey: "noSpotlight")
         let look = hide ? [] : Array(projects.filter { $0.group != .live }.prefix(3))
         UIApplication.shared.shortcutItems = look.map { p in
-            UIApplicationShortcutItem(type: open, localizedTitle: p.name, localizedSubtitle: p.stateText,
+            UIApplicationShortcutItem(type: open, localizedTitle: p.shownName, localizedSubtitle: p.stateText,
                                       icon: UIApplicationShortcutIcon(systemImageName: p.failed ? "exclamationmark.triangle" : "clock"),
                                       userInfo: ["project": p.key as NSString])
         } + [UIApplicationShortcutItem(type: reload, localizedTitle: L("Refresh", "Aktualisieren"), localizedSubtitle: nil,

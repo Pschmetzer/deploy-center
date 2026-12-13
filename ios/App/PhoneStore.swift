@@ -175,6 +175,8 @@ final class PhoneStore: ObservableObject {
     // MARK: App lock (optional)
 
     static var lockOnOpen: Bool { UserDefaults.standard.bool(forKey: "lockOnOpen") }
+    /// Names stay off the lock screen, Siri, Spotlight and Live Activities: behind the app lock, or hidden altogether.
+    static var hideNames: Bool { lockOnOpen || NameMask.on }
 
     /// Face ID, Touch ID or the code. A device without any code cannot lock: it stays open.
     func unlock() async {
@@ -520,7 +522,7 @@ final class PhoneStore: ObservableObject {
         }
         openKey = key
         guard p.group == .waiting else {
-            say(L("\(p.name) no longer waits. Nothing was started.", "\(p.name) wartet nicht mehr. Es wurde nichts gestartet."))
+            say(L("\(p.shownName) no longer waits. Nothing was started.", "\(p.shownName) wartet nicht mehr. Es wurde nichts gestartet."))
             return
         }
         confirmDeployKey = key
@@ -534,24 +536,44 @@ final class PhoneStore: ObservableObject {
             guard requireOnline() else { return }
             guard await authenticate(L("Deploy \(todo.count) projects", "\(todo.count) Projekte deployen")) else { return }
         }
-        let batch = todo.count > 1 ? BatchLive(todo) : nil
-        for p in todo {
-            Task {
-                await deploy(p, authenticated: true, batch: batch)
-                // A member that never got as far as a followed build (refused, already running) counts as not live.
-                batch?.finished(p.key, ok: false)
-            }
+        // One Live Activity for the batch; each project still follows its own build.
+        if todo.count > 1 {
+            batch = Batch(keys: Set(todo.map(\.key)), live: LiveDeploy.startBatch(total: todo.count))
+        }
+        await withTaskGroup(of: Void.self) { g in
+            for p in todo { g.addTask { await self.deploy(p, authenticated: true) } }
+        }
+        if let b = batch {
+            batch = nil
+            b.live.finish(b.ok == b.keys.count ? .live : .failed, LiveDeploy.batchWords(live: b.ok, failed: b.keys.count - b.ok, total: b.keys.count))
         }
     }
 
-    func deploy(_ p: PhoneProject, authenticated: Bool = false, batch: BatchLive? = nil) async {
+    /// The running "Deploy all": its projects get no activity of their own.
+    private struct Batch { let keys: Set<String>; let live: LiveDeploy; var ok = 0, failed = 0 }
+    private var batch: Batch?
+
+    /// The Live Activity of one run, or none while it belongs to a batch.
+    private func activity(_ p: PhoneProject, rollback: Bool) -> LiveDeploy? {
+        batch?.keys.contains(p.key) == true ? nil : LiveDeploy.start(p, rollback: rollback)
+    }
+
+    /// One run of the batch ended.
+    private func batchEnded(_ key: String, ok: Bool) {
+        guard var b = batch, b.keys.contains(key) else { return }
+        if ok { b.ok += 1 } else { b.failed += 1 }
+        batch = b
+        b.live.update(LiveDeploy.batchWords(live: b.ok, failed: b.failed, total: b.keys.count))
+    }
+
+    func deploy(_ p: PhoneProject, authenticated: Bool = false) async {
         // Taken before Face ID: a second tap meanwhile must not start a second build.
         guard running[p.key] == nil else { return }
         running[p.key] = "starting"; defer { running[p.key] = nil; deployIds[p.key] = nil }
         // The demo deploys nothing: no device code needed (App Review devices may have none).
-        if demo { await simulate(p, L("Deploy started (demo).", "Deploy gestartet (Demo)."), L("\(p.name) is live (demo).", "\(p.name) ist live (Demo)."), batch: batch); return }
+        if demo { await simulate(p, L("Deploy started (demo).", "Deploy gestartet (Demo)."), L("\(p.shownName) is live (demo).", "\(p.shownName) ist live (Demo).")); return }
         guard requireOnline() else { return }
-        if !authenticated { guard await authenticate(L("Deploy \(p.name)", "\(p.name) deployen")) else { return } }
+        if !authenticated { guard await authenticate(L("Deploy \(p.shownName)", "\(p.shownName) deployen")) else { return } }
         let started = Date()
         do {
             let id: String
@@ -559,15 +581,15 @@ final class PhoneStore: ObservableObject {
             case .vercel: id = try await vercel().deploy(p)
             case .render: id = try await Render(key: token(.render) ?? "").deploy(p)
             }
-            say(L("Deploy of \(p.name) started.", "Deploy von \(p.name) gestartet."))
-            await follow(p, id, batch: batch)
+            say(L("Deploy of \(p.shownName) started.", "Deploy von \(p.shownName) gestartet."))
+            await follow(p, id)
         } catch let e where deployMayHaveStarted(e) {
             // The request may have arrived although its answer did not (a lost connection, a 502 or 504 from a gateway):
             // look before calling it failed, so a second tap does not start a second build.
             if let id = try? await recentDeploy(p, since: started) {
-                say(L("The answer got lost, but a deploy of \(p.name) runs. Following it.",
-                      "Die Antwort ging verloren, aber ein Deploy von \(p.name) läuft. Er wird verfolgt."))
-                await follow(p, id, batch: batch)
+                say(L("The answer got lost, but a deploy of \(p.shownName) runs. Following it.",
+                      "Die Antwort ging verloren, aber ein Deploy von \(p.shownName) läuft. Er wird verfolgt."))
+                await follow(p, id)
             } else { say(describe(e, p.provider), error: true) }
         } catch { say(describe(error, p.provider), error: true) }
     }
@@ -620,9 +642,9 @@ final class PhoneStore: ObservableObject {
 
     func cancelBuild(_ p: PhoneProject) async {
         guard let id = buildId(p) else { return }
-        if demo { say(L("Build of \(p.name) canceled (demo).", "Build von \(p.name) abgebrochen (Demo).")); return }
+        if demo { say(L("Build of \(p.shownName) canceled (demo).", "Build von \(p.shownName) abgebrochen (Demo).")); return }
         guard requireOnline() else { return }
-        guard await authenticate(L("Cancel the build of \(p.name)", "Build von \(p.name) abbrechen")) else { return }
+        guard await authenticate(L("Cancel the build of \(p.shownName)", "Build von \(p.shownName) abbrechen")) else { return }
         // Marked before the cancel goes out: the followed deploy may see "canceled" before this call returns.
         let followed = running[p.key] != nil
         if followed { userCanceled.insert(p.key) }
@@ -631,7 +653,7 @@ final class PhoneStore: ObservableObject {
             case .vercel: try await vercel().cancel(id)
             case .render: try await Render(key: token(.render) ?? "").cancel(p, id)
             }
-            say(L("Build of \(p.name) canceled.", "Build von \(p.name) abgebrochen."))
+            say(L("Build of \(p.shownName) canceled.", "Build von \(p.shownName) abgebrochen."))
             if !followed { await reload() }    // a followed deploy ends its loop itself ("canceled" by this mark, not a failure)
         } catch { userCanceled.remove(p.key); say(describe(error, p.provider), error: true) }
     }
@@ -653,18 +675,18 @@ final class PhoneStore: ObservableObject {
         running[p.key] = "rollback"; defer { running[p.key] = nil; deployIds[p.key] = nil }
         if demo { await simulate(p, L("Rolling back (demo).", "Wird zurückgerollt (Demo)."), L("Rolled back (demo).", "Zurückgerollt (Demo).")); return }
         guard requireOnline() else { return }
-        guard await authenticate(L("Roll back \(p.name)", "\(p.name) zurückrollen")) else { return }
+        guard await authenticate(L("Roll back \(p.shownName)", "\(p.shownName) zurückrollen")) else { return }
         do {
             switch p.provider {
             case .vercel:
                 let v = try await vercel()
                 try await v.rollback(p, to: target.id)
-                say(L("\(p.name) is rolling back.", "\(p.name) wird zurückgerollt."))
+                say(L("\(p.shownName) is rolling back.", "\(p.shownName) wird zurückgerollt."))
                 await followTarget(p, target.id, sha: target.sha)
             case .render:
                 let r = Render(key: token(.render) ?? "")
                 let id = try await r.rollback(p, to: target.id)
-                say(L("\(p.name) is rolling back.", "\(p.name) wird zurückgerollt."))
+                say(L("\(p.shownName) is rolling back.", "\(p.shownName) wird zurückgerollt."))
                 if let id { await follow(p, id, rollback: true) } else {
                     // No id to follow: wait for the old commit to be live again (Render builds it anew), at most 5 minutes.
                     await followTarget(p, target.id, sha: target.sha)
@@ -690,12 +712,12 @@ final class PhoneStore: ObservableObject {
     func serviceAction(_ p: PhoneProject, _ a: RenderAction) async {
         guard p.provider == .render, running[p.key] == nil else { return }
         running[p.key] = "starting"; defer { running[p.key] = nil }
-        if demo { say("\(p.name): \(a.done) (demo)."); return }
+        if demo { say("\(p.shownName): \(a.done) (demo)."); return }
         guard requireOnline() else { return }
-        guard await authenticate(a.title.replacingOccurrences(of: " …", with: "") + ": " + p.name) else { return }
+        guard await authenticate(a.title.replacingOccurrences(of: " …", with: "") + ": " + p.shownName) else { return }
         do {
             try await Render(key: token(.render) ?? "").service(p, a)
-            say("\(p.name): \(a.done).")
+            say("\(p.shownName): \(a.done).")
             try? await Task.sleep(for: .seconds(2)); await reload()
         } catch { say(describe(error, p.provider), error: true) }
     }
@@ -706,13 +728,13 @@ final class PhoneStore: ObservableObject {
         guard p.provider == .render, running[p.key] == nil else { return }
         running[p.key] = "starting"; defer { running[p.key] = nil }
         let word = on ? L("on", "an") : L("off", "aus")
-        if demo { say(L("\(p.name): auto-deploy \(word) (demo).", "\(p.name): Auto-Deploy \(word) (Demo).")); return }
+        if demo { say(L("\(p.shownName): auto-deploy \(word) (demo).", "\(p.shownName): Auto-Deploy \(word) (Demo).")); return }
         guard requireOnline() else { return }
-        guard await authenticate(on ? L("Turn on auto-deploy: \(p.name)", "Auto-Deploy einschalten: \(p.name)")
-                                    : L("Turn off auto-deploy: \(p.name)", "Auto-Deploy abschalten: \(p.name)")) else { return }
+        guard await authenticate(on ? L("Turn on auto-deploy: \(p.shownName)", "Auto-Deploy einschalten: \(p.shownName)")
+                                    : L("Turn off auto-deploy: \(p.shownName)", "Auto-Deploy abschalten: \(p.shownName)")) else { return }
         do {
             try await Render(key: token(.render) ?? "").setAutoDeploy(p, on: on)
-            say(L("\(p.name): auto-deploy \(word).", "\(p.name): Auto-Deploy \(word)."))
+            say(L("\(p.shownName): auto-deploy \(word).", "\(p.shownName): Auto-Deploy \(word)."))
             await reload()
         } catch { say(describe(error, p.provider), error: true) }
     }
@@ -785,8 +807,7 @@ final class PhoneStore: ObservableObject {
     /// background meanwhile, iOS gives it some more time (and on iOS 26 a progress in the system),
     /// and the end comes as a notification.
     private func follow(_ p: PhoneProject, _ id: String, since: Date? = nil, rollback: Bool = false, limit: TimeInterval = 20 * 60,
-                        byTarget: Bool = false, sha: String? = nil, batch: BatchLive? = nil,
-                        check: (() async throws -> String)? = nil) async {
+                        byTarget: Bool = false, sha: String? = nil, check: (() async throws -> String)? = nil) async {
         deployIds[p.key] = rollback ? nil : id
         running[p.key] = rollback ? "rollback" : "queued"
         // Kept while this loop runs: an app that is killed meanwhile follows the deploy again at its next launch.
@@ -794,10 +815,9 @@ final class PhoneStore: ObservableObject {
         // Cleared when this follow ends, however it ends: a cancel mark that was never used (the deploy finished first)
         // must not make a later canceled build of this project look like the person's own cancel.
         defer { FollowedRuns.remove(p.key); userCanceled.remove(p.key) }
-        let keep = KeepAlive.start(title: rollback ? L("Rolling back \(p.name)", "\(p.name) wird zurückgerollt") : L("Deploying \(p.name)", "\(p.name) wird deployt"),
+        let keep = KeepAlive.start(title: rollback ? L("Rolling back \(p.shownName)", "\(p.shownName) wird zurückgerollt") : L("Deploying \(p.shownName)", "\(p.shownName) wird deployt"),
                                    subtitle: p.provider.rawValue)
-        // A member of "Deploy all" reports into the one shared activity.
-        let live = batch == nil ? LiveDeploy.start(p, rollback: rollback) : LiveDeploy()
+        let live = activity(p, rollback: rollback)
         // After a restart the clock goes on where it was: progress and the 20 minutes do not begin again.
         let start = min(since ?? Date(), Date()), end = start.addingTimeInterval(limit)
         // The usual build time of this project, from its history: the progress bar is not a guess of five minutes.
@@ -818,7 +838,7 @@ final class PhoneStore: ObservableObject {
                 switch PollFailure.decide(error, elapsed: Date().timeIntervalSince(start)) {
                 case .stop:
                     // A refused key (401, 403) or a deploy that is gone will not get better in 20 minutes of polling.
-                    outcome = "\(p.name): " + describe(error, p.provider)
+                    outcome = "\(p.shownName): " + describe(error, p.provider)
                 case .wait(let s):
                     // Rate limited: keep quiet until the limit is free (at most to the end of this follow).
                     lastError = explain(error)
@@ -835,51 +855,50 @@ final class PhoneStore: ObservableObject {
             lastError = nil
             if !rollback { running[p.key] = s }
             keep.update(PhoneProject.stateWord(s), fraction: BuildTime.fraction(elapsed: Date().timeIntervalSince(start), typical: typical))
-            live.update(rollback ? PhoneProject.stateWord("rollback") : PhoneProject.stateWord(s), expected: typical)
-            batch?.tick()
+            live?.update(rollback ? PhoneProject.stateWord("rollback") : PhoneProject.stateWord(s), expected: typical)
             if ["ready", "live", "succeeded"].contains(s) {
                 // After an Instant Rollback a ready deploy keeps no domain until one is promoted (Vercel docs).
                 if !rollback, p.provider == .vercel, await stagedOnly(id) {
-                    outcome = L("\(p.name) is built but not live: after a rollback, Vercel keeps the old deploy until you promote this one in the dashboard.",
-                                "\(p.name) ist gebaut, aber nicht live: Nach einem Zurückrollen behält Vercel den alten Deploy, bis du diesen im Dashboard beförderst.")
+                    outcome = L("\(p.shownName) is built but not live: after a rollback, Vercel keeps the old deploy until you promote this one in the dashboard.",
+                                "\(p.shownName) ist gebaut, aber nicht live: Nach einem Zurückrollen behält Vercel den alten Deploy, bis du diesen im Dashboard beförderst.")
                     failed = true; break
                 }
                 ok = true
-                outcome = rollback ? L("\(p.name) is rolled back.", "\(p.name) ist zurückgerollt.") : L("\(p.name) is live.", "\(p.name) ist live.")
+                outcome = rollback ? L("\(p.shownName) is rolled back.", "\(p.shownName) ist zurückgerollt.") : L("\(p.shownName) is live.", "\(p.shownName) ist live.")
                 break
             }
             // Render: a newer deploy took over ("deactivated"). Not a failure of this one.
             if s == "deactivated" && !rollback {
-                outcome = "\(p.name): \(PhoneProject.stateWord(s))"; replaced = true; break
+                outcome = "\(p.shownName): \(PhoneProject.stateWord(s))"; replaced = true; break
             }
             // The person canceled it here: that is what they wanted, not a failure.
             if ["cancelled", "canceled"].contains(s) && userCanceled.contains(p.key) {
                 userCanceled.remove(p.key)
-                outcome = L("Build of \(p.name) canceled.", "Build von \(p.name) abgebrochen."); canceledByUser = true; break
+                outcome = L("Build of \(p.shownName) canceled.", "Build von \(p.shownName) abgebrochen."); canceledByUser = true; break
             }
             // Canceled in the dashboard or by a colleague: neutral like `DeployRule.failed`, not a red failure.
             if !rollback && ["cancelled", "canceled"].contains(s) {
-                outcome = L("Build of \(p.name) was canceled by someone else.", "Build von \(p.name) wurde von jemand anderem abgebrochen.")
+                outcome = L("Build of \(p.shownName) was canceled by someone else.", "Build von \(p.shownName) wurde von jemand anderem abgebrochen.")
                 canceledByOthers = true; break
             }
             if PhoneProject.failedStates.contains(s) || ["deactivated", "cancelled", "canceled"].contains(s) {
-                outcome = "\(p.name): \(PhoneProject.stateWord(s))"; failed = true; break
+                outcome = "\(p.shownName): \(PhoneProject.stateWord(s))"; failed = true; break
             }
         }
-        let text = outcome ?? L("\(p.name): no final state after \(Int(limit / 60)) minutes. Check it on \(p.provider.rawValue).",
-                                "\(p.name): nach \(Int(limit / 60)) Minuten kein Endstand. Prüfe es bei \(p.provider.rawValue).")
+        let text = outcome ?? L("\(p.shownName): no final state after \(Int(limit / 60)) minutes. Check it on \(p.provider.rawValue).",
+                                "\(p.shownName): nach \(Int(limit / 60)) Minuten kein Endstand. Prüfe es bei \(p.provider.rawValue).")
             + (lastError.map { " (\($0))" } ?? "")
         say(text, error: !ok && !replaced && !canceledByUser && !canceledByOthers, project: p.key)
         keep.finish(success: ok || canceledByUser || canceledByOthers)
-        batch?.finished(p.key, ok: ok)
-        live.finish(ok ? .live : canceledByUser || canceledByOthers ? .unknown : failed ? .failed : .unknown,
+        batchEnded(p.key, ok: ok)
+        live?.finish(ok ? .live : canceledByUser || canceledByOthers ? .unknown : failed ? .failed : .unknown,
                     ok ? (rollback ? L("Rolled back", "Zurückgerollt") : L("Live", "Live")) : canceledByUser || canceledByOthers ? L("Canceled", "Abgebrochen")
-                       : failed ? text.replacingOccurrences(of: "\(p.name): ", with: "")
+                       : failed ? text.replacingOccurrences(of: "\(p.shownName): ", with: "")
                        : L("No final state", "Kein Endstand"))
         // One note per project replaces the last good news; an end that is not good stays (it has its own id).
         // A cancel the person made themselves needs none.
         if UIApplication.shared.applicationState != .active && !canceledByUser {
-            await Notes.post(text, project: p.key, projectName: p.name, id: ok || replaced || canceledByOthers ? nil : "deploy-\(p.key)-\(Int(Date().timeIntervalSince1970))")
+            await Notes.post(text, project: p.key, projectName: p.shownName, id: ok || replaced || canceledByOthers ? nil : "deploy-\(p.key)-\(Int(Date().timeIntervalSince1970))")
         }
         await reload()
     }
@@ -895,13 +914,13 @@ final class PhoneStore: ObservableObject {
         return true
     }
 
-    private func simulate(_ p: PhoneProject, _ start: String, _ done: String, batch: BatchLive? = nil) async {
+    private func simulate(_ p: PhoneProject, _ start: String, _ done: String) async {
         running[p.key] = "building"; say(start)
-        let live = batch == nil ? LiveDeploy.start(p, rollback: false) : LiveDeploy()
-        live.update(PhoneProject.stateWord("building"))
+        let live = activity(p, rollback: false)
+        live?.update(PhoneProject.stateWord("building"))
         try? await Task.sleep(for: .seconds(3))
-        live.finish(.live, L("Live (demo)", "Live (Demo)"))
-        batch?.finished(p.key, ok: true)
+        live?.finish(.live, L("Live (demo)", "Live (Demo)"))
+        batchEnded(p.key, ok: true)
         if let i = projects.firstIndex(where: { $0.key == p.key }) {
             projects[i].liveSha = projects[i].headSha; projects[i].latestState = p.provider == .vercel ? "READY" : "live"
             projects[i].liveState = projects[i].latestState; projects[i].pendingCommits = 0; projects[i].pendingPRs = 0
@@ -918,7 +937,7 @@ final class PhoneStore: ObservableObject {
         let rows: [DeploySnapshot.Project] = projects.compactMap { p in
             guard let s = p.snapshotStatus else { return nil }
             // Building or failed: since the attempt started, not since what is live. No commit text: no widget shows it.
-            return .init(name: p.name, platform: p.provider.rawValue, status: s, commits: p.pendingCommits ?? 0,
+            return .init(name: p.shownName, platform: p.provider.rawValue, status: s, commits: p.pendingCommits ?? 0,
                          prs: p.pendingPRs ?? 0, since: s == .waiting ? p.oldestPendingAt : (p.latestAt ?? p.liveAt),
                          message: nil, key: p.key)
         }
@@ -934,7 +953,7 @@ final class PhoneStore: ObservableObject {
                               building: rows.filter { $0.status == .building }.count,
                               failed: rows.filter { $0.status == .failed }.count, byPlatform: DeploySnapshot.platformCounts(rows), saving: saving, projects: Array(sorted.prefix(10)),
                               language: appLanguage, connected: demo || hasAccount,
-                              catalog: Self.lockOnOpen ? nil : projects.map { .init(key: $0.key, name: $0.name, platform: $0.provider.rawValue) })
+                              catalog: Self.hideNames ? nil : projects.map { .init(key: $0.key, name: $0.name, platform: $0.provider.rawValue) })
     }
 
     /// The widget is reloaded only when what it shows changed, or its time is 15 minutes old:
@@ -977,15 +996,15 @@ final class PhoneStore: ObservableObject {
         // Good news too: a project that failed before and is fine now ("is live again").
         for p in projects where seen.contains(p.provider) && !stale.contains(p.provider) {
             let o = old[p.key]
-            if p.failed && !(o?.failed ?? false) { events.append(("failed:" + p.key, p.key, L("\(p.name) failed", "\(p.name) fehlgeschlagen"))) }
+            if p.failed && !(o?.failed ?? false) { events.append(("failed:" + p.key, p.key, L("\(p.shownName) failed", "\(p.shownName) fehlgeschlagen"))) }
             else if (o?.failed ?? false) && !p.failed && !p.building && p.liveState != nil {
-                events.append(("recovered:" + p.key, p.key, L("\(p.name) is live again", "\(p.name) ist wieder live")))
+                events.append(("recovered:" + p.key, p.key, L("\(p.shownName) is live again", "\(p.shownName) ist wieder live")))
             }
             // A build that ran and is now live: the news that a push or deploy is through (IDEEN-12 C22).
             else if (o?.building ?? false) && !p.building && !p.failed && p.liveState != nil && !p.canceled {
-                events.append(("live:" + p.key, p.key, L("\(p.name) is live", "\(p.name) ist live")))
+                events.append(("live:" + p.key, p.key, L("\(p.shownName) is live", "\(p.shownName) ist live")))
             }
-            else if p.group == .waiting && o?.group != .waiting { events.append(("waiting:" + p.key, p.key, L("\(p.name) is waiting", "\(p.name) wartet"))) }
+            else if p.group == .waiting && o?.group != .waiting { events.append(("waiting:" + p.key, p.key, L("\(p.shownName) is waiting", "\(p.shownName) wartet"))) }
         }
         let d = UserDefaults.standard
         let failuresOnly = d.bool(forKey: NoteChoice.failuresOnlyKey), muted = d.stringArray(forKey: NoteChoice.mutedKey) ?? [], hidden = Snooze.active()
@@ -994,7 +1013,7 @@ final class PhoneStore: ObservableObject {
         // A few: one note each, with a fixed id, so the same news replaces itself instead of piling up.
         // Many: one summary that says how many more there are.
         if events.count <= 3 {
-            for e in events { await Notes.post(e.text, project: e.key, projectName: projects.first { $0.key == e.key }?.name, id: e.id, news: true) }
+            for e in events { await Notes.post(e.text, project: e.key, projectName: projects.first { $0.key == e.key }?.shownName, id: e.id, news: true) }
         } else {
             let more = events.count - 3
             await Notes.post(events.prefix(3).map(\.text).joined(separator: " · ") + " · " + L("+\(more) more", "+\(more) weitere"),

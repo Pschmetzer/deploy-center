@@ -137,8 +137,12 @@ railway_has() {
   items="$(railway_items)" || return 2
   id="$(printf '%s' "$items" | jq -r --arg n "$1" '
     (map(.sname) | group_by(.) | map({(.[0]): length}) | add // {}) as $c
-    | [.[] | select((if $c[.sname] > 1 then .project + "/" + .sname else .sname end) == $n or (.sid + ":" + .eid) == $n) | (.sid + ":" + .eid)] | .[0] // empty')"
-  [ -n "$id" ] && printf '%s\n' "$id"
+    | .[] | select((if $c[.sname] > 1 then .project + "/" + .sname else .sname end) == $n or (.sid + ":" + .eid) == $n or ($c[$n] > 1 and .sname == $n)) | (.sid + ":" + .eid)')"
+  [ -n "$id" ] || return 1
+  # Never pick one of several at random.
+  [ "$(printf '%s\n' "$id" | wc -l | tr -d ' ')" = 1 ] \
+    || { echo "Several Railway services are named \"$1\"; use project/service or the service id: $(printf '%s' "$id" | tr '\n' ' ')" >&2; return 1; }
+  printf '%s\n' "$id"
 }
 
 railway_json() {
@@ -149,13 +153,14 @@ railway_json() {
     | map(. as $i | ($i.dep // {}) as $d | ($d.meta // {}) as $m
       | ($d.status | phase) as $ph
       | {name:(if $c[$i.sname] > 1 then $i.project + "/" + $i.sname else $i.sname end),
-         id:($i.sid + ":" + $i.eid), auto:(($m.repo // null) != null), deployable:true, paused:false,
+         id:($i.sid + ":" + $i.eid), auto:(($m.repo // null) != null), deployable:($d.id != null), paused:false,
          repo:($m.repo // null), ref:($m.branch // null),
          domain:host($d), url:(host($d) | if . then "https://" + . else null end),
          dashboardUrl:("https://railway.com/project/" + $i.projectId + "/service/" + $i.sid + "?environmentId=" + $i.eid),
          lastAt:($d.createdAt | t), lastState:($d.status // null),
          lastSha:(if $ph == "ready" then ($m.commitHash // null) else null end),
          lastMsg:(($m.commitMessage // null) | if . then split("\n")[0] else null end),
+         # A redeploy needs a deployment to build again: a service without one is shown, not deployable.
          fetchError:null, phase:$ph, latestId:($d.id // null), environment:$i.env})
     | sort_by(.name | ascii_downcase)'
 }
@@ -337,6 +342,8 @@ railway_set_key() {
 railway_doctor() {
   local src="missing" ok=false err="" n=null e items
   if [ -n "${RAILWAY_API_TOKEN:-}" ]; then src="env"
+  # A command that prints the key (<VAR>_CMD) is a source too: key_of asks it after the variable.
+  elif [ -n "${RAILWAY_API_TOKEN_CMD:-}" ]; then src="command"
   elif security find-generic-password -a "${USER:-$(id -un)}" -s "$RAILWAY_KEYCHAIN" >/dev/null 2>&1; then src="keychain"; fi
   if [ "$src" != missing ]; then
     e="$(mktemp)"

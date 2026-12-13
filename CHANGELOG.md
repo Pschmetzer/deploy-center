@@ -1,14 +1,37 @@
 # Changelog
 
 ## Unreleased
-- iPhone and iPad: an "Autopilot" card with what the Mac reports (open pull requests, merged today, speed mode, disk, Claude limit), "Cancel" on the Live Activity (with Face ID), one Live Activity for "Deploy all", a deploy button in the widgets that opens the confirmation, and controls for failed deploys and for one chosen project.
+- iPhone and iPad: an "Autopilot" card with what the Mac reports (open pull requests, merged today, speed mode, disk, Claude limit), "Cancel" on the Live Activity (with Face ID), a deploy button in the widgets that opens the confirmation, and controls for failed deploys and for one chosen project.
 - Widgets (Mac): a new "Backlog" widget (open pull requests, merged today, trend, speed mode), a Control Center control that shows whether speed mode is on and opens the app (macOS 26), "disk full in N days" in the Mac load widget when the trend says so, and "autofix is on it" in the failure widgets.
 
+- `deploys ci-minutes`: how many minutes GitHub Actions ran for your projects' repos, per repo and workflow, the most first (optionally in dollars with `--price`); the Mac app checks it in the Costs sheet.
+- Website: a guide to `deploys is-live`, "Is my commit live yet?", in English and German.
+- Website: a guide to the DORA metrics from your deploys with `deploys dora`, in English and German.
+
+- `deploys deps-drift`: the npm packages your projects' repos use at different major versions (react 18 here, 19 there), the widest spread first; the command palette copies it as Markdown.
+- iPhone app: "Deploy all" shows one Live Activity for the whole batch ("3 of 7 live, 1 failed") instead of one per project; it names no project.
+- iPhone app: in a team with more than 100 recent production deploys, a running build behind them is still shown as building.
+- MCP server: `deploys_is_live`, `deploys_review_queue`, `deploys_preview_links`, `deploys_stale_previews`, `deploys_domains_expiry` and `deploys_env_age`, all read-only.
+- MCP server: `deploys_dora`, `deploys_pr_lead` and `deploys_cost_per_pr` give agents the DORA metrics, a pull request's way to live and the build cost per pull request. All read-only.
+
+- `deploys vulns`: the open Dependabot security alerts of each project's repo, worst first, with the packages and their fix version; the Mac app checks them in Settings → Platforms.
+- iPhone app: the health card links the status page of Vercel or Render when a project there has an outage; outage rows follow "Hide project names".
+- `deploys runtimes`: the Node and Python version each project's repo pins (.nvmrc, package.json engines, .python-version …) and when its support ends, ended first; the Mac app checks it in Settings → Platforms.
+- Mac app: 24-hour bar of the site checks, before/after pictures of the site (off until switched on), a list of certificates ending within 30 days, a text check like `status == ok` for the health path, last night's check as a card in the morning, "End of day" (idle Docker, dev servers, sessions, after a preview), how much memory a relief freed, a note while the Mac throttles, and "Copy calculation" for the savings figures.
+- Mac app: a red disk pill says when the disk is full; "Grown since yesterday" (and the weekly comparison now keeps its older readings); start the free-space history again; load and memory figures use the app's decimal mark; deploys are marked in the performance history.
+- `logs --grep --force` (or `--json`, `--debug`) searches for that text instead of reading it as an option; `cost-per-pr` sorts by minutes while a platform has no price; `speed auto on` refuses unknown options and takes `--threshold 08`.
+- Docs: the iPhone guide covers jumping to and sharing the error, "Today at a glance", "Live today" and "Lock after".
+- Deploy and rollback from the MCP server, VS Code and Raycast work on Koyeb, Railway and Northflank again: project names are looked up, unknown or shared ones are refused, and project/service names are accepted. Re-adding a hook no longer prints its status URL's token; Koyeb and Northflank tokens stay out of curl's environment.
+- Docs: AUTOFIX explains where the fix runs (this Mac or the cloud), `deploys autofix engine` and `DEPLOYS_AUTOFIX_ENGINE`.
+- Integrations: a segment for the shell prompt and the tmux status line (`integrations/prompt/`): `✗1 ⚙1 ⏳3` from a cache that refreshes in the background, so the prompt never waits. It deploys nothing.
+
+- `deploys tasks export <task>` and `deploys tasks import <file>`: share a Daily Task and its blocks with someone, without an account, routine, token or (unless `--with-repo`) the repo; it comes in off, a block that looks like a secret is refused. In the app: "Share" on a task and "Paste a shared task …".
 - Settings > Tasks: the task editor is laid out again in sections (repo, blocks, schedule, Claude); no more cut-off labels, minute picker or weekdays. Fixed the app build (pins and stars read the config folder from the right place).
 - German website: guides, blog posts and comparison pages link the German docs pages where there is one (94 links), with German link texts; the German numbers and savings pages are in the sitemap.
 - `deploys cost-per-pr`: the build minutes (and cost, with a price set) behind each pull request, the dearest first; the Mac app shows the top five in the Costs sheet.
 - Docs: the Raycast extension's README in German (`integrations/raycast/README.de.md`), also on the German website.
 - iPhone and iPad: jump to the error line in a build log and share the error with its likely cause, "Lock after" immediately, 1 or 5 minutes, "Today at a glance" over the recent deploys, the Siri shortcut "Live today", and a link to note an idea as a GitHub issue.
+- Demo mode now also hides real names in Speed Mode Live (repos, pull request titles, links), Daily Tasks (repos), Free Disk Space (idle folders, file names), Repo Upkeep (untracked file names) and the Claude Code sessions (paths and file names in running commands).
 - `deploys pr-lead '#42'`: one pull request's way from opened to merged to live on each project, with the waits between; the Mac app copies it from the command palette.
 - Privacy policy: the SwiftBar and xbar plugin is named among the tools that call the `deploys` command line and send nothing to us.
 - `deploys dora`: the four DORA metrics (deploy frequency, lead time for changes, change failure rate, time to restore) with their band, from the journal and the pull requests' merge times; the Mac app copies them from the command palette.
@@ -25,6 +48,10 @@
 - Website: the Changelog links in the footers go to the changelog page on the site instead of GitHub.
 - Website: every German blog post names the German feed (one did not), and its title says it is the German one.
 
+- Mac app: idle folders say when they are the sources of a project.
+- Mac app: search field over all settings; the project menu opens the local folder, Terminal or Claude there (Repo Upkeep too); left-behind work can be handed to Claude; "What's new" has "Try it"; a fourth first-start step sets up the autopilot; background jobs show their last output and error; a one-time note when the app's language differs from the Mac's.
+- Providers: Firebase rolls forward only to a version that was live before, never a preview channel's; Deno Deploy redeploys only the production branch (`branches` in `deno.json`); Fly.io apps and Railway services with nothing to restart are not deployable; Vercel and Render say `none` for a project without deploys; a broken `cloudflare.json` is kept as `.bak`; `--debug` traces every host; doctors count a `<KEY>_CMD`; `amplify off --all` without an app is a usage error.
+- Tasks: every Claude account saved in Deploy Center is used; one routine with its token serves all of them, whoever is signed in. A routine without token waits and is tried again instead of failing, Settings › Tasks offers “Get the token …” for it, accounts show their saved names, and “Set up this account …” opens the form in a sheet.
 - Autofix runs on this Mac by default (`deploys autofix engine local|cloud`). The script checks out the repo, lets the local `claude` fix the build (restricted, payload on stdin), and pushes and opens the PR itself on `claude/autofix-<project>-<sha7>`. The run is detached and records its step and end; the app shows "Claude on this Mac for X · step" only while its process lives, and "Ended without a PR · <cause>" after. A cloud hand-over that opened no PR is taken over at once. It waits while memory or swap is tight.
 
 - Website: the German guides, blog posts and comparisons have a German footer that links the German guides first; `check-site.py` flags a German page with the English footer.

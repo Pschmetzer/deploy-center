@@ -36,6 +36,8 @@ struct DeployActivityWidget: Widget {
 }
 
 private func activityLink(_ a: DeployActivity) -> URL {
+    // The "Deploy all" activity names no project: it opens the app.
+    if a.platform.isEmpty { return URL(string: "deploycenter://")! }
     var c = URLComponents(); c.scheme = "deploycenter"; c.host = "select"
     c.queryItems = [URLQueryItem(name: "project", value: a.project), URLQueryItem(name: "platform", value: a.platform)]
     if let k = a.key { c.queryItems?.append(URLQueryItem(name: "key", value: k)) }

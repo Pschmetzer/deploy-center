@@ -1,6 +1,7 @@
 // Deploy Center — What the figures of the savings banner stand for, for their popovers.
 
 import SwiftUI
+import AppKit
 
 enum SavingsDetail {
     /// Where the saved amount comes from: minutes per platform, the price, and that it is an estimate.
@@ -26,6 +27,11 @@ enum SavingsDetail {
 }
 
 /// A figure in the banner that opens a small popover with its lines.
+extension SavingsDetail {
+    /// The figure and its lines as plain text, for the books.
+    static func calculation(_ title: String, _ lines: [String]) -> String { ([title] + lines).joined(separator: "\n") }
+}
+
 struct FigureButton: View {
     let title: String
     let lines: [String]
@@ -36,7 +42,13 @@ struct FigureButton: View {
             .buttonStyle(.link).font(.callout.weight(.semibold))
             .accessibilityHint(L("Shows where this number comes from", "Zeigt, woher diese Zahl kommt"))
             .popover(isPresented: $open, arrowEdge: .bottom) {
-                VStack(alignment: .leading, spacing: 4) { ForEach(lines, id: \.self) { Text($0).font(.callout) } }
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(lines, id: \.self) { Text($0).font(.callout) }
+                    Button(L("Copy calculation", "Rechnung kopieren")) {
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(SavingsDetail.calculation(title, lines), forType: .string)
+                    }.controlSize(.small)
+                }
                     .padding(10).frame(maxWidth: 320, alignment: .leading)
             }
     }
