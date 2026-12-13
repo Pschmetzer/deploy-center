@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys eta`: how long the waiting deploys take, one after the other and all at once, from each project's median build time in the journal. The Mac app's "Put this live now?" question says it too ("about 4 min when they build at once").
 - Daily Tasks presets: four ready-made ones (maintenance, quality, release prep, hardening), each a few templates with a time and a model. `deploys tasks presets` lists them, `deploys tasks add <repo> --preset <id>` makes a task from one; the Daily Tasks window has a "Ready-made" menu next to "New preset …".
 - CLI: `deploys now` shows what waits, fails, speed mode and disk at one look; `changed --why` says why each project waits and how to move it on; `plan` names the command for what it leaves out.
 - CLI: `--only-green-risk` on `deploy-changed` and `plan`; `deploy <p> --ref <branch>`; `watch --notify` and `--then <command>`; `notes --format slack|markdown|html` grouped by kind; more than one daily deploy with `schedule daily --name`.
