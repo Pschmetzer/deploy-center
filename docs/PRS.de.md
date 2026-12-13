@@ -23,6 +23,7 @@ deploys prs allow acme/web           # nur diese Repos (leer: alle)
 deploys prs deny acme/legacy         # diese nie
 deploys prs set perRun 2             # Grenzen: Lösungen je Durchlauf, je Tag (perDay), Merges je Durchlauf (mergesPerRun); 0 = keine Grenze
 deploys prs set cloudResolve on      # was hier scheitert, geht an eine Claude-Routine (Standard: aus; siehe unten)
+deploys prs-usage [--days 7] [--json] # Claude-Läufe und Tokens der Konfliktlösungen je Repo (JSON: auch die Kosten, die die CLI nennt)
 ```
 
 Eine GraphQL-Suche, `is:pr is:open author:@me`, deckt jedes Repo ab; vorher muss nichts eingerichtet werden. Sie liest
