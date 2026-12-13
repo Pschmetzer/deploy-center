@@ -31,8 +31,12 @@ enum SessionsNews {
         complete ? seen.intersection(live) : seen
     }
     /// "2 warten", "1 hängt": the count words, singular and plural.
-    static func waitingText(_ n: Int) -> String { L("\(n) waiting", "\(n) \(n == 1 ? "wartet" : "warten")") }
-    static func stuckText(_ n: Int) -> String { L("\(n) stuck", "\(n) \(n == 1 ? "hängt" : "hängen")") }
+    static func waitingText(_ n: Int) -> String {
+        n == 1 ? L("\(n) waiting", "\(n) wartet") : L("\(n) waiting", "\(n) warten")
+    }
+    static func stuckText(_ n: Int) -> String {
+        n == 1 ? L("\(n) stuck", "\(n) hängt") : L("\(n) stuck", "\(n) hängen")
+    }
     /// Whether a row is in the filter a header chip stands for (nil = all); "open" counts pushed too, like the summary.
     static func shown(_ r: SessionsReport.Row, filter: String?) -> Bool {
         switch filter {
