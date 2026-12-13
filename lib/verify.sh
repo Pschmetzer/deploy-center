@@ -160,7 +160,7 @@ verify_main() {
         --url) url="${2:?Usage: deploys verify <project> --url https://…}"; shift ;;
         --expect) [ $# -ge 2 ] || die "--expect takes a status like 200 or 2xx"; expect="$2"; shift
           case "$expect" in [1-5][0-9][0-9]|[1-5]xx) ;; *) die "--expect takes a status like 200 or 2xx" ;; esac ;;
-        --follow) follow=(-L --max-redirs 3) ;;
+        --follow) follow=(-L --max-redirs 5) ;;
         # How hard it asks: --tries answers (default 3), --every seconds apart (5), at least --need of them good (1;
         # a slow cold start wants fewer tries, a strict check wants all), each answer within --max-time seconds (20).
         --tries) tries="${2:-}"; shift; case "$tries" in ''|*[!0-9]*|0) die "--tries takes a number of answers, 1 or more" ;; esac; tries="$((10#$tries))"; [ "$tries" -le 20 ] || die "--tries is at most 20" ;;
@@ -232,9 +232,11 @@ verify_main() {
       local n="$1" ctarget="$2" cexp="$3" cpath="$4" i c rc cbad=0 ccodes="" why="" whys="" log="$vd/$1.log" w=0 cfollow chdr
       cfollow=(${follow[@]+"${follow[@]}"}); case "$cexp" in 3*) cfollow=() ;; esac
       # --warmup: a service that was just deployed may need a moment; ask every two seconds until it answers at all.
-      while [ "$w" -lt "$warmup" ]; do
+      # Wall time, not the sleeps alone: each try can take up to --max-time.
+      w="$SECONDS"
+      while [ $((SECONDS - w)) -lt "$warmup" ]; do
         c="$(curl -sS -o /dev/null -w '%{http_code}' --proto =http,https --proto-redir =https --connect-timeout 5 --max-time "$mtime" -A "DeployCenter (verify)" "$ctarget" 2>/dev/null)" || true
-        case "${c:-000}" in 000|5*) sleep 2; w=$((w + 2)) ;; *) break ;; esac
+        case "${c:-000}" in 000|5*) [ $((SECONDS - w + 2)) -le "$warmup" ] || break; sleep 2 ;; *) break ;; esac
       done
       # The body is kept only for --match, and then no more than 10 MB of it: a huge answer must not fill the disk.
       local keep=(-o /dev/null); [ -z "$vmatch" ] || keep=(--max-filesize 10485760 -o "$vd/$n.body")
