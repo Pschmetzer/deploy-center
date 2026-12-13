@@ -464,7 +464,8 @@ struct PRsCloudSetup: View {
             }
             HStack {
                 SecureField(L("API token", "API-Token"), text: $token, prompt: Text("sk-ant-…"))
-                Button(L("Save", "Speichern")) { Task { await call(["prs", "cloud", "set-token"], stdin: token.trimmingCharacters(in: .whitespacesAndNewlines)); token = "" } }
+                // Kept when saving failed, so it can be tried again without pasting anew.
+                Button(L("Save", "Speichern")) { Task { if await call(["prs", "cloud", "set-token"], stdin: token.trimmingCharacters(in: .whitespacesAndNewlines)) { token = "" } } }
                     .disabled(!token.hasPrefix("sk-ant-"))
                 if status?.token == true { Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).accessibilityLabel(L("Saved", "Gespeichert")) }
             }
@@ -480,12 +481,16 @@ struct PRsCloudSetup: View {
     private func reload() async {
         if let d = try? await Tool.run(["prs", "cloud", "status", "--json"], timeout: 20) { status = try? JSONDecoder().decode(Status.self, from: d) }
     }
-    private func call(_ args: [String], stdin: String? = nil) async {
+    @discardableResult
+    private func call(_ args: [String], stdin: String? = nil) async -> Bool {
+        var ok = false
         do {
             let out = try await Tool.run(args, stdin: stdin, timeout: 20)
             note = String(decoding: out, as: UTF8.self).split(separator: "\n").last.map(String.init)
+            ok = true
         } catch { note = (error as? ToolError)?.message ?? error.localizedDescription }
         await reload()
+        return ok
     }
     private func copyPrompt() async {
         guard let d = try? await Tool.run(["prs", "cloud", "prompt"], timeout: 10), let t = String(data: d, encoding: .utf8), !t.isEmpty else {

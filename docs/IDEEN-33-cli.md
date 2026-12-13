@@ -34,4 +34,4 @@ Status: **PR** = umgesetzt, **offen** = noch nicht.
 19. MCP `deploys_list`: Filter `repo`. Beleg: `FILTER_PROPS` kennt `platform`, `query`, `limit`. Status: PR (`feat/cli33-mcp-list-param`).
 20. `docs/CLI.de.md` nennt die Auswertungen des Journals nicht (`besttime`, `buildtimes`, `slo`, `trend` …). Status: PR (`docs/cli33-de-1`).
 21. `docs/CLI.de.md` nennt die Befehle rund um diesen Mac nicht (`disk`, `clean`, `repos`, `perf`, `control`, `speed` …). Status: PR (`docs/cli33-de-2`).
-22. `docs/CLI.de.md` nennt die Befehle rund um Claude, Plan und Einrichtung nicht (`ai`, `scan`, `check`, `nightly`, `tasks`, `jobs` …). Status: offen.
+22. `docs/CLI.de.md` nennt die Befehle rund um Claude, Plan und Einrichtung nicht (`ai`, `scan`, `check`, `nightly`, `tasks`, `jobs` …). Status: PR (`docs/cli33-de-3`).
