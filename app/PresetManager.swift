@@ -155,6 +155,7 @@ struct PresetManagerView: View {
     @State private var showPrompts: TaskPreset?
     @State private var showBlock: TaskBlock?
     @State private var previewTask: ScheduledTask?
+    @State private var ready: [TaskTemplates.Ready] = []
     @State private var stored: [TaskPreset]? = (try? JSONDecoder().decode([TaskPreset].self, from: UserDefaults.standard.data(forKey: "taskPresets") ?? Data()))
 
     private var blocks: [TaskBlock] { status?.blocks ?? [] }
@@ -278,6 +279,17 @@ struct PresetManagerView: View {
                 editPreset = TaskPreset(id: UUID().uuidString, name: "", blocks: blocks.first.map { [$0.id] } ?? [], model: "sonnet", at: "01:00")
             }
             .disabled(blocks.isEmpty)
+            // Ready-made presets (deploys tasks presets): their templates become blocks, the preset joins the bar.
+            Menu(L("Ready-made", "Fertige")) {
+                ForEach(ready) { r in
+                    Button(r.title) { Task { await addReady(r) } }.help(r.templates.map(\.name).joined(separator: ", "))
+                }
+            }
+            .fixedSize()
+            .disabled(busy || status == nil || ready.isEmpty)
+            .help(L("Add a ready-made preset: maintenance, quality, release prep or hardening. Its prompts become blocks you can edit.",
+                    "Ein fertiges Preset hinzufügen: Wartung, Qualität, Release vorbereiten oder Härten. Seine Prompts werden zu Bausteinen, die du bearbeiten kannst."))
+            .task { if ready.isEmpty { ready = await TaskTemplates.loadPresets() } }
         }
     }
 
@@ -375,6 +387,20 @@ struct PresetManagerView: View {
     private func openTasksSettings() {
         UserDefaults.standard.set(SettingsTab.tasks.rawValue, forKey: SettingsNav.tabKey)
         NSApp.activate(ignoringOtherApps: true); openSettings()
+    }
+
+    /// A ready-made preset: its templates join the blocks (saved through `deploys tasks save`), then the preset joins the bar.
+    private func addReady(_ r: TaskTemplates.Ready) async {
+        guard let s = status else { return }
+        let (newBlocks, ids) = TaskTemplates.install(r, into: s.blocks)
+        let list = presets
+        if newBlocks != s.blocks {
+            let file = TasksFileOut(perDay: s.perDay, perTask: s.perTask, blocks: newBlocks, tasks: s.tasks.map(\.saved))
+            guard let data = try? JSONEncoder().encode(file), let text = String(data: data, encoding: .utf8) else { return }
+            await run(["tasks", "save"], stdin: text)   // reloads the status
+            guard status?.blocks == newBlocks else { return }   // not saved: the message of run says why
+        }
+        storePresets(list + [TaskTemplates.preset(r, ids: ids)])
     }
 
     private func storePresets(_ list: [TaskPreset]) {
