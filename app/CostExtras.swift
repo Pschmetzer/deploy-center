@@ -4,11 +4,11 @@ import Foundation
 
 enum CostExtras {
     /// "12 builds, about 4 min each"; without a known build time only the count. Nil without a build.
-    static func why(builds: Int?, minutes: Double?) -> String? {
+    static func why(builds: Int?, minutes: Int?) -> String? {
         guard let n = builds, n > 0 else { return nil }
         let count = n == 1 ? L("1 build", "1 Build") : L("\(n) builds", "\(n) Builds")
         guard let m = minutes, m > 0 else { return count }
-        return count + L(", about \(decimal(m)) min each", ", je etwa \(decimal(m)) Min.")
+        return count + L(", about \(m) min each", ", je etwa \(m) Min.")
     }
 
     /// The last `days` days: pull requests that went live and the builds that took them. With auto-deploy each
