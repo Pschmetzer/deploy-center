@@ -162,8 +162,23 @@ sessions_print() {  # stdin: the JSON of sessions_report
     end'
 }
 
+# sessions_summary <report JSON>: what today's cloud sessions brought: started, with a pull request, merged, live
+# (their pull request is in a deploy of the journal).
+sessions_summary() {
+  local live='[]' jf today out
+  jf="$(journal_file)"; today="$(date +%s)"; today=$(( today - today % 86400 ))
+  [ ! -s "$jf" ] || live="$(jq -cRs '[split("\n")[] | fromjson? | objects | select((.prs | type) == "array" and (.repo | type) == "string" and .result != "failed") | .repo as $r | .prs[].n | "\($r | ascii_downcase)#\(.)"] | unique' < "$jf" 2>/dev/null)" || live='[]'
+  [ -n "$live" ] || live='[]'
+  out="$(jq -c --argjson live "$live" --argjson day "$today" '
+    [.sessions[] | select((.began // "" | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch 0) >= $day)] as $s
+    | {started: ($s | length), withPR: ($s | map(select(.pr != null)) | length), merged: ($s | map(select(.state == "merged")) | length),
+       live: ($s | map(select(.state == "merged" and ("\(.repo | ascii_downcase)#\(.pr)" as $k | $live | index($k)) != null)) | length)}' <<<"$1")"
+  if [ "${json:-0}" = 1 ]; then echo "$out"
+  else jq -r '"Cloud sessions started today: \(.started), with a pull request: \(.withPR), merged: \(.merged), live: \(.live)"' <<<"$out"; fi
+}
+
 sessions_main() {
-  local hours="" repo="" conf
+  local hours="" repo="" conf summary=""
   case "${1:-}" in
     add|remove)
       [[ "${2:-}" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die_usage "deploys sessions $1 <owner/name>"
@@ -187,12 +202,14 @@ sessions_main() {
   esac
   while [ "$#" -gt 0 ]; do
     case "$1" in
+      --summary) summary=1 ;;
       --hours) [[ "${2:-}" =~ ^[1-9][0-9]{0,2}$ ]] || die_usage "--hours takes 1 to 999"; hours="$2"; shift ;;
       --repo) [[ "${2:-}" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die_usage "--repo takes owner/name"; repo="$2"; shift ;;
-      *) die_usage "Unknown option $1. Usage: deploys sessions [--hours 6] [--repo <owner/name>] [--json] | add|remove <owner/name> | repos | set <key> <value>" ;;
+      *) die_usage "Unknown option $1. Usage: deploys sessions [--hours 6] [--repo <owner/name>] [--summary] [--json] | add|remove <owner/name> | repos | set <key> <value>" ;;
     esac
     shift
   done
   command -v gh >/dev/null 2>&1 || die "deploys sessions needs the GitHub CLI (gh), logged in: gh auth login"
+  if [ -n "$summary" ]; then sessions_summary "$(sessions_report "$hours" "$repo")"; return; fi
   if [ "${json:-0}" = 1 ]; then sessions_report "$hours" "$repo"; else sessions_report "$hours" "$repo" | sessions_print; fi
 }

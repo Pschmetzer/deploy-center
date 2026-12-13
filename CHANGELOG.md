@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Reports: `morning` starts with up to three things for you (failed builds, permission questions, work only on this Mac, waiting projects), `digest` lists what changed per project, `sessions --summary` counts today's cloud sessions up to live, and `desktop-sessions close` notes in the history what each session brought.
 - Website: the 404 page has a German part with links to the German pages, and on a German address its "did you mean" suggestion prefers a German page and asks in German.
 - `deploys wrapped`: the year in deploys from the journal (how many, the busiest day, the fastest build, the longest run without a failure); the Mac app copies it from the journal's Markdown menu.
 - Website: the German docs pages have a search box, the docs search finds German docs pages and ranks pages in your language first, the search messages are German on German pages, and the German guides and blog overviews have the search box too.
