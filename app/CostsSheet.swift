@@ -197,7 +197,7 @@ struct CostsSheet: View {
                         }
                         Text(Demo.mask(p.name)).lineLimit(1)
                         Spacer()
-                        if let n = p.builds { Text(L("\(n) builds", "\(n) Builds")).foregroundStyle(.secondary) }
+                        if let n = p.builds { Text(n == 1 ? L("1 build", "1 Build") : L("\(n) builds", "\(n) Builds")).foregroundStyle(.secondary) }
                         Text(p.build, format: .currency(code: "USD")).monospacedDigit()
                     }
                     .font(.callout)
@@ -221,7 +221,7 @@ struct CostsSheet: View {
             Chart {
                 ForEach(shown) { d in
                     // A day over twice the average stands out; today is lighter: it is not over yet.
-                    BarMark(x: .value("Day", d.day), y: .value("USD", d.build))
+                    BarMark(x: .value(L("Day", "Tag"), d.day), y: .value(L("Build cost (USD)", "Build-Kosten (USD)"), d.build))
                         .foregroundStyle(d.build > 2 * average && average > 0 ? Color.orange.gradient : Color.accentColor.gradient)
                         // The dearest day carries its value, without hovering.
                         .annotation(position: .top) {
@@ -231,11 +231,11 @@ struct CostsSheet: View {
                         }
                         .opacity(d.day == today ? 0.45 : 1)
                     if let off = costs.offDay, d.day == off {
-                        RuleMark(x: .value("Day", d.day)).foregroundStyle(Color.good).lineStyle(StrokeStyle(lineWidth: 1, dash: [3]))
+                        RuleMark(x: .value(L("Day", "Tag"), d.day)).foregroundStyle(Color.good).lineStyle(StrokeStyle(lineWidth: 1, dash: [3]))
                     }
                 }
                 if daily > 0 {
-                    RuleMark(y: .value("USD", daily)).foregroundStyle(.red.opacity(0.7)).lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                    RuleMark(y: .value(L("Daily budget (USD)", "Tagesbudget (USD)"), daily)).foregroundStyle(.red.opacity(0.7)).lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
                 }
             }
             .chartYAxis { AxisMarks(position: .leading) { _ in AxisValueLabel() } }

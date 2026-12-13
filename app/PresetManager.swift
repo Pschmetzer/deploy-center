@@ -241,7 +241,7 @@ struct PresetManagerView: View {
             Spacer()
             TextField(L("Filter repos", "Repos filtern"), text: $query).textFieldStyle(.roundedBorder).frame(width: 200)
             Button { Task { await reload(); await loadRepos() } } label: { Image(systemName: "arrow.clockwise") }
-                .help(L("Reload", "Neu laden")).disabled(busy)
+                .help(L("Reload", "Neu laden")).accessibilityLabel(L("Reload", "Neu laden")).disabled(busy)
         }
     }
 
