@@ -1222,6 +1222,28 @@ const tools = [
     run: async (a) => JSON.stringify(await jsonOf(["checklist", ...(a.project !== undefined && a.project !== null ? [checkProject(a.project)] : []), "--json"])),
   },
   {
+    name: "deploys_notfound_check",
+    description:
+      "Does a page that does not exist answer 404 on the production sites? (deploys notfound-check --exit-zero --json): curl asks for a made-up path and follows redirects. " +
+      "A problem: 200 (a soft 404, common for single-page apps that answer every path with index.html) or a server error. Notes: a redirect before the answer, a 404 page with no link back. " +
+      "Most problems first. Read-only. Returns {sites: [{project, url, path, status, final, redirects, state, problems: [...], notes: [...]}], problems}.",
+    inputSchema: { type: "object", properties: { project: { ...projectProp, description: "Only this project." } }, additionalProperties: false },
+    annotations: { title: "Missing pages", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["notfound-check", ...(a.project !== undefined && a.project !== null ? [checkProject(a.project)] : []), "--exit-zero", "--json"])),
+  },
+  {
+    name: "deploys_security_txt",
+    description:
+      "/.well-known/security.txt (RFC 9116) on the production sites (deploys security-txt --exit-zero --json). Problems: no Contact field, no Expires field, or past its Expires date. " +
+      "Notes: no file at all, Expires within 30 days, Expires more than a year ahead. Most problems first. Read-only. " +
+      "Returns {sites: [{project, url, found, contacts, expires, policy, daysLeft, problems: [...], notes: [...]}], problems, missing}; the file contents were written on the sites.",
+    inputSchema: { type: "object", properties: { project: { ...projectProp, description: "Only this project." } }, additionalProperties: false },
+    annotations: { title: "security.txt", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["security-txt", ...(a.project !== undefined && a.project !== null ? [checkProject(a.project)] : []), "--exit-zero", "--json"])),
+  },
+  {
     name: "deploys_tls_check",
     description:
       "Which TLS and HTTP versions the production sites speak (deploys tls-check --exit-zero --json): curl asks as a browser would (HTTP version, HTTP/3 offered in Alt-Svc), with TLS 1.3 only, and with TLS 1.0/1.1 only. " +
@@ -1373,8 +1395,8 @@ const tools = [
     description:
       "The checks of the production sites in one run (deploys site-check --exit-zero --json): DNS (deploys_dns_check), search engines (deploys_seo_check), security headers (deploys_headers_check), " +
       "redirects (deploys_redirect_check), mixed content (deploys_mixed_content), cookies (deploys_cookie_check), caching (deploys_cache_check), compression (deploys_compress_check), " +
-      "head tags (deploys_meta_check) and TLS versions (deploys_tls_check), side by side; a newer CLI may add more. What the Mac app's \"Site checks\" card shows. Read-only: nothing is changed. " +
-      "Returns {dns, seo, headers, redirects, mixed, cookies, cache, compression, meta, tls, problems, failed}: each the check's own JSON, null for one that could not run (named in failed); problems added up.",
+      "head tags (deploys_meta_check), TLS versions (deploys_tls_check), missing pages (deploys_notfound_check) and security.txt (deploys_security_txt), side by side; a newer CLI may add more. What the Mac app's \"Site checks\" card shows. Read-only: nothing is changed. " +
+      "Returns {dns, seo, headers, redirects, mixed, cookies, cache, compression, meta, tls, notfound, securitytxt, problems, failed}: each the check's own JSON, null for one that could not run (named in failed); problems added up.",
     inputSchema: { type: "object", properties: { project: { ...projectProp, description: "Only this project (DNS always covers every custom domain)." } }, additionalProperties: false },
     annotations: { title: "Site checks", ...READ },
     json: true,

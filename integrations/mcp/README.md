@@ -116,12 +116,14 @@ a different one needs `DEPLOYS_BIN`.
 | `deploys_env_age(project?, days?, all?)` | `deploys env-age --json` | Variable names not changed for 180 days, a reminder to rotate keys. Never a value. |
 | `deploys_ci_minutes(days?, repo?, price?)` | `deploys ci-minutes --json` | GitHub Actions minutes per repo and workflow, the most first; with `price` the cost. An estimate, not the bill. |
 | `deploys_desktop_today()` | `deploys desktop-sessions today --json` | The Claude desktop sessions that finished today: time, title, project, summary, pull requests. |
-| `deploys_site_check(project?)` | `deploys site-check --exit-zero --json` | DNS, search engines, security headers, redirects, mixed content, cookies, caching, compression, head tags and TLS versions of the production sites in one run, as the Mac app's "Site checks" card. |
+| `deploys_site_check(project?)` | `deploys site-check --exit-zero --json` | DNS, search engines, security headers, redirects, mixed content, cookies, caching, compression, head tags, TLS versions, missing pages and security.txt of the production sites in one run, as the Mac app's "Site checks" card. |
 | `deploys_link_check(project?, max?, external?)` | `deploys link-check --exit-zero --json` | Broken links on the production sites: the home page's links and the sitemap. |
 | `deploys_cache_check(project?)` | `deploys cache-check --exit-zero --json` | Cache-Control of the production pages and assets: does a deploy reach browsers at once? |
 | `deploys_compress_check(project?)` | `deploys compress-check --exit-zero --json` | brotli or gzip on the production pages, scripts and style sheets. |
 | `deploys_meta_check(project?)` | `deploys meta-check --exit-zero --json` | Title, viewport, canonical link and link-preview tags of the production home pages. |
 | `deploys_tls_check(project?)` | `deploys tls-check --exit-zero --json` | TLS 1.3, old TLS 1.0/1.1, HTTP/2 and HTTP/3 on the production sites. |
+| `deploys_notfound_check(project?)` | `deploys notfound-check --exit-zero --json` | Whether a missing page answers 404, or 200 (a soft 404) or a server error. |
+| `deploys_security_txt(project?)` | `deploys security-txt --exit-zero --json` | /.well-known/security.txt on the production sites: Contact, Expires, not expired. |
 | `deploys_why_not_live(project, offline?)` | `deploys why <project> --json` | Why a project is not live: each check that holds it back, with the command that clears it. |
 | `deploys_changelog(project, authors?)` | `deploys changelog <project> --json` | What waits to deploy as a changelog grouped by kind (features, fixes, docs …). |
 | `deploys_now()` | `deploys now --json` | What waits, what fails, speed mode and the disk in one look. |
