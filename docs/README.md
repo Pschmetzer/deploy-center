@@ -28,6 +28,7 @@
 | [CLAUDE-IN-APP.md](CLAUDE-IN-APP.md) | Claude in the app with your own key: explain a failure, plain release notes, ship check; the PR workflow |
 | [SCAN.md](SCAN.md) | Bug scan: Claude Code looks through a repo and opens one fix PR; the security check with OSV-Scanner, gitleaks and Semgrep |
 | [AUTOFIX.md](AUTOFIX.md) | A failed build handed to a Claude Code routine, the fix deployed after you merge |
+| [IDEAS.md](IDEAS.md) | Fixes and ideas found by reading the whole repository, with effort, value and the pull request that did each |
 | [TASKS.md](TASKS.md) | Tasks: your own prompts sent to a Claude Code routine for chosen repos once, hourly, daily or weekly |
 | [CLAUDE-CODE.md](CLAUDE-CODE.md) | Using Deploy Center with Claude Code: the plugin, a CLAUDE.md block, the safety model |
 | [UNINSTALL.md](UNINSTALL.md) | Removing the app, the key and everything it kept |
