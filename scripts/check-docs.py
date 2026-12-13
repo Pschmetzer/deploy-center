@@ -7,6 +7,7 @@
 - no markdown file has two top-level "# " headings (a docs page becomes one <h1>)
 - warns (does not fail) about a line under "## Unreleased" in CHANGELOG.md longer than 500 characters
 - every ```bash block in the docs parses; warns about a table row without a header
+- every tool of the MCP server is in both MCP READMEs
     python3 -I scripts/check-docs.py [repo-dir]   exits 1 and lists the problems
 """
 import glob
@@ -157,6 +158,17 @@ for readme in sorted(glob.glob(os.path.join(root, "integrations", "*", "README.m
     for n, rel in sorted(names.items()):
         if n not in INTEGRATION_INTERNAL and n not in own and n not in docs_text:
             problems.append(f"{os.path.relpath(readme, root)}: does not name {n} (read in {rel}); document it, or add it to INTEGRATION_INTERNAL")
+
+# 7b. every tool of the MCP server has a row in its README, in English and German (`deploys_x(...)` or `deploys_x`)
+mcp = os.path.join(root, "integrations", "mcp", "server.mjs")
+if os.path.exists(mcp):
+    tools = sorted(set(re.findall(r'^\s+name: "(deploys_[a-z_]+)",', read(os.path.relpath(mcp, root)), flags=re.M)))
+    for readme in ("integrations/mcp/README.md", "integrations/mcp/README.de.md"):
+        if os.path.exists(os.path.join(root, readme)):
+            text = read(readme)
+            for t in tools:
+                if not re.search(r"`" + t + r"[(`]", text):
+                    problems.append(f"{readme}: the MCP tool {t} (server.mjs) has no row")
 
 # 8. release notes stay readable: they go into the update dialog and the GitHub release as they are
 LONG_ENTRY = 500
