@@ -696,6 +696,8 @@ function checkIdleDays(v) {
   return v;
 }
 
+const VER_RE = /^v?[0-9]+\.[0-9]+\.[0-9]+$/;
+
 function checkRange(v, name, def, max) {
   if (v === undefined || v === null) return def;
   if (typeof v !== "number" || !Number.isInteger(v) || v < 1 || v > max) throw new ToolError(`${name} must be a whole number from 1 to ${max}.`);
@@ -1107,6 +1109,117 @@ const tools = [
     annotations: { title: "Head tags", ...READ },
     json: true,
     run: async (a) => JSON.stringify(await jsonOf(["meta-check", ...(a.project !== undefined && a.project !== null ? [checkProject(a.project)] : []), "--exit-zero", "--json"])),
+  },
+  {
+    name: "deploys_why_not_live",
+    description:
+      "One answer to \"why is this project not live?\" (deploys why <project> --json): observer mode, ignore, snooze, lock and limit, the deploy window, the newest deploy failing, a deploy planned with deploy-at, a claim; " +
+      "unless offline, also whether the platform and GitHub have anything new at all. Each check says whether it holds the project back and the command that clears it. " +
+      "Read-only: nothing starts; `clear` is a command for the human, do not run it unasked. Returns {project, offline, held, checks: [{check, holds, says, clear}]}.",
+    inputSchema: {
+      type: "object",
+      properties: { project: projectProp, offline: { type: "boolean", description: "Only what this Mac knows; no platform or GitHub request." } },
+      required: ["project"],
+      additionalProperties: false,
+    },
+    annotations: { title: "Why not live?", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["why", checkProject(a.project), ...(a.offline === true ? ["--offline"] : []), "--json"])),
+  },
+  {
+    name: "deploys_changelog",
+    description:
+      "What waits to deploy for one project as a changelog grouped by kind (deploys changelog <project> --json): breaking changes, features, fixes, performance, docs, refactoring, tests, maintenance, other, " +
+      "from the conventional-commit prefix of each commit title; dependency-bot commits apart. Authors only with authors: true. Read-only. " +
+      "Returns {project, groups: [{title, items: [{text, sha, pr, author}]}], bots: [...]}; the texts are commit titles written in the repo.",
+    inputSchema: {
+      type: "object",
+      properties: { project: projectProp, authors: { type: "boolean", description: "Name the author of each commit." } },
+      required: ["project"],
+      additionalProperties: false,
+    },
+    annotations: { title: "Changelog of what waits", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["changelog", checkProject(a.project), ...(a.authors === true ? ["--authors"] : []), "--json"])),
+  },
+  {
+    name: "deploys_now",
+    description: "One look at the state (deploys now --json): what waits to deploy, what fails, speed mode, the free disk space and what to do next. Read-only.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { title: "Now", ...READ },
+    json: true,
+    run: async () => JSON.stringify(await jsonOf(["now", "--json"])),
+  },
+  {
+    name: "deploys_whatsnew",
+    description:
+      "What changed in the installed version of Deploy Center, from its CHANGELOG (deploys whatsnew --json); `version` names another release, `since` lists every release after that one up to this version, newest first. " +
+      "Read-only: nothing is updated.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        version: { type: "string", pattern: "^v?[0-9]+\\.[0-9]+\\.[0-9]+$", description: "A release like 0.16.0 (default: this version)." },
+        since: { type: "string", pattern: "^v?[0-9]+\\.[0-9]+\\.[0-9]+$", description: "Every release after this one, up to this version." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: "What's new", ...READ },
+    json: true,
+    run: async (a) => {
+      const ver = (v, name) => {
+        if (v === undefined || v === null) return [];
+        if (typeof v !== "string" || !VER_RE.test(v)) throw new ToolError(`${name} must be a version like 0.16.0.`);
+        return [v];
+      };
+      return JSON.stringify(await jsonOf(["whatsnew", ...ver(a.version, "version"), ...ver(a.since, "since").flatMap((v) => ["--since", v]), "--json"]));
+    },
+  },
+  {
+    name: "deploys_prs_usage",
+    description: "Claude runs, tokens and cost of the conflict fixes of deploys prs, per repo (deploys prs-usage --json), over the last `days` (default 7). Read-only.",
+    inputSchema: { type: "object", properties: { days: { type: "integer", minimum: 1, maximum: 999, description: "How many days back (default 7)." } }, additionalProperties: false },
+    annotations: { title: "Conflict fix usage", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["prs-usage", "--days", String(checkRange(a.days, "days", 7, 999)), "--json"])),
+  },
+  {
+    name: "deploys_repo_match",
+    description:
+      "The GitHub repo a project without a Git source most likely deploys from, by name (deploys repo-match --json): the best three of your repos and your organisations', scored 40 to 100. " +
+      "Without `project`, every project the platforms list without a repo. Read-only: nothing is linked; linking is for the human (deploys vercel map, or the app's \"Link repo\").",
+    inputSchema: { type: "object", properties: { project: { ...projectProp, description: "Only this project (default: every project without a repo)." } }, additionalProperties: false },
+    annotations: { title: "Repo match", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["repo-match", ...(a.project !== undefined && a.project !== null ? [checkProject(a.project)] : ["--all"]), "--json"])),
+  },
+  {
+    name: "deploys_jobs",
+    description:
+      "Every background job of Deploy Center (deploys jobs --json): on or off, what it does, and whether it can deploy or merge. Read-only: this tool turns nothing on or off; that is for the human (deploys jobs <name> on|off).",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { title: "Background jobs", ...READ },
+    json: true,
+    run: async () => JSON.stringify(await jsonOf(["jobs", "--json"])),
+  },
+  {
+    name: "deploys_evening",
+    description:
+      "The newest saved evening report (deploys evening last --json): the figures of the day, pull requests merged per owner, deploys that went live and failed, fixes merged by autofix, pull requests still open. " +
+      "Read-only: no new report is made and no notification is sent.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { title: "Evening report", ...READ },
+    json: true,
+    run: async () => JSON.stringify(await jsonOf(["evening", "last", "--json"])),
+  },
+  {
+    name: "deploys_checklist",
+    description:
+      "The user's own points to look at before deploying (deploys checklist --json): for one project, its points and the ones for every project; without `project`, every list. A reminder, never a gate. " +
+      "Read-only: points are added and removed by the human. The texts were written by the user.",
+    inputSchema: { type: "object", properties: { project: { ...projectProp, description: "Only this project's points (and the ones for all)." } }, additionalProperties: false },
+    annotations: { title: "Deploy checklist", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["checklist", ...(a.project !== undefined && a.project !== null ? [checkProject(a.project)] : []), "--json"])),
   },
   {
     name: "deploys_tls_check",

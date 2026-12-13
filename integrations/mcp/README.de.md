@@ -126,6 +126,15 @@ Die Beschreibungen, die der Agent sieht, sind englisch. Diese Tabelle sagt auf D
 | `deploys_compress_check(project?)` | `deploys compress-check --exit-zero --json` | brotli oder gzip auf den Produktionsseiten, Skripten und Stylesheets. |
 | `deploys_meta_check(project?)` | `deploys meta-check --exit-zero --json` | Titel, Viewport, Canonical-Link und Link-Vorschau-Tags der Produktions-Startseiten. |
 | `deploys_tls_check(project?)` | `deploys tls-check --exit-zero --json` | TLS 1.3, altes TLS 1.0/1.1, HTTP/2 und HTTP/3 auf den Produktionsseiten. |
+| `deploys_why_not_live(project, offline?)` | `deploys why <project> --json` | Warum ein Projekt nicht live ist: jeder Check, der es aufhält, mit dem Befehl, der ihn löst. |
+| `deploys_changelog(project, authors?)` | `deploys changelog <project> --json` | Was auf den Deploy wartet, als Changelog nach Art gruppiert (Features, Fixes, Doku …). |
+| `deploys_now()` | `deploys now --json` | Was wartet, was fehlschlägt, Speed-Modus und Festplatte auf einen Blick. |
+| `deploys_whatsnew(version?, since?)` | `deploys whatsnew --json` | Was sich in der installierten Version geändert hat (oder seit einer älteren), aus dem CHANGELOG. |
+| `deploys_prs_usage(days?)` | `deploys prs-usage --days 7 --json` | Claude-Läufe und Tokens der Konflikt-Fixes je Repo. |
+| `deploys_repo_match(project?)` | `deploys repo-match --all --json` | Das GitHub-Repo, aus dem ein Projekt ohne Git-Quelle wahrscheinlich deployt. |
+| `deploys_jobs()` | `deploys jobs --json` | Jeder Hintergrund-Job, an oder aus, und ob er deployen oder mergen kann. |
+| `deploys_evening()` | `deploys evening last --json` | Der neueste gespeicherte Abendbericht: die Zahlen des Tages. |
+| `deploys_checklist(project?)` | `deploys checklist --json` | Deine eigenen Punkte, die du vor dem Deploy ansehen willst. |
 | `deploys_cookie_check(project?)` | `deploys cookie-check --exit-zero --json` | Secure, HttpOnly und SameSite der Cookies, die die Produktionsseiten setzen. Nur Namen, nie ein Wert. |
 | `deploys_mixed_content(project?)` | `deploys mixed-content --exit-zero --json` | http://-Skripte, -Styles, -Bilder und -Frames auf den https-Produktionsseiten. |
 | `deploys_page_weight(project?)` | `deploys page-weight --no-save --json` | Wie viele Bytes jede Produktions-Startseite ausliefert (HTML, JS, CSS) und wie viel sie gewachsen ist. Speichert nie. |
