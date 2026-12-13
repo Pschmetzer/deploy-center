@@ -190,7 +190,8 @@
 deploys branch-protection
 deploys actions-audit --repo acme/shop
 deploys branch-protection --json
-deploys repo-hygiene</code></pre>
+deploys repo-hygiene
+deploys scan-alerts</code></pre>
 <p>Ohne <code>--repo</code> prüfen sie das GitHub-Repo jedes Projekts. Bei einem Problem oder einem ungeschützten Branch enden sie mit Exit 1, passen also in ein Skript; <code>--exit-zero</code> behält 0.</p>
 <h2 id="workflows">2. Riskante Workflows</h2>
 <p><code>deploys actions-audit</code> liest je Repo bis zu 30 Dateien in <code>.github/workflows</code> mit <code>gh</code> und durchsucht sie Zeile für Zeile (erfundene Repos; die Ausgabe ist englisch):</p>
@@ -221,8 +222,9 @@ deploys repo-hygiene</code></pre>
 <p><b>Ungeschützt</b> heißt: Wer pushen darf, kann den Branch, von dem die Produktion deployt, per Force-Push überschreiben oder löschen. Ein geschützter Branch ohne nötigen Pull Request oder Status-Check ist ein Hinweis. Wo nur ein Admin die klassischen Einstellungen lesen darf, lautet die Antwort „unknown“ statt einer Vermutung. Im kostenlosen Plan lassen sich Branches privater Repos nicht schützen.</p>
 <p>Beheb es auf GitHub mit einer Branch-Regel oder einem Ruleset: Verlang einen Pull Request und die Checks, die bestehen müssen, und sperr Force-Pushes und Löschen. Ein nötiger Check passt gut zu <a href="/de/anleitungen/nur-bei-gruenem-ci-deployen/">nur bei grünem CI deployen</a>.</p>
 <p><code>deploys repo-hygiene</code> ergänzt die Dateien, die jedes Repo haben sollte: ein README, CODEOWNERS (wer was prüft), eine Dependabot- oder Renovate-Konfiguration (Abhängigkeiten, die sich selbst aktualisieren) und eine .gitignore, bei öffentlichen Repos außerdem eine LICENSE (ohne sie darf niemand den Code nutzen) und eine SECURITY.md (wohin man eine Lücke meldet). Archivierte Repos bleiben draußen; die Repos, denen am meisten fehlt, kommen zuerst.</p>
+<p><code>deploys scan-alerts</code> listet die offenen Secret-Scanning- und Code-Scanning-Warnungen jedes Repos. Bei einem geleakten Secret behält es nur den Typ, das Datum, ob GitHub es noch für gültig hält, und den Link: Das Secret selbst erreicht nie dein Terminal oder ein Log. Ein geleaktes Secret bleibt ein Problem, bis es beim Aussteller getauscht ist, nicht nur aus dem Code entfernt, denn der alte Wert bleibt in der Git-Historie. Code-Warnungen kommen mit Regel, Schweregrad und Datei; kritische und hohe lassen den Befehl mit Exit 1 enden.</p>
 <h2 id="app">4. In der Mac-App und für Agenten</h2>
-<p>In der Mac-App hat Einstellungen → Plattformen je eine Karte, „GitHub-Actions-Workflows“, „Branch-Schutz“ und „Repo-Hygiene“, mit einer Prüfen-Taste und einem Link zum Repo. Ein KI-Agent mit dem <a href="/de/docs/integrations/mcp/">MCP-Server</a> fragt mit <code>deploys_actions_audit</code>, <code>deploys_branch_protection</code> und <code>deploys_repo_hygiene</code>.</p>
+<p>In der Mac-App hat Einstellungen → Plattformen je eine Karte, „GitHub-Actions-Workflows“, „Branch-Schutz“, „Repo-Hygiene“ und „Scanning-Warnungen“, mit einer Prüfen-Taste und einem Link zum Repo. Ein KI-Agent mit dem <a href="/de/docs/integrations/mcp/">MCP-Server</a> fragt mit <code>deploys_actions_audit</code>, <code>deploys_branch_protection</code>, <code>deploys_repo_hygiene</code> und <code>deploys_scan_alerts</code>.</p>
 
 <h2 id="faq">Fragen</h2>
   <details><summary>Ändern die Befehle meine Workflows oder Einstellungen?</summary><p>Nein. Beide lesen nur mit <code>gh</code> und zeigen an. Eine Korrektur machst und prüfst du selbst.</p></details>

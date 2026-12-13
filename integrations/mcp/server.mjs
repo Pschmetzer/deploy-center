@@ -1286,6 +1286,17 @@ const tools = [
     run: async (a) => JSON.stringify(await jsonOf(["image-check", ...(a.project !== undefined && a.project !== null ? [checkProject(a.project)] : []), "--exit-zero", "--json"])),
   },
   {
+    name: "deploys_scan_alerts",
+    description:
+      "The open secret-scanning and code-scanning alerts of each project's repo (deploys scan-alerts --exit-zero --json). For a leaked secret only its type, date, validity and link: the secret itself is never read. " +
+      "For code alerts the rule, severity, tool and file. A repo where a kind is off or not readable says so. Repos with a leaked secret first. " +
+      "Read-only: nothing is dismissed; rotating a leaked secret is for the human. Returns {repos: [{repo, projects, secrets: [...], code: [...], …}], secrets, active, code, high, …}.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { title: "Scanning alerts", ...READ },
+    json: true,
+    run: async () => JSON.stringify(await jsonOf(["scan-alerts", "--exit-zero", "--json"])),
+  },
+  {
     name: "deploys_repo_hygiene",
     description:
       "Do the projects' repos have the files every repo should have? (deploys repo-hygiene --json): a README, a LICENSE and a SECURITY.md (the two only for public repos), CODEOWNERS, " +
@@ -1295,6 +1306,18 @@ const tools = [
     annotations: { title: "Repo hygiene", ...READ },
     json: true,
     run: async (a) => JSON.stringify(await jsonOf(["repo-hygiene", ...(await repoArgs(a.repo)), "--json"])),
+  },
+  {
+    name: "deploys_sitemap_check",
+    description:
+      "Each production sitemap (deploys sitemap-check --exit-zero --json): found through robots.txt or at /sitemap.xml, its addresses counted and the first ten asked. " +
+      "Problems: a sitemap named in robots.txt that does not load as XML, addresses on another host, addresses that answer neither 200 nor a redirect. " +
+      "Notes: no sitemap, addresses that redirect, no lastmod, the newest lastmod over 180 days old. Most problems first. Read-only. " +
+      "Returns {sites: [{project, url, state, sitemap, count, lastmod, lastmodDays, problems: [...], notes: [...]}], problems, without}.",
+    inputSchema: { type: "object", properties: { project: { ...projectProp, description: "Only this project." } }, additionalProperties: false },
+    annotations: { title: "Sitemap", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["sitemap-check", ...(a.project !== undefined && a.project !== null ? [checkProject(a.project)] : []), "--exit-zero", "--json"])),
   },
   {
     name: "deploys_tls_check",
@@ -1448,8 +1471,8 @@ const tools = [
     description:
       "The checks of the production sites in one run (deploys site-check --exit-zero --json): DNS (deploys_dns_check), search engines (deploys_seo_check), security headers (deploys_headers_check), " +
       "redirects (deploys_redirect_check), mixed content (deploys_mixed_content), cookies (deploys_cookie_check), caching (deploys_cache_check), compression (deploys_compress_check), " +
-      "head tags (deploys_meta_check), TLS versions (deploys_tls_check), missing pages (deploys_notfound_check), security.txt (deploys_security_txt) and images (deploys_image_check), side by side; a newer CLI may add more. What the Mac app's \"Site checks\" card shows. Read-only: nothing is changed. " +
-      "Returns {dns, seo, headers, redirects, mixed, cookies, cache, compression, meta, tls, notfound, securitytxt, images, problems, failed}: each the check's own JSON, null for one that could not run (named in failed); problems added up.",
+      "head tags (deploys_meta_check), TLS versions (deploys_tls_check), missing pages (deploys_notfound_check), security.txt (deploys_security_txt), images (deploys_image_check) and the sitemap (deploys_sitemap_check), side by side; a newer CLI may add more. What the Mac app's \"Site checks\" card shows. Read-only: nothing is changed. " +
+      "Returns {dns, seo, headers, redirects, mixed, cookies, cache, compression, meta, tls, notfound, securitytxt, images, sitemap, problems, failed}: each the check's own JSON, null for one that could not run (named in failed); problems added up.",
     inputSchema: { type: "object", properties: { project: { ...projectProp, description: "Only this project (DNS always covers every custom domain)." } }, additionalProperties: false },
     annotations: { title: "Site checks", ...READ },
     json: true,

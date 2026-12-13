@@ -709,6 +709,18 @@ export function parseSiteCheck(v: unknown): SiteChecks | null {
       rows: bad.map((s) => ({ title: scStr(s.project), detail: plural(scNum(s.problems), "image problem") })),
     };
   });
+  add("sitemap", "Sitemap", "sitemap-check", (x) => {
+    const bad = scList(x.sites).filter((s) => scStrs(s.problems).length > 0);
+    const without = scNum(x.without);
+    return {
+      summary: scNum(x.problems)
+        ? `${plural(scNum(x.problems), "thing")} to fix`
+        : without
+          ? `In order where there is one; ${plural(without, "site")} without`
+          : "Every site has one, its addresses answer",
+      rows: bad.map((s) => ({ title: scStr(s.project), detail: scStrs(s.problems).join("; ") })),
+    };
+  });
   // A check a newer CLI adds: its name and how many problems it counts.
   const known = new Set([...checks.map((c) => c.id), "problems", "failed"]);
   for (const id of Object.keys(o).filter((k) => !known.has(k))) {
