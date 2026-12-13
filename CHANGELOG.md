@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Website: `llms.txt` lists every docs page (36 were missing: the CLI reference, troubleshooting, the newer hosts, the integrations) and the German docs; the sitemap has the 15 German docs pages that were missing.
 - Website: German docs pages for getting started, installing the CLI and deploying from CI (`/de/docs/getting-started/`, `/de/docs/install-cli/`, `/de/docs/ci/`), from `README.de.md` and the new `README-CLI.de.md` and `examples/README.de.md`.
 - `deploys eta`: how long the waiting deploys take, one after the other and all at once, from each project's median build time in the journal. The Mac app's "Put this live now?" question says it too ("about 4 min when they build at once").
 - Docs: German pages for the Claude Code plugin and the MCP server (`/de/docs/integrations/claude-code/`, `/de/docs/integrations/mcp/`). The MCP tool table lists `deploys_desktop_archive` once instead of twice.
