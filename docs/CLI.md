@@ -28,12 +28,13 @@ deploys prepare on [HH:MM] [--weekdays] [--when-green] [--no-freeze] [--yes] [--
 deploys creds [--max-age 90] [--json]   # per platform: where its key comes from (environment, keychain, login), if it works, how old a keychain key is. Reads only; never shows a key.
 deploys doctor --text                   # one line each (ok or the problem), with the fix; the settings files too, as the `lint` extra checks them, and the age of the newest journal backup
 deploys doctor --fix [--json]           # what to do about each problem, as commands for you to type; shows only, runs and changes nothing
+deploys setup [--offline] [--json]      # a first-run checklist in seven steps: tools, a platform, auto-deploy off, the guard, a deploy by hand, and (up to you) a deploy window and a daily deploy; each open step with the command for it. Reads only; Settings → Help shows the same
 deploys morning [--hours 24] [--json] [--no-notify] [--no-file] [--offline]   # overnight: what was deployed, failed, merged (deploys prs), handed to autofix and still waits, who is on call today and the open claims; writes ~/.config/deploys/morning/<date>.txt (the newest 30 stay) and sends one notification (also to DEPLOYS_NOTIFY_CMD). Starts nothing
 deploys morning schedule on [08:00] | off | status [--json]   # the same every morning (launchd; off until you turn it on)
 deploys evening [--hours N] [--json] [--no-notify] [--no-file] [--offline]   # the day since local midnight: PRs merged per GitHub owner (deploys merges, UTC day; offline: those merged by deploys prs), went live, failed, fixed by autofix (its fix PR merged), still open (deploys prs); writes ~/.config/deploys/evening/<date>.json and .txt (30 days stay) and sends one notification. Starts nothing
 deploys evening last [--json]           # the newest saved evening report (what the app shows)
 deploys evening schedule on [20:00] | off | status [--json]   # the same every evening at that time (launchd; off until you turn it on; also deploys jobs evening on)
-deploys tasks [list|blocks|add|remove|enable|disable|run|tick|schedule|save|routine|set-token|accounts|repos|prompt|status]   # your own prompts sent to a Claude Code routine for chosen repos, once, hourly, daily or weekly (~/.config/deploys/tasks.json), to the routine of the Claude account signed in now; nothing goes out without --yes or `deploys tasks schedule on`. DEPLOYS_TASKS_TOKEN, DEPLOYS_TASKS_PER_DAY (30), DEPLOYS_TASKS_PER_TASK (24), DEPLOYS_TASKS_LATE (360 minutes), DEPLOYS_TASKS_ACCOUNT and DEPLOYS_TASKS_CLOCK (tests) ([TASKS.md](TASKS.md))
+deploys tasks [list|blocks|templates|template add|add|remove|enable|disable|run|tick|schedule|save|routine|set-token|accounts|repos|prompt|status]   # your own prompts sent to a Claude Code routine for chosen repos, once, hourly, daily or weekly (~/.config/deploys/tasks.json), to the routine of the Claude account signed in now; nothing goes out without --yes or `deploys tasks schedule on`. `tasks templates` lists ready-made blocks (dependency updates, flaky tests, docs, changelog, security …), `tasks template add <id>… | --all` copies them in as blocks of your own. DEPLOYS_TASKS_TOKEN, DEPLOYS_TASKS_PER_DAY (30), DEPLOYS_TASKS_PER_TASK (24), DEPLOYS_TASKS_LATE (360 minutes), DEPLOYS_TASKS_ACCOUNT and DEPLOYS_TASKS_CLOCK (tests) ([TASKS.md](TASKS.md))
 deploys digest [--days 7] [--json] [--no-savings]   # the last week from the journal: deploys, failures, rollbacks, busiest day, who started them, the team's approvals (approved, by whom, forced, asked), projects, and the saving of `ledger` (an estimate; --no-savings skips it, it needs the network)
 deploys oncall set team-web [--from 2026-12-14]   # who is on call from that day; `oncall rota a,b,c [--weeks 8]` one week each from this Monday; `oncall` / `oncall list` [--json]; the digest names who is on call
 deploys oncall swap 2026-12-24 sam       # one day with someone else, the rota stays (`swap 2026-12-24 --undo`); oncall, list, the digest and failing name it on that day
@@ -82,7 +83,7 @@ deploys export [--format csv|json] [--what journal|costs|all] [--days 30] [--pro
 deploys clean [--root <dir>] [--days 2] [--worktrees] [--docker] [--min-free <GB>] [--yes] [--json]   # free disk space in old git worktrees: ignored build output, with --worktrees merged worktrees without changes, with --docker Docker's old build cache and dangling images (a report without --yes)
 deploys clean schedule on|off|status [--min-free 60]   # daily at 04:30, build output and Docker's old build cache, when less than <GB> are free
 deploys disk [--refresh] [--json]   # where the disk space goes: worktree build folders, Docker, package caches, Xcode, ~/Library/Caches, Trash, Claude folders (measured in parallel with a time limit, cached 6 hours)
-deploys disk free [--yes] [--json]   # free only what comes back (clean --docker, npm/pnpm/yarn/brew caches, old DerivedData, unavailable simulators and Xcode's test devices); a report without --yes
+deploys disk free [--yes] [--dry-run] [--top <n>] [--json]   # --dry-run never deletes (also with --yes), --top shows the n biggest steps of the preview; free only what comes back (clean --docker, npm/pnpm/yarn/brew caches, old DerivedData, unavailable simulators and Xcode's test devices); a report without --yes
 deploys disk dupes [--min-mb 500] [--refresh] [--json]   # big files under the home folder that are there more than once (same size, then same SHA-256), with the GB in extra copies; deletes nothing (APFS clones share blocks, so the real gain can be smaller)
 deploys disk dupes --clone [--yes]   # every extra copy becomes an APFS clone of the first one (compared byte by byte); every path stays, without --yes only the plan
 deploys disk putback [<name>] [--json]   # what Deploy Center moved to the Trash and is still there; with a name or path it goes back
@@ -104,6 +105,7 @@ deploys disk clear docker-volumes [--yes] [--json]   # docker volume prune -f: v
 deploys disk clear repo-copies [--yes] [--json]   # extra clones of a repository under the clean roots (same origin as another checkout; the newest-touched copy stays), untouched for 14 days, without changes, stash or worktrees; commits on no remote branch go into a verified git bundle in <config>/disk/backup/ first (notes and reflog-only commits too), .env into the backup folder; `deploys disk restore <name>` clones it back with the bundle (also in the daily run with auto-all)
 deploys disk clear app-copies [--yes] [--json]   # folders under the clean roots that hold only .app bundles (old app versions kept as a backup), untouched for 14 days, none running, never /Applications or ~/Applications; moved to the Trash (also in the daily run with auto-all)
 deploys disk schedule on|off|status [--min-free 100] [--yes]   # the perf agent runs `disk free --yes` when less than <GB> are free (docs/PERF.md)
+deploys disk history reset   # starts the history again (a wrong forecast); the old points stay as history.jsonl.bak
 deploys disk history [--json]   # the free space the perf agent records once an hour (90 days kept), GB/day over the last 7 days and the days until full (null while space grows)
 deploys repos status [--no-fetch] [--json]   # local checkouts against origin/main: what a sync would do (changes nothing; docs/REPOS.md)
 deploys repos sync [--yes] [--json]           # fast-forward clean checkouts, back to main from merged branches; never one with changes
@@ -117,6 +119,8 @@ deploys list --format tsv               # platform, project, auto or manual, las
 deploys list --platform render --manual   # narrow it: one platform; --auto (a push builds by itself) or --manual
 deploys list --repo acme/shop            # only the projects that deploy from that repository
 deploys idle [--days 90] [--json]       # projects with no deploy for N days: candidates to pause (read only)
+deploys now [--json]                    # five lines: what waits, what fails, speed mode, disk and the next command
+deploys changed --why                   # per project why it waits (observer, closed window, rule, running or failed build, speed mode) and the command that moves it on; `--json` adds `why` {code, text, fix}
 deploys sessions --summary              # today's cloud sessions: started, with a pull request, merged, live
 deploys changed [--min-age 1d] [--sort age|commits|name]   # what is merged on GitHub and not live: commits and PRs per project; --min-age keeps what has waited that long, --sort age puts the longest wait first
 deploys deploy-changed                  # the daily deploy: shows the list; add --yes to start it
@@ -125,11 +129,14 @@ deploys deploy my-project               # one project to production, on whicheve
 deploys render deploy my-service --no-cache  # build without the host's cache (Render, Netlify, DigitalOcean, Coolify; other hosts refuse it)
 deploys deploy my-group                 # a group from deploy-center.json, in its order (TEAM.md)
 deploys deploy-changed --skip-failed      # leave out a project whose newest build failed at the commit that would go out; a newer commit (a fix) still goes
+deploys deploy-changed --only-green-risk  # only what compares as green (no migration, lockfile or config change); what is left out is named. A selection for this run, not a rule
+deploys deploy my-project --ref my-branch   # the newest commit of that GitHub branch, on platforms that deploy a given commit (also with --preview)
 deploys deploy-changed --between 03:00-05:00 --yes  # outside these local times --yes starts nothing and ends with exit 0
-deploys plan [--when-green] [--skip-failed] [--since 1d] [--only <p>] [--exclude <p>] [--platform <p>] [--max <n>]  # the same list with an estimate per build and the sum (starts nothing); --since: only what changed in that time
+deploys plan [--when-green] [--skip-failed] [--only-green-risk] [--since 1d] [--only <p>] [--exclude <p>] [--platform <p>] [--max <n>]  # the same list with an estimate per build and the sum (starts nothing); --since: only what changed in that time
 deploys status                          # what is building now, and what failed last
 deploys status --watch [--interval 10]  # redraw every 10 s (or --interval, or DEPLOYS_WATCH_EVERY); Ctrl-C ends it
 deploys watch my-project [--timeout 30m] [--interval 6s] [--quiet] [--json]  # follow the newest deploy until live or failed
+deploys watch my-project --notify --then "open https://example.com"   # a notification at the end; the command runs after it is live (DEPLOYS_PROJECT set)
 deploys watch a --and b --and c            # several at once (six at a time); Ctrl-C stops them all
 deploys logs my-project                 # the end of the newest build log, keys and tokens always masked
 deploys logs my-project 200 --id <deploy>   # the log of that deploy instead of the newest, 200 lines
@@ -268,11 +275,15 @@ deploys control list --waiting         # only sessions that wait for you: their 
 deploys control limit xcodebuild 60     # a Bash call whose command contains the word counts as stuck after 60 min; no arguments: the rules (built in: xcodebuild 45, docker build 30 ...; when several words match, the largest limit counts); <word> --unset
 deploys control count [--json]         # only the numbers: "2 live · 1 stuck · 1 waiting" for a status bar or tmux; --json: live, working, waiting, asking, stuck, pending
 deploys notes my-project                # the same as release notes (Markdown)
+deploys notes my-project --format slack   # slack, markdown or html, grouped by kind (features, fixes, security, docs)
 deploys history my-project [n]          # the last n deploys
 deploys history my-project 30 --failed  # only the failed ones among the last 30
 deploys logs my-project [lines] [--follow]  # the end of the newest build log; --follow reads it again (DEPLOYS_FOLLOW_EVERY) until the build ends
 deploys rollback my-project [<id>]      # production back to the deploy before, on whichever platform it is on (asks first; --yes in scripts)
 deploys rollback my-project --dry-run   # which deploy that would be (id, commit, age, whether it was live) and what is live now; rolls nothing back, allowed in observer mode (--json)
+deploys pin my-project --live ["before the refactor"]   # remember the commit of the newest production deploy that worked as known good (or `pin my-project <sha>`); `rollback --dry-run` and the app's rollback question name it; `pin` lists them, `pin my-project --remove` forgets one (pins.json)
+deploys pin restore my-project [--yes]   # back to the pin: a rollback to its deploy when the journal knows the deploy id, else a new build of that commit (deploy --sha); without --yes it only says what it would do
+deploys why my-project [--offline] [--json]   # why it is not live, one check a line: observer mode, ignore, snooze, lock and limit, the deploy window, a failed newest deploy, a planned deploy-at, a claim, and (without --offline) whether there is anything new at all and a hold rule; each reason with the command that clears it. Reads only, exit 0; the app's details show the same
 deploys cancel my-project [<id>]        # stop a build that is running, on whichever platform
 deploys metrics --out /var/lib/node_exporter/deploys.prom   # waiting commits, their age, failures: Prometheus text
 deploys gitlab set-token                # a GitLab token into the keychain, read from stdin (GITLAB.md)
@@ -325,6 +336,7 @@ deploys team init me/my-repo > deploy-center.json   # a shared config from this 
 deploys schedule daily 09:00 [--when-green] [--by-rules]   # deploy-changed --yes once a day (launchd, or the cron line)
 deploys schedule daily 03:00 --when-green --skip-failed --between 03:00-05:00   # a nightly batch: what failed at the same commit waits, and a run launchd starts late (the Mac slept) starts nothing
 deploys schedule daily 09:00 --weekdays   # Monday to Friday only
+deploys schedule daily 03:00 --name night --only my-project   # one more daily deploy with its own time and options; `schedule off --name night` ends it, `schedule off` ends all
 deploys schedule skip-next [--days 3]   # the next run (or the next 3) of the daily deploy starts nothing, the job stays on (a holiday); `schedule status` names the days, `schedule skip-clear` undoes it
 deploys schedule skip 2026-12-24 2026-12-31   # fixed days (holidays) start nothing, the job stays on; `--undo` takes a day back, `schedule skip-clear` all
 deploys agenda [--days 7] [--json]      # everything planned, soonest first: the daily deploy (with skipped days), prepare, deploy-at, the nightly check; a run that would deploy while the deploy window is closed is marked CLOSED with the rule
@@ -332,7 +344,7 @@ deploys agenda --zones [America/New_York,Asia/Tokyo]   # each time in those zone
 deploys deploy-at shop 18:00 --yes        # one production deploy later today (or "2026-12-24 18:00", at most 7 days ahead): the --yes now agrees to the commit at the head now; a moved branch or a missed time (--grace 30m) starts nothing; list, cancel <p>, --any-commit
 deploys autoship on | off | status          # deploy by itself when every waiting commit matches your patterns (autoship.json; off by default)
 deploys autoship run --dry-run              # one check now: what would start, and why the rest waits (run --yes deploys)
-deploys schedule every 30m [--skip-failed]   # deploy-changed --yes every 15 minutes to 24 hours instead (off by default; replaces the daily one, and the daily one replaces it); `schedule every off`, `schedule every status [--json]`
+deploys schedule every 30m [--skip-failed] [--wait-for-window 3h]   # deploy-changed --yes every 15 minutes to 24 hours instead, with the options of schedule daily (off by default; replaces the daily one, and the daily one replaces it); `schedule every off`, `schedule every status [--json]`
 deploys schedule off | status [--json]   # off: the daily and the interval deploy; `status --json` has `every` {minutes, args, scheduled}
 deploys jobs [--json]                    # every background job (auto-deploy, prepare, autoship, prs, autofix, tasks, guard, nightly, morning, repos, rescue, clean, perf, disk, settings backup): on or off, and whether it can deploy or merge
 deploys jobs deploy-every on | off       # one job on or off: runs the job's own command (here `schedule every 1h` and `schedule every off`); all are off until turned on
@@ -595,6 +607,8 @@ JSON is `{"kind":"deploys-export","schema":1,"journal":[...],"costs":{"rows":[..
 | `DEPLOYS_NO_JOURNAL` | `1`: a start from the terminal writes no journal line (tests, containers) |
 | `DEPLOYS_CALLER` | `app`: set by the Mac app when it runs `deploys`; the terminal journal line is skipped because the app writes its own (do not set it in scripts: you would lose the journal entry) |
 | `DEPLOYS_LIB` | `1`: `source deploys` only loads the functions and runs nothing (what `providers/hook.sh` and the tests do) |
+| `DEPLOYS_TARGET` | set for `hooks.d` scripts: `production` or `preview` |
+| `DEPLOYS_PRS_CLONE_WAIT` | seconds a `prs` pass waits for a repo's first clone before it goes on without it (default 120) |
 | `DEPLOYS_HOOK_TIMEOUT` | seconds one `hooks.d` script may run (default 300; `0` no limit; see "Hooks" below) |
 | `DEPLOYS_LOG_ROTATE` | `1`: rotate the job log of this run (the jobs from `schedule`, `guard schedule` and `autofix schedule` set it; `DEPLOYS_LOG_MAX_BYTES` is the size) |
 | `DEPLOYS_NET_PROBE` | address `verify` asks before a rollback when a site name was not found: no answer there means this Mac is offline and nothing is rolled back (default `http://captive.apple.com`) |
@@ -616,7 +630,7 @@ billing down) it warns and goes ahead; with `--strict` it stops instead. Render 
 and is not in the sum. `deploys costs --json` names days it could not read (`missingDays`) and
 sums per month (`months`).
 
-`DEPLOYS_NOW` (the time the window rules read) counts only with `DEPLOYS_TESTING=1`: it is for tests.
+`DEPLOYS_NOW` (the time the window rules read) counts only with `DEPLOYS_TESTING=1`: it is for tests. The same holds for `DEPLOYS_TEST_TODAY` (the UTC day `costs` and the budget count from).
 
 `deploys hooks install` puts a small `pre-push` into the repo's hooks folder (git's own, or
 `core.hooksPath`). A `pre-push` that was there is kept as `pre-push.local` and runs first; its

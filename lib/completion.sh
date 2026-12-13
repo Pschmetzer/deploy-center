@@ -36,7 +36,7 @@ rules:check
 price:set unset
 nightly:on off review status
 budget:set off
-journal:verify export report search
+journal:verify export report backup restore
 idle:--days --json
 local-sessions:stop set config --json --yes
 creds:--max-age --json
@@ -47,7 +47,7 @@ prepare:on off status show run --weekdays --when-green --no-freeze --yes --only 
 group:list add remove run --yes --preview --json
 env-diff:--json --cached
 secrets:--stdin --json
-plan:--when-green --skip-failed --since --only --exclude --platform --max --json
+plan:--only-green-risk --when-green --skip-failed --since --only --exclude --platform --max --json
 list:--platform --auto --manual --repo --format --json
 ignore:--list --undo --json
 readonly:on off
@@ -81,14 +81,14 @@ completion:zsh bash fish
 self-update:--check --json
 exit-codes:"
     # The flags of a command or provider verb (third place on): "<verb>:<flags>". Offered after a word that starts with -.
-    flags_table="deploy:--preview --sha --wait --timeout --dry-run --force --yes --no-cache --json
+    flags_table="deploy:--preview --sha --wait --timeout --dry-run --force --no-cache --json
 deploy-changed:--yes --dry-run --when-green --wait --strict --by-rules --skip-failed --between --only --exclude --platform --max --wait-for-window --force --json
 watch:--preview --timeout --interval --quiet --json --and
 verify:--path --expect --follow --tries --every --need --max-time --match --header --cert-days --warmup --retry-connrefused --watch-timeout --rollback-after --no-rollback --url --json
 logs:--id --runtime --follow --grep --json
 rollback:--yes --dry-run --to --json
 cancel:--yes --json
-status:--json --no-github --watch --interval --platform
+status:--json --no-github --watch --interval
 history:--failed --json
 open:--dashboard --repo --print
 risk:--json
@@ -97,7 +97,7 @@ autodeploy-on:--yes --dry-run
 ai:--question --lang --json
 autofix:--dry-run --only --again --preview --json
 ci:--wait --exit-code --json
-changed:--json --no-github --platform --min-age --sort
+changed:--json --platform --min-age --sort
 notes:--json --days
 diff:--json
 costs:--json
@@ -107,13 +107,18 @@ desktop-sessions:--json --idle-hours --yes --finished --status --prompt
 failing:--unacked --json
 flaky:--days --within --min --json
 pairs:--days --within --json
+changed:--why --platform --min-age --sort --json
+watch:--preview --timeout --interval --quiet --json --and --notify --then
+deploy:--preview --sha --ref --wait --timeout --dry-run
+notes:--format --json
+schedule:--name --weekdays --when-green --skip-failed --only-green-risk
 sessions:--hours --repo --summary --json
 clean:--root --days --worktrees --docker --min-free --yes --json
 zones:--zones --days --at --date --json
 agenda:--zones --json
 control:--waiting-min --json
 digest:--by-owner --days --json
-disk:--include-yellow --min-free --refresh --yes --json
+disk:--dry-run --top --include-yellow --min-free --refresh --yes --json
 perf:--stop-finished --clean --docker --shed --yes --json"
     verbs_of() {
       local v="list deploy rollback status cancel autodeploy-off json" x
@@ -143,7 +148,7 @@ perf:--stop-finished --clean --docker --shed --yes --json"
       bfl="$bfl    [ \"\$cmd\" = $_c ] || [ \"\${COMP_WORDS[sub+1]}\" = $_c ] || [ \"\${COMP_WORDS[sub+2]}\" = $_c ] && { COMPREPLY=(\$(compgen -W \"$_w\" -- \"\$cur\")); return; }"$'\n'
     done <<< "$flags_table"
     # The names file, written so a folder with a space or a quote in its name still works (printf %q).
-    nq="$(printf '%q' "$CONFIG_DIR/names")"
+    nq="$(printf '%q' "$CONFIG_DIR/names")"; wq="$(printf '%q' "$CONFIG_DIR/waiting")"
     case "${2:-zsh}" in
       zsh) cat <<ZSH
 _deploys() {
@@ -152,7 +157,12 @@ _deploys() {
   if [[ \$PREFIX == -* ]]; then
 $zfl    compadd -- --json --quiet --debug --no-color --force; return
   fi
-  if (( pos == 2 )); then compadd $cmds
+  if [[ \$cmd == deploy && \$pos == 3 && -s $wq ]]; then
+    # What waits comes first, with its commit count.
+    local -a w wd; local l
+    for l in \${(f)"\$(cat $wq 2>/dev/null)"}; do w+=("\${l%%\$'\\t'*}"); wd+=("\${l%%\$'\\t'*} (\${l##*\$'\\t'} commits waiting)"); done
+    compadd -V waiting -ld wd -a w; compadd -a names
+  elif (( pos == 2 )); then compadd $cmds
 ${zv}  elif [[ \$cmd == completion ]]; then compadd zsh bash fish
   else compadd -a names; fi
 }
@@ -190,6 +200,7 @@ BASH
         while IFS=: read -r _c _w; do
           [ -n "$_w" ] && for _f in $_w; do echo "complete -c deploys -n '__fish_seen_subcommand_from $_c' -l ${_f#--}"; done
         done <<< "$flags_table"
+        printf "complete -c deploys -n '__fish_seen_subcommand_from deploy' -k -a '(cat %s 2>/dev/null)'\n" "$wq"
         printf "complete -c deploys -n 'not __fish_use_subcommand' -a '(cat %s 2>/dev/null)'\n" "$nq" ;;
       *) die "zsh, bash or fish" ;;
     esac

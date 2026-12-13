@@ -72,6 +72,8 @@ struct ShippedSection: View {
     let item: Item
     @AppStorage("shippedOpen") private var open = false
     @State private var entries: [JournalEntry] = []
+    /// The load in flight: a newer one cancels it, so an older answer (another project) never lands last.
+    @State private var loading: Task<Void, Never>?
 
     var body: some View {
         let waiting = item.pendingList ?? []
@@ -101,15 +103,18 @@ struct ShippedSection: View {
             }
             .padding(.horizontal, 16).padding(.vertical, 8)
             .task(id: item.id) { load() }
+            .onDisappear { loading?.cancel() }
             .onReceive(NotificationCenter.default.publisher(for: Journal.didAppend)) { _ in load() }
         }
     }
 
     private func load() {
         let it = item
-        Task.detached(priority: .utility) {
+        loading?.cancel()
+        loading = Task.detached(priority: .utility) {
             let list = Shipped.entries(it, in: Journal.load(limit: .max))
-            await MainActor.run { entries = list }
+            guard !Task.isCancelled else { return }
+            await MainActor.run { if it.id == item.id { entries = list } }
         }
     }
 

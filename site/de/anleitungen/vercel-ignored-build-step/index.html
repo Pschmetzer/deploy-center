@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vercel Ignored Build Step: Beispiele und Stolperfallen · Deploy Center</title>
+<meta name="description" content="Der Ignored Build Step von Vercel überspringt einen Build bei Exit-Code 0 und baut bei 1. Skripte zum Kopieren und die Stolperfallen, durch die doch gebaut wird.">
+<meta name="author" content="Deploy Center">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://deploycenter.app/de/anleitungen/vercel-ignored-build-step/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/guides/vercel-ignored-build-step/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/anleitungen/vercel-ignored-build-step/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/guides/vercel-ignored-build-step/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Deploy Center">
+<meta property="og:locale" content="de_DE">
+<meta property="article:author" content="https://deploycenter.app/">
+<meta property="article:modified_time" content="2026-12-13">
+<meta property="article:published_time" content="2026-11-10">
+<meta property="og:title" content="Vercel Ignored Build Step: Beispiele und Stolperfallen · Deploy Center">
+<meta property="og:description" content="Der Ignored Build Step von Vercel überspringt einen Build bei Exit-Code 0 und baut bei 1. Skripte zum Kopieren und die Stolperfallen, durch die doch gebaut wird.">
+<meta property="og:url" content="https://deploycenter.app/de/anleitungen/vercel-ignored-build-step/">
+<meta property="og:image" content="https://deploycenter.app/img/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Deploy Center: nicht mehr bei jedem Push für einen Build zahlen. Kostenlose Mac-App für Vercel und Render.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Vercel Ignored Build Step: Beispiele und Stolperfallen · Deploy Center">
+<meta name="twitter:description" content="Der Ignored Build Step von Vercel überspringt einen Build bei Exit-Code 0 und baut bei 1. Skripte zum Kopieren und die Stolperfallen, durch die doch gebaut wird.">
+<meta name="twitter:image" content="https://deploycenter.app/img/og.png">
+<meta name="twitter:image:alt" content="Deploy Center: nicht mehr bei jedem Push für einen Build zahlen. Kostenlose Mac-App für Vercel und Render.">
+<link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/site.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Vercel Ignored Build Step: Skript-Beispiele und Stolperfallen",
+  "description": "Der Ignored Build Step von Vercel überspringt einen Build bei Exit-Code 0 und baut bei 1. Skripte zum Kopieren und die Stolperfallen, durch die doch gebaut wird.",
+  "url": "https://deploycenter.app/de/anleitungen/vercel-ignored-build-step/",
+  "mainEntityOfPage": "https://deploycenter.app/de/anleitungen/vercel-ignored-build-step/",
+  "datePublished": "2026-11-10",
+  "dateModified": "2026-12-13",
+  "inLanguage": "de",
+  "image": "https://deploycenter.app/img/og.png",
+  "author": {
+   "@type": "Person",
+   "name": "Patrick Schmetzer",
+   "url": "https://github.com/Pschmetzer/deploy-center"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/",
+   "logo": {
+    "@type": "ImageObject",
+    "url": "https://deploycenter.app/img/icon-512.png"
+   }
+  },
+  "about": {
+   "@type": "SoftwareApplication",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/"
+  }
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "Baut Exit-Code 0 bei Vercel oder überspringt er?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Er überspringt. Exit-Code 0 bricht den Build ab, jeder andere Exit-Code (meist 1) lässt ihn laufen."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Welche Umgebungsvariablen kann der Ignore-Befehl nutzen?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Die Systemvariablen wie VERCEL_ENV, VERCEL_GIT_COMMIT_REF, VERCEL_GIT_COMMIT_SHA, VERCEL_GIT_COMMIT_MESSAGE und VERCEL_GIT_PREVIOUS_SHA, dazu die Umgebungsvariablen deines Projekts."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Warum läuft mein Build trotzdem?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Meist endet das Skript wegen eines Fehlers mit einem anderen Code als 0, oder HEAD^ hat nur den neuesten Commit angesehen. Führe das Skript lokal aus und gib den Exit-Code aus."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Ist ein übersprungener Build kostenlos?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Er wird abgebrochen, bevor dein Build-Befehl läuft, und ist deshalb viel billiger als ein Build. Auf deiner Usage-Seite siehst du, wie dein Tarif ihn zählt."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "Startseite",
+    "item": "https://deploycenter.app/de/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "Anleitungen",
+    "item": "https://deploycenter.app/de/anleitungen/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 3,
+    "name": "Vercel Ignored Build Step",
+    "item": "https://deploycenter.app/de/anleitungen/vercel-ignored-build-step/"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Zum Inhalt springen</a>
+<nav class="top" aria-label="Hauptmenü"><div class="wrap">
+  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <div class="links"><a href="/de/docs/">Doku</a><a href="/de/anleitungen/">Anleitungen</a><a href="/de/vercel-build-kosten-rechner/">Rechner</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
+</div></nav>
+
+<main id="main" class="wrap narrow"><article>
+<p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
+<h1>Vercel Ignored Build Step: Skript-Beispiele und Stolperfallen</h1>
+<p class="answer">Der Ignored Build Step ist ein Befehl, den Vercel vor jedem Git-Build ausführt: <b>Exit-Code 0 überspringt</b> den Build, <b>Exit-Code 1 baut</b>. Du trägst ihn unter Project → Settings → Git → Ignored Build Step ein, oder als <code>ignoreCommand</code> in <code>vercel.json</code>.</p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-13">13. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
+<p class="langnote"><a href="/guides/vercel-ignored-build-step/" hreflang="en" lang="en">English version</a></p>
+
+<h2 id="wohin">Wo er hingehört</h2>
+<p>Wähle im Dashboard <b>Custom</b> und füge den Befehl ein. Oder leg ihn ins Repository:</p>
+<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-json">{
+  "ignoreCommand": "bash scripts/vercel-ignore.sh"
+}</code></pre>
+<p>Der Befehl läuft im Stammordner des Projekts, nachdem das Repository geklont wurde. Eine Skriptdatei ist leichter zu lesen und zu testen als ein langer Einzeiler.</p>
+
+<h2 id="beispiele">Beispiele</h2>
+<h3>Nur die Produktion bauen</h3>
+<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">bash -c '[ "$VERCEL_ENV" = production ] &amp;&amp; exit 1 || exit 0'</code></pre>
+<h3>Nur bauen, wenn sich dieser Ordner geändert hat</h3>
+<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">git diff --quiet HEAD^ HEAD -- .</code></pre>
+<p><code>git diff --quiet</code> endet mit 0, wenn sich nichts geändert hat (überspringen), und mit 1, wenn sich etwas geändert hat (bauen), also genau so, wie Vercel es erwartet. Gemeinsame Ordner hängst du hinter dem Punkt an, zum Beispiel <code>-- . ../../packages/ui</code>.</p>
+<h3>Bot-Branches überspringen</h3>
+<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">bash -c 'case "$VERCEL_GIT_COMMIT_REF" in dependabot/*|renovate/*) exit 0;; *) exit 1;; esac'</code></pre>
+<h3>Überspringen, wenn die Commit-Nachricht es sagt</h3>
+<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">bash -c 'echo "$VERCEL_GIT_COMMIT_MESSAGE" | grep -qiF "[skip deploy]" &amp;&amp; exit 0 || exit 1'</code></pre>
+<p>Geprüft wird nur der neueste Commit eines Pushs.</p>
+<h3>Turborepo</h3>
+<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">npx turbo-ignore</code></pre>
+<h3>Ein Skript, das mit dem letzten Deployment vergleicht</h3>
+<p><code>HEAD^</code> sieht nur den neuesten Commit an. Pushst du fünf Commits, fehlt eine Änderung im dritten. Dieses Skript vergleicht stattdessen mit dem Commit des letzten erfolgreichen Deployments und baut, sobald es das nicht sicher sagen kann:</p>
+<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash"><span class="c">#!/usr/bin/env bash</span>
+<span class="c"># scripts/vercel-ignore.sh  ·  exit 0 = Build überspringen, exit 1 = bauen</span>
+set -u
+paths=(. ../../packages)            # wovon dieses Projekt abhängt
+
+prev="${VERCEL_GIT_PREVIOUS_SHA:-}"
+[ -n "$prev" ] || exit 1            # erstes Deployment: bauen
+
+<span class="c"># Vercel klont flach; den alten Commit holen, falls er fehlt</span>
+git cat-file -e "$prev^{commit}" 2&gt;/dev/null || git fetch --depth=1 origin "$prev" 2&gt;/dev/null || exit 1
+
+git diff --quiet "$prev" HEAD -- "${paths[@]}"   # 0 = keine Änderung = überspringen</code></pre>
+
+<h2 id="stolperfallen">Stolperfallen</h2>
+<ul>
+  <li><b>Die Exit-Codes sind verkehrt herum</b>, verglichen mit den meisten CI-Werkzeugen. 0 heißt „diesen Build ignorieren“. Teste mit <code>bash scripts/vercel-ignore.sh; echo $?</code>.</li>
+  <li><b>Fehler bauen.</b> Ein Tippfehler, ein fehlendes Werkzeug oder ein fehlschlagender <code>git</code>-Befehl endet nicht mit 0, also baut Vercel. Das ist sicher, lässt ein kaputtes Skript aber so aussehen, als täte es nichts.</li>
+  <li><b><code>HEAD^</code> übersieht Commits</b>, wenn ein Push mehrere enthält. Vergleiche mit <code>VERCEL_GIT_PREVIOUS_SHA</code> wie im Skript oben.</li>
+  <li><b>Flacher Klon.</b> Alte Commits sind vielleicht nicht im Klon. Hol sie nach, oder baue im Zweifel.</li>
+  <li><b>Leere Variablen.</b> <code>VERCEL_GIT_PREVIOUS_SHA</code> ist beim ersten Deployment eines Branches leer.</li>
+  <li><b>Ein Deployment kostet es trotzdem.</b> Vercel legt das Deployment an, klont, führt die Prüfung aus und bricht ab. Die Liste füllt sich mit abgebrochenen Einträgen.</li>
+  <li><b>Auch die Produktion.</b> Eine Regel, die für Vorschauen gedacht ist, gilt auch für den Produktions-Branch, solange du <code>VERCEL_ENV</code> nicht prüfst.</li>
+</ul>
+
+<div class="note ok"><p><b>Wann ein Skript das falsche Werkzeug ist.</b> Wenn du eigentlich „Produktion deployen, wenn ich es entscheide“ willst, ist eine Regel je Projekt viel Pflege. <a href="/de/anleitungen/vercel-auto-deploy-abschalten/">Auto-Deploy abschalten</a> und mit <a href="/de/">Deploy Center</a> deployen, was sich geändert hat, ist ein Klick für alle Projekte. Den Vergleich zeigt <a href="/de/anleitungen/ignored-build-step-oder-auto-deploy-aus/">Ignored Build Step oder Auto-Deploy aus</a>.</p></div>
+
+<h2 id="fragen">Fragen</h2>
+  <details><summary>Baut Exit-Code 0 bei Vercel oder überspringt er?</summary><p>Er überspringt. Exit-Code 0 bricht den Build ab, jeder andere Exit-Code (meist 1) lässt ihn laufen.</p></details>
+  <details><summary>Welche Umgebungsvariablen kann der Ignore-Befehl nutzen?</summary><p>Die Systemvariablen wie <code>VERCEL_ENV</code>, <code>VERCEL_GIT_COMMIT_REF</code>, <code>VERCEL_GIT_COMMIT_SHA</code>, <code>VERCEL_GIT_COMMIT_MESSAGE</code> und <code>VERCEL_GIT_PREVIOUS_SHA</code>, dazu die Umgebungsvariablen deines Projekts.</p></details>
+  <details><summary>Warum läuft mein Build trotzdem?</summary><p>Meist endet das Skript wegen eines Fehlers mit einem anderen Code als 0, oder <code>HEAD^</code> hat nur den neuesten Commit angesehen. Führe das Skript lokal aus und gib den Exit-Code aus.</p></details>
+  <details><summary>Ist ein übersprungener Build kostenlos?</summary><p>Er wird abgebrochen, bevor dein Build-Befehl läuft, und ist deshalb viel billiger als ein Build. Auf deiner Usage-Seite siehst du, wie dein Tarif ihn zählt.</p></details>
+
+<div class="ctabox">
+  <h2>Mach es für jedes Projekt mit einem Klick.</h2>
+  <p>Deploy Center ist eine kostenlose Open-Source-App für den Mac. Sie schaltet Auto-Deploy bei Vercel, Render, Netlify, Cloudflare Pages und weiteren ab, zeigt die Commits und PRs, die darauf warten, live zu gehen, und deployt, was sich geändert hat, wenn du es entscheidest.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Deploy Center für Mac laden</a>
+    <a class="btn" href="https://github.com/Pschmetzer/deploy-center">Quellcode ansehen</a>
+  </div>
+</div>
+
+<p class="reference"><b>Nachschlagen:</b> <a href="/de/docs/glossary/#ignored-build-step">Glossar: Ignored Build Step</a> · <a href="/de/docs/vercel/">Vercel in Deploy Center</a> · <a href="/de/docs/auto-deploy/">Auto-Deploy aus und wieder an</a></p>
+
+<div class="related"><h2>Verwandt</h2><ul>
+  <li><a href="/de/anleitungen/vercel-auto-deploy-abschalten/">Vercel Auto-Deploy abschalten</a></li>
+  <li><a href="/de/anleitungen/vercel-bei-jedem-push-nicht-bauen/">Vercel nicht bei jedem Push bauen</a></li>
+  <li><a href="/de/anleitungen/ignored-build-step-oder-auto-deploy-aus/">Ignored Build Step oder Auto-Deploy aus</a></li>
+  <li><a href="/de/anleitungen/vercel-vorschauen-fuer-bots-und-agenten-ueberspringen/">Vercel-Vorschauen für Bots und Agenten überspringen</a></li>
+  <li><a href="/de/anleitungen/monorepo-unveraenderte-builds-ueberspringen/">Im Monorepo unveränderte Builds überspringen</a></li>
+  <li><a href="/de/anleitungen/vercel-build-minuten-und-build-warteschlange/">Vercel-Build-Minuten und Build-Warteschlange</a></li>
+  <li><a href="/de/anleitungen/vercel-kosten-senken/">Vercel-Kosten senken</a></li>
+  <li><a href="/de/blog/ignored-build-step-oder-von-hand-deployen/">Ignored Build Step oder von Hand deployen (Blog)</a></li>
+</ul></div>
+</article></main>
+
+<footer class="site" lang="en"><div class="wrap">
+  <div class="cols">
+    <div><h2>Guides</h2><ul>
+      <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
+      <li><a href="/guides/stop-vercel-building-every-push/">Stop Vercel building every push</a></li>
+      <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+      <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
+      <li><a href="/guides/netlify-stop-builds/">Stop Netlify builds</a></li>
+      <li><a href="/guides/vercel-build-minutes-and-build-queue/">Vercel build minutes and the build queue</a></li>
+      <li><a href="/guides/deploy-to-vercel-from-github-actions/">Deploy to Vercel from GitHub Actions</a></li>
+      <li><a href="/guides/skip-vercel-previews-for-bots-and-agents/">Skip Vercel previews for bots and agents</a></li>
+      <li><a href="/guides/ignored-build-step-or-auto-deploy-off/">Ignored Build Step or auto-deploy off</a></li>
+      <li><a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a></li>
+      <li><a href="/guides/aws-amplify-disable-auto-build/">Disable AWS Amplify auto-build</a></li>
+      <li><a href="/guides/digitalocean-app-platform-deploy-on-push/">Stop DigitalOcean App Platform builds</a></li>
+      <li><a href="/guides/coolify-auto-deploy-off/">Coolify: Auto Deploy off</a></li>
+      <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deploy</a></li>
+      <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
+      <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
+      <li><a href="/guides/deploy-hooks/">Deploy hooks for any host</a></li>
+      <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
+      <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
+      <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+    </ul></div>
+    <div><h2>Deploy Center</h2><ul>
+      <li><a href="/">Home</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+    <div><h2>Legal</h2><ul>
+      <li><a href="/impressum.html" lang="de">Impressum</a></li>
+      <li><a href="/datenschutz.html" lang="de">Datenschutz</a></li>
+    </ul></div>
+  </div>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+</div></footer>
+<script src="/js/site.js" defer></script>
+</body>
+</html>

@@ -117,6 +117,10 @@ jobs:
       - name: Script tests
         timeout-minutes: 20
         run: bash tests/script-tests.sh
+      - name: Savings tests
+        run: bash tests/savings-tests.sh
+      - name: Library unit tests
+        run: bash tests/cli12-unit.sh
       - name: Team mode tests
         run: bash tests/team-tests.sh
       - name: Install tests (install.sh, release tarball, Homebrew formula)
@@ -156,6 +160,8 @@ jobs:
         run: bash tests/ideas-cli-tests.sh
       - name: CLI round 33 (locks, previews, damaged files)
         run: bash tests/cli33-tests.sh
+      - name: CLI ideas, second group (secrets, locks, completion, certs, Anthropic retries)
+        run: bash tests/ideas-cli2-tests.sh
       - name: CLI round 15 tests (locale, team window, exit codes, masking)
         run: bash tests/cli-r15-tests.sh
       - name: Insights tests (timeline, recovery, when)
@@ -391,6 +397,10 @@ jobs:
       - name: Script tests
         timeout-minutes: 15
         run: bash tests/script-tests.sh
+      - name: Savings tests
+        run: bash tests/savings-tests.sh
+      - name: Library unit tests
+        run: bash tests/cli12-unit.sh
       - name: Team mode tests
         run: bash tests/team-tests.sh
       - name: Release tests
@@ -421,6 +431,8 @@ jobs:
         run: bash tests/ideas-cli-tests.sh
       - name: CLI round 15 tests
         run: bash tests/cli-r15-tests.sh
+      - name: CLI ideas, second group
+        run: bash tests/ideas-cli2-tests.sh
       - name: Insights tests
         run: bash tests/insights-tests.sh
       - name: Nightly check tests

@@ -71,3 +71,21 @@ note_main() {
   journal_add cli "$name" note "$text"
   if [ "${json:-0}" = 1 ]; then jq -nc --arg n "$name" --arg t "$text" '{ok:true, name:$n, note:$t}'; else echo "Noted for $name: $text"; fi
 }
+
+# notes_format <slack|markdown|html> <project>: stdin is `deploys details`; the commits grouped by kind (the
+# conventional prefix of the message: feat, fix, security, docs; the rest is "Changes"; bots apart).
+notes_format() {
+  jq -r --arg f "$1" --arg p "$2" '
+    def kind: if .bot then "Dependency updates" else (.msg | ascii_downcase) as $m |
+      if ($m | test("^feat(\\(|!|:)")) then "Features" elif ($m | test("^fix(\\(|!|:)")) then "Fixes"
+      elif ($m | test("^security(\\(|!|:)")) then "Security" elif ($m | test("^docs?(\\(|!|:)")) then "Docs" else "Changes" end end;
+    def esc: if $f == "html" then gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;")
+      elif $f == "slack" then gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;") else . end;
+    def line: ((.msg | sub("^(?i)(feat|fix|security|docs?)(\\([^)]*\\))?!?: *"; "")) + (if .pr then " (#\(.pr))" else "" end)) | esc;
+    [.commits[] | . + {kind: kind}] as $c
+    | ["Features", "Fixes", "Security", "Changes", "Docs", "Dependency updates"] as $order
+    | [ $order[] as $k | {k:$k, c:[$c[] | select(.kind == $k)]} | select(.c | length > 0) ] as $g
+    | if $f == "html" then "<h2>\($p | esc)</h2>", ($g[] | "<h3>\(.k)</h3>", "<ul>", (.c[] | "  <li>\(line)</li>"), "</ul>")
+      elif $f == "slack" then "*\($p | esc)*", ($g[] | "", "*\(.k)*", (.c[] | "• \(line)"))
+      else "## \($p)", ($g[] | "", "### \(.k)", (.c[] | "- \(line)")) end'
+}

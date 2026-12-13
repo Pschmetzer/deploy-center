@@ -121,10 +121,10 @@ enum PaletteCommands {
         // Observer mode (Settings → Team): like the window, nothing that deploys or rolls back.
         let looksOnly = store.observer
         if !looksOnly { add(.deployChanged, "Deploy all changed …", "Alles mit Änderungen deployen …", "paperplane.fill",
-            detail: w.projects > 0 ? L("\(w.projects) waiting", "\(w.projects) warten") + waitingSplit(store) : L("nothing waits", "nichts wartet")) }
+            detail: w.projects > 0 ? (w.projects == 1 ? L("1 waiting", "1 wartet") : L("\(w.projects) waiting", "\(w.projects) warten")) + waitingSplit(store) : L("nothing waits", "nichts wartet")) }
         add(.reload, "Reload", "Neu laden", "arrow.clockwise")
         let active = store.allItems.filter { $0.state.isActive }.count
-        if active > 0 { add(.stopAll, "Stop all …", "Alles abbrechen …", "stop.circle", detail: L("\(active) running", "\(active) laufen")) }
+        if active > 0 { add(.stopAll, "Stop all …", "Alles abbrechen …", "stop.circle", detail: active == 1 ? L("1 running", "1 läuft") : L("\(active) running", "\(active) laufen")) }
         add(.journal, "Open journal (deploy history)", "Journal öffnen (Deploy-Verlauf)", "clock.arrow.circlepath")
         add(.settings, "Settings", "Einstellungen", "gear")
         add(.costs, "Costs", "Kosten", "dollarsign.circle")
@@ -132,7 +132,7 @@ enum PaletteCommands {
         if store.failedCount() > 0 {
             add(.logSearch, "Search the logs of failed projects", "Logs fehlgeschlagener Projekte durchsuchen", "text.magnifyingglass")
         }
-        if !looksOnly && w.projects > 0 { add(.selectChanged, "Tick all changed", "Alle mit Änderungen anhaken", "checkmark.circle") }
+        if !looksOnly && w.projects > 0 { add(.selectChanged, "Select all changed", "Alle mit Änderungen anhaken", "checkmark.circle") }
         if store.items.values.contains(where: { $0.contains { $0.selected } }) {
             add(.clearSelection, "Clear the selection", "Auswahl leeren", "circle")
         }
@@ -715,8 +715,8 @@ private struct PaletteQuestions: ViewModifier {
                 Button(L("Cancel", "Abbrechen"), role: .cancel) { rollbackItem = nil }
                 Button(L("Roll back", "Zurückrollen"), role: .destructive) { if let i = rollbackItem, !store.observer { store.rollback(i) }; rollbackItem = nil }
             } message: {
-                Text(L("\(shown(rollbackItem)) goes back to the deploy that was live before this one.",
-                       "\(shown(rollbackItem)) geht zurück auf den Stand, der davor live war."))
+                Text(Pins.rollbackMessage(L("\(shown(rollbackItem)) goes back to the deploy that was live before this one.",
+                                            "\(shown(rollbackItem)) geht zurück auf den Stand, der davor live war."), item: rollbackItem))
             }
             .alert(L("Note", "Notiz"), isPresented: binding($noteItem)) {
                 TextField(L("e.g. only after the release mail", "z. B. erst nach der Release-Mail"), text: $noteText)

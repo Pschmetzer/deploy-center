@@ -14,7 +14,13 @@ struct Toast: View {
     var body: some View {
         HStack(spacing: 10) {
             if store.messageIsError { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.red).accessibilityHidden(true) }
-            Text(text).font(.callout)
+            if let key = store.messageProject {
+                Button { store.openKey = key; store.message = nil } label: { Text(text).font(.callout).multilineTextAlignment(.leading) }
+                    .buttonStyle(.plain)
+                    .accessibilityHint(L("Opens the project", "Öffnet das Projekt"))
+            } else {
+                Text(text).font(.callout)
+            }
             Button { store.message = nil } label: {
                 Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
                     .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())

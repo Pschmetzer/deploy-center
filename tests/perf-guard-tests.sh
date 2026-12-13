@@ -102,7 +102,7 @@ expect "text dry run says nothing was stopped" "$(perf clean | tail -n 1)" "(4 f
 # --- reap: hung check runs (a real dummy process named tsc, so the stop can be seen) ---
 # started by a shell that exits at once: not a job of this script, so its end prints nothing
 dummy="$(bash -c '(exec -a "tsc --noEmit" sleep 300) >/dev/null 2>&1 & echo $!')"
-sleep 0.3
+for _ in $(seq 1 100); do case "$(ps -o args= -p "$dummy" 2>/dev/null)" in *tsc*) break ;; esac; sleep 0.05; done   # until it has its name
 # reap reads `ps -o pid,ppid,etime,rss,stat,time,tty,args` (fixture psr); perf/cpu.tsv holds the CPU progress
 cat > "$fx/psr" <<ROWS
 $dummy 1 1:10:00 51200 S 0:01.00 ?? tsc --noEmit
@@ -141,7 +141,7 @@ expect "reap: a stopped process (debugger) is never listed" "$(v 311)" ""
 expect "reap: a young run is fine" "$(v 308)" "check ok false"
 expect "reap: CPU progress is kept for the next run" "$(cut -f1 "$DEPLOYS_CONFIG/perf/cpu.tsv" | grep -c '^313$')" "1"
 expect "reap: dry run by default" "$(DEPLOYS_PERF_NOW=$now perf reap | tail -n 1)" "(dry run, nothing was stopped. deploys perf reap --yes stops the ones not marked report only.)"
-expect "reap: the dummy is still alive after the dry run" "$(kill -0 "$dummy" 2>/dev/null && echo alive)" "alive"
+expect "reap: the dummy is still alive after the dry run" "$(pid_alive "$dummy" && echo alive)" "alive"
 setsys 4 40 3.10 1024.00M
 expect "reap: red shortens the limits (verify 60 x 0.35 = 21 min)" "$(DEPLOYS_PERF_NOW=$now perf reap --all --json | jq -c '.runs[] | select(.pid == 302) | [.verdict, .reason]')" '["hang","over 21 min"]'
 setsys 1 61 3.10 1024.00M
@@ -150,7 +150,7 @@ expect "reap --pid needs a listed process" "$(perf reap --pid 900 --yes >/dev/nu
 grep -E "^$dummy " "$fx/psr" > "$fx/psr.r" && mv "$fx/psr.r" "$fx/psr"
 DEPLOYS_PERF_KILL_AFTER=0 perf reap --yes >/dev/null
 sleep 0.5
-expect "reap --yes stops the run over its limit" "$(kill -0 "$dummy" 2>/dev/null && echo alive || echo stopped)" "stopped"
+expect "reap --yes stops the run over its limit" "$(pid_alive "$dummy" && echo alive || echo stopped)" "stopped"
 expect "reap: logged with class, reason and runtime" "$(grep -c "reap: stopped $dummy check (orphan: its session is gone) after 70 min" "$DEPLOYS_CONFIG/perf/clean.log")" "1"
 kill "$dummy" 2>/dev/null; rm -f "$fx/psr"
 echo '{"stagger":0,"pollEvery":1}' > "$DEPLOYS_CONFIG/perf.json"

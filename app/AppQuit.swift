@@ -348,10 +348,13 @@ final class AppQuitter: ObservableObject {
         try? PrivateFile.write(d, to: f)
     }
 
+    /// One formatter for every line (DateFormatter is thread-safe, and costly to make).
+    private static let logStamp: DateFormatter = {
+        let df = DateFormatter(); df.dateFormat = "yyyy-MM-dd HH:mm:ss"; df.locale = Locale(identifier: "en_US_POSIX"); return df
+    }()
     static func log(_ s: String) {
         let f = PerfMonitor.agentFile.deletingLastPathComponent().appendingPathComponent("clean.log")
-        let df = DateFormatter(); df.dateFormat = "yyyy-MM-dd HH:mm:ss"; df.locale = Locale(identifier: "en_US_POSIX")
-        let line = Data((df.string(from: Date()) + " " + s + "\n").utf8)
+        let line = Data((logStamp.string(from: Date()) + " " + s + "\n").utf8)
         // Over 256 KB: the old log moves to clean.log.1 (one generation), a new one starts.
         if let size = (try? FileManager.default.attributesOfItem(atPath: f.path))?[.size] as? Int, size > 256 * 1024 {
             let old = f.appendingPathExtension("1")
