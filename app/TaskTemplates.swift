@@ -24,4 +24,35 @@ enum TaskTemplates {
         while blocks.contains(where: { $0.id == b.id }) { b.id = "\(t.id)-\(k)"; k += 1 }
         return blocks + [b]
     }
+
+    /// A ready-made preset (`deploys tasks presets --json`): templates with a model and a time. The Daily Tasks window
+    /// runs presets every day, so it uses `title` (no weekday) and `at`.
+    struct Ready: Decodable, Identifiable, Equatable {
+        let id: String
+        let title: String
+        let name: String
+        let blocks: [String]
+        let model: String
+        let at: String
+        let templates: [TaskBlock]
+    }
+
+    static func loadPresets() async -> [Ready] {
+        guard let data = try? await Tool.run(["tasks", "presets", "--lang", isGerman ? "de" : "en", "--json"], timeout: 20) else { return [] }
+        return (try? JSONDecoder().decode([Ready].self, from: data)) ?? []
+    }
+
+    /// The blocks with the preset's templates added (where they are not yet), and the ids of the blocks that hold them,
+    /// in the preset's order. Pure.
+    static func install(_ r: Ready, into blocks: [TaskBlock]) -> (blocks: [TaskBlock], ids: [String]) {
+        var out = blocks
+        for t in r.templates { out = adding(t, to: out) ?? out }
+        let ids = r.templates.compactMap { t in out.first { $0.name == t.name && $0.text == t.text }?.id }
+        return (out, ids)
+    }
+
+    /// The preset of the Daily Tasks window for a ready-made one. Pure.
+    static func preset(_ r: Ready, ids: [String], uuid: String = UUID().uuidString) -> TaskPreset {
+        TaskPreset(id: "ready-\(r.id)-\(uuid)", name: r.title, blocks: ids, model: r.model, at: r.at)
+    }
 }

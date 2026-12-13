@@ -823,6 +823,7 @@ final class Store: ObservableObject {
                 await self.autoRefresh()
             }
         }
+        SinceDigest.install(self)   // after a long break: one toast with what happened meanwhile (deploys since)
         // After sleep the lists can be hours old, and the daily reminder may be overdue.
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in self?.woke(always: true) }
