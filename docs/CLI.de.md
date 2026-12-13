@@ -43,7 +43,7 @@ deploys prs-usage [--days 7]             # Claude-Läufe und Tokens der Konflikt
 deploys changed                         # was auf GitHub gemergt und nicht live ist: Commits und PRs je Projekt
 deploys deploy-changed                  # das tägliche Deploy: zeigt die Liste; mit --yes startet es
 deploys deploy-changed --when-green --yes  # nur Commits, deren CI bestanden hat (wartet auf laufende Checks)
-deploys deploy-json my-project --no-cache --yes   # Build ohne den Cache des Anbieters (Render, Netlify, DigitalOcean, Coolify; andere Anbieter lehnen es ab)
+deploys render deploy mein-dienst --no-cache  # Build ohne den Cache des Anbieters (Render, Netlify, DigitalOcean, Coolify; andere Anbieter lehnen es ab)
 deploys deploy mein-projekt             # ein Projekt nach Produktion, auf welcher Plattform auch immer
 deploys deploy-changed --skip-failed      # lässt ein Projekt aus, dessen neuester Build am Commit scheiterte, der jetzt rausginge; ein neuerer Commit (ein Fix) geht trotzdem
 deploys deploy-changed --between 03:00-05:00 --yes  # außerhalb dieser Ortszeiten startet --yes nichts und endet mit Exit 0
@@ -67,7 +67,7 @@ deploys list --platform render --manual   # eingrenzen: eine Plattform; --auto (
 `freeze` schreibt nur die `deny`-Liste von `window.json` (`tz` und andere Schlüssel bleiben) und startet nichts; im Beobachter-Modus ist es erlaubt, weil es nur Zeiten sperrt. Eine `window.json`, die nicht lesbar ist, wird nie überschrieben.
 `--json` gibt es bei jedem Befehl, der etwas auflistet: `list`, `idle`, `certs`, `creds`, `plan`, `history`, `providers`, `window`, `freeze`, `digest`, `timeline`, `recovery`, `outages`, `quiet-days`, `journal-check`, `failing`, `pairs`, `bursts`, `by-platform`, `after-hours`, `heatmap`, `trend`, `shortcuts`, `handover`, `flaky`, `besttime`, `slo`, `overdue`, `buildtimes`, `slowbuilds`, `when`, `health`, `weeks`, `export --format json`, `streak`, `doctor --fix`, `ignore --list`, `team list`, `scan list` und `autofix list`.
 
-## Sicher deployen ([SAFE-DEPLOY.md](SAFE-DEPLOY.md), englisch)
+## Sicher deployen ([SAFE-DEPLOY.de.md](SAFE-DEPLOY.de.md))
 
 ```bash
 deploys verify mein-projekt [--path /health] [--no-rollback]   # die Seite fragen; bei 5xx zurückrollen
@@ -87,7 +87,7 @@ deploys deploy mein-projekt --force "hotfix"   # im geschlossenen Fenster; der G
 
 ## Plattformen
 
-Vercel und Render sind standardmäßig an; Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean App Platform, Coolify, Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages und Deploy-Hooks sind aus, bis `deploys providers enable <p>` sie einschaltet ([PROVIDERS.md](PROVIDERS.md), und je eine Seite in [providers/](providers/), englisch).
+Vercel und Render sind standardmäßig an; Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean App Platform, Coolify, Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages und Deploy-Hooks sind aus, bis `deploys providers enable <p>` sie einschaltet ([PROVIDERS.de.md](PROVIDERS.de.md), und je eine Seite in [providers/](providers/), englisch).
 
 ```bash
 deploys providers [--json]              # jede Plattform: an oder aus, eingerichtet oder nicht
@@ -100,7 +100,7 @@ deploys <p> rollback <name>
 deploys <p> set-key                     # Schlüssel im Schlüsselbund speichern (liest stdin)
 ```
 
-## Team ([TEAM.md](TEAM.md), englisch)
+## Team ([TEAM.de.md](TEAM.de.md))
 
 ```bash
 deploys config [--json] [--refresh]     # die gültige Konfiguration und woher jeder Wert kommt
@@ -131,6 +131,7 @@ deploys preview mein-projekt [--json]   # was ein Produktions-Deploy tun würde:
 deploys shipped [mein-projekt] [--days 7]   # die Pull Requests, die jeder Deploy live gebracht hat (deploy und deploy-changed schreiben sie ins Journal; nur lesend)
 deploys env-diff mein-projekt [--json]  # Variablen-NAMEN, die es in Produktion, aber nicht in der Vorschau gibt, und umgekehrt (Vercel; nie Werte); Exit 1, wenn sie sich unterscheiden
 deploys env-diff warn on|off|status     # aus, bis du es einschaltest: preview und plan nennen vor einem Deploy jedes Projekt, dessen Namen sich unterscheiden; nie ein Wert, nie ein Stopp
+deploys env-age [<projekt>...] [--days 180] [--all] [--json]   # Umgebungsvariablen-NAMEN, die seit --days (180) Tagen oder länger nicht geändert wurden, je Projekt, älteste zuerst, von den Hosts, die sagen, wann eine Variable zuletzt geändert wurde (Vercel); Variablen, die der Host selbst setzt, fehlen; --all listet jede Variable mit ihrem Alter. Eine Erinnerung, Schlüssel zu erneuern; Werte werden nie gelesen. Die Mac-App prüft dasselbe unter Einstellungen → Plattformen, „Schlüssel zum Erneuern“. Nur lesend
 deploys env-check mein-projekt [--json] # Namen, die der wartende Code liest (process.env.X, os.environ …) und die Produktion nicht hat; nur Namen, Exit 1 als Tor, 3 wenn nicht jede Datei durchsucht werden konnte (Vercel)
 deploys forecast [--warn 80] [--json]   # die Build-Kosten des Monats bis jetzt und wo sie enden (Schätzung) gegen `budget`; Exit 1 darüber
 deploys domains [--warn 30] [--json]    # eigene Domains und Plattform-Adressen mit den Tagen, die ihr TLS-Zertifikat noch hat; Exit 1 innerhalb von --warn

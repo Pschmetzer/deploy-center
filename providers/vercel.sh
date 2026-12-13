@@ -488,6 +488,14 @@ vercel_env_names() {
     || return 1
 }
 
+# vercel_env_ages <project id>: [{key, targets, type, updatedAt, createdAt}] (Unix seconds) of the project's variables,
+# for `deploys env-age`. Like vercel_env_names, only these fields are taken in the same pipe: a value is never kept.
+vercel_env_ages() {
+  vercel_call "/v10/projects/${1:?project}/env" | jq -c '[(.envs // [])[] | {key:.key, targets:((.target // []) | if type == "array" then . else [.] end),
+      type:(.type // null), updatedAt:(((.updatedAt // .createdAt // 0) / 1000) | floor), createdAt:(((.createdAt // 0) / 1000) | floor)}]' \
+    || return 1
+}
+
 # deployId<TAB>phase<TAB>raw state of one deployment.
 vercel_status() {
   case "${2:-}" in ''|*[!A-Za-z0-9_-]*) die "Vercel: \"${2:-}\" is not a deployment id" ;; esac
