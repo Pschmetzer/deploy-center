@@ -70,7 +70,7 @@ morning_todo() {
     ([($st.items // [])[] | select(((.hasRemote == false) or ((.unpushed // 0) > 0)) and ((.idleHours // 0) >= 72)) | .name]) as $here
     | (.autofix.projects) as $fixing
     | . + {onlyHere: $here, todo: ([
-        (.failed[] | select(.name as $n | $fixing | index($n) | not) | {text: "\(.name) failed to build", command: ((.platform | ascii_downcase) as $pl
+        (.failed[] | select(.name as $n | $fixing | index($n) | not) | {text: "\(.name) failed to build", command: ((.platform // "" | ascii_downcase) as $pl
           | if $fix == "autofix" and ($pl == "vercel" or $pl == "render") then "deploys autofix --only \($pl) \(.name)" else "deploys logs \(.name)" end)}),
         (if .sessions and .sessions.asking > 0 then {text: "\(.sessions.asking) Claude session(s) wait for a permission answer", command: "deploys control list"} else empty end),
         (if ($here | length) > 0 then {text: "work only on this Mac for 3 days or more: \($here[0:3] | join(", "))", command: "deploys repos stranded"} else empty end),

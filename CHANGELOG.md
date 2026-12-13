@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- `deploys morning`: the to-do block works again for a failed build whose platform is unknown.
 - CLI: an option value out of range or not one of the choices (`--days 99999`, `--format xml`, `--platform` typo, `--tz` unknown) is a wrong call too and exits 2.
 - Website: a guide to `deploys page-weight`, how many bytes each production home page ships and when it grew, in English and German.
 - MCP: `deploys_link_check`, `deploys_mixed_content`, `deploys_page_weight` (never saves), `deploys_runtimes`, `deploys_vulns`, `deploys_deps_drift`, `deploys_eta`, `deploys_wrapped` and `deploys_since` (always peeks, so your mark stays), all read-only.
