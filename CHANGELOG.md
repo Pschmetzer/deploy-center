@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- `deploys scan-alerts`: the open secret-scanning and code-scanning alerts of your repos, leaked secrets first (the secret itself is never read); also a card in Settings → Platforms.
 - `deploys sitemap-check`: is each production sitemap readable, on the right host, and do its addresses answer 200? Also the fourteenth check of `deploys site-check` and the app's "Site checks" card.
 - Raycast: "Why Is It Not Live?" (⌘⇧Y) in Waiting Deploys and Search Projects shows what holds a project back, with the command that clears each (`deploys why`).
 - VS Code: "Why Is It Not Live?" shows what holds a waiting or failed project back, with the command that clears each (`deploys why`).
