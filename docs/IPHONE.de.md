@@ -54,9 +54,9 @@ Ein hier gestarteter Deploy oder Rollback steht auf dem Sperrbildschirm und in d
 - **Mitteilungen.** Eine Aktualisierung im Hintergrund sagt, wenn etwas Neues wartet oder ein Build fehlschlug, je
   Projekt („Mitteilungen für dieses Projekt“). Die Mitteilung hat „Heute stumm“ und bei einem wartenden Projekt „Mit
   Face ID deployen“, das die App öffnet und dort nach Face ID fragt.
-- **Widgets.** „Deploy Center“ (was wartet) und „Fehlgeschlagene Deploys“ auf dem Home-Bildschirm; ab iOS 18 Steuerelemente
-  für das Kontrollzentrum, den Sperrbildschirm und die Aktionstaste: was wartet, „Fehlgeschlagene Deploys“ und „Projektstand“
-  für ein Projekt deiner Wahl. Widgets halten keine Schlüssel. Ein wartendes Projekt im Widget hat einen Deploy-Knopf, der nur
+- **Widgets.** „Deploy Center“ (was wartet), „Deploy Center, gefiltert“ (eine Plattform oder nur fehlgeschlagene Deploys), „Fehlgeschlagene Deploys“ und „Offene Ausfälle“ auf dem Home-Bildschirm; ab iOS 18 Steuerelemente
+  für das Kontrollzentrum, den Sperrbildschirm und die Aktionstaste: was wartet, „Fehlgeschlagene Deploys“, „Projektstand“
+  für ein Projekt deiner Wahl und „Jetzt aktualisieren“. Widgets halten keine Schlüssel. Ein wartendes Projekt im Widget hat einen Deploy-Knopf, der nur
   die Frage der App dazu öffnet; der Deploy startet nach einem Tipp dort und Face ID.
 - **Siri und Kurzbefehle.** „Was wartet in Deploy Center“, „Fehlgeschlagene Deploys in Deploy Center“ und „Heute live in
   Deploy Center“ antworten aus dem zuletzt gespeicherten Stand, mit seinem Alter. Deployen per Sprache gibt es nicht.
