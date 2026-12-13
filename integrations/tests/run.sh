@@ -734,6 +734,8 @@ expect "ide: status reads both lists" "$(idec status)" "ran: status --no-github
 
 ran: changed
 rc=0"
+# The editor files call the wrapper with what it knows, and are valid JSON.
+expect "ide: the Zed tasks and the Sublime build system are JSON that call known commands" "$( { jq -r '.[] | .args[0]' ide/zed/tasks.json; jq -r '.shell_cmd, .variants[].shell_cmd' ide/sublime/deploy-center.sublime-build | sed 's#.*deploys-ide.sh ##'; } | sort -u | tr '\n' ' ')" "is-live logs status why "
 expect "ide: no CLI says how to get one" "$( cd "$ide/repo" && DEPLOYS="$ide/none" "$here/ide/deploys-ide.sh" status 2>&1; echo "rc=$?")" "The deploys CLI was not found. Install Deploy Center, or set DEPLOYS to the CLI.
 rc=127"
 

@@ -54,10 +54,19 @@ und ist der markierte Commit live (markiere vorher einen Hash im Editor). Zed f�
 Ordner des Worktrees. Die Tasks rufen `deploys-ide.sh` beim Namen auf, also muss `~/.local/bin` im PATH deiner Shell
 liegen.
 
+## Sublime Text
+
+Kopiere [sublime/deploy-center.sublime-build](sublime/deploy-center.sublime-build) in deinen Ordner `Packages/User`
+(**Preferences → Browse Packages…**; auf dem Mac `~/Library/Application Support/Sublime Text/Packages/User/`, unter
+Linux `~/.config/sublime-text/Packages/User/`). Wähle **Tools → Build System → deploy-center**; **Build** (⌘B oder
+Strg+B) zeigt den Status, und **Build With…** (⇧⌘B oder Strg+Umschalt+B) bietet warum es nicht live ist, das Build-Log
+und ist HEAD live. Sie laufen im ersten Ordner des Fensters und rufen `~/.local/bin/deploys-ide.sh` auf; liegt die
+Hülle woanders, ändere die Pfade in der Datei.
+
 ## Andere Editoren
 
-Alles, was einen Befehl im Projektordner ausführt, kann die Hülle genauso nutzen: ein Build-System in Sublime Text
-(`"shell_cmd": "deploys-ide.sh status"`), `:sh deploys-ide.sh why` in Helix oder eine Taste im Terminal-Multiplexer.
+Alles, was einen Befehl im Projektordner ausführt, kann die Hülle genauso nutzen: `:sh deploys-ide.sh why` in Helix
+oder eine Taste im Terminal-Multiplexer.
 
 ## Sicherheit
 
