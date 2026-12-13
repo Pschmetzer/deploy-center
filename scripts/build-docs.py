@@ -171,11 +171,12 @@ INTEGRATIONS = {
     "raycast": ("Raycast extension", "See which projects have commits waiting and deploy them by hand, from Raycast."),
     "vscode": ("VS Code extension", "What is merged but not live, and a deploy by hand, inside VS Code, Cursor and Windsurf."),
     "alfred": ("Alfred workflow", "An Alfred Script Filter: type a keyword and see which projects are building, failed or waiting. It deploys nothing."),
+    "prompt": ("Shell prompt and tmux", "A segment for the shell prompt and the tmux status line: how many projects failed, build or wait, from a cache, never slowing the prompt."),
     "swiftbar": ("SwiftBar and xbar", "A menu-bar plugin for SwiftBar and xbar: how many projects failed, build or wait, from the deploys CLI. It deploys nothing."),
     "vercel-shim": ("vercel shim", "A small vercel in front of the real CLI that passes on Deploy Center's keychain token, so an expired login stops opening the browser."),
 }
 INTEGRATION_ORDER = ["action", "badge", "statuspage", "notify", "hooks", "mcp", "claude-code", "digest",
-                     "raycast", "vscode", "alfred", "swiftbar", "vercel-shim", "docker"]
+                     "raycast", "vscode", "alfred", "swiftbar", "prompt", "vercel-shim", "docker"]
 GROUPS = ["Start", "Using it", "Hosts", "Reference", "Integrations"]
 # CLI help lines without a description of their own.
 MISSING = {
@@ -508,6 +509,7 @@ DESC_DE = {
     "integrations/badge": "SVG-Status-Badges je Projekt (deployt vor 3 Tagen, 4 Commits warten) und Badges für Fehlerquote, Ersparnis und letzten Deploy. Ohne Server.",
     "integrations/alfred": "Alfred-Script-Filter: Projekte, die bauen, fehlgeschlagen sind oder warten, dazu Kosten, Rollback-Vorschau, Journal und Wächter. Nur lesend.",
     "integrations/raycast": "Eine Raycast-Erweiterung: was wartet, baut und fehlschlug, Kosten, Journal und Zertifikate, und Deploys von Hand, die vorher fragen.",
+    "integrations/prompt": "Ein Baustein für den Shell-Prompt und die tmux-Statuszeile: wie viele Projekte fehlschlugen, bauen oder warten, aus einem Cache, ohne den Prompt zu bremsen.",
     "integrations/swiftbar": "Ein Menüleisten-Plugin für SwiftBar und xbar: wie viele Projekte fehlschlugen, bauen oder warten, aus der CLI deploys. Deployt nichts.",
     "integrations/action": "Eine GitHub Action, die mit deploys changed --json auflistet, was sich geändert hat, und nur mit deploy: true die Projekte dieses Repos deployt.",
     "integrations/vscode": "Was gemergt, aber nicht live ist, und ein Deploy von Hand, in VS Code, Cursor und Windsurf. Auf Englisch und Deutsch.",
@@ -1075,6 +1077,13 @@ def update_sitemap(urls):
         text = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n</urlset>\n'
     else:
         text = open(path, encoding="utf-8").read()
+    # A docs page that is new (or gone) changes the committed sitemap: say so, since check-site only sees the rewritten one.
+    before = set(re.findall(r"<loc>" + re.escape(BASE) + r"(/(?:de/)?docs/[^<]*)</loc>", text))
+    after = {u for u, _ in urls}
+    for verb, diff in (("adds", sorted(after - before)), ("drops", sorted(before - after))):
+        if diff:
+            print(f"build-docs: site/sitemap.xml {verb} {len(diff)} docs URL{'s' if len(diff) > 1 else ''} "
+                  f"({', '.join(diff[:5])}{' …' if len(diff) > 5 else ''}): commit site/sitemap.xml")
     text = re.sub(r"  <!-- docs: written by scripts/build-docs.py -->\n.*?  <!-- /docs -->\n", "", text, flags=re.S)
     # also drop docs URLs someone added by hand, so none is listed twice
     text = re.sub(r"  <url><loc>" + re.escape(BASE) + r"/(?:de/)?docs/[^<]*</loc>.*?</url>\n", "", text)
@@ -1113,6 +1122,52 @@ FOOTER_GUIDES = [
     ("/vercel-build-cost-calculator/", "Build cost calculator"),
     ("/blog/ai-coding-agents-build-bill/", "AI coding agents and your build bill"),
 ]
+# The German twin of a footer guide, where there is one: the footer of the pages under site/de/ links it in German.
+FOOTER_GUIDES_DE = {
+    "/guides/disable-vercel-auto-deploy/": ("/de/anleitungen/vercel-auto-deploy-abschalten/", "Vercel-Auto-Deploy abschalten"),
+    "/guides/stop-vercel-building-every-push/": ("/de/anleitungen/vercel-bei-jedem-push-nicht-bauen/", "Vercel nicht bei jedem Push bauen"),
+    "/guides/render-auto-deploy-off/": ("/de/anleitungen/render-auto-deploy-abschalten/", "Render-Auto-Deploy abschalten"),
+    "/guides/netlify-stop-builds/": ("/de/anleitungen/netlify-builds-stoppen/", "Netlify-Builds stoppen"),
+    "/guides/vercel-build-minutes-and-build-queue/": ("/de/anleitungen/vercel-build-minuten-und-build-warteschlange/", "Vercel-Build-Minuten und Build-Warteschlange"),
+    "/guides/deploy-to-vercel-from-github-actions/": ("/de/anleitungen/vercel-aus-github-actions-deployen/", "Aus GitHub Actions auf Vercel deployen"),
+    "/guides/skip-vercel-previews-for-bots-and-agents/": ("/de/anleitungen/vercel-vorschauen-fuer-bots-und-agenten-ueberspringen/", "Vercel-Vorschauen für Bots überspringen"),
+    "/guides/cloudflare-pages-stop-builds/": ("/de/anleitungen/cloudflare-pages-builds-stoppen/", "Cloudflare-Pages-Builds stoppen"),
+    "/guides/aws-amplify-disable-auto-build/": ("/de/anleitungen/aws-amplify-auto-build-abschalten/", "AWS Amplify Auto-Build abschalten"),
+    "/guides/digitalocean-app-platform-deploy-on-push/": ("/de/anleitungen/digitalocean-app-platform-builds-stoppen/", "DigitalOcean-App-Platform-Builds stoppen"),
+    "/guides/coolify-auto-deploy-off/": ("/de/anleitungen/coolify-auto-deploy-aus/", "Coolify: Auto Deploy aus"),
+    "/guides/roll-back-vercel-render-deployment/": ("/de/anleitungen/deploy-zurueckrollen-vercel-render/", "Deploy bei Vercel oder Render zurückrollen"),
+    "/guides/reduce-vercel-costs/": ("/de/anleitungen/vercel-kosten-senken/", "Vercel-Kosten senken"),
+    "/guides/auto-fix-failed-vercel-builds-with-claude/": ("/de/anleitungen/fehlgeschlagene-builds-mit-claude-autofix/", "Fehlgeschlagene Builds mit Claude fixen"),
+    "/guides/deploy-hooks/": ("/de/anleitungen/deploy-hooks-fuer-jeden-hoster/", "Deploy-Hooks für jeden Hoster"),
+    "/vercel-build-cost-calculator/": ("/de/vercel-build-kosten-rechner/", "Build-Kosten-Rechner"),
+    "/guides/vercel-ignored-build-step/": ("/de/anleitungen/vercel-ignored-build-step/", "Vercel Ignored Build Step"),
+    "/guides/ignored-build-step-or-auto-deploy-off/": ("/de/anleitungen/ignored-build-step-oder-auto-deploy-aus/", "Ignored Build Step oder Auto-Deploy aus"),
+    "/claude-code/": ("/de/claude-code/", "Deploy Center + Claude Code"),
+    "/blog/ai-coding-agents-build-bill/": ("/de/blog/ki-agenten-und-die-build-rechnung/", "KI-Agenten und die Build-Rechnung"),
+}
+FOOTER_DE_RE = re.compile(r'<footer class="site"(?: lang="en")?><div class="wrap">\n  <div class="cols">\n    <div><h2>(?:Guides|Anleitungen)</h2>.*?</div></footer>', re.S)
+
+
+def footer_de():
+    """The footer of the hand-written German pages: German twins first, then the guides that exist in English only."""
+    de = [FOOTER_GUIDES_DE[h] for h, _ in FOOTER_GUIDES if h in FOOTER_GUIDES_DE]
+    en = [(h, label) for h, label in FOOTER_GUIDES if h not in FOOTER_GUIDES_DE]
+    items = "".join(f'\n      <li><a href="{h}">{html.escape(label)}</a></li>' for h, label in de)
+    items += '\n      <li><a href="/de/anleitungen/">Alle Anleitungen</a></li>'
+    items += "".join(f'\n      <li><a href="{h}" lang="en">{html.escape(label)}</a></li>' for h, label in en)
+    return ('<footer class="site"><div class="wrap">\n  <div class="cols">\n    <div><h2>Anleitungen</h2><ul>' + items +
+            '\n    </ul></div>\n    <div><h2>Deploy Center</h2><ul>\n      <li><a href="/de/">Startseite</a></li>'
+            '\n      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download für den Mac</a></li>'
+            '\n      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>'
+            '\n      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md" lang="en">Changelog</a></li>'
+            '\n      <li><a href="/llms.txt">llms.txt</a></li>\n    </ul></div>'
+            '\n    <div><h2>Rechtliches</h2><ul>\n      <li><a href="/impressum.html">Impressum</a></li>'
+            '\n      <li><a href="/datenschutz.html">Datenschutz</a></li>\n    </ul></div>\n  </div>'
+            '\n  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, '
+            'Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>'
+            '\n</div></footer>')
+
+
 FOOTER_GUIDES_RE = re.compile(r"(<div><h2>Guides</h2><ul>)(.*?)(\n *</ul></div>)", re.S)
 
 
@@ -1204,7 +1259,11 @@ def sync_footer_guides():
                 continue
             path = os.path.join(dirpath, name)
             text = open(path, encoding="utf-8").read()
-            new = FOOTER_GUIDES_RE.sub(lambda m: m.group(1) + items + m.group(3), text)
+            if os.path.relpath(path, SITE).startswith("de" + os.sep):
+                # A German page gets the German footer (an English one from an older copy is replaced too)
+                new = FOOTER_DE_RE.sub(lambda m: footer_de(), text)
+            else:
+                new = FOOTER_GUIDES_RE.sub(lambda m: m.group(1) + items + m.group(3), text)
             if new != text:
                 with open(path, "w", encoding="utf-8") as f:
                     f.write(new)

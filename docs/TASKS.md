@@ -91,6 +91,9 @@ deploys tasks presets [--lang en|de] [--json]     # ready-made presets: maintena
 deploys tasks add owner/repo --preset maintenance [--at 04:00] [--model opus]   # a task from a preset: its templates become blocks where they are not yet; options beat the preset's time, days and model
 deploys tasks add <owner/repo> --blocks <id,id> [--every daily|hourly|weekly|once] [--at HH:MM] [--minute MM] [--date YYYY-MM-DD] [--days 1,...,7] [--model sonnet|haiku|opus] [--account <id>] [--name "…"] [--on]
 deploys tasks remove|enable|disable <task>
+deploys tasks export <task> [--with-repo] [--out file.json]   # share a task with someone: its blocks, schedule and model; never an account, routine, token or the on switch, the repo only with --with-repo. A block that looks like a secret is left out
+deploys tasks export --blocks [<id>...]       # blocks only (all without ids)
+deploys tasks import file.json | - [--repo owner/repo] [--on] [--dry-run]   # take one in: it comes in off; a block with the same id and another text gets a new id; a whole tasks.json (the app's export) works too
 deploys tasks run <task> --yes | --dry-run    # send one now, or print what would go out
 deploys tasks tick --yes [--dry-run]          # send what is due (the launchd job runs this)
 deploys tasks schedule on | off | status [--json]

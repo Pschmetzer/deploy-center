@@ -213,6 +213,7 @@
   <url><loc>https://deploycenter.app/de/docs/getting-started/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/docs/integrations/alfred/</loc><lastmod>2026-12-12</lastmod></url>
   <url><loc>https://deploycenter.app/docs/integrations/swiftbar/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/docs/integrations/prompt/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/docs/integrations/vercel-shim/</loc><lastmod>2026-12-12</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/safe-start/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/first-start/</loc><lastmod>2026-12-13</lastmod></url>
@@ -261,6 +262,8 @@
   <url><loc>https://deploycenter.app/de/docs/security-model/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/settings/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/glossary/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/docs/numbers/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/docs/savings/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/faq/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/troubleshooting/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/providers/</loc><lastmod>2026-12-13</lastmod></url>
@@ -279,6 +282,7 @@
   <url><loc>https://deploycenter.app/de/docs/integrations/vscode/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/integrations/alfred/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/integrations/swiftbar/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/docs/integrations/prompt/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/integrations/vercel-shim/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/integrations/docker/</loc><lastmod>2026-12-13</lastmod></url>
   <!-- /docs -->

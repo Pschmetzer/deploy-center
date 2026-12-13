@@ -81,7 +81,8 @@ enum DiskWeekly {
     nonisolated static func adding(_ cats: [String: Int], to list: [Snapshot], now: Date = Date()) -> [Snapshot] {
         let t = Int(now.timeIntervalSince1970)
         var out = list
-        if let last = out.last, t - last.t < 12 * 3600 { out.removeLast() }
+        // The first reading of a window stays: replacing it with every later one would never keep an older one.
+        if let last = out.last, t - last.t < 12 * 3600 { return out.filter { t - $0.t < 42 * 86400 } }
         out.append(Snapshot(t: t, kb: cats))
         return out.filter { t - $0.t < 42 * 86400 }
     }
@@ -92,6 +93,15 @@ enum DiskWeekly {
         let t = Int(at.timeIntervalSince1970), week = 7 * 86400
         let candidates = snapshots.filter { (5 * 86400)...(10 * 86400) ~= t - $0.t }
         guard let ref = candidates.min(by: { abs(t - $0.t - week) < abs(t - $1.t - week) }) else { return nil }
+        return cats.map { Change(id: $0.key, now: $0.value, before: ref.kb[$0.key] ?? 0) }
+            .filter { $0.delta >= 50 * 1024 }.sorted { $0.delta > $1.delta }
+    }
+
+    /// What grew since the reading nearest to a day ago (12 to 48 hours old); nil when there is none.
+    nonisolated static func sinceYesterday(now cats: [String: Int], snapshots: [Snapshot], at: Date = Date()) -> [Change]? {
+        let t = Int(at.timeIntervalSince1970), day = 86400
+        guard let ref = snapshots.filter({ (12 * 3600)...(2 * day) ~= t - $0.t })
+            .min(by: { abs(t - $0.t - day) < abs(t - $1.t - day) }) else { return nil }
         return cats.map { Change(id: $0.key, now: $0.value, before: ref.kb[$0.key] ?? 0) }
             .filter { $0.delta >= 50 * 1024 }.sorted { $0.delta > $1.delta }
     }
@@ -115,6 +125,7 @@ struct DiskInsightsCard: View {
         if month != nil || grew != nil {
             VStack(alignment: .leading, spacing: 4) {
                 if let month { Text(month).font(.callout) }
+                SinceYesterdayButton(categories: cats)
                 if let grew {
                     Text(L("Who eats my space? Since last week", "Wer frisst meinen Platz? Seit letzter Woche")).font(.caption).foregroundStyle(.secondary)
                     if grew.isEmpty {
