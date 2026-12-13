@@ -52,4 +52,26 @@ import AppKit
     expect("no match for a switched-off task", PresetRules.matching(pre, task: task("b", "acme/blog", ["ideas", "bugs"], on: false)) == nil, true)
     expect("domain from the main list, case ignored", PresetRules.domain(for: "Acme/Shop", in: [("acme/shop", nil), ("acme/shop", "shop.example")]) ?? "nil", "shop.example")
     expect("no domain for an unknown repo", PresetRules.domain(for: "acme/x", in: [("acme/shop", "shop.example")]) == nil, true)
+
+    var wk = TaskPreset(id: "w", name: "Week", blocks: ["ideas"], model: "haiku", at: "08:00", days: [5, 1, 3, 1, 9], step: 15)
+    expect("days: sorted, unique, valid only", PresetRules.days(of: wk), [1, 3, 5])
+    expect("days: none means every day", PresetRules.days(of: TaskPreset(id: "x", name: "", blocks: [], model: "sonnet", at: "01:00")), Array(1...7))
+    expect("own step", PresetRules.step(of: wk), 15)
+    expect("plan uses the own step", PresetRules.plan(wk, repos: ["a/a", "b/b", "c/c"]).map(\.at), ["08:00", "08:15", "08:30"])
+    let appliedWeek = PresetRules.apply(wk, to: ["acme/shop"], in: base)
+    expect("apply writes the weekdays", appliedWeek[0].schedule.days ?? [], [1, 3, 5])
+    wk.days = [1, 2, 3, 4, 5]
+    expect("days text Mon-Fri", PresetRules.daysText(wk), L("Mon–Fri", "Mo–Fr"))
+    let fol = TaskPreset(id: "f", name: "F", blocks: ["bugs", "ideas"], model: "sonnet", at: "01:00")
+    expect("following: same blocks and model", PresetRules.following(fol, tasks: base), ["acme/blog"])
+    expect("set off", PresetRules.setOn(false, repos: ["ACME/shop"], in: base).map { $0.on ?? true }, [false, true])
+    expect("set model", PresetRules.setModel("opus", repos: ["acme/blog"], in: base).map { $0.model ?? "" }, ["sonnet", "opus"])
+    let rowsAll = ["acme/shop", "acme/blog", "acme/new"]
+    expect("filter with task", PresetRules.filter(rowsAll, by: .withTask, tasks: base, presets: [fol]), ["acme/shop", "acme/blog"])
+    expect("filter without task", PresetRules.filter(rowsAll, by: .withoutTask, tasks: base, presets: [fol]), ["acme/new"])
+    expect("filter no preset", PresetRules.filter(rowsAll, by: .noPreset, tasks: base, presets: [fol]), ["acme/shop"])
+    let file = try! JSONEncoder().encode([fol, TaskPreset(id: "g", name: "Gone", blocks: ["old"], model: "sonnet", at: "01:00")])
+    let imported = PresetRules.importing(file, into: [fol], blocks: tb, newId: { "new" })
+    expect("import: taken id renamed, unknown blocks dropped", imported?.map(\.id) ?? [], ["f", "new"])
+    expect("import: no presets in the file", PresetRules.importing(Data("{}".utf8), into: [], blocks: tb) == nil, true)
 }
