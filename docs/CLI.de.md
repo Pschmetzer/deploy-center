@@ -14,6 +14,8 @@ Ein Projekt heißt überall gleich: mit seinem Namen, oder als `<plattform>:<nam
 deploys doctor                          # was verbunden ist (JSON)
 deploys secrets my-project              # hinzugefügte Zeilen, die wie ein Schlüssel oder Token aussehen; Exit 1, wenn es welche gibt (ein Tor)
 deploys <vercel|netlify|cloudflare> previews <project>   # neueste Vorschau je Pull Request mit URL (JSON, nur lesend)
+deploys preview-links [--pr <n>|--branch <b>] [--all] [--project <p>]... [--markdown] [--json]   # die Vorschau-Adresse jedes Projekts in einer Liste: die neueste fertige Vorschau je Projekt, oder mit --pr 42 dieser Pull Request über alle Projekte (--branch dasselbe für einen Branch; nicht fertige dann mit ihrem Zustand); --all jede Vorschau, die die Hosts behalten; --markdown eine Liste zum Einfügen in einen Pull Request. Die Mac-App kopiert dieselbe Liste aus der Befehlspalette (⌘K, „Vorschau-Links kopieren“). Nur lesend
+deploys stale-previews [--days 14] [--project <p>]... [--json]   # Vorschauen, die niemand mehr braucht: ihr Pull Request ist gemergt oder geschlossen (per gh gefragt, wenn das Repo auf GitHub liegt), oder ihr neuester Deploy ist älter als --days und der Pull Request nicht offen. Löscht nichts: aufräumen beim Host. Die Mac-App prüft dasselbe unter Einstellungen → Plattformen, „Vorschauen zum Aufräumen“. Nur lesend
 deploys certs [--days 14] [--json]      # TLS-Zertifikat der Adresse jedes Projekts (auch der Anbieter-Domain); Exit 1, wenn eines innerhalb von N Tagen abläuft. Ein nicht erreichbarer Host ist „unknown“, kein Fehler.
 deploys creds [--max-age 90] [--json]   # je Plattform: woher der Schlüssel kommt (Umgebung, Schlüsselbund, Login), ob er geht, wie alt ein Schlüsselbund-Schlüssel ist. Nur lesend; zeigt nie einen Schlüssel.
 deploys tips [--all] [--json]           # je Aufruf ein Hinweis auf etwas, das dieser Mac noch nie benutzt hat (aus den Einstellungsdateien und dem Journal); jeder kommt einmal, bevor einer wiederkommt
@@ -36,6 +38,7 @@ deploys owners set shop team-web        # wer sich um ein Projekt kümmert (frei
 deploys list --format tsv               # Plattform, Projekt, auto oder manuell, letzter Stand: Tabs, ohne Kopfzeile, für Skripte ohne jq
 deploys idle [--days 90] [--json]       # Projekte ohne Deploy seit N Tagen: Kandidaten zum Pausieren (nur lesend)
 deploys now                              # in fünf Zeilen: was wartet, was fehlschlägt, Speed-Modus, Platte, nächster Befehl
+deploys prs-usage [--days 7]             # Claude-Läufe und Tokens der Konfliktlösung je Repo
 deploys changed                         # was auf GitHub gemergt und nicht live ist: Commits und PRs je Projekt
 deploys deploy-changed                  # das tägliche Deploy: zeigt die Liste; mit --yes startet es
 deploys deploy-changed --when-green --yes  # nur Commits, deren CI bestanden hat (wartet auf laufende Checks)
@@ -167,6 +170,9 @@ deploys pin mein-projekt --live ["vor dem Umbau"]   # den Commit des neuesten Li
 deploys pin restore mein-projekt [--yes]   # zurück zum gemerkten Stand: ein Rollback auf dessen Deploy, wenn das Journal die Deploy-ID kennt, sonst ein neuer Build dieses Commits (deploy --sha); ohne --yes sagt es nur, was es täte
 deploys why mein-projekt [--offline] [--json]   # warum es nicht live ist, eine Prüfung pro Zeile: Beobachter-Modus, ignore, snooze, lock und limit, das Deploy-Fenster, ein fehlgeschlagener neuester Deploy, ein geplantes deploy-at, ein claim und (ohne --offline) ob es überhaupt Neues gibt und eine Halte-Regel; jeder Grund mit dem Befehl, der ihn aufhebt. Nur lesend, Exit 0; die Details der App zeigen dasselbe
 deploys eta [mein-projekt ...] [--days 90] [--json]   # wie lange die wartenden Deploys dauern (ohne Namen: was `changed` listet), aus der mittleren Build-Zeit jedes Projekts im Journal: nacheinander und gleichzeitig; ein Projekt ohne gemessenen Build zählt mit dem Median der anderen. Die Deploy-Frage der App sagt dasselbe („etwa 4 Min.“)
+deploys since [--peek] [--hours N] [--json]   # was seit dem letzten Blick passiert ist (beim ersten Mal: die letzten 24 Stunden): Deploys, die live gingen, Fehlschläge, Rollbacks, erzwungene und abgebrochene Starts, Notizen und was jetzt scheitert; offline, aus dem Journal. Die Marke (since-mark) rückt auf jetzt, außer mit --peek; --hours schaut so weit zurück und lässt sie stehen. Nach 8 Stunden Pause sagt die App dasselbe einmal als Hinweis
+deploys repo-match mein-projekt | --all [--json]   # aus welchem deiner GitHub-Repos (und dem deiner Organisationen, über gh) ein Projekt ohne Git-Quelle am ehesten deployt, die besten drei nach Namen mit Punktzahl; --all nimmt jedes Projekt ohne Repo. Verknüpft nichts: es nennt `deploys vercel map`, und der Dialog „Mit Repo verknüpfen“ der App zeigt dasselbe als Knöpfe
+deploys star [<projekt>...] [--off] [--clear] [--json]   # Favoriten: markierte Projekte stehen in changed, plan und deploy-changed vorn (sonst in ihrer Reihenfolge, `"starred": true` in --json); `--starred` zeigt bei diesen dreien nur sie. Die Mac-App heftet markierte Projekte oben an und markiert, was du dort anheftest. Liegt in stars.json; startet nichts
 deploys metrics --out datei.prom        # wartende Commits, Alter, Fehler als Prometheus-Text (Grafana)
 eval "$(deploys completion zsh)"        # Tab-Vervollständigung (auch bash; fish: deploys completion fish | source)
 ```
@@ -189,6 +195,7 @@ deploys flaky [--days 30] [--within 30m] # Builds, die scheitern und kurz darauf
 deploys recovery [--days 30]             # wie lange ein Fehlschlag bis zum nächsten Deploy dauerte
 deploys quiet-days [--days 30]           # Tage (UTC) ohne Deploy und ohne Fehlschlag
 deploys streak [--days 90]               # Deploys in Folge ohne Fehlschlag je Projekt
+deploys wrapped [--year 2026] [--markdown] [--json]   # das Jahr in Deploys aus dem Journal: wie viele live gingen, fehlschlugen und zurückgerollt wurden, das häufigste Projekt, der stärkste Tag, Monat und Wochentag, der schnellste und langsamste Build, die Build-Zeit gesamt, die längste Serie ohne Fehler, der erste und letzte Deploy. Die Mac-App kopiert es aus dem Markdown-Menü des Journals. Nur lesend
 deploys bursts [--factor 3]              # Tage mit weit mehr Deploys als üblich
 deploys pairs [--within 10m]             # oft zusammen deployte Projekte, Kandidaten für deploys group
 deploys overdue [--factor 3]             # Projekte, die sonst regelmäßig deployen und es lange nicht mehr taten (Exit 1)

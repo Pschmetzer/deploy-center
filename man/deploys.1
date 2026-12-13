@@ -19,6 +19,7 @@ No key is ever printed.
 .nf
   deploys doctor [\-\-text [\-\-strict]]        check tools and access (JSON; \-\-text: one line each, with the fix, and the settings files as lint does; \-\-strict: exit 1 on a FIX)
   deploys setup [\-\-offline] [\-\-json]        a first\-run checklist: tools, a platform, auto\-deploy off, the guard, a deploy by hand, a window, a daily deploy; the command for each next step (reads only)
+  deploys star [<project>...] [\-\-off] [\-\-json]   favourites: first in changed, plan and deploy\-changed (\-\-starred: only them), pinned in the app
   deploys changed [\-\-why] [\-\-min\-age 1d] [\-\-sort age|commits|name] [\-\-json]          what has commits on GitHub that are not live
   deploys deploy\-changed [\-\-yes]            deploy all of those (shows the list without \-\-yes; \-\-dry\-run says so too)
     [\-\-only <p>]... [\-\-exclude <p>]... [\-\-platform <p>] [\-\-max <n>]   narrow what it looks at
@@ -34,6 +35,8 @@ No key is ever printed.
   deploys deploy\-at <p> <18:00> [\-\-yes]    one deploy later, agreed to now for the commit seen now (list, cancel <p>)
   deploys rules check [\-\-json]              which rule of rules.json matches which waiting project, and why not
   deploys preview <p> [\-\-json]              what a production deploy of <p> would do (commits, files, risk, rule, window, budget); starts nothing
+  deploys preview\-links [\-\-pr <n>|\-\-branch <b>] [\-\-all] [\-\-markdown] [\-\-json]   the preview address of every project in one list (reads only)
+  deploys stale\-previews [\-\-days 14] [\-\-json]   previews whose pull request is merged or closed, or untouched for days (reads only)
   deploys deploy <p>|<group> [\-\-preview] [\-\-sha <c> | \-\-ref <branch>] [\-\-wait [\-\-timeout 30m]] [\-\-dry\-run] [\-\-force "reason"]
                                             deploy one project, or a group in its order (docs/TEAM.md);
                                             \-\-dry\-run says what would start and starts nothing
@@ -58,6 +61,7 @@ No key is ever printed.
   deploys diff <project>                    commits and files between what is live and the branch, and the GitHub compare link
   deploys compare <A> <B> [\-\-json]          two projects side by side: branch, live commit, state, age (read only)
   deploys now [\-\-json]                      what waits, what fails, speed mode and the disk at one look
+  deploys prs\-usage [\-\-days 7] [\-\-json]     Claude runs and tokens of the conflict fixes per repo
   deploys waiting [\-\-out <file>]            all that is merged but not live as one Markdown report (riskiest first)
   deploys notes <project> [\-\-format slack|markdown|html] [\-\-json]   the same as release notes (Markdown; \-\-json: author as a field)
   deploys open <p> [\-\-dashboard|\-\-repo] [\-\-print]   the site, its page at the platform or its repository (\-\-print: the address)
@@ -91,6 +95,7 @@ No key is ever printed.
   deploys lock <p> "why" | lock [list] [\-\-json]   close one project for starts until it is unlocked (no time window)
   deploys limit <p> 3/h|10/d|off | limit [\-\-json] at most n production starts per hour or day; over it a start needs \-\-force
   deploys unlock <p>                        open a locked project again
+  deploys since [\-\-peek] [\-\-hours N] [\-\-json]   what happened since you last looked: deploys, failures, rollbacks, notes, what fails now (journal; the mark moves unless \-\-peek)
   deploys morning [\-\-hours 24] [\-\-json] [\-\-no\-notify] [\-\-offline] | schedule on [HH:MM]|off|status   overnight: deployed, failed, merged, waiting, on call, claims (a file and a notification)
   deploys evening [\-\-hours N] [\-\-json] [\-\-offline] | last | schedule on [HH:MM]|off|status   the day: PRs merged per owner, live, failed, fixed by autofix, still open (a file and a notification)
   deploys autoship on|off|status | run [\-\-dry\-run] [\-\-yes]   deploy by itself only when every waiting commit matches your patterns (off until turned on)
@@ -101,6 +106,7 @@ No key is ever printed.
   deploys outages [\-\-days 30] [\-\-project <p>] [\-\-limit 20] [\-\-open] [\-\-csv]   every outage, longest first (\-\-open: still going)
   deploys claim <p> "note" [\-\-for 4h] | \-\-done <p> | [list]   "I am on it" for a failure; outages show it
   deploys streak [\-\-days 90] [\-\-project <p>]   deploys in a row without a failure, per project
+  deploys wrapped [\-\-year 2026] [\-\-markdown]   the year in deploys: how many, the busiest day, the fastest build, the longest run without a failure
   deploys note <project> "text"             one line in the journal (shows in timeline); a text that looks like a secret is refused
   deploys clean [\-\-root <dir>] [\-\-worktrees] [\-\-min\-free <GB>] [\-\-yes] | clean schedule on|off [\-\-min\-free 60]   free disk space in old worktrees (a report without \-\-yes)
   deploys disk [\-\-refresh] | disk free [\-\-yes] | disk schedule on|off|status | disk large | disk apps | disk backups | disk idle [apply <folder> \-\-include\-yellow]   where the disk space goes; free caches that come back (a report without \-\-yes); the biggest files and the apps; idle folders with a delete recommendation
@@ -145,6 +151,7 @@ No key is ever printed.
   deploys vercel autodeploy\-on <p>|\-\-all    connect Git again from the remembered repo (pushes build again)
   deploys vercel deploy <p> [\-\-preview] [\-\-sha <c>] [\-\-wait]   \-\-wait follows it until live or failed
   deploys vercel rollback <p>               production back to the previous deployment
+  deploys repo\-match <p>...|\-\-all [\-\-json]   which of your GitHub repos a project without a Git source most likely deploys from (by name; links nothing)
   deploys vercel map <p> <owner/repo> [br] [\-\-no\-check]   say where a project deploys from
                                             (GitLab: gitlab.com/group/name, see docs/GITLAB.md)
   deploys vercel team [<id>] [\-\-no\-check]   show or set the Vercel team

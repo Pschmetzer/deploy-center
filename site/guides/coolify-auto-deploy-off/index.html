@@ -182,7 +182,7 @@
   -d '{"is_auto_deploy_enabled": false}'</code></pre>
 <p>Pull request preview deployments are a separate setting; turn them off too if they are on.</p>
 <h2 id="deploy">2. Deploy when you choose</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">curl -s -X POST "$COOLIFY_URL/api/v1/deploy?uuid=$APP_UUID" \
+<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">curl -s -X POST "$COOLIFY_URL/api/v1/deploy?uuid=$APP_UUID" \
   -H "Authorization: Bearer $COOLIFY_TOKEN"</code></pre>
 <p>The token needs the <code>deploy</code> permission. Coolify builds the newest commit of the branch.</p>
 <div class="note"><p><b>Trade-offs.</b> Nothing builds from a push any more, so a forgotten deploy means the old version keeps running. A token limited to some projects cannot list applications; give it team-wide scope.</p></div>
@@ -243,7 +243,7 @@
       <li><a href="/">Home</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
-      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
       <li><a href="/llms.txt">llms.txt</a></li>
     </ul></div>
     <div><h2>Legal</h2><ul>
