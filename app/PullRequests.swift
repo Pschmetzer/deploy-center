@@ -561,9 +561,9 @@ struct ClaudeProfilesList: View {
                 }
             }
             HStack {
-                TextField(L("Name, e.g. account2", "Name, z. B. konto2"), text: $newName).textFieldStyle(.roundedBorder)
+                TextField(L("Name or e-mail, e.g. account2", "Name oder E-Mail, z. B. konto2"), text: $newName).textFieldStyle(.roundedBorder)
                 Button(L("Add account …", "Konto hinzufügen …")) { add() }
-                    .disabled(busy || newName.range(of: "^[A-Za-z0-9_-]{1,32}$", options: .regularExpression) == nil || newName == "default")
+                    .disabled(busy || Self.slug(newName).isEmpty || Self.slug(newName) == "default")
             }
             Text(L("Sign in once per account; it stays saved. One click on Use switches the account Deploy Center uses for conflicts and fixes (the Claude app keeps its own).",
                    "Jedes Konto einmal anmelden, es bleibt gespeichert. Ein Klick auf Verwenden wechselt das Konto, mit dem Deploy Center Konflikte löst und repariert (die Claude-App behält ihr eigenes)."))
@@ -583,8 +583,15 @@ struct ClaudeProfilesList: View {
             await ClaudeAccountWatch.shared.load(probe: true)
         }
     }
+    /// Any name or e-mail becomes a folder name the script takes: "a.b@c.de" -> "a-b-c-de" (letters, digits, - and _, at most 32).
+    static func slug(_ s: String) -> String {
+        let mapped = s.lowercased().map { c -> Character in
+            (c.isASCII && (c.isLetter || c.isNumber)) || c == "_" || c == "-" ? c : "-" }
+        let joined = String(mapped).split(separator: "-", omittingEmptySubsequences: true).joined(separator: "-")
+        return String(joined.prefix(32)).trimmingCharacters(in: CharacterSet(charactersIn: "-"))
+    }
     private func add() {
-        let name = newName; busy = true
+        let name = Self.slug(newName); busy = true
         Task {
             if let out = try? await Tool.run(["prs", "claude", "add", name, "--no-open"], timeout: 20) {
                 let folder = String(decoding: out, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
