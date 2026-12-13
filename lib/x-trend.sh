@@ -45,7 +45,7 @@ x_trend_main() {
     esac
     shift
   done
-  [ "$days" -le 366 ] || die "--days: 366 at most"
+  [ "$days" -le 366 ] || die_usage "--days: 366 at most"
   jf="$(journal_file)"; now="$(date +%s)"; [ -s "$jf" ] || jf=/dev/null
   if [ "${json:-0}" = 1 ]; then trend_from "$now" "$days" "$project" < "$jf" | jq .
   else trend_from "$now" "$days" "$project" < "$jf" | trend_print; fi
