@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Everything planned, and the window in every time zone · Deploy Center</title>
+<meta name="description" content="One list of every planned deploy and job for the next days, marked when the deploy window would refuse it, and the closed times side by side in each zone: agenda, zones.">
+<meta name="author" content="Deploy Center">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://deploycenter.app/guides/planned-deploys-and-time-zones/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/guides/planned-deploys-and-time-zones/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/anleitungen/geplante-deploys-und-zeitzonen/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/guides/planned-deploys-and-time-zones/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Deploy Center">
+<meta property="og:locale" content="en_US">
+<meta property="article:author" content="https://deploycenter.app/">
+<meta property="article:modified_time" content="2026-12-13">
+<meta property="article:published_time" content="2026-12-13">
+<meta property="og:title" content="Everything planned, and the window in every time zone · Deploy Center">
+<meta property="og:description" content="One list of every planned deploy and job for the next days, marked when the deploy window would refuse it, and the closed times side by side in each zone: agenda, zones.">
+<meta property="og:url" content="https://deploycenter.app/guides/planned-deploys-and-time-zones/">
+<meta property="og:image" content="https://deploycenter.app/img/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Everything planned, and the window in every time zone · Deploy Center">
+<meta name="twitter:description" content="One list of every planned deploy and job for the next days, marked when the deploy window would refuse it, and the closed times side by side in each zone: agenda, zones.">
+<meta name="twitter:image" content="https://deploycenter.app/img/og.png">
+<meta name="twitter:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/site.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Everything planned, and the window in every time zone",
+  "description": "One list of every planned deploy and job for the next days, marked when the deploy window would refuse it, and the closed times side by side in each zone: agenda, zones.",
+  "url": "https://deploycenter.app/guides/planned-deploys-and-time-zones/",
+  "mainEntityOfPage": "https://deploycenter.app/guides/planned-deploys-and-time-zones/",
+  "datePublished": "2026-12-13",
+  "dateModified": "2026-12-13",
+  "inLanguage": "en",
+  "image": "https://deploycenter.app/img/og.png",
+  "author": {
+   "@type": "Person",
+   "name": "Patrick Schmetzer",
+   "url": "https://github.com/Pschmetzer/deploy-center"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/",
+   "logo": {
+    "@type": "ImageObject",
+    "url": "https://deploycenter.app/img/icon-512.png"
+   }
+  },
+  "about": {
+   "@type": "SoftwareApplication",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/"
+  }
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "Does agenda start anything?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "No. It reads the saved plans and the window and prints. A planned deploy runs only as you set it up, with its own --yes."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "What if a plan falls into a closed window?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Agenda marks it as \"it would be refused\". Move the plan or the window; a deploy only passes a closed window with --force \"why\"."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Does it handle daylight saving time?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Yes. Every time is worked out for its own date in each zone, so a week that crosses a clock change shows the right hours."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "Home",
+    "item": "https://deploycenter.app/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "Guides",
+    "item": "https://deploycenter.app/guides/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 3,
+    "name": "Agenda and time zones",
+    "item": "https://deploycenter.app/guides/planned-deploys-and-time-zones/"
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "HowTo",
+  "name": "Everything planned, and the window in every time zone",
+  "description": "One list of every planned deploy and job for the next days, marked when the deploy window would refuse it, and the closed times side by side in each zone: agenda, zones.",
+  "step": [
+   {
+    "@type": "HowToStep",
+    "position": 1,
+    "name": "Everything planned",
+    "url": "https://deploycenter.app/guides/planned-deploys-and-time-zones/#agenda"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 2,
+    "name": "The window in every zone",
+    "url": "https://deploycenter.app/guides/planned-deploys-and-time-zones/#zones"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 3,
+    "name": "Save the team's zones",
+    "url": "https://deploycenter.app/guides/planned-deploys-and-time-zones/#save"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 4,
+    "name": "Set up what is planned",
+    "url": "https://deploycenter.app/guides/planned-deploys-and-time-zones/#next"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="top" aria-label="Main"><div class="wrap">
+  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <div class="links"><a href="/docs/getting-started/">Docs</a><a href="/guides/">Guides</a><a href="/vercel-build-cost-calculator/">Calculator</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
+</div></nav>
+
+<main id="main" class="wrap narrow"><article>
+<p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
+<h1>Everything planned, and the deploy window in your team's time zones</h1>
+<p class="answer"><code>deploys agenda</code> lists everything planned for the next days, soonest first: the daily deploy, the morning prepare job, one-off deploys (<code>deploy-at</code>), the nightly check and the evening report. A run that would deploy while the deploy window is closed is marked, so you see before it happens that it would be refused. <code>deploys zones</code> shows the closed times of the window side by side in your team's time zones, so "Friday from 15:00" reads right in New York and Tokyo too. Both only read.</p>
+<p class="meta">Last updated <time datetime="2026-12-13">13 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="langnote"><a href="/de/anleitungen/geplante-deploys-und-zeitzonen/" hreflang="de" lang="de">Deutsche Fassung</a></p>
+
+<h2 id="agenda">1. Everything planned</h2>
+<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys agenda                   # the next 7 days
+deploys agenda --days 14 --zones America/New_York</code></pre>
+<p>The answer (made-up names):</p>
+<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">Planned for the next 7 day(s):
+  Mon 2026-12-14 03:00  nightly    security check of every repo
+  Mon 2026-12-14 20:00  evening    evening report
+  Fri 2026-12-18 16:00  deploy-at  vercel:shop-web   CLOSED: Friday afternoon (it would be refused)</code></pre>
+<p>Times are this machine's. Only runs that can deploy are checked against the window; the nightly check and the evening report do not deploy.</p>
+<h2 id="zones">2. The window in every zone</h2>
+<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">deploys zones --zones Europe/Berlin,America/New_York,Asia/Tokyo
+deploys zones --at 18:00         # 18:00 here: what time for the others, window open?</code></pre>
+<pre tabindex="0" role="region" aria-label="Code example 4"><code class="language-bash">Closed times of the deploy window, next 7 days (window.json read in Europe/Berlin):
+  Europe/Berlin            America/New_York         Asia/Tokyo               reason
+  Fri 12-18 15:00 - 24:00  Fri 12-18 09:00 - 18:00  Fri 12-18 23:00 - Sat 12-19 08:00  Friday afternoon</code></pre>
+<p>The window is read in its own <code>tz</code>, or this machine's zone, as <code>deploys window</code> reads it; a rule over midnight belongs to the day it starts.</p>
+<h2 id="save">3. Save the team's zones</h2>
+<p>Without <code>--zones</code> the list comes from <code>zones.json</code> in the config folder, at most six zones, else this machine's zone and UTC:</p>
+<pre tabindex="0" role="region" aria-label="Code example 5"><code class="language-json">{"zones": ["Europe/Berlin", "America/New_York", "Asia/Tokyo"]}</code></pre>
+<p><code>deploys agenda --zones</code> without names then adds each time in those zones too.</p>
+<h2 id="next">4. Set up what is planned</h2>
+<p>A daily deploy: <a href="/guides/scheduled-daily-deploy/">deploy once a day on a schedule</a>. The closed times: <a href="/guides/deploy-freeze-friday/">a deploy freeze for Friday afternoon</a> and <a href="/guides/deploy-freezes-in-your-calendar/">freezes in your calendar</a>. A slot that went well before: <a href="/guides/best-time-to-deploy/">the best time to deploy</a>.</p>
+
+<h2 id="faq">Questions</h2>
+  <details><summary>Does agenda start anything?</summary><p>No. It reads the saved plans and the window and prints. A planned deploy runs only as you set it up, with its own <code>--yes</code>.</p></details>
+  <details><summary>What if a plan falls into a closed window?</summary><p>Agenda marks it as "it would be refused". Move the plan or the window; a deploy only passes a closed window with <code>--force "why"</code>.</p></details>
+  <details><summary>Does it handle daylight saving time?</summary><p>Yes. Every time is worked out for its own date in each zone, so a week that crosses a clock change shows the right hours.</p></details>
+
+<div class="ctabox">
+  <h2>Use Vercel or Render too?</h2>
+  <p>Deploy Center turns off auto-deploy on Vercel and Render in one click, Netlify and other hosts opt-in, and deploys what changed when you decide. Free and open source for macOS.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download Deploy Center for Mac</a>
+    <a class="btn" href="https://github.com/Pschmetzer/deploy-center">View source</a>
+  </div>
+</div>
+
+<p class="reference"><b>Reference:</b> <a href="/docs/cli/">CLI reference</a> · <a href="/docs/troubleshooting/">Troubleshooting</a></p>
+
+<div class="related"><h2>Related</h2><ul>
+  <li><a href="/guides/scheduled-daily-deploy/">Deploy once a day on a schedule</a></li>
+  <li><a href="/guides/deploy-freeze-friday/">Set up a deploy freeze for Friday afternoon</a></li>
+  <li><a href="/guides/deploy-freezes-in-your-calendar/">Deploy freezes in your calendar</a></li>
+</ul></div>
+</article></main>
+
+<footer class="site"><div class="wrap">
+  <div class="cols">
+    <div><h2>Guides</h2><ul>
+      <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
+      <li><a href="/guides/stop-vercel-building-every-push/">Stop Vercel building every push</a></li>
+      <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+      <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
+      <li><a href="/guides/netlify-stop-builds/">Stop Netlify builds</a></li>
+      <li><a href="/guides/vercel-build-minutes-and-build-queue/">Vercel build minutes and the build queue</a></li>
+      <li><a href="/guides/deploy-to-vercel-from-github-actions/">Deploy to Vercel from GitHub Actions</a></li>
+      <li><a href="/guides/skip-vercel-previews-for-bots-and-agents/">Skip Vercel previews for bots and agents</a></li>
+      <li><a href="/guides/ignored-build-step-or-auto-deploy-off/">Ignored Build Step or auto-deploy off</a></li>
+      <li><a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a></li>
+      <li><a href="/guides/aws-amplify-disable-auto-build/">Disable AWS Amplify auto-build</a></li>
+      <li><a href="/guides/digitalocean-app-platform-deploy-on-push/">Stop DigitalOcean App Platform builds</a></li>
+      <li><a href="/guides/coolify-auto-deploy-off/">Coolify: Auto Deploy off</a></li>
+      <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deploy</a></li>
+      <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
+      <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
+      <li><a href="/guides/deploy-hooks/">Deploy hooks for any host</a></li>
+      <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
+      <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
+      <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+    </ul></div>
+    <div><h2>Deploy Center</h2><ul>
+      <li><a href="/">Home</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+    <div><h2>Legal</h2><ul>
+      <li><a href="/impressum.html">Impressum</a></li>
+      <li><a href="/privacy.html">Privacy</a></li>
+    </ul></div>
+  </div>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+</div></footer>
+<script src="/js/site.js" defer></script>
+</body>
+</html>
