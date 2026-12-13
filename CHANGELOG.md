@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys actions-audit`: risky GitHub Actions workflows in your repos (write-all, pull_request_target running pull request code, event text in run: scripts, unpinned third-party actions); also a card in Settings → Platforms.
 - `deploys branch-protection`: is the default branch of each project's repo protected (pull request, status checks, force push, deletion)? Classic protection and rulesets, "unknown" where only an admin may read; also a card in Settings → Platforms.
 - Docs: the FAQ lists every widget on the Mac and the iPhone, including the new Backlog widget and the speed mode control (English and German).
 - Docs: the iPhone page covers the Autopilot card, "Cancel the build …" on the Live Activity, the deploy button in the widget and the "Failed deploys" and "Project state" controls (English and German).
