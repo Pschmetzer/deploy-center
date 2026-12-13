@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Security: the MCP server, VS Code, Raycast and iPhone log maskers catch more webhook URLs and passphrases (iPhone also more token formats), and editor logs are masked before lines are cut; the vercel shim hands no token to `vercel build` and `vercel dev`; a group-readable session inbox file is ignored; with "Unlock on open" the Live Activity shows no domain.
 - Disk: `disk backups` lists the copies made before a removal (size, age) and moves named ones to the Trash; `disk large trash` and `disk apps trash` move listed files and apps there (`--yes`, never while in use; `disk putback` brings them back).
 
 - CLI: a living run keeps its lock however long it takes (autofix, scans, repo clones, `repos`); a failed journal backup stops `journal restore`; a half clone or a reused process number no longer blocks a scan or check.
