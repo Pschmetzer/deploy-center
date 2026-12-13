@@ -105,6 +105,8 @@ enum PRsNews {
     static let shared = PRsWatch()
     @Published private(set) var report: PRsReport?
     @Published private(set) var message: String?
+    /// Why the last poll failed; gone with the next one that works.
+    @Published private(set) var fetchError: String?
     @Published private(set) var busy = false
     private var timer: Timer?
     private let seenKey = "prsSeen"
@@ -132,9 +134,11 @@ enum PRsNews {
         do {
             let r = try await Tool.json(["prs", "--json"], as: PRsReport.self, timeout: 60)
             report = r
-            if (r.errors ?? []).isEmpty { tell(r) }
+            fetchError = nil
+            // One repository with an error must not silence the news of all the others.
+            tell(r)
         } catch {
-            message = (error as? ToolError)?.message ?? error.localizedDescription
+            fetchError = (error as? ToolError)?.message ?? error.localizedDescription
         }
     }
 
@@ -147,10 +151,18 @@ enum PRsNews {
         let old = d.stringArray(forKey: seenKey) ?? []
         let news = PRsNews.notes(r, seen: Set(old))
         guard !news.isEmpty || first else { return }
-        if !first && d.object(forKey: "prsNotifications") as? Bool ?? true {
-            for g in PRsNews.grouped(news) { Notify.remind(g.title, g.body, id: "prs-" + (g.ids.count == 1 ? g.ids[0] : "group")) }
+        let key = seenKey
+        let remember: @MainActor ([String]) -> Void = { ids in
+            d.set(PRsNews.remember(d.stringArray(forKey: key) ?? [], ids), forKey: key)
         }
-        d.set(PRsNews.remember(old, news.map(\.id)), forKey: seenKey)
+        if !first && d.object(forKey: "prsNotifications") as? Bool ?? true {
+            // Remembered only once delivered: what quiet hours or a Focus hold back comes with a later poll.
+            for g in PRsNews.grouped(news) {
+                Notify.remind(g.title, g.body, id: "prs-" + (g.ids.count == 1 ? g.ids[0] : "group")) { sent in if sent { remember(g.ids) } }
+            }
+        } else {
+            remember(news.map(\.id))
+        }
     }
 
     /// Resolving, merging and the two automatic switches change other people's repos: owner check, and the list shown first.
@@ -250,6 +262,7 @@ struct PRsSettingsSection: View {
                 set: { on in Task { await watch.run(["schedule", on ? "on" : "off"]) } }))
                 .help(L("The first pass only reports what it would do.", "Der erste Durchlauf zeigt nur, was er tun würde."))
             Toggle(L("Notify me about conflicts and merges", "Bei Konflikten und Merges benachrichtigen"), isOn: $notify)
+            if let e = watch.fetchError { ErrorText(e) }
             if let m = watch.message { Text(m).font(.caption).foregroundStyle(.secondary) }
         }
         .disabled(watch.busy)
@@ -265,6 +278,8 @@ struct PRsSettingsSection: View {
 /// used and when it resets; red when it is at its limit or signed out. A click opens the details with a button to sign
 /// in to another account (the next pass uses it).
 enum ClaudeLimitText {
+    /// The checked use is older than 30 minutes (or was never checked).
+    static func stale(_ at: Double?, now: Double) -> Bool { guard let at, at > 0 else { return true }; return now - at > 1800 }
     static func window(_ key: String) -> String {
         switch key {
         case "five_hour": return L("5 hours", "5 Stunden")
@@ -311,6 +326,7 @@ enum ClaudeLimitText {
     @Published private(set) var info: PRsReport.Claude?
     @Published private(set) var checking = false
     private var timer: Timer?
+    private var lastAutoProbe: Double = 0
     func start() {
         guard timer == nil else { return }
         Task { await load(probe: false) }
@@ -323,6 +339,12 @@ enum ClaudeLimitText {
         defer { if probe { checking = false } }
         if let c = try? await Tool.json(["prs", "claude", "--json"] + (probe ? [] : ["--cached"]), as: PRsReport.Claude.self, timeout: probe ? 120 : 20) {
             info = c
+            // The cached use is only renewed when a pass asks Claude; with no pass for a while it stayed at an old value
+            // (0 % for hours). Older than 30 minutes: ask again once.
+            let now = Date().timeIntervalSince1970
+            if !probe, !checking, now - lastAutoProbe > 1800, ClaudeLimitText.stale(c.checkedAt, now: now) {
+                lastAutoProbe = now; await load(probe: true)
+            }
         }
     }
 }
@@ -464,7 +486,8 @@ struct PRsCloudSetup: View {
             }
             HStack {
                 SecureField(L("API token", "API-Token"), text: $token, prompt: Text("sk-ant-…"))
-                Button(L("Save", "Speichern")) { Task { await call(["prs", "cloud", "set-token"], stdin: token.trimmingCharacters(in: .whitespacesAndNewlines)); token = "" } }
+                // Kept when saving failed, so it can be tried again without pasting anew.
+                Button(L("Save", "Speichern")) { Task { if await call(["prs", "cloud", "set-token"], stdin: token.trimmingCharacters(in: .whitespacesAndNewlines)) { token = "" } } }
                     .disabled(!token.hasPrefix("sk-ant-"))
                 if status?.token == true { Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).accessibilityLabel(L("Saved", "Gespeichert")) }
             }
@@ -480,12 +503,16 @@ struct PRsCloudSetup: View {
     private func reload() async {
         if let d = try? await Tool.run(["prs", "cloud", "status", "--json"], timeout: 20) { status = try? JSONDecoder().decode(Status.self, from: d) }
     }
-    private func call(_ args: [String], stdin: String? = nil) async {
+    @discardableResult
+    private func call(_ args: [String], stdin: String? = nil) async -> Bool {
+        var ok = false
         do {
             let out = try await Tool.run(args, stdin: stdin, timeout: 20)
             note = String(decoding: out, as: UTF8.self).split(separator: "\n").last.map(String.init)
+            ok = true
         } catch { note = (error as? ToolError)?.message ?? error.localizedDescription }
         await reload()
+        return ok
     }
     private func copyPrompt() async {
         guard let d = try? await Tool.run(["prs", "cloud", "prompt"], timeout: 10), let t = String(data: d, encoding: .utf8), !t.isEmpty else {
@@ -535,6 +562,7 @@ struct ClaudeProfilesList: View {
     @State private var profiles: [ClaudeProfile] = []
     @State private var busy = false
     @State private var newName = ""
+    @State private var failure: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -577,6 +605,7 @@ struct ClaudeProfilesList: View {
                 Button(L("Add account …", "Konto hinzufügen …")) { add() }
                     .disabled(busy || Self.slug(newName).isEmpty || Self.slug(newName) == "default")
             }
+            if let failure { ErrorText(failure) }
             Text(L("Sign in once per account; it stays saved. In the browser, switch to that account on claude.ai first (otherwise the one already signed in is used). One click on Use switches the account Deploy Center uses for conflicts and fixes (the Claude app keeps its own).",
                    "Jedes Konto einmal anmelden, es bleibt gespeichert. Im Browser vorher auf claude.ai zum gewünschten Konto wechseln (sonst wird das schon angemeldete genommen). Ein Klick auf Verwenden wechselt das Konto, mit dem Deploy Center Konflikte löst und repariert (die Claude-App behält ihr eigenes)."))
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -586,6 +615,9 @@ struct ClaudeProfilesList: View {
 
     private func load() async {
         if let p = try? await Tool.json(["prs", "claude", "accounts", "--json"], as: [ClaudeProfile].self, timeout: 60) { profiles = p }
+    }
+    private static func why(_ error: Error) -> String {
+        LogTools.maskSecrets((error as? ToolError)?.message ?? error.localizedDescription)
     }
     private func duplicate(_ p: ClaudeProfile) -> Bool {
         guard p.name != "default", p.loggedIn == true, let e = p.email, !e.isEmpty else { return false }
@@ -598,17 +630,17 @@ struct ClaudeProfilesList: View {
                               "Die Anmeldung auf diesem Mac wird gelöscht; das Claude-Konto selbst bleibt. Du kannst es jederzeit neu hinzufügen.")
         a.addButton(withTitle: L("Remove", "Entfernen")); a.addButton(withTitle: L("Cancel", "Abbrechen"))
         guard a.runModal() == .alertFirstButtonReturn else { return }
-        busy = true
+        busy = true; failure = nil
         Task {
-            _ = try? await Tool.run(["prs", "claude", "remove", name], timeout: 30)
+            do { _ = try await Tool.run(["prs", "claude", "remove", name], timeout: 30) } catch { failure = Self.why(error) }
             await load(); busy = false
             await ClaudeAccountWatch.shared.load(probe: false)
         }
     }
     private func use(_ name: String) {
-        busy = true
+        busy = true; failure = nil
         Task {
-            _ = try? await Tool.run(["prs", "claude", "use", name], timeout: 20)
+            do { _ = try await Tool.run(["prs", "claude", "use", name], timeout: 20) } catch { failure = Self.why(error) }
             await load(); busy = false
             await ClaudeAccountWatch.shared.load(probe: true)
         }
@@ -621,13 +653,15 @@ struct ClaudeProfilesList: View {
         return String(joined.prefix(32)).trimmingCharacters(in: CharacterSet(charactersIn: "-"))
     }
     private func add() {
-        let name = Self.slug(newName); busy = true
+        let name = Self.slug(newName); busy = true; failure = nil
         Task {
-            if let out = try? await Tool.run(["prs", "claude", "add", name, "--no-open"], timeout: 20) {
+            do {
+                let out = try await Tool.run(["prs", "claude", "add", name, "--no-open"], timeout: 20)
                 let folder = String(decoding: out, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
                 if !folder.isEmpty { ClaudeAccountChip.signIn(folder: folder) }
-            }
-            newName = ""; busy = false
+                newName = ""
+            } catch { failure = Self.why(error); busy = false; return }
+            busy = false
             for wait in [60.0, 150.0] {
                 try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
                 await load()
