@@ -270,3 +270,5 @@ Built end to end (CLI command, Mac app, tests, docs), one pull request each. `[x
 - [x] `deploys domains-expiry`: when each custom domain of your projects runs out (from the hosts that say, else RDAP), soonest first, with a warning 30 days ahead; the app checks it in Settings → Platforms. **M** (#1281)
 - [ ] `deploys bundle-size <project>`: the size of what each production deploy shipped (from the hosts that list the files of a deploy), as a trend, and which deploy made it jump. **M**
 - [x] `deploys is-live <commit>|'#42'`: is a commit or pull request live yet, on which projects, since when (GitHub's compare with the live commit, the journal for "since"); the palette asks it for a typed commit. **M** (#1284)
+- [x] `deploys dora`: the four DORA metrics with their band, from the journal (and gh for the merge times behind the lead time); the palette copies them. **M** (#1286)
+- [ ] `deploys pr-lead <repo>#<n>`: one pull request's way from opened to merged to live on each project, with the waits in between, for a retro on why something took long. **S**
