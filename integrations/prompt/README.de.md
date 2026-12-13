@@ -61,6 +61,19 @@ set -g status-right '#(~/.local/bin/deploys-prompt.sh --tmux) %H:%M'
 set -g status-interval 60
 ```
 
+## WezTerm
+
+Dieselben Zahlen rechts in der Tableiste von WezTerm. WezTerm aktualisiert den Status jede Sekunde; das Skript
+antwortet aus seinem Cache, das kostet also nichts.
+
+```lua
+-- ~/.wezterm.lua (neben deiner Konfiguration; sie beginnt mit: local wezterm = require 'wezterm')
+wezterm.on('update-right-status', function(window, pane)
+  local ok, out = wezterm.run_child_process({ wezterm.home_dir .. '/.local/bin/deploys-prompt.sh' })
+  window:set_right_status(ok and out:gsub('%s+$', '') or '')
+end)
+```
+
 ## Waybar, Polybar und i3blocks (Linux)
 
 Die CLI läuft auch unter Linux. Für Waybar gibt `--waybar` eine JSON-Zeile aus: die Zahlen als `text`, einen Tooltip in
