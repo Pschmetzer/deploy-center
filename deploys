@@ -42,7 +42,7 @@
 #   deploys logs <project> [lines] [--id <d>] the end of the newest build log (or of deploy <d>), keys masked
 #     [--runtime]                             the running service's log instead (providers with runtimeLogs)
 #     [--follow]                              read it again every few seconds, print what is new, until the build ends
-#   deploys history <project> [n] [--json]    the last n deploys (default 10): when, state, commit, source
+#   deploys history <p> [n] [--failed] [--json]   the last n deploys (default 10); --failed: only the failed ones among them
 #   deploys explain <project>                 why a project is (not) counted as changed
 #   deploys diff <project>                    commits and files between what is live and the branch, and the GitHub compare link
 #   deploys compare <A> <B> [--json]          two projects side by side: branch, live commit, state, age (read only)
@@ -3002,7 +3002,7 @@ case "${1:-} ${2:-}" in
   "explain "*)     usage_if_short $# 2 "explain <project>" ;;
   "diff "*)        usage_if_short $# 2 "diff <project>" ;;
   "notes "*)       usage_if_short $# 2 "notes <project>" ;;
-  "history "*)     usage_if_short $# 2 "history <project> [n]" ;;
+  "history "*)     usage_if_short $# 2 "history <project> [n] [--failed]" ;;
   "ai explain"|"ai notes"|"ai ship"|"ai risk"|"ai slow") usage_if_short $# 3 "ai ${2} <project> [--json]" ;;
   "ai ask") usage_if_short $# 3 "ai ask <project> --question \"…\" [--json]" ;;
   "verify "*)      usage_if_short $# 2 "verify <project> [--path /health] [--expect 200|2xx] [--follow] [--tries 3] [--every 5] [--need 1] [--watch-timeout 30m] [--rollback-after 10] [--no-rollback]" ;;
@@ -3495,21 +3495,22 @@ case "${1:-} ${2:-}" in
 
   "history "*)
     # The last n deploys of one project: when, how it ended, which commit, what started it.
-    p="$2"; n="${3:-10}"
+    p="$2"; n=10; hfail=""
+    for a in "${@:3}"; do case "$a" in --failed) hfail=1 ;; *) n="$a" ;; esac; done
     case "$n" in ''|*[!0-9]*) die "n must be a number";; esac
     # The platforms give at most 100 per page.
     [ "$n" -ge 1 ] && [ "$n" -le 100 ] || die "n must be from 1 to 100"
     resolve "$p"
     declare -F "${PLAT}_history" >/dev/null || die "$(meta_str "$PLAT" label) keeps no deploy history here"
-    if [ "$json" = 1 ]; then
+    if [ "$json" = 1 ] || [ -n "$hfail" ]; then
       # Each provider draws its table with `column`; without it the rows stay TSV under their
       # header, so every provider's history reads as data: [{when, at, state, commit, ...}], "-" = null.
       column() { cat; }
-      "${PLAT}_history" "$PID" "$n" | jq -R -s -c --arg pl "$PLAT" 'split("\n") | map(select(length > 0) | split("\t"))
+      h="$("${PLAT}_history" "$PID" "$n" | jq -R -s -c --arg pl "$PLAT" 'split("\n") | map(select(length > 0) | split("\t"))
         | (.[0] | map(ascii_downcase | sub(" *\\(utc\\)$"; "") | gsub("[^a-z0-9]+"; "_"))) as $h
         | .[1:] | map([$h, .] | transpose | map({(.[0]): (if .[1] == "-" then null else .[1] end)}) | add
-          | . + {platform:$pl, at:(try ((.when | sub(" "; "T")) + ":00Z" | fromdateiso8601) catch null)})'
-      unset -f column; exit 0
+          | . + {platform:$pl, at:(try ((.when | sub(" "; "T")) + ":00Z" | fromdateiso8601) catch null)})')"
+      unset -f column; history_show "$hfail" <<<"$h"; exit 0
     fi
     "${PLAT}_history" "$PID" "$n" ;;
 

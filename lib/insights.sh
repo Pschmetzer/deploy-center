@@ -465,3 +465,14 @@ journal_backup_files() {
     if [[ "$f" =~ ^journal-[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{6}-[0-9]{2,}(-broken)?\.jsonl$ ]]; then echo "$f"; fi
   done | sort -r
 }
+
+# history_show <failed 0/1>: stdin is the JSON of `deploys history`; with a "1" only the deploys that failed.
+# JSON goes out with --json, else a table of when, state, commit and source.
+history_show() {
+  local h
+  h="$(cat)"
+  [ -z "${1:-}" ] || h="$(jq -c 'map(select((.state // .status // "") | test("error|fail|crash|timed_out"; "i")))' <<<"$h")"
+  if [ "${json:-0}" = 1 ]; then printf '%s\n' "$h"; return 0; fi
+  [ "$(jq length <<<"$h")" != 0 ] || { echo "No failed deploy among these."; return 0; }
+  jq -r '(.[0] | keys_unsorted - ["platform", "at"]) as $k | ($k | map(ascii_upcase)), (.[] | [.[$k[]] // "-"]) | @tsv' <<<"$h" | table
+}
