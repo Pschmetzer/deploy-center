@@ -859,7 +859,7 @@ def render(page, pages, assets):
 </div>
 <footer><div class="bar">
   <span>Deploy Center · MIT · <a href="/">deploycenter.app</a></span>
-  <span><a href="{REPO}/blob/{BRANCH}/CHANGELOG.md" rel="noopener">Changelog</a> · <a href="{REPO}/issues" rel="noopener">Issues</a> · <a href="/impressum.html">Impressum</a> · <a href="/datenschutz.html">Datenschutz</a> </span>
+  <span><a href="{REPO}/blob/{BRANCH}/CHANGELOG.md" rel="noopener">Changelog</a> · <a href="{REPO}/issues" rel="noopener">Issues</a> · <a href="/impressum.html">Impressum</a> · {'<a href="/privacy.html">Privacy</a>' if page.lang == "en" else '<a href="/datenschutz.html">Datenschutz</a>'} </span>
   <span class="fine">{esc(TRADEMARKS)}</span>
 </div></footer>
 <script src="/docs/assets/docs.js?v={assets["docs.js"]}" defer></script>
