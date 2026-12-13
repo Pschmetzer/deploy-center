@@ -124,7 +124,7 @@ intents() {
   local module="$1" out="$2" bundle="$3" a key cache; shift 3
   if [ "$fast" != 1 ]; then scripts/intents-metadata.sh "$module" "$out" "$bundle" "$MIN_OS" "$@"; return; fi
   key="$( { echo "$module $bundle $MIN_OS $*"; swiftc -version 2>/dev/null; cat scripts/intents-metadata.sh
-    for a in "$@"; do case "$a" in *.swift) cat "$a" ;; esac; done; } | shasum -a 256 | cut -d' ' -f1)"
+    for a in "$@"; do case "$a" in (*.swift) cat "$a" ;; esac; done; } | shasum -a 256 | cut -d' ' -f1)"
   cache="build/intents-cache/$module-$key"
   if [ -d "$cache/Metadata.appintents" ]; then mkdir -p "$out"; cp -R "$cache/Metadata.appintents" "$out/"; return 0; fi
   scripts/intents-metadata.sh "$module" "$out" "$bundle" "$MIN_OS" "$@"
@@ -186,6 +186,8 @@ rm -rf "$FW/XPCServices" "$FW/Versions/B/XPCServices" "$FW/Headers" "$FW/Version
 # The German titles of the Shortcuts actions (LocalizedStringResource reads Localizable.strings).
 mkdir -p "$BUILD/Contents/Resources/de.lproj"
 cp app/Localizable/de.lproj/Localizable.strings "$BUILD/Contents/Resources/de.lproj/Localizable.strings"
+# The German Siri and Shortcuts phrases.
+cp app/Localizable/de.lproj/AppShortcuts.strings "$BUILD/Contents/Resources/de.lproj/AppShortcuts.strings"
 
 cp deploys "$BUILD/Contents/Resources/deploys"
 chmod +x "$BUILD/Contents/Resources/deploys"

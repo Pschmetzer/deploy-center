@@ -102,7 +102,7 @@ expect "text dry run says nothing was stopped" "$(perf clean | tail -n 1)" "(4 f
 # --- reap: hung check runs (a real dummy process named tsc, so the stop can be seen) ---
 # started by a shell that exits at once: not a job of this script, so its end prints nothing
 dummy="$(bash -c '(exec -a "tsc --noEmit" sleep 300) >/dev/null 2>&1 & echo $!')"
-sleep 0.3
+for _ in $(seq 1 100); do case "$(ps -o args= -p "$dummy" 2>/dev/null)" in *tsc*) break ;; esac; sleep 0.05; done   # until it has its name
 # reap reads `ps -o pid,ppid,etime,rss,stat,time,tty,args` (fixture psr); perf/cpu.tsv holds the CPU progress
 cat > "$fx/psr" <<ROWS
 $dummy 1 1:10:00 51200 S 0:01.00 ?? tsc --noEmit

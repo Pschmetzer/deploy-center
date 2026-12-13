@@ -117,6 +117,10 @@ jobs:
       - name: Script tests
         timeout-minutes: 20
         run: bash tests/script-tests.sh
+      - name: Savings tests
+        run: bash tests/savings-tests.sh
+      - name: Library unit tests
+        run: bash tests/cli12-unit.sh
       - name: Team mode tests
         run: bash tests/team-tests.sh
       - name: Install tests (install.sh, release tarball, Homebrew formula)
@@ -152,6 +156,8 @@ jobs:
         run: bash tests/cli-r12b-tests.sh
       - name: CLI round 33 tests
         run: bash tests/cli-r33-tests.sh
+      - name: CLI fixes from docs/IDEAS.md
+        run: bash tests/ideas-cli-tests.sh
       - name: CLI round 33 (locks, previews, damaged files)
         run: bash tests/cli33-tests.sh
       - name: CLI round 15 tests (locale, team window, exit codes, masking)
@@ -193,6 +199,9 @@ jobs:
           bash tests/disk-hardening-tests.sh
           bash tests/disk-lock-tests.sh
           bash tests/disk-safety-tests.sh
+          bash tests/disk-archive-safety-tests.sh
+          bash tests/disk-trash-tests.sh
+          bash tests/disk-worktree-tests.sh
       - name: Evening report tests (deploys evening)
         run: bash tests/evening-tests.sh
       - name: Extra commands (lib/x-*.sh, tests/x/)
@@ -386,6 +395,10 @@ jobs:
       - name: Script tests
         timeout-minutes: 15
         run: bash tests/script-tests.sh
+      - name: Savings tests
+        run: bash tests/savings-tests.sh
+      - name: Library unit tests
+        run: bash tests/cli12-unit.sh
       - name: Team mode tests
         run: bash tests/team-tests.sh
       - name: Release tests
@@ -412,6 +425,8 @@ jobs:
         run: bash tests/cli-r12b-tests.sh
       - name: CLI round 33 tests
         run: bash tests/cli-r33-tests.sh
+      - name: CLI fixes from docs/IDEAS.md
+        run: bash tests/ideas-cli-tests.sh
       - name: CLI round 15 tests
         run: bash tests/cli-r15-tests.sh
       - name: Insights tests
@@ -447,6 +462,9 @@ jobs:
           bash tests/disk-hardening-tests.sh
           bash tests/disk-lock-tests.sh
           bash tests/disk-safety-tests.sh
+          bash tests/disk-archive-safety-tests.sh
+          bash tests/disk-trash-tests.sh
+          bash tests/disk-worktree-tests.sh
       - name: Evening report tests (deploys evening)
         run: bash tests/evening-tests.sh
       - name: Extra commands (lib/x-*.sh)

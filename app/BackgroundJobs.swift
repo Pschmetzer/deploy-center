@@ -123,6 +123,7 @@ struct ScheduleStatus: Decodable {
 struct AutoDeploySettings: View {
     @State private var status: ScheduleStatus?
     @State private var busy = false
+    @State private var readError: String?
     @State private var message: String?
     @State private var dailyTime = AutoDeploySettings.time("09:00")
 
@@ -139,29 +140,39 @@ struct AutoDeploySettings: View {
             Text(L("Off by default: you decide when changes go live. When on, deploy-changed --yes starts every project with new commits at these times, also while the app is closed.",
                    "Standardmäßig aus: Du entscheidest, wann Änderungen live gehen. Eingeschaltet startet deploy-changed --yes jedes Projekt mit neuen Commits zu diesen Zeiten, auch bei geschlossener App."))
                 .font(.caption).foregroundStyle(.secondary)
-            Picker(L("Deploy changes automatically", "Änderungen automatisch deployen"), selection: Binding(
-                get: { choice },
-                set: { c in Task { await apply(c, skipFailed: skipFailed) } })) {
-                Text(L("Off", "Aus")).tag(AutoDeployChoice.off)
-                ForEach(AutoDeployChoice.intervals, id: \.self) { m in
-                    Text(m % 60 == 0 ? L("Every \(m / 60) h", "Alle \(m / 60) Std.") : L("Every \(m) minutes", "Alle \(m) Minuten")).tag(AutoDeployChoice.every(m))
-                }
-                if let m = otherInterval {
-                    Text(L("Every \(m) minutes", "Alle \(m) Minuten")).tag(AutoDeployChoice.every(m))
-                }
-                Text(L("Daily at a set time", "Täglich zu einer Uhrzeit")).tag(AutoDeployChoice.daily)
-            }
-            if choice == .daily {
-                DatePicker(L("Time", "Uhrzeit"), selection: $dailyTime, displayedComponents: .hourAndMinute)
-                    .onChange(of: dailyTime) { _, _ in
-                        guard Self.text(dailyTime) != status?.at else { return }
-                        Task { await apply(.daily, skipFailed: skipFailed) }
+            if let readError, status == nil {
+                LabeledContent(L("Deploy changes automatically", "Änderungen automatisch deployen")) {
+                    HStack {
+                        Text(L("Status unknown (it may be on)", "Status unbekannt (kann an sein)")).foregroundStyle(Color.warningText)
+                        Button(L("Try again", "Erneut versuchen")) { Task { await reload() } }
                     }
+                }
+                Text(readError).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+            } else {
+                Picker(L("Deploy changes automatically", "Änderungen automatisch deployen"), selection: Binding(
+                    get: { choice },
+                    set: { c in Task { await apply(c, skipFailed: skipFailed) } })) {
+                    Text(L("Off", "Aus")).tag(AutoDeployChoice.off)
+                    ForEach(AutoDeployChoice.intervals, id: \.self) { m in
+                        Text(m % 60 == 0 ? L("Every \(m / 60) h", "Alle \(m / 60) Std.") : L("Every \(m) minutes", "Alle \(m) Minuten")).tag(AutoDeployChoice.every(m))
+                    }
+                    if let m = otherInterval {
+                        Text(L("Every \(m) minutes", "Alle \(m) Minuten")).tag(AutoDeployChoice.every(m))
+                    }
+                    Text(L("Daily at a set time", "Täglich zu einer Uhrzeit")).tag(AutoDeployChoice.daily)
+                }
+                if choice == .daily {
+                    DatePicker(L("Time", "Uhrzeit"), selection: $dailyTime, displayedComponents: .hourAndMinute)
+                        .onChange(of: dailyTime) { _, _ in
+                            guard Self.text(dailyTime) != status?.at else { return }
+                            Task { await apply(.daily, skipFailed: skipFailed) }
+                        }
+                }
+                Toggle(L("Leave out projects whose last build failed at the same commit", "Projekte auslassen, deren letzter Build am selben Commit fehlschlug"), isOn: Binding(
+                    get: { skipFailed },
+                    set: { on in Task { await apply(choice, skipFailed: on) } }))
+                    .disabled(choice == .off)
             }
-            Toggle(L("Leave out projects whose last build failed at the same commit", "Projekte auslassen, deren letzter Build am selben Commit fehlschlug"), isOn: Binding(
-                get: { skipFailed },
-                set: { on in Task { await apply(choice, skipFailed: on) } }))
-                .disabled(choice == .off)
             if let message { Text(message).font(.caption).foregroundStyle(.secondary) }
         } header: {
             Text(L("Automatic deploy", "Automatischer Deploy"))
@@ -171,10 +182,11 @@ struct AutoDeploySettings: View {
     }
 
     private func reload() async {
-        guard let d = try? await Tool.run(["schedule", "status", "--json"], timeout: 30),
-              let s = try? JSONDecoder().decode(ScheduleStatus.self, from: d) else { return }
-        status = s
-        if let at = s.at { dailyTime = Self.time(at) }
+        do {
+            let s = try await Tool.json(["schedule", "status", "--json"], as: ScheduleStatus.self, timeout: 30)
+            status = s; readError = nil
+            if let at = s.at { dailyTime = Self.time(at) }
+        } catch { readError = LogTools.maskSecrets((error as? ToolError)?.message ?? error.localizedDescription) }
     }
 
     /// Turning it on deploys without asking from then on: the owner check and a question first. Off, and a change while
@@ -186,9 +198,10 @@ struct AutoDeploySettings: View {
             a.messageText = L("Deploy by itself from now on?", "Ab jetzt selbst deployen?")
             a.informativeText = L("Every project with new commits is deployed to production at these times without asking again. Switch it off here at any time.",
                                   "Jedes Projekt mit neuen Commits wird zu diesen Zeiten ohne weitere Nachfrage in Produktion deployt. Hier jederzeit ausschaltbar.")
-            a.addButton(withTitle: L("Switch on", "Einschalten")); a.addButton(withTitle: L("Cancel", "Abbrechen"))
+            // The safe answer is the default (Return): switching on is the second button.
+            a.addButton(withTitle: L("Cancel", "Abbrechen")); a.addButton(withTitle: L("Switch on", "Einschalten"))
             NSApp.activate(ignoringOtherApps: true)
-            guard a.runModal() == .alertFirstButtonReturn else { return }
+            guard a.runModal() == .alertSecondButtonReturn else { return }
         }
         busy = true; defer { busy = false }
         do {
@@ -211,6 +224,9 @@ struct AutoDeploySettings: View {
 struct BackgroundJobsSettings: View {
     @AppStorage(StatusAlerts.enabledKey) private var statusAlerts = true
     @State private var jobs: [BackgroundJob] = []
+    @State private var jobsError: String?
+    /// The job whose switch is running (up to two minutes).
+    @State private var switching: String?
     @State private var busy = false
     @State private var message: String?
     /// Shown by the automatic deploy above (one picker for both).
@@ -228,11 +244,17 @@ struct BackgroundJobsSettings: View {
                         if j.deploys == true { Text(L("Can deploy", "Kann deployen")).font(.caption).foregroundStyle(.orange) }
                         else if j.merges == true { Text(L("Can merge", "Kann mergen")).font(.caption).foregroundStyle(.orange) }
                     }
+                    if switching == j.name { ProgressView().controlSize(.small) }
                 }
                 .help(j.what ?? "")
             }
             Toggle(L("Notify me when the guard or the nightly check fails", "Benachrichtigen, wenn der Wächter oder die nächtliche Prüfung scheitert"), isOn: $statusAlerts)
-            if jobs.isEmpty { Text(L("Reading the jobs …", "Jobs werden gelesen …")).font(.caption).foregroundStyle(.secondary) }
+            if let jobsError {
+                HStack {
+                    Text(L("Could not read the jobs: ", "Jobs nicht lesbar: ") + jobsError).font(.caption).foregroundStyle(Color.dangerText).textSelection(.enabled)
+                    Button(L("Try again", "Erneut versuchen")) { Task { await reload() } }
+                }
+            } else if jobs.isEmpty { Text(L("Reading the jobs …", "Jobs werden gelesen …")).font(.caption).foregroundStyle(.secondary) }
             if let message { Text(message).font(.caption).foregroundStyle(.secondary).textSelection(.enabled) }
         } header: {
             Text(L("Background jobs", "Hintergrund-Jobs"))
@@ -242,9 +264,10 @@ struct BackgroundJobsSettings: View {
     }
 
     private func reload() async {
-        guard let d = try? await Tool.run(["jobs", "--json"], timeout: 30),
-              let j = try? JSONDecoder().decode([Lossy<BackgroundJob>].self, from: d) else { return }
-        jobs = j.compactMap(\.value)
+        do {
+            jobs = try await Tool.json(["jobs", "--json"], as: [Lossy<BackgroundJob>].self, timeout: 30).compactMap(\.value)
+            jobsError = nil
+        } catch { jobsError = LogTools.maskSecrets((error as? ToolError)?.message ?? error.localizedDescription) }
     }
 
     /// A job that can deploy or merge asks first when switched on (owner check and a question); off never asks.
@@ -256,11 +279,12 @@ struct BackgroundJobsSettings: View {
             a.informativeText = j.deploys == true
                 ? L("It deploys to production without asking again.", "Er deployt ohne weitere Nachfrage in Produktion.")
                 : L("It merges pull requests without asking again.", "Er mergt Pull Requests ohne weitere Nachfrage.")
-            a.addButton(withTitle: L("Switch on", "Einschalten")); a.addButton(withTitle: L("Cancel", "Abbrechen"))
+            // The safe answer is the default (Return): switching on is the second button.
+            a.addButton(withTitle: L("Cancel", "Abbrechen")); a.addButton(withTitle: L("Switch on", "Einschalten"))
             NSApp.activate(ignoringOtherApps: true)
-            guard a.runModal() == .alertFirstButtonReturn else { return }
+            guard a.runModal() == .alertSecondButtonReturn else { return }
         }
-        busy = true; defer { busy = false }
+        busy = true; switching = j.name; defer { busy = false; switching = nil }
         do {
             let out = try await Tool.run(["jobs", j.name, on ? "on" : "off"], timeout: 120)
             message = String(decoding: out, as: UTF8.self).split(separator: "\n").last.map(String.init)

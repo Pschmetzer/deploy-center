@@ -76,7 +76,8 @@ struct AutofixSettings: View {
                 get: { status?.scheduled ?? false },
                 set: { on in Task {
                     // Every 10 minutes build logs may go to the cloud routine: the same check as "Run now".
-                    if on, !(await OwnerCheck.confirm(L("send build logs to your Claude routine every 10 minutes", "Build-Logs alle 10 Minuten an deine Claude-Routine senden"))) { return }
+                    let m = status?.everyMinutes ?? 10   // the interval picked below, not always 10
+                    if on, !(await OwnerCheck.confirm(L("send build logs to your Claude routine every \(m) minutes", "Build-Logs alle \(m) Minuten an deine Claude-Routine senden"))) { return }
                     await run(["autofix", "schedule", on ? "on" : "off"]) } }))
                 .disabled(!ready || busy)
             if let s = status, s.scheduled, !s.pathMissing.isEmpty {
@@ -126,8 +127,10 @@ struct AutofixSettings: View {
             }
 
             if let fires = status?.fires, !fires.isEmpty {
-                // The last ten only, newest first.
-                DisclosureGroup(L("Last hand-overs (\(fires.count))", "Letzte Übergaben (\(fires.count))")) {
+                // The last ten only, newest first; the title says so.
+                let shown = min(fires.count, 10)
+                DisclosureGroup(shown < fires.count ? L("Last hand-overs (\(shown) of \(fires.count))", "Letzte Übergaben (\(shown) von \(fires.count))")
+                                                    : L("Last hand-overs (\(fires.count))", "Letzte Übergaben (\(fires.count))")) {
                     ForEach(fires.sorted { $0.at > $1.at }.prefix(10)) { f in
                         HStack {
                             Text(uiDate(Date(timeIntervalSince1970: f.at), date: .abbreviated, time: .shortened))
@@ -137,6 +140,7 @@ struct AutofixSettings: View {
                             if f.status == "failed" { Image(systemName: "xmark.octagon.fill").foregroundStyle(.red).accessibilityHidden(true) }
                             if f.tries > 1 { Text(L("\(f.tries). try", "\(f.tries). Versuch")).foregroundStyle(.secondary) }
                             Text(Self.label(f)).foregroundStyle(f.status == "failed" ? Color.dangerText : Color.secondary)
+                                .help(f.error.map { Demo.scrub(LogTools.maskSecrets($0), items: items) } ?? "")
                             if let n = f.prNumber, let s = f.prUrl, let url = URL(string: s), !Demo.on {
                                 Button("PR #\(n)") { SafeLink.open(url) }.buttonStyle(.link)
                             }
