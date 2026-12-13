@@ -159,6 +159,12 @@
     "position": 3,
     "name": "Was du damit tust",
     "url": "https://deploycenter.app/de/anleitungen/wie-lange-dauern-fehlgeschlagene-deploys/#act"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 4,
+    "name": "Jeder Ausfall einzeln",
+    "url": "https://deploycenter.app/de/anleitungen/wie-lange-dauern-fehlgeschlagene-deploys/#outages"
    }
   ]
  }
@@ -203,6 +209,18 @@ deploys recovery --json</code></pre>
   <li>Vergleiche zwei Monate, um zu sehen, ob es besser wird.</li>
 </ul>
 <p>Jede Zahl kommt aus dem Journal auf deinem Mac. Kein Netz, kein Aufruf beim Anbieter, nichts wird gestartet.</p>
+
+<h2 id="outages">4. Jeder Ausfall einzeln</h2>
+<p><code>deploys recovery</code> liefert die typische Zeit. <code>deploys outages</code> listet jeden Ausfall mit Beginn, Ende und Dauer, den längsten zuerst; ein offener dauert bis jetzt und zeigt einen Claim, wenn jemand ihn übernommen hat (die Ausgabe ist englisch).</p>
+<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">deploys outages                  # jeder Ausfall der letzten 30 Tage, der längste zuerst
+deploys outages --open           # nur die noch offenen
+deploys outages --csv &gt; ausfaelle.csv
+deploys quiet-days               # Tage ohne Deploy und ohne Fehlschlag</code></pre>
+<pre tabindex="0" role="region" aria-label="Codebeispiel 4"><code class="language-text">Outages of the last 30 days, longest first (UTC)
+  shop-api (Render): 3h 20m, 2026-12-09 14:02 to 2026-12-09 17:22
+  docs-web (Vercel): 12m, 2026-12-11 09:40 to 2026-12-11 09:52
+  shop-web (Vercel): 45m, OPEN since 2026-12-14 08:15 — claimed: kim looks at the lockfile</code></pre>
+<p>Nur ein Deploy desselben Projekts beendet einen Ausfall. Die CSV hält Text, der eine Formel sein könnte, wörtlich. <code>deploys quiet-days</code> zeigt die andere Seite: die Tage (UTC) ohne Deploy und ohne Fehlschlag.</p>
 
 <h2 id="faq">Fragen</h2>
   <details><summary>Ist das dasselbe wie Ausfallzeit der Seite?</summary><p>Nein. Ein fehlgeschlagener Build lässt meist die alte Version live. Die Zahl sagt, wie lange das Projekt einen Fehlschlag hatte, an dem noch kein Deploy vorbeigezogen war.</p></details>

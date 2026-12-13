@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Website: the guide to how long failed deploys last covers `deploys outages` and `deploys quiet-days`, in English and German.
 - Website: the guide to a daily scheduled deploy covers `deploys prepare`, a morning job that gets a deploy ready and starts it only when told to, in English and German.
 - Website: a guide to `deploys autoship`, deploying by itself only when every waiting commit is approved, in English and German.
 - Website: a guide to finding your way around the CLI: `deploys setup`, `tips`, `more`, `whatsnew`, `shortcuts`, `--help` and tab completion, in English and German.
