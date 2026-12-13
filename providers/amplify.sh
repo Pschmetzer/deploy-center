@@ -317,7 +317,7 @@ amp_off_edit() {
 }
 
 # shellcheck source=../lib/onmany.sh
-declare -F on_many >/dev/null || . "$(dirname "${BASH_SOURCE[0]}")/../lib/onmany.sh"
+declare -F on_many >/dev/null || [ ! -f "$(dirname "${BASH_SOURCE[0]}")/../lib/onmany.sh" ] || . "$(dirname "${BASH_SOURCE[0]}")/../lib/onmany.sh"
 amplify_on() { on_many amplify "Amplify" amplify_on_one "$(jq -r 'keys[]' "$AMP_OFF_FILE" 2>/dev/null)" "$@"; }
 amplify_on_one() {
   local got prev b

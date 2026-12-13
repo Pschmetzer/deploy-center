@@ -3,6 +3,13 @@
 ## Unreleased
 
 - Contributors: `scripts/precheck.sh` also runs the workflow, script-flag, build and missing-text checks; the personal-data check finds a home folder at the end of a path and an address next to an allowed one; the bash 3.2 and secrets checks see `declare -g`, `${x:0:-1}`, headers on continuation lines or in variables and `wget --header`; the site checks follow `srcset`; several tests no longer depend on the hour, the day or a real `launchctl`.
+- CLI: `deploys now` shows what waits, fails, speed mode and disk at one look; `changed --why` says why each project waits and how to move it on; `plan` names the command for what it leaves out.
+- CLI: `--only-green-risk` on `deploy-changed` and `plan`; `deploy <p> --ref <branch>`; `watch --notify` and `--then <command>`; `notes --format slack|markdown|html` grouped by kind; more than one daily deploy with `schedule daily --name`.
+- Hooks get `DEPLOYS_TARGET` (production or preview); `deploys deploy <Tab>` offers waiting projects first (zsh, fish).
+- Docs: German pages for the daily summary (notify), the status page and the agent digest.
+- `deploys setup`: a first-run checklist in seven steps (tools, a platform, auto-deploy off, the guard, a deploy by hand, a deploy window, a daily deploy), each open step with its command. The Mac app shows it under Settings → Help → Setting up.
+- Docs: German pages for the GitHub Action and the VS Code extension (`/de/docs/integrations/action/`, `/de/docs/integrations/vscode/`).
+- Daily Tasks templates: ten ready-made prompt blocks (dependency updates, flaky tests, docs that follow the code, changelog, security, speed, accessibility, dead code, translations, CI) in English and German. `deploys tasks templates` lists them, `deploys tasks template add <id>… | --all` copies them in; in the app, Settings → Tasks → Prompt blocks has "Add from a template".
 - Docs: German pages for the pre-push hook, the vercel shim, status badges, Alfred and the Docker image (`/de/docs/integrations/…`); folder links on German docs pages go to the German page when there is one.
 - Website: page titles and descriptions that search results would cut are shorter; the Alfred and vercel shim docs pages get a proper title and summary.
 - `deploys why <project>`: one answer to "why is this not live?": observer mode, ignore, snooze, lock and limit, the deploy window, a failed newest deploy, nothing new, a hold rule, each with the command that clears it. The Mac app's details show what holds a project back, with a copy button for each command.
