@@ -952,6 +952,46 @@ const tools = [
       "--days", String(checkRange(a.days, "days", 180, 3650)), ...(a.all === true ? ["--all"] : []), "--json"])),
   },
   {
+    name: "deploys_ci_minutes",
+    description:
+      "How many minutes GitHub Actions ran for the projects' repos in the last `days` (30), per repo and per workflow, the most first (deploys ci-minutes --json): runs, failed runs, minutes, " +
+      "the average run, and with `price` (USD a minute; GitHub's Linux runner is 0.008) the cost. A close estimate, not the bill (public repos and a plan's free minutes are not charged). " +
+      "Read-only: nothing is cancelled or re-run. Returns {days, pricePerMinute, repos: [{repo, projects, runs, failed, minutes, usd, workflows: [{name, runs, failed, minutes, average, usd}]}], minutes, runs, usd, unreadable}.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        days: { type: "integer", minimum: 1, maximum: 400, description: "How many days to look back (default 30)." },
+        repo: { type: "string", pattern: "^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$", description: "Only this repo (owner/name)." },
+        price: { type: "number", minimum: 0, maximum: 10, description: "USD per minute, to turn minutes into money." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: "GitHub Actions minutes", ...READ },
+    json: true,
+    run: async (a) => {
+      const args = ["ci-minutes", "--days", String(checkRange(a.days, "days", 30, 400))];
+      if (a.repo !== undefined && a.repo !== null) {
+        if (typeof a.repo !== "string" || !/^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/.test(a.repo)) throw new ToolError("repo must look like owner/name.");
+        args.push("--repo", a.repo);
+      }
+      if (a.price !== undefined && a.price !== null) {
+        if (typeof a.price !== "number" || !Number.isFinite(a.price) || a.price < 0 || a.price > 10) throw new ToolError("price must be a number of US dollars per minute, from 0 to 10.");
+        args.push("--price", String(a.price));
+      }
+      return JSON.stringify(await jsonOf([...args, "--json"]));
+    },
+  },
+  {
+    name: "deploys_desktop_today",
+    description:
+      "The Claude desktop sessions that finished today, archived ones too (deploys desktop-sessions today --json): time, title, project folder, the app's one-line summary and pull requests, newest first. " +
+      "What the \"Done today\" bar in the Mac app shows. Read-only. Returns {since, count, sessions: [{time, title, folder, summary, prs, …}]}; titles and summaries were written in the sessions.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { title: "Claude sessions done today", ...READ, openWorldHint: false },
+    json: true,
+    run: async () => JSON.stringify(await jsonOf(["desktop-sessions", "today", "--json"])),
+  },
+  {
     name: "deploys_dora",
     description:
       "The four DORA metrics from the journal (deploys dora --json): deploys a day, lead time from merge to live (median, from GitHub's merge times), " +
