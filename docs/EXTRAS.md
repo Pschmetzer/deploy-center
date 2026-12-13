@@ -237,4 +237,5 @@ the deploy window would refuse says so. [`deploys freeze import`](SAFE-DEPLOY.md
 
 Put `lib/x-<name>.sh` next to `deploys`. It defines `x_<name>_main` (dashes in the name become underscores) and says what it
 is in one header line: `# x-command: <name> | <what it does> | <usage>`. Its tests go to `tests/x/<name>.sh`; `tests/x-tests.sh`
-runs them all.
+runs them all. It needs no line in the help at the top of `deploys` (which is near its size limit): `deploys help <name>`
+and `deploys more` read the header line, and `scripts/check-cli-docs.py` counts it as a command.

@@ -23,6 +23,14 @@ block = help_text.split("Commands:", 1)[-1].split("Exit codes:", 1)[0]
 help_cmds = set(re.findall(r"^  deploys ([a-z][a-z0-9-]*)", block, flags=re.M))
 help_cmds -= {"p"}
 providers = {os.path.basename(f)[:-3] for f in os.listdir(os.path.join(root, "providers")) if f.endswith(".sh")}
+# An extra command (lib/x-<name>.sh) needs no line in the help header: `deploys help <name>` and `deploys more` read its
+# x-command comment. It counts as a command all the same.
+extra_cmds = set()
+for f in os.listdir(os.path.join(root, "lib")):
+    if f.startswith("x-") and f.endswith(".sh"):
+        m = re.search(r"^# x-command: ([a-z][a-z0-9-]*) \|", open(os.path.join(root, "lib", f), encoding="utf-8").read(), flags=re.M)
+        if m:
+            extra_cmds.add(m.group(1))
 
 if len(help_cmds) < 20:
     problems.append(f"could not read the command list of `deploys help` ({len(help_cmds)} found)")
@@ -34,7 +42,7 @@ for rel in ("docs/CLI.md",):
     for c in sorted(help_cmds - mentioned):
         problems.append(f"{rel}: the help lists `deploys {c}`, the page never names it")
     if rel == "docs/CLI.md":
-        for c in sorted(coded - help_cmds - providers - {"help", "exit-codes", "completion", "deploys"}):
+        for c in sorted(coded - help_cmds - extra_cmds - providers - {"help", "exit-codes", "completion", "deploys"}):
             problems.append(f"{rel}: names `deploys {c}`, which is not a command in `deploys help`")
 
 # docs/providers/README.md lists the caps each provider reports (`deploys providers --json`)
@@ -67,7 +75,7 @@ for pid in sorted(set(caps) - seen):
     problems.append(f"docs/providers/README.md: no row for the provider {pid}")
 
 # every DEPLOYS_* variable the scripts read is in some docs page, except the ones that only pass a value between our own calls
-INTERNAL = {"DEPLOYS_TEST_WEEKDAY", "DEPLOYS_WTDEPS_CP", "DEPLOYS_TASKS_LOCK_TRIES", "DEPLOYS_WTDEPS_OS", "DEPLOYS_PRSCHECK_STATUS_LOG", "DEPLOYS_FORCE_REASON", "DEPLOYS_ONLY", "DEPLOYS_ONLY_ID", "DEPLOYS_REF", "DEPLOYS_SAVINGS_LIB", "DEPLOYS_SELF", "DEPLOYS_TEAM_LIB",
+INTERNAL = {"DEPLOYS_TEST_WEEKDAY", "DEPLOYS_DESKTOP_SESSIONS_MIDNIGHT", "DEPLOYS_WTDEPS_CP", "DEPLOYS_TASKS_LOCK_TRIES", "DEPLOYS_WTDEPS_OS", "DEPLOYS_PRSCHECK_STATUS_LOG", "DEPLOYS_FORCE_REASON", "DEPLOYS_ONLY", "DEPLOYS_ONLY_ID", "DEPLOYS_REF", "DEPLOYS_SAVINGS_LIB", "DEPLOYS_SELF", "DEPLOYS_TEAM_LIB",
             "DEPLOYS_LIB", "DEPLOYS_NO_JOURNAL", "DEPLOYS_DISK_DEDUPE_OS", "DEPLOYS_DISK_COMPRESS_OS", "DEPLOYS_ETAG_DIR", "DEPLOYS_PRS_REMOTE", "DEPLOYS_PRS_BRAKE", "DEPLOYS_DOCKER_BIN", "DEPLOYS_CALLER", "DEPLOYS_VERCEL_NO_KEYCHAIN",
             # the performance guard's test seams and knobs, described in docs/PERF.md where they matter
             "DEPLOYS_PERF_FIXTURE", "DEPLOYS_PERF_NOW", "DEPLOYS_PERF_NORECORD", "DEPLOYS_PERF_KILL_AFTER", "DEPLOYS_PERF_DB_WAIT",

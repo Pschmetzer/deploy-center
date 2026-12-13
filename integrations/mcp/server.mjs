@@ -48,7 +48,8 @@ const VERSION = (() => {
     return "0.0.0";
   }
 })();
-const NAME_RE = /^[A-Za-z0-9._:-]+$/;
+// One "/" for Northflank ids and Railway's project/service names; never "..", a leading "-" or an empty part.
+const NAME_RE = /^(?!-)(?!.*\.\.)[A-Za-z0-9._:-]+(\/[A-Za-z0-9._:-]+)?$/;
 // A deploy id: never starting with "-", so it can never be read as an option of deploys.
 const ID_RE = /^[A-Za-z0-9._][A-Za-z0-9._-]{0,127}$/;
 const ALLOW_MODE = process.env.DEPLOYS_MCP_ALLOW_DEPLOY;
@@ -616,7 +617,7 @@ function checkProject(v) {
   if (typeof v !== "string" || v.length === 0) throw new ToolError("project is required: one project or service name.");
   // A leading "-" would read as an option (--dashboard, --all), so it is refused too.
   if (v.length > 100 || !NAME_RE.test(v) || v.startsWith("-")) {
-    throw new ToolError(`Invalid project name ${JSON.stringify(v.slice(0, 120))}: use letters, digits and . _ : - only.`);
+    throw new ToolError(`Invalid project name ${JSON.stringify(v.slice(0, 120))}: use letters, digits and . _ : - only, with at most one / (project/service).`);
   }
   return v;
 }
@@ -794,7 +795,8 @@ function serverPolicy() {
 const projectProp = {
   type: "string",
   description: "One project or service name; platform:name (vercel:web) when the name is on more than one platform.",
-  pattern: NAME_RE.source,
+  // No lookaheads here (RE2-based schema validators cannot compile them); checkProject checks the rest.
+  pattern: "^[A-Za-z0-9._:][A-Za-z0-9._:-]*(/[A-Za-z0-9._:-]+)?$",
 };
 // The answer is JSON; an array comes as {result: [...]}, a trimmed list as {projects, truncated, total, note}.
 // Filters for the list tools: the list is cut by what is asked, not by the size limit.
