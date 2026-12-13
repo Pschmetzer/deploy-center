@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- `deploys security-txt`: is there a /.well-known/security.txt with a Contact and an Expires date that has not passed? Also the twelfth check of `deploys site-check` and the app's "Site checks" card.
 - `deploys tls-check` in MCP (`deploys_tls_check`), Raycast and VS Code (a TLS row in the site checks), the site-check guide and the home page.
 - `deploys notfound-check`: does a page that does not exist answer 404, or 200 (a soft 404) or a server error? Also the eleventh check of `deploys site-check` and the app's "Site checks" card.
 - Widgets (Mac): the disk numbers in the autopilot state follow the disk again, not only the reading at launch.
