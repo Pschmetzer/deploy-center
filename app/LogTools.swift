@@ -134,17 +134,17 @@ extension LogTools {
         // Without any prefix the list stays as it was: one plain list.
         guard parsed.contains(where: { $0.1.kind != nil }) else {
             var out = "## \(name)\n" + human.map { line($0, $0.msg) }.joined(separator: "\n")
-            if !bots.isEmpty { out += "\n\nDependency updates:\n" + bots.map { line($0, $0.msg) }.joined(separator: "\n") }
+            if !bots.isEmpty { out += "\n\n" + L("Dependency updates", "Abhängigkeits-Updates") + ":\n" + bots.map { line($0, $0.msg) }.joined(separator: "\n") }
             return out
         }
         var out = "## \(name)"
-        for (title, kinds) in [("Features", ["feat"]), ("Fixes", ["fix"])] {
+        for (title, kinds) in [(L("Features", "Neue Funktionen"), ["feat"]), (L("Fixes", "Fehlerbehebungen"), ["fix"])] {
             let these = parsed.filter { kinds.contains($0.1.kind ?? "") }
             if !these.isEmpty { out += "\n\n### \(title)\n" + these.map { line($0.0, $0.1.text) }.joined(separator: "\n") }
         }
         let rest = parsed.filter { !["feat", "fix"].contains($0.1.kind ?? "") }
-        if !rest.isEmpty { out += "\n\n### Other\n" + rest.map { line($0.0, $0.1.kind == nil ? $0.0.msg : $0.1.text) }.joined(separator: "\n") }
-        if !bots.isEmpty { out += "\n\n### Dependency updates\n" + bots.map { line($0, $0.msg) }.joined(separator: "\n") }
+        if !rest.isEmpty { out += "\n\n### " + L("Other", "Sonstiges") + "\n" + rest.map { line($0.0, $0.1.kind == nil ? $0.0.msg : $0.1.text) }.joined(separator: "\n") }
+        if !bots.isEmpty { out += "\n\n### " + L("Dependency updates", "Abhängigkeits-Updates") + "\n" + bots.map { line($0, $0.msg) }.joined(separator: "\n") }
         return out
     }
     private static let conventional = try! NSRegularExpression(pattern: #"^([A-Za-z]+)(?:\([^)]*\))?!?:\s*(.+)$"#)

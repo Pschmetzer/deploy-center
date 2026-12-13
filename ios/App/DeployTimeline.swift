@@ -30,6 +30,13 @@ enum DeployTimeline {
         var failures: Int { items.filter { $0.record.failed }.count }
     }
 
+    /// Today's deploys: how many went live and how many failed.
+    static func today(_ days: [Day]) -> (live: Int, failed: Int) {
+        let items = days.first { $0.label == .today }?.items ?? []
+        let live = items.filter { ["ready", "live", "deactivated"].contains($0.record.state.lowercased()) }.count
+        return (live, items.filter { $0.record.failed }.count)
+    }
+
     /// The newest `limit` deploys of the last `days` days (today counts as one), grouped by calendar day, newest day first.
     /// A deploy without a time is left out; one dated in the future (a clock that differs) counts as today's.
     static func build(_ sources: [Source], now: Date, calendar: Calendar = .current, days: Int = 7, limit: Int = 60) -> [Day] {

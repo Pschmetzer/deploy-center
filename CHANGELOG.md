@@ -2,6 +2,7 @@
 
 ## Unreleased
 - Docs: the Raycast extension's README in German (`integrations/raycast/README.de.md`), also on the German website.
+- iPhone and iPad: jump to the error line in a build log and share the error with its likely cause, "Lock after" immediately, 1 or 5 minutes, "Today at a glance" over the recent deploys, the Siri shortcut "Live today", and a link to note an idea as a GitHub issue.
 - `deploys pr-lead '#42'`: one pull request's way from opened to merged to live on each project, with the waits between; the Mac app copies it from the command palette.
 - Privacy policy: the SwiftBar and xbar plugin is named among the tools that call the `deploys` command line and send nothing to us.
 - `deploys dora`: the four DORA metrics (deploy frequency, lead time for changes, change failure rate, time to restore) with their band, from the journal and the pull requests' merge times; the Mac app copies them from the command palette.
@@ -17,6 +18,9 @@
 - Website: the Changelog links in the footers go to the changelog page on the site instead of GitHub.
 - Website: every German blog post names the German feed (one did not), and its title says it is the German one.
 
+- History and report: dates follow the app’s language, release notes have German headings, PR numbers open GitHub, a log search hit opens the log at that line, the Today widget marks partial PR figures, the report counts every skipped build of the period, PDF pages break between rows.
+- Costs: forecast and budget light use the header’s month estimate, over-budget projects always show, USD/EUR covers the whole sheet, it scrolls, rows have a budget button. Money follows the app’s language; the savings line says its age; the summary reads “17 of 56 projects waiting · 46 merged PRs not live”.
+- History: the monthly archives are read again (older entries, quarterly report, streaks, idle projects, health score), in the background. A … button per row, filters rest while figures show, weekly goals can be typed, the health score shows all projects with their points.
 - `deploys codex`: OpenAI Codex reads the new commits of each repo (read-only, on a temporary worktree) and lists bugs with file, line and severity; `deploys codex last` shows the result, `deploys codex schedule on` runs it every morning. It fixes and deploys nothing.
 - `deploys bugscan`: OpenAI Codex reads the new commits of each repo (read-only, on a temporary worktree) and lists bugs with file, line and severity; `deploys bugscan last` shows the result, `deploys bugscan schedule on` runs it every morning. It fixes and deploys nothing.
 - Fixes: `deploys forecast` no longer stops with "budget_spent: command not found"; `deploys unlock` without a project shows its usage line instead of "unbound variable".

@@ -6,7 +6,7 @@
 import Foundation
 
 enum Stars {
-    static var url: URL { QuitAppsConfig.configDir.appendingPathComponent("stars.json") }
+    static var url: URL { QuitApps.configDir.appendingPathComponent("stars.json") }
 
     /// The stars in a stars.json: names ("web") and platform names ("vercel:web"); empty without a file or with a
     /// damaged one. Pure.
