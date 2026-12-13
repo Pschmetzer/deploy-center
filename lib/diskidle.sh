@@ -150,6 +150,7 @@ for my $w (@weights) {
   if ($stem !~ /-of-\d+$/ && ($stem =~ /^(.*?)[-_.](?:step|steps|epoch|ep|checkpoint|ckpt|iter)[-_]?(\d+)$/i || $stem =~ /^(.*?)[-_.](\d{3,})$/ || $stem =~ /^()(?:step|epoch|checkpoint|ckpt|iter)[-_]?(\d+)$/i)) { ($r, $s) = ($1, $2) }
   my ($pd, $pb) = $d ne "" ? $split->($d) : ("", "");
   if (!defined $s && $pb =~ /^(?:checkpoint|step|ckpt|epoch)[-_]?(\d+)$/i) { $ckdir{$d} = [$pd, $1 + 0]; $w->[3] = "dir"; next }
+  $s = undef if defined $s && $s =~ /^(?:19|20)\d\d(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])$/;   # a date, not a step
   if (defined $s) { $w->[3] = "f\0$d\0" . lc($r); $w->[4] = $s + 0; push @{ $run{$w->[3]} }, $w; next }
   $finals{"$d\0" . lc $stem} = 1; $finals{"$d\0*"} = 1;
 }
@@ -188,6 +189,8 @@ for my $w (@weights) {
     $c = "model";
     for my $o (@{ $idx{$w->[2]} || [] }) {
       next if index($o, "$unit/") == 0;
+      my @x = stat("$unit/$w->[0]"); my @y = stat($o);
+      next if @x && @y && $x[0] == $y[0] && $x[1] == $y[1];   # a hard link: dropping it frees nothing
       if ($same->("$unit/$w->[0]", $o)) { $c = "dup"; $dupof //= $o; last }
     }
   }
@@ -321,8 +324,10 @@ disk_idle_measure() {  # disk_idle_measure <days>
   sed 's#.*/##' "$t/units" | sort -u > "$t/names"
   disk_idle_index > "$t/index"
   disk_idle_refs "$t/scan" "$t/names" > "$t/refs"
+  local i=0 total; total="$(grep -c . "$t/units" || true)"
   while IFS= read -r u; do
     [ -n "$u" ] || continue
+    i=$(( i + 1 )); echo "idle: rating $i of $total: ${u##*/}" >&2
     disk_idle_rate "$u" "$t/index" "$t/refs"
   done < "$t/units" | jq -sc --argjson time "$(disk_now)" --argjson days "$days" --argjson min "$min" '
     map(select(.kb > 0 and .kb >= $min)) |

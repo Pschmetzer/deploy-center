@@ -283,7 +283,7 @@ tasks_locked() {
   local i=0
   mkdir -p "$CONFIG_DIR"
   while ! job_lock "$CONFIG_DIR/tasks.lock"; do
-    i=$((i + 1)); [ "$i" -le "${DEPLOYS_TASKS_LOCK_TRIES:-100}" ] || die "another tasks run is busy; try again in a minute"
+    i=$((i + 1)); [ "$i" -le 100 ] || die "another tasks run is busy; try again in a minute"
     sleep 0.2
   done
   trap_fn job_unlock "$CONFIG_DIR/tasks.lock"

@@ -14,12 +14,22 @@ disk_dupes_stat() {  # "<bytes> <dev:inode>" of a file: GNU stat, else BSD stat 
 
 disk_dupes_sha() { nice -n 19 shasum -a 256 | cut -d' ' -f1; }
 
+# The full hash of a file, kept by inode, size and time: an unchanged file is read once.
+disk_dupes_full() {  # disk_dupes_full <file>
+  local c="$DISK_DIR/dupes-hash.tsv" k h
+  k="$(disk_file_sig "$1" 2>/dev/null || true)"; k="${k:+$(disk_dupes_stat "$1" | cut -d' ' -f2) $k}"
+  if [ -n "$k" ] && [ -f "$c" ]; then h="$(DISK_K="$k" awk -F'\t' '$1 == ENVIRON["DISK_K"] { print $2; exit }' "$c")"; [ -z "$h" ] || { echo "$h"; return 0; }; fi
+  h="$(disk_dupes_sha < "$1")"
+  [ -z "$k" ] || [ -z "$h" ] || printf '%s\t%s\n' "$k" "$h" >> "$c" 2>/dev/null || true
+  echo "$h"
+}
+
 # The candidates: "<bytes>\t<dev:inode>\t<path>", one per inode, only sizes that occur more than once.
 disk_dupes_candidates() {  # disk_dupes_candidates <min bytes>
   local min="$1" t="${DEPLOYS_DISK_DUPES_TIMEOUT:-1800}" f s
-  perl -e 'alarm shift; exec @ARGV' "$t" nice -n 19 find "$HOME" -xdev \
+  { perl -e 'alarm shift; exec @ARGV' "$t" nice -n 19 find "$HOME" -xdev \
       \( -path "$HOME/Library" -o -path "$HOME/.Trash" -o -name .git -o -name node_modules \) -prune -o \
-      -type f -size +"$(( min / 1024 - 1 ))"k -print 2>/dev/null |
+      -type f -size +"$(( min / 1024 - 1 ))"k -print 2>/dev/null || [ $? != 142 ] || : > "$DISK_DIR/dupes.late"; } |
     while IFS= read -r f; do
       s="$(disk_dupes_stat "$f")" || continue
       [ "${s%% *}" -ge "$min" ] 2>/dev/null || continue
@@ -40,17 +50,19 @@ disk_dupes_hash() {
   [ -n "$lines" ] || return 0
   printf '%s\n' "$lines" | awk -F'\t' '{ k = $1 "\t" $2; n[k]++; line[NR] = $0; key[NR] = k } END { for (i = 1; i <= NR; i++) if (n[key[i]] > 1) print line[i] }' |
     while IFS=$'\t' read -r b quick f; do
-      printf '%s\t%s\t%s\n' "$b" "$(disk_dupes_sha < "$f")" "$f"
+      printf '%s\t%s\t%s\n' "$b" "$(disk_dupes_full "$f")" "$f"
     done
 }
 
 disk_dupes_measure() {  # disk_dupes_measure <min MB>
   local mb="$1" found
+  mkdir -p "$DISK_DIR"; rm -f "$DISK_DIR/dupes.late"
   found="$(disk_dupes_candidates $(( mb * 1048576 )) | disk_dupes_hash)"
-  printf '%s\n' "$found" | jq -Rsc --argjson time "$(disk_now)" --argjson mb "$mb" '
+  local late=false; [ ! -f "$DISK_DIR/dupes.late" ] || late=true; rm -f "$DISK_DIR/dupes.late"
+  printf '%s\n' "$found" | jq -Rsc --argjson time "$(disk_now)" --argjson mb "$mb" --argjson late "$late" '
     split("\n") | map(select(length > 0) | split("\t") | {bytes:(.[0] | tonumber), hash:.[1], path:.[2]}) |
     group_by(.hash) | map(select(length > 1) | {hash:.[0].hash, kb:(.[0].bytes / 1024 | floor), paths:(map(.path) | sort)}) |
-    {time:$time, minMB:$mb, groups:.}'
+    {time:$time, minMB:$mb, groups:.} + (if $late then {timedOut:true} else {} end)'
 }
 
 # The cache, with files that are gone since dropped, and the wasted space of each group (every copy but one).
@@ -68,16 +80,36 @@ disk_dupes() {  # disk_dupes <min MB> <refresh 0|1>
     . + {cached:$c, ageSec:$a, wastedKB:([.groups[].wastedKB] | add // 0)}' "$f"
 }
 
+# `disk dupes --clone`: every extra copy becomes an APFS clone of the first one (lib/diskdedupe.sh: compared byte by
+# byte, mode and time kept). Every path stays; nothing is deleted.
+disk_dupes_clone() {  # disk_dupes_clone <report json> <yes>
+  local keeper f mode n=0 done_=0 rc=0
+  if ! declare -F disk_dedupe_one >/dev/null || [ "$(disk_dedupe_os)" != Darwin ]; then echo "Sharing identical files needs APFS clones (macOS)."; return 0; fi
+  while IFS=$'\t' read -r keeper f <&3; do
+    [ -n "$f" ] || continue
+    n=$(( n + 1 ))
+    [ "$2" = 1 ] || { echo "would clone  $f  from  $keeper"; continue; }
+    mode="$(perl -e 'my @s = lstat($ARGV[0]) or exit 1; printf "%o", $s[2] & 07777' "$f" 2>/dev/null)" || { rc=1; continue; }
+    if disk_dedupe_one "$keeper" "$f" "$mode"; then done_=$(( done_ + 1 )); else rc=1; fi
+  done 3< <(jq -r '.groups[] | .paths[0] as $k | .paths[1:][] | [$k, .] | @tsv' <<<"$1")
+  if [ "$2" = 1 ]; then echo "$done_ of $n extra copies are APFS clones now; every file is still there."
+  else echo "$n extra copies could share their blocks. Nothing was changed; add --yes."; fi
+  return "$rc"
+}
+
 disk_dupes_main() {
-  local mb=500 rf=0
+  local mb=500 rf=0 clone=0 yes=0
   while [ $# -gt 0 ]; do
     case "$1" in
       --min-mb) [[ "${2:-}" =~ ^[0-9]+$ ]] && [ "$2" -ge 1 ] || die "--min-mb needs a number of MB (1 or more)"; mb="$2"; shift 2 ;;
       --refresh) rf=1; shift ;;
+      --clone) clone=1; shift ;;
+      --yes) yes=1; shift ;;
       --json) shift ;;
       *) die "Usage: deploys disk dupes [--min-mb 500] [--refresh] [--json]" ;;
     esac
   done
+  if [ "$clone" = 1 ]; then disk_dupes_clone "$(disk_dupes "$mb" "$rf")" "$yes"; return; fi
   if [ "${json:-0}" = 1 ]; then disk_dupes "$mb" "$rf"; return 0; fi
   disk_dupes "$mb" "$rf" | jq -r --arg home "$HOME" '
     def gb: . / 1048576 * 10 | round / 10 | tostring + " GB";
