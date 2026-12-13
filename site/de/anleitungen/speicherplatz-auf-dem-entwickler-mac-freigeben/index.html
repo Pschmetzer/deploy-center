@@ -219,6 +219,10 @@ deploys clean --worktrees --docker --yes    # auch gemergte Worktrees und Docker
 deploys clean schedule on --min-free 60     # täglich um 04:30, wenn weniger als 60 GB frei sind</code></pre>
 <p>Build-Ausgabe (<code>node_modules</code>, <code>.next</code>, <code>dist</code>, <code>target</code> und Ähnliches) geht nur, wenn Git den Ordner ignoriert und keine Datei darin verfolgt; <code>npm install</code> bringt sie zurück. Mit <code>--worktrees</code> geht ein ganzer Worktree, wenn er keine offene Änderung hat und alles darauf schon in <code>origin/main</code> ist; sein Branch bleibt. Der Haupt-Checkout wird nie angefasst, ebenso wenig ein Worktree, der in den letzten zwei Tagen benutzt wurde (<code>--days</code>).</p>
 
+<p>Damit neue Worktrees gar nicht erst groß werden, gibt <code>deploys worktree-deps</code> einem frischen Worktree das <code>node_modules</code> des Haupt-Checkouts als APFS-Klon, wenn jede Lockfile Byte für Byte gleich ist: sofort und ohne zusätzlichen Platz, bis sich eine Datei ändert. Als SessionStart-Hook von Claude Code läuft es für jede neue Session; es bleibt still, außer es hat geklont, und lässt den Hook nie scheitern.</p>
+<pre tabindex="0" role="region" aria-label="Codebeispiel 5"><code class="language-bash">deploys worktree-deps ../shop-web-fix-cart   # node_modules aus dem Haupt-Checkout klonen (macOS)
+deploys worktree-deps --hook                 # dasselbe aus einem SessionStart-Hook</code></pre>
+
 <h2 id="faq">Fragen</h2>
   <details><summary>Kann es meine Arbeit löschen?</summary><p><code>disk free</code> räumt nur Caches und Build-Ausgaben, die wiederkommen. Alte Worktrees zu entfernen ist ein eigener Schritt, und sie behalten ihre Änderungen in einem Backup-Ref und ihre ignorierten Dateien wie <code>.env</code> in einem Backup-Ordner; Scratch-Ordner mit nicht gepushter git-Arbeit werden nie entfernt.</p></details>
   <details><summary>Warum ändert sich die Größe nach dedupe nicht?</summary><p><code>du</code> zählt Dateien, die APFS als Klone teilt, jeweils einmal, also kann eine Kategorie so groß aussehen wie vorher, während der freie Platz wächst.</p></details>
