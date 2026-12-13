@@ -124,7 +124,7 @@ struct SettingsView: View {
     var body: some View {
         TabView(selection: tab) {
             page(.general) { _ in generalSection.id("general"); notificationsSection.id("notifications"); updatesSection.id("updates"); CommandPaletteSettings() }
-            page(.platforms) { _ in platformsSection; HealthCard(store: store); CertificateList(store: store); HealthScoreCard(store: store); AccountsCard(store: store); FailureGroupsCard(store: store); StalePreviewsCard(); EnvAgeCard(); DomainExpiryCard(); SiteChecksCard(); RuntimesCard(); VulnsCard(); BotPRsCard(); ActionsSecretsCard(); BranchProtectionCard(); ActionsAuditCard() }
+            page(.platforms) { _ in platformsSection; HealthCard(store: store); CertificateList(store: store); HealthScoreCard(store: store); AccountsCard(store: store); FailureGroupsCard(store: store); StalePreviewsCard(); EnvAgeCard(); DomainExpiryCard(); SiteChecksCard(); RuntimesCard(); VulnsCard(); BotPRsCard(); ActionsSecretsCard(); BranchProtectionCard(); RepoHygieneCard(); ActionsAuditCard() }
             page(.projects) { _ in projectsSection; SiteShotSettings() }
             page(.deploy) { _ in
                 deploySection.id("deploy"); AutoDeploySettings().id("autoDeploy"); DeployWindowSettings().id("window"); RulesSettings().id("rules")
