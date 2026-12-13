@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- FAQ: four new questions, on moving to a new Mac, the waiting counts that pause near GitHub's API limit, `deploys` in scripts and work a session left behind (English and German).
 - Docs: troubleshooting and the counting rules link the guide to GitHub's API rate limit (English and German).
 - Website: a guide to GitHub's API rate limit with many repos (`deploys github-budget`, ETags that cost nothing, fewer reads under 1000 and branch heads only under 300, `--no-github`), in English and German.
 - README-CLI: the command table names `settings` and `export` (English and German).
