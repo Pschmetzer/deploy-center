@@ -1952,6 +1952,7 @@ const tools = [
         lines: { type: "integer", minimum: 1, maximum: 2000, default: 80, description: "How many lines (default 80)." },
         id: { type: "string", pattern: ID_RE.source, description: "A deploy id from deploys_history, instead of the newest build." },
         runtime: { type: "boolean", description: "The running service's log instead of the build log." },
+        grep: { type: "string", minLength: 1, maxLength: 100, description: "Only the lines that contain this text (case does not matter), searched after masking." },
       },
       required: ["project"],
       additionalProperties: false,
@@ -1964,6 +1965,10 @@ const tools = [
       const args = ["logs", p, String(checkLines(a.lines))];
       if (a.id !== undefined) args.push("--id", checkId(a.id));
       if (a.runtime) args.push("--runtime");
+      if (a.grep !== undefined) {
+        if (typeof a.grep !== "string" || !a.grep || a.grep.length > 100 || HIDDEN_CHARS.test(a.grep) || /[\r\n]/.test(a.grep)) throw new ToolError("grep must be one line of 1 to 100 characters.");
+        args.push("--grep", a.grep);
+      }
       return untrusted(a.runtime ? "runtime log" : "build log", await textOf(args, { keep: "tail", mask: true }));
     },
   },

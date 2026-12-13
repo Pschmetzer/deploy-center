@@ -159,7 +159,7 @@ a different one needs `DEPLOYS_BIN`.
 | `deploys_history(project, count?, failed?)` | `deploys history <p> <n> [--failed]` | The last deploys (default 10): when, state, commit, source. `failed`: only the failed ones. Read it before a rollback. |
 | `deploys_explain(project)` | `deploys explain <p>` | Why a project is, or is not, counted as changed. |
 | `deploys_notes(project)` | `deploys notes <p>` | Release notes (Markdown) between what is live and the branch. |
-| `deploys_logs(project, lines, id?, runtime?)` | `deploys logs <p> <lines> [--id <d>] [--runtime]` | The end of the newest build log, of one deploy (`id`, from `deploys_history`), or of the running service (`runtime: true`; platforms with runtime logs). `lines` 1–2000, default 80. |
+| `deploys_logs(project, lines, id?, runtime?, grep?)` | `deploys logs <p> <lines> [--id <d>] [--runtime]` | The end of the newest build log, of one deploy (`id`, from `deploys_history`), or of the running service (`runtime: true`; platforms with runtime logs). `lines` 1–2000, default 80. `grep`: only the lines with that text. |
 | `deploys_timeline(days?, project?, limit?)` | `deploys timeline --json` | What happened, newest day first: deploys, failures, rollbacks, forced starts, notes. Read-only. |
 | `deploys_recovery(days?, project?)` | `deploys recovery --json` | How long failures lasted until the next deploy, and which are still open. Read-only. |
 | `deploys_flaky(days?)` | `deploys flaky --json` | Projects where a retry helped. Read-only. |
