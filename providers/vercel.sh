@@ -178,6 +178,17 @@ remember_repo() {
   [ -z "$lk" ] || file_unlock "$REPOS"
 }
 
+# vercel_repos_edit <jq args and filter...>: the repo map rewritten under the same lock as remember_repo; a jq
+# that fails (a broken file) leaves no temp file behind and is said, instead of "deploys from" for nothing saved.
+vercel_repos_edit() {
+  local tmp lk="" rc=0
+  tmp="$(mktemp "$REPOS.XXXXXX")"
+  if type file_lock >/dev/null 2>&1 && file_lock "$REPOS"; then lk=1; fi
+  jq "$@" "$REPOS" > "$tmp" 2>/dev/null && mv "$tmp" "$REPOS" || { rc=1; rm -f "$tmp"; }
+  [ -z "$lk" ] || file_unlock "$REPOS"
+  [ "$rc" = 0 ] || die "$REPOS could not be read or written (broken JSON?); nothing was saved"
+}
+
 vercel_off_one() {
   local p="$1" info
   info="$(vercel_call "/v9/projects/$p")" || die "Vercel project $p not found"
@@ -323,6 +334,11 @@ vercel_sha_on_ref() {
   esac
 }
 
+# The id of a project's newest deploy, "none" without one, nothing when the list cannot be read.
+vercel_newest_id() {
+  vercel_call "/v6/deployments?app=$1&limit=1" 2>/dev/null | jq -r 'if (.deployments | type) == "array" then (.deployments[0] | .uid // .id // "none") else empty end' 2>/dev/null || true
+}
+
 vercel_start() {
   local target="$1" preview="${2:-}" sha="${3:-}" body out lock
   local repos; repos="$(repos_json)"
@@ -349,14 +365,15 @@ vercel_start() {
   local errf u rc=0; u="$(with_team /v13/deployments)" || { rm -f "$lock" "$body"; exit 1; }
   errf="$(mktemp)"
   # A POST without an answer may have started a build already, so it is asked again only after the
-  # list shows no deploy of this project newer than the first try (a list that cannot be read: no retry).
-  local t0 try newest; t0="$(( $(date +%s) * 1000 - 5000 ))"
+  # list's newest deploy is still the one from before the first try (a list that cannot be read: no retry).
+  # Ids, not times: this Mac's clock and Vercel's need not agree.
+  local try newest before; before="$(vercel_newest_id "$target")"
   for try in 1 2 3; do
     rc=0; out="$(vercel_run api "$u" --method POST --input "$body" 2>"$errf")" || rc=$?
     [ "$rc" != 0 ] || break
     [ "$try" -lt 3 ] && vercel_transient "$rc" "$errf" || break
-    newest="$(vercel_call "/v6/deployments?app=$target&limit=1" 2>/dev/null | jq -r '.deployments[0].created // empty' 2>/dev/null)" || newest=""
-    [ -n "$newest" ] && [ "$newest" -lt "$t0" ] || break
+    newest="$(vercel_newest_id "$target")"
+    [ -n "$before" ] && [ "$newest" = "$before" ] || break
     sleep $((try * 3))
   done
   if [ "$rc" != 0 ]; then
@@ -678,7 +695,7 @@ vercel_cli_map() {
   local chk=1 a rest=()
   for a in "$@"; do case "$a" in --no-check) chk="" ;; *) rest+=("$a") ;; esac; done
   set -- ${rest[@]+"${rest[@]}"}
-  local p="${1:?project}" r="${2:?owner/repo}" ref="${3:-main}" rid="" tmp
+  local p="${1:?project}" r="${2:?owner/repo}" ref="${3:-main}" rid=""
   if [ -n "$chk" ]; then vercel_call "/v9/projects/$p" >/dev/null 2>&1 || die "Vercel has no project $p in this team (or could not be asked). Check the name (deploys vercel list), or keep it unchecked: deploys vercel map $p $r $ref --no-check"; fi
   case "$r" in */*) ;; *) die "Give the repo as owner/name";; esac
   if [ "$(githost_of "$r")" = gitlab ]; then
@@ -686,16 +703,14 @@ vercel_cli_map() {
     local glh glp pid
     read -r glh glp < <(githost_split "$r"); r="$glh/$glp"
     pid="$(gitlab_project_id "$r" || true)"; [ -n "$pid" ] || die "GitLab project $r not found (is glab logged in, or GITLAB_TOKEN set?)"
-    tmp="$(mktemp "$REPOS.XXXXXX")"
-    jq --arg p "$p" --arg r "$r" --arg ref "$ref" --argjson pid "$pid" \
-      '.[$p] = ({type:"gitlab", repo:$r, projectId:$pid, ref:$ref} + (if .[$p].offAt then {offAt:.[$p].offAt} else {} end))' "$REPOS" > "$tmp" && mv "$tmp" "$REPOS"
+    vercel_repos_edit --arg p "$p" --arg r "$r" --arg ref "$ref" --argjson pid "$pid" \
+      '.[$p] = ({type:"gitlab", repo:$r, projectId:$pid, ref:$ref} + (if .[$p].offAt then {offAt:.[$p].offAt} else {} end))'
     echo "Vercel: $p deploys from $r ($ref)"; return 0
   fi
   type -P gh >/dev/null 2>&1 && rid="$(gh api "repos/$r" --jq .id 2>/dev/null || true)"
-  tmp="$(mktemp "$REPOS.XXXXXX")"
   # The whole entry is replaced: an old repoId would win over the new repo name.
-  jq --arg p "$p" --arg o "${r%%/*}" --arg n "${r#*/}" --arg ref "$ref" --arg rid "$rid" \
+  vercel_repos_edit --arg p "$p" --arg o "${r%%/*}" --arg n "${r#*/}" --arg ref "$ref" --arg rid "$rid" \
     '.[$p] = ({org:$o, repo:$n, ref:$ref} + (if .[$p].offAt then {offAt:.[$p].offAt} else {} end)
-              + (if $rid != "" then {repoId:($rid|tonumber)} else {} end))' "$REPOS" > "$tmp" && mv "$tmp" "$REPOS"
+              + (if $rid != "" then {repoId:($rid|tonumber)} else {} end))'
   echo "Vercel: $p deploys from $r ($ref)"
 }

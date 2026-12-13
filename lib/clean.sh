@@ -30,7 +30,7 @@ clean_cfg() {  # clean_cfg <jq path>: a value of clean.json, empty without one
   jq -r "$1 // empty" "$CONFIG_DIR/clean.json" 2>/dev/null || true
 }
 
-clean_free_gb() { df -k "${1:-$HOME}" 2>/dev/null | awk 'NR==2{print int($4/1048576)}'; }
+clean_free_gb() { df -Pk "${1:-$HOME}" 2>/dev/null | awk 'NR==2{print int($4/1048576)}'; }
 
 # A worktree counts as in use when, within <days> days, a commit or checkout happened there (its HEAD log),
 # a top-level entry changed, or a file with uncommitted changes was saved. Not the index: a plain
