@@ -112,7 +112,7 @@
     "@type": "ListItem",
     "position": 1,
     "name": "Startseite",
-    "item": "https://deploycenter.app/"
+    "item": "https://deploycenter.app/de/"
    },
    {
     "@type": "ListItem",
@@ -134,12 +134,12 @@
 <body>
 <a class="skip" href="#main">Zum Inhalt springen</a>
 <nav class="top" aria-label="Hauptmenü"><div class="wrap">
-  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <a class="brand" href="/de/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
   <div class="links"><a href="/de/docs/">Doku</a><a href="/de/anleitungen/">Anleitungen</a><a href="/de/vercel-build-kosten-rechner/">Rechner</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
 </div></nav>
 
 <main id="main" class="wrap narrow"><article>
-<p class="crumbs"><a href="/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
+<p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
 <h1>Heroku-Dynos neu starten und im Terminal zurückrollen</h1>
 <p class="answer">Heroku baut bei git push heroku, über die GitHub-Integration oder ein CI, das die Build API nutzt. Deploy Center startet die Dynos neu, geht auf ein früheres Release zurück und liest das Log des neuesten Builds. Es baut nie neuen Code und nimmt keinen Commit.</p>
 <p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-11">11. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
@@ -148,14 +148,14 @@
 <h2 id="key">1. API-Key anlegen</h2>
 <p>Du brauchst eine Authorization (API-Key) für die Platform API. Am besten eine, die abläuft:</p><pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">heroku authorizations:create -d deploy-center -e 31536000</code></pre>
 <h2 id="turn-on">2. Anbieter einschalten und Key speichern</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys providers enable heroku
+<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">deploys providers enable heroku
 pbpaste | deploys heroku set-key</code></pre><p>Der Key wird probiert (<code>GET /apps</code>) und im Schlüsselbund (<code>deploy-center-heroku</code>) nur gespeichert, wenn Heroku ihn annimmt. <code>HEROKU_API_KEY</code> in der Umgebung geht vor. Der Key geht über stdin an curl, nie als Argument.</p>
 <h2 id="push">3. Push-Deploys in Heroku stoppen</h2>
 <p>Das geht von hier aus nicht, weil die GitHub-Verbindung nicht in der Platform API steckt: <code>deploys heroku autodeploy-off</code> wird ohne Aufruf abgelehnt. Trenne GitHub im Deploy-Tab der App.</p>
 <h2 id="deploy">4. Dynos neu starten</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys heroku deploy my-app --yes</code></pre><p>Das startet alle Dynos neu (<code>DELETE /apps/{app}/dynos</code>) auf dem Release, das live ist. Die Deploy-ID ist dieses Release. <code>deploys heroku status my-app &lt;release id&gt;</code> liest das Release und die Dynos: Ein Release, das erfolgreich war, dessen Dynos aber <code>starting</code> sind, baut noch, und <code>crashed</code>-Dynos machen es fehlgeschlagen.</p>
+<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">deploys heroku deploy my-app --yes</code></pre><p>Das startet alle Dynos neu (<code>DELETE /apps/{app}/dynos</code>) auf dem Release, das live ist. Die Deploy-ID ist dieses Release. <code>deploys heroku status my-app &lt;release id&gt;</code> liest das Release und die Dynos: Ein Release, das erfolgreich war, dessen Dynos aber <code>starting</code> sind, baut noch, und <code>crashed</code>-Dynos machen es fehlgeschlagen.</p>
 <h2 id="rollback">5. Zurückrollen und Build-Log lesen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys heroku rollback my-app
+<pre tabindex="0" role="region" aria-label="Codebeispiel 4"><code class="language-bash">deploys heroku rollback my-app
 deploys heroku logs my-app 100</code></pre><p><code>rollback</code> macht das nächstältere Release, das erfolgreich war und Code hat, wieder live. Heroku tut das als <strong>neues Release</strong> (neue Versionsnummer) und bringt auch die Config-Variablen jenes Releases zurück. <code>logs</code> gibt das Ende des Logs des neuesten Builds aus, für Builds über die Build API: <code>git push</code>, GitHub-Integration, CI.</p>
 <h2 id="errors">Fehlerbilder</h2>
 <div class="tablewrap" role="region" aria-label="Tabelle" tabindex="0"><table>

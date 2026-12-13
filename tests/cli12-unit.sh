@@ -203,9 +203,12 @@ expect "fixes_print: says nothing was run" "$(jq -c '.[0:1]' <<<"$fx" | fixes_pr
 out="$(cli doctor --fix --json)"
 expect "doctor --fix --json: changed is false and fixes is a list" "$(jq -c '[.changed, (.fixes | type)]' <<<"$out")" '[false,"array"]'
 expect "doctor --fix: text" "$(cli doctor --fix | grep -c 'Nothing to fix\|Suggestions (shown only')" "1"
-before="$(ls -lR "$DEPLOYS_CONFIG" | md5sum 2>/dev/null || ls -lR "$DEPLOYS_CONFIG" | md5)"
-cli doctor --fix >/dev/null 2>&1; after="$(ls -lR "$DEPLOYS_CONFIG" | md5sum 2>/dev/null || ls -lR "$DEPLOYS_CONFIG" | md5)"
+# Contents of every file, and a marker for the time: ls -lR shows minutes, so a write in the same minute went unseen.
+cfg_sum() { find "$DEPLOYS_CONFIG" -type f | LC_ALL=C sort | while IFS= read -r f; do cksum < "$f" | sed "s|\$| $f|"; done; }
+before="$(cfg_sum)"; touch "$tmp/doctor-fix-marker"
+cli doctor --fix >/dev/null 2>&1; after="$(cfg_sum)"
 expect "doctor --fix: writes nothing" "$after" "$before"
+expect "doctor --fix: touches no file" "$(find "$DEPLOYS_CONFIG" -newer "$tmp/doctor-fix-marker" | head -3)" ""
 
 # --- --json on the list commands that lacked it ---
 expect "ignore --list --json: empty" "$(cli ignore --list --json)" "[]"

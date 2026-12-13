@@ -142,12 +142,13 @@ expect "json: runs" "$rc" 0
 expect "json: sorted by name" "$(echo "$out" | jq -c 'map(.name)')" '["blog","Shop","static"]'
 s="$(echo "$out" | jq -c '.[] | select(.name=="Shop")')"
 expect "json: contract fields" "$(echo "$s" | jq -c 'keys')" \
-  '["auto","dashboardUrl","deployable","domain","fetchError","fetchWarn","id","lastAt","lastMsg","lastSha","lastState","latestId","latestSha","name","paused","phase","ref","repo","url"]'
+  '["auto","dashboardUrl","deployable","domain","fetchError","fetchWarn","id","lastAt","lastMsg","lastSha","lastState","latestId","latestSha","liveAt","name","paused","phase","ref","repo","url"]'
 expect "json: id is app/branch" "$(echo "$s" | jq -r .id)" "d1shop0001/main"
 expect "json: auto is enableAutoBuild" "$(echo "$s" | jq .auto)" true
 expect "json: custom domain of the branch" "$(echo "$s" | jq -r '.domain + " " + .url')" "www.example.com https://www.example.com"
 expect "json: phase and state of the newest job" "$(echo "$s" | jq -r '.phase + " " + .lastState')" "building RUNNING"
 expect "json: lastAt in seconds" "$(echo "$s" | jq .lastAt)" 1767326645
+expect "json: liveAt is the newest succeeded job's time" "$(echo "$s" | jq '.liveAt | type')" '"number"'
 expect "json: live commit is the newest succeeded" "$(echo "$s" | jq -r '.lastSha + " " + .lastMsg')" "bbbb222 feat: b"
 expect "json: repo and ref" "$(echo "$s" | jq -r '.repo + "@" + .ref')" "me/shop@main"
 expect "json: dashboard" "$(echo "$s" | jq -r .dashboardUrl)" "https://eu-central-1.console.aws.amazon.com/amplify/apps/d1shop0001/branches/main/deployments"

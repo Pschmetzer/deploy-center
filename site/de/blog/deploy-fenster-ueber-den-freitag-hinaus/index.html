@@ -38,7 +38,7 @@
 <link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
 <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
 <link rel="manifest" href="/site.webmanifest">
-<link rel="alternate" type="application/atom+xml" title="Deploy Center blog" href="/de/blog/feed.xml">
+<link rel="alternate" type="application/atom+xml" title="Deploy Center Blog (Deutsch)" href="/de/blog/feed.xml">
 <script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 <link rel="stylesheet" href="/css/tokens.css">
 <link rel="stylesheet" href="/css/site.css">
@@ -113,7 +113,7 @@
     "@type": "ListItem",
     "position": 1,
     "name": "Startseite",
-    "item": "https://deploycenter.app/"
+    "item": "https://deploycenter.app/de/"
    },
    {
     "@type": "ListItem",
@@ -135,12 +135,12 @@
 <body>
 <a class="skip" href="#main">Zum Inhalt springen</a>
 <nav class="top" aria-label="Hauptmenü"><div class="wrap">
-  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <a class="brand" href="/de/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
   <div class="links"><a href="/de/docs/">Doku</a><a href="/de/anleitungen/">Anleitungen</a><a href="/de/vercel-build-kosten-rechner/">Rechner</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
 </div></nav>
 
 <main id="main" class="wrap narrow"><article>
-<p class="crumbs"><a href="/">Startseite</a> › <a href="/de/blog/">Blog</a></p>
+<p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/blog/">Blog</a></p>
 <h1>Deploy-Fenster über den Freitag hinaus: Nächte, Feiertage, Einzeltermine</h1>
 <p class="answer">Ein Freitags-Freeze ist eine Regel unter mehreren. Dieselbe Datei schließt Nächte, Wochenenden und einzelne Daten wie Feiertage. Skripte können sie abfragen, ein täglicher Deploy kann nur in einer erlaubten Zeit laufen, und ein getippter Grund hält Ausnahmen fest.</p>
 <p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-11">11. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
@@ -157,11 +157,11 @@
 }</code></pre>
 <p>Das ist <code>window.json</code> in <code>~/.config/deploys/</code>. <code>days</code> sind <code>mon</code> bis <code>sun</code>, <code>dates</code> sind <code>YYYY-MM-DD</code>, Uhrzeiten sind lokal. Ist <code>from</code> später als <code>to</code>, läuft die Regel über Mitternacht. Eine Regel ohne <code>days</code> gilt jeden Tag.</p>
 <h2 id="ask">Aus einem Skript abfragen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys window
+<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">deploys window
 deploys freeze status</code></pre>
 <p><code>deploys window</code> endet mit Exit 0, wenn das Fenster offen ist, mit 1, wenn es geschlossen ist, und mit 2, wenn die Datei nicht gelesen werden kann. <code>freeze status</code> sagt, ob Deploys jetzt geschlossen sind und welche Zeiten gesetzt sind. In einem geschlossenen Fenster werden Production-Deploys abgelehnt, außer du gibst <code>--force</code> mit einem Grund an; Previews, Rollbacks und verify laufen weiter.</p>
 <h2 id="allowed">Das Gegenteil: nur innerhalb einer Zeit</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys deploy-changed --between 03:00-05:00 --yes</code></pre>
+<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">deploys deploy-changed --between 03:00-05:00 --yes</code></pre>
 <p>Mit <code>--between</code> startet der Befehl außerhalb der angegebenen lokalen Zeiten nichts und endet mit Exit 0, ein stündlich laufender Job deployt also nur nachts. Kombiniere es mit <code>--when-green</code>, damit der Nacht-Deploy nur nimmt, was CI bestanden hat.</p>
 <h2 id="side">Schließe die Seitentüren</h2>
 <p>Das Fenster schützt Deploys, die mit Deploy Center gestartet werden. Ein Anbieter, der bei Push noch baut, ignoriert es, schalte also auch Auto-Deploy ab. Die Begründung steht in <a href="/de/blog/freitags-freeze-ist-eine-einstellung/">Ein Freitags-Freeze sollte eine Einstellung sein</a>.</p>

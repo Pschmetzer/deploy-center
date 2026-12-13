@@ -98,7 +98,10 @@ af_local_run() {
     sc_checkin "$repo" "$work" 2>/dev/null; rm -f "$AFL_PAY"; return 1
   fi
   af_local_update "$did" '{"step":"claude"}'
-  report="$(sc_claude "$work" "$(af_local_prompt)" "$AFL_PAY" 2>>"$dir/$did.err")" || true
+  report="$(SC_RAW="$dir/$did.json" sc_claude "$work" "$(af_local_prompt)" "$AFL_PAY" 2>>"$dir/$did.err")" || true
+  # What the allow list refused: kept, so a build Claude could not run can be allowed next time.
+  jq -r '.permission_denials[]? | "denied: " + ((.tool_input.command // .tool_name) | tostring | .[0:200])' "$dir/$did.json" >> "$dir/$did.err" 2>/dev/null || true
+  rm -f "$dir/$did.json"
   printf '%s\n' "$report" | af_mask > "$log" 2>/dev/null || printf '%s\n' "(report withheld: it could not be masked)" > "$log"
   cause="$(sed -n 's/^Cause:[[:space:]]*//p' "$log" | head -1 | cut -c1-90)"
   trap - EXIT

@@ -186,16 +186,16 @@
 <h2 id="token">1. Create a token</h2>
 <p>You need a Fly.io token that can read the apps of one organization and restart their machines: an org token, or a deploy token for one app.</p><pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">fly tokens create org</code></pre><p>Name the organization with <code>FLY_ORG</code> (default <code>personal</code>), or put <code>{"org":"my-org"}</code> in <code>~/.config/deploys/fly.json</code>. Apps are listed per organization.</p>
 <h2 id="turn-on">2. Turn the provider on and save the token</h2>
-<p>Fly.io is off until you turn it on, so no command talks to it by accident.</p><pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys providers enable fly
+<p>Fly.io is off until you turn it on, so no command talks to it by accident.</p><pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">deploys providers enable fly
 pbpaste | deploys fly set-key</code></pre><p><code>set-key</code> tries the token against the API first and saves it in the keychain (<code>deploy-center-fly</code>) only if Fly.io takes it. <code>FLY_API_TOKEN</code> in the environment wins over the keychain. The token goes to curl on stdin, never as an argument.</p>
 <h2 id="look">3. Look at your apps</h2>
-<p>List the apps and see the state of their machines.</p><pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys fly list
+<p>List the apps and see the state of their machines.</p><pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">deploys fly list
 deploys fly latest my-app
 deploys fly doctor</code></pre><p>An app's last change is the newest <code>updated_at</code> of its machines.</p>
 <h2 id="deploy">4. Restart the machines</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys fly deploy my-app --yes</code></pre><p>This restarts every machine of the app that is <strong>started</strong>, one after another and without waiting between them. Stopped machines stay stopped, because autostop is normal on Fly. With a single machine the app is down for the restart.</p>
+<pre tabindex="0" role="region" aria-label="Code example 4"><code class="language-bash">deploys fly deploy my-app --yes</code></pre><p>This restarts every machine of the app that is <strong>started</strong>, one after another and without waiting between them. Stopped machines stay stopped, because autostop is normal on Fly. With a single machine the app is down for the restart.</p>
 <h2 id="follow">5. Follow it</h2>
-<p>The deploy id is the first machine. Follow its state:</p><pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys fly status my-app &lt;machine id&gt;</code></pre><p><code>created</code>, <code>starting</code> and <code>replacing</code> count as building, <code>started</code> and <code>stopped</code> as ready, <code>failed</code> as failed. To ship new code, run <code>fly deploy</code> or your CI.</p>
+<p>The deploy id is the first machine. Follow its state:</p><pre tabindex="0" role="region" aria-label="Code example 5"><code class="language-bash">deploys fly status my-app &lt;machine id&gt;</code></pre><p><code>created</code>, <code>starting</code> and <code>replacing</code> count as building, <code>started</code> and <code>stopped</code> as ready, <code>failed</code> as failed. To ship new code, run <code>fly deploy</code> or your CI.</p>
 <h2 id="errors">Error patterns</h2>
 <div class="tablewrap" role="region" aria-label="Table" tabindex="0"><table>
   <thead><tr><th scope="col">Symptom</th><th scope="col">Cause</th><th scope="col">What to do</th></tr></thead>
@@ -263,7 +263,7 @@ deploys fly doctor</code></pre><p>An app's last change is the newest <code>updat
       <li><a href="/">Home</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
-      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
       <li><a href="/llms.txt">llms.txt</a></li>
     </ul></div>
     <div><h2>Legal</h2><ul>
