@@ -79,10 +79,11 @@ reset() { : > "$CALLS"; rm -f "$FAKE_STATE/hooked"; }
 . ./providers/netlify.sh
 
 # --- contract ---
+missing=0
 for f in meta ready json has off deploy_json status latest cancel rollback logs url set_key doctor; do
-  declare -F "netlify_$f" >/dev/null || fail "contract: netlify_$f" "not defined"
+  declare -F "netlify_$f" >/dev/null || { fail "contract: netlify_$f" "not defined"; missing=1; }
 done
-ok "contract: all 14 functions defined"
+[ "$missing" = 0 ] && ok "contract: all 14 functions defined"
 meta="$(netlify_meta)"
 expect "meta: shape" "$(echo "$meta" | jq -c '[.id, .label, .keyEnv, .keychain, (.caps | keys)]')" \
   '["netlify","Netlify",["NETLIFY_AUTH_TOKEN"],"deploy-center-netlify",["cancel","logs","off","preview","rollback","sha"]]'
@@ -106,7 +107,7 @@ out="$(DEPLOYS_NO_GITHUB=1 netlify_json)"; rc=$?
 expect "json: exit 0" "$rc" 0
 expect "json: sorted names" "$(echo "$out" | jq -c 'map(.name)')" '["blog","Paused","shop","static"]'
 expect "json: every contract field on every site" "$(echo "$out" | jq -c 'map(keys) | unique')" \
-  '[["auto","dashboardUrl","deployable","domain","fetchError","id","lastAt","lastMsg","lastSha","lastState","latestId","latestSha","name","paused","phase","ref","repo","url"]]'
+  '[["auto","dashboardUrl","deployable","domain","fetchError","id","lastAt","lastMsg","lastSha","lastState","latestId","latestSha","liveAt","name","paused","phase","ref","repo","url"]]'
 expect "json: phases are contract phases" "$(echo "$out" | jq '[.[].phase] - ["queued","building","ready","failed","canceled",null] | length')" 0
 shop="$(echo "$out" | jq -c '.[] | select(.name=="shop")')"
 expect "json: shop off and deployable" "$(echo "$shop" | jq -c '[.auto, .deployable, .paused]')" '[false,true,false]'
