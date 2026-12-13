@@ -152,14 +152,14 @@ dsess_alive() {  # dsess_alive <pid>
 
 # The live processes with a pid that is still there: [{pid, host, sessionId, status}].
 dsess_live() {
-  local d f line pid rows all=(); d="$(dsess_live_dir)"
+  local d f line pid rows found=(); d="$(dsess_live_dir)"
   local q='select(type == "object" and (.pid | type) == "number" and .pid > 0)
     | {pid, host: (.hostSessionId // "" | tostring), sessionId: (.sessionId // "" | tostring), status: (.status // "" | tostring)}'
-  for f in "$d"/*.json; do [ ! -f "$f" ] || all+=("$f"); done
+  for f in "$d"/*.json; do [ ! -f "$f" ] || found+=("$f"); done
   # One jq for all of them; file by file only when one of them does not parse.
-  if [ "${#all[@]}" = 0 ]; then rows=""
-  elif ! rows="$(jq -c "$q" "${all[@]}" 2>/dev/null)"; then
-    rows="$(for f in "${all[@]}"; do jq -c "$q" "$f" 2>/dev/null; done)"
+  if [ "${#found[@]}" = 0 ]; then rows=""
+  elif ! rows="$(jq -c "$q" "${found[@]}" 2>/dev/null)"; then
+    rows="$(for f in "${found[@]}"; do jq -c "$q" "$f" 2>/dev/null; done)"
   fi
   while IFS= read -r line; do
     [ -n "$line" ] || continue
