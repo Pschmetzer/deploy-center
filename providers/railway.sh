@@ -3,7 +3,7 @@
 # providers/railway.sh — the Railway provider for `deploys` (opt-in: deploys providers enable railway).
 #
 # Railway has one GraphQL endpoint. A "project" there holds services; one service in one
-# environment (production, else the first) is one item here, and its id is
+# environment (RAILWAY_ENVIRONMENT, else production, else the first) is one item here, and its id is
 # "<service id>:<environment id>". A deploy is Railway's "redeploy" of the service's newest
 # deployment (the same source, built again); it never takes a commit, and it is not a preview.
 #
@@ -31,8 +31,9 @@ railway_key() {
   printf '%s' "$k"
 }
 
-# railway_gql <query> [<variables as JSON>]: the "data" object on stdout. Every call is a POST, so
-# none is repeated (one that timed out may have started a redeploy): this is curl on its own, not
+# railway_gql <query> [<variables as JSON>]: the "data" object on stdout. Every call is a POST. A
+# mutation is never repeated (one that timed out may have started a redeploy); a query only reads and
+# is asked again after a 429, a 5xx or no answer. This is curl on its own, not
 # http_call, which asks again after a 429. The token goes to curl on stdin. A GraphQL error comes
 # with HTTP 200, so it is checked here: the first message goes to stderr and the rc is 1.
 railway_gql() {
@@ -44,10 +45,15 @@ railway_gql() {
   [ -z "${RAILWAY_API_TOKEN:-}" ] || fix="check RAILWAY_API_TOKEN in the environment"
   body="$(jq -nc --arg q "$q" --argjson v "$v" '{query:$q, variables:$v}')" || return 1
   bf="$(mktemp)"; err="$(mktemp)"; printf '%s' "$body" > "$bf"
-  out="$(printf 'header = "Authorization: Bearer %s"\n' "$qk" | curl -sS --connect-timeout 10 --max-time 60 -X POST \
-    -H "Content-Type: application/json" -H "Accept: application/json" -K - --data-binary "@$bf" -w '\n%{http_code}' "$RAILWAY_API" 2>"$err")" || out=$'\n000'
-  code="${out##*$'\n'}"; out="${out%$'\n'*}"
-  [ "$code" != 000 ] || out="$(tail -n 1 "$err")"
+  local try
+  for try in 1 2 3; do
+    out="$(printf 'header = "Authorization: Bearer %s"\n' "$qk" | curl -sS --connect-timeout 10 --max-time 60 -X POST \
+      -H "Content-Type: application/json" -H "Accept: application/json" -K - --data-binary "@$bf" -w '\n%{http_code}' "$RAILWAY_API" 2>"$err")" || out=$'\n000'
+    code="${out##*$'\n'}"; out="${out%$'\n'*}"
+    [ "$code" != 000 ] || out="$(tail -n 1 "$err")"
+    case "$q:$code" in query*:429|query*:5*|query*:000) [ "$try" -lt 3 ] && { sleep $((try * 2)); continue; } ;; esac
+    break
+  done
   rm -f "$bf" "$err"
   if [[ "$code" != 2* ]]; then
     case "$code" in
@@ -65,7 +71,8 @@ railway_gql() {
   printf '%s' "$out" | jq -ce '.data | select(type == "object")' || { echo "Railway answered without data" >&2; return 1; }
 }
 
-RAILWAY_LIST_Q='query($a: String) { projects(first: 50, after: $a) { pageInfo { hasNextPage endCursor } edges { node { id name environments { edges { node { id name } } } services { edges { node { id name serviceInstances { edges { node { environmentId latestDeployment { id status createdAt staticUrl meta } } } } } } } } } } }'
+# shellcheck disable=SC2016
+RAILWAY_LIST_Q='query($a: String) { projects(first: 50, after: $a) { pageInfo { hasNextPage endCursor } edges { node { id name environments { pageInfo { hasNextPage } edges { node { id name } } } services { pageInfo { hasNextPage } edges { node { id name serviceInstances { pageInfo { hasNextPage } edges { node { environmentId latestDeployment { id status createdAt staticUrl meta } } } } } } } } } } }'
 RAILWAY_DEPLOYS_Q='query($s: String!, $e: String!) { deployments(first: 20, input: {serviceId: $s, environmentId: $e}) { edges { node { id status createdAt staticUrl meta canRollback } } } }'
 
 # jq helpers. The timestamps end in Z (with or without fractions).
@@ -109,10 +116,14 @@ railway_items() {
     after="$more"; n=$((n+1))
     [ "$n" -lt 20 ] || echo "Railway: more than 1000 projects; the list stops here" >&2
   done
-  printf '%s' "$all" | jq -c '
+  # Only the first page of these lists is read: say so when a project has more.
+  local cut; cut="$(printf '%s' "$all" | jq -r '[(.projects.edges // [])[].node | select(.environments.pageInfo.hasNextPage == true or .services.pageInfo.hasNextPage == true
+      or any((.services.edges // [])[]; .node.serviceInstances.pageInfo.hasNextPage == true)) | .name] | join(", ")' 2>/dev/null)" || cut=""
+  [ -z "$cut" ] || echo "Railway: the services or environments of $cut are not listed completely" >&2
+  printf '%s' "$all" | jq -c --arg want "${RAILWAY_ENVIRONMENT:-production}" '
     [ (.projects.edges // [])[].node as $p
       | ($p.environments.edges | map(.node)) as $envs
-      | ((($envs | map(select(.name == "production")) | .[0]) // $envs[0])) as $env
+      | ((($envs | map(select(.name == $want)) | .[0]) // $envs[0])) as $env
       | select($env != null)
       | $p.services.edges[].node as $s
       | {project:$p.name, projectId:$p.id, sname:$s.name, sid:$s.id, eid:$env.id, env:$env.name,
