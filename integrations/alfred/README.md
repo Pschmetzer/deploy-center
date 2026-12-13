@@ -11,7 +11,7 @@ waiting from `deploys changed --json`, so ignored and snoozed projects do not co
 | ⌥↵ | A failed build: copies the first error of its build log (`deploys logs`, keys masked by the CLI) as a prompt for Claude Code, Cursor or a chat |
 | ⌃↵ | A waiting project: copies its release notes (`deploys notes`: what is merged but not live, as Markdown) |
 
-Building comes first, then failed, then waiting, then the rest. Typing filters by name.
+Building comes first, then failed, then waiting (the longest wait first, with its age), then the rest. Typing filters by name.
 
 ## What the next deploy costs
 

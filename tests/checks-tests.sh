@@ -32,7 +32,28 @@ done
 printf 'cat <<EOF\ndeclare -A m\nEOF\necho done\n' > "$tmp/h.sh"
 expect "check-bash32: a heredoc body is text" "$(python3 -I scripts/check-bash32.py "$tmp/h.sh" >/dev/null 2>&1; echo $?)" 0
 
-for bad in 'curl -H "Authorization: Bearer $k" "$u"' "curl -sS -H 'X-Api-Key: \$k' \$u" 'curl -u "$user:$pw" "$u"' \
+for bad in 'declare -g x=1' 'y=${x:0:-1}' 'y=${x:2:-3}' 'exec {FD}>f' 'exec {Log_1}<f'; do
+  expect "check-bash32: refuses  $bad" "$(chk check-bash32.py "$bad")" 1
+done
+for good in 'y=${x:-1}' 'y=${x:-a}' 'y=${x:0:1}' 'echo "${a}>f"' 'declare -a g'; do
+  expect "check-bash32: accepts $good" "$(chk check-bash32.py "$good")" 0
+done
+printf '# cat <<END shows how\ndeclare -A m\necho done\n' > "$tmp/c.sh"
+expect "check-bash32: a heredoc in a comment starts no heredoc" "$(python3 -I scripts/check-bash32.py "$tmp/c.sh" >/dev/null 2>&1; echo $?)" 1
+printf 'echo "a \\" b" # mapfile here is a comment\n' > "$tmp/q.sh"
+expect "check-bash32: an escaped quote does not hide the comment" "$(python3 -I scripts/check-bash32.py "$tmp/q.sh" >/dev/null 2>&1; echo $?)" 0
+printf '# cat <<END\ncurl -H "Authorization: Bearer $k" "$u"\n' > "$tmp/c.sh"
+expect "check-secrets: a heredoc in a comment starts no heredoc" "$(python3 -I scripts/check-secrets.py "$tmp/c.sh" >/dev/null 2>&1; echo $?)" 1
+printf 'curl -sS \\\n  -H "Authorization: Bearer $k" \\\n  "$u"\n' > "$tmp/c.sh"
+expect "check-secrets: a header on a continuation line" "$(python3 -I scripts/check-secrets.py "$tmp/c.sh" >/dev/null 2>&1; echo $?)" 1
+printf 'h="Authorization: Bearer $k"\ncurl -sS -H "$h" "$u"\n' > "$tmp/c.sh"
+expect "check-secrets: a header in a variable" "$(python3 -I scripts/check-secrets.py "$tmp/c.sh" >/dev/null 2>&1; echo $?)" 1
+printf 'hdr=(-H "X-Api-Key: $k")\ncurl -sS "${hdr[@]}" "$u"\n' > "$tmp/c.sh"
+expect "check-secrets: a header in an array" "$(python3 -I scripts/check-secrets.py "$tmp/c.sh" >/dev/null 2>&1; echo $?)" 1
+printf 'a="Accept: application/json"\ncurl -sS -H "$a" -K - "$u"\n' > "$tmp/c.sh"
+expect "check-secrets: a plain header in a variable is fine" "$(python3 -I scripts/check-secrets.py "$tmp/c.sh" >/dev/null 2>&1; echo $?)" 0
+
+for bad in 'wget --header="Authorization: Bearer $k" "$u"' 'wget -q --header "Private-Token: $t" "$u"' 'curl -H "Authorization: Bearer $k" "$u"' "curl -sS -H 'X-Api-Key: \$k' \$u" 'curl -u "$user:$pw" "$u"' \
            'curl --oauth2-bearer "$t" "$u"' 'curl "$u?access_token=$t"' 'curl "$u?api_key=$k"' \
            'security add-generic-password -a me -s svc -w "$key"' 'set -x' 'set -euxo pipefail' 'bash -x ./deploys' 'set -o xtrace'; do
   expect "check-secrets: refuses  $bad" "$(chk check-secrets.py "$bad")" 1
@@ -121,6 +142,21 @@ printf 'on: issue_comment\njobs:\n  a:\n    steps:\n      - run: echo "${{ githu
 expect "check-workflows: an example with an expression in run: fails" "$(python3 -I scripts/check-workflows.py "$tmp/cw" >/dev/null 2>&1; echo $?)" 1
 rm -rf "$tmp/cw/examples"
 
+# --- scripts/check-docs.py: Settings tabs on more than one case line, a code block never closed ---
+cd_root="$tmp/cdroot"; mkdir -p "$cd_root/docs" "$cd_root/app"
+printf '# X\n\n## A\n' > "$cd_root/README.md"; cp "$cd_root/README.md" "$cd_root/README.de.md"
+printf '# Docs\n\n| Page | What |\n|---|---|\n| [A](a.md) | a |\n\nThe Settings window has two tabs.\n\n| Tab | What |\n|---|---|\n| General | x |\n| Team | y |\n' > "$cd_root/docs/README.md"
+printf '# A\n\n```bash\necho hi\n```\n' > "$cd_root/docs/a.md"
+printf 'enum SettingsTab: String {\n    case general\n    case team\n}\n' > "$cd_root/app/SettingsSupport.swift"
+expect "check-docs: two tabs on two case lines pass" "$(python3 -I scripts/check-docs.py "$cd_root" >/dev/null 2>&1; echo $?)" 0
+printf 'enum SettingsTab: String {\n    case general\n    case team, help\n}\n' > "$cd_root/app/SettingsSupport.swift"
+expect "check-docs: a tab on the second case line is counted" "$(python3 -I scripts/check-docs.py "$cd_root" | grep -c "no row for the tab 'help'")" 1
+printf 'enum SettingsTab: String {\n    case a, b, c, d, e, f, g\n    case h, i, j, k, l, m\n}\n' > "$cd_root/app/SettingsSupport.swift"
+expect "check-docs: 13 tabs do not crash" "$(python3 -I scripts/check-docs.py "$cd_root" 2>&1 | grep -c 'the app has 13')" 1
+printf 'enum SettingsTab: String {\n    case general, team\n}\n' > "$cd_root/app/SettingsSupport.swift"
+printf '# A\n\n```bash\necho hi\n' > "$cd_root/docs/a.md"
+expect "check-docs: a code block never closed fails" "$(python3 -I scripts/check-docs.py "$cd_root" | grep -c 'docs/a.md:3: a code block that is never closed')" 1
+
 # --- scripts/check-script-flags.py: every scripts/*.sh sets -e or -u, unless it says why not ---
 expect "check-script-flags: the repo passes" "$(python3 -I scripts/check-script-flags.py >/dev/null 2>&1; echo $?)" 0
 mkdir -p "$tmp/sf/scripts"; printf '#!/bin/bash\nset -euo pipefail\n' > "$tmp/sf/scripts/a.sh"
@@ -138,10 +174,11 @@ expect "check-script-flags: a skip line without a reason fails" "$(python3 -I sc
 expect "new-provider: a bad name is refused" "$(bash scripts/new-provider.sh 'Bad Name' >/dev/null 2>&1; echo $?)" 2
 expect "new-provider: an existing host is refused" "$(bash scripts/new-provider.sh deno >/dev/null 2>&1; echo $?)" 1
 np="$tmp/np"; mkdir -p "$np/scripts" "$np/providers" "$np/tests/providers" "$np/tests/fixtures" "$np/tests/lib"
-cp scripts/new-provider.sh "$np/scripts/"; cp tests/lib/fake-curl.sh "$np/tests/lib/"
+cp scripts/new-provider.sh "$np/scripts/"; cp tests/lib/fake-curl.sh "$np/tests/lib/"; cp tests/isolate.sh "$np/tests/"
 expect "new-provider: scaffolds a host" "$(cd "$np" && bash scripts/new-provider.sh acme Acme >/dev/null 2>&1; echo $?)" 0
 expect "new-provider: the files are there" "$(cd "$np" && ls providers/acme.sh tests/providers/acme.sh tests/fixtures/acme/env tests/fixtures/acme/expect.json 2>&1 | wc -l | tr -d ' ')" 4
 expect "new-provider: the scaffold's own test passes" "$(cd "$np" && bash tests/providers/acme.sh 2>&1 | tail -1)" "All acme tests passed."
+expect "new-provider: the scaffold's test sources tests/isolate.sh" "$(grep -c '^\. "$(dirname "${BASH_SOURCE\[0\]}")/../isolate.sh"$' "$np/tests/providers/acme.sh")" 1
 expect "new-provider: the stub's meta is valid, off by default" "$(cd "$np" && . providers/acme.sh && acme_meta | jq -c '[.id, .defaultOn, .keyEnv[0]]')" '["acme",false,"ACME_TOKEN"]'
 
 # --- scripts/clean-worktrees.sh: lists first, keeps dirty, unpushed, busy and young worktrees ---
@@ -230,6 +267,21 @@ expect "check-public: a tracked *PRIVAT* file fails" "$(rc)" 1
 pg rm -qf NOTES-PRIVAT.md
 other="$tmp/tap"; mkdir "$other"; git -C "$other" init -q; echo "the zebraword" > "$other/f"; git -C "$other" add f
 expect "check-public: --dir checks another clone" "$(rc --dir "$other")" 1
+
+# One line at a time on stdin: the exit code.
+cps() { printf '%s\n' "$1" | (cd "$pub" && DEPLOYS_PRIVATE_WORDS=/dev/null scripts/check-public.sh --stdin >/dev/null 2>&1); echo $?; }
+expect "check-public: a home folder at the end of a path fails" "$(cps "cd /ho""me/someone")" 1
+expect "check-public: a home folder before a colon fails" "$(cps "-v /ho""me/someone:/data")" 1
+expect "check-public: the node image's home passes" "$(cps 'WORKDIR /home/node')" 0
+expect "check-public: a placeholder that climbs out fails" "$(cps "ls /Us""ers/me/../someone/x")" 1
+expect "check-public: an allowed address does not hide a real one" "$(cps "demo@example.com and $bad_mail")" 1
+expect "check-public: allowed addresses alone pass" "$(cps 'demo@example.com, 1+t@users.noreply.github.com, git@github.com:a/b')" 0
+expect "check-public: a look-alike of example.com fails" "$(cps "x@examples.$(printf 'net')")" 1
+pg reset -q --hard "$first"
+printf 'the zebraword\nline two\n' > "$pub/ctx"; pg add ctx; pg commit -qm ctx -q
+base="$(pg rev-parse HEAD)"; printf 'the zebraword\nline three\n' > "$pub/ctx"; pg add ctx; pg commit -qm edit
+expect "check-public: --commits does not count context lines as added" "$(rc --commits "$base..HEAD")" 0
+pg reset -q --hard "$first"; pg reflog expire --expire=now --all
 
 # The hook: a push of clean commits goes through, one with a personal address does not.
 git init -q --bare "$tmp/remote.git"; pg remote add origin "$tmp/remote.git"

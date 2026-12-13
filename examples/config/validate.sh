@@ -63,6 +63,9 @@ check "pre-deploy-require-sha stops without a sha" "$(hook sh "$here/hooks.d/pre
 check "pre-deploy-require-sha lets a sha go"       "$(hook DEPLOYS_SHA=abc1234 sh "$here/hooks.d/pre-deploy-require-sha")" 0
 check "pre-deploy-require-sha: ALLOW_NO_SHA=1"     "$(hook ALLOW_NO_SHA=1 sh "$here/hooks.d/pre-deploy-require-sha")" 0
 check "post-deploy-notify does nothing without a URL" "$(hook sh "$here/hooks.d/post-deploy-notify")" 0
+mkdir -p "$tmp/bcfg" "$tmp/bj"; echo '{}' > "$tmp/bcfg/rules.json"; echo '{"a":1}' > "$tmp/bj/elsewhere.jsonl"; echo old > "$tmp/bcfg/journal.jsonl"
+check "pre-deploy-backup takes the journal from DEPLOYS_JOURNAL" \
+  "$(hook DEPLOYS_CONFIG="$tmp/bcfg" DEPLOY_BACKUP_DIR="$tmp/bk" DEPLOYS_JOURNAL="$tmp/bj/elsewhere.jsonl" sh "$here/hooks.d/pre-deploy-backup" >/dev/null; tar -tf "$tmp"/bk/deploys-*.tar | sort | tr '\n' ' ')" "elsewhere.jsonl rules.json "
 for h in "$here"/hooks.d/*; do
   [ -x "$h" ] && ok "$(basename "$h") is executable" || bad "$(basename "$h") is not executable"
 done

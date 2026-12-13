@@ -96,7 +96,7 @@ out="$(cf json)"
 expect "json: sorted by name" "$(echo "$out" | jq -c 'map(.name)')" '["Blog","site","upload"]'
 s="$(echo "$out" | jq -c '.[] | select(.name=="site")')"
 expect "json: contract fields" "$(echo "$s" | jq -c 'keys')" \
-  '["auto","dashboardUrl","deployable","domain","fetchError","id","lastAt","lastMsg","lastSha","lastState","latestId","latestSha","name","paused","phase","projectId","ref","repo","url"]'
+  '["auto","dashboardUrl","deployable","domain","fetchError","id","lastAt","lastMsg","lastSha","lastState","latestId","latestSha","liveAt","name","paused","phase","projectId","ref","repo","url"]'
 # The id is the name (cf_proj puts it in the URL path); the UUID would 404 there.
 expect "json: id is the project name, the UUID is projectId" "$(echo "$s" | jq -c '[.id, .projectId]')" '["site","p1"]'
 expect "json: off project is not auto" "$(echo "$s" | jq .auto)" false
@@ -104,6 +104,7 @@ expect "json: custom domain over pages.dev" "$(echo "$s" | jq -r .url)" "https:/
 expect "json: live commit" "$(echo "$s" | jq -r '.lastSha + " " + .lastMsg')" "aaaa111 fix: live"
 expect "json: phase of the newest" "$(echo "$s" | jq -r .phase)" building
 expect "json: lastAt in seconds" "$(echo "$s" | jq .lastAt)" 1767323045
+expect "json: liveAt is the live deployment's time" "$(echo "$s" | jq .liveAt)" 1767258000
 expect "json: repo and ref" "$(echo "$s" | jq -r '.repo + "@" + .ref')" "me/site@main"
 expect "json: off + unverified is not deployable" "$(echo "$s" | jq .deployable)" false
 expect "json: on project is auto and deployable" "$(echo "$out" | jq -c '.[] | select(.name=="Blog") | [.auto, .deployable, .phase]')" '[true,true,"ready"]'

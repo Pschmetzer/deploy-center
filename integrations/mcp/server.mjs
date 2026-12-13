@@ -794,6 +794,44 @@ const tools = [
     run: (a) => jsonListOf(["changed", "--json"], listFilter(a)),
   },
   {
+    name: "deploys_why",
+    description:
+      "Why each waiting project waits (deploys changed --why --json): the list of deploys_changed with `why` {code, text, fix} per project " +
+      "(observer mode, closed window, a rule, a running or failed build, speed mode, or just waiting for a click). Read-only; `fix` is a command for the human, do not run it unasked. " +
+      "`platform`, `query` and `limit` narrow the list before it is cut.",
+    inputSchema: { type: "object", properties: { ...FILTER_PROPS }, additionalProperties: false },
+    annotations: { title: "Why it waits", ...READ },
+    json: true,
+    run: (a) => jsonListOf(["changed", "--why", "--json"], listFilter(a)),
+  },
+  {
+    name: "deploys_speed_status",
+    description:
+      "Speed mode, the parallel merging of a pull request backlog (deploys speed status --json): on or off, backlog, merges and deploys of the last hour, " +
+      "what it waits for and what each job does right now. Read-only: it does not switch anything.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { title: "Speed mode", ...READ },
+    json: true,
+    run: () => jsonListOf(["speed", "status", "--json"]),
+  },
+  {
+    name: "deploys_disk",
+    description:
+      "This Mac's disk: free space with its trend and days until full (deploys disk history --json) and the five biggest things `disk free` would get back " +
+      "(deploys disk free --dry-run --top 5 --json). Read-only, nothing is deleted. Returns {history, biggest}.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { title: "Disk space", ...READ },
+    json: true,
+    run: async () => {
+      const h = await jsonOf(["disk", "history", "--json"]);
+      delete h.points;
+      const biggest = await jsonListOf(["disk", "free", "--dry-run", "--top", "5", "--json"], null, { timeoutMs: SLOW_TIMEOUT_MS });
+      let parsed;
+      try { parsed = JSON.parse(biggest); } catch { parsed = biggest; }
+      return JSON.stringify({ history: h, biggest: parsed });
+    },
+  },
+  {
     name: "deploys_plan",
     description:
       "What a daily deploy would start, without starting anything (deploys deploy-changed --json, no --yes): each project with " +

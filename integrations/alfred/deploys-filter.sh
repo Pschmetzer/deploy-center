@@ -38,14 +38,16 @@ jq -e 'type == "array"' >/dev/null 2>&1 <<<"$out" || say "Could not read the pro
 waiting="$("$bin" changed --json </dev/null 2>/dev/null)"
 known=true
 jq -e 'type == "array"' >/dev/null 2>&1 <<<"$waiting" || { waiting='[]'; known=false; }
-waiting="$(jq -c '[.[] | select(type == "object") | "\(.platform)/\(.name)"]' <<<"$waiting")"
+# Per waiting project the time of its oldest waiting commit (null when unknown).
+waiting="$(jq -c 'map(select(type == "object") | {key: "\(.platform)/\(.name)", value: (.oldestPendingAt // null)}) | from_entries' <<<"$waiting")"
 
-jq -c --arg q "$query" --argjson waiting "$waiting" --argjson known "$known" '
+jq -c --arg q "$query" --argjson waiting "$waiting" --argjson known "$known" --argjson now "$(date +%s)" '
   def failed: (.state // "") | test("error|fail"; "i");
   map(select($q == "" or (.name | ascii_downcase | contains($q))))
-  | map(.changed = ("\(.platform)/\(.name)" as $k | $waiting | index($k) != null))
+  | map("\(.platform)/\(.name)" as $k | .changed = ($waiting | has($k)) | .since = $waiting[$k])
   | map(. + {rank: (if .building then 0 elif failed then 1 elif .changed then 2 else 3 end)})
-  | sort_by(.rank, .name)
+  # Waiting ones: the longest wait first.
+  | sort_by(.rank, (if .rank == 2 then .since // $now else 0 end), .name)
   | (any(.[]; .building)) as $busy
   # cache: Alfred runs this at every key press; it reuses the answer for 30 s and refreshes in the
   # background. rerun: while a build runs the list refreshes itself every 5 s.
@@ -55,7 +57,8 @@ jq -c --arg q "$query" --argjson waiting "$waiting" --argjson known "$known" '
       # skipknowledge: Alfred must not re-order by use; a failed build stays above a favourite.
       skipknowledge: true,
       title: .name,
-      subtitle: ((if .building then "Building" elif failed then "Newest deploy failed (\(.state))" elif .changed then "Changes waiting" elif $known then "Up to date" else "Waiting state unknown" end) + " · \(.platform)"),
+      subtitle: ((if .building then "Building" elif failed then "Newest deploy failed (\(.state))" elif .changed then "Changes waiting" + (if .since then (($now - .since) / 3600 | floor) as $h
+            | if $h >= 48 then " for \($h / 24 | floor) d" elif $h >= 1 then " for \($h) h" else "" end else "" end) elif $known then "Up to date" else "Waiting state unknown" end) + " · \(.platform)"),
       arg: "deploycenter://select?project=\("\(.platform):\(.name)" | @uri)",
       autocomplete: .name,
       mods: {cmd: {arg: "open \(.platform):\(.name)", subtitle: "Open the site"},

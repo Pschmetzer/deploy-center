@@ -29,6 +29,7 @@ guard|app.deploycenter.guard||guard schedule on|guard schedule off|checks every 
 nightly|app.deploycenter.nightly||nightly schedule on|nightly schedule off|the security check and bug scan on every repo, every night
 morning|app.deploycenter.morning||morning schedule on|morning schedule off|the morning report: what was deployed, failed and merged overnight
 evening|app.deploycenter.evening||evening schedule on|evening schedule off|the evening report at 20:00: PRs merged per owner, live, failed, fixed by autofix, still open
+codex|app.deploycenter.codex||codex schedule on|codex schedule off|OpenAI Codex reads the new commits of each repo every morning and lists bugs (read-only)
 repos|com.deploycenter.repos||repos schedule on|repos schedule off|keeps the checkouts on top of origin/main every 30 minutes
 repos-clean|com.deploycenter.repos-clean||repos clean schedule on|repos clean schedule off|removes merged worktrees and branches once a week
 rescue|com.deploycenter.rescue||repos rescue schedule on|repos rescue schedule off|rescues left-behind work to draft pull requests every hour

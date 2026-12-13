@@ -26,6 +26,7 @@ desktop-sessions:list close archive nudge warn wake config --json --idle-hours
 morning:schedule
 env-diff:warn
 evening:schedule last
+codex:last schedule
 autoship:on off status run
 hooks:install uninstall status
 team:add remove list refresh journal init ask
@@ -58,6 +59,7 @@ lock:list --json
 digest:--days --json --no-savings --format
 morning:--hours --json --no-notify --no-file --offline
 evening:--hours --json --no-notify --no-file --offline
+codex:--only --full --dry-run --json --no-notify
 autoship:--dry-run --yes --json
 preview:--json
 timeline:--days --project --limit --platform --tz --json
@@ -112,6 +114,7 @@ watch:--preview --timeout --interval --quiet --json --and --notify --then
 deploy:--preview --sha --ref --wait --timeout --dry-run
 notes:--format --json
 schedule:--name --weekdays --when-green --skip-failed --only-green-risk
+sessions:--hours --repo --summary --json
 clean:--root --days --worktrees --docker --min-free --yes --json
 zones:--zones --days --at --date --json
 agenda:--zones --json

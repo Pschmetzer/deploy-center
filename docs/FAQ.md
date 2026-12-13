@@ -65,7 +65,7 @@ Where the host has them: `deploys deploy <project> --preview` (Vercel, Cloudflar
 Yes, on every host except a plain deploy hook: the Rollback button in the app, or `deploys <host> rollback <project>`. `deploys verify` rolls back by itself when the site answers 5xx after a deploy, unless you pass `--no-rollback`. See [SAFE-DEPLOY.md](SAFE-DEPLOY.md).
 
 ## Is there an iPhone app?
-It is built for the App Store: what waits, deploy and rollback with Face ID, and widgets. It shows Vercel and Render projects only (the other hosts are not in the iPhone app or the widgets). How it works: [WIDGETS-IOS.md](WIDGETS-IOS.md).
+It is built for the App Store: what waits, deploy and rollback with Face ID, and widgets. It shows Vercel and Render projects only (the other hosts are not in the iPhone app or the widgets). The guide: [IPHONE.md](IPHONE.md); how it is built: [WIDGETS-IOS.md](WIDGETS-IOS.md).
 
 ## Can my team use it?
 Yes, without a server: a shared `deploy-center.json` per repo, observer mode and an optional two-person rule. See [TEAM.md](TEAM.md).

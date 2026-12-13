@@ -59,6 +59,9 @@ rm -rf "$DEPLOYS_CONFIG/control"
 # --- the command: a file, the newest 30 kept, offline, a bad option ---
 mkdir -p "$DEPLOYS_CONFIG/morning"
 for i in $(seq 1 35); do : > "$DEPLOYS_CONFIG/morning/2020-01-$(printf '%02d' "$i").txt"; done
+# away_from_midnight [seconds]: a test that takes "today" apart from the run waits until the day cannot change under it.
+away_from_midnight() { local s; s=$((86400 - 10#$(date +%H) * 3600 - 10#$(date +%M) * 60 - 10#$(date +%S))); [ "$s" -gt "${1:-60}" ] || sleep "$((s + 1))"; }
+away_from_midnight 60
 out="$(env -u DEPLOYS_LIB bash ./deploys morning --offline 2>&1)"; rc=$?
 expect "morning --offline: exit 0" "$rc" "0"
 expect "morning: today's file is written" "$(grep -c '^  Deployed: 1 (shop)' "$DEPLOYS_CONFIG/morning/$(date +%Y-%m-%d).txt" 2>/dev/null)" "1"

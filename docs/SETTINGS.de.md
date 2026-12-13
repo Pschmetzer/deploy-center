@@ -54,6 +54,6 @@ Das Fenster Einstellungen hat die Reiter Allgemein, Plattformen, Projekte, Deplo
 
 ## Dateien hinter den Einstellungen
 
-Die CLI legt ihre Einstellungen als Dateien in `~/.config/deploys/` ab; [CLI.md](CLI.md#settings) listet sie (englisch). Zum Beispiel sperrt `window.json` Deploys am Freitagnachmittag ([SAFE-DEPLOY.md](SAFE-DEPLOY.md)). Einstellungen werden nirgends hin gesendet.
+Die CLI legt ihre Einstellungen als Dateien in `~/.config/deploys/` ab; [CLI.md](CLI.md#settings) listet sie (englisch). Zum Beispiel sperrt `window.json` Deploys am Freitagnachmittag ([SAFE-DEPLOY.de.md](SAFE-DEPLOY.de.md)). Einstellungen werden nirgends hin gesendet.
 
 Hakt es? [TROUBLESHOOTING.de.md](TROUBLESHOOTING.de.md) hat jede Fehlermeldung wörtlich.

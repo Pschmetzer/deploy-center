@@ -32,7 +32,9 @@ RULES = [
     (r"\$\{[A-Za-z_][A-Za-z0-9_]*\[-[0-9]+\]\}", "negative array index"),
     (r"\bshopt\s+-s\s+(globstar|lastpipe|autocd|dirspell|checkjobs|assoc_expand_once|compat\d+)", "shopt option newer than 3.2"),
     (r"\blocal\s+-\s", "local -"),
-    (r"(^|\s)(\{[a-z_]+\}>|\{[a-z_]+\}<)", "named file descriptor {var}>"),
+    (r"(^|\s)\{[A-Za-z_][A-Za-z0-9_]*\}[<>]", "named file descriptor {var}>"),
+    (r"\b(declare|typeset)\s+-[a-zA-Z]*g", "declare -g is bash 4.2"),
+    (r"\$\{[A-Za-z_][A-Za-z0-9_]*:([^-}:][^}:]*)?:-[0-9]", "negative substring length ${x:0:-1} is bash 4.2"),
     (r"\bcompgen\s+-V\b", "compgen -V"),
 ]
 COMPILED = [(re.compile(p), why) for p, why in RULES]
@@ -49,9 +51,15 @@ def default_files():
 
 
 def code_of(line):
-    """The line without a trailing comment (a # that starts a word, outside quotes)."""
+    """The line without a trailing comment (a # that starts a word, outside quotes). A backslash escapes the next
+    character outside single quotes, so "a \"b\" c" is one string."""
     q = None
-    for i, ch in enumerate(line):
+    i = 0
+    while i < len(line):
+        ch = line[i]
+        if ch == "\\" and q != "'":
+            i += 2
+            continue
         if q:
             if ch == q:
                 q = None
@@ -59,6 +67,7 @@ def code_of(line):
             q = ch
         elif ch == "#" and (i == 0 or line[i - 1] in " \t;"):
             return line[:i]
+        i += 1
     return line
 
 
@@ -72,12 +81,14 @@ def scan(path):
                 if line.strip() == heredoc:
                     heredoc = None
                 continue  # text, not code
-            m = re.search(r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1", line)
-            if m and "<<<" not in line:
-                heredoc = m.group(2)
-            if line.lstrip().startswith("#") or "bash32-ok" in line:
-                continue
+            if line.lstrip().startswith("#"):
+                continue  # a comment that shows `cat <<END` starts no heredoc
             code = code_of(line)
+            m = re.search(r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1", code)
+            if m and "<<<" not in code:
+                heredoc = m.group(2)
+            if "bash32-ok" in line:
+                continue
             for rx, why in COMPILED:
                 if rx.search(code):
                     bad.append((n, why, line.strip()))

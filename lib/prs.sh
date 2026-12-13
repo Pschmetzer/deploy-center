@@ -62,7 +62,7 @@ prs_scheduled() { [ -f "$(job_plist "$PRS_LABEL")" ] && launchctl print "gui/$(i
 prs_query() {
   cat <<'GRAPHQL'
 query($q:String!,$after:String){viewer{login} search(type:ISSUE,query:$q,first:100,after:$after){issueCount pageInfo{hasNextPage endCursor} nodes{... on PullRequest{
- number title url isDraft files(first:100){totalCount nodes{path additions deletions}} mergeable mergeStateStatus reviewDecision baseRefName headRefName headRefOid isCrossRepository updatedAt
+ number title url isDraft files(first:100){totalCount nodes{path additions deletions}} mergeable mergeStateStatus reviewDecision baseRefName headRefName headRefOid isCrossRepository createdAt updatedAt
  repository{nameWithOwner mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed}
  commits(last:1){nodes{commit{statusCheckRollup{state}}}}}}}}
 GRAPHQL
@@ -153,7 +153,7 @@ prs_rows_jq() {
       else $risk0 end) as $risk
    | {risk: $risk, repo: $repo, pr: .number, title, url, draft: .isDraft, mergeable, mergeState: .mergeStateStatus,
       review: .reviewDecision, ci: $ci, base: .baseRefName, head: .headRefName, headOid: .headRefOid,
-      cross: .isCrossRepository, updatedAt, state: $s[0], why: $s[1],
+      cross: .isCrossRepository, createdAt, updatedAt, state: $s[0], why: $s[1],
       key: "\($repo)#\(.number):\(.headRefOid)",
       methods: ([(if .repository.mergeCommitAllowed then "merge" else empty end),
                  (if .repository.squashMergeAllowed then "squash" else empty end),

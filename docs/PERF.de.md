@@ -87,6 +87,31 @@ der Claude-App und `~/.cache/huggingface` werden nur angezeigt. `deploys disk sc
 Lastwächter das automatisch tun, wenn weniger als 100 GB frei sind (`minFreeGB` in `~/.config/deploys/disk.json`).
 In der Mac-App: Deploy → Speicher freigeben.
 
+### Was nur per Klick oder `--yes` geht
+
+Jeder dieser Befehle zeigt ohne `--yes` nur seinen Plan (`--json` listet die Einträge mit ihren KB) und ändert nichts:
+
+| Befehl | Was weggeht |
+| --- | --- |
+| `deploys disk clear sim-runtimes` | Simulator-Runtimes, die nicht die neueste ihrer Plattform sind (`xcrun simctl runtime delete`); die neueste bleibt. Nicht, solange Xcode oder xcodebuild läuft. |
+| `deploys disk clear docker-volumes` | `docker volume prune -f`: Docker-Volumes, die kein Container benutzt, **samt ihren Daten** (etwa die Datenbank eines Projekts, dessen Container entfernt wurden). Volumes bestehender Container, auch gestoppter, bleiben. |
+| `deploys disk clear hf-old` | Im Hugging-Face-Hub-Cache die Revisionen, die keine Datei in `refs/` nennt, und die Blobs, auf die nur sie zeigen. Ein Ordner mit laufendem Download (`*.incomplete`) bleibt. |
+| `deploys disk clear installers` | `.dmg`, `.pkg`, `.xip` und `.ipsw` in Downloads, Schreibtisch und Dokumente (drei Ordner tief), älter als 14 Tage und nicht eingebunden. **In den Papierkorb.** |
+| `deploys disk clear app-leftovers` | Einträge in `~/Library`, die nach einer Bundle-ID benannt sind, deren Hersteller keine App mehr auf dem Mac hat; nur was 30 Tage niemand geändert hat und kein Prozess offen hat (`lsof`). Nie `com.apple.*`, Deploy Center oder Claude, nie IDs in `"leftoverKeep"` in `disk.json`. **In den Papierkorb.** |
+| `deploys disk clear mail-downloads` | Einträge im Ordner `Mail Downloads` von Mail, älter als 30 Tage: Kopien geöffneter Anhänge; die Mails behalten sie. |
+| `deploys disk clear ios-leftovers` | Ordner in `~/Library/Developer/Xcode/<platform> DeviceSupport` außer dem neuesten jeder Plattform und `.ipsw`-Dateien in `~/Library/iTunes`. |
+| `deploys disk clear xcode-archives` | Archive in `~/Library/Developer/Xcode/Archives`, älter als 90 Tage. **In den Papierkorb.** |
+| `deploys disk clear ios-backups` | Listet die iPhone-Backups mit Gerät, Modell und Datum. `--yes` allein wird abgelehnt: `--yes --only <folder>` legt eines in den Papierkorb, nicht während ein Backup läuft. |
+| `deploys disk clear logs` | Dateien in `~/Library/Logs` (auch DiagnosticReports), älter als 14 Tage. |
+| `deploys disk clear media-caches` | Render- und Proxy-Dateien von Final-Cut-Pro-Mediatheken und Vorschauen von Lightroom-Katalogen, an denen 30 Tage (`DEPLOYS_MEDIA_DAYS`) nichts geändert wurde; nicht, solange die App läuft. Die App erzeugt sie beim Öffnen neu; Proxys und Smart-Vorschauen nur, solange die Originalmedien erreichbar sind (nicht bei einer getrennten Platte). |
+| `deploys disk clear ai-models` | Nur angezeigt: Ollama-, LM-Studio-, Torch-, Whisper- und Hugging-Face-Modelle, jeweils mit dem Befehl ihres eigenen Werkzeugs. `--yes` wird abgelehnt. |
+
+Was in den Papierkorb geht, macht erst Platz, wenn er geleert wird (`deploys disk clear trash --yes`); das Ergebnis sagt,
+wie viel dorthin ging (`trashedKB`). Mit `deploys disk auto-all on` nimmt der tägliche automatische Lauf auch `installers`,
+`mail-downloads` und `logs` mit; alle anderen gehen nur per Klick oder `--yes`. Die App zeigt sie unter „Entscheidest du“;
+Backups und KI-Modelle öffnen eine Liste („… zeigen“), und jedes Backup fragt vor dem Löschen noch einmal.
+[PERF.md](PERF.md#installers-app-leftovers-mail-ios-logs-ai-models) hat die Einzelheiten.
+
 ## Entlasten bei Speicherdruck
 
 `deploys perf install --clean --shed --yes` schaltet es ein (Standard: aus), `deploys perf shed` zeigt, was gerade

@@ -523,7 +523,7 @@ prs_run() {  # prs_run <dry: 1 or "">
         n=$((n - 1)); continue
       fi
       prs_put --argjson r "$row" --argjson now "$(prs_now)" '.running = {key: $r.key, repo: $r.repo, pr: $r.pr, at: $now}'
-      prs_resolve "$row"
+      PRS_USAGE_REPO="$repo" prs_resolve "$row"
       prs_put '.running = null'
       # A branch that moved is not an attempt: the next pass reads the new head.
       if [ "$PRS_R" = moved ]; then prs_skip "$row" "$PRS_D"; n=$((n - 1)); continue; fi
