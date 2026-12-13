@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Website: a guide to moving Deploy Center to a new Mac (`deploys config export` and `import`, the journal, keys, `deploys where`), in English and German.
 - Website: a guide to keeping local checkouts on origin/main and rescuing left-behind work (`deploys repos` sync, stranded, rescue, clean), in English and German.
 - Website: a guide to keeping pull requests free of conflicts and merging the green ones (`deploys prs`, cloudResolve, speed mode), in English and German.
 - Website: a guide to scheduling Claude Code to work on your repos (`deploys tasks`: routine, blocks and presets, schedule, what it never does), in English and German.

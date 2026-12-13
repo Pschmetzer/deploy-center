@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Move Deploy Center to a new Mac · Deploy Center</title>
+<meta name="description" content="Take your rules, prices, deploy window and providers to another Mac with one file, bring the journal along, and sign in again: keys never travel in the file.">
+<meta name="author" content="Deploy Center">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://deploycenter.app/guides/move-deploy-center-to-a-new-mac/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/guides/move-deploy-center-to-a-new-mac/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/anleitungen/deploy-center-auf-einen-neuen-mac-umziehen/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/guides/move-deploy-center-to-a-new-mac/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Deploy Center">
+<meta property="og:locale" content="en_US">
+<meta property="article:author" content="https://deploycenter.app/">
+<meta property="article:modified_time" content="2026-12-13">
+<meta property="article:published_time" content="2026-12-13">
+<meta property="og:title" content="Move Deploy Center to a new Mac · Deploy Center">
+<meta property="og:description" content="Take your rules, prices, deploy window and providers to another Mac with one file, bring the journal along, and sign in again: keys never travel in the file.">
+<meta property="og:url" content="https://deploycenter.app/guides/move-deploy-center-to-a-new-mac/">
+<meta property="og:image" content="https://deploycenter.app/img/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Move Deploy Center to a new Mac · Deploy Center">
+<meta name="twitter:description" content="Take your rules, prices, deploy window and providers to another Mac with one file, bring the journal along, and sign in again: keys never travel in the file.">
+<meta name="twitter:image" content="https://deploycenter.app/img/og.png">
+<meta name="twitter:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/site.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Move Deploy Center to a new Mac",
+  "description": "Take your rules, prices, deploy window and providers to another Mac with one file, bring the journal along, and sign in again: keys never travel in the file.",
+  "url": "https://deploycenter.app/guides/move-deploy-center-to-a-new-mac/",
+  "mainEntityOfPage": "https://deploycenter.app/guides/move-deploy-center-to-a-new-mac/",
+  "datePublished": "2026-12-13",
+  "dateModified": "2026-12-13",
+  "inLanguage": "en",
+  "image": "https://deploycenter.app/img/og.png",
+  "author": {
+   "@type": "Person",
+   "name": "Patrick Schmetzer",
+   "url": "https://github.com/Pschmetzer/deploy-center"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/",
+   "logo": {
+    "@type": "ImageObject",
+    "url": "https://deploycenter.app/img/icon-512.png"
+   }
+  },
+  "about": {
+   "@type": "SoftwareApplication",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/"
+  }
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "Does the export contain my keys?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "No. Keys live in the keychain and are never written to the file; import refuses a file that holds something that looks like one."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Is the journal in the export?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "No. Move it with deploys journal backup and deploys journal restore, which checks its chain."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Can I undo an import?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Yes. Each file it replaces stays next to it as <name>.bak.<UTC time>."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "Home",
+    "item": "https://deploycenter.app/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "Guides",
+    "item": "https://deploycenter.app/guides/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 3,
+    "name": "Move to a new Mac",
+    "item": "https://deploycenter.app/guides/move-deploy-center-to-a-new-mac/"
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "HowTo",
+  "name": "Move Deploy Center to a new Mac",
+  "description": "Take your rules, prices, deploy window and providers to another Mac with one file, bring the journal along, and sign in again: keys never travel in the file.",
+  "step": [
+   {
+    "@type": "HowToStep",
+    "position": 1,
+    "name": "On the old Mac",
+    "url": "https://deploycenter.app/guides/move-deploy-center-to-a-new-mac/#export"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 2,
+    "name": "On the new Mac",
+    "url": "https://deploycenter.app/guides/move-deploy-center-to-a-new-mac/#import"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 3,
+    "name": "Sign in again",
+    "url": "https://deploycenter.app/guides/move-deploy-center-to-a-new-mac/#keys"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 4,
+    "name": "What else to redo",
+    "url": "https://deploycenter.app/guides/move-deploy-center-to-a-new-mac/#rest"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="top" aria-label="Main"><div class="wrap">
+  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <div class="links"><a href="/docs/getting-started/">Docs</a><a href="/guides/">Guides</a><a href="/vercel-build-cost-calculator/">Calculator</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
+</div></nav>
+
+<main id="main" class="wrap narrow"><article>
+<p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
+<h1>Move Deploy Center to a new Mac: settings, journal and keys</h1>
+<p class="answer"><code>deploys config export</code> writes this Mac's settings (providers, prices, rules, budget, deploy window, overrides and the remembered Vercel repos) to one JSON file, without keys, journal or hook URLs. On the new Mac, <code>deploys config import</code> shows what would change and writes it only with <code>--yes</code>. The journal moves with <code>journal backup</code> and <code>restore</code>; keys you set up again from the keychain or a login.</p>
+<p class="meta">Last updated <time datetime="2026-12-13">13 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="langnote"><a href="/de/anleitungen/deploy-center-auf-einen-neuen-mac-umziehen/" hreflang="de" lang="de">Deutsche Fassung</a></p>
+
+<h2 id="export">1. On the old Mac</h2>
+<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys config export ~/Desktop/deploys-settings.json   # settings, no keys, no journal
+deploys journal backup --dir /Volumes/Backup/deploys      # a checked copy of the journal</code></pre>
+<p>The export holds no keys, so the file is safe to copy. <code>deploys config</code> shows every setting in effect and where each came from, if you want to check first.</p>
+<h2 id="import">2. On the new Mac</h2>
+<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">deploys config import ~/Desktop/deploys-settings.json        # what would change; writes nothing
+deploys config import ~/Desktop/deploys-settings.json --yes  # write it (the old files stay as .bak)
+deploys journal restore /Volumes/Backup/deploys/<file>       # what would change; --yes puts it in place</code></pre>
+<p>Import refuses a file in which anything looks like a key or token, and names the line. A journal copy has its chain checked; the journal in place is backed up before it is replaced.</p>
+<h2 id="keys">3. Sign in again</h2>
+<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">deploys where              # config folder, version, who is logged in where
+deploys doctor --text      # what is missing, with the fix for each
+pbpaste | deploys vercel set-key   # a key into the keychain, read from stdin</code></pre>
+<p>Keys stay in each Mac's keychain, so log in to the host CLIs again (<code>vercel login</code>, <code>gh auth login</code>) or save each key with its <code>set-key</code> command. In the Mac app, Settings → Platforms does the same. Keys never go on a command line.</p>
+<h2 id="rest">4. What else to redo</h2>
+<ul>
+  <li>Background jobs are per Mac: turn the ones you used on again, such as <code>deploys guard schedule on</code> or <code>deploys tasks schedule on</code>.</li>
+  <li>The iPhone app: connect it again from Settings → iPhone.</li>
+  <li>In a team, the shared <code>deploy-center.json</code> in the repo already carries the team's rules; see <a href="/docs/team/">team mode</a>.</li>
+</ul>
+
+<h2 id="faq">Questions</h2>
+  <details><summary>Does the export contain my keys?</summary><p>No. Keys live in the keychain and are never written to the file; import refuses a file that holds something that looks like one.</p></details>
+  <details><summary>Is the journal in the export?</summary><p>No. Move it with <code>deploys journal backup</code> and <code>deploys journal restore</code>, which checks its chain.</p></details>
+  <details><summary>Can I undo an import?</summary><p>Yes. Each file it replaces stays next to it as <code>&lt;name&gt;.bak.&lt;UTC time&gt;</code>.</p></details>
+
+<div class="ctabox">
+  <h2>Use Vercel or Render too?</h2>
+  <p>Deploy Center turns off auto-deploy on Vercel and Render in one click, Netlify and other hosts opt-in, and deploys what changed when you decide. Free and open source for macOS.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download Deploy Center for Mac</a>
+    <a class="btn" href="https://github.com/Pschmetzer/deploy-center">View source</a>
+  </div>
+</div>
+
+<p class="reference"><b>Reference:</b> <a href="/docs/cli/">CLI reference</a> · <a href="/docs/troubleshooting/">Troubleshooting</a></p>
+
+<div class="related"><h2>Related</h2><ul>
+  <li><a href="/guides/check-export-and-back-up-the-deploy-journal/">Check, export and back up the deploy journal</a></li>
+  <li><a href="/guides/every-background-job-and-its-switch/">Every background job and its switch</a></li>
+  <li><a href="/guides/find-your-way-around-the-deploys-cli/">Find your way around the deploys CLI</a></li>
+</ul></div>
+</article></main>
+
+<footer class="site"><div class="wrap">
+  <div class="cols">
+    <div><h2>Guides</h2><ul>
+      <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
+      <li><a href="/guides/stop-vercel-building-every-push/">Stop Vercel building every push</a></li>
+      <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+      <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
+      <li><a href="/guides/netlify-stop-builds/">Stop Netlify builds</a></li>
+      <li><a href="/guides/vercel-build-minutes-and-build-queue/">Vercel build minutes and the build queue</a></li>
+      <li><a href="/guides/deploy-to-vercel-from-github-actions/">Deploy to Vercel from GitHub Actions</a></li>
+      <li><a href="/guides/skip-vercel-previews-for-bots-and-agents/">Skip Vercel previews for bots and agents</a></li>
+      <li><a href="/guides/ignored-build-step-or-auto-deploy-off/">Ignored Build Step or auto-deploy off</a></li>
+      <li><a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a></li>
+      <li><a href="/guides/aws-amplify-disable-auto-build/">Disable AWS Amplify auto-build</a></li>
+      <li><a href="/guides/digitalocean-app-platform-deploy-on-push/">Stop DigitalOcean App Platform builds</a></li>
+      <li><a href="/guides/coolify-auto-deploy-off/">Coolify: Auto Deploy off</a></li>
+      <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deploy</a></li>
+      <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
+      <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
+      <li><a href="/guides/deploy-hooks/">Deploy hooks for any host</a></li>
+      <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
+      <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
+      <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+    </ul></div>
+    <div><h2>Deploy Center</h2><ul>
+      <li><a href="/">Home</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+    <div><h2>Legal</h2><ul>
+      <li><a href="/impressum.html">Impressum</a></li>
+      <li><a href="/privacy.html">Privacy</a></li>
+    </ul></div>
+  </div>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+</div></footer>
+<script src="/js/site.js" defer></script>
+</body>
+</html>
