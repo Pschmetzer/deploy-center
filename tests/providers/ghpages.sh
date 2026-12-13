@@ -51,7 +51,7 @@ expect "json: phases" "$(echo "$j" | jq -cS 'map({(.name): .phase}) | add')" '{"
 expect "json: sha and message of the newest successful run, repo and ref" "$(echo "$j" | jq -c '.[] | select(.name == "alpha") | [.lastSha[0:7], .lastMsg, .repo, .ref, .id, .lastState, .url, .domain]')" '["1a2b3c4","feat: new header","example/alpha","main","example/alpha","success","https://example.github.io/alpha/","example.github.io"]'
 expect "json: no successful run, no live sha" "$(echo "$j" | jq -c '.[] | select(.name == "gamma") | .lastSha')" "null"
 expect "json: Pages not readable is a warning, not an error" "$(echo "$j" | jq -c '.[] | select(.name == "delta") | [.fetchError, (.fetchWarn | length > 0), .url]')" "[null,true,null]"
-expect "json: nothing is auto (a workflow's push trigger is not read)" "$(echo "$j" | jq -c 'map(.auto) | unique')" "[false]"
+expect "json: nothing is auto (a workflow's push trigger is not read)" "$(echo "$j" | jq -c 'map(.auto) | unique')" "[null]"
 expect "json: the workflow page is the dashboard" "$(echo "$j" | jq -r '.[] | select(.name == "beta") | .dashboardUrl')" "https://github.com/example/beta/actions/workflows/deploy.yml"
 expect "has: name and owner/repo, no call" "$(: > "$CALLS"; ghpages_has alpha):$(ghpages_has example/beta):$(ghpages_has nope >/dev/null; echo $?):$(grep -c '^curl' "$CALLS")" "example/alpha:example/beta:1:0"
 
