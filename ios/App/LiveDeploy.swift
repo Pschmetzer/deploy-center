@@ -27,6 +27,21 @@ final class LiveDeploy {
         return l
     }
 
+    /// "Deploy all": one activity for the whole batch ("3 of 7 live") instead of one per project. No names, no key:
+    /// a tap opens the app.
+    static func startBatch(total: Int) -> LiveDeploy {
+        let l = LiveDeploy()
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else { return l }
+        let attrs = DeployActivity(project: L("Deploy all", "Alle deployen"), platform: "", started: Date(), rollback: false, german: appIsGerman, key: nil, domain: nil)
+        l.activity = try? Activity.request(attributes: attrs, content: content(.running, batchWords(live: 0, failed: 0, total: total)), pushType: nil)
+        return l
+    }
+
+    /// The batch in words: how many are live, how many failed.
+    static func batchWords(live: Int, failed: Int, total: Int) -> String {
+        L("\(live) of \(total) live", "\(live) von \(total) live") + (failed > 0 ? L(", \(failed) failed", ", \(failed) fehlgeschlagen") : "")
+    }
+
     /// At launch nothing is followed yet: an activity that is still on the lock screen belongs to a run that
     /// ended with the app (killed, or out of background time) and would say "Building" for hours. Ended now.
     static func endOrphans() {
