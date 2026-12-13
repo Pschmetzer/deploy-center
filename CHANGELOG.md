@@ -11,6 +11,7 @@
 - Website: a guide to preview links for a pull request, the review queue and stale previews, in English and German.
 - Website: a guide to `deploys cost-per-pr`, "What each pull request costs in build minutes", in English and German.
 
+- Tasks: a routine that only lacks its token now says so ("the routine has no token yet") on each task, in the notification and in `deploys tasks run`, instead of "the account has no routine yet". Daily Tasks have no send caps by default any more (`perDay`/`perTask` 0 = none; you can still set one).
 - `deploys stale-branches`: branches in your projects' repos that are merged or untouched for 90 days, per repo (nothing is deleted); the command palette copies the list as Markdown.
 - `deploys ci-minutes`: how many minutes GitHub Actions ran for your projects' repos, per repo and workflow, the most first (optionally in dollars with `--price`); the Mac app checks it in the Costs sheet.
 - Website: a guide to `deploys is-live`, "Is my commit live yet?", in English and German.
