@@ -219,6 +219,10 @@ deploys clean --worktrees --docker --yes    # also merged worktrees and Docker's
 deploys clean schedule on --min-free 60     # daily at 04:30, when less than 60 GB are free</code></pre>
 <p>Build output (<code>node_modules</code>, <code>.next</code>, <code>dist</code>, <code>target</code> and the like) only goes when git ignores the folder and tracks no file in it; <code>npm install</code> brings it back. With <code>--worktrees</code> a whole worktree goes when it has no uncommitted change and everything on it is already in <code>origin/main</code>; its branch stays. The main checkout is never touched, and neither is a worktree used in the last two days (<code>--days</code>).</p>
 
+<p>To keep new worktrees small in the first place, <code>deploys worktree-deps</code> gives a fresh worktree the main checkout's <code>node_modules</code> as an APFS clone when every lockfile matches byte for byte: instant, and no extra space until a file changes. As a Claude Code SessionStart hook it runs for every new session; it is quiet unless it cloned, and never fails the hook.</p>
+<pre tabindex="0" role="region" aria-label="Code example 5"><code class="language-bash">deploys worktree-deps ../shop-web-fix-cart   # clone node_modules from the main checkout (macOS)
+deploys worktree-deps --hook                 # the same, from a SessionStart hook</code></pre>
+
 <h2 id="faq">Questions</h2>
   <details><summary>Can it delete my work?</summary><p><code>disk free</code> only clears caches and build output that come back. Removing old worktrees is a step of its own, and they keep their changes in a backup ref and their ignored files such as <code>.env</code> in a backup folder; scratch folders with unpushed git work are never removed.</p></details>
   <details><summary>Why does the size not change after dedupe?</summary><p><code>du</code> counts files that APFS shares as clones once each, so a category can look as large as before while the free space grows.</p></details>

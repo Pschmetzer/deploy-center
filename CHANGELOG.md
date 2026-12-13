@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Website: the disk space guide covers `deploys worktree-deps`, node_modules as an APFS clone for new worktrees, in English and German.
 - Website: the CLI guide mentions `deploys self-update --check`, in English and German.
 - Website: a guide to keeping an eye on many Claude Code sessions: `deploys sessions`, `control` and `local-sessions`, in English and German.
 - Website: the guide to freeing disk space covers `deploys clean`, build output and merged worktrees of old git worktrees, in English and German.
