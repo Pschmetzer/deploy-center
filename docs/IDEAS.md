@@ -262,6 +262,6 @@ Built end to end (CLI command, Mac app, tests, docs), one pull request each. `[x
 - [x] `deploys since`: what happened since you last looked (deploys, failures, new waiting commits), with a mark that moves on each look; the app's window says it once after a long break. **M** (#1252)
 - [x] `deploys repo-match`: the GitHub repo a project without a Git source most likely deploys from (by name); the app's "Link repo" sheet shows the matches as buttons. **S** (#1254)
 - [x] `deploys star <project>`: favourites that come first in `changed`, `plan` and the app's list, with `--starred` to look at only them; pinning in the app stars, and the other way round. **S** (#1259)
-- [x] `deploys preview-links`: the newest preview of each project with its address, ready to paste into a review; the app copies the same list. **M** (this PR)
+- [x] `deploys preview-links`: the newest preview of each project with its address, ready to paste into a review; the app copies the same list. **M** (#1262)
 - [ ] `deploys wrapped [--year 2026]`: the year in deploys from the journal: how many went live, the busiest day and month, the fastest and slowest build, the longest run without a failure, the project shipped most; the app shows it as a card in December. **S**
 - [ ] `deploys stale-previews [--days 14]`: previews whose pull request is merged or closed (asked with gh) or that nobody touched for days, per project, as candidates to tidy up on the host; reads only. **M**
