@@ -802,7 +802,7 @@ struct TaskEditor: View {
                 Section {
                     LabeledContent(L("Repo", "Repo")) {
                         HStack {
-                            TextField(L("Repo", "Repo"), text: $task.repo, prompt: Text("owner/name")).labelsHidden()
+                            TextField(L("Repo", "Repo"), text: $task.repo, prompt: Text(L("owner/name", "owner/name"))).labelsHidden()
                             if !repos.isEmpty {
                                 Menu(L("Pick", "Wählen")) { ForEach(repos, id: \.self) { r in Button(r) { task.repo = r } } }.fixedSize()
                             }

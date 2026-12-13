@@ -633,6 +633,9 @@ seconds between two reads of logs \-\-follow (default 5)
 .B DEPLOYS_STRIP_ESC
 1: cut colors and control characters out of build logs also on a pipe or into a file (for text that goes into a ticket)
 .TP
+.B DEPLOYS_AUTOFIX_ENGINE
+where autofix runs: local (default, the claude CLI on this Mac) or cloud (the routine); wins over ~/.config/deploys/autofix\-engine (AUTOFIX.md)
+.TP
 .B DEPLOYS_ROUTINE_API
 where autofix hand\-overs go (default Anthropic's routines API; https only, it receives your token)
 .TP
