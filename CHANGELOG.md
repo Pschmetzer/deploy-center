@@ -2,6 +2,13 @@
 
 ## Unreleased
 - Mac app: Settings > Claude has a Codex bug scan section: a "Check with Codex now" button (one repo or all), the daily switch and the findings of the newest scan.
+- Website: a guide to `deploys merges`, merged pull requests a day and how many went live, in English and German.
+- Website: a guide to `deploys owners` and `deploys digest --by-owner`, an owner for each project and a digest per owner, in English and German.
+- Website: the guide to projects nobody deploys now covers `deploys overdue`, which asks each project against its own pace, in English and German.
+- Website: a guide to `deploys besttime` and `deploys after-hours`, the best time to deploy from your own history, in English and German.
+- Website: a guide to `deploys disk`, freeing disk space on a developer Mac and what comes back, in English and German.
+- Website: a guide to `deploys slo`, a goal for how many deploys work, in English and German.
+- Website: a guide to `deploys oncall`, `claim`, `ack` and `handover`, an on-call rota and a handover for deploys, in English and German.
 - Website: a guide to `deploys buildtimes` and `deploys slowbuilds`, how long builds take and which got slower, in English and German.
 - Website: a guide to `deploys flaky`, deploy builds that fail and pass on a retry, in English and German.
 - Website: a guide to `deploys calendar`, deploy freezes and planned deploys in your team calendar, in English and German.
