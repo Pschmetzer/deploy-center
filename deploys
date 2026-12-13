@@ -1091,7 +1091,8 @@ with_heads() {
              # green, yellow or red, and why (see RISK_DEF). Null when nothing was compared.
              risk:($x.risk // null),
              # 100 is one page: past that openPRs is a floor (as pendingPartial is for commits).
-             openError:($op.error // null), openPRs:($op.all // null), openPartial:($op.partial // false), openDrafts:($op.drafts // null), openBots:($op.bots // null)})' \
+             openPRs:($op.all // null), openPartial:($op.partial // false), openDrafts:($op.drafts // null), openBots:($op.bots // null)}
+             + (if $op.error then {openError:$op.error} else {} end))' \
     | jq "$CHANGED_RULE" || { rm -rf "$tmp"; return 1; }
   rm -rf "$tmp"
 }
