@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys stale-previews`: previews whose pull request is merged or closed, or untouched for 14 days, as candidates to tidy up (deletes nothing); in the Mac app under Settings → Platforms. `deploys preview-links` no longer shifts its columns for a preview without a pull request.
 - `deploys wrapped`: the year in deploys from the journal (how many, the busiest day, the fastest build, the longest run without a failure); the Mac app copies it from the journal's Markdown menu.
 - Website: the German docs pages have a search box, the docs search finds German docs pages and ranks pages in your language first, the search messages are German on German pages, and the German guides and blog overviews have the search box too.
 - `deploys preview-links`: the preview address of every project in one list; `--pr 42` for that pull request across every project, `--markdown` to paste it. The Mac app copies the list from the command palette (⌘K, "Copy preview links").
