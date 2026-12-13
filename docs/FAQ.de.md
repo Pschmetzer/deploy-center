@@ -60,6 +60,12 @@ Tippe `is:failed host:render` ins Suchfeld und speichere es mit dem Lesezeichen-
 ## Wie lese ich ein fehlgeschlagenes Build-Log schnell?
 Öffne das Projekt und sein Build-Log. **Nur Fehler** behält die Zeilen um Fehler herum; **Zum ersten Fehler**, **Voriger Fehler** und **Nächster Fehler** springen zwischen ihnen; **Mehr laden** zeigt bis zu 2000 Zeilen statt der letzten 200. **Neu seit letztem Erfolg** vergleicht mit dem letzten Build, der live ging, und zeigt nur die Warnungen und Fehler, die er nicht hatte, meist genau das, was kaputtging. **Für Claude kopieren** kopiert einen Prompt mit dem Fehler und dem Log drumherum. Eine bekannte Meldung hat einen Link zur Seite mit Lösungen. Das Log zu lesen ändert nichts.
 
+## Wie prüfe ich meine Produktionsseiten nach einem Deploy?
+`deploys site-check` führt fünfzehn Checks jeder Produktionsseite auf einmal aus: DNS, Suchmaschinen, Sicherheits-Header, Weiterleitungen, gemischte Inhalte, Cookies, Cache, Kompression, Head-Tags, TLS, fehlende Seiten, security.txt, Bilder, Sitemap und Barrierefreiheit. Es zeigt eine Zeile je Check und endet bei einem Problem mit Exit 1, passt also in ein Skript nach einem Deploy. In der Mac-App führt die Karte „Seiten-Checks“ unter Einstellungen → Plattformen dasselbe aus. Die [Anleitungen](https://deploycenter.app/de/anleitungen/#sites) haben zu jedem Check eine Seite mit den Lösungen. Es liest nur.
+
+## Wie prüfe ich meine GitHub-Repos auf Sicherheitslücken?
+`deploys repo-check` prüft die Repos deiner Projekte in einem Lauf: offene Sicherheitswarnungen, Secret- und Code-Scanning, Branch-Schutz, Actions-Rechte und -Pinning, Laufzeiten, Ordnung und Bot-Pull-Requests. `--markdown` druckt eine Liste zum Einfügen in ein Issue. Es ändert nichts auf GitHub; die [Anleitung](https://deploycenter.app/de/anleitungen/github-repos-absichern-workflows-und-branch-schutz/) zeigt, wo jede Einstellung ist.
+
 ## Etwas funktioniert nicht.
 Siehe [TROUBLESHOOTING.de.md](TROUBLESHOOTING.de.md).
 
