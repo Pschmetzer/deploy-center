@@ -5,6 +5,8 @@
   <url><loc>https://deploycenter.app/guides/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/guides/disable-vercel-auto-deploy/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/vercel-auto-deploy-abschalten/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/stop-the-vercel-cli-asking-you-to-log-in-again/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/vercel-cli-nicht-mehr-staendig-neu-anmelden/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/guides/stop-vercel-building-every-push/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/guides/vercel-ignored-build-step/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/guides/render-auto-deploy-off/</loc><lastmod>2026-12-13</lastmod></url>
@@ -45,6 +47,8 @@
   <url><loc>https://deploycenter.app/de/anleitungen/deploy-statusseite-einrichten/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/guides/deploy-status-badge-in-your-readme/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/deploy-status-badge-in-der-readme/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/read-only-deploy-reports-on-a-server-with-docker/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/deploy-berichte-mit-docker-auf-einem-server/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/guides/reduce-build-costs-netlify-render-cloudflare/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/build-kosten-senken-netlify-render-cloudflare/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/guides/deploy-only-when-ci-is-green/</loc><lastmod>2026-12-13</lastmod></url>
@@ -131,6 +135,8 @@
   <url><loc>https://deploycenter.app/de/anleitungen/woechentlicher-deploy-bericht/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/guides/send-each-deploy-to-slack-discord-teams-or-ntfy/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/jeden-deploy-an-slack-discord-teams-oder-ntfy-senden/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/approve-agent-deploys-once-a-day-from-a-digest/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/agenten-deploys-einmal-am-tag-per-digest-freigeben/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/guides/tls-certificate-expiry-check/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/tls-zertifikat-ablauf-pruefen/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/guides/domain-registration-expiry-check/</loc><lastmod>2026-12-13</lastmod></url>
@@ -191,6 +197,8 @@
   <url><loc>https://deploycenter.app/de/anleitungen/claude-code-sessions-im-blick/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/guides/ask-claude-about-a-failed-build-or-release/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/claude-zu-build-und-release-fragen/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/claude-code-plugin-deploy-only-after-your-yes/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/claude-code-plugin-deployen-erst-nach-deinem-ja/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/guides/projects-that-deploy-from-gitlab/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/projekte-die-von-gitlab-deployen/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/guides/read-a-failed-build-log-quickly/</loc><lastmod>2026-12-13</lastmod></url>
@@ -219,6 +227,8 @@
   <url><loc>https://deploycenter.app/de/anleitungen/deploy-widgets-auf-mac-und-iphone/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/guides/see-and-deploy-from-vs-code-cursor-or-windsurf/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/aus-vs-code-cursor-oder-windsurf-deployen/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/deploys-in-raycast-alfred-swiftbar-and-your-prompt/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/deploys-in-raycast-alfred-swiftbar-und-im-prompt/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/guides/verify-a-deploy-center-download/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/deploy-center-download-pruefen/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/guides/deploys-and-costs-in-a-spreadsheet/</loc><lastmod>2026-12-13</lastmod></url>
@@ -298,6 +308,8 @@
   <url><loc>https://deploycenter.app/press/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/presse/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/vercel-bei-jedem-push-nicht-bauen/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/see-how-many-builds-a-push-starts-before-you-push/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/vor-dem-push-sehen-wie-viele-builds-er-startet/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/vercel-ignored-build-step/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/ignored-build-step-oder-auto-deploy-aus/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/blog/ki-agenten-und-die-build-rechnung/</loc><lastmod>2026-12-13</lastmod></url>

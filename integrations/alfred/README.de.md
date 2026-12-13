@@ -2,6 +2,8 @@
 
 Die deutsche Fassung von [README.md](README.md).
 
+Eine Anleitung mit Beispielen: [Deploys in Raycast, Alfred, SwiftBar und im Prompt](https://deploycenter.app/de/anleitungen/deploys-in-raycast-alfred-swiftbar-und-im-prompt/).
+
 Ein Script Filter für [Alfred](https://www.alfredapp.com) (Powerpack): Tippe ein Schlüsselwort und sieh, welche Projekte
 bauen, fehlgeschlagen sind oder warten: bauen und fehlgeschlagen aus `deploys status --json --no-github`, warten aus
 `deploys changed --json`, also zählen ignorierte und zurückgestellte Projekte nicht als wartend. Er deployt nichts.

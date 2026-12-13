@@ -2,6 +2,14 @@
 
 ## Unreleased
 - Mac and iPhone: `file:` search, "What does this migration do?" and "Ask Claude about the state" (prepared questions, you send them), who did it in the history, "run now" for guard and reports, the risk of waiting changes on the iPhone, account name in the header, tabs in the toolbar in compact mode, "merged PRs not live".
+- Website: the new integration guides are listed under Related in their neighbouring guides, in English and German.
+- Docs: the integrations overview links a walk-through on the website for each add-on, in English and German.
+- Website: a guide to the Claude Code plugin (what waits after a push, check, diagnose and ship commands, a question before every deploy), in English and German.
+- Website: a guide to the vercel shim, which hands the keychain token to the Vercel CLI so it stops asking to log in again, in English and German.
+- Website: a guide to the pre-push hook that names the builds a push would start (warn or stop the push, existing hooks kept), in English and German.
+- Website: a guide to the daily approval digest (what waits, agent or human, approve with a label or a button in your own GitHub workflow), in English and German.
+- Website: a guide to the Docker images (the CLI in a container, and a scheduler image for read-only reports, badges and the status page), in English and German.
+- Website: a guide to the Raycast extension, the Alfred workflow, the SwiftBar plugin and the shell prompt segment, in English and German.
 - Website: a guide to the VS Code, Cursor and Windsurf extension (what waits in the status bar, deploy after a confirmation, the build error for your agent), in English and German.
 - Website: a guide to deploy status badges in a README with `integrations/badge` (per project, plus failure rate, saving and last deploy), in English and German.
 - Website: a guide to sending a daily summary and each finished deploy to Slack, Discord, Teams, ntfy or e-mail with `integrations/notify` (routes, quiet hours, the URL kept secret), in English and German.

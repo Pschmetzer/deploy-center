@@ -1,5 +1,7 @@
 # Docker image
 
+A walk-through with examples: [Read-only deploy reports on a server with Docker](https://deploycenter.app/guides/read-only-deploy-reports-on-a-server-with-docker/).
+
 The image holds the `deploys` CLI and what it needs on Linux: bash, jq, curl, git, gh, `column`
 and a pinned Vercel CLI.
 

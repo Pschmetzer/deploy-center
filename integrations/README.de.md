@@ -25,6 +25,20 @@ bleibt aus: Nichts hier deployt, ohne dass ein Mensch darum bittet.
 | [vercel-shim/](vercel-shim/) | Ein kleines `vercel` vor der echten Vercel-CLI, das ihr den Token aus dem Schlüsselbund übergibt, den Deploy Center dort hält, damit ein einfaches `vercel` nicht erneut zum Anmelden auffordert. Es startet nie selbst einen Build. |
 | [VERIFY.de.md](VERIFY.de.md) | Wie du ein Release prüfst: SHA-256, `codesign`, `spctl`. |
 
+Anleitungen auf der Website, eine je Erweiterung:
+
+- action: [Aus GitHub Actions auf Vercel deployen](https://deploycenter.app/de/anleitungen/vercel-aus-github-actions-deployen/)
+- hooks: [Vor dem Push sehen, wie viele Builds er startet](https://deploycenter.app/de/anleitungen/vor-dem-push-sehen-wie-viele-builds-er-startet/)
+- badge: [Ein Deploy-Status-Badge in der README](https://deploycenter.app/de/anleitungen/deploy-status-badge-in-der-readme/)
+- statuspage: [Eine Statusseite für deine Deploys einrichten](https://deploycenter.app/de/anleitungen/deploy-statusseite-einrichten/)
+- notify: [Jeden Deploy an Slack, Discord, Teams oder ntfy senden](https://deploycenter.app/de/anleitungen/jeden-deploy-an-slack-discord-teams-oder-ntfy-senden/)
+- claude-code: [Das Claude-Code-Plugin: deployen erst nach deinem Ja](https://deploycenter.app/de/anleitungen/claude-code-plugin-deployen-erst-nach-deinem-ja/)
+- raycast, alfred, swiftbar, prompt: [Deploys in Raycast, Alfred, SwiftBar und im Prompt](https://deploycenter.app/de/anleitungen/deploys-in-raycast-alfred-swiftbar-und-im-prompt/)
+- vscode: [Aus VS Code, Cursor oder Windsurf deployen](https://deploycenter.app/de/anleitungen/aus-vs-code-cursor-oder-windsurf-deployen/)
+- digest: [Agenten-Deploys einmal am Tag per Digest freigeben](https://deploycenter.app/de/anleitungen/agenten-deploys-einmal-am-tag-per-digest-freigeben/)
+- docker: [Deploy-Berichte mit Docker auf einem Server](https://deploycenter.app/de/anleitungen/deploy-berichte-mit-docker-auf-einem-server/)
+- vercel-shim: [Die Vercel-CLI nicht mehr ständig neu anmelden](https://deploycenter.app/de/anleitungen/vercel-cli-nicht-mehr-staendig-neu-anmelden/)
+
 Tests: `integrations/tests/run.sh`. Sie nutzen ein Ersatz-`deploys`, -`curl` und -`gh` und brauchen deshalb
 weder Netz noch Konten. Die MCP-Tests brauchen außerdem `node` und `npm ci` in `mcp/`, die Tests der Action
 und des Freigabe-Workflows `ruby` und die VS-Code-Tests `npm ci` in `vscode/`; jeder Teil meldet
