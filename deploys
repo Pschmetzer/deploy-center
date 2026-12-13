@@ -64,6 +64,7 @@
 #   deploys snooze <p> <2d|6h|30m> | --undo   the same for a while; it comes back by itself (--list)
 #   deploys certs [--days 14] [--json]        TLS certificate of every project's address (also the platform's own domain); exit 1 when one runs out soon
 #   deploys domains [--warn 30] [--json]      custom domains and platform addresses with the days their TLS certificate has left; exit 1 inside --warn
+#   deploys domains-expiry [--warn 30] [--exit-zero] [--json]   when the registration of each custom domain runs out (RDAP); exit 1 within --warn
 #   deploys forecast [--warn 80] [--json]     the month's build cost so far and where it ends (estimate), against `budget`; exit 1 when over
 #   deploys env-diff <p> [--json] [--cached] | warn on|off   variable NAMES in production but not in preview and the other way (never values); exit 1 when they differ; warn on: preview and plan name such projects
 #   deploys env-age [<p>...] [--days 180] [--all] [--json]   variable NAMES not changed for that long, a reminder to rotate keys (never values)
@@ -120,6 +121,7 @@
 #   deploys shortcuts [<word>] [--lang en|de]   the Mac app's keyboard shortcuts per window, from the app's own list
 #   deploys merges [--days 14] [--owner <o>] pull requests merged a day per GitHub owner and repo, and how many went live
 #   deploys shipped [<p>] [--days 7]          the pull requests each deploy took live (written to the journal by deploy and deploy-changed)
+#   deploys is-live <commit>|'#<pr>' [--repo <owner/name>] [--json]   is it live yet, on which projects, since when; exit 1 while one waits
 #   deploys handover [--hours 24] [--no-budget]   for the next person on duty: still failing, notes, counts, when the window closes, a budget near its end
 #   deploys report [--week|--month] [--json|--csv]   the week or the month: deploys, failures, build minutes, savings (journal)
 #   deploys flaky [--days 30] [--within 30m] [--min 2]   projects whose builds fail and pass again within minutes
@@ -3112,7 +3114,7 @@ esac
 # Reading, and this Mac's own settings (ignore, keys, team repos, readonly), stay allowed.
 case "${1:-} ${2:-}" in
   # Opening a closed time again (freeze clear|remove, unlock, limit off) is a change too.
-  "freeze clear"|"freeze remove"|"freeze rm"|"unlock "*) require_write "$1 $2" ;;
+  "freeze clear"|"freeze remove"|"freeze rm"|"unlock "*) require_write "$1${2:+ $2}" ;;
   "limit "*) [ "${3:-}" != off ] || require_write "$1 $2 off" ;;
   "deploy "*) args_has "--dry-run -n" "${@:2}" || require_write "$1 $2" ;;
   "rollback "*|"cancel "*) { [ "$1" = rollback ] && args_has --dry-run "${@:3}"; } || require_write "$1 $2" ;;

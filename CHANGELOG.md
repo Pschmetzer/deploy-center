@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- `deploys is-live <commit>|'#42'`: is a commit or pull request live yet, on which projects and since when; in the Mac app type it into the command palette ("Is … live yet?").
+- Status page: the README shows how Home Assistant (a REST sensor) and Uptime Kuma (a JSON query monitor) read its `status.json`.
+- Integrations: a menu-bar plugin for SwiftBar and xbar (`integrations/swiftbar/`): how many projects failed, build or wait, with links into Deploy Center, for people who use the CLI without the app. It deploys nothing.
+- `deploys domains-expiry`: when the registration of each custom domain runs out (RDAP), soonest first, exit 1 within 30 days; in the Mac app under Settings → Platforms, "Domain registrations".
 - `deploys env-age`: environment variable names (never values) not changed for 180 days, per project, as a reminder to rotate keys (Vercel); in the Mac app under Settings → Platforms, "Keys to rotate".
 - iPhone app: "Open the troubleshooting guide" on a failed build opens the troubleshooting page on the website (in German when the app is German) instead of the Markdown file on GitHub; "Website and help" opens the German site when the app is German.
 - `deploys review-queue`: the open pull requests that have a ready preview, newest first, with every preview address (`--markdown` to paste); the Mac app copies it from the command palette. The tests of `stale-previews` no longer reach a real `gh`.
@@ -9,6 +13,7 @@
 - Website: every German blog post names the German feed (one did not), and its title says it is the German one.
 
 - Providers: Firebase rolls forward only to a version that was live before, never a preview channel's; Deno Deploy redeploys only the production branch (`branches` in `deno.json`); Fly.io apps and Railway services with nothing to restart are not deployable; Vercel and Render say `none` for a project without deploys; a broken `cloudflare.json` is kept as `.bak`; `--debug` traces every host; doctors count a `<KEY>_CMD`; `amplify off --all` without an app is a usage error.
+- Fixes: `deploys forecast` no longer stops with "budget_spent: command not found"; `deploys unlock` without a project shows its usage line instead of "unbound variable".
 - Docs: the German security model lists the same exceptions as the English one (PR conflicts, rescue, tasks, scheduled deploys, autoship, speed mode, auto-merge); German pages for uninstall, autofix, troubleshooting, sessions, disk clearing and the nightly check catch up; German pages link German twins; `ZAHLEN.md` and `ERSPARNIS.md` are on the German website; the guard docs name every host it covers.
 - Integrations: MCP tools `deploys_why`, `deploys_speed_status` and `deploys_disk`; Alfred shows how long a project waits and sorts by it; the status page can list what was recently shipped (`"shipped": true`); the ship-reviewer agent notes its verdict in the history.
 - `deploys stale-previews`: previews whose pull request is merged or closed, or untouched for 14 days, as candidates to tidy up (deletes nothing); in the Mac app under Settings → Platforms. `deploys preview-links` no longer shifts its columns for a preview without a pull request.
