@@ -547,6 +547,11 @@ struct ClaudeProfilesList: View {
                         Text(p.name == "default" ? L("Standard (CLI login)", "Standard (CLI-Anmeldung)") : p.name).font(.callout)
                         Text(p.loggedIn == true ? Demo.mask(p.email ?? "") : L("not signed in", "nicht angemeldet"))
                             .font(.caption).foregroundStyle(p.loggedIn == true ? Color.secondary : Color.red)
+                        if duplicate(p) {
+                            Text(L("Same account as another entry: sign in again and pick the other account in the browser.",
+                                   "Gleiches Konto wie ein anderer Eintrag: neu anmelden und im Browser das andere Konto wählen."))
+                                .font(.caption2).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                     Spacer()
                     if let w = p.usage?.week {
@@ -558,6 +563,13 @@ struct ClaudeProfilesList: View {
                     } else if p.active != true {
                         Button(L("Use", "Verwenden")) { use(p.name) }.controlSize(.small).disabled(busy)
                     }
+                    if p.name != "default" {
+                        Menu {
+                            Button(L("Sign in again …", "Neu anmelden …")) { login(p.name) }
+                            Button(L("Remove", "Entfernen"), role: .destructive) { remove(p.name) }
+                        } label: { Image(systemName: "ellipsis.circle") }
+                        .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().disabled(busy)
+                    }
                 }
             }
             HStack {
@@ -565,8 +577,8 @@ struct ClaudeProfilesList: View {
                 Button(L("Add account …", "Konto hinzufügen …")) { add() }
                     .disabled(busy || Self.slug(newName).isEmpty || Self.slug(newName) == "default")
             }
-            Text(L("Sign in once per account; it stays saved. One click on Use switches the account Deploy Center uses for conflicts and fixes (the Claude app keeps its own).",
-                   "Jedes Konto einmal anmelden, es bleibt gespeichert. Ein Klick auf Verwenden wechselt das Konto, mit dem Deploy Center Konflikte löst und repariert (die Claude-App behält ihr eigenes)."))
+            Text(L("Sign in once per account; it stays saved. In the browser, switch to that account on claude.ai first (otherwise the one already signed in is used). One click on Use switches the account Deploy Center uses for conflicts and fixes (the Claude app keeps its own).",
+                   "Jedes Konto einmal anmelden, es bleibt gespeichert. Im Browser vorher auf claude.ai zum gewünschten Konto wechseln (sonst wird das schon angemeldete genommen). Ein Klick auf Verwenden wechselt das Konto, mit dem Deploy Center Konflikte löst und repariert (die Claude-App behält ihr eigenes)."))
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .task { await load() }
@@ -574,6 +586,24 @@ struct ClaudeProfilesList: View {
 
     private func load() async {
         if let p = try? await Tool.json(["prs", "claude", "accounts", "--json"], as: [ClaudeProfile].self, timeout: 60) { profiles = p }
+    }
+    private func duplicate(_ p: ClaudeProfile) -> Bool {
+        guard p.name != "default", p.loggedIn == true, let e = p.email, !e.isEmpty else { return false }
+        return profiles.contains { $0.name != p.name && $0.loggedIn == true && $0.email == e }
+    }
+    private func remove(_ name: String) {
+        let a = NSAlert()
+        a.messageText = L("Remove the account \(name)?", "Konto \(name) entfernen?")
+        a.informativeText = L("Its sign-in on this Mac is deleted; the Claude account itself stays. You can add it again any time.",
+                              "Die Anmeldung auf diesem Mac wird gelöscht; das Claude-Konto selbst bleibt. Du kannst es jederzeit neu hinzufügen.")
+        a.addButton(withTitle: L("Remove", "Entfernen")); a.addButton(withTitle: L("Cancel", "Abbrechen"))
+        guard a.runModal() == .alertFirstButtonReturn else { return }
+        busy = true
+        Task {
+            _ = try? await Tool.run(["prs", "claude", "remove", name], timeout: 30)
+            await load(); busy = false
+            await ClaudeAccountWatch.shared.load(probe: false)
+        }
     }
     private func use(_ name: String) {
         busy = true
