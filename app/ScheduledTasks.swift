@@ -130,6 +130,8 @@ struct TasksStatus: Decodable {
     let active: String?
     let accounts: [TaskAccount]
     let needsSetup: [String]
+    /// Every Claude login saved on this Mac, id → name ("default" = the CLI's own login).
+    let logins: [String: String]?
 }
 
 /// What "Import tasks …" shows before it adds anything.
@@ -167,6 +169,7 @@ struct TasksSettings: View {
     @State private var undoTask: (task: ScheduledTask, index: Int)?
     @State private var runs: [String: [TaskFire]] = (try? JSONDecoder().decode([String: [TaskFire]].self, from: UserDefaults.standard.data(forKey: "taskRunHistory") ?? Data())) ?? [:]
     @State private var setupAccount = ""
+    @State private var showSetup = false
     @State private var setupLabel = ""
     @State private var setupModel = "sonnet"
     @State private var routineId = ""
@@ -178,8 +181,25 @@ struct TasksSettings: View {
 
     static let models = ["sonnet", "haiku", "opus"]
 
+    /// The name of an account: the one you gave it, else its saved login, else the start of its id.
+    private func accountName(_ id: String) -> String {
+        if let l = status?.accounts.first(where: { $0.id == id })?.label { return l }
+        if let n = status?.logins?[id] { return n == "default" ? L("CLI login", "CLI-Anmeldung") : n }
+        return String(id.prefix(8))
+    }
+
+    /// One account with a routine and its token serves every task, whoever is signed in.
+    private var ready: Bool { status?.accounts.contains { !$0.tokens.isEmpty } ?? false }
+
+    /// Routines that are set up but have no token yet (the one step left when nothing can send).
+    private var tokenless: [(account: TaskAccount, routine: String)] {
+        guard !ready else { return [] }
+        return (status?.accounts ?? []).flatMap { a in Set(a.routines.values).sorted().map { (a, $0) } }
+    }
+
     /// Accounts that a task wanted, or the one signed in, that have no routine yet ("none": nobody signed in).
     private var missing: [String] {
+        if ready || !tokenless.isEmpty { return [] }
         let have = Set(status?.accounts.filter { !$0.routines.isEmpty }.map(\.id) ?? [])
         var out = (status?.needsSetup ?? []).filter { !have.contains($0) }
         if let a = status?.active, !have.contains(a), !out.contains(a) { out.insert(a, at: 0) }
@@ -196,13 +216,30 @@ struct TasksSettings: View {
             }
             ForEach(missing, id: \.self) { a in
                 Label(a == "none" ? L("No Claude account is signed in on this Mac, so tasks are not sent.", "Auf diesem Mac ist kein Claude-Konto angemeldet, daher gehen keine Aufgaben raus.")
-                                  : L("Set up tasks for the Claude account \(a.prefix(8)): nothing is sent to it until it has a routine.",
-                                      "Aufgaben für das Claude-Konto \(a.prefix(8)) einrichten: Bis es eine Routine hat, geht nichts raus."),
+                                  : L("Set up tasks for the Claude account \(accountName(a)): nothing is sent until one account has a routine.",
+                                      "Aufgaben für das Claude-Konto \(accountName(a)) einrichten: Bis ein Konto eine Routine hat, geht nichts raus."),
                       systemImage: "exclamationmark.triangle")
                     .font(.caption).foregroundStyle(.orange)
                 if a != "none" {
-                    Button(L("Set up this account …", "Dieses Konto einrichten …")) { setupAccount = a }.disabled(busy)
+                    Button(L("Set up this account …", "Dieses Konto einrichten …")) { setupAccount = a; showSetup = true }.disabled(busy)
                 }
+            }
+            ForEach(tokenless, id: \.routine) { x in
+                Label(L("The routine \(x.routine) of \(x.account.title) has no token yet, so nothing is sent. One click: Get the token, then copy it on the page (Trigger › + › API › Generate token).",
+                        "Die Routine \(x.routine) von \(x.account.title) hat noch keinen Schlüssel, daher geht nichts raus. Ein Klick: Schlüssel holen, dann auf der Seite kopieren (Trigger › + › API › Generate token)."),
+                      systemImage: "exclamationmark.triangle")
+                    .font(.caption).foregroundStyle(.orange)
+                if watching == x.routine {
+                    Button(L("Cancel", "Abbrechen")) { tokenTask?.cancel() }
+                } else {
+                    Button(L("Get the token …", "Schlüssel holen …")) { tokenTask = Task { await fetchToken(routine: x.routine) } }
+                        .disabled(busy || !watching.isEmpty)
+                }
+            }
+            if ready, let s = status, s.accounts.count < (s.logins?.count ?? 0) {
+                Text(L("All Claude accounts on this Mac use the routines set up here: a routine runs on its own account, whoever is signed in.",
+                       "Alle Claude-Konten auf diesem Mac nutzen die hier eingerichteten Routinen: Eine Routine läuft auf ihrem eigenen Konto, egal wer angemeldet ist."))
+                    .font(.caption).foregroundStyle(.secondary)
             }
             Toggle(L("Send by themselves at their times", "Zu ihren Zeiten selbst senden"), isOn: Binding(
                 get: { status?.scheduled ?? false },
@@ -242,8 +279,25 @@ struct TasksSettings: View {
             Text(L("Tasks", "Aufgaben"))
         }
         .task { await reload() }
-        // The clipboard watch ends with the sheet, not five minutes later.
+        // The clipboard watch ends with the page, not five minutes later.
         .onDisappear { tokenTask?.cancel() }
+        .sheet(isPresented: $showSetup) {
+            VStack(alignment: .leading, spacing: 0) {
+                Form {
+                    Section {
+                        Link(L("Open claude.ai/code › Routines", "claude.ai/code › Routinen öffnen"), destination: URL(string: "https://claude.ai/code/routines")!)
+                        setupForm
+                    } header: { Text(setupAccount.isEmpty ? L("Set up the account signed in now", "Angemeldetes Konto einrichten")
+                                                          : L("Set up \(accountName(setupAccount))", "\(accountName(setupAccount)) einrichten")) }
+                    if let m = message { Text(m).font(.caption).foregroundStyle(failed ? .red : .secondary) }
+                }
+                .formStyle(.grouped)
+                HStack { Spacer(); Button(L("Done", "Fertig")) { showSetup = false }.keyboardShortcut(.defaultAction) }.padding()
+            }
+            .frame(width: 560, height: 520)
+            // The clipboard watch ends with the setup sheet too.
+            .onDisappear { tokenTask?.cancel() }
+        }
         .sheet(item: $editTask) { t in
             TaskEditor(task: t, blocks: status?.blocks ?? [], repos: repos, accounts: status?.accounts ?? []) { saved, afterFail in
                 editTask = nil
@@ -414,6 +468,30 @@ struct TasksSettings: View {
         }
     }
 
+    /// The routine form: in the accounts section and in the sheet "Set up this account …" opens.
+    @ViewBuilder private var setupForm: some View {
+            Text(L("Once per Claude account: at claude.ai/code, Routines › New, attach every repo a task should work in, pick Sonnet (recommended), paste the prompt. Then Trigger › + › API › Generate token, and enter the routine id and the token here. Haiku or Opus tasks go to that account's Sonnet routine unless it has one of their own.",
+                   "Einmal je Claude-Konto: auf claude.ai/code Routines › New, alle Repos anhängen, in denen Aufgaben arbeiten sollen, Sonnet wählen (empfohlen), Prompt einfügen. Dann Trigger › + › API › Generate token und Routinen-ID und Token hier eintragen. Haiku- oder Opus-Aufgaben gehen an die Sonnet-Routine des Kontos, außer es hat eine eigene."))
+                .font(.caption).foregroundStyle(.secondary)
+            Button(L("Copy the routine prompt", "Routine-Prompt kopieren")) {
+                Task { if let d = try? await Tool.run(["tasks", "prompt"], timeout: 10) { Pasteboard.copy(String(decoding: d, as: UTF8.self)); message = L("Prompt copied.", "Prompt kopiert."); failed = false } }
+            }
+            Picker(L("Account", "Konto"), selection: $setupAccount) {
+                Text(L("Signed in now", "Gerade angemeldet")).tag("")
+                ForEach(Array(Set((status?.accounts.map(\.id) ?? []) + Array((status?.logins ?? [:]).keys) + missing.filter { $0 != "none" })).sorted(), id: \.self) { a in
+                    Text(accountName(a)).tag(a)
+                }
+            }
+            TextField(L("Name for this account (optional, e.g. Work)", "Name für das Konto (optional, z. B. Arbeit)"), text: $setupLabel).textFieldStyle(.roundedBorder)
+            Picker(L("Model of the routine", "Modell der Routine"), selection: $setupModel) {
+                Text(L("Sonnet (recommended)", "Sonnet (empfohlen)")).tag("sonnet"); Text("Haiku").tag("haiku"); Text("Opus").tag("opus")
+            }
+            TextField(L("Routine id (trig_…)", "Routinen-ID (trig_…)"), text: $routineId).textFieldStyle(.roundedBorder)
+            SecureField(L("Token of this routine", "Token dieser Routine"), text: $token).textFieldStyle(.roundedBorder)
+            Button(L("Save routine", "Routine speichern")) { Task { await saveRoutine() } }
+                .disabled(busy || routineId.trimmingCharacters(in: .whitespaces).isEmpty)
+    }
+
     @ViewBuilder private var accountsSection: some View {
         Section {
             ForEach(status?.accounts ?? []) { a in
@@ -422,7 +500,7 @@ struct TasksSettings: View {
                         Text(a.title).bold()
                         if a.id == status?.active { Text(L("signed in", "angemeldet")).font(.caption).foregroundStyle(.green) }
                         Spacer()
-                        Button(L("Change …", "Ändern …")) { setupAccount = a.id; setupLabel = a.label ?? "" }.buttonStyle(.link).disabled(busy)
+                        Button(L("Change …", "Ändern …")) { setupAccount = a.id; setupLabel = a.label ?? ""; showSetup = true }.buttonStyle(.link).disabled(busy)
                     }
                     ForEach(Self.models, id: \.self) { m in
                         if let r = a.routines[m] {
@@ -446,31 +524,12 @@ struct TasksSettings: View {
                     }
                 }
             }
-            Text(L("Once per Claude account: at claude.ai/code, Routines › New, attach every repo a task should work in, pick Sonnet (recommended), paste the prompt. Then Trigger › + › API › Generate token, and enter the routine id and the token here. Haiku or Opus tasks go to that account's Sonnet routine unless it has one of their own.",
-                   "Einmal je Claude-Konto: auf claude.ai/code Routines › New, alle Repos anhängen, in denen Aufgaben arbeiten sollen, Sonnet wählen (empfohlen), Prompt einfügen. Dann Trigger › + › API › Generate token und Routinen-ID und Token hier eintragen. Haiku- oder Opus-Aufgaben gehen an die Sonnet-Routine des Kontos, außer es hat eine eigene."))
-                .font(.caption).foregroundStyle(.secondary)
-            Button(L("Copy the routine prompt", "Routine-Prompt kopieren")) {
-                Task { if let d = try? await Tool.run(["tasks", "prompt"], timeout: 10) { Pasteboard.copy(String(decoding: d, as: UTF8.self)); message = L("Prompt copied.", "Prompt kopiert."); failed = false } }
-            }
-            Picker(L("Account", "Konto"), selection: $setupAccount) {
-                Text(L("Signed in now", "Gerade angemeldet")).tag("")
-                ForEach(Array(Set((status?.accounts.map(\.id) ?? []) + missing.filter { $0 != "none" })).sorted(), id: \.self) { a in
-                    Text(status?.accounts.first { $0.id == a }?.title ?? String(a.prefix(8))).tag(a)
-                }
-            }
-            TextField(L("Name for this account (optional, e.g. Work)", "Name für das Konto (optional, z. B. Arbeit)"), text: $setupLabel).textFieldStyle(.roundedBorder)
-            Picker(L("Model of the routine", "Modell der Routine"), selection: $setupModel) {
-                Text(L("Sonnet (recommended)", "Sonnet (empfohlen)")).tag("sonnet"); Text("Haiku").tag("haiku"); Text("Opus").tag("opus")
-            }
-            TextField(L("Routine id (trig_…)", "Routinen-ID (trig_…)"), text: $routineId).textFieldStyle(.roundedBorder)
-            SecureField(L("Token of this routine", "Token dieser Routine"), text: $token).textFieldStyle(.roundedBorder)
-            Button(L("Save routine", "Routine speichern")) { Task { await saveRoutine() } }
-                .disabled(busy || routineId.trimmingCharacters(in: .whitespaces).isEmpty)
+            setupForm
         } header: {
             Text(L("Claude accounts and routines", "Claude-Konten und Routinen"))
         } footer: {
-            Text(L("Each routine's token is kept in the keychain (deploy-center-tasks) and goes to curl on stdin only. Only the id of the signed-in account is read, never its email.",
-                   "Der Token jeder Routine liegt im Schlüsselbund (deploy-center-tasks) und geht nur über stdin an curl. Gelesen wird nur die ID des angemeldeten Kontos, nie seine E-Mail."))
+            Text(L("Each routine's token is kept in the keychain (deploy-center-tasks) and goes to curl on stdin only. Of each Claude login only its id is read; accounts are named as you named them in Deploy Center.",
+                   "Der Token jeder Routine liegt im Schlüsselbund (deploy-center-tasks) und geht nur über stdin an curl. Von jeder Claude-Anmeldung wird nur die ID gelesen; Konten heißen so, wie du sie in Deploy Center benannt hast."))
         }
     }
 
