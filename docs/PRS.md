@@ -56,7 +56,7 @@ Rules that always hold:
 - When `deploys perf` says memory or swap is tight, the pass is skipped and the next one tries again.
 - Claude runs with the CLI's own login (`claude login`), not an API key, with `--restricted`: the repo's own Claude
   settings and MCP servers are ignored, and the environment variables of this Mac that are not needed are removed.
-- Merging is all it does. Auto-deploy stays as it is; a host that deploys on every merge to main will do so.
+- In a normal pass, merging is all it does. Auto-deploy stays as it is, and so does a host that deploys on every merge to main. The speed mode below also deploys after each round unless you switch that off.
 
 ## Several Claude accounts
 

@@ -7,6 +7,20 @@ Das Deinstallieren schaltet Auto-Deploy nicht wieder ein. Deine Projekte bleiben
 ## 1. Stoppen, was von selbst läuft
 
 - Schalte in der App **Einstellungen → Allgemein → Beim Anmelden öffnen** aus (oder entferne Deploy Center unter Systemeinstellungen → Allgemein → Anmeldeobjekte).
+- Alle Jobs auf einmal, zuerst die, die du kennst: `deploys jobs` zeigt jeden Hintergrundjob und ob er an ist. Schalte dann jeden mit dem Befehl aus, den er zeigt. `deploys jobs` führt `deploy-at` nicht auf: Pläne bricht du mit `deploys deploy-at list` und `deploys deploy-at cancel <projekt>` ab. Ohne `deploys` listest du sie mit `launchctl list | grep deploycenter`; für jedes Label führst du `launchctl bootout gui/$(id -u)/<label>` aus und löschst seine Datei in `~/Library/LaunchAgents/` (`app.deploycenter.*.plist` und `com.deploycenter.*.plist`).
+- PR-Pflege, falls du ihren Zeitplan eingeschaltet hast (launchd-Job `app.deploycenter.prs`):
+  ```bash
+  deploys prs schedule off
+  ```
+- Der Speed-Modus, falls du ihn eingeschaltet hast (launchd-Job `app.deploycenter.speed`):
+  ```bash
+  deploys speed off
+  ```
+- Der Performance-Wächter, falls du ihn installiert hast (launchd-Job `app.deploycenter.perf`):
+  ```bash
+  deploys perf uninstall
+  ```
+  Das entfernt nur den Job. Hast du den Claude-Code-Hook von Hand kopiert, lösche außerdem `~/.claude/hooks/perf-gate.sh` und seinen `PreToolUse`-Eintrag in `~/.claude/settings.json`; die CLI ändert beides nicht.
 - Autofix, falls du seinen Zeitplan eingeschaltet hast (launchd-Job `app.deploycenter.autofix`):
   ```bash
   deploys autofix schedule off
@@ -90,6 +104,8 @@ Nur die CLI, mit Homebrew installiert: `brew uninstall deploys`.
 | Render-API-Schlüssel | Schlüsselbund, ein Passwort-Eintrag mit dem Dienstnamen `deploy-center-render` (ältere Versionen: `render-api-key`) | `security delete-generic-password -a "$USER" -s deploy-center-render` |
 | Anthropic-API-Schlüssel (Claude in der App) | Schlüsselbund, Dienstname `deploy-center-anthropic` | `deploys ai forget-key`, oder `security delete-generic-password -a "$USER" -s deploy-center-anthropic` |
 | Autofix-Routine-Token | Schlüsselbund, Dienstname `deploy-center-routine` | `deploys autofix forget-token`, oder `security delete-generic-password -a "$USER" -s deploy-center-routine` |
+| Vercel-Token aus `deploys vercel set-key` | Schlüsselbund, Dienstname `deploy-center-vercel` | `security delete-generic-password -a "$USER" -s deploy-center-vercel` |
+| Claude-Konten für PR-Pflege und die übrigen Claude-Aufrufe (mit `deploys prs claude add` angelegt) | der Ordner `claude-profiles/` im Konfigurationsordner (`~/.config/deploys/claude-profiles/`), Rechte 700 | zuerst jedes Konto mit `deploys prs claude remove <name>` entfernen (meldet den Ordner ab), dann den Ordner löschen |
 | Schlüssel der Opt-in-Hosts (Netlify, Cloudflare, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Koyeb, Northflank, Deno Deploy; Amplify behält nur einen Profilnamen) | Schlüsselbund, Dienstnamen `deploy-center-netlify`, `deploy-center-cloudflare`, `deploy-center-digitalocean`, `deploy-center-coolify`, `deploy-center-fly`, `deploy-center-railway`, `deploy-center-heroku`, `deploy-center-firebase`, `deploy-center-ghpages`, `deploy-center-koyeb`, `deploy-center-northflank`, `deploy-center-deno`, `deploy-center-amplify` | `security delete-generic-password -a "$USER" -s deploy-center-<name>` für jeden, den du gesetzt hast |
 | Deploy-Hook-URLs | Schlüsselbund, `deploy-center-hook-<name>` (ohne Schlüsselbund: `~/.config/deploys/hook-urls/`) | `deploys hook remove <name>` (bevor du die CLI entfernst), oder `security delete-generic-password -a "$USER" -s deploy-center-hook-<name>` |
 | GitLab-Token (`deploys gitlab set-token`) | Schlüsselbund, Dienstname `deploy-center-gitlab` | `deploys gitlab forget-token`, oder `security delete-generic-password -a "$USER" -s deploy-center-gitlab` |

@@ -596,7 +596,8 @@ struct Render {
         x.autoDeploy = (s.str("autoDeployTrigger").map { $0 != "off" }) ?? (s.str("autoDeploy") == "yes")
         x.domain = s.str("serviceDetails.url").map { $0.replacingOccurrences(of: "https://", with: "") }
         // Render builds from its own Git connection, so GitLab and Bitbucket services deploy too.
-        x.deployable = !x.paused
+        // A cron job cannot be deployed: it runs the newest commit at its next schedule (as `deploys changed`).
+        x.deployable = !x.paused && x.kind != "cron_job"
         // A paused service builds nothing: no read for it. Ten deploys hold the live one and the newest attempt.
         if x.paused { return x }
         // One read of the newest deploys per service. When it fails (a limit, a drop in the connection) the last good answer of

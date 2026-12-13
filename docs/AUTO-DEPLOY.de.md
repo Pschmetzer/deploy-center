@@ -1,5 +1,7 @@
 # Auto-Deploy ausschalten und wieder einschalten
 
+Auto-Deploy bleibt nach dem Ausschalten aus. Zwei Schalter können von selbst wieder deployen, und beide sind aus, bis du sie einschaltest: geplante Deploys (`deploys schedule`, `deploys deploy-at`), Autoship (`deploys autoship`) und der Speed-Modus (`deploys speed on`). Die Liste aller Hintergrundjobs steht in [SECURITY.md](../SECURITY.md#what-starts-a-build-and-what-runs-on-its-own) (englisch).
+
 Die deutsche Fassung von [AUTO-DEPLOY.md](AUTO-DEPLOY.md). Verlinkte Seiten ohne eigene deutsche Fassung sind englisch.
 
 ## Was sich ändert
