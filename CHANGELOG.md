@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Website: the launcher and prompt guide mentions the fzf picker, in English and German.
 - Integrations: `integrations/fzf/deploys-fzf.sh` picks a project with fzf: failed, building, waiting and live in one list, `deploys why` in the preview, the build log and the site on a key, Enter prints `platform:name`; ctrl-d deploys only after a y/N question.
 - Website: a guide to Deploy Center in JetBrains IDEs and Zed (the wrapper, the External Tools set, the Zed tasks), in English and German.
 - Integrations: `integrations/ide/` brings Deploy Center to JetBrains IDEs (an External Tools set) and Zed (tasks): status, why a project is not live, its build log and whether HEAD is live, for the project of the open folder. It only reads.
