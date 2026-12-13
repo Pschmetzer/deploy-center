@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Website: the guide "Check before you deploy" covers `deploys checklist`, your own points per project, in English and German.
 - Website: a guide to `deploys agenda` and `deploys zones`, everything planned and the deploy window in your team's time zones, in English and German.
 - Website: a guide to `deploys lock` and `deploys limit`, closing one project or braking a loop of deploys, in English and German.
 - Website: a guide to `deploys codex`, a daily bug scan of your repos with Codex and a fix PR for one finding, in English and German.

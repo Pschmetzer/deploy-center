@@ -165,6 +165,12 @@
     "position": 4,
     "name": "Put the checks in front of the deploy",
     "url": "https://deploycenter.app/guides/check-before-you-deploy/#plan"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 5,
+    "name": "Your own checklist",
+    "url": "https://deploycenter.app/guides/check-before-you-deploy/#checklist"
    }
   ]
  }
@@ -216,6 +222,13 @@ deploys plan --when-green        # the list with an estimate per build, nothing 
 deploys risk web &amp;&amp; deploys secrets web &amp;&amp; deploys deploy web</code></pre>
 <p>A red risk is information, not a block: you read the reasons and decide. Combine it with <a href="/guides/deploy-only-when-ci-is-green/">CI that must be green</a> and <a href="/guides/automatic-rollback-after-deploy/">a rollback check</a>.</p>
 
+<h2 id="checklist">5. Your own checklist</h2>
+<p>The points only you know go on a list per project, plus <code>*</code> points for every project. <code>deploys preview</code> shows them before a deploy.</p>
+<pre tabindex="0" role="region" aria-label="Code example 5"><code class="language-bash">deploys checklist add shop-web "Tell support before a price change"
+deploys checklist add '*' "Read the migration once more"
+deploys checklist shop-web          # the points for shop-web and the * points
+deploys checklist remove shop-web 1</code></pre>
+<p>It is a reminder, never a gate: nothing waits for a tick and no deploy command reads it. A point is at most 200 characters, and a text that looks like a secret is refused.</p>
 <h2 id="faq">Questions</h2>
   <details><summary>Does a red risk stop the deploy?</summary><p>No. It names a risk and the reasons. You decide, and <code>deploy-changed</code> without <code>--yes</code> shows it next to the project.</p></details>
   <details><summary>Which files make a diff red?</summary><p>Migrations, a diff of more than 3000 lines or at least 100 files. Lockfiles, <code>.env</code> files, host config and a diff over 500 lines or 30 files make it yellow.</p></details>
