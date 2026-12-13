@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Daily Tasks templates: ten ready-made prompt blocks (dependency updates, flaky tests, docs that follow the code, changelog, security, speed, accessibility, dead code, translations, CI) in English and German. `deploys tasks templates` lists them, `deploys tasks template add <id>… | --all` copies them in; in the app, Settings → Tasks → Prompt blocks has "Add from a template".
 - Website: page titles and descriptions that search results would cut are shorter; the Alfred and vercel shim docs pages get a proper title and summary.
 - `deploys pin`: remember a known-good commit per project (`pin <p> --live` or `pin <p> <sha>`); `rollback --dry-run` and the Mac app's rollback question name it, the row menu has "Remember the live commit as known good", and `pin restore <p> --yes` goes back to it (a rollback to its deploy, or a build of that commit).
 - Koyeb: a service that never had a deployment is no longer offered for a deploy, since a redeploy needs one.
