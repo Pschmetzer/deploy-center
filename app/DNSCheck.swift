@@ -1,7 +1,7 @@
 // Deploy Center — DNS check (`deploys dns-check`, lib/x-dns-check.sh): does each custom domain's CNAME or A record
-// point at the host its project runs on? In Settings → Platforms; "Check" runs it (the Mac's own resolver).
+// point at the host its project runs on? Shown in the Site checks card (SiteChecks.swift).
 
-import SwiftUI
+import Foundation
 
 struct DNSCheckReport: Decodable, Equatable {
     struct Answer: Decodable, Equatable { let type: String; let value: String }
@@ -43,42 +43,5 @@ struct DNSCheckReport: Decodable, Equatable {
         case "unknown": return L("unknown target (a proxy?)", "unbekanntes Ziel (ein Proxy?)")
         default: return L("ok", "ok")
         }
-    }
-}
-
-struct DNSCheckCard: View {
-    @State private var report: DNSCheckReport?
-    @State private var checking = false
-    @State private var failed = false
-
-    var body: some View {
-        Section(L("DNS records", "DNS-Einträge")) {
-            HStack {
-                Text(report?.summary ?? L("Whether each custom domain's DNS points at the host its project runs on.",
-                                          "Ob der DNS-Eintrag jeder eigenen Domain auf den Host ihres Projekts zeigt."))
-                    .font(.callout).foregroundStyle(report == nil ? .secondary : .primary)
-                Spacer()
-                if checking { ProgressView().controlSize(.small) }
-                Button(L("Check", "Prüfen")) { Task { await check() } }.disabled(checking)
-            }
-            if failed {
-                Text(L("Could not check the domains. In the terminal: deploys dns-check", "Die Domains ließen sich nicht prüfen. Im Terminal: deploys dns-check"))
-                    .font(.caption).foregroundStyle(Color.warningText)
-            }
-            ForEach(report?.shown ?? [], id: \.host) { d in
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(Demo.mask(d.host)).font(.callout)
-                    Text(DNSCheckReport.line(d)).font(.caption)
-                        .foregroundStyle(d.state == "unknown" ? Color.secondary : Color.warningText)
-                }
-                .accessibilityElement(children: .combine)
-            }
-        }
-    }
-
-    private func check() async {
-        checking = true; failed = false
-        let r = DNSCheckReport.parse(try? await Tool.run(["dns-check", "--json", "--exit-zero"], timeout: 120))
-        report = r; failed = r == nil; checking = false
     }
 }

@@ -1,0 +1,92 @@
+// Deploy Center — Site checks: four reads of the production sites in one card of Settings → Platforms. "Check all"
+// runs `deploys dns-check`, `seo-check`, `headers-check` and `redirect-check` side by side (each with --exit-zero, so
+// a problem is an answer, not a failure) and lists what needs a look. Nothing is changed.
+
+import SwiftUI
+
+/// What one check found: its title, its headline and the rows that need a look. Pure.
+struct SiteCheckResult: Equatable, Identifiable {
+    struct Row: Equatable, Hashable { let title: String; let detail: String; let warn: Bool }
+    let id: String
+    let title: String
+    let summary: String
+    let rows: [Row]
+    let failed: Bool
+
+    static func dns(_ r: DNSCheckReport?) -> SiteCheckResult {
+        SiteCheckResult(id: "dns", title: L("DNS records", "DNS-Einträge"), summary: r?.summary ?? failedText("dns-check"),
+                        rows: (r?.shown ?? []).map { Row(title: $0.host, detail: DNSCheckReport.line($0), warn: $0.state != "unknown") }, failed: r == nil)
+    }
+
+    static func seo(_ r: SEOCheckReport?) -> SiteCheckResult {
+        SiteCheckResult(id: "seo", title: L("Search engines", "Suchmaschinen"), summary: r?.summary ?? failedText("seo-check"),
+                        rows: (r?.sites ?? []).filter { $0.state == "hidden" }.map { Row(title: "\($0.platform):\($0.name)", detail: SEOCheckReport.reason($0), warn: true) },
+                        failed: r == nil)
+    }
+
+    static func headers(_ r: HeadersCheckReport?) -> SiteCheckResult {
+        SiteCheckResult(id: "headers", title: L("Security headers", "Sicherheits-Header"), summary: r?.summary ?? failedText("headers-check"),
+                        rows: (r?.sites ?? []).filter { $0.grade != nil && $0.grade != "A" }
+                            .map { Row(title: "\($0.grade ?? "–")  \($0.platform):\($0.name)", detail: L("Missing: ", "Fehlt: ") + HeadersCheckReport.missing($0), warn: $0.state == "weak") },
+                        failed: r == nil)
+    }
+
+    static func redirects(_ r: RedirectCheckReport?) -> SiteCheckResult {
+        SiteCheckResult(id: "redirects", title: L("Redirects", "Weiterleitungen"), summary: r?.summary ?? failedText("redirect-check"),
+                        rows: (r?.domains ?? []).filter { $0.state == "problem" }
+                            .map { Row(title: $0.host, detail: $0.problems.map(RedirectCheckReport.problem).joined(separator: "; "), warn: true) },
+                        failed: r == nil)
+    }
+
+    static func failedText(_ cmd: String) -> String {
+        L("Could not check. In the terminal: deploys \(cmd)", "Ließ sich nicht prüfen. Im Terminal: deploys \(cmd)")
+    }
+}
+
+struct SiteChecksCard: View {
+    @State private var results: [SiteCheckResult] = []
+    @State private var checking = false
+
+    var body: some View {
+        Section(L("Site checks", "Seiten-Checks")) {
+            HStack {
+                Text(results.isEmpty
+                     ? L("DNS, search engines, security headers and redirects of the production sites, in one go.",
+                         "DNS, Suchmaschinen, Sicherheits-Header und Weiterleitungen der Produktionsseiten, in einem Rutsch.")
+                     : L("\(results.reduce(0) { $0 + $1.rows.count }) things to look at.", "\(results.reduce(0) { $0 + $1.rows.count }) Dinge zum Ansehen."))
+                    .font(.callout).foregroundStyle(results.isEmpty ? .secondary : .primary)
+                Spacer()
+                if checking { ProgressView().controlSize(.small) }
+                Button(L("Check all", "Alle prüfen")) { Task { await checkAll() } }.disabled(checking)
+            }
+            ForEach(results) { r in
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(r.title).font(.caption).foregroundStyle(.secondary)
+                    Text(r.summary).font(.callout).foregroundStyle(r.failed ? Color.warningText : Color.primary)
+                    ForEach(r.rows, id: \.self) { row in
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(Demo.mask(row.title)).font(.caption)
+                            Text(row.detail).font(.caption2).foregroundStyle(row.warn ? Color.warningText : Color.secondary)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+            }
+        }
+    }
+
+    private func checkAll() async {
+        checking = true
+        async let dns = Tool.run(["dns-check", "--json", "--exit-zero"], timeout: 120)
+        async let seo = Tool.run(["seo-check", "--json", "--exit-zero"], timeout: 180)
+        async let headers = Tool.run(["headers-check", "--json", "--exit-zero"], timeout: 180)
+        async let redirects = Tool.run(["redirect-check", "--json", "--exit-zero"], timeout: 240)
+        results = [
+            .dns(DNSCheckReport.parse(try? await dns)),
+            .seo(SEOCheckReport.parse(try? await seo)),
+            .headers(HeadersCheckReport.parse(try? await headers)),
+            .redirects(RedirectCheckReport.parse(try? await redirects)),
+        ]
+        checking = false
+    }
+}
