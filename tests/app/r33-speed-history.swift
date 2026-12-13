@@ -19,7 +19,7 @@ import Foundation
                e(4, "resolve", "failed", pr: 3)]
     let stuck = SpeedStats.stuck(log)
     expect("only the repeated, unmerged one hangs", stuck.map(\.pr), [1])
-    expect("the newest reason, a link", stuck.first.map { $0.reason + " " + ($0.url ?? "") }, "new https://github.com/a/b/pull/1")
+    expect("the newest reason, a link", stuck.first.map { $0.reason + " " + ($0.url ?? "") } ?? "", "new https://github.com/a/b/pull/1")
 
     expect("waiting link", DeepLink.panel(URL(string: "deploycenter://waiting")!) == .waiting, true)
     expect("speed link only looks", DeepLink.panel(URL(string: "deploycenter://speed?on=1")!) == .speed, true)

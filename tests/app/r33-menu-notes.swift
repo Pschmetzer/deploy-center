@@ -3,10 +3,10 @@
 import Foundation
 
 @MainActor func suite_r33_menu_notes() {
-    expect("counter waiting", MenuBarSummary.counter(.waiting, waiting: 3, failed: 1, backlog: nil, freeBytes: nil), "3")
+    expect("counter waiting", MenuBarSummary.counter(.waiting, waiting: 3, failed: 1, backlog: nil, freeBytes: nil) ?? "", "3")
     expect("counter nothing", MenuBarSummary.counter(.failed, waiting: 3, failed: 0, backlog: nil, freeBytes: nil) == nil, true)
-    expect("counter backlog", MenuBarSummary.counter(.backlog, waiting: 0, failed: 0, backlog: 21, freeBytes: nil), "21")
-    expect("counter disk", MenuBarSummary.counter(.disk, waiting: 0, failed: 0, backlog: nil, freeBytes: 12_500_000_000), "12 GB")
+    expect("counter backlog", MenuBarSummary.counter(.backlog, waiting: 0, failed: 0, backlog: 21, freeBytes: nil) ?? "", "21")
+    expect("counter disk", MenuBarSummary.counter(.disk, waiting: 0, failed: 0, backlog: nil, freeBytes: 12_500_000_000) ?? "", "12 GB")
     let now = Date(timeIntervalSince1970: 100_000)
     expect("last live in minutes", MenuBarSummary.lastLiveLine("atlas", at: now.addingTimeInterval(-240), now: now).contains("4 min"), true)
 
