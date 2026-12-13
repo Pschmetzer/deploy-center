@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Integrations: a segment for the shell prompt and the tmux status line (`integrations/prompt/`): `✗1 ⚙1 ⏳3` from a cache that refreshes in the background, so the prompt never waits. It deploys nothing.
 
 - Settings > Tasks: the task editor is laid out again in sections (repo, blocks, schedule, Claude); no more cut-off labels, minute picker or weekdays. Fixed the app build (pins and stars read the config folder from the right place).
 - German website: guides, blog posts and comparison pages link the German docs pages where there is one (94 links), with German link texts; the German numbers and savings pages are in the sitemap.
