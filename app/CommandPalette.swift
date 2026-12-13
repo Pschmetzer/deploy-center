@@ -65,7 +65,7 @@ func paletteOrder(query: String, entries: [(id: String, texts: [String])], recen
 enum PaletteAction: String, CaseIterable {
     case deployChanged, reload, stopAll, journal, settings, costs, logSearch
     case selectChanged, clearSelection, toggleFilter, showAll, demoMode, failedOnly
-case connectPlatform, shortcuts, firstStart, sampleProjects, previewLinks, reviewQueue, dora, depsDrift
+case connectPlatform, shortcuts, firstStart, sampleProjects, previewLinks, reviewQueue, dora, depsDrift, staleBranches
 }
 enum PaletteVerb: String, CaseIterable {
     case deploy, log, open, dashboard, rollback, notes, preview, pin, hide, show
@@ -146,6 +146,7 @@ enum PaletteCommands {
         add(.reviewQueue, "Copy the review queue (Markdown)", "Review-Liste kopieren (Markdown)", "checklist")
         add(.dora, "Copy the DORA metrics (Markdown)", "DORA-Kennzahlen kopieren (Markdown)", "gauge")
         add(.depsDrift, "Copy the dependency drift (Markdown)", "Abhängigkeits-Drift kopieren (Markdown)", "shippingbox")
+        add(.staleBranches, "Copy branches to clean up (Markdown)", "Aufzuräumende Branches kopieren (Markdown)", "arrow.triangle.branch")
         add(.connectPlatform, "Connect a platform …", "Plattform verbinden …", "link.badge.plus")
         add(.shortcuts, "Keyboard shortcuts", "Tastenkürzel", "keyboard")
         add(.firstStart, "Show the first-start guide", "Erststart-Anleitung zeigen", "sparkles")
@@ -662,6 +663,7 @@ struct CommandPaletteHost: ViewModifier {
             case .reviewQueue: Task { await ReviewQueue.copy(store) }
             case .dora: Task { await DoraReport.copy(store) }
             case .depsDrift: Task { await DepsDrift.copy(store) }
+            case .staleBranches: Task { await StaleBranches.copy(store) }
             case .demoMode:
                 let d = UserDefaults.standard
                 d.set(!d.bool(forKey: "demoMode"), forKey: "demoMode")
