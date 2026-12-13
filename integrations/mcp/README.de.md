@@ -120,12 +120,13 @@ Die Beschreibungen, die der Agent sieht, sind englisch. Diese Tabelle sagt auf D
 | `deploys_env_age(project?, days?, all?)` | `deploys env-age --json` | Variablennamen, die seit 180 Tagen nicht geändert wurden, als Erinnerung, Schlüssel zu tauschen. Nie ein Wert. |
 | `deploys_ci_minutes(days?, repo?, price?)` | `deploys ci-minutes --json` | GitHub-Actions-Minuten je Repo und Workflow, die meisten zuerst; mit `price` die Kosten. Eine Schätzung, nicht die Rechnung. |
 | `deploys_desktop_today()` | `deploys desktop-sessions today --json` | Die Claude-Desktop-Sessions, die heute fertig wurden: Uhrzeit, Titel, Projekt, Zusammenfassung, Pull Requests. |
-| `deploys_site_check(project?)` | `deploys site-check --exit-zero --json` | DNS, Suchmaschinen, Sicherheits-Header, Weiterleitungen, gemischte Inhalte, Cookies, Caching, Komprimierung, Head-Tags, TLS-Versionen, fehlende Seiten, security.txt und Bilder der Produktionsseiten in einem Lauf, wie die Karte „Seiten-Checks“ der Mac-App. |
+| `deploys_site_check(project?)` | `deploys site-check --exit-zero --json` | DNS, Suchmaschinen, Sicherheits-Header, Weiterleitungen, gemischte Inhalte, Cookies, Caching, Komprimierung, Head-Tags, TLS-Versionen, fehlende Seiten, security.txt, Bilder und die Sitemap der Produktionsseiten in einem Lauf, wie die Karte „Seiten-Checks“ der Mac-App. |
 | `deploys_link_check(project?, max?, external?)` | `deploys link-check --exit-zero --json` | Kaputte Links auf den Produktionsseiten: die Links der Startseite und die Sitemap. |
 | `deploys_cache_check(project?)` | `deploys cache-check --exit-zero --json` | Cache-Control der Produktionsseiten und -Dateien: Erreicht ein Deploy die Browser sofort? |
 | `deploys_compress_check(project?)` | `deploys compress-check --exit-zero --json` | brotli oder gzip auf den Produktionsseiten, Skripten und Stylesheets. |
 | `deploys_meta_check(project?)` | `deploys meta-check --exit-zero --json` | Titel, Viewport, Canonical-Link und Link-Vorschau-Tags der Produktions-Startseiten. |
 | `deploys_tls_check(project?)` | `deploys tls-check --exit-zero --json` | TLS 1.3, altes TLS 1.0/1.1, HTTP/2 und HTTP/3 auf den Produktionsseiten. |
+| `deploys_sitemap_check(project?)` | `deploys sitemap-check --exit-zero --json` | Jede Produktions-Sitemap: gefunden, lesbar, ihre Adressen auf der Seite und mit 200. |
 | `deploys_image_check(project?)` | `deploys image-check --exit-zero --json` | Bilder auf den Produktions-Startseiten: Alt-Text, kaputt, zu groß, ohne Breite und Höhe, alte Formate. |
 | `deploys_repo_hygiene(repo?)` | `deploys repo-hygiene --json` | README, LICENSE, SECURITY.md, CODEOWNERS, Dependabot- oder Renovate-Konfiguration und .gitignore in jedem Repo. |
 | `deploys_pr_size(days?, project?, top?)` | `deploys pr-size --days 30 --json` | Größen der Pull Requests hinter den Deploys (S/M/L/XL) und wie oft die Builds jeder Größe fehlschlugen. |

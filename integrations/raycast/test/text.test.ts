@@ -498,7 +498,18 @@ test("parseSiteCheck: what needs a look per check; a check that did not run; sum
       missing: 1,
     },
     images: { sites: [{ project: "vercel:shop-web", problems: 2, notes: 1 }], problems: 2, images: 7 },
-    problems: 8,
+    sitemap: {
+      sites: [
+        {
+          project: "vercel:docs-web",
+          problems: ["addresses on another host, e.g. https://staging.example/a"],
+          notes: [],
+        },
+      ],
+      problems: 1,
+      without: 0,
+    },
+    problems: 9,
     failed: ["mixed-content"],
   })!;
   assert.deepEqual(
@@ -517,6 +528,7 @@ test("parseSiteCheck: what needs a look per check; a check that did not run; sum
       "notfound:true:1",
       "securitytxt:true:0",
       "images:true:1",
+      "sitemap:true:1",
     ],
   );
   assert.equal(s.checks[0].rows[0].detail, "Points at netlify, not vercel");
@@ -532,8 +544,9 @@ test("parseSiteCheck: what needs a look per check; a check that did not run; sum
   assert.equal(s.checks[10].summary, "1 site not answering 404");
   assert.equal(s.checks[11].summary, "Valid where there is one; 1 site without");
   assert.equal(s.checks[12].rows[0].detail, "2 image problems");
-  assert.equal(siteCheckSummary(s), "Site checks: 8 things to look at (1 could not run)");
-  assert.match(siteCheckMarkdown(s), /^## Site checks: 8 things/);
+  assert.equal(s.checks[13].summary, "1 thing to fix");
+  assert.equal(siteCheckSummary(s), "Site checks: 9 things to look at (1 could not run)");
+  assert.match(siteCheckMarkdown(s), /^## Site checks: 9 things/);
   assert.match(siteCheckMarkdown(s), /\n {2}- shop\.example: Points at netlify, not vercel/);
   const old = parseSiteCheck({
     dns: { domains: [], problems: 0 },
