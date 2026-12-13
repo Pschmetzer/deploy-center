@@ -588,6 +588,7 @@ JSON is `{"kind":"deploys-export","schema":1,"journal":[...],"costs":{"rows":[..
 | `DEPLOYS_LIB` | `1`: `source deploys` only loads the functions and runs nothing (what `providers/hook.sh` and the tests do) |
 | `DEPLOYS_HOOK_TIMEOUT` | seconds one `hooks.d` script may run (default 300; `0` no limit; see "Hooks" below) |
 | `DEPLOYS_LOG_ROTATE` | `1`: rotate the job log of this run (the jobs from `schedule`, `guard schedule` and `autofix schedule` set it; `DEPLOYS_LOG_MAX_BYTES` is the size) |
+| `DEPLOYS_NET_PROBE` | address `verify` asks before a rollback when a site name was not found: no answer there means this Mac is offline and nothing is rolled back (default `http://captive.apple.com`) |
 | `DEPLOYS_FOLLOW_EVERY` | seconds between two reads of `logs --follow` (default 5) |
 | `DEPLOYS_STRIP_ESC` | `1`: cut colors and control characters out of build logs also on a pipe or into a file (for text that goes into a ticket) |
 | `DEPLOYS_ROUTINE_API` | where autofix hand-overs go (default Anthropic's routines API; https only, it receives your token) |

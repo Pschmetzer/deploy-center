@@ -31,6 +31,7 @@ remember_names() {  # remember_names <p>, the list on stdin
 
 # narrow_check <changed list JSON>: a name of --only or --exclude that no list ever had is a typo: said, never ignored
 # (a mistyped --exclude would deploy the project). Uses the arrays only and excl, and names.json.
+# shellcheck disable=SC2154 # only, excl, platf and maxn are the caller's (deploy-changed, plan)
 narrow_check() {
   local n known
   [ -s "$CONFIG_DIR/names.json" ] || return 0
@@ -41,6 +42,7 @@ narrow_check() {
   done
 }
 # narrow_list <changed list JSON>: what --only, --exclude, --platform and --max leave (only, excl, platf, maxn).
+# shellcheck disable=SC2154
 narrow_list() {
   jq -c \
     --argjson only "$(printf '%s\n' ${only[@]+"${only[@]}"} | jq -R . | jq -sc 'map(select(. != ""))')" \

@@ -58,7 +58,7 @@ rules_facts() {  # rules_facts <changed list JSON> <rules list JSON>
   for ((i = 0; i < n; i++)); do
     [ $((i % 6)) = 0 ] && [ "$i" -gt 0 ] && wait
     (
-      IFS=$'\x1f' read -r _ _ repo last ref sha < <(echo "$list" | jq -r ".[$i] | [.platform, .name, (.repo // \"\"), (.lastSha // \"\"), (.ref // \"\"), (.headSha // \"\")] | join(\"\u001f\")")
+      IFS=$'\x1f' read -r _ _ repo last _ sha < <(echo "$list" | jq -r ".[$i] | [.platform, .name, (.repo // \"\"), (.lastSha // \"\"), (.ref // \"\"), (.headSha // \"\")] | join(\"\u001f\")")
       files=null ci=null labels=null
       if [ "$nf" = true ] && [ -n "$repo" ] && [ -n "$last" ] && [ -n "$sha" ] && [ "$(githost_of "$repo" 2>/dev/null || echo github)" != gitlab ]; then
         # GitHub lists 300 files at most: past that the list is not the whole change (null).
