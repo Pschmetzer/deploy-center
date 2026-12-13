@@ -159,6 +159,12 @@
     "position": 3,
     "name": "Die Zahlen richtig lesen",
     "url": "https://deploycenter.app/de/anleitungen/vercel-build-rechnung-im-monat-vorhersagen/#read"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 4,
+    "name": "Eine Grenze je Vercel-Team",
+    "url": "https://deploycenter.app/de/anleitungen/vercel-build-rechnung-im-monat-vorhersagen/#teams"
    }
   ]
  }
@@ -198,6 +204,16 @@ deploys forecast --json</code></pre>
 <h2 id="read">3. Die Zahlen richtig lesen</h2>
 <p>Die Kosten kommen aus der Abrechnung von Vercel. Die Aufteilung je Projekt kommt aus dem Deploy-Journal auf deinem Mac, deshalb zählen dort nur Deploys, die über Deploy Center liefen. Für Render gibt es hier keine Abrechnungs-API, seine Projekte zeigen nur die Zahl der Deploys. Am Monatsanfang ist die Prognose grob, und ein einziger großer Build verschiebt sie stark.</p>
 <div class="note"><p><b>Was du beachten musst.</b> Die Prognose zeigt den Trend, keine Rechnung. Die genaue Zahl steht auf der Usage-Seite deines Anbieters. Um den Trend zu ändern, schalte zuerst die Builds ab, die niemand braucht: <a href="/de/anleitungen/vercel-auto-deploy-abschalten/">Vercel Auto-Deploy abschalten</a>.</p></div>
+
+<h2 id="teams">4. Eine Grenze je Vercel-Team</h2>
+<p>Du baust für mehrere Vercel-Teams, als Agentur oder mit einem Nebenprojekt? <code>deploys team-budget</code> gibt jedem Team eine eigene Monatsgrenze neben dem einen Budget, liest die Ausgaben jedes Teams einzeln und rechnet sie genauso aufs Monatsende hoch.</p>
+<pre tabindex="0" role="region" aria-label="Codebeispiel 4"><code class="language-bash">deploys team-budget set team_shop 20 --name "Shop team"   # 20 $ im Monat für dieses Team
+deploys team-budget                                    # Ausgaben, Prognose und Grenze jedes Teams
+deploys team-budget off team_shop</code></pre>
+<pre tabindex="0" role="region" aria-label="Codebeispiel 5"><code class="language-text">Vercel build spend per team this month (forecast to the end of the month, an estimate):
+  Shop team (team_shop): $12 so far, about $26 by the end of the month, 130 % of $20  OVER
+  Docs team (team_docs): $3 so far, about $7 by the end of the month, 35 % of $20</code></pre>
+<p>Es warnt nahe der Grenze (standardmäßig bei 80 %, <code>--warn</code>) und endet mit 1, wenn die Prognose eines Teams darüber liegt, für Cron oder CI. Es ist nur eine Warnung: Nichts wird angehalten oder gestartet, und die Bremse von <code>deploy-changed --yes</code> bleibt das gemeinsame Budget. Die Ausgabe ist englisch.</p>
 
 <h2 id="fragen">Fragen</h2>
   <details><summary>Ist die Prognose die echte Rechnung?</summary><p>Nein. Sie rechnet den Monat aus den bisherigen Kosten hoch. Ein großer Build spät im Monat verschiebt sie, und die Aufteilung je Projekt ist geschätzt.</p></details>
