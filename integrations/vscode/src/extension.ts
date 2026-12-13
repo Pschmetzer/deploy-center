@@ -3,8 +3,8 @@
 
 import { execFile } from "node:child_process";
 import * as vscode from "vscode";
-import { cancelArgs, canCancel, canPreview, canRollback, deployArgs, deployFailure, errorLine, findCli, loadFreeze, loadOutages, loadDeployPreview, loadHistory, loadIsLive, loadSiteChecks, loadTimeline, loadCaps, loadMonthCost, loadRollbackDry, loadStates, parseRollbackDry, rollbackDryArgs, loadPlanTotal, loadProjects, makeRunner, parseDeploy, projectArgs, rollbackArgs, Runner, setCaps, snoozeArgs, snoozeUntil, urlIn } from "./cli";
-import { costStatusText, costTooltip, deployPreviewLines, Freeze, freezeStatusText, freezeTooltip, isLiveRef, isLiveText, MonthCost, OpenOutage, outageStatusText, outageTooltip, pendingDetails, pendingLabel, pendingRows, PendingRow, pendingSummary, rollbackDryText, rollbackPreview, rollbackPreviewText, siteCheckText, projectOf, localTime, timelineFor, timelineIcon, timelineWhen } from "./insights";
+import { cancelArgs, canCancel, canPreview, canRollback, deployArgs, deployFailure, errorLine, findCli, loadFreeze, loadOutages, loadDeployPreview, loadHistory, loadIsLive, loadSiteChecks, loadTimeline, loadWhy, loadCaps, loadMonthCost, loadRollbackDry, loadStates, parseRollbackDry, rollbackDryArgs, loadPlanTotal, loadProjects, makeRunner, parseDeploy, projectArgs, rollbackArgs, Runner, setCaps, snoozeArgs, snoozeUntil, urlIn } from "./cli";
+import { costStatusText, costTooltip, deployPreviewLines, Freeze, freezeStatusText, freezeTooltip, isLiveRef, isLiveText, MonthCost, OpenOutage, outageStatusText, outageTooltip, pendingDetails, pendingLabel, pendingRows, PendingRow, pendingSummary, rollbackDryText, rollbackPreview, rollbackPreviewText, siteCheckText, whyText, projectOf, localTime, timelineFor, timelineIcon, timelineWhen } from "./insights";
 import { count, setTranslator, t } from "./i18n";
 import { coalesce } from "./coalesce";
 import { aiPrompt, maskSecrets } from "./log";
@@ -343,6 +343,7 @@ export class Controller implements vscode.TreeDataProvider<Project> {
     ];
     if (p.waiting) items.push({ label: t("$(git-compare) Show waiting changes"), description: t("commits and files that are not live yet"), id: "changes" });
     if (p.waiting) items.push({ label: t("$(clock) Snooze…"), description: t("leave it out of waiting for a while"), id: "snooze" });
+    if (p.waiting || p.failed) items.push({ label: t("$(question) Why is it not live?"), description: t("what holds it back, and what clears it"), id: "why" });
     const preview: Item | null = canPreview(p) ? { label: t("$(eye) Deploy preview…"), description: t("production stays as it is"), id: "preview" } : null;
     if (p.waiting && preview) items.unshift(preview);
     if (p.failed) items.unshift({ label: t("$(copy) Copy for AI"), description: t("the first error block, ready to paste"), id: "ai" });
@@ -369,6 +370,7 @@ export class Controller implements vscode.TreeDataProvider<Project> {
       case "notes": return this.copyNotes(p);
       case "changes": return this.showChanges(p);
       case "snooze": return this.snooze(p);
+      case "why": return this.whyNotLive(p);
       case "preview": return this.deployPreview(p);
       case "rollback": return this.rollback(p);
       case "rollback-preview": return this.rollbackPreview(p);
@@ -765,6 +767,18 @@ export class Controller implements vscode.TreeDataProvider<Project> {
     }
   }
 
+  /** What holds one project back (`deploys why <project> --json`): snooze, lock, window, a failed build, a hold rule or
+   *  nothing new, each with the command that clears it. Reads only; "Copy commands" copies those commands, it runs none. */
+  async whyNotLive(p: Project): Promise<void> {
+    const run = this.need(); if (!run) return;
+    const w = await vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: t("Asking why {0} is not live…", p.name) },
+      () => loadWhy(run, p, cfg().timeoutMs).catch(() => null));
+    if (!w) { void vscode.window.showWarningMessage(t("That could not be read. In a terminal: deploys why {0}", p.ref)); return; }
+    const { message, detail, commands } = whyText(w, p.name);
+    const copy = t("Copy commands");
+    if (await vscode.window.showInformationMessage(message, { modal: true, detail }, ...(commands ? [copy] : [])) === copy) await vscode.env.clipboard.writeText(commands + "\n");
+  }
+
   /** What waits for one project: why it counts as changed (`deploys explain`) and the commits and files between what is
    *  live and the branch (`deploys diff`), as a read-only document like the build log. Reads only. */
   async showChanges(p: Project): Promise<void> {
@@ -873,6 +887,7 @@ export function activate(context: vscode.ExtensionContext): void {
   reg("deployCenter.copyForAi", async (a) => { const p = await c.pick(a, (x) => x.failed || !c.shown.some((y) => y.failed)); if (p) await c.copyForAi(p); });
   reg("deployCenter.showChanges", async (a) => { const p = await c.pick(a, (x) => x.waiting); if (p) await c.showChanges(p); });
   reg("deployCenter.snooze", async (a) => { const p = await c.pick(a, (x) => x.waiting); if (p) await c.snooze(p); });
+  reg("deployCenter.whyNotLive", async (a) => { const p = await c.pick(a, (x) => x.waiting || x.failed); if (p) await c.whyNotLive(p); });
   reg("deployCenter.copyNotes", async (a) => { const p = await c.pick(a, (x) => x.waiting || !c.shown.some((y) => y.waiting)); if (p) await c.copyNotes(p); });
 
   const tree = vscode.window.createTreeView("deployCenter.projects", { treeDataProvider: c, showCollapseAll: false });

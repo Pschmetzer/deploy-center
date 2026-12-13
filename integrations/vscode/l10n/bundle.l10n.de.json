@@ -278,5 +278,15 @@
   "Valid on every site": "Auf jeder Seite gültig",
   "{0} problem: deploys site-check": "{0} Problem: deploys site-check",
   "{0} problems: deploys site-check": "{0} Probleme: deploys site-check",
-  "Nothing to look at": "Nichts zum Ansehen"
+  "Nothing to look at": "Nichts zum Ansehen",
+  "{0} thing holds {1} back.": "{0} Sache hält {1} auf.",
+  "{0} things hold {1} back.": "{0} Sachen halten {1} auf.",
+  "Nothing holds {0} back.": "Nichts hält {0} auf.",
+  "Nothing on this Mac holds it back.": "Nichts auf diesem Mac hält es auf.",
+  "Deploy it when you are ready.": "Deploye es, wenn du so weit bist.",
+  "$(question) Why is it not live?": "$(question) Warum ist es nicht live?",
+  "what holds it back, and what clears it": "was es aufhält und was das aufhebt",
+  "Asking why {0} is not live…": "Frage, warum {0} nicht live ist …",
+  "That could not be read. In a terminal: deploys why {0}": "Das ließ sich nicht lesen. Im Terminal: deploys why {0}",
+  "Copy commands": "Befehle kopieren"
 }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isLiveRef, isLiveText, parseIsLive, parseSiteCheck, siteCheckText, costStatusText, costTooltip, deployPreviewLines, parseTimeline, projectOf, timelineFor, timelineIcon, localTime, timelineWhen, freezeStatusText, freezeTooltip, parseFreeze, outageStatusText, outageTooltip, parseHistory, parseOutages, parseMonthCost, pendingDetails, pendingLabel, pendingRows, pendingSummary, plain, rollbackPreview, rollbackPreviewText, ruleText } from "../src/insights";
+import { isLiveRef, isLiveText, parseIsLive, parseSiteCheck, siteCheckText, costStatusText, costTooltip, deployPreviewLines, parseTimeline, projectOf, timelineFor, timelineIcon, localTime, timelineWhen, freezeStatusText, freezeTooltip, parseFreeze, outageStatusText, outageTooltip, parseHistory, parseOutages, parseMonthCost, pendingDetails, pendingLabel, pendingRows, pendingSummary, plain, rollbackPreview, rollbackPreviewText, ruleText, parseWhy, whyText } from "../src/insights";
 import { mergeProjects } from "../src/model";
 
 const NOW = new Date("2026-11-20T10:00:00Z");
@@ -186,4 +186,26 @@ test("parseSiteCheck and siteCheckText: what needs a look per check; a check tha
   const esc = parseSiteCheck(JSON.stringify({ dns: { domains: [{ host: "a\u001b[2Jb.example", state: "none" }] }, seo: { sites: [] }, problems: 1 }))!;
   assert.ok(!/\u001b/.test(esc.checks[0].rows[0].title));
   for (const bad of ["", "null", "[]", "{}", "x", '{"dns":{}}']) assert.equal(parseSiteCheck(bad), null, bad);
+});
+
+test("parseWhy and whyText: what holds first, with the commands that clear it; nothing holding", () => {
+  const w = parseWhy(JSON.stringify({ project: "vercel:shop-web", offline: false, held: 2, checks: [
+    { check: "observer", holds: false, says: "this Mac may deploy", clear: null },
+    { check: "snooze", holds: true, says: "snoozed until Tue 18:00", clear: "deploys snooze shop-web --undo" },
+    { check: "window", holds: true, says: "the deploy window is closed: Friday", clear: "deploys window next" },
+    { check: "odd", holds: false },
+  ] }))!;
+  assert.equal(w.held, 2);
+  assert.equal(w.checks.length, 3);
+  const tx = whyText(w, "shop-web");
+  assert.equal(tx.message, "2 things hold shop-web back.");
+  assert.equal(tx.detail.split("\n")[0], "✗ snoozed until Tue 18:00");
+  assert.equal(tx.detail.split("\n")[1], "    → deploys snooze shop-web --undo");
+  assert.match(tx.detail, /\n✓ this Mac may deploy$/);
+  assert.equal(tx.commands, "deploys snooze shop-web --undo\ndeploys window next");
+  const none = whyText(parseWhy('{"project":"x","offline":true,"checks":[{"check":"observer","holds":false,"says":"this Mac may deploy"}]}')!, "x");
+  assert.equal(none.message, "Nothing holds x back.");
+  assert.equal(none.commands, "");
+  assert.match(none.detail, /Nothing on this Mac holds it back\.$/);
+  for (const bad of ["", "[]", "{}", "nope"]) assert.equal(parseWhy(bad), null, bad);
 });

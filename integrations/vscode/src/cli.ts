@@ -5,7 +5,7 @@ import { ChildProcess, spawn } from "node:child_process";
 import { accessSync, constants, statSync } from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { Freeze, HistoryRow, IsLive, MonthCost, OpenOutage, parseFreeze, parseHistory, parseIsLive, parseMonthCost, parseOutages, parseSiteCheck, parseTimeline, SiteChecks, TimelineEntry } from "./insights";
+import { Freeze, HistoryRow, IsLive, MonthCost, OpenOutage, parseFreeze, parseHistory, parseIsLive, parseMonthCost, parseOutages, parseSiteCheck, parseTimeline, parseWhy, SiteChecks, TimelineEntry, Why } from "./insights";
 import { mergeProjects, parseArray, PlanTotal, Project } from "./model";
 import { t } from "./i18n";
 
@@ -253,6 +253,12 @@ export async function loadTimeline(run: Runner, days: number, timeoutMs: number)
 export async function loadIsLive(run: Runner, ref: string, timeoutMs: number): Promise<IsLive | null> {
   const r = await run(["is-live", ref, "--exit-zero", "--json"], timeoutMs);
   return r.code === 0 ? parseIsLive(r.stdout) : null;
+}
+
+/** `deploys why <project> --json`: what holds a project back, each with the command that clears it. Reads only; null when the CLI is too old. */
+export async function loadWhy(run: Runner, p: { ref: string }, timeoutMs: number): Promise<Why | null> {
+  const r = await run(["why", p.ref, "--json"], timeoutMs);
+  return r.code === 0 ? parseWhy(r.stdout) : null;
 }
 
 /** `deploys site-check --exit-zero --json`: the checks of the production sites. DNS answers and ordinary requests to the sites. */
