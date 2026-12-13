@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Left-behind work: stashes, other branches and repos without a remote are listed; the rescue also refuses `*.env`, service-account and keystore files and quoted `apiKey:`-style values, shows why a push failed, warns on unknown visibility and treats `perRun`/`perDay` 0 as no limit. Folders are scanned in parallel.
+
 - Disk: the free-space trend no longer warns after a cleanup (median of daily changes, three days of data, no forecast while more is free than a week ago); installers count from when they arrived and never inside a git repo, app leftovers stay when Spotlight fails, unreadable Mail downloads are reported; the map lists the biggest files and marks timeouts; dupes cache hashes, mark timeouts and can become APFS clones (`dupes --clone`); date suffixes are no checkpoints and hard links no duplicates; `disk putback` brings back what went to the Trash.
 
 - Disk cleanup looks again before it deletes (projects and worktrees with a running process, caches of running apps, compress only still-idle projects, wt-deps), reports failures with exit 1, removes its temp files and jobs on Ctrl-C, takes over a stale lock, survives a broken report cache, lists what `clean` would delete, measures free space on a root that exists and rejects unknown `clean schedule on` arguments.
