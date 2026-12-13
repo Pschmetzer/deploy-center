@@ -17,8 +17,8 @@ import Foundation
     expect("repeated: same repo and branch only", RepoGroup.repeated(same), [Store.key(same[1])])
     expect("repo header adds branches", ContentView.repoSummary(same),
            L("3 projects · 6 commits waiting", "3 Projekte · 6 Commits warten"))
-    expect("tab count", ContentView.tabCountText(shown: 36, waiting: 5), L("36 · 5 waiting", "36 · 5 wartend"))
-    expect("tab count, nothing waits", ContentView.tabCountText(shown: 36, waiting: 0), "36")
+    expect("tab count", ContentView.tabCountText(shown: 36, waiting: 5), "5")
+    expect("tab count, nothing waits", ContentView.tabCountText(shown: 36, waiting: 0), "")
     expect("error line names the cause", Row.errorLine("Command \"npm run build\" exited with 1"),
            L("The build command failed", "Der Build-Befehl ist fehlgeschlagen"))
     expect("unknown error keeps its first line", Row.errorLine("something odd\nmore"), "something odd")

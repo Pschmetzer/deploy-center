@@ -6,7 +6,16 @@ import Foundation
 @MainActor
 enum SearchFilter {
     /// The rule of the main list; `note` is the person's own note of the row (searched too, outside demo mode).
-    static func matches(_ i: Item, _ q: SearchQuery, note: String?) -> Bool {
+    static func matches(_ i: Item, _ q: SearchQuery, note: String?, marks: Marks = Marks()) -> Bool {
+        if q.pinned && !marks.pinned { return false }
+        if q.auto && !i.auto { return false }
+        if q.noted && (note ?? "").isEmpty { return false }
+        if q.migration && !(i.hasNewCommits && hasMigration(i)) { return false }
+        if let c = q.color, marks.color?.lowercased() != c { return false }
+        // Branch names can tell as much as repo names: nothing to find in demo mode.
+        if let b = q.branch, Demo.on || !(i.ref ?? "").lowercased().contains(b) { return false }
+        // Waiting in this project, or taken live by one of its deploys (the journal).
+        if let n = q.pr, !(i.pendingList ?? []).contains(where: { $0.n == n }) && !marks.shipped.contains(n) { return false }
         if q.failed && !i.failed { return false }
         if q.waiting && !i.hasNewCommits { return false }
         if q.running && !i.state.isActive { return false }
@@ -19,6 +28,16 @@ enum SearchFilter {
         let hay = folded(i, note: note)
         return q.terms.allSatisfy { hay.contains(Self.fold($0)) }
     }
+
+    /// What the list knows about a row besides the row itself.
+    struct Marks {
+        var pinned = false
+        var color: String? = nil
+        /// Pull request numbers this project's deploys took live.
+        var shipped: [Int] = []
+    }
+
+    static func hasMigration(_ i: Item) -> Bool { i.risk?.reasons.contains { $0.kind == "migrations" } == true }
 
     /// In demo mode `repo:` finds nothing on purpose (real repo names must not be searchable); say so, so an empty list is not a mystery.
     static func demoRepoHint(_ q: SearchQuery) -> String? {
@@ -43,9 +62,9 @@ enum SearchFilter {
     }
 
     /// How many of `items` a saved search would show.
-    static func count(_ items: [Item], query: String, note: (Item) -> String?) -> Int {
+    static func count(_ items: [Item], query: String, note: (Item) -> String?, marks: (Item) -> Marks = { _ in Marks() }) -> Int {
         let q = SearchQuery(query)
-        return items.filter { matches($0, q, note: note($0)) }.count
+        return items.filter { matches($0, q, note: note($0), marks: marks($0)) }.count
     }
 
     /// "is:failed host:render (3)"
