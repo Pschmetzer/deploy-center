@@ -15,8 +15,8 @@ declare -F file_unlock >/dev/null || file_unlock() { rm -rf "$1.lock" 2>/dev/nul
 declare -F b64d >/dev/null || b64d() { base64 -D 2>/dev/null || base64 -d; }
 
 # jq: `t`, a host's ISO timestamp as seconds since 1970 (null when it is none).
-# shellcheck disable=SC2034  # read by the providers
 JQ_T='def t: (. // null) | if . then ((try (capture("^(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})(\\.[0-9]+)?(?<z>Z|[+-][0-9]{2}:?[0-9]{2})?$") | (.d + "Z" | fromdateiso8601) - (if (.z // "Z") == "Z" then 0 else (.z | (if startswith("-") then -1 else 1 end) * ((.[1:3] | tonumber) * 3600 + (.[-2:] | tonumber) * 60)) end)) catch null) // null) else null end;'
+: "$JQ_T"  # read by the providers
 
 # par_room <limit>: wait until fewer than <limit> of the caller's `pids` run. A sliding window: one slow
 # item holds its own slot only, not the whole next block.
