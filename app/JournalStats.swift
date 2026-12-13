@@ -127,7 +127,7 @@ enum JournalStats {
         let o = outcomes(list)
         guard !o.isEmpty else { return nil }
         let failed = o.filter { $0.kind == .failed }.count, back = o.filter { $0.kind == .rollback }.count
-        var parts = [L("\(o.count) deploys", "\(o.count) Deploys"), L("\(failed) failed", "\(failed) fehlgeschlagen")]
+        var parts = [L("\(plural(o.count, "deploy", "deploys"))", "\(plural(o.count, "Deploy", "Deploys"))"), L("\(failed) failed", "\(failed) fehlgeschlagen")]
         if back > 0 { parts.append(L("\(back) rolled back", "\(back) zurückgerollt")) }
         let slow = o.compactMap { e in e.seconds.map { (e.name, $0) } }.max { $0.1 < $1.1 }
         if let slow, slow.1 >= 60 { parts.append(L("slowest \(Demo.mask(slow.0)) \(Int(slow.1) / 60) min", "am längsten \(Demo.mask(slow.0)) \(Int(slow.1) / 60) min")) }
@@ -278,8 +278,8 @@ struct JournalStatsView: View {
                             .fill((f > 0 ? Color.red : Color.accentColor).opacity(n == 0 ? 0.06 : 0.2 + 0.8 * Double(n) / Double(top)))
                             .frame(width: 56, height: 18)
                             .overlay(Text(n == 0 ? "" : (f > 0 ? "\(n)·\(f)✕" : "\(n)")).font(.caption2.monospacedDigit()))   // failures as a mark, not only red (IDEEN-11 240)
-                            .help(L("\(n) deploys, \(f) failed", "\(n) Deploys, \(f) fehlgeschlagen"))
-                            .accessibilityLabel(cal.weekdaySymbols[w - 1] + " \(["0–6", "6–12", "12–18", "18–24"][b]): " + L("\(n) deploys, \(f) failed", "\(n) Deploys, \(f) fehlgeschlagen"))
+                            .help(L("\(plural(n, "deploy", "deploys")), \(f) failed", "\(plural(n, "Deploy", "Deploys")), \(f) fehlgeschlagen"))
+                            .accessibilityLabel(cal.weekdaySymbols[w - 1] + " \(["0–6", "6–12", "12–18", "18–24"][b]): " + L("\(plural(n, "deploy", "deploys")), \(f) failed", "\(plural(n, "Deploy", "Deploys")), \(f) fehlgeschlagen"))
                     }
                 }
             }

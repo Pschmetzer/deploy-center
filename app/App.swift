@@ -554,7 +554,7 @@ struct SettingsView: View {
             HStack {
                 Text(L("Monthly build budget (0 = off)", "Monatliches Build-Budget (0 = aus)"))
                 Spacer()
-                TextField("0", value: $monthlyBudget, format: .currency(code: "USD").precision(.fractionLength(0...2)))
+                TextField("0", value: $monthlyBudget, format: .currency(code: "USD").precision(.fractionLength(0...2)).locale(uiLocale))
                     .frame(width: 90).multilineTextAlignment(.trailing)
                     .accessibilityLabel(L("Monthly build budget in dollars", "Monatliches Build-Budget in Dollar"))
                     // A budget below zero means nothing; it becomes "off".

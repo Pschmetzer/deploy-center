@@ -329,7 +329,7 @@ private struct GuardAllowForm: View {
             let peak = (0...(b.count - n)).map { b[$0..<($0 + n)].reduce(0, +) }.max() ?? 0
             let perHour = peak / Double(n) / 24
             if perHour >= 0.01 {
-                let cost = perHour.formatted(.currency(code: "USD"))
+                let cost = uiMoney(perHour)
                 // With less than a week of history it is not "the dearest week".
                 head += " " + (n < 7
                     ? L("Vercel builds cost ≈ \(cost) an hour (history: only \(plural(n, "day", "days"))).",

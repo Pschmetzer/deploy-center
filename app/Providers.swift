@@ -315,7 +315,8 @@ extension Costs {
 /// menu bar and the Dock badge (projects), so the three never disagree.
 /// `elsewhere`: projects waiting on other platforms than this tab's (`here`); then an empty tab
 /// does not claim that everything is live.
-func waitingSummary(_ w: Store.Waiting, saved: Double?, elsewhere: Int = 0, here: String? = nil) -> String {
+/// With `total` (the projects shown): "17 of 56 projects waiting · 46 merged PRs not live".
+func waitingSummary(_ w: Store.Waiting, saved: Double?, elsewhere: Int = 0, here: String? = nil, total: Int? = nil) -> String {
     let waiting: String
     if w.projects == 0, elsewhere > 0 {
         let n = L("\(elsewhere) \(elsewhere == 1 ? "project" : "projects")", "\(elsewhere) \(elsewhere == 1 ? "Projekt" : "Projekte")")
@@ -325,16 +326,24 @@ func waitingSummary(_ w: Store.Waiting, saved: Double?, elsewhere: Int = 0, here
         waiting = L("Everything merged is live", "Alles Gemergte ist live")
     } else {
         let p = L("\(w.projects) \(w.projects == 1 ? "project" : "projects")", "\(w.projects) \(w.projects == 1 ? "Projekt" : "Projekte")")
-        waiting = w.prs > 0
-            ? p + " · " + L("\(w.prs) \(w.prs == 1 ? "PR waiting" : "PRs waiting")", "\(w.prs) \(w.prs == 1 ? "PR wartet" : "PRs warten")")
-            : p + " " + L("waiting", w.projects == 1 ? "wartet" : "warten")
+        if let total, total >= w.projects {
+            let of = L("\(w.projects) of \(total) \(total == 1 ? "project" : "projects") waiting",
+                       "\(w.projects) von \(total) \(total == 1 ? "Projekt wartet" : "Projekten \(w.projects == 1 ? "wartet" : "warten")")")
+            waiting = w.prs > 0
+                ? of + " · " + L("\(w.prs) merged \(w.prs == 1 ? "PR" : "PRs") not live", "\(w.prs) \(w.prs == 1 ? "gemergter PR" : "gemergte PRs") nicht live")
+                : of
+        } else {
+            waiting = w.prs > 0
+                ? p + " · " + L("\(w.prs) \(w.prs == 1 ? "PR waiting" : "PRs waiting")", "\(w.prs) \(w.prs == 1 ? "PR wartet" : "PRs warten")")
+                : p + " " + L("waiting", w.projects == 1 ? "wartet" : "warten")
+        }
     }
     guard let saved else { return waiting }
     return waiting + " · " + L("\(usd0(saved)) saved", "\(usd0(saved)) gespart")
 }
 
 /// Whole dollars, as a person says it: "$41".
-func usd0(_ v: Double) -> String { v.formatted(.currency(code: "USD").precision(.fractionLength(0))) }
+func usd0(_ v: Double) -> String { uiMoney(v, digits: 0) }
 
 // MARK: - The store's side
 

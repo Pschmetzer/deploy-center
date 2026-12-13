@@ -330,11 +330,11 @@ final class SavingsModel: ObservableObject {
 enum SavingsFormat {
     static func usd(_ v: Double?) -> String {
         guard let v else { return "–" }
-        return "≈ " + v.formatted(.currency(code: "USD"))
+        return "≈ " + uiMoney(v)
     }
     static func usdShort(_ v: Double?) -> String {
         guard let v else { return "–" }
-        return "≈ " + v.formatted(.currency(code: "USD").precision(.fractionLength(v >= 100 ? 0 : 2)))
+        return "≈ " + uiMoney(v, digits: v >= 100 ? 0 : 2)
     }
     static func minutes(_ v: Double?) -> String {
         guard let v else { return "–" }
@@ -440,11 +440,20 @@ struct SavingsEntry: View {
 
     private func ledgerLine(_ l: LedgerReport) -> some View {
         // No green bar while nothing is saved (or its size is not known yet).
-        bar(icon: "leaf", text: l.bannerText, button: L("Ledger …", "Bilanz …"), neutral: l.savedAmount == nil, figures: figures(l)) { sheet = .ledger }
+        // The ledger is read weekly: an older one says how old it is.
+        let age = model.ledgerAt.flatMap { Self.age($0) }
+        return bar(icon: "leaf", text: l.bannerText + (age.map { " · " + $0 } ?? ""), button: L("Ledger …", "Bilanz …"), neutral: l.savedAmount == nil, figures: figures(l, age: age)) { sheet = .ledger }
     }
 
     /// "≈ $4.20 saved since 3 Nov · 12 builds skipped" with both figures opening a popover; nil while no amount is known.
-    private func figures(_ l: LedgerReport) -> AnyView? {
+    /// "as of 5 days ago"; nil for a reading of today.
+    nonisolated static func age(_ at: Date, now: Date = Date()) -> String? {
+        let days = Int(now.timeIntervalSince(at) / 86400)
+        guard days >= 1 else { return nil }
+        return L("as of \(plural(days, "day", "days")) ago", "Stand vor \(plural(days, "Tag", "Tagen"))")
+    }
+
+    private func figures(_ l: LedgerReport, age: String?) -> AnyView? {
         guard let a = l.savedAmount else { return nil }
         let since = SavingsFormat.day(l.since), n = SavingsFormat.count(l.skipped)
         return AnyView(HStack(spacing: 4) {
@@ -453,6 +462,7 @@ struct SavingsEntry: View {
             FigureButton(title: L(counted(n, "build", "builds"), counted(n, "Build", "Builds")),
                          lines: SavingsDetail.skippedLines(l, mask: { Demo.mask($0) }))
             Text(L("skipped", "übersprungen")).font(.callout)
+            if let age { Text("· " + age).font(.callout).foregroundStyle(.secondary) }
         }.accessibilityElement(children: .contain))
     }
 

@@ -7,10 +7,11 @@ import Charts
 /// What VoiceOver's chart reader (Audio Graphs) gets: one value per day.
 struct CostChartDescriptor: AXChartDescriptorRepresentable {
     let days: [Costs.Day]
+    var money: (Double) -> String = { uiMoney($0) }
     func makeChartDescriptor() -> AXChartDescriptor {
         let x = AXCategoricalDataAxisDescriptor(title: L("Day", "Tag"), categoryOrder: days.map(\.day))
         let top = max(1, days.map(\.build).max() ?? 1)
-        let y = AXNumericDataAxisDescriptor(title: "USD", range: 0...top, gridlinePositions: []) { $0.formatted(.currency(code: "USD")) }
+        let y = AXNumericDataAxisDescriptor(title: "USD", range: 0...top, gridlinePositions: []) { money($0) }
         let series = AXDataSeriesDescriptor(name: L("Build costs", "Build-Kosten"), isContinuous: false,
                                             dataPoints: days.map { .init(x: $0.day, y: $0.build) })
         return AXChartDescriptor(title: L("Vercel build costs per day", "Vercel-Build-Kosten pro Tag"),
@@ -35,6 +36,10 @@ struct CostsSheet: View {
     @AppStorage("costsSpan") private var span = 14
     @State private var editing: String?
     @State private var budgets = ProjectBudgets.all()
+    /// USD or EUR, for everything on the sheet. Budgets are entered in USD.
+    @AppStorage(CostMoney.key) private var currency = "USD"
+    private var rate: Double { CostMoney.rate(currency, prices: PlatformSwitch.pricesData()) }
+    private func money(_ usd: Double) -> String { uiMoney(usd * rate, code: currency == "EUR" ? "EUR" : "USD") }
     /// Settings → Costs; 0 = no budget, then neither the line nor the sentence.
     @AppStorage("monthlyBudget") private var budget = 0.0
     private static let dayFormat: DateFormatter = {
@@ -75,21 +80,21 @@ struct CostsSheet: View {
     /// The sentence under the costs when a monthly budget is set. With the 1st of the month in the
     /// data (the sheet reads 14 days): what is left until the month ends. Otherwise the pace of the
     /// last 7 whole days against the budget. Nil without a budget or without data.
-    static func budgetLine(budget: Double, days: [Costs.Day], today: String) -> (text: String, over: Bool)? {
+    static func budgetLine(budget: Double, days: [Costs.Day], today: String,
+                           money: (Double) -> String = { uiMoney($0) }) -> (text: String, over: Bool)? {
         guard budget > 0 else { return nil }
-        let usd = FloatingPointFormatStyle<Double>.Currency(code: "USD")
-        let b = budget.formatted(usd), month = String(today.prefix(7))
+        let b = money(budget), month = String(today.prefix(7))
         if days.contains(where: { $0.day == month + "-01" }) {
             let spent = days.filter { $0.day.hasPrefix(month) && $0.day <= today }.map(\.build).reduce(0, +)
             let left = budget - spent
             if left >= 0 {
-                return (L("Budget \(b): \(left.formatted(usd)) left until the end of the month (\(spent.formatted(usd)) so far)",
-                          "Budget \(b): noch \(left.formatted(usd)) bis Monatsende (bisher \(spent.formatted(usd)))"), false)
+                return (L("Budget \(b): \(money(left)) left until the end of the month (\(money(spent)) so far)",
+                          "Budget \(b): noch \(money(left)) bis Monatsende (bisher \(money(spent)))"), false)
             }
-            return (L("Budget \(b): \((-left).formatted(usd)) over this month", "Budget \(b): diesen Monat \((-left).formatted(usd)) darüber"), true)
+            return (L("Budget \(b): \(money(-left)) over this month", "Budget \(b): diesen Monat \(money(-left)) darüber"), true)
         }
         guard let pace = Store.monthPace(days, today: today) else { return nil }
-        let diff = abs(budget - pace).formatted(usd)
+        let diff = money(abs(budget - pace))
         return pace <= budget
             ? (L("Budget \(b) a month: ≈ \(diff) to spare at this pace", "Budget \(b) im Monat: bei diesem Tempo ≈ \(diff) Luft"), false)
             : (L("Budget \(b) a month: ≈ \(diff) over at this pace", "Budget \(b) im Monat: bei diesem Tempo ≈ \(diff) darüber"), true)
@@ -97,21 +102,35 @@ struct CostsSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(L("Costs", "Kosten")).font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
+          ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Text(L("Costs", "Kosten")).font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                Spacer()
+                if currency == "EUR" {
+                    Text(L("1 USD = \(decimal(rate, 2)) EUR (eurPerUsd in prices.json)", "1 USD = \(decimal(rate, 2)) EUR (eurPerUsd in prices.json)"))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                Picker(L("Currency", "Währung"), selection: $currency) { Text("USD").tag("USD"); Text("EUR").tag("EUR") }
+                    .pickerStyle(.segmented).labelsHidden().frame(width: 100)
+            }
             summary
             chart
             ranking
-            CostForecastCard(costs: costs)
+            CostForecastCard(costs: costs, budgets: budgets)
             Text(L("From Vercel's billing data. Total incl. other usage, 7 days: ", "Aus Vercels Abrechnung. Gesamt inkl. sonstiger Nutzung, 7 Tage: ")
-                 + last7.map(\.total).reduce(0, +).formatted(.currency(code: "USD")))
+                 + money(last7.map(\.total).reduce(0, +)))
                 .font(.caption).foregroundStyle(.secondary)
+            }
+          }
             HStack {
                 Spacer()
                 Button(L("Done", "Fertig")) { dismiss() }.keyboardShortcut(.defaultAction)
             }
         }
         .padding(20)
-        .frame(width: 520)
+        // Scrolls on a small screen; "Done" stays at the bottom.
+        .frame(width: 520, height: max(420, min(820, (NSScreen.main?.visibleFrame.height ?? 900) - 120)))
     }
 
     /// Where the money goes: the dearest projects of the 7 days.
@@ -119,20 +138,20 @@ struct CostsSheet: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(L("Vercel builds, last 7 days", "Vercel-Builds, letzte 7 Tage")).font(.caption).foregroundStyle(.secondary)
             HStack(spacing: 10) {
-                Text(costs.week, format: .currency(code: "USD")).font(.title3.weight(.semibold).monospacedDigit())
-                Sparkline(values: CostInsights.series(costs.days))
+                Text(money(costs.week)).font(.title3.weight(.semibold).monospacedDigit())
+                Sparkline(values: CostInsights.series(costs.days).map { $0 * rate }, code: currency)
                 if let t = CostInsights.trend(costs.days, today: Self.today()) {
                     Text(CostInsights.arrow(t) + " " + String(format: "%+.0f %%", t)).font(.caption.monospacedDigit())
                         .foregroundStyle(t > 5 ? Color.orange : .secondary)
                         .help(L("Against the 7 days before", "Gegenüber den 7 Tagen davor"))
                 }
             }
-            Text(L("≈ ", "≈ ") + (CostForecast.monthEstimate(costs.days, today: Self.today()) ?? average * Double(Self.daysInMonth(Self.today()))).formatted(.currency(code: "USD")) + L(" this month at this pace", " diesen Monat bei diesem Tempo"))
+            Text(L("≈ ", "≈ ") + money(CostForecast.monthEstimate(costs.days, today: Self.today()) ?? average * Double(Self.daysInMonth(Self.today()))) + L(" this month at this pace", " diesen Monat bei diesem Tempo"))
                 .font(.caption).foregroundStyle(.secondary)
                 .help(L("From the last 7 whole days; today is not over yet", "Aus den letzten 7 ganzen Tagen; heute ist noch nicht vorbei"))
             if let s = costs.saving(today: Self.today()) {
-                Text(L("per day: ", "pro Tag: ") + s.before.formatted(.currency(code: "USD")) + L(" before, ", " vorher, ")
-                     + s.after.formatted(.currency(code: "USD")) + L(" since", " seitdem"))
+                Text(L("per day: ", "pro Tag: ") + money(s.before) + L(" before, ", " vorher, ")
+                     + money(s.after) + L(" since", " seitdem"))
                     .font(.caption.weight(.medium)).foregroundStyle(s.after < s.before ? Color.good : .orange)
                 if s.after < s.before {
                     Button(L("Share the saving …", "Ersparnis teilen …")) { sharing = true }
@@ -145,17 +164,17 @@ struct CostsSheet: View {
                 Text(L("Auto-deploy off since \(off); the saving shows after a full day", "Auto-Deploy aus seit \(off); die Ersparnis zeigt sich nach einem ganzen Tag"))
                     .font(.caption).foregroundStyle(.secondary)
             }
-            if let line = Self.budgetLine(budget: budget, days: costs.days, today: Self.today()) {
+            if let line = Self.budgetLine(budget: budget, days: costs.days, today: Self.today(), money: money) {
                 Text(line.text).font(.caption.weight(.medium)).foregroundStyle(line.over ? Color.warningText : .secondary)
             }
             if let top = costs.projects.max(by: { $0.build < $1.build }), top.build > 0 {
-                Text(L("Dearest project: ", "Teuerstes Projekt: ") + Demo.mask(top.name) + " · " + top.build.formatted(.currency(code: "USD")))
+                Text(L("Dearest project: ", "Teuerstes Projekt: ") + Demo.mask(top.name) + " · " + money(top.build))
                     .font(.caption).foregroundStyle(.secondary)
             }
             let once = CostInsights.onceADaySaving(costs)
             if once >= 0.01 {
-                Text(L("What if: one build a day per project would have saved ≈ \(once.formatted(.currency(code: "USD"))) this week",
-                       "Was wäre wenn: ein Build pro Tag und Projekt hätte diese Woche ≈ \(once.formatted(.currency(code: "USD"))) gespart"))
+                Text(L("What if: one build a day per project would have saved ≈ \(money(once)) this week",
+                       "Was wäre wenn: ein Build pro Tag und Projekt hätte diese Woche ≈ \(money(once)) gespart"))
                     .font(.caption).foregroundStyle(.secondary)
             }
             Button(reportCopied ? L("Copied ✓", "Kopiert ✓") : L("Copy report (Markdown)", "Bericht kopieren (Markdown)")) {
@@ -191,20 +210,29 @@ struct CostsSheet: View {
                 Text(L("By project, 7 days", "Nach Projekt, 7 Tage")).font(.caption).foregroundStyle(.secondary)
                 ForEach(Array(top), id: \.rowID) { p in
                     HStack {
-                        if let b = budgets[BudgetKey.key(platform: "vercel", name: p.name)], let l = CostInsights.light(week: p.build, budget: b) {
-                            Circle().fill(l == .green ? Color.good : (l == .yellow ? Color.orange : Color.red)).frame(width: 8, height: 8)
-                                .help(L("Budget \(b.formatted(.currency(code: "USD"))) a month", "Budget \(b.formatted(.currency(code: "USD"))) im Monat"))
+                        HStack {
+                            if let b = budgets[BudgetKey.key(platform: "vercel", name: p.name)],
+                               let l = CostInsights.light(month: CostForecast.month(of: p.build, costs: costs, daysInMonth: Self.daysInMonth(Self.today())), budget: b) {
+                                // A shape of its own per state, not only a colour.
+                                Image(systemName: l == .green ? "checkmark.circle.fill" : (l == .yellow ? "exclamationmark.circle.fill" : "exclamationmark.triangle.fill"))
+                                    .foregroundStyle(l == .green ? Color.good : (l == .yellow ? Color.orange : Color.red)).imageScale(.small)
+                                    .help(L("Budget \(uiMoney(b)) a month", "Budget \(uiMoney(b)) im Monat"))
+                                    .accessibilityLabel(l == .green ? L("within budget", "im Budget") : (l == .yellow ? L("near the budget", "nahe am Budget") : L("over budget", "über dem Budget")))
+                            }
+                            Text(Demo.mask(p.name)).lineLimit(1)
+                            Spacer()
+                            if let n = p.builds { Text(L("\(plural(n, "build", "builds"))", "\(plural(n, "Build", "Builds"))")).foregroundStyle(.secondary) }
+                            Text(money(p.build)).monospacedDigit()
                         }
-                        Text(Demo.mask(p.name)).lineLimit(1)
-                        Spacer()
-                        if let n = p.builds { Text(L("\(n) builds", "\(n) Builds")).foregroundStyle(.secondary) }
-                        Text(p.build, format: .currency(code: "USD")).monospacedDigit()
+                        .accessibilityElement(children: .combine)
+                        Button { editing = p.name } label: { Image(systemName: "target") }
+                            .buttonStyle(.borderless).help(L("Set a budget …", "Budget festlegen …"))
+                            .accessibilityLabel(L("Set a budget for \(Demo.mask(p.name))", "Budget für \(Demo.mask(p.name)) festlegen"))
                     }
                     .font(.callout)
-                    .accessibilityElement(children: .combine)
                     .contextMenu { Button(L("Set a budget …", "Budget festlegen …")) { editing = p.name } }
                     .popover(isPresented: Binding(get: { editing == p.name }, set: { if !$0 { editing = nil; budgets = ProjectBudgets.all() } })) {
-                        ProjectBudgetEditor(name: p.name)
+                        ProjectBudgetEditor(name: p.name) { editing = nil; budgets = ProjectBudgets.all() }
                     }
                 }
             }
@@ -221,12 +249,12 @@ struct CostsSheet: View {
             Chart {
                 ForEach(shown) { d in
                     // A day over twice the average stands out; today is lighter: it is not over yet.
-                    BarMark(x: .value("Day", d.day), y: .value("USD", d.build))
+                    BarMark(x: .value("Day", d.day), y: .value(currency, d.build * rate))
                         .foregroundStyle(d.build > 2 * average && average > 0 ? Color.orange.gradient : Color.accentColor.gradient)
                         // The dearest day carries its value, without hovering.
                         .annotation(position: .top) {
                             if d.day == shown.max(by: { $0.build < $1.build })?.day, d.build > 0 {
-                                Text(usd0(d.build)).font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+                                Text(uiMoney(d.build * rate, code: currency == "EUR" ? "EUR" : "USD", digits: 0)).font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
                             }
                         }
                         .opacity(d.day == today ? 0.45 : 1)
@@ -235,7 +263,7 @@ struct CostsSheet: View {
                     }
                 }
                 if daily > 0 {
-                    RuleMark(y: .value("USD", daily)).foregroundStyle(.red.opacity(0.7)).lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                    RuleMark(y: .value(currency, daily * rate)).foregroundStyle(.red.opacity(0.7)).lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
                 }
             }
             .chartYAxis { AxisMarks(position: .leading) { _ in AxisValueLabel() } }
@@ -249,13 +277,13 @@ struct CostsSheet: View {
             .overlay(alignment: .topTrailing) {
                 // The value of the day under the pointer, with its full date.
                 if let h = hovered, let d = shown.first(where: { $0.day == h }) {
-                    Text(Self.axisLabel(d.day, first: true) + ": " + d.build.formatted(.currency(code: "USD")) + (d.day == today ? L(" (so far)", " (bisher)") : ""))
+                    Text(Self.axisLabel(d.day, first: true) + ": " + money(d.build) + (d.day == today ? L(" (so far)", " (bisher)") : ""))
                         .font(.caption2.monospacedDigit()).padding(.horizontal, 5).padding(.vertical, 2)
                         .background(RoundedRectangle(cornerRadius: 4).fill(reduceTransparency ? AnyShapeStyle(Color(nsColor: .windowBackgroundColor)) : AnyShapeStyle(.regularMaterial)))
                 }
             }
             .frame(height: 140)
-            .accessibilityChartDescriptor(CostChartDescriptor(days: shown))
+            .accessibilityChartDescriptor(CostChartDescriptor(days: shown, money: money))
             // What the chart spans (14 days, the total above is 7), and what its colours mean.
             Picker("", selection: $span) { Text(L("7 days", "7 Tage")).tag(7); Text(L("14 days", "14 Tage")).tag(14) }
                 .pickerStyle(.segmented).labelsHidden().frame(width: 140)
@@ -363,17 +391,17 @@ struct SavingCard: View {
             HStack(alignment: .firstTextBaseline, spacing: 24) {
                 VStack(alignment: .leading) {
                     Text(L("before", "vorher")).font(.caption).foregroundStyle(.white.opacity(0.6))
-                    Text(before, format: .currency(code: "USD")).font(.title.weight(.bold).monospacedDigit()).foregroundStyle(.red.opacity(0.9))
+                    Text(before, format: .currency(code: "USD").locale(uiLocale)).font(.title.weight(.bold).monospacedDigit()).foregroundStyle(.red.opacity(0.9))
                     Text(L("a day", "pro Tag")).font(.caption).foregroundStyle(.white.opacity(0.6))
                 }
                 Image(systemName: "arrow.right").foregroundStyle(.white.opacity(0.5))
                 VStack(alignment: .leading) {
                     Text(L("now", "jetzt")).font(.caption).foregroundStyle(.white.opacity(0.6))
-                    Text(after, format: .currency(code: "USD")).font(.title.weight(.bold).monospacedDigit()).foregroundStyle(Color.good)
+                    Text(after, format: .currency(code: "USD").locale(uiLocale)).font(.title.weight(.bold).monospacedDigit()).foregroundStyle(Color.good)
                     Text(L("a day", "pro Tag")).font(.caption).foregroundStyle(.white.opacity(0.6))
                 }
             }
-            Text(L("≈ ", "≈ ") + month.formatted(.currency(code: "USD").precision(.fractionLength(0))) + L(" a month saved", " im Monat gespart"))
+            Text(L("≈ ", "≈ ") + uiMoney(month, digits: 0) + L(" a month saved", " im Monat gespart"))
                 .font(.title2.weight(.bold)).foregroundStyle(.white)
             Text("github.com/\(Updater.repo)").font(.caption).foregroundStyle(.white.opacity(0.6))
         }
@@ -383,9 +411,9 @@ struct SavingCard: View {
 
     /// The sentence that goes with the picture.
     static func text(before: Double, after: Double) -> String {
-        let m = (max(0, before - after) * 30).formatted(.currency(code: "USD").precision(.fractionLength(0)))
-        return L("I turned off auto-deploy and now deploy by hand: builds went from \(before.formatted(.currency(code: "USD"))) to \(after.formatted(.currency(code: "USD"))) a day, about \(m) a month saved. https://github.com/\(Updater.repo)",
-                 "Ich habe Auto-Deploy ausgeschaltet und deploye jetzt von Hand: Builds von \(before.formatted(.currency(code: "USD"))) auf \(after.formatted(.currency(code: "USD"))) am Tag, etwa \(m) im Monat gespart. https://github.com/\(Updater.repo)")
+        let m = uiMoney(max(0, before - after) * 30, digits: 0)
+        return L("I turned off auto-deploy and now deploy by hand: builds went from \(uiMoney(before)) to \(uiMoney(after)) a day, about \(m) a month saved. https://github.com/\(Updater.repo)",
+                 "Ich habe Auto-Deploy ausgeschaltet und deploye jetzt von Hand: Builds von \(uiMoney(before)) auf \(uiMoney(after)) am Tag, etwa \(m) im Monat gespart. https://github.com/\(Updater.repo)")
     }
 
     /// Picture and sentence on the clipboard at once; a chat or post takes whichever it can.
