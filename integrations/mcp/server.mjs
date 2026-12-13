@@ -1880,6 +1880,14 @@ const tools = [
     run: async () => JSON.stringify(await jsonOf(["window", "next", "--json"])),
   },
   {
+    name: "deploys_flaky",
+    description: "Projects whose builds fail and pass again within minutes, from the journal (deploys flaky --json). A hint that a retry helped, not a verdict. Read-only.",
+    inputSchema: { type: "object", properties: { days: { type: "integer", minimum: 1, maximum: 365, default: 30, description: "How many days to look back (default 30)." } }, additionalProperties: false },
+    annotations: { title: "Flaky builds", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["flaky", "--days", String(checkRange(a.days, "days", 30, 365)), "--json"])),
+  },
+  {
     name: "deploys_risk",
     description: "Green, yellow or red for what waits on one project: migrations, lockfiles, config, size (deploys risk --json). Read-only. Use it before suggesting a deploy.",
     inputSchema: { type: "object", properties: { project: projectProp }, required: ["project"], additionalProperties: false },

@@ -21,4 +21,4 @@ Status: **PR** = umgesetzt, **offen** = noch nicht.
 10. Werkzeug `deploys_outages`: die Ausfälle mit Anfang, Ende und Dauer. Beleg: nur `deploys_recovery` (Zeiten je Projekt), kein `outages` in `server.mjs`. Status: PR (`feat/cli33-mcp-outages-tool`).
 11. Werkzeug `deploys_window`: jetzt offen oder zu, und der nächste Wechsel. Beleg: nur `deploys_window_test` (ein gefragter Zeitpunkt). Status: PR (`feat/cli33-mcp-window-tool`).
 
-12. Werkzeug `deploys_flaky`: Projekte, deren Builds scheitern und kurz darauf wieder gehen. Beleg: kein `deploys_flaky` in `server.mjs` (Raycast hat schon „Waiting Deploys“ und „Deploy Status“, daher hier kein Raycast-Befehl). Status: offen.
+12. Werkzeug `deploys_flaky`: Projekte, deren Builds scheitern und kurz darauf wieder gehen. Beleg: kein `deploys_flaky` in `server.mjs` (Raycast hat schon „Waiting Deploys“ und „Deploy Status“, daher hier kein Raycast-Befehl). Status: PR (`feat/cli33-mcp-flaky2`).
