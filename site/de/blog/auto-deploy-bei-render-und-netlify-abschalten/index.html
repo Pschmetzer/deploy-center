@@ -148,7 +148,7 @@
 
 <h2 id="what">Was aufhört und was bleibt</h2>
 <p>Ein Push erreicht weiter GitHub, CI läuft weiter, Pull Requests werden weiter gemergt. Es hört auf, dass der Anbieter Production von selbst baut. Das ist der Sinn: Zehn gemergte Pull Requests werden zu einem Build, wenn du deployst, nicht zu zehn.</p>
-<p>Der Klickweg unterscheidet sich je Anbieter. Die Anleitungen haben ihn: <a href="/guides/render-auto-deploy-off/" lang="en">Render</a>, <a href="/guides/netlify-stop-builds/" lang="en">Netlify</a> (englisch). Deploy Center schaltet Auto-Deploy bei Vercel und Render mit einem Klick ab; bei Netlify und anderen Anbietern ist es optional.</p>
+<p>Der Klickweg unterscheidet sich je Anbieter. Die Anleitungen haben ihn: <a href="/de/anleitungen/render-auto-deploy-abschalten/">Auto-Deploy bei Render abschalten</a>, <a href="/de/anleitungen/netlify-builds-stoppen/">Netlify-Builds bei jedem Push stoppen</a>. Deploy Center schaltet Auto-Deploy bei Vercel und Render mit einem Klick ab; bei Netlify und anderen Anbietern ist es optional.</p>
 <h2 id="after">Danach deployen</h2>
 <pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys changed
 deploys render deploy my-service
@@ -178,8 +178,8 @@ deploys list --platform render --auto</code></pre>
 <p class="reference"><b>Nachschlagen:</b> <a href="/de/docs/auto-deploy/">Auto-Deploy</a></p>
 
 <div class="related"><h2>Verwandt</h2><ul>
-  <li><a href="/guides/render-auto-deploy-off/" lang="en">Turn off Render auto-deploy</a></li>
-  <li><a href="/guides/netlify-stop-builds/" lang="en">Stop Netlify builds</a></li>
+  <li><a href="/de/anleitungen/render-auto-deploy-abschalten/">Auto-Deploy bei Render abschalten</a></li>
+  <li><a href="/de/anleitungen/netlify-builds-stoppen/">Netlify-Builds bei jedem Push stoppen</a></li>
   <li><a href="/de/anleitungen/build-kosten-senken-netlify-render-cloudflare/">Build-Kosten senken bei Netlify, Render und Cloudflare</a></li>
   <li><a href="/de/blog/ignored-build-step-oder-von-hand-deployen/">Ignored Build Step oder von Hand deployen</a></li>
 </ul></div>
