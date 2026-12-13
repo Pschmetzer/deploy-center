@@ -223,6 +223,7 @@ deploys <p> deploy <name> [--preview]   # start one deploy
 deploys <p> rollback <name>
 deploys <vercel|netlify|cloudflare|firebase> previews <project>   # newest preview per pull request (Firebase: per preview channel, with its expiry), with its URL (JSON, read only)
 deploys preview-links [--pr <n>|--branch <b>] [--all] [--project <p>]... [--markdown] [--json]   # the preview address of every project in one list: the newest ready preview of each, or with --pr 42 that pull request across every project (--branch the same for a branch; not-ready ones then show with their state); --all every preview the hosts keep; --markdown a list to paste into a pull request. The Mac app copies the same list from the command palette (⌘K, "Copy preview links"). Reads only
+deploys stale-previews [--days 14] [--project <p>]... [--json]   # previews nobody needs any more: their pull request is merged or closed (asked with gh for a project whose repo is on GitHub), or their newest deploy is older than --days and the pull request is not open. Deletes nothing: tidy them up on the host. The Mac app checks the same in Settings → Platforms, "Previews to tidy up". Reads only
 deploys <p> set-key                     # store its key in the keychain (reads stdin)
 ```
 

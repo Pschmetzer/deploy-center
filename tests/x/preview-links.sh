@@ -43,5 +43,8 @@ pf() { DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; plinks_from "$@"' _ "$@";
 expect "firebase channel as PR" "$(pf "$rows" 42 "" 0 | jq -c 'map([.project, .pr])')" '[["docs","42"]]'
 expect "no address, not listed" "$(pf "$rows" "" "" 1 | jq length)" "1"
 expect "ago" "$(DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; plinks_ago 1789990000 1790000000; plinks_ago 1789000000 1790000000'| tr '\n' ' ')" "2h ago 11d ago "
+o="$(DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; plinks_print "$1" 0 ready' _ '[{"project":"docs","platform":"cloudflare","pr":null,"branch":"next","url":"https://next.docs.example.dev","phase":"ready","at":0}]')"
+has "text: a preview without a PR keeps its columns" "$o" "docs (cloudflare)  next"
+has "text: and its address" "$o" "    https://next.docs.example.dev"
 has "more lists it" "$(cli more)" "preview-links"
 exit "$fails"
