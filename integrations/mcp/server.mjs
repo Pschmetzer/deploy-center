@@ -1872,6 +1872,14 @@ const tools = [
     },
   },
   {
+    name: "deploys_window",
+    description: "Whether the deploy window is open now and when it closes or opens next (deploys window next --json). Read-only. Use it before proposing a time to deploy; for one given moment use deploys_window_test.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { title: "Deploy window now and next", ...READ },
+    json: true,
+    run: async () => JSON.stringify(await jsonOf(["window", "next", "--json"])),
+  },
+  {
     name: "deploys_risk",
     description: "Green, yellow or red for what waits on one project: migrations, lockfiles, config, size (deploys risk --json). Read-only. Use it before suggesting a deploy.",
     inputSchema: { type: "object", properties: { project: projectProp }, required: ["project"], additionalProperties: false },
