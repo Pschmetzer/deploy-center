@@ -42,7 +42,7 @@ speed_jlog() {  # speed_jlog <kind> <text> [repo] [pr] [url] [result]
   jq -nc --argjson at "$(speed_now)" --arg k "$1" --arg t "${2:0:300}" --arg repo "${3:-}" --arg pr "${4:-}" --arg url "${5:-}" --arg res "${6:-}" \
     '{at: $at, kind: $k, text: $t} + (if $repo != "" then {repo: $repo} else {} end) + (if $pr != "" then {pr: ($pr | tonumber? // $pr)} else {} end)
      + (if $url != "" then {url: $url} else {} end) + (if $res != "" then {result: $res} else {} end)' \
-    >> "$d/$(date -r "$(speed_now)" +%F 2>/dev/null || date +%F).jsonl" 2>/dev/null || true
+    >> "$d/$(date -r "$(speed_now)" +%F 2>/dev/null || date -d "@$(speed_now)" +%F 2>/dev/null || date +%F).jsonl" 2>/dev/null || true
 }
 speed_say() { echo "speed: $*"; speed_jlog info "$*"; }
 speed_jprune() { find "$(speed_jdir)" -name '*.jsonl' -mtime +14 -delete 2>/dev/null || true; }
@@ -122,7 +122,8 @@ speed_blocker() {
   pid="$(cat "$l/pid" 2>/dev/null)"; [[ "$pid" =~ ^[0-9]+$ ]] || return 0
   cmd="$(ps -o command= -p "$pid" 2>/dev/null)"
   case "$cmd" in *"speed tick"*|"") return 0 ;; esac
-  since="$(stat -f %B "$l/pid" 2>/dev/null || stat -c %W "$l/pid" 2>/dev/null || echo 0)"
+  # GNU first: GNU `stat -f` prints file-system lines before it fails, which broke the JSON below.
+  since="$(stat -c %W "$l/pid" 2>/dev/null || stat -f %B "$l/pid" 2>/dev/null || true)"; [[ "$since" =~ ^[0-9]+$ ]] || since=0
   jq -nc --argjson p "$pid" --argjson s "${since:-0}" '{by: "prs", pid: $p, since: $s}'
 }
 # Whether the pass <pid> is inside a step that must not be cut off: a merge, a push or a deploy below it.

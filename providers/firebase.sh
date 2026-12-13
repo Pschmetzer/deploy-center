@@ -28,7 +28,7 @@ firebase_config_dir() { echo "${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/depl
 
 firebase_key() {
   local k=""
-  if declare -F key_of >/dev/null; then k="$(key_of firebase 2>/dev/null)" || k=""
+  if declare -F key_of >/dev/null; then k="$(key_of firebase)" || k=""
   elif [ -n "${FIREBASE_ACCESS_TOKEN:-}" ]; then k="$FIREBASE_ACCESS_TOKEN"
   elif [ -n "${GOOGLE_OAUTH_ACCESS_TOKEN:-}" ]; then k="$GOOGLE_OAUTH_ACCESS_TOKEN"
   else k="$(security find-generic-password -a "${USER:-$(id -un)}" -s "$FIREBASE_KEYCHAIN" -w 2>/dev/null)" || k=""
@@ -108,10 +108,11 @@ firebase_releases() {  # firebase_releases <site> [n]
 }
 
 firebase_has() {
-  local id
+  local p o
   firebase_valid "$1" || return 1
-  id="$(firebase_sites 2>/dev/null | jq -r --arg n "$1" "$FIREBASE_JQ"'(.sites // [])[] | select(sid == $n) | sid' | head -n 1)"
-  [ -n "$id" ] && printf '%s\n' "$id"
+  p="$(firebase_project)" || return 2
+  o="$(has_call firebase_call GET "/projects/$p/sites/$1")" || return $?
+  printf '%s' "$o" | jq -er "$FIREBASE_JQ"'select((.name // "") != "") | sid' || return 1
 }
 
 firebase_json() {
@@ -254,9 +255,11 @@ firebase_history() {
 # finished version. Every release of the live channel was live once. firebase_rollback uses it.
 firebase_rollback_target() {
   local site="${1:-}" rel t
-  rel="$(firebase_releases "$site" 10)" || die "Firebase: could not read the releases of $site"
+  rel="$(firebase_releases "$site" 50)" || die "Firebase: could not read the releases of $site"
   t="$(printf '%s' "$rel" | jq -c "$FIREBASE_JQ"'.[0] as $l | ($l.version.name // "") as $live
-    | [.[1:][] | select(.version.name != $live and .version.status == "FINALIZED")][0] // empty
+    # after a rollback: search behind the release that first put this version live
+    | (if .[0].type == "ROLLBACK" then ([to_entries[] | select(.key > 0 and .value.type != "ROLLBACK" and .value.version.name == $live) | .key][0] // 0) else 0 end) as $o
+    | [.[($o + 1):][] | select(.version.name != $live and .version.status == "FINALIZED")][0] // empty
     | {id:(.version.name | split("/") | last), sha:null, createdAt:((.releaseTime // .version.createTime) | t), wasLive:true,
        liveId:(($live | split("/") | last) | if . == "" then null else . end), version:.version.name}')"
   [ -n "$t" ] || die "Firebase: $site has no earlier version to go back to"
@@ -282,7 +285,7 @@ firebase_rollback() {
 firebase_url() {
   local u p
   firebase_valid "$1" || die "Firebase: \"$1\" is not a site id"
-  if [ "${2:-}" = --dashboard ]; then echo "https://console.firebase.google.com/project/$(firebase_project)/hosting/sites/$1"; return 0; fi
+  if [ "${2:-}" = --dashboard ]; then local fp; fp="$(firebase_project)" || exit 1; echo "https://console.firebase.google.com/project/$fp/hosting/sites/$1"; return 0; fi
   # The one site (GET /projects/<p>/sites/<site>), not every page of the site list.
   p="$(firebase_project)" || die "Firebase: no project"
   u="$(firebase_call GET "/projects/$p/sites/$1")" || die "Firebase: could not read $1"

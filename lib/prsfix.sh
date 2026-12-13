@@ -251,7 +251,7 @@ prs_clone_bg() {
   local repo="$1" cache="$2" mark="$2.cloning" pid at
   if [ -f "$mark" ]; then
     read -r pid at < "$mark" 2>/dev/null || true
-    if [ -n "${pid:-}" ] && kill -0 "$pid" 2>/dev/null; then date -r "${at:-0}" +%H:%M; return; fi
+    if [ -n "${pid:-}" ] && kill -0 "$pid" 2>/dev/null; then date -r "${at:-0}" +%H:%M 2>/dev/null || date -d "@${at:-0}" +%H:%M; return; fi
     rm -f "$mark"
   fi
   rm -rf "$cache.tmp"

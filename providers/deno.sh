@@ -24,7 +24,7 @@ deno_config_dir() { echo "${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}
 
 deno_key() {
   local k=""
-  if declare -F key_of >/dev/null; then k="$(key_of deno 2>/dev/null)" || k=""
+  if declare -F key_of >/dev/null; then k="$(key_of deno)" || k=""
   elif [ -n "${DENO_DEPLOY_TOKEN:-}" ]; then k="$DENO_DEPLOY_TOKEN"
   else k="$(security find-generic-password -a "${USER:-$(id -un)}" -s "$DENO_KEYCHAIN" -w 2>/dev/null)" || k=""
   fi
@@ -97,7 +97,7 @@ deno_projects() {
 
 deno_deployments() {  # deno_deployments <project id> [n]: newest first (20 unless n is given)
   local out
-  out="$(deno_call GET "/projects/$1/deployments?limit=${2:-20}")" || return 1
+  out="$(deno_call GET "/projects/$1/deployments?limit=${2:-20}&order=desc")" || return 1
   printf '%s' "$out" | jq -e 'type == "array"' >/dev/null 2>&1 || { echo "Deno Deploy answered without a deployment list for $1" >&2; return 1; }
   printf '%s' "$out" | jq -c 'sort_by(.createdAt // "") | reverse'
 }
@@ -118,9 +118,11 @@ deno_history() {
 
 deno_has() {
   deno_valid "$1" || return 1
-  local id
-  id="$(deno_projects 2>/dev/null | jq -r --arg n "$1" '.[] | select(.name == $n) | .name' | head -n 1)"
-  [ -n "$id" ] && printf '%s\n' "$id"
+  local l id
+  l="$(deno_projects)" || return 2
+  id="$(printf '%s' "$l" | jq -r --arg n "$1" '.[] | select(.name == $n) | .name' | head -n 1)"
+  [ -n "$id" ] || return 1
+  printf '%s\n' "$id"
 }
 
 deno_json() {
@@ -146,7 +148,7 @@ deno_json() {
   rows="$(cat "$tmpd"/* 2>/dev/null)"; rm -rf "$tmpd"
   printf '%s' "$rows" | jq -s "$DENO_JQ"'
     map(. as $p | ($p.ds | first // null) as $new
-      | {name:$p.name, id:$p.name, auto:false, deployable:($p.ds | length > 0), paused:false,
+      | {name:$p.name, id:$p.name, auto:null, deployable:($p.ds | length > 0), paused:false,
          repo:null, ref:null, domain:($p.name + ".deno.dev"), url:("https://" + $p.name + ".deno.dev"),
          dashboardUrl:("https://dash.deno.com/projects/" + $p.name),
          lastAt:($new.createdAt | t), lastState:($new.status // null),
