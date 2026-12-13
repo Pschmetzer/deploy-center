@@ -201,7 +201,7 @@ jobs:
 <p>Ein gemergter Pull Request mit dem Label <code>deploy</code> startet einen Build. Andere Merges kosten nichts. Die Hook-URL ist geheim: Wer sie hat, kann einen Build starten.</p>
 <h2 id="prebuilt">2. Ein Prebuilt-Deploy mit der Vercel-CLI</h2>
 <p>Baue im Runner und lade das Ergebnis hoch, dann baut Vercel gar nicht selbst. Der Token ist ein Secret mit dem Namen <code>VERCEL_TOKEN</code>. Lege die CLI-Version fest, die du getestet hast.</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">npm install -g vercel@VERSION
+<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">npm install -g vercel@VERSION
 vercel pull --yes --environment=production --token "$VERCEL_TOKEN"
 vercel build --prod --token "$VERCEL_TOKEN"
 vercel deploy --prebuilt --prod --token "$VERCEL_TOKEN"</code></pre>

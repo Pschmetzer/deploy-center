@@ -154,7 +154,7 @@ deploys risk web
 deploys diff web</code></pre>
 <p><code>history</code> zeigt die letzten Deploys mit Zeit, Zustand, Commit und Quelle: Lies es vor einem Rollback, nicht währenddessen. <code>risk</code> gibt Grün, Gelb oder Rot für das, was wartet (Migrationen, Lockfiles, Konfiguration, Größe), und <code>diff</code> zeigt Commits und Dateien zwischen dem, was live ist, und dem Branch.</p>
 <h2 id="who">Entscheide, wer, und wann es von selbst geschieht</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys verify web --path /health</code></pre>
+<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">deploys verify web --path /health</code></pre>
 <p><code>verify</code> fragt die Seite nach einem Deploy. Die Prüfung scheitert nur, wenn alle drei Antworten 5xx sind oder ausbleiben; dann zählt es 10 Sekunden herunter und rollt zurück, außer du drückst Strg-C oder gabst <code>--no-rollback</code> an. Exit 0 ist gesund, 1 zurückgerollt, 2 gescheitert und nicht zurückgerollt, 3 nichts geprüft. Entscheide, welche Projekte von selbst zurückrollen und bei welchen erst ein Mensch gefragt wird.</p>
 <h2 id="after">Danach</h2>
 <p>Prüfe die Seite, nicht das Dashboard: die Startseite, einen Pfad, der die Datenbank berührt, und deine Health-Route. Schreibe dann eine Zeile ins Journal mit <code>deploys note web "zurückgerollt, Migration 42 noch angewendet"</code>, damit die nächste Person sie in <code>timeline</code> sieht.</p>

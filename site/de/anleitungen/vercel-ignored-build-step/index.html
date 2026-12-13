@@ -162,20 +162,20 @@
 
 <h2 id="beispiele">Beispiele</h2>
 <h3>Nur die Produktion bauen</h3>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">bash -c '[ "$VERCEL_ENV" = production ] &amp;&amp; exit 1 || exit 0'</code></pre>
+<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">bash -c '[ "$VERCEL_ENV" = production ] &amp;&amp; exit 1 || exit 0'</code></pre>
 <h3>Nur bauen, wenn sich dieser Ordner geändert hat</h3>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">git diff --quiet HEAD^ HEAD -- .</code></pre>
+<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">git diff --quiet HEAD^ HEAD -- .</code></pre>
 <p><code>git diff --quiet</code> endet mit 0, wenn sich nichts geändert hat (überspringen), und mit 1, wenn sich etwas geändert hat (bauen), also genau so, wie Vercel es erwartet. Gemeinsame Ordner hängst du hinter dem Punkt an, zum Beispiel <code>-- . ../../packages/ui</code>.</p>
 <h3>Bot-Branches überspringen</h3>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">bash -c 'case "$VERCEL_GIT_COMMIT_REF" in dependabot/*|renovate/*) exit 0;; *) exit 1;; esac'</code></pre>
+<pre tabindex="0" role="region" aria-label="Codebeispiel 4"><code class="language-bash">bash -c 'case "$VERCEL_GIT_COMMIT_REF" in dependabot/*|renovate/*) exit 0;; *) exit 1;; esac'</code></pre>
 <h3>Überspringen, wenn die Commit-Nachricht es sagt</h3>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">bash -c 'echo "$VERCEL_GIT_COMMIT_MESSAGE" | grep -qiF "[skip deploy]" &amp;&amp; exit 0 || exit 1'</code></pre>
+<pre tabindex="0" role="region" aria-label="Codebeispiel 5"><code class="language-bash">bash -c 'echo "$VERCEL_GIT_COMMIT_MESSAGE" | grep -qiF "[skip deploy]" &amp;&amp; exit 0 || exit 1'</code></pre>
 <p>Geprüft wird nur der neueste Commit eines Pushs.</p>
 <h3>Turborepo</h3>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">npx turbo-ignore</code></pre>
+<pre tabindex="0" role="region" aria-label="Codebeispiel 6"><code class="language-bash">npx turbo-ignore</code></pre>
 <h3>Ein Skript, das mit dem letzten Deployment vergleicht</h3>
 <p><code>HEAD^</code> sieht nur den neuesten Commit an. Pushst du fünf Commits, fehlt eine Änderung im dritten. Dieses Skript vergleicht stattdessen mit dem Commit des letzten erfolgreichen Deployments und baut, sobald es das nicht sicher sagen kann:</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash"><span class="c">#!/usr/bin/env bash</span>
+<pre tabindex="0" role="region" aria-label="Codebeispiel 7"><code class="language-bash"><span class="c">#!/usr/bin/env bash</span>
 <span class="c"># scripts/vercel-ignore.sh  ·  exit 0 = Build überspringen, exit 1 = bauen</span>
 set -u
 paths=(. ../../packages)            # wovon dieses Projekt abhängt
