@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Website: the German guides, blog posts and comparisons have a German footer that links the German guides first; `check-site.py` flags a German page with the English footer.
+- Website: an English privacy policy at `/privacy.html` (a translation of the German Datenschutzerklärung); English pages, the docs and the iPhone app in English link it.
 - CLI: `secrets` no longer flags e-mail addresses or long lines; a Claude question that went out and got no answer is not sent again; `deploy-changed --when-green` skips a project when the window closed while it waited; `certs` asks six hosts at once; `logs web foo` says the count must be a number; locks take names with spaces; `schedule every` takes `--wait-for-window`; `rollback`/`cancel` keep `--json` and `--force`; GitLab details name a failed compare.
 - Fixes: the MCP server's message question names the session's folder for a session id too; the Claude Code failure note no longer reads here-document text (for python or a file) as a deploy command.
 - Raycast: "Deploy All Changed" starts only the projects you confirmed (`--only` for each), so a push in between no longer adds one; Raycast and the editor add-on no longer report a finished deploy as timed out when a helper of vercel or gh keeps running; Alfred's plan filter reuses its answer for a minute instead of asking every host at each key press; MCP and integrations READMEs list session control, the archive tool, all Raycast commands and the vercel shim.
