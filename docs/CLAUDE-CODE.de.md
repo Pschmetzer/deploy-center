@@ -20,7 +20,8 @@ was live geht. Auto-Deploy bleibt aus, ein Push kostet also nichts, bis du deplo
    (Ab v2.1.275: `/plugin install deploy-center --marketplace Pschmetzer/deploy-center`.)
 3. **Probier es aus:** Führe `/deploy-center:deploys-waiting` aus oder frag: „What is waiting to go live?“.
 
-Was das Plugin enthält (Skill, vier Befehle, der Push-Hook), steht in
+Was das Plugin enthält (ein Skill, den Claude von selbst lädt; dreizehn Befehle: waiting, status, precheck, diagnose,
+fix, ship, notes, rollback, sessions, incident, weekly, sites und repos; zwei Agents; der Push-Hook), steht in
 [integrations/claude-code/README.md](../integrations/claude-code/README.md).
 
 ## Ohne das Plugin: ein CLAUDE.md-Block
