@@ -106,6 +106,11 @@ struct ControlLog: Decodable, Equatable {
 }
 
 enum SessionControlText {
+    /// A command as shown: secrets masked, and in demo mode paths, file names and links too.
+    static func shownCommand(_ c: String, demo: Bool = Demo.on) -> String {
+        Demo.command(LogTools.maskSecrets(c.replacingOccurrences(of: "\n", with: " ")), demo: demo)
+    }
+
     /// Live sessions, the stuck ones first, then by folder.
     static func live(_ all: [ControlSession]) -> [ControlSession] {
         all.filter(\.live).sorted { ($0.stuck ? 0 : 1, $0.folder.lowercased(), $0.session) < ($1.stuck ? 0 : 1, $1.folder.lowercased(), $1.session) }
@@ -201,9 +206,9 @@ enum SessionControlText {
     /// "Bash 4 min: npm test" or nil when no call runs.
     static func bash(_ s: ControlSession) -> String? {
         guard let b = s.bash else { return nil }
-        let cmd = b.command.replacingOccurrences(of: "\n", with: " ")
+        let cmd = shownCommand(b.command)
         let c = cmd.count > 90 ? String(cmd.prefix(90)) + "…" : cmd
-        return "Bash \(span(s.bashS ?? 0)): " + LogTools.maskSecrets(c)
+        return "Bash \(span(s.bashS ?? 0)): " + c
     }
 
     /// "last step 3 min ago: Edit", while no Bash call runs (that line says more); nil without a time.
@@ -265,7 +270,7 @@ enum SessionControlText {
     /// Each running call: "5 min · 3 processes · npm test" (IDEEN-18 2).
     static func callLines(_ s: ControlSession) -> [String] {
         s.calls.map { c in
-            let cmd = LogTools.maskSecrets(String(c.command.replacingOccurrences(of: "\n", with: " ").prefix(100)))
+            let cmd = String(shownCommand(c.command).prefix(100))
             let procs = c.procs.map { $0 > 1 ? L(" · \($0) processes", " · \($0) Prozesse") : "" } ?? ""
             return span(c.ageS) + procs + " · " + cmd
         }
@@ -304,7 +309,7 @@ enum SessionControlText {
     /// the command masked and cut at 80 characters. Nil while no command runs.
     static func commandQuestion(_ s: ControlSession) -> String? {
         guard let b = s.bash, !b.command.isEmpty else { return nil }
-        let c = LogTools.maskSecrets(b.command.replacingOccurrences(of: "\n", with: " ")).replacingOccurrences(of: "`", with: "'")
+        let c = shownCommand(b.command).replacingOccurrences(of: "`", with: "'")
         let cut = c.count > 80 ? String(c.prefix(80)) + "…" : c
         return L("What is `\(cut)` doing, and how long will it take?", "Was macht `\(cut)` gerade, und wie lange dauert es noch?")
     }
@@ -402,7 +407,7 @@ enum SessionControlText {
             if let n = label(s, labels: labels, demo: demo) { l += " \"" + n + "\"" }
             l += " · " + (s.stuck ? L("stuck", "hängt") : state(s))
             if let b = bash(s) ?? lastStep(s) { l += " · " + b }
-            if s.stuck, let r = s.reason, !r.isEmpty { l += " · " + LogTools.maskSecrets(reasonText(r)) }
+            if s.stuck, let r = s.reason, !r.isEmpty { l += " · " + Demo.text(LogTools.maskSecrets(reasonText(r))) }
             return l
         }
         return ([L("Claude Code sessions", "Claude-Code-Sitzungen") + " (" + counts(live) + ")"] + lines).joined(separator: "\n")
@@ -413,13 +418,13 @@ enum SessionControlText {
     static func rowText(_ s: ControlSession) -> String {
         var parts = [Demo.mask(s.folder), s.stuck ? L("stuck", "hängt") : state(s)]
         if let b = s.bash {
-            let c = LogTools.maskSecrets(b.command.replacingOccurrences(of: "\n", with: " "))
+            let c = shownCommand(b.command)
             parts.append("Bash \(span(s.bashS ?? 0)): " + (c.count > 200 ? String(c.prefix(200)) + "…" : c))
         } else if let l = lastStep(s) {
             parts.append(l)
         }
         if let w = askingHint(s) ?? waitingHint(s) { parts.append(w) }
-        if s.stuck, let r = s.reason, !r.isEmpty { parts.append(LogTools.maskSecrets(reasonText(r))) }
+        if s.stuck, let r = s.reason, !r.isEmpty { parts.append(Demo.text(LogTools.maskSecrets(reasonText(r)))) }
         return parts.joined(separator: " · ")
     }
 
@@ -445,7 +450,7 @@ enum SessionControlText {
         let lines = live.filter(\.live).flatMap { s -> [String] in
             var commands = s.calls.map(\.command)
             if let b = s.bash?.command, !commands.contains(b) { commands.append(b) }
-            return commands.map { Demo.mask(s.folder) + ": " + LogTools.maskSecrets($0) }
+            return commands.map { Demo.mask(s.folder) + ": " + shownCommand($0) }
         }
         return lines.isEmpty ? nil : lines.joined(separator: "\n")
     }
@@ -477,7 +482,7 @@ enum SessionControlText {
             return L("Message sent to \(total) sessions; each reads it at its next step.",
                      "Nachricht an \(total) Sitzungen gesendet; jede liest sie beim nächsten Schritt.")
         }
-        let list = failed.map { $0.reason.isEmpty ? $0.folder : "\($0.folder) (\($0.reason.prefix(80)))" }.joined(separator: ", ")
+        let list = failed.map { $0.reason.isEmpty ? Demo.mask($0.folder) : "\(Demo.mask($0.folder)) (\(Demo.text(String($0.reason.prefix(80)))))" }.joined(separator: ", ")
         return L("Sent to \(ok) of \(total) sessions. Failed: \(list)", "An \(ok) von \(total) Sitzungen gesendet. Fehlgeschlagen: \(list)")
     }
 
@@ -1196,7 +1201,7 @@ enum SessionControlText {
     }
 
     static func abortList(_ s: ControlSession) -> String {
-        abortCalls(s).map { "• " + span($0.ageS) + ": " + LogTools.maskSecrets(String($0.command.replacingOccurrences(of: "\n", with: " ").prefix(100))) }.joined(separator: "\n")
+        abortCalls(s).map { "• " + span($0.ageS) + ": " + String(shownCommand($0.command).prefix(100)) }.joined(separator: "\n")
     }
 }
 

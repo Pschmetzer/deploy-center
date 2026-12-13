@@ -232,5 +232,18 @@ expect "cancel: an already finished deployment is not reported as canceled" "$rc
 printf '{"id":"dpl_x","readyState":"CANCELED"}\n200\n' > "$tmp/fx/vercel/PATCH_v12_deployments_dpl_x_cancel.json"
 expect "cancel: a canceled one says so" "$(lib 'vercel_cancel alpha dpl_x')" '{"id":"dpl_x","state":"CANCELED","phase":"canceled"}'
 
+# --- a project without any deployment: the contract's none line, and no 1970 date ---
+fresh
+printf '{"deployments":[]}\n200\n' > "$tmp/fx/vercel/GET_v6_deployments_app_delta_limit_1_target_production.json"
+expect "latest: no deployment is none, none" "$(lib 'vercel_latest delta')" "$(printf 'none\t\tnone')"
+expect "json: no production deploy has lastAt null" "$(lib 'vercel_json' | jq -c '.[] | select(.name == "delta") | .lastAt')" "null"
+
+# --- the team check goes through vercel_run (token, time limit); names are encoded in queries ---
+fresh
+printf '{"id":"team_ok"}\n200\n' > "$tmp/fx/vercel/GET_v2_teams_team_ok.json"
+expect "team: a known team is set" "$(lib 'vercel_cli_team team_ok'):$(cat "$tmp/config/vercel-team")" "Vercel team set to team_ok:team_ok"
+lib 'vercel_latest "a&b"' >/dev/null
+expect "latest: a name with & is encoded in the query" "$(grep -c 'app=a%26b&limit=1' "$CALLS")" "1"
+
 : "$root"
 echo; [ "$fails" = 0 ] && echo "All vercel tests passed." || { echo "$fails vercel tests failed."; exit 1; }

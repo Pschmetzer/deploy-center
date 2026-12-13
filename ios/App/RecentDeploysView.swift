@@ -51,7 +51,7 @@ struct RecentDeploysView: View {
             LabeledContent(L("Failed", "Fehlgeschlagen"), value: "\(t.failed)")
             LabeledContent(L("Waiting", "Wartet"), value: plural(waiting.count, ("project", "Projekt"), ("projects", "Projekte")))
             if !waiting.isEmpty {
-                Text(waiting.map(\.name).joined(separator: ", ")).font(.footnote).foregroundStyle(.secondary)
+                Text(waiting.map(\.shownName).joined(separator: ", ")).font(.footnote).foregroundStyle(.secondary)
             }
         } header: {
             Text(L("Today at a glance", "Heute im Überblick")).accessibilityAddTraits(.isHeader)
@@ -89,7 +89,7 @@ struct RecentDeploysView: View {
         var read: [String: [DeployRecord]] = [:]
         for p in store.projects { if let c = HistoryCache.load(p.key) { read[p.key] = c } }
         func show() {
-            days = DeployTimeline.build(store.projects.compactMap { p in read[p.key].map { DeployTimeline.Source(key: p.key, name: p.name, records: $0) } }, now: Date())
+            days = DeployTimeline.build(store.projects.compactMap { p in read[p.key].map { DeployTimeline.Source(key: p.key, name: p.shownName, records: $0) } }, now: Date())
         }
         show()
         var failed = 0

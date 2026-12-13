@@ -27,6 +27,8 @@ struct FirstStartView: View {
     private var autoOn: [Item] { Platform.allCases.flatMap { store.autoOn($0) } }
     private var platformsOn: [Platform] { store.enabledProviders.compactMap(\.platform) }
     private var nothingConnected: Bool { Connection.nothingConnected(store.doctor, platformsOn) }
+    /// An observer switches nothing on: no fourth step.
+    private var steps: Int { store.observer ? 3 : 4 }
     private var picked: Item? { autoOn.first { Store.key($0) == pick } }
 
     var body: some View {
@@ -34,25 +36,29 @@ struct FirstStartView: View {
             HStack {
                 Text(L("Try it safely", "Sicher ausprobieren")).font(.title2.bold()).accessibilityAddTraits(.isHeader)
                 Spacer()
-                Text(step == 0 ? L("Connect platforms", "Plattformen verbinden") : L("Step \(step) of 3", "Schritt \(step) von 3")).foregroundStyle(.secondary)
+                Text(step == 0 ? L("Connect platforms", "Plattformen verbinden") : L("Step \(step) of \(steps)", "Schritt \(step) von \(steps)")).foregroundStyle(.secondary)
             }.padding(16)
             Divider()
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    switch step {
-                    case 0: connect
-                    case 1: look
-                    case 2: SimulatorView()
-                    default: one
-                    }
-                }.padding(16).frame(maxWidth: .infinity, alignment: .leading)
+            if step == 4 {
+                autopilot
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 14) {
+                        switch step {
+                        case 0: connect
+                        case 1: look
+                        case 2: SimulatorView()
+                        default: one
+                        }
+                    }.padding(16).frame(maxWidth: .infinity, alignment: .leading)
+                }
             }
             Divider()
             HStack {
                 Button(L("Skip", "Überspringen")) { finish() }
                 Spacer()
                 if step > (nothingConnected ? 0 : 1) { Button(L("Back", "Zurück")) { step -= 1 } }
-                if step < 3 { Button(L("Next", "Weiter")) { step += 1 }.keyboardShortcut(.defaultAction) }
+                if step < steps { Button(L("Next", "Weiter")) { step += 1 }.keyboardShortcut(.defaultAction) }
                 else { Button(L("Done", "Fertig")) { finish() }.keyboardShortcut(.defaultAction) }
             }.padding(12)
         }
@@ -61,7 +67,7 @@ struct FirstStartView: View {
         .onAppear { if !started { started = true; if nothingConnected { step = 0 } } }
         .onDisappear { if !(step == 0 && nothingConnected) { done = true } }   // closing the connect-only step keeps the rest of the guide for later
         .onChange(of: step) { _, n in
-            AccessibilityNotification.Announcement(n == 0 ? L("Connect your platforms", "Verbinde deine Plattformen") : L("Step \(n) of 3", "Schritt \(n) von 3")).post()
+            AccessibilityNotification.Announcement(n == 0 ? L("Connect your platforms", "Verbinde deine Plattformen") : L("Step \(n) of \(steps)", "Schritt \(n) von \(steps)")).post()
         }
         .alert(L("Turn off auto-deploy?", "Auto-Deploy ausschalten?"), isPresented: $confirming) {
             Button(L("Cancel", "Abbrechen"), role: .cancel) {}
@@ -139,6 +145,19 @@ struct FirstStartView: View {
         Text(L("Later: Turn off auto-deploy above the list does all of a platform at once.",
                "Später: „Auto-Deploy ausschalten“ über der Liste macht eine ganze Plattform auf einmal."))
             .font(.caption).foregroundStyle(.secondary)
+    }
+
+    /// The second part: what runs by itself. The same switches and questions as in Settings; all optional.
+    private var autopilot: some View {
+        Form {
+            Section {
+                Text(L("Set up the autopilot", "Autopilot einrichten")).font(.headline)
+                Text(L("Optional. Speed mode, autofix and the morning report: each is off until you switch it on, and can be switched off in Settings.",
+                       "Freiwillig. Speed-Modus, Autofix und Morgenbericht: jedes ist aus, bis du es einschaltest, und in den Einstellungen wieder abschaltbar."))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            BackgroundJobsSettings(only: ["speed", "autofix", "morning"])
+        }.formStyle(.grouped)
     }
 
     private func finish() { done = true; dismiss() }

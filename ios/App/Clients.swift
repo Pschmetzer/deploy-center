@@ -408,6 +408,11 @@ struct Vercel {
         var deps: [JSON] = []
         do { deps = ((try await http.get(t("/v6/deployments?limit=100&target=production")) as? JSON)?["deployments"] as? [JSON]) ?? [] }
         catch { notes.append(L("Running builds unknown: \(explain(error))", "Laufende Builds unbekannt: \(explain(error))")) }
+        // A build that runs behind the 100 newest production deploys (a busy team) is still found: running ones on their own.
+        // A failure here costs nothing: the list above stands.
+        if deps.count >= 100, let running = (try? await http.get(t("/v6/deployments?limit=100&target=production&state=BUILDING,QUEUED,INITIALIZING")) as? JSON)?["deployments"] as? [JSON] {
+            deps += running
+        }
         var latest: [String: JSON] = [:]
         for d in deps {
             guard let n = d.str("name") else { continue }

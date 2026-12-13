@@ -19,7 +19,9 @@ expect "pull requests and minutes" "$(jq -c '[.pullRequests, .minutes, .usd, .pr
 expect "the dearest first, by minutes without a price" "$(jq -c '.list | map(["\(.repo)#\(.number)", .minutes, .builds, .failedBuilds])' <<<"$j")" '[["acme/api#7",10,1,0],["acme/shop#42",5,2,1],["acme/shop#41",2,1,0]]'
 expect "per pull request" "$(jq -c '.perPullRequest' <<<"$j")" '{"minutes":5.67,"usd":null}'
 expect "builds without a pull request" "$(jq -c '.withoutPullRequest' <<<"$j")" '{"builds":1,"minutes":2}'
-cli price set vercel 0.01 >/dev/null 2>&1; cli price set render 0.02 >/dev/null 2>&1
+cli price set vercel 0.01 >/dev/null 2>&1
+expect "only one platform priced: still by minutes" "$(cli cost-per-pr --top 1 --json | jq -r '.list[0].number')" "7"
+cli price set render 0.02 >/dev/null 2>&1
 j="$(cli cost-per-pr --json)"
 expect "priced: dollars" "$(jq -c '[.priced, .usd, (.list | map(.usd))]' <<<"$j")" "[true,0.27,[0.2,0.05,0.02]]"
 expect "the environment wins" "$(DEPLOYS_VERCEL_USD_PER_MIN=1 bash ./deploys cost-per-pr --json | jq -c '.list | map(.usd)')" "[5,2,0.2]"
