@@ -124,6 +124,7 @@ deploys changed --why                   # per project why it waits (observer, cl
 deploys prs-usage [--days 7] [--json]   # Claude runs, tokens and cost of the conflict fixes of `prs`, per repo
 deploys speed deploy-now [--yes]        # ship what is merged and not live without waiting for a speed round (without --yes only the list)
 deploys changed [--min-age 1d] [--sort age|commits|name]   # what is merged on GitHub and not live: commits and PRs per project; --min-age keeps what has waited that long, --sort age puts the longest wait first
+deploys star <project>... [--off] | [list] [--json] | --clear   # favourites: starred projects come first in changed, plan and deploy-changed (in the order they had otherwise, `"starred": true` in --json); `--starred` on those three looks at only them. The Mac app pins starred projects to the top and stars what you pin there. Kept in stars.json; starts nothing
 deploys deploy-changed                  # the daily deploy: shows the list; add --yes to start it
 deploys deploy-changed --when-green --yes  # only commits whose CI passed, or that have no checks after DEPLOYS_CI_GRACE (waits for running checks)
 deploys deploy my-project               # one project to production, on whichever platform it is
@@ -219,6 +220,7 @@ deploys <p> autodeploy-on <name>        # back on
 deploys <p> deploy <name> [--preview]   # start one deploy
 deploys <p> rollback <name>
 deploys <vercel|netlify|cloudflare|firebase> previews <project>   # newest preview per pull request (Firebase: per preview channel, with its expiry), with its URL (JSON, read only)
+deploys preview-links [--pr <n>|--branch <b>] [--all] [--project <p>]... [--markdown] [--json]   # the preview address of every project in one list: the newest ready preview of each, or with --pr 42 that pull request across every project (--branch the same for a branch; not-ready ones then show with their state); --all every preview the hosts keep; --markdown a list to paste into a pull request. The Mac app copies the same list from the command palette (⌘K, "Copy preview links"). Reads only
 deploys <p> set-key                     # store its key in the keychain (reads stdin)
 ```
 

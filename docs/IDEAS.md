@@ -20,7 +20,7 @@ Nothing here adds caps, limits, gates or new questions; nothing may start a buil
 6. [x] `providers/vercel.sh:691` — `vercel_cli_map` rewrites the repo map without `file_lock`, while `remember_repo` locks the same file. **S** · med (#1203)
 7. [x] `providers/vercel.sh:471` — the project name goes into query strings unencoded (also lines 544 and 599). Encode with jq `@uri`. **S** · low (#1220)
 8. [x] `providers/vercel.sh:585` — `doctor` runs `vercel api --help` without a timeout; a hanging CLI blocks doctor. **S** · low (#1220)
-9. [ ] `providers/render.sh:269` — `lastAt` comes from the newest attempt, not the live deploy, against the contract (same in netlify, cloudflare, amplify, coolify, digitalocean). Decide whether the field or the contract text changes. **M** · med (needs a decision: should `lastAt` follow the live deploy, or should the contract text change?)
+9. [x] `providers/render.sh:269` — `lastAt` comes from the newest attempt, not the live deploy, against the contract (same in netlify, cloudflare, amplify, coolify, digitalocean). Decide whether the field or the contract text changes. **M** · med (needs a decision: should `lastAt` follow the live deploy, or should the contract text change?) Decided: `lastAt` stays the newest attempt (the app shows it with its state), the contract says so, and a new `liveAt` carries the live deploy's time, which `changed` and `idle` read first (#1260).
 10. [x] `providers/render.sh:61` — the key goes into the curl config without `curl_cfg_quote` (also line 236); the legacy keychain path skips `key_of`'s character check. **S** · high (#1220)
 11. [x] `providers/netlify.sh:130` — the fallback curl puts the JSON body on the command line with `--data`. Use a 0600 file like `http_call`. **S** · med (#1203)
 12. [x] `providers/cloudflare.sh:137` — the same `--data` body on the command line in the fallback curl. **S** · med (#1203)
@@ -261,5 +261,7 @@ Built end to end (CLI command, Mac app, tests, docs), one pull request each. `[x
 - [x] `deploys eta`: how long the waiting deploys take, from each project's median build time (one after the other and side by side); the deploy question in the app says "about 4 min". **S** (#1249)
 - [x] `deploys since`: what happened since you last looked (deploys, failures, new waiting commits), with a mark that moves on each look; the app's window says it once after a long break. **M** (#1252)
 - [x] `deploys repo-match`: the GitHub repo a project without a Git source most likely deploys from (by name); the app's "Link repo" sheet shows the matches as buttons. **S** (#1254)
-- [ ] `deploys star <project>`: favourites that come first in `changed`, `plan` and the app's list, with `--starred` to look at only them. **S**
-- [ ] `deploys preview-links`: the newest preview of each project with its address, ready to paste into a review; the app copies the same list. **M**
+- [x] `deploys star <project>`: favourites that come first in `changed`, `plan` and the app's list, with `--starred` to look at only them; pinning in the app stars, and the other way round. **S** (#1259)
+- [x] `deploys preview-links`: the newest preview of each project with its address, ready to paste into a review; the app copies the same list. **M** (#1262)
+- [ ] `deploys wrapped [--year 2026]`: the year in deploys from the journal: how many went live, the busiest day and month, the fastest and slowest build, the longest run without a failure, the project shipped most; the app shows it as a card in December. **S**
+- [ ] `deploys stale-previews [--days 14]`: previews whose pull request is merged or closed (asked with gh) or that nobody touched for days, per project, as candidates to tidy up on the host; reads only. **M**

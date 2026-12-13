@@ -1,0 +1,99 @@
+# shellcheck shell=bash
+# lib/x-preview-links.sh — `deploys preview-links`: the preview addresses of every project in one list, to click,
+# to paste into a pull request or to send to whoever reviews.
+#
+#   deploys preview-links [--json]              the newest ready preview of each project, with its address
+#   deploys preview-links --pr 42               the previews of that pull request, across every project
+#   deploys preview-links --branch feature-x    the same for a branch
+#   deploys preview-links --all                 every preview each host keeps per pull request, not only the newest
+#   deploys preview-links --markdown            as a Markdown list, ready to paste into a pull request
+#   deploys preview-links --project web ...     only these projects (a name, or <platform>:<name>)
+#
+# It asks each project whose host has previews (Vercel, Netlify, Cloudflare Pages, Firebase preview channels) with
+# `deploys <platform> previews <project>`, the read the provider contract names (docs/PROVIDERS.md). Only previews
+# that are ready are listed unless --pr or --branch asks for one. Reads only; starts nothing. Sourced by deploys;
+# uses SELF, die, die_usage, json (deploys list names only the platforms that are on).
+# x-command: preview-links | the preview address of every project in one list (--pr 42: that pull request everywhere; --markdown to paste) | deploys preview-links [--pr <n>|--branch <b>] [--all] [--project <p>]... [--markdown] [--json]
+
+# plinks_from <rows: [{platform, name, previews:[{id, pr, branch, url, phase, at}]}]> <pr> <branch> <all 0|1>:
+# [{project, platform, pr, branch, url, phase, at}], newest first. Pure.
+plinks_from() {
+  jq -c --arg pr "$2" --arg br "$3" --arg all "$4" '
+    def prnum: if . == null then null else tostring | ltrimstr("#") end;
+    def chanpr: if .pr == null and ((.id // "") | test("^pr[0-9]+")) then ((.id | capture("^pr(?<n>[0-9]+)")).n) else (.pr | prnum) end;
+    [.[] | .platform as $p | .name as $n | (.previews // [])
+      | map(. + {pr: chanpr} | select(.url != null and .url != ""))
+      | map(select(if $pr != "" then .pr == $pr elif $br != "" then .branch == $br else .phase == "ready" end))
+      | sort_by(-(.at // 0))
+      | (if $all == "1" or $pr != "" or $br != "" then . else .[0:1] end)
+      | .[] | {project:$n, platform:$p, pr, branch, url, phase, at}]
+    | sort_by(-(.at // 0))' <<<"$1"
+}
+
+# plinks_ago <epoch s> <now>: "3h ago" and the like. Pure.
+plinks_ago() {
+  local d=$(( $2 - $1 ))
+  if [ "$1" = 0 ] || [ "$d" -lt 0 ]; then echo ""
+  elif [ "$d" -lt 3600 ]; then echo "$(( d / 60 ))m ago"
+  elif [ "$d" -lt 172800 ]; then echo "$(( d / 3600 ))h ago"
+  else echo "$(( d / 86400 ))d ago"; fi
+}
+
+# plinks_print <list> <markdown 0|1> <what>: text or Markdown for people.
+plinks_print() {
+  local n now; n="$(jq length <<<"$1")"
+  now="$(if [ -n "${DEPLOYS_NOW:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then echo "$DEPLOYS_NOW"; else date +%s; fi)"
+  if [ "$n" = 0 ]; then echo "No preview $3."; return 0; fi
+  if [ "$2" = 1 ]; then
+    echo "**Previews** $3:"; echo
+    jq -r '.[] | "- **\(.project)** (\(.platform)): \(.url)\(if .pr then " — PR #\(.pr)" elif .branch then " — `\(.branch)`" else "" end)\(if .phase != "ready" then " (\(.phase))" else "" end)"' <<<"$1"
+    return 0
+  fi
+  echo "Previews $3 ($n):"
+  local line p pl url pr br ph at ago
+  while IFS=$'\t' read -r p pl url pr br ph at; do
+    ago="$(plinks_ago "${at:-0}" "$now")"
+    line="  $p ($pl)"
+    [ -z "$pr" ] || line="$line  PR #$pr"
+    [ -z "$br" ] || line="$line  $br"
+    [ "$ph" = ready ] || line="$line  [$ph]"
+    [ -z "$ago" ] || line="$line  $ago"
+    printf '%s\n    %s\n' "$line" "$url"
+  done < <(jq -r '.[] | [.project, .platform, .url, (.pr // ""), (.branch // ""), (.phase // ""), (.at // 0 | tostring)] | @tsv' <<<"$1")
+}
+
+x_preview_links_main() {
+  local pr="" br="" all=0 md=0 only=() ps rows="[]" row pl nm prev list what usage
+  usage="Usage: deploys preview-links [--pr <n>|--branch <b>] [--all] [--project <p>]... [--markdown] [--json]"
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --pr) pr="${2:-}"; pr="${pr#\#}"; [[ "$pr" =~ ^[0-9]+$ ]] || die_usage "--pr takes the number of a pull request"; shift ;;
+      --branch) br="${2:-}"; case "$br" in ''|-*|*[!A-Za-z0-9._/-]*) die_usage "--branch takes a branch name" ;; esac; shift ;;
+      --all) all=1 ;;
+      --markdown|--md) md=1 ;;
+      --project|-p) [ -n "${2:-}" ] || die_usage "--project takes a project name"; only+=("$2"); shift ;;
+      -h|--help) echo "$usage"; return 0 ;;
+      *) die_usage "Unknown option $1. $usage" ;;
+    esac
+    shift
+  done
+  [ -z "$pr" ] || [ -z "$br" ] || die_usage "--pr or --branch, not both"
+  ps="$("$SELF" list --json 2>/dev/null | jq -c 'if type == "array" then map({platform:(.platform | ascii_downcase), name}) else [] end' 2>/dev/null)" || ps=""
+  [ -n "$ps" ] || ps="[]"
+  if [ "${#only[@]}" -gt 0 ]; then
+    ps="$(jq -c --argjson o "$(printf '%s\n' "${only[@]}" | jq -R . | jq -sc .)" \
+      'map(select(.name as $n | "\(.platform):\(.name)" as $q | $o | index($n) != null or index($q) != null))' <<<"$ps")"
+  fi
+  while IFS=$'\t' read -r pl nm; do
+    [ -n "$pl" ] && [ -n "$nm" ] || continue
+    declare -F "${pl}_cli_previews" >/dev/null || continue
+    prev="$("$SELF" "$pl" previews "$nm" 2>/dev/null)" || prev=""
+    jq -e 'type == "array"' <<<"$prev" >/dev/null 2>&1 || { echo "Could not read the previews of $pl:$nm." >&2; continue; }
+    row="$(jq -c --arg p "$pl" --arg n "$nm" '{platform:$p, name:$n, previews:.}' <<<"$prev")"
+    rows="$(jq -c --argjson r "$row" '. + [$r]' <<<"$rows")"
+  done < <(jq -r '.[] | [.platform, .name] | @tsv' <<<"$ps")
+  list="$(plinks_from "$rows" "$pr" "$br" "$all")"
+  if [ "${json:-0}" = 1 ]; then echo "$list"; return 0; fi
+  if [ -n "$pr" ]; then what="of PR #$pr"; elif [ -n "$br" ]; then what="of branch $br"; else what="ready"; fi
+  plinks_print "$list" "$md" "$what"
+}

@@ -39,6 +39,7 @@ approve-workflow tests need `ruby`, and the VS Code tests `npm ci` in `vscode/`;
 | VS Code extension | the CLI runner, the model, the masker, scoping; the controller against a stand-in `vscode` (confirmation, double start, deploy a repo, failures, Copy for AI) | inside a real editor (no `@vscode/test-electron` run) |
 | Raycast extension | type check, lint; the log rules are the same as VS Code's | the commands in Raycast |
 | Alfred filter | the JSON items, sorting, the query, a CLI that fails, the name check | inside Alfred |
+| vercel shim | which `vercel` it runs (also through a symlink and with two copies in PATH), when it reads the keychain token, no token for `build` and `dev`, no loop when it would call itself | on a Mac with a real keychain and the real Vercel CLI |
 | Docker image | builds and runs `doctor` (by hand) | a run against real accounts |
 
 ## Reading every project
