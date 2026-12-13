@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Mac app settings: commas can be typed in rule fields and rules can be reordered; the deploy window takes "9:00" and edits holiday dates; added team repos can be removed; the auto-deploy switch says why it is grey; Repo Upkeep shows local times, names each state and resets its switch on failure.
 - Mac app: outdated performance figures show grey; the performance panel scrolls on small screens; its history, cooling and relief lists are read in the background; a Docker stack in use says "Stop anyway"; the guard's last run says "3 matches".
 - Mac app, speed mode: the capsule reads "21 open · 0 merged/h", names why nothing gets through and stays clickable; an unreadable status says so; the live window reads only new journal lines in the background, counts the whole day and moves on at midnight.
 - Mac app, settings: an unreadable schedule or job list says so with "Try again" instead of "Off" or endless loading; the switching job shows a spinner; Claude status says "checking" before it knows; autofix hand-overs show "10 of N" and the error.

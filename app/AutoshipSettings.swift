@@ -175,6 +175,9 @@ struct AutoshipSettings: View {
                 } }))
                 // Switching off always works; switching on waits until what is on screen is saved.
                 .disabled(busy || status == nil || (dirty && status?.scheduled != true))
+            if dirty && status?.scheduled != true {
+                Text(L("Save first; then it can be switched on.", "Erst sichern, dann lässt es sich einschalten.")).font(.caption).foregroundStyle(.secondary)
+            }
             if let s = status, s.scheduled, !s.pathMissing.isEmpty {
                 PathMissingLine(missing: s.pathMissing, busy: busy) { Task { await run(["autoship", "on"]) } }
             }
