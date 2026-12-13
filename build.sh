@@ -146,6 +146,8 @@ cp deploys "$BUILD/Contents/Resources/deploys"
 chmod +x "$BUILD/Contents/Resources/deploys"
 # The platforms, one file each, next to the script: it finds them as providers/*.sh.
 cp -R providers "$BUILD/Contents/Resources/providers"
+# `deploys shortcuts` reads the list of ⌘/ from here.
+mkdir -p "$BUILD/Contents/Resources/app" && cp app/ShortcutSheet.swift "$BUILD/Contents/Resources/app/"
 # Team mode (lib/team.sh) and GitLab support (lib/githost.sh) are sourced by the script from next to it.
 mkdir -p "$BUILD/Contents/Resources/lib" && cp lib/*.sh "$BUILD/Contents/Resources/lib/"
 # The changelog: the app's "What's new" sheet after an update, and `deploys whatsnew` from the app's copy.

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- CLI: `deploys shortcuts [<word>]` prints the Mac app's keyboard shortcuts per window, read from the list behind ⌘/.
+
 ## 0.17.1 - 2026-12-13
 
 - Speed mode: when a normal pull request pass holds the lock, status shows it and `deploys speed kick` (or Start now in the live window) ends that pass and starts the speed job; `speed on` does this by itself. Switching on and off is noted in the journal.
