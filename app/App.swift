@@ -719,7 +719,8 @@ struct DeployCenterApp: App {
         let store = Store()
         _store = StateObject(wrappedValue: store)
         JournalRowActions.shared = JournalRowActions.make(store: store)
-        SoftwareUpdate.shared.isBusy = { [weak store] in store?.deploysBusy ?? false }
+        // A speed round runs the script inside the app bundle: a restart waits for its end too.
+        SoftwareUpdate.shared.isBusy = { [weak store] in (store?.deploysBusy ?? false) || SpeedWatch.shared.status?.now?.at != nil }
         // No menu bar and no Dock icon would leave the app without any way in.
         let d = UserDefaults.standard
         if d.object(forKey: "showMenuBar") as? Bool == false && d.bool(forKey: "hideDock") { d.set(false, forKey: "hideDock") }

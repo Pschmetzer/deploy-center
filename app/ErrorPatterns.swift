@@ -172,7 +172,7 @@ enum ErrorPatterns {
         let t = text.lowercased()
         var found: [ErrorPattern] = []
         guard !t.isEmpty else { return found }
-        for p in all {
+        for p in custom() + all {
             if found.count >= limit { break }
             if let platform, platform != "render", renderOnly.contains(p.id) { continue }
             if !found.isEmpty, generic.contains(p.id) { continue }
@@ -192,6 +192,33 @@ enum ErrorPatterns {
         return false
     }
 
+    // MARK: Patterns the person saved (kept on this Mac)
+
+    static let customKey = "customErrorPatterns"
+    struct Saved: Codable, Equatable { let needle: String; let title: String; let command: String }
+
+    static func saved(_ d: UserDefaults = .standard) -> [Saved] {
+        d.data(forKey: customKey).flatMap { try? JSONDecoder().decode([Saved].self, from: $0) } ?? []
+    }
+    static func custom(_ d: UserDefaults = .standard) -> [ErrorPattern] {
+        saved(d).map { ErrorPattern(id: "custom-" + $0.needle, needles: [$0.needle], title: $0.title,
+                                    hint: L("Your saved pattern.", "Dein gemerktes Muster."), command: $0.command.isEmpty ? nil : $0.command) }
+    }
+    /// A newer pattern with the same text replaces the older one. False when there is nothing to match or to show.
+    @discardableResult
+    static func remember(needle: String, title: String, command: String, _ d: UserDefaults = .standard) -> Bool {
+        let n = needle.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let t = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard n.count >= 4, !t.isEmpty else { return false }
+        let list = [Saved(needle: n, title: t, command: command.trimmingCharacters(in: .whitespacesAndNewlines))] + saved(d).filter { $0.needle != n }
+        if let data = try? JSONEncoder().encode(Array(list.prefix(100))) { d.set(data, forKey: customKey) }
+        return true
+    }
+    static func forget(_ id: String, _ d: UserDefaults = .standard) {
+        let list = saved(d).filter { "custom-" + $0.needle != id }
+        if let data = try? JSONEncoder().encode(list) { d.set(data, forKey: customKey) }
+    }
+
     // MARK: Grouping
 
     struct Group: Equatable {
@@ -204,7 +231,7 @@ enum ErrorPatterns {
         var byCause: [String: [String]] = [:]
         for c in causes where !(byCause[c.cause]?.contains(c.project) ?? false) { byCause[c.cause, default: []].append(c.project) }
         return byCause.compactMap { id, names in
-            guard names.count >= minimum, let p = all.first(where: { $0.id == id }) else { return nil }
+            guard names.count >= minimum, let p = (custom() + all).first(where: { $0.id == id }) else { return nil }
             return Group(pattern: p, projects: names.sorted())
         }.sorted { $0.projects.count != $1.projects.count ? $0.projects.count > $1.projects.count : $0.pattern.id < $1.pattern.id }
     }
@@ -262,6 +289,10 @@ struct ErrorHintCard: View {
     let project: String
     /// The last log looked at: `body` runs often, and a log can be megabytes.
     @MainActor private static var seen: (project: String, log: String, hits: [ErrorPattern])?
+    @State private var saving = false
+    @State private var needle = ""
+    @State private var title = ""
+    @State private var command = ""
 
     @MainActor private var hits: [ErrorPattern] {
         if let s = Self.seen, s.project == project, s.log == log { return s.hits }
@@ -281,7 +312,32 @@ struct ErrorHintCard: View {
             .background(RoundedRectangle(cornerRadius: 8).fill(Color.secondary.opacity(0.1)))
             .padding(.horizontal, 12).padding(.vertical, 6)
             .onAppear { FailureCauses.record(project: project, cause: first.id) }
+        } else {
+            Button(L("Remember as pattern …", "Als Muster merken …")) {
+                let lines = log.components(separatedBy: "\n").map { LogTools.clean($0) }
+                needle = LogTools.firstErrorLine(lines).map { LogTools.maskSecrets(lines[$0].trimmingCharacters(in: .whitespaces)) } ?? ""
+                title = ""; command = ""; saving = true
+            }
+            .buttonStyle(.link).font(.caption).padding(.horizontal, 12).padding(.vertical, 4)
+            .popover(isPresented: $saving) { form }
         }
+    }
+
+    private var form: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(L("When a log contains this text:", "Wenn ein Log diesen Text enthält:")).font(.caption)
+            TextField(L("Text from the log", "Text aus dem Log"), text: $needle)
+            TextField(L("What it means", "Was es bedeutet"), text: $title)
+            TextField(L("Command that fixes it (optional)", "Befehl, der es behebt (optional)"), text: $command)
+            HStack {
+                Spacer()
+                Button(L("Save", "Speichern")) {
+                    if ErrorPatterns.remember(needle: needle, title: title, command: command) { Self.seen = nil; saving = false }
+                }
+                .disabled(needle.trimmingCharacters(in: .whitespaces).count < 4 || title.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+        }
+        .textFieldStyle(.roundedBorder).padding(12).frame(width: 380)
     }
 
     private func hint(_ p: ErrorPattern) -> some View {
@@ -289,6 +345,10 @@ struct ErrorHintCard: View {
             HStack(spacing: 6) {
                 Image(systemName: "lightbulb.fill").foregroundStyle(Color.warningText).accessibilityHidden(true)
                 Text(p.title).font(.callout.weight(.semibold))
+                if p.id.hasPrefix("custom-") {
+                    Spacer()
+                    Button(L("Forget", "Vergessen")) { ErrorPatterns.forget(p.id); Self.seen = nil }.buttonStyle(.link).font(.caption)
+                }
             }
             Text(p.hint).font(.callout).foregroundStyle(.secondary)
             if let c = p.command {

@@ -22,6 +22,18 @@ struct SampleProject: Identifiable, Equatable {
 }
 
 enum SampleTour {
+    /// The speed mode, played through: what its live window would show.
+    static var speedDemo: [String] { [
+        L("Speed mode on: 4 pull requests waiting", "Speed-Modus an: 4 Pull Requests warten"),
+        L("atlas-web #41 merged", "atlas-web #41 gemergt"),
+        L("cedar-docs #7 conflict resolved and merged", "cedar-docs #7 Konflikt gelöst und gemergt"),
+        L("willow-blog #12 and #13 merged", "willow-blog #12 und #13 gemergt"),
+        L("Deploy: 3 builds started", "Deploy: 3 Builds gestartet"),
+        L("willow-blog: build failed", "willow-blog: Build fehlgeschlagen"),
+        L("Autofix: Claude opens a fix, it is merged", "Autofix: Claude öffnet einen Fix, er wird gemergt"),
+        L("willow-blog is live", "willow-blog ist live"),
+    ] }
+
     /// Made-up projects; none is a real site.
     static let projects: [SampleProject] = [
         SampleProject(name: "atlas-web", host: "Vercel", state: .waiting, commits: 3, autoDeploy: false, pushes: 14, buildMinutes: 4),
@@ -67,6 +79,7 @@ struct SampleTourView: View {
     @State private var ticked: Set<String> = []
     @State private var step = 1
     @State private var running = false
+    @State private var speedLines = 0
 
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
@@ -81,7 +94,7 @@ struct SampleTourView: View {
 
     private var steps: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(L("Step \(step) of 4", "Schritt \(step) von 4")).font(.caption).foregroundStyle(.secondary)
+            Text(L("Step \(step) of 5", "Schritt \(step) von 5")).font(.caption).foregroundStyle(.secondary)
             switch step {
             case 1:
                 guide(L("Connect a host", "Einen Host verbinden"),
@@ -100,10 +113,23 @@ struct SampleTourView: View {
                 Text(L("In this sample: \(s.builds) builds and about \(Int(s.minutes)) build minutes a week that do not run.",
                        "In diesem Beispiel: \(s.builds) Builds und etwa \(Int(s.minutes)) Build-Minuten pro Woche, die nicht laufen."))
                     .font(.callout.weight(.medium))
-            default:
+            case 4:
                 guide(L("What \"waiting\" means", "Was „wartet“ heißt"),
                       L("A project waits when its newest commit is not live yet, or its last build failed. Tick the ones you want and press Deploy: one build each, however many pushes came in. Try it on the right; nothing leaves this window.",
                         "Ein Projekt wartet, wenn sein neuester Commit noch nicht live ist oder sein letzter Build fehlschlug. Hake die gewünschten an und drücke Deployen: ein Build je Projekt, egal wie viele Pushes kamen. Probier es rechts aus; nichts verlässt dieses Fenster."))
+            default:
+                guide(L("Speed mode (optional)", "Speed-Modus (optional)"),
+                      L("For a backlog of pull requests: they are merged in parallel, what changed goes live and failed builds go to Claude. Off until you switch it on.",
+                        "Für einen Rückstau an Pull Requests: Sie werden parallel gemergt, Geändertes geht live und kaputte Builds gehen an Claude. Aus, bis du ihn einschaltest."))
+                Button(L("Play it (simulated)", "Ablauf ansehen (simuliert)")) {
+                    speedLines = 0
+                    Task { @MainActor in
+                        for n in 1...SampleTour.speedDemo.count { speedLines = n; try? await Task.sleep(nanoseconds: 700_000_000) }
+                    }
+                }
+                ForEach(Array(SampleTour.speedDemo.prefix(speedLines).enumerated()), id: \.offset) { _, line in
+                    Text(line).font(.caption.monospaced())
+                }
             }
             Spacer()
             HStack {
@@ -111,7 +137,7 @@ struct SampleTourView: View {
                 Spacer()
                 Link(L("First start guide", "Anleitung zum ersten Start"), destination: HelpTopic.firstStartURL)
                     .font(.caption)
-                Button(L("Next", "Weiter")) { step += 1 }.disabled(step == 4).keyboardShortcut(.defaultAction)
+                Button(L("Next", "Weiter")) { step += 1 }.disabled(step == 5).keyboardShortcut(.defaultAction)
             }
         }
         .padding(16)

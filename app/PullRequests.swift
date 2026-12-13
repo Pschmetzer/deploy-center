@@ -330,6 +330,20 @@ enum ClaudeLimitText {
     @Published private(set) var checking = false
     private var timer: Timer?
     private var lastAutoProbe: Double = 0
+    /// The account to switch to while this one is at its limit; only a click switches.
+    @Published private(set) var suggestion: ClaudeProfile?
+
+    private func suggest(_ down: Bool) async {
+        guard down else { suggestion = nil; return }
+        let all = try? await Tool.json(["prs", "claude", "accounts", "--json"], as: [ClaudeProfile].self, timeout: 60)
+        suggestion = ClaudeProfile.suggestion(all ?? [])
+    }
+
+    func use(_ name: String) async {
+        _ = try? await Tool.run(["prs", "claude", "use", name], timeout: 20)
+        suggestion = nil
+        await load(probe: false)
+    }
     func start() {
         guard timer == nil else { return }
         Task { await load(probe: false) }
@@ -342,7 +356,9 @@ enum ClaudeLimitText {
         if probe { checking = true }
         defer { if probe { checking = false } }
         if let c = try? await Tool.json(["prs", "claude", "--json"] + (probe ? [] : ["--cached"]), as: PRsReport.Claude.self, timeout: probe ? 120 : 20) {
+            let wasDown = info?.down == true
             info = c
+            if (c.down == true) != wasDown { await suggest(c.down == true) }
             // The cached use is only renewed when a pass asks Claude; with no pass for a while it stayed at an old value
             // (0 % for hours). Older than 30 minutes: ask again once.
             let now = Date().timeIntervalSince1970
@@ -360,6 +376,13 @@ struct ClaudeAccountChip: View {
     var body: some View {
         HStack(spacing: 6) {
             chip
+            if let s = account.suggestion {
+                let free = ClaudeLimitText.percent(1 - (s.usage?.week ?? 0))
+                Button(L("Use \(s.name == "default" ? "Standard" : s.name) (\(free) left)", "\(s.name == "default" ? "Standard" : s.name) verwenden (\(free) frei)")) {
+                    Task { await account.use(s.name) }
+                }
+                .buttonStyle(.link).font(.caption)
+            }
             Button { Task { await account.load(probe: true) } } label: {
                 if account.checking { ProgressView().controlSize(.mini) } else { Image(systemName: "arrow.clockwise") }
             }
@@ -551,6 +574,14 @@ struct PRsLastField: View {
 
 /// Saved Claude accounts (`deploys prs claude accounts|add|use`): each signed in once and kept; one click switches the
 /// account Deploy Center uses for conflicts and fixes. The Claude app keeps its own account. Nothing switches by itself.
+/// At the limit: the saved account with the most left this week (signed in, not in use, usage known and under 100 %).
+extension ClaudeProfile {
+    static func suggestion(_ all: [ClaudeProfile]) -> ClaudeProfile? {
+        all.filter { $0.loggedIn == true && $0.active != true && ($0.usage?.week ?? 1) < 1 }
+            .min { ($0.usage?.week ?? 1) < ($1.usage?.week ?? 1) }
+    }
+}
+
 struct ClaudeProfile: Decodable, Identifiable, Equatable {
     struct Usage: Decodable, Equatable { let week: Double?; let resetsAt: Double? }
     let name: String
