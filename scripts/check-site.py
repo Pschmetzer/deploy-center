@@ -5,9 +5,10 @@
 - every indexable page has a title, description, canonical, og:title/og:url/og:image
 - every page in sitemap.xml exists, and every indexable page is in sitemap.xml
 - every page has <html lang>, every <img> an alt (alt="" for decoration) and (a warning) a width and height,
-  every indexable page one <h1>; no image in site/ is larger than MAX_IMAGE (webp: MAX_WEBP) bytes
+  every indexable page one <h1>, every role="region" a name of its own; no image in site/ is larger than MAX_IMAGE (webp: MAX_WEBP) bytes
 - .well-known/security.txt, when there, has Contact and an Expires date still in the future
 - every indexable German page under de/ names its English version (hreflang), and llms.txt counts the providers right
+  and lists every English docs page, guide, comparison and post
     scripts/check-site.py [site]   exits 1 and lists the problems (default: site/ of this repo)
 """
 import base64, hashlib, html, importlib.util, json, os, re, sys
@@ -28,6 +29,7 @@ class Page(HTMLParser):
     def __init__(self):
         super().__init__()
         self.links, self.ids, self.meta, self.ld = [], set(), {}, []
+        self.regions = []   # aria-label of each role="region": a screen reader lists them, so each needs a name of its own
         self.title, self._in_title, self._in_ld, self._buf = "", False, False, ""
         self.lang, self.h1, self.imgs = None, 0, []
         self.csp, self.inline_scripts, self._in_inline, self.inline_style = None, [], False, 0
@@ -38,6 +40,8 @@ class Page(HTMLParser):
         rels = set((a.get("rel") or "").lower().split())  # rel="shortcut icon", "preload stylesheet"
         if "id" in a:
             self.ids.add(a["id"])
+        if a.get("role") == "region":
+            self.regions.append(a.get("aria-label") or "")
         if tag == "html":
             self.lang = a.get("lang")
         if "style" in a or tag == "style" or any(k.startswith("on") for k in a):
@@ -153,6 +157,8 @@ for p, pg in pages.items():
             problems.append(f"{rel(p)}: invalid JSON-LD: {e}")
     if not pg.lang:
         problems.append(f"{rel(p)}: no <html lang>")
+    for name in sorted({r for r in pg.regions if pg.regions.count(r) > 1 or not r}):
+        problems.append(f"{rel(p)}: role=\"region\" " + (f"aria-label {name!r} is used {pg.regions.count(name)} times" if name else "without an aria-label"))
     # Content-Security-Policy: present, allows exactly the inline scripts there are (by hash), and the
     # page has no inline style or handler that the policy would block (run scripts/build-docs.py to refresh)
     if not ENFORCE_CSP:
@@ -230,6 +236,15 @@ if os.path.isdir(PROVIDERS) and os.path.isfile(llms):
     said = re.search(r"\((\d+) providers in all\)", open(llms, encoding="utf-8").read())
     if said and int(said.group(1)) != have:
         problems.append(f"llms.txt: says {said.group(1)} providers, providers/ has {have}")
+
+# llms.txt is written by hand: every English docs page, guide, comparison and post is in it (section indexes excepted)
+if os.path.isfile(llms):
+    listed = set(re.findall(r"\]\((https://deploycenter\.app/[^)\s]*)\)", open(llms, encoding="utf-8").read()))
+    for p, pg in pages.items():
+        url = pg.meta.get("canonical") or ""
+        m = re.match(re.escape(SITE) + r"/(docs|guides|compare|blog)/(.+)$", url)
+        if m and not pg.meta.get("robots", "").startswith("noindex") and url not in listed:
+            problems.append(f"llms.txt: {url} is not listed (add a line with its title and description)")
 
 for d, _, files in os.walk(ROOT):
     for f in files:

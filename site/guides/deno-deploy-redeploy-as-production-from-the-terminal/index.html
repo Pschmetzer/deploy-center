@@ -187,14 +187,14 @@
 <p>You need an organization access token from the Deno Deploy dashboard that can read projects and deployments and redeploy, plus the id of that organization (the UUID in the dashboard address).</p><pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys providers enable deno
 pbpaste | deploys deno set-key</code></pre><p>The token is tried against the API first and saved in the keychain (<code>deploy-center-deno</code>) only if Deno Deploy takes it. <code>DENO_DEPLOY_TOKEN</code> in the environment wins over the keychain. The token goes to curl on stdin, never as an argument.</p>
 <h2 id="org">2. Set the organization</h2>
-<p>Either in the environment, or in <code>~/.config/deploys/deno.json</code> as <code>{&quot;org&quot;:&quot;&lt;id&gt;&quot;}</code>:</p><pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">export DENO_DEPLOY_ORG=&lt;organization id&gt;
+<p>Either in the environment, or in <code>~/.config/deploys/deno.json</code> as <code>{&quot;org&quot;:&quot;&lt;id&gt;&quot;}</code>:</p><pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">export DENO_DEPLOY_ORG=&lt;organization id&gt;
 deploys deno list</code></pre><p>The list shows the projects of that one organization with their newest deployment. A project's &quot;last change&quot; is the creation time of its newest deployment.</p>
 <h2 id="push">3. Push-deploys stay as they are</h2>
 <p>Turning them off is not available from here. The Git integration is changed in the dashboard; <code>deploys deno autodeploy-off</code> says so and sends nothing.</p>
 <h2 id="deploy">4. Redeploy as production</h2>
-<p>This redeploys the newest deployment of the project as production.</p><pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys deno deploy &lt;project&gt; --yes</code></pre>
+<p>This redeploys the newest deployment of the project as production.</p><pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">deploys deno deploy &lt;project&gt; --yes</code></pre>
 <h2 id="follow">5. Follow the new deployment</h2>
-<p>The deploy id is the new deployment.</p><pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys deno status &lt;project&gt; &lt;deployment id&gt;
+<p>The deploy id is the new deployment.</p><pre tabindex="0" role="region" aria-label="Code example 4"><code class="language-bash">deploys deno status &lt;project&gt; &lt;deployment id&gt;
 deploys deno latest &lt;project&gt;
 deploys deno url &lt;project&gt; --dashboard</code></pre><p><code>pending</code> counts as building, <code>success</code> as ready, <code>failed</code> as failed.</p>
 <h2 id="errors">Error patterns</h2>
