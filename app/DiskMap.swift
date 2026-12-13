@@ -220,6 +220,7 @@ struct DiskMapSection: View {
                     Label(L("Moved to the Trash: ", "In den Papierkorb gelegt: ") + DiskMapText.short(u.original.path), systemImage: "trash")
                     Button(L("Undo", "Rückgängig")) { model.undoRecycle() }
                     Button { model.undo = nil } label: { Image(systemName: "xmark") }.buttonStyle(.borderless)
+                        .accessibilityLabel(L("Close", "Schließen"))
                 }
                 .font(.callout).padding(8).background(RoundedRectangle(cornerRadius: 8).fill(Color.secondary.opacity(0.12)))
             }
@@ -228,9 +229,10 @@ struct DiskMapSection: View {
         }
         .task { if model.map == nil { await model.load(refresh: false) } }
         .sheet(isPresented: $confirmingPlan) { DiskFreeConfirm(shown: $confirmingPlan) }
-        .alert(toClear.map { L("Delete \(DiskText.name($0))?", "\(DiskText.name($0)) löschen?") } ?? "",
+        .alert(toClear.map(DiskText.clearTitle) ?? "",
                isPresented: Binding(get: { toClear != nil }, set: { if !$0 { toClear = nil } }), presenting: toClear) { id in
-            Button(L("Delete", "Löschen"), role: .destructive) { Task { await disk.clear(id, atMap: true) } }
+            Button(DiskText.keepsFiles.contains(id) ? L("Compact", "Verdichten") : L("Delete", "Löschen"),
+                   role: DiskText.keepsFiles.contains(id) ? nil : .destructive) { Task { await disk.clear(id, atMap: true) } }
             Button(L("Cancel", "Abbrechen"), role: .cancel) {}
         } message: { id in Text(DiskText.clearWhat(id)) }
         .alert(L("Move to the Trash?", "In den Papierkorb legen?"),
@@ -332,6 +334,7 @@ struct DiskMapSection: View {
         Button { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)]) } label: { Image(systemName: "magnifyingglass") }
             .buttonStyle(.borderless)
             .help(L("Show in Finder", "Im Finder zeigen"))
+            .accessibilityLabel(L("Show \((path as NSString).lastPathComponent) in Finder", "\((path as NSString).lastPathComponent) im Finder zeigen"))
     }
 
     /// The cleanup that fits the folder's kind: a `disk clear` category, the plan of the button, or the Trash.
@@ -344,6 +347,7 @@ struct DiskMapSection: View {
                 Button(L("Clean up …", "Aufräumen …")) { toClear = id }
                     .controlSize(.small).frame(width: 130, alignment: .trailing)
                     .disabled(disk.clearing != nil || disk.freeing)
+                    .accessibilityLabel(L("Clean up \(DiskMapText.short(n.path))", "\(DiskMapText.short(n.path)) aufräumen"))
                     .help(DiskText.clearWhat(id))
             }
         case .plan?:
@@ -354,6 +358,7 @@ struct DiskMapSection: View {
         case .trash?:
             Button(L("Move to the Trash …", "In den Papierkorb …")) { toTrash = n }
                 .controlSize(.small).frame(width: 130, alignment: .trailing)
+                .accessibilityLabel(L("Move \(DiskMapText.short(n.path)) to the Trash", "\(DiskMapText.short(n.path)) in den Papierkorb legen"))
         case nil:
             Color.clear.frame(width: 130, height: 1)
         }
@@ -372,6 +377,10 @@ struct DiskMapSection: View {
                         .font(kids.isEmpty ? .system(size: 4) : .caption).frame(width: 14)
                 }
                 .buttonStyle(.plain).disabled(kids.isEmpty)
+                .accessibilityLabel(open ? L("Collapse folder \((n.path as NSString).lastPathComponent)", "Ordner \((n.path as NSString).lastPathComponent) zuklappen")
+                                    : L("Expand folder \((n.path as NSString).lastPathComponent)", "Ordner \((n.path as NSString).lastPathComponent) aufklappen"))
+                .accessibilityValue(open ? L("expanded", "aufgeklappt") : L("collapsed", "zugeklappt"))
+                .accessibilityHidden(kids.isEmpty)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(depth == 0 ? DiskMapText.short(n.path) : (n.path as NSString).lastPathComponent).lineLimit(1).truncationMode(.middle)
                     if let i = info {

@@ -22,8 +22,10 @@ render_meta() {
 
 render_key() {
   # On a server or in CI there is no keychain: the key may come from the environment (key_of).
-  key_of render \
-    || security find-generic-password -a "$USER" -s "$RENDER_LEGACY_KEYCHAIN_SERVICE" -w 2>/dev/null \
+  key_of render && return 0
+  # A configured key that does not work is said, never silently replaced by the old keychain item.
+  [ -z "${RENDER_API_KEY:-}${RENDER_API_KEY_CMD:-}" ] || die "Render: RENDER_API_KEY or RENDER_API_KEY_CMD is set but gave no usable key (see above)"
+  security find-generic-password -a "$USER" -s "$RENDER_LEGACY_KEYCHAIN_SERVICE" -w 2>/dev/null \
     || { if declare -F keychain_broken >/dev/null && keychain_broken render; then
            die "Render: the keychain could not be read (locked, or no access from here: launchd, SSH). Unlock it (security unlock-keychain) or set RENDER_API_KEY"
          fi
@@ -126,20 +128,46 @@ render_id_of() {
   echo "$id"
 }
 
-render_has() { render_id_of "$1"; }
+render_has() {
+  case "$1" in srv-*|crn-*) ;; *) render_names >/dev/null || return 2 ;; esac
+  render_id_of "$1"
+}
 
-render_off_one() {
+# render-off.json {id: when it was turned off}, render-off-mode.json {id: the trigger it had before};
+# rewritten one at a time (the guard and a manual `off` must not lose each other's change).
+render_state_edit() {  # render_state_edit <file> <jq args…>
+  local f="$CONFIG_DIR/$1" tmp lk="" rc=0; shift
+  [ -f "$f" ] || (umask 077; echo '{}' > "$f")
+  tmp="$(mktemp "$f.XXXXXX")" || return 1
+  if declare -F file_lock >/dev/null && file_lock "$f" 60; then lk=1; fi
+  jq "$@" "$f" > "$tmp" && mv "$tmp" "$f" || { rm -f "$tmp"; rc=1; }
+  [ -z "$lk" ] || file_unlock "$f"
+  return "$rc"
+}
+
+render_off_one() {  # <id> <name> [<trigger it has now>]
+  local mode="${3:-}"
+  [ -n "$mode" ] || mode="$(render_call GET "/services/$1" 2>/dev/null | jq -r "$(render_auto)" 2>/dev/null)" || mode=""
   render_call PATCH "/services/$1" '{"autoDeployTrigger":"off"}' >/dev/null
   # When it was turned off, so a later push-triggered build can be told apart from earlier ones.
-  local f="$CONFIG_DIR/render-off.json" tmp; [ -f "$f" ] || (umask 077; echo '{}' > "$f"); tmp="$(mktemp "$f.XXXXXX")"
-  jq --arg id "$1" '.[$id] = (.[$id] // (now|floor))' "$f" > "$tmp" && mv "$tmp" "$f"
+  render_state_edit render-off.json --arg id "$1" '.[$id] = (.[$id] // (now|floor))' \
+    || echo "Render: $2 is off, but render-off.json could not be written" >&2
+  case "$mode" in commit|checksPass) render_state_edit render-off-mode.json --arg id "$1" --arg m "$mode" '.[$id] = $m' || true ;; esac
   echo "Render: $2 no longer deploys on push"
 }
 
 # render_off <service>|--all
 # Auto-deploy "On Commit" again.
 render_on_one() {
-  render_call PATCH "/services/$1" '{"autoDeployTrigger":"commit"}' >/dev/null
+  # What it was before (On Commit, or only after the CI checks passed); On Commit when not known.
+  local mode; mode="$(jq -r --arg id "$1" '.[$id] // empty' "$CONFIG_DIR/render-off-mode.json" 2>/dev/null)" || mode=""
+  [ "$mode" = checksPass ] || mode=commit
+  render_call PATCH "/services/$1" "{\"autoDeployTrigger\":\"$mode\"}" >/dev/null || return 1
+  # On again: forget when and how it was switched off.
+  local f
+  for f in render-off.json render-off-mode.json; do
+    [ ! -f "$CONFIG_DIR/$f" ] || render_state_edit "$f" --arg id "$1" 'del(.[$id])' || true
+  done
   echo "Render: $2 deploys on push again"
 }
 # FEA-110: what `autodeploy-on` would do, without changing anything (reads only). Items are
@@ -168,12 +196,17 @@ render_on() {
   local target="${1:-}" bad=0 todo id name
   [ -n "$target" ] || die "Give a service name or --all"
   if [ "$target" = "--all" ]; then
-    todo="$(render_services | jq -r '.[] | select('"$(render_auto)"' == "off") | "\(.id)\t\(.name)"')"
+    # Only what this tool turned off: switching on the others would start new build costs.
+    local all mine; all="$(render_services)" || exit 1
+    mine="$(cat "$CONFIG_DIR/render-off.json" 2>/dev/null)"; [ -n "$mine" ] || mine='{}'
+    todo="$(printf '%s' "$all" | jq -r --argjson m "$mine" '.[] | select(('"$(render_auto)"') == "off" and $m[.id] != null) | "\(.id)\t\(.name)"')"
+    printf '%s' "$all" | jq -r --argjson m "$mine" '.[] | select(('"$(render_auto)"') == "off" and $m[.id] == null)
+      | "Render: \(.name) stays off (not turned off by this tool; switch it on by its name)"'
     while IFS=$'\t' read -r id name; do
       [ -n "$id" ] || continue; ( render_on_one "$id" "$name" ) || bad=$((bad + 1))
     done <<< "$todo"
     [ "$bad" = 0 ] || die "$bad Render services could not be switched on (see above); the others are done"
-    echo "Done. Every Render service deploys on push again."
+    echo "Done. What this tool had turned off deploys on push again."
   else
     id="$(render_id_of "$target")" || exit 1
     render_on_one "$id" "$target"
@@ -186,8 +219,10 @@ render_on_dry() {  # <service>|--all [--json]
   [ -n "$target" ] || die "Give a service name or --all"
   if [ "$target" = --all ]; then list="$(render_services)" || exit 1
   else id="$(render_id_of "$target")" || exit 1; list="$(render_call GET "/services/$id" | jq -c '[.]')" || exit 1; fi
-  echo "$list" | jq -r --arg all "$target" '.[] | ('"$(render_auto)"') as $a
-    | if $a == "off" then [.name, .id, "on", "auto-deploy On Commit"]
+  local mine; mine="$(cat "$CONFIG_DIR/render-off.json" 2>/dev/null)"; [ -n "$mine" ] || mine='{}'
+  echo "$list" | jq -r --arg all "$target" --argjson m "$mine" '.[] | ('"$(render_auto)"') as $a
+    | if $a == "off" and $all == "--all" and $m[.id] == null then [.name, .id, "skip", "not turned off by this tool"]
+      elif $a == "off" then [.name, .id, "on", "auto-deploy On Commit"]
       elif $all == "--all" then empty else [.name, .id, "already", "auto-deploy is \($a)"] end | @tsv' \
     | render_on_plan "${2:-}"
 }
@@ -196,9 +231,10 @@ render_off() {
   local target="${1:-}" bad todo id name
   [ -n "$target" ] || die "Give a service name or --all"
   if [ "$target" = "--all" ]; then
-    bad=0; todo="$(render_services | jq -r '.[] | select('"$(render_auto)"' != "off") | "\(.id)\t\(.name)"')"
-    while IFS=$'\t' read -r id name; do
-      [ -n "$id" ] || continue; ( render_off_one "$id" "$name" ) || bad=$((bad + 1))
+    local mode
+    bad=0; todo="$(render_services | jq -r '.[] | ('"$(render_auto)"') as $a | select($a != "off") | "\(.id)\t\($a)\t\(.name)"')"
+    while IFS=$'\t' read -r id mode name; do
+      [ -n "$id" ] || continue; ( render_off_one "$id" "$name" "$mode" ) || bad=$((bad + 1))
     done <<< "$todo"
     [ "$bad" = 0 ] || die "$bad Render services could not be switched off (see above); the others are done"
     echo "Done. No Render service deploys on push any more."

@@ -27,3 +27,11 @@ func suite_disk_map_sizes() {
     expect("map: undo restores the sizes", back.map(\.kb).reduce(0, +), 185)
     expect("map: undo after a new scan changes nothing", DiskMap.restoring(all[1], cut.removed, in: all).count, 4)
 }
+
+func suite_disk_sizes() {
+    expect("size: GB in the app's language, decimal", DiskText.gb(1_000_000_000 / 1024 * 3 / 2), L("1.5 GB", "1,5 GB"))
+    expect("size: MB under 1 GB", DiskText.size(350_000_000 / 1024), "350 MB")
+    expect("size: partial measurement", DiskText.measured(0, timedOut: true, stale: false), L("at least 0.0 GB", "mind. 0,0 GB"))
+    let r = try! JSONDecoder().decode(DiskFreeResult.self, from: Data(#"{"deleted":true,"failed":1,"steps":[{"id":"npm","status":"failed"},{"id":"pip","status":"ok"}]}"#.utf8))
+    expect("free: one failed step, named", DiskText.failedSteps(r), L(", 1 step failed: npm cache", ", 1 Schritt fehlgeschlagen: npm-Cache"))
+}
