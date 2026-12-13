@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Website: the press kit's fact table lists the add-ons (MCP server, Claude Code plugin, editor and launcher extensions, status bars, Action, badges, status page, notifications, Docker), in English and German.
 - Website: every code block on the guides, comparisons, blog and home page has a name of its own for screen readers ("Code example: Run it", the install tab's name), instead of "Code example 2", in English and German.
 - Website: the Raycast, Alfred, SwiftBar and prompt guide mentions `--waybar` and Polybar and i3blocks for Linux, in English and German.
 - Integrations: the prompt segment has `--waybar` for a Waybar custom module on Linux (the counts, a tooltip in words, a class to colour it), and its README shows Polybar and i3blocks.
