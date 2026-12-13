@@ -262,4 +262,8 @@ Built end to end (CLI command, Mac app, tests, docs), one pull request each. `[x
 - [x] `deploys since`: what happened since you last looked (deploys, failures, new waiting commits), with a mark that moves on each look; the app's window says it once after a long break. **M** (#1252)
 - [x] `deploys repo-match`: the GitHub repo a project without a Git source most likely deploys from (by name); the app's "Link repo" sheet shows the matches as buttons. **S** (#1254)
 - [x] `deploys star <project>`: favourites that come first in `changed`, `plan` and the app's list, with `--starred` to look at only them; pinning in the app stars, and the other way round. **S** (#1259)
-- [ ] `deploys preview-links`: the newest preview of each project with its address, ready to paste into a review; the app copies the same list. **M**
+- [x] `deploys preview-links`: the newest preview of each project with its address, ready to paste into a review; the app copies the same list. **M** (#1262)
+- [x] `deploys wrapped [--year 2026]`: the year in deploys from the journal: how many went live, the busiest day and month, the fastest and slowest build, the longest run without a failure, the project shipped most; the app copies it from the journal's Markdown menu. **S** (#1264)
+- [x] `deploys stale-previews [--days 14]`: previews whose pull request is merged or closed (asked with gh) or that nobody touched for days, per project, as candidates to tidy up on the host; reads only. **M** (#1268)
+- [ ] `deploys review-queue`: the open pull requests of your repos that have a ready preview, newest first, each with its address, so whoever reviews clicks through instead of searching; the app shows it as a menu. **M**
+- [ ] `deploys env-age [--days 180]`: environment variables (names only, never a value) not changed for that long, per project, from the hosts that say when a variable was last changed; a reminder to rotate keys. **M**

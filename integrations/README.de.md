@@ -41,6 +41,7 @@ und des Freigabe-Workflows `ruby` und die VS-Code-Tests `npm ci` in `vscode/`; j
 | VS-Code-Erweiterung | der CLI-Aufruf, das Modell, das Maskieren, die Eingrenzung; der Controller gegen ein Ersatz-`vscode` (Bestätigung, doppelter Start, ein Repo deployen, Fehler, Copy for AI) | in einem echten Editor (kein Lauf mit `@vscode/test-electron`) |
 | Raycast-Erweiterung | Typprüfung, Lint; die Log-Regeln sind dieselben wie bei VS Code | die Befehle in Raycast |
 | Alfred-Filter | die JSON-Einträge, die Sortierung, die Suche, eine CLI, die fehlschlägt, die Prüfung der Namen | in Alfred |
+| vercel-Shim | welches `vercel` es startet (auch über einen Symlink und mit zwei Kopien im PATH), wann es das Token aus dem Schlüsselbund liest, kein Token für `build` und `dev`, keine Schleife, wenn es sich selbst aufrufen würde | auf einem Mac mit echtem Schlüsselbund und der echten Vercel-CLI |
 | Docker-Image | baut und führt `doctor` aus (von Hand) | ein Lauf gegen echte Konten |
 
 ## Jedes Projekt lesen
