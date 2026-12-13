@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Mac and iPhone: `file:` search, "What does this migration do?" and "Ask Claude about the state" (prepared questions, you send them), who did it in the history, "run now" for guard and reports, the risk of waiting changes on the iPhone, account name in the header, tabs in the toolbar in compact mode, "merged PRs not live".
 - Website: a guide to `deploys slo`, a goal for how many deploys work, in English and German.
 - Website: a guide to `deploys oncall`, `claim`, `ack` and `handover`, an on-call rota and a handover for deploys, in English and German.
 - Website: a guide to `deploys buildtimes` and `deploys slowbuilds`, how long builds take and which got slower, in English and German.

@@ -94,9 +94,9 @@ import AppKit
 
     // The summary line and the saving.
     var wait = Store.Waiting(); wait.projects = 3; wait.prs = 12
-    expect("summary with saving", waitingSummary(wait, saved: 41), L("3 projects · 12 PRs waiting · \(usd0(41)) saved", "3 Projekte · 12 PRs warten · \(usd0(41)) gespart"))
+    expect("summary with saving", waitingSummary(wait, saved: 41), L("3 projects · 12 merged PRs not live · \(usd0(41)) saved", "3 Projekte · 12 gemergte PRs nicht live · \(usd0(41)) gespart"))
     expect("summary with the total", waitingSummary(wait, saved: nil, total: 56), L("3 of 56 projects waiting · 12 merged PRs not live", "3 von 56 Projekten warten · 12 gemergte PRs nicht live"))
-    expect("summary without saving", waitingSummary(wait, saved: nil), L("3 projects · 12 PRs waiting", "3 Projekte · 12 PRs warten"))
+    expect("summary without saving", waitingSummary(wait, saved: nil), L("3 projects · 12 merged PRs not live", "3 Projekte · 12 gemergte PRs nicht live"))
     wait.prs = 0
     expect("summary without PRs", waitingSummary(wait, saved: nil), L("3 projects waiting", "3 Projekte warten"))
     expect("summary when all is live", waitingSummary(Store.Waiting(), saved: nil), L("Everything merged is live", "Alles Gemergte ist live"))

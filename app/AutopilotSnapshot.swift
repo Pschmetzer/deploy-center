@@ -19,6 +19,7 @@ extension Store {
         // Demo mode shows made-up numbers elsewhere; real counts and the account limit stay out.
         guard !Demo.on else { return nil }
         a.trend = AutopilotSummary.trend(open: a.openPRs, now: now)
+        a.risks = RiskShare.risks(allItems.filter { !isHidden($0) })
         return a
     }
 }

@@ -18,6 +18,9 @@ struct BackgroundJob: Decodable, Identifiable, Equatable {
     var lastError: String? = nil
     var id: String { name }
 
+    /// Jobs with a command that does one run at once. None of them deploys or merges.
+    static let runNow = ["guard": ["guard"], "morning": ["morning"], "evening": ["evening"]]
+
     var lastRunText: String? {
         lastOutput.map { L("Last output ", "Letzte Ausgabe ") + uiDate(Date(timeIntervalSince1970: $0), date: .abbreviated, time: .shortened) }
     }
@@ -260,6 +263,10 @@ struct BackgroundJobsSettings: View {
                     if switching == j.name { ProgressView().controlSize(.small) }
                 }
                 .help(j.what ?? "")
+                if BackgroundJob.runNow.keys.contains(j.name) {
+                    Button(L("Run “\(j.title)” now", "„\(j.title)“ jetzt ausführen")) { Task { await run(j) } }
+                        .buttonStyle(.link).font(.caption).disabled(busy)
+                }
             }
             if only == nil {
                 Toggle(L("Notify me when the guard or the nightly check fails", "Benachrichtigen, wenn der Wächter oder die nächtliche Prüfung scheitert"), isOn: $statusAlerts)
@@ -283,6 +290,16 @@ struct BackgroundJobsSettings: View {
             jobs = try await Tool.json(["jobs", "--json"], as: [Lossy<BackgroundJob>].self, timeout: 30).compactMap(\.value)
             jobsError = nil
         } catch { jobsError = LogTools.maskSecrets((error as? ToolError)?.message ?? error.localizedDescription) }
+    }
+
+    private func run(_ j: BackgroundJob) async {
+        guard let args = BackgroundJob.runNow[j.name] else { return }
+        busy = true; switching = j.name; defer { busy = false; switching = nil }
+        do {
+            let out = try await Tool.run(args, timeout: 600)
+            message = String(decoding: out, as: UTF8.self).split(separator: "\n").suffix(3).joined(separator: "\n")
+        } catch { message = (error as? ToolError)?.message ?? error.localizedDescription }
+        await reload()
     }
 
     /// A job that can deploy or merge asks first when switched on (owner check and a question); off never asks.

@@ -65,7 +65,7 @@ func paletteOrder(query: String, entries: [(id: String, texts: [String])], recen
 enum PaletteAction: String, CaseIterable {
     case deployChanged, reload, stopAll, journal, settings, costs, logSearch
     case selectChanged, clearSelection, toggleFilter, showAll, demoMode, failedOnly
-    case connectPlatform, shortcuts, firstStart, sampleProjects, previewLinks, reviewQueue, dora, depsDrift, staleBranches, ciHealth, unreleased, pageWeight, linkCheck, repoCheck, clearRecent
+    case connectPlatform, shortcuts, firstStart, sampleProjects, previewLinks, reviewQueue, dora, depsDrift, staleBranches, ciHealth, unreleased, pageWeight, linkCheck, repoCheck, clearRecent, askState
 }
 enum PaletteVerb: String, CaseIterable {
     case deploy, log, open, dashboard, rollback, notes, preview, pin, hide, show
@@ -132,6 +132,7 @@ enum PaletteCommands {
         if store.failedCount() > 0 {
             add(.logSearch, "Search the logs of failed projects", "Logs fehlgeschlagener Projekte durchsuchen", "text.magnifyingglass")
         }
+        add(.askState, "Ask Claude about the state (why does it wait?)", "Claude nach dem Stand fragen (warum wartet es?)", "questionmark.bubble")
         if !looksOnly && w.projects > 0 { add(.selectChanged, "Select all changed (\(w.projects))", "Alle mit Änderungen anhaken (\(w.projects))", "checkmark.circle") }
         if store.items.values.contains(where: { $0.contains { $0.selected } }) {
             add(.clearSelection, "Clear the selection", "Auswahl leeren", "circle")
@@ -665,6 +666,7 @@ struct CommandPaletteHost: ViewModifier {
             case .shortcuts: PaletteCenter.shared.ask("shortcuts")
             case .firstStart: PaletteCenter.shared.ask("firstStart")
             case .sampleProjects: PaletteCenter.shared.ask("sample")
+            case .askState: ClaudeOpen.open(prompt: ClaudeQuestions.state(store.allItems.filter { !store.isHidden($0) }))
             case .clearRecent: UserDefaults.standard.removeObject(forKey: PaletteCommands.recentKey)
             case .previewLinks: Task { await PreviewLinks.copy(store) }
             case .reviewQueue: Task { await ReviewQueue.copy(store) }

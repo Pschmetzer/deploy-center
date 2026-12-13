@@ -53,6 +53,12 @@ struct ProjectDetail: View {
                         UserDefaults.standard.set(mutedNotes, forKey: NoteChoice.mutedKey)
                     }))
                 }
+                // The Mac's rating of what waits (iPhone link); the phone cannot work it out itself.
+                if p.changed, let rated = store.autopilot?.autopilot.risks?["\(p.provider.rawValue)/\(p.id)"]?.split(separator: "|", maxSplits: 1), let level = rated.first {
+                    Label((level == "red" ? L("Risk: high", "Risiko: hoch") : L("Risk: medium", "Risiko: mittel")) + (rated.count > 1 ? " · " + rated[1] : ""),
+                          systemImage: level == "red" ? "exclamationmark.octagon.fill" : "exclamationmark.triangle.fill")
+                        .foregroundStyle(level == "red" ? Color.errorText : Color.warningText)
+                }
                 if let e = p.fetchError { Text(e).font(.footnote).foregroundStyle(Color.errorText) }
             } footer: {
                 VStack(alignment: .leading, spacing: 4) {

@@ -18,6 +18,8 @@ enum SearchFilter {
         if let c = q.color, marks.color?.lowercased() != c { return false }
         // Branch names can tell as much as repo names: nothing to find in demo mode.
         if let b = q.branch, Demo.on || !(i.ref ?? "").lowercased().contains(b) { return false }
+        // Only the files the risk check names (migrations, environment files ...); demo mode hides paths.
+        if let w = q.file, Demo.on || !(i.hasNewCommits && riskFiles(i).contains { $0.lowercased().contains(w) }) { return false }
         // Waiting in this project, or taken live by one of its deploys (the journal).
         if let n = q.pr, !(i.pendingList ?? []).contains(where: { $0.n == n }) && !marks.shipped.contains(n) { return false }
         if q.failed && !i.failed { return false }
@@ -40,6 +42,8 @@ enum SearchFilter {
         /// Pull request numbers this project's deploys took live.
         var shipped: [Int] = []
     }
+
+    static func riskFiles(_ i: Item) -> [String] { i.risk?.reasons.flatMap { $0.files ?? [] } ?? [] }
 
     static func hasMigration(_ i: Item) -> Bool { i.risk?.reasons.contains { $0.kind == "migrations" } == true }
 
