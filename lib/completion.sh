@@ -47,7 +47,7 @@ prepare:on off status show run --weekdays --when-green --no-freeze --yes --only 
 group:list add remove run --yes --preview --json
 env-diff:--json --cached
 secrets:--stdin --json
-plan:--when-green --skip-failed --since --only --exclude --platform --max --json
+plan:--only-green-risk --when-green --skip-failed --since --only --exclude --platform --max --json
 list:--platform --auto --manual --repo --format --json
 ignore:--list --undo --json
 readonly:on off
@@ -107,6 +107,11 @@ desktop-sessions:--json --idle-hours --yes --finished --status --prompt
 failing:--unacked --json
 flaky:--days --within --min --json
 pairs:--days --within --json
+changed:--why --platform --min-age --sort --json
+watch:--preview --timeout --interval --quiet --json --and --notify --then
+deploy:--preview --sha --ref --wait --timeout --dry-run
+notes:--format --json
+schedule:--name --weekdays --when-green --skip-failed --only-green-risk
 clean:--root --days --worktrees --docker --min-free --yes --json
 zones:--zones --days --at --date --json
 agenda:--zones --json
@@ -142,7 +147,7 @@ perf:--stop-finished --clean --docker --shed --yes --json"
       bfl="$bfl    [ \"\$cmd\" = $_c ] || [ \"\${COMP_WORDS[sub+1]}\" = $_c ] || [ \"\${COMP_WORDS[sub+2]}\" = $_c ] && { COMPREPLY=(\$(compgen -W \"$_w\" -- \"\$cur\")); return; }"$'\n'
     done <<< "$flags_table"
     # The names file, written so a folder with a space or a quote in its name still works (printf %q).
-    nq="$(printf '%q' "$CONFIG_DIR/names")"
+    nq="$(printf '%q' "$CONFIG_DIR/names")"; wq="$(printf '%q' "$CONFIG_DIR/waiting")"
     case "${2:-zsh}" in
       zsh) cat <<ZSH
 _deploys() {
@@ -151,7 +156,12 @@ _deploys() {
   if [[ \$PREFIX == -* ]]; then
 $zfl    compadd -- --json --quiet --debug --no-color --force; return
   fi
-  if (( pos == 2 )); then compadd $cmds
+  if [[ \$cmd == deploy && \$pos == 3 && -s $wq ]]; then
+    # What waits comes first, with its commit count.
+    local -a w wd; local l
+    for l in \${(f)"\$(cat $wq 2>/dev/null)"}; do w+=("\${l%%\$'\\t'*}"); wd+=("\${l%%\$'\\t'*} (\${l##*\$'\\t'} commits waiting)"); done
+    compadd -V waiting -ld wd -a w; compadd -a names
+  elif (( pos == 2 )); then compadd $cmds
 ${zv}  elif [[ \$cmd == completion ]]; then compadd zsh bash fish
   else compadd -a names; fi
 }
@@ -189,6 +199,7 @@ BASH
         while IFS=: read -r _c _w; do
           [ -n "$_w" ] && for _f in $_w; do echo "complete -c deploys -n '__fish_seen_subcommand_from $_c' -l ${_f#--}"; done
         done <<< "$flags_table"
+        printf "complete -c deploys -n '__fish_seen_subcommand_from deploy' -k -a '(cat %s 2>/dev/null)'\n" "$wq"
         printf "complete -c deploys -n 'not __fish_use_subcommand' -a '(cat %s 2>/dev/null)'\n" "$nq" ;;
       *) die "zsh, bash or fish" ;;
     esac
