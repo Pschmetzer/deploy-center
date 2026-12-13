@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- `deploys pr-lead '#42'`: one pull request's way from opened to merged to live on each project, with the waits between; the Mac app copies it from the command palette.
 - `deploys dora`: the four DORA metrics (deploy frequency, lead time for changes, change failure rate, time to restore) with their band, from the journal and the pull requests' merge times; the Mac app copies them from the command palette.
 - Docs: a guide to the iPhone app (`docs/IPHONE.md`, also in German): connecting it to the Mac, deploying and rolling back with Face ID, notifications, widgets and Siri. The app's Settings link to it ("Help for this app").
 - `deploys is-live <commit>|'#42'`: is a commit or pull request live yet, on which projects and since when; in the Mac app type it into the command palette ("Is … live yet?").
