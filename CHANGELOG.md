@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Website: the English home page footer links Compare, Blog, Press and All guides, as the German one does.
 - Website: a blog post, "Nothing starts without a yes", on where Deploy Center waits for a person (`--yes`, a click, Face ID, schedules you set up, the MCP switch) and what that does not cover, in English and German.
 - Website: the pull request guide answers what the conflict fixes use (`deploys prs-usage`), in English and German.
 - FAQ: four new questions, on moving to a new Mac, the waiting counts that pause near GitHub's API limit, `deploys` in scripts and work a session left behind (English and German).
