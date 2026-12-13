@@ -65,6 +65,7 @@
 #   deploys certs [--days 14] [--json]        TLS certificate of every project's address (also the platform's own domain); exit 1 when one runs out soon
 #   deploys domains [--warn 30] [--json]      custom domains and platform addresses with the days their TLS certificate has left; exit 1 inside --warn
 #   deploys domains-expiry [--warn 30] [--exit-zero] [--json]   when the registration of each custom domain runs out (RDAP); exit 1 within --warn
+#   deploys runtimes [--warn 90] [--refresh] [--exit-zero] [--json]   the Node and Python version each repo pins and when its support ends; exit 1 within --warn
 #   deploys forecast [--warn 80] [--json]     the month's build cost so far and where it ends (estimate), against `budget`; exit 1 when over
 #   deploys cost-per-pr [--days 30] [--project <p>] [--top 10] [--json]   build minutes and cost behind each pull request, the dearest first
 #   deploys env-diff <p> [--json] [--cached] | warn on|off   variable NAMES in production but not in preview and the other way (never values); exit 1 when they differ; warn on: preview and plan name such projects
@@ -678,7 +679,7 @@ while [ $# -gt 0 ]; do
     # "--" ends the options: what follows is taken as it is (a name from an API, for one).
     --) shift; args+=("$@"); endopts=1; break ;;
     --json) json=1 ;;
-    --question|--path|--expect|--note|--reason|--timeout|--sha) args+=("$1"); [ $# -lt 2 ] || { shift; args+=("$1"); } ;;   # their value is never a flag
+    --question|--path|--expect|--note|--reason|--timeout|--sha|--grep) args+=("$1"); [ $# -lt 2 ] || { shift; args+=("$1"); } ;;   # their value is never a flag
     --color=always|--color=never|--color=auto|--no-color) ;;   # read above, before the colours are set
     # The next word is the reason, unless it is an option: --force --wait must not take "--wait" as its reason.
     --force) forced=1; case "${2:-}" in ""|-*) ;; *) force_reason="$2"; shift ;; esac ;;

@@ -21,8 +21,14 @@ Without a Mac, "Try the demo" shows made-up projects; nothing in demo mode reach
 
 Every project of the connected accounts: what has commits merged but not live, what builds, what failed. A project
 opens its detail: the live commit, what waits, the last 15 production deploys, and for a failed build the build log
-from shortly before the first error, with keys masked. "Open the troubleshooting guide" opens the matching section of
-[TROUBLESHOOTING.md](TROUBLESHOOTING.md). "Recent deploys" (the clock at the top) is the timeline of all projects.
+from shortly before the first error, with keys masked. "Jump to the error" scrolls to the first error line; "Share the
+error" shares the project, the likely cause and the lines around the error (the masked log, never a key). "Open the
+troubleshooting guide" opens the matching section of [TROUBLESHOOTING.md](TROUBLESHOOTING.md). The links open the site,
+the host's dashboard, the repository and "Note an idea as a GitHub issue", which is GitHub's own form: the app sends
+nothing itself.
+
+"Recent deploys" (the clock at the top) is the timeline of all projects. It starts with "Today at a glance": how many
+deploys went live and failed today, and which projects wait.
 
 ## Deploy and roll back
 
@@ -43,8 +49,8 @@ A deploy or rollback started here shows on the lock screen and in the Dynamic Is
   app and asks for Face ID there.
 - **Widgets.** "Deploy Center" (what waits) and "Failed deploys" on the home screen; on iOS 18 a control for Control Center, the
   lock screen and the Action button. Widgets only show; they hold no keys.
-- **Siri and Shortcuts.** "What waits in Deploy Center" and "Failed deploys in Deploy Center" answer from the last
-  saved state, with its age. There is no deploy by voice.
+- **Siri and Shortcuts.** "What waits in Deploy Center", "Failed deploys in Deploy Center" and "Live today in Deploy
+  Center" answer from the last saved state, with its age. There is no deploy by voice.
 
 ## Keys and privacy
 
@@ -53,6 +59,9 @@ fine-grained GitHub token with read-only access when the Mac's gh token can writ
 deletes them on the phone; the Mac keeps its own. The app collects no data ([privacy policy](https://deploycenter.app/privacy.html)).
 "Report a problem …" in Settings opens a GitHub issue with the version, the system and what is connected, never a key or
 a project name.
+
+"Unlock on open" asks for Face ID when the app comes back to the front. "Lock after" sets how long it may be away
+before it asks again: immediately, 1 or 5 minutes. A longer wait protects less, so changing to it asks for Face ID too.
 
 ## When something does not work
 
