@@ -695,7 +695,7 @@ printf '#!/bin/bash\nprintf "%%s|" "$@"\n' > "$tmp/sketchybar"; chmod +x "$tmp/s
 expect "sketchybar: everything live hides the item" "$(NAME=deploys SKETCHYBAR="$tmp/sketchybar" DEPLOYS_PROMPT_DIR="$pd" prompt/sketchybar-deploys.sh)" "--set|deploys|drawing=off|"
 FAKE_FAILED=app-web DEPLOYS_PROMPT_DIR="$pd" prompt/deploys-prompt.sh --refresh >/dev/null
 expect "sketchybar: a failed build shows the counts in red" "$(NAME=dc SKETCHYBAR="$tmp/sketchybar" DEPLOYS_PROMPT_DIR="$pd" prompt/sketchybar-deploys.sh)" "--set|dc|drawing=on|label=✗1 ⏳1|label.color=0xffe5534b|"
-expect "sketchybar: only waiting uses the waiting colour" "$(FAKE_NOTHING= DEPLOYS_PROMPT_DIR="$pd" prompt/deploys-prompt.sh --refresh >/dev/null; NAME=dc SKETCHYBAR="$tmp/sketchybar" DEPLOYS_SKETCHYBAR_COLOR_WAITING=0xff00ff00 DEPLOYS_PROMPT_DIR="$pd" prompt/sketchybar-deploys.sh)" "--set|dc|drawing=on|label=⏳2|label.color=0xff00ff00|"
+expect "sketchybar: only waiting uses the waiting colour" "$(DEPLOYS_PROMPT_DIR="$pd" prompt/deploys-prompt.sh --refresh >/dev/null; NAME=dc SKETCHYBAR="$tmp/sketchybar" DEPLOYS_SKETCHYBAR_COLOR_WAITING=0xff00ff00 DEPLOYS_PROMPT_DIR="$pd" prompt/sketchybar-deploys.sh)" "--set|dc|drawing=on|label=⏳2|label.color=0xff00ff00|"
 expect "sketchybar: before the first read the item stays hidden" "$(SKETCHYBAR="$tmp/sketchybar" DEPLOYS=/usr/bin/false DEPLOYS_PROMPT_DIR="$tmp/sketchy-none" prompt/sketchybar-deploys.sh)" "--set|deploys|drawing=off|"
 
 # --- IDE wrapper (JetBrains External Tools, Zed tasks): finds the folder's project from its remotes ---
