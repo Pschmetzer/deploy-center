@@ -22,7 +22,7 @@
 #   deploys repos rescue schedule on|off|status     a LaunchAgent: `rescue --auto --yes` every hour; `on` is the opt-in.
 # The automatic mode keeps every refusal above and adds its own: never a folder a running session works in (also
 # `claude agents --json`), never a public repo or one whose visibility gh cannot tell (pushing publishes; "public": true
-# in rescue.json allows it), at most "perRun" (3) rescues per run and "perDay" (10) per day. Without --yes it only shows.
+# in rescue.json allows it), at most "perRun" (3) rescues per run and "perDay" (10) per day (0: no limit). Without --yes it only shows.
 # rescue.json in the config folder: {"auto":true,"perRun":3,"perDay":10,"idleHours":24,"public":false}.
 # Bash 3.2. Sourced by deploys; uses CONFIG_DIR, journal_add, repos_list and repos_git from lib/repos.sh.
 #
@@ -94,10 +94,17 @@ stranded_one() {  # stranded_one <tree> <now> <live cwds, newline separated> <se
   n=0; [ -z "$st" ] || n="$(printf '%s\n' "$st" | wc -l | tr -d ' ')"
   remotes="$(git -C "$t" remote 2>/dev/null)"
   up=0
+  local stashes=0 other=0
   if git -C "$t" rev-parse -q --verify HEAD >/dev/null 2>&1; then
-    if [ -n "$remotes" ]; then up="$(git -C "$t" rev-list --count HEAD --not --remotes 2>/dev/null || echo 0)"; fi
+    # Without a remote every commit is only here.
+    up="$(git -C "$t" rev-list --count HEAD --not --remotes 2>/dev/null || echo 0)"
+    # Stashes and other branches belong to the repository: counted once, at its main checkout.
+    if [ "$(git -C "$t" rev-parse --absolute-git-dir 2>/dev/null)" = "$(git -C "$t" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" ]; then
+      stashes="$(git -C "$t" stash list 2>/dev/null | wc -l | tr -d ' ')"
+      other="$(git -C "$t" rev-list --count --branches --not HEAD --remotes 2>/dev/null || echo 0)"
+    fi
   fi
-  [ "$n" -gt 0 ] || [ "$up" -gt 0 ] || return 0
+  [ "$n" -gt 0 ] || [ "$up" -gt 0 ] || [ "$stashes" -gt 0 ] || [ "$other" -gt 0 ] || return 0
   # The newest change: the changed files (at most 200 looked at), else the last commit.
   last=0
   while IFS= read -r f; do
@@ -111,10 +118,10 @@ stranded_one() {  # stranded_one <tree> <now> <live cwds, newline separated> <se
   repo="$(git -C "$t" rev-parse --path-format=absolute --git-common-dir 2>/dev/null | sed 's#/\.git$##' || true)"
   br="$(git -C "$t" symbolic-ref -q --short HEAD 2>/dev/null || echo "")"
   jq -nc --arg path "$t" --arg repo "$repo" --arg branch "$br" --argjson changed "$n" --argjson unpushed "$up" \
-    --argjson last "$last" --argjson now "$now" --argjson s "$4" --arg remote "$([ -n "$remotes" ] && echo yes)" '
+    --argjson stashes "$stashes" --argjson other "$other" --argjson last "$last" --argjson now "$now" --argjson s "$4" --arg remote "$([ -n "$remotes" ] && echo yes)" '
     ($s[$path] // null) as $x
     | {path: $path, name: ($path | split("/") | last), repo: $repo, repoName: ($repo | split("/") | last),
-       branch: $branch, changed: $changed, unpushed: $unpushed, hasRemote: ($remote == "yes"),
+       branch: $branch, changed: $changed, unpushed: $unpushed, stashes: $stashes, otherUnpushed: $other, hasRemote: ($remote == "yes"),
        lastChange: $last, idleHours: ((($now - $last) / 3600) | floor),
        session: (if $x == null then "none" elif $x.archived then "archived" else "open" end),
        title: ($x.title // "")}
@@ -131,20 +138,30 @@ stranded_scan() {
     fi
   fi
   live="$(stranded_live_cwds)"; sess="$(stranded_sessions)"; [ -n "$sess" ] || sess='{}'
-  stranded_trees | while IFS= read -r t; do stranded_one "$t" "$now" "$live" "$sess"; done \
+  # Eight folders at a time; the rows go out in the order of the list.
+  local d i=0 j
+  d="$(mktemp -d "${TMPDIR:-/tmp}/stranded.XXXXXX")" || return 1
+  while IFS= read -r t; do
+    i=$((i + 1))
+    stranded_one "$t" "$now" "$live" "$sess" </dev/null > "$d/$i" &
+    [ $((i % 8)) != 0 ] || wait
+  done < <(stranded_trees)
+  wait
+  { j=0; while [ "$j" -lt "$i" ]; do j=$((j + 1)); cat "$d/$j" 2>/dev/null; done; rm -rf "$d"; } \
     | jq -sc --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '
       sort_by((if .class == "archived" then 0 elif .class == "no-session" then 1 else 2 end), -.idleHours) as $i
       | {ranAt: $at, items: $i,
          summary: {folders: ($i | length), archived: ([$i[] | select(.class == "archived")] | length),
                    noSession: ([$i[] | select(.class == "no-session")] | length),
-                   files: ([$i[].changed] | add // 0), unpushed: ([$i[].unpushed] | add // 0)}}'
+                   files: ([$i[].changed] | add // 0), unpushed: ([$i[] | .unpushed + (.otherUnpushed // 0)] | add // 0),
+                   stashes: ([$i[].stashes // 0] | add // 0)}}'
 }
 
 stranded_print() {
   jq -r '
     (if .skipped then "Note: \(.skipped)." else empty end),
     "Work left behind: \(.summary.folders) folders, \(.summary.files) changed files, \(.summary.unpushed) commits on no remote",
-    (.items[] | "  \(.class | if . == "archived" then "archived  " elif . == "no-session" then "no session" else "idle      " end)  \(.name) [\(.branch // "-")]  \(.changed) files, \(.unpushed) unpushed, idle \(.idleHours) h  \(.path)"),
+    (.items[] | "  \(.class | if . == "archived" then "archived  " elif . == "no-session" then "no session" else "idle      " end)  \(.name) [\(.branch // "-")]  \(.changed) files, \(.unpushed) unpushed\(if (.otherUnpushed // 0) > 0 then ", \(.otherUnpushed) on other branches" else "" end)\(if (.stashes // 0) > 0 then ", \(.stashes) stashes" else "" end)\(if .hasRemote == false then ", only local (no remote)" else "" end), idle \(.idleHours) h  \(.path)"),
     (if .summary.folders > 0 then "Rescue one to a draft pull request: deploys repos rescue <folder> (shows first; --yes does it)" else empty end)'
 }
 
@@ -172,8 +189,33 @@ stranded_main() {
 STRANDED_SECRET_RE='ghp_[A-Za-z0-9]{20,}|gh[ousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{20,}|npm_[A-Za-z0-9]{30,}'
 STRANDED_SECRET_RE="$STRANDED_SECRET_RE"'|sk-[A-Za-z0-9_-]{20,}|(sk|rk)_(live|test)_[A-Za-z0-9]{16,}|whsec_[A-Za-z0-9]{24,}|AIza[0-9A-Za-z_-]{30,}|AKIA[0-9A-Z]{16}'
 STRANDED_SECRET_RE="$STRANDED_SECRET_RE"'|xox[abprs]-[A-Za-z0-9-]{10,}|vercel_blob_rw_[A-Za-z0-9_]{20,}|eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY'
-STRANDED_SECRET_RE="$STRANDED_SECRET_RE"'|(postgres(ql)?|mysql|mongodb(\+srv)?|redis|amqp)s?://[^:/@[:space:]"]*:[^@/$<{*[:space:]"]{6,}@[^l1[:space:]]'
+STRANDED_SECRET_RE="$STRANDED_SECRET_RE"'|(postgres(ql)?|mysql|mongodb(\+srv)?|redis|amqp)s?://[^:/@[:space:]"]*:[^@/$<{*[:space:]"]{6,}@[^[:space:]"'"'"'/?#]+'
 STRANDED_SECRET_RE="$STRANDED_SECRET_RE"'|[A-Z0-9_]*(SECRET|TOKEN|PASSWORD|API_KEY|PRIVATE_KEY)[A-Z0-9_]*=["'"'"']?[A-Za-z0-9+/_-]{24,}'
+# Any spelling (apiKey: "...", client_secret = '...'): then the value must be quoted, so code that only names one passes.
+STRANDED_SECRET_RE="$STRANDED_SECRET_RE"'|([Ss][Ee][Cc][Rr][Ee][Tt]|[Tt][Oo][Kk][Ee][Nn]|[Pp][Aa][Ss][Ss][Ww][Oo][Rr][Dd]|[Aa][Pp][Ii]_?[Kk][Ee][Yy]|[Pp][Rr][Ii][Vv][Aa][Tt][Ee]_?[Kk][Ee][Yy])[A-Za-z0-9_]*["'"'"']?[[:space:]]*[:=][[:space:]]*["'"'"'][A-Za-z0-9+/_-]{24,}["'"'"']'
+
+# A key or token in the text on stdin. A database address on this Mac (localhost, 127.0.0.1) is none.
+stranded_has_secret() {
+  grep -oIE -e "$STRANDED_SECRET_RE" 2>/dev/null | grep -qvE '://[^@]*@(localhost|127\.0\.0\.1)(:[0-9]*)?$'
+}
+stranded_secret_name() {  # stranded_secret_name <path>
+  case "${1##*/}" in
+    .env|.env.*|*.pem|*.key|*.p12|*.pfx|id_rsa|id_rsa*|id_ed25519*|id_ecdsa*|credentials|credentials.*|.npmrc|.pypirc|.netrc|*.keychain*|*.env|service-account*.json|serviceaccount*.json|*.jks|*.keystore) return 0 ;;
+  esac
+  return 1
+}
+# Commits that are on no remote go to GitHub with the rescue: what they add is checked too, also a file that a
+# later commit removed again (it stays in the history).
+stranded_check_commits() {  # stranded_check_commits <tree>
+  local t="$1" f
+  git -C "$t" -c core.quotepath=off log --format= --name-only --diff-filter=AMR --cc HEAD --not --remotes 2>/dev/null \
+    | sort -u | while IFS= read -r f; do
+      [ -n "$f" ] || continue
+      if stranded_secret_name "$f"; then echo "secret-like file in an unpushed commit: $f"; fi
+      if git -C "$t" --literal-pathspecs log -p --cc --no-ext-diff --no-textconv --format= HEAD --not --remotes -- "$f" 2>/dev/null \
+           | grep -E '^ *\+' | stranded_has_secret; then echo "looks like a key or token in an unpushed commit: $f"; fi
+    done
+}
 
 # The files of the rescue that must not go out, one reason per line: "secret: .env", "big: x.zip (9 MB)" ...
 stranded_check() {  # stranded_check <tree> <changed paths, one per line>
@@ -182,15 +224,12 @@ stranded_check() {  # stranded_check <tree> <changed paths, one per line>
     [ -n "$f" ] || continue
     n=$((n+1))
     if [ "$f" = "(a file name with a line break)" ]; then echo "file name with a line break: cannot be checked"; continue; fi
-    case "$(basename "$f")" in
-      .env|.env.*|*.pem|*.key|*.p12|*.pfx|id_rsa|id_rsa*|id_ed25519*|id_ecdsa*|credentials|credentials.*|.npmrc|.pypirc|.netrc|*.keychain*)
-        echo "secret-like file: $f" ;;
-    esac
+    if stranded_secret_name "$f"; then echo "secret-like file: $f"; fi
     if [ -d "$t/$f" ] && [ -e "$t/$f/.git" ]; then echo "nested repository: $f"; continue; fi
     [ -f "$t/$f" ] || continue
     k="$(du -k "$t/$f" 2>/dev/null | cut -f1)"
     [ -z "$k" ] || [ "$k" -le "$STRANDED_MAX_KB" ] || echo "file over $((STRANDED_MAX_KB / 1024)) MB: $f"
-    if grep -Iq -E -e "$STRANDED_SECRET_RE" "$t/$f" 2>/dev/null; then
+    if stranded_has_secret < "$t/$f"; then
       echo "looks like a key or token inside: $f"
     fi
   done <<<"$2"
@@ -215,6 +254,7 @@ stranded_rescue() {
   local yes=0 t="" a
   for a in "$@"; do case "$a" in --yes) yes=1 ;; --json) json=1 ;; -*) die "Unknown option $a" ;; *) t="$a" ;; esac; done
   [ -n "$t" ] || die "Usage: deploys repos rescue <folder> [--yes] [--json]"
+  [ "$yes" != 1 ] || require_write "repos rescue --yes"   # pushes and opens pull requests
   t="${t%/}"; [ -d "$t" ] || die "No folder $t"
   t="$(cd "$t" && pwd -P)"
   local top; top="$(git -C "$t" rev-parse --show-toplevel 2>/dev/null)" || die "$t is not a git work tree"
@@ -229,6 +269,8 @@ stranded_rescue() {
   files="$(stranded_paths "$t")"
   head="$(git -C "$t" rev-parse -q --verify HEAD 2>/dev/null || echo "")"
   problems="$(stranded_check "$t" "$files")"
+  local cp; cp="$(stranded_check_commits "$t")"
+  [ -z "$cp" ] || problems="$problems${problems:+$'\n'}$cp"
   base="$(git -C "$t" symbolic-ref -q --short refs/remotes/origin/HEAD 2>/dev/null | sed 's#^origin/##' || true)"; [ -n "$base" ] || base=main
   name="$(basename "$t" | tr -c 'A-Za-z0-9._-' '-' | sed 's/-*$//' | cut -c1-40)"
   branch="rescue/$name-$(date -u -r "$now" +%Y%m%d-%H%M 2>/dev/null || date -u -d "@$now" +%Y%m%d-%H%M)"
@@ -258,6 +300,7 @@ stranded_rescue() {
   if [ -n "$prev" ]; then say done-before "Already rescued as $prev; nothing new since."; return 0; fi
   local what="$nfiles changed files"; [ "$up" = 0 ] || what="$what and $up commits on no remote"
   local warn=""; [ "$vis" != PUBLIC ] || warn=" The repo is PUBLIC: pushing publishes this work."
+  [ "$vis" != UNKNOWN ] || warn=" The visibility of the repo could not be read (gh): it may be public."
   # Automatic runs (STRANDED_PRIVATE_ONLY=1) check the visibility again right before the push.
   if [ "$yes" = 1 ] && [ "${STRANDED_PRIVATE_ONLY:-}" = 1 ] && [ "$vis" != PRIVATE ] && [ "$vis" != INTERNAL ]; then
     say public "Not pushed: the repo is $(printf '%s' "$vis" | tr '[:upper:]' '[:lower:]')."; return 0
@@ -274,7 +317,11 @@ stranded_rescue() {
   fi
   [ -n "$commit" ] || { say error "Could not build the rescue commit."; return 1; }
   if [ -n "$(git -C "$t" ls-remote --heads origin "$branch" 2>/dev/null)" ]; then say error "Branch $branch already exists on origin; try again in a minute."; return 1; fi
-  if ! stranded_git -C "$t" push -q origin "$commit:refs/heads/$branch" 2>/dev/null; then say error "The push of $branch failed."; return 1; fi
+  local perr
+  if ! perr="$(stranded_git -C "$t" push -q origin "$commit:refs/heads/$branch" 2>&1)"; then
+    perr="$(printf '%s\n' "$perr" | sed 's#://[^/@[:space:]]*@#://***@#g' | { if declare -F af_mask >/dev/null; then af_mask; else cat; fi; } | grep -v '^[[:space:]]*$' | tail -n 3 | cut -c1-200 | tr '\n' ' ')"
+    say error "The push of $branch failed: ${perr:-no message from git}"; return 1
+  fi
   local pr
   pr="$(cd "$t" && gh pr create --draft --head "$branch" --base "$base" --title "Rescue: $(basename "$t")" \
         --body "Changes left in a local folder ($(basename "$t"), branch $(git -C "$t" symbolic-ref -q --short HEAD 2>/dev/null || echo detached)), pushed by \`deploys repos rescue\`. The folder was not changed. Check before merging." 2>/dev/null | tail -n 1 || true)"
@@ -343,12 +390,12 @@ stranded_auto() {
   while IFS= read -r item; do
     [ -n "$item" ] || continue
     p="$(jq -r .path <<<"$item")"; note=""
-    if [ "$done_now" -ge "$per_run" ] || [ "$count" -ge "$per_day" ]; then state=capped; note="the limit of this run or day is reached; next run"
+    if { [ "$per_run" -gt 0 ] && [ "$done_now" -ge "$per_run" ]; } || { [ "$per_day" -gt 0 ] && [ "$count" -ge "$per_day" ]; }; then state=capped; note="the limit of this run or day is reached; next run"   # 0: no limit
     else
       plan="$(stranded_try "$p")"; state="$(jq -r '.state // "error"' <<<"$plan")"; vis="$(jq -r '.visibility // "UNKNOWN"' <<<"$plan")"
       note="$(jq -r '.note // ""' <<<"$plan")"; r="$plan"
       if [ "$state" = plan ] && [ "$vis" != PRIVATE ] && [ "$vis" != INTERNAL ] && [ "$pub" != true ]; then
-        state=public; note="the repo is $(printf '%s' "$vis" | tr '[:upper:]' '[:lower:]'): not pushed without asking. Rescue it by hand: deploys repos rescue $p --yes"
+        state=public; note="the repo is $(printf '%s' "$vis" | tr '[:upper:]' '[:lower:]'): not pushed without asking. Rescue it by hand: deploys repos rescue $(printf '%q' "$p") --yes"
       elif [ "$state" = plan ] && [ "$yes" = 1 ]; then
         # The push asks again: a session started since the scan, a repo made public since the plan.
         r="$(unset STRANDED_AGENTS; STRANDED_STRICT=1 STRANDED_PRIVATE_ONLY="$([ "$pub" = true ] || echo 1)" stranded_try "$p" --yes)"; state="$(jq -r '.state // "error"' <<<"$r")"; note="$(jq -r '.note // ""' <<<"$r")"

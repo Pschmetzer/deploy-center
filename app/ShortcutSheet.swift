@@ -95,6 +95,12 @@ enum ShortcutCatalog {
         ]
     }
 
+    /// The shown list as Markdown, a heading per window (IDEEN-33 10).
+    static func markdown(_ groups: [ShortcutGroup]) -> String {
+        groups.map { g in "## \(g.name)\n\n" + g.entries.map { "- `\($0.keys)` \($0.title)" }.joined(separator: "\n") }
+            .joined(separator: "\n\n")
+    }
+
     /// The groups whose entries match every word of `query` in their title or keys (IDEEN-27 10); groups left
     /// empty are dropped. An empty query keeps all.
     static func filtered(_ groups: [ShortcutGroup], _ query: String) -> [ShortcutGroup] {
@@ -140,7 +146,13 @@ struct ShortcutSheet: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            HStack { Spacer(); Button(L("Done", "Fertig")) { dismiss() }.keyboardShortcut(.defaultAction) }
+            HStack {
+                Button(L("Copy", "Kopieren")) { Pasteboard.copy(ShortcutCatalog.markdown(shown)) }
+                    .disabled(shown.isEmpty)
+                    .help(L("Copy the shown shortcuts as Markdown", "Die gezeigten Tastenkürzel als Markdown kopieren"))
+                Spacer()
+                Button(L("Done", "Fertig")) { dismiss() }.keyboardShortcut(.defaultAction)
+            }
         }
         .padding(20).frame(width: 440, height: 480)
     }

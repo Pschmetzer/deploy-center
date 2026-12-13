@@ -284,6 +284,9 @@ render_json() {
     repo:((.repo // "") | '"$GITHOST_SLUG_JQ"' | if . == "" then null else . end),
     ref:(.branch // null)}] | sort_by((.name // "") | ascii_downcase)')" || exit 1
   tmp="$(mktemp -d)"; kf="$tmp/key"
+  # Also on Ctrl-C or kill: the folder holds the key.
+  if declare -F trap_fn >/dev/null 2>&1; then trap_fn exit_rmrf "$tmp"
+  else RENDER_TMP="$tmp"; trap 'rm -rf "$RENDER_TMP"' EXIT; fi
   # The key file goes on every way out: a failed key read or xargs must not leave it behind.
   if ! (umask 077; render_key > "$kf"); then rm -rf "$tmp"; exit 1; fi
   echo "$list" | jq -r '.[].id' | xargs_par -P "$(parallel_limit 8)" -n 1 bash -c 'render_last_of "$2" "$0" "$1"' "$tmp" "$kf" || true
@@ -365,7 +368,10 @@ render_rollback_target() {
 render_rollback() {
   local id prev
   id="$(render_id_of "${1:?service}")" || exit 1
-  prev="$(render_rollback_target "$1" | jq -r .id)" || exit 1
+  if [ -n "${2:-}" ]; then
+    case "$2" in *[!A-Za-z0-9_-]*) die "Not a deploy id: $2" ;; esac
+    prev="$2"
+  else prev="$(render_rollback_target "$1" | jq -r .id)" || exit 1; fi
   [ -n "$prev" ] || die "No earlier live deploy to roll back to"
   render_call POST "/services/$id/rollback" "{\"deployId\":\"$prev\"}" | jq --arg s "$id" '{id, serviceId:$s, state:.status}'
 }

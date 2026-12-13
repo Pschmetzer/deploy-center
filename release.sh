@@ -138,7 +138,9 @@ if publishing; then
   # A dry run downloads nothing: it checks the key only when the Sparkle tools are here already.
   SPARKLE_ACCOUNT="${SPARKLE_ACCOUNT:-deploy-center}"; key_note="matches build.sh"
   if [ -n "$dry" ]; then SPARKLE="$(ls -d vendor/Sparkle-*/ 2>/dev/null | tail -n 1 || true)"; SPARKLE="${SPARKLE%/}"
-  else SPARKLE="$(scripts/sparkle.sh)"; fi
+  else
+    rm -f vendor/Sparkle-*/.sha256   # a release unpacks the verified tarball again, not what lay around
+    SPARKLE="$(scripts/sparkle.sh)"; fi
   if [ -n "$SPARKLE" ] && [ -x "$SPARKLE/bin/generate_keys" ]; then
     have="$("$SPARKLE/bin/generate_keys" --account "$SPARKLE_ACCOUNT" -p 2>/dev/null)" \
       || die "no Sparkle key \"$SPARKLE_ACCOUNT\" in the keychain (see the top of this file)"
@@ -157,6 +159,7 @@ if [ "$mode" = publish-only ]; then
   [ "$SHA" = "$(awk '$1=="sha256"{print $2}' "$MARK")" ] || die "$ZIP changed since it was notarized"
   COMMIT="$(awk '$1=="commit"{print $2}' "$MARK")"
   [ -n "$COMMIT" ] || die "$MARK names no commit"
+  [ "$(awk '$1=="dirty"{print $2}' "$MARK")" != 1 ] || die "$ZIP was built from a tree with uncommitted files, not from $COMMIT; run ./release.sh again on a clean tree"
   check="$(mktemp -d)"; TMPS+=("$check")
   ditto -x -k "$ZIP" "$check"
   xcrun stapler validate "$check/Deploy Center.app" >/dev/null || die "$ZIP holds an app without a notarization ticket"
@@ -168,6 +171,8 @@ else
     [ "$(git symbolic-ref --short -q HEAD)" = main ] || die "releases are built from main"
   fi
   COMMIT="$(git rev-parse HEAD)"
+  # A build from a tree with changes is not COMMIT: noted in the marker, so --publish-only refuses it.
+  DIRTY=""; [ -z "$(git status --porcelain)" ] || DIRTY=1
 fi
 
 if publishing; then
@@ -283,6 +288,7 @@ if [ "$mode" != publish-only ]; then
   ditto -c -k --keepParent "$APP" "$ZIP"
   SHA="$(shasum -a 256 "$ZIP" | cut -d' ' -f1)"
   printf 'commit %s\nsha256 %s\n' "$COMMIT" "$SHA" > "$MARK"
+  [ -z "${DIRTY:-}" ] || echo "dirty 1" >> "$MARK"
 fi
 (cd "$DIST" && shasum -a 256 "$(basename "$ZIP")" > "$(basename "$ZIP").sha256")
 echo "Ready: $ZIP"

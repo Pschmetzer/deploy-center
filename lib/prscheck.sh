@@ -26,7 +26,7 @@ prscheck_set() {  # prscheck_set <owner/name> <command|off> [--install <cmd>] [-
   local repo="${1:-}" run="${2:-}" install="" batch=""
   # auto changes many repos (a local check each, a ruleset on GitHub): only with --yes; without it, what it would do.
   if [ "$repo" = auto ]; then
-    if [ "${2:-}" = --yes ]; then prscheck_auto
+    if [ "${2:-}" = --yes ]; then require_write "prs check auto --yes"; prscheck_auto
     else
       [ -z "${2:-}" ] || [ "${2:-}" = --dry-run ] || die_usage "deploys prs check auto [--dry-run|--yes]"
       prscheck_auto 1
@@ -39,13 +39,14 @@ prscheck_set() {  # prscheck_set <owner/name> <command|off> [--install <cmd>] [-
   shift 2
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --install) install="${2:-}"; shift ;;
-      --batch) [[ "${2:-}" =~ ^[1-9][0-9]{0,2}$ ]] && [ "$2" -le 200 ] || die "--batch takes 1 to 200 (default $PRSCHECK_BATCH)"; batch="$2"; shift ;;
+      --install) [ $# -ge 2 ] || die_usage "deploys prs check <owner/name> \"<command>\" --install \"<command>\""; install="$2"; shift ;;
+      --batch) [ $# -ge 2 ] || die_usage "--batch takes 1 to 200"; [[ "${2:-}" =~ ^[1-9][0-9]{0,2}$ ]] && [ "$2" -le 200 ] || die "--batch takes 1 to 200 (default $PRSCHECK_BATCH)"; batch="$2"; shift ;;
       *) die_usage "deploys prs check <owner/name> \"<command>\" [--install \"<command>\"] [--batch <1-200>]" ;;
     esac
     shift
   done
   if [ "$run" = off ]; then
+    require_write "prs check off"   # removes the rule on GitHub
     { cat "$PRS_FILE" 2>/dev/null || echo '{}'; } | jq --arg r "$repo" 'del(.localCheck[$r])' | prs_save
     echo "$repo: no local check any more."
     prscheck_ruleset_off "$repo"; return
@@ -100,7 +101,13 @@ prscheck_clone() {  # <repo> <base>
     src="$(prscheck_share_src "$1")" && ref=(--reference-if-able "$src")
     prs_git clone -q --no-tags ${ref[@]+"${ref[@]}"} "$(prs_remote_url "$1")" "$dir" </dev/null >/dev/null 2>&1 || { rm -rf "$dir"; return 1; }
   fi
-  prs_git -C "$dir" fetch -q --no-tags origin "+refs/heads/$2:refs/remotes/origin/$2" </dev/null >/dev/null 2>&1 || return 1
+  if ! prs_git -C "$dir" fetch -q --no-tags origin "+refs/heads/$2:refs/remotes/origin/$2" </dev/null >/dev/null 2>&1; then
+    # A clone that lost objects (the borrowed ones were collected) is made again, with objects of its own.
+    git -C "$dir" fsck --connectivity-only >/dev/null 2>&1 && return 1
+    rm -rf "$dir"
+    prs_git clone -q --no-tags "$(prs_remote_url "$1")" "$dir" </dev/null >/dev/null 2>&1 || { rm -rf "$dir"; return 1; }
+    prs_git -C "$dir" fetch -q --no-tags origin "+refs/heads/$2:refs/remotes/origin/$2" </dev/null >/dev/null 2>&1 || return 1
+  fi
   prs_union_attrs "$dir/.git"
   echo "$dir"
 }
@@ -143,7 +150,7 @@ prscheck_exec() {  # <dir> <cfg json>
   lock_was="$(cat "$dir.lock" 2>/dev/null)"
   {
     echo "== $(date '+%F %T') $(git -C "$dir" log -1 --format=%h)"
-    if [ -n "$install" ] && [ "$lock_now" != "$lock_was" ]; then
+    if [ -n "$install" ] && { [ "$lock_now" != "$lock_was" ] || { [ -f "$dir/package.json" ] && [ ! -d "$dir/node_modules" ]; }; }; then
       prscheck_timed "$dir" "$install" || { echo "== install failed"; return 1; }
       echo "$lock_now" > "$dir.lock"
     fi
@@ -166,13 +173,19 @@ prscheck_timed() {  # <dir> <command>
     my ($s, $c) = @ARGV; my $pid = fork() // exit 127;
     if (!$pid) { setpgrp(0, 0); exec "/bin/bash", "-c", $c or exit 127; }
     local $SIG{ALRM} = sub { kill "TERM", -$pid; sleep 5; kill "KILL", -$pid; print "\n== timed out after ${s}s\n"; exit 124; };
-    alarm $s; waitpid($pid, 0); exit($? & 127 ? 128 + ($? & 127) : $? >> 8);' "${PRSCHECK_TIMEOUT:-1200}" "$2") </dev/null
+    $SIG{INT} = $SIG{TERM} = sub { kill "TERM", -$pid; sleep 2; kill "KILL", -$pid; exit 130; };
+    alarm $s; waitpid($pid, 0); my $st = $?; alarm 0;
+    if (kill 0, -$pid) { kill "TERM", -$pid; sleep 1; kill "KILL", -$pid; }   # a dev server the check left behind
+    exit($st & 127 ? 128 + ($st & 127) : $st >> 8);' "${PRSCHECK_TIMEOUT:-1200}" "$2") </dev/null
 }
+# A line of a build log leaves this Mac (commit status, commit message, Claude's prompt): masked first. Without
+# af_mask (deploys defines it) nothing is changed; when masking fails, nothing goes out.
+prscheck_mask() { if declare -F af_mask >/dev/null 2>&1; then af_mask 2>/dev/null; else cat; fi; }
 prscheck_why() {  # the error line of the last run, short: the last FAIL or Error line, else the first that says so
   local skip='(^|[^0-9])0 (errors?|failed|failures)|warn' l
   l="$(grep -E '(^|[^A-Za-z_])(FAIL(ED)?|Error:|ERR!|✗)|timed out after' "$1.log" 2>/dev/null | grep -viE "$skip" | tail -1)"
   [ -n "$l" ] || l="$(grep -iE 'error|failed|✗' "$1.log" 2>/dev/null | grep -viE "$skip" | head -1)"
-  printf '%s' "$l" | sed -E 's/^[[:space:]]+//' | cut -c1-120
+  printf '%s' "$l" | prscheck_mask | sed -E 's/^[[:space:]]+//' | cut -c1-120
 }
 
 # A run takes up to this many pull requests: one build for a large group, bisected only when it fails. Entries
@@ -311,7 +324,7 @@ prscheck_merge() {  # <repo> <base> <base sha> <rows json array>
   while [ "$i" -lt "$passed" ]; do
     row="$(jq -c ".[$i]" <<<"$rows")"; oid="$(jq -r .headOid <<<"$row")"
     now_sha="$(prs_git ls-remote "$(prs_remote_url "$repo")" "refs/heads/$base" </dev/null 2>/dev/null | cut -f1)"
-    if [ "$i" -eq 0 ] && [ "$now_sha" != "$base_sha" ]; then
+    if [ "$now_sha" != "$base_sha" ]; then
       prs_skip "$row" "$base moved during the check; the next pass checks again"; return 1
     fi
     prscheck_status "$repo" "$oid" success "Checked on $base with $((passed - 1)) others"
@@ -319,6 +332,8 @@ prscheck_merge() {  # <repo> <base> <base sha> <rows json array>
     m="$(prs_merge_method "$row")"; [ -n "$m" ] || { prs_skip "$row" "the repo allows neither merge commits nor squash"; return 1; }
     if why="$(prs_gh_merge "$row" "$repo")"; then m="$why"
       prs_event merge "$row" merged "merged into $base after the local check ($m)"
+      # The tip our own merge made: a merge by someone else after it must not count as checked.
+      base_sha="$(prs_git ls-remote "$(prs_remote_url "$repo")" "refs/heads/$base" </dev/null 2>/dev/null | cut -f1)"
     else prscheck_refused "$repo" "$base" "$row" "$why"; return 1; fi
     i=$((i + 1))
   done
@@ -411,7 +426,7 @@ prscheck_run() {  # <dry> <report json>: every repo with a local check and waiti
   jq -e '.settings.localCheck | length > 0' <<<"$2" >/dev/null 2>&1 || return 0
   if [ -z "$1" ] && ! jq -e '.settings.autoMerge' <<<"$2" >/dev/null; then return 0; fi
   for repo in $(jq -r '[.prs[] | select(.state == "queued") | .repo] | unique | .[]' <<<"$2"); do
-    touch "$CONFIG_DIR/locks/prs" 2>/dev/null || true  # a long pass keeps its lock: lock_clear_stale goes by age
+    [ -z "${lock:-}" ] || touch "$lock" 2>/dev/null || true  # this pass's own lock: job_lock gives up one a day old
     prscheck_repo "$1" "$repo" "$2"
   done
 }
@@ -514,7 +529,8 @@ prscheck_claude() {  # <worktree> <prompt> <check command>
     extra+=("Bash($seg)")
   done < <(printf '%s\n' "$3" | awk '{ gsub(/&&|;/, "\n"); print }' | sed -E 's/^[[:space:](]+//; s/[[:space:])]+$//')
   local SCAN_TOOLS=(${SCAN_TOOLS[@]+"${SCAN_TOOLS[@]}"} ${extra[@]+"${extra[@]}"})
-  SCAN_TIMEOUT="${PRS_TIMEOUT:-1800}" sc_claude "$1" "$2"
+  local pm; pm="$(prs_conf | jq -r '.model // ""')"
+  SCAN_MODEL="${pm:-${SCAN_MODEL:-}}" SCAN_TIMEOUT="${PRS_TIMEOUT:-1800}" sc_claude "$1" "$2"
 }
 # What Claude committed, checked here before it is pushed: no secret-like file or token in the files it changed, and
 # the check passes. "RESULT: PASS" alone is only Claude's word. Prints why not.
@@ -543,7 +559,8 @@ prscheck_red() {  # <repo> <row json> <dir with the failed run's log> <cfg> [<it
     prs_skip "$row" "already tried at this commit on this base; tried again when either moves"; return 0
   fi
   # An attempt counts only when Claude can run now.
-  if [ -z "$(sc_claude_bin 2>/dev/null)" ] || [ "$(jq -r .cross <<<"$row")" = true ]; then return 0; fi
+  if [ "$(jq -r .cross <<<"$row")" = true ]; then prs_skip "$row" "the check failed; the branch is in a fork"; return 0; fi
+  if [ -z "$(sc_claude_bin 2>/dev/null)" ]; then prs_skip "$row" "the check failed and the Claude Code CLI is not installed to fix it"; return 0; fi
   if prs_claude_down; then prs_skip "$row" "$PRS_CLAUDE"; return 0; fi
   prs_put --arg k "$repo#$pr" --arg o "$oid" --arg b "$base_sha" --argjson now "$(prs_now)" \
     '.prfix = ((.prfix // {}) + {($k): ((((.prfix // {})[$k] // []) + [{at: $now, head: $o, base: $b}]) | .[-20:])})'
@@ -559,7 +576,7 @@ prscheck_red() {  # <repo> <row json> <dir with the failed run's log> <cfg> [<it
   fi
   prscheck_deps "$dir" "$wt"
   local before why; before="$(git -C "$wt" rev-parse HEAD)"
-  report="$(prscheck_claude "$wt" "$(prscheck_prompt "$head" "$(jq -r .run <<<"$cfg")" "$(tail -60 "$dir.log")")" "$(jq -r .run <<<"$cfg")" </dev/null 2>/dev/null)" || report=""
+  report="$(prscheck_claude "$wt" "$(prscheck_prompt "$head" "$(jq -r .run <<<"$cfg")" "$(tail -60 "$dir.log" | prscheck_mask)")" "$(jq -r .run <<<"$cfg")" </dev/null 2>/dev/null)" || report=""
   if printf '%s\n' "$report" | grep -qE '^RESULT: PASS[[:space:]]*$' && [ -n "$(git -C "$wt" status --porcelain)" ]; then
     prs_git -C "$wt" add -A && prs_git -c user.name="Deploy Center" -c user.email="deploy-center@users.noreply.github.com" -C "$wt" \
       commit -qm "fix: what the local check of Deploy Center found ($(prscheck_why "$dir" | cut -c1-60))" </dev/null >/dev/null 2>&1
@@ -588,7 +605,7 @@ prscheck_basefix() {  # <repo> <base> <base sha> <dir with the base's failed log
   echo "  check $repo: Claude fixes $base itself"
   prscheck_deps "$dir" "$wt"
   local why
-  report="$(prscheck_claude "$wt" "$(prscheck_prompt "$branch" "$(jq -r .run <<<"$cfg")" "$(tail -60 "$dir.log")")" "$(jq -r .run <<<"$cfg")" </dev/null 2>/dev/null)" || report=""
+  report="$(prscheck_claude "$wt" "$(prscheck_prompt "$branch" "$(jq -r .run <<<"$cfg")" "$(tail -60 "$dir.log" | prscheck_mask)")" "$(jq -r .run <<<"$cfg")" </dev/null 2>/dev/null)" || report=""
   if printf '%s\n' "$report" | grep -qE '^RESULT: PASS[[:space:]]*$' && [ -n "$(git -C "$wt" status --porcelain)" ]; then
     prs_git -C "$wt" add -A && prs_git -c user.name="Deploy Center" -c user.email="deploy-center@users.noreply.github.com" -C "$wt" \
       commit -qm "fix: $base fails the local check of Deploy Center ($(prscheck_why "$dir" | cut -c1-60))" </dev/null >/dev/null 2>&1

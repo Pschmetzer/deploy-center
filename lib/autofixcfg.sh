@@ -61,7 +61,8 @@ af_cfg_limits() {  # af_cfg_limits [--json] | perProject|perDay <n>
     perProject|perDay)
       [[ "${2:-}" =~ ^[0-9]{1,4}$ ]] || die "Usage: deploys autofix limits $1 <number, 0-9999 (0 = no cap)>"
       mkdir -p "$CONFIG_DIR"
-      { jq -c 'if type == "object" then . else {} end' "$f" 2>/dev/null || echo '{}'; } \
+      json_keep "$f"
+      { [ -s "$f" ] && cat "$f" || echo '{}'; } \
         | jq --arg k "$1" --argjson v "$((10#$2))" '.[$k] = $v' | atomic_write "$f" || die "Could not write $f"
       echo "autofix: $1 is $((10#$2))$([ "$((10#$2))" = 0 ] && echo " (no cap)")."
       case "$1" in

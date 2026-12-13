@@ -39,9 +39,15 @@ prs_brake() {  # the reason when memory or swap is tight, else nothing
 prs_repo_of_url() { printf '%s' "$1" | sed -E 's#\.git/?$##; s#/+$##' | awk -F'[/:]' 'NF >= 2 { print $(NF-1) "/" $NF }'; }
 
 # The branches busy Claude Code sessions on this Mac are on: lines "owner/name<TAB>branch".
+# A line "?" means `claude agents` gave no answer: which branches are in use is not known then.
 prs_busy() {
-  local d f b cwd br url
+  local d f b cwd br url agents="" unknown=""
   d="${DEPLOYS_LOCAL_SESSIONS_DIR:-$HOME/.claude/sessions}"
+  b="$(sc_claude_bin)"
+  if [ -n "$b" ]; then
+    agents="$(perl -e 'alarm shift; exec @ARGV or die' 20 "$b" agents --json </dev/null 2>/dev/null)" \
+      && jq -e 'type == "array"' >/dev/null 2>&1 <<<"$agents" || { agents=""; unknown=1; }
+  fi
   {
     for f in "$d"/*.json; do
       [ -f "$f" ] || continue
@@ -49,9 +55,8 @@ prs_busy() {
              | "\(.pid // 0)\t\(.cwd // "")"' "$f" 2>/dev/null \
         | while IFS="$(printf '\t')" read -r pid cwd; do kill -0 "$pid" 2>/dev/null && echo "$cwd"; done
     done
-    b="$(sc_claude_bin)"
-    if [ -n "$b" ]; then
-      perl -e 'alarm shift; exec @ARGV or die' 20 "$b" agents --json </dev/null 2>/dev/null \
+    if [ -n "$agents" ]; then
+      printf '%s' "$agents" \
         | jq -r '.[]? | select((.status // "") as $s | $s != "" and $s != "idle" and $s != "done" and $s != "completed" and $s != "stopped" and $s != "exited") | .cwd // empty' 2>/dev/null || true
     fi
   } | sort -u | while IFS= read -r cwd; do
@@ -60,6 +65,21 @@ prs_busy() {
     url="$(git -C "$cwd" remote get-url origin 2>/dev/null)" || continue
     printf '%s\t%s\n' "$(prs_repo_of_url "$url")" "$br"
   done
+  [ -z "$unknown" ] || echo '?'
+}
+
+# Conflicted files git cannot merge line by line: they hold no markers, so "no markers left" says nothing about them.
+prs_binary_conflicts() {  # <work tree> <files, one per line>
+  local f stage out=""
+  while IFS= read -r f; do
+    [ -n "$f" ] || continue
+    for stage in 2 3; do
+      git -C "$1" cat-file -e ":$stage:$f" 2>/dev/null || continue
+      [ "$(git -C "$1" cat-file -s ":$stage:$f")" != 0 ] || continue
+      grep -Iq '' < <(git -C "$1" cat-file blob ":$stage:$f") || { out="$out${out:+ }$f"; break; }
+    done
+  done <<<"$2"
+  printf '%s' "$out"
 }
 
 PRS_RUN_STATE=""   # the state while a pass runs: kept in memory, saved after each step
@@ -249,11 +269,15 @@ prs_resolve() {  # prs_resolve <row json>
       PRS_R=moved; PRS_D="the local clone was incomplete; cloned again next pass"
       prs_cache_lock "$repo"; git -C "$cache" worktree remove --force "$wt" >/dev/null 2>&1; prs_cache_unlock "$repo"; rm -rf "$tmp" "$cache"; return
     elif [ -z "$files" ]; then PRS_D="git merge failed without conflicts: $({ grep -m1 -E '^(error|fatal):' <<<"$out" || tail -1 <<<"$out"; } | cut -c1-120)"
+    elif bin="$(prs_binary_conflicts "$wt" "$files")" && [ -n "$bin" ]; then PRS_D="binary conflict in $bin: a person has to pick the version"
     elif [ -z "$(sc_claude_bin)" ]; then PRS_D="conflicts in $(echo "$files" | wc -l | tr -d ' ') files and the Claude Code CLI is not installed"
     else
       prs_put --argjson n "$(wc -l <<<"$files" | tr -d ' ')" 'if .running != null then .running.files = $n else . end'
       if [ -n "$cfg" ]; then
         prscheck_deps "$PRSCHECK_DIR/$slug" "$wt"
+      fi
+      local had; had="$(git -C "$wt" ls-files --others --exclude-standard 2>/dev/null)"
+      if [ -n "$cfg" ]; then
         report="$(prscheck_claude "$wt" "$(prs_prompt "$base" "$head" "$files")
 The check that has to pass before the merge: $run (run its parts one at a time, exactly as written)." "$run" </dev/null 2>/dev/null)" || report=""
       else local pm; pm="$(prs_conf | jq -r '.model // ""')"
@@ -263,12 +287,18 @@ The check that has to pass before the merge: $run (run its parts one at a time, 
         [ -n "$f" ] || continue
         if [ -f "$wt/$f" ] && grep -qE '^(<<<<<<<|>>>>>>>)( |$)' "$wt/$f"; then bad="$bad $f"; else git -C "$wt" add -A -- "$f" 2>/dev/null || bad="$bad $f"; fi
       done <<<"$files"
-      git -C "$wt" add -A 2>/dev/null || true
+      # Tracked files only: notes, logs or a .env Claude left behind stay out of the merge commit. New files are
+      # removed, so the check runs on what is pushed (they sit in a throwaway worktree).
+      git -C "$wt" add -u 2>/dev/null || true
+      git -C "$wt" ls-files --others --exclude-standard 2>/dev/null | while IFS= read -r f; do
+        grep -qxF -- "$f" <<<"$had" || rm -f -- "$wt/$f"
+      done
       if [ -z "$report" ]; then
         # No answer: signed out or at the limit mid-pass. Not an attempt; the next conflict asks the CLI again first.
         PRS_R=moved; PRS_D="Claude gave no answer (signed out or at its limit?): waits"; PRS_CLAUDE=""
         prs_cache_lock "$repo"; git -C "$cache" worktree remove --force "$wt" >/dev/null 2>&1; prs_cache_unlock "$repo"; rm -rf "$tmp"; return
       elif [ -n "$bad" ]; then PRS_D="conflict markers left in$bad"
+      elif [[ "$(grep -E '^RESULT:' <<<"$report" | tail -n 1)" == "RESULT: FAIL"* ]]; then PRS_D="Claude reported: $(grep -E '^RESULT:' <<<"$report" | tail -n 1 | cut -c1-160)"
       elif dups="$(prs_dups_new "$wt" "$cache" "$base" "$head" "$files")" && [ -n "$dups" ]; then PRS_D="left twice after the merge: $(printf '%s\n' "$dups" | head -3 | paste -sd ';' - | cut -c1-200)"
       elif [ -n "$(git -C "$wt" diff --name-only --diff-filter=U 2>/dev/null)" ]; then PRS_D="files are still unmerged"
       elif ! prs_git ${ident[@]+"${ident[@]}"} -C "$wt" commit -q --no-edit </dev/null >/dev/null 2>&1; then PRS_D="the merge commit failed"
@@ -320,7 +350,12 @@ prs_run() {  # prs_run <dry: 1 or "">
   job_lock "$lock" || { echo "deploys prs: a pass is running already."; return 0; }
   trap_fn job_unlock "$lock"
   conf="$(prs_conf)"; PRS_RUN_STATE="$(prs_state)"
-  if [ -z "$dry" ] && jq -e '.firstRunPending == true' <<<"$PRS_RUN_STATE" >/dev/null; then dry=1; first=1; fi
+  if [ -z "$dry" ] && { [ -e "$CONFIG_DIR/prs-first-run" ] || jq -e '.firstRunPending == true' <<<"$PRS_RUN_STATE" >/dev/null; }; then dry=1; first=1; fi
+  # Attempts of closed and month-old pull requests go: every step writes the whole state.
+  prs_put --argjson old "$(( $(prs_now) - 2592000 ))" '
+    def recent: with_entries(.value |= map(select((.at // 0) > $old)) | select(.value | length > 0));
+    (if .attempts then .attempts |= with_entries(select((.value.at // 0) > $old)) else . end)
+    | (if .prfix then .prfix |= recent else . end) | (if .basefix then .basefix |= recent else . end)'
   prs_put --argjson now "$(prs_now)" --argjson dry "$([ -n "$dry" ] && echo true || echo false)" \
     '.run = {at: $now, dry: $dry, brake: null, actions: [], skips: []} | .running = null'
   if [ -z "$dry" ] && ! jq -e '.autoResolve or .autoMerge or .cloudResolve' <<<"$conf" >/dev/null; then
@@ -353,7 +388,10 @@ prs_run() {  # prs_run <dry: 1 or "">
       ([.prs[] | select(.state == "conflict") | .key]) as $c
       | .prs |= map(select(if .state == "conflict" then (.key as $x | ($c | index($x)) % $n == $k) else $k == 0 end))' <<<"$report")"
   fi
-  if jq -e '.errors | length > 0' <<<"$report" >/dev/null; then
+  if jq -e '(.errors | length > 0) and (.prs | length > 0)' <<<"$report" >/dev/null; then
+    echo "deploys prs: $(jq -r '.errors[0].error' <<<"$report" | head -1); going on with what was read."
+    prs_put --arg e "$(jq -r '.errors[0].error' <<<"$report")" '.run.error = $e'
+  elif jq -e '.errors | length > 0' <<<"$report" >/dev/null; then
     prs_put --arg e "$(jq -r '.errors[0].error' <<<"$report")" '.run.error = $e | .lastRun = .run | del(.run)'
     echo "deploys prs: GitHub was not read: $(jq -r '.errors[0].error' <<<"$report" | head -1)"; return 1
   fi
@@ -397,6 +435,7 @@ prs_run() {  # prs_run <dry: 1 or "">
     key="$(jq -r .key <<<"$row")"; repo="$(jq -r .repo <<<"$row")"; pr="$(jq -r .pr <<<"$row")"
     local kind=resolve; [ "$(jq -r .state <<<"$row")" = behind ] && kind=update
     if [ "$(jq -r .cross <<<"$row")" = true ]; then prs_skip "$row" "the branch is in a fork"; continue; fi
+    if printf '%s\n' "$busy" | grep -qxF '?'; then prs_skip "$row" "claude agents gave no answer, so nothing is pushed to a branch a session may be on"; continue; fi
     if printf '%s\n' "$busy" | grep -qxF "$repo$(printf '\t')$(jq -r .head <<<"$row")"; then prs_skip "$row" "a Claude Code session on this Mac is working on this branch"; continue; fi
     # cloudResolve without autoResolve: conflicts go straight to the Claude routine (lib/prscloud.sh), nothing runs here.
     if [ -z "$dry" ] && ! jq -e '.autoResolve' <<<"$conf" >/dev/null; then
@@ -453,6 +492,7 @@ prs_run() {  # prs_run <dry: 1 or "">
   if [ -n "$offload" ]; then echo "  local checks wait: the Mac is overloaded (load guard)"
   elif declare -F prscheck_run >/dev/null; then PRS_BUSY="$busy" prscheck_run "$dry" "$report"; fi
 
+  [ -z "$first" ] || rm -f "$CONFIG_DIR/prs-first-run"
   prs_put "$( [ -n "$first" ] && echo '.firstRunPending = false |' ) .lastRun = .run | del(.run)"
   jq -r '.lastRun | "  done: \([.actions[] | select(.result != "would")] | length) actions, \([.actions[] | select(.result == "would")] | length) would be done, \(.skips | length) skipped",
     (.skips[] | "  skipped \(.repo)#\(.pr): \(.why)")' <<<"$PRS_RUN_STATE"

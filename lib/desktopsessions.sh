@@ -559,6 +559,16 @@ dsess_reset_at() {
   read -r hh mm ss <<<"$(dsess_hms "$at" "$tz")"
   [ -n "$ss" ] || return 0
   mid=$((at - 10#$hh * 3600 - 10#$mm * 60 - 10#$ss))
+  if [[ "$note" =~ (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?[[:space:]]+([0-9]{1,2}) ]]; then
+    # The first such day from the stop on: local noon of each day has the same date in UTC.
+    local noon; noon="$(jq -rn --argjson t "$((mid + 43200))" --arg md "${BASH_REMATCH[1]} $((10#${BASH_REMATCH[2]}))" '
+      first(range(0; 400) | $t + . * 86400 | select((strftime("%b ") + (strftime("%d") | tonumber | tostring)) == $md))' 2>/dev/null)" || noon=""
+    if [ -n "$noon" ]; then
+      local dm=$((noon - 43200 + h * 3600 + m * 60)); [ "$dm" -gt "$at" ] || dm=$((dm + 365 * 86400))
+      # A limit resets within weeks: a date further off is a wrong reading, and the time of day alone counts.
+      [ $((dm - at)) -gt 3456000 ] || { echo "$dm"; return 0; }
+    fi
+  fi
   m=$((mid + h * 3600 + m * 60)); [ "$m" -gt "$at" ] || m=$((m + 86400))
   echo "$m"
 }
@@ -610,8 +620,12 @@ dsess_wake_run() {
     ( control_send "$cli" note "$DSESS_WAKE_TEXT" ) || { echo "Could not hand the message to $id." >&2; continue; }
     sent=$((sent + 1))
     mkdir -p "$(dirname "$DSESS_WAKE_STATE")"
-    jq -c --arg i "$id" --arg k "$key" '(if type == "object" then . else {} end) | .[$i] = $k' "$DSESS_WAKE_STATE" 2>/dev/null > "$DSESS_WAKE_STATE.tmp.$$" \
-      || jq -nc --arg i "$id" --arg k "$key" '{($i): $k}' > "$DSESS_WAKE_STATE.tmp.$$"
+    # A damaged file is set aside, not written over with this one session.
+    if [ -s "$DSESS_WAKE_STATE" ] && ! jq -e 'type == "object"' "$DSESS_WAKE_STATE" >/dev/null 2>&1; then
+      mv "$DSESS_WAKE_STATE" "$DSESS_WAKE_STATE.damaged.$(dsess_now)" && echo "$DSESS_WAKE_STATE was damaged; kept as $DSESS_WAKE_STATE.damaged.*" >&2
+    fi
+    { [ -s "$DSESS_WAKE_STATE" ] && cat "$DSESS_WAKE_STATE" || echo '{}'; } \
+      | jq -c --arg i "$id" --arg k "$key" '.[$i] = $k' > "$DSESS_WAKE_STATE.tmp.$$"
     mv "$DSESS_WAKE_STATE.tmp.$$" "$DSESS_WAKE_STATE"
     declare -F journal_add >/dev/null && journal_add cli desktop-sessions live "Woke stopped session $id" 2>/dev/null || true
   done < <(jq -r '.[] | select(.due) | [.id, .stopKey, .cli] | @tsv' <<<"$list")

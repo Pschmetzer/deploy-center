@@ -572,7 +572,10 @@ netlify_rollback_target() {
 
 netlify_rollback() {
   local id prev
-  prev="$(netlify_rollback_target "$1" | jq -r .id)" || exit 1
+  if [ -n "${2:-}" ]; then
+    case "$2" in *[!A-Za-z0-9_-]*) die "Not a deploy id: $2" ;; esac
+    prev="$2"
+  else prev="$(netlify_rollback_target "$1" | jq -r .id)" || exit 1; fi
   [ -n "$prev" ] || exit 1
   id="$(netlify_id_of "$1")" || die "Netlify site $1 not found"
   netlify_call POST "/sites/$id/deploys/$prev/restore" >/dev/null || die "Netlify: could not restore $prev"

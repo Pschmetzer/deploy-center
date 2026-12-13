@@ -197,6 +197,7 @@ tasks_fire() {  # tasks_fire <routine id> <text file>
   return "$rc"
 }
 tasks_fire_inner() {
+  ! declare -F routine_api_check >/dev/null || routine_api_check
   local tok body out code errf rc=0
   # The id goes into the URL, and tasks-routines is a file anyone can edit.
   printf '%s\n' "$1" | grep -Eqx "$TASKS_TRIG_RE" || { printf '000\tthat is not a routine id (deploys tasks routine <trig_id>)'; return; }
@@ -283,7 +284,7 @@ tasks_locked() {
   local i=0
   mkdir -p "$CONFIG_DIR"
   while ! job_lock "$CONFIG_DIR/tasks.lock"; do
-    i=$((i + 1)); [ "$i" -le "${DEPLOYS_TASKS_LOCK_TRIES:-100}" ] || die "another tasks run is busy; try again in a minute"
+    i=$((i + 1)); [ "$i" -le 100 ] || die "another tasks run is busy; try again in a minute"
     sleep 0.2
   done
   trap_fn job_unlock "$CONFIG_DIR/tasks.lock"
@@ -358,11 +359,14 @@ tasks_schedule() {
 
 # The accounts with a routine (ids, labels, which models have a routine and a token) and the one signed in now.
 tasks_accounts_json() {
-  local r a m id has="[]"; r="$(tasks_routines)"
+  local r a m id has="[]" read_ids=" " with=" "; r="$(tasks_routines)"
   for a in $(echo "$r" | jq -r '.accounts | keys[]'); do
     for m in sonnet haiku opus; do
       id="$(echo "$r" | jq -r --arg a "$a" --arg m "$m" '.accounts[$a][$m] // empty')"
-      [ -z "$id" ] || [ -z "$(tasks_token "$id")" ] || has="$(echo "$has" | jq -c --arg a "$a" --arg m "$m" '. + [$a + "/" + $m]')"
+      [ -n "$id" ] || continue
+      # One routine often serves several models: its keychain entry is read once.
+      case "$read_ids" in *" $id "*) ;; *) read_ids="$read_ids$id "; [ -z "$(tasks_token "$id")" ] || with="$with$id " ;; esac
+      case "$with" in *" $id "*) has="$(echo "$has" | jq -c --arg a "$a" --arg m "$m" '. + [$a + "/" + $m]')" ;; esac
     done
   done
   echo "$r" | jq -c --arg cur "$(tasks_active_account)" --argjson has "$has" '

@@ -20,7 +20,8 @@ trend_from() {
               | {platform: $g[0].p, name: $g[0].n, deploys: ($g | map(select(.s)) | length), failures: ($g | map(select(.f)) | length),
                  perDay: [range($start; $today + 1) as $d | $g | map(select(.d == $d and .s)) | length],
                  failDays: [range($start; $today + 1) as $d | if ($g | map(select(.d == $d and .f)) | length) > 0 then 1 else 0 end]})
-              | sort_by([-.deploys, .name]) | .[0:20]) }'
+              | sort_by([-.deploys, .name]) | .[0:20]),
+        hidden: ([($ev | group_by([.p, .n]) | length) - 20, 0] | max) }'
 }
 
 trend_print() {
@@ -30,7 +31,8 @@ trend_print() {
     (if (.rows | length) == 0 then "  nothing in the journal for this time" else
       (.rows[] | . as $r | ($r.perDay | max) as $m
        | "  \($r.platform)/\($r.name)  \([$r.perDay[] | bar(.; $m)] | join(""))  \($r.deploys) deploys, \($r.failures) failed",
-         (if $r.failures > 0 then "  " + ((($r.platform + "/" + $r.name) | length) * " ") + "  " + ([$r.failDays[] | if . == 1 then "!" else " " end] | join("")) else empty end)) end)'
+         (if $r.failures > 0 then "  " + ((($r.platform + "/" + $r.name) | length) * " ") + "  " + ([$r.failDays[] | if . == 1 then "!" else " " end] | join("")) else empty end)) end),
+    (if (.hidden // 0) > 0 then "  \(.hidden) more project(s) not shown: name one to see it (deploys trend <project>)." else empty end)'
 }
 
 x_trend_main() {

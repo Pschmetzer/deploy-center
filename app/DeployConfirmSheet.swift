@@ -11,9 +11,9 @@ struct DeployConfirmSheet: View {
     /// Under "All": the same name can be on Vercel and on Render.
     let platforms: Bool
     /// What the builds cost and whether the budget holds (`Store.costNote`, already led by a blank line); empty when unknown.
-    var costNote: String = ""
+    var costNote: @MainActor ([Item]) -> String = { _ in "" }
     /// The person's own marks on these projects (a note, "critical"); `Store.confirmMarks`. Empty when there are none.
-    var marks: String = ""
+    var marks: @MainActor ([Item]) -> String = { _ in "" }
     /// Said first, before the usual message (a commit that goes live, say).
     var note: String = ""
     let onDeploy: () -> Void
@@ -34,8 +34,9 @@ struct DeployConfirmSheet: View {
             Text(L("Put this live now?", "Jetzt live schalten?")).font(.headline).accessibilityAddTraits(.isHeader)
             // One line per project, each with a way to leave it out of this deploy (a list of 12 is a list of 12 decisions).
             if items.count > 1 {
+                ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
-                    ForEach(items.prefix(12), id: \.id) { i in
+                    ForEach(items, id: \.id) { i in
                         let key = Store.key(i)
                         HStack(spacing: 6) {
                             Text(Demo.mask(i.name) + (platforms ? " (\(i.platform.rawValue))" : ""))
@@ -49,11 +50,13 @@ struct DeployConfirmSheet: View {
                                                                       : L("Remove \(Demo.mask(i.name)) from this deploy", "\(Demo.mask(i.name)) aus diesem Deploy entfernen"))
                         }
                     }
-                    if items.count > 12 { Text(L("and \(items.count - 12) more", "und \(items.count - 12) weitere")).font(.caption).foregroundStyle(.secondary) }
                 }
+                }
+                // The whole list, scrollable: every project can be seen and taken out.
+                .frame(height: min(CGFloat(items.count) * 20, 220))
             }
             ScrollView {
-                Text(note + DeployConfirm.message(kept, platforms: platforms) + DeployConfirm.headNote(kept) + DeployConfirm.freshnessNote(kept) + DeployConfirm.unchangedNote(kept) + costNote + marks)
+                Text(note + DeployConfirm.message(kept, platforms: platforms) + DeployConfirm.headNote(kept) + DeployConfirm.freshnessNote(kept) + DeployConfirm.unchangedNote(kept) + costNote(kept) + marks(kept))
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -68,7 +71,7 @@ struct DeployConfirmSheet: View {
                         .help(L("Builds a preview that is not live", "Baut eine Vorschau, die nicht live ist"))
                 }
                 // Many projects or a red risk: Return must not be the way to go live; Cancel is the default then.
-                let careful = items.count > 3 || items.contains { $0.risk?.isRed == true } || !marks.isEmpty
+                let careful = kept.count > 3 || kept.contains { $0.risk?.isRed == true } || !marks(kept).isEmpty
                 Button(L("Cancel", "Abbrechen")) { dismiss() }.keyboardShortcut(careful ? .defaultAction : .cancelAction)
                 Button(Wording.goLive) { onRemoved(items.filter { removed.contains(Store.key($0)) }); onDeploy(); dismiss() }
                     .disabled(kept.isEmpty)

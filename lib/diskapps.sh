@@ -207,6 +207,8 @@ disk_wtdeps_run() {
   l="$(disk_wtdeps_list)"; [ -n "$l" ] || return "$rc"
   while IFS=$'\t' read -r wt main _; do
     [ -n "$wt" ] || continue
+    # Looked at again right before: a session or a dev server may have started here since the list was made.
+    if declare -F disk_busy >/dev/null && disk_busy "$wt"; then echo "kept node_modules in $wt: a process works in it"; continue; fi
     old="$wt/.node_modules.dc-old.$$"
     # The copy moves aside, the clone comes in; when the clone fails the copy goes back.
     mv "$wt/node_modules" "$old" || { rc=1; continue; }

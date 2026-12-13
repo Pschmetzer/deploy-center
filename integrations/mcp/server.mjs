@@ -1859,6 +1859,27 @@ const tools = [
     run: async (a) => JSON.stringify(await jsonOf(["failing", ...(a.unacked === true ? ["--unacked"] : []), "--json"])),
   },
   {
+    name: "deploys_outages",
+    description: "Every outage with start, end and length, longest first, from the journal (deploys outages --json). Read-only. `open` keeps only those still going.",
+    inputSchema: { type: "object", properties: { days: { type: "integer", minimum: 1, maximum: 365, default: 30, description: "How many days to look back (default 30)." }, project: { type: "string", description: "Only this project (optional)." }, open: { type: "boolean", description: "Only outages that still last." } }, additionalProperties: false },
+    annotations: { title: "Outages from the journal", ...READ },
+    json: true,
+    run: async (a) => {
+      const args = ["outages", "--days", String(checkRange(a.days, "days", 30, 365))];
+      if (a.project !== undefined && a.project !== null) args.push("--project", checkProject(a.project));
+      if (a.open === true) args.push("--open");
+      return JSON.stringify(await jsonOf([...args, "--json"]));
+    },
+  },
+  {
+    name: "deploys_window",
+    description: "Whether the deploy window is open now and when it closes or opens next (deploys window next --json). Read-only. Use it before proposing a time to deploy; for one given moment use deploys_window_test.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { title: "Deploy window now and next", ...READ },
+    json: true,
+    run: async () => JSON.stringify(await jsonOf(["window", "next", "--json"])),
+  },
+  {
     name: "deploys_risk",
     description: "Green, yellow or red for what waits on one project: migrations, lockfiles, config, size (deploys risk --json). Read-only. Use it before suggesting a deploy.",
     inputSchema: { type: "object", properties: { project: projectProp }, required: ["project"], additionalProperties: false },

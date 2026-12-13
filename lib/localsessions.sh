@@ -163,7 +163,7 @@ lsess_snapshot() {
 lsess_changed() {
   local base
   { GIT_OPTIONAL_LOCKS=0 git -C "$1" -c core.quotePath=false status --porcelain -z --no-renames --untracked-files=all 2>/dev/null | tr '\0' '\n' | cut -c4-
-    base="$(git -C "$1" merge-base HEAD origin/HEAD 2>/dev/null || git -C "$1" merge-base HEAD origin/main 2>/dev/null)"
+    base="$(git -C "$1" merge-base HEAD origin/HEAD 2>/dev/null || git -C "$1" merge-base HEAD origin/main 2>/dev/null || git -C "$1" merge-base HEAD origin/master 2>/dev/null)"
     [ -z "$base" ] || git -C "$1" -c core.quotePath=false diff --name-only --no-renames "$base" HEAD 2>/dev/null
   } | sort -u
 }
@@ -280,7 +280,8 @@ lsess_set() {
   v=$((10#$v))   # "010" is ten, "00" is not a number of at least 1
   [ "$v" -ge 1 ] || { echo "local-sessions set: $k needs a whole number of at least 1 (six digits at most)" >&2; return 2; }
   mkdir -p "$(dirname "$LSESS_CONF")"
-  cur='{}'; [ -f "$LSESS_CONF" ] && cur="$(jq -c 'if type == "object" then . else {} end' "$LSESS_CONF" 2>/dev/null || echo '{}')"
+  cur='{}'
+  if [ -s "$LSESS_CONF" ]; then cur="$(jq -c 'if type == "object" then . else error("no object") end' "$LSESS_CONF" 2>/dev/null)" || { echo "$LSESS_CONF is not a JSON object; left as it is." >&2; return 1; }; fi
   if ! { jq --arg k "$key" --argjson v "$v" '.[$k] = $v' <<<"$cur" > "$LSESS_CONF.tmp" && mv "$LSESS_CONF.tmp" "$LSESS_CONF"; }; then
     rm -f "$LSESS_CONF.tmp"; echo "local-sessions set: could not write $LSESS_CONF" >&2; return 1
   fi

@@ -227,10 +227,13 @@ autoship_status() {
   autoship_scheduled && on=true
   cfg="$(autoship_config)" || die "$(autoship_file) is not valid JSON"
   st="$(autoship_state "$(date +%Y-%m-%d)")" || die "$(autoship_state_file) is not valid JSON"
-  out="$(jq -nc --argjson on "$on" --argjson cfg "$cfg" --argjson st "$st" --arg miss "$(job_missing "$AUTOSHIP_LABEL")" \
-    '{scheduled:$on, config:$cfg, today:$st.counts, runs:$st.runs, pathMissing:($miss | split(" ") | map(select(. != "")))}')"
+  local jobm; jobm="$(cat "$CONFIG_DIR/autoship-job" 2>/dev/null)" || jobm=""
+  case "$jobm" in ''|*[!0-9]*) jobm=null ;; esac
+  out="$(jq -nc --argjson jobm "$jobm" --argjson on "$on" --argjson cfg "$cfg" --argjson st "$st" --arg miss "$(job_missing "$AUTOSHIP_LABEL")" \
+    '{scheduled:$on, jobMinutes:(if $on then $jobm else null end), config:$cfg, today:$st.counts, runs:$st.runs, pathMissing:($miss | split(" ") | map(select(. != "")))}')"
   if [ "${json:-0}" = 1 ]; then jq . <<<"$out"; return 0; fi
-  jq -r '"autoship: \(if .scheduled then "on, every \(.config.intervalMinutes) min" else "off" end)",
+  jq -r '"autoship: \(if .scheduled then "on, every \(.jobMinutes // .config.intervalMinutes) min" else "off" end)",
+    (if .jobMinutes != null and .jobMinutes != .config.intervalMinutes then "  the settings say every \(.config.intervalMinutes) min: deploys autoship on applies it" else empty end),
     "  projects: \(if (.config.projects | length) == 0 then "none" else .config.projects | join(", ") end)",
     "  patterns: \(if (.config.patterns | length) == 0 then "none (nothing is deployed)" else .config.patterns | join("  |  ") end)",
     (if .config.authors == null and (.config.requireVerified | not) then "  approval: commit message only (anyone with push rights can write it; see authors and requireVerified)"
@@ -249,6 +252,7 @@ autoship_main() {
       cfg="$(autoship_config)" || die "$(autoship_file) is not valid JSON"
       every="$(jq -r .intervalMinutes <<<"$cfg")"
       job_on "$AUTOSHIP_LABEL" "$((every * 60))" DeployCenter-autoship autoship run --yes
+      echo "$every" > "$CONFIG_DIR/autoship-job" 2>/dev/null || true
       command -v launchctl >/dev/null 2>&1 && echo "Autoship checks every $every minutes (log: ~/Library/Logs/DeployCenter-autoship.log)."
       jq -e '(.projects | length) > 0 and (.patterns | length) > 0' >/dev/null <<<"$cfg" \
         || echo "Nothing will be deployed until projects and patterns are set in $(autoship_file) (app: Settings > Deploy & guard)."

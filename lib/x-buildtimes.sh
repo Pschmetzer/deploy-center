@@ -42,6 +42,6 @@ x_buildtimes_main() {
   done
   [ "${#days}" -le 5 ] && [ "$days" -le 3650 ] || die "--days: 3650 at most"
   jf="$(journal_file)"; now="$(date +%s)"; [ -s "$jf" ] || jf=/dev/null
-  out="$(buildtimes_from "$now" "$days" "$project" < "$jf")" || die "Could not read the journal"
+  out="$(set -o pipefail; insights_window "$now" "$days" < "$jf" | buildtimes_from "$now" "$days" "$project")" || die "Could not read the journal"
   if [ "${json:-0}" = 1 ]; then jq . <<<"$out"; else buildtimes_print <<<"$out"; fi
 }
