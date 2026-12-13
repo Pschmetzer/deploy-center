@@ -1,0 +1,76 @@
+# Shell-Prompt und tmux
+
+Ein kurzer Baustein für deinen Shell-Prompt oder die tmux-Statuszeile: `✗1 ⚙1 ⏳3` (neuester Deploy fehlgeschlagen,
+baut, Commits warten; eine Zahl, die 0 ist, fehlt), nichts, wenn alles live ist. Für alle, die im Terminal leben. Er
+deployt nichts.
+
+`deploys-prompt.sh` lässt den Prompt nie warten: Er zeigt, was die letzte Aktualisierung fand, aus einer kleinen
+Cache-Datei, und wenn die älter als 5 Minuten ist, startet er eine Aktualisierung im Hintergrund. Die liest
+`deploys status --json --no-github` und `deploys changed --json` (ignorierte und schlummernde Projekte zählen nicht),
+genau wie das SwiftBar-Plugin und der Alfred-Filter.
+
+```bash
+integrations/prompt/deploys-prompt.sh             # der Baustein aus dem Cache; aktualisiert ihn im Hintergrund, wenn er alt ist
+integrations/prompt/deploys-prompt.sh --refresh   # die CLI jetzt lesen (ein paar Sekunden), dann zeigen
+integrations/prompt/deploys-prompt.sh --tmux      # mit tmux-Farben: rot, wenn etwas fehlschlug
+```
+
+Kopier die Datei zuerst an einen Ort auf deinem Rechner, zum Beispiel `~/.local/bin/deploys-prompt.sh`, und mach sie
+ausführbar.
+
+## Starship
+
+```toml
+[custom.deploys]
+command = "~/.local/bin/deploys-prompt.sh"
+when = true
+format = "[$output]($style) "
+style = "yellow"
+```
+
+## zsh und bash
+
+```bash
+# zsh, in ~/.zshrc: rechts vom Prompt
+setopt PROMPT_SUBST
+RPROMPT='$(~/.local/bin/deploys-prompt.sh)'
+```
+
+```bash
+# bash, in ~/.bashrc
+PS1='$(~/.local/bin/deploys-prompt.sh) '"$PS1"
+```
+
+## fish
+
+```fish
+# ~/.config/fish/functions/fish_right_prompt.fish
+function fish_right_prompt
+    ~/.local/bin/deploys-prompt.sh
+end
+```
+
+## tmux
+
+```text
+# ~/.tmux.conf
+set -g status-right '#(~/.local/bin/deploys-prompt.sh --tmux) %H:%M'
+set -g status-interval 60
+```
+
+## Einstellungen
+
+| Variable | Was sie tut |
+|---|---|
+| `DEPLOYS` | Die CLI, die läuft. Standard: die in Deploy Center.app, dann `deploys` im PATH. |
+| `DEPLOYS_PROMPT_TTL` | Sekunden, nach denen der Cache als alt gilt und eine Aktualisierung startet. Standard 300. |
+| `DEPLOYS_PROMPT_DIR` | Wo der Cache (`prompt.json`) liegt. Standard `${XDG_CACHE_HOME:-~/.cache}/deploy-center`. |
+
+Der Cache enthält nur die drei Zahlen und die Zeit, keine Projektnamen. Eine Aktualisierung, die die Projekte nicht
+lesen kann, schreibt nichts: Der Prompt behält die letzten Zahlen und versucht es beim nächsten Prompt wieder. Zwei
+Prompts gleichzeitig starten eine Aktualisierung (ein Sperrordner neben dem Cache).
+
+## Sicherheit
+
+Er liest nur. Er startet nie einen Build, einen Deploy oder einen Rollback. Tests: `integrations/tests/run.sh` (ein
+Ersatz-`deploys`, kein Netz).
