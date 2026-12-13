@@ -1,6 +1,7 @@
 # The fake curl's answers: METHOD  URL glob  fixture  [status]
 # First match wins. GET /v2/apps/<id> and PUT /v2/apps/<id> are answered by the fake itself
 # (from the app pages, and from the last spec PUT), so `off` and `on` round-trip for real.
+GET   */v2/apps?per_page=1                                       apps-page1.json
 GET   */v2/account                                               account.json
 GET   */v2/apps?page=1&*                                         apps-page1.json
 GET   */v2/apps?page=2&*                                         apps-page2.json

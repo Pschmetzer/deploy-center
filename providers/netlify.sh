@@ -80,7 +80,7 @@ netlify_key() {
   local k=""
   # Read once per list (netlify_json): its parallel reads must not each ask the keychain.
   if [ -n "${_NETLIFY_KEY:-}" ]; then printf '%s' "$_NETLIFY_KEY"; return 0; fi
-  if declare -F key_of >/dev/null; then k="$(key_of netlify 2>/dev/null)" || k=""
+  if declare -F key_of >/dev/null; then k="$(key_of netlify)" || k=""
   elif [ -n "${NETLIFY_AUTH_TOKEN:-}" ]; then k="$NETLIFY_AUTH_TOKEN"
   else k="$(security find-generic-password -a "${USER:-$(id -un)}" -s "$NETLIFY_KEYCHAIN" -w 2>/dev/null)" || k=""
   fi
@@ -199,7 +199,7 @@ netlify_id_of() {
   local n="$1" id
   # A site id (a UUID) needs no listing of every site; a wrong one fails at the next call.
   if [[ "$n" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]; then echo "$n"; return 0; fi
-  id="$(netlify_sites | jq -r --arg n "$n" '.[] | select(.id==$n or .site_id==$n or .name==$n or .custom_domain==$n) | .id' | head -n 1)" || return 1
+  id="$(netlify_sites | jq -r --arg n "$n" '.[] | select(.id==$n or .site_id==$n or .name==$n or .custom_domain==$n) | .id' | head -n 1)" || return 2
   [ -n "$id" ] || { echo "No Netlify site named \"$n\". See: deploys netlify list" >&2; return 1; }
   echo "$id"
 }
