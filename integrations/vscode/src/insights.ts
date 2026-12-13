@@ -513,6 +513,13 @@ export function parseSiteCheck(stdout: string): SiteChecks | null {
       rows: bad.map((s) => ({ title: s0(s.project), detail: strs(s.problems).join("; ") })),
     };
   });
+  add("images", t("Images"), "image-check", (x) => {
+    const bad = recs(x.sites).filter((s) => n0(s.problems) > 0);
+    return {
+      summary: n0(x.problems) ? count(n0(x.problems), "{0} image problem", "{0} image problems") : count(n0(x.images), "{0} image, with alt text, loading, under 500 KB", "{0} images, each with alt text, loading, under 500 KB"),
+      rows: bad.map((s) => ({ title: s0(s.project), detail: count(n0(s.problems), "{0} image problem", "{0} image problems") })),
+    };
+  });
   // A check a newer CLI adds: its name and how many problems it counts.
   const known = new Set([...checks.map((c) => c.id), "problems", "failed"]);
   for (const id of Object.keys(o).filter((k) => !known.has(k))) {
