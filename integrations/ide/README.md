@@ -52,10 +52,19 @@ Merge [zed/tasks.json](zed/tasks.json) into `~/.config/zed/tasks.json` (all proj
 is the selected commit live (select a hash in the editor first). Zed runs them in its terminal, in the worktree's
 folder. The tasks call `deploys-ide.sh` by name, so `~/.local/bin` has to be on the PATH of your shell.
 
+## Sublime Text
+
+Copy [sublime/deploy-center.sublime-build](sublime/deploy-center.sublime-build) into your `Packages/User` folder
+(**Preferences → Browse Packages…**; `~/Library/Application Support/Sublime Text/Packages/User/` on a Mac,
+`~/.config/sublime-text/Packages/User/` on Linux). Pick **Tools → Build System → deploy-center**; **Build** (⌘B or
+Ctrl+B) shows the status, and **Build With…** (⇧⌘B or Ctrl+Shift+B) offers why it is not live, the build log and is
+HEAD live. They run in the first folder of the window and call `~/.local/bin/deploys-ide.sh`; if you put the wrapper
+elsewhere, change the paths in the file.
+
 ## Other editors
 
-Anything that runs a command in the project folder can use the wrapper the same way: a Sublime Text build system
-(`"shell_cmd": "deploys-ide.sh status"`), a Helix `:sh deploys-ide.sh why`, or a key in your terminal multiplexer.
+Anything that runs a command in the project folder can use the wrapper the same way: a Helix
+`:sh deploys-ide.sh why`, or a key in your terminal multiplexer.
 
 ## Safety
 
