@@ -112,6 +112,23 @@ enum PresetRules {
         }
     }
 
+    /// The text Claude gets for these blocks, in their order: "## name" and the text, as `tasks_payload` writes it
+    /// (lib/x-tasks.sh); the head (task, repo, model) and the repo's rules come on top when it is sent.
+    static func promptText(_ ids: [String], blocks: [TaskBlock]) -> String {
+        ids.compactMap { id in blocks.first { $0.id == id } }.map { "## \($0.name)\n\($0.text)\n" }.joined(separator: "\n")
+    }
+
+    /// The preset a repo's task follows now: same blocks (any order) and model, switched on. Nil when none fits.
+    static func matching(_ presets: [TaskPreset], task: ScheduledTask?) -> TaskPreset? {
+        guard let t = task, t.on != false else { return nil }
+        return presets.first { Set($0.blocks) == Set(t.blocks) && $0.model == (t.model ?? "sonnet") }
+    }
+
+    /// The site of a repo, from the projects of the main list (first one with a domain); nil when none has one.
+    static func domain(for repo: String, in items: [(repo: String?, domain: String?)]) -> String? {
+        items.first { $0.repo?.caseInsensitiveCompare(repo) == .orderedSame && !($0.domain ?? "").isEmpty }?.domain
+    }
+
     /// Repos with a task first (in the task order), then the other known ones, alphabetically; filtered by `query`.
     static func rows(tasks: [ScheduledTask], known: [String], query: String) -> [String] {
         var seen = Set<String>(), out: [String] = []
@@ -122,6 +139,7 @@ enum PresetRules {
 }
 
 struct PresetManagerView: View {
+    @ObservedObject var store: Store
     @Environment(\.openSettings) private var openSettings
     @State private var status: TasksStatus?
     @State private var known: [String] = []
@@ -134,12 +152,16 @@ struct PresetManagerView: View {
     @State private var editPreset: TaskPreset?
     @State private var applying: TaskPreset?
     @State private var sendNow: ScheduledTask?
+    @State private var showPrompts: TaskPreset?
+    @State private var showBlock: TaskBlock?
+    @State private var previewTask: ScheduledTask?
     @State private var stored: [TaskPreset]? = (try? JSONDecoder().decode([TaskPreset].self, from: UserDefaults.standard.data(forKey: "taskPresets") ?? Data()))
 
     private var blocks: [TaskBlock] { status?.blocks ?? [] }
     private var tasks: [ScheduledTask] { status?.tasks ?? [] }
     private var presets: [TaskPreset] { stored.map { PresetRules.clean($0, blocks: blocks) } ?? PresetRules.defaults(blocks) }
     private var rows: [String] { PresetRules.rows(tasks: tasks, known: known, query: query) }
+    private var sites: [(repo: String?, domain: String?)] { store.allItems.map { ($0.repo, $0.domain) } }
 
     /// Nothing goes out while the account signed in now has no routine (the tasks then say "needs-setup").
     private var notSetUp: Bool {
@@ -229,10 +251,21 @@ struct PresetManagerView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
                     ForEach(presets) { p in
-                        Button(p.name) { applying = p }
-                            .disabled(busy || picked.isEmpty)
-                            .help(L("Apply to the ticked repos (left column). Right-click to edit.", "Auf die angehakten Repos anwenden (linke Spalte). Rechtsklick zum Bearbeiten."))
-                            .contextMenu {
+                        HStack(spacing: 0) {
+                            Button(p.name) { applying = p }
+                                .disabled(busy || picked.isEmpty)
+                                .help(L("Apply to the ticked repos (left column). Right-click to edit.", "Auf die angehakten Repos anwenden (linke Spalte). Rechtsklick zum Bearbeiten."))
+                            Button { showPrompts = p } label: { Image(systemName: "text.magnifyingglass") }
+                                .buttonStyle(.borderless).padding(.horizontal, 4)
+                                .help(L("Show the prompts of this preset", "Prompts dieses Presets zeigen"))
+                                .popover(isPresented: Binding(get: { showPrompts?.id == p.id }, set: { if !$0 { showPrompts = nil } })) {
+                                    PromptPreview(title: p.name, subtitle: L("Model \(p.model) · daily from \(p.at), every next repo \(PresetRules.step) min later",
+                                                                             "Modell \(p.model) · täglich ab \(p.at), jedes weitere Repo \(PresetRules.step) Min. später"),
+                                                  ids: p.blocks, blocks: blocks)
+                                }
+                        }
+                        .contextMenu {
+                                Button(L("Show prompts", "Prompts zeigen")) { showPrompts = p }
                                 Button(L("Edit …", "Bearbeiten …")) { editPreset = p }
                                 Button(L("Duplicate", "Duplizieren")) {
                                     var c = p; c.id = UUID().uuidString; c.name += L(" (copy)", " (Kopie)"); storePresets(presets + [c])
@@ -256,7 +289,16 @@ struct PresetManagerView: View {
                                              set: { picked = $0 ? Set(rows) : [] }))
                         .labelsHidden().help(L("Pick all shown repos for a preset", "Alle angezeigten Repos für ein Preset wählen"))
                     Text(L("Repo", "Repo")).bold()
-                    ForEach(blocks) { b in Text(b.name).bold().lineLimit(2).frame(maxWidth: 110).help(b.text) }
+                    ForEach(blocks) { b in
+                        Button { showBlock = b } label: {
+                            HStack(spacing: 3) { Text(b.name).bold().lineLimit(2); Image(systemName: "info.circle").font(.caption2).foregroundStyle(.secondary) }
+                        }
+                        .buttonStyle(.plain).frame(maxWidth: 110)
+                        .help(L("Click to read the whole prompt", "Klicken, um den ganzen Prompt zu lesen"))
+                        .popover(isPresented: Binding(get: { showBlock?.id == b.id }, set: { if !$0 { showBlock = nil } })) {
+                            PromptPreview(title: b.name, subtitle: L("Prompt block · \(b.text.count) characters", "Prompt-Baustein · \(b.text.count) Zeichen"), ids: [b.id], blocks: blocks)
+                        }
+                    }
                     Text(L("Time", "Uhrzeit")).bold()
                     Text("")
                 }
@@ -279,9 +321,21 @@ struct PresetManagerView: View {
         GridRow {
             Toggle("", isOn: Binding(get: { picked.contains(repo) },
                                      set: { if $0 { picked.insert(repo) } else { picked.remove(repo) } })).labelsHidden()
-            VStack(alignment: .leading, spacing: 1) {
-                Text(repo).foregroundStyle(t?.on == false || t == nil ? .secondary : .primary)
-                if let l = t?.last { Text(TasksSettings.statusText(l)).font(.caption2).foregroundStyle(.secondary).lineLimit(1) }
+            HStack(spacing: 8) {
+                Logo(domain: Demo.on ? nil : PresetRules.domain(for: repo, in: sites),
+                     name: Demo.mask(String(repo.split(separator: "/").last ?? Substring(repo))), size: 24)
+                    .opacity(t?.on == false || t == nil ? 0.5 : 1)
+                VStack(alignment: .leading, spacing: 1) {
+                    HStack(spacing: 6) {
+                        Text(repo).foregroundStyle(t?.on == false || t == nil ? .secondary : .primary)
+                        if let m = PresetRules.matching(presets, task: t) {
+                            Text(m.name).font(.caption2.weight(.medium)).padding(.horizontal, 5).padding(.vertical, 1)
+                                .background(Capsule().fill(Color.accentColor.opacity(0.15))).foregroundStyle(Color.accentColor)
+                                .help(L("This repo follows the preset “\(m.name)”", "Dieses Repo folgt dem Preset „\(m.name)“"))
+                        }
+                    }
+                    if let l = t?.last { Text(TasksSettings.statusText(l)).font(.caption2).foregroundStyle(.secondary).lineLimit(1) }
+                }
             }
             ForEach(blocks) { b in
                 Toggle("", isOn: Binding(get: { PresetRules.isOn(b.id, repo: repo, in: tasks) },
@@ -290,7 +344,17 @@ struct PresetManagerView: View {
             }
             Text(t.map { TasksSettings.scheduleText($0.schedule) } ?? "–").font(.caption).foregroundStyle(.secondary)
             if let t {
-                Button(L("Send now", "Jetzt senden")) { sendNow = t }.buttonStyle(.link).disabled(busy || t.on == false)
+                HStack(spacing: 8) {
+                    Button { previewTask = t } label: { Image(systemName: "text.magnifyingglass") }
+                        .buttonStyle(.borderless)
+                        .help(L("What Claude gets for this repo", "Was Claude für dieses Repo bekommt"))
+                        .popover(isPresented: Binding(get: { previewTask?.id == t.id }, set: { if !$0 { previewTask = nil } })) {
+                            PromptPreview(title: t.name ?? repo, subtitle: L("Model \(t.model ?? "sonnet") · \(TasksSettings.scheduleText(t.schedule))",
+                                                                           "Modell \(t.model ?? "sonnet") · \(TasksSettings.scheduleText(t.schedule))"),
+                                          ids: t.blocks, blocks: blocks)
+                        }
+                    Button(L("Send now", "Jetzt senden")) { sendNow = t }.buttonStyle(.link).disabled(busy || t.on == false)
+                }
             } else { Text("") }
         }
     }
@@ -359,6 +423,7 @@ private struct TasksFileOut: Encodable {
 /// One preset: name, blocks, model, start time.
 struct PresetEditor: View {
     @State var preset: TaskPreset
+    @State private var showText = false
     let blocks: [TaskBlock]
     let done: (TaskPreset?, Bool) -> Void
 
@@ -371,9 +436,18 @@ struct PresetEditor: View {
             TextField(L("Name", "Name"), text: $preset.name)
             Section(L("Blocks", "Bausteine")) {
                 ForEach(blocks) { b in
-                    Toggle(b.name, isOn: Binding(get: { preset.blocks.contains(b.id) },
-                                                 set: { on in if on { preset.blocks.append(b.id) } else { preset.blocks.removeAll { $0 == b.id } } }))
-                        .help(b.text)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Toggle(b.name, isOn: Binding(get: { preset.blocks.contains(b.id) },
+                                                     set: { on in if on { preset.blocks.append(b.id) } else { preset.blocks.removeAll { $0 == b.id } } }))
+                        Text(b.text).font(.caption).foregroundStyle(.secondary).lineLimit(2).help(b.text)
+                    }
+                }
+            }
+            Section {
+                DisclosureGroup(isExpanded: $showText) {
+                    PromptText(text: PresetRules.promptText(preset.blocks, blocks: blocks)).frame(height: 220)
+                } label: {
+                    Text(L("What Claude gets (\(preset.blocks.count) blocks)", "Was Claude bekommt (\(preset.blocks.count) Bausteine)"))
                 }
             }
             Picker(L("Model", "Modell"), selection: $preset.model) {
@@ -385,12 +459,74 @@ struct PresetEditor: View {
                 .font(.caption).foregroundStyle(.secondary)
         }
         .formStyle(.grouped)
-        .frame(width: 420)
+        .frame(width: 480)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button(L("Cancel", "Abbrechen")) { done(nil, false) } }
             ToolbarItem(placement: .destructiveAction) { Button(L("Delete", "Löschen"), role: .destructive) { done(preset, true) } }
             ToolbarItem(placement: .confirmationAction) { Button(L("Save", "Speichern")) { done(preset, false) }.disabled(!ok) }
         }
+    }
+}
+
+/// The prompts of a preset, a block or a task: one card per block with its full text, and a copy button for all.
+struct PromptPreview: View {
+    let title: String
+    let subtitle: String
+    let ids: [String]
+    let blocks: [TaskBlock]
+
+    private var picked: [TaskBlock] { ids.compactMap { id in blocks.first { $0.id == id } } }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.headline)
+                    Text(subtitle).font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button(L("Copy all", "Alles kopieren")) {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(PresetRules.promptText(ids, blocks: blocks), forType: .string)
+                }
+                .disabled(picked.isEmpty)
+            }
+            if picked.isEmpty {
+                Text(L("No prompt blocks.", "Keine Prompt-Bausteine.")).foregroundStyle(.secondary)
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 10) {
+                        ForEach(Array(picked.enumerated()), id: \.element.id) { k, b in
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("\(k + 1). \(b.name)").font(.subheadline.weight(.semibold))
+                                Text(b.text).font(.system(.callout, design: .monospaced)).textSelection(.enabled)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            .padding(8)
+                            .background(RoundedRectangle(cornerRadius: 6).fill(Color.secondary.opacity(0.08)))
+                        }
+                    }
+                }
+            }
+            Text(L("Claude also gets the task, the repo, the model and the repo's rules on top.",
+                   "Dazu bekommt Claude die Aufgabe, das Repo, das Modell und die Regeln des Repos."))
+                .font(.caption2).foregroundStyle(.secondary)
+        }
+        .padding(14)
+        .frame(width: 520, height: min(560, CGFloat(160 + picked.reduce(0) { $0 + min(220, $1.text.count / 2 + 40) })))
+    }
+}
+
+/// A read-only, selectable block of prompt text.
+struct PromptText: View {
+    let text: String
+    var body: some View {
+        ScrollView {
+            Text(text.isEmpty ? L("No prompt blocks picked.", "Keine Prompt-Bausteine gewählt.") : text)
+                .font(.system(.caption, design: .monospaced)).textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading).padding(6)
+        }
+        .background(RoundedRectangle(cornerRadius: 6).fill(Color.secondary.opacity(0.08)))
     }
 }
 
