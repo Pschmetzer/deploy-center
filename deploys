@@ -4616,10 +4616,17 @@ case "${1:-} ${2:-}" in
       | (printf 'WHEN\tPROJECT\tSTATUS\tCOMMIT\tSESSION\tREDEPLOY\n'; cat) | table ;;
   "scan start")
     # scan start <owner/repo> [branch] [--findings <check id>]
-    for a in "${@:3}"; do case "$a" in --findings) ;; -*) die "Unknown option $a. Usage: deploys scan start <owner/repo> [branch] [--findings <check id>]" ;; esac; done
-    if [ "${5:-}" = --findings ]; then scan_start "${3:-}" "${4:-main}" "${6:-}"
-    elif [ "${4:-}" = --findings ]; then scan_start "${3:-}" main "${5:-}"
-    else scan_start "${3:-}" "${4:-main}"; fi ;;
+    # --findings without an id is a wrong call: a scan without the findings it was meant for would run otherwise.
+    srepo="${3:-}"; sbr=main; sfid=""; set -- "${@:4}"
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        --findings) case "${2:-}" in ""|-*) die_usage "deploys scan start <owner/repo> [branch] --findings <check id>" ;; esac; sfid="$2"; shift ;;
+        -*) die_usage "Unknown option $1. Usage: deploys scan start <owner/repo> [branch] [--findings <check id>]" ;;
+        *) sbr="$1" ;;
+      esac
+      shift
+    done
+    scan_start "$srepo" "$sbr" "$sfid" ;;
   "scan run")
     # Internal: the detached half of `scan start`.
     scan_run "$3" "$4" "$5" "${6:-}" ;;
