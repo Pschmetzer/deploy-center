@@ -282,7 +282,7 @@ coolify_json() {
          domain:((domains[0] // null) | if . then sub("^https?://";"") | sub("/.*$";"") else null end),
          url:app_url,
          dashboardUrl:(($ds[0] // {}) | app_dash),
-         lastAt:($new.created_at | t), lastState:($new.status // null),
+         lastAt:($new.created_at | t), lastState:($new.status // null), liveAt:(($live.finished_at // $live.created_at) | t),
          lastSha:(($live.commit // null) | if . == "HEAD" then null else . end),
          lastMsg:(($live.commit_message // null) | if . then split("\n")[0] else null end),
          fetchError:(._d.fetchError // null), phase:($new.status // null | phase),

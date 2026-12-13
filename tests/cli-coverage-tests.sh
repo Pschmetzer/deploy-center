@@ -71,5 +71,11 @@ expect "prs check --install without a command is a wrong call" "$(last "$o"):$(j
 o="$(cli prs check me/web "npm test" --install "pnpm i" --batch 5)"
 expect "prs check --install with --batch" "$(jq -c '.localCheck["me/web"] | [.install, .batch]' "$DEPLOYS_CONFIG/prs.json")" '["pnpm i",5]'
 
+# --- changed and idle read liveAt (what is live) before lastAt (the newest attempt) ---
+rule="$(DEPLOYS_LIB=1 bash -c '. ./deploys; printf "%s" "$CHANGED_RULE"')"
+row='{"deployable":true,"phase":"failed","fetchError":null,"headAt":200,"lastAt":300,"liveAt":100}'
+expect "changed: a failed newer attempt does not make the head look deployed" "$(jq -c "[$row] | $rule | .[0].changed" <<<null)" "true"
+expect "changed: without liveAt, lastAt still counts" "$(jq -c "[$row | del(.liveAt)] | $rule | .[0].changed" <<<null)" "false"
+
 echo
 [ "$fails" = 0 ] && echo "cli-coverage: all passed" || { echo "cli-coverage: $fails failed"; exit 1; }
