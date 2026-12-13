@@ -51,10 +51,7 @@ enum DupeRules {
                 let have = Set(out[i].paths)
                 out[i].paths = old.paths.filter { have.contains($0) || paths.contains($0) }
             } else {
-                var g = old
-                g.paths = old.paths.filter(paths.contains)
-                if g.paths.count < old.paths.count { g.paths = old.paths }
-                out.append(g)
+                out.append(old)
             }
         }
         return out

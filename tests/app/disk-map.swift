@@ -37,7 +37,7 @@ func suite_disk_sizes() {
 }
 
 func suite_disk_lists() {
-    func n(_ p: String, _ kb: Int) -> DiskMap.Node { try! JSONDecoder().decode(DiskMap.Node.self, from: Data(#"{"kb":\(kb),"path":"\(p)","kind":"x"}"#.utf8)) }
+    func n(_ p: String, _ kb: Int) -> DiskMap.Node { try! JSONDecoder().decode(DiskMap.Node.self, from: Data(#"{"kb":\#(kb),"path":"\#(p)","kind":"x"}"#.utf8)) }
     let t = DiskMap.tree([n("/a", 100), n("/a/x/deep", 60), n("/a/b", 10), n("/a/b/c", 5), n("/ab", 1)])
     expect("tree: roots", t.roots.map(\.path), ["/a", "/ab"])
     expect("tree: nearest listed parent, biggest first", (t.children["/a"] ?? []).map(\.path), ["/a/x/deep", "/a/b"])
