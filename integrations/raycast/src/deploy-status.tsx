@@ -1,10 +1,17 @@
 import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
 import { useCachedPromise, usePromise } from "@raycast/utils";
 import { LogView } from "./lib/log-view";
+import { Preview } from "./lib/rollback-view";
 import { StatusProject, isFailedState, overview, platformLabel, providerCaps } from "./lib/deploys";
 import { ErrorView, ProjectActions, WarningItem, confirmAndCancel, copyBuildError, platformTag } from "./lib/ui";
 
-function StatusItem(props: { p: StatusProject; waiting: boolean; canCancel: boolean; onRefresh: () => void }) {
+function StatusItem(props: {
+  p: StatusProject;
+  waiting: boolean;
+  canCancel: boolean;
+  canRollback?: boolean;
+  onRefresh: () => void;
+}) {
   const { p } = props;
   const building = p.building;
   return (
@@ -44,6 +51,13 @@ function StatusItem(props: { p: StatusProject; waiting: boolean; canCancel: bool
                 onAction={() => copyBuildError(p)}
               />
               <Action.Push title="Show Log" icon={Icon.Terminal} target={<LogView p={p} />} />
+              {props.canRollback ? (
+                <Action.Push
+                  title="Rollback Preview"
+                  icon={Icon.ArrowCounterClockwise}
+                  target={<Preview name={p.name} platform={p.platform} projectRef={p.projectRef} />}
+                />
+              ) : null}
             </ActionPanel.Section>
           )}
           <ProjectActions name={p.name} projectRef={p.projectRef} onRefresh={props.onRefresh} />
@@ -105,6 +119,7 @@ export default function DeployStatus() {
                 p={p}
                 waiting={waiting.has(`${p.platform}/${p.name}`)}
                 canCancel={false}
+                canRollback={caps?.get(p.platform)?.rollback === true}
                 onRefresh={revalidate}
               />
             ))}

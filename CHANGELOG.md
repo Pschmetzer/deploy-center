@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Raycast: a second trigger no longer starts a second deploy, rollback or stop; the started build is followed until live or failed; the deploy question names the commit; Deploy All reports what differs from the confirmed list; the menu bar counts running builds and opens the clicked project; rollback preview for failed projects, Open Compare, Show in Deploy Center for idle projects and certificates; guard status keeps showing the deploy freeze; timeline in local time.
 - Editor add-on (VS Code, Cursor, Windsurf): a second deploy or rollback of the same project no longer starts twice; the rollback dialog names its target and the build is followed until live; starts may take 5 minutes; following a build reads only the states and says when the result is not known; journal and outage times in local time; platform names, translated status bar entries, an outage list on click, and "Open site" and "Show log" under Waiting.
 - Mac app: a `perf.json` with a typo is no longer overwritten; "Pick these" adds only the apps shown; picked apps that are not running show their name and can be removed; an API key typed for one host no longer stays in the form of another; Return saves an account; the routine token field keeps its text when saving fails.
 - Website (German): 13 more guides in German (Vercel build costs and queue, Autofix, deploy hooks, GitHub Actions, Cloudflare, Coolify, DigitalOcean, Amplify, build bill forecast, bot previews), with hreflang links and sitemap entries.
