@@ -158,6 +158,12 @@
     "position": 3,
     "name": "Read it for what it is",
     "url": "https://deploycenter.app/guides/forecast-your-monthly-vercel-build-bill/#read"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 4,
+    "name": "One limit per Vercel team",
+    "url": "https://deploycenter.app/guides/forecast-your-monthly-vercel-build-bill/#teams"
    }
   ]
  }
@@ -197,6 +203,16 @@ deploys forecast --json</code></pre>
 <h2 id="read">3. Read it for what it is</h2>
 <p>The spend comes from Vercel's billing; the split per project comes from the deploy journal on your Mac, so only deploys made through Deploy Center count there. Render has no billing API, so its projects only show deploy counts. Early in a month the projection is rough, and a single large build moves it a lot.</p>
 <div class="note"><p><b>Trade-offs.</b> The forecast shows the trend, not an invoice. For the exact figure, use the host's usage page. To act on the trend, turn off the builds nobody needs first: <a href="/guides/disable-vercel-auto-deploy/">disable Vercel auto-deploy</a>.</p></div>
+
+<h2 id="teams">4. One limit per Vercel team</h2>
+<p>Build for several Vercel teams, as an agency or with a side project? <code>deploys team-budget</code> gives each team its own monthly limit next to the one budget, reads each team's spend on its own and projects it to the end of the month the same way.</p>
+<pre tabindex="0" role="region" aria-label="Code example 4"><code class="language-bash">deploys team-budget set team_shop 20 --name "Shop team"   # $20 a month for this team
+deploys team-budget                                    # spend, forecast and limit of each team
+deploys team-budget off team_shop</code></pre>
+<pre tabindex="0" role="region" aria-label="Code example 5"><code class="language-text">Vercel build spend per team this month (forecast to the end of the month, an estimate):
+  Shop team (team_shop): $12 so far, about $26 by the end of the month, 130 % of $20  OVER
+  Docs team (team_docs): $3 so far, about $7 by the end of the month, 35 % of $20</code></pre>
+<p>It warns near the limit (80 % by default, <code>--warn</code>) and exits with 1 when a team's forecast is over it, for cron or CI. It is a warning only: nothing is stopped or started, and the brake of <code>deploy-changed --yes</code> stays the shared budget.</p>
 
 <h2 id="faq">Questions</h2>
   <details><summary>Is the forecast the real bill?</summary><p>No. It projects the month from the spend so far. A large build late in the month moves it, and the split per project is an estimate.</p></details>

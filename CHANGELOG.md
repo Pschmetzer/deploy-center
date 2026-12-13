@@ -2,6 +2,21 @@
 
 ## Unreleased
 - Mac app: "Check with Codex …" in the footer's More menu and in the Deploy menu opens the Codex bug scan in Settings.
+- Website: the guide to a daily scheduled deploy covers `deploys prepare`, a morning job that gets a deploy ready and starts it only when told to, in English and German.
+- Website: a guide to `deploys autoship`, deploying by itself only when every waiting commit is approved, in English and German.
+- Website: a guide to finding your way around the CLI: `deploys setup`, `tips`, `more`, `whatsnew`, `shortcuts`, `--help` and tab completion, in English and German.
+- Website: a guide to `deploys star`, `deploys snooze` and `deploys ignore`, keeping a long project list short, in English and German.
+- Website: a guide to `deploys jobs`, every background job with its switch, in English and German.
+- Website: a guide to `deploys pin`, remembering a known-good commit and going back to it, in English and German.
+- Website: a guide to the deploy journal: `journal verify`, `journal-check`, export, monthly report, backup and restore, in English and German. The deploy report guide mentions View > Report in the Mac app.
+- Website: a guide to `deploys report` and `deploys by-platform`, a weekly or monthly deploy report as text, JSON or CSV and the numbers per host, in English and German.
+- Website: a guide to `deploys compare`, staging and production side by side, in English and German.
+- Website: the guide to forecasting the monthly Vercel build bill covers `deploys team-budget`, one limit per Vercel team, in English and German.
+- Website: a guide to `deploys now` and `deploys eta`, what waits to go live and how long it will take, in English and German.
+- Website: a guide to `deploys morning` and `deploys evening`, a morning and an evening deploy report on your Mac, in English and German.
+- Website: the guide "Check before you deploy" covers `deploys checklist`, your own points per project, in English and German.
+- Website: a guide to `deploys agenda` and `deploys zones`, everything planned and the deploy window in your team's time zones, in English and German.
+- Website: a guide to `deploys lock` and `deploys limit`, closing one project or braking a loop of deploys, in English and German.
 - Website: a guide to `deploys codex`, a daily bug scan of your repos with Codex and a fix PR for one finding, in English and German.
 - Website: a guide to `deploys pairs` and `deploys group`, deploying projects in order, in English and German.
 - Mac app: Settings > Claude has a Codex bug scan section: a "Check with Codex now" button (one repo or all), the daily switch and the findings of the newest scan.
