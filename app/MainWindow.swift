@@ -194,10 +194,6 @@ struct ContentView: View {
                                     "\(waiting) \(waiting == 1 ? "Commit wartet" : "Commits warten")")
     }
 
-    private func searchMarks(_ i: Item, _ journal: [JournalEntry]) -> SearchFilter.Marks {
-        .init(pinned: store.isPinned(i), color: store.projectColor(i),
-              shipped: journal.isEmpty ? [] : Shipped.entries(i, in: journal, limit: .max).flatMap { ($0.prs ?? []).map(\.n) })
-    }
 
     /// The tab's badge: only what waits (the totals are in the tooltip).
     private static func tabCount(_ store: Store, _ p: Platform) -> String {
@@ -275,7 +271,7 @@ struct ContentView: View {
         } else if !appliedSearch.isEmpty {
             let q = SearchQuery(appliedSearch)
             let journal = q.pr == nil ? [] : Journal.load(limit: 3000)
-            all = all.filter { SearchFilter.matches($0, q, note: store.note($0), marks: searchMarks($0, journal)) }
+            all = all.filter { SearchFilter.matches($0, q, note: store.note($0), marks: store.searchMarks($0, journal)) }
         }
         // Pinned first, then what waits to go live (most commits first), then the rest by name.
         let pins = all.filter { store.isPinned($0) }
@@ -1902,7 +1898,7 @@ struct ContentView: View {
         let base = scopes.flatMap { store.items[$0] ?? [] }.filter { !store.isHidden($0) && (!onlyChanged || $0.hasNewCommits) }
         // Counted once per state of the list, not on every redraw (and twice under ViewThatFits).
         let counts = savedCounts.counts(savedSearches, key: "\(store.itemsVersion)|\(onlyChanged)|\(showsAll)|\(scopes)|\(store.hidden.count)|\(Demo.on)") {
-            SearchFilter.count(base, query: $0, note: { store.note($0) }, marks: { searchMarks($0, []) })
+            SearchFilter.count(base, query: $0, note: { store.note($0) }, marks: { store.searchMarks($0, []) })
         }
         ForEach(savedSearches, id: \.self) { q in
             Button(SearchFilter.title(q, count: counts[q] ?? 0)) { search = q }
@@ -2142,17 +2138,7 @@ struct ContentView: View {
             }
             Divider()
             Button(store.isPinned(item) ? L("Unpin", "Nicht mehr anheften") : L("Pin to the top", "Oben anheften")) { store.togglePin(item) }
-            if item.state == .queued {
-                Button(L("Deploy this one first", "Diesen zuerst deployen")) { store.bringForward(item) }
-            }
-            if item.repo != nil {
-                Toggle(L("Always first of its repo", "Immer als Erstes dieses Repos"),
-                       isOn: Binding(get: { QueueFirst.isFirst(item) }, set: { _ in QueueFirst.toggle(item) }))
-            }
-            Picker(L("Symbol", "Symbol"), selection: Binding(get: { ProjectSymbol.of(item) ?? "" }, set: { ProjectSymbol.set(item, $0); store.objectWillChange.send() })) {
-                Text(L("Site logo", "Logo der Seite")).tag("")
-                ForEach(ProjectSymbol.choices, id: \.self) { Text($0).tag($0) }
-            }
+            RowOrderMenu(store: store, item: item)
             Picker(L("Colour", "Farbe"), selection: Binding(get: { store.projectColor(item) ?? "" }, set: { store.setProjectColor(item, $0.isEmpty ? nil : $0) })) {
                 Text(L("None", "Keine")).tag("")
                 ForEach(Store.projectColorNames, id: \.self) { Text(Row.tagName($0)).tag($0) }
