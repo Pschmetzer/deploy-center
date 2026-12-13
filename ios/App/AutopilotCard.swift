@@ -13,7 +13,7 @@ struct AutopilotCard: View {
             let a = s.autopilot
             let live = store.projects.filter { $0.liveAt.map { Calendar.current.isDateInToday($0) } ?? false }.count
             VStack(alignment: .leading, spacing: 4) {
-                Label("Autopilot", systemImage: a.speedOn == true ? "bolt.fill" : "bolt.slash").font(.subheadline.weight(.semibold))
+                Label(L("Autopilot", "Autopilot"), systemImage: a.speedOn == true ? "bolt.fill" : "bolt.slash").font(.subheadline.weight(.semibold))
                 Text([a.openPRs.map { L("\($0) open", "\($0) offen") },
                       a.mergedToday(at: Date()).map { L("\($0) merged today", "\($0) heute gemergt") },
                       L("\(live) live today", "\(live) heute live")].compactMap { $0 }.joined(separator: " · "))
