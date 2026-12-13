@@ -41,6 +41,8 @@ struct TeamSettings: View {
     /// Read so the output redraws at once when demo mode is switched (⇧⌘D).
     @AppStorage("demoMode") private var demoMode = false
     @State private var config: TeamConfig?
+    /// The repos added here (`deploys team list`): these can be removed again.
+    @State private var added: [String] = []
     @State private var repo = ""
     @State private var busy = false
     @State private var message: String?
@@ -70,14 +72,25 @@ struct TeamSettings: View {
 
             if let c = config {
                 let found = c.sources.filter { $0.found }
-                if found.isEmpty {
+                if found.isEmpty && added.isEmpty {
                     Text(L("No shared config found in the repos this Mac knows.", "In den Repos, die dieser Mac kennt, keine gemeinsame Konfiguration gefunden."))
                         .foregroundStyle(.secondary)
                 }
                 ForEach(found) { s in
                     LabeledContent(Demo.mask(s.repo)) {
-                        Text((s.path ?? "") + ((s.stale ?? false) ? L(" (saved copy)", " (gespeicherte Kopie)") : ""))
-                            .foregroundStyle(.secondary)
+                        HStack {
+                            Text((s.path ?? "") + ((s.stale ?? false) ? L(" (saved copy)", " (gespeicherte Kopie)") : ""))
+                                .foregroundStyle(.secondary)
+                            if added.contains(s.repo) { removeButton(s.repo) }
+                        }
+                    }
+                }
+                ForEach(added.filter { r in !found.contains { $0.repo == r } }, id: \.self) { r in
+                    LabeledContent(Demo.mask(r)) {
+                        HStack {
+                            Text(L("added, no deploy-center.json", "hinzugefügt, keine deploy-center.json")).foregroundStyle(.secondary)
+                            removeButton(r)
+                        }
                     }
                 }
                 ForEach(c.sources.filter { $0.error != nil }) { s in
@@ -120,6 +133,13 @@ struct TeamSettings: View {
     private var allItems: [Item] { store.allItems }
     private var canAdd: Bool { Self.ownerRepo(repo) != nil && !busy }
 
+    private func removeButton(_ r: String) -> some View {
+        Button { Task { await run(["team", "remove", r], show: true) } } label: { Image(systemName: "minus.circle") }
+            .buttonStyle(.borderless).disabled(busy)
+            .help(L("Remove from the list; the repo itself is not changed", "Aus der Liste entfernen; das Repo selbst bleibt unverändert"))
+            .accessibilityLabel(L("Remove \(Demo.mask(r))", "\(Demo.mask(r)) entfernen"))
+    }
+
     /// "owner/repo" from what people paste: the name itself, a github.com address or a git remote.
     static func ownerRepo(_ text: String) -> String? {
         var s = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -156,6 +176,7 @@ struct TeamSettings: View {
         } catch {
             if message == nil { message = L("Could not read the team config: ", "Team-Konfiguration nicht lesbar: ") + error.localizedDescription; failed = true; readError = true }
         }
+        if let list = try? await Tool.json(["team", "list", "--json"], as: [String].self, timeout: 30) { added = list }
         if let c = config { store.teamObserver = c.readonly.value; store.teamApprovals = Dictionary(c.guarded.map { ($0.name, $0.approvals) }, uniquingKeysWith: { a, _ in a }) }
     }
 
