@@ -88,12 +88,12 @@ struct TodayContent: View {
         let s = today?.sessions, d = today?.deploys, p = today?.prs
         let waiting = s?.waiting ?? 0
         TodayLine(icon: "terminal.fill", tint: .purple, value: num(s?.running), label: w("running", "laufen"),
-                  extra: waiting > 0 ? w("\(waiting) wait", "\(waiting) warten") : nil, warn: true)
+                  extra: waiting > 1 ? w("\(waiting) wait", "\(waiting) warten") : waiting == 1 ? w("1 waits", "1 wartet") : nil, warn: true)
         TodayLine(icon: "paperplane.fill", tint: .green, value: num(d?.live), label: w("live", "live"),
-                  extra: (d?.failed ?? 0) > 0 ? w("\(d!.failed) failed", "\(d!.failed) fehlg.") : snap.building > 0 ? w("\(snap.building) building", "\(snap.building) baut") : nil,
+                  extra: (d?.failed ?? 0) > 0 ? w("\(d!.failed) failed", "\(d!.failed) fehlg.") : snap.building > 1 ? w("\(snap.building) building", "\(snap.building) bauen") : snap.building == 1 ? w("1 building", "1 baut") : nil,
                   bad: (d?.failed ?? 0) > 0)
         TodayLine(icon: "arrow.triangle.merge", tint: .blue, value: num(p?.mergedToday) + (p?.partial == true ? "+" : ""), label: w("merged", "gemergt"),
-                  extra: (p?.conflicts ?? 0) > 0 ? w("\(p!.conflicts) conflict", "\(p!.conflicts) Konflikt") : nil, warn: true)
+                  extra: (p?.conflicts ?? 0) > 1 ? w("\(p!.conflicts) conflicts", "\(p!.conflicts) Konflikte") : p?.conflicts == 1 ? w("1 conflict", "1 Konflikt") : nil, warn: true)
         TodayLine(icon: "circle.fill", tint: levelColor, value: today?.mac?.freeGB.map { "\($0)" } ?? "–", label: w("GB free", "GB frei"),
                   extra: nil)
             .accessibilityLabel(macSpoken)
@@ -108,12 +108,12 @@ struct TodayContent: View {
         let s = today?.sessions
         var parts: [(String, Color?)] = []
         if let s {
-            if let n = s.waiting { parts.append((w("\(n) wait on you", "\(n) warten auf dich"), n > 0 ? .orange : nil)) }
+            if let n = s.waiting { parts.append((n == 1 ? w("1 waits on you", "1 wartet auf dich") : w("\(n) wait on you", "\(n) warten auf dich"), n > 0 ? .orange : nil)) }
             if full, let n = s.done { parts.append((w("\(n) done, open", "\(n) fertig, offen"), nil)) }
             if full, let n = s.stopped, n > 0 { parts.append((w("\(n) stopped", "\(n) stehen geblieben"), .red)) }
             if full || s.waiting == nil, let c = s.cloudOpen, c > 0 {
                 let stuck = s.cloudStuck ?? 0
-                parts.append((w("\(c) in the cloud", "\(c) in der Cloud") + (stuck > 0 ? w(", \(stuck) stuck", ", \(stuck) hängt") : ""), stuck > 0 ? .orange : nil))
+                parts.append((w("\(c) in the cloud", "\(c) in der Cloud") + (stuck > 1 ? w(", \(stuck) stuck", ", \(stuck) hängen") : stuck == 1 ? w(", 1 stuck", ", 1 hängt") : ""), stuck > 0 ? .orange : nil))
             }
         }
         return TodayTile(title: w("Sessions", "Sessions"), icon: "terminal.fill", tint: .purple,
@@ -124,7 +124,7 @@ struct TodayContent: View {
         let d = today?.deploys
         var parts: [(String, Color?)] = []
         if let d, full || d.failed > 0 { parts.append((w("\(d.failed) failed", "\(d.failed) fehlgeschlagen"), d.failed > 0 ? .red : nil)) }
-        if full || parts.isEmpty { parts.append((w("\(snap.building) building now", "\(snap.building) bauen gerade"), snap.building > 0 ? .blue : nil)) }
+        if full || parts.isEmpty { parts.append((snap.building == 1 ? w("1 building now", "1 baut gerade") : w("\(snap.building) building now", "\(snap.building) bauen gerade"), snap.building > 0 ? .blue : nil)) }
         return TodayTile(title: w("Deploys", "Deploys"), icon: "paperplane.fill", tint: .green,
                          value: num(d?.live), unit: w("live", "live"), parts: parts)
     }

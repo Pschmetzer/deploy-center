@@ -67,7 +67,7 @@ for pid in sorted(set(caps) - seen):
     problems.append(f"docs/providers/README.md: no row for the provider {pid}")
 
 # every DEPLOYS_* variable the scripts read is in some docs page, except the ones that only pass a value between our own calls
-INTERNAL = {"DEPLOYS_WTDEPS_CP", "DEPLOYS_TASKS_LOCK_TRIES", "DEPLOYS_WTDEPS_OS", "DEPLOYS_PRSCHECK_STATUS_LOG", "DEPLOYS_FORCE_REASON", "DEPLOYS_ONLY", "DEPLOYS_ONLY_ID", "DEPLOYS_SAVINGS_LIB", "DEPLOYS_SELF", "DEPLOYS_TEAM_LIB",
+INTERNAL = {"DEPLOYS_WTDEPS_CP", "DEPLOYS_TASKS_LOCK_TRIES", "DEPLOYS_TASKS_LOGINS", "DEPLOYS_WTDEPS_OS", "DEPLOYS_PRSCHECK_STATUS_LOG", "DEPLOYS_FORCE_REASON", "DEPLOYS_ONLY", "DEPLOYS_ONLY_ID", "DEPLOYS_SAVINGS_LIB", "DEPLOYS_SELF", "DEPLOYS_TEAM_LIB",
             "DEPLOYS_LIB", "DEPLOYS_NO_JOURNAL", "DEPLOYS_DISK_DEDUPE_OS", "DEPLOYS_DISK_COMPRESS_OS", "DEPLOYS_ETAG_DIR", "DEPLOYS_PRS_REMOTE", "DEPLOYS_PRS_BRAKE", "DEPLOYS_DOCKER_BIN", "DEPLOYS_CALLER", "DEPLOYS_VERCEL_NO_KEYCHAIN",
             # the performance guard's test seams and knobs, described in docs/PERF.md where they matter
             "DEPLOYS_PERF_FIXTURE", "DEPLOYS_PERF_NOW", "DEPLOYS_PERF_NORECORD", "DEPLOYS_PERF_KILL_AFTER", "DEPLOYS_PERF_DB_WAIT",
@@ -75,7 +75,9 @@ INTERNAL = {"DEPLOYS_WTDEPS_CP", "DEPLOYS_TASKS_LOCK_TRIES", "DEPLOYS_WTDEPS_OS"
             # a test seam of deploys disk and a value handed to jq inside the Netlify provider, not settings
             "DEPLOYS_DISK_FREE_KB", "DEPLOYS_NETLIFY_HOOK",
             # test seams of deploys disk: the process list and the open files a scan reads instead of ps and lsof
-            "DEPLOYS_DISK_PS", "DEPLOYS_DISK_LSOF"}
+            "DEPLOYS_DISK_PS", "DEPLOYS_DISK_LSOF",
+            # a test seam of deploys tasks: the saved Claude logins instead of reading the profile folders
+            "DEPLOYS_TASKS_LOGINS"}
 def _read_all(paths):
     out = ""
     for pth in paths:

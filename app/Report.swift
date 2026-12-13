@@ -165,7 +165,7 @@ struct ReportView: View {
                     Text(L("Span", "Spanne")).tag(0)
                 }.pickerStyle(.segmented).frame(width: 320).labelsHidden()
                 if choice == 0 {
-                    Stepper(value: $customDays, in: 1...366) { Text(L("\(customDays) days", "\(customDays) Tage")).monospacedDigit() }
+                    Stepper(value: $customDays, in: 1...366) { Text(customDays == 1 ? L("1 day", "1 Tag") : L("\(customDays) days", "\(customDays) Tage")).monospacedDigit() }
                 }
                 Spacer()
                 Button(L("Export CSV …", "CSV exportieren …")) { exportCSV() }.disabled(report?.projects.isEmpty ?? true)
