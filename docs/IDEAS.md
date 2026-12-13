@@ -253,6 +253,9 @@ Ideas for users that need a decision before they are built.
 
 Built end to end (CLI command, Mac app, tests, docs), one pull request each. `[x]` is done, with its pull request.
 
+- [ ] `deploys pin`: a known-good commit per project; `rollback --dry-run` and the app's rollback question name it; `pin restore --yes` goes back to it. **M**
+- [ ] `deploys why <project>`: one answer to "why is this not live?" (ignored, snoozed, locked, frozen, window closed, held by a rule, failed, CI red, auto-deploy off), with the command that clears each reason; the app's details show the same list. **M**
+- [x] Daily tasks templates: ready-made prompts (dependency updates, flaky tests, docs drift, changelog) to add with one command or click. **M** (this PR)
 - [x] `deploys pin`: a known-good commit per project; `rollback --dry-run` and the app's rollback question name it; `pin restore --yes` goes back to it. **M** (#1233)
 - [x] `deploys why <project>`: one answer to "why is this not live?" (observer mode, ignored, snoozed, locked or over its limit, window closed, failed, nothing new, a hold rule), with the command that clears each reason; the app's details show the same list. **M** (this PR)
 - [ ] Daily tasks templates: ready-made prompts (dependency updates, flaky tests, docs drift, changelog) to add with one command or click. **M**
