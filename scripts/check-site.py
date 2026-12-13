@@ -5,7 +5,7 @@
 - every indexable page has a title, description, canonical, og:title/og:url/og:image
 - every page in sitemap.xml exists, and every indexable page is in sitemap.xml
 - every page has <html lang>, every <img> an alt (alt="" for decoration) and (a warning) a width and height,
-  every indexable page one <h1>, every role="region" a name of its own; no image in site/ is larger than MAX_IMAGE (webp: MAX_WEBP) bytes
+  every indexable page one <h1>, every role="region" a name of its own, no <th> empty; no image in site/ is larger than MAX_IMAGE (webp: MAX_WEBP) bytes
 - .well-known/security.txt, when there, has Contact and an Expires date still in the future
 - every indexable German page under de/ names its English version (hreflang), and llms.txt counts the providers right
   and lists every English docs page, guide, comparison and post
@@ -120,7 +120,8 @@ for d, _, files in os.walk(ROOT):
         if f.endswith(".html"):
             p = os.path.normpath(os.path.join(d, f))
             parser = Page()
-            parser.feed(open(p, encoding="utf-8").read())
+            parser.raw = open(p, encoding="utf-8").read()
+            parser.feed(parser.raw)
             pages[p] = parser
 
 def rel(p):
@@ -159,6 +160,8 @@ for p, pg in pages.items():
             problems.append(f"{rel(p)}: invalid JSON-LD: {e}")
     if not pg.lang:
         problems.append(f"{rel(p)}: no <html lang>")
+    if re.search(r"<th\b[^>]*>\s*</th>", pg.raw):
+        problems.append(f"{rel(p)}: an empty <th> (a header cell must name its column or row; use <td></td>)")
     for name in sorted({r for r in pg.regions if pg.regions.count(r) > 1 or not r}):
         problems.append(f"{rel(p)}: role=\"region\" " + (f"aria-label {name!r} is used {pg.regions.count(name)} times" if name else "without an aria-label"))
     # Content-Security-Policy: present, allows exactly the inline scripts there are (by hash), and the

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Website: empty table header cells on the comparison pages are plain cells now, and links in docs table headers are underlined; `README.de.md` links the German docs and integration pages instead of the English ones.
 - `deploys star <project>`: favourites that come first in `changed`, `plan` and `deploy-changed` (`--starred` for only them); the Mac app pins starred projects to the top and stars what you pin there.
 - `changed` and `idle` go by when the live deploy was made (`liveAt`, now read on Render, Netlify, Cloudflare, Amplify, Coolify and DigitalOcean), not by a newer failed attempt.
 - Guard: `autodeploy allow` refuses Netlify again (switching it on there only removes the build hook; the ignore rule in netlify.toml still skips pushes), so an allowance never does nothing.
