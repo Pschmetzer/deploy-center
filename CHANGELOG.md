@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Widgets (Mac): a new "Backlog" widget (open pull requests, merged today, trend, speed mode), a Control Center control that shows whether speed mode is on and opens the app (macOS 26), "disk full in N days" in the Mac load widget when the trend says so, and "autofix is on it" in the failure widgets.
 
 - Fixes: the MCP server's message question names the session's folder for a session id too; the Claude Code failure note no longer reads here-document text (for python or a file) as a deploy command.
 - Raycast: "Deploy All Changed" starts only the projects you confirmed (`--only` for each), so a push in between no longer adds one; Raycast and the editor add-on no longer report a finished deploy as timed out when a helper of vercel or gh keeps running; Alfred's plan filter reuses its answer for a minute instead of asking every host at each key press; MCP and integrations READMEs list session control, the archive tool, all Raycast commands and the vercel shim.
