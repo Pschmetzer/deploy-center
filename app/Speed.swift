@@ -96,6 +96,10 @@ enum SpeedText {
     @Published private(set) var status: SpeedStatus?
     @Published private(set) var busy = false
     @Published private(set) var message: String?
+    /// Set when a start was pressed (start now, switch on) and cleared once the status says it runs or after 90 s,
+    /// so the window shows "starting …" instead of an unchanged header while the job comes up.
+    @Published private(set) var startingSince: Date?
+    var starting: Bool { startingSince.map { Date().timeIntervalSince($0) < 90 } ?? false }
     private var timer: Timer?
     private var inFlight = false
 
@@ -111,10 +115,19 @@ enum SpeedText {
         }
     }
 
+    private var again = false
     func refresh() async {
-        guard !inFlight else { return }
+        // A refresh asked for while one runs is not dropped: it runs again once that one ends, so a button press
+        // (start, switch) never leaves the header on the status read before it.
+        guard !inFlight else { again = true; return }
         inFlight = true; defer { inFlight = false }
-        if let s = try? await Tool.json(["speed", "status", "--json"], as: SpeedStatus.self, timeout: 20) { status = s }
+        repeat {
+            again = false
+            if let s = try? await Tool.json(["speed", "status", "--json"], as: SpeedStatus.self, timeout: 20) {
+                status = s
+                if s.active == true || s.on != true || !starting { startingSince = nil }
+            }
+        } while again
     }
 
     /// Turning it (or its auto mode) on deploys and merges without asking from then on: the owner check and a question.
@@ -157,11 +170,14 @@ enum SpeedText {
     func run(_ args: [String]) async {
         guard await confirmed(args) else { return }
         busy = true; defer { busy = false }
+        if args == ["kick"] || args == ["on"] { startingSince = Date() }
         do {
             let out = try await Tool.run(["speed"] + args, timeout: 60)
             message = String(decoding: out, as: UTF8.self).split(separator: "\n").first.map(String.init)
         } catch { message = (error as? ToolError)?.message ?? error.localizedDescription }
         await refresh()
+        // The job needs a moment to take the lock after a start; read the status once more so the header follows.
+        if args == ["kick"] || args == ["on"] { try? await Task.sleep(for: .seconds(4)); await refresh() }
     }
 }
 
