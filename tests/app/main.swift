@@ -9,6 +9,7 @@ MainActor.assumeIsolated {
     suite_build_logs_claude()
     suite_safe_deploys_providers()
     suite_autofix_savings()
+    suite_preset_manager()
     suite_autofix_progress()
     suite_palette_settings()
     suite_mac_logic()

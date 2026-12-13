@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Deploy menu → "Daily Tasks …" (⇧⌘T): the tasks as a grid, repo by prompt block. One click switches a block on or off for a repo; presets (a named set of blocks with a model and a time) go to several repos at once, staggered by 30 minutes. A banner says when nothing is sent because the signed-in Claude account has no routine.
+
 - Website: the home page explains everything Deploy Center does today: an overview of its six jobs, new sections for pull request upkeep (speed mode, saved Claude accounts, stranded work) and Mac health (Claude Code sessions window, performance guard, disk), plus bug scan, tasks, freeze calendar, secrets check, Live Activities and more notification channels. Five broken German links and 23 sitemap entries without a page are fixed.
 
 ## 0.17.1 - 2026-12-13

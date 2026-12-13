@@ -731,6 +731,7 @@ struct DeployCenterApp: App {
             WindowCommands()
             DiskCleanCommand()
             RepoCareCommand()
+            PresetManagerCommand()
             ReportCommand()
             SampleTourCommand()
             // Edit → Find (⌘F): the build log's find bar. In the main window ⌘F still goes to the search.
@@ -775,6 +776,9 @@ struct DeployCenterApp: App {
             .defaultSize(width: 760, height: 560)
         Window(L("Free Disk Space", "Speicher freigeben"), id: "clean") { DiskCleanView().panelHelp(.disk) }
         // Local checkouts against origin/main: fast-forward and back to main, never a checkout with changes (app/RepoCare.swift).
+        // Daily Claude tasks as a grid, repo by prompt block, with presets (app/PresetManager.swift).
+        Window(L("Daily Tasks", "Tägliche Aufgaben"), id: "presets") { PresetManagerView() }
+            .defaultSize(width: 900, height: 600)
         Window(L("Repo Upkeep", "Repo-Pflege"), id: "repos") { RepoCareView().panelHelp(.repos) }
         // The weekly and monthly report: deploys, failures, build minutes, savings; CSV and PDF (app/Report.swift).
         Window(L("Report", "Bericht"), id: "report") { ReportView().panelHelp(.report) }
