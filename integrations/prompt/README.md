@@ -1,6 +1,6 @@
 # Shell prompt and tmux
 
-A walk-through with examples: [Deploys in Raycast, Alfred, SwiftBar and your prompt](https://deploycenter.app/guides/deploys-in-raycast-alfred-swiftbar-and-your-prompt/).
+A walk-through with examples: [Deploys in Raycast, Alfred, SwiftBar and your prompt](https://deploycenter.app/guides/deploys-in-raycast-alfred-swiftbar-and-your-prompt/). On Linux: [Deploy status on Linux: Waybar, rofi and tmux](https://deploycenter.app/guides/deploy-status-on-a-linux-desktop-waybar-rofi-and-tmux/).
 
 A short segment for your shell prompt or the tmux status line: `✗1 ⚙1 ⏳3` (newest deploy failed, building, commits
 waiting; a count that is 0 is left out), nothing when everything is live. For people who live in the terminal. The
