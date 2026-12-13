@@ -120,8 +120,8 @@ comp="$(cli completion bash)"
 # The bash completion is run, not read: what a word completes to is what counts.
 bcomp() { bash -c 'eval "$1"; shift; COMP_WORDS=("$@"); COMP_CWORD=$(( $# - 1 )); _deploys; echo "${COMPREPLY[*]}"' _ "$comp" "$@"; }
 expect "completion: a command of the case labels (rollback) is offered" "$(bcomp deploys roll)" "rollback"
-expect "completion bash: schedule completes daily off status" "$(bcomp deploys schedule '')" "daily off status"
-expect "completion bash: after --json the command word is still found" "$(bcomp deploys --json schedule '')" "daily off status"
+expect "completion bash: schedule completes daily off status" "$(bcomp deploys schedule '')" "daily every off status skip skip-next skip-clear"
+expect "completion bash: after --json the command word is still found" "$(bcomp deploys --json schedule '')" "daily every off status skip skip-next skip-clear"
 expect "completion zsh: autofix completes its subcommands" "$(cli completion zsh | grep -c -F 'cmd == autofix && $pos == 3 ]]; then compadd -- set-token routine')" "1"
 expect "completion fish: hooks completes install uninstall status" "$(cli completion fish | grep -c "seen_subcommand_from hooks' -a 'install uninstall status'")" "1"
 
