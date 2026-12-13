@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Mac app, scheduled tasks: "Also after a failed deploy" is stored only on Save; tasks can be imported (preview, switched off, nothing overwritten); Cancel keeps a block's text as a draft; off-grid minutes show; waiting for a token can be cancelled; Save says what is missing.
 - Website (German): 13 more guides in German (Vercel build costs and queue, Autofix, deploy hooks, GitHub Actions, Cloudflare, Coolify, DigitalOcean, Amplify, build bill forecast, bot previews), with hreflang links and sitemap entries.
 - Speed mode: a repo's first clone runs in the background, so a very large repo no longer holds up the whole round (other repos merge meanwhile; small repos are cloned at once as before). `speed status` and the app's live window show what each job does right now (pull request, step, how long), mark steps over 20 minutes as "stuck?" and list background clones.
 - iPhone app: Render cron jobs no longer show as waiting (with thousands of commits); they run the newest commit on their next schedule, as on the Mac.
