@@ -5,7 +5,7 @@ Nothing. Deploy Center is free and open source (MIT). You pay your hosts (Vercel
 `deploys simulate` estimates what auto-deploy would cost you a month, `deploys ledger` what turning it off saved: [SAVINGS.md](SAVINGS.md).
 
 ## Does it deploy anything by itself?
-No. It deploys when you press **Deploy** or run a `deploys` command. The daily reminder in Settings is only a notification, and only when something waits. If you want a scheduled deploy, set it up yourself: [`scripts/daily-deploy.plist.example`](../scripts/daily-deploy.plist.example) on a Mac, or [examples/](../examples/) for CI.
+No, not unless you switch on an automation. It deploys when you press **Deploy** or run a `deploys` command. Three things deploy on their own, each off until you turn it on: scheduled deploys (`deploys schedule`, `deploys deploy-at`, or [`scripts/daily-deploy.plist.example`](../scripts/daily-deploy.plist.example) on a Mac, or [examples/](../examples/) for CI), the speed mode (it deploys what changed after each round, [PRS.md](PRS.md)), and autoship (`deploys autoship`, for the projects and commit patterns you set). The daily reminder in Settings is only a notification, and only when something waits. The full list of background jobs is in [SECURITY.md](../SECURITY.md#what-starts-a-build-and-what-runs-on-its-own).
 
 ## What happens when I turn auto-deploy off?
 See [AUTO-DEPLOY.md](AUTO-DEPLOY.md). In short: Vercel loses the Git connection (the repo is remembered), Render's auto-deploy is set to *Off*, and a push builds nothing.
@@ -132,3 +132,15 @@ Only if you allow it. The MCP server is read-only by default; the deploy and rol
 
 ## Does turning off auto-deploy also stop preview builds?
 Not always, and it differs per host. On Netlify and Cloudflare Pages the switch stops previews too unless you keep them with a rule; on Render, pull request previews are a separate setting; on Vercel an Ignored Build Step decides per branch. See [the host table](providers/README.md).
+
+## Does Deploy Center merge pull requests?
+Only if you turn it on. `deploys prs` keeps your open pull requests free of merge conflicts: it merges the base branch into a conflicting branch, with Claude Code when git cannot do it alone, and lets GitHub bring branches that are behind up to date. Merging green pull requests is a separate switch (`deploys prs set autoMerge on`). Both are off until you turn them on. [PRS.md](PRS.md)
+
+## What is the speed mode?
+`deploys speed on`, or the bolt in the main window, is for a backlog of many pull requests: it runs the PR rounds without the five-minute pause, in parallel. After a round that merged something it deploys the changed projects and lets Autofix work on failed builds; `deploys speed set deploy off` and `deploys speed set autofix off` switch those parts off. It is off by default. [PRS.md](PRS.md)
+
+## Where are my Claude accounts kept?
+Each account you add for these functions is its own folder under `claude-profiles/` in Deploy Center's settings folder, with mode 700. `deploys prs claude remove <name>` signs it out and deletes the folder. [SECURITY.md](../SECURITY.md#keys-and-secrets)
+
+## What does the session counter show?
+`deploys local-sessions` counts the Claude Code sessions on this Mac, flags tasks that should have been bundled on one repo, twins and idle sessions, and lists the extras you can close. [Local sessions](LOCAL-SESSIONS.md)
