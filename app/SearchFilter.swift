@@ -9,6 +9,10 @@ enum SearchFilter {
     static func matches(_ i: Item, _ q: SearchQuery, note: String?, marks: Marks = Marks()) -> Bool {
         if q.pinned && !marks.pinned { return false }
         if q.auto && !i.auto { return false }
+        if q.stale {
+            let days = UserDefaults.standard.integer(forKey: "staleDays")
+            guard i.hasNewCommits, let since = i.oldestPendingAt, Date().timeIntervalSince(since) > Double(days > 0 ? days : 7) * 86400 else { return false }
+        }
         if q.noted && (note ?? "").isEmpty { return false }
         if q.migration && !(i.hasNewCommits && hasMigration(i)) { return false }
         if let c = q.color, marks.color?.lowercased() != c { return false }
