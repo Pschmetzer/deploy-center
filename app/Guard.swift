@@ -205,7 +205,8 @@ private struct GuardLastRun: View {
     private func title(_ s: GuardStatus, _ t: Double) -> String {
         let when = uiDate(Date(timeIntervalSince1970: t), date: .abbreviated, time: .shortened)
         let dry = s.lastDry == true ? L(" (report only)", " (nur Bericht)") : ""
-        return L("Last run: ", "Letzter Lauf: ") + when + dry + " · \(s.lastActions.count)"
+        let n = s.lastActions.count
+        return L("Last run: ", "Letzter Lauf: ") + when + dry + " · " + (n == 1 ? L("1 match", "1 Treffer") : L("\(n) matches", "\(n) Treffer"))
     }
 
     private func label(_ a: GuardStatus.Action) -> String {
