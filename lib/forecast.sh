@@ -19,7 +19,7 @@ forecast_from() {
     | ($d | group_by([.platform, .name]) | map({platform:.[0].platform, name:.[0].name, deploys:length})) as $per
     | ($per | map(select(.platform | ascii_downcase == "vercel") | .deploys) | add // 0) as $vn
     | (if $spent == null then null else (($spent / $day * $dim) * 100 | round) / 100 end) as $proj
-    | { month:$ym, day:$day, daysInMonth:$dim, spentUsd:$spent, projectedUsd:$proj, limitUsd:$limit,
+    | { uncertain:($day <= 3), month:$ym, day:$day, daysInMonth:$dim, spentUsd:$spent, projectedUsd:$proj, limitUsd:$limit,
         warning:(if $limit == null or $proj == null then null
                  elif $proj > $limit then "over"
                  elif $proj >= $limit * $warn / 100 then "near" else null end),
@@ -32,7 +32,7 @@ forecast_print() {  # stdin: forecast JSON
   jq -r '
     "Forecast for \(.month) (day \(.day) of \(.daysInMonth)), an estimate",
     "  Spent so far: \(if .spentUsd == null then "unknown (Vercel billing could not be read)" else "$\(.spentUsd)" end)",
-    "  End of month: \(if .projectedUsd == null then "unknown" else "about $\(.projectedUsd)" end)\(if .limitUsd != null then " of the $\(.limitUsd) budget" else " (no budget set: deploys budget set 50)" end)",
+    "  End of month: \(if .projectedUsd == null then "unknown" else "about $\(.projectedUsd)\(if .uncertain then " (still very uncertain: only \(.day) day(s) of the month)" else "" end)" end)\(if .limitUsd != null then " of the $\(.limitUsd) budget" else " (no budget set: deploys budget set 50)" end)",
     (if .warning == "over" then "  WARNING: the forecast is over the budget." elif .warning == "near" then "  Warning: the forecast is close to the budget." else empty end),
     "  Per project (deploys this month, share of the spend by deploys):",
     (.projects[] | "    \(.platform)/\(.name): \(.deploys) deploys\(if .estimateUsd != null then ", about $\(.estimateUsd)" else "" end)")'

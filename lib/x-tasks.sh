@@ -197,6 +197,7 @@ tasks_fire() {  # tasks_fire <routine id> <text file>
   return "$rc"
 }
 tasks_fire_inner() {
+  ! declare -F routine_api_check >/dev/null || routine_api_check
   local tok body out code errf rc=0
   # The id goes into the URL, and tasks-routines is a file anyone can edit.
   printf '%s\n' "$1" | grep -Eqx "$TASKS_TRIG_RE" || { printf '000\tthat is not a routine id (deploys tasks routine <trig_id>)'; return; }

@@ -29,13 +29,21 @@ cp_list_json() {
   local d act n rows="[]" a usage
   d="$(cp_dir)"; act="$(cp_active)"
   usage="$(cat "$CONFIG_DIR/claude-usage.json" 2>/dev/null || echo '{}')"
-  a="$(cp_auth "")"
+  local t; t="$(mktemp -d)"
+  cp_auth "" > "$t/default" </dev/null &
+  for n in "$d"/*/; do
+    [ -d "$n" ] || continue; n="${n%/}"; n="${n##*/}"; cp_name_ok "$n" || continue
+    cp_auth "$d/$n" > "$t/p-$n" </dev/null &
+  done
+  wait
+  a="$(cat "$t/default")"
   rows="$(jq -c --argjson a "$a" --arg act "$act" '. + [{name: "default", folder: null} + $a + {active: ($act == "default")}]' <<<"$rows")"
   for n in "$d"/*/; do
     [ -d "$n" ] || continue; n="${n%/}"; n="${n##*/}"; cp_name_ok "$n" || continue
-    a="$(cp_auth "$d/$n")"
+    a="$(cat "$t/p-$n" 2>/dev/null)"; [ -n "$a" ] || a="$(cp_auth "$d/$n")"
     rows="$(jq -c --argjson a "$a" --arg n "$n" --arg act "$act" '. + [{name: $n, folder: $n} + $a + {active: ($act == $n)}]' <<<"$rows")"
   done
+  rm -rf "${t:?}"
   jq -c --argjson u "$usage" 'map(. + {usage: (if .email != "" then $u[.email] else null end)})' <<<"$rows"
 }
 
@@ -67,10 +75,12 @@ prs_profiles_main() {
       PRS_CLAUDE=""; : "$PRS_CLAUDE" ;;   # read again by prs_claude_down (lib/prsfix.sh)
     remove)
       cp_name_ok "${2:-}" && [ -d "$d/$2" ] || die_usage "deploys prs claude remove <name>"
-      CLAUDE_CONFIG_DIR="$d/$2" perl -e 'alarm shift; exec @ARGV or die' 20 "$(sc_claude_bin)" auth logout </dev/null >/dev/null 2>&1 || true
+      local out_ok=1
+      CLAUDE_CONFIG_DIR="$d/$2" perl -e 'alarm shift; exec @ARGV or die' 20 "$(sc_claude_bin)" auth logout </dev/null >/dev/null 2>&1 || out_ok=""
       rm -rf "${d:?}/$2"
       [ "$(cp_active)" != "$2" ] || jq -n '{active: "default"}' | atomic_write "$(cp_file)"
-      echo "Removed $2." ;;
+      echo "Removed $2."
+      [ -n "$out_ok" ] || echo "Signing out failed: its sign-in may still be in the keychain (Keychain Access, search \"Claude Code-credentials\")." >&2 ;;
     *) die_usage "deploys prs claude accounts [--json] | add <name> | login <name> | use <name|default> | remove <name>" ;;
   esac
 }
