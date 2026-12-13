@@ -168,9 +168,11 @@ INTEGRATIONS = {
     "digest": ("Agent digest", "Once a day, what coding agents pushed per project, with a one-click approval through a GitHub workflow."),
     "raycast": ("Raycast extension", "See which projects have commits waiting and deploy them by hand, from Raycast."),
     "vscode": ("VS Code extension", "What is merged but not live, and a deploy by hand, inside VS Code, Cursor and Windsurf."),
+    "alfred": ("Alfred workflow", "An Alfred Script Filter: type a keyword and see which projects are building, failed or waiting. It deploys nothing."),
+    "vercel-shim": ("vercel shim", "A small vercel in front of the real CLI that passes on Deploy Center's keychain token, so an expired login stops opening the browser."),
 }
 INTEGRATION_ORDER = ["action", "badge", "statuspage", "notify", "hooks", "mcp", "claude-code", "digest",
-                     "raycast", "vscode", "docker"]
+                     "raycast", "vscode", "alfred", "vercel-shim", "docker"]
 GROUPS = ["Start", "Using it", "Hosts", "Reference", "Integrations"]
 # CLI help lines without a description of their own.
 MISSING = {
@@ -484,6 +486,15 @@ def german_pages(pages):
 
 # Hand-written descriptions of the German pages (what a search result shows); a page not listed here takes its first paragraph.
 DESC_DE = {
+    "integrations/hooks": "Ein git-pre-push-Hook, der warnt, wie viele Builds ein Push bei Projekten starten würde, die noch bei jedem Push deployen.",
+    "integrations/vercel-shim": "Ein kleines vercel vor der echten CLI, das das Token aus dem Schlüsselbund weitergibt: Eine abgelaufene Anmeldung öffnet keinen Browser mehr.",
+    "integrations/badge": "SVG-Status-Badges je Projekt (deployt vor 3 Tagen, 4 Commits warten) und Badges für Fehlerquote, Ersparnis und letzten Deploy. Ohne Server.",
+    "integrations/alfred": "Alfred-Script-Filter: Projekte, die bauen, fehlgeschlagen sind oder warten, dazu Kosten, Rollback-Vorschau, Journal und Wächter. Nur lesend.",
+    "integrations/action": "Eine GitHub Action, die mit deploys changed --json auflistet, was sich geändert hat, und nur mit deploy: true die Projekte dieses Repos deployt.",
+    "integrations/vscode": "Was gemergt, aber nicht live ist, und ein Deploy von Hand, in VS Code, Cursor und Windsurf. Auf Englisch und Deutsch.",
+    "integrations/docker": "Ein Linux-Image mit der CLI deploys, jq, curl, git und gh, für CI, und eine Cron-Variante, die nur lesende Jobs ausführt.",
+    "netlify": "Netlify in Deploy Center: einschalten, Token, Builds bei jedem Push stoppen, von Hand deployen und zurückrollen.",
+    "coolify": "Coolify in Deploy Center: einschalten, Instanz und Token, Auto Deploy aus, von Hand deployen und zurückrollen.",
     "auto-deploy": "Auto-Deploy bei Vercel, Render und anderen Hosts ausschalten, damit nicht jeder Push baut, und wieder einschalten.",
     "autofix": "Ein fehlgeschlagener Build geht an eine Claude-Code-Routine, die einen Fix-Pull-Request öffnet. Nichts wird von selbst gemergt.",
     "claude-code": "Deploy Center und Claude Code zusammen: MCP-Server, Plugin, Skills und ein Push-Hinweis, damit der Agent pusht und du deployst.",
@@ -570,6 +581,9 @@ def link_rewriter(source, by_source, anchors_of):
         is_dir = os.path.isdir(full)
         key = target + "/README.md" if is_dir else target
         key = key[2:] if key.startswith("./") else key
+        # A folder link in a German page goes to the folder's German README when there is one
+        if is_dir and source.endswith(".de.md") and (key[:-3] + ".de.md") in by_source:
+            key = key[:-3] + ".de.md"
         page = by_source.get(key)
         if page and (page.source != "README.md" or not frag or frag in anchors_of("README.md")):
             return page.url + (f"#{frag}" if frag else "")

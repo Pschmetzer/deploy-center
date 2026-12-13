@@ -49,7 +49,7 @@ Nothing here adds caps, limits, gates or new questions; nothing may start a buil
 35. [ ] `providers/northflank.sh:142` — services are fetched one after the other; the other providers fetch in parallel. **S** · low
 36. [ ] `providers/heroku.sh:185` — the whole app list goes to jq as one `--argjson` argument (argument size limit on large accounts). **S** · low
 37. [ ] `providers/fly.sh:131` — a paused app (no started machine) counts as deployable, then deploy dies. **S** · med
-38. [ ] `providers/railway.sh:141` — a service without any deployment counts as deployable, but redeploy needs one (also koyeb.sh:92). **S** · med
+38. [ ] `providers/railway.sh:141` — a service without any deployment counts as deployable, but redeploy needs one (also koyeb.sh:92). **S** · med (Koyeb: #1234)
 39. [ ] `providers/railway.sh:211` — `deploy_json` returns `id: null` right after the start, so `watch` cannot follow it (also netlify.sh:467, ghpages.sh:199). **M** · med
 40. [ ] `providers/amplify.sh:269` — `off --all` takes `--all` as an app name ("no app --all"). **S** · low
 41. [x] `providers/ghpages.sh:277` — a broken `ghpages.json` is replaced by a list with only the new site: every other site is lost. **S** · high (#1203)
@@ -199,16 +199,16 @@ Nothing here adds caps, limits, gates or new questions; nothing may start a buil
 161. [x] `tests/cli/watch-hooks-tokens.sh:75` — `deploys window -- --json` dies with "Unknown option": the strict word check of `window` does not let `--` through. **S** · med (#1201)
 162. [x] `tests/suites.txt` — `disk-archive-safety`, `disk-trash` and `disk-worktree` are in no list (suites.txt, suites-map.txt, ci.yml), so `tests/all.sh` never runs them; `welle10-tests.sh` fails on it. **S** · high (#1199)
 163. [x] `lib/disklarge.sh:272` — `ps -axo args= | grep -qF "<app>/Contents/"` finds its own grep, so every app counts as in use and `disk apps trash` never moves one. **S** · high (#1199)
-164. [ ] `tests/perf-shed-tests.sh:81` — killed stand-in processes become zombies where PID 1 does not reap them (containers), and `kill -0` still says alive (also perf-finished, perf-guard, cli-misc). Check for state `Z`. **S** · med
+164. [x] `tests/perf-shed-tests.sh:81` — killed stand-in processes become zombies where PID 1 does not reap them (containers), and `kill -0` still says alive (also perf-finished, perf-guard, cli-misc). Check for state `Z`. **S** · med (#1234)
 165. [ ] `tests/x/speed-focus.sh:14` — the plutil stand-in runs `/usr/bin/plutil -lint`, which Linux does not have. **S** · low
 166. [ ] `tests/install-tests.sh:140` — "install without jq" links whatever `command -v rm` returns, which can be a shell wrapper that does not work in the reduced PATH. Take the tools from /bin and /usr/bin. **S** · low
 167. [ ] `tests/install-tests.sh:350` — the "dead proxy" test sets only `HTTPS_PROXY`; curl prefers `https_proxy`, so the request can really go out. **S** · med
 168. [ ] `tests/install-tests.sh:325` — compares `md5sum` outputs, and macOS has no `md5sum`: both sides are empty and the test can never fail there. **S** · med
-169. [ ] `tests/cli-misc-tests.sh:75` — `kill -0 "$(cat kid)"` passes when the file was never written. **S** · low
-170. [ ] `tests/cli-misc-tests.sh:143` — "observer: freeze add is allowed" also passes when the command dies with a usage error (same for `limit`). **S** · low
-171. [ ] `tests/cli-misc-tests.sh:153` — the list of commands for the observer read/write sort takes only the first label of a case line, so `unlock`, `domains`, `perf`, `disk`, `repos` and more are never checked. **S** · med
+169. [x] `tests/cli-misc-tests.sh:75` — `kill -0 "$(cat kid)"` passes when the file was never written. **S** · low (#1234)
+170. [x] `tests/cli-misc-tests.sh:143` — "observer: freeze add is allowed" also passes when the command dies with a usage error (same for `limit`). **S** · low (#1234)
+171. [x] `tests/cli-misc-tests.sh:153` — the list of commands for the observer read/write sort takes only the first label of a case line, so `unlock`, `domains`, `perf`, `disk`, `repos` and more are never checked. **S** · med (#1234)
 172. [ ] `tests/repos-cleanup-tests.sh:107` — both `--scheduled` tests are skipped on Sundays; there is no weekday seam. **M** · low
-173. [ ] `tests/script-tests.sh:1790` — the three budget-brake tests are skipped without a word on the 1st of each month. **S** · low
+173. [x] `tests/script-tests.sh:1790` — the three budget-brake tests are skipped without a word on the 1st of each month. **S** · low (#1234)
 174. [ ] `tests/repos-tests.sh:134` — passes when `repos schedule on` writes no job file at all. **S** · med
 175. [ ] `tests/repos-tests.sh:132` — the schedule tests run only with a real `launchctl` (also repos-cleanup, stranded); nightly-tests shows how to use a stand-in on Linux. **S** · med
 176. [ ] `tests/control-tests.sh:100` — the quiet window is built from `date +%H` before the call: flaky at the full hour. **S** · low
@@ -243,8 +243,20 @@ Nothing here adds caps, limits, gates or new questions; nothing may start a buil
 
 Ideas for users that need a decision before they are built.
 
-- `deploys why <project>`: one answer to "why is this not live?" (auto-deploy off, waiting for a window, failed, held by a rule, frozen), from what `plan`, `window`, `freeze` and `rules` already know. **M**
+- [x] `deploys why <project>`: one answer to "why is this not live?" (auto-deploy off, waiting for a window, failed, held by a rule, frozen), from what `plan`, `window`, `freeze` and `rules` already know. **M**
 - A "dry week" report: what would have shipped with auto-deploy on in the last 7 days, built from the journal and GitHub merges, to show the savings. **M**
 - Menu bar: a small "next window opens in 2 h" line when a deploy window is closed. **S**
 - iPhone: a lock-screen widget with only the count of commits waiting. **M**
-- `deploys pin <project> <sha>`: remember a known-good commit per project for a later rollback, shown in the rollback dialog. **M**
+- [x] `deploys pin <project> <sha>`: remember a known-good commit per project for a later rollback, shown in the rollback dialog. **M** (see New features)
+
+## New features
+
+Built end to end (CLI command, Mac app, tests, docs), one pull request each. `[x]` is done, with its pull request.
+
+- [ ] `deploys pin`: a known-good commit per project; `rollback --dry-run` and the app's rollback question name it; `pin restore --yes` goes back to it. **M**
+- [ ] `deploys why <project>`: one answer to "why is this not live?" (ignored, snoozed, locked, frozen, window closed, held by a rule, failed, CI red, auto-deploy off), with the command that clears each reason; the app's details show the same list. **M**
+- [x] Daily tasks templates: ready-made prompts (dependency updates, flaky tests, docs drift, changelog) to add with one command or click. **M** (this PR)
+- [x] `deploys pin`: a known-good commit per project; `rollback --dry-run` and the app's rollback question name it; `pin restore --yes` goes back to it. **M** (#1233)
+- [x] `deploys why <project>`: one answer to "why is this not live?" (observer mode, ignored, snoozed, locked or over its limit, window closed, failed, nothing new, a hold rule), with the command that clears each reason; the app's details show the same list. **M** (this PR)
+- [ ] Daily tasks templates: ready-made prompts (dependency updates, flaky tests, docs drift, changelog) to add with one command or click. **M**
+- [ ] A first-run checklist (`deploys setup`): what is set up and what is next, step by step, read from doctor, providers, the guard and the schedule. **M**

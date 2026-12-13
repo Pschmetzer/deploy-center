@@ -30,6 +30,7 @@
 #                                             deploy one project, or a group in its order (docs/TEAM.md);
 #                                             --dry-run says what would start and starts nothing
 #   deploys rollback <p> [<id>] [--dry-run]   production back to the deploy before, on whichever platform it is on (--dry-run: which one, starts nothing)
+#   deploys pin <p> <sha>|--live ["note"] | <p> --remove | restore <p> [--yes] | [list]   a known-good commit per project; rollback --dry-run names it; restore goes back to it (only with --yes)
 #   deploys cancel <p> [<id>]                 stop a build that is running, on whichever platform it is on
 #   deploys journal verify [--json]           check the chain of the journal (each line holds the hash of the one before)
 #   deploys journal export [--since D] [--project <p>]   the journal as CSV
@@ -44,6 +45,7 @@
 #     [--runtime]                             the running service's log instead (providers with runtimeLogs)
 #     [--follow]                              read it again every few seconds, print what is new, until the build ends
 #   deploys history <p> [n] [--failed] [--json]   the last n deploys (default 10); --failed: only the failed ones among them
+#   deploys why <project> [--offline] [--json]   why it is not live: observer, ignore, snooze, lock, window, a failure, nothing new, a hold rule; with the command that clears each (reads only)
 #   deploys explain <project>                 why a project is (not) counted as changed
 #   deploys diff <project>                    commits and files between what is live and the branch, and the GitHub compare link
 #   deploys compare <A> <B> [--json]          two projects side by side: branch, live commit, state, age (read only)
@@ -388,7 +390,18 @@ with_timeout() {  # with_timeout <seconds> <command...>
   else command "$@"; fi
 }
 par_fn limit_run with_timeout
-days_ago() { date -u -v-"$1"d +%Y-%m-%d 2>/dev/null || date -u -d "$1 days ago" +%Y-%m-%d; }
+# Today in UTC (YYYY-MM-DD). DEPLOYS_TEST_TODAY stands in for tests, and only with DEPLOYS_TESTING=1, so the budget
+# tests also run on the 1st of a month.
+utc_today() {
+  if [ -n "${DEPLOYS_TEST_TODAY:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then echo "$DEPLOYS_TEST_TODAY"; else date -u +%Y-%m-%d; fi
+}
+days_ago() {
+  if [ -n "${DEPLOYS_TEST_TODAY:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then
+    date -u -j -f %Y-%m-%d -v-"$1"d "$DEPLOYS_TEST_TODAY" +%Y-%m-%d 2>/dev/null || date -u -d "$DEPLOYS_TEST_TODAY - $1 days" +%Y-%m-%d
+    return
+  fi
+  date -u -v-"$1"d +%Y-%m-%d 2>/dev/null || date -u -d "$1 days ago" +%Y-%m-%d
+}
 b64d() { base64 -D 2>/dev/null || base64 -d; }
 
 # A wrong call ("Usage: …", an unknown option or command) exits 2 and an error 1, as docs/CLI.md says.
