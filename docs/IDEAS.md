@@ -190,7 +190,7 @@ Nothing here adds caps, limits, gates or new questions; nothing may start a buil
 ## Website
 
 157. [ ] `site/de/**` — the footer of the German pages is English and links English guides even where a German one exists. **M** · med
-158. [ ] `site/guides/vercel-ignored-build-step/` — four pages (this guide, ignored-build-step-or-auto-deploy-off, the agents build bill post, /claude-code/) have no German twin. **L** · low
+158. [x] `site/guides/vercel-ignored-build-step/` — four pages (this guide, ignored-build-step-or-auto-deploy-off, the agents build bill post, /claude-code/) have no German twin. **L** · low (#1236)
 
 ## Tests and scripts
 
