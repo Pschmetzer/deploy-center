@@ -55,5 +55,10 @@ expect "open --repo: GitHub" "$(fake open shop --repo --print)" "https://github.
 expect "open --repo: another host" "$(fake open blog --repo --print)" "https://gitlab.com/acme/blog"
 fake open bare --repo --print >/dev/null 2>&1; expect "open --repo: no repo is an error" "$?" 1
 
+# --- list --repo ---
+expect "list --repo: the projects of that repo, case does not count" "$(fake list --repo Acme/Shop --json | jq -r '[.[].name] | join(" ")')" "shop"
+expect "list --repo: none" "$(fake list --repo acme/none --json)" "[]"
+fake list --repo >/dev/null 2>&1; expect "list --repo: a repo is needed" "$?" 1
+
 echo; [ "$fails" = 0 ] && echo "cli-r33: all passed" || echo "cli-r33: $fails failed"
 [ "$fails" = 0 ]
