@@ -99,9 +99,12 @@ struct RelieveMacIntent: AppIntent {
         await LocalSessionsMonitor.shared.refresh()
         await AppQuitter.shared.refreshApps()
         await c.replan()
-        var done = 0
-        for s in c.suggestions where chosen.contains(where: { $0.id == s.id && $0.action == s.action }) { await c.perform(s, s.action); done += 1 }
-        return .result(dialog: IntentDialog(stringLiteral: done == 0 ? L("Everything changed meanwhile: nothing was done.", "Inzwischen hat sich alles geändert: Nichts wurde getan.")
+        var done = 0, tried = 0
+        for s in c.suggestions where chosen.contains(where: { $0.id == s.id && $0.action == s.action }) {
+            tried += 1
+            if await c.perform(s, s.action) { done += 1 }
+        }
+        return .result(dialog: IntentDialog(stringLiteral: tried == 0 ? L("Everything changed meanwhile: nothing was done.", "Inzwischen hat sich alles geändert: Nichts wurde getan.")
                                                         : L("Done: \(done) of \(chosen.count).", "Erledigt: \(done) von \(chosen.count).")))
     }
 }

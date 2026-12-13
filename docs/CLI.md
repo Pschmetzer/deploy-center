@@ -540,6 +540,7 @@ JSON is `{"kind":"deploys-export","schema":1,"journal":[...],"costs":{"rows":[..
 | `DEPLOYS_GHPAGES_SITES` | GitHub Pages sites, space separated: `owner/repo[:workflow.yml[@branch]]` |
 | `DEPLOYS_GHPAGES_POLLS` | how often `ghpages deploy` looks for its run (default 6, 3 s apart) |
 | `DEPLOYS_RAILWAY_POLLS` | how often `railway deploy` looks for the new deployment (default 5) |
+| `RAILWAY_ENVIRONMENT` | the Railway environment a service stands for (default `production`, else the project's first) |
 | `DEPLOYS_RENDER_NAME_TTL` | seconds the Render name list is kept (default 60) |
 | `DEPLOYS_NETLIFY_RULE_TTL` | seconds between two reads of a Netlify site's build rule (default 600) |
 | `DEPLOYS_HOOK_STORE` | `keychain` or `file`: where deploy hook URLs are kept (default: keychain on a Mac) |
@@ -568,6 +569,7 @@ JSON is `{"kind":"deploys-export","schema":1,"journal":[...],"costs":{"rows":[..
 | `DEPLOYS_SPEED_CPUS`, `DEPLOYS_SPEED_LOAD`, `DEPLOYS_SPEED_MAX`, `DEPLOYS_SPEED_IDLE`, `DEPLOYS_SPEED_DIR` | `deploys speed`: the number of cores and the load to assume (tests), the longest stretch of rounds one job start runs (default 3000 s), the wait after a round with nothing to do (default 30 s), and the workers' folder (set by the round) |
 | `DEPLOYS_KEEP_CLAUDE_CONFIG` | `1`: keep the `CLAUDE_CONFIG_DIR` of the environment instead of the saved Claude account chosen with `deploys prs claude use` ([PRS.md](PRS.md#several-claude-accounts)) |
 | `DEPLOYS_PRS_SHARD` | set by `deploys speed` with `DEPLOYS_PRS_REPO`: `k/n`, the worker takes only its share of that repo's pull requests, so several workers resolve conflicts in one repo side by side |
+| `DEPLOYS_PRS_CLONE_WAIT` | seconds `deploys prs` waits for the first clone of a repo before it goes on with the others and leaves the clone in the background (default 120) |
 | `DEPLOYS_PRS_FORCE` | `1`: `deploys prs run` runs even while speed mode is on (its rounds otherwise do this work, and a plain run stops with a note) |
 | `DEPLOYS_PRS_EVERY`, `DEPLOYS_PRS_TIMEOUT` | `deploys prs`: seconds between scheduled runs (default 300) and the most a conflict fix by Claude may take (default 1800); docs/PRS.md |
 | `DEPLOYS_GITLAB_HOSTS` | self-managed GitLab hosts (docs/GITLAB.md) |

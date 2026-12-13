@@ -193,5 +193,13 @@
   "{0} is snoozed until {1}.": "{0} ist bis {1} zurückgestellt.",
   "{0} is snoozed.": "{0} ist zurückgestellt.",
   "Undo": "Rückgängig",
-  "{0} counts as waiting again.": "{0} zählt wieder als wartend."
+  "{0} counts as waiting again.": "{0} zählt wieder als wartend.",
+  "Deploy Center: open outages": "Deploy Center: offene Ausfälle",
+  "Deploy Center: costs": "Deploy Center: Kosten",
+  "Deploy Center: deploy freeze": "Deploy Center: Deploy-Freeze",
+  "{0}: the result is not known. Look at its log or refresh.": "{0}: Ergebnis unbekannt. Sieh ins Log oder aktualisiere.",
+  "{0} is being rolled back already.": "{0} wird schon zurückgerollt.",
+  "Goes back to: {0}": "Geht zurück auf: {0}",
+  "Nothing was changed. Refresh and try again, or run this in a terminal to see why: {0}": "Nichts wurde geändert. Aktualisiere und versuche es erneut, oder starte dies im Terminal, um den Grund zu sehen: {0}",
+  "Open outages": "Offene Ausfälle"
 }

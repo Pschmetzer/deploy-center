@@ -410,3 +410,47 @@ export function snoozeUntil(said: string): string | undefined {
   const m = /until (\d{4}-\d{2}-\d{2} \d{2}:\d{2})/.exec(said);
   return m ? `until ${m[1]}` : undefined;
 }
+
+// The journal's ISO time as day and time on this computer: ["2026-11-19", "10:30"]. An unreadable time stays as it is.
+export function localDayTime(at: string): [string, string] {
+  const d = new Date(at);
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(at) || Number.isNaN(d.getTime()))
+    return [at.slice(0, 10), at.slice(11, 16)];
+  const two = (n: number) => String(n).padStart(2, "0");
+  return [
+    `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`,
+    `${two(d.getHours())}:${two(d.getMinutes())}`,
+  ];
+}
+
+// One look at a started build: keep waiting, or how it ended. Eight looks (two minutes) for the build to show up,
+// so the deploy before is not reported as this one.
+export function followStep(
+  p: { building: boolean; state: string | null } | undefined,
+  seenBuilding: boolean,
+  looks: number,
+): "wait" | "live" | "failed" | "canceled" | "gone" {
+  if (!p) return "gone";
+  if (p.building || (!seenBuilding && looks < 8)) return "wait";
+  if (/cancel/i.test(p.state ?? "")) return "canceled";
+  return /error|fail/i.test(p.state ?? "") ? "failed" : "live";
+}
+
+// What a run of deploy-changed did beyond the shown list: started without being shown, and shown but not started.
+export function planDrift(
+  shown: { platform: string; name: string }[],
+  rows: { platform: string; name: string; action: string }[],
+): { extra: string[]; missing: string[] } {
+  const key = (p: { platform: string; name: string }) => `${p.platform}/${p.name}`;
+  const want = new Set(shown.map(key));
+  const got = new Set(rows.map(key));
+  return {
+    extra: rows.filter((r) => r.action === "started" && !want.has(key(r))).map((r) => r.name),
+    missing: shown.filter((p) => !got.has(key(p))).map((p) => p.name),
+  };
+}
+
+// The GitHub compare address in `deploys diff`'s text, if it prints one.
+export function compareURL(diff: string | null | undefined): string | null {
+  return /https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/compare\/[\w./~^-]+/.exec(diff ?? "")?.[0] ?? null;
+}

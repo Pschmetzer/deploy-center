@@ -100,7 +100,12 @@ final class DiskDupesModel: ObservableObject {
     func trashGroup(_ g: DiskDupes.Group, rule: DupeRules.Keep) async {
         var m: [String: Date] = [:]
         for p in g.paths { m[p] = (try? URL(fileURLWithPath: p).resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate }
-        for p in DupeRules.toTrash(g.paths, rule: rule, mtimes: m) { await trash(p) }
+        error = nil
+        var problems: [String] = []
+        for p in DupeRules.toTrash(g.paths, rule: rule, mtimes: m) {
+            if let e = await move(p) { problems.append(DiskMapText.short(p) + ": " + e) }
+        }
+        if !problems.isEmpty { error = L("Could not move to the Trash:", "Ließ sich nicht in den Papierkorb legen:") + "\n" + problems.joined(separator: "\n") }
     }
 
     func load(refresh: Bool) async {
@@ -117,20 +122,23 @@ final class DiskDupesModel: ObservableObject {
     /// Moves one copy to the Trash (never deletes it), and drops it from the list; a group with one file left goes.
     func trash(_ path: String) async {
         error = nil
+        if let e = await move(path) { error = L("Could not move it to the Trash: ", "Ließ sich nicht in den Papierkorb legen: ") + e }
+    }
+
+    /// Nil when it is in the Trash, else why not.
+    private func move(_ path: String) async -> String? {
         do {
             try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, Error>) in
                 NSWorkspace.shared.recycle([URL(fileURLWithPath: path)]) { _, err in
                     if let err { c.resume(throwing: err) } else { c.resume() }
                 }
             }
-        } catch {
-            self.error = L("Could not move it to the Trash: ", "Ließ sich nicht in den Papierkorb legen: ") + error.localizedDescription
-            return
-        }
-        guard var d = dupes else { return }
+        } catch { return error.localizedDescription }
+        guard var d = dupes else { return nil }
         d.groups = d.groups.map { g in var g = g; g.paths.removeAll { $0 == path }; return g }.filter { $0.paths.count > 1 }
         dupes = d
         DiskModel.shared.poll()
+        return nil
     }
 }
 
@@ -214,11 +222,14 @@ struct DiskDupesView: View {
                     Button { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: p)]) } label: { Image(systemName: "magnifyingglass") }
                         .buttonStyle(.borderless)
                         .help(L("Show in Finder", "Im Finder zeigen"))
+                        .accessibilityLabel(L("Show \((p as NSString).lastPathComponent) in Finder", "\((p as NSString).lastPathComponent) im Finder zeigen"))
                     Button { model.exclude((p as NSString).deletingLastPathComponent) } label: { Image(systemName: "eye.slash") }
                         .buttonStyle(.borderless).help(L("Leave this folder out of the list", "Diesen Ordner aus der Liste ausschließen"))
+                        .accessibilityLabel(L("Leave the folder of \((p as NSString).lastPathComponent) out of the list", "Ordner von \((p as NSString).lastPathComponent) aus der Liste ausschließen"))
                     Button(L("Move to Trash …", "In den Papierkorb …"), role: .destructive) { toTrash = p }
                         .controlSize(.small)
                         .disabled(g.paths.count < 2)
+                        .accessibilityLabel(L("Move \(DiskMapText.short(p)) to the Trash", "\(DiskMapText.short(p)) in den Papierkorb legen"))
                 }
             }
         }

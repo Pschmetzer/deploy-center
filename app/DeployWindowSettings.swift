@@ -9,6 +9,13 @@ struct DeployWindowSettings: View {
     @State private var error: String?
     @State private var done = false
 
+    /// "2026-12-24", the day as the picker shows it.
+    static func dateKey(_ date: Date, calendar: Calendar = Calendar.current) -> String {
+        var cal = Calendar(identifier: .gregorian); cal.timeZone = calendar.timeZone
+        let c = cal.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
+    }
+
     static func dayName(_ d: String) -> String {
         let index = ["sun": 0, "mon": 1, "tue": 2, "wed": 3, "thu": 4, "fri": 5, "sat": 6]
         guard let i = index[d] else { return d }
@@ -57,6 +64,7 @@ struct DeployWindowSettings: View {
                                   prompt: Text(L("e.g. weekend", "z. B. Wochenende")))
                     }
                     .labelsHidden()
+                    RuleDates(dates: $rule.dates)
                     Text(Self.summary(rule)).font(.caption).foregroundStyle(.secondary)
                 }
             }
@@ -69,7 +77,7 @@ struct DeployWindowSettings: View {
                     Task {
                         if DeployWindowConfig.loosens(from: saved, to: config),
                            !(await OwnerCheck.confirm(L("loosen the deploy window", "das Deploy-Fenster lockern"))) { return }
-                        error = config.save()
+                        config = config.normalized; error = config.save()
                         if error == nil { saved = config; done = true }
                     }
                 }
@@ -89,10 +97,37 @@ struct DeployWindowSettings: View {
     /// "Fri, Sat 15:00–24:00" / "every day 22:00–06:00 (over midnight)", plus the fixed dates.
     static func summary(_ r: DeployWindowConfig.Rule) -> String {
         let days = r.days.isEmpty ? L("every day", "jeden Tag") : r.days.map(dayName).joined(separator: ", ")
-        let from = r.from ?? "00:00", to = r.to ?? "24:00"
+        let from = DeployWindowConfig.padded(r.from ?? "00:00"), to = DeployWindowConfig.padded(r.to ?? "24:00")
         var s = days + " " + from + "–" + to
         if from > to { s += L(" (over midnight)", " (über Mitternacht)") }
         if !r.dates.isEmpty { s += " · " + r.dates.joined(separator: ", ") }
         return s
+    }
+}
+
+/// The fixed dates of a rule (holidays): one button each to remove it, and a calendar to add one.
+private struct RuleDates: View {
+    @Binding var dates: [String]
+    @State private var picked = Date()
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(dates, id: \.self) { d in
+                HStack(spacing: 4) {
+                    Text(d).font(.callout.monospacedDigit())
+                    Button { dates.removeAll { $0 == d } } label: { Image(systemName: "xmark.circle") }
+                        .buttonStyle(.borderless).help(L("Remove this date", "Dieses Datum entfernen"))
+                        .accessibilityLabel(L("Remove \(d)", "\(d) entfernen"))
+                }
+            }
+            HStack {
+                DatePicker(L("Date (holiday)", "Datum (Feiertag)"), selection: $picked, displayedComponents: .date).fixedSize()
+                Button(L("Add date", "Datum hinzufügen")) {
+                    let d = DeployWindowSettings.dateKey(picked)
+                    if !dates.contains(d) { dates = (dates + [d]).sorted() }
+                }
+                .controlSize(.small)
+            }
+        }
     }
 }

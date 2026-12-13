@@ -11,7 +11,7 @@ import SwiftUI
 
 struct DesktopSessionsSnapshot: Decodable, Equatable {
     struct Totals: Decodable, Equatable { let accounts: Int; let open: Int; let done: Int; let waiting: Int; let running: Int; let stopped: Int; let closable: Int?; let accountsWithDone: Int }
-    struct Candidate: Decodable, Equatable { let account: String; let title: String; let folder: String; let live: Bool; let pids: [Int] }
+    struct Candidate: Decodable, Equatable { let account: String; let title: String; let folder: String; let live: Bool; let pids: [Int]; var id: String? = nil }
     struct PR: Decodable, Equatable { let state: String; let number: Int? }
     struct Session: Decodable, Equatable, Identifiable {
         let id: String
@@ -114,6 +114,19 @@ enum DesktopSessionsText {
         return lines.joined(separator: "\n")
     }
 
+    /// "3 sessions ended, 1 not": `left` nil = the list could not be read again.
+    static func closeResult(asked: Int, left: Int?, failed: Bool) -> String {
+        guard let left else {
+            return failed ? L("Ending the sessions failed", "Das Beenden der Sitzungen ist fehlgeschlagen")
+                          : L("Sessions ended (the list could not be read again)", "Sitzungen beendet (die Liste ließ sich nicht neu lesen)")
+        }
+        let ended = max(asked - left, 0)
+        let head = L("\(ended) \(ended == 1 ? "session" : "sessions") ended", "\(ended) \(ended == 1 ? "Sitzung" : "Sitzungen") beendet")
+        return left == 0 ? head : head + L(", \(left) not", ", \(left) nicht")
+    }
+
+    static func more(_ n: Int) -> String { L("   … and \(n) more", "   … und \(n) weitere") }
+
     static let hint = L("Archiving is done by the Claude app: turn on “Auto-archive sessions when their pull request closes” (Settings → Claude Code) in this account.",
                         "Das Archivieren macht die Claude-App: in diesem Konto „Auto-archive sessions when their pull request closes“ einschalten (Einstellungen → Claude Code).")
 }
@@ -162,8 +175,18 @@ final class DesktopSessionsMonitor: ObservableObject {
         a.addButton(withTitle: L("End sessions", "Sitzungen beenden")).hasDestructiveAction = true
         NSApp.activate(ignoringOtherApps: true)
         guard a.runModal() == .alertSecondButtonReturn else { return }
-        _ = try? await Tool.run(["desktop-sessions", "close", "--idle-hours", String(s.idleHours ?? 4), "--yes"], timeout: 60)
+        var failure: String?
+        do { _ = try await Tool.run(["desktop-sessions", "close", "--idle-hours", String(s.idleHours ?? 4), "--yes"], timeout: 60) }
+        catch { failure = (error as? ToolError)?.message ?? error.localizedDescription }
         await refresh()
+        // What is left of the asked sessions, read again: unknown when the second look failed.
+        let asked = Set(list.compactMap(\.id))
+        let left = snapshot.map { now in DesktopSessionsText.closable(now).filter { $0.id.map(asked.contains) ?? false }.count }
+        let done = NSAlert()
+        done.messageText = DesktopSessionsText.closeResult(asked: list.count, left: left, failed: failure != nil)
+        if let e = failure { done.informativeText = Demo.mask(e); done.alertStyle = .warning }
+        NSApp.activate(ignoringOtherApps: true)
+        done.runModal()
     }
 
     func refresh() async {
@@ -315,14 +338,17 @@ struct DesktopSessionsMenuSection: View {
                 ForEach(s.accounts) { a in
                     Divider()
                     Text(DesktopSessionsText.account(a))
-                    ForEach(a.sessions.filter { $0.state == "done" }.prefix(10)) { x in
-                        Text("   " + DesktopSessionsText.name(x) + " – " + DesktopSessionsText.prs(x))
+                    let finished = a.sessions.filter { $0.state == "done" }, stopped = a.sessions.filter { $0.state == "stopped" }
+                    ForEach(finished.prefix(10)) { x in
+                        Button("   " + DesktopSessionsText.name(x) + " – " + DesktopSessionsText.prs(x)) { DesktopSessionsText.open(x, in: a) }
                     }
-                    ForEach(a.sessions.filter { $0.state == "stopped" }.prefix(10)) { x in
+                    if finished.count > 10 { Text(DesktopSessionsText.more(finished.count - 10)) }
+                    ForEach(stopped.prefix(10)) { x in
                         Button(L("   Open in Claude: ", "   In Claude öffnen: ") + DesktopSessionsText.name(x) + " – " + DesktopSessionsText.reason(x)) {
                             DesktopSessionsText.open(x, in: a)
                         }
                     }
+                    if stopped.count > 10 { Text(DesktopSessionsText.more(stopped.count - 10)) }
                     Text(DesktopSessionsText.hint).font(.caption)
                 }
                 let off = (s.claudeAccounts ?? []).filter { $0.autoArchive?.onPrClose == false }

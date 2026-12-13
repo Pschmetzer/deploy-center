@@ -83,9 +83,11 @@ struct DiskListSheet: View {
             if isBackups {
                 Button(L("To the Trash …", "In den Papierkorb …"), role: .destructive) { toTrash = i }
                     .controlSize(.small).disabled(working)
+                    .accessibilityLabel(L("Move the backup of \(i.name) to the Trash", "Backup von \(i.name) in den Papierkorb legen"))
             } else if let cmd = i.remove, !cmd.isEmpty {
                 Button { Pasteboard.copy(cmd) } label: { Image(systemName: "doc.on.doc") }
                     .buttonStyle(.borderless).help(L("Copy", "Kopieren"))
+                    .accessibilityLabel(L("Copy the command for \(i.name)", "Befehl für \(i.name) kopieren"))
             }
         }
     }
@@ -110,6 +112,6 @@ struct DiskListSheet: View {
         working = false
         await load()
         disk.extras["ios-backups"] = nil
-        await disk.loadMerged()
+        await disk.check("ios-backups")
     }
 }
