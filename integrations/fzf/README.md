@@ -2,6 +2,8 @@
 
 [Deutsch](README.de.md)
 
+A walk-through with a tmux popup: [Pick and deploy a project with fzf](https://deploycenter.app/guides/pick-and-deploy-a-project-with-fzf/).
+
 `deploys-fzf.sh` puts every project in an [fzf](https://github.com/junegunn/fzf) list: failed first, then building,
 then waiting with its commit count, then live. The preview shows `deploys why` for the line you are on: what holds it
 back and the command that clears it. Enter prints the project as `platform:name`, so the picker fits into other

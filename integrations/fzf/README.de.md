@@ -2,6 +2,8 @@
 
 Die deutsche Fassung von [README.md](README.md).
 
+Eine Anleitung mit tmux-Popup: [Ein Projekt mit fzf wählen und deployen](https://deploycenter.app/de/anleitungen/ein-projekt-mit-fzf-waehlen-und-deployen/).
+
 `deploys-fzf.sh` setzt alle Projekte in eine [fzf](https://github.com/junegunn/fzf)-Liste: zuerst Fehlgeschlagenes,
 dann was baut, dann was wartet, mit der Zahl der Commits, dann was live ist. Die Vorschau zeigt `deploys why` für die
 Zeile, auf der du stehst: was es aufhält, und den Befehl, der es aufhebt. Enter gibt das Projekt als `plattform:name`
