@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- iPhone and iPad: jump to the error line in a build log and share the error with its likely cause, "Lock after" immediately, 1 or 5 minutes, "Today at a glance" over the recent deploys, the Siri shortcut "Live today", and a link to note an idea as a GitHub issue.
 
 - CLI: `secrets` no longer flags e-mail addresses or long lines; a Claude question that went out and got no answer is not sent again; `deploy-changed --when-green` skips a project when the window closed while it waited; `certs` asks six hosts at once; `logs web foo` says the count must be a number; locks take names with spaces; `schedule every` takes `--wait-for-window`; `rollback`/`cancel` keep `--json` and `--force`; GitLab details name a failed compare.
 - Fixes: the MCP server's message question names the session's folder for a session id too; the Claude Code failure note no longer reads here-document text (for python or a file) as a deploy command.

@@ -180,7 +180,7 @@ struct RootView: View {
         // App lock (optional) and the cover in the app switcher: nothing of the list shows.
         .overlay {
             // Not while Face ID asks: its sheet makes the app inactive too, and the cover would flicker over the question (IDEEN-12 C8).
-            if store.locked || (PhoneStore.lockOnOpen && !store.demo && phase != .active && !store.authenticating) {
+            if store.locked || (PhoneStore.lockOnOpen && !store.demo && ((phase != .active && !store.authenticating) || store.graceExpired)) {
                 LockCover(store: store)
             } else if captured && !store.demo {
                 // Screen recording or mirroring: the names stay out of it (IDEEN-12 C41).
@@ -188,7 +188,11 @@ struct RootView: View {
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIScreen.capturedDidChangeNotification)) { _ in captured = UIScreen.main.isCaptured }
-        .onChange(of: phase) { _, p in if p == .active && store.locked { Task { await store.unlock() } } }
+        .onChange(of: phase) { _, p in
+            guard p == .active else { return }
+            store.lockIfAway()
+            if store.locked { Task { await store.unlock() } }
+        }
         // Sheets lie above the cover: close them when locking (the settings sheet takes its own QR sheet along).
         .onChange(of: store.locked) { _, on in if on { settings = false; connect = false; recent = false } }
     }

@@ -681,5 +681,15 @@ check(PhoneProject.nameList(["a", "b"]) == "a, b", "name list: a short list is s
 check(PhoneProject.nameList((1...40).map { "p\($0)" }) == "p1, p2, p3, p4, p5 and 35 more", "name list: 40 projects become five and a count")
 check(TokenShape.teamProblem("team_abc123") == nil && TokenShape.teamProblem("") == nil && TokenShape.teamProblem("my-team") != nil, "team id: a slug is refused, an id and nothing are fine")
 
+// IDEEN-33 welle2: share the failure, lock grace, live today
+let shared33 = FailureHint.shareText(project: "shop", platform: "Vercel", lines: (1...40).map { $0 == 20 ? "Error: heap out of memory" : "line \($0)" }, errorAt: 19, german: false)
+check(shared33.hasPrefix("shop (Vercel)\nLikely cause: ") && shared33.contains("line 17") && !shared33.contains("line 16\n") && !shared33.contains("line 32"), "share: cause and the lines around the error")
+let since33 = Date(timeIntervalSince1970: 1_700_000_000)
+check(LockGrace.expired(since: since33, now: since33, minutes: 0) && !LockGrace.expired(since: since33, now: since33.addingTimeInterval(59), minutes: 1)
+      && LockGrace.expired(since: since33, now: since33.addingTimeInterval(60), minutes: 1) && LockGrace.expired(since: since33, now: since33.addingTimeInterval(-5), minutes: 5), "lock grace: after the period, and when the clock went back")
+var live33 = named("shop"); live33.liveAt = since33
+check(Spoken.liveToday([live33], now: since33).contains("shop") && !Spoken.liveToday([live33], now: since33, hideNames: true).contains("shop")
+      && !Spoken.liveToday([live33], now: since33.addingTimeInterval(3 * 86400)).contains("shop"), "live today: today only, names hidden behind the lock")
+
 print(failures == 0 ? "All checks passed." : "\(failures) check(s) failed.")
 exit(failures == 0 ? 0 : 1)
