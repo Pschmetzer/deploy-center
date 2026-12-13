@@ -214,6 +214,59 @@ disk_stash_back() {  # disk_stash_back <worktree> <stash commit>
     echo "Could not put the changes back. They are safe: git -C $(printf '%q' "$1") stash apply $2" >&2
 }
 
+# Your own scratch folders (disk.json "scratchDirs": ["~/.cache/myproj-*", ...]; nothing without it): matching folders
+# under the home folder untouched for transcriptDays days and not in use. Kept, and only shown in the log: a link, a
+# path outside the home folder or in ~/Library, a folder a running process names or has a file open in, a live
+# Postgres (postmaster.pid), a git work tree anywhere
+# in it with changes, a stash or unpushed commits, a .env file. Prints one path per line.
+disk_scratch_hold() {  # disk_scratch_hold <folder>: why it must stay, or nothing
+  local g r e
+  while IFS= read -r g; do
+    [ -n "$g" ] || continue
+    r="${g%/.git}"
+    e="$(git -C "$r" status --porcelain 2>/dev/null)" || { echo "a git folder that cannot be read"; return; }
+    [ -z "$e" ] || { echo "git changes not pushed"; return; }
+    [ -z "$(git -C "$r" rev-list -n 1 --all --not --remotes 2>/dev/null)" ] || { echo "git changes not pushed"; return; }
+  done < <(find "$1" -name node_modules -prune -o -name .git -print 2>/dev/null)
+  [ -z "$(find "$1" -name node_modules -prune -o \( -name .env -o -name '.env.*' -o -name '*.env' \) ! -name '*.example' ! -name '*.sample' ! -name '*.template' -print 2>/dev/null | head -n 1)" ] || echo "a .env file"
+}
+disk_scratch_list() {
+  local pats days hreal pat d real ps_out open_out pid
+  pats="$(disk_cfg '.scratchDirs[]?')"; [ -n "$pats" ] || return 0
+  days="$(disk_transcript_days)"; hreal="$(cd "$HOME" && pwd -P)"
+  ps_out="${DEPLOYS_DISK_PS-$(ps -Ao command= 2>/dev/null)}"
+  open_out="${DEPLOYS_DISK_LSOF-$(lsof -Fn -u "$(id -u)" 2>/dev/null | sed -n 's/^n//p')}"
+  while IFS= read -r pat; do
+    [ -n "$pat" ] || continue
+    # shellcheck disable=SC2088  # a literal ~/ in disk.json, expanded here
+    case "$pat" in "~/"*) pat="$HOME/${pat#\~/}" ;; esac
+    # Only globbing, no word splitting: a pattern with spaces names one folder, never its parts.
+    local matches oifs="$IFS"; IFS=''
+    # shellcheck disable=SC2206
+    matches=($pat); IFS="$oifs"
+    for d in "${matches[@]}"; do
+      [ -d "$d" ] && [ ! -L "$d" ] || continue
+      real="$(cd "$d" 2>/dev/null && pwd -P)" || continue
+      disk_one_line "$real" || continue
+      case "$real" in "$hreal"/?*) ;; *) echo "scratch: outside the home folder, kept: $d" >&2; continue ;; esac
+      case "$real" in "$hreal"/Library|"$hreal"/Library/*|"$hreal"/.cache|"$hreal"/.cache/huggingface*) continue ;; esac
+      [ -z "$(find "$real" -mtime -"$days" -print -quit 2>/dev/null)" ] || continue
+      if printf '%s\n' "$ps_out" | grep -qF -e "$d" -e "$real"; then echo "scratch: in use, kept: $d" >&2; continue; fi
+      if printf '%s\n' "$open_out" | grep -qF -e "$real/" -e "$d/"; then echo "scratch: open file, kept: $d" >&2; continue; fi
+      local pf live=0
+      for pf in "$real/postmaster.pid" "$real"/*/postmaster.pid; do
+        [ -f "$pf" ] || continue; pid="$(head -1 "$pf" 2>/dev/null)"
+        if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then live=1; fi
+      done
+      if [ "$live" = 1 ]; then echo "scratch: Postgres runs, kept: $d" >&2; continue; fi
+      local hold; hold="$(disk_scratch_hold "$real")"
+      [ -z "$hold" ] || { echo "scratch: $hold, kept: $d" >&2; continue; }
+      printf '%s\n' "$real"
+    done
+  done <<<"$pats"
+  return 0
+}
+
 # Sum of du -sk over the paths on stdin, in KB (used by lib/disk.sh).
 disk_sum_kb() { tr '\n' '\0' | xargs -0 du -sk 2>/dev/null | awk '{s+=$1} END{print s+0}'; }
 

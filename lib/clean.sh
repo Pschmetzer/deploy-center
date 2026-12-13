@@ -93,7 +93,10 @@ clean_main() {
   [ ${#roots[@]} -gt 0 ] || die "No folder to clean. Name one: deploys clean --root ~/Code (or \"roots\" in $CONFIG_DIR/clean.json)"
   [ -n "$days" ] || days="$(clean_cfg .days)"; [ -n "$days" ] || days=2
 
-  local free; free="$(clean_free_gb "${roots[0]}")"
+  # Measured on the first root that is there ($HOME without one): a missing folder must not read as 0 GB free.
+  local at="$HOME"
+  for r in "${roots[@]}"; do [ ! -d "$r" ] || { at="$r"; break; }; done
+  local free; free="$(clean_free_gb "$at")"
   if [ -n "$minfree" ] && [ "${free:-0}" -ge "$minfree" ]; then
     if [ "${json:-0}" = 1 ]; then printf '{"skipped":true,"freeGB":%s,"minFreeGB":%s,"items":[]}\n' "$free" "$minfree"
     else echo "${free} GB free (at least $minfree wanted): nothing to do."; fi
@@ -101,6 +104,9 @@ clean_main() {
   fi
 
   local items; items="$(mktemp)"
+  # Folders that running processes work in (a dev server): their node_modules and build output stay.
+  local cwds=""
+  if declare -F disk_wt_cwds >/dev/null; then cwds="$(disk_wt_cwds)" || { rm -f "$items"; die "The running processes could not be listed (lsof); nothing was deleted."; }; fi
   local repo wt br head main kb d n_kept=0
   for r in "${roots[@]}"; do
     [ -d "$r" ] || { echo "Not a folder: $r" >&2; continue; }
@@ -117,6 +123,7 @@ clean_main() {
       while IFS=$'\t' read -r wt br; do
         [ -d "$wt" ] || continue
         if clean_recent "$wt" "$days"; then n_kept=$((n_kept+1)); continue; fi
+        if declare -F disk_wt_used >/dev/null && disk_wt_used "$cwds" "$wt"; then n_kept=$((n_kept+1)); continue; fi
         if [ "$wts" = 1 ] && [ -n "$main" ] && [ -z "$(git -C "$wt" status --porcelain 2>/dev/null | head -n 1)" ]; then
           head="$(git -C "$wt" rev-parse HEAD 2>/dev/null)"
           if [ -n "$head" ] && clean_merged "$repo" "$main" "$head"; then
@@ -171,8 +178,9 @@ clean_main() {
   awk -F'\t' '{s[$3]+=$2; n[$3]++} END{for (k in s) printf "  %7.1f GB  %3d  %s\n", s[k]/1048576, n[k], k}' "$items" | sort -rn | head -n 20
   printf 'Build folders: %s   Worktrees (merged, no changes): %s   Together: %.1f GB\n' "$n_build" "$n_wt" "$(awk -v k="$total_kb" 'BEGIN{print k/1048576}')"
   if [ "$yes" = 1 ]; then
-    printf 'Deleted: %.1f GB freed, %s could not be removed. %s GB free now.\n' "$(awk -v k="$done_kb" 'BEGIN{print k/1048576}')" "$failed" "$(clean_free_gb "${roots[0]}")"
+    printf 'Deleted: %.1f GB freed, %s could not be removed. %s GB free now.\n' "$(awk -v k="$done_kb" 'BEGIN{print k/1048576}')" "$failed" "$(clean_free_gb "$at")"
   else
+    awk -F'\t' '{ printf "  would delete %7.1f GB  %s%s\n", $2/1048576, $4, ($1 == "build" ? "/" $5 : "  (the whole worktree)") }' "$items"
     echo "Nothing was deleted. To delete: deploys clean --yes$([ "$wts" = 1 ] && echo " --worktrees")"
     [ "$wts" = 1 ] || echo "Whole worktrees that are merged and unchanged too: add --worktrees"
   fi
@@ -195,7 +203,11 @@ clean_schedule() {
   minfree="$(clean_cfg .minFreeGB)"; [ -n "$minfree" ] || minfree=60
   case "${1:-status}" in
     on)
-      [ "${2:-}" != --min-free ] || { [[ "${3:-}" =~ ^[0-9]+$ ]] || die "--min-free needs a number of GB"; minfree="$3"; }
+      case "$#:${2:-}" in
+        1:) ;;
+        3:--min-free) [[ "$3" =~ ^[0-9]+$ ]] || die "--min-free needs a number of GB"; minfree="$3" ;;
+        *) die "Usage: deploys clean schedule on [--min-free 60]" ;;
+      esac
       [ -n "$(clean_cfg '.roots[]?')" ] || die "Set the folders first: $CONFIG_DIR/clean.json {\"roots\":[\"~/Code\"]}"
       me="$(cd "$(dirname "${SELF:?}")" && pwd)/$(basename "$SELF")"
       mkdir -p "$HOME/Library/LaunchAgents" "$CONFIG_DIR"
