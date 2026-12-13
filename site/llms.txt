@@ -121,6 +121,7 @@
 - [Claude in the app](https://deploycenter.app/docs/claude/): explain a failure, release notes, ship check, with your own key.
 - [Safe deploys](https://deploycenter.app/docs/safe-deploy/)
 - [Bug scan and security check](https://deploycenter.app/docs/scan/): Claude Code looks for bugs and opens one fix PR; OSV-Scanner, gitleaks and Semgrep run locally.
+- [The iPhone app](https://deploycenter.app/docs/iphone/): connect it to the Mac, what it shows, deploy and roll back with Face ID, notifications, widgets and Siri.
 - [Widgets and iPhone app](https://deploycenter.app/docs/widgets-ios/)
 - [Team mode](https://deploycenter.app/docs/team/)
 - [Savings](https://deploycenter.app/docs/savings/)
