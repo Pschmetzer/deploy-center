@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isLiveRef, isLiveText, parseIsLive, parseSiteCheck, siteCheckText, costStatusText, costTooltip, deployPreviewLines, parseTimeline, projectOf, timelineFor, timelineIcon, localTime, timelineWhen, freezeStatusText, freezeTooltip, parseFreeze, outageStatusText, outageTooltip, parseHistory, parseOutages, parseMonthCost, pendingDetails, pendingLabel, pendingRows, pendingSummary, plain, rollbackPreview, rollbackPreviewText, ruleText, parseWhy, whyText } from "../src/insights";
+import { isLiveRef, isLiveText, parseIsLive, parseSiteCheck, siteCheckText, costStatusText, costTooltip, deployPreviewLines, parseTimeline, projectOf, timelineFor, timelineIcon, localTime, timelineWhen, freezeStatusText, freezeTooltip, parseFreeze, outageStatusText, outageTooltip, parseHistory, parseOutages, parseMonthCost, pendingDetails, pendingLabel, pendingRows, pendingSummary, plain, rollbackPreview, rollbackPreviewText, ruleText, parseWhy, whyText, repoCheckText } from "../src/insights";
 import { mergeProjects } from "../src/model";
 
 const NOW = new Date("2026-11-20T10:00:00Z");
@@ -163,9 +163,10 @@ test("parseSiteCheck and siteCheckText: what needs a look per check; a check tha
     securitytxt: { sites: [{ project: "vercel:docs-web", problems: ["expired 3 days ago"], notes: [] }], problems: 1, missing: 0 },
     images: { sites: [{ project: "vercel:shop-web", problems: 0, notes: 1 }], problems: 0, images: 4 },
     sitemap: { sites: [{ project: "vercel:docs-web", problems: [], notes: ["no sitemap"] }], problems: 0, without: 2 },
+    a11y: { sites: [{ project: "vercel:shop-web", problems: [], notes: ["no <h1>"] }], problems: 0 },
     problems: 9,
   }))!;
-  assert.deepEqual(s.checks.map((c) => `${c.id}:${c.ran}:${c.rows.length}`), ["dns:true:1", "seo:true:1", "headers:true:1", "redirects:true:0", "mixed:false:0", "cookies:true:1", "cache:true:1", "compression:true:1", "meta:true:1", "tls:true:1", "notfound:true:1", "securitytxt:true:1", "images:true:0", "sitemap:true:0"]);
+  assert.deepEqual(s.checks.map((c) => `${c.id}:${c.ran}:${c.rows.length}`), ["dns:true:1", "seo:true:1", "headers:true:1", "redirects:true:0", "mixed:false:0", "cookies:true:1", "cache:true:1", "compression:true:1", "meta:true:1", "tls:true:1", "notfound:true:1", "securitytxt:true:1", "images:true:0", "sitemap:true:0", "a11y:true:0"]);
   assert.equal(s.checks[0].rows[0].detail, "Points at netlify, not vercel");
   assert.equal(s.checks[2].summary, "shop-web F, docs-web A (1 without HSTS and frame protection)");
   assert.equal(s.checks[3].summary, "1 domain, leading to one https address");
@@ -179,6 +180,7 @@ test("parseSiteCheck and siteCheckText: what needs a look per check; a check tha
   assert.equal(s.checks[11].rows[0].detail, "expired 3 days ago");
   assert.equal(s.checks[12].summary, "4 images, each with alt text, loading, under 500 KB");
   assert.equal(s.checks[13].summary, "In order where there is one; 2 sites without");
+  assert.equal(s.checks[14].summary, "Links, buttons and fields named, zoom allowed");
   const tx = siteCheckText(s);
   assert.equal(tx.message, "Site checks: 9 things to look at. 1 check could not run.");
   assert.match(tx.detail, /^DNS: 1 of 2 domains not pointing at their host\n {4}shop\.example: Points at netlify, not vercel\n/);
@@ -212,4 +214,12 @@ test("parseWhy and whyText: what holds first, with the commands that clear it; n
   assert.equal(none.commands, "");
   assert.match(none.detail, /Nothing on this Mac holds it back\.$/);
   for (const bad of ["", "[]", "{}", "nope"]) assert.equal(parseWhy(bad), null, bad);
+});
+
+test("repoCheckText: the problems as the message, one plain line per check", () => {
+  const r = repoCheckText("## Repo checks: 2 problems\n\n- **Security alerts** (needs a look): 3 open (1 critical, 2 high): acme/shop\n- **Hygiene**: 1 of 2 repos have README, LICENSE\n- **Branch protection** (needs a look): 1 unprotected: acme/docs")!;
+  assert.equal(r.message, "Repo checks: 2 problems.");
+  assert.equal(r.detail, "⚠ Security alerts: 3 open (1 critical, 2 high): acme/shop\n✓ Hygiene: 1 of 2 repos have README, LICENSE\n⚠ Branch protection: 1 unprotected: acme/docs");
+  assert.equal(repoCheckText("## Repo checks: 0 problems\n\n- **Runtimes**: every pinned runtime supported")!.message, "Repo checks: nothing to fix.");
+  for (const bad of ["", "Repo checks:", "## Site checks: 1 problem"]) assert.equal(repoCheckText(bad), null, bad);
 });

@@ -278,6 +278,8 @@
   "Valid on every site": "Auf jeder Seite gültig",
   "Images": "Bilder",
   "Sitemap": "Sitemap",
+  "Accessibility": "Barrierefreiheit",
+  "Links, buttons and fields named, zoom allowed": "Links, Tasten und Felder benannt, Zoomen erlaubt",
   "In order where there is one; {0} site without": "In Ordnung, wo es eine gibt; {0} Seite ohne",
   "In order where there is one; {0} sites without": "In Ordnung, wo es eine gibt; {0} Seiten ohne",
   "Every site has one, its addresses answer": "Jede Seite hat eine, ihre Adressen antworten",
@@ -297,5 +299,10 @@
   "what holds it back, and what clears it": "was es aufhält und was das aufhebt",
   "Asking why {0} is not live…": "Frage, warum {0} nicht live ist …",
   "That could not be read. In a terminal: deploys why {0}": "Das ließ sich nicht lesen. Im Terminal: deploys why {0}",
-  "Copy commands": "Befehle kopieren"
+  "Copy commands": "Befehle kopieren",
+  "Repo checks: {0} problem.": "Repo-Checks: {0} Problem.",
+  "Repo checks: {0} problems.": "Repo-Checks: {0} Probleme.",
+  "Repo checks: nothing to fix.": "Repo-Checks: nichts zu beheben.",
+  "Checking the repos…": "Prüfe die Repos …",
+  "The repos could not be checked. In a terminal: deploys repo-check": "Die Repos ließen sich nicht prüfen. Im Terminal: deploys repo-check"
 }

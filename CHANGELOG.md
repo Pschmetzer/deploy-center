@@ -3,6 +3,22 @@
 ## Unreleased
 
 - Mac app: click the e-mail address in the Claude account popover (or under Saved accounts) to copy it.
+- Website: the Claude Code page lists every command of the plugin, in English and German.
+- Claude Code plugin: `/deploy-center:deploys-sites [project]` runs the fifteen site checks and `/deploy-center:deploys-repos` the repo checks, read-only, and name what to fix first.
+- Docs: the iPhone guide covers the health and outage card with its status page links, and "Hide project names", in English and German.
+- Website: the guide indexes in English and German are grouped by topic (stop builds, costs, deploy safely, history, site checks, repos), with a jump list.
+- Website: a guide to `deploys sitemap-check`, checking your sitemap after each deploy, in English and German.
+- Website: a guide to `deploys image-check`, alt text, broken and oversized images, in English and German.
+- Website: a guide to `deploys access-check`, accessibility basics of your home pages, in English and German.
+- Website: a guide to `deploys security-txt`, checking expiry and contact of security.txt on every site, in English and German.
+- `deploys access-check` in MCP (`deploys_access_check`), Raycast and VS Code (an Accessibility row in the site checks), the site-check guide and the home page.
+- Website: a guide to `deploys notfound-check`, finding soft 404 pages, in English and German.
+- `deploys access-check`: the accessibility basics of the production home pages (links, buttons and form fields without a name, zoom blocked, heading order); a fifteenth row in `deploys site-check` and the Mac app's "Site checks" card.
+- Docs: an FAQ entry on reading a failed build log (errors only, jumps, New since last good, Copy for Claude).
+- Docs: the search page lists every operator (`is:running`, `is:stale`, `is:migration`, `is:pinned`, `is:auto`, `has:note`, `color:`, `branch:`, `pr:`), quoted phrases and the typo hint.
+- Raycast "Repo Checks" and VS Code "Check the Repos": the seven repo checks in one run (`deploys repo-check`), copied as Markdown.
+- `deploys repo-check` in MCP (`deploys_repo_check`, read-only) and the GitHub repo security guide.
+- Website: the home page lists the repo security checks (workflows, branch protection, scanning alerts, bot pull requests, repo hygiene).
 - `deploys repo-check`: the seven checks of your repos in one run (security alerts, scanning, branch protection, Actions, runtimes, hygiene, bot pull requests); "Check the repos" in the Mac app's command palette copies the result as Markdown.
 - `deploys scan-alerts` in MCP (`deploys_scan_alerts`, read-only; the secret itself is never read) and the GitHub repo security guide.
 - `deploys sitemap-check` in MCP (`deploys_sitemap_check`), Raycast and VS Code (a Sitemap row in the site checks), the site-check guide and the home page.
@@ -308,7 +324,6 @@
 
 - Mac app: session search `failed>N`; history by 7 or 30 days with a total and Copy as Markdown; a note while notifications are quiet; Copy in ⌘/.
 - Mac app, sessions: the window has a History button (ended sessions per folder) and shows failed tool calls; quiet hours for session notifications in Settings; the "Mac load" widget names stuck, asking and waiting sessions.
-- Mac app, sessions: the window has a History button (ended sessions per folder) and shows failed tool calls; quiet hours for session notifications in Settings; the "Mac load" widget names stuck, asking and waiting sessions.
 - CLI: a damaged settings file (project locks, watched repos, groups, `prs.json`, local-sessions, autofix limits, skipped days, allowances, wake state) is named and left as it is, never replaced by defaults; damaged project locks close instead of opening, and with a damaged `ignored.json` nothing is deployed.
 - Fewer things stopped or lost by mistake: check runs are judged by the CPU of the whole process tree; visible test browsers, `xcodebuild`, restarted long-command servers, reused branch names and unreadable sessions are respected; an old red state is forgotten; Docker calls time out; port ranges count; `deploy-at` asks for `platform:name` when ambiguous; `speed on` waits for a merge or deploy under way; `tasks` edits lock like sends.
 
@@ -317,7 +332,6 @@
 - CLI: `control history --days N`, `--csv` and a total line under `--summary`; `control list --failed`; `shortcuts --markdown`.
 - CLI: a damaged `oncall.json`, `owners.json`, `team-budgets.json` or `snoozed.json` is no longer overwritten; `oncall clear` keeps a copy; `settings export` carries slo, oncall, zones, merges, prs, speed and disk settings and `lint` checks more files; `perf install --yes` without flags keeps what was on.
 
-- Mac app, live actions: "Try the failed again" and the retry arrow repeat what failed (a preview stays a preview, a rollback asks as a rollback, commit, cache and reason are kept); migration and name questions come once for the whole run before anything starts; a Vercel rollback says it cannot be cancelled and shows "Rolled back"; observer mode offers no rollback countdown, fix or auto-deploy switch; a closed deploy window offers "Deploy anyway" with a reason; "Preview instead" says how many projects it covers.
 - MCP server: `deploys_waiting` gives agents `deploys waiting` (read-only).
 - Disk cleanup keeps more: scratch patterns with spaces are never split, scratch folders with open work, a stash or a `.env` anywhere inside stay, `dist`/`build`/`out`/`target` are only dropped next to a file that builds them, tags are compared by object, notes and reflog-only commits are bundled, idle folders check every nested repository, git repacking keeps unreachable objects and sharing history stops the lender from pruning.
 

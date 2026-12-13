@@ -13,5 +13,5 @@ func suite_cookie_check() {
     expect("site checks: only sites with weak cookies are rows", site.rows.map(\.title), ["vercel:shop"])
     expect("site checks: a failed cookie read names the command", SiteCheckResult.cookies(nil).summary.contains("deploys cookie-check"), true)
     let none = CookieCheckReport.parse(Data(#"{"sites":[{"project":"a:b","url":"https://b.example","reached":true,"weak":0,"cookies":[]}],"cookies":0,"weak":0}"#.utf8))
-    expect("cookies: no cookie", none?.summary, L("The home pages set no cookie.", "Die Startseiten setzen kein Cookie."))
+    expect("cookies: no cookie", none?.summary ?? "nil", L("The home pages set no cookie.", "Die Startseiten setzen kein Cookie."))
 }

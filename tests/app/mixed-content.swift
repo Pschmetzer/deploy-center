@@ -10,8 +10,8 @@ func suite_mixed_content() {
     expect("mixed: the line names the first address", MixedContentReport.line(r!.sites[0]).hasSuffix("http://cdn.example.org/a.js"), true)
     let site = SiteCheckResult.mixed(r)
     expect("site checks: only sites with findings are rows", site.rows.map(\.title), ["vercel:shop"])
-    expect("site checks: blocked warns", site.rows.first?.warn, true)
+    expect("site checks: blocked warns", site.rows.first?.warn ?? false, true)
     expect("site checks: a failed mixed read names the command", SiteCheckResult.mixed(nil).summary.contains("deploys mixed-content"), true)
     let none = MixedContentReport.parse(Data(#"{"sites":[],"blocked":0,"warned":0}"#.utf8))
-    expect("mixed: nothing to check", none?.summary, L("No production address to check.", "Keine Produktionsadresse zum Prüfen."))
+    expect("mixed: nothing to check", none?.summary ?? "nil", L("No production address to check.", "Keine Produktionsadresse zum Prüfen."))
 }

@@ -266,48 +266,78 @@
     {
      "@type": "ListItem",
      "position": 35,
+     "url": "https://deploycenter.app/de/anleitungen/security-txt-ablauf-und-kontakt-pruefen/",
+     "name": "security.txt: Ablauf und Kontakt jeder Seite prüfen"
+    },
+    {
+     "@type": "ListItem",
+     "position": 36,
      "url": "https://deploycenter.app/de/anleitungen/produktionsseiten-pruefen/",
      "name": "Produktionsseiten prüfen: DNS, SEO, Header"
     },
     {
      "@type": "ListItem",
-     "position": 36,
+     "position": 37,
      "url": "https://deploycenter.app/de/anleitungen/kaputte-links-auf-deinen-seiten-finden/",
      "name": "Kaputte Links auf deinen Produktionsseiten finden"
     },
     {
      "@type": "ListItem",
-     "position": 37,
+     "position": 38,
+     "url": "https://deploycenter.app/de/anleitungen/soft-404-seiten-finden/",
+     "name": "Soft-404-Seiten auf deinen Seiten finden"
+    },
+    {
+     "@type": "ListItem",
+     "position": 39,
+     "url": "https://deploycenter.app/de/anleitungen/sitemap-nach-jedem-deploy-pruefen/",
+     "name": "Deine Sitemap nach jedem Deploy prüfen"
+    },
+    {
+     "@type": "ListItem",
+     "position": 40,
+     "url": "https://deploycenter.app/de/anleitungen/barrierefreiheit-deiner-startseite-pruefen/",
+     "name": "Barrierefreiheit deiner Startseiten prüfen"
+    },
+    {
+     "@type": "ListItem",
+     "position": 41,
      "url": "https://deploycenter.app/de/anleitungen/seitengewicht-nach-jedem-deploy/",
      "name": "Seitengewicht nach jedem Deploy: Bundle gewachsen?"
     },
     {
      "@type": "ListItem",
-     "position": 38,
+     "position": 42,
+     "url": "https://deploycenter.app/de/anleitungen/bilder-alt-text-und-groesse-pruefen/",
+     "name": "Bilder: Alt-Text, kaputt und zu groß, auf jeder Seite"
+    },
+    {
+     "@type": "ListItem",
+     "position": 43,
      "url": "https://deploycenter.app/de/anleitungen/alte-schluessel-tauschen-secrets-und-variablen/",
      "name": "Alte Schlüssel tauschen: Actions-Secrets und Variablen"
     },
     {
      "@type": "ListItem",
-     "position": 39,
+     "position": 44,
      "url": "https://deploycenter.app/de/anleitungen/node-versionen-sicherheitswarnungen-und-abhaengigkeiten/",
      "name": "Node-Versionen, Sicherheitswarnungen, Abhängigkeiten"
     },
     {
      "@type": "ListItem",
-     "position": 40,
+     "position": 45,
      "url": "https://deploycenter.app/de/anleitungen/projekte-ohne-deploy-finden/",
      "name": "Projekte finden, die niemand deployt"
     },
     {
      "@type": "ListItem",
-     "position": 41,
+     "position": 46,
      "url": "https://deploycenter.app/de/anleitungen/prometheus-metriken-fuer-deploys/",
      "name": "Deploy-Metriken in Grafana, ohne Server"
     },
     {
      "@type": "ListItem",
-     "position": 42,
+     "position": 47,
      "url": "https://deploycenter.app/de/anleitungen/einrichtung-pruefen-deploys-doctor/",
      "name": "Einrichtung prüfen: Tools, Logins, Schlüssel"
     }
@@ -353,64 +383,89 @@
 <ul id="site-results" hidden></ul>
 </div>
 
+<nav aria-label="Themen"><p><a href="#stop">Unnötige Builds stoppen</a> · <a href="#cost">Build-Kosten</a> · <a href="#ship">Sicher deployen</a> · <a href="#history">Deploy-Verlauf und Kennzahlen</a> · <a href="#sites">Produktionsseiten prüfen</a> · <a href="#repos">Repos, Schlüssel und Abhängigkeiten</a> · <a href="#hosts">Weitere Anbieter im Terminal</a></p></nav>
+<h2 id="stop">Unnötige Builds stoppen</h2>
 <div class="cards">
-  <a href="/de/anleitungen/variablen-produktion-vorschau-vergleichen/"><b>Variablen von Produktion und Vorschau vergleichen</b><span>Finde Umgebungsvariablen, die nur in Produktion oder nur in der Vorschau existieren, und solche, die der wartende Code liest: deploys env-diff und env-check, nur Namen, nie Werte.</span></a>
-  <a href="/de/anleitungen/deploy-zurueckrollen-vercel-render/"><b>Einen schlechten Deploy bei Vercel oder Render zurückrollen</b><span>Einen kaputten Produktions-Deploy bei Vercel oder Render zurückrollen: Instant Rollback, vercel rollback, Render-Rollback, danach die Seite prüfen, mit deploys rollback und verify.</span></a>
-  <a href="/de/anleitungen/netlify-builds-stoppen/"><b>Netlify-Builds bei jedem Push stoppen</b><span>Netlify soll nicht bei jedem Push bauen: Stop builds einschalten oder ein ignore-Befehl in netlify.toml, der nur Build-Hooks durchlässt. Schritte, Code und Abwägungen.</span></a>
-  <a href="/de/anleitungen/render-auto-deploy-abschalten/"><b>Auto-Deploy bei Render abschalten</b><span>Render soll nicht bei jedem Push deployen: Auto-Deploy im Dashboard, in render.yaml oder über die API abschalten, dazu checksPass, Build-Filter und [skip render].</span></a>
   <a href="/de/anleitungen/vercel-auto-deploy-abschalten/"><b>Vercel Auto-Deploy abschalten: drei Wege</b><span>Vercel soll nicht bei jedem Push deployen: Git trennen, git.deploymentEnabled in vercel.json setzen oder einen Ignored Build Step anlegen. Schritte, Code und Abwägungen.</span></a>
   <a href="/de/anleitungen/vercel-bei-jedem-push-nicht-bauen/"><b>So baut Vercel nicht mehr bei jedem Push</b><span>Warum Vercel bei jedem Push baut und wie du weniger baust: Vorschauen für Bots auslassen, unveränderte Apps überspringen, selbst deployen.</span></a>
   <a href="/de/anleitungen/vercel-ignored-build-step/"><b>Vercel Ignored Build Step: Skript-Beispiele und Stolperfallen</b><span>Der Ignored Build Step von Vercel überspringt einen Build bei Exit-Code 0 und baut bei 1. Skripte zum Kopieren und die Stolperfallen, durch die doch gebaut wird.</span></a>
-  <a href="/de/anleitungen/ignored-build-step-oder-auto-deploy-aus/"><b>Ignored Build Step oder Auto-Deploy aus: was passt?</b><span>Der Ignored Build Step von Vercel im Vergleich mit Auto-Deploy aus: was beides überspringt, was trotzdem ein Deployment anlegt und wann ein Skript das falsche Werkzeug ist.</span></a>
-  <a href="/de/anleitungen/vercel-vorschauen-fuer-bots-und-agenten-ueberspringen/"><b>Vercel-Vorschauen für Dependabot und KI-Agenten überspringen</b><span>Ein Ignored Build Step, der Vorschau-Builds für Bot- und Agenten-Branches überspringt, damit automatische Pushes keine Build-Minuten mehr kosten.</span></a>
-  <a href="/de/anleitungen/vercel-build-minuten-und-build-warteschlange/"><b>Vercel-Build-Minuten und Build-Warteschlange: warum viele Pushes kosten und warten</b><span>Wie Build-Minuten durch Pushes, Projekte und Branches wachsen, wie du sie mit eigenen Zahlen misst und was die Warteschlange verkürzt.</span></a>
-  <a href="/de/anleitungen/vercel-kosten-senken/"><b>Vercel-Kosten senken: eine Checkliste</b><span>Checkliste gegen hohe Vercel-Rechnungen: Kosten finden, weniger bauen, passende Build-Maschine, dann Functions, Bilder und Datenverkehr.</span></a>
-  <a href="/de/anleitungen/vercel-build-rechnung-im-monat-vorhersagen/"><b>Die Vercel-Build-Rechnung dieses Monats vorhersagen</b><span>Wie deploys forecast aus den bisherigen Build-Kosten das Monatsende schätzt, je Projekt, mit Warnung kurz vor deinem Budget.</span></a>
-  <a href="/de/anleitungen/build-minuten-pro-pull-request/"><b>Was jeder Pull Request an Build-Minuten kostet</b><span>Die Build-Minuten und Kosten hinter jedem Pull Request, die teuersten zuerst, fehlgeschlagene Builds inklusive, für Vercel, Render und andere Hosts: deploys cost-per-pr.</span></a>
-  <a href="/de/anleitungen/scheitern-grosse-pull-requests-oefter/"><b>Scheitern große Pull Requests öfter?</b><span>Sieh, wie groß die Pull Requests hinter deinen Deploys sind (S, M, L, XL) und wie oft die Builds jeder Größe fehlschlugen, aus dem Journal und GitHub.</span></a>
-  <a href="/de/anleitungen/github-actions-minuten-pro-workflow/"><b>GitHub-Actions-Minuten pro Repo und Workflow</b><span>Sieh, wie viele GitHub-Actions-Minuten jedes Repo und jeder Workflow in 30 Tagen brauchte, die meisten zuerst, mit Fehlläufen und geschätzten Kosten: deploys ci-minutes.</span></a>
-  <a href="/de/anleitungen/wackelige-und-rote-github-actions-workflows/"><b>Wackelige und rote GitHub-Actions-Workflows</b><span>Sieh, welche GitHub-Actions-Workflows auf dem Standard-Branch rot sind, seit wann, ihre Erfolgsquote und die wackeligen Wiederholungen, für alle Repos auf einmal.</span></a>
-  <a href="/de/anleitungen/github-repos-absichern-workflows-und-branch-schutz/"><b>GitHub-Repos absichern: Workflows und Branch-Schutz</b><span>Finde riskante GitHub-Actions-Workflows (write-all, Pwn-Requests, Skript-Injection, nicht gepinnte Actions) und ungeschützte Standard-Branches in allen Repos.</span></a>
-  <a href="/de/anleitungen/alte-branches-zum-loeschen-finden/"><b>Alte Branches zum Löschen finden, über alle Repos</b><span>Finde die Branches in deinen Repos, die gemergt oder seit 90 Tagen unberührt sind, gemergte zuerst, ohne Standard-, geschützte und Pull-Request-Branches.</span></a>
-  <a href="/de/anleitungen/was-noch-nicht-veroeffentlicht-ist/"><b>Was noch nicht veröffentlicht ist, über alle Repos</b><span>Sieh, wie viele Commits auf dem Standard-Branch jedes Repos seit dem letzten Release oder Tag warten, mit den Pull Requests darunter, die meisten zuerst.</span></a>
-  <a href="/de/anleitungen/vercel-aus-github-actions-deployen/"><b>Aus GitHub Actions auf Vercel deployen: per Label oder Zeitplan</b><span>Aus GitHub Actions deployen, wann du willst: Deploy-Hook per Label, Prebuilt-Deploy mit der Vercel-CLI oder täglich nur das Geänderte.</span></a>
+  <a href="/de/anleitungen/render-auto-deploy-abschalten/"><b>Auto-Deploy bei Render abschalten</b><span>Render soll nicht bei jedem Push deployen: Auto-Deploy im Dashboard, in render.yaml oder über die API abschalten, dazu checksPass, Build-Filter und [skip render].</span></a>
+  <a href="/de/anleitungen/netlify-builds-stoppen/"><b>Netlify-Builds bei jedem Push stoppen</b><span>Netlify soll nicht bei jedem Push bauen: Stop builds einschalten oder ein ignore-Befehl in netlify.toml, der nur Build-Hooks durchlässt. Schritte, Code und Abwägungen.</span></a>
   <a href="/de/anleitungen/cloudflare-pages-builds-stoppen/"><b>So baut Cloudflare Pages nicht mehr bei jedem Push</b><span>Schalte Produktions- und Vorschau-Deployments in Cloudflare Pages ab, damit ein Push keinen Build mehr verbraucht, und deploye, wann du willst.</span></a>
   <a href="/de/anleitungen/aws-amplify-auto-build-abschalten/"><b>AWS Amplify: Auto-Build für einen Branch abschalten</b><span>Schalte den Auto-Build eines Branches in AWS Amplify Hosting mit der AWS CLI ab, starte Builds selbst und sieh, was sonst noch baut.</span></a>
   <a href="/de/anleitungen/digitalocean-app-platform-builds-stoppen/"><b>DigitalOcean App Platform nicht mehr bei jedem Push deployen</b><span>Setze deploy_on_push in jeder Komponente deiner DigitalOcean-App auf false. Warum die API den ganzen Spec braucht und wie du von Hand deployst.</span></a>
   <a href="/de/anleitungen/coolify-auto-deploy-aus/"><b>Auto Deploy in Coolify ausschalten und Build-Stürme stoppen</b><span>Warum bei Coolify jeder Push auf deinem eigenen Server baut, wie du Auto Deploy für eine Anwendung ausschaltest und deployst, wann du willst.</span></a>
-  <a href="/de/anleitungen/deploy-hooks-fuer-jeden-hoster/"><b>Deploy-Hooks: jeden Hoster mit einer URL deployen</b><span>Was ein Deploy-Hook ist, wo Vercel, Netlify, Cloudflare Pages, Coolify und DigitalOcean ihn haben, wie du ihn mit curl aufrufst und geheim hältst.</span></a>
-  <a href="/de/anleitungen/fehlgeschlagene-builds-mit-claude-autofix/"><b>Fehlgeschlagene Vercel-Builds automatisch mit Claude reparieren</b><span>Fehlgeschlagene Vercel- oder Render-Builds automatisch reparieren: Deploy Center gibt das Log an eine Claude-Code-Routine, die einen PR öffnet.</span></a>
-  <a href="/de/anleitungen/mac-haengt-wenn-agenten-zusammen-bauen/"><b>Eine Lastbremse, wenn Claude-Code-Agenten deinen Mac lahmlegen</b><span>Warum viele Claude-Code-Sitzungen mit tsc, vitest oder next build den Mac einfrieren und wie eine Lastbremse schwere Befehle warten lässt.</span></a>
-  <a href="/de/anleitungen/build-minuten-sparen/"><b>Build-Minuten sparen, bei jedem Hosting-Anbieter</b><span>Build-Minuten sind Builds mal Build-Dauer. Builds zählen, überflüssige streichen, den Rest verkürzen: bei Vercel, Netlify, Render und Cloudflare.</span></a>
-  <a href="/de/anleitungen/deploy-warteschlange/"><b>Deine Deploy-Warteschlange: gemergt, aber nicht live</b><span>Sieh, welche Commits und Pull Requests gemergt, aber nicht live sind, plane den nächsten Deploy, starte ihn bewusst und beobachte oder brich ihn ab.</span></a>
-  <a href="/de/anleitungen/automatischer-rollback-nach-deploy/"><b>Automatisch zurückrollen, wenn ein Deploy die Seite kaputt macht</b><span>Frage nach jedem Deploy die Live-Seite und gehe bei einem 5xx zum vorigen Deployment zurück: deploys verify, die Exit-Codes und der Countdown in der App.</span></a>
+  <a href="/de/anleitungen/ignored-build-step-oder-auto-deploy-aus/"><b>Ignored Build Step oder Auto-Deploy aus: was passt?</b><span>Der Ignored Build Step von Vercel im Vergleich mit Auto-Deploy aus: was beides überspringt, was trotzdem ein Deployment anlegt und wann ein Skript das falsche Werkzeug ist.</span></a>
+  <a href="/de/anleitungen/vercel-vorschauen-fuer-bots-und-agenten-ueberspringen/"><b>Vercel-Vorschauen für Dependabot und KI-Agenten überspringen</b><span>Ein Ignored Build Step, der Vorschau-Builds für Bot- und Agenten-Branches überspringt, damit automatische Pushes keine Build-Minuten mehr kosten.</span></a>
   <a href="/de/anleitungen/preview-builds-fuer-bots-vermeiden/"><b>Preview-Builds für Bots bei Netlify, Cloudflare und Render vermeiden</b><span>Verhindere, dass Dependabot-, Renovate- und Coding-Agenten-Branches Preview-Builds bei Netlify, Cloudflare Pages und Render starten, und behalte Previews für Menschen.</span></a>
   <a href="/de/anleitungen/monorepo-unveraenderte-builds-ueberspringen/"><b>Monorepo: nur die geänderte App bauen</b><span>Ein Push baut jedes mit einem Monorepo verbundene Projekt. Lass unveränderte bei Vercel, Netlify, Render und Cloudflare Pages aus und meide die üblichen Fallen.</span></a>
-  <a href="/de/anleitungen/deploy-freeze-freitag/"><b>Einen Deploy-Freeze für Freitagnachmittag einrichten</b><span>Sperre Production-Deploys am Freitagnachmittag, am Wochenende und an Feiertagen mit einem Deploy-Fenster und lass einen Hotfix mit protokolliertem Grund durch.</span></a>
-  <a href="/de/anleitungen/deploy-statusseite-einrichten/"><b>Eine Statusseite für deine Deploys einrichten</b><span>Veröffentliche eine statische Seite „Was wurde wann ausgeliefert“ mit Atom-Feed und status.json aus deinem Deploy-Verlauf, auf jedem statischen Host, ohne Commit-Nachrichten.</span></a>
+  <a href="/de/anleitungen/deploy-hooks-fuer-jeden-hoster/"><b>Deploy-Hooks: jeden Hoster mit einer URL deployen</b><span>Was ein Deploy-Hook ist, wo Vercel, Netlify, Cloudflare Pages, Coolify und DigitalOcean ihn haben, wie du ihn mit curl aufrufst und geheim hältst.</span></a>
+  <a href="/de/anleitungen/vercel-aus-github-actions-deployen/"><b>Aus GitHub Actions auf Vercel deployen: per Label oder Zeitplan</b><span>Aus GitHub Actions deployen, wann du willst: Deploy-Hook per Label, Prebuilt-Deploy mit der Vercel-CLI oder täglich nur das Geänderte.</span></a>
+</div>
+<h2 id="cost">Build-Kosten</h2>
+<div class="cards">
+  <a href="/de/anleitungen/vercel-kosten-senken/"><b>Vercel-Kosten senken: eine Checkliste</b><span>Checkliste gegen hohe Vercel-Rechnungen: Kosten finden, weniger bauen, passende Build-Maschine, dann Functions, Bilder und Datenverkehr.</span></a>
+  <a href="/de/anleitungen/vercel-build-minuten-und-build-warteschlange/"><b>Vercel-Build-Minuten und Build-Warteschlange: warum viele Pushes kosten und warten</b><span>Wie Build-Minuten durch Pushes, Projekte und Branches wachsen, wie du sie mit eigenen Zahlen misst und was die Warteschlange verkürzt.</span></a>
+  <a href="/de/anleitungen/build-minuten-sparen/"><b>Build-Minuten sparen, bei jedem Hosting-Anbieter</b><span>Build-Minuten sind Builds mal Build-Dauer. Builds zählen, überflüssige streichen, den Rest verkürzen: bei Vercel, Netlify, Render und Cloudflare.</span></a>
   <a href="/de/anleitungen/build-kosten-senken-netlify-render-cloudflare/"><b>Build-Kosten bei Netlify, Render und Cloudflare Pages senken</b><span>Eine Checkliste je Anbieter, um Builds bei Netlify, Render und Cloudflare Pages zu senken: Push-Builds stoppen, Unnötiges überspringen, nach Zeitplan deployen.</span></a>
+  <a href="/de/anleitungen/vercel-build-rechnung-im-monat-vorhersagen/"><b>Die Vercel-Build-Rechnung dieses Monats vorhersagen</b><span>Wie deploys forecast aus den bisherigen Build-Kosten das Monatsende schätzt, je Projekt, mit Warnung kurz vor deinem Budget.</span></a>
+  <a href="/de/anleitungen/build-minuten-pro-pull-request/"><b>Was jeder Pull Request an Build-Minuten kostet</b><span>Die Build-Minuten und Kosten hinter jedem Pull Request, die teuersten zuerst, fehlgeschlagene Builds inklusive, für Vercel, Render und andere Hosts: deploys cost-per-pr.</span></a>
+  <a href="/de/anleitungen/github-actions-minuten-pro-workflow/"><b>GitHub-Actions-Minuten pro Repo und Workflow</b><span>Sieh, wie viele GitHub-Actions-Minuten jedes Repo und jeder Workflow in 30 Tagen brauchte, die meisten zuerst, mit Fehlläufen und geschätzten Kosten: deploys ci-minutes.</span></a>
+  <a href="/de/anleitungen/mac-haengt-wenn-agenten-zusammen-bauen/"><b>Eine Lastbremse, wenn Claude-Code-Agenten deinen Mac lahmlegen</b><span>Warum viele Claude-Code-Sitzungen mit tsc, vitest oder next build den Mac einfrieren und wie eine Lastbremse schwere Befehle warten lässt.</span></a>
+</div>
+<h2 id="ship">Sicher deployen</h2>
+<div class="cards">
+  <a href="/de/anleitungen/deploy-warteschlange/"><b>Deine Deploy-Warteschlange: gemergt, aber nicht live</b><span>Sieh, welche Commits und Pull Requests gemergt, aber nicht live sind, plane den nächsten Deploy, starte ihn bewusst und beobachte oder brich ihn ab.</span></a>
+  <a href="/de/anleitungen/ist-mein-commit-schon-live/"><b>Ist mein Commit schon live? Alle Projekte prüfen</b><span>Finde heraus, ob ein Commit oder gemergter Pull Request auf Vercel, Render und anderen Hosts live ist, auf welchen Projekten und seit wann, mit deploys is-live.</span></a>
+  <a href="/de/anleitungen/warum-ist-mein-projekt-nicht-live/"><b>Warum ist mein Projekt nicht live?</b><span>Finde in einer Antwort heraus, warum ein Projekt nicht live ist: Snooze, Sperre, Deploy-Fenster, ein fehlgeschlagener Build, eine Regel oder nichts Neues.</span></a>
+  <a href="/de/anleitungen/vor-dem-deploy-pruefen/"><b>Prüfen, was ein Deploy ausliefert: Risiko, Diff, Secrets</b><span>Lies vor dem Deploy den Diff, die Risikobewertung und einen Secrets-Check von allem, was gemergt, aber nicht live ist: deploys risk, diff, notes und secrets mit ihren Regeln.</span></a>
   <a href="/de/anleitungen/nur-bei-gruenem-ci-deployen/"><b>Nur bei grünem CI deployen</b><span>Liefere nur Commits aus, deren Checks bestanden haben: deploys deploy-changed --when-green wartet auf laufende Checks, überspringt rote und deployt genau den geprüften Commit.</span></a>
   <a href="/de/anleitungen/taeglicher-deploy-nach-zeitplan/"><b>Einmal am Tag nach Zeitplan deployen</b><span>Lass einen geplanten Job einmal täglich deployen, was sich geändert hat, nur bei grünem CI: deploys schedule auf dem Mac oder ein GitHub-Actions-Workflow, mit Stolperfallen.</span></a>
-  <a href="/de/anleitungen/vor-dem-deploy-pruefen/"><b>Prüfen, was ein Deploy ausliefert: Risiko, Diff, Secrets</b><span>Lies vor dem Deploy den Diff, die Risikobewertung und einen Secrets-Check von allem, was gemergt, aber nicht live ist: deploys risk, diff, notes und secrets mit ihren Regeln.</span></a>
+  <a href="/de/anleitungen/deploy-freeze-freitag/"><b>Einen Deploy-Freeze für Freitagnachmittag einrichten</b><span>Sperre Production-Deploys am Freitagnachmittag, am Wochenende und an Feiertagen mit einem Deploy-Fenster und lass einen Hotfix mit protokolliertem Grund durch.</span></a>
+  <a href="/de/anleitungen/vorschau-links-fuer-pull-requests/"><b>Vorschau-Links eines Pull Requests, alle Projekte</b><span>Hol die Vorschau-Adresse jedes Projekts für einen Pull Request, die offenen Pull Requests, die bereit zum Review sind, und die Vorschauen, die niemand mehr braucht.</span></a>
+  <a href="/de/anleitungen/variablen-produktion-vorschau-vergleichen/"><b>Variablen von Produktion und Vorschau vergleichen</b><span>Finde Umgebungsvariablen, die nur in Produktion oder nur in der Vorschau existieren, und solche, die der wartende Code liest: deploys env-diff und env-check, nur Namen, nie Werte.</span></a>
+  <a href="/de/anleitungen/deploy-zurueckrollen-vercel-render/"><b>Einen schlechten Deploy bei Vercel oder Render zurückrollen</b><span>Einen kaputten Produktions-Deploy bei Vercel oder Render zurückrollen: Instant Rollback, vercel rollback, Render-Rollback, danach die Seite prüfen, mit deploys rollback und verify.</span></a>
+  <a href="/de/anleitungen/automatischer-rollback-nach-deploy/"><b>Automatisch zurückrollen, wenn ein Deploy die Seite kaputt macht</b><span>Frage nach jedem Deploy die Live-Seite und gehe bei einem 5xx zum vorigen Deployment zurück: deploys verify, die Exit-Codes und der Countdown in der App.</span></a>
+  <a href="/de/anleitungen/fehlgeschlagene-builds-mit-claude-autofix/"><b>Fehlgeschlagene Vercel-Builds automatisch mit Claude reparieren</b><span>Fehlgeschlagene Vercel- oder Render-Builds automatisch reparieren: Deploy Center gibt das Log an eine Claude-Code-Routine, die einen PR öffnet.</span></a>
+  <a href="/de/anleitungen/deploy-statusseite-einrichten/"><b>Eine Statusseite für deine Deploys einrichten</b><span>Veröffentliche eine statische Seite „Was wurde wann ausgeliefert“ mit Atom-Feed und status.json aus deinem Deploy-Verlauf, auf jedem statischen Host, ohne Commit-Nachrichten.</span></a>
+</div>
+<h2 id="history">Deploy-Verlauf und Kennzahlen</h2>
+<div class="cards">
   <a href="/de/anleitungen/deploy-zeitleiste/"><b>Eine Deploy-Zeitleiste: was wann geschah</b><span>Lies, was deine Deploys in den letzten Tagen getan haben: Deploys, Fehlschläge, Rollbacks und erzwungene Starts je Tag, aus dem Journal, mit der deploys-CLI.</span></a>
   <a href="/de/anleitungen/wie-lange-dauern-fehlgeschlagene-deploys/"><b>Wie lange dauern fehlgeschlagene Deploys?</b><span>Miss, wie lange ein Fehlschlag bis zum nächsten Deploy des Projekts dauerte, je Projekt und als typischer Wert, und sieh offene Ausfälle, mit deploys recovery.</span></a>
   <a href="/de/anleitungen/an-welchem-tag-scheitern-deploys/"><b>Wann scheitern deine Deploys am häufigsten?</b><span>Finde heraus, ob deine Deploys an einem Wochentag oder zu einer Tagesstunde öfter scheitern, aus deiner eigenen Historie, und was du damit tust, mit deploys when.</span></a>
   <a href="/de/anleitungen/deploys-in-folge-ohne-fehlschlag/"><b>Deploys in Folge ohne Fehlschlag: deine Serie</b><span>Zähle, wie viele Deploys in Folge ohne Fehlschlag live gingen, je Projekt, jetzt und am längsten, und sieh den letzten Fehlschlag, mit deploys streak.</span></a>
+  <a href="/de/anleitungen/scheitern-grosse-pull-requests-oefter/"><b>Scheitern große Pull Requests öfter?</b><span>Sieh, wie groß die Pull Requests hinter deinen Deploys sind (S, M, L, XL) und wie oft die Builds jeder Größe fehlschlugen, aus dem Journal und GitHub.</span></a>
   <a href="/de/anleitungen/woechentlicher-deploy-bericht/"><b>Wöchentlicher Bericht über deine Deploys</b><span>Die letzte Woche deiner Deploys in einem Block: Deploys, Fehlschläge, Rollbacks, aktivster Tag, Projekte und geschätzte Ersparnis, mit deploys digest.</span></a>
   <a href="/de/anleitungen/dora-kennzahlen-aus-deinen-deploys/"><b>DORA-Kennzahlen aus deinen Deploys, ohne Dashboard</b><span>Deploy-Häufigkeit, Vorlaufzeit, Fehlerquote und Wiederherstellungszeit für Vercel, Render und andere Hosts mit einem Befehl, jeweils mit ihrer Stufe, mit deploys dora.</span></a>
   <a href="/de/anleitungen/dein-jahr-in-deploys/"><b>Dein Jahr in Deploys: deploys wrapped</b><span>Dein Jahr in Deploys aus dem lokalen Journal: wie viele live gingen, scheiterten und zurückgerollt wurden, der vollste Tag, der schnellste Build, die längste Serie.</span></a>
-  <a href="/de/anleitungen/ist-mein-commit-schon-live/"><b>Ist mein Commit schon live? Alle Projekte prüfen</b><span>Finde heraus, ob ein Commit oder gemergter Pull Request auf Vercel, Render und anderen Hosts live ist, auf welchen Projekten und seit wann, mit deploys is-live.</span></a>
-  <a href="/de/anleitungen/warum-ist-mein-projekt-nicht-live/"><b>Warum ist mein Projekt nicht live?</b><span>Finde in einer Antwort heraus, warum ein Projekt nicht live ist: Snooze, Sperre, Deploy-Fenster, ein fehlgeschlagener Build, eine Regel oder nichts Neues.</span></a>
-  <a href="/de/anleitungen/vorschau-links-fuer-pull-requests/"><b>Vorschau-Links eines Pull Requests, alle Projekte</b><span>Hol die Vorschau-Adresse jedes Projekts für einen Pull Request, die offenen Pull Requests, die bereit zum Review sind, und die Vorschauen, die niemand mehr braucht.</span></a>
-  <a href="/de/anleitungen/tls-zertifikat-ablauf-pruefen/"><b>TLS-Zertifikate finden, die bald ablaufen</b><span>Prüfe das TLS-Zertifikat jeder Projektadresse mit einem Befehl, bekomme einen Exit-Code für Zeitplaner oder CI und sieh, wer nicht erreichbar ist, mit deploys certs.</span></a>
+  <a href="/de/anleitungen/prometheus-metriken-fuer-deploys/"><b>Deploy-Metriken in Grafana, ohne Server</b><span>Schreibe wartende Commits, ihr Alter, fehlgeschlagene Deploys und den Auto-Deploy-Zustand als Prometheus-Textdatei für node_exporter und Grafana, mit deploys metrics.</span></a>
+  <a href="/de/anleitungen/projekte-ohne-deploy-finden/"><b>Projekte finden, die niemand deployt</b><span>Liste jedes Projekt ohne Deploy seit 90 Tagen oder einer Zahl deiner Wahl, damit du pausieren oder löschen kannst, was du nicht mehr brauchst, mit deploys idle.</span></a>
+</div>
+<h2 id="sites">Produktionsseiten prüfen</h2>
+<div class="cards">
   <a href="/de/anleitungen/produktionsseiten-pruefen/"><b>Produktionsseiten prüfen: DNS, SEO, Header</b><span>Prüf deine Produktionsseiten in einem Lauf: DNS zeigt auf den richtigen Host, nichts vor Suchmaschinen versteckt, Sicherheits-Header benotet, eine https-Adresse.</span></a>
   <a href="/de/anleitungen/kaputte-links-auf-deinen-seiten-finden/"><b>Kaputte Links auf deinen Produktionsseiten finden</b><span>Finde kaputte Links auf deinen Produktionsseiten: die Links der Startseite und die Sitemap, nur die eigene Seite oder alle, mit der Seite, die jeweils verlinkt.</span></a>
+  <a href="/de/anleitungen/soft-404-seiten-finden/"><b>Soft-404-Seiten auf deinen Seiten finden</b><span>Finde heraus, ob eine Seite, die es nicht gibt, auf jeder deiner Seiten mit 404 antwortet oder mit 200 (ein Soft-404, den Suchmaschinen indexieren).</span></a>
+  <a href="/de/anleitungen/sitemap-nach-jedem-deploy-pruefen/"><b>Deine Sitemap nach jedem Deploy prüfen</b><span>Prüf, ob jede Produktions-Sitemap lädt, nur Adressen der eigenen Seite nennt und ob diese mit 200 antworten, nicht mit 404 oder einer Weiterleitung.</span></a>
+  <a href="/de/anleitungen/tls-zertifikat-ablauf-pruefen/"><b>TLS-Zertifikate finden, die bald ablaufen</b><span>Prüfe das TLS-Zertifikat jeder Projektadresse mit einem Befehl, bekomme einen Exit-Code für Zeitplaner oder CI und sieh, wer nicht erreichbar ist, mit deploys certs.</span></a>
+  <a href="/de/anleitungen/security-txt-ablauf-und-kontakt-pruefen/"><b>security.txt: Ablauf und Kontakt jeder Seite prüfen</b><span>Prüf, ob jede Seite eine gültige /.well-known/security.txt hat: ein Contact-Feld und ein Expires-Datum, das nicht abgelaufen ist oder bald abläuft.</span></a>
+  <a href="/de/anleitungen/barrierefreiheit-deiner-startseite-pruefen/"><b>Barrierefreiheit deiner Startseiten prüfen</b><span>Finde Links und Tasten ohne Namen, Formularfelder ohne Beschriftung und gesperrtes Zoomen auf deinen Produktions-Startseiten, mit deploys access-check.</span></a>
+  <a href="/de/anleitungen/bilder-alt-text-und-groesse-pruefen/"><b>Bilder: Alt-Text, kaputt und zu groß, auf jeder Seite</b><span>Finde Bilder ohne Alt-Text, Bilder, die nicht laden, zu große Bilder und Bilder ohne Breite und Höhe auf deinen Produktions-Startseiten.</span></a>
   <a href="/de/anleitungen/seitengewicht-nach-jedem-deploy/"><b>Seitengewicht nach jedem Deploy: Bundle gewachsen?</b><span>Sieh, wie viele Bytes jede Produktions-Startseite ausliefert, HTML, JS und CSS wie gesendet, und wie viel sie seit dem letzten und dem ersten Lauf gewachsen ist.</span></a>
+</div>
+<h2 id="repos">Repos, Schlüssel und Abhängigkeiten</h2>
+<div class="cards">
+  <a href="/de/anleitungen/github-repos-absichern-workflows-und-branch-schutz/"><b>GitHub-Repos absichern: Workflows und Branch-Schutz</b><span>Finde riskante GitHub-Actions-Workflows (write-all, Pwn-Requests, Skript-Injection, nicht gepinnte Actions) und ungeschützte Standard-Branches in allen Repos.</span></a>
   <a href="/de/anleitungen/alte-schluessel-tauschen-secrets-und-variablen/"><b>Alte Schlüssel tauschen: Actions-Secrets und Variablen</b><span>Finde die API-Schlüssel, die niemand getauscht hat: GitHub-Actions-Secrets seit einem Jahr und Host-Variablen seit 180 Tagen unverändert, nur Namen und Daten.</span></a>
   <a href="/de/anleitungen/node-versionen-sicherheitswarnungen-und-abhaengigkeiten/"><b>Node-Versionen, Sicherheitswarnungen, Abhängigkeiten</b><span>Über alle Repos: welche Node- oder Python-Version keinen Support mehr hat, welche Dependabot-Warnungen offen sind, welche npm-Pakete in Hauptversionen auseinanderlaufen.</span></a>
-  <a href="/de/anleitungen/projekte-ohne-deploy-finden/"><b>Projekte finden, die niemand deployt</b><span>Liste jedes Projekt ohne Deploy seit 90 Tagen oder einer Zahl deiner Wahl, damit du pausieren oder löschen kannst, was du nicht mehr brauchst, mit deploys idle.</span></a>
-  <a href="/de/anleitungen/prometheus-metriken-fuer-deploys/"><b>Deploy-Metriken in Grafana, ohne Server</b><span>Schreibe wartende Commits, ihr Alter, fehlgeschlagene Deploys und den Auto-Deploy-Zustand als Prometheus-Textdatei für node_exporter und Grafana, mit deploys metrics.</span></a>
+  <a href="/de/anleitungen/wackelige-und-rote-github-actions-workflows/"><b>Wackelige und rote GitHub-Actions-Workflows</b><span>Sieh, welche GitHub-Actions-Workflows auf dem Standard-Branch rot sind, seit wann, ihre Erfolgsquote und die wackeligen Wiederholungen, für alle Repos auf einmal.</span></a>
+  <a href="/de/anleitungen/alte-branches-zum-loeschen-finden/"><b>Alte Branches zum Löschen finden, über alle Repos</b><span>Finde die Branches in deinen Repos, die gemergt oder seit 90 Tagen unberührt sind, gemergte zuerst, ohne Standard-, geschützte und Pull-Request-Branches.</span></a>
+  <a href="/de/anleitungen/was-noch-nicht-veroeffentlicht-ist/"><b>Was noch nicht veröffentlicht ist, über alle Repos</b><span>Sieh, wie viele Commits auf dem Standard-Branch jedes Repos seit dem letzten Release oder Tag warten, mit den Pull Requests darunter, die meisten zuerst.</span></a>
   <a href="/de/anleitungen/einrichtung-pruefen-deploys-doctor/"><b>Einrichtung prüfen: Tools, Logins, Schlüssel</b><span>Sieh, was fehlt, bevor ein Deploy scheitert: Tools, GitHub-Login, Schlüssel der Anbieter und ihr Alter, je eine Zeile mit der Lösung, mit deploys doctor und creds.</span></a>
+</div>
+<h2 id="hosts">Weitere Anbieter im Terminal</h2>
+<div class="cards">
   <a href="/de/anleitungen/fly-io-maschinen-im-terminal-neu-starten/"><b>Fly.io-Maschinen im Terminal neu starten</b><span>Fly.io-Token anlegen, Anbieter einschalten und die laufenden Maschinen einer App mit deploys fly deploy --yes neu starten. Was es ablehnt und wie du es zurücknimmst.</span></a>
   <a href="/de/anleitungen/railway-im-terminal-neu-deployen-und-zurueckrollen/"><b>Railway-Service im Terminal neu deployen und zurückrollen</b><span>Railway-Token speichern, einen Service mit deploys railway deploy --yes neu deployen, abbrechen, zurückrollen und das Build-Log lesen. Mit Fehlerbildern.</span></a>
   <a href="/de/anleitungen/heroku-dynos-neu-starten-und-zurueckrollen/"><b>Heroku-Dynos neu starten und im Terminal zurückrollen</b><span>Heroku-API-Key anlegen, Dynos mit deploys heroku deploy --yes neu starten, auf ein früheres Release zurückrollen und das Build-Log lesen. Mit Fehlerbildern.</span></a>

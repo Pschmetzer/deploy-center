@@ -116,15 +116,17 @@ a different one needs `DEPLOYS_BIN`.
 | `deploys_env_age(project?, days?, all?)` | `deploys env-age --json` | Variable names not changed for 180 days, a reminder to rotate keys. Never a value. |
 | `deploys_ci_minutes(days?, repo?, price?)` | `deploys ci-minutes --json` | GitHub Actions minutes per repo and workflow, the most first; with `price` the cost. An estimate, not the bill. |
 | `deploys_desktop_today()` | `deploys desktop-sessions today --json` | The Claude desktop sessions that finished today: time, title, project, summary, pull requests. |
-| `deploys_site_check(project?)` | `deploys site-check --exit-zero --json` | DNS, search engines, security headers, redirects, mixed content, cookies, caching, compression, head tags, TLS versions, missing pages, security.txt, images and the sitemap of the production sites in one run, as the Mac app's "Site checks" card. |
+| `deploys_site_check(project?)` | `deploys site-check --exit-zero --json` | DNS, search engines, security headers, redirects, mixed content, cookies, caching, compression, head tags, TLS versions, missing pages, security.txt, images, the sitemap and accessibility of the production sites in one run, as the Mac app's "Site checks" card. |
 | `deploys_link_check(project?, max?, external?)` | `deploys link-check --exit-zero --json` | Broken links on the production sites: the home page's links and the sitemap. |
 | `deploys_cache_check(project?)` | `deploys cache-check --exit-zero --json` | Cache-Control of the production pages and assets: does a deploy reach browsers at once? |
 | `deploys_compress_check(project?)` | `deploys compress-check --exit-zero --json` | brotli or gzip on the production pages, scripts and style sheets. |
 | `deploys_meta_check(project?)` | `deploys meta-check --exit-zero --json` | Title, viewport, canonical link and link-preview tags of the production home pages. |
 | `deploys_tls_check(project?)` | `deploys tls-check --exit-zero --json` | TLS 1.3, old TLS 1.0/1.1, HTTP/2 and HTTP/3 on the production sites. |
+| `deploys_access_check(project?)` | `deploys access-check --exit-zero --json` | Accessibility basics of the production home pages: unnamed links, buttons and fields, zoom blocked, headings. |
 | `deploys_sitemap_check(project?)` | `deploys sitemap-check --exit-zero --json` | Each production sitemap: found, readable, its addresses on the site and answering 200. |
 | `deploys_image_check(project?)` | `deploys image-check --exit-zero --json` | Images on the production home pages: alt text, broken, oversized, no width and height, old formats. |
 | `deploys_repo_hygiene(repo?)` | `deploys repo-hygiene --json` | README, LICENSE, SECURITY.md, CODEOWNERS, Dependabot or Renovate config and .gitignore in each repo. |
+| `deploys_repo_check()` | `deploys repo-check --exit-zero --json` | The seven repo checks in one run: security alerts, scanning alerts, branch protection, workflows, runtimes, hygiene, bot pull requests. |
 | `deploys_scan_alerts()` | `deploys scan-alerts --exit-zero --json` | Open secret-scanning and code-scanning alerts of each repo (the secret itself is never read). |
 | `deploys_pr_size(days?, project?, top?)` | `deploys pr-size --days 30 --json` | Pull request sizes behind the deploys (S/M/L/XL), and how often each size's builds failed. |
 | `deploys_bot_prs(stale?)` | `deploys bot-prs --stale 30 --json` | Open Dependabot and Renovate pull requests per repo: age, checks green or failing, stale. |

@@ -178,6 +178,17 @@
 <pre tabindex="0" role="region" aria-label="Befehle zum Installieren des Plugins"><code class="language-text">/plugin marketplace add Pschmetzer/deploy-center
 /plugin install deploy-center@deploy-center</code></pre>
 <p>Dann <code>/deploy-center:deploys-waiting</code> ausführen, oder nachlesen, <a href="https://github.com/Pschmetzer/deploy-center/tree/main/integrations/claude-code">was das Plugin enthält</a>.</p>
+<p>Die Befehle des Plugins. Jeder liest nur, außer <code>deploys-fix</code>, das Code ändert, und <code>deploys-ship</code>, <code>deploys-rollback</code> und <code>deploys-sessions</code>, die erst nach deinem Ja handeln:</p>
+<ul>
+  <li><code>deploys-waiting</code>, <code>deploys-status</code>: was darauf wartet, live zu gehen, was baut oder fehlschlug.</li>
+  <li><code>deploys-precheck &lt;projekt&gt;</code>: vor einem Deploy das Risiko, das Zeitfenster und Geheimnisse im Diff. Endet mit jetzt ausliefern, erst prüfen oder warten.</li>
+  <li><code>deploys-diagnose &lt;projekt&gt;</code>, <code>deploys-fix &lt;projekt&gt;</code>: der erste Fehler eines fehlgeschlagenen Builds und seine Behebung im aktuellen Repository (nie ein Deploy).</li>
+  <li><code>deploys-ship &lt;projekt&gt;</code>, <code>deploys-rollback &lt;projekt&gt;</code>: nach einem Ja deployen oder zurückrollen.</li>
+  <li><code>deploys-incident &lt;projekt&gt;</code>: eine Live-Seite hat Fehler. Wer Bereitschaft hat, der Deploy kurz davor, der erste Laufzeitfehler, ein Ausweg.</li>
+  <li><code>deploys-sites [projekt]</code>: die fünfzehn <a href="/de/anleitungen/produktionsseiten-pruefen/">Seiten-Checks</a> in einem Lauf und was zuerst zu beheben ist.</li>
+  <li><code>deploys-repos</code>: <a href="/de/anleitungen/github-repos-absichern-workflows-und-branch-schutz/">Sicherheit und Ordnung der GitHub-Repos</a> in einem Lauf.</li>
+  <li><code>deploys-weekly</code>, <code>deploys-notes &lt;projekt&gt;</code>, <code>deploys-sessions</code>: die letzten 7 Tage, die Release Notes dessen, was wartet, die Claude-Code-Sitzungen, die hängen (eine beenden oder ihr eine Nachricht geben erst nach deinem Ja).</li>
+</ul>
 <p><b>Von Hand</b>, aus einem Klon des Repositorys:</p>
 <pre tabindex="0" role="region" aria-label="MCP-Server von Hand einrichten"><code class="language-bash"><span class="c"># braucht Node 18+; ersetze /path/to/deploy-center durch deinen Klon des Repos</span>
 cd /path/to/deploy-center/integrations/mcp &amp;&amp; npm ci

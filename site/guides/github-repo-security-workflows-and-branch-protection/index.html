@@ -191,7 +191,8 @@ deploys branch-protection
 deploys actions-audit --repo acme/shop
 deploys branch-protection --json
 deploys repo-hygiene
-deploys scan-alerts</code></pre>
+deploys scan-alerts
+deploys repo-check               # all seven repo checks in one run</code></pre>
 <p>Without <code>--repo</code> they check the GitHub repo of every project. With a problem, or an unprotected branch, they exit 1, so they fit a script; <code>--exit-zero</code> keeps 0.</p>
 <h2 id="workflows">2. Risky workflows</h2>
 <p><code>deploys actions-audit</code> reads up to 30 files in <code>.github/workflows</code> per repo with <code>gh</code> and searches them line by line (made-up repos):</p>
@@ -223,8 +224,9 @@ deploys scan-alerts</code></pre>
 <p>Fix it on GitHub with a branch rule or a ruleset: require a pull request and the checks that must pass, block force pushes and deletion. A required check pairs well with <a href="/guides/deploy-only-when-ci-is-green/">deploying only when CI is green</a>.</p>
 <p><code>deploys repo-hygiene</code> adds the files every repo should have: a README, CODEOWNERS (who reviews what), a Dependabot or Renovate config (dependencies that update themselves) and a .gitignore, and for public repos a LICENSE (without one nobody may use the code) and a SECURITY.md (where to report a hole). Archived repos are skipped; the repos missing most come first.</p>
 <p><code>deploys scan-alerts</code> lists the open secret-scanning and code-scanning alerts of each repo. For a leaked secret it keeps only the type, the date, whether GitHub still sees it as valid, and the link: the secret itself never reaches your terminal or a log. A leaked secret is a problem until it is rotated at its issuer, not only removed from the code, because the old value stays in the Git history. Code alerts come with rule, severity and file; critical and high ones make the command exit 1.</p>
+<p><code>deploys repo-check</code> runs all of these side by side with <code>deploys vulns</code>, <code>runtimes</code> and <code>bot-prs</code>, one line per check; <code>--markdown</code> gives a list to paste into an issue.</p>
 <h2 id="app">4. In the Mac app and for agents</h2>
-<p>In the Mac app, Settings → Platforms has a card for each, "GitHub Actions workflows", "Branch protection", "Repo hygiene" and "Scanning alerts", with a Check button and a link to the repo. An AI agent with the <a href="/docs/integrations/mcp/">MCP server</a> asks with <code>deploys_actions_audit</code>, <code>deploys_branch_protection</code>, <code>deploys_repo_hygiene</code> and <code>deploys_scan_alerts</code>.</p>
+<p>In the Mac app, Settings → Platforms has a card for each, "GitHub Actions workflows", "Branch protection", "Repo hygiene" and "Scanning alerts", with a Check button and a link to the repo. The command palette has "Check the repos and copy the result (Markdown)". An AI agent with the <a href="/docs/integrations/mcp/">MCP server</a> asks with <code>deploys_repo_check</code>, <code>deploys_actions_audit</code>, <code>deploys_branch_protection</code>, <code>deploys_repo_hygiene</code> and <code>deploys_scan_alerts</code>.</p>
 
 <h2 id="faq">Questions</h2>
   <details><summary>Do these commands change my workflows or settings?</summary><p>No. Both only read with <code>gh</code> and print. A fix is yours to make and review.</p></details>
