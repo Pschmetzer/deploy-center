@@ -1,0 +1,31 @@
+# shellcheck shell=bash
+# Sourced by the providers. What `deploys` defines stands; the fallbacks here are for a provider file
+# sourced on its own (the provider tests do that). Also the helpers several providers share.
+
+# GNU stat first in mtime: on Linux `stat -f` means the file system and "succeeds" with the wrong answer.
+declare -F die >/dev/null || die() { echo "Error: $*" >&2; exit 1; }
+declare -F mtime >/dev/null || mtime() { stat -c %Y "$1" 2>/dev/null || stat -f %m "$1"; }
+declare -F file_lock >/dev/null || file_lock() {
+  local i=0
+  if [ -e "$1.lock" ] && [ "${2:-10}" != 0 ] && [ $(( $(date +%s) - $(mtime "$1.lock" 2>/dev/null || date +%s) )) -ge "${2:-10}" ]; then rm -rf "$1.lock"; fi
+  while [ "$i" -lt 50 ]; do ( set -C; : > "$1.lock" ) 2>/dev/null && return 0; i=$((i + 1)); sleep 0.1; done
+  return 1
+}
+declare -F file_unlock >/dev/null || file_unlock() { rm -rf "$1.lock" 2>/dev/null || true; }
+declare -F b64d >/dev/null || b64d() { base64 -D 2>/dev/null || base64 -d; }
+
+# jq: `t`, a host's ISO timestamp as seconds since 1970 (null when it is none).
+# shellcheck disable=SC2034  # read by the providers
+JQ_T='def t: (. // null) | if . then ((try (capture("^(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})(\\.[0-9]+)?(?<z>Z|[+-][0-9]{2}:?[0-9]{2})?$") | (.d + "Z" | fromdateiso8601) - (if (.z // "Z") == "Z" then 0 else (.z | (if startswith("-") then -1 else 1 end) * ((.[1:3] | tonumber) * 3600 + (.[-2:] | tonumber) * 60)) end)) catch null) // null) else null end;'
+
+# par_room <limit>: wait until fewer than <limit> of the caller's `pids` run. A sliding window: one slow
+# item holds its own slot only, not the whole next block.
+par_room() {
+  local p alive
+  while [ "${#pids[@]}" -ge "$1" ]; do
+    alive=()
+    for p in "${pids[@]}"; do ! kill -0 "$p" 2>/dev/null || alive+=("$p"); done
+    pids=(${alive[@]+"${alive[@]}"})
+    [ "${#pids[@]}" -lt "$1" ] || sleep 0.1
+  done
+}

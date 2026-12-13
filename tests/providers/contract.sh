@@ -210,7 +210,7 @@ done
 # A copy of the two default providers plus "extra", a provider that is off by default and writes
 # down every call, in a folder of its own (DEPLOYS_DIR): the real providers/ folder is not touched.
 # Only vercel and render are copied, so these checks stay the same as more providers land.
-dd="$tmp/dd"; mkdir -p "$dd/providers"; cp providers/vercel.sh providers/render.sh "$dd/providers/"
+dd="$tmp/dd"; mkdir -p "$dd/providers"; cp providers/vercel.sh providers/render.sh "$dd/providers/"; cp -R lib "$dd/"
 cat > "$dd/providers/extra.sh" <<'SH'
 # shellcheck shell=bash
 extra_meta() { printf '%s\n' '{"id":"extra","label":"Extra","noun":"site","defaultOn":false,"keyEnv":["EXTRA_TOKEN"],"keychain":"deploy-center-extra","caps":{"off":false,"sha":false,"cancel":false,"rollback":false,"logs":false,"preview":false}}'; }

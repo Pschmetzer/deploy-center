@@ -431,7 +431,7 @@ expect "when-green --json: one record per project" \
 expect "when-green: a wrong --wait is refused" "$(run "$O" "$E" deploy-changed --yes --when-green --wait soon; grep -c 'takes a time' "$E")" $'1\n1'
 # A provider that cannot deploy a given commit (caps.sha false) is started without --sha, and says
 # so, instead of failing on the flag. Its own folder of providers (DEPLOYS_DIR), switched on.
-nd="$tmp/nosha"; mkdir -p "$nd/providers" "$nd/config"; cp providers/vercel.sh providers/render.sh "$nd/providers/"
+nd="$tmp/nosha"; mkdir -p "$nd/providers" "$nd/config"; cp providers/vercel.sh providers/render.sh "$nd/providers/"; cp -R lib "$nd/"
 cp "$e2e/config/vercel-repos.json" "$nd/config/"; echo '{"enabled":["nosha","vercel"]}' > "$nd/config/providers.json"
 cat > "$nd/providers/nosha.sh" <<'SH'
 # shellcheck shell=bash

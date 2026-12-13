@@ -10,6 +10,8 @@ declare -F par_fn >/dev/null || {
   # shellcheck disable=SC2163  # export -f of each function par_fn named
   xargs_par() { ( local f; for f in ${PAR_FNS[@]+"${PAR_FNS[@]}"}; do export -f "$f"; done; exec xargs "$@" ); }
 }
+# shellcheck source=../lib/standalone.sh
+_sl="$(dirname "${BASH_SOURCE[0]}")/../lib/standalone.sh"; [ ! -f "$_sl" ] || . "$_sl"; unset _sl
 RENDER_API="https://api.render.com/v1"
 RENDER_KEYCHAIN_SERVICE="deploy-center-render"
 # The name the key was stored under before Deploy Center had its own. Still read, and removed by forget-key.

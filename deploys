@@ -2545,7 +2545,7 @@ ad_list_render() { render_services | jq '[.[] | {name, id, auto:('"$(render_auto
 ad_list_any() { ( "${1}_json" ) | jq '[.[] | {name, id:(.id // .name), auto:(.auto == true)}]'; }
 ad_list() { if declare -F "ad_list_$1" >/dev/null; then "ad_list_$1"; else ad_list_any "$1"; fi; }
 # Whether auto-deploy of <p> can be switched on again from here (Netlify has no such switch).
-ad_can_on() { case "$1" in vercel|render) return 0 ;; esac; declare -F "${1}_on" >/dev/null; }
+ad_can_on() { case "$1" in vercel|render) return 0 ;; netlify) return 1 ;; esac; declare -F "${1}_on" >/dev/null; }   # netlify_on leaves the ignore rule in the repo
 ad_off() {
   case "$1" in
     vercel) vercel_off_one "$2" ;;

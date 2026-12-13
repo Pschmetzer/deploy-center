@@ -16,7 +16,8 @@
 FLY_KEYCHAIN="deploy-center-fly"
 FLY_API="${FLY_API:-https://api.machines.dev/v1}"
 
-declare -F die >/dev/null || die() { echo "Error: $*" >&2; exit 1; }
+# shellcheck source=../lib/standalone.sh
+_sl="$(dirname "${BASH_SOURCE[0]}")/../lib/standalone.sh"; [ ! -f "$_sl" ] || . "$_sl"; unset _sl
 # shellcheck source=../lib/http.sh
 declare -F http_call >/dev/null || { _fly_h="$(dirname "${BASH_SOURCE[0]}")/../lib/http.sh"; [ ! -f "$_fly_h" ] || . "$_fly_h"; unset _fly_h; }
 
@@ -24,6 +25,8 @@ fly_config_dir() { echo "${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}
 
 fly_key() {
   local k=""
+  # Read once per list (fly_json): its parallel reads must not each ask the keychain.
+  if [ -n "${_FLY_KEY:-}" ]; then printf '%s' "$_FLY_KEY"; return 0; fi
   if declare -F key_of >/dev/null; then k="$(key_of fly)" || k=""
   elif [ -n "${FLY_API_TOKEN:-}" ]; then k="$FLY_API_TOKEN"
   else k="$(security find-generic-password -a "${USER:-$(id -un)}" -s "$FLY_KEYCHAIN" -w 2>/dev/null)" || k=""
@@ -66,7 +69,7 @@ fly_valid() { case "$1" in ''|-*|*[!a-z0-9-]*) return 1 ;; esac; }
 # Fly (autostop), so they count as ready.
 # shellcheck disable=SC2016
 FLY_JQ='
-  def t: (. // null) | if . then ((try (capture("^(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})(\\.[0-9]+)?(?<z>Z|[+-][0-9]{2}:?[0-9]{2})?$") | (.d + "Z" | fromdateiso8601) - (if (.z // "Z") == "Z" then 0 else (.z | (if startswith("-") then -1 else 1 end) * ((.[1:3] | tonumber) * 3600 + (.[-2:] | tonumber) * 60)) end)) catch null) // null) else null end;
+  '"${JQ_T-}"'
   def phase: if . == null then null
     elif . == "failed" then "failed"
     elif test("^(created|starting|replacing|updating|stopping|migrating|launching)") then "building"
@@ -108,6 +111,7 @@ fly_has() {
 }
 
 fly_json() {
+  local _FLY_KEY=""; _FLY_KEY="$(fly_key 2>/dev/null)" || _FLY_KEY=""
   local apps name ms rows="" row tmpd lim n=0 pids=()
   apps="$(fly_apps)" || die "Could not list Fly.io apps"
   # One call (or two) per item, four items at a time (DEPLOYS_PARALLEL): a file each, read once at the end.
@@ -123,7 +127,7 @@ fly_json() {
     ) &
     pids+=("$!")
     # Only these jobs are waited for (not others of the calling shell).
-    [ $((n % lim)) -ne 0 ] || { wait "${pids[@]}"; pids=(); }
+    par_room "$lim"
   done < <(printf '%s' "$apps" | jq -r '.apps[].name')
   # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
   wait ${pids[@]+"${pids[@]}"}

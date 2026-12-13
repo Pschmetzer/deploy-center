@@ -20,7 +20,8 @@
 FIREBASE_KEYCHAIN="deploy-center-firebase"
 FIREBASE_API="${FIREBASE_API:-https://firebasehosting.googleapis.com/v1beta1}"
 
-declare -F die >/dev/null || die() { echo "Error: $*" >&2; exit 1; }
+# shellcheck source=../lib/standalone.sh
+_sl="$(dirname "${BASH_SOURCE[0]}")/../lib/standalone.sh"; [ ! -f "$_sl" ] || . "$_sl"; unset _sl
 # shellcheck source=../lib/http.sh
 declare -F http_call >/dev/null || { _fb_h="$(dirname "${BASH_SOURCE[0]}")/../lib/http.sh"; [ ! -f "$_fb_h" ] || . "$_fb_h"; unset _fb_h; }
 
@@ -28,6 +29,8 @@ firebase_config_dir() { echo "${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/depl
 
 firebase_key() {
   local k=""
+  # Read once per list (firebase_json): its parallel reads must not each ask the keychain.
+  if [ -n "${_FIREBASE_KEY:-}" ]; then printf '%s' "$_FIREBASE_KEY"; return 0; fi
   if declare -F key_of >/dev/null; then k="$(key_of firebase)" || k=""
   elif [ -n "${FIREBASE_ACCESS_TOKEN:-}" ]; then k="$FIREBASE_ACCESS_TOKEN"
   elif [ -n "${GOOGLE_OAUTH_ACCESS_TOKEN:-}" ]; then k="$GOOGLE_OAUTH_ACCESS_TOKEN"
@@ -63,7 +66,7 @@ firebase_call() {
 
 # shellcheck disable=SC2016
 FIREBASE_JQ='
-  def t: (. // null) | if . then ((try (capture("^(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})(\\.[0-9]+)?(?<z>Z|[+-][0-9]{2}:?[0-9]{2})?$") | (.d + "Z" | fromdateiso8601) - (if (.z // "Z") == "Z" then 0 else (.z | (if startswith("-") then -1 else 1 end) * ((.[1:3] | tonumber) * 3600 + (.[-2:] | tonumber) * 60)) end)) catch null) // null) else null end;
+  '"${JQ_T-}"'
   def phase: if . == null then null
     elif test("^(CREATED|CLONING)$") then "building"
     elif . == "FINALIZED" then "ready"
@@ -116,6 +119,7 @@ firebase_has() {
 }
 
 firebase_json() {
+  local _FIREBASE_KEY=""; _FIREBASE_KEY="$(firebase_key 2>/dev/null)" || _FIREBASE_KEY=""
   local sites p s rel rows="" row tmpd lim n=0 pids=()
   p="$(firebase_project)" || die "Firebase: no project"
   sites="$(firebase_sites)" || die "Could not list Firebase Hosting sites"
@@ -132,7 +136,7 @@ firebase_json() {
     ) &
     pids+=("$!")
     # Only these jobs are waited for (not others of the calling shell).
-    [ $((n % lim)) -ne 0 ] || { wait "${pids[@]}"; pids=(); }
+    par_room "$lim"
   done < <(printf '%s' "$sites" | jq -r "$FIREBASE_JQ"'(.sites // [])[] | sid')
   # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
   wait ${pids[@]+"${pids[@]}"}

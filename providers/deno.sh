@@ -6,6 +6,7 @@
 # redeploy of the newest deployment. So "deploy" here means "redeploy the newest deployment as
 # production", never "build another commit" (docs/providers/deno.md).
 #
+# Deno Deploy Classic (api.deno.com/v1): Deno has announced that it ends. This provider speaks only that API.
 # Contract (docs/PROVIDERS.md): deno_meta, _ready, _json, _has, _off, _deploy_json, _status,
 # _latest, _cancel, _rollback, _logs, _url, _set_key, _doctor. Phases: queued | building | ready | failed | canceled.
 #
@@ -16,7 +17,8 @@
 DENO_KEYCHAIN="deploy-center-deno"
 DENO_API="${DENO_API:-https://api.deno.com/v1}"
 
-declare -F die >/dev/null || die() { echo "Error: $*" >&2; exit 1; }
+# shellcheck source=../lib/standalone.sh
+_sl="$(dirname "${BASH_SOURCE[0]}")/../lib/standalone.sh"; [ ! -f "$_sl" ] || . "$_sl"; unset _sl
 # shellcheck source=../lib/http.sh
 declare -F http_call >/dev/null || { _deno_h="$(dirname "${BASH_SOURCE[0]}")/../lib/http.sh"; [ ! -f "$_deno_h" ] || . "$_deno_h"; unset _deno_h; }
 
@@ -24,6 +26,8 @@ deno_config_dir() { echo "${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}
 
 deno_key() {
   local k=""
+  # Read once per list (deno_json): its parallel reads must not each ask the keychain.
+  if [ -n "${_DENO_KEY:-}" ]; then printf '%s' "$_DENO_KEY"; return 0; fi
   if declare -F key_of >/dev/null; then k="$(key_of deno)" || k=""
   elif [ -n "${DENO_DEPLOY_TOKEN:-}" ]; then k="$DENO_DEPLOY_TOKEN"
   else k="$(security find-generic-password -a "${USER:-$(id -un)}" -s "$DENO_KEYCHAIN" -w 2>/dev/null)" || k=""
@@ -61,7 +65,7 @@ deno_valid_id() { case "$1" in ''|*[!A-Za-z0-9_-]*) return 1 ;; esac; }
 
 # shellcheck disable=SC2016
 DENO_JQ='
-  def t: (. // null) | if . then ((try (capture("^(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})(\\.[0-9]+)?(?<z>Z|[+-][0-9]{2}:?[0-9]{2})?$") | (.d + "Z" | fromdateiso8601) - (if (.z // "Z") == "Z" then 0 else (.z | (if startswith("-") then -1 else 1 end) * ((.[1:3] | tonumber) * 3600 + (.[-2:] | tonumber) * 60)) end)) catch null) // null) else null end;
+  '"${JQ_T-}"'
   def phase: if . == null then null
     elif . == "failed" then "failed"
     elif . == "success" then "ready"
@@ -126,6 +130,7 @@ deno_has() {
 }
 
 deno_json() {
+  local _DENO_KEY=""; _DENO_KEY="$(deno_key 2>/dev/null)" || _DENO_KEY=""
   local ps name ds rows="" row tmpd lim n=0 pids=()
   ps="$(deno_projects)" || die "Could not list Deno Deploy projects"
   # One call (or two) per item, four items at a time (DEPLOYS_PARALLEL): a file each, read once at the end.
@@ -141,7 +146,7 @@ deno_json() {
     ) &
     pids+=("$!")
     # Only these jobs are waited for (not others of the calling shell).
-    [ $((n % lim)) -ne 0 ] || { wait "${pids[@]}"; pids=(); }
+    par_room "$lim"
   done < <(printf '%s' "$ps" | jq -r '.[].name')
   # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
   wait ${pids[@]+"${pids[@]}"}

@@ -35,17 +35,10 @@ NETLIFY_IGNORE_LINE='ignore = "[ -z \"$INCOMING_HOOK_TITLE\" ]"'
 
 # What `deploys` defines (PRV-131). These stand in only when this file is sourced on its own
 # (the provider tests do that); under `deploys` its own die, mtime and start_lock are used.
-declare -F die >/dev/null || die() { echo "Error: $*" >&2; exit 1; }
+# shellcheck source=../lib/standalone.sh
+_sl="$(dirname "${BASH_SOURCE[0]}")/../lib/standalone.sh"; [ ! -f "$_sl" ] || . "$_sl"; unset _sl
 # GNU first: on Linux `stat -f` means the file system and "succeeds" with the wrong answer.
-declare -F mtime >/dev/null || mtime() { stat -c %Y "$1" 2>/dev/null || stat -f %m "$1"; }
 # file_lock / file_unlock come from deploys; run alone, this stand-in does the same (noclobber lock file).
-declare -F file_lock >/dev/null || file_lock() {
-  local i=0
-  if [ -e "$1.lock" ] && [ "${2:-10}" != 0 ] && [ $(( $(date +%s) - $(mtime "$1.lock" 2>/dev/null || date +%s) )) -ge "${2:-10}" ]; then rm -rf "$1.lock"; fi
-  while [ "$i" -lt 50 ]; do ( set -C; : > "$1.lock" ) 2>/dev/null && return 0; i=$((i + 1)); sleep 0.1; done
-  return 1
-}
-declare -F file_unlock >/dev/null || file_unlock() { rm -rf "$1.lock" 2>/dev/null || true; }
 netlify_config_dir() { echo "${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}"; }
 netlify_hooks_file() {
   local d f; d="$(netlify_config_dir)"; f="$d/netlify-hooks.json"
@@ -70,7 +63,6 @@ netlify_hooks_edit() {
   file_unlock "$f"
   return "$rc"
 }
-declare -F b64d >/dev/null || b64d() { base64 -D 2>/dev/null || base64 -d; }
 # curl_cfg_quote (a value for a curl config line on stdin) from lib/http.sh, for a provider run on its own.
 # shellcheck source=../lib/http.sh
 declare -F curl_cfg_quote >/dev/null || { _ne_h="$(dirname "${BASH_SOURCE[0]}")/../lib/http.sh"; [ ! -f "$_ne_h" ] || . "$_ne_h"; unset _ne_h; }
@@ -213,7 +205,7 @@ netlify_id_fast() {
 # jq definitions shared by the readers below.
 # shellcheck disable=SC2016
 NETLIFY_JQ='
-  def t: (. // null) | if . then ((try (capture("^(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})(\\.[0-9]+)?(?<z>Z|[+-][0-9]{2}:?[0-9]{2})?$") | (.d + "Z" | fromdateiso8601) - (if (.z // "Z") == "Z" then 0 else (.z | (if startswith("-") then -1 else 1 end) * ((.[1:3] | tonumber) * 3600 + (.[-2:] | tonumber) * 60)) end)) catch null) // null) else null end;
+  '"${JQ_T-}"'
   def phase: if . == null then null
     elif test("^(new|enqueued|accepted|pending_review)$") then "queued"
     elif . == "ready" then "ready"
@@ -323,7 +315,7 @@ netlify_json() {
     ( netlify_site_deploys "$s" > "$tmpd/$n.json" ) &
     pids+=("$!")
     # Only these jobs are waited for (not others of the calling shell).
-    [ $((n % lim)) -ne 0 ] || { wait "${pids[@]}"; pids=(); }
+    par_room "$lim"
   done < <(echo "$sites" | jq -c '.[]')
   # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
   wait ${pids[@]+"${pids[@]}"}
@@ -356,7 +348,7 @@ netlify_json() {
 # netlify_on <site>|--all [--dry-run]: take our build hook away again. The ignore rule lives in the repo's
 # netlify.toml, which only you can change: the step is named.
 # shellcheck source=../lib/onmany.sh
-declare -F on_many >/dev/null || . "$(dirname "${BASH_SOURCE[0]}")/../lib/onmany.sh"
+declare -F on_many >/dev/null || { _om="$(dirname "${BASH_SOURCE[0]}")/../lib/onmany.sh"; [ ! -f "$_om" ] || . "$_om"; unset _om; }
 netlify_on() { on_many netlify "Netlify" netlify_on_one "$(jq -r 'keys[]' "$(netlify_hooks_file)" 2>/dev/null)" "$@"; }
 netlify_on_one() {
   local site="$1" id rec hook repo ref base rule

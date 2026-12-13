@@ -21,7 +21,8 @@
 GHPAGES_KEYCHAIN="deploy-center-ghpages"
 GHPAGES_API="${GHPAGES_API:-https://api.github.com}"
 
-declare -F die >/dev/null || die() { echo "Error: $*" >&2; exit 1; }
+# shellcheck source=../lib/standalone.sh
+_sl="$(dirname "${BASH_SOURCE[0]}")/../lib/standalone.sh"; [ ! -f "$_sl" ] || . "$_sl"; unset _sl
 # shellcheck source=../lib/http.sh
 declare -F http_call >/dev/null || { _gp_h="$(dirname "${BASH_SOURCE[0]}")/../lib/http.sh"; [ ! -f "$_gp_h" ] || . "$_gp_h"; unset _gp_h; }
 
@@ -30,6 +31,8 @@ ghpages_file() { echo "$(ghpages_config_dir)/ghpages.json"; }
 
 ghpages_key() {
   local k=""
+  # Read once per list (ghpages_json): its parallel reads must not each ask the keychain.
+  if [ -n "${_GHPAGES_KEY:-}" ]; then printf '%s' "$_GHPAGES_KEY"; return 0; fi
   if declare -F key_of >/dev/null; then k="$(key_of ghpages)" || k=""
   elif [ -n "${GITHUB_PAGES_TOKEN:-}" ]; then k="$GITHUB_PAGES_TOKEN"
   elif [ -n "${GH_TOKEN:-}" ]; then k="$GH_TOKEN"
@@ -86,7 +89,7 @@ ghpages_site() {
 
 # shellcheck disable=SC2016
 GHPAGES_JQ='
-  def t: (. // null) | if . then ((try (capture("^(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})(\\.[0-9]+)?(?<z>Z|[+-][0-9]{2}:?[0-9]{2})?$") | (.d + "Z" | fromdateiso8601) - (if (.z // "Z") == "Z" then 0 else (.z | (if startswith("-") then -1 else 1 end) * ((.[1:3] | tonumber) * 3600 + (.[-2:] | tonumber) * 60)) end)) catch null) // null) else null end;
+  '"${JQ_T-}"'
   def phase: if . == null then null
     elif .status != "completed" then (if .status == "in_progress" then "building" else "queued" end)
     elif .conclusion == "success" or .conclusion == "neutral" then "ready"
@@ -121,6 +124,7 @@ ghpages_has() {
 }
 
 ghpages_json() {
+  local _GHPAGES_KEY=""; _GHPAGES_KEY="$(ghpages_key 2>/dev/null)" || _GHPAGES_KEY=""
   local sites s repo run pg rows="" row tmpd lim n=0 pids=()
   sites="$(ghpages_sites)" || die "Could not read the GitHub Pages sites"
   # One call (or two) per item, four items at a time (DEPLOYS_PARALLEL): a file each, read once at the end.
@@ -142,7 +146,7 @@ ghpages_json() {
     ) &
     pids+=("$!")
     # Only these jobs are waited for (not others of the calling shell).
-    [ $((n % lim)) -ne 0 ] || { wait "${pids[@]}"; pids=(); }
+    par_room "$lim"
   done < <(printf '%s' "$sites" | jq -c '.[]')
   # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
   wait ${pids[@]+"${pids[@]}"}

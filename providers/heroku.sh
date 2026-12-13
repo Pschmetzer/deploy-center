@@ -24,12 +24,15 @@ case "$HEROKU_API" in
   *) echo "Warning: HEROKU_API must start with https://; using https://api.heroku.com" >&2; HEROKU_API="https://api.heroku.com" ;;
 esac
 
-declare -F die >/dev/null || die() { echo "Error: $*" >&2; exit 1; }
+# shellcheck source=../lib/standalone.sh
+_sl="$(dirname "${BASH_SOURCE[0]}")/../lib/standalone.sh"; [ ! -f "$_sl" ] || . "$_sl"; unset _sl
 # shellcheck source=../lib/http.sh
 declare -F curl_cfg_quote >/dev/null || { _he_h="$(dirname "${BASH_SOURCE[0]}")/../lib/http.sh"; [ ! -f "$_he_h" ] || . "$_he_h"; unset _he_h; }
 
 heroku_key() {
   local k=""
+  # Read once per list (heroku_json): its parallel reads must not each ask the keychain.
+  if [ -n "${_HEROKU_KEY:-}" ]; then printf '%s' "$_HEROKU_KEY"; return 0; fi
   if declare -F key_of >/dev/null; then k="$(key_of heroku)" || k=""
   elif [ -n "${HEROKU_API_KEY:-}" ]; then k="$HEROKU_API_KEY"
   else k="$(security find-generic-password -a "${USER:-$(id -un)}" -s "$HEROKU_KEYCHAIN" -w 2>/dev/null)" || k=""
@@ -139,7 +142,7 @@ heroku_releases() {  # heroku_releases <app> [n]
 
 # shellcheck disable=SC2016
 HEROKU_JQ='
-  def t: (. // null) | if . then ((try (capture("^(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})(\\.[0-9]+)?(?<z>Z|[+-][0-9]{2}:?[0-9]{2})?$") | (.d + "Z" | fromdateiso8601) - (if (.z // "Z") == "Z" then 0 else (.z | (if startswith("-") then -1 else 1 end) * ((.[1:3] | tonumber) * 3600 + (.[-2:] | tonumber) * 60)) end)) catch null) // null) else null end;
+  '"${JQ_T-}"'
   def phase: if . == null then null
     elif . == "pending" then "building"
     elif . == "succeeded" then "ready"
@@ -162,6 +165,7 @@ heroku_has() {
 }
 
 heroku_json() {
+  local _HEROKU_KEY=""; _HEROKU_KEY="$(heroku_key 2>/dev/null)" || _HEROKU_KEY=""
   local apps name rel rows="" row tmpd lim n=0 pids=()
   apps="$(heroku_apps)" || die "Could not list Heroku apps"
   # One call (or two) per item, four items at a time (DEPLOYS_PARALLEL): a file each, read once at the end.
@@ -177,7 +181,7 @@ heroku_json() {
     ) &
     pids+=("$!")
     # Only these jobs are waited for (not others of the calling shell).
-    [ $((n % lim)) -ne 0 ] || { wait "${pids[@]}"; pids=(); }
+    par_room "$lim"
   done < <(printf '%s' "$apps" | jq -r '.[].name')
   # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
   wait ${pids[@]+"${pids[@]}"}

@@ -33,9 +33,9 @@ DIGITALOCEAN_DASHBOARD="https://cloud.digitalocean.com/apps"
 
 # What `deploys` defines (PRV-131). These stand in only when this file is sourced on its own
 # (the provider tests do that); under `deploys` its own die, mtime and start_lock are used.
-declare -F die >/dev/null || die() { echo "Error: $*" >&2; exit 1; }
+# shellcheck source=../lib/standalone.sh
+_sl="$(dirname "${BASH_SOURCE[0]}")/../lib/standalone.sh"; [ ! -f "$_sl" ] || . "$_sl"; unset _sl
 # GNU first: on Linux `stat -f` means the file system and "succeeds" with the wrong answer.
-declare -F mtime >/dev/null || mtime() { stat -c %Y "$1" 2>/dev/null || stat -f %m "$1"; }
 digitalocean_config_dir() { echo "${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}"; }
 digitalocean_specs_dir() {
   local d; d="$(digitalocean_config_dir)/do-specs"
@@ -191,7 +191,7 @@ digitalocean_id_fast() {
 # jq definitions shared by the readers below.
 # shellcheck disable=SC2016
 DIGITALOCEAN_JQ='
-  def t: (. // null) | if . then ((try (capture("^(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})(\\.[0-9]+)?(?<z>Z|[+-][0-9]{2}:?[0-9]{2})?$") | (.d + "Z" | fromdateiso8601) - (if (.z // "Z") == "Z" then 0 else (.z | (if startswith("-") then -1 else 1 end) * ((.[1:3] | tonumber) * 3600 + (.[-2:] | tonumber) * 60)) end)) catch null) // null) else null end;
+  '"${JQ_T-}"'
   # App Platform deployment phase -> contract phase. UNKNOWN is what a deployment has before
   # App Platform gave it a phase: it has not started, so it counts as queued.
   def phase: if . == null then null
@@ -285,7 +285,7 @@ digitalocean_json() {
     ( digitalocean_app_last "$a" > "$tmpd/$n.json" ) &
     pids+=("$!")
     # Only these jobs are waited for (not others of the calling shell).
-    [ $((n % lim)) -ne 0 ] || { wait "${pids[@]}"; pids=(); }
+    par_room "$lim"
   done < <(echo "$apps" | jq -c '.[]')
   # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
   wait ${pids[@]+"${pids[@]}"}
@@ -360,7 +360,7 @@ digitalocean_off_one() {
 # digitalocean_on <app>: the deploy_on_push flags from the saved spec put back on the current
 # spec. Only the flags: other changes made since `off` (env, sizes, domains) are kept.
 # shellcheck source=../lib/onmany.sh
-declare -F on_many >/dev/null || . "$(dirname "${BASH_SOURCE[0]}")/../lib/onmany.sh"
+declare -F on_many >/dev/null || { _om="$(dirname "${BASH_SOURCE[0]}")/../lib/onmany.sh"; [ ! -f "$_om" ] || . "$_om"; unset _om; }
 digitalocean_on() { on_many digitalocean "DigitalOcean" digitalocean_on_one "$(for f in "$(digitalocean_specs_dir)"/*.json; do [ ! -e "$f" ] || basename "$f" .json; done)" "$@"; }
 digitalocean_on_one() {
   local app="$1" id info spec back new

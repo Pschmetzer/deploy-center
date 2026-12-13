@@ -17,12 +17,15 @@
 RAILWAY_KEYCHAIN="deploy-center-railway"
 RAILWAY_API="${RAILWAY_API:-https://backboard.railway.com/graphql/v2}"
 
-declare -F die >/dev/null || die() { echo "Error: $*" >&2; exit 1; }
+# shellcheck source=../lib/standalone.sh
+_sl="$(dirname "${BASH_SOURCE[0]}")/../lib/standalone.sh"; [ ! -f "$_sl" ] || . "$_sl"; unset _sl
 # shellcheck source=../lib/http.sh
 declare -F curl_cfg_quote >/dev/null || { _ra_h="$(dirname "${BASH_SOURCE[0]}")/../lib/http.sh"; [ ! -f "$_ra_h" ] || . "$_ra_h"; unset _ra_h; }
 
 railway_key() {
   local k=""
+  # Read once per list (railway_json): its parallel reads must not each ask the keychain.
+  if [ -n "${_RAILWAY_KEY:-}" ]; then printf '%s' "$_RAILWAY_KEY"; return 0; fi
   if declare -F key_of >/dev/null; then k="$(key_of railway)" || k=""
   elif [ -n "${RAILWAY_API_TOKEN:-}" ]; then k="$RAILWAY_API_TOKEN"
   else k="$(security find-generic-password -a "${USER:-$(id -un)}" -s "$RAILWAY_KEYCHAIN" -w 2>/dev/null)" || k=""
@@ -77,7 +80,7 @@ RAILWAY_DEPLOYS_Q='query($s: String!, $e: String!) { deployments(first: 20, inpu
 
 # jq helpers. The timestamps end in Z (with or without fractions).
 RAILWAY_JQ='
-  def t: (. // null) | if . then ((try (capture("^(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})(\\.[0-9]+)?(?<z>Z|[+-][0-9]{2}:?[0-9]{2})?$") | (.d + "Z" | fromdateiso8601) - (if (.z // "Z") == "Z" then 0 else (.z | (if startswith("-") then -1 else 1 end) * ((.[1:3] | tonumber) * 3600 + (.[-2:] | tonumber) * 60)) end)) catch null) // null) else null end;
+  '"${JQ_T-}"'
   def phase: if . == null then null
     elif test("^(INITIALIZING|QUEUED|WAITING|NEEDS_APPROVAL)$") then "queued"
     elif test("^(BUILDING|DEPLOYING)$") then "building"
@@ -142,6 +145,7 @@ railway_has() {
 }
 
 railway_json() {
+  local _RAILWAY_KEY=""; _RAILWAY_KEY="$(railway_key 2>/dev/null)" || _RAILWAY_KEY=""
   local items
   items="$(railway_items)" || die "Could not list Railway services"
   printf '%s' "$items" | jq "$RAILWAY_JQ"'
@@ -271,7 +275,9 @@ railway_rollback_target() {
     | if $live == null then empty else .[$live] as $l
       # a rollback is a new deployment of an old commit: search behind the oldest one of the live commit
       | ($l.meta.commitHash // null) as $c
-      | (if $c == null then $live else ([to_entries[] | select(.value.meta.commitHash == $c) | .key] | last) end) as $o
+      | ([to_entries[] | select(.value.meta.commitHash == $c) | .key] | last) as $f
+      # only when another commit lies between: redeploys of one commit are no rollback
+      | (if $c != null and any(.[$live:$f][]; .meta.commitHash != $c) then $f else $live end) as $o
       | ([.[($o + 1):][] | select(.canRollback == true)][0] // empty)
       | {id, sha:(.meta.commitHash // null), createdAt:(.createdAt | t), wasLive:(if .status == "REMOVED" then true else null end), liveId:($l.id // null)} end')"
   [ -n "$t" ] || die "Railway: $1 has no earlier deployment to go back to"

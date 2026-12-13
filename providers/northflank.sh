@@ -18,12 +18,15 @@ NORTHFLANK_API="${NORTHFLANK_API:-https://api.northflank.com/v1}"
 # Pages read of one list at most (100 items each): a runaway cursor ends, it does not loop.
 NORTHFLANK_MAX_PAGES="${NORTHFLANK_MAX_PAGES:-20}"
 
-declare -F die >/dev/null || die() { echo "Error: $*" >&2; exit 1; }
+# shellcheck source=../lib/standalone.sh
+_sl="$(dirname "${BASH_SOURCE[0]}")/../lib/standalone.sh"; [ ! -f "$_sl" ] || . "$_sl"; unset _sl
 # shellcheck source=../lib/http.sh
 declare -F http_call >/dev/null || { _nf_h="$(dirname "${BASH_SOURCE[0]}")/../lib/http.sh"; [ ! -f "$_nf_h" ] || . "$_nf_h"; unset _nf_h; }
 
 northflank_key() {
   local k=""
+  # Read once per list (northflank_json): its parallel reads must not each ask the keychain.
+  if [ -n "${_NORTHFLANK_KEY:-}" ]; then printf '%s' "$_NORTHFLANK_KEY"; return 0; fi
   if declare -F key_of >/dev/null; then k="$(key_of northflank)" || k=""
   elif [ -n "${NORTHFLANK_TOKEN:-}" ]; then k="$NORTHFLANK_TOKEN"
   else k="$(security find-generic-password -a "${USER:-$(id -un)}" -s "$NORTHFLANK_KEYCHAIN" -w 2>/dev/null)" || k=""
@@ -70,7 +73,7 @@ northflank_proj() { printf '%s' "${1%%/*}"; }
 northflank_svc() { printf '%s' "${1#*/}"; }
 
 NORTHFLANK_JQ='
-  def t: (. // null) | if . then ((try (capture("^(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})(\\.[0-9]+)?(?<z>Z|[+-][0-9]{2}:?[0-9]{2})?$") | (.d + "Z" | fromdateiso8601) - (if (.z // "Z") == "Z" then 0 else (.z | (if startswith("-") then -1 else 1 end) * ((.[1:3] | tonumber) * 3600 + (.[-2:] | tonumber) * 60)) end)) catch null) // null) else null end;
+  '"${JQ_T-}"'
   def phase: if . == null then null
     elif test("^(PENDING|QUEUED|WAITING)$"; "i") then "queued"
     elif test("^(IN_PROGRESS|RUNNING|BUILDING|STARTING)$"; "i") then "building"
@@ -125,10 +128,16 @@ northflank_has() {
 }
 
 northflank_json() {
-  local svcs rows="" row s id b
+  local _NORTHFLANK_KEY=""; _NORTHFLANK_KEY="$(northflank_key 2>/dev/null)" || _NORTHFLANK_KEY=""
+  local svcs rows="" row s id b tmpd lim n=0 pids=()
   svcs="$(northflank_services)" || die "Could not list Northflank services"
+  # One build read per service, four at a time (DEPLOYS_PARALLEL): a file each, read once at the end.
+  tmpd="$(mktemp -d)"; lim=4
+  if declare -F parallel_limit >/dev/null; then lim="$(parallel_limit 4)"; fi
   while IFS= read -r s; do
     [ -n "$s" ] || continue
+    n=$((n + 1))
+    (
     id="$(printf '%s' "$s" | jq -r '.project + "/" + .id')"
     if [ "$(printf '%s' "$s" | jq -r '.serviceType // "combined"')" != combined ]; then
       row="$(printf '%s' "$s" | jq -c --arg id "$id" '{name:(.name // .id), id:$id, auto:false, deployable:false, paused:(.status.deployment.status == "PAUSED"),
@@ -145,9 +154,13 @@ northflank_json() {
         repo:null, ref:null, domain:null, url:null, dashboardUrl:("https://app.northflank.com/t/" + (.project) + "/services"),
         lastAt:null, lastState:null, lastSha:null, lastMsg:null, fetchError:$e, phase:null}')"
     fi
-    rows="$rows$row
-"
+    printf '%s\n' "$row" > "$tmpd/$n"
+    ) &
+    pids+=("$!")
+    par_room "$lim"
   done < <(printf '%s' "$svcs" | jq -c '.[]')
+  wait ${pids[@]+"${pids[@]}"}
+  rows="$(cat "$tmpd"/* 2>/dev/null)"; rm -rf "$tmpd"
   printf '%s' "$rows" | jq -s -c 'sort_by(.name | ascii_downcase)'
 }
 
