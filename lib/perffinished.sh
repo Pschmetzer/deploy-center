@@ -16,20 +16,24 @@ perf_finished_conf() { perf_conf | jq -c '(.stopFinished // {}) as $s | {enabled
 
 # perf_branch_pr <folder>: MERGED, CLOSED, OPEN or NONE for the pull request of the folder's branch; empty when unknown.
 perf_branch_pr() {
-  local d="$1" c="$PERF_DIR/branch-pr.tsv" now hit br url st
+  local d="$1" c="$PERF_DIR/branch-pr.tsv" now hit br url st head key
   if [ -n "${DEPLOYS_PERF_FIXTURE:-}" ]; then awk -F'\t' -v d="$d" '$1 == d {print $2; exit}' "$DEPLOYS_PERF_FIXTURE/branchpr" 2>/dev/null; return 0; fi
   now="$(perf_now)"
-  hit="$( [ -f "$c" ] && awk -F'\t' -v d="$d" -v now="$now" '$1 == d && $2 >= now - 3600 {s = $3} END {print s}' "$c")"
+  head="$(git -C "$d" rev-parse HEAD 2>/dev/null)" || return 0
+  key="$d@$head"
+  hit="$( [ -f "$c" ] && awk -F'\t' -v d="$key" -v now="$now" '$1 == d && $2 >= now - 3600 {s = $3} END {print s}' "$c")"
   [ -z "$hit" ] || { echo "$hit"; return 0; }
-  [ "${PERF_BRANCH_LOOKUPS:-0}" -lt 5 ] || return 0
-  PERF_BRANCH_LOOKUPS=$(( ${PERF_BRANCH_LOOKUPS:-0} + 1 ))
   command -v gh >/dev/null 2>&1 || return 0
   br="$(git -C "$d" rev-parse --abbrev-ref HEAD 2>/dev/null)"; url="$(git -C "$d" remote get-url origin 2>/dev/null)"
   case "$br" in ''|HEAD|main|master) return 0 ;; esac
   [ -n "$url" ] || return 0
-  st="$(cd "$d" && gh pr list --head "$br" --state all --limit 1 --json state -q '.[0].state // "NONE"' 2>/dev/null)" || return 0
+  local oid
+  st="$(cd "$d" && gh pr list --head "$br" --state all --limit 1 --json state,headRefOid -q 'if length == 0 then "NONE" else "\(.[0].state) \(.[0].headRefOid)" end' 2>/dev/null)" || return 0
   [ -n "$st" ] || return 0
-  mkdir -p "$PERF_DIR" 2>/dev/null; printf '%s\t%s\t%s\n' "$d" "$now" "$st" >> "$c" 2>/dev/null
+  # A branch name used again with new work: the old pull request says nothing about it.
+  oid="${st#* }"; st="${st%% *}"
+  case "$st" in MERGED|CLOSED) [ "$oid" = "$head" ] || git -C "$d" merge-base --is-ancestor "$head" "$oid" 2>/dev/null || st=NONE ;; esac
+  mkdir -p "$PERF_DIR" 2>/dev/null; printf '%s\t%s\t%s\n' "$key" "$now" "$st" >> "$c" 2>/dev/null
   # keep the cache short
   if [ "$(wc -l < "$c")" -gt 400 ]; then tail -n 200 "$c" > "$c.$$" && mv -f "$c.$$" "$c"; fi
   echo "$st"
