@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Docs: the badge and digest READMEs say how to get German texts (`--lang de`, `DEPLOYS_LANG=de`).
 - Website: 21 guides that no other guide linked are now listed under Related in one or two neighbouring guides, in English and German.
 - Website: the guides closest to ten blog posts link them under Related, in English and German.
 - Website: the guides closest to each comparison page link it under Related, in English and German.
