@@ -143,7 +143,7 @@ struct SettingsView: View {
             page(.tasks) { _ in TasksSettings() }
             page(.iphone) { _ in PhoneLinkSettings() }
             page(.team) { _ in TeamSettings(store: store) }
-            page(.help) { _ in helpSection; shortcutsSection }
+            page(.help) { _ in SetupChecklistSection(); helpSection; shortcutsSection }
         }
         .frame(minWidth: 560, minHeight: SettingsTab.resolve(tabRaw).height)
         .safeAreaInset(edge: .bottom, spacing: 0) { SettingsSearchBar() }

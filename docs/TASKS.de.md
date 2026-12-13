@@ -85,6 +85,10 @@ and the rules. If there is no payload (a scheduled or manual run), do nothing an
 ```bash
 deploys tasks [list] [--json]                 # die Aufgaben, ihr Zeitplan und wie die letzte Sendung lief
 deploys tasks blocks [--json]                 # die Prompt-Bausteine
+deploys tasks templates [--lang en|de] [--json]   # fertige Bausteine: Abhängigkeiten, wackelige Tests, Doku nach dem Code, Changelog, Sicherheit, Tempo, Barrierefreiheit, toter Code, Übersetzungen, CI
+deploys tasks template add deps flaky | --all     # Vorlagen als eigene Bausteine in tasks.json übernehmen (was schon da ist, bleibt draußen); sendet nichts
+deploys tasks presets [--lang en|de] [--json]     # fertige Presets: Wartung (montags), Qualität (täglich), Release vorbereiten (freitags), Härten (mittwochs), je ein paar Vorlagen mit Zeit und Modell
+deploys tasks add owner/repo --preset maintenance [--at 04:00] [--model opus]   # eine Aufgabe aus einem Preset: seine Vorlagen werden zu Bausteinen, wo sie fehlen; Optionen gehen vor Zeit, Tagen und Modell des Presets
 deploys tasks add <owner/repo> --blocks <id,id> [--every daily|hourly|weekly|once] [--at HH:MM] [--minute MM] [--date YYYY-MM-DD] [--days 1,...,7] [--model sonnet|haiku|opus] [--account <id>] [--name "…"] [--on]
 deploys tasks remove|enable|disable <aufgabe>
 deploys tasks run <aufgabe> --yes | --dry-run # eine jetzt senden, oder ausgeben, was rausgehen würde
