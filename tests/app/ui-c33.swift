@@ -16,3 +16,12 @@ func suite_ui_c33() {
            "\(LanguageNotice.due(shown: false, running: .en, mac: .de)) \(LanguageNotice.due(shown: true, running: .en, mac: .de)) \(LanguageNotice.due(shown: false, running: .de, mac: .de))",
            "true false false")
 }
+
+func suite_ui_c33_belongs() {
+    let dir = NSTemporaryDirectory() + "ui-c33-" + UUID().uuidString
+    try? FileManager.default.createDirectory(atPath: dir + "/.git", withIntermediateDirectories: true)
+    try? "[remote \"origin\"]\n url = https://github.com/acme/shop.git\n".write(toFile: dir + "/.git/config", atomically: true, encoding: .utf8)
+    defer { try? FileManager.default.removeItem(atPath: dir) }
+    expect("idle folder: names its project", "\(LocalCheckout.belongs(folder: dir, projects: [("shop", "Acme/Shop", "shop.example.com")])?.contains("shop.example.com") == true)", "true")
+    expect("idle folder: any other folder says nothing", "\(LocalCheckout.belongs(folder: dir, projects: [("x", "acme/other", nil)]) == nil)", "true")
+}

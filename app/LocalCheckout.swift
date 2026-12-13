@@ -35,6 +35,19 @@ enum LocalCheckout {
     }
 }
 
+extension LocalCheckout {
+    /// "Belongs to the project shop (live at shop.example.com)" for a folder that is the checkout of a
+    /// project; nil for any other folder. So nobody archives the sources of a running site by accident.
+    static func belongs(folder: String, projects: [(name: String, repo: String?, address: String?)], mask: (String) -> String = { $0 }) -> String? {
+        guard let repo = origins(paths: [folder]).keys.first else { return nil }
+        let mine = projects.filter { $0.repo.flatMap(RepoLink.normalize)?.lowercased() == repo }
+        guard let first = mine.first else { return nil }
+        let names = mine.map { mask($0.name) }.joined(separator: ", ")
+        guard let a = first.address, !a.isEmpty else { return L("Belongs to the project \(names)", "Gehört zum Projekt \(names)") }
+        return L("Belongs to the project \(names), live at \(mask(a))", "Gehört zum Projekt \(names), läuft live unter \(mask(a))")
+    }
+}
+
 @MainActor
 final class LocalCheckouts: ObservableObject {
     static let shared = LocalCheckouts()

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Mac app: idle folders say when they are the sources of a project.
 - Mac app: search field over all settings; the project menu opens the local folder, Terminal or Claude there (Repo Upkeep too); left-behind work can be handed to Claude; "What's new" has "Try it"; a fourth first-start step sets up the autopilot; background jobs show their last output and error; a one-time note when the app's language differs from the Mac's.
 - Website: page titles and descriptions that search results would cut are shorter; the Alfred and vercel shim docs pages get a proper title and summary.
 - `deploys pin`: remember a known-good commit per project (`pin <p> --live` or `pin <p> <sha>`); `rollback --dry-run` and the Mac app's rollback question name it, the row menu has "Remember the live commit as known good", and `pin restore <p> --yes` goes back to it (a rollback to its deploy, or a build of that commit).
