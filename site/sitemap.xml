@@ -157,6 +157,8 @@
   <url><loc>https://deploycenter.app/de/anleitungen/projekt-sperren-oder-deploys-begrenzen/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/guides/planned-deploys-and-time-zones/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/geplante-deploys-und-zeitzonen/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/morning-and-evening-deploy-report/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/morgen-und-abendbericht-fuer-deploys/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/guides/find-projects-nobody-deploys/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/projekte-ohne-deploy-finden/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/guides/prometheus-metrics-for-deploys/</loc><lastmod>2026-12-13</lastmod></url>
