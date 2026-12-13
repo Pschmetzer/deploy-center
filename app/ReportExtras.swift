@@ -32,8 +32,24 @@ enum ReportAuto {
         let m = calendar.dateComponents([.year, .month], from: now)
         let month = String(format: "%04d-%02d", m.year ?? 0, m.month ?? 0)
         if weekly, done("reportAutoLastWeek") != week { out.append(Due(days: 7, name: "deploy-report-week-\(week).pdf", key: "reportAutoLastWeek", stamp: week)) }
-        if monthly, done("reportAutoLastMonth") != month { out.append(Due(days: 30, name: "deploy-report-month-\(month).pdf", key: "reportAutoLastMonth", stamp: month)) }
+        // The file is named after the month its 30 days mostly cover: the one before.
+        let before = calendar.dateComponents([.year, .month], from: calendar.date(byAdding: .month, value: -1, to: now) ?? now)
+        let covered = String(format: "%04d-%02d", before.year ?? 0, before.month ?? 0)
+        if monthly, done("reportAutoLastMonth") != month { out.append(Due(days: 30, name: "deploy-report-month-\(covered).pdf", key: "reportAutoLastMonth", stamp: month)) }
         return out
+    }
+
+    /// Started with the app (also with only the menu bar): once an hour.
+    @MainActor private static var loop: Task<Void, Never>?
+    @MainActor static func start() {
+        guard loop == nil else { return }
+        loop = Task {
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 60_000_000_000)
+                run()
+                try? await Task.sleep(nanoseconds: 3_540_000_000_000)
+            }
+        }
     }
 
     @MainActor static func run() {
@@ -53,21 +69,6 @@ enum ReportAuto {
     }
 }
 
-struct ReportAutoTask: ViewModifier {
-    func body(content: Content) -> some View {
-        content.task {
-            while !Task.isCancelled {
-                ReportAuto.run()
-                try? await Task.sleep(nanoseconds: 3_600_000_000_000)
-            }
-        }
-    }
-}
-
-extension View {
-    func reportAutoSave() -> some View { modifier(ReportAutoTask()) }
-}
-
 /// At the bottom of the report window.
 struct ReportAutoBar: View {
     @AppStorage(ReportAuto.folderKey) private var folder = ""
@@ -79,7 +80,7 @@ struct ReportAutoBar: View {
             Toggle(L("Save each week", "Jede Woche ablegen"), isOn: $weekly).disabled(folder.isEmpty)
             Toggle(L("Save each month", "Jeden Monat ablegen"), isOn: $monthly).disabled(folder.isEmpty)
             Button(folder.isEmpty ? L("Choose a folder …", "Ordner wählen …") : (folder as NSString).lastPathComponent) { choose() }
-                .help(L("Where the PDF files go. Saved while Deploy Center is open.", "Wohin die PDF-Dateien gehen. Abgelegt, während Deploy Center offen ist."))
+                .help(L("Where the PDF files go. Saved while Deploy Center runs.", "Wohin die PDF-Dateien gehen. Abgelegt, während Deploy Center läuft."))
         }
         .toggleStyle(.checkbox).font(.caption)
         .onChange(of: weekly) { _, on in if on { ReportAuto.run() } }

@@ -544,7 +544,6 @@ struct ContentView: View {
             }
             .padding(20).frame(width: 400)
         }
-        .reportAutoSave()
         .sheet(isPresented: $showFirstStart) { FirstStartView(store: store) }
         .whatsNewSheet()
         .onAppear { checkFirstStartOnce() }
