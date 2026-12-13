@@ -347,6 +347,8 @@ deploys price set vercel 0.008          # your price of one build minute, where 
 deploys budget set 50 [--strict]        # deploy-changed --yes stops before going over $50 a month
 deploys team-budget set team_abc123 20 --name "Shop team"   # a monthly limit per Vercel team next to the shared budget; `deploys team-budget` shows each team's spend and forecast, warns near (--warn 80) and over it, exit 1 when over (a warning: it stops nothing)
 deploys triggers                        # builds nobody started from here, deploying workflows, Blueprints
+deploys details <owner/repo> [<live sha>] [<branch>]  # one repo in depth: commits not live, their PRs and files, CI, open PRs (JSON)
+deploys github-budget                   # the GitHub API calls left this hour (JSON)
 deploys where                           # config folder, version, key source, logins
 deploys autofix [--dry-run]             # see AUTOFIX.md
 deploys autofix engine [local|cloud]    # where the fix runs: this Mac (default) or the cloud routine

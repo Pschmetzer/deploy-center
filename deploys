@@ -197,6 +197,8 @@
 #
 #   deploys costs [days]                      Vercel charges per day (Vercel only)
 #   deploys triggers                          builds nobody started from here, deploying workflows, Blueprints
+#   deploys details <owner/repo> [<live sha>] [<branch>]  one repo in depth: commits not live, their PRs and files, CI, open PRs (JSON)
+#   deploys github-budget                     the GitHub API calls left this hour (JSON)
 #   deploys simulate [--days 30] [--project NAME] [--platform P] [--json]  estimate: what auto-deploy costs a month vs. once a day
 #   deploys ledger [--project NAME] [--platform P] [--json]  estimate: builds skipped and money saved since auto-deploy was off
 #   deploys price [set <vercel|render> <usd> | unset <p>]   your price of one build minute (prices.json)
@@ -4749,7 +4751,7 @@ case "${1:-} ${2:-}" in
         --again) again=1;;
         --only) case "${2:-}" in vercel|render) ;; *) die "Usage: deploys autofix --only <vercel|render> <project>";; esac
                 [ -n "${3:-}" ] || die "Usage: deploys autofix --only <vercel|render> <project>"
-                oplat="$2"; oname="$3"; shift 2;;
+                safe_name "$3" "$2"; oplat="$2"; oname="$3"; shift 2;;
         *) die "Unknown option $1. Usage: deploys autofix [--dry-run] [--only <platform> <project> [--again]] | set-token | routine [<id>] | list | status | sync | prompt | schedule on [10m|1h]|off | limits [perProject|perDay <n>] | persist on|off|status | engine [local|cloud]";;
       esac; shift
     done
