@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Website: German docs pages for getting started, installing the CLI and deploying from CI (`/de/docs/getting-started/`, `/de/docs/install-cli/`, `/de/docs/ci/`), from `README.de.md` and the new `README-CLI.de.md` and `examples/README.de.md`.
+- `deploys eta`: how long the waiting deploys take, one after the other and all at once, from each project's median build time in the journal. The Mac app's "Put this live now?" question says it too ("about 4 min when they build at once").
 - Docs: German pages for the Claude Code plugin and the MCP server (`/de/docs/integrations/claude-code/`, `/de/docs/integrations/mcp/`). The MCP tool table lists `deploys_desktop_archive` once instead of twice.
 - Daily Tasks presets: four ready-made ones (maintenance, quality, release prep, hardening), each a few templates with a time and a model. `deploys tasks presets` lists them, `deploys tasks add <repo> --preset <id>` makes a task from one; the Daily Tasks window has a "Ready-made" menu next to "New preset …".
 - CLI: `deploys now` shows what waits, fails, speed mode and disk at one look; `changed --why` says why each project waits and how to move it on; `plan` names the command for what it leaves out.
