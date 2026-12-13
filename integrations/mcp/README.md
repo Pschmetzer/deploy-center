@@ -140,6 +140,7 @@ a different one needs `DEPLOYS_BIN`.
 | `deploys_digest(days?)` | `deploys digest --days <n> --json` | The last N days (default 7) from the journal: deploys, failures and their rate, rollbacks, forced starts, busiest day, estimated saving. Read-only. |
 | `deploys_freeze()` | `deploys freeze status --json` | Are deploys closed now by the closed times of `window.json`, and which times are set. Read-only: no time is added or removed. |
 | `deploys_morning(hours?, offline?)` | `deploys morning --hours N --json --no-notify --no-file` | What happened in the last 1–168 hours: deployed, failed, merged, handed to Autofix, waiting, on call. No notification, no file. |
+| `deploys_codex_last(repo?, severity?)` | `deploys codex last --json` | The newest Codex bug scan: findings numbered (n) with severity, file, line, title and detail per repo; no scan yet is `{scan:null}`. Nothing is scanned or fixed; the fix PR is `deploys codex fix <n>` in a terminal. |
 | `deploys_prs()` | `deploys prs --json` | Your open pull requests in every repo and what blocks each. Read-only: nothing is resolved or merged. |
 | `deploys_compare(a, b)` | `deploys compare <a> <b> --json` | Two projects side by side (staging and production): platform, branch, auto-deploy, live commit, state, age, and which rows differ. Read-only. |
 | `deploys_secrets(project)` | `deploys secrets <project> --json` | Added lines in what waits to go live that look like a key or token: file and masked line, never the secret. Exit 1 (found) is an answer. Read-only. |

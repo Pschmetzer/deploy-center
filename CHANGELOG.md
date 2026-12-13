@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Docs: the iPhone page covers the Autopilot card, "Cancel the build …" on the Live Activity, the deploy button in the widget and the "Failed deploys" and "Project state" controls (English and German).
+- Website: the home page lists the site checks and the repo checks (CI health, stale branches, unreleased commits, old secrets, runtimes), in English and German.
 
 - `deploys meta-check`: title, viewport, canonical link and link-preview tags of the production home pages, a canonical to another host and a broken og:image flagged; also the ninth check of `deploys site-check` and the app's "Site checks" card.
 - `deploys compress-check`: brotli or gzip on the production pages, scripts and style sheets; also the eighth check of `deploys site-check` and the app's "Site checks" card.
@@ -51,6 +53,12 @@
 - Website: a guide to `deploys ci-minutes`, GitHub Actions minutes per repo and workflow, in English and German. The MCP tool `deploys_ci_minutes` takes up to 400 days, as the CLI does.
 - MCP server: `deploys_ci_minutes` (GitHub Actions minutes per repo and workflow) and `deploys_desktop_today` (the Claude sessions done today), both read-only.
 - Widgets (Mac): a new "Backlog" widget (open pull requests, merged today, trend, speed mode), a Control Center control that shows whether speed mode is on and opens the app (macOS 26), "disk full in N days" in the Mac load widget when the trend says so, and "autofix is on it" in the failure widgets.
+
+- Speed mode: the live window shows merges per hour for 24 hours, the remaining time, pull requests that keep failing and a "Deploy what waits" button (with the usual confirmation). The bolt turns yellow when nothing gets through, the menu bar shows the speed state with on/off, the Claude account popover shows what the conflict fixes used per repo, Shortcuts can read and switch the speed mode, and `deploycenter://waiting` and `deploycenter://speed` open those views.
+
+- Menu bar and notifications: pick what the icon counts, see what went live last, successes that follow each other come as one note, live notes have "Open site", failures "Retry …" (asks first) and "Fix with Claude", a note after you were away, a Focus can hide project names, the quiet-hours bundle opens the message list, and Spotlight hits show their state.
+
+- Claude, logs and sessions: at the account limit the saved account with the most left is one click away, a test question for the MCP server, "Remember as pattern" for unknown build failures, "Fix all with Claude" and "first seen" in the failed-builds search, "Copy follow-up" for stuck cloud sessions, memory per local session, the fix PR line says when it merges by itself, "Renew now" for old logins, the project's details say when a Claude session works in its repo, merged cloud sessions say whether they are live, the sample tour plays the speed mode, and an app update waits for a running speed round.
 
 - `deploys ci-health`: the GitHub Actions workflows on each repo's default branch, red now first, with the pass rate and flaky re-runs; the command palette copies it as Markdown.
 - `deploys actions-secrets`: the GitHub Actions secrets of your projects' repos not changed for a year, oldest first (names and dates only), as a reminder to rotate keys; the Mac app checks them in Settings → Platforms.
@@ -281,6 +289,7 @@
 - CLI: `deploys shortcuts [<word>]` prints the Mac app's keyboard shortcuts per window, read from the list behind ⌘/.
 - `deploys window next [--json]`: when the deploy window closes or opens next.
 - Website: the home page explains everything Deploy Center does today: an overview of its six jobs, new sections for pull request upkeep (speed mode, saved Claude accounts, stranded work) and Mac health (Claude Code sessions window, performance guard, disk), plus bug scan, tasks, freeze calendar, secrets check, Live Activities and more notification channels. Five broken German links and 23 sitemap entries without a page are fixed.
+- Codex findings beyond the CLI: `deploys morning` has a line with the newest `deploys codex` scan, the MCP server a read-only tool `deploys_codex_last`, and `deploys codex fix <n>` hands finding <n> to autofix (local or cloud engine), which opens a fix PR (`--preview` shows what would go out). `deploys codex last` numbers the findings. With the cloud engine, paste the routine prompt (`deploys autofix prompt`) again.
 
 ## 0.17.1 - 2026-12-13
 

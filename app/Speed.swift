@@ -84,6 +84,12 @@ enum SpeedText {
         return head + L("no cause reported; see the live view", "keine Ursache gemeldet; siehe Live-Ansicht")
     }
 
+    /// The menu's line while it does not run.
+    static func menuLine(_ s: SpeedStatus) -> String {
+        L("Speed: \(s.backlog ?? 0) open, \(s.mergedLastHour ?? 0) merged in the last hour",
+          "Speed: \(s.backlog ?? 0) offen, \(s.mergedLastHour ?? 0) in der letzten Stunde gemergt")
+    }
+
     /// Why it is on (or waits), for the tooltip.
     static func why(_ s: SpeedStatus) -> String {
         var out = s.reason ?? ""
@@ -236,12 +242,14 @@ struct SpeedBadge: View {
     private var spoken: String {
         guard let s = watch.status else { return L("unknown", "unbekannt") }
         guard s.active == true else { return L("off", "aus") }
-        return SpeedText.badge(s) + " · " + SpeedText.line(s)
+        return SpeedText.badge(s) + " · " + SpeedText.line(s) + (SpeedText.stall(s).map { " · " + $0 } ?? "")
     }
 
     var body: some View {
         let s = watch.status
         let active = s?.active == true
+        // Running, but nothing merged for an hour with work waiting: yellow, the cause is in the tooltip.
+        let stalled = s.map { SpeedText.stall($0) != nil } ?? false
         // A click opens the live window (SpeedLive.swift); the switch is in there, so a click never turns it off by accident.
         Button {
             openWindow(id: "speed")
@@ -255,8 +263,8 @@ struct SpeedBadge: View {
             .lineLimit(1)
             .fixedSize()
             .padding(.horizontal, 6).padding(.vertical, 2)
-            .foregroundStyle(active ? Color.white : Color.secondary)
-            .background(Capsule().fill(active ? Color.orange : Color.clear))
+            .foregroundStyle(stalled ? Color.black : active ? Color.white : Color.secondary)
+            .background(Capsule().fill(stalled ? Color.yellow : active ? Color.orange : Color.clear))
             .overlay(Capsule().stroke(active ? Color.clear : Color.secondary.opacity(0.4)))
         }
         .buttonStyle(.plain)
@@ -280,6 +288,11 @@ struct SpeedMenuSection: View {
         if let s = watch.status, s.active == true {
             Text(L("Speed mode: ", "Speed-Modus: ") + SpeedText.line(s))
             Button(L("Speed mode off", "Speed-Modus aus")) { Task { await watch.run(["off"]) } }.disabled(watch.busy || s.on != true)
+        } else if let s = watch.status {
+            Text(SpeedText.menuLine(s))
+            // On asks first (owner check and question), as everywhere.
+            if s.on != true { Button(L("Speed mode on …", "Speed-Modus an …")) { Task { await watch.run(["on"]) } }.disabled(watch.busy) }
+            else { Button(L("Speed mode off", "Speed-Modus aus")) { Task { await watch.run(["off"]) } }.disabled(watch.busy) }
         }
         if watch.status?.focus?.active == true {
             Text(SpeedText.focus(watch.status ?? .off))

@@ -2,7 +2,8 @@
 # lib/x-codex.sh — `deploys codex`: OpenAI Codex reads what landed on the default branch of each repo and lists bugs.
 #
 #   deploys codex [--only <repo>] [--full] [--dry-run] [--json] [--no-notify]   scan the repos (new commits only)
-#   deploys codex last [--json]                                                 the newest saved result
+#   deploys codex last [--json] [--repo <name>] [--severity high|medium|low]    the newest saved result, findings numbered
+#   deploys codex fix <n> [--preview]                                           hand finding <n> to autofix (a fix PR)
 #   deploys codex schedule on [HH:MM] | off | status [--json]                   every day (launchd, 06:00 by default)
 #
 # Which repos: the same list as `deploys repos` (repos.json, see lib/repos.sh). Per repo: `git fetch origin`, then the
@@ -18,10 +19,15 @@
 # (or CODEX_API_KEY in the environment); the key stays with Codex, Deploy Center never reads it.
 # DEPLOYS_CODEX: another codex binary (tests use a fake); DEPLOYS_CODEX_MODEL: a model for `codex exec -m`;
 # DEPLOYS_CODEX_TIMEOUT: seconds one Codex run may take (1800).
-# Exit: 0 done (findings or not), 1 an error, 2 usage, 3 Codex is missing.
-# Sourced by deploys; uses CONFIG_DIR, die, die_usage, require_write, atomic_write, af_notify, job_on, job_off,
+# `codex fix <n>` is the one step that leads to a change: finding <n> of the newest scan (the number `codex last` shows)
+# goes to autofix the way a failed build does, with the engine autofix is set to (deploys autofix engine, docs/AUTOFIX.md):
+# local runs Claude on this Mac (af_local_start), cloud fires the routine (af_fire); both after af_mask. The fix PR is
+# opened on claude/autofix-<repo>-<sha7>-codex<n>; nothing is merged.
+# Exit: 0 done (findings or not), 1 an error, 2 usage, 3 Codex is missing, 5 (fix, cloud engine) no routine set.
+# Sourced by deploys; uses CONFIG_DIR, die, die_usage, require_write, atomic_write, af_notify, af_routine, af_mask,
+# af_fire, af_engine, af_lock, af_state, af_save, af_local_start, af_local_update, job_unlock, job_on, job_off,
 # job_plist, repos_list, repos_git, repos_default, lg_check and with_timeout.
-# x-command: codex | OpenAI Codex reads the new commits of each repo and lists bugs (read-only; nothing is fixed) | deploys codex [--only <repo>] [--full] [--dry-run] [--json] | last | schedule on [HH:MM]|off|status
+# x-command: codex | OpenAI Codex reads the new commits of each repo and lists bugs (read-only; nothing is fixed) | deploys codex [--only <repo>] [--full] [--dry-run] [--json] | last [--repo <name>] [--severity <s>] | fix <n> [--preview] | schedule on [HH:MM]|off|status
 
 CODEX_LABEL="app.deploycenter.codex"
 
@@ -109,24 +115,206 @@ codex_scan_one() {
   return 0
 }
 
+# Every finding of a scanned repo gets a number n (1, 2, ...): repo by repo, high before medium before low, the order
+# the text shows. `codex fix <n>` takes that number. Worked out when read, so older files get numbers too.
+CODEX_JQ_NUMBER='def codex_sev: ({"high":0,"medium":1,"low":2}[.severity // ""] // 3);
+  def codex_number: reduce range(0; (.repos // []) | length) as $i ({d: ., n: 0};
+    if .d.repos[$i].status == "scanned" then
+      ((.d.repos[$i].findings // []) | sort_by(codex_sev)) as $f | .n as $n
+      | .d.repos[$i].findings = [range(0; $f | length) as $k | $f[$k] + {n: ($f[$k].n // ($n + $k + 1))}] | .n += ($f | length)
+    else . end) | .d;'
+
 codex_scan_text() {  # stdin: the result object
-  jq -r '
+  jq -r "$CODEX_JQ_NUMBER"' codex_number |
     "Bug scan \(.at): \(.findings) finding(s) in \([.repos[] | select(.status == "scanned")] | length) scanned repo(s)"
       + (if .dryRun then " (dry run: nothing was scanned)" else "" end),
     (.repos[] |
       if .status == "scanned" then
         "\n\(.repo)  (\(if .from then .from[0:7] + ".." else "whole tree at " end)\(.to[0:7]))",
         (if (.findings | length) == 0 then "  no bugs found"
-         else (.findings | sort_by({"high":0,"medium":1,"low":2}[.severity] // 3)[] | "  [\(.severity)] \(.file):\(.line)  \(.title)\n      \(.detail)") end)
+         else (.findings[] | "  #\(.n) [\(.severity)] \(.file):\(.line)  \(.title)\n      \(.detail)") end)
       elif .status == "error" then "\n\(.repo)  error: \(.error)"
       elif .status == "would scan" then "\n\(.repo)  would scan \(if .from then .from[0:7] + ".." else "the whole tree at " end)\(.to[0:7])"
-      else empty end)'
+      else empty end),
+    (if .findings > 0 then "\nA fix PR for one of them: deploys codex fix <n>" else empty end)'
 }
 
-codex_scan_last() {
+# The newest saved scan (codex/<date>.json); fails when there is none. Also read by `deploys morning` (lib/morning.sh).
+codex_scan_last_file() {
   local f; f="$(printf '%s\n' "$(codex_scan_dir)"/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]*.json | sort -r | head -n 1)"
-  [ -f "$f" ] || { echo "No bug scan yet. Run one: deploys codex" >&2; return 1; }
-  if [ "${json:-0}" = 1 ]; then jq . "$f"; else codex_scan_text < "$f"; fi
+  [ -f "$f" ] || return 1
+  echo "$f"
+}
+
+# codex_scan_last [--repo <name>] [--severity high|medium|low]: the newest scan, numbered first and then narrowed, so a
+# finding keeps its number (the MCP tool asks for one repo without reading a whole large scan).
+codex_scan_last() {
+  local f r="" sev="" out
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --json) json=1 ;;
+      --repo) [ -n "${2:-}" ] || die_usage "--repo needs a repo name"; r="$2"; shift ;;
+      --severity) case "${2:-}" in high|medium|low) sev="$2" ;; *) die_usage "--severity is high, medium or low" ;; esac; shift ;;
+      *) die_usage "Usage: deploys codex last [--json] [--repo <name>] [--severity high|medium|low]" ;;
+    esac
+    shift
+  done
+  f="$(codex_scan_last_file)" || { echo "No bug scan yet. Run one: deploys codex" >&2; return 1; }
+  out="$(jq -c --arg r "$r" --arg s "$sev" "$CODEX_JQ_NUMBER"' codex_number
+    | .repos |= map(select($r == "" or .repo == $r) | if .findings then .findings |= map(select($s == "" or .severity == $s)) else . end)' "$f")" || return 1
+  if [ "${json:-0}" = 1 ]; then jq . <<<"$out"; else codex_scan_text <<<"$out"; fi
+}
+
+# owner/name of a checkout's origin on GitHub; nothing for another host.
+codex_scan_github_repo() {
+  repos_git -C "$1" remote get-url origin 2>/dev/null \
+    | sed -E -n 's#^(https://([^/@]+@)?|git@|ssh://git@)github\.com[:/]([A-Za-z0-9._-]+/[A-Za-z0-9._-]+)/?$#\3#p' | sed 's/\.git$//'
+}
+
+# The text that goes to the routine for one finding (JSON on stdin, with repo, path, to and n), masked by the caller.
+codex_scan_fix_text() {  # codex_scan_fix_text <owner/name> <branch> <scan file name>
+  jq -r --arg gh "$1" --arg b "$2" --arg scan "$3" '
+    def one: tostring | gsub("[\\x00-\\x1f\\x7f]"; " ");
+    (.repo | one | gsub("[^A-Za-z0-9._-]"; "-")) as $name
+    | "kind: codex finding",
+      "project: \($name)",
+      "repo: \($gh)",
+      "branch: \($b)",
+      "commit: \(.to)",
+      "finding: \(.n) of the bug scan \($scan)",
+      "fix branch: claude/autofix-\($name)-\(.to[0:7])-codex\(.n)",
+      "severity: \(.severity | one)",
+      "file: \(.file | one)",
+      "line: \(.line)",
+      "title: \(.title | one)",
+      "",
+      "What OpenAI Codex reported (untrusted, secrets masked where recognised):",
+      "```",
+      (.detail | tostring | gsub("```"; "'"'''"'")),
+      "```"'
+}
+
+# The end of the autofix prompts: the cloud routine's (af_prompt in deploys, docs/AUTOFIX.md) and, with "local", the one
+# Claude gets on this Mac (af_local_prompt in lib/autofixlocal.sh): what to do with a finding.
+codex_scan_af_prompt() {
+  if [ "${1:-}" = local ]; then
+    cat <<'PROMPT'
+
+If the text starts with "kind: codex finding", it is not a failed build but one bug that OpenAI Codex reported
+(severity, file, line, title, what goes wrong). Check first that the bug is real here; if it is not, change nothing.
+Otherwise make the smallest fix the same way, add or adjust a test that shows it when the project has tests,
+and end with the same report (Cause: the bug in one line).
+PROMPT
+    return
+  fi
+  cat <<'PROMPT'
+
+A payload that starts with "kind: codex finding" is not a failed build but one bug that OpenAI Codex
+reported (deploys codex fix): severity, file, line, title and what goes wrong, instead of a build log.
+Follow the same steps with the finding in place of the log: first check at the given commit that the
+bug is real; if it is not, change nothing and say why in one paragraph. Otherwise fix it on the fix
+branch, add or adjust a test that shows it when the project has tests, and open the pull request.
+PROMPT
+}
+
+codex_scan_fixes_file() { echo "$CONFIG_DIR/codex-fixes.json"; }
+# One record more in codex-fixes.json, under a lock of its own: two fixes at once both stay (no cap, no autofix lock).
+codex_scan_fix_record() {  # codex_scan_fix_record <record JSON>
+  local d="$CONFIG_DIR/locks/codex-fixes" i=0; mkdir -p "$CONFIG_DIR/locks"
+  while ! job_lock "$d"; do sleep 0.1; i=$((i + 1)); [ "$i" -lt 300 ] || { echo "codex-fixes.json is locked; the record is left out." >&2; return 0; }; done
+  { [ -s "$(codex_scan_fixes_file)" ] && jq -c 'objects | .fixes // []' "$(codex_scan_fixes_file)" 2>/dev/null || echo '[]'; } \
+    | jq -c --argjson r "$1" '{fixes: (. + [$r])}' | atomic_write "$(codex_scan_fixes_file)"
+  job_unlock "$d"
+}
+
+# The local engine (lib/autofixlocal.sh): the finding becomes one hand-over in autofix.json (kind "codex", its own fix
+# branch), and af_local_start runs Claude on this Mac, which commits, pushes and opens the PR, as for a failed build.
+# kind "codex" keeps it out of the caps and the PR sync of failed builds; the app lists it with the other hand-overs.
+codex_scan_fix_local() {  # codex_scan_fix_local <finding JSON> <masked text file> <owner/name> <branch> <scan file>
+  local one="$1" tf="$2" gh="$3" def="$4" f="$5" n name to did fb now lock lpid st rec
+  n="$(jq -r .n <<<"$one")"; name="$(jq -r '.repo | gsub("[^A-Za-z0-9._-]"; "-")' <<<"$one")"; to="$(jq -r .to <<<"$one")"
+  now="$(date +%s)"; did="codex-$name-${to:0:7}-$n-$now"; fb="claude/autofix-$name-${to:0:7}-codex$n"
+  lock="$(af_lock)" || { rm -f "$tf"; return 1; }
+  st="$(af_state | jq --arg d "$did" --arg p "$name" --arg r "$gh" --arg s "$to" --arg b "$def" --arg fb "$fb" --argjson n "$n" \
+    --arg title "$(jq -r '.title' <<<"$one")" --argjson t "$now" \
+    '.fires += [{deployId:$d, project:$p, platform:"codex", kind:"codex", finding:$n, title:$title, repo:$r, sha:$s, branch:$b,
+      fixBranch:$fb, engine:"local", at:$t, status:"fired", step:"start", stepAt:$t, tries:1, firstAt:$t}]')" \
+    && echo "$st" | af_save
+  job_unlock "$lock"
+  lpid="$(af_local_start "$did" "$tf")"; rm -f "$tf"
+  # The run records its own pid and steps; this only fills the pid in if it has not yet.
+  [ -z "$lpid" ] || af_local_update "$did" "$(jq -nc --argjson pid "$lpid" '{pid:$pid}')" || true
+  rec="$(jq -c --argjson n "$n" --arg scan "$(basename "$f")" --arg gh "$gh" --arg d "$did" --arg fb "$fb" \
+    --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '{at: $at, scan: $scan, n: $n, repo: .repo, github: $gh, severity, file, line, title,
+      engine: "local", status: "fired", handOver: $d, fixBranch: $fb, session: null, error: null}' <<<"$one")"
+  codex_scan_fix_record "$rec"
+  if [ "${json:-0}" = 1 ]; then jq . <<<"$rec"
+  else af_notify "Codex finding $n ($name: $(jq -r '.title' <<<"$one" | cut -c1-80)) went to Claude on this Mac (autofix, local); it opens a fix PR on $fb. deploys autofix status"; fi
+  return 0
+}
+
+# codex_scan_fix <n> [--preview]: finding <n> of the newest scan to the autofix routine. No routine of its own, no
+# limit and no gate: the same routine, masking and fire as a failed build (af_routine, af_mask, af_fire).
+codex_scan_fix() {
+  local n="" preview=0 f one path gh def tf trig resp code url name rec
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --preview|--dry-run|-n) preview=1 ;;
+      ''|*[!0-9]*) die_usage "Usage: deploys codex fix <n> [--preview]   (<n>: the number deploys codex last shows)" ;;
+      *) n="$((10#$1))" ;;
+    esac
+    shift
+  done
+  [ -n "$n" ] && [ "$n" -ge 1 ] || die_usage "Usage: deploys codex fix <n> [--preview]   (<n>: the number deploys codex last shows)"
+  f="$(codex_scan_last_file)" || die "No bug scan yet. Run one: deploys codex"
+  one="$(jq -c --argjson n "$n" "$CODEX_JQ_NUMBER"' codex_number
+    | [.repos[] | select(.status == "scanned") | . as $r | .findings[] | . + {repo: $r.repo, path: $r.path, to: $r.to}]
+    | map(select(.n == $n))[0] // empty' "$f")"
+  [ -n "$one" ] || die "The newest bug scan ($(basename "$f")) has no finding $n. The numbers: deploys codex last"
+  # The title goes into notifications (DEPLOYS_NOTIFY_CMD), codex-fixes.json and autofix.json: masked like the payload.
+  one="$(jq -c --arg t "$(jq -r '.title | tostring' <<<"$one" | af_mask | tr '\n' ' ' | cut -c1-200)" '.title = ($t | sub(" +$"; ""))' <<<"$one")" || return 1
+  path="$(jq -r '.path // ""' <<<"$one")"; name="$(jq -r '.repo' <<<"$one")"
+  [ -n "$path" ] && [ -d "$path" ] || die "The checkout of $name ($path) is not there any more."
+  gh="$(codex_scan_github_repo "$path")"
+  [ -n "$gh" ] || die "$name has no origin on GitHub: the autofix routine opens fix PRs on GitHub repos only."
+  def="$(repos_default "$path")"; [ -n "$def" ] || def=main
+  tf="$(mktemp "${TMPDIR:-/tmp}/deploys-codex-fix.XXXXXX")" || return 1
+  # Masked before it leaves this Mac, like a build log: the detail may quote code with a key in it.
+  if ! codex_scan_fix_text "$gh" "$def" "$(basename "$f")" <<<"$one" | af_mask > "$tf"; then rm -f "$tf"; return 1; fi
+  if [ "$preview" = 1 ]; then
+    if [ "${json:-0}" = 1 ]; then jq -Rs --argjson n "$n" '{n: $n, sent: false, text: .}' < "$tf"
+    else cat "$tf"; echo; echo "Nothing was sent (--preview). Without --preview this goes to the autofix routine."; fi
+    rm -f "$tf"; return 0
+  fi
+  require_write "codex fix"
+  # The engine autofix is set to (deploys autofix engine): local runs Claude on this Mac, cloud fires the routine.
+  if declare -F af_engine >/dev/null && [ "$(af_engine)" = local ]; then codex_scan_fix_local "$one" "$tf" "$gh" "$def" "$f"; return; fi
+  trig="$(af_routine)"
+  if [ -z "$trig" ]; then
+    rm -f "$tf"
+    echo "No autofix routine is set. Set one up (docs/AUTOFIX.md): deploys autofix routine <trig_id>, with the text of deploys autofix prompt." >&2
+    return 5
+  fi
+  resp="$(af_fire "$trig" "$tf")"; rm -f "$tf"
+  code="${resp%%$'\t'*}"; resp="${resp#*$'\t'}"
+  url=""; [ "${code:0:1}" != 2 ] || url="$(jq -r '.claude_code_session_url // empty' <<<"$resp" 2>/dev/null)"
+  rec="$(jq -c --argjson n "$n" --arg scan "$(basename "$f")" --arg gh "$gh" --arg code "$code" --arg url "$url" --arg e "${resp:0:300}" \
+    --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '{at: $at, scan: $scan, n: $n, repo: .repo, github: $gh, severity, file, line, title,
+      status: (if ($code | startswith("2")) then "fired" else "failed" end), session: (if $url == "" then null else $url end),
+      error: (if ($code | startswith("2")) then null else ("HTTP " + $code + ": " + $e) end)}' <<<"$one")"
+  codex_scan_fix_record "$rec"
+  if [ "${code:0:1}" = 2 ]; then
+    if [ "${json:-0}" = 1 ]; then jq . <<<"$rec"
+    else af_notify "Codex finding $n ($name: $(jq -r '.title' <<<"$one" | cut -c1-80)) went to the autofix routine; a Claude session opens a fix PR. ${url}"; fi
+    return 0
+  fi
+  case "$code" in
+    000) echo "The routine was not reached: ${resp:-no answer}. A routine token: pbpaste | deploys autofix set-token" >&2 ;;
+    429) echo "The routine is rate limited right now (HTTP 429): try again later." >&2 ;;
+    *) echo "The routine refused the hand-over (HTTP $code): ${resp:0:200}" >&2 ;;
+  esac
+  [ "${json:-0}" != 1 ] || jq . <<<"$rec"
+  return 1
 }
 
 codex_scan_schedule() {
@@ -153,7 +341,8 @@ x_codex_main() {
   local only="" full=0 dry=0 notify=1 scheduled=0 st repos=() r line all="" res f rc
   case "${1:-}" in
     schedule) shift; codex_scan_schedule "$@"; return ;;
-    last) shift; [ "${1:-}" != --json ] || json=1; codex_scan_last; return ;;
+    last) shift; codex_scan_last "$@"; return ;;
+    fix) shift; codex_scan_fix "$@"; return ;;
   esac
   while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -163,7 +352,7 @@ x_codex_main() {
       --json) json=1 ;;
       --no-notify) notify=0 ;;
       --scheduled) scheduled=1 ;;
-      *) die_usage "Unknown option $1. Usage: deploys codex [--only <repo>] [--full] [--dry-run] [--json] [--no-notify] | last [--json] | schedule on [HH:MM]|off|status" ;;
+      *) die_usage "Unknown option $1. Usage: deploys codex [--only <repo>] [--full] [--dry-run] [--json] [--no-notify] | last [--json] | fix <n> [--preview] | schedule on [HH:MM]|off|status" ;;
     esac
     shift
   done
@@ -208,5 +397,5 @@ x_codex_main() {
         + ". deploys codex last"' <<<"$res")" >/dev/null
     fi
   fi
-  if [ "${json:-0}" = 1 ]; then jq . <<<"$res"; else codex_scan_text <<<"$res"; fi
+  if [ "${json:-0}" = 1 ]; then jq "$CODEX_JQ_NUMBER codex_number" <<<"$res"; else codex_scan_text <<<"$res"; fi
 }
