@@ -594,7 +594,9 @@ final class Store: ObservableObject {
     }
     func canFixWithClaude(_ i: Item) -> Bool {
         guard !observer, i.lastFailed, i.repo != nil, !i.state.isActive else { return false }
-        // .noPR too: the script does not hand the same failed build over twice.
+        // .noPR too: the script does not hand the same failed build over twice. Except on this Mac (a local run that
+        // ended, or a cloud hand-over the local engine takes over): the script tries again then.
+        if case .noPR? = autofixState(i), autofix?.engine == "local", let f = autofixFire(i), f.localEnded || !f.isLocal { return true }
         switch autofixState(i) {
         // A session or a PR is on it, or autofix cannot work on this repo.
         case .fixing?, .prOpen?, .merged?, .noPR?, .unsupported?: return false
