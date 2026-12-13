@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Website: better accessibility found with axe: links in running text on the home page are underlined, the orange "soon" tag and the docs download button have enough contrast, landmarks have names of their own, German docs pages name their tables and code blocks in German, and empty table headers are no longer headers.
 - CLI: `scan start --findings` without a check id is a wrong call instead of a scan without the findings; `disk dupes` names `--clone [--yes]` in its usage line. The text check compares interpolations at any depth and says how many `L(…)` calls it cannot read.
 - `deploys repo-match`: which of your GitHub repos a project without a Git source most likely deploys from, by name (`--all` for every such project); the Mac app's "Link … to a repo" sheet shows the best matches as buttons.
 - Website: `llms.txt` lists every docs page (36 were missing: the CLI reference, troubleshooting, the newer hosts, the integrations) and the German docs; the sitemap has the 15 German docs pages that were missing.

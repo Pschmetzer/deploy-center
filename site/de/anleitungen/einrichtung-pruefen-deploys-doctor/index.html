@@ -191,7 +191,7 @@ deploys doctor --text --strict     # Exit 1, wenn eine Zeile FIX sagt
 deploys doctor --fix               # die Befehle zum Tippen, nichts wird ausgeführt
 deploys doctor                     # dieselben Fakten als JSON</code></pre>
 <p>Ein Beispiel von einem frischen Rechner (die Ausgabe der CLI ist englisch):</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-text">ok   jq
+<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-text">ok   jq
 ok   gh (GitHub CLI)
 FIX  gh is logged in   -> gh auth login
 ok   curl
@@ -209,10 +209,10 @@ off  secret-tool is missing: the keychain (keys fall back to the environment) do
 </ul>
 <p><code>deploys doctor --fix</code> listet dieselben Probleme als nummerierte Vorschläge. Es zeigt Befehle zum Tippen. Es führt sie nie aus.</p>
 <h2 id="creds">3. Die Schlüssel prüfen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys creds                  # woher jeder Schlüssel kommt, ob er geht, wie alt er ist
+<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">deploys creds                  # woher jeder Schlüssel kommt, ob er geht, wie alt er ist
 deploys creds --max-age 90 --json</code></pre>
 <p>Es gibt eine Zeile je Anbieter aus:</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-text">PLATFORM  KEY FROM  STATE         KEY AGE  NOTE
+<pre tabindex="0" role="region" aria-label="Codebeispiel 4"><code class="language-text">PLATFORM  KEY FROM  STATE         KEY AGE  NOTE
 Render    missing   NOT accepted  -
 Vercel    login     NOT accepted  -</code></pre>
 <p>Der Schlüssel kommt aus der Umgebung, dem Schlüsselbund oder einem Login. Bei einem Schlüssel im Schlüsselbund steht auch das Alter, und einer, der älter als <code>--max-age</code> Tage ist, wird markiert, damit du ihn erneuerst. Der Befehl zeigt nie einen Schlüssel.</p>

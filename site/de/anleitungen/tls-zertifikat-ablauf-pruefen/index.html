@@ -192,13 +192,13 @@ deploys certs --json</code></pre>
 <p>Es fragt jede Adresse einmal und liest das Zertifikat. Es deployt, ändert oder erneuert nichts.</p>
 <h2 id="exit">2. Den Exit-Code nutzen</h2>
 <p>Der Exit-Code ist <code>0</code>, wenn nichts bald abläuft, und <code>1</code>, wenn doch. Das passt zu einem Zeitplaner, einem CI-Job oder einem Schritt vor dem Deploy:</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys certs --days 21 || echo "ein Zertifikat läuft in 21 Tagen ab"</code></pre>
+<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">deploys certs --days 21 || echo "ein Zertifikat läuft in 21 Tagen ab"</code></pre>
 <p>Lege es in einen wöchentlichen Job und schicke den Fehler an den Chat, den du ohnehin liest. Anbieter wie Vercel, Netlify und Render erneuern ihre Zertifikate selbst. Meist läuft eine eigene Domain mit eigenem Zertifikat ab, oder ein DNS-Eintrag zeigt woandershin.</p>
 <h2 id="unknown">3. Unbekannt ist nicht fehlgeschlagen</h2>
 <p>Ein Host, der nicht antwortet (DNS, abgelehnt, Zeitüberschreitung), erscheint als <b>unknown</b>. Das setzt den Exit-Code nicht auf 1, ein Projekt, das offline ist, weckt dich also nachts nicht. Sieh dir die unbekannten selbst an, oft ist es ein stillgelegtes Projekt. <code>deploys ignore &lt;project&gt;</code> lässt so ein Projekt weg.</p>
 <h2 id="after">4. Auch einen Deploy prüfen</h2>
 <p>Nach einem Deploy kann <code>deploys verify</code> das Zertifikat im selben Lauf prüfen, siehe <a href="/de/anleitungen/automatischer-rollback-nach-deploy/">automatisch zurückrollen</a>:</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys verify web --cert-days 14</code></pre>
+<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">deploys verify web --cert-days 14</code></pre>
 
 <h2 id="faq">Fragen</h2>
   <details><summary>Startet deploys certs einen Deploy?</summary><p>Nein. Es liest die Zertifikate und gibt aus. Nichts startet einen Build, einen Deploy oder einen Rollback ohne Klick oder einen Befehl mit <code>--yes</code>.</p></details>
