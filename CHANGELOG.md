@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Koyeb: a service that never had a deployment is no longer offered for a deploy, since a redeploy needs one.
 - Fixes: the MCP server's message question names the session's folder for a session id too; the Claude Code failure note no longer reads here-document text (for python or a file) as a deploy command.
 - Raycast: "Deploy All Changed" starts only the projects you confirmed (`--only` for each), so a push in between no longer adds one; Raycast and the editor add-on no longer report a finished deploy as timed out when a helper of vercel or gh keeps running; Alfred's plan filter reuses its answer for a minute instead of asking every host at each key press; MCP and integrations READMEs list session control, the archive tool, all Raycast commands and the vercel shim.
 - Mac app: the menu bar dot turns grey for outdated performance figures; saved Claude accounts say how much of the week is used; writing a deploy window time as "9:00" no longer counts as loosening the window.
