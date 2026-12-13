@@ -308,7 +308,7 @@ digitalocean_json() {
          ref:($git.branch // null),
          domain:(.live_domain // ((url_of // "") | sub("^https?://";"") | sub("/.*$";"") | if . == "" then null else . end)),
          url:url_of, dashboardUrl:"'"$DIGITALOCEAN_DASHBOARD"'/\(.id)",
-         lastAt:($new.created_at | t), lastState:($new.phase // null),
+         lastAt:($new.created_at | t), lastState:($new.phase // null), liveAt:(($live.updated_at // $live.created_at) | t),
          lastSha:(($live | sha_of) // ($new | sha_of)),
          lastMsg:($live.cause // $new.cause // null),
          fetchError:(._d.fetchError // null), phase:($new.phase // null | phase),
