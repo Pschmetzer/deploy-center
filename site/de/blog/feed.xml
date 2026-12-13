@@ -4,8 +4,16 @@
   <link href="https://deploycenter.app/de/blog/feed.xml" rel="self"/>
   <link href="https://deploycenter.app/de/blog/"/>
   <id>https://deploycenter.app/de/blog/</id>
-  <updated>2026-12-11T00:00:00Z</updated>
+  <updated>2026-12-13T00:00:00Z</updated>
   <author><name>Deploy Center</name></author>
+  <entry>
+    <title>Dein Agent pusht 40-mal. Du deployst einmal.</title>
+    <link href="https://deploycenter.app/de/blog/ki-agenten-und-die-build-rechnung/"/>
+    <id>https://deploycenter.app/de/blog/ki-agenten-und-die-build-rechnung/</id>
+    <published>2026-12-13T00:00:00Z</published>
+    <updated>2026-12-13T00:00:00Z</updated>
+    <summary>KI-Coding-Agenten wie Claude Code, Cursor, Lovable und v0 pushen nach jedem Schritt, und mit Auto-Deploy ist jeder Push ein bezahlter Build. So behältst du den Agenten und verlierst die Rechnung.</summary>
+  </entry>
   <entry>
     <title>Wohin deine Vercel-Build-Minuten gehen</title>
     <link href="https://deploycenter.app/de/blog/wohin-vercel-build-minuten-gehen/"/>
