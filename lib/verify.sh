@@ -160,7 +160,7 @@ verify_main() {
         --url) url="${2:?Usage: deploys verify <project> --url https://…}"; shift ;;
         --expect) [ $# -ge 2 ] || die "--expect takes a status like 200 or 2xx"; expect="$2"; shift
           case "$expect" in [1-5][0-9][0-9]|[1-5]xx) ;; *) die "--expect takes a status like 200 or 2xx" ;; esac ;;
-        --follow) follow=(-L --max-redirs 3) ;;
+        --follow) follow=(-L --max-redirs 5) ;;
         # How hard it asks: --tries answers (default 3), --every seconds apart (5), at least --need of them good (1;
         # a slow cold start wants fewer tries, a strict check wants all), each answer within --max-time seconds (20).
         --tries) tries="${2:-}"; shift; case "$tries" in ''|*[!0-9]*|0) die "--tries takes a number of answers, 1 or more" ;; esac; tries="$((10#$tries))"; [ "$tries" -le 20 ] || die "--tries is at most 20" ;;
@@ -232,9 +232,11 @@ verify_main() {
       local n="$1" ctarget="$2" cexp="$3" cpath="$4" i c rc cbad=0 ccodes="" why="" whys="" log="$vd/$1.log" w=0 cfollow chdr
       cfollow=(${follow[@]+"${follow[@]}"}); case "$cexp" in 3*) cfollow=() ;; esac
       # --warmup: a service that was just deployed may need a moment; ask every two seconds until it answers at all.
-      while [ "$w" -lt "$warmup" ]; do
+      # Wall time, not the sleeps alone: each try can take up to --max-time.
+      w="$SECONDS"
+      while [ $((SECONDS - w)) -lt "$warmup" ]; do
         c="$(curl -sS -o /dev/null -w '%{http_code}' --proto =http,https --proto-redir =https --connect-timeout 5 --max-time "$mtime" -A "DeployCenter (verify)" "$ctarget" 2>/dev/null)" || true
-        case "${c:-000}" in 000|5*) sleep 2; w=$((w + 2)) ;; *) break ;; esac
+        case "${c:-000}" in 000|5*) [ $((SECONDS - w + 2)) -le "$warmup" ] || break; sleep 2 ;; *) break ;; esac
       done
       # The body is kept only for --match, and then no more than 10 MB of it: a huge answer must not fill the disk.
       local keep=(-o /dev/null); [ -z "$vmatch" ] || keep=(--max-filesize 10485760 -o "$vd/$n.body")
@@ -350,6 +352,9 @@ verify_main() {
     report false false false 2
 }
 
+# rollback_pin <project>: its known-good pin (lib/x-pin.sh) as JSON, or null.
+rollback_pin() { local v=""; ! declare -F pin_get >/dev/null || v="$(pin_get "$1" 2>/dev/null)"; printf '%s\n' "${v:-null}"; }
+
 # rollback_dry <platform> <provider id> <name> [<deploy>]: `deploys rollback <p> --dry-run`. Names the deploy a rollback would
 # go back to (its id, commit, age, whether it was live) and starts nothing. A provider with <p>_rollback_target answers
 # from the same choice its rollback makes; any other says it cannot tell ahead and shows the last deploys instead.
@@ -361,15 +366,16 @@ rollback_dry() {
   elif declare -F "${plat}_rollback_target" >/dev/null; then
     t="$("${plat}_rollback_target" "$pid")" || return 1
   else
-    if [ "${json:-0}" = 1 ]; then jq -nc --arg p "$name" --arg pl "$label" '{project:$p, platform:$pl, target:null, known:false, started:false}'; return 0; fi
+    if [ "${json:-0}" = 1 ]; then jq -nc --arg p "$name" --arg pl "$label" --argjson pin "$(rollback_pin "$name")" '{project:$p, platform:$pl, target:null, known:false, started:false, pin:$pin}'; return 0; fi
     echo "$label does not say ahead which deploy a rollback of $name goes back to (its rollback picks it). The last deploys:"
     "$SELF" history "$plat:$name" 5 2>/dev/null || "$SELF" history "$name" 5 2>/dev/null || echo "  (the history could not be read)"
+    ! declare -F pin_line >/dev/null || pin_line "$name"
     echo "Nothing was rolled back. To do it: deploys rollback $name"
     return 0
   fi
   now="$(date +%s)"
   if [ "${json:-0}" = 1 ]; then
-    jq -c --arg p "$name" --arg pl "$label" --argjson now "$now" '{project:$p, platform:$pl, known:true, started:false,
+    jq -c --arg p "$name" --arg pl "$label" --argjson now "$now" --argjson pin "$(rollback_pin "$name")" '{project:$p, platform:$pl, known:true, started:false, pin:$pin,
       target:(del(.projectId, .asked) + {ageSeconds:(if (.createdAt | type) == "number" then $now - .createdAt else null end)})}' <<<"$t"
     return 0
   fi
@@ -381,5 +387,6 @@ rollback_dry() {
     "  made      \(if .createdAt then "\(.createdAt | strftime("%Y-%m-%d %H:%M")) UTC (\(.createdAt | ago))" else "unknown" end)",
     "  was live  \(if .wasLive == true then "yes" elif .wasLive == false then "no (never production)" else "unknown" end)",
     (if .liveId then "  live now  \(.liveId)" else empty end)' <<<"$t"
+  ! declare -F pin_line >/dev/null || pin_line "$name"
   echo "Nothing was rolled back. To do it: deploys rollback $name${want:+ $want}"
 }

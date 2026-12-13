@@ -194,7 +194,7 @@
 <p class="langnote"><a href="/guides/disable-vercel-auto-deploy/" hreflang="en" lang="en">English version</a></p>
 
 <div class="tablewrap" role="region" aria-label="Tabelle" tabindex="0"><table>
-  <thead><tr><th>Weg</th><th>Stoppt</th><th>Behält</th><th>Gut für</th></tr></thead>
+  <thead><tr><th scope="col">Weg</th><th scope="col">Stoppt</th><th scope="col">Behält</th><th scope="col">Gut für</th></tr></thead>
   <tbody>
     <tr><th scope="row"><a href="#trennen">1. Git trennen</a></th><td>Alle Git-Builds, Produktion und Vorschau</td><td>Deployments, Domains, Umgebungsvariablen</td><td>Deployen nach deinem Zeitplan</td></tr>
     <tr><th scope="row"><a href="#deployment-enabled">2. <code>git.deploymentEnabled</code></a></th><td>Builds der Branches, die du nennst</td><td>Git-Verbindung, andere Branches</td><td>Einen Branch abschalten, im Code</td></tr>
@@ -243,7 +243,7 @@ vercel deploy --prebuilt --prod</code></pre>
   "ignoreCommand": "git diff --quiet HEAD^ HEAD -- ."
 }</code></pre>
 <p>Dieses Beispiel baut nur, wenn der letzte Commit etwas im Ordner des Projekts geändert hat. Um jeden Git-Build abzubrechen, lautet der Befehl einfach <code>exit 0</code>.</p>
-<div class="note"><p><b>Was du dafür aufgibst.</b> Jeder Push legt weiter ein Deployment an, das als abgebrochen erscheint, und ein Skript mit Fehler lässt den Build laufen. Die englische <a href="/guides/vercel-ignored-build-step/" hreflang="en">Anleitung zum Ignored Build Step</a> hat getestete Beispiele und die Stolperfallen.</p></div>
+<div class="note"><p><b>Was du dafür aufgibst.</b> Jeder Push legt weiter ein Deployment an, das als abgebrochen erscheint, und ein Skript mit Fehler lässt den Build laufen. Die <a href="/de/anleitungen/vercel-ignored-build-step/">Anleitung zum Ignored Build Step</a> hat getestete Beispiele und die Stolperfallen.</p></div>
 
 <h2 id="deploy-center">4. Alle Projekte mit einem Klick: Deploy Center</h2>
 <p>Weg 1 von Hand ist für ein Projekt in Ordnung und für dreißig mühsam. <a href="/de/">Deploy Center</a> macht es für alle, notiert vorher Repo und Produktions-Branch jedes Projekts und zeigt dann, was darauf wartet, live zu gehen.</p>

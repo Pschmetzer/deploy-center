@@ -1150,7 +1150,7 @@ expect "vercel deploy refuses a path in the name, nothing started" "$rc:$(grep -
 rc="$(run "$O" "$E" render status srv-1 'dep-1?x')"
 expect "render status refuses a query in the deploy id" "$rc:$(wc -l < "$e2e/calls.log" | tr -d ' ')" "1:0"
 rc="$(run "$O" "$E" logs web 5x)"
-expect "logs: the line count is digits only" "$rc:$(grep -c 'Unknown option' "$E")" "2:1"
+expect "logs: the line count is digits only" "$rc:$(grep -c 'line count must be a number' "$E")" "2:1"
 
 # The routine token goes to `security -i` on one line: spaces or quotes would add arguments.
 : > "$CALLS"
@@ -1278,7 +1278,7 @@ expect "details (GitLab): files, lines, risky files, CI, open MRs" \
   "$(echo "$d" | jq -c '{files, additions, deletions, risky, onlyBots, compareUrl, checks, open:(.open | map([.number, .draft, .bot, .ci]))}')" \
   '{"files":2,"additions":3,"deletions":2,"risky":[".gitlab-ci.yml"],"onlyBots":false,"compareUrl":"https://gl/compare","checks":{"total":3,"failed":1,"running":1},"open":[[20,false,false,"none"],[21,true,false,"none"],[22,false,true,"none"],[23,false,true,"none"]]}'
 expect "details (GitLab): the keys the app reads, as for GitHub" \
-  "$(echo "$d" | jq -c 'keys')" '["additions","checks","commits","compareUrl","deletions","files","onlyBots","open","risky"]'
+  "$(echo "$d" | jq -c 'keys')" '["additions","checks","commits","compareError","compareUrl","deletions","files","onlyBots","open","risky"]'
 
 # doctor: gitlabCli and gitlabLoggedIn, from glab or from GITLAB_TOKEN.
 expect "doctor: glab installed and logged in" "$(glcli doctor | jq -c '{gitlabCli, gitlabLoggedIn}')" '{"gitlabCli":true,"gitlabLoggedIn":true}'
@@ -1785,13 +1785,15 @@ expect "FEA-009: costs sums per month" \
 export DEPLOYS_JOURNAL="$e2e/journal.jsonl" RENDER_API_KEY=rnd_test
 fresh; : > "$DEPLOYS_JOURNAL"; run "$O" "$E" budget set 1 >/dev/null
 bill='{"BilledCost":5,"ServiceName":"Build","Tags":{"ProjectName":"web"}}'
-if [ "$(date -u +%d)" != 01 ]; then
+# A fixed day in the middle of a month: on the 1st no day of this month is billed yet.
+export DEPLOYS_TEST_TODAY=2026-11-15
   expect "FEA-002: over budget, deploy-changed --yes starts nothing" \
     "$(BILL="$bill" run "$O" "$E" deploy-changed --yes; started; grep -c 'Over budget' "$E")" $'1\n0\n1'
   expect "FEA-002: --force \"why\" goes ahead and journals it" \
     "$(BILL="$bill" run "$O" "$E" deploy-changed --yes --force "release day"; started; grep -c 'over budget.*release day' "$DEPLOYS_JOURNAL")" $'0\n2\n2'
   expect "FEA-002: plan says it would go over" "$(BILL="$bill" run "$O" "$E" plan --json; jq -c '.budget | [.monthlyUsd, .over]' "$O")" $'0\n[1,true]'
-fi
+  expect "FEA-002: only this month's days count" "$(BILL="$bill" run "$O" "$E" budget; cat "$O")" $'0\n$70 of $1 spent this month.'
+unset DEPLOYS_TEST_TODAY
 fresh
 expect "FEA-002: unknown spending warns and goes ahead" "$(run "$O" "$E" deploy-changed --yes; started; grep -c 'budget is not checked' "$E")" $'0\n2\n1'
 fresh; run "$O" "$E" budget set 1 --strict >/dev/null

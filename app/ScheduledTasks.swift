@@ -165,6 +165,7 @@ struct TasksSettings: View {
     @State private var sendNow: ScheduledTask?
     @State private var deleting: ScheduledTask?
     @State private var deletingBlock: TaskBlock?
+    @State private var templates: [TaskBlock] = []
     /// The last deleted task and where it stood, for "Undo".
     @State private var undoTask: (task: ScheduledTask, index: Int)?
     @State private var runs: [String: [TaskFire]] = (try? JSONDecoder().decode([String: [TaskFire]].self, from: UserDefaults.standard.data(forKey: "taskRunHistory") ?? Data())) ?? [:]
@@ -279,6 +280,8 @@ struct TasksSettings: View {
             Text(L("Tasks", "Aufgaben"))
         }
         .task { await reload() }
+        // The clipboard watch ends with the page, not five minutes later.
+        .onDisappear { tokenTask?.cancel() }
         .sheet(isPresented: $showSetup) {
             VStack(alignment: .leading, spacing: 0) {
                 Form {
@@ -293,6 +296,8 @@ struct TasksSettings: View {
                 HStack { Spacer(); Button(L("Done", "Fertig")) { showSetup = false }.keyboardShortcut(.defaultAction) }.padding()
             }
             .frame(width: 560, height: 520)
+            // The clipboard watch ends with the setup sheet too.
+            .onDisappear { tokenTask?.cancel() }
         }
         .sheet(item: $editTask) { t in
             TaskEditor(task: t, blocks: status?.blocks ?? [], repos: repos, accounts: status?.accounts ?? []) { saved, afterFail in
@@ -354,7 +359,23 @@ struct TasksSettings: View {
                         .help(L("A block that a task uses cannot be deleted.", "Ein Baustein, den eine Aufgabe nutzt, lässt sich nicht löschen."))
                 }
             }
-            Button(L("Add block …", "Baustein hinzufügen …")) { editBlock = TaskBlock(id: "", name: "", text: "") }.disabled(busy || status == nil)
+            HStack {
+                Button(L("Add block …", "Baustein hinzufügen …")) { editBlock = TaskBlock(id: "", name: "", text: "") }.disabled(busy || status == nil)
+                // Ready-made blocks (deploys tasks templates): one click copies a template in as a block of your own.
+                Menu(L("Add from a template", "Aus Vorlage hinzufügen")) {
+                    ForEach(templates) { t in
+                        let there = TaskTemplates.has(t, in: status?.blocks ?? [])
+                        Button(there ? L("\(t.name) (added)", "\(t.name) (hinzugefügt)") : t.name) { Task { await addTemplate(t) } }
+                            .disabled(there)
+                            .help(t.text)
+                    }
+                }
+                .fixedSize()
+                .disabled(busy || status == nil || templates.isEmpty)
+                .help(L("Ready-made prompts: dependency updates, flaky tests, docs, changelog, security and more. Edit them after adding.",
+                        "Fertige Prompts: Abhängigkeiten, wackelige Tests, Doku, Changelog, Sicherheit und mehr. Nach dem Hinzufügen frei bearbeitbar."))
+                .task { if templates.isEmpty { templates = await TaskTemplates.load() } }
+            }
         } header: {
             Text(L("Prompt blocks", "Prompt-Bausteine"))
         } footer: {
@@ -418,7 +439,7 @@ struct TasksSettings: View {
         guard let data = try? enc.encode(TasksFile(perDay: s.perDay, perTask: s.perTask, blocks: s.blocks, tasks: s.tasks.map(\.saved))) else { return }
         let p = NSSavePanel(); p.nameFieldStringValue = "tasks.json"
         if p.runModal() == .OK, let u = p.url {
-            do { try data.write(to: u); message = L("Exported.", "Exportiert."); failed = false }
+            do { try data.write(to: u, options: .atomic); message = L("Exported.", "Exportiert."); failed = false }
             catch { message = error.localizedDescription; failed = true }
         }
     }
@@ -506,14 +527,14 @@ struct TasksSettings: View {
                             if !a.tokens.contains(m) {
                                 if watching == r {
                                     Text(L("Waiting for the token: on the page, Trigger › + › API › Generate token, then copy it.",
-                                           "Warte auf den Schlüssel: auf der Seite Trigger › + › API › Generate token, dann kopieren."))
+                                           "Warte auf den Token: auf der Seite Trigger › + › API › Generate token, dann kopieren."))
                                         .font(.caption).foregroundStyle(.secondary)
                                     Button(L("Cancel", "Abbrechen")) { tokenTask?.cancel() }.buttonStyle(.link)
                                 } else {
-                                    Button(L("Get the token …", "Schlüssel holen …")) { tokenTask = Task { await fetchToken(routine: r) } }
+                                    Button(L("Get the token …", "Token holen …")) { tokenTask = Task { await fetchToken(routine: r) } }
                                         .buttonStyle(.link).disabled(busy || !watching.isEmpty)
                                         .help(L("Opens the routine in the browser. Copy the new token there: Deploy Center takes it from the clipboard into the keychain and clears the clipboard.",
-                                                "Öffnet die Routine im Browser. Kopiere dort den neuen Schlüssel: Deploy Center übernimmt ihn aus der Zwischenablage in den Schlüsselbund und leert die Zwischenablage."))
+                                                "Öffnet die Routine im Browser. Kopiere dort den neuen Token: Deploy Center übernimmt ihn aus der Zwischenablage in den Schlüsselbund und leert die Zwischenablage."))
                                 }
                             }
                         }
@@ -604,6 +625,11 @@ struct TasksSettings: View {
         await save(blocks: blocks, tasks: s.tasks)
     }
 
+    private func addTemplate(_ t: TaskBlock) async {
+        guard let s = status, let blocks = TaskTemplates.adding(t, to: s.blocks) else { return }
+        await save(blocks: blocks, tasks: s.tasks)
+    }
+
     private func deleteBlock(_ b: TaskBlock) async {
         guard let s = status else { return }
         await save(blocks: s.blocks.filter { $0.id != b.id }, tasks: s.tasks)
@@ -635,15 +661,15 @@ struct TasksSettings: View {
                     || pb.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines) == t
                 if stillToken { pb.clearContents() }
                 message = stillToken
-                    ? L("Token saved in the keychain; the clipboard is cleared.", "Schlüssel im Schlüsselbund gespeichert, Zwischenablage geleert.")
-                    : L("Token saved in the keychain. The clipboard changed meanwhile and was left as it is.", "Schlüssel im Schlüsselbund gespeichert. Die Zwischenablage hat sich inzwischen geändert und bleibt, wie sie ist.")
+                    ? L("Token saved in the keychain; the clipboard is cleared.", "Token im Schlüsselbund gespeichert, Zwischenablage geleert.")
+                    : L("Token saved in the keychain. The clipboard changed meanwhile and was left as it is.", "Token im Schlüsselbund gespeichert. Die Zwischenablage hat sich inzwischen geändert und bleibt, wie sie ist.")
                 failed = false
             } catch { message = LogTools.maskSecrets(error.localizedDescription); failed = true }
             await reload()
             return
         }
         message = L("No token was copied within 5 minutes. Try again, or paste it in the field below.",
-                    "Innerhalb von 5 Minuten wurde kein Schlüssel kopiert. Nochmal versuchen oder unten ins Feld einfügen."); failed = true
+                    "Innerhalb von 5 Minuten wurde kein Token kopiert. Nochmal versuchen oder unten ins Feld einfügen."); failed = true
     }
 
     private func saveRoutine() async {
