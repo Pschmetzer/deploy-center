@@ -181,17 +181,19 @@
 <main id="main" class="wrap narrow"><article>
 <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
 <h1>Check your production sites: DNS, SEO, headers</h1>
-<p class="answer"><code>deploys site-check</code> runs four read-only checks on the production sites of your projects at once: whether each custom domain's DNS points at the host the project runs on, whether a site is hidden from search engines by accident, which security headers it sends (graded A to F), and whether http:// and the www twin lead to one https address. It changes nothing.</p>
+<p class="answer"><code>deploys site-check</code> runs six read-only checks on the production sites of your projects at once: whether each custom domain's DNS points at the host the project runs on, whether a site is hidden from search engines by accident, which security headers it sends (graded A to F), whether http:// and the www twin lead to one https address, whether a page loads anything over plain http://, and which flags its cookies carry. It changes nothing.</p>
 <p class="meta">Last updated <time datetime="2026-12-13">13 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
 <p class="langnote"><a href="/de/anleitungen/produktionsseiten-pruefen/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="run">1. Run it</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys site-check                # all four, one line each
+<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys site-check                # all six, one line each
 deploys site-check shop-web       # one project
 deploys dns-check
 deploys seo-check
 deploys headers-check
 deploys redirect-check
+deploys mixed-content
+deploys cookie-check
 deploys site-check --json</code></pre>
 <p>The answer looks like this (made-up projects and domains):</p>
 <pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">Site checks:
@@ -199,7 +201,9 @@ deploys site-check --json</code></pre>
   Search engines  3 sites, 1 HIDDEN: shop-web (robots.txt disallows all)
   Headers         shop-web C, docs-web A, blog-web F (1 without HSTS and frame protection)
   Redirects       3 domains, 1 redirect badly: blog.example
-Details: deploys dns-check, seo-check, headers-check, redirect-check. Nothing was changed.</code></pre>
+  Mixed content   1 blocked, 2 warned: blog-web
+  Cookies         4 cookies, none weak
+Details: deploys dns-check, seo-check, headers-check, redirect-check, mixed-content, cookie-check. Nothing was changed.</code></pre>
 <p>Each check can run on its own, with its own details. With a problem the commands exit 1, so they fit a script or a CI step; <code>--exit-zero</code> keeps 0.</p>
 <h2 id="what">2. What each check looks at</h2>
 <ul>
@@ -207,6 +211,8 @@ Details: deploys dns-check, seo-check, headers-check, redirect-check. Nothing wa
 <li><b>Search engines</b> (<code>deploys seo-check</code>): the home page and <code>/robots.txt</code> of each production address. Flagged: a noindex header or meta tag, and a robots.txt with <code>Disallow: /</code> for every crawler, the staging setting that reached production. Previews are not checked; they should stay hidden.</li>
 <li><b>Security headers</b> (<code>deploys headers-check</code>): HSTS (180 days or more), Content-Security-Policy, nosniff, frame protection, Referrer-Policy and Permissions-Policy. All six give an A. A Server or X-Powered-By header that names a version is noted.</li>
 <li><b>Redirects</b> (<code>deploys redirect-check</code>): http:// and https:// of each custom domain and of its twin (www.example.com for example.com, and back). http:// should end on https://, and every address that answers on the same one.</li>
+<li><b>Mixed content</b> (<code>deploys mixed-content</code>): scripts, style sheets, images, frames, media and fonts the home page loads over plain http://. Browsers block scripts, styles and frames loaded that way and warn about images and media.</li>
+<li><b>Cookies</b> (<code>deploys cookie-check</code>): Secure, HttpOnly and SameSite of each cookie the home page sets. Weak: no Secure on an https site, or a session cookie that scripts can read. Only names are kept, never a value.</li>
 </ul>
 <h2 id="fix">3. Fix what it finds</h2>
 <p>The fixes are in the host's settings or in your build, never made by Deploy Center. Security headers go in the host's config: <code>headers</code> in <code>vercel.json</code>, <code>[[headers]]</code> in <code>netlify.toml</code>, or a <code>_headers</code> file on Netlify and Cloudflare Pages:</p>
@@ -219,7 +225,7 @@ Details: deploys dns-check, seo-check, headers-check, redirect-check. Nothing wa
   Permissions-Policy: camera=(), microphone=(), geolocation=()</code></pre>
 <p>Test a Content-Security-Policy on a preview first: a strict one can block your own scripts. For redirects, set one primary domain in the host's domain settings and let the other redirect to it. For a hidden site, remove the noindex or the <code>Disallow: /</code> from the production build. Certificates are covered in <a href="/guides/tls-certificate-expiry-check/">check when your TLS certificates expire</a>.</p>
 <h2 id="app">4. In the Mac app and for agents</h2>
-<p>The Mac app has a "Site checks" card in Settings → Platforms; "Check all" runs the same four. An AI agent with the <a href="/docs/integrations/mcp/">MCP server</a> asks with <code>deploys_site_check</code>, or each check on its own: <code>deploys_dns_check</code>, <code>deploys_seo_check</code>, <code>deploys_headers_check</code>, <code>deploys_redirect_check</code>.</p>
+<p>The Mac app has a "Site checks" card in Settings → Platforms; "Check all" runs the same six. An AI agent with the <a href="/docs/integrations/mcp/">MCP server</a> asks with <code>deploys_site_check</code>, or each check on its own: <code>deploys_dns_check</code>, <code>deploys_seo_check</code>, <code>deploys_headers_check</code>, <code>deploys_redirect_check</code>, <code>deploys_mixed_content</code>, <code>deploys_cookie_check</code>.</p>
 
 <h2 id="faq">Questions</h2>
   <details><summary>Does deploys site-check change anything?</summary><p>No. It reads DNS answers and fetches pages with curl. No record, header or setting is changed, and nothing starts a build, a deploy or a rollback without a click or a command with <code>--yes</code>.</p></details>
