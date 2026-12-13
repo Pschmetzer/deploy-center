@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Docs: the iPhone page covers the Autopilot card, "Cancel the build …" on the Live Activity, the deploy button in the widget and the "Failed deploys" and "Project state" controls (English and German).
 - Website: the home page lists the site checks and the repo checks (CI health, stale branches, unreleased commits, old secrets, runtimes), in English and German.
 
 - `deploys compress-check`: brotli or gzip on the production pages, scripts and style sheets; also the eighth check of `deploys site-check` and the app's "Site checks" card.
