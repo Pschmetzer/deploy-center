@@ -197,7 +197,7 @@ struct CostsSheet: View {
                         }
                         Text(Demo.mask(p.name)).lineLimit(1)
                         Spacer()
-                        if let n = p.builds { Text(n == 1 ? L("1 build", "1 Build") : L("\(n) builds", "\(n) Builds")).foregroundStyle(.secondary) }
+                        if let why = CostExtras.why(builds: p.builds, minutes: Self.usualMinutes(p.name)) { Text(why).foregroundStyle(.secondary) }
                         Text(p.build, format: .currency(code: "USD")).monospacedDigit()
                     }
                     .font(.callout)
@@ -209,6 +209,12 @@ struct CostsSheet: View {
                 }
             }
         }
+    }
+
+    /// The usual build time of the Vercel project of that name, from the builds this Mac has seen.
+    private static func usualMinutes(_ name: String) -> Double? {
+        guard let s = Store.current, let i = s.allItems.first(where: { $0.platform == .vercel && $0.name == name }) else { return nil }
+        return s.usualMinutes(i)
     }
 
     private var shown: [Costs.Day] { Array(costs.days.suffix(span == 7 ? 7 : 14)) }
@@ -232,6 +238,13 @@ struct CostsSheet: View {
                         .opacity(d.day == today ? 0.45 : 1)
                     if let off = costs.offDay, d.day == off {
                         RuleMark(x: .value(L("Day", "Tag"), d.day)).foregroundStyle(Color.good).lineStyle(StrokeStyle(lineWidth: 1, dash: [3]))
+                    }
+                }
+                // The month to its end at the pace of the last week, dashed.
+                if let pace = CostExtras.pace(costs.days, today: today) {
+                    ForEach(CostExtras.rest(today: today, daysInMonth: Self.daysInMonth(today)), id: \.self) { day in
+                        LineMark(x: .value(L("Day", "Tag"), day), y: .value(L("Forecast (USD)", "Prognose (USD)"), pace))
+                            .foregroundStyle(Color.secondary).lineStyle(StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
                     }
                 }
                 if daily > 0 {

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Mac app: a time line above each day of the history and the pull requests of each deploy; the week as a picture "PRs live"; builds and their usual minutes per project in the costs, what bundling saved, a dashed month forecast.
 - Docs: German pages for the GitHub Action and the VS Code extension (`/de/docs/integrations/action/`, `/de/docs/integrations/vscode/`).
 - Daily Tasks templates: ten ready-made prompt blocks (dependency updates, flaky tests, docs that follow the code, changelog, security, speed, accessibility, dead code, translations, CI) in English and German. `deploys tasks templates` lists them, `deploys tasks template add <id>… | --all` copies them in; in the app, Settings → Tasks → Prompt blocks has "Add from a template".
 - Docs: German pages for the pre-push hook, the vercel shim, status badges, Alfred and the Docker image (`/de/docs/integrations/…`); folder links on German docs pages go to the German page when there is one.

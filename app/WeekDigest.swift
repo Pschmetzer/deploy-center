@@ -95,6 +95,11 @@ struct WeekDigestView: View {
                 HStack {
                     Text(L("Last 7 days", "Letzte 7 Tage")).font(.headline)
                     Spacer()
+                    let prs = WeekCardData.prsLive(entries)
+                    Button(L("Copy as picture", "Als Bild kopieren")) { WeekCard.copy(prs: prs, deploys: d.deploys) }
+                        .disabled(prs == 0)
+                        .help(L("A card “\(prs) PRs live”, to paste into a chat or post; no project names.",
+                                "Eine Karte „\(prs) PRs live“ zum Einfügen in Chat oder Post; ohne Projektnamen."))
                     CopyButton(title: L("Copy as Markdown", "Als Markdown kopieren")) { d.markdown(mask: mask, scrub: scrub) }
                         .disabled(d.isEmpty)
                 }

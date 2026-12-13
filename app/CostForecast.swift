@@ -173,6 +173,9 @@ struct CostForecastCard: View {
                     .font(.callout)
                     .accessibilityElement(children: .combine)
                 }
+                if let b = CostExtras.bundled(Journal.load(limit: 500)) {
+                    Text(CostExtras.bundledText(prs: b.prs, builds: b.builds)).font(.caption).foregroundStyle(.secondary).padding(.top, 4)
+                }
                 if !moves.isEmpty {
                     Text(L("On the other host (estimate, your prices per build minute)", "Beim anderen Host (Schätzung, deine Preise je Build-Minute)")).font(.caption).foregroundStyle(.secondary).padding(.top, 4)
                     ForEach(Array(moves), id: \.id) { m in

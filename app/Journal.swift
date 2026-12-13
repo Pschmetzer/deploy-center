@@ -562,6 +562,7 @@ struct JournalView: View {
                 List {
                     ForEach(Journal.byDay(shown), id: \.day) { group in
                         Section(SavingsFormat.day(group.day)) {
+                            DayTimeline(entries: group.entries)
                             ForEach(group.entries) { e in row(e) }
                         }
                     }
@@ -609,12 +610,15 @@ struct JournalView: View {
             if let n = repeats[e.id], let t = JournalStats.recurrenceText(n) {
                 Text(t).font(.caption).foregroundStyle(Color.warningText).padding(.leading, 26)
             }
+            if let prs = e.prs, !prs.isEmpty {
+                JournalPRList(prs: prs).padding(.leading, 26)
+            }
             if let n = e.note {
                 Label(n, systemImage: "text.bubble").font(.caption).lineLimit(2).padding(.leading, 26)
             }
         }
         .help(detail ?? "")
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: (e.prs ?? []).isEmpty ? .combine : .contain)
         .accessibilityActions {
             Button(e.note == nil ? L("Add a comment", "Kommentar hinzufügen") : L("Edit the comment", "Kommentar ändern")) { noteText = e.note ?? ""; noteFor = e }
             Button(L("Copy as Markdown", "Als Markdown kopieren")) { copy(JournalStats.markdown([e], mask: Demo.mask, scrub: scrub)) }
