@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Providers: Firebase rolls forward only to a version that was live before, never a preview channel's; Deno Deploy redeploys only the production branch (`branches` in `deno.json`); Fly.io apps and Railway services with nothing to restart are not deployable; Vercel and Render say `none` for a project without deploys; a broken `cloudflare.json` is kept as `.bak`; `--debug` traces every host; doctors count a `<KEY>_CMD`; `amplify off --all` without an app is a usage error.
+- Mac app: the menu bar dot turns grey for outdated performance figures; saved Claude accounts say how much of the week is used; writing a deploy window time as "9:00" no longer counts as loosening the window.
 - iPhone app: tap the numbers or an outage to get there; hide a project until tomorrow; choose which notifications you get; Vercel dashboard link; share release notes; whole build log; team id check; unread histories are said.
 - Widgets: lock screen widgets mark old data and no longer cut off a sentence; no "nothing failed" from old or partial data; readable colours, VoiceOver words for the counts, the next deploy as an inline widget, German widget settings.
 - iPhone app: rollbacks are followed after the app was closed; a held-back app reads the state before giving up; newest commits past 250; PRs counted per branch; deploy links wait for the project or say it was not found; Vercel shows "Git connected".
