@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Contributors: `scripts/precheck.sh` also runs the workflow, script-flag, build and missing-text checks; the personal-data check finds a home folder at the end of a path and an address next to an allowed one; the bash 3.2 and secrets checks see `declare -g`, `${x:0:-1}`, headers on continuation lines or in variables and `wget --header`; the site checks follow `srcset`; several tests no longer depend on the hour, the day or a real `launchctl`.
+- Widgets: lock screen widgets mark old data and no longer cut off a sentence; no "nothing failed" from old or partial data; readable colours, VoiceOver words for the counts, the next deploy as an inline widget, German widget settings.
 - iPhone app: rollbacks are followed after the app was closed; a held-back app reads the state before giving up; newest commits past 250; PRs counted per branch; deploy links wait for the project or say it was not found; Vercel shows "Git connected".
 - Daily Tasks: every preset, prompt block and repo now shows its full prompts (magnifier button, click on a column head, "What Claude gets" in the preset editor, copy all); a badge shows which preset a repo follows; repos carry their site logo or a coloured letter.
 

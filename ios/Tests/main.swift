@@ -347,6 +347,14 @@ check(FollowedRuns.fresh(now: sNow).count == 1 && FollowedRuns.fresh(now: sNow).
 check(FollowedRuns.fresh(now: sNow.addingTimeInterval(21 * 60)).isEmpty, "followed runs: none after 20 minutes")
 FollowedRuns.remove("Vercel/a")
 check(FollowedRuns.fresh(now: sNow).isEmpty, "followed runs: removed at the end")
+// Widgets: what a failure widget may say, and which run is "next".
+var ws = DeploySnapshot.sample
+ws.failed = 2
+check(ws.failures(stale: true) == .failed(2), "widgets: a failure stays a failure when old")
+ws.failed = 0
+check(ws.failures(stale: true) == .unknown && ws.failures(stale: false) == .none, "widgets: an old snapshot cannot say nothing failed")
+ws.nextScheduled = .init(name: "web", platform: "Vercel", at: sNow)
+check(ws.upcomingRun(at: sNow.addingTimeInterval(-1))?.name == "web" && ws.upcomingRun(at: sNow) == nil, "widgets: a past run is not the next one")
 // Runs saved before rollbacks were kept still read.
 UserDefaults.standard.set(Data(#"[{"key":"Vercel/a","id":"d1","started":\#(sNow.timeIntervalSinceReferenceDate)}]"#.utf8), forKey: FollowedRuns.defaultsKey)
 check(FollowedRuns.fresh(now: sNow).first?.rollback == nil && FollowedRuns.fresh(now: sNow).first?.id == "d1", "followed runs: an older record still reads")
