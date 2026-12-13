@@ -3113,7 +3113,7 @@ esac
 # Reading, and this Mac's own settings (ignore, keys, team repos, readonly), stay allowed.
 case "${1:-} ${2:-}" in
   # Opening a closed time again (freeze clear|remove, unlock, limit off) is a change too.
-  "freeze clear"|"freeze remove"|"freeze rm"|"unlock "*) require_write "$1 $2" ;;
+  "freeze clear"|"freeze remove"|"freeze rm"|"unlock "*) require_write "$1${2:+ $2}" ;;
   "limit "*) [ "${3:-}" != off ] || require_write "$1 $2 off" ;;
   "deploy "*) args_has "--dry-run -n" "${@:2}" || require_write "$1 $2" ;;
   "rollback "*|"cancel "*) { [ "$1" = rollback ] && args_has --dry-run "${@:3}"; } || require_write "$1 $2" ;;
