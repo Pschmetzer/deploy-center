@@ -190,6 +190,7 @@ case "$*" in
   "api /v6/deployments?projectId=web"*) echo '{"deployments":[{"uid":"dpl_old","meta":{"githubCommitSha":"bbbb"}},{"uid":"dpl_prev","meta":{"githubCommitSha":"aaaa"}}]}' ;;
   "api /v1/projects/prj_web/rollback/dpl_prev"*POST*) echo '{}' ;;
   "api /v6/deployments?app=web"*) [ "${WSTUB:-}" = down ] && exit 1; echo '{"deployments":[{"uid":"dpl_old","state":"READY","created":1767225600000,"target":"production"}]}' ;;
+  "api /v6/deployments?limit=100&since="*) if [ -n "${TRIGV:-}" ]; then echo "$TRIGV"; else echo '{"deployments":[]}'; fi ;;   # deploys triggers
   "api /v6/deployments"*) echo '{"deployments":[]}' ;;
   "api /v1/billing"*) [ -n "${BILL:-}" ] || exit 1; echo "$BILL" ;;
   *) exit 1 ;;
@@ -254,6 +255,7 @@ case "$m $url" in
   "GET https://api.render.com/v1/services/srv-1/deploys/dep-2") printf '%s\n200' '{"id":"dep-2","status":"live"}' ;;
   # The site, as verify asks it (-o /dev/null -w '%{http_code}': only the status). SITE picks the answer.
   "GET https://web.example.test"*)
+    echo "$*" >> "$E2E/site-args.log"   # what verify asks with (--max-time, --retry-connrefused)
     case "${SITE:-ok}" in
       down) printf 503 ;;
       gone) printf 000; exit 28 ;;
@@ -460,6 +462,22 @@ expect "ci: green, exit 0" "$(run "$O" "$E" ci me/app bbbb --json; jq -c '{state
 expect "ci: red, exit 1" "$(CI=red run "$O" "$E" ci me/app bbbb; cat "$O")" $'1\nred: failed: test'
 expect "ci: still pending, exit 2 (with --json 0)" "$(CI=pending run "$O" "$E" ci me/app bbbb; CI=pending run "$O" "$E" ci me/app bbbb --json; jq -r .state "$O")" $'2\n0\npending'
 expect "ci: GitHub down is unknown, not green" "$(GSTUB=down run "$O" "$E" ci me/app bbbb --json; jq -r .state "$O")" $'0\nunknown'
+expect "ci --exit-code: with --json the verdict is the exit code too (red 1, pending 2, green 0)" \
+  "$(CI=red run "$O" "$E" ci me/app bbbb --json --exit-code; jq -r .state "$O"; CI=pending run "$O" "$E" ci me/app bbbb --exit-code --json; run "$O" "$E" ci me/app bbbb --json --exit-code)" $'1\nred\n2\n0'
+# deploys triggers: a Vercel build nobody started from here (auto-deploy was turned off at offAt), with its minutes.
+fresh; cp "$e2e/config/vercel-repos.json" "$e2e/vercel-repos.bak"
+echo '{"web":{"org":"me","repo":"app","ref":"main","offAt":1}}' > "$e2e/config/vercel-repos.json"
+tv='{"deployments":[{"name":"web","source":"git","created":1767000000000,"buildingAt":1767000000000,"ready":1767000090000},{"name":"web","source":"cli","created":1767000000000}]}'
+expect "triggers: the git build, not the CLI one, with its minutes" \
+  "$(TRIGV="$tv" run "$O" "$E" triggers --json; jq -c '[.[] | select(.kind == "vercel-build") | [.where, .minutes]]' "$O")" $'0\n[["web",1.5]]'
+expect "triggers: a repo whose workflows cannot be read is said, not skipped" "$(jq -r '.[] | select(.kind == "unchecked") | .where' "$O")" "me/app"
+expect "triggers: only reads" "$(grep -c 'POST' "$e2e/calls.log")" "0"
+mv "$e2e/vercel-repos.bak" "$e2e/config/vercel-repos.json"
+# scan start --findings <check id>: the id is checked before anything is asked or started, also after a branch.
+fresh
+expect "scan start --findings: an unknown check is refused" "$(run "$O" "$E" scan start me/app --findings nope; grep -c 'no check nope' "$E")" $'1\n1'
+expect "scan start <branch> --findings: an odd id is refused" "$(run "$O" "$E" scan start me/app dev --findings 'a;b'; grep -c 'bad check id' "$E")" $'1\n1'
+expect "scan start --findings: nothing was asked or started" "$(grep -c . "$e2e/calls.log")" "0"
 
 # The window: Fridays from 15:00, and a night rule over midnight.
 echo '{"deny":[{"days":["fri"],"from":"15:00"},{"from":"22:00","to":"06:00","reason":"night"},{"dates":["2026-12-24"]}]}' > "$e2e/config/window.json"
@@ -520,6 +538,13 @@ fresh
 expect "verify: no answer (timeout) counts as a failure too" "$(SITE=gone run "$O" "$E" verify web --rollback-after 0; rolled)" $'1\n1'
 fresh
 expect "verify: --no-rollback only reports (exit 2)" "$(SITE=down run "$O" "$E" verify web --no-rollback; rolled)" $'2\n0'
+rm -f "$e2e/site-args.log"
+expect "verify --max-time: each answer within that many seconds, said on a timeout" \
+  "$(SITE=gone run "$O" "$E" verify web --no-rollback --max-time 7; cat "$O" "$E" | grep -q 'timed out after 7s' && echo said)" $'2\nsaid'
+expect "verify --max-time: handed to curl, without --retry-connrefused" "$(grep -q -- '--max-time 7 ' "$e2e/site-args.log" && echo yes):$(grep -c -- '--retry-connrefused' "$e2e/site-args.log")" "yes:0"
+rm -f "$e2e/site-args.log"
+expect "verify --retry-connrefused: curl asks again while refused" "$(run "$O" "$E" verify web --no-rollback --retry-connrefused --tries 1 >/dev/null; grep -c -- '--retry 3 --retry-connrefused --retry-delay 2' "$e2e/site-args.log")" "1"
+expect "verify --max-time 0 is refused (exit 3: nothing checked)" "$(run "$O" "$E" verify web --no-rollback --max-time 0; grep -c 'max-time takes seconds' "$E")" $'3\n1'
 fresh
 expect "verify: Ctrl-C in the countdown stops the rollback" \
   "$(SITE=down CANCEL=1 run "$O" "$E" verify web --json; jq -c '{rolledBack, cancelled}' "$O"; rolled)" $'2\n{"rolledBack":false,"cancelled":true}\n0'

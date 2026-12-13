@@ -249,6 +249,17 @@ out="$(python3 -I scripts/check-strings.py "$sw" 2>&1)"; expect "strings: bad pa
 contains "strings: other values" "$out" "strings.swift:1: English and German interpolate different values"
 contains "strings: German left out" "$out" "strings.swift:2: the German text is the English one"
 contains "strings: empty text" "$out" "strings.swift:3: an empty text"
+cat > "$sw" <<'SWIFT'
+let a = L("Budget \(b.formatted(.currency(code: "USD"))) a month", "Budget \(c.formatted(.currency(code: "USD"))) im Monat")
+let b = L("\(n) failed", "\(n) \(n == 1 ? "ist" : "sind") fehlgeschlagen")
+let c = L(plural(n, "file", "files") + " copied", plural(n, "Datei", "Dateien") + " kopiert")
+// L("in a comment", "")
+SWIFT
+out="$(python3 -I scripts/check-strings.py "$sw" 2>&1)"
+contains "strings: three levels of parentheses are compared" "$out" "strings.swift:1: English and German interpolate different values"
+contains "strings: a word picked for German only is no other value" "$out" "2 L(en, de) pairs in 1 files, 1 problems"
+contains "strings: a computed text is counted as not compared" "$out" "1 L(…) calls with a computed text are not compared"
+contains "strings: --skipped names it" "$(python3 -I scripts/check-strings.py --skipped "$sw" 2>&1)" "strings.swift:3: not compared"
 
 # --- homebrew-cask.sh ----------------------------------------------------------------------
 sha="$(printf '%064d' 7)"

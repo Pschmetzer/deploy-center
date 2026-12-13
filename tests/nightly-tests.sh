@@ -244,4 +244,17 @@ expect "control clean: an old ended session goes" "$([ -e "$cd_/sessions/old1.js
 expect "control clean: one that ended today stays" "$([ -e "$cd_/sessions/new1.json" ] && echo kept)" "kept"
 expect "control clean: the run says so" "$(grep -c '^nightly: control: Removed 1 ended session' <<<"$out")" "1"
 
+# --- nightly fix and nightly review through the CLI: settings only, nothing runs (a config of its own) ---
+ncli() { env -u DEPLOYS_LIB DEPLOYS_CONFIG="$tmp/cfg-cli" bash ./deploys nightly "$@" 2>&1; }
+expect "cli fix: off by default" "$(ncli fix)" "off"
+expect "cli fix on: says it opens PRs, never merges" "$(ncli fix on | grep -c 'never merges or deploys')" "1"
+expect "cli fix: on now, in nightly.json" "$(ncli fix):$(jq -r .fix "$tmp/cfg-cli/nightly.json")" "on:true"
+expect "cli fix off" "$(ncli fix off >/dev/null; ncli fix)" "off"
+expect "cli fix: a word is a wrong call (exit 2)" "$(ncli fix maybe >/dev/null; echo $?)" "2"
+expect "cli review: off by default" "$(ncli review)" "off"
+expect "cli review on 5: the day is kept" "$(ncli review on 5 | grep -c 'day 5'):$(ncli review)" "1:on (day 5)"
+expect "cli review on 8: a wrong call, the day stays" "$(ncli review on 8 >/dev/null; echo $?):$(ncli review)" "2:on (day 5)"
+expect "cli review off" "$(ncli review off >/dev/null; ncli review)" "off"
+expect "cli: no scan was started" "$([ -e "$tmp/cfg-cli/scan" ] && echo started || echo none)" "none"
+
 [ "$fails" = 0 ] && echo "nightly: all passed" || { echo "nightly: $fails failed"; exit 1; }

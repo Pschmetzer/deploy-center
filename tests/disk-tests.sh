@@ -438,6 +438,13 @@ expect "dupes: wasted is one copy" "$(echo "$out" | jq '.wastedKB == .groups[0].
 expect "dupes: small files left out" "$(echo "$out" | jq '[.groups[].paths[] | select(test("small"))] | length')" 0
 expect "dupes: text names APFS clones" "$(cli disk dupes --min-mb 2 | grep -c 'APFS clones')" 1
 expect "dupes: second run from the cache" "$(json=1 cli disk dupes --min-mb 2 --json | jq .cached)" true
+ino() { ls -i "$1" | awk '{print $1}'; }
+before="$(ino "$D/b/video copy.mov")"
+out="$(DEPLOYS_DISK_DEDUPE_OS=Darwin cli disk dupes --min-mb 2 --clone)"
+expect "dupes --clone without --yes: names each extra copy and its first" "$(grep -c '^would clone  .*/dupes/b/video copy.mov  from  .*/dupes/a/' <<<"$out")" 1
+expect "dupes --clone without --yes: changes nothing" "$(tail -n 1 <<<"$out"):$(ino "$D/b/video copy.mov")" "1 extra copies could share their blocks. Nothing was changed; add --yes.:$before"
+out="$(DEPLOYS_DISK_DEDUPE_OS=Linux cli disk dupes --min-mb 2 --clone --yes)"
+expect "dupes --clone --yes: without APFS it says so and changes nothing" "$out:$(ino "$D/b/video copy.mov")" "Sharing identical files needs APFS clones (macOS).:$before"
 rm -f "$D/b/video copy.mov"
 expect "dupes: a copy gone drops the group from the cache" "$(json=1 cli disk dupes --min-mb 2 --json | jq '.groups | length')" 0
 expect "dupes: nothing deleted" "$([ -f "$D/a/video.mov" ] && [ -f "$HOME/Library/dup/v.mov" ] && echo kept)" kept
