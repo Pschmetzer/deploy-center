@@ -45,7 +45,7 @@ expect "export: no journal gives only the header" "$(cli journal export | wc -l 
 expect "atomic_write: creates the folder, replaces whole, leaves no temp file" "$(cat "$tmp/aw.out")" "0:two:1"
 expect "exit code: an unknown command is 2 (a wrong call)" "$(cli frobnicate >/dev/null 2>&1; echo $?)" "2"
 expect "exit code: journal with a bad verb is 2 (a wrong call)" "$(cli journal bogus >/dev/null 2>&1; echo $?)" "2"
-expect "exit code: idle --days 0 is 1" "$(cli idle --days 0 >/dev/null 2>&1; echo $?)" "1"
+expect "exit code: idle --days 0 is 1" "$(cli idle --days 0 >/dev/null 2>&1; echo $?)" "2"
 
 # trap_fn (idea 6): exit actions without eval; words with spaces survive, the exit status passes through
 mkdir -p "$tmp/tf/lk"; : > "$tmp/tf/a b"; : > "$tmp/tf/c"
@@ -78,7 +78,7 @@ chmod +x "$tmp/fakebin/security"
 age="$( export DEPLOYS_LIB=1 DEPLOYS_CONFIG="$tmp/agecfg" PATH="$tmp/fakebin:$PATH"; . ./deploys; keychain_age_days render )"
 expect "keychain_age_days: a key saved in 2020 is over 2000 days old" "$([ "${age:-0}" -gt 2000 ] && echo yes || echo "no:$age")" "yes"
 expect "creds --json: a list with a rotate flag" "$(PATH="$tmp/fakebin:$PATH" cli creds --json 2>/dev/null | jq -r 'map(has("rotate")) | all')" "true"
-expect "creds: a bad --max-age is refused" "$(cli creds --max-age 0 >/dev/null 2>&1; echo $?)" "1"
+expect "creds: a bad --max-age is refused" "$(cli creds --max-age 0 >/dev/null 2>&1; echo $?)" "2"
 
 # cert_days_left (idea 34) with a fake openssl
 cat > "$tmp/fakebin/openssl" <<'OSSL'

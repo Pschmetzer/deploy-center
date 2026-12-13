@@ -33,7 +33,7 @@ command -v launchctl >/dev/null 2>&1 || {
 
 # --- deploy --timeout is checked before anything starts ---
 out="$(cli deploy shop --wait --timeout 30x 2>&1)"; rc=$?
-expect "deploy --timeout 30x: refused" "$rc" 1
+expect "deploy --timeout 30x: refused" "$rc" 2
 case "$out" in *"Nothing was started"*) ok "deploy --timeout 30x: says nothing started" ;; *) fail "deploy --timeout 30x: message" "$out" ;; esac
 
 # --- the help lists each command once ---
