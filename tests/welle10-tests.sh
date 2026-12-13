@@ -256,7 +256,7 @@ expect "CODEOWNERS: lib/ and site/install.sh" "$(grep -c '^/lib/ \|^/site/instal
 expect "examples pin the current release" "$(grep -h 'DEPLOYS_VERSION: "' examples/*.yml | grep -vc "\"$(cat VERSION)\"")" "0"
 
 # check-strings.py: a short German docs page has to link the English one near the top
-cs="$tmp/strings-root"; mkdir -p "$cs/scripts" "$cs/docs"; cp scripts/check-strings.py "$cs/scripts/"
+cs="$tmp/strings-root"; mkdir -p "$cs/scripts" "$cs/docs"; cp scripts/check-strings.py scripts/swiftstrings.py "$cs/scripts/"
 awk 'BEGIN { for (i = 0; i < 100; i++) print "a long English line" }' > "$cs/docs/X.md"
 printf '# X\n\nkurz\n' > "$cs/docs/X.de.md"
 python3 -I "$cs/scripts/check-strings.py" >/dev/null 2>&1; expect "strings: a short German page without the link fails" "$?" 1

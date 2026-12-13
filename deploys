@@ -21,6 +21,7 @@
 #     [--skip-failed]                         leave out what failed at the commit that would go out (a newer commit still goes)
 #     [--between 03:00-05:00]                 --yes starts nothing outside these local times (a late launchd run after sleep)
 #   deploys plan [--when-green] [--skip-failed] [--only-green-risk] [--since 1d] [--only <p>] [--exclude <p>] [--platform <p>] [--max <n>] [--json]   what deploy-changed --yes would start, and an estimate of its cost
+#   deploys eta [<p>...] [--days 90] [--json]   how long the waiting deploys take: one after the other and all at once, from each project's median build time (journal)
 #   deploys schedule daily [HH:MM] [--name <n>] [--weekdays] [--when-green] [--skip-failed] [--between 03:00-05:00] [--by-rules] [--strict] [--only <p>] [--exclude <p>] [--platform <p>] [--max <n>] | every <15m|30m|1h> [--skip-failed] | every off | off [--name <n>] | status [--json] | skip-next [--days N] | skip <date>… | skip-clear
 #                                             deploy-changed --yes once a day or every 15 min to 24 h (launchd; else the cron line; off by default)
 #   deploys agenda [--days 7] [--json]        everything planned for the next days, marked where the deploy window would refuse it
@@ -84,6 +85,7 @@
 #   deploys lock <p> "why" | lock [list] [--json]   close one project for starts until it is unlocked (no time window)
 #   deploys limit <p> 3/h|10/d|off | limit [--json] at most n production starts per hour or day; over it a start needs --force
 #   deploys unlock <p>                        open a locked project again
+#   deploys since [--peek] [--hours N] [--json]   what happened since you last looked: deploys, failures, rollbacks, notes, what fails now (journal; the mark moves unless --peek)
 #   deploys morning [--hours 24] [--json] [--no-notify] [--offline] | schedule on [HH:MM]|off|status   overnight: deployed, failed, merged, waiting, on call, claims (a file and a notification)
 #   deploys evening [--hours N] [--json] [--offline] | last | schedule on [HH:MM]|off|status   the day: PRs merged per owner, live, failed, fixed by autofix, still open (a file and a notification)
 #   deploys autoship on|off|status | run [--dry-run] [--yes]   deploy by itself only when every waiting commit matches your patterns (off until turned on)
@@ -138,6 +140,7 @@
 #   deploys vercel autodeploy-on <p>|--all    connect Git again from the remembered repo (pushes build again)
 #   deploys vercel deploy <p> [--preview] [--sha <c>] [--wait]   --wait follows it until live or failed
 #   deploys vercel rollback <p>               production back to the previous deployment
+#   deploys repo-match <p>...|--all [--json]   which of your GitHub repos a project without a Git source most likely deploys from (by name; links nothing)
 #   deploys vercel map <p> <owner/repo> [br] [--no-check]   say where a project deploys from
 #                                             (GitLab: gitlab.com/group/name, see docs/GITLAB.md)
 #   deploys vercel team [<id>] [--no-check]   show or set the Vercel team
@@ -392,16 +395,11 @@ with_timeout() {  # with_timeout <seconds> <command...>
   else command "$@"; fi
 }
 par_fn limit_run with_timeout
-# Today in UTC (YYYY-MM-DD). DEPLOYS_TEST_TODAY stands in for tests, and only with DEPLOYS_TESTING=1, so the budget
-# tests also run on the 1st of a month.
-utc_today() {
-  if [ -n "${DEPLOYS_TEST_TODAY:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then echo "$DEPLOYS_TEST_TODAY"; else date -u +%Y-%m-%d; fi
-}
+# Today in UTC; DEPLOYS_TEST_TODAY stands in for tests (only with DEPLOYS_TESTING=1), so the budget tests run on the 1st too.
+test_today() { [ "${DEPLOYS_TESTING:-}" = 1 ] && [ -n "${DEPLOYS_TEST_TODAY:-}" ]; }
+utc_today() { if test_today; then echo "$DEPLOYS_TEST_TODAY"; else date -u +%Y-%m-%d; fi; }
 days_ago() {
-  if [ -n "${DEPLOYS_TEST_TODAY:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then
-    date -u -j -f %Y-%m-%d -v-"$1"d "$DEPLOYS_TEST_TODAY" +%Y-%m-%d 2>/dev/null || date -u -d "$DEPLOYS_TEST_TODAY - $1 days" +%Y-%m-%d
-    return
-  fi
+  if test_today; then date -u -j -f %Y-%m-%d -v-"$1"d "$DEPLOYS_TEST_TODAY" +%Y-%m-%d 2>/dev/null || date -u -d "$DEPLOYS_TEST_TODAY - $1 days" +%Y-%m-%d; return; fi
   date -u -v-"$1"d +%Y-%m-%d 2>/dev/null || date -u -d "$1 days ago" +%Y-%m-%d
 }
 b64d() { base64 -D 2>/dev/null || base64 -d; }
@@ -1589,7 +1587,7 @@ cost_day() {
           | map({name:(.[0].Tags.ProjectName // "?"), build:(map(.BilledCost)|add)}))}' \
     > "$out/$from.json" 2>/dev/null || true
 }
-par_fn cost_day days_ago
+par_fn cost_day days_ago test_today
 
 # ---------- Other things that start builds ----------
 
@@ -4654,10 +4652,15 @@ case "${1:-} ${2:-}" in
       | (printf 'WHEN\tPROJECT\tSTATUS\tCOMMIT\tSESSION\tREDEPLOY\n'; cat) | table ;;
   "scan start")
     # scan start <owner/repo> [branch] [--findings <check id>]
-    for a in "${@:3}"; do case "$a" in --findings) ;; -*) die "Unknown option $a. Usage: deploys scan start <owner/repo> [branch] [--findings <check id>]" ;; esac; done
-    if [ "${5:-}" = --findings ]; then scan_start "${3:-}" "${4:-main}" "${6:-}"
-    elif [ "${4:-}" = --findings ]; then scan_start "${3:-}" main "${5:-}"
-    else scan_start "${3:-}" "${4:-main}"; fi ;;
+    # --findings without an id is a wrong call: a scan without the findings it was meant for would run otherwise.
+    srepo="${3:-}"; sbr=main; sfid=""; set -- "${@:4}"
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        --findings) case "${2:-}" in ""|-*) die_usage "deploys scan start <owner/repo> [branch] --findings <check id>" ;; esac; sfid="$2"; shift ;;
+        -*) die_usage "Unknown option $1. Usage: deploys scan start <owner/repo> [branch] [--findings <check id>]" ;;
+        *) sbr="$1" ;;
+      esac; shift
+    done; scan_start "$srepo" "$sbr" "$sfid" ;;
   "scan run")
     # Internal: the detached half of `scan start`.
     scan_run "$3" "$4" "$5" "${6:-}" ;;
