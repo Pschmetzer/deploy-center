@@ -239,4 +239,6 @@ Kalenderdatei in die andere Richtung.
 
 `lib/x-<name>.sh` neben `deploys` legen. Die Datei definiert `x_<name>_main` (Bindestriche im Namen werden zu Unterstrichen)
 und sagt in einer Kopfzeile, was sie ist: `# x-command: <name> | <was er tut> | <Anwendung>`. Die Tests kommen nach
-`tests/x/<name>.sh`; `tests/x-tests.sh` führt alle aus.
+`tests/x/<name>.sh`; `tests/x-tests.sh` führt alle aus. Eine Zeile in der Hilfe oben in `deploys` (das nahe an seiner
+Größengrenze ist) braucht er nicht: `deploys help <name>` und `deploys more` lesen die Kopfzeile, und
+`scripts/check-cli-docs.py` zählt ihn als Befehl.
