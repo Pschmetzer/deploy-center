@@ -65,7 +65,7 @@ struct DiskCleanView: View {
     @State private var report: CleanReport?
     @State private var busy = false
     @State private var error: String?
-    @State private var worktrees = true
+    @AppStorage("diskCleanMergedWorktrees") private var worktrees = true
     @State private var confirming = false
     @State private var done: String?
     @State private var checkedAt: Date?
@@ -94,6 +94,7 @@ struct DiskCleanView: View {
                    "Build-Reste (node_modules, .next, dist …) in Git-Worktrees, die 2 Tage nicht geändert wurden, und Worktrees, deren Arbeit in main ist und die keine Änderungen haben. Code mit Änderungen bleibt immer, Branches bleiben."))
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Toggle(L("Also remove merged worktrees", "Auch gemergte Worktrees entfernen"), isOn: $worktrees)
+                .disabled(busy)
                 .onChange(of: worktrees) { _, _ in Task { await load() } }
             if let e = error { Text(e).foregroundStyle(Color.dangerText).font(.callout) }
             if let d = done { Label(d, systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
