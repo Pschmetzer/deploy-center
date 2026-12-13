@@ -292,7 +292,7 @@ enum ClaudeLimitText {
     }
     static func when(_ t: Double?) -> String {
         guard let t, t > 0 else { return "" }
-        let f = DateFormatter(); f.locale = Locale.current; f.setLocalizedDateFormatFromTemplate("EEE d MMM HH:mm")
+        let f = DateFormatter(); f.locale = uiLocale; f.setLocalizedDateFormatFromTemplate("EEE d MMM HH:mm")
         return f.string(from: Date(timeIntervalSince1970: t))
     }
     static func percent(_ u: Double?) -> String { "\(Int(((u ?? 0) * 100).rounded())) %" }
@@ -334,7 +334,8 @@ enum ClaudeLimitText {
         guard timer == nil else { return }
         Task { await load(probe: false) }
         timer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { _ in
-            Task { @MainActor in await ClaudeAccountWatch.shared.load(probe: false) }
+            // Not while the screens sleep: nobody sees the account then, and the next look after waking catches up.
+            Task { @MainActor in guard !PollPace.screensAsleep else { return }; await ClaudeAccountWatch.shared.load(probe: false) }
         }
     }
     func load(probe: Bool) async {
@@ -586,7 +587,7 @@ struct ClaudeProfilesList: View {
                     }
                     Spacer()
                     if let w = p.usage?.week {
-                        Text(L("week \(ClaudeLimitText.percent(w))", "Woche \(ClaudeLimitText.percent(w))"))
+                        Text(L("week: \(ClaudeLimitText.percent(w)) used", "Woche: \(ClaudeLimitText.percent(w)) verbraucht"))
                             .font(.caption.monospacedDigit()).foregroundStyle(w >= 0.9 ? Color.red : Color.secondary)
                     }
                     if p.loggedIn != true && p.name != "default" {

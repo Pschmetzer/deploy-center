@@ -34,7 +34,9 @@ jq -c --arg q "$query" '
   def usd: if . == null then "?" else (. * 100 | round) as $c | "$\($c / 100 | floor).\(if ($c % 100) < 10 then "0" else "" end)\($c % 100)" end;
   def skipped: .action == "would-skip" or .action == "held-by-rule";
   (.total) as $t
-  | {items: (
+  # cache: Alfred runs this at every key press, and plan asks GitHub and every host: the answer is reused for a
+  # minute and refreshed in the background (loose_reload), like the other filters.
+  | {cache: {seconds: 60, loose_reload: true}, items: (
       [ {title: (if $t.builds == 0 then "Nothing would start" else "\($t.builds) build\(if $t.builds == 1 then "" else "s" end), about \($t.usd | usd)" end),
          subtitle: ("Estimate for the next deploy" + (if ($t.unpriced // 0) > 0 then " · \($t.unpriced) without a price" else "" end)),
          valid: false} ]

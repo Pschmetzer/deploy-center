@@ -93,13 +93,22 @@ final class DiskIdleModel: ObservableObject {
     @Published var error: String?
     @Published var done: String?
 
+    private var scan: Task<Data, Error>?
+    func cancel() { scan?.cancel() }
+
     func load(refresh: Bool) async {
         guard !searching else { return }
         searching = true; error = nil
         DiskModel.shared.started["idle"] = Date()
-        do { idle = try JSONDecoder().decode(DiskIdle.self, from: try await Tool.run(["disk", "idle", "--json"] + (refresh ? ["--refresh"] : []), timeout: 3600)) }
-        catch { self.error = error.localizedDescription }
-        if let t = DiskModel.shared.started.removeValue(forKey: "idle") { UserDefaults.standard.set(Date().timeIntervalSince(t), forKey: "diskDuration.idle") }
+        let task = Task { try await Tool.run(["disk", "idle", "--json"] + (refresh ? ["--refresh"] : []), timeout: 3600) }
+        scan = task
+        var ok = false
+        do { idle = try JSONDecoder().decode(DiskIdle.self, from: try await task.value); ok = true }
+        catch { if !task.isCancelled { self.error = error.localizedDescription } }
+        if let t = DiskModel.shared.started.removeValue(forKey: "idle"), ok {
+            UserDefaults.standard.set(Date().timeIntervalSince(t), forKey: "diskDuration.idle")
+            DiskScanNotice.finished(L("Idle folders", "Ruhende Ordner"), since: t)
+        }
         searching = false
     }
 
@@ -135,7 +144,10 @@ struct DiskIdleSection: View {
             HStack {
                 Text(L("Idle folders", "Ruhende Ordner")).font(.title2.bold())
                 Spacer()
-                if model.searching { ProgressView().controlSize(.small); DiskElapsed(op: "idle", short: true) }
+                if model.searching {
+                    ProgressView().controlSize(.small); DiskElapsed(op: "idle", short: true)
+                    Button(L("Cancel", "Abbrechen")) { model.cancel() }.controlSize(.small)
+                }
                 Button(model.idle == nil ? L("Rate folders", "Ordner bewerten") : L("Rate again", "Neu bewerten")) { Task { await model.load(refresh: true) } }
                     .disabled(model.searching || model.applying != nil)
             }
@@ -162,7 +174,7 @@ struct DiskIdleSection: View {
                 }
             }
         }
-        .task { if model.idle == nil { await model.load(refresh: false) } }
+        .onAppear { if model.idle == nil { Task { await model.load(refresh: false) } } }
         .alert(L("Carry out the recommendation?", "Empfehlung umsetzen?"),
                isPresented: Binding(get: { toApply != nil }, set: { if !$0 { toApply = nil } }), presenting: toApply) { f in
             Button(L("Move to the Trash", "In den Papierkorb legen"), role: .destructive) { Task { await model.apply(f) } }
@@ -186,7 +198,7 @@ struct DiskIdleSection: View {
                 Spacer()
                 Text(DiskIdleText.size(f.kb)).monospacedDigit()
             }
-            Text(L("Last change ", "Zuletzt geändert ") + Date(timeIntervalSince1970: TimeInterval(f.newest)).formatted(date: .abbreviated, time: .omitted))
+            Text(L("Last change ", "Zuletzt geändert ") + Date(timeIntervalSince1970: TimeInterval(f.newest)).formatted(Date.FormatStyle(date: .abbreviated, time: .omitted).locale(uiLocale)))
                 .font(.caption).foregroundStyle(.secondary)
             ForEach(f.reasons, id: \.self) { r in
                 Text("• " + DiskIdleText.reason(r)).font(.callout).fixedSize(horizontal: false, vertical: true)

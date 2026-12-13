@@ -277,7 +277,19 @@ enum Journal {
         migrate()
         guard let text = try? String(contentsOf: url, encoding: .utf8) else { return [] }
         let dec = JSONDecoder(); dec.dateDecodingStrategy = .iso8601
-        var all = text.split(separator: "\n").compactMap { try? dec.decode(JournalEntry.self, from: Data($0.utf8)) }
+        let lines = text.split(separator: "\n")
+        var all: [JournalEntry]
+        if limit == .max {
+            all = lines.compactMap { try? dec.decode(JournalEntry.self, from: Data($0.utf8)) }
+        } else {
+            // Only the newest lines are decoded: from the end, until `limit` entries were read (a broken line is skipped).
+            all = []; all.reserveCapacity(max(0, min(limit, lines.count)))
+            for line in lines.reversed() {
+                if all.count >= limit { break }
+                if let e = try? dec.decode(JournalEntry.self, from: Data(line.utf8)) { all.append(e) }
+            }
+            all.reverse()
+        }
         // Lines parked while the lock was busy show up at once, before the next append merges them.
         if let p = try? String(contentsOf: pendingURL, encoding: .utf8) {
             all += p.split(separator: "\n").compactMap { try? dec.decode(JournalEntry.self, from: Data($0.utf8)) }

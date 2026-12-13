@@ -139,7 +139,7 @@ struct SettingsView: View {
             page(.tasks) { _ in TasksSettings() }
             page(.iphone) { _ in PhoneLinkSettings() }
             page(.team) { _ in TeamSettings(store: store) }
-            page(.help) { _ in helpSection; shortcutsSection }
+            page(.help) { _ in SetupChecklistSection(); helpSection; shortcutsSection }
         }
         .frame(minWidth: 560, minHeight: SettingsTab.resolve(tabRaw).height)
         // The window keeps its place (it covered the main window's banners when it always opened on top of it).
@@ -825,7 +825,7 @@ struct DeployCenterApp: App {
         Window(L("Free Disk Space", "Speicher freigeben"), id: "clean") { DiskCleanView().panelHelp(.disk) }
         // Local checkouts against origin/main: fast-forward and back to main, never a checkout with changes (app/RepoCare.swift).
         // Daily Claude tasks as a grid, repo by prompt block, with presets (app/PresetManager.swift).
-        Window(L("Daily Tasks", "Tägliche Aufgaben"), id: "presets") { PresetManagerView() }
+        Window(L("Daily Tasks", "Tägliche Aufgaben"), id: "presets") { PresetManagerView(store: store) }
             .defaultSize(width: 900, height: 600)
         Window(L("Repo Upkeep", "Repo-Pflege"), id: "repos") { RepoCareView().panelHelp(.repos) }
         // The weekly and monthly report: deploys, failures, build minutes, savings; CSV and PDF (app/Report.swift).
@@ -848,7 +848,7 @@ struct DeployCenterApp: App {
             // One image: the menu bar shows only the first image of the label, so the performance guard's dot is
             // drawn into the icon (PerfMonitor.icon) instead of standing next to it.
             Image(nsImage: PerfMonitor.icon(active ? "paperplane.fill" : (failed ? "exclamationmark.triangle.fill" : (overBudget ? "dollarsign.circle.fill" : "paperplane")),
-                                            level: perfIndicator ? perf.level : nil))
+                                            level: perfIndicator ? perf.level : nil, stale: perfIndicator && perf.stale))
                 .task { appDelegate.attach(store); store.boot(); PerfMonitor.shared.start(); LocalSessionsMonitor.shared.start(); SessionControlStore.shared.start() }
                 .modifier(OpensSettingsOnRequest(store: store))
                 .accessibilityLabel("Deploy Center")

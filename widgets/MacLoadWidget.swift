@@ -59,6 +59,8 @@ struct MacLoadText {
     func levelColor(_ l: String?) -> Color {
         switch l { case "green"?: .green; case "yellow"?: .yellow; case "red"?: .red; default: .secondary }
     }
+    /// The same for text: a yellow that can be read on a light background.
+    func textColor(_ c: Color, _ scheme: ColorScheme) -> Color { c == .yellow ? .readableYellow(scheme) : c }
     func thermal(_ t: String) -> String {
         switch t { case "fair": w("warm", "warm"); case "serious": w("hot", "heiß"); case "critical": w("very hot", "sehr heiß"); default: w("normal", "normal") }
     }
@@ -74,9 +76,9 @@ struct MacLoadText {
     func sessions(_ c: DeploySnapshot.Today.Control?) -> String? {
         guard let c else { return nil }
         var parts: [String] = []
-        if c.stuck > 0 { parts.append(w("\(c.stuck) stuck", "\(c.stuck) hängen")) }
+        if c.stuck > 0 { parts.append(c.stuck == 1 ? w("1 stuck", "1 hängt") : w("\(c.stuck) stuck", "\(c.stuck) hängen")) }
         if c.asking > 0 { parts.append(w("\(c.asking) asking", "\(c.asking) mit Frage")) }
-        if c.waiting > 0 { parts.append(w("\(c.waiting) waiting", "\(c.waiting) warten")) }
+        if c.waiting > 0 { parts.append(c.waiting == 1 ? w("1 waiting", "1 wartet") : w("\(c.waiting) waiting", "\(c.waiting) warten")) }
         return parts.isEmpty ? nil : w("Sessions: ", "Sitzungen: ") + parts.joined(separator: " · ")
     }
     func spoken(_ m: DeploySnapshot.Today.Mac?, at date: Date) -> String {
@@ -98,6 +100,7 @@ struct MacLoadContent: View {
     let date: Date
     let family: WidgetFamily
     @Environment(\.words) private var w
+    @Environment(\.colorScheme) private var scheme
     /// The big number of the small size grows with Dynamic Type, like the one of the other widgets.
     @ScaledMetric(relativeTo: .largeTitle) private var bigSize: CGFloat = 36
     private var t: MacLoadText { MacLoadText(w: w) }
@@ -110,7 +113,7 @@ struct MacLoadContent: View {
                 if snap.demo { Text("Demo").padding(.horizontal, 4).background(.quaternary, in: Capsule()) }
                 Spacer(minLength: 2)
                 if let m = mac {
-                    Text(t.level(m.level)).foregroundStyle(t.levelColor(m.level)).lineLimit(1).widgetAccentable()
+                    Text(t.level(m.level)).foregroundStyle(t.textColor(t.levelColor(m.level), scheme)).lineLimit(1).widgetAccentable()
                 }
             }
             .font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
@@ -137,7 +140,7 @@ struct MacLoadContent: View {
         Spacer(minLength: 0)
         HStack(alignment: .firstTextBaseline, spacing: 4) {
             Text(num(m?.freeGB)).font(.system(size: bigSize, weight: .bold, design: .rounded)).monospacedDigit()
-                .foregroundStyle(t.levelColor(m?.level)).contentTransition(.numericText()).lineLimit(1).minimumScaleFactor(0.6)
+                .foregroundStyle(t.textColor(t.levelColor(m?.level), scheme)).contentTransition(.numericText()).lineLimit(1).minimumScaleFactor(0.6)
             Text(w("GB free", "GB frei")).font(.caption.weight(.medium)).lineLimit(1)
         }
         if let d = m?.diskFreeGB {

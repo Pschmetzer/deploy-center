@@ -54,7 +54,7 @@ sched_skip_now() {
   local a yes="" today
   for a in "$@"; do [ "$a" != --yes ] || yes=1; done
   [ -n "$yes" ] || return 0
-  case "${XPC_SERVICE_NAME:-}" in app.deploycenter.daily|app.deploycenter.every) ;; app.deploycenter.*) return 0 ;; *) [ -n "${DEPLOYS_LOG_ROTATE:-}" ] || return 0 ;; esac
+  case "${XPC_SERVICE_NAME:-}" in app.deploycenter.daily|app.deploycenter.daily.*|app.deploycenter.every) ;; app.deploycenter.*) return 0 ;; *) [ -n "${DEPLOYS_LOG_ROTATE:-}" ] || return 0 ;; esac
   today="$(now_parts)"; today="${today##* }"
   # Unreadable days are not "no days": the run starts nothing, as with a half written rules.json.
   [ ! -s "$(sched_skip_file)" ] || jq -e 'type == "object"' "$(sched_skip_file)" >/dev/null 2>&1 \
@@ -82,7 +82,7 @@ sched_every_text() {  # <the JSON of sched_every_status>
 }
 # sched_every <15m|30m|1h|...> [deploy-changed options] | off | status [--json]
 sched_every() {
-  local u="Usage: deploys schedule every <15m|30m|1h|2h|...> [--skip-failed] [--when-green] [--by-rules] [--strict] [--only <p>]... [--exclude <p>]... [--platform <p>] [--max <n>] [--between 03:00-05:00] | every off | every status [--json]"
+  local u="Usage: deploys schedule every <15m|30m|1h|2h|...> [--skip-failed] [--when-green] [--by-rules] [--strict] [--only <p>]... [--exclude <p>]... [--platform <p>] [--max <n>] [--between 03:00-05:00] [--wait 30m] [--wait-for-window 3h] | every off | every status [--json]"
   local s extra=() a
   case "${1:-status}" in
     off) job_off "$EVERY_LABEL"; rm -f "$(sched_every_file)"; echo "The interval deploy no longer runs by itself."; return 0 ;;
@@ -97,11 +97,12 @@ sched_every() {
   while [ $# -gt 0 ]; do
     a="$1"
     case "$a" in
-      --when-green|--by-rules|--strict|--skip-failed) extra+=("$a") ;;
+      --when-green|--by-rules|--strict|--skip-failed|--only-green-risk) extra+=("$a") ;;
       --between) between_valid "${2:-}" || die "--between takes two local times like 03:00-05:00"; extra+=("$a" "$2"); shift ;;
       --only|--exclude) [ -n "${2:-}" ] || die "$a takes a project name"; safe_name "$2"; extra+=("$a" "$2"); shift ;;
       --platform) [ -n "${2:-}" ] || die "--platform takes a platform"; is_provider "$2" || die "--platform: \"$2\" is not a platform here"; extra+=("$a" "$2"); shift ;;
       --max) case "${2:-}" in ''|*[!0-9]*|0) die "--max takes a number of projects, 1 or more" ;; esac; extra+=("$a" "$2"); shift ;;
+      --wait|--wait-for-window) duration_s "${2:-}" >/dev/null 2>&1 || die "$a takes a time like 30m, 90s or 3h"; extra+=("$a" "$2"); shift ;;
       *) die "$u" ;;
     esac
     shift
@@ -109,10 +110,51 @@ sched_every() {
   require_write "schedule every"
   # One automatic deploy at a time: the interval one replaces the daily one (its skipped days go with it).
   job_on "$EVERY_LABEL" "$s" DeployCenter-every deploy-changed --yes ${extra[@]+"${extra[@]}"}
-  if [ -f "$CONFIG_DIR/schedule.json" ]; then job_off "app.deploycenter.daily" >/dev/null; rm -f "$CONFIG_DIR/schedule.json"; echo "The daily deploy is off; the interval one replaces it."; fi
+  if [ -f "$CONFIG_DIR/schedule.json" ]; then sched_named_all_off; job_off "app.deploycenter.daily" >/dev/null; rm -f "$CONFIG_DIR/schedule.json"; echo "The daily deploy is off; the interval one replaces it."; fi
   jq -n --argjson m "$((s / 60))" --args '{minutes:$m, args:$ARGS.positional}' -- ${extra[@]+"${extra[@]}"} | atomic_write "$(sched_every_file)" || die "Could not write $(sched_every_file)"
   command -v launchctl >/dev/null 2>&1 && echo "deploy-changed --yes${extra[*]:+ ${extra[*]}} runs every $([ $((s % 3600)) = 0 ] && echo "$((s / 3600)) h" || echo "$((s / 60)) min") (log: ~/Library/Logs/DeployCenter-every.log). Off: deploys schedule every off"
   return 0
+}
+
+# Named daily deploys (`schedule daily --name`): more than one time of day, each with its own options. Kept in
+# schedule.json under "named", one launchd job app.deploycenter.daily.<name> each.
+sched_named() { jq -c '.named // {} | objects' "$CONFIG_DIR/schedule.json" 2>/dev/null | grep . || echo '{}'; }
+sched_named_save() {  # sched_named_save <named JSON>: the unnamed daily stays as it is
+  local f="$CONFIG_DIR/schedule.json" old=""
+  [ ! -s "$f" ] || old="$(jq -c 'objects' "$f" 2>/dev/null)" || old=""
+  [ -n "$old" ] || old='{}'
+  jq -n --argjson o "$old" --argjson n "$1" '$o + {named:$n} | if .named == {} then del(.named) else . end' | atomic_write "$f" || die "Could not write $f"
+  [ "$(jq 'length' "$f")" != 0 ] || rm -f "$f"
+}
+sched_named_on() {  # sched_named_on <name> <HH:MM> <weekdays: 1 or empty> [<deploy-changed options>…]
+  local n="$1" at="$2" wkd="$3" entry; shift 3
+  JOB_WEEKDAYS="$wkd" job_on "app.deploycenter.daily.$n" "@$at" "DeployCenter-daily-$n" deploy-changed --yes "$@"
+  entry="$(jq -n --arg at "$at" --argjson wd "$([ -n "$wkd" ] && echo true || echo false)" --args '{at:$at, args:$ARGS.positional} + (if $wd then {weekdays:true} else {} end)' -- "$@")"
+  sched_named_save "$(jq -c --arg n "$n" --argjson e "$entry" '.[$n] = $e' <<<"$(sched_named)")"
+  ! command -v launchctl >/dev/null 2>&1 || echo "\"$n\": deploy-changed --yes${*:+ $*} runs every $([ -n "$wkd" ] && echo "weekday" || echo day) at $at. Off: deploys schedule off --name $n"
+}
+sched_named_off() {
+  [[ "$1" =~ ^[a-z0-9][a-z0-9-]{0,30}$ ]] || die "Usage: deploys schedule off --name <name>"
+  jq -e --arg n "$1" 'has($n)' <<<"$(sched_named)" >/dev/null || die "No daily deploy named \"$1\" (deploys schedule status)."
+  job_off "app.deploycenter.daily.$1"
+  sched_named_save "$(jq -c --arg n "$1" 'del(.[$n])' <<<"$(sched_named)")"
+  echo "The daily deploy \"$1\" is off."
+}
+sched_named_all_off() {
+  local n
+  for n in $(jq -r 'keys[]' <<<"$(sched_named)"); do
+    [[ "$n" =~ ^[a-z0-9][a-z0-9-]*$ ]] || continue
+    job_off "app.deploycenter.daily.$n" >/dev/null
+  done
+}
+
+# The log a scheduled deploy-changed writes to: every, daily or daily-<name>.
+sched_log_name() {
+  case "${XPC_SERVICE_NAME:-}" in
+    app.deploycenter.every) echo DeployCenter-every ;;
+    app.deploycenter.daily.*) echo "DeployCenter-daily-${XPC_SERVICE_NAME#app.deploycenter.daily.}" ;;
+    *) echo DeployCenter-daily ;;
+  esac
 }
 
 # schedule_main <the words of the command line>: FEA-068, the daily deploy as a launchd job (or the cron line).
@@ -121,13 +163,14 @@ schedule_main() {
   sf="$CONFIG_DIR/schedule.json"; DAILY_LABEL="app.deploycenter.daily"
   case "${2:-}" in
     daily)
-      at="09:00"; extra=(); wkd=""; sd_usage="Usage: deploys schedule daily [HH:MM] [--weekdays] [--when-green [--wait 30m]] [--by-rules] [--strict] [--only <p>]... [--exclude <p>]... [--platform <p>] [--max <n>] [--skip-failed] [--between 03:00-05:00] [--wait-for-window 3h]"
+      at="09:00"; extra=(); wkd=""; sname=""; sd_usage="Usage: deploys schedule daily [HH:MM] [--name <name>] [--weekdays] [--when-green [--wait 30m]] [--by-rules] [--strict] [--only <p>]... [--exclude <p>]... [--platform <p>] [--max <n>] [--skip-failed] [--between 03:00-05:00] [--wait-for-window 3h]"
       set -- "${@:3}"
       while [ $# -gt 0 ]; do
         a="$1"
         case "$a" in
           [0-2][0-9]:[0-5][0-9]) [ "$((10#${a%%:*}))" -le 23 ] || die "The time is HH:MM, 00:00 to 23:59."; at="$a" ;;
           --weekdays) wkd=1 ;;
+          --name) [[ "${2:-}" =~ ^[a-z0-9][a-z0-9-]{0,30}$ ]] || die "--name takes a short name: small letters, digits and -"; sname="$2"; shift ;;
           --when-green|--by-rules|--strict|--skip-failed) extra+=("$a") ;;
           --between) between_valid "${2:-}" || die "--between takes two local times like 03:00-05:00"; extra+=("$a" "$2"); shift ;;
           # The options of deploy-changed that take a value, checked the way it checks them.
@@ -140,13 +183,18 @@ schedule_main() {
         shift
       done
       require_write "schedule daily"
+      # --name: one more daily deploy next to the others, with its own time and options.
+      if [ -n "$sname" ]; then sched_named_on "$sname" "$at" "$wkd" ${extra[@]+"${extra[@]}"}; return; fi
       # One automatic deploy at a time: the daily one replaces the interval one.
       JOB_WEEKDAYS="$wkd" job_on "$DAILY_LABEL" "@$at" DeployCenter-daily deploy-changed --yes ${extra[@]+"${extra[@]}"}
       if [ -f "$(sched_every_file)" ]; then job_off "$EVERY_LABEL" >/dev/null; rm -f "$(sched_every_file)"; echo "The interval deploy is off; the daily one replaces it."; fi
-      jq -n --arg at "$at" --argjson wd "$([ -n "$wkd" ] && echo true || echo false)" --args '{daily:({at:$at, args:$ARGS.positional} + (if $wd then {weekdays:true} else {} end))}' -- ${extra[@]+"${extra[@]}"} | atomic_write "$sf" || die "Could not write $sf"
+      jq -n --arg at "$at" --argjson wd "$([ -n "$wkd" ] && echo true || echo false)" --argjson named "$(sched_named)" --args '{daily:({at:$at, args:$ARGS.positional} + (if $wd then {weekdays:true} else {} end))} + (if $named == {} then {} else {named:$named} end)' -- ${extra[@]+"${extra[@]}"} | atomic_write "$sf" || die "Could not write $sf"
       command -v launchctl >/dev/null 2>&1 && echo "deploy-changed --yes${extra[*]:+ ${extra[*]}} runs every $([ -n "$wkd" ] && echo "weekday (Monday to Friday)" || echo day) at $at (log: ~/Library/Logs/DeployCenter-daily.log)." ;;
     every) sched_every "${@:3}" ;;
     off)
+      if [ "${3:-}" = --name ]; then sched_named_off "${4:-}"; return; fi
+      [ -z "${3:-}" ] || die "Usage: deploys schedule off [--name <name>]"
+      sched_named_all_off
       job_off "$DAILY_LABEL"; rm -f "$sf" "$(sched_skip_file)"
       # Off is off: the interval deploy goes too, so one word stops every automatic deploy of this command.
       if [ -f "$(sched_every_file)" ] || [ -f "$(job_plist "$EVERY_LABEL")" ]; then job_off "$EVERY_LABEL" >/dev/null; rm -f "$(sched_every_file)"; fi
@@ -186,10 +234,11 @@ schedule_main() {
       on=false; [ -f "$(job_plist "$DAILY_LABEL")" ] && command -v launchctl >/dev/null 2>&1 && launchctl print "gui/$(id -u)/$DAILY_LABEL" >/dev/null 2>&1 && on=true
       st="$(jq -c --argjson on "$on" --arg miss "$(job_missing "$DAILY_LABEL")" --argjson sk "$(sched_skip_load)" '.daily + {scheduled:$on, pathMissing:($miss | split(" ") | map(select(. != ""))), skipped:$sk}' "$sf" 2>/dev/null \
         || echo '{"at":null,"args":[],"scheduled":false,"pathMissing":[],"skipped":[]}')"
-      st="$(jq -c --argjson e "$(sched_every_status)" '. + {every:$e}' <<<"$st")"
+      st="$(jq -c --argjson e "$(sched_every_status)" --argjson n "$(sched_named)" '. + {every:$e, named:$n}' <<<"$st")"
       if [ "${json:-0}" = 1 ]; then echo "$st"
       elif [ "$(jq -r '.every.scheduled // false' <<<"$st")" = true ] || [ "$(jq -r '.every.minutes // empty' <<<"$st")" != "" ]; then sched_every_text "$(jq -c .every <<<"$st")"
-      else echo "$st" | jq -r 'if .at then "daily at \(.at)\(if (.args | length) > 0 then " (\(.args | join(" ")))" else "" end): \(if .scheduled then "on" else "set, but launchd has no job (deploys schedule daily again)" end)\(if (.skipped | length) > 0 then "; skips \(.skipped | join(", "))" else "" end)" else "off" end'; fi ;;
+      else echo "$st" | jq -r 'if .at then "daily at \(.at)\(if (.args | length) > 0 then " (\(.args | join(" ")))" else "" end): \(if .scheduled then "on" else "set, but launchd has no job (deploys schedule daily again)" end)\(if (.skipped | length) > 0 then "; skips \(.skipped | join(", "))" else "" end)" else "off" end'
+        jq -r '.named // {} | to_entries[] | "daily \"\(.key)\" at \(.value.at)\(if (.value.args | length) > 0 then " (\(.value.args | join(" ")))" else "" end)"' <<<"$st"; fi ;;
     *) die "Usage: deploys schedule daily [HH:MM] [--when-green] [--by-rules] [--strict] | every <15m|30m|1h> [--skip-failed] | every off | off | status [--json] | skip-next [--days N] | skip <YYYY-MM-DD>... [--undo] | skip-clear" ;;
   esac
 }
