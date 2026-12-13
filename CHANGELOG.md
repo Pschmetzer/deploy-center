@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Website: the new integration guides are listed under Related in their neighbouring guides, in English and German.
 - Docs: the integrations overview links a walk-through on the website for each add-on, in English and German.
 - Website: a guide to the Claude Code plugin (what waits after a push, check, diagnose and ship commands, a question before every deploy), in English and German.
 - Website: a guide to the vercel shim, which hands the keychain token to the Vercel CLI so it stops asking to log in again, in English and German.
