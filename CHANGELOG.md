@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys vulns`: the open Dependabot security alerts of each project's repo, worst first, with the packages and their fix version; the Mac app checks them in Settings → Platforms.
 - `deploys runtimes`: the Node and Python version each project's repo pins (.nvmrc, package.json engines, .python-version …) and when its support ends, ended first; the Mac app checks it in Settings → Platforms.
 - Mac app: 24-hour bar of the site checks, before/after pictures of the site (off until switched on), a list of certificates ending within 30 days, a text check like `status == ok` for the health path, last night's check as a card in the morning, "End of day" (idle Docker, dev servers, sessions, after a preview), how much memory a relief freed, a note while the Mac throttles, and "Copy calculation" for the savings figures.
 - Mac app: a red disk pill says when the disk is full; "Grown since yesterday" (and the weekly comparison now keeps its older readings); start the free-space history again; load and memory figures use the app's decimal mark; deploys are marked in the performance history.
