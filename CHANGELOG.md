@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Docs: troubleshooting and the counting rules link the guide to GitHub's API rate limit (English and German).
 - Website: a guide to GitHub's API rate limit with many repos (`deploys github-budget`, ETags that cost nothing, fewer reads under 1000 and branch heads only under 300, `--no-github`), in English and German.
 - README-CLI: the command table names `settings` and `export` (English and German).
 - README: the feature list names the iPhone and iPad app, and the add-ons name Alfred, SwiftBar and the shell prompt segment (English and German).
