@@ -52,10 +52,9 @@ enum SpeedJournal {
         }
     }
 
-    static func time(_ at: Double) -> String {
-        let f = DateFormatter(); f.dateFormat = "HH:mm:ss"
-        return f.string(from: Date(timeIntervalSince1970: at))
-    }
+    /// One formatter for every row (a DateFormatter is costly to make). Used on the main thread only.
+    private static let timeFormat: DateFormatter = { let f = DateFormatter(); f.dateFormat = "HH:mm:ss"; return f }()
+    static func time(_ at: Double) -> String { timeFormat.string(from: Date(timeIntervalSince1970: at)) }
 }
 
 /// One day's journal, read bit by bit: only what was added since the last look. The counts cover the whole file,
@@ -116,7 +115,7 @@ enum SpeedNow {
         guard let s, !s.isEmpty else { return L("starting", "startet") }
         switch s {
         case "fetching": return L("fetching", "holt Stand")
-        case "merging": return L("merging", "merged")
+        case "merging": return L("merging", "mergt")
         default:
             if s.hasPrefix("Claude resolves "), let n = s.split(separator: " ").dropFirst(2).first {
                 return L(s, "Claude löst \(n) Dateien")
@@ -196,7 +195,7 @@ struct SpeedLiveView: View {
                 Picker(L("Day", "Tag"), selection: Binding(get: { model.day }, set: { model.day = $0; model.reload() })) {
                     if !model.days.contains(where: { Calendar.current.isDateInToday($0) }) { Text(L("Today", "Heute")).tag(Calendar.current.startOfDay(for: Date())) }
                     ForEach(model.days, id: \.self) { d in
-                        Text(Calendar.current.isDateInToday(d) ? L("Today", "Heute") : d.formatted(date: .abbreviated, time: .omitted)).tag(d)
+                        Text(Calendar.current.isDateInToday(d) ? L("Today", "Heute") : uiDate(d)).tag(d)
                     }
                 }
                 .frame(maxWidth: 200)
@@ -205,6 +204,7 @@ struct SpeedLiveView: View {
                 Text(L("\(model.merged) merged · \(model.failed) failed", "\(model.merged) gemergt · \(model.failed) fehlgeschlagen")).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                 Button { NSWorkspace.shared.open(SpeedJournal.dir) } label: { Image(systemName: "folder") }
                     .buttonStyle(.borderless).help(L("Show the journal files", "Journal-Dateien zeigen"))
+                    .accessibilityLabel(L("Show the journal files", "Journal-Dateien zeigen"))
             }
             .padding(.horizontal, 12).padding(.vertical, 6)
             Divider()

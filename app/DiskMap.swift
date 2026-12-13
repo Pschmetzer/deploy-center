@@ -106,7 +106,7 @@ struct TrashUndoBar: View {
             Label(TrashUndo.text(items), systemImage: "trash").lineLimit(2)
             Button(L("Undo", "Rückgängig"), action: undo)
             Button(action: close) { Image(systemName: "xmark") }.buttonStyle(.borderless)
-                .accessibilityLabel(L("Close", "Schließen"))
+                .help(L("Close", "Schließen")).accessibilityLabel(L("Close", "Schließen"))
         }
         .font(.callout).padding(8).background(RoundedRectangle(cornerRadius: 8).fill(Color.secondary.opacity(0.12)))
     }
@@ -234,7 +234,7 @@ final class DiskMapModel: ObservableObject {
             if let t = moved.values.first { undo = Undo(original: URL(fileURLWithPath: n.path), trashed: t, node: n, removed: cut.removed) }
             else { done = L("Moved to the Trash: ", "In den Papierkorb gelegt: ") + DiskMapText.short(n.path) }
             DiskModel.shared.poll()
-        } catch { self.error = error.localizedDescription }
+        } catch { self.error = L("Could not move it to the Trash: ", "Konnte nicht in den Papierkorb gelegt werden: ") + error.localizedDescription }
     }
 
     func load(refresh: Bool) async {
@@ -341,7 +341,7 @@ struct DiskMapSection: View {
         if let pt = m.prevTime, !model.grown.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
                 Label(L("Grew since the last scan", "Gewachsen seit dem letzten Scan"), systemImage: "arrow.up.right").font(.headline)
-                Text(L("Compared with the scan of ", "Verglichen mit dem Scan von ") + Date(timeIntervalSince1970: TimeInterval(pt)).formatted(date: .abbreviated, time: .shortened))
+                Text(L("Compared with the scan of ", "Verglichen mit dem Scan von ") + Date(timeIntervalSince1970: TimeInterval(pt)).formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(uiLocale)))
                     .font(.caption).foregroundStyle(.secondary).padding(.leading, 24)
                 ForEach(model.grown) { n in
                     HStack {
@@ -374,7 +374,7 @@ struct DiskMapSection: View {
                         Text(DiskMapText.short(f.path)).lineLimit(1).truncationMode(.middle)
                         Spacer()
                         if f.atime > 0 {
-                            Text(L("used ", "genutzt ") + Date(timeIntervalSince1970: TimeInterval(f.atime)).formatted(.relative(presentation: .named)))
+                            Text(L("used ", "genutzt ") + Date(timeIntervalSince1970: TimeInterval(f.atime)).formatted(.relative(presentation: .named).locale(uiLocale)))
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                         Text(DiskText.gb(f.kb)).monospacedDigit()

@@ -158,7 +158,7 @@ Nothing here adds caps, limits, gates or new questions; nothing may start a buil
 132. [ ] `ios/App/Intents.swift:70` — Shortcuts titles and descriptions ("Open a project", "Prepare a deploy", "Project") have no German in Localizable.xcstrings. **S** · med
 133. [ ] `ios/App/PhoneStore.swift:861` — `order[$0.status]!` crashes once the status gets a new case. **S** · low
 134. [ ] `ios/App/FailureHint.swift:26` — help anchors built from headings with `<project>` and `<id>` do not match GitHub's slugs (also app/ErrorHelp.swift:19). **S** · low
-135. [ ] `ios/App/SettingsView.swift:147` — "Privacy policy" opens a German-only page; English users have no English privacy notice. Needs an English page. **M** · med
+135. [x] `ios/App/SettingsView.swift:147` — "Privacy policy" opens a German-only page; English users have no English privacy notice. Needs an English page. **M** · med (#1232)
 
 ## Integrations
 
@@ -190,7 +190,7 @@ Nothing here adds caps, limits, gates or new questions; nothing may start a buil
 ## Website
 
 157. [ ] `site/de/**` — the footer of the German pages is English and links English guides even where a German one exists. **M** · med
-158. [ ] `site/guides/vercel-ignored-build-step/` — four pages (this guide, ignored-build-step-or-auto-deploy-off, the agents build bill post, /claude-code/) have no German twin. **L** · low
+158. [x] `site/guides/vercel-ignored-build-step/` — four pages (this guide, ignored-build-step-or-auto-deploy-off, the agents build bill post, /claude-code/) have no German twin. **L** · low (#1236)
 
 ## Tests and scripts
 
