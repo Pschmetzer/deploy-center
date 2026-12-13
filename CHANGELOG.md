@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- MCP: `deploys_seo_check`, `deploys_dns_check`, `deploys_unreleased`, `deploys_ci_health`, `deploys_actions_secrets` and `deploys_stale_branches`, all read-only. A `repo` given to these, `deploys_ci_minutes` or `deploys_is_live` must be one of the projects' repos (or in `DEPLOYS_MCP_ALLOW_REPOS`), as for `deploys_ci`.
 - iPhone and iPad: an "Autopilot" card with what the Mac reports (open pull requests, merged today, speed mode, disk, Claude limit), "Cancel" on the Live Activity (with Face ID), a deploy button in the widgets that opens the confirmation, and controls for failed deploys and for one chosen project.
 
 - `deploys redirect-check`: whether http:// and the www/apex twin of each custom domain lead to one https address. In the Mac app, Settings → Platforms has one "Site checks" card that runs the DNS, search-engine, security-header and redirect checks together.
