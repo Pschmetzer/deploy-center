@@ -99,6 +99,7 @@
 #   deploys outages [--days 30] [--project <p>] [--limit 20] [--open] [--csv]   every outage, longest first (--open: still going)
 #   deploys claim <p> "note" [--for 4h] | --done <p> | [list]   "I am on it" for a failure; outages show it
 #   deploys streak [--days 90] [--project <p>]   deploys in a row without a failure, per project
+#   deploys wrapped [--year 2026] [--markdown]   the year in deploys: how many, the busiest day, the fastest build, the longest run without a failure
 #   deploys note <project> "text"             one line in the journal (shows in timeline); a text that looks like a secret is refused
 #   deploys clean [--root <dir>] [--worktrees] [--min-free <GB>] [--yes] | clean schedule on|off [--min-free 60]   free disk space in old worktrees (a report without --yes)
 #   deploys disk [--refresh] | disk free [--yes] | disk schedule on|off|status | disk large | disk apps | disk backups | disk idle [apply <folder> --include-yellow]   where the disk space goes; free caches that come back (a report without --yes); the biggest files and the apps; idle folders with a delete recommendation
