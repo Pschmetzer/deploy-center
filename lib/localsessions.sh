@@ -48,16 +48,20 @@ lsess_mtime() { stat -c %Y "$1" 2>/dev/null || stat -f %m "$1" 2>/dev/null; }
 
 # The session files as one JSON array (a broken or foreign file is skipped).
 lsess_files() {
-  local d f; d="$(lsess_dir)"
-  for f in "$d"/*.json; do
-    [ -f "$f" ] || continue
-    jq -c 'def str($k): (.[$k] | type) as $t | $t == "string" or $t == "null";
+  local d f rows all=(); d="$(lsess_dir)"
+  local q='def str($k): (.[$k] | type) as $t | $t == "string" or $t == "null";
       select(type == "object" and (.pid | type) == "number" and .pid > 0 and (.sessionId | type) == "string"
         and str("cwd") and str("name") and str("kind") and str("entrypoint") and str("status")
         and ((.startedAt | type) as $t | $t == "number" or $t == "null"))
       | {pid, sessionId, cwd: (.cwd // ""), title: (.name // ""), kind: (.kind // ""), entrypoint: (.entrypoint // ""),
-         state: (.status // ""), startedAt: ((.startedAt // 0) / 1000 | floor)}' "$f" 2>/dev/null
-  done | jq -sc '.'
+         state: (.status // ""), startedAt: ((.startedAt // 0) / 1000 | floor)}'
+  for f in "$d"/*.json; do [ ! -f "$f" ] || all+=("$f"); done
+  # One jq for all of them; file by file only when one of them does not parse.
+  if [ "${#all[@]}" = 0 ]; then rows=""
+  elif ! rows="$(jq -c "$q" "${all[@]}" 2>/dev/null)"; then
+    rows="$(for f in "${all[@]}"; do jq -c "$q" "$f" 2>/dev/null; done)"
+  fi
+  printf '%s' "$rows" | jq -sc '.'
 }
 
 # The live processes of those pids: JSON {pid: {start, claude, cpu, mb}} — start from etime, cpu and mb summed over

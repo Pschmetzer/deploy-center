@@ -29,13 +29,21 @@ cp_list_json() {
   local d act n rows="[]" a usage
   d="$(cp_dir)"; act="$(cp_active)"
   usage="$(cat "$CONFIG_DIR/claude-usage.json" 2>/dev/null || echo '{}')"
-  a="$(cp_auth "")"
+  local t; t="$(mktemp -d)"
+  cp_auth "" > "$t/default" </dev/null &
+  for n in "$d"/*/; do
+    [ -d "$n" ] || continue; n="${n%/}"; n="${n##*/}"; cp_name_ok "$n" || continue
+    cp_auth "$d/$n" > "$t/p-$n" </dev/null &
+  done
+  wait
+  a="$(cat "$t/default")"
   rows="$(jq -c --argjson a "$a" --arg act "$act" '. + [{name: "default", folder: null} + $a + {active: ($act == "default")}]' <<<"$rows")"
   for n in "$d"/*/; do
     [ -d "$n" ] || continue; n="${n%/}"; n="${n##*/}"; cp_name_ok "$n" || continue
-    a="$(cp_auth "$d/$n")"
+    a="$(cat "$t/p-$n" 2>/dev/null)"; [ -n "$a" ] || a="$(cp_auth "$d/$n")"
     rows="$(jq -c --argjson a "$a" --arg n "$n" --arg act "$act" '. + [{name: $n, folder: $n} + $a + {active: ($act == $n)}]' <<<"$rows")"
   done
+  rm -rf "${t:?}"
   jq -c --argjson u "$usage" 'map(. + {usage: (if .email != "" then $u[.email] else null end)})' <<<"$rows"
 }
 
