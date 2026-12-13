@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Website: a guide to the vercel shim, which hands the keychain token to the Vercel CLI so it stops asking to log in again, in English and German.
 - Website: a guide to the pre-push hook that names the builds a push would start (warn or stop the push, existing hooks kept), in English and German.
 - Website: a guide to the daily approval digest (what waits, agent or human, approve with a label or a button in your own GitHub workflow), in English and German.
 - Website: a guide to the Docker images (the CLI in a container, and a scheduler image for read-only reports, badges and the status page), in English and German.
