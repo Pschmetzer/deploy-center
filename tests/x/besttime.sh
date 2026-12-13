@@ -35,7 +35,7 @@ has "text: all closed" "$(besttime_print <<<"$b")" "the deploy window closes the
 # the command
 has "cli: --next on an empty journal" "$(cli besttime --next)" "no good slot yet"
 cli besttime --min 0 >/dev/null 2>&1; expect "cli: --min 0 refused" "$?" "2"
-cli besttime --days 99999999999999999999 >/dev/null 2>&1; expect "cli: a huge --days refused" "$?" "1"
+cli besttime --days 99999999999999999999 >/dev/null 2>&1; expect "cli: a huge --days refused" "$?" "2"
 cli besttime --bad >/dev/null 2>&1; expect "cli: unknown option, usage" "$?" "2"
 echo "$j" > "$DEPLOYS_JOURNAL"
 expect "cli: --json from the journal" "$(cli besttime --days 3650 --json | jq -c '[(.best | length), .window]')" "[2,false]"

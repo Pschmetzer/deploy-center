@@ -262,7 +262,7 @@ if builds; then
     # notarized here, so the wait can be resumed. The widgets ship with every release
     # (App Group <TEAMID>.app.deploycenter, no profile needed on macOS).
     rm -rf build/mcp
-    DEVELOPER_ID="$DEVELOPER_ID" NOTARY_PROFILE="" DEPLOYS_REQUIRE_MCP=1 DEPLOYS_REQUIRE_INTENTS=1 ./build.sh --widgets
+    DEVELOPER_ID="$DEVELOPER_ID" NOTARY_PROFILE="" DEPLOYS_REQUIRE_MCP=1 DEPLOYS_REQUIRE_INTENTS=app ./build.sh --widgets
   fi
   # What the built app trusts for updates must be the built-in key and feed (see above).
   [ "$(/usr/libexec/PlistBuddy -c 'Print :SUPublicEDKey' "$plist" 2>/dev/null)" = "$want_key" ] \
