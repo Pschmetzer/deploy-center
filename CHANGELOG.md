@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- `deploys bot-prs` in MCP (`deploys_bot_prs`, read-only) and in the guide to Node versions, security alerts and dependency drift.
 - Website: a guide to `deploys pr-size`, do big pull requests fail more often, in English and German.
 - MCP: `deploys_pr_size`, pull request sizes behind the deploys and whether big ones fail more; read-only.
 - `deploys bot-prs`: the open Dependabot and Renovate pull requests of your repos, oldest first, with whether their checks pass; also a card in Settings → Platforms.
