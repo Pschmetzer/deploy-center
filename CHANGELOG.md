@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Website: 21 guides that no other guide linked are now listed under Related in one or two neighbouring guides, in English and German.
 - Website: the guides closest to ten blog posts link them under Related, in English and German.
 - Website: the guides closest to each comparison page link it under Related, in English and German.
 - Website: a blog post, "What coding agents leave on your disk", on worktrees, caches and the line between what comes back by itself and what holds data, in English and German.
