@@ -15,6 +15,9 @@ extension AutofixReport.Fire {
         case noPR
         /// The routine's newest sessions all ended without a PR: this one most likely does too.
         case routineBroken
+        /// Claude on this Mac: still running (with its step), or ended without a PR (with why).
+        case localWorking
+        case localEnded
         case prOpen(Int)
         /// Closed without a merge, or skipped by the script: over to the person.
         case prClosed(Int?)
@@ -40,6 +43,7 @@ extension AutofixReport.Fire {
         case "skipped": return .prClosed(nil)
         case "unsupported": return .unsupported
         default:
+            if isLocal { return localEnded ? .localEnded : .localWorking }
             if routineBroken { return .routineBroken }
             return now.timeIntervalSince1970 - at > RowAutofix.quietAfter ? .noPR : .working
         }
@@ -63,6 +67,19 @@ extension AutofixReport.Fire {
         case .unsupported: return L("Autofix: GitHub repos only", "Autofix: nur GitHub-Repos")
         case .working: return L("Claude is working on it for \(a) · no PR yet", "Claude arbeitet seit \(a) · noch kein PR")
         case .noPR: return L("No PR after \(a) · see the session", "Nach \(a) kein PR · Sitzung ansehen")
+        case .localWorking:
+            let s: String = {
+                switch step {
+                case "clone": return L("getting the code", "holt den Code")
+                case "pr": return L("opening the PR", "öffnet den PR")
+                case "start": return L("starting", "startet")
+                default: return L("fixing and building", "behebt und baut")
+                }
+            }()
+            return L("Claude on this Mac for \(a) · \(s)", "Claude auf dem Mac seit \(a) · \(s)")
+        case .localEnded:
+            return (error.map { L("Ended without a PR · \($0)", "Beendet ohne PR · \($0)") }
+                    ?? L("Ended without a PR", "Beendet ohne PR"))
         case .routineBroken:
             let since = routineLastPRAt.map { uiDate(Date(timeIntervalSince1970: $0), date: .abbreviated, time: .omitted) }
             return since.map { L("Autofix has opened no PR since \($0) · check the routine", "Autofix öffnet seit \($0) keine PRs · Routine prüfen") }

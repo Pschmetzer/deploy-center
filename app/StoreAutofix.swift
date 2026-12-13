@@ -20,7 +20,7 @@ extension Store {
         if let f = newest, dismissedFires.contains(Self.fireKey(i, f)) { return nil }
         let state = RowAutofix.of(i, newest)
         // The routine's newest sessions all ended without a PR: not "Claude is fixing it", but a warning to look.
-        if autofix?.routineBroken == true, case .fixing(let u)? = state { return .noPR(session: u) }
+        if autofix?.routineBroken == true, newest?.isLocal != true, case .fixing(let u)? = state { return .noPR(session: u) }
         return state
     }
 }

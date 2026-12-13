@@ -567,7 +567,7 @@ if [ -f "$LIB_DIR/http.sh" ]; then . "$LIB_DIR/http.sh"; fi
 declare -F parallel_limit >/dev/null || parallel_limit() { printf '%s' "$1"; }
 # The risk rules and hook_run, watch and verify, and the completion scripts live in lib/ (the script is kept under its
 # line ceiling, scripts/check-size.sh). A command whose file is missing says so; the rest works.
-for _l in names ghcache risk verify completion nightly selfupdate preview domains forecast envdiff groups prepare perf perfclean perfdocker perfshed perffinished perfmcp loadguard sessions localsessions desktopsessions locks repos stranded prs prsfix prscloud prscheck claudeprofiles autofixcfg schedule morning autoship disk diskworktrees diskhistory diskschedule diskmap diskdupes diskextra diskdedupe diskapps diskjunk diskcompress diskarchive disklarge diskidle diskcopies diskgitshare; do
+for _l in names ghcache risk verify completion nightly selfupdate preview domains forecast envdiff groups prepare perf perfclean perfdocker perfshed perffinished perfmcp loadguard sessions localsessions desktopsessions locks repos stranded prs prsfix prscloud prscheck claudeprofiles autofixcfg autofixlocal schedule morning autoship disk diskworktrees diskhistory diskschedule diskmap diskdupes diskextra diskdedupe diskapps diskjunk diskcompress diskarchive disklarge diskidle diskcopies diskgitshare; do
   # shellcheck source=/dev/null
   if [ -f "$LIB_DIR/$_l.sh" ]; then . "$LIB_DIR/$_l.sh"; fi
 done; unset _l
@@ -2093,7 +2093,7 @@ autofix_run() {  # autofix_run [dry] [<platform> <project> [again]]  (the two: -
     job_unlock "$lock"; return "$out"
   fi
   day_count="$(echo "$st" | jq --argjson t "$now" '[.fires[] | select(.status != "ratelimited" and .status != "unsupported" and .at > ($t - 86400))] | length')"
-  local pat
+  local pat af_run eng brake; af_run="$(af_local_alive 2>/dev/null || echo '[]')"; eng="$(af_engine)"
   while IFS= read -r c; do
     [ -n "$c" ] || continue
     p="$(echo "$c" | jq -r .name)"; plat="$(echo "$c" | jq -r .platform)"; repo="$(echo "$c" | jq -r .repo)"
@@ -2118,8 +2118,14 @@ autofix_run() {  # autofix_run [dry] [<platform> <project> [again]]  (the two: -
          # hand-over whose session opened no PR in 90 minutes goes out again while the build is still red.
          # A PR that was opened (open, closed or merged) is never followed by another hand-over of the same build.
          local pst; pst="$(echo "$st" | jq -r --arg d "$did" '[.fires[] | select(.deployId == $d)][0].prState // ""')"
+         local peng; peng="$(echo "$st" | jq -r --arg d "$did" '[.fires[] | select(.deployId == $d)][0].engine // "cloud"')"
          if [ -n "$again" ] && [ "$prev" = fired ] && [ $(( now - pat )) -ge 5400 ]; then echo "autofix: handing $p over again (--again)."
-         elif [ -z "$oname" ] && [ "$prev" = fired ] && [ -z "$pst" ] && [ $(( now - pat )) -ge 5400 ] && af_persist_on; then
+         elif [ "$prev" = fired ] && [ -z "$pst" ] && [ "$eng" = local ] && [ "$peng" = cloud ]; then
+           echo "autofix: $p was with the cloud routine, which opened no PR; Claude on this Mac takes it over."
+         elif [ -n "$oname" ] && [ "$prev" = fired ] && [ -z "$pst" ] && [ "$peng" = local ] && [ "$(echo "$af_run" | jq --arg d "$did" 'index($d)')" = null ]; then
+           echo "autofix: the last local run for $p ended without a PR; trying again."
+         elif [ -z "$oname" ] && [ "$prev" = fired ] && [ -z "$pst" ] && [ $(( now - pat )) -ge 5400 ] && af_persist_on \
+              && [ "$(echo "$af_run" | jq --arg d "$did" 'index($d)')" = null ]; then
            echo "autofix: no fix PR for $p after $(( (now - pat) / 60 )) min; handing it over again (persist)."
          else
            [ -z "$oname" ] || { echo "autofix: this failed build of $p was handed over already ($prev, $(af_clock "$pat")); not again.$(af_again_hint "$prev" "$pat" "$now" "$again")"; out="$AF_BUSY"; }
@@ -2140,14 +2146,19 @@ autofix_run() {  # autofix_run [dry] [<platform> <project> [again]]  (the two: -
       [ -z "$oname" ] || out="$AF_BUSY"; continue
     fi
     # One session per project at a time: while the last hand-over of this project still works (no PR, under 90 min), a newer failure waits.
-    if [ -z "$again" ] && [ "$(echo "$st" | jq --arg p "$p" --arg pl "$plat" --argjson t "$now" '[.fires[] | select(.project == $p and .platform == $pl and .status == "fired" and (.done | not) and .prState == null and .mergedSha == null and .at > ($t - 5400))] | length')" != 0 ]; then echo "autofix: a Claude session still works on the last failure of $p; this one waits."; [ -z "$oname" ] || out="$AF_BUSY"; continue; fi
+    if [ -z "$again" ] && [ "$(echo "$st" | jq --arg p "$p" --arg pl "$plat" --argjson t "$now" --argjson run "$af_run" --arg eng "$eng" '[.fires[] | select(.project == $p and .platform == $pl and .status == "fired" and (.done | not) and .prState == null and .mergedSha == null
+        and (if .engine == "local" then (.deployId as $d | $run | index($d)) != null else ($eng == "cloud" and .at > ($t - 5400)) end))] | length')" != 0 ]; then echo "autofix: a Claude session still works on the last failure of $p; this one waits."; [ -z "$oname" ] || out="$AF_BUSY"; continue; fi
     proj_count="$(echo "$st" | jq --arg p "$p" --argjson t "$now" '[.fires[] | select(.project == $p and (.status == "fired" or .status == "failed") and .at > ($t - 86400))] | length')"
     if [ "$AUTOFIX_PER_PROJECT" -gt 0 ] && [ "$proj_count" -ge "$AUTOFIX_PER_PROJECT" ]; then echo "autofix: $p already had $proj_count fixes today; skipped."; [ -z "$oname" ] || out="$AF_CAP"; continue; fi
     if [ "$AUTOFIX_PER_DAY" -gt 0 ] && [ "$day_count" -ge "$AUTOFIX_PER_DAY" ]; then echo "autofix: the daily cap ($AUTOFIX_PER_DAY) is reached."; [ -z "$oname" ] || out="$AF_CAP"; break; fi
     local open; open="$(af_prs "$repo" "$p" open 2>/dev/null)" || { echo "autofix: could not ask GitHub about $p; not firing" >&2; rc=1; continue; }
     if [ "$(echo "$open" | jq length)" != 0 ]; then echo "autofix: $p has an open autofix PR (#$(echo "$open" | jq '.[0].number')); waiting for it."; [ -z "$oname" ] || out="$AF_BUSY"; continue; fi
     if [ -n "$dry" ]; then echo "autofix (dry run): would hand $plat $p (deploy $did, ${sha:0:7}) to the routine"; break; fi
-    [ -n "$trig" ] || { echo "autofix: no routine set. Run: deploys autofix routine <trig_id>" >&2; rc=1; [ -z "$oname" ] || out="$AF_NO_ROUTINE"; break; }
+    # Local: Claude runs on this Mac, so it waits while memory or swap is tight (the next run tries again).
+    if [ "$eng" = local ]; then brake="$(prs_brake 2>/dev/null || true)"
+      if [ -n "$brake" ]; then echo "autofix: $p waits, the Mac is busy ($brake)."; [ -z "$oname" ] || out=1; break; fi
+    fi
+    [ "$eng" = local ] || [ -n "$trig" ] || { echo "autofix: no routine set. Run: deploys autofix routine <trig_id>" >&2; rc=1; [ -z "$oname" ] || out="$AF_NO_ROUTINE"; break; }
     text="$(mktemp)"
     trap_fn exit_rm "$text"
     af_payload "$c" > "$text"
@@ -2159,8 +2170,10 @@ autofix_run() {  # autofix_run [dry] [<platform> <project> [again]]  (the two: -
         | .fires |= map(select(.deployId != $d)) | .prev = {tries: (if $o.status == "fired" then ($o.tries // 1) + 1 else ($o.tries // 1) end), firstAt: ($o.firstAt // $o.at // $t)}' \
       | jq --arg d "$did" --arg p "$p" --arg pl "$plat" --arg r "$repo" --arg s "$sha" --argjson t "$now" \
         --arg k "${cls%%$'\t'*}" --arg why "${cls#*$'\t'}" \
-        '.prev as $v | del(.prev) | .fires += [{deployId:$d, project:$p, platform:$pl, repo:$r, sha:$s, at:$t, status:"pending", class:$k, classReason:(if $why == "" then null else $why end), tries:$v.tries, firstAt:$v.firstAt}]')"
+        --arg br "$(echo "$c" | jq -r '.ref // "main"')" --arg eng "$eng" \
+        '.prev as $v | del(.prev) | .fires += [{deployId:$d, project:$p, platform:$pl, repo:$r, sha:$s, branch:$br, engine:$eng, at:$t, status:"pending", class:$k, classReason:(if $why == "" then null else $why end), tries:$v.tries, firstAt:$v.firstAt}]')"
     echo "$st" | af_save
+    if [ "$eng" = local ]; then st="$(af_local_fire "$st" "$did" "$text" "$p" "$now")"; rm -f "$text"; break; fi
     resp="$(af_fire "$trig" "$text")"; rm -f "$text"; code="${resp%%$'\t'*}"; resp="${resp#*$'\t'}"
     case "$code" in
       2*) local url; url="$(echo "$resp" | jq -r '.claude_code_session_url // empty' 2>/dev/null)"
@@ -2238,13 +2251,13 @@ sc_secret_env_names() {
   env | sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p' \
     | grep -vE '^(PATH|HOME|USER|LOGNAME|SHELL|LANG|LANGUAGE|LC_[A-Z_]+|TERM|COLORTERM|TMPDIR|TZ|PWD|OLDPWD|SHLVL|_|XPC_SERVICE_NAME|XDG_[A-Z_]+|HTTPS?_PROXY|https?_proxy|NO_PROXY|no_proxy|ALL_PROXY|all_proxy|SSL_CERT_FILE|SSL_CERT_DIR|NODE_EXTRA_CA_CERTS|CLAUDE_[A-Za-z0-9_]*|ANTHROPIC_[A-Za-z0-9_]*)$' || true
 }
-sc_claude() {  # sc_claude <dir> <prompt>: the report on stdout. The CLI's own login, not an API key.
+sc_claude() {  # sc_claude <dir> <prompt> [<stdin file>]: the report on stdout. The CLI's own login, not an API key.
   local cleanenv=(-u ANTHROPIC_API_KEY) v
   while IFS= read -r v; do [ -z "$v" ] || cleanenv+=(-u "$v"); done < <(sc_secret_env_names)
   ( cd "$1" && env "${cleanenv[@]}" perl -e 'alarm shift; exec @ARGV or die' "$SCAN_TIMEOUT" \
       "$(sc_claude_bin)" -p "$2" --model "$SCAN_MODEL" --restricted --strict-mcp-config \
       --tools "Read,Grep,Glob,Edit,Write,MultiEdit,TodoWrite,Bash" --allowedTools "${SCAN_TOOLS[@]}" \
-      --permission-mode acceptEdits --permission-prompts none --no-session-persistence --output-format json ) \
+      --permission-mode acceptEdits --permission-prompts none --no-session-persistence --output-format json ) < "${3:-/dev/null}" \
     | jq -r 'if .is_error == true then ("claude: " + (.result // "error") + "\n" | halt_error(1)) else (.result // empty) end'
 }
 sc_open_prs() {  # open scan PRs of a repo
@@ -4608,27 +4621,9 @@ case "${1:-} ${2:-}" in
       echo "$st" | af_save
     fi
     exit "$rc" ;;
-  "autofix status")
-    # For the app: what is set up, and the newest hand-overs. Never the token itself.
-    tok=false; [ -n "$(af_token)" ] && tok=true
-    sch=false; af_scheduled && sch=true
-    af_state | jq --arg r "$(af_routine)" --argjson tok "$tok" --argjson sch "$sch" --arg miss "$(job_missing "$AUTOFIX_LABEL")" --argjson every "$(af_every_minutes 2>/dev/null || echo 10)" --argjson lim "$(af_limits_json 2>/dev/null || echo null)" \
-      --argjson persist "$(af_persist_on 2>/dev/null && echo true || echo false)" \
-      '{routine:(if $r == "" then null else $r end), token:$tok, scheduled:$sch, everyMinutes:$every, limits:$lim, persist:$persist, pathMissing:($miss | split(" ") | map(select(. != ""))),
-        # FEA-018: how hand-overs ended, over all fires kept: a PR opened, merged, the fix deployed.
-        summary:{handedOver:([.fires[] | select(.status == "fired")] | length),
-                 opened:([.fires[] | select(.pr // .prNumber)] | length),
-                 merged:([.fires[] | select(.mergedSha or .prState == "merged")] | length),
-                 redeployed:([.fires[] | select(.redeployedSha)] | length)},
-        # Whether hand-overs lead anywhere: the newest 8 sessions that had 90 minutes, and how many opened a fix PR.
-        # None of 5 or more: the routine starts sessions that do nothing (repo access, setup), so the app stops saying "working".
-        health:((now as $n | [.fires[] | select(.status == "fired" and .at < ($n - 5400))] | sort_by(-.at) | .[0:8]) as $a
-          | ([$a[] | select(.pr // .prNumber // .mergedSha)] | length) as $w
-          | {recent:($a | length), withPR:$w, lastPRAt:([.fires[] | select(.pr // .prNumber // .mergedSha) | .at] | max),
-             broken:(($a | length) >= 5 and $w == 0)}),
-        fires:(.fires | sort_by(-.at) | .[0:20] | map({at, project, platform, status, sha:(.sha // null),
-          session:(.session // null), error:(.error // .reason // null), redeployedSha:(.redeployedSha // null), mergedSha:(.mergedSha // null), pr:(.pr // .prNumber // null),
-          prNumber:(.prNumber // .pr // null), prState:(.prState // (if .mergedSha then "merged" else null end)), prUrl:(.prUrl // null), done:(.done // false), class:(.class // null), reason:(.classReason // null), tries:(.tries // 1)}))}' ;;
+  "autofix local-run") [ -n "${3:-}" ] || die "Usage: deploys autofix local-run <deploy id> (started by autofix itself)"; af_local_run "$3" ;;
+  "autofix engine") af_cfg_engine "${3:-}" ;;
+  "autofix status") af_status_json ;;
   "autofix list")
     if [ "$json" = 1 ]; then af_state | jq -c '[.fires[] | {at:(.at | todate), project, status, sha:(.sha // null), session:(.session // null), error:(.error // null), reason:(.reason // null), pr:(.pr // null), mergedSha:(.mergedSha // null), redeployedSha:(.redeployedSha // null)}]'; exit 0; fi
     af_state | jq -r '.fires[] | [(.at | strflocaltime("%Y-%m-%d %H:%M")), .project, .status, ((.sha // "")[0:7]), (.session // .error // .reason // ""), (if .mergedSha then "merged \(.mergedSha[0:7]) (PR #\(.pr)), deploy by hand" elif .redeployedSha then "redeployed \(.redeployedSha[0:7]) (PR #\(.pr))" else "" end)] | @tsv' \

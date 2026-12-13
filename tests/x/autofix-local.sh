@@ -1,0 +1,36 @@
+#!/bin/bash
+# Autofix on this Mac (lib/autofixlocal.sh): the run checks out, lets Claude fix, opens the PR itself, and records
+# its steps and its end, so the app never shows a dead run as working.
+. "$(dirname "$0")/lib.sh"
+export DEPLOYS_NOTIFY=0
+DEPLOYS_LIB=1 . ./deploys; set +e
+o="$tmp/o"; mkdir -p "$o/src"
+git -C "$o/src" init -q -b main && echo 'x=1' > "$o/src/a.js" && git -C "$o/src" add -A && git -C "$o/src" -c user.name=t -c user.email=t@t commit -q -m init
+git clone -q --bare "$o/src" "$o/remote.git"
+SCAN_DIR="$tmp/scan"; CALLS="$tmp/calls"; : > "$CALLS"
+gh() { case "$*" in "repo clone"*) git clone -q "$o/remote.git" "$4";; *) echo "gh $*" >> "$CALLS";; esac; }
+sc_pr() { echo "pr $4" >> "$CALLS"; echo "https://github.com/me/web/pull/42"; }
+FIX=1
+sc_claude() { [ "$FIX" = 1 ] && echo 'x=2' > "$1/a.js"; grep -q 'project: web' "$3" && printf 'Cause: a typo in a.js\nFix: x=2\nVerified: npm run build\n'; }
+fire() { printf '{"fires":[{"deployId":"d1","project":"web","platform":"vercel","repo":"me/web","sha":"abcdef1234","branch":"main","engine":"local","status":"fired","at":1,"tries":%s}]}' "${1:-1}" > "$AUTOFIX_STATE"; }
+printf 'project: web\nlog\n' > "$tmp/pay"; mkdir -p "$(af_local_dir)"; cp "$tmp/pay" "$(af_local_dir)/d1.payload"
+
+fire; ( af_local_run d1 ) >/dev/null 2>&1
+expect "a fix: PR open, ended, step done" "$(jq -c '.fires[0] | [.prState, .prNumber, .step, (.localEnd != null), .fixBranch, .error]' "$AUTOFIX_STATE")" \
+  '["open",42,"done",true,"claude/autofix-web-abcdef1",null]'
+has "the PR is titled for af_prs" "$(cat "$CALLS")" "pr autofix(web): a typo in a.js"
+expect "the branch is pushed, main untouched" "$(git -C "$o/remote.git" branch --list 'claude/autofix-*' | wc -l | tr -d ' '):$(git -C "$o/remote.git" log --oneline main | wc -l | tr -d ' ')" "1:1"
+expect "the payload file is gone" "$(ls "$(af_local_dir)" | grep -c payload)" "0"
+
+FIX=0; fire 2; cp "$tmp/pay" "$(af_local_dir)/d1.payload"; ( af_local_run d1 ) >/dev/null 2>&1
+expect "no change: ended with the cause, no PR" "$(jq -c '.fires[0] | [.prState, .step, .error, .fixBranch]' "$AUTOFIX_STATE")" \
+  '[null,"done","No code change: a typo in a.js","claude/autofix-web-abcdef1-r2"]'
+
+# alive: only a running pid without an end counts
+sleep 30 & sp=$!
+printf '{"fires":[{"deployId":"a","engine":"local","pid":%s},{"deployId":"b","engine":"local","pid":%s,"localEnd":5},{"deployId":"c","engine":"local","pid":999999}]}' "$sp" "$sp" > "$AUTOFIX_STATE"
+expect "alive: running and not ended" "$(af_local_alive)" '["a"]'
+kill "$sp" 2>/dev/null
+expect "engine: cloud in tests, local otherwise" "$(af_engine):$(DEPLOYS_TESTING=0 af_engine)" "cloud:local"
+echo cloud > "$DEPLOYS_CONFIG/autofix-engine"; expect "engine: the file wins" "$(DEPLOYS_TESTING=0 af_engine)" "cloud"
+[ "$fails" = 0 ]
