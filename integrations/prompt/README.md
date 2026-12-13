@@ -119,6 +119,24 @@ sketchybar --add item deploys right \
 
 The colours are yours to set; see Settings below.
 
+## Hammerspoon (macOS)
+
+A menu bar item from [Hammerspoon](https://www.hammerspoon.org/) with the same counts, ✓ while everything is live; a
+click opens Deploy Center.
+
+```lua
+-- ~/.hammerspoon/init.lua
+local deploys = hs.menubar.new()
+local function refreshDeploys()
+  local out = hs.execute(os.getenv("HOME") .. "/.local/bin/deploys-prompt.sh") or ""
+  out = out:gsub("%s+$", "")
+  deploys:setTitle(out ~= "" and out or "✓")
+end
+deploys:setClickCallback(function() hs.application.launchOrFocus("Deploy Center") end)
+refreshDeploys()
+deploysTimer = hs.timer.doEvery(60, refreshDeploys)   -- global, so it is not collected
+```
+
 ## Settings
 
 | Variable | What it does |
