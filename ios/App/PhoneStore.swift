@@ -229,7 +229,7 @@ final class PhoneStore: ObservableObject {
         try? FileManager.default.removeItem(at: Background.lastURL)
         if let url = DeploySnapshot.groupURL { try? FileManager.default.removeItem(at: url) }
         let d = UserDefaults.standard
-        for k in [Background.providerTimesKey, Background.lastRunKey, RateGate.key, FollowedRuns.defaultsKey, "widgetReloadAt", Notes.mutedKey, "usedQRCodes"] { d.removeObject(forKey: k) }
+        for k in [Background.providerTimesKey, Background.lastRunKey, RateGate.key, FollowedRuns.defaultsKey, "widgetReloadAt", Notes.mutedKey, "usedQRCodes", NoteChoice.mutedKey, Snooze.defaultsKey] { d.removeObject(forKey: k) }
         WidgetCenter.shared.reloadAllTimelines()
         QuickActions.update([]); Spotlight.index([], demo: demo)
         UNUserNotificationCenter.current().removeAllDeliveredNotifications()
@@ -241,7 +241,10 @@ final class PhoneStore: ObservableObject {
     var waiting: [PhoneProject] { projects.filter { $0.group == .waiting } }
     var waitingPRs: Int { projects.waitingPRCount }
 
-    func say(_ text: String, error: Bool = false) {
+    /// The project a note is about: a tap on the note opens it.
+    private(set) var messageProject: String?
+    func say(_ text: String, error: Bool = false, project: String? = nil) {
+        messageProject = project
         message = text; messageIsError = error; messageSerial += 1    // the toast shows it and VoiceOver hears it there
     }
     func fail(_ text: String) { say(text, error: true) }
@@ -686,7 +689,7 @@ final class PhoneStore: ObservableObject {
 
     /// `quiet`: a failure is not shown as a toast (the caller only wants the numbers, e.g. the typical build time).
     /// Offline or failing, the last list read is returned (metadata only: ids, states, times, commit titles), not nothing.
-    func history(_ p: PhoneProject, quiet: Bool = false) async -> [DeployRecord]? {
+    func history(_ p: PhoneProject, quiet: Bool = false, failed: (() -> Void)? = nil) async -> [DeployRecord]? {
         if demo { return DemoData.history(p) }
         do {
             let r: [DeployRecord]
@@ -697,6 +700,7 @@ final class PhoneStore: ObservableObject {
             HistoryCache.save(r, for: p.key)
             return r
         } catch {
+            failed?()
             if let old = HistoryCache.load(p.key) { return old }
             if !quiet { say(describe(error, p.provider), error: true) }
             return nil
@@ -830,7 +834,7 @@ final class PhoneStore: ObservableObject {
         let text = outcome ?? L("\(p.name): no final state after \(Int(limit / 60)) minutes. Check it on \(p.provider.rawValue).",
                                 "\(p.name): nach \(Int(limit / 60)) Minuten kein Endstand. Prüfe es bei \(p.provider.rawValue).")
             + (lastError.map { " (\($0))" } ?? "")
-        say(text, error: !ok && !replaced && !canceledByUser && !canceledByOthers)
+        say(text, error: !ok && !replaced && !canceledByUser && !canceledByOthers, project: p.key)
         keep.finish(success: ok || canceledByUser || canceledByOthers)
         live.finish(ok ? .live : canceledByUser || canceledByOthers ? .unknown : failed ? .failed : .unknown,
                     ok ? (rollback ? L("Rolled back", "Zurückgerollt") : L("Live", "Live")) : canceledByUser || canceledByOthers ? L("Canceled", "Abgebrochen")
@@ -945,6 +949,9 @@ final class PhoneStore: ObservableObject {
             }
             else if p.group == .waiting && o?.group != .waiting { events.append(("waiting:" + p.key, p.key, L("\(p.name) is waiting", "\(p.name) wartet"))) }
         }
+        let d = UserDefaults.standard
+        let failuresOnly = d.bool(forKey: NoteChoice.failuresOnlyKey), muted = d.stringArray(forKey: NoteChoice.mutedKey) ?? [], hidden = Snooze.active()
+        events.removeAll { !NoteChoice.wanted(id: $0.id, key: $0.key, failuresOnly: failuresOnly, muted: muted, hidden: hidden[$0.key] != nil) }
         guard !events.isEmpty else { return }
         // A few: one note each, with a fixed id, so the same news replaces itself instead of piling up.
         // Many: one summary that says how many more there are.
