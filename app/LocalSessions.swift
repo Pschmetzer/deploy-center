@@ -78,6 +78,9 @@ enum LocalSessionsText {
             .sorted { (order($0), -($0.idleMin ?? 0)) < (order($1), -($1.idleMin ?? 0)) }
     }
 
+    /// The biggest first, at most 30.
+    static func byMemory(_ s: [LocalClaudeSession]) -> [LocalClaudeSession] { Array(s.sorted { $0.mb > $1.mb }.prefix(30)) }
+
     /// Why a session is in the list: "twice", "same folder", "idle 3 h".
     static func reason(_ c: LocalClaudeSession) -> String {
         var r: [String] = []
@@ -184,6 +187,13 @@ struct LocalSessionsMenuSection: View {
             Divider()
             Label { Text(LocalSessionsText.summary(s)) } icon: { Image(nsImage: PerfMonitor.dot(lvl)) }
             Text(LocalSessionsText.threshold(s)).font(.caption)
+            if !s.sessions.isEmpty {
+                Menu(L("Memory per session", "Speicher je Sitzung")) {
+                    ForEach(LocalSessionsText.byMemory(s.sessions)) { c in
+                        Text(LocalSessionsText.name(c) + " – " + PerfText.gb(c.mb))
+                    }
+                }
+            }
             let list = LocalSessionsText.candidates(s)
             if s.hint != nil || !list.isEmpty {
                 let extra = s.bursts.reduce(0) { $0 + $1.extra.count }
