@@ -430,7 +430,10 @@ amplify_cancel() {
 # The build a rollback without a target goes back to: the newest good build of another commit than the
 # live one, with the live one under .live. amplify_rollback_target and amplify_rollback share it.
 AMP_RB_PICK='[.[] | select(.status == "SUCCEED" and (.commitId // "") != "")] as $ok
-  | ($ok[0] // {}) as $live | [$ok[] | select(.commitId != $live.commitId)][0] // empty | . + {live:$live}'
+  | ($ok[0] // {}) as $live
+  # behind the first build of the live commit: a rollback rebuild must not lead back to the commit it left
+  | ([$ok | to_entries[] | select(.value.commitId == $live.commitId) | .key] | last // 0) as $o
+  | [$ok[$o:][] | select(.commitId != $live.commitId)][0] // empty | . + {live:$live}'
 
 # amplify_rollback_target <project>: the build a rollback rebuilds (reads only), as
 # {id (job id), sha, createdAt (epoch s), wasLive, liveId}. `deploys rollback --dry-run` shows it;

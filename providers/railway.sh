@@ -261,7 +261,11 @@ railway_rollback_target() {
   local d t
   d="$(railway_deploys "${1:-}")" || die "Railway: could not read the deployments of ${1:-}"
   t="$(printf '%s' "$d" | jq -c "$RAILWAY_JQ"'(map(.status) | index("SUCCESS")) as $live
-    | if $live == null then empty else .[$live] as $l | ([.[($live + 1):][] | select(.canRollback == true)][0] // empty)
+    | if $live == null then empty else .[$live] as $l
+      # a rollback is a new deployment of an old commit: search behind the oldest one of the live commit
+      | ($l.meta.commitHash // null) as $c
+      | (if $c == null then $live else ([to_entries[] | select(.value.meta.commitHash == $c) | .key] | last) end) as $o
+      | ([.[($o + 1):][] | select(.canRollback == true)][0] // empty)
       | {id, sha:(.meta.commitHash // null), createdAt:(.createdAt | t), wasLive:(if .status == "REMOVED" then true else null end), liveId:($l.id // null)} end')"
   [ -n "$t" ] || die "Railway: $1 has no earlier deployment to go back to"
   printf '%s\n' "$t"

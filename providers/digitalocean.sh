@@ -465,7 +465,14 @@ digitalocean_rollback() {
     live="$(echo "$info" | jq -r '.app.active_deployment.id // empty')"
     list="$(digitalocean_call GET "/v2/apps/$id/deployments?page=1&per_page=20")" || die "DigitalOcean: could not read the deployments of $app"
     # Newest first. Only deployments older than the live one, and only ones that went live.
-    cands="$(echo "$list" | jq -r --arg live "$live" '.deployments // [] | (map(.id) | index($live)) as $i
+    # A rollback is a clone of an older deployment: go on behind the one it cloned, not behind the clone.
+    cands="$(echo "$list" | jq -r --arg live "$live" '.deployments // [] | . as $all
+      | def from($i): $all[$i] as $d
+          | if (($d.cause // "") | test("roll ?back"; "i")) and ($d.cloned_from // "") != "" then
+              ([$all | to_entries[] | select(.value.id == $d.cloned_from and .key > $i) | .key][0]) as $j
+              | if $j == null then $i else from($j) end
+            else $i end;
+      (map(.id) | index($live)) as $li | (if $li == null then null else from($li) end) as $i
       | (if $i == null then . else .[($i + 1):] end)
       | [.[] | select(.id != $live and (.phase == "SUPERSEDED" or .phase == "ACTIVE"))] | .[:5][] | .id')"
   fi
