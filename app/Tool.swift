@@ -315,7 +315,8 @@ enum Tool {
                 let text = json ?? plain
                 Log.write("deploys \(args.joined(separator: " ")): \(json.map { $0 + (msg.isEmpty ? "" : " | " + msg) } ?? plain)")
                 // The whole text is in the log; a toast or a row gets the end, where the cause usually is.
-                c.deliver(.failure(ToolError(message: shorten(CLIText.shown(text)), exitCode: p.terminationStatus)))
+                // Masked here: the text reaches banners, row details and loadError.
+                c.deliver(.failure(ToolError(message: shorten(LogTools.maskSecrets(CLIText.shown(text))), exitCode: p.terminationStatus)))
             }
             let read: @Sendable (FileHandle, Bool) -> Void = { h, isError in
                 let d = h.availableData

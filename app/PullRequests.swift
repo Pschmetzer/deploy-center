@@ -49,13 +49,13 @@ enum PRsNews {
     static func notes(_ r: PRsReport, seen: Set<String>) -> [(id: String, title: String, body: String)] {
         var out: [(id: String, title: String, body: String)] = []
         for c in r.conflicts ?? [] where !seen.contains("conflict:" + c.id) {
-            out.append(("conflict:" + c.id, L("Merge conflict: \(c.repo)#\(c.pr)", "Merge-Konflikt: \(c.repo)#\(c.pr)"), c.title ?? ""))
+            out.append(("conflict:" + c.id, L("Merge conflict: \(Demo.mask(c.repo))#\(c.pr)", "Merge-Konflikt: \(Demo.mask(c.repo))#\(c.pr)"), Demo.mask(c.title ?? "")))
         }
         for e in r.events ?? [] {
             guard let key = e.key, let kind = e.kind, let result = e.result, result != "would" else { continue }
             let id = kind + ":" + result + ":" + key
             guard !seen.contains(id) else { continue }
-            let name = "\(e.repo ?? "")#\(e.pr ?? 0)"
+            let name = "\(Demo.mask(e.repo ?? ""))#\(e.pr ?? 0)"
             let title: String
             switch (kind, result) {
             case ("merge", "merged"): title = L("Merged: \(name)", "Gemergt: \(name)")
@@ -63,7 +63,7 @@ enum PRsNews {
             case (_, "failed"): title = L("Could not finish \(name)", "\(name) nicht geschafft")
             default: continue
             }
-            out.append((id, title, e.detail ?? e.title ?? ""))
+            out.append((id, title, Demo.mask(e.detail ?? e.title ?? "")))
         }
         return out
     }
@@ -163,7 +163,7 @@ enum PRsNews {
         let rows = report?.conflicts ?? []
         let a = NSAlert()
         a.messageText = isRun ? L("Resolve and merge now?", "Jetzt lösen und mergen?") : L("Switch this on?", "Das einschalten?")
-        let list = rows.prefix(10).map { "• \($0.repo)#\($0.pr) \($0.title ?? "")" }.joined(separator: "\n")
+        let list = rows.prefix(10).map { "• \(Demo.mask($0.repo))#\($0.pr) \(Demo.mask($0.title ?? ""))" }.joined(separator: "\n")
         let ready = report?.summary?.ready ?? 0
         a.informativeText = (isRun
             ? L("These pull requests get the base merged in, and green ones are merged (never with --admin):", "In diese Pull Requests wird die Basis gemergt, grüne werden gemergt (nie mit --admin):")

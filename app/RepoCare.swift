@@ -38,7 +38,7 @@ struct RepoCareView: View {
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Toggle(L("Every 30 minutes and at login", "Alle 30 Minuten und beim Anmelden"), isOn: $scheduled)
                 .onChange(of: scheduled) { _, on in if let d = scheduleOnDisk, d != on { Task { await setSchedule(on) } } }
-            if let e = error { Text(e).foregroundStyle(.red).font(.callout) }
+            if let e = error { Text(Demo.mask(e)).foregroundStyle(.red).font(.callout) }
             if let d = done { Label(d, systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
             if report != nil {
                 List {
@@ -81,20 +81,28 @@ struct RepoCareView: View {
         }
     }
 
+    /// In demo mode: the path, branch and name of this repo (and every known project) in a script's sentence.
+    private func hidden(_ text: String, _ r: RepoCareReport.Repo) -> String {
+        guard Demo.on else { return text }
+        var t = text
+        for w in [r.path, r.branch, r.name] where w.count >= 4 { t = t.replacingOccurrences(of: w, with: Demo.mask(w)) }
+        return Demo.scrub(t, items: Store.current?.items ?? [])
+    }
+
     @ViewBuilder private func row(_ r: RepoCareReport.Repo) -> some View {
         let look = icon(r.state)
         HStack(alignment: .top) {
             Image(systemName: look.0).foregroundStyle(look.1)
             VStack(alignment: .leading, spacing: 2) {
                 HStack {
-                    Text(r.name).bold()
-                    Text(r.branch.isEmpty ? "–" : r.branch).font(.caption.monospaced()).foregroundStyle(.secondary)
+                    Text(Demo.mask(r.name)).bold()
+                    Text(r.branch.isEmpty ? "–" : Demo.mask(r.branch)).font(.caption.monospaced()).foregroundStyle(.secondary)
                     Spacer()
                     if r.behind > 0 { Text(L("\(r.behind) behind", "\(r.behind) zurück")).font(.caption).monospacedDigit() }
                     if r.ahead > 0 { Text(L("\(r.ahead) ahead", "\(r.ahead) voraus")).font(.caption).monospacedDigit() }
                 }
-                if !r.action.isEmpty { Text(r.action).font(.caption) }
-                if !r.note.isEmpty { Text(r.note).font(.caption).foregroundStyle(.secondary).textSelection(.enabled) }
+                if !r.action.isEmpty { Text(hidden(r.action, r)).font(.caption) }
+                if !r.note.isEmpty { Text(hidden(r.note, r)).font(.caption).foregroundStyle(.secondary).textSelection(.enabled) }
             }
         }
         .contextMenu {
