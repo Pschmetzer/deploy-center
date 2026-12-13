@@ -87,4 +87,4 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           [ -n "$NOTIFY_URL" ] || { echo "No NOTIFY_URL secret: nobody is told"; exit 0; }
-          curl -fsS --max-time 20 -d "The daily deploy failed: $RUN_URL" "$NOTIFY_URL"
+          printf 'url = "%s"\n' "$NOTIFY_URL" | curl -K - -fsS --max-time 20 -d "The daily deploy failed: $RUN_URL"

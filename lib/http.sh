@@ -103,6 +103,11 @@ http_call() {
   # Under `bash -x` the trace would print the key (and the body): off for this call, on again at its end.
   local xt=""; case $- in *x*) xt=1; set +x ;; esac
   local args=(-sS --connect-timeout 10 --max-time "${HTTP_MAX_TIME:-60}" -X "$method" -H "Accept: application/json" -K -)
+  # A signed URL holds its secret in the query: it goes to curl on stdin with the key, not as an argument.
+  local ucfg="" uarg="$url"
+  case "$url" in *[?\&]sig=*|*[?\&]signature=*|*[?\&]token=*|*[Xx]-[Aa]mz-*|*[Xx]-[Gg]oog-*)
+    ucfg="$(curl_url_cfg "$url")" || die "$label: the address has a line break in it"; uarg="" ;;
+  esac
   auth="${HTTP_AUTH:-}"
   # The key goes into a curl config line: a quote or line break must not add directives, and an
   # error must not print what was typed (a key with a line break is a paste mistake, but still a key).
@@ -129,7 +134,8 @@ http_call() {
   t0="$(date +%s)"; deadline="${HTTP_DEADLINE:-120}"
   for try in 1 2 3; do
     rc=0
-    out="$(printf 'header = "%s"\n' "$q" | curl "${args[@]}" -w '\n%{http_code}' "$url" 2>"$err")" || { rc=$?; out=$'\n000'; }
+    out="$({ printf 'header = "%s"\n' "$q"; [ -z "$ucfg" ] || printf '%s\n' "$ucfg"; } \
+      | curl "${args[@]}" -w '\n%{http_code}' ${uarg:+"$uarg"} 2>"$err")" || { rc=$?; out=$'\n000'; }
     code="${out##*$'\n'}"; out="${out%$'\n'*}"
     # How long to wait before the next try, and whether the whole budget allows another one.
     wait=""

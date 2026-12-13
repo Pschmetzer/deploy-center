@@ -172,8 +172,31 @@ stranded_main() {
 STRANDED_SECRET_RE='ghp_[A-Za-z0-9]{20,}|gh[ousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{20,}|npm_[A-Za-z0-9]{30,}'
 STRANDED_SECRET_RE="$STRANDED_SECRET_RE"'|sk-[A-Za-z0-9_-]{20,}|(sk|rk)_(live|test)_[A-Za-z0-9]{16,}|whsec_[A-Za-z0-9]{24,}|AIza[0-9A-Za-z_-]{30,}|AKIA[0-9A-Z]{16}'
 STRANDED_SECRET_RE="$STRANDED_SECRET_RE"'|xox[abprs]-[A-Za-z0-9-]{10,}|vercel_blob_rw_[A-Za-z0-9_]{20,}|eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY'
-STRANDED_SECRET_RE="$STRANDED_SECRET_RE"'|(postgres(ql)?|mysql|mongodb(\+srv)?|redis|amqp)s?://[^:/@[:space:]"]*:[^@/$<{*[:space:]"]{6,}@[^l1[:space:]]'
+STRANDED_SECRET_RE="$STRANDED_SECRET_RE"'|(postgres(ql)?|mysql|mongodb(\+srv)?|redis|amqp)s?://[^:/@[:space:]"]*:[^@/$<{*[:space:]"]{6,}@[^[:space:]"'"'"'/?#]+'
 STRANDED_SECRET_RE="$STRANDED_SECRET_RE"'|[A-Z0-9_]*(SECRET|TOKEN|PASSWORD|API_KEY|PRIVATE_KEY)[A-Z0-9_]*=["'"'"']?[A-Za-z0-9+/_-]{24,}'
+
+# A key or token in the text on stdin. A database address on this Mac (localhost, 127.0.0.1) is none.
+stranded_has_secret() {
+  grep -oIE -e "$STRANDED_SECRET_RE" 2>/dev/null | grep -qvE '://[^@]*@(localhost|127\.0\.0\.1)(:[0-9]*)?$'
+}
+stranded_secret_name() {  # stranded_secret_name <path>
+  case "${1##*/}" in
+    .env|.env.*|*.pem|*.key|*.p12|*.pfx|id_rsa|id_rsa*|id_ed25519*|id_ecdsa*|credentials|credentials.*|.npmrc|.pypirc|.netrc|*.keychain*) return 0 ;;
+  esac
+  return 1
+}
+# Commits that are on no remote go to GitHub with the rescue: what they add is checked too, also a file that a
+# later commit removed again (it stays in the history).
+stranded_check_commits() {  # stranded_check_commits <tree>
+  local t="$1" f
+  git -C "$t" -c core.quotepath=off log --format= --name-only --diff-filter=AMR --cc HEAD --not --remotes 2>/dev/null \
+    | sort -u | while IFS= read -r f; do
+      [ -n "$f" ] || continue
+      if stranded_secret_name "$f"; then echo "secret-like file in an unpushed commit: $f"; fi
+      if git -C "$t" --literal-pathspecs log -p --cc --no-ext-diff --no-textconv --format= HEAD --not --remotes -- "$f" 2>/dev/null \
+           | grep -E '^ *\+' | stranded_has_secret; then echo "looks like a key or token in an unpushed commit: $f"; fi
+    done
+}
 
 # The files of the rescue that must not go out, one reason per line: "secret: .env", "big: x.zip (9 MB)" ...
 stranded_check() {  # stranded_check <tree> <changed paths, one per line>
@@ -182,15 +205,12 @@ stranded_check() {  # stranded_check <tree> <changed paths, one per line>
     [ -n "$f" ] || continue
     n=$((n+1))
     if [ "$f" = "(a file name with a line break)" ]; then echo "file name with a line break: cannot be checked"; continue; fi
-    case "$(basename "$f")" in
-      .env|.env.*|*.pem|*.key|*.p12|*.pfx|id_rsa|id_rsa*|id_ed25519*|id_ecdsa*|credentials|credentials.*|.npmrc|.pypirc|.netrc|*.keychain*)
-        echo "secret-like file: $f" ;;
-    esac
+    if stranded_secret_name "$f"; then echo "secret-like file: $f"; fi
     if [ -d "$t/$f" ] && [ -e "$t/$f/.git" ]; then echo "nested repository: $f"; continue; fi
     [ -f "$t/$f" ] || continue
     k="$(du -k "$t/$f" 2>/dev/null | cut -f1)"
     [ -z "$k" ] || [ "$k" -le "$STRANDED_MAX_KB" ] || echo "file over $((STRANDED_MAX_KB / 1024)) MB: $f"
-    if grep -Iq -E -e "$STRANDED_SECRET_RE" "$t/$f" 2>/dev/null; then
+    if stranded_has_secret < "$t/$f"; then
       echo "looks like a key or token inside: $f"
     fi
   done <<<"$2"
@@ -229,6 +249,8 @@ stranded_rescue() {
   files="$(stranded_paths "$t")"
   head="$(git -C "$t" rev-parse -q --verify HEAD 2>/dev/null || echo "")"
   problems="$(stranded_check "$t" "$files")"
+  local cp; cp="$(stranded_check_commits "$t")"
+  [ -z "$cp" ] || problems="$problems${problems:+$'\n'}$cp"
   base="$(git -C "$t" symbolic-ref -q --short refs/remotes/origin/HEAD 2>/dev/null | sed 's#^origin/##' || true)"; [ -n "$base" ] || base=main
   name="$(basename "$t" | tr -c 'A-Za-z0-9._-' '-' | sed 's/-*$//' | cut -c1-40)"
   branch="rescue/$name-$(date -u -r "$now" +%Y%m%d-%H%M 2>/dev/null || date -u -d "@$now" +%Y%m%d-%H%M)"

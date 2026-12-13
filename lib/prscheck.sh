@@ -168,11 +168,14 @@ prscheck_timed() {  # <dir> <command>
     local $SIG{ALRM} = sub { kill "TERM", -$pid; sleep 5; kill "KILL", -$pid; print "\n== timed out after ${s}s\n"; exit 124; };
     alarm $s; waitpid($pid, 0); exit($? & 127 ? 128 + ($? & 127) : $? >> 8);' "${PRSCHECK_TIMEOUT:-1200}" "$2") </dev/null
 }
+# A line of a build log leaves this Mac (commit status, commit message, Claude's prompt): masked first. Without
+# af_mask (deploys defines it) nothing is changed; when masking fails, nothing goes out.
+prscheck_mask() { if declare -F af_mask >/dev/null 2>&1; then af_mask 2>/dev/null; else cat; fi; }
 prscheck_why() {  # the error line of the last run, short: the last FAIL or Error line, else the first that says so
   local skip='(^|[^0-9])0 (errors?|failed|failures)|warn' l
   l="$(grep -E '(^|[^A-Za-z_])(FAIL(ED)?|Error:|ERR!|✗)|timed out after' "$1.log" 2>/dev/null | grep -viE "$skip" | tail -1)"
   [ -n "$l" ] || l="$(grep -iE 'error|failed|✗' "$1.log" 2>/dev/null | grep -viE "$skip" | head -1)"
-  printf '%s' "$l" | sed -E 's/^[[:space:]]+//' | cut -c1-120
+  printf '%s' "$l" | prscheck_mask | sed -E 's/^[[:space:]]+//' | cut -c1-120
 }
 
 # A run takes up to this many pull requests: one build for a large group, bisected only when it fails. Entries
@@ -559,7 +562,7 @@ prscheck_red() {  # <repo> <row json> <dir with the failed run's log> <cfg> [<it
   fi
   prscheck_deps "$dir" "$wt"
   local before why; before="$(git -C "$wt" rev-parse HEAD)"
-  report="$(prscheck_claude "$wt" "$(prscheck_prompt "$head" "$(jq -r .run <<<"$cfg")" "$(tail -60 "$dir.log")")" "$(jq -r .run <<<"$cfg")" </dev/null 2>/dev/null)" || report=""
+  report="$(prscheck_claude "$wt" "$(prscheck_prompt "$head" "$(jq -r .run <<<"$cfg")" "$(tail -60 "$dir.log" | prscheck_mask)")" "$(jq -r .run <<<"$cfg")" </dev/null 2>/dev/null)" || report=""
   if printf '%s\n' "$report" | grep -qE '^RESULT: PASS[[:space:]]*$' && [ -n "$(git -C "$wt" status --porcelain)" ]; then
     prs_git -C "$wt" add -A && prs_git -c user.name="Deploy Center" -c user.email="deploy-center@users.noreply.github.com" -C "$wt" \
       commit -qm "fix: what the local check of Deploy Center found ($(prscheck_why "$dir" | cut -c1-60))" </dev/null >/dev/null 2>&1
@@ -588,7 +591,7 @@ prscheck_basefix() {  # <repo> <base> <base sha> <dir with the base's failed log
   echo "  check $repo: Claude fixes $base itself"
   prscheck_deps "$dir" "$wt"
   local why
-  report="$(prscheck_claude "$wt" "$(prscheck_prompt "$branch" "$(jq -r .run <<<"$cfg")" "$(tail -60 "$dir.log")")" "$(jq -r .run <<<"$cfg")" </dev/null 2>/dev/null)" || report=""
+  report="$(prscheck_claude "$wt" "$(prscheck_prompt "$branch" "$(jq -r .run <<<"$cfg")" "$(tail -60 "$dir.log" | prscheck_mask)")" "$(jq -r .run <<<"$cfg")" </dev/null 2>/dev/null)" || report=""
   if printf '%s\n' "$report" | grep -qE '^RESULT: PASS[[:space:]]*$' && [ -n "$(git -C "$wt" status --porcelain)" ]; then
     prs_git -C "$wt" add -A && prs_git -c user.name="Deploy Center" -c user.email="deploy-center@users.noreply.github.com" -C "$wt" \
       commit -qm "fix: $base fails the local check of Deploy Center ($(prscheck_why "$dir" | cut -c1-60))" </dev/null >/dev/null 2>&1

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Security: secrets are masked in more places of the local check (commit status, commit message, Claude's prompt); an unattended conflict fix no longer commits files Claude left behind; observer mode refuses `prs check off`, `prs check auto --yes` and `repos rescue --yes`; rescue also checks unpushed commits and database addresses on any host; `disk clear trash` never empties other volumes; signed URLs and log payloads stay out of the process list; temporary key files go on Ctrl-C; the app and releases take only tracked files.
 - Website: the German home page `/de/` is now a full translation of the English one (all sections, FAQ, table, JSON-LD), linked to it with hreflang and a language link in both navigation bars; the animation and copy buttons speak German there.
 - CLI: `deploys shortcuts [<word>]` prints the Mac app's keyboard shortcuts per window, read from the list behind ⌘/.
 - `deploys window next [--json]`: when the deploy window closes or opens next.

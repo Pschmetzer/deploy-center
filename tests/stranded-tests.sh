@@ -124,12 +124,13 @@ D repos rescue "$root/dirty/sub" >/dev/null 2>&1; expect "missing folder" "$?" 1
 # ---- the key and token patterns (fake values, put together here so no scanner takes them for real ones) ----
 eval "$(sed -n '/^STRANDED_SECRET_RE=/p' lib/stranded.sh)"
 a20=abcdefghij0123456789; a40="$a20$a20"
-hit() { printf '%s\n' "$1" | grep -qE -e "$STRANDED_SECRET_RE"; }
+eval "$(sed -n '/^stranded_has_secret() {/,/^}/p' lib/stranded.sh)"
+hit() { printf '%s\n' "$1" | stranded_has_secret; }
 for v in "sk_""live_$a20" "rk_""live_$a20" "AI""za$a40" "npm""_$a40" "gl""pat-$a20" "eyJ$a20.eyJ$a20.$a20" \
-    "postgres://app:s3cretpw@db.example.com/x" "STRIPE_SECRET""=$a40" "API_KEY""='$a40'"; do
+    "postgres://app:s3cretpw@db.example.com/x" "postgres://app:s3cretpw@live.example.com/x" "redis://app:s3cretpw@10.0.0.5:6379" "STRIPE_SECRET""=$a40" "API_KEY""='$a40'"; do
   hit "$v" && ok "secret pattern: ${v%%$a20*}" || fail "secret pattern" "missed $v"
 done
-for v in 'postgres://app:$DB_PASSWORD@db.example.com/x' "postgres://app:secretpw@localhost/x" 'API_KEY=$(cat key)' 'TOKEN_URL=https://example.com/oauth/token' "const sha = \"$a40\""; do
+for v in 'postgres://app:$DB_PASSWORD@db.example.com/x' "postgres://app:secretpw@localhost/x" "postgres://app:secretpw@127.0.0.1:5432/x" 'API_KEY=$(cat key)' 'TOKEN_URL=https://example.com/oauth/token' "const sha = \"$a40\""; do
   hit "$v" && fail "no false alarm" "matched $v" || ok "no false alarm: ${v%% *}"
 done
 

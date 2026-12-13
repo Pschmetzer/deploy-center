@@ -686,8 +686,13 @@ disk_clear_run() {
       return "$rc" ;;
     pip) if command -v pip3 >/dev/null 2>&1; then pip3 cache purge; else pip cache purge; fi ;;
     bun) bun pm cache rm ;;
-    trash) find "$HOME/.Trash" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + 2>/dev/null \
-             || osascript -e 'tell application "Finder" to empty trash' >/dev/null 2>&1 ;;
+    # Only ~/.Trash, what was counted. Never the Finder's "empty trash": it empties every volume, more than shown.
+    trash)
+      if [ -e "$HOME/.Trash" ] && ! ls "$HOME/.Trash" >/dev/null 2>&1; then
+        echo "The Trash cannot be read: give the terminal (or Deploy Center) Full Disk Access in System Settings, Privacy & Security. Nothing was deleted." >&2
+        return 1
+      fi
+      [ ! -d "$HOME/.Trash" ] || find "$HOME/.Trash" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + 2>/dev/null ;;
   esac
 }
 disk_clear_main() {

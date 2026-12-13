@@ -67,10 +67,12 @@ prs_profiles_main() {
       PRS_CLAUDE="" ;;
     remove)
       cp_name_ok "${2:-}" && [ -d "$d/$2" ] || die_usage "deploys prs claude remove <name>"
-      CLAUDE_CONFIG_DIR="$d/$2" perl -e 'alarm shift; exec @ARGV or die' 20 "$(sc_claude_bin)" auth logout </dev/null >/dev/null 2>&1 || true
+      local out_ok=1
+      CLAUDE_CONFIG_DIR="$d/$2" perl -e 'alarm shift; exec @ARGV or die' 20 "$(sc_claude_bin)" auth logout </dev/null >/dev/null 2>&1 || out_ok=""
       rm -rf "${d:?}/$2"
       [ "$(cp_active)" != "$2" ] || jq -n '{active: "default"}' | atomic_write "$(cp_file)"
-      echo "Removed $2." ;;
+      echo "Removed $2."
+      [ -n "$out_ok" ] || echo "Signing out failed: its sign-in may still be in the keychain (Keychain Access, search \"Claude Code-credentials\")." >&2 ;;
     *) die_usage "deploys prs claude accounts [--json] | add <name> | login <name> | use <name|default> | remove <name>" ;;
   esac
 }

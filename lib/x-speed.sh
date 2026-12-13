@@ -48,7 +48,8 @@ speed_jprune() { find "$(speed_jdir)" -name '*.jsonl' -mtime +14 -delete 2>/dev/
 # speed_log [-n N] [--follow] [--json] [--day YYYY-MM-DD]: the journal, oldest first.
 speed_log() {
   local n=200 follow="" asjson="" day="" f
-  while [ $# -gt 0 ]; do case "$1" in -n) n="$2"; shift ;; --follow|-f) follow=1 ;; --json) asjson=1 ;; --day) day="$2"; shift ;;
+  while [ $# -gt 0 ]; do case "$1" in -n) n="${2:-}"; [ $# -lt 2 ] || shift ;; --follow|-f) follow=1 ;; --json) asjson=1 ;;
+    --day) day="${2:-}"; [[ "$day" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || die_usage "deploys speed log --day YYYY-MM-DD"; shift ;;
     *) die_usage "deploys speed log [-n N] [--follow] [--json] [--day YYYY-MM-DD]" ;; esac; shift; done
   [[ "$n" =~ ^[0-9]+$ ]] || die_usage "deploys speed log -n <number>"
   f="$(speed_jdir)/${day:-$(date +%F)}.jsonl"
