@@ -211,7 +211,7 @@ deploys dora --json</code></pre>
 <pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">deploys dora --offline    # no GitHub: lead time unknown</code></pre>
 <p>Lead time says <b>unknown</b> when no deploy in the period named a pull request, or with <code>--offline</code>.</p>
 <h2 id="one">4. Follow one pull request</h2>
-<p>The median hides the slow ones. <code>deploys pr-lead</code> shows one pull request's way: opened, merged, and live on each project, with the waits between. <code>deploys is-live</code> answers the short question:</p>
+<p>The median hides the slow ones. <code>deploys pr-lead</code> shows one pull request's way: opened, merged, and live on each project, with the waits between. <a href="/guides/is-my-commit-live-yet/"><code>deploys is-live</code></a> answers the short question:</p>
 <pre tabindex="0" role="region" aria-label="Code example 4"><code class="language-bash">deploys pr-lead '#42'
 deploys is-live '#42'</code></pre>
 <p>In the Mac app, type <code>#42</code> into the command palette (⌘K). The palette also copies the DORA metrics.</p>
