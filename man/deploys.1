@@ -46,6 +46,7 @@ No key is ever printed.
   deploys watch <p> [<id>] [\-\-preview] [\-\-timeout 30m]   follow a deploy until it is live or failed
     [\-\-and <p2>]...                         several at once, each line starting with its project
   deploys logs <project> [lines] [\-\-id <d>] the end of the newest build log (or of deploy <d>), keys masked
+    [\-\-grep <text>]                       only the lines with that text (case does not count); exit 1: none
     [\-\-runtime]                             the running service's log instead (providers with runtimeLogs)
     [\-\-follow]                              read it again every few seconds, print what is new, until the build ends
   deploys history <p> [n] [\-\-failed] [\-\-json]   the last n deploys (default 10); \-\-failed: only the failed ones among them

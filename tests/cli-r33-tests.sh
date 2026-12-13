@@ -44,5 +44,11 @@ expect "history --failed keeps only failures" "$(fake history shop --failed --js
 expect "history --failed table" "$(fake history shop --failed | grep -c -e READY -e 40s)" 0
 expect "history --failed table has both" "$(fake history shop 3 --failed | grep -c -i -e error -e failed)" 2
 
+# --- logs --grep ---
+expect "logs --grep: only matching lines, case does not count" "$(fake logs shop --grep error | tr '\n' ' ')" "Error: module not found "
+fake logs shop --grep nothing-here >/dev/null 2>&1; expect "logs --grep: no match is exit 1" "$?" 1
+fake logs shop --grep abcdefghij >/dev/null 2>&1; expect "logs --grep: searches the masked text" "$?" 1
+fake logs shop --grep x --follow >/dev/null 2>&1; expect "logs --grep: not with --follow" "$?" 1
+
 echo; [ "$fails" = 0 ] && echo "cli-r33: all passed" || echo "cli-r33: $fails failed"
 [ "$fails" = 0 ]

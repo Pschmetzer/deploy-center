@@ -40,6 +40,7 @@
 #   deploys watch <p> [<id>] [--preview] [--timeout 30m]   follow a deploy until it is live or failed
 #     [--and <p2>]...                         several at once, each line starting with its project
 #   deploys logs <project> [lines] [--id <d>] the end of the newest build log (or of deploy <d>), keys masked
+#     [--grep <text>]                       only the lines with that text (case does not count); exit 1: none
 #     [--runtime]                             the running service's log instead (providers with runtimeLogs)
 #     [--follow]                              read it again every few seconds, print what is new, until the build ends
 #   deploys history <p> [n] [--failed] [--json]   the last n deploys (default 10); --failed: only the failed ones among them
@@ -3634,10 +3635,11 @@ case "${1:-} ${2:-}" in
     # Always masked (keys, tokens, passwords, email addresses), like everything that leaves through
     # autofix and ai: the log goes to terminals, the app, the MCP server and from there to models.
     # --masked is still taken (it is what callers of older versions ask for).
-    p="${2:?project}"; n=80; did=""; rt=""; follow=""; shift 2
-    while [ $# -gt 0 ]; do case "$1" in --id) did="${2:?Usage: deploys logs <project> [lines] [--id <deploy>] [--runtime] [--follow]}"; shift;; --runtime) rt=1;; -f|--follow) follow=1;; --masked) ;; ''|*[!0-9]*) die "Unknown option $1";; *) n="$1";; esac; shift; done
+    p="${2:?project}"; n=80; did=""; rt=""; follow=""; lgrep=""; shift 2
+    while [ $# -gt 0 ]; do case "$1" in --id) did="${2:?Usage: deploys logs <project> [lines] [--id <deploy>] [--runtime] [--follow]}"; shift;; --runtime) rt=1;; -f|--follow) follow=1;; --grep) lgrep="${2:-}"; [ -n "$lgrep" ] || die "--grep takes a text"; shift;; --masked) ;; ''|*[!0-9]*) die "Unknown option $1";; *) n="$1";; esac; shift; done
     # 0 lines is no log at all, not the whole one (jq's .[-0:] is the whole array).
     [ "$n" -ge 1 ] || die "lines must be 1 or more"
+    [ -z "$lgrep" ] || [ -z "$follow" ] || die "--grep searches what is there now, not with --follow"
     resolve "$p"; need_cap "$PLAT" logs "read build logs"
     if [ -n "$rt" ]; then
       [ -z "$did" ] || die "--runtime is the running service's log; --id is for a build log"
@@ -3669,7 +3671,12 @@ case "${1:-} ${2:-}" in
     # The exit code of the read, not of the mask: a log that could not be read stays an error.
     lt="$(mktemp)"; lrc=0; ( "${PLAT}_logs" "$PID" "$n" "$did" ) > "$lt" || lrc=$?
     trap_fn exit_rm "$lt"
-    log_clean "$lt"; af_mask < "$lt"; rm -f "$lt"; exit "$lrc" ;;
+    log_clean "$lt"
+    if [ -z "$lgrep" ]; then af_mask < "$lt"; rm -f "$lt"; exit "$lrc"; fi
+    # Searched after masking, so a search cannot tell what a hidden key says. Exit 1: no line matched.
+    found="$(af_mask < "$lt" | grep -iF -e "$lgrep")" || found=""; rm -f "$lt"
+    [ -n "$found" ] || { echo "No line with \"$lgrep\"." >&2; exit 1; }
+    printf '%s\n' "$found"; exit "$lrc" ;;
 
   "open "*)
     # The site, or with --dashboard the project's page at its platform.
