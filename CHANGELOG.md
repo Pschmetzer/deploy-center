@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Website: a guide to team mode (deploy-center.json in the repo, observers that never deploy, a second person before production), in English and German.
 
 - Website: the footer of every page names all the hosts Deploy Center is not affiliated with (Fly.io, Railway, Heroku, Google, Koyeb, Northflank and Deno were missing), and "Turning auto-deploy off" counts its three switches right.
 - Docs: Troubleshooting has a section for the editor, launcher and menu bar add-ons (VS Code, Raycast, SwiftBar, the prompt segment, the pre-push hook, the vercel shim), and the German page no longer has two English headings.
