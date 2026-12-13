@@ -484,6 +484,7 @@ struct ProjectDetail: View {
                 Button(L("Close", "Schließen")) { dismiss() }.keyboardShortcut(.cancelAction)
             }
             .padding(16)
+            ProjectSessionHint(item: item)
             Divider()
             ShippedSection(item: item)   // which PRs the next deploy takes live, and which the last ones did
             EnvDiffNote(item: item)   // production and preview variable names differ (switch off by default)

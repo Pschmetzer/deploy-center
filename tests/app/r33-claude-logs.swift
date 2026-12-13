@@ -26,5 +26,7 @@ import Foundation
 
     expect("probe answer", ClaudeProbe.answered("noise\n{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{}}\n"), true)
     expect("no answer", ClaudeProbe.answered("{\"jsonrpc\":\"2.0\",\"method\":\"x\"}"), false)
+    expect("repo short name", SessionLinks.short("acme/Atlas-Web"), "atlas-web")
+    expect("unknown repo says nothing", SessionLinks.isLive(pr: 1, repo: "a/b", items: []) == nil, true)
     expect("speed demo has steps", SampleTour.speedDemo.count > 3, true)
 }

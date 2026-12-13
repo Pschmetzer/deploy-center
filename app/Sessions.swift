@@ -300,7 +300,13 @@ struct SessionRow: View {
 
     private var stateText: String {
         switch row.state {
-        case "merged": return L("merged", "gemergt")
+        case "merged":
+            // PR → merged → live, when the repo has a project here.
+            switch SessionLinks.isLive(pr: row.pr, repo: row.repo, items: Store.current?.allItems ?? []) {
+            case true?: return L("merged → live", "gemergt → live")
+            case false?: return L("merged, not live yet", "gemergt, noch nicht live")
+            case nil: return L("merged", "gemergt")
+            }
         case "closed": return L("closed", "geschlossen")
         case "waiting": return L("pull request waits", "Pull Request wartet")
         case "stuck": return L("stuck", "hängt")
