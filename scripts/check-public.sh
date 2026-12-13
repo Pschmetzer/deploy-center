@@ -65,7 +65,7 @@ is_test_path() { case "$1" in tests/*|*/tests/*|*/Tests/*|*/test/*) return 0 ;; 
 # no-reply addresses or git@host remotes. The legal pages carry the contact address the law asks for.
 email='(^|[^A-Za-z0-9._%+:/-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}'
 email_ok='git@|@([A-Za-z0-9-]+\.)*(example|invalid|test|localhost)\b|noreply|no-reply|@users\.noreply\.github\.com|\[bot\] <'
-email_files='^site/(impressum|datenschutz)\.html$'
+email_files='^site/(impressum|datenschutz|privacy)\.html$'
 
 words_file="${DEPLOYS_PRIVATE_WORDS:-$HOME/.config/deploys/private-words}"
 words="" t=""
