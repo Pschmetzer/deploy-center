@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A health score from 0 to 100 for each project · Deploy Center</title>
+<meta name="description" content="One number per project from failures, recovery time, how fresh the last deploy is and CI, worst first, and this week against the last: deploys health and deploys weeks.">
+<meta name="author" content="Deploy Center">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://deploycenter.app/guides/health-score-for-each-project/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/guides/health-score-for-each-project/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/anleitungen/gesundheitswert-fuer-jedes-projekt/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/guides/health-score-for-each-project/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Deploy Center">
+<meta property="og:locale" content="en_US">
+<meta property="article:author" content="https://deploycenter.app/">
+<meta property="article:modified_time" content="2026-12-13">
+<meta property="article:published_time" content="2026-12-13">
+<meta property="og:title" content="A health score from 0 to 100 for each project · Deploy Center">
+<meta property="og:description" content="One number per project from failures, recovery time, how fresh the last deploy is and CI, worst first, and this week against the last: deploys health and deploys weeks.">
+<meta property="og:url" content="https://deploycenter.app/guides/health-score-for-each-project/">
+<meta property="og:image" content="https://deploycenter.app/img/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="A health score from 0 to 100 for each project · Deploy Center">
+<meta name="twitter:description" content="One number per project from failures, recovery time, how fresh the last deploy is and CI, worst first, and this week against the last: deploys health and deploys weeks.">
+<meta name="twitter:image" content="https://deploycenter.app/img/og.png">
+<meta name="twitter:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/site.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "A health score from 0 to 100 for each project",
+  "description": "One number per project from failures, recovery time, how fresh the last deploy is and CI, worst first, and this week against the last: deploys health and deploys weeks.",
+  "url": "https://deploycenter.app/guides/health-score-for-each-project/",
+  "mainEntityOfPage": "https://deploycenter.app/guides/health-score-for-each-project/",
+  "datePublished": "2026-12-13",
+  "dateModified": "2026-12-13",
+  "inLanguage": "en",
+  "image": "https://deploycenter.app/img/og.png",
+  "author": {
+   "@type": "Person",
+   "name": "Patrick Schmetzer",
+   "url": "https://github.com/Pschmetzer/deploy-center"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/",
+   "logo": {
+    "@type": "ImageObject",
+    "url": "https://deploycenter.app/img/icon-512.png"
+   }
+  },
+  "about": {
+   "@type": "SoftwareApplication",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/"
+  }
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "Does it need the internet?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Only for the CI part, which asks GitHub or GitLab. --no-ci stays offline and leaves that part out."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Why is a project without CI not marked down?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "No CI counts as green, and CI that cannot be read is left out. The score is about how deploys go, not about which tools a project uses."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Can a script use it?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Yes. --json gives every project with its score, rating and parts."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "Home",
+    "item": "https://deploycenter.app/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "Guides",
+    "item": "https://deploycenter.app/guides/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 3,
+    "name": "Health score",
+    "item": "https://deploycenter.app/guides/health-score-for-each-project/"
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "HowTo",
+  "name": "A health score from 0 to 100 for each project",
+  "description": "One number per project from failures, recovery time, how fresh the last deploy is and CI, worst first, and this week against the last: deploys health and deploys weeks.",
+  "step": [
+   {
+    "@type": "HowToStep",
+    "position": 1,
+    "name": "Run it",
+    "url": "https://deploycenter.app/guides/health-score-for-each-project/#run"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 2,
+    "name": "How the score is made",
+    "url": "https://deploycenter.app/guides/health-score-for-each-project/#score"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 3,
+    "name": "This week against the last",
+    "url": "https://deploycenter.app/guides/health-score-for-each-project/#weeks"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 4,
+    "name": "Raise a low score",
+    "url": "https://deploycenter.app/guides/health-score-for-each-project/#act"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="top" aria-label="Main"><div class="wrap">
+  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <div class="links"><a href="/docs/getting-started/">Docs</a><a href="/guides/">Guides</a><a href="/vercel-build-cost-calculator/">Calculator</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
+</div></nav>
+
+<main id="main" class="wrap narrow"><article>
+<p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
+<h1>A health score from 0 to 100 for each of your projects</h1>
+<p class="answer"><code>deploys health</code> gives each project a score from 0 to 100 from four parts: how often deploys failed, how fast a failure was fixed, how old the last deploy is, and the CI of the branch head. The worst project comes first; 80 or more is good, 50 or more watch, below that poor. <code>deploys weeks</code> puts the last week against the one before. Both read the deploy journal and start nothing.</p>
+<p class="meta">Last updated <time datetime="2026-12-13">13 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="langnote"><a href="/de/anleitungen/gesundheitswert-fuer-jedes-projekt/" hreflang="de" lang="de">Deutsche Fassung</a></p>
+
+<h2 id="run">1. Run it</h2>
+<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys health                   # every project, the last 30 days, worst first
+deploys health --no-ci           # offline, without the CI part
+deploys health --project shop-api --json</code></pre>
+<p>The answer (made-up names):</p>
+<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">Health of your projects, last 30 days (0-100, worst first)
+   41  shop-api (Render)  poor: 9 deploys, 4 failed, a failure is still open, last deploy 2 d ago, CI failure
+   78  docs-web (Vercel)  watch: 6 deploys, 1 failed, last deploy 9 d ago, CI success
+   97  shop-web (Vercel)  good: 22 deploys, 0 failed, last deploy 0 d ago, CI success
+  Average 72.</code></pre>
+<p>Projects with no deploy or failure in the last 365 days are not listed. The Mac app shows the average and the weakest projects in Settings &gt; Platforms.</p>
+<h2 id="score">2. How the score is made</h2>
+<table>
+<thead><tr><th scope="col">Part</th><th scope="col">Points</th><th scope="col">How</th></tr></thead>
+<tbody>
+<tr><td>Failures</td><td>40</td><td>0% failed earns all 40, 50% or more earns 0</td></tr>
+<tr><td>Recovery</td><td>25</td><td>no failure 25; an open one 0; else 1 hour or less 25, 72 hours or more 0</td></tr>
+<tr><td>Freshness</td><td>20</td><td>last deploy 7 days ago or less 20, 90 days or more 0</td></tr>
+<tr><td>CI</td><td>15</td><td>green or none 15, pending 10, red 0</td></tr>
+</tbody>
+</table>
+<p>A part without data, such as no deploy in the window or CI that cannot be read, is left out and the others are scaled to 100, so a missing fact never counts as good or bad.</p>
+<h2 id="weeks">3. This week against the last</h2>
+<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">deploys weeks                    # the last 7 days against the 7 before
+deploys weeks --days 30 --by-project</code></pre>
+<p>Deploys, failure rate, typical recovery and open failures, each against the same number of days before.</p>
+<h2 id="act">4. Raise a low score</h2>
+<p>Many failures: <a href="/guides/find-flaky-deploy-builds/">find flaky builds</a>. Slow recovery: <a href="/guides/how-long-do-failed-deploys-last/">how long failed deploys last</a>. Stale projects: <a href="/guides/find-projects-nobody-deploys/">projects nobody deploys</a>. A goal for the success rate: <a href="/guides/deploy-success-rate-goal/">a deploy success rate goal</a>.</p>
+
+<h2 id="faq">Questions</h2>
+  <details><summary>Does it need the internet?</summary><p>Only for the CI part, which asks GitHub or GitLab. <code>--no-ci</code> stays offline and leaves that part out.</p></details>
+  <details><summary>Why is a project without CI not marked down?</summary><p>No CI counts as green, and CI that cannot be read is left out. The score is about how deploys go, not about which tools a project uses.</p></details>
+  <details><summary>Can a script use it?</summary><p>Yes. <code>--json</code> gives every project with its score, rating and parts.</p></details>
+
+<div class="ctabox">
+  <h2>Use Vercel or Render too?</h2>
+  <p>Deploy Center turns off auto-deploy on Vercel and Render in one click, Netlify and other hosts opt-in, and deploys what changed when you decide. Free and open source for macOS.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download Deploy Center for Mac</a>
+    <a class="btn" href="https://github.com/Pschmetzer/deploy-center">View source</a>
+  </div>
+</div>
+
+<p class="reference"><b>Reference:</b> <a href="/docs/cli/">CLI reference</a> · <a href="/docs/troubleshooting/">Troubleshooting</a></p>
+
+<div class="related"><h2>Related</h2><ul>
+  <li><a href="/guides/deploy-success-rate-goal/">A deploy success rate goal</a></li>
+  <li><a href="/guides/how-long-do-failed-deploys-last/">How long do failed deploys last?</a></li>
+  <li><a href="/guides/find-flaky-deploy-builds/">Find flaky deploy builds</a></li>
+</ul></div>
+</article></main>
+
+<footer class="site"><div class="wrap">
+  <div class="cols">
+    <div><h2>Guides</h2><ul>
+      <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
+      <li><a href="/guides/stop-vercel-building-every-push/">Stop Vercel building every push</a></li>
+      <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+      <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
+      <li><a href="/guides/netlify-stop-builds/">Stop Netlify builds</a></li>
+      <li><a href="/guides/vercel-build-minutes-and-build-queue/">Vercel build minutes and the build queue</a></li>
+      <li><a href="/guides/deploy-to-vercel-from-github-actions/">Deploy to Vercel from GitHub Actions</a></li>
+      <li><a href="/guides/skip-vercel-previews-for-bots-and-agents/">Skip Vercel previews for bots and agents</a></li>
+      <li><a href="/guides/ignored-build-step-or-auto-deploy-off/">Ignored Build Step or auto-deploy off</a></li>
+      <li><a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a></li>
+      <li><a href="/guides/aws-amplify-disable-auto-build/">Disable AWS Amplify auto-build</a></li>
+      <li><a href="/guides/digitalocean-app-platform-deploy-on-push/">Stop DigitalOcean App Platform builds</a></li>
+      <li><a href="/guides/coolify-auto-deploy-off/">Coolify: Auto Deploy off</a></li>
+      <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deploy</a></li>
+      <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
+      <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
+      <li><a href="/guides/deploy-hooks/">Deploy hooks for any host</a></li>
+      <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
+      <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
+      <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+    </ul></div>
+    <div><h2>Deploy Center</h2><ul>
+      <li><a href="/">Home</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+    <div><h2>Legal</h2><ul>
+      <li><a href="/impressum.html">Impressum</a></li>
+      <li><a href="/privacy.html">Privacy</a></li>
+    </ul></div>
+  </div>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+</div></footer>
+<script src="/js/site.js" defer></script>
+</body>
+</html>
