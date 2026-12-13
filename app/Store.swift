@@ -43,14 +43,19 @@ final class Store: ObservableObject {
     @Published var doctor: Doctor?
     /// Repos the person linked by hand, by `Store.key`; used where the platform names none.
     private(set) var repoLinks: [String: String] = RepoLink.load()
+    /// The repo linked by hand, if any.
+    func linkedRepo(_ i: Item) -> String? { repoLinks[Self.key(i)] }
     /// Links a project to a repo. Returns a message when the text is no repo, nil when it worked; empty text removes the link.
     func linkRepo(_ i: Item, _ text: String) -> String? {
-        let k = Self.key(i)
+        let k = Self.key(i), before = repoLinks[k]
         if text.trimmingCharacters(in: .whitespaces).isEmpty { repoLinks[k] = nil }
         else if let r = RepoLink.normalize(text) { repoLinks[k] = r }
         else { return L("That is not a repo. Use owner/name or the repo's address.", "Das ist kein Repo. Nimm owner/name oder die Adresse des Repos.") }
         RepoLink.save(repoLinks)
-        if let j = items[i.platform]?.firstIndex(where: { $0.id == i.id }) { items[i.platform]![j].repo = items[i.platform]![j].repo ?? repoLinks[k] }
+        // The platform's own repo wins; a repo that came from the old link follows the new one.
+        if let j = items[i.platform]?.firstIndex(where: { $0.id == i.id }), items[i.platform]![j].repo == nil || items[i.platform]![j].repo == before {
+            items[i.platform]![j].repo = repoLinks[k]
+        }
         return nil
     }
     /// The deploy window as `deploys freeze` last said (FreezeNote polls it), for the rows' "why waiting" line.
@@ -564,6 +569,19 @@ final class Store: ObservableObject {
         return allItems.filter { if case .fixing? = autofixState($0) { return true } else { return false } }.count
     }
     /// The button: the last deploy failed and no session or fix PR is on it already.
+    /// Switching a platform on or off, with the script's words when it did not work.
+    func switchProvider(_ id: String, on: Bool) async {
+        if let e = await setProvider(id, on: on) { show(Toast(text: Tool.shorten(LogTools.maskSecrets(e)), ok: false)) }
+    }
+    /// The app set to another language than the Mac: said once, so it is not a riddle.
+    private func noteLanguageOnce() {
+        let key = "languageNoticeShown"
+        guard Bundle.main.bundleIdentifier != nil, AppLanguage.chosen != .system,
+              AppLanguage.chosen.resolved != AppLanguage.system.resolved, !UserDefaults.standard.bool(forKey: key) else { return }
+        UserDefaults.standard.set(true, forKey: key)
+        show(Toast(text: L("The app is set to another language than your Mac", "Die App ist auf eine andere Sprache als dein Mac gestellt"), ok: true,
+                   undoLabel: L("Settings", "Einstellungen"), undo: { [weak self] in self?.openSettings(.general) }))
+    }
     func canFixWithClaude(_ i: Item) -> Bool {
         guard !observer, i.lastFailed, i.repo != nil, !i.state.isActive else { return false }
         // .noPR too: the script does not hand the same failed build over twice.
@@ -907,6 +925,7 @@ final class Store: ObservableObject {
                 scriptVersion = String(decoding: v, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines) } }
         }
         await loadProviders()
+        noteLanguageOnce()
         // Both at once: each takes several seconds. A platform switched off in Settings is not read.
         let v = canLoad(.vercel), r = canLoad(.render)
         async let a: Void = v ? load(.vercel) : ()
@@ -1513,6 +1532,8 @@ final class Store: ObservableObject {
         var until: Date? = nil
         /// Shown at once, also over another "Undo" (which comes back afterwards).
         var urgent = false
+        /// The row (`key`) the line is about: "Details" opens its build log.
+        var project: String? = nil
         static func == (a: Toast, b: Toast) -> Bool { a.id == b.id }
     }
     /// One toast at a time. One with "Undo" is not pushed away by the next: those wait until it is gone.
@@ -1627,7 +1648,7 @@ final class Store: ObservableObject {
         if let key { Notify.dropEscalations(key) }
         Notify.post(title, body, project: project, key: key, failed: !ok, rollBack: rollBack, silent: silent)
         if !ok, let key { TaskTriggers.failed(repo: item(key: key)?.repo) }
-        show(Toast(text: title, ok: ok, undoLabel: undoLabel, undo: undo), logged: true)
+        show(Toast(text: title, ok: ok, undoLabel: undoLabel, undo: undo, project: row ?? key), logged: true)
         // With VoiceOver the toast is announced already; saying it twice would stutter.
         let spoken = UserDefaults.standard
         // Quiet hours hold the voice back like they hold the notifications.
@@ -1764,6 +1785,8 @@ final class Store: ObservableObject {
     private(set) var queue: [Job] = [] { didSet { queueTextCache = [:] } }
     private var running = 0
     private var cancelled: Set<String> = []
+    /// Projects whose site is being asked by hand.
+    var checkingSite: Set<String> = []
     @Published private(set) var turningOff: Set<Platform> = []
     var maxParallel: Int { let n = UserDefaults.standard.integer(forKey: "maxParallel"); return n >= 1 ? n : 3 }
 

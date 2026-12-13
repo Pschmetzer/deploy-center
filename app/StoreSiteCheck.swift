@@ -118,6 +118,12 @@ extension Store {
     /// "Check the site now" from a row's menu: one request, the answer in a note. Looks only: it never rolls back.
     func checkSiteNow(_ item: Item) async {
         guard let link = item.link, let url = URL(string: link), ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { return }
+        let key = Self.key(item)
+        // One question at a time per project.
+        guard !checkingSite.contains(key) else { return }
+        checkingSite.insert(key)
+        defer { checkingSite.remove(key) }
+        show(Toast(text: L("\(Demo.mask(item.name)) is being checked …", "\(Demo.mask(item.name)) wird geprüft …"), ok: true))
         let t0 = Date()
         let code = await Self.probe(url, timeout: 20)
         let ms = Int(Date().timeIntervalSince(t0) * 1000)

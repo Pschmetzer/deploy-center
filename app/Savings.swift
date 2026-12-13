@@ -406,7 +406,7 @@ struct SavingsEntry: View {
     @ObservedObject private var model = SavingsModel.shared
     @AppStorage("savingsBannerDismissed") private var dismissed = false
     /// Folded to one slim line; remembered between launches (the "Savings" bar is always there once auto-deploy was off).
-    @AppStorage(SavingsEntry.collapsedKey) private var collapsed = false
+    @AppStorage(SavingsEntry.collapsedKey) private var collapsed = true
     static let collapsedKey = "savingsBannerCollapsed"
     @State private var sheet: SavingsSheet.Tab?
     @Environment(\.colorSchemeContrast) private var contrast

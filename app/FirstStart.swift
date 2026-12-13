@@ -87,9 +87,12 @@ struct FirstStartView: View {
         Text(ConnectNotes.readOnly)
         if nothingConnected {
             ForEach(platformsOn) { p in
-                Label(L("\(p.rawValue) is not connected yet. Close this guide and press “Connect \(p.rawValue)” in the window.",
-                        "\(p.rawValue) ist noch nicht verbunden. Schließe diese Anleitung und drücke im Fenster „\(p.rawValue) verbinden“."),
-                      systemImage: "link.circle").foregroundStyle(Color.warningText)
+                Label(L("\(p.rawValue) is not connected yet.", "\(p.rawValue) ist noch nicht verbunden."), systemImage: "link.circle").foregroundStyle(Color.warningText)
+            }
+            // Closes the guide and opens the setup screen of the first platform that is not connected.
+            Button(L("Connect \(platformsOn.map(\.rawValue).joined(separator: "/"))", "\(platformsOn.map(\.rawValue).joined(separator: "/")) verbinden")) {
+                finish()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { PaletteCenter.shared.ask("connect") }
             }
         } else {
             Label(L("Connected.", "Verbunden."), systemImage: "checkmark.circle.fill").foregroundStyle(Color.good)
