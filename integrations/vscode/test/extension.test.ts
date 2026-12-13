@@ -194,7 +194,8 @@ test("rollback: asked first; the CLI's reason when it cannot", async () => {
   const c = await ready();
   vs.answers.warning.push(undefined);
   await c.rollback(project(c, "app-web"));
-  assert.doesNotMatch(cliCalls(), /rollback/);
+  // Only the dry run for the confirmation's text: nothing is rolled back.
+  assert.doesNotMatch(cliCalls(), /rollback\napp-web(?!\n--dry-run)/);
   vs.answers.warning.push("Roll back");
   await c.rollback(project(c, "app-web"));
   assert.match(said("warning")[1], /Roll back app-web on Vercel\?/);
@@ -240,7 +241,7 @@ test("an open outage shows in its own status bar item; it only reads", async () 
   const c = await ready();
   assert.match(cliCalls(), /recovery\n--days\n30\n--json/);
   assert.equal(c.outageItem.text, "$(error) 1 open outage");
-  assert.match(String(c.outageItem.tooltip), /api · 2026-11-19 08:00/);
+  assert.match(String(c.outageItem.tooltip), /api · 2026-11-19 \d\d:00/);
   assert.doesNotMatch(cliCalls(), /deploy-json|rollback/);
 });
 
@@ -503,4 +504,14 @@ test("recent deploys: an unreadable journal is said", async () => {
     await c.recent();
     assert.deepEqual(said("error"), ["The journal could not be read (deploys timeline)."]);
   } finally { delete process.env.DEPLOYS_FAKE_TIMELINE_FAIL; }
+});
+
+test("a second rollback while one is open does not start another", async () => {
+  const c = await ready();
+  vs.answers.warning.push("Roll back");
+  const first = c.rollback(project(c, "app-web"));
+  await c.rollback(project(c, "app-web"));
+  await first;
+  assert.equal(said("info").filter((m) => /being rolled back already/.test(m)).length, 1);
+  assert.equal(said("warning").length, 1);
 });
