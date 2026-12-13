@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Website: a guide to the deploy status widgets on the Mac and the iPhone (each widget, controls, what a widget can and cannot do), in English and German.
 - Website: a guide to what Deploy Center reads, stores and sends (keychain, config folder, journal, destinations, what it never does on its own), in English and German.
 - Website: a guide to uninstalling Deploy Center completely (auto-deploy first, background jobs, add-ons, app and CLI, keys and config), in English and German.
 - Website: a guide to a "What this ships" comment on every pull request with Claude Code in GitHub Actions (`examples/claude-pr-ship-check.yml`), in English and German.
