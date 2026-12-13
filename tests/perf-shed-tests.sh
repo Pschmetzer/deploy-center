@@ -69,16 +69,16 @@ printf '%s 1 03:00:00 100000 S ?? node /work/z/node_modules/.bin/next dev\n' "$d
 printf 'p%s\nn*:3999\n' "$dummy" > "$fx/shedlisten"; : > "$fx/shedest"; printf 'p%s\nn/nonexistent-shed/z\n' "$dummy" > "$fx/shedcwd"
 printf '%s\t%s\t%s\n' "$dummy" "$((now - 10800))" "$((now - 3600))" > "$DEPLOYS_CONFIG/perf/shed-seen.tsv"
 perf_shed_main --yes --quiet --snap '{"level":"yellow","memoryTight":false}'
-expect "yellow from load alone: nothing stopped" "$(kill -0 "$dummy" 2>/dev/null && echo alive)" "alive"
+expect "yellow from load alone: nothing stopped" "$(pid_alive "$dummy" && echo alive)" "alive"
 out="$(perf_shed_main --snap '{"level":"red","memoryTight":true}')"
-expect "a dry run under pressure only lists" "$(kill -0 "$dummy" 2>/dev/null && echo alive) $(grep -c "would stop  $dummy  rule S" <<<"$out")" "alive 1"
+expect "a dry run under pressure only lists" "$(pid_alive "$dummy" && echo alive) $(grep -c "would stop  $dummy  rule S" <<<"$out")" "alive 1"
 echo '{"shed":{"enabled":true}}' > "$DEPLOYS_CONFIG/perf.json"
 perf_shed_tick '{"level":"yellow","memoryTight":false}'
-expect "the tick without memory pressure stops nothing" "$(kill -0 "$dummy" 2>/dev/null && echo alive)" "alive"
+expect "the tick without memory pressure stops nothing" "$(pid_alive "$dummy" && echo alive)" "alive"
 journal_add() { printf '%s\t%s\t%s\t%s\n' "$@" >> "$tmp/journal"; }
 perf_shed_tick '{"level":"red","memoryTight":true}'
-for _ in $(seq 1 100); do kill -0 "$dummy" 2>/dev/null || break; sleep 0.05; done   # until it is gone
-expect "under memory pressure: stopped" "$(kill -0 "$dummy" 2>/dev/null && echo alive || echo gone)" "gone"
+for _ in $(seq 1 100); do pid_alive "$dummy" || break; sleep 0.05; done   # until it is gone
+expect "under memory pressure: stopped" "$(pid_alive "$dummy" && echo alive || echo gone)" "gone"
 expect "a notification" "$(grep -c 'stopped 1 unused dev server' "$tmp/notified")" "1"
 expect "a journal entry" "$(cut -f1,3 "$tmp/journal")" "$(printf 'local\tshed')"
 expect "logged" "$(grep -c "shed: stopped $dummy" "$DEPLOYS_CONFIG/perf/clean.log")" "1"

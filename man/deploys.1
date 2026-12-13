@@ -36,6 +36,7 @@ No key is ever printed.
                                             deploy one project, or a group in its order (docs/TEAM.md);
                                             \-\-dry\-run says what would start and starts nothing
   deploys rollback <p> [<id>] [\-\-dry\-run]   production back to the deploy before, on whichever platform it is on (\-\-dry\-run: which one, starts nothing)
+  deploys pin <p> <sha>|\-\-live ["note"] | <p> \-\-remove | restore <p> [\-\-yes] | [list]   a known\-good commit per project; rollback \-\-dry\-run names it; restore goes back to it (only with \-\-yes)
   deploys cancel <p> [<id>]                 stop a build that is running, on whichever platform it is on
   deploys journal verify [\-\-json]           check the chain of the journal (each line holds the hash of the one before)
   deploys journal export [\-\-since D] [\-\-project <p>]   the journal as CSV
@@ -72,7 +73,7 @@ No key is ever printed.
 
   deploys verify <p> [\-\-path /health]       after a deploy: ask the site 3 times; on 5xx or no answer
     [\-\-rollback\-after 10] [\-\-no\-rollback] [\-\-watch\-timeout 30m]   count down, then roll back (Ctrl\-C stops it)
-    [\-\-expect 200|2xx] [\-\-follow]          only that status is healthy; follow up to 3 redirects
+    [\-\-expect 200|2xx] [\-\-follow]          only that status is healthy; redirects: up to 5 (the default)
     [\-\-tries 3] [\-\-every 5] [\-\-need 1] [\-\-max\-time 20] [\-\-warmup 30s] [\-\-retry\-connrefused] [\-\-match <text>] [\-\-header 'Name: part'] [\-\-cert\-days n] [\-\-url <address>]
   deploys secrets <project>|\-\-stdin [\-\-json]  added lines that look like a key or token (exit 1: a gate for scripts)
   deploys risk <project> [\-\-json]           green/yellow/red for what waits: migrations, lockfiles, config, size

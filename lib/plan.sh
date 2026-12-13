@@ -98,12 +98,12 @@ plan_print() {  # stdin: plan JSON
 # Build dollars spent this calendar month (UTC), from Vercel billing ("deploys costs"). Render has
 # no billing API: it is not in here. Prints {spentUsd} or {spentUsd:null, why}.
 budget_spent() {
-  local dom c; dom="$(date -u +%d)"; dom="$((10#$dom))"
+  local today dom c; today="$(utc_today)"; dom="${today##*-}"; dom="$((10#$dom))"
   c="$("$SELF" costs "$dom" 2>/dev/null)" || c=""
   # No answer at all: jq on empty input prints nothing and succeeds, so the fallback below would never run and the
   # caller's --argjson would stop with a jq error (the budget brake of deploy-changed --yes with it).
   if ! nonblank "$c"; then echo '{"spentUsd":null,"why":"Vercel billing could not be read"}'; return 0; fi
-  echo "$c" | jq -c --arg m "$(date -u +%Y-%m)" 'if (.days | type) != "array" then error("no days")
+  echo "$c" | jq -c --arg m "${today%-*}" 'if (.days | type) != "array" then error("no days")
       elif (.missingDays // 0) > 0 then {spentUsd:null, why:"Vercel billing could not be read for \(.missingDays) of this month'"'"'s days"}
       else {spentUsd:([.days[] | select(.day | startswith($m)) | .build] | add // 0 | (. * 100 | round) / 100)} end' 2>/dev/null \
     || echo '{"spentUsd":null,"why":"Vercel billing could not be read"}'
