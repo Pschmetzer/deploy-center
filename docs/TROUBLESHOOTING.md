@@ -409,6 +409,18 @@ deploys triggers
 
 Check the app list on the left of the gallery (search finds nothing there). If no app from outside Apple is listed at all, macOS has not loaded third-party widgets yet: restart the Mac, then look for **Deploy Center**. If only Deploy Center is missing, the installed copy may have no widget: `ls ~/Applications/"Deploy Center.app"/Contents/PlugIns` must show `DeployCenterWidgets.appex`. Reinstall from the release, or build with `./build.sh --widgets --install`.
 
+## Speed mode does not start
+
+`deploys speed status` says why it is off or waiting, with the load and the merges per minute. A round waits while
+the Mac is short of memory or CPU (`deploys perf status`). A normal pass that holds the lock blocks it too:
+`deploys speed kick` ends that pass and starts a round at once. [PRS.md](PRS.md)
+
+## A pull request is not merged
+
+`deploys prs` lists your open pull requests and what blocks each one. Green pull requests are merged only with
+`deploys prs set autoMerge on`, and conflicts are fixed only with `deploys prs set autoResolve on`; both are off
+until you turn them on. Repos on the deny list (`deploys prs deny <repo>`) are skipped. [PRS.md](PRS.md)
+
 ## Still stuck?
 
 Open an [issue](https://github.com/Pschmetzer/deploy-center/issues) with the output of **Copy diagnostics** and the relevant lines of the error log. Issues are public: remove project names and domains first. Never paste a key.

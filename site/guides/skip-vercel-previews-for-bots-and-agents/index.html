@@ -12,6 +12,9 @@
 <meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
 <link rel="canonical" href="https://deploycenter.app/guides/skip-vercel-previews-for-bots-and-agents/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/guides/skip-vercel-previews-for-bots-and-agents/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/anleitungen/vercel-vorschauen-fuer-bots-und-agenten-ueberspringen/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/guides/skip-vercel-previews-for-bots-and-agents/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="en_US">
@@ -174,6 +177,7 @@
 <h1>Skip Vercel previews for Dependabot and AI agents</h1>
 <p class="answer">Set this as the Ignored Build Step: <code>bash -c 'case "$VERCEL_GIT_COMMIT_REF" in dependabot/*|renovate/*|claude/*|cursor/*) exit 0;; *) exit 1;; esac'</code>. Exit 0 skips the build, exit 1 builds it. Change the prefixes to the ones your tools use.</p>
 <p class="meta">Last updated <time datetime="2026-12-13">13 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="langnote"><a href="/de/anleitungen/vercel-vorschauen-fuer-bots-und-agenten-ueberspringen/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <p>Dependabot, Renovate and coding agents push to their own branches, and each push builds a preview in every connected project. Nobody looks at most of them. A skipped build is cancelled before the build command runs.</p>
 <h2 id="script">1. The script</h2>

@@ -12,6 +12,9 @@
 <meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
 <link rel="canonical" href="https://deploycenter.app/guides/deploy-to-vercel-from-github-actions/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/guides/deploy-to-vercel-from-github-actions/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/anleitungen/vercel-aus-github-actions-deployen/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/guides/deploy-to-vercel-from-github-actions/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="en_US">
@@ -174,6 +177,7 @@
 <h1>Deploy to Vercel from GitHub Actions: label or schedule</h1>
 <p class="answer">Turn off Git auto-deploy, then let a workflow deploy when you decide: a deploy hook called when a pull request with the label <code>deploy</code> is merged, a prebuilt deploy with the Vercel CLI, or a daily job that deploys only the projects that changed.</p>
 <p class="meta">Last updated <time datetime="2026-12-13">13 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="langnote"><a href="/de/anleitungen/vercel-aus-github-actions-deployen/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <p>With Git auto-deploy on, every push builds. A workflow gives you the same automation on a rule you choose. Pick one of three.</p>
 <h2 id="label">1. A deploy hook on a label</h2>

@@ -84,5 +84,9 @@ done
 cli window nxt >/dev/null 2>&1; expect "window <typo>: exit 2" "$?" 2
 cli window >/dev/null 2>&1; expect "window alone still works" "$?" 0
 
+# --- the German overview names every command of the help ---
+miss=""; for c in $(grep -oE '^#   deploys [a-z][a-z-]+' deploys | awk '{print $3}' | sort -u); do grep -qE "deploys ([a-z-]+ \| )*$c([^a-z-]|$)|\`$c\`|deploys $c" docs/CLI.de.md || miss="$miss $c"; done
+expect "docs/CLI.de.md names every command of the help" "$miss" ""
+
 echo; [ "$fails" = 0 ] && echo "cli-r33: all passed" || echo "cli-r33: $fails failed"
 [ "$fails" = 0 ]
