@@ -21,8 +21,9 @@
 GHPAGES_KEYCHAIN="deploy-center-ghpages"
 GHPAGES_API="${GHPAGES_API:-https://api.github.com}"
 
+_sl="$(dirname "${BASH_SOURCE[0]}")/../lib/standalone.sh"
 # shellcheck source=../lib/standalone.sh
-_sl="$(dirname "${BASH_SOURCE[0]}")/../lib/standalone.sh"; [ ! -f "$_sl" ] || . "$_sl"; unset _sl
+[ ! -f "$_sl" ] || . "$_sl"; unset _sl
 # shellcheck source=../lib/http.sh
 declare -F http_call >/dev/null || { _gp_h="$(dirname "${BASH_SOURCE[0]}")/../lib/http.sh"; [ ! -f "$_gp_h" ] || . "$_gp_h"; unset _gp_h; }
 

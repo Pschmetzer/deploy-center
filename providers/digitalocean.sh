@@ -33,8 +33,9 @@ DIGITALOCEAN_DASHBOARD="https://cloud.digitalocean.com/apps"
 
 # What `deploys` defines (PRV-131). These stand in only when this file is sourced on its own
 # (the provider tests do that); under `deploys` its own die, mtime and start_lock are used.
+_sl="$(dirname "${BASH_SOURCE[0]}")/../lib/standalone.sh"
 # shellcheck source=../lib/standalone.sh
-_sl="$(dirname "${BASH_SOURCE[0]}")/../lib/standalone.sh"; [ ! -f "$_sl" ] || . "$_sl"; unset _sl
+[ ! -f "$_sl" ] || . "$_sl"; unset _sl
 # GNU first: on Linux `stat -f` means the file system and "succeeds" with the wrong answer.
 digitalocean_config_dir() { echo "${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}"; }
 digitalocean_specs_dir() {

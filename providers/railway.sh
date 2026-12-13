@@ -17,8 +17,9 @@
 RAILWAY_KEYCHAIN="deploy-center-railway"
 RAILWAY_API="${RAILWAY_API:-https://backboard.railway.com/graphql/v2}"
 
+_sl="$(dirname "${BASH_SOURCE[0]}")/../lib/standalone.sh"
 # shellcheck source=../lib/standalone.sh
-_sl="$(dirname "${BASH_SOURCE[0]}")/../lib/standalone.sh"; [ ! -f "$_sl" ] || . "$_sl"; unset _sl
+[ ! -f "$_sl" ] || . "$_sl"; unset _sl
 # shellcheck source=../lib/http.sh
 declare -F curl_cfg_quote >/dev/null || { _ra_h="$(dirname "${BASH_SOURCE[0]}")/../lib/http.sh"; [ ! -f "$_ra_h" ] || . "$_ra_h"; unset _ra_h; }
 

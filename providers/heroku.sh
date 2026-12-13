@@ -24,8 +24,9 @@ case "$HEROKU_API" in
   *) echo "Warning: HEROKU_API must start with https://; using https://api.heroku.com" >&2; HEROKU_API="https://api.heroku.com" ;;
 esac
 
+_sl="$(dirname "${BASH_SOURCE[0]}")/../lib/standalone.sh"
 # shellcheck source=../lib/standalone.sh
-_sl="$(dirname "${BASH_SOURCE[0]}")/../lib/standalone.sh"; [ ! -f "$_sl" ] || . "$_sl"; unset _sl
+[ ! -f "$_sl" ] || . "$_sl"; unset _sl
 # shellcheck source=../lib/http.sh
 declare -F curl_cfg_quote >/dev/null || { _he_h="$(dirname "${BASH_SOURCE[0]}")/../lib/http.sh"; [ ! -f "$_he_h" ] || . "$_he_h"; unset _he_h; }
 

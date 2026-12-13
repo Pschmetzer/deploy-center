@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Host lists: a hanging item no longer holds back the next block, Northflank builds are read in parallel, keys are read once per list; a second Railway redeploy can be rolled back again; no allowance for Netlify.
+- Host lists: a hanging item no longer holds back the next block, Northflank builds are read in parallel, keys are read once per list; a second Railway redeploy can be rolled back again; no allowance for Netlify. `release.sh` requires the Shortcuts metadata of the app only, not of the widgets.
 
 - Tests run with their own HOME, without this shell's tokens and with harmless stand-ins for `vercel`, `gh`, `security` and `launchctl`, also when a suite is started alone; fewer fixed waits.
 - Hosts: "not found" is only said when the platform said so (a network or login problem is named); why a key could not be read is shown; a broken `RENDER_API_KEY(_CMD)` no longer falls back to the old keychain key; a new Vercel token forgets the old team; `vercel list` names GitLab repos; two Koyeb or Northflank services of one name are never picked at random; Deno, Heroku, Koyeb and GitHub Pages report auto-deploy as unknown; DigitalOcean checks tokens with the apps list; GitHub Pages checks the token and `add` against the repo.

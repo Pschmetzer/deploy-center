@@ -31,8 +31,9 @@ HOOK_KEYCHAIN_PREFIX="deploy-center-hook-"
 
 hook_config() { echo "$CONFIG_DIR/hooks.json"; }
 # file_lock / file_unlock come from deploys; run alone, this stand-in does the same (noclobber lock file).
+_sl="$(dirname "${BASH_SOURCE[0]}")/../lib/standalone.sh"
 # shellcheck source=../lib/standalone.sh
-_sl="$(dirname "${BASH_SOURCE[0]}")/../lib/standalone.sh"; [ ! -f "$_sl" ] || . "$_sl"; unset _sl
+[ ! -f "$_sl" ] || . "$_sl"; unset _sl
 hook_state_file() { echo "$CONFIG_DIR/hook-state.json"; }
 hook_list_raw() { local f; f="$(hook_config)"; if [ -s "$f" ]; then cat "$f"; else echo '[]'; fi; }
 hook_state() { local f; f="$(hook_state_file)"; if [ -s "$f" ]; then cat "$f"; else echo '{}'; fi; }

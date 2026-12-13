@@ -18,8 +18,9 @@ NORTHFLANK_API="${NORTHFLANK_API:-https://api.northflank.com/v1}"
 # Pages read of one list at most (100 items each): a runaway cursor ends, it does not loop.
 NORTHFLANK_MAX_PAGES="${NORTHFLANK_MAX_PAGES:-20}"
 
+_sl="$(dirname "${BASH_SOURCE[0]}")/../lib/standalone.sh"
 # shellcheck source=../lib/standalone.sh
-_sl="$(dirname "${BASH_SOURCE[0]}")/../lib/standalone.sh"; [ ! -f "$_sl" ] || . "$_sl"; unset _sl
+[ ! -f "$_sl" ] || . "$_sl"; unset _sl
 # shellcheck source=../lib/http.sh
 declare -F http_call >/dev/null || { _nf_h="$(dirname "${BASH_SOURCE[0]}")/../lib/http.sh"; [ ! -f "$_nf_h" ] || . "$_nf_h"; unset _nf_h; }
 

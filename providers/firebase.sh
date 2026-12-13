@@ -20,8 +20,9 @@
 FIREBASE_KEYCHAIN="deploy-center-firebase"
 FIREBASE_API="${FIREBASE_API:-https://firebasehosting.googleapis.com/v1beta1}"
 
+_sl="$(dirname "${BASH_SOURCE[0]}")/../lib/standalone.sh"
 # shellcheck source=../lib/standalone.sh
-_sl="$(dirname "${BASH_SOURCE[0]}")/../lib/standalone.sh"; [ ! -f "$_sl" ] || . "$_sl"; unset _sl
+[ ! -f "$_sl" ] || . "$_sl"; unset _sl
 # shellcheck source=../lib/http.sh
 declare -F http_call >/dev/null || { _fb_h="$(dirname "${BASH_SOURCE[0]}")/../lib/http.sh"; [ ! -f "$_fb_h" ] || . "$_fb_h"; unset _fb_h; }
 

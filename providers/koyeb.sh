@@ -15,8 +15,9 @@
 KOYEB_KEYCHAIN="deploy-center-koyeb"
 KOYEB_API="${KOYEB_API:-https://app.koyeb.com/v1}"
 
+_sl="$(dirname "${BASH_SOURCE[0]}")/../lib/standalone.sh"
 # shellcheck source=../lib/standalone.sh
-_sl="$(dirname "${BASH_SOURCE[0]}")/../lib/standalone.sh"; [ ! -f "$_sl" ] || . "$_sl"; unset _sl
+[ ! -f "$_sl" ] || . "$_sl"; unset _sl
 # shellcheck source=../lib/http.sh
 declare -F http_call >/dev/null || { _koyeb_h="$(dirname "${BASH_SOURCE[0]}")/../lib/http.sh"; [ ! -f "$_koyeb_h" ] || . "$_koyeb_h"; unset _koyeb_h; }
 
