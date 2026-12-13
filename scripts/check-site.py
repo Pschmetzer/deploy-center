@@ -56,6 +56,8 @@ class Page(HTMLParser):
             self.links.append(a["href"])
         if tag in ("img", "script", "source") and a.get("src"):
             self.links.append(a["src"])
+        if tag in ("img", "source") and a.get("srcset"):
+            self.links += [c.split()[0] for c in a["srcset"].split(",") if c.strip()]
         if tag == "link" and "alternate" in rels and a.get("hreflang"):
             self.alts[a["hreflang"]] = a.get("href", "")
         if tag == "link" and "canonical" in rels:

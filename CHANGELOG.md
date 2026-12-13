@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Contributors: `scripts/precheck.sh` also runs the workflow, script-flag, build and missing-text checks; the personal-data check finds a home folder at the end of a path and an address next to an allowed one; the bash 3.2 and secrets checks see `declare -g`, `${x:0:-1}`, headers on continuation lines or in variables and `wget --header`; the site checks follow `srcset`; several tests no longer depend on the hour, the day or a real `launchctl`.
 - A second rollback no longer brings the broken deploy back (Cloudflare Pages, Coolify, Amplify, Heroku, Firebase, Railway, DigitalOcean, Render); Render service lookups that fail stop the command; a Vercel start is not repeated because this Mac's clock runs ahead; Deno Deploy asks for the newest deploys first.
 - Mac app settings: commas can be typed in rule fields and rules can be reordered; the deploy window takes "9:00" and edits holiday dates; added team repos can be removed; the auto-deploy switch says why it is grey; Repo Upkeep shows local times, names each state and resets its switch on failure.
 - Mac app: outdated performance figures show grey; the performance panel scrolls on small screens; its history, cooling and relief lists are read in the background; a Docker stack in use says "Stop anyway"; the guard's last run says "3 matches".
