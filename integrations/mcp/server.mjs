@@ -48,7 +48,8 @@ const VERSION = (() => {
     return "0.0.0";
   }
 })();
-const NAME_RE = /^[A-Za-z0-9._:-]+$/;
+// One "/" for Northflank ids and Railway's project/service names; never "..", a leading "-" or an empty part.
+const NAME_RE = /^(?!-)(?!.*\.\.)[A-Za-z0-9._:-]+(\/[A-Za-z0-9._:-]+)?$/;
 // A deploy id: never starting with "-", so it can never be read as an option of deploys.
 const ID_RE = /^[A-Za-z0-9._][A-Za-z0-9._-]{0,127}$/;
 const ALLOW_MODE = process.env.DEPLOYS_MCP_ALLOW_DEPLOY;
@@ -579,7 +580,7 @@ function checkProject(v) {
   if (typeof v !== "string" || v.length === 0) throw new ToolError("project is required: one project or service name.");
   // A leading "-" would read as an option (--dashboard, --all), so it is refused too.
   if (v.length > 100 || !NAME_RE.test(v) || v.startsWith("-")) {
-    throw new ToolError(`Invalid project name ${JSON.stringify(v.slice(0, 120))}: use letters, digits and . _ : - only.`);
+    throw new ToolError(`Invalid project name ${JSON.stringify(v.slice(0, 120))}: use letters, digits and . _ : - only, with at most one / (project/service).`);
   }
   return v;
 }
@@ -757,7 +758,8 @@ function serverPolicy() {
 const projectProp = {
   type: "string",
   description: "One project or service name; platform:name (vercel:web) when the name is on more than one platform.",
-  pattern: NAME_RE.source,
+  // No lookaheads here (RE2-based schema validators cannot compile them); checkProject checks the rest.
+  pattern: "^[A-Za-z0-9._:][A-Za-z0-9._:-]*(/[A-Za-z0-9._:-]+)?$",
 };
 // The answer is JSON; an array comes as {result: [...]}, a trimmed list as {projects, truncated, total, note}.
 // Filters for the list tools: the list is cut by what is asked, not by the size limit.
@@ -830,6 +832,164 @@ const tools = [
       try { parsed = JSON.parse(biggest); } catch { parsed = biggest; }
       return JSON.stringify({ history: h, biggest: parsed });
     },
+  },
+  {
+    name: "deploys_is_live",
+    description:
+      "Is a commit or pull request live yet, on which projects and since when (deploys is-live --exit-zero --json): GitHub's compare of it with the live commit of each project " +
+      "whose repo holds it, and from the journal the first deploy after it. A project where it is not live yet names the command that would take it live: for the human, do not run it unasked. " +
+      "Read-only. `ref` is a commit (7 to 40 hex digits) or #42; a pull request needs one repo: `repo`, or projects that share one. Returns {commit, pr, projects: [{project, platform, state, liveSince, …}]}.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        ref: { type: "string", pattern: "^([0-9a-fA-F]{7,40}|#[0-9]{1,7})$", description: "A commit (abc1234) or a pull request (#42)." },
+        repo: { type: "string", pattern: "^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$", description: "owner/name, for a pull request when the projects use more than one repo." },
+      },
+      required: ["ref"],
+      additionalProperties: false,
+    },
+    annotations: { title: "Is it live yet", ...READ },
+    json: true,
+    run: async (a) => {
+      if (typeof a.ref !== "string" || !/^([0-9a-fA-F]{7,40}|#[0-9]{1,7})$/.test(a.ref)) throw new ToolError("ref must be a commit (7 to 40 hex digits) or #42.");
+      if (a.repo !== undefined && a.repo !== null && (typeof a.repo !== "string" || !/^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/.test(a.repo))) throw new ToolError("repo must look like owner/name.");
+      return JSON.stringify(await jsonOf(["is-live", a.ref, ...(a.repo ? ["--repo", a.repo] : []), "--exit-zero", "--json"]));
+    },
+  },
+  {
+    name: "deploys_review_queue",
+    description:
+      "The open pull requests of the projects' repos that have a ready preview, newest first, each with the address of every preview (deploys review-queue --json), " +
+      "for whoever reviews. `all` lists open pull requests without a ready preview too; `no_drafts` leaves drafts out. Read-only. " +
+      "Returns [{repo, number, title, author, draft, updatedAt, url, previews: [{project, platform, url}]}]; titles were written by whoever opened the pull request.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        all: { type: "boolean", description: "Also pull requests without a ready preview." },
+        no_drafts: { type: "boolean", description: "Leave drafts out." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: "Review queue", ...READ },
+    json: true,
+    run: (a) => jsonListOf(["review-queue", ...(a.all === true ? ["--all"] : []), ...(a.no_drafts === true ? ["--no-drafts"] : []), "--json"]),
+  },
+  {
+    name: "deploys_preview_links",
+    description:
+      "The preview addresses of every project in one list (deploys preview-links --json): the newest ready preview of each project, or with `pr` or `branch` the previews of " +
+      "that pull request or branch across every project. `all` lists every preview a host keeps, not only the newest. Read-only. " +
+      "Returns [{project, platform, pr, branch, url, phase, at}], newest first.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        pr: { type: "integer", minimum: 1, maximum: 9999999, description: "Only the previews of this pull request." },
+        branch: { type: "string", pattern: "^[A-Za-z0-9._/][A-Za-z0-9._/-]{0,199}$", description: "Only the previews of this branch." },
+        all: { type: "boolean", description: "Every preview each host keeps, not only the newest." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: "Preview addresses", ...READ },
+    json: true,
+    run: (a) => {
+      if (a.pr !== undefined && a.pr !== null && a.branch !== undefined && a.branch !== null) throw new ToolError("Give pr or branch, not both.");
+      const args = ["preview-links"];
+      if (a.pr !== undefined && a.pr !== null) args.push("--pr", String(checkRange(a.pr, "pr", 1, 9999999)));
+      if (a.branch !== undefined && a.branch !== null) {
+        if (typeof a.branch !== "string" || !/^[A-Za-z0-9._/][A-Za-z0-9._/-]{0,199}$/.test(a.branch)) throw new ToolError("branch must be a branch name (letters, digits, . _ / -).");
+        args.push("--branch", a.branch);
+      }
+      if (a.all === true) args.push("--all");
+      return jsonListOf([...args, "--json"]);
+    },
+  },
+  {
+    name: "deploys_stale_previews",
+    description:
+      "Previews nobody needs any more (deploys stale-previews --json): their pull request is merged or closed, or their newest deploy is older than `days` (14) and their pull request is not open. " +
+      "Read-only: nothing is deleted; the answer names where to tidy up. Returns [{project, platform, pr, branch, url, at, why, days}].",
+    inputSchema: {
+      type: "object",
+      properties: { days: { type: "integer", minimum: 1, maximum: 365, description: "Untouched for this many days counts as stale (default 14)." } },
+      additionalProperties: false,
+    },
+    annotations: { title: "Stale previews", ...READ },
+    json: true,
+    run: (a) => jsonListOf(["stale-previews", "--days", String(checkRange(a.days, "days", 14, 365)), "--json"]),
+  },
+  {
+    name: "deploys_domains_expiry",
+    description:
+      "When the registration of each custom domain runs out (deploys domains-expiry --exit-zero --json), from RDAP, the public registration data (only the domain name is sent), soonest first. " +
+      "state is ok, warn (within `warn` days, 30), expired or unknown (RDAP did not say). Read-only. deploys_domains reads the TLS certificates instead. " +
+      "Returns {warnDays, domains: [{domain, expires, daysLeft, state, …}], problems}.",
+    inputSchema: {
+      type: "object",
+      properties: { warn: { type: "integer", minimum: 1, maximum: 365, description: "Days before the end that count as warn (default 30)." } },
+      additionalProperties: false,
+    },
+    annotations: { title: "Domain registrations", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["domains-expiry", "--warn", String(checkRange(a.warn, "warn", 30, 365)), "--exit-zero", "--json"])),
+  },
+  {
+    name: "deploys_env_age",
+    description:
+      "Environment variables not changed for `days` (180), per project, as a reminder to rotate keys (deploys env-age --json). Names and dates only: no value is read, shown or kept. " +
+      "Hosts that say when a variable changed (Vercel). `all` lists every variable with its age. Read-only. Returns {days, projects: [{project, platform, total, old, vars: [{key, targets, days}]}]}.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        project: { ...projectProp, description: "Only this project." },
+        days: { type: "integer", minimum: 1, maximum: 3650, description: "Unchanged for this many days counts as old (default 180)." },
+        all: { type: "boolean", description: "Every variable with its age, not only the old ones." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: "Keys to rotate", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["env-age", ...(a.project !== undefined && a.project !== null ? [checkProject(a.project)] : []),
+      "--days", String(checkRange(a.days, "days", 180, 3650)), ...(a.all === true ? ["--all"] : []), "--json"])),
+  },
+  {
+    name: "deploys_ci_minutes",
+    description:
+      "How many minutes GitHub Actions ran for the projects' repos in the last `days` (30), per repo and per workflow, the most first (deploys ci-minutes --json): runs, failed runs, minutes, " +
+      "the average run, and with `price` (USD a minute; GitHub's Linux runner is 0.008) the cost. A close estimate, not the bill (public repos and a plan's free minutes are not charged). " +
+      "Read-only: nothing is cancelled or re-run. Returns {days, pricePerMinute, repos: [{repo, projects, runs, failed, minutes, usd, workflows: [{name, runs, failed, minutes, average, usd}]}], minutes, runs, usd, unreadable}.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        days: { type: "integer", minimum: 1, maximum: 90, description: "How many days to look back (default 30)." },
+        repo: { type: "string", pattern: "^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$", description: "Only this repo (owner/name)." },
+        price: { type: "number", minimum: 0, maximum: 10, description: "USD per minute, to turn minutes into money." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: "GitHub Actions minutes", ...READ },
+    json: true,
+    run: async (a) => {
+      const args = ["ci-minutes", "--days", String(checkRange(a.days, "days", 30, 90))];
+      if (a.repo !== undefined && a.repo !== null) {
+        if (typeof a.repo !== "string" || !/^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/.test(a.repo)) throw new ToolError("repo must look like owner/name.");
+        args.push("--repo", a.repo);
+      }
+      if (a.price !== undefined && a.price !== null) {
+        if (typeof a.price !== "number" || !Number.isFinite(a.price) || a.price < 0 || a.price > 10) throw new ToolError("price must be a number of US dollars per minute, from 0 to 10.");
+        args.push("--price", String(a.price));
+      }
+      return JSON.stringify(await jsonOf([...args, "--json"]));
+    },
+  },
+  {
+    name: "deploys_desktop_today",
+    description:
+      "The Claude desktop sessions that finished today, archived ones too (deploys desktop-sessions today --json): time, title, project folder, the app's one-line summary and pull requests, newest first. " +
+      "What the \"Done today\" bar in the Mac app shows. Read-only. Returns {since, count, sessions: [{time, title, folder, summary, prs, …}]}; titles and summaries were written in the sessions.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { title: "Claude sessions done today", ...READ, openWorldHint: false },
+    json: true,
+    run: async () => JSON.stringify(await jsonOf(["desktop-sessions", "today", "--json"])),
   },
   {
     name: "deploys_dora",

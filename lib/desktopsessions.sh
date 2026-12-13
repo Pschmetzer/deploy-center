@@ -678,6 +678,45 @@ dsess_wake() {
   esac
 }
 
+# What Claude sessions finished today (local midnight on), archived ones included: one row each with the time, title,
+# folder, the app's own one-line summary of the last turn and the pull requests. Finished = the app's summary says
+# completed or review_ready, or the session is archived, or one of its pull requests is merged. Newest first.
+# Only sessions of the desktop app on this Mac: cloud sessions keep no file here (their merged PRs show in `merges`).
+IFS= read -r -d '' DSESS_TODAY_PICK <<'JQ' || true
+select(type == "object")
+  | (input_filename | split("/")) as $p
+  | (if (.lastActivityAt | type) == "number" then (.lastActivityAt / 1000 | floor) else 0 end) as $t
+  | select($t >= $mid)
+  | [(.prs // [] | if type == "array" then .[] else empty end) | select(type == "object")
+     | {state: (.state // "" | tostring | ascii_upcase), number: .prNumber, repo: (.repo // null), url: (.url // null)}] as $prs
+  | (.postTurnSummary.status_category // null) as $cat
+  | select(.isArchived == true or $cat == "completed" or $cat == "review_ready" or any($prs[]; .state == "MERGED"))
+  | {id: ($p[-1] | rtrimstr(".json")), account: $p[-3], time: $t,
+     title: (.title // "" | tostring),
+     folder: ((.cwd // "" | tostring | split("/") | last // "") as $f
+              | if ($f | startswith("scratch-")) or $f == "" then ([$prs[] | .repo // empty | split("/") | last] | first // "") else $f end),
+     summary: ((.postTurnSummary.status_detail // "") | if type == "string" then . else "" end),
+     status: $cat, archived: (.isArchived == true), prs: $prs,
+     openUrl: "claude://claude.ai/epitaxy/\($p[-1] | rtrimstr(".json"))"}
+JQ
+
+dsess_today() {
+  local base mid rows; base="$(dsess_base)"
+  mid="${DEPLOYS_DESKTOP_SESSIONS_MIDNIGHT:-$(date -j -v0H -v0M -v0S +%s 2>/dev/null || date -d 'today 00:00' +%s)}"
+  if [ -d "$base" ]; then
+    rows="$(find "$base" -mindepth 3 -maxdepth 3 -type f -name 'local_*.json' -print0 2>/dev/null \
+      | M="$mid" F="$DSESS_TODAY_PICK" xargs -0 sh -c 'jq -c --argjson mid "$M" "$F" "$@" 2>/dev/null || for f in "$@"; do jq -c --argjson mid "$M" "$F" "$f" 2>/dev/null; done' _ \
+      | jq -sc 'unique_by(.id) | sort_by(-.time)')" || rows='[]'
+  else rows='[]'; fi
+  [ -n "$rows" ] || rows='[]'
+  if [ "$json" = 1 ]; then jq -c --argjson mid "$mid" '{since: $mid, count: length, sessions: .}' <<<"$rows"; return 0; fi
+  jq -r 'if length == 0 then "No Claude session finished today yet." else
+    "\(length) Claude \(if length == 1 then "session" else "sessions" end) finished today:",
+    (.[] | "  \(.time | strflocaltime("%H:%M"))  \(if .title == "" then "(untitled)" else .title end) — \(.folder)"
+      + (if (.prs | length) > 0 then " — " + ([.prs[] | "#\(.number) \(.state | ascii_downcase)"] | join(", ")) else "" end)
+      + (if .summary != "" then "\n         \(.summary)" else "" end)) end' <<<"$rows"
+}
+
 desktopsessions_main() {
   local sub="list" rest=(); json="${json:-0}"
   DSESS_IDLE_OVERRIDE="${DSESS_IDLE_OVERRIDE:-}"
@@ -694,13 +733,14 @@ desktopsessions_main() {
     list|status)
       local snap; snap="$(dsess_snapshot)" || return 1
       if [ "$json" = 1 ]; then echo "$snap"; else dsess_print <<<"$snap"; fi ;;
+    today) dsess_today ;;
     config) dsess_conf ;;
     nudge) dsess_nudge "${rest[1]:-status}" ;;
     warn) dsess_warn "${rest[1]:-status}" ;;
     wake) dsess_wake ${rest[@]+"${rest[@]:1}"} ;;
     close) dsess_close ${rest[@]+"${rest[@]:1}"} ;;
     archive) dsess_archive ${rest[@]+"${rest[@]:1}"} ;;
-    *) echo "Usage: deploys desktop-sessions [--json] [--idle-hours N] | close [--idle-hours N] [--yes] | archive <id…>|--finished|--status|--prompt | config | nudge on|off|status | warn on|off|status | wake on|off|status|run [--yes]" >&2; return 2 ;;
+    *) echo "Usage: deploys desktop-sessions [--json] [--idle-hours N] | today [--json] | close [--idle-hours N] [--yes] | archive <id…>|--finished|--status|--prompt | config | nudge on|off|status | warn on|off|status | wake on|off|status|run [--yes]" >&2; return 2 ;;
   esac
 }
 

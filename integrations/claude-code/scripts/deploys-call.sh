@@ -2,19 +2,24 @@
 # deploys-call.sh — sourced by before-deploy.sh and after-failure.sh. Reads only; prints nothing itself.
 #
 # shellcheck disable=SC2034 # the DC_* variables are read by the scripts that source this file
-# deploys_call "<the Bash command Claude ran>" looks for a `deploys` call that starts or undoes a deploy and sets:
-#   DC_SUB      deploy | deploy-changed | rollback   (empty: the command is none of these)
+# deploys_call "<the Bash command Claude ran>" looks for a `deploys` call that changes something and sets:
+#   DC_SUB      deploy | deploy-changed | rollback | weaken | write   (empty: the command only reads)
 #   DC_PROJECT  the project word that follows, only when it is one plain name (letters, digits, . _ : -), else empty
 #   DC_YES      1 when the call has --yes
-#   DC_DRY      1 when the call has --dry-run or -n (it only shows what would happen)
-#   DC_WEAKEN   a text when DC_SUB is "weaken": the call switches a safeguard off (autodeploy allow, freeze clear, ...)
-# The command is split at && || ; | and newlines, so `cd app && deploys deploy web` is found. `deploys vercel deploy web`
+#   DC_DRY      1 when the call is a dry run that the CLI honours for that command (it only shows what would happen)
+#   DC_WEAKEN   a text when DC_SUB is "weaken" (the call switches a safeguard off: autodeploy allow, freeze clear, ...),
+#               or the command's first words when DC_SUB is "write" (anything else `deploys readonly` would refuse)
+# The write commands mirror require_write in `deploys` and lib/*.sh: a new one there belongs in deploys_write_cmd.
+# The command is split at && || ; | & and newlines, so `cd app && deploys deploy web` is found. `deploys vercel deploy web`
 # and `deploys render rollback api` count too. `deploys deploy-changed` without --yes only lists, so it is not a deploy.
 # Not found: another word that merely contains "deploy", `git stash push`, `echo deploys deploy`.
 
 deploys_call() {
-  local words="$1" sep w seg=()
+  local words="$1" sep w seg=() dry_sub="" dry_project="" dry_yes=0
   DC_SUB="" DC_PROJECT="" DC_YES=0 DC_DRY=0 DC_WEAKEN=""
+  # The app bundle's path has a space: as one word, it is still `deploys` behind it.
+  words="${words//Deploy\\ Center.app/DeployCenter.app}"
+  words="${words//Deploy Center.app/DeployCenter.app}"
   case "$words" in
     *sh\ -*c\ *) words="$(printf '%s' "$words" | sed -E "s/(^|[[:space:];&|])(ba|z|da)?sh +-[a-z]*c +/ ; /g; s/[\"']/ /g")" ;;
   esac
@@ -28,7 +33,16 @@ deploys_call() {
   # Such a word is kept as a marker that matches no flag; everything else (--yes, the project) is read as before.
   local q="" quoted c i comment=0
   for w in "$@" ";"; do
-    if [ "$w" = ";" ]; then deploys_segment; [ -n "$DC_SUB" ] && return 0; seg=(); comment=0; q=""; continue; fi
+    if [ "$w" = ";" ] || { [ "$w" = "&" ] && [ -z "$q" ]; }; then
+      deploys_segment
+      if [ -n "$DC_SUB" ]; then
+        [ "$DC_DRY" = 1 ] || return 0
+        # A dry run does not end the search: `deploys deploy web -n && deploys deploy web` deploys.
+        dry_sub="$DC_SUB"; dry_project="$DC_PROJECT"; dry_yes="$DC_YES"
+      fi
+      DC_SUB="" DC_PROJECT="" DC_YES=0 DC_DRY=0 DC_WEAKEN=""
+      seg=(); comment=0; q=""; continue
+    fi
     quoted=0; [ -z "$q" ] || quoted=1
     [ -n "$q" ] || [ "${w#\#}" = "$w" ] || comment=1
     for ((i = 0; i < ${#w}; i++)); do
@@ -37,11 +51,12 @@ deploys_call() {
     done
     w="${w//[\"\']/}"
     if [ "$comment" = 1 ] || [ "$quoted" = 1 ]; then
-      case "$w" in -n|--dry-run|--preview) w="(not-a-flag)$w" ;; esac
+      case "$w" in -n|--dry-run|--preview|--no-rollback|-h|--help) w="(not-a-flag)$w" ;; esac
       [ "$comment" = 0 ] || continue
     fi
     seg+=("$w")
   done
+  [ -z "$dry_sub" ] || { DC_SUB="$dry_sub" DC_PROJECT="$dry_project" DC_YES="$dry_yes" DC_DRY=1; }
   return 0
 }
 
@@ -56,36 +71,130 @@ deploys_prefix_word() {  # deploys_prefix_word <word> <previous word>
   return 1
 }
 
+# deploys_write_cmd <words after deploys, global options left out>: for everything but deploy and rollback, what the CLI
+# refuses in observer mode (require_write). Sets DC_SUB (weaken|write) and DC_WEAKEN; reading commands set nothing.
+deploys_write_cmd() {
+  local w1="${1:-}" w2="${2:-}" w3="${3:-}" w4="${4:-}" a prev="" yes=0 dry=0 n=0 preview=0 norb=0 text="" kind=write
+  for a in "$@"; do
+    case "$prev" in --timeout|--reason|--note|--sha|--ref|--path|--expect|--question|--max|--only|--between) prev=""; continue ;; esac
+    case "$a" in --help|-h) return 0 ;; --yes|-y) yes=1 ;; --dry-run) dry=1 ;; -n) n=1 ;; --preview) preview=1 ;; --no-rollback) norb=1 ;; esac
+    prev="$a"
+  done
+  # Any platform (deploys <p> <verb>): the verbs that start, stop or switch something. No list of platforms here.
+  case "$w2" in cancel|off|on|autodeploy-off|autodeploy-on|map|selftest) text="$w1 $w2" ;; esac
+  case "$w1" in
+    autodeploy) case "$w2" in allow) kind=weaken; text="turns auto-deploy on for a while" ;; revoke) text="$w1 $w2" ;; esac ;;
+    freeze) case "$w2" in clear|remove|rm) kind=weaken; text="removes a freeze" ;; esac ;;
+    cancel) [ -z "$w2" ] || { kind=weaken; text="cancels a running build"; } ;;
+    ignore) case "$w2" in ''|list|show|status|--list) ;; *) kind=weaken; text="changes which projects are ignored" ;; esac ;;
+    guard)
+      case "$w2 $w3" in
+        "schedule off") kind=weaken; text="switches the scheduled guard off" ;;
+        " "*|-*) [ "$dry$n$preview" != 000 ] || text="guard" ;;
+      esac ;;
+    autofix) case "$w2" in ''|-*) [ "$dry$n$preview" != 000 ] || text="autofix" ;; esac ;;
+    readonly) [ "$w2" != off ] || { kind=weaken; text="switches observer mode off"; } ;;
+    unlock) [ -z "$w2" ] || { kind=weaken; text="unlocks a project"; } ;;
+    limit)
+      case "$w3" in
+        off) kind=weaken; text="removes a start limit" ;;
+        */*) text="limit $w2" ;;
+      esac ;;
+    verify) case "$w2" in ''|-*) ;; *) [ "$norb" = 1 ] || text="verify (it may roll back)" ;; esac ;;
+    autoship)
+      case "$w2" in
+        on) text="autoship on" ;;
+        run) [ "$yes" = 0 ] || [ "$dry$n" != 00 ] || text="autoship run" ;;
+      esac ;;
+    config) [ "$w2" != import ] || [ "$yes" = 0 ] || text="config import" ;;
+    settings)
+      case "$w2 $w3 $w4" in
+        "import "*) [ "$yes" = 0 ] || text="settings import" ;;
+        "backup schedule on"|"backups schedule on") text="settings backup schedule on" ;;
+      esac ;;
+    scan|check) case "$w2" in start|run) text="$w1 $w2" ;; esac ;;
+    nightly) case "$w2" in ''|run|start) text="nightly" ;; esac ;;
+    prepare) case "$w2" in on|off|run) text="prepare $w2" ;; esac ;;   # run starts when --yes is stored
+    schedule) case "$w2" in daily|every|skip|skip-next|skip-clear) text="schedule $w2" ;; esac ;;
+    speed)
+      case "$w2 $w3" in
+        "auto on") text="speed auto on" ;;
+        "focus on") [ "$yes" = 0 ] || text="speed focus on" ;;
+        "tick "*) text="speed tick" ;;
+      esac ;;
+    deploy-at) case "$w2" in ''|list|cancel) ;; *) [ "$yes" = 0 ] || text="deploy-at" ;; esac ;;
+    group) [ "$w2" != run ] || text="group run" ;;   # without --yes it takes a "y" from stdin
+    journal) [ "$w2" != restore ] || [ "$yes" = 0 ] || text="journal restore" ;;
+    repos) [ "$w2" != rescue ] || [ "$yes" = 0 ] || text="repos rescue" ;;
+    pin) [ "$w2" != restore ] || [ "$yes" = 0 ] || text="pin restore" ;;
+    slo) case "$w2" in set|off) text="slo $w2" ;; esac ;;
+    checklist) case "$w2" in add|remove) text="checklist $w2" ;; esac ;;
+    jobs) case "$w3" in on|off) text="jobs $w2 $w3" ;; esac ;;
+    codex)
+      case "$w2" in
+        last) ;;
+        schedule) [ "$w3" != on ] || text="codex schedule on" ;;
+        *) [ "$dry" = 1 ] || text="codex" ;;
+      esac ;;
+    morning|evening) [ "$w2 $w3" != "schedule on" ] || text="$w1 schedule on" ;;
+    desktop-sessions) [ "$w2 $w3" != "wake on" ] || text="desktop-sessions wake on" ;;
+    tasks)
+      case "$w2" in
+        add|remove|enable|disable|save|set-token) text="tasks $w2" ;;
+        routine) [ -z "$w3" ] || text="tasks routine" ;;
+        template) [ "$w3" != add ] || text="tasks template add" ;;
+        run|tick) [ "$yes" = 0 ] || [ "$dry" = 1 ] || text="tasks $w2" ;;
+        schedule) [ "$w3" != on ] || text="tasks schedule on" ;;
+      esac ;;
+    prs)
+      case "$w2" in
+        run) [ "$yes" = 0 ] || [ "$dry" = 1 ] || text="prs run" ;;
+        schedule) [ "$w3" != on ] || text="prs schedule on" ;;
+        check) if [ "$w3" = auto ]; then [ "$yes" = 0 ] || text="prs check auto"; elif [ "$w4" = off ]; then text="prs check off"; fi ;;
+      esac ;;
+  esac
+  [ -n "$text" ] || return 0
+  DC_SUB="$kind" DC_WEAKEN="$text"
+}
+
 # deploys_verbs <words...>: sets DC_SUB, DC_WEAKEN and DC_PROJECT from the words after `deploys`.
 deploys_verbs() {
-  local a prev="" idx=0 firsts=() sub="" k
+  local a prev="" args=() pos=() sub="" redirect=0
+  # The words as the CLI reads them: its global options (--json, --force "why" ...) and redirections left out.
   for a in "$@"; do
-    case "$a" in -*) prev="$a"; continue ;; esac
-    # A value of --config, --sha ... is no word of the command line.
-    case "$prev" in --config|--profile) prev=""; continue ;; esac
-    firsts+=("$a"); prev=""; idx=$((idx+1)); [ "$idx" -lt 4 ] || break
+    if [ "$redirect" = 1 ]; then redirect=0; continue; fi
+    case "$prev" in
+      --config|--profile) prev=""; continue ;;
+      --force) prev=""; case "$a" in -*) ;; *) continue ;; esac ;;
+    esac
+    case "$a" in
+      --config|--profile|--force) prev="$a"; continue ;;
+      --|--json|--quiet|--debug|--no-color|--color=*|--force=*) continue ;;
+      '>'|'>>'|'<'|[0-9]'>'|[0-9]'>>'|'&>') redirect=1; continue ;;
+      *'>'*|'<'*) continue ;;
+    esac
+    a="${a%\)}"; a="${a%\}}"
+    [ -n "$a" ] || continue
+    args+=("$a")
   done
-  for a in ${firsts[@]+"${firsts[@]}"}; do
-    case "$a" in deploy|deploy-json|deploy-changed|rollback) sub="$a"; break ;; esac
+  for a in ${args[@]+"${args[@]}"}; do
+    case "$a" in -*) continue ;; esac
+    pos+=("$a"); [ "${#pos[@]}" -lt 4 ] || break
+  done
+  for a in ${pos[@]+"${pos[@]}"}; do
+    case "$a" in deploy|deploy-json|deploy_json|deploy-changed|rollback) sub="$a"; break ;; esac
   done
   if [ -z "$sub" ]; then
-    # Switches a safeguard off: its own question.
-    local w1="${firsts[0]:-}" w2="${firsts[1]:-}" w3="${firsts[2]:-}" yes=0
-    for a in "$@"; do case "$a" in --yes|-y) yes=1 ;; --dry-run|-n) DC_DRY=1 ;; esac; done
-    case "$w1 $w2" in
-      "autodeploy allow") DC_WEAKEN="turns auto-deploy on for a while" ;;
-      "prepare run") [ "$yes" = 1 ] && DC_WEAKEN="starts prepared deploys" || true ;;
-      "freeze clear"|"freeze remove") DC_WEAKEN="removes a freeze" ;;
-      "guard schedule") [ "$w3" = off ] && DC_WEAKEN="switches the scheduled guard off" || true ;;
-      "cancel "*|"ignore "*) case "$w1" in cancel) DC_WEAKEN="cancels a running build" ;; ignore) case "$w2" in list|show|status) ;; *) DC_WEAKEN="changes which projects are ignored" ;; esac ;; esac ;;
-    esac
-    [ -n "$DC_WEAKEN" ] && DC_SUB=weaken
+    deploys_write_cmd ${args[@]+"${args[@]}"}
     return 0
   fi
-  [ "$sub" != deploy-json ] || sub=deploy
+  # `deploys <p> deploy`: the CLI knows no dry run for that form.
+  local platform=0; [ "${pos[0]}" = "$sub" ] || platform=1
+  local verb="$sub"
+  case "$sub" in deploy-json|deploy_json) sub=deploy ;; esac
   local rest=() seen=0
   for a in "$@"; do
-    if [ "$seen" = 0 ]; then case "$a" in deploy|deploy-json|deploy-changed|rollback) seen=1 ;; esac; continue; fi
+    if [ "$seen" = 0 ]; then [ "$a" != "$verb" ] || seen=1; continue; fi
     rest+=("$a")
   done
   # The value of an option is no flag: `deploys deploy web --timeout -n` waits "-n" and deploys.
@@ -93,7 +202,12 @@ deploys_verbs() {
   for a in ${rest[@]+"${rest[@]}"}; do
     case "$prev" in --sha|--timeout|--force|--reason|--note|--rollback-after|--max|--to|--id|--only|--exclude|--platform|--between)
       prev=""; continue ;; esac
-    case "$a" in --yes|-y) DC_YES=1 ;; --dry-run|-n) DC_DRY=1 ;; esac
+    case "$a" in
+      --yes|-y) DC_YES=1 ;;
+      --help|-h) DC_DRY=1 ;;   # the CLI prints help and stops
+      --dry-run) [ "$platform" = 1 ] || DC_DRY=1 ;;
+      -n) [ "$platform" = 1 ] || [ "$sub" = rollback ] || DC_DRY=1 ;;
+    esac
     prev="$a"
   done
   # deploy-changed starts something only with --yes.
@@ -117,9 +231,11 @@ deploys_segment() {
   while [ "$i" -lt "$n" ]; do
     w="${seg[$i]}"
     # $D deploy web, $(which deploys) deploy web, `which deploys` deploy web: the program is not known
-    case "$w" in \$*|\`*|*\$\(*) indirect=1; break ;; esac
+    # "$HOME/bin/deploys" is deploys wherever it lies; `which deploys` and $(…) are an unknown program.
+    case "$w" in *\$\(*|\`*) indirect=1; break ;; esac
     w="${w#\(}"; w="${w#\{}"; w="${w%\)}"; w="${w%\}}"
     [ "${w##*/}" != deploys ] || break
+    case "$w" in \$*) indirect=1; break ;; esac
     [ -n "$w" ] || { prev="${seg[$i]}"; i=$((i+1)); continue; }
     deploys_prefix_word "$w" "$prev" || return 0
     prev="${seg[$i]}"; i=$((i+1))
@@ -127,12 +243,19 @@ deploys_segment() {
   [ "$i" -lt "$n" ] || return 0
   if [ "$indirect" = 1 ]; then
     # Unknown program with a deploy verb among its words (or a word that names deploys): ask.
+    j=$((i+1)) k=$j
     for a in "${seg[@]:$i}"; do
-      case "$a" in deploy|deploy-json|deploy-changed|rollback) verb=1 ;; esac
+      case "$a" in deploy|deploy-json|deploy_json|deploy-changed|rollback) verb=1 ;; esac
     done
-    [ "$verb" = 1 ] || return 0
     case " ${seg[*]} " in *deploys*|*\$*) ;; *) return 0 ;; esac
-    DC_SUB=deploy
+    if [ "$verb" = 1 ]; then DC_SUB=deploy; return 0; fi
+    # $(which deploys) prs run --yes: the words after the name; $D prs run --yes: after the variable.
+    while [ "$k" -lt "$n" ]; do
+      a="${seg[$((k-1))]}"; a="${a%\)}"; a="${a%\`}"
+      if [ "${a##*/}" = deploys ]; then j=$k; break; fi
+      k=$((k+1))
+    done
+    deploys_verbs "${seg[@]:$j}"
     return 0
   fi
   deploys_verbs "${seg[@]:$((i+1))}"

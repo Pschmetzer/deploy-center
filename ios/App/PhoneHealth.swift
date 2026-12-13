@@ -7,6 +7,7 @@ enum PhoneHealth {
     struct Outage: Equatable, Identifiable {
         let key: String
         let name: String
+        var provider: ProviderKind = .vercel
         /// The failed deploy that has not been followed by a good one; nil when the history does not say.
         let since: Date?
         var id: String { key }
@@ -30,8 +31,15 @@ enum PhoneHealth {
     static func outages(_ projects: [PhoneProject], history: (String) -> [DeployRecord]?, now: Date = Date()) -> [Outage] {
         projects.filter(\.failed).map { p in
             let o = history(p.key).map { score($0, now: now) }
-            return Outage(key: p.key, name: p.name, since: o?.openSince)
+            return Outage(key: p.key, name: p.shownName, provider: p.provider, since: o?.openSince)
         }.sorted { ($0.since ?? .distantFuture) < ($1.since ?? .distantFuture) }
+    }
+
+    /// The host's own status page: is the outage theirs? One per host, in the order the outages name them.
+    static func statusPages(_ outages: [Outage]) -> [(ProviderKind, URL)] {
+        var seen: [ProviderKind] = []
+        for o in outages where !seen.contains(o.provider) { seen.append(o.provider) }
+        return seen.map { k in (k, URL(string: k == .vercel ? "https://www.vercel-status.com" : "https://status.render.com")!) }
     }
 
     /// The average over the projects whose history is cached and gives a score; nil when none does.

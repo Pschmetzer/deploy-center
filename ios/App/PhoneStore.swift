@@ -532,7 +532,34 @@ final class PhoneStore: ObservableObject {
             guard requireOnline() else { return }
             guard await authenticate(L("Deploy \(todo.count) projects", "\(todo.count) Projekte deployen")) else { return }
         }
-        for p in todo { Task { await deploy(p, authenticated: true) } }
+        // One Live Activity for the batch; each project still follows its own build.
+        if todo.count > 1 {
+            batch = Batch(keys: Set(todo.map(\.key)), live: LiveDeploy.startBatch(total: todo.count))
+        }
+        await withTaskGroup(of: Void.self) { g in
+            for p in todo { g.addTask { await self.deploy(p, authenticated: true) } }
+        }
+        if let b = batch {
+            batch = nil
+            b.live.finish(b.ok == b.keys.count ? .live : .failed, LiveDeploy.batchWords(live: b.ok, failed: b.keys.count - b.ok, total: b.keys.count))
+        }
+    }
+
+    /// The running "Deploy all": its projects get no activity of their own.
+    private struct Batch { let keys: Set<String>; let live: LiveDeploy; var ok = 0, failed = 0 }
+    private var batch: Batch?
+
+    /// The Live Activity of one run, or none while it belongs to a batch.
+    private func activity(_ p: PhoneProject, rollback: Bool) -> LiveDeploy? {
+        batch?.keys.contains(p.key) == true ? nil : LiveDeploy.start(p, rollback: rollback)
+    }
+
+    /// One run of the batch ended.
+    private func batchEnded(_ key: String, ok: Bool) {
+        guard var b = batch, b.keys.contains(key) else { return }
+        if ok { b.ok += 1 } else { b.failed += 1 }
+        batch = b
+        b.live.update(LiveDeploy.batchWords(live: b.ok, failed: b.failed, total: b.keys.count))
     }
 
     func deploy(_ p: PhoneProject, authenticated: Bool = false) async {
@@ -777,7 +804,7 @@ final class PhoneStore: ObservableObject {
         defer { FollowedRuns.remove(p.key); userCanceled.remove(p.key) }
         let keep = KeepAlive.start(title: rollback ? L("Rolling back \(p.shownName)", "\(p.shownName) wird zurückgerollt") : L("Deploying \(p.shownName)", "\(p.shownName) wird deployt"),
                                    subtitle: p.provider.rawValue)
-        let live = LiveDeploy.start(p, rollback: rollback)
+        let live = activity(p, rollback: rollback)
         // After a restart the clock goes on where it was: progress and the 20 minutes do not begin again.
         let start = min(since ?? Date(), Date()), end = start.addingTimeInterval(limit)
         // The usual build time of this project, from its history: the progress bar is not a guess of five minutes.
@@ -815,7 +842,7 @@ final class PhoneStore: ObservableObject {
             lastError = nil
             if !rollback { running[p.key] = s }
             keep.update(PhoneProject.stateWord(s), fraction: BuildTime.fraction(elapsed: Date().timeIntervalSince(start), typical: typical))
-            live.update(rollback ? PhoneProject.stateWord("rollback") : PhoneProject.stateWord(s), expected: typical)
+            live?.update(rollback ? PhoneProject.stateWord("rollback") : PhoneProject.stateWord(s), expected: typical)
             if ["ready", "live", "succeeded"].contains(s) {
                 // After an Instant Rollback a ready deploy keeps no domain until one is promoted (Vercel docs).
                 if !rollback, p.provider == .vercel, await stagedOnly(id) {
@@ -850,7 +877,8 @@ final class PhoneStore: ObservableObject {
             + (lastError.map { " (\($0))" } ?? "")
         say(text, error: !ok && !replaced && !canceledByUser && !canceledByOthers, project: p.key)
         keep.finish(success: ok || canceledByUser || canceledByOthers)
-        live.finish(ok ? .live : canceledByUser || canceledByOthers ? .unknown : failed ? .failed : .unknown,
+        batchEnded(p.key, ok: ok)
+        live?.finish(ok ? .live : canceledByUser || canceledByOthers ? .unknown : failed ? .failed : .unknown,
                     ok ? (rollback ? L("Rolled back", "Zurückgerollt") : L("Live", "Live")) : canceledByUser || canceledByOthers ? L("Canceled", "Abgebrochen")
                        : failed ? text.replacingOccurrences(of: "\(p.shownName): ", with: "")
                        : L("No final state", "Kein Endstand"))
@@ -875,10 +903,11 @@ final class PhoneStore: ObservableObject {
 
     private func simulate(_ p: PhoneProject, _ start: String, _ done: String) async {
         running[p.key] = "building"; say(start)
-        let live = LiveDeploy.start(p, rollback: false)
-        live.update(PhoneProject.stateWord("building"))
+        let live = activity(p, rollback: false)
+        live?.update(PhoneProject.stateWord("building"))
         try? await Task.sleep(for: .seconds(3))
-        live.finish(.live, L("Live (demo)", "Live (Demo)"))
+        live?.finish(.live, L("Live (demo)", "Live (Demo)"))
+        batchEnded(p.key, ok: true)
         if let i = projects.firstIndex(where: { $0.key == p.key }) {
             projects[i].liveSha = projects[i].headSha; projects[i].latestState = p.provider == .vercel ? "READY" : "live"
             projects[i].liveState = projects[i].latestState; projects[i].pendingCommits = 0; projects[i].pendingPRs = 0
@@ -970,7 +999,7 @@ final class PhoneStore: ObservableObject {
         // A few: one note each, with a fixed id, so the same news replaces itself instead of piling up.
         // Many: one summary that says how many more there are.
         if events.count <= 3 {
-            for e in events { await Notes.post(e.text, project: e.key, projectName: projects.first { $0.key == e.key }?.name, id: e.id, news: true) }
+            for e in events { await Notes.post(e.text, project: e.key, projectName: projects.first { $0.key == e.key }?.shownName, id: e.id, news: true) }
         } else {
             let more = events.count - 3
             await Notes.post(events.prefix(3).map(\.text).joined(separator: " · ") + " · " + L("+\(more) more", "+\(more) weitere"),

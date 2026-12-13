@@ -225,7 +225,7 @@ var later = DeploySnapshot.sample
 later = DeploySnapshot(at: Date().addingTimeInterval(60), demo: later.demo, waitingProjects: later.waitingProjects,
                        waitingCommits: later.waitingCommits, waitingPRs: later.waitingPRs, building: later.building,
                        failed: later.failed, saving: later.saving, projects: later.projects, language: later.language,
-                       today: later.today)
+                       today: later.today, autopilot: later.autopilot)
 check(later.sameShown(as: DeploySnapshot.sample), "a snapshot that differs only in time shows the same")
 
 // The QR code: the Mac shows it for 60 s; a photo of it is good for 90 s, a code from the future for 30 s of clock difference.
@@ -551,6 +551,9 @@ do {
     fine.latestState = "READY"
     let out = PhoneHealth.outages([broken, fine], history: { _ in [rec("1", "READY", 4), rec("2", "ERROR", 1)] }, now: now)
     check(out.map(\.name) == ["shop"], "outages: only the project whose newest deploy failed")
+    var down = PhoneProject(provider: .render, id: "s1", name: "api"); down.latestState = "build_failed"
+    let pages = PhoneHealth.statusPages(PhoneHealth.outages([broken, down, broken], history: { _ in nil }, now: now))
+    check(pages.map(\.0) == [.vercel, .render] && pages[1].1.host == "status.render.com", "outages: one status page per host")
     check(PhoneHealth.average([fine], history: { _ in nil }, now: now) == nil, "average: nothing cached, nothing said")
     check(PhoneHealth.average([fine], history: { _ in [rec("1", "READY", 1)] }, now: now)?.score == 100, "average: one clean project")
 }
