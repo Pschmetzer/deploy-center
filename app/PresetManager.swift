@@ -209,7 +209,7 @@ struct PresetManagerView: View {
             Button(L("Send now", "Jetzt senden")) { if let t = sendNow { Task { await run(["tasks", "run", t.id, "--yes"], timeout: 90) } }; sendNow = nil }
             Button(L("Cancel", "Abbrechen"), role: .cancel) { sendNow = nil }
         } message: {
-            Text(L("A Claude session starts in the cloud and opens pull requests in \(sendNow?.repo ?? "").", "In der Cloud startet eine Claude-Sitzung und öffnet Pull Requests in \(sendNow?.repo ?? "")."))
+            Text(L("A Claude session starts in the cloud and opens pull requests in \(Demo.mask(sendNow?.repo ?? "")).", "In der Cloud startet eine Claude-Sitzung und öffnet Pull Requests in \(Demo.mask(sendNow?.repo ?? ""))."))
         }
     }
 
@@ -339,7 +339,7 @@ struct PresetManagerView: View {
                     .opacity(t?.on == false || t == nil ? 0.5 : 1)
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 6) {
-                        Text(repo).foregroundStyle(t?.on == false || t == nil ? .secondary : .primary)
+                        Text(Demo.mask(repo)).foregroundStyle(t?.on == false || t == nil ? .secondary : .primary)
                         if let m = PresetRules.matching(presets, task: t) {
                             Text(m.name).font(.caption2.weight(.medium)).padding(.horizontal, 5).padding(.vertical, 1)
                                 .background(Capsule().fill(Color.accentColor.opacity(0.15))).foregroundStyle(Color.accentColor)
@@ -361,7 +361,7 @@ struct PresetManagerView: View {
                         .buttonStyle(.borderless)
                         .help(L("What Claude gets for this repo", "Was Claude für dieses Repo bekommt"))
                         .popover(isPresented: Binding(get: { previewTask?.id == t.id }, set: { if !$0 { previewTask = nil } })) {
-                            PromptPreview(title: t.name ?? repo, subtitle: L("Model \(t.model ?? "sonnet") · \(TasksSettings.scheduleText(t.schedule))",
+                            PromptPreview(title: Demo.mask(t.name ?? repo), subtitle: L("Model \(t.model ?? "sonnet") · \(TasksSettings.scheduleText(t.schedule))",
                                                                            "Modell \(t.model ?? "sonnet") · \(TasksSettings.scheduleText(t.schedule))"),
                                           ids: t.blocks, blocks: blocks)
                         }

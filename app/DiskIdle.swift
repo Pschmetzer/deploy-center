@@ -154,7 +154,7 @@ struct DiskIdleSection: View {
             Text(L("Project folders under the cleanup roots that nothing changed in for \(model.idle?.days ?? 14) days, each with a recommendation: green is safe to clean up, yellow is your call, red stays. Nothing is deleted by itself; the plan moves files to the Trash only on your click.",
                    "Projektordner unter den Aufräum-Ordnern, in denen sich \(model.idle?.days ?? 14) Tage nichts geändert hat, jeder mit einer Empfehlung: Grün kann sicher aufgeräumt werden, Gelb entscheidest du, Rot bleibt. Von selbst wird nichts gelöscht; der Plan legt Dateien nur auf deinen Klick in den Papierkorb."))
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            if let e = model.error { Text(e).foregroundStyle(Color.dangerText).font(.callout).textSelection(.enabled) }
+            if let e = model.error { Text(Demo.text(e)).foregroundStyle(Color.dangerText).font(.callout).textSelection(.enabled) }
             if let d = model.done { Label(d, systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
             if let i = model.idle {
                 if i.folders.isEmpty {
@@ -180,8 +180,8 @@ struct DiskIdleSection: View {
             Button(L("Move to the Trash", "In den Papierkorb legen"), role: .destructive) { Task { await model.apply(f) } }
             Button(L("Cancel", "Abbrechen"), role: .cancel) {}
         } message: { f in
-            Text(f.goes.map { "\($0.path) (\(DiskIdleText.size($0.kb)))" }.joined(separator: "\n") + "\n\n" + L("\(f.goes.count) paths of “\(f.name)” (\(DiskIdleText.size(f.freesKB))) go to the Trash; \(f.stays.count) stay. The folder is checked again first; if its plan changed, nothing is moved. The space comes back when you empty the Trash.",
-                   "\(f.goes.count) Pfade aus „\(f.name)“ (\(DiskIdleText.size(f.freesKB))) kommen in den Papierkorb, \(f.stays.count) bleiben. Der Ordner wird vorher neu geprüft; hat sich sein Plan geändert, wird nichts verschoben. Der Platz wird frei, wenn du den Papierkorb leerst."))
+            Text(f.goes.map { "\(Demo.path($0.path)) (\(DiskIdleText.size($0.kb)))" }.joined(separator: "\n") + "\n\n" + L("\(f.goes.count) paths of “\(Demo.file(f.name))” (\(DiskIdleText.size(f.freesKB))) go to the Trash; \(f.stays.count) stay. The folder is checked again first; if its plan changed, nothing is moved. The space comes back when you empty the Trash.",
+                   "\(f.goes.count) Pfade aus „\(Demo.file(f.name))“ (\(DiskIdleText.size(f.freesKB))) kommen in den Papierkorb, \(f.stays.count) bleiben. Der Ordner wird vorher neu geprüft; hat sich sein Plan geändert, wird nichts verschoben. Der Platz wird frei, wenn du den Papierkorb leerst."))
         }
     }
 
@@ -194,21 +194,21 @@ struct DiskIdleSection: View {
                     .font(.caption.bold()).foregroundStyle(.white)
                     .padding(.horizontal, 6).padding(.vertical, 2)
                     .background(Capsule().fill(b.color))
-                Text(DiskMapText.short(f.path)).bold().lineLimit(1).truncationMode(.middle)
+                Text(Demo.path(DiskMapText.short(f.path))).bold().lineLimit(1).truncationMode(.middle)
                 Spacer()
                 Text(DiskIdleText.size(f.kb)).monospacedDigit()
             }
             Text(L("Last change ", "Zuletzt geändert ") + Date(timeIntervalSince1970: TimeInterval(f.newest)).formatted(Date.FormatStyle(date: .abbreviated, time: .omitted).locale(uiLocale)))
                 .font(.caption).foregroundStyle(.secondary)
             ForEach(f.reasons, id: \.self) { r in
-                Text("• " + DiskIdleText.reason(r)).font(.callout).fixedSize(horizontal: false, vertical: true)
+                Text("• " + Demo.text(DiskIdleText.reason(r))).font(.callout).fixedSize(horizontal: false, vertical: true)
             }
             if !f.goes.isEmpty {
-                Text(L("Goes: ", "Kommt weg: ") + f.goes.prefix(all ? f.goes.count : 6).map { "\($0.path) (\(DiskIdleText.size($0.kb)))" }.joined(separator: ", ") + (!all && f.goes.count > 6 ? " …" : ""))
+                Text(L("Goes: ", "Kommt weg: ") + f.goes.prefix(all ? f.goes.count : 6).map { "\(Demo.path($0.path)) (\(DiskIdleText.size($0.kb)))" }.joined(separator: ", ") + (!all && f.goes.count > 6 ? " …" : ""))
                     .font(.caption).foregroundStyle(Color.warningText).lineLimit(all ? nil : 3)
             }
             if f.rating != "red", !f.stays.isEmpty {
-                Text(L("Stays: ", "Bleibt: ") + f.stays.prefix(all ? f.stays.count : 6).map(\.path).joined(separator: ", ") + (!all && f.stays.count > 6 ? " …" : ""))
+                Text(L("Stays: ", "Bleibt: ") + f.stays.prefix(all ? f.stays.count : 6).map { Demo.path($0.path) }.joined(separator: ", ") + (!all && f.stays.count > 6 ? " …" : ""))
                     .font(.caption).foregroundStyle(.secondary).lineLimit(all ? nil : 3)
             }
             if f.goes.count > 6 || f.stays.count > 6 {
