@@ -10,8 +10,8 @@ for a in Claude:com.example.claude Heavy:com.example.heavy; do
     "${a#*:}" "${a%%:*}" > "$apps/${a%%:*}.app/Contents/Info.plist"
 done
 printf '#!/bin/bash\nexit 0\n' > "$bin/launchctl"
-# plutil -extract <key> raw -o - <file>
-printf '#!/bin/bash\n[ "$1" = -extract ] || exec /usr/bin/plutil "$@"\nsed -n "/<key>$2<\\/key>/{n;s/.*<string>\\(.*\\)<\\/string>.*/\\1/p;}" "$6"\n' > "$bin/plutil"
+# plutil -extract <key> raw -o - <file>; anything else (job_on's -lint) to the real one, where there is one (not on Linux)
+printf '#!/bin/bash\nif [ "$1" != -extract ]; then [ -x /usr/bin/plutil ] && exec /usr/bin/plutil "$@"; exit 0; fi\nsed -n "/<key>$2<\\/key>/{n;s/.*<string>\\(.*\\)<\\/string>.*/\\1/p;}" "$6"\n' > "$bin/plutil"
 cat > "$bin/osascript" <<EOF
 #!/bin/bash
 s="\$2"; id="\$(printf '%s' "\$s" | sed -n 's/.*application id "\\([^"]*\\)".*/\\1/p')"

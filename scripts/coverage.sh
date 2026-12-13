@@ -18,7 +18,8 @@ trap 'rm -rf "$work"' EXIT
 mkdir "$work/t"
 # Read by every non-interactive bash the suites start (BASH_ENV): each traces into a file of its own.
 cat > "$work/env.sh" <<'EOF'
-if [ -n "${DC_COV_DIR:-}" ] && [ -d "$DC_COV_DIR" ]; then
+# Only a bash with BASH_XTRACEFD (4.1+): on the Mac's /bin/bash 3.2 the trace would go into the stderr the tests read.
+if [ -n "${DC_COV_DIR:-}" ] && [ -d "$DC_COV_DIR" ] && { [ "${BASH_VERSINFO[0]}" -gt 4 ] || { [ "${BASH_VERSINFO[0]}" = 4 ] && [ "${BASH_VERSINFO[1]}" -ge 1 ]; }; }; then
   exec 19>>"$DC_COV_DIR/t.$$"
   BASH_XTRACEFD=19
   PS4='+${BASH_SOURCE:-}:${LINENO:-} '
