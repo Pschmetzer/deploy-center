@@ -1,7 +1,7 @@
 # Changelog
 
 ## Unreleased
-- Codex findings beyond the CLI: `deploys morning` has a line with the newest `deploys codex` scan, the MCP server a read-only tool `deploys_codex_last`, and `deploys codex fix <n>` hands finding <n> to autofix (local or cloud engine), which opens a fix PR (`--preview` shows what would go out). `deploys codex last` numbers the findings. With the cloud engine, paste the routine prompt (`deploys autofix prompt`) again.
+- Website: a guide to `deploys ci-health`, flaky and red GitHub Actions workflows across repos, in English and German.
 - Website: a guide to `deploys site-check` (DNS, search engines, security headers, redirects of the production sites), in English and German. MCP: `deploys_site_check`.
 
 - `deploys page-weight`: how many bytes each production home page ships (HTML, JS, CSS) and how much it grew since the last run, with the live commit; the command palette measures it.
@@ -255,6 +255,7 @@
 - CLI: `deploys shortcuts [<word>]` prints the Mac app's keyboard shortcuts per window, read from the list behind ⌘/.
 - `deploys window next [--json]`: when the deploy window closes or opens next.
 - Website: the home page explains everything Deploy Center does today: an overview of its six jobs, new sections for pull request upkeep (speed mode, saved Claude accounts, stranded work) and Mac health (Claude Code sessions window, performance guard, disk), plus bug scan, tasks, freeze calendar, secrets check, Live Activities and more notification channels. Five broken German links and 23 sitemap entries without a page are fixed.
+- Codex findings beyond the CLI: `deploys morning` has a line with the newest `deploys codex` scan, the MCP server a read-only tool `deploys_codex_last`, and `deploys codex fix <n>` hands finding <n> to autofix (local or cloud engine), which opens a fix PR (`--preview` shows what would go out). `deploys codex last` numbers the findings. With the cloud engine, paste the routine prompt (`deploys autofix prompt`) again.
 
 ## 0.17.1 - 2026-12-13
 
