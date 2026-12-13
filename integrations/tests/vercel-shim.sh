@@ -70,6 +70,12 @@ contains "vercel shim: no real CLI exit 127" "$out" "rc=127"
 mkdir -p "$tmp/link"; ln -s "$tmp/shim/vercel" "$tmp/link/vercel"
 out="$(run PATH="$tmp/link:$tmp/shim:$tmp/real:$base" vercel whoami)"
 contains "vercel shim: through a symlink it finds the real CLI" "$out" "real args=[whoami]"
+# build and dev run project code: no token in their environment.
+for a in build dev "--cwd /tmp build"; do
+  read -ra av <<<"$a"
+  out="$(run PATH="$tmp/shim:$tmp/sec:$tmp/real:$base" vercel "${av[@]}")"
+  contains "vercel shim: $a gets no token" "$out" "token=[]"
+done
 # The token never on a command line: the real CLI is exec'd with only the user's arguments.
 lacks_tok="$(run PATH="$tmp/shim:$tmp/sec:$tmp/real:$base" vercel deploy --help | grep -c 'args=\[[^]]*tok-from-keychain')"
 expect "vercel shim: the token is not an argument" "$lacks_tok" 0

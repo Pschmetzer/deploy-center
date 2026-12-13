@@ -97,7 +97,7 @@ fi
 box="$idir/$sid.jsonl"
 [ -f "$box" ] || exit 0
 # Only a file of this user, not group- or world-writable or -readable; anything else is not ours to deliver.
-if [ ! -O "$box" ] || [ -n "$(find "$box" -perm -004 -o -perm -020 -o -perm -002 2>/dev/null)" ]; then rm -f "$box"; exit 0; fi
+if [ ! -O "$box" ] || [ -n "$(find "$box" -perm -004 -o -perm -040 -o -perm -020 -o -perm -002 2>/dev/null)" ]; then rm -f "$box"; exit 0; fi
 
 stops="$(jq -sr '[.[] | select(.kind == "stop")] | length' "$box" 2>/dev/null)" || stops=0
 case "$ev" in

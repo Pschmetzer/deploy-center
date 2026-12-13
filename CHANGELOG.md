@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Security: the MCP server, VS Code, Raycast and iPhone log maskers catch more webhook URLs and passphrases (iPhone also more token formats), and editor logs are masked before lines are cut; the vercel shim hands no token to `vercel build` and `vercel dev`; a group-readable session inbox file is ignored; with "Unlock on open" the Live Activity shows no domain.
 - `deploys history <project> --failed`: only the failed deploys.
 - Website: the German home page `/de/` is now a full translation of the English one (all sections, FAQ, table, JSON-LD), linked to it with hreflang and a language link in both navigation bars; the animation and copy buttons speak German there.
 - CLI: `deploys shortcuts [<word>]` prints the Mac app's keyboard shortcuts per window, read from the list behind ⌘/.
