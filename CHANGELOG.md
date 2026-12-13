@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Docs: the iPhone page names the passcode switch for deploys, "Failures only" notifications, Spotlight, "Test the keys", the language setting and how long a started deploy is followed.
 - Website: 21 guides that no other guide linked are now listed under Related in one or two neighbouring guides, in English and German.
 - Website: the guides closest to ten blog posts link them under Related, in English and German.
 - Website: the guides closest to each comparison page link it under Related, in English and German.
