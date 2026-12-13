@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Website: a guide to `deploys cost-per-pr`, "What each pull request costs in build minutes", in English and German.
 - Website: a guide to `deploys is-live`, "Is my commit live yet?", in English and German.
 - Website: a guide to the DORA metrics from your deploys with `deploys dora`, in English and German.
 
