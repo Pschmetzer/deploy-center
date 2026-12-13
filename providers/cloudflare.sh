@@ -61,7 +61,7 @@ cf_state() { [ -s "$CLOUDFLARE_STATE" ] && cat "$CLOUDFLARE_STATE" || echo '{}';
 # cf_state_set <jq filter> [jq args...]: change the state file in one step.
 cf_state_set() {
   local f="$1" tmp; shift
-  mkdir -p "$CONFIG_DIR"; tmp="$(umask 077; mktemp)"
+  mkdir -p "$CONFIG_DIR"; tmp="$(umask 077; mktemp "$CLOUDFLARE_STATE.XXXXXX")"
   # file_lock (a lock file made with noclobber, taken over after a minute): two runs at once must
   # not lose each other's change. A mkdir lock does not hold on the Rust coreutils of Ubuntu 26.04.
   file_lock "$CLOUDFLARE_STATE" 60 || { rm -f "$tmp"; die "$CLOUDFLARE_STATE is locked by another run"; }

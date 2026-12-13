@@ -213,6 +213,16 @@ vercel_off() {
 }
 
 # Auto-deploy back on: Git connected again from the remembered repo. Every push builds (and costs) again.
+# vercel_repos_edit <jq args…>: rewrite the repo file, one writer at a time.
+vercel_repos_edit() {
+  local tmp lk="" rc=0
+  tmp="$(mktemp "$REPOS.XXXXXX")" || return 1
+  if type file_lock >/dev/null 2>&1 && file_lock "$REPOS"; then lk=1; fi
+  jq "$@" "$REPOS" > "$tmp" && mv "$tmp" "$REPOS" || { rm -f "$tmp"; rc=1; }
+  [ -z "$lk" ] || file_unlock "$REPOS"
+  return "$rc"
+}
+
 vercel_on_one() {
   local p="$1" r t=github body err e u
   # A GitLab link is connected again in Vercel's dashboard: the body for it is not known here.
@@ -228,6 +238,8 @@ vercel_on_one() {
     die "Vercel: could not connect $p to $r again${e:+: $e}"
   fi
   rm -f "$body" "$err"
+  # Auto-deploy is on again: builds from now on are no longer ones it would have saved.
+  vercel_repos_edit --arg p "$p" 'if .[$p] then del(.[$p].offAt) else . end' || echo "Vercel: $p is connected, but $REPOS could not be updated" >&2
   echo "Vercel: $p deploys on push again ($r)"
 }
 
@@ -670,7 +682,7 @@ vercel_cli_map() {
   local chk=1 a rest=()
   for a in "$@"; do case "$a" in --no-check) chk="" ;; *) rest+=("$a") ;; esac; done
   set -- ${rest[@]+"${rest[@]}"}
-  local p="${1:?project}" r="${2:?owner/repo}" ref="${3:-main}" rid="" tmp
+  local p="${1:?project}" r="${2:?owner/repo}" ref="${3:-main}" rid=""
   if [ -n "$chk" ]; then vercel_call "/v9/projects/$p" >/dev/null 2>&1 || die "Vercel has no project $p in this team (or could not be asked). Check the name (deploys vercel list), or keep it unchecked: deploys vercel map $p $r $ref --no-check"; fi
   case "$r" in */*) ;; *) die "Give the repo as owner/name";; esac
   if [ "$(githost_of "$r")" = gitlab ]; then
@@ -678,16 +690,16 @@ vercel_cli_map() {
     local glh glp pid
     read -r glh glp < <(githost_split "$r"); r="$glh/$glp"
     pid="$(gitlab_project_id "$r" || true)"; [ -n "$pid" ] || die "GitLab project $r not found (is glab logged in, or GITLAB_TOKEN set?)"
-    tmp="$(mktemp "$REPOS.XXXXXX")"
-    jq --arg p "$p" --arg r "$r" --arg ref "$ref" --argjson pid "$pid" \
-      '.[$p] = ({type:"gitlab", repo:$r, projectId:$pid, ref:$ref} + (if .[$p].offAt then {offAt:.[$p].offAt} else {} end))' "$REPOS" > "$tmp" && mv "$tmp" "$REPOS"
+    vercel_repos_edit --arg p "$p" --arg r "$r" --arg ref "$ref" --argjson pid "$pid" \
+      '.[$p] = ({type:"gitlab", repo:$r, projectId:$pid, ref:$ref} + (if .[$p].offAt then {offAt:.[$p].offAt} else {} end))' \
+      || die "Vercel: could not write $REPOS; nothing was changed"
     echo "Vercel: $p deploys from $r ($ref)"; return 0
   fi
   type -P gh >/dev/null 2>&1 && rid="$(gh api "repos/$r" --jq .id 2>/dev/null || true)"
-  tmp="$(mktemp "$REPOS.XXXXXX")"
   # The whole entry is replaced: an old repoId would win over the new repo name.
-  jq --arg p "$p" --arg o "${r%%/*}" --arg n "${r#*/}" --arg ref "$ref" --arg rid "$rid" \
+  vercel_repos_edit --arg p "$p" --arg o "${r%%/*}" --arg n "${r#*/}" --arg ref "$ref" --arg rid "$rid" \
     '.[$p] = ({org:$o, repo:$n, ref:$ref} + (if .[$p].offAt then {offAt:.[$p].offAt} else {} end)
-              + (if $rid != "" then {repoId:($rid|tonumber)} else {} end))' "$REPOS" > "$tmp" && mv "$tmp" "$REPOS"
+              + (if $rid != "" then {repoId:($rid|tonumber)} else {} end))' \
+    || die "Vercel: could not write $REPOS; nothing was changed"
   echo "Vercel: $p deploys from $r ($ref)"
 }

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Render: `autodeploy-on --all` only switches on what Deploy Center had switched off, restores "after CI checks pass", and forgets the switched-off time (Vercel too); the state files of Render, Coolify, Amplify, Netlify, Cloudflare and `vercel map` are written one at a time and atomically.
+
 - Website: the privacy notice, the home page FAQ (JSON-LD too), llms.txt, the press text and the Claude Code page now say what Claude sees in PR upkeep, speed mode, bug scans and tasks, which hosts are opt-in, and where Claude accounts are stored; missing guides, comparisons and posts listed; table headers and German meta descriptions fixed.
 - CLI: tab completion knows the missing subcommands and flags, the short overview names `prs` and `repos`, and only database migrations make a diff red (a very large one is yellow).
 - Fewer things stopped or lost by mistake: check runs are judged by the CPU of the whole process tree, visible test browsers, `xcodebuild`, long-command servers you restarted, reused branch names and sessions that cannot be read are respected, a red state from before a gap is forgotten, Docker calls time out and skip missing containers, port ranges count; `deploy-at` asks for `platform:name` when ambiguous and tells you when nothing started; `speed on` waits for a merge or deploy under way; `tasks` edits take the same lock as sends.
