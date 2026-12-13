@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Website: the guides closest to each comparison page link it under Related, in English and German.
 - Website: a blog post, "What coding agents leave on your disk", on worktrees, caches and the line between what comes back by itself and what holds data, in English and German.
 - Website: a comparison of the macOS Storage settings, cleanup commands by hand and `deploys disk` for freeing disk space on a developer Mac, in English and German.
 - Docs: troubleshooting explains a refused rescue, a checkout that `repos status` marks `needs-hand`, and a file `settings import` does not take (English and German).
