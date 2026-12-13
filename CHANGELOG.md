@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+- Mac app: click the e-mail address in the Claude account popover (or under Saved accounts) to copy it.
 - Website: the top menu stays on one line on mid-size windows.
 - Website: the Changelog links in the footers go to the changelog page on the site instead of GitHub.
 - Website: every German blog post names the German feed (one did not), and its title says it is the German one.
