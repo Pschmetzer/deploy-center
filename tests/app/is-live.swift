@@ -17,4 +17,6 @@ func suite_is_live() {
     let unmerged = IsLiveReport.parse(Data(#"{"commit":null,"repo":"acme/shop","pr":"43","merged":false,"projects":[]}"#.utf8))
     expect("is live: not merged", unmerged?.toast().text ?? "", L("#43 is not merged yet", "#43 ist noch nicht gemergt"))
     expect("is live: a broken answer is nil", IsLiveReport.parse(Data("[]".utf8)) == nil, true)
+    expect("pr lead: #42 is a pull request", IsLiveReport.isPullRequest("#42"), true)
+    expect("pr lead: a commit is not", IsLiveReport.isPullRequest("1234567abc"), false)
 }
