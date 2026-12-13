@@ -95,6 +95,7 @@
 #   deploys since [--peek] [--hours N] [--json]   what happened since you last looked: deploys, failures, rollbacks, notes, what fails now (journal; the mark moves unless --peek)
 #   deploys morning [--hours 24] [--json] [--no-notify] [--offline] | schedule on [HH:MM]|off|status   overnight: deployed, failed, merged, waiting, on call, claims (a file and a notification)
 #   deploys evening [--hours N] [--json] [--offline] | last | schedule on [HH:MM]|off|status   the day: PRs merged per owner, live, failed, fixed by autofix, still open (a file and a notification)
+#   deploys codex [--only <repo>] [--full] [--dry-run] [--json] | last | schedule on [HH:MM]|off|status   OpenAI Codex reads the new commits of each repo and lists bugs (read-only; nothing is fixed)
 #   deploys autoship on|off|status | run [--dry-run] [--yes]   deploy by itself only when every waiting commit matches your patterns (off until turned on)
 #   deploys digest [--days 7] [--json] [--no-savings] [--by-owner]   the last week from the journal: deploys, failures, savings
 #   deploys oncall [now|list] | set <name> [--from <date>] | rota <a,b,c>   who is on call (the digest names it)
@@ -121,8 +122,11 @@
 #   deploys shortcuts [<word>] [--lang en|de]   the Mac app's keyboard shortcuts per window, from the app's own list
 #   deploys merges [--days 14] [--owner <o>] pull requests merged a day per GitHub owner and repo, and how many went live
 #   deploys shipped [<p>] [--days 7]          the pull requests each deploy took live (written to the journal by deploy and deploy-changed)
+#   deploys is-live <commit>|'#<pr>' [--repo <owner/name>] [--json]   is it live yet, on which projects, since when; exit 1 while one waits
+#   deploys pr-lead '#<n>'|<owner/name>#<n> [--markdown] [--json]   one pull request's way: opened, merged, live on each project, the waits between
 #   deploys handover [--hours 24] [--no-budget]   for the next person on duty: still failing, notes, counts, when the window closes, a budget near its end
 #   deploys report [--week|--month] [--json|--csv]   the week or the month: deploys, failures, build minutes, savings (journal)
+#   deploys dora [--days 30] [--project <p>] [--offline] [--markdown]   the four DORA metrics: deploy frequency, lead time, change failure rate, time to restore
 #   deploys flaky [--days 30] [--within 30m] [--min 2]   projects whose builds fail and pass again within minutes
 #   deploys besttime [--days 90] [--min 5] [--next]   when deploys went best and worst; the next good slot the window leaves open
 #   deploys slo [--days 30|--by-month] [--goal 95] | set <percent> | off   a goal for how many deploys work; exit 1 below it
@@ -1974,8 +1978,8 @@ job_missing() {  # job_missing <label> [<more tools>]: space-separated tool name
 }
 job_missing_json() {  # ["autofix:gh", "guard:vercel"], without jq (doctor)
   local l t out=""
-  for l in "autofix:$AUTOFIX_LABEL" "guard:$GUARD_LABEL" "nightly:${NIGHTLY_LABEL:-app.deploycenter.nightly}"; do
-    for t in $(job_missing "${l#*:}" "$([ "${l%%:*}" = nightly ] && echo "${NIGHTLY_TOOLS:-}")"); do out="$out,\"${l%%:*}:$t\""; done
+  for l in "autofix:$AUTOFIX_LABEL" "guard:$GUARD_LABEL" "nightly:${NIGHTLY_LABEL:-app.deploycenter.nightly}" "codex:${CODEX_LABEL:-app.deploycenter.codex}"; do
+    for t in $(job_missing "${l#*:}" "$(case "${l%%:*}" in nightly) echo "${NIGHTLY_TOOLS:-}" ;; codex) echo "${DEPLOYS_CODEX:-codex}" ;; esac)"); do out="$out,\"${l%%:*}:$t\""; done
   done
   echo "[${out#,}]"
 }
@@ -3126,7 +3130,7 @@ esac
 # Reading, and this Mac's own settings (ignore, keys, team repos, readonly), stay allowed.
 case "${1:-} ${2:-}" in
   # Opening a closed time again (freeze clear|remove, unlock, limit off) is a change too.
-  "freeze clear"|"freeze remove"|"freeze rm"|"unlock "*) require_write "$1 $2" ;;
+  "freeze clear"|"freeze remove"|"freeze rm"|"unlock "*) require_write "$1${2:+ $2}" ;;
   "limit "*) [ "${3:-}" != off ] || require_write "$1 $2 off" ;;
   "deploy "*) args_has "--dry-run -n" "${@:2}" || require_write "$1 $2" ;;
   "rollback "*|"cancel "*) { [ "$1" = rollback ] && args_has --dry-run "${@:3}"; } || require_write "$1 $2" ;;

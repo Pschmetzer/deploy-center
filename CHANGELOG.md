@@ -1,6 +1,13 @@
 # Changelog
 
 ## Unreleased
+- `deploys pr-lead '#42'`: one pull request's way from opened to merged to live on each project, with the waits between; the Mac app copies it from the command palette.
+- Privacy policy: the SwiftBar and xbar plugin is named among the tools that call the `deploys` command line and send nothing to us.
+- `deploys dora`: the four DORA metrics (deploy frequency, lead time for changes, change failure rate, time to restore) with their band, from the journal and the pull requests' merge times; the Mac app copies them from the command palette.
+- Docs: a guide to the iPhone app (`docs/IPHONE.md`, also in German): connecting it to the Mac, deploying and rolling back with Face ID, notifications, widgets and Siri. The app's Settings link to it ("Help for this app").
+- `deploys is-live <commit>|'#42'`: is a commit or pull request live yet, on which projects and since when; in the Mac app type it into the command palette ("Is … live yet?").
+- Status page: the README shows how Home Assistant (a REST sensor) and Uptime Kuma (a JSON query monitor) read its `status.json`.
+- Integrations: a menu-bar plugin for SwiftBar and xbar (`integrations/swiftbar/`): how many projects failed, build or wait, with links into Deploy Center, for people who use the CLI without the app. It deploys nothing.
 - `deploys domains-expiry`: when the registration of each custom domain runs out (RDAP), soonest first, exit 1 within 30 days; in the Mac app under Settings → Platforms, "Domain registrations".
 - `deploys env-age`: environment variable names (never values) not changed for 180 days, per project, as a reminder to rotate keys (Vercel); in the Mac app under Settings → Platforms, "Keys to rotate".
 - iPhone app: "Open the troubleshooting guide" on a failed build opens the troubleshooting page on the website (in German when the app is German) instead of the Markdown file on GitHub; "Website and help" opens the German site when the app is German.
@@ -11,6 +18,9 @@
 
 - Autofix runs on this Mac by default (`deploys autofix engine local|cloud`). The script checks out the repo, lets the local `claude` fix the build (restricted, payload on stdin), and pushes and opens the PR itself on `claude/autofix-<project>-<sha7>`. The run is detached and records its step and end; the app shows "Claude on this Mac for X · step" only while its process lives, and "Ended without a PR · <cause>" after. A cloud hand-over that opened no PR is taken over at once. It waits while memory or swap is tight.
 
+- `deploys codex`: OpenAI Codex reads the new commits of each repo (read-only, on a temporary worktree) and lists bugs with file, line and severity; `deploys codex last` shows the result, `deploys codex schedule on` runs it every morning. It fixes and deploys nothing.
+- `deploys bugscan`: OpenAI Codex reads the new commits of each repo (read-only, on a temporary worktree) and lists bugs with file, line and severity; `deploys bugscan last` shows the result, `deploys bugscan schedule on` runs it every morning. It fixes and deploys nothing.
+- Fixes: `deploys forecast` no longer stops with "budget_spent: command not found"; `deploys unlock` without a project shows its usage line instead of "unbound variable".
 - Docs: the German security model lists the same exceptions as the English one (PR conflicts, rescue, tasks, scheduled deploys, autoship, speed mode, auto-merge); German pages for uninstall, autofix, troubleshooting, sessions, disk clearing and the nightly check catch up; German pages link German twins; `ZAHLEN.md` and `ERSPARNIS.md` are on the German website; the guard docs name every host it covers.
 - Integrations: MCP tools `deploys_why`, `deploys_speed_status` and `deploys_disk`; Alfred shows how long a project waits and sorts by it; the status page can list what was recently shipped (`"shipped": true`); the ship-reviewer agent notes its verdict in the history.
 - `deploys stale-previews`: previews whose pull request is merged or closed, or untouched for 14 days, as candidates to tidy up (deletes nothing); in the Mac app under Settings → Platforms. `deploys preview-links` no longer shifts its columns for a preview without a pull request.

@@ -152,6 +152,39 @@ dem Server läuft nichts.
 
 Um sie täglich vom Mac aus zu erneuern, führe das Skript per launchd oder cron aus und lade danach hoch.
 
+## `status.json` in anderen Tools lesen
+
+`status.json` liegt als einfache Datei auf demselben Host wie die Seite, ein Dashboard oder ein Monitor liest sie
+ohne Konto. Jedes Projekt in `projects` hat einen `state`: `live`, `building`, `failed`, `live-failed` (der neueste
+Versuch schlug fehl, der davor ist noch live), `never` oder `unknown`, und `waiting` (`true`, wenn Commits gemergt,
+aber nicht live sind). Die Beispiele nutzen `https://status.example.com/`; setz die Adresse deiner Seite ein.
+
+**Home Assistant**: ein [RESTful-Sensor](https://www.home-assistant.io/integrations/rest/) in `configuration.yaml`.
+Er liest die Datei alle 5 Minuten und gibt zwei Zahlen und die Namen dessen, was fehlschlug:
+
+```yaml
+rest:
+  - resource: https://status.example.com/status.json
+    scan_interval: 300
+    sensor:
+      - name: "Deploys failed"
+        value_template: "{{ value_json.projects | selectattr('state', 'in', ['failed', 'live-failed']) | list | count }}"
+      - name: "Deploys waiting"
+        value_template: "{{ value_json.projects | selectattr('waiting') | list | count }}"
+      - name: "Deploys failed names"
+        value_template: "{{ value_json.projects | selectattr('state', 'in', ['failed', 'live-failed']) | map(attribute='name') | join(', ') }}"
+```
+
+**Uptime Kuma**: ein Monitor vom Typ „HTTP(s) - Json Query“ auf `https://status.example.com/status.json`, mit diesem
+Ausdruck und dem erwarteten Wert `0`. Er geht auf „down“, wenn der neueste Deploy eines Projekts fehlschlug:
+
+```text
+$count(projects[state in ["failed", "live-failed"]])
+```
+
+Beide lesen nur die Datei. Die Seite ist so frisch wie ihr letzter Lauf (`staleHours`, `generatedAt`); ein Monitor,
+der jede Minute prüft, sieht trotzdem den Stand des letzten Laufs.
+
 ## Tests
 
 `integrations/tests/run.sh` führt das Skript gegen ein Stellvertreter-`deploys`, ein Stellvertreter-`curl` und ein Journal aus
