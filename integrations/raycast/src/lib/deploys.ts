@@ -421,7 +421,7 @@ export async function capsOf(platform: string): Promise<Caps> {
 }
 
 // Whether the platform can deploy a given commit. Unknown counts as no.
-async function pinsCommit(platform: string): Promise<boolean> {
+export async function pinsCommit(platform: string): Promise<boolean> {
   return (await capsOf(platform)).sha;
 }
 
@@ -479,6 +479,12 @@ export interface ChangeResult {
   id?: string;
   state?: string;
   phase?: string;
+}
+
+// Every project's newest state (no GitHub calls), for following a started build.
+export async function projectStates(): Promise<Omit<StatusProject, "projectRef">[]> {
+  const { data } = await runJson<Omit<StatusProject, "projectRef">[]>(["status", "--json", "--no-github"]);
+  return Array.isArray(data) ? data : [];
 }
 
 // Production back to the deploy before the live one: `deploys <platform> rollback <name>`. Only after the person
