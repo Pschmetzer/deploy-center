@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Website: a guide to `deploys now` and `deploys eta`, what waits to go live and how long it will take, in English and German.
 - Website: a guide to `deploys morning` and `deploys evening`, a morning and an evening deploy report on your Mac, in English and German.
 - Website: the guide "Check before you deploy" covers `deploys checklist`, your own points per project, in English and German.
 - Website: a guide to `deploys agenda` and `deploys zones`, everything planned and the deploy window in your team's time zones, in English and German.
