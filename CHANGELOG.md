@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+
+- `deploys pin`: `<platform>:<name>` no longer takes the pin or the journal line of the same name on another platform (restore could roll back the wrong live project); `--remove` removes the entry that matched; restore hands `--force` on, rolls Coolify back to the commit and builds it again where the platform cannot roll back. New: `deploys pin --all --live` pins what is live everywhere.
+- Speed mode: `speed off` during a round no longer deploys or autofixes after it; parallel workers no longer overwrite each other's retry times; `speed focus` leaves the sessions of a desktop app that did not quit; `speed log --json` prints JSON.
+- `why` counts a `<platform>:<name>` ignore for the bare name; `dora` counts two restores of the same length twice; a broken journal line no longer hides the others from `setup` and `pin --live`.
 - MCP server: `deploys_dora`, `deploys_pr_lead` and `deploys_cost_per_pr` give agents the DORA metrics, a pull request's way to live and the build cost per pull request. All read-only.
 
 - iPhone app: the health card links the status page of Vercel or Render when a project there has an outage; outage rows follow "Hide project names".

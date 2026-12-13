@@ -31,7 +31,7 @@ dora_from() {
         | select($next != null and $next.result == "rollback")] | length) as $rolled
     # time to restore: failed → next live of that project
     | [$in[] | select(.result == "failed") | . as $f | ($all | map(select(.name == $f.name and .t > $f.t and islive)) | .[0]) as $ok
-        | select($ok != null) | ($ok.t - $f.t)] | unique as $restores
+        | select($ok != null) | [$f.name, $f.t, ($ok.t - $f.t)]] | unique | map(.[2]) as $restores
     # lead time: each start with pull requests → the next result of that project; when it went live, merge → live
     | [$in[] | select((.prs | type) == "array" and (.prs | length) > 0 and (.repo // "") != "") | . as $s
         | ($all | map(select(.name == $s.name and .t >= $s.t and (islive or .result == "failed" or .result == "cancelled"))) | .[0]) as $end

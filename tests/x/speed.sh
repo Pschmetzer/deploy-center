@@ -24,6 +24,8 @@ c speed set workers 0 >/dev/null; expect "workers 0: one per core" "$(c speed st
 c speed auto off >/dev/null
 expect "auto off: the job is gone" "$([ -f "$p" ] && echo there || echo gone)" "gone"
 c speed fast >/dev/null; expect "unknown word: usage" "$?" "2"
+expect "log --json without a journal is empty" "$(c speed log --json --day 2000-01-01)" ""
+expect "log --json is JSON lines" "$(c speed log --json -n 1 | jq -r 'has("kind")')" "true"
 expect "tick while off does nothing" "$(c speed tick --once)" "speed: off"
 expect "jobs lists it" "$(c jobs --json | jq -c '.[] | select(.name == "speed") | [.enabled, .deploys]')" '[false,true]'
 echo; [ "$fails" = 0 ] && echo "speed tests: all ok" || { echo "speed tests: $fails failed"; exit 1; }
