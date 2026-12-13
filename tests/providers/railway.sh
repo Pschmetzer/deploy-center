@@ -53,6 +53,7 @@ expect "json: the production environment is used, not the first one" "$(echo "$j
 expect "json: a name two projects share gets the project in front" "$(echo "$j" | jq -c '[.[].name | select(test("web"))] | sort')" '["demo/web","other/web"]'
 expect "json: sha only for what is live, message first line, repo and ref" "$(echo "$j" | jq -c '.[] | select(.name == "demo/web") | [.lastSha, .lastMsg, .repo, .ref, .auto]')" '["1a2b3c4d5e6f7a8b9c0d","feat: add cart","example/shop","main",true]'
 expect "json: no sha for a build that is not live" "$(echo "$j" | jq -c '.[] | select(.name == "worker") | .lastSha')" "null"
+expect "json: a service without a deployment is not deployable, the others are (IDEAS 38)" "$(echo "$j" | jq -cS 'map({(.name): .deployable}) | add')" '{"api":false,"cron":true,"demo/web":true,"other/web":true,"worker":true}'
 expect "json: a service without a deployment is not failed" "$(echo "$j" | jq -c '.[] | select(.name == "api") | [.phase, .lastState, .url, .auto]')" '[null,null,null,false]'
 expect "json: the timestamp with fractions is read" "$(echo "$j" | jq -c '.[] | select(.name == "worker") | .lastAt')" "1772445600"
 expect "has: name and id both give the id" "$(railway_has worker):$(railway_has "$ID")" "$ID:$ID"
