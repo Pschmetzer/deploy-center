@@ -189,7 +189,7 @@
 <p>Every push to a connected repository starts a build for every project connected to it, on every branch. So the count is pushes times projects, not releases.</p>
 <pre tabindex="0" role="region" aria-label="Code example"><code class="language-text">builds = pushes x projects connected to the repository</code></pre>
 <p>Your host's usage page shows what it really billed. From a terminal, Deploy Center reads the same data where the host reports it:</p>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys costs 14        # Vercel: charges per day for the last 14 days
+<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">deploys costs 14        # Vercel: charges per day for the last 14 days
 deploys history web 20  # the last 20 deploys of one project
 deploys triggers        # builds nobody started from here in the last 24 hours</code></pre>
 <h2 id="cut">2. Cut builds, biggest first</h2>
@@ -209,7 +209,7 @@ deploys triggers        # builds nobody started from here in the last 24 hours</
 <div class="note"><p><b>Trade-offs.</b> Fewer builds means fewer preview links and a fix that is not live until you deploy it. Keep previews where people review, and skip them where nobody looks.</p></div>
 <h2 id="check">4. Check what you saved</h2>
 <p>Deploy Center estimates the effect and labels the numbers as estimates:</p>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys simulate --days 30   # auto-deploy for a month against one deploy a day
+<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">deploys simulate --days 30   # auto-deploy for a month against one deploy a day
 deploys ledger               # builds and money saved since auto-deploy was turned off
 deploys price set vercel 0.008   # your price of one build minute, where no billing says it</code></pre>
 <p>The <a href="/vercel-build-cost-calculator/">build cost calculator</a> does the same sum in the browser with your own numbers.</p>
@@ -268,7 +268,7 @@ deploys price set vercel 0.008   # your price of one build minute, where no bill
       <li><a href="/">Home</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
-      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
       <li><a href="/llms.txt">llms.txt</a></li>
     </ul></div>
     <div><h2>Legal</h2><ul>

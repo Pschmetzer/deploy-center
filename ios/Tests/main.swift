@@ -462,8 +462,9 @@ check(FailureHint.hint(lines: hintLog, errorAt: nil)?.en.contains("disk") == tru
 check(FailureHint.hint(lines: hintLog, errorAt: 9)?.en.contains("disk") == true, "hint: an error index out of range falls back")
 check(FailureHint.hint(lines: [], errorAt: 0) == nil, "hint: an empty log has none")
 let anchored = FailureHint.hint(for: "deploy window closed")!
-check(FailureHint.url(for: anchored, german: true)?.absoluteString.hasSuffix("TROUBLESHOOTING.de.md#deploy-window-closed") == true
-      && FailureHint.url(for: anchored, german: false)?.absoluteString.contains("TROUBLESHOOTING.md#") == true, "hint: the link follows the language")
+check(FailureHint.url(for: anchored, german: true)?.absoluteString == "https://deploycenter.app/de/docs/troubleshooting/#deploy-window-closed"
+      && FailureHint.url(for: anchored, german: false)?.absoluteString == "https://deploycenter.app/docs/troubleshooting/#deploy-window-closed",
+      "hint: the link follows the language")
 check(FailureHint.url(for: FailureHint.hint(for: "ENOSPC")!, german: false) == nil, "hint: a cause without a topic has no link")
 check(FailureHint.causes.allSatisfy { !$0.needles.isEmpty && $0.needles.allSatisfy { $0 == $0.lowercased() } && !$0.en.isEmpty && !$0.de.isEmpty },
       "hint: every cause has lowercase phrases and both texts")

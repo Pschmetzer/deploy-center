@@ -141,7 +141,10 @@ case "$out" in *"is not on your PATH"*) fail "install: no PATH hint when on PATH
 # Missing tools: a PATH without jq, gh, vercel shows how to install them.
 nojq="$tmp/nojq"; mkdir -p "$nojq"
 for t in sh bash curl tar gzip mkdir rm cp mv chmod grep sed cut head dirname uname id mktemp sha256sum shasum awk cat env printf tr ln readlink pwd basename; do
-  p="$(command -v "$t" 2>/dev/null)" && [ -n "$p" ] && [ "$t" != "$p" ] && ln -sf "$p" "$nojq/$t"
+  # The system's own tools first: `command -v` can name a wrapper script that does not work in this small PATH.
+  p=""; for d in /bin /usr/bin; do [ -x "$d/$t" ] && { p="$d/$t"; break; }; done
+  [ -n "$p" ] || p="$(command -v "$t" 2>/dev/null)"
+  [ -n "$p" ] && [ "$t" != "$p" ] && ln -sf "$p" "$nojq/$t"
 done
 p="$(command -v "$sh_")"; ln -sf "$p" "$nojq/$(basename "$sh_")"
 out="$(PATH="$nojq" "$nojq/$(basename "$sh_")" "$repo/site/install.sh" --prefix "$tmp/p2" 2>&1)"; rc=$?
@@ -322,7 +325,8 @@ su_rel() {  # su_rel <version>: a release folder whose latest is <version>
   printf 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  deploys-cli-%s.tar.gz\n' "$1" > "$d/latest/download/checksums.txt"
   echo "file://$d"
 }
-before="$(cd "$repo" && git status --porcelain | md5sum 2>/dev/null | cut -d' ' -f1)"
+# The status itself, not a hash of it: macOS has no md5sum, and two empty hashes would always agree.
+before="$(cd "$repo" && git status --porcelain)"
 out="$(DEPLOYS_UPDATE_BASE="$(su_rel "$version")" su --check)"; rc=$?
 expect "self-update --check: current is up to date (exit 0)" "$rc" 0
 contains "self-update --check: says up to date" "$out" "up to date"
@@ -345,9 +349,10 @@ out="$(su)"; rc=$?
 expect "self-update without --check: a wrong call (exit 2), installs nothing" "$rc" 2
 out="$(DEPLOYS_UPDATE_BASE="$(su_rel 99.0.0)" su --check --bogus)"; rc=$?
 expect "self-update --bogus: exit 2" "$rc" 2
-expect "self-update --check: changes no file in the checkout" "$(cd "$repo" && git status --porcelain | md5sum 2>/dev/null | cut -d' ' -f1)" "$before"
+expect "self-update --check: changes no file in the checkout" "$(cd "$repo" && git status --porcelain)" "$before"
 # the proxy variables are curl's own: a dead proxy is the "could not read" path, not a hang
-out="$(HTTPS_PROXY=http://127.0.0.1:9 DEPLOYS_UPDATE_BASE="https://example.invalid/releases" su --check)"; rc=$?
+# Both spellings, and no exception: curl takes https_proxy before HTTPS_PROXY.
+out="$(https_proxy=http://127.0.0.1:9 HTTPS_PROXY=http://127.0.0.1:9 no_proxy='' NO_PROXY='' DEPLOYS_UPDATE_BASE="https://example.invalid/releases" su --check)"; rc=$?
 expect "self-update --check: a dead proxy fails with exit 1" "$rc" 1
 # two CLI tarballs in one checksums.txt is no answer (install.sh refuses it too)
 d="$(su_rel 99.0.0)"; printf 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb  deploys-cli-98.0.0.tar.gz\n' >> "${d#file://}/latest/download/checksums.txt"

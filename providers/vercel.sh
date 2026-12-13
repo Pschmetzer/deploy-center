@@ -359,6 +359,8 @@ vercel_start() {
     sha="$(team_gate vercel "$target" "$(jq -r --arg p "$target" '.[$p] | if .type == "gitlab" or (.org | not) then "" else "\(.org)/\(.repo)" end' <<< "$repos")" \
       "$(jq -r --arg p "$target" '.[$p].ref // "main"' <<< "$repos")" "$sha")" || exit 1
   fi
+  # `deploy --ref <branch>`: that branch instead of the remembered one.
+  [ -z "${DEPLOYS_REF:-}" ] || repos="$(jq -c --arg p "$target" --arg r "$DEPLOYS_REF" '.[$p].ref = $r' <<< "$repos")"
   # FEA-042: a production build of a given commit must be on the remembered branch, not on a
   # fork or another branch (its code would go live under the project's name).
   [ -n "$preview" ] || [ -z "$sha" ] || vercel_sha_on_ref "$target" "$repos" "$sha" || exit 1
@@ -480,6 +482,14 @@ vercel_has() {
 # target are taken, in the same pipe, so nothing else is kept (lib/envdiff.sh). Optional function of the provider contract.
 vercel_env_names() {
   vercel_call "/v10/projects/${1:?project}/env" | jq -c '[(.envs // [])[] | {key:.key, targets:((.target // []) | if type == "array" then . else [.] end)}]' \
+    || return 1
+}
+
+# vercel_env_ages <project id>: [{key, targets, type, updatedAt, createdAt}] (Unix seconds) of the project's variables,
+# for `deploys env-age`. Like vercel_env_names, only these fields are taken in the same pipe: a value is never kept.
+vercel_env_ages() {
+  vercel_call "/v10/projects/${1:?project}/env" | jq -c '[(.envs // [])[] | {key:.key, targets:((.target // []) | if type == "array" then . else [.] end),
+      type:(.type // null), updatedAt:(((.updatedAt // .createdAt // 0) / 1000) | floor), createdAt:(((.createdAt // 0) / 1000) | floor)}]' \
     || return 1
 }
 

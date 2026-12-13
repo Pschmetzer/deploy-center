@@ -84,6 +84,12 @@ plan_print() {  # stdin: plan JSON
       (if .envDiff then "      env names: production and preview differ" + ([(if (.envDiff.onlyProduction | length) > 0 then " — only in production: \(.envDiff.onlyProduction | join(", "))" else empty end),
          (if (.envDiff.onlyPreview | length) > 0 then " — only in preview: \(.envDiff.onlyPreview | join(", "))" else empty end)] | join("")) else empty end)),
     (if any(.projects[]; .envDiff != null) then "Variable names differ between production and preview in \([.projects[] | select(.envDiff != null)] | length) project(s): names only, see deploys env-diff <project>." else empty end),
+    (.projects[] | select(.action == "would-skip" or .action == "held-by-rule") |
+       "To ship \(.name): " + (if .action == "held-by-rule" then "change the rule (deploys rules), or deploys deploy \(.name)"
+         elif (.reason // "" | test("build failed")) then "deploys logs \(.name), then deploys autofix \(.name)"
+         elif (.reason // "" | test("^risk is")) then "look at deploys diff \(.name), then deploys deploy \(.name)"
+         elif .ci then "deploys deploy-changed --when-green --only \(.name) --yes once its checks pass"
+         else "deploys deploy \(.name)" end)),
     "Would start \(.total.builds) builds, ≈ \(.total.usd | usd)\(if .total.unpriced > 0 then " (\(.total.unpriced) without a price)" else "" end).",
     (if .window.denied then "The deploy window is closed now (\(.window.reason)): --yes needs --force \"why\"." else empty end),
     (if .budget then
@@ -98,12 +104,12 @@ plan_print() {  # stdin: plan JSON
 # Build dollars spent this calendar month (UTC), from Vercel billing ("deploys costs"). Render has
 # no billing API: it is not in here. Prints {spentUsd} or {spentUsd:null, why}.
 budget_spent() {
-  local dom c; dom="$(date -u +%d)"; dom="$((10#$dom))"
+  local today dom c; today="$(utc_today)"; dom="${today##*-}"; dom="$((10#$dom))"
   c="$("$SELF" costs "$dom" 2>/dev/null)" || c=""
   # No answer at all: jq on empty input prints nothing and succeeds, so the fallback below would never run and the
   # caller's --argjson would stop with a jq error (the budget brake of deploy-changed --yes with it).
   if ! nonblank "$c"; then echo '{"spentUsd":null,"why":"Vercel billing could not be read"}'; return 0; fi
-  echo "$c" | jq -c --arg m "$(date -u +%Y-%m)" 'if (.days | type) != "array" then error("no days")
+  echo "$c" | jq -c --arg m "${today%-*}" 'if (.days | type) != "array" then error("no days")
       elif (.missingDays // 0) > 0 then {spentUsd:null, why:"Vercel billing could not be read for \(.missingDays) of this month'"'"'s days"}
       else {spentUsd:([.days[] | select(.day | startswith($m)) | .build] | add // 0 | (. * 100 | round) / 100)} end' 2>/dev/null \
     || echo '{"spentUsd":null,"why":"Vercel billing could not be read"}'

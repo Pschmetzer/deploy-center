@@ -120,7 +120,7 @@
     "@type": "ListItem",
     "position": 1,
     "name": "Startseite",
-    "item": "https://deploycenter.app/"
+    "item": "https://deploycenter.app/de/"
    },
    {
     "@type": "ListItem",
@@ -168,12 +168,12 @@
 <body>
 <a class="skip" href="#main">Zum Inhalt springen</a>
 <nav class="top" aria-label="Hauptmenü"><div class="wrap">
-  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <a class="brand" href="/de/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
   <div class="links"><a href="/de/docs/">Doku</a><a href="/de/anleitungen/">Anleitungen</a><a href="/de/vercel-build-kosten-rechner/">Rechner</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
 </div></nav>
 
 <main id="main" class="wrap narrow"><article>
-<p class="crumbs"><a href="/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
+<p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
 <h1>Vercel-Vorschauen für Dependabot und KI-Agenten überspringen</h1>
 <p class="answer">Setze Folgendes als Ignored Build Step: <code>bash -c 'case "$VERCEL_GIT_COMMIT_REF" in dependabot/*|renovate/*|claude/*|cursor/*) exit 0;; *) exit 1;; esac'</code>. Exit-Code 0 überspringt den Build, Exit-Code 1 baut ihn. Ersetze die Präfixe durch die deiner Werkzeuge.</p>
 <p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-13">13. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
@@ -185,14 +185,14 @@
 <p><code>VERCEL_GIT_COMMIT_REF</code> ist der Branch des Commits. Branches von Menschen und die Produktion bauen weiter.</p>
 <h2 id="where">2. Wo du es einträgst</h2>
 <p>Im Projekt unter <b>Settings → Git → Ignored Build Step</b> oder als <code>ignoreCommand</code> in <code>vercel.json</code>:</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-json">{
+<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-json">{
   "ignoreCommand": "bash -c 'case \"$VERCEL_GIT_COMMIT_REF\" in dependabot/*|renovate/*|claude/*|cursor/*) exit 0;; *) exit 1;; esac'"
 }</code></pre>
 <h2 id="agents">3. Agenten, die auf deine eigenen Branches pushen</h2>
-<p>Pusht ein Agent auf Branches ohne festes Präfix, bitte ihn, eines zu verwenden, oder überspringe nach einer Markierung in der Commit-Nachricht: Sie steht in <code>VERCEL_GIT_COMMIT_MESSAGE</code>, und nur der neueste Commit eines Pushes wird geprüft. Mehr Skripte und die Stolperfallen, durch die trotzdem gebaut wird, findest du in der englischen <a href="/guides/vercel-ignored-build-step/" hreflang="en">Anleitung zum Ignored Build Step</a>.</p>
+<p>Pusht ein Agent auf Branches ohne festes Präfix, bitte ihn, eines zu verwenden, oder überspringe nach einer Markierung in der Commit-Nachricht: Sie steht in <code>VERCEL_GIT_COMMIT_MESSAGE</code>, und nur der neueste Commit eines Pushes wird geprüft. Mehr Skripte und die Stolperfallen, durch die trotzdem gebaut wird, findest du in der <a href="/de/anleitungen/vercel-ignored-build-step/">Anleitung zum Ignored Build Step</a>.</p>
 <div class="note"><p><b>Was du dafür aufgibst.</b> Ohne Vorschau für diese Branches gibt es im Review nichts zum Anklicken. Braucht ein Pull Request eines Bots eine Vorschau, pushe von einem Branch mit anderem Namen oder baue sie von Hand.</p></div>
 <h2 id="deploy-center">In Deploy Center</h2>
-<p>Der Ignored Build Step streicht nur Vorschauen. Für die Produktion schaltet <a href="/de/">Deploy Center</a> Auto-Deploy ab, sodass aus vielen Pushes ein Deploy wird. Mit dem Plugin für <a href="/claude-code/" hreflang="en">Claude Code</a> und dem MCP-Server sieht ein Agent, was wartet, ohne es zu deployen. Siehe <a href="/de/anleitungen/vercel-bei-jedem-push-nicht-bauen/">Vercel nicht bei jedem Push bauen lassen</a>.</p>
+<p>Der Ignored Build Step streicht nur Vorschauen. Für die Produktion schaltet <a href="/de/">Deploy Center</a> Auto-Deploy ab, sodass aus vielen Pushes ein Deploy wird. Mit dem Plugin für <a href="/de/claude-code/">Claude Code</a> und dem MCP-Server sieht ein Agent, was wartet, ohne es zu deployen. Siehe <a href="/de/anleitungen/vercel-bei-jedem-push-nicht-bauen/">Vercel nicht bei jedem Push bauen lassen</a>.</p>
 
 <h2 id="fragen">Fragen</h2>
   <details><summary>Welcher Exit-Code überspringt einen Build?</summary><p>Exit-Code 0 überspringt den Build. Exit-Code 1 lässt ihn laufen.</p></details>
@@ -214,7 +214,7 @@
 <div class="related"><h2>Verwandt</h2><ul>
   <li><a href="/de/anleitungen/vercel-auto-deploy-abschalten/">Vercel Auto-Deploy abschalten</a></li>
   <li><a href="/de/anleitungen/vercel-bei-jedem-push-nicht-bauen/">Vercel nicht bei jedem Push bauen lassen</a></li>
-  <li><a href="/guides/vercel-ignored-build-step/" hreflang="en">Vercel Ignored Build Step (Englisch)</a></li>
+  <li><a href="/de/anleitungen/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
   <li><a href="/de/anleitungen/render-auto-deploy-abschalten/">Auto-Deploy bei Render abschalten</a></li>
   <li><a href="/de/anleitungen/vercel-kosten-senken/">Vercel-Kosten senken</a></li>
 </ul></div>

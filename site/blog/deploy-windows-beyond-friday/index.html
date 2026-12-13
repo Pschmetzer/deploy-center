@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Deploy windows beyond Friday: nights, holidays, one-off dates · Deploy Center</title>
-<meta name="description" content="A deploy window is a list of closed times: days, dates and hours, also over midnight. How to write one, how to ask it from a script and where to schedule a deploy instead.">
+<title>Deploy windows beyond Friday: nights, holidays, dates · Deploy Center</title>
+<meta name="description" content="A deploy window is a list of closed times: days, dates and hours, also over midnight. How to write one, ask it from a script, and where to schedule a deploy instead.">
 <meta name="author" content="Deploy Center">
 <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
 <meta name="color-scheme" content="dark light">
@@ -21,8 +21,8 @@
 <meta property="article:author" content="https://deploycenter.app/">
 <meta property="article:modified_time" content="2026-12-11">
 <meta property="article:published_time" content="2026-12-11">
-<meta property="og:title" content="Deploy windows beyond Friday: nights, holidays, one-off dates · Deploy Center">
-<meta property="og:description" content="A deploy window is a list of closed times: days, dates and hours, also over midnight. How to write one, how to ask it from a script and where to schedule a deploy instead.">
+<meta property="og:title" content="Deploy windows beyond Friday: nights, holidays, dates · Deploy Center">
+<meta property="og:description" content="A deploy window is a list of closed times: days, dates and hours, also over midnight. How to write one, ask it from a script, and where to schedule a deploy instead.">
 <meta property="og:url" content="https://deploycenter.app/blog/deploy-windows-beyond-friday/">
 <meta property="og:image" content="https://deploycenter.app/img/og.png">
 <meta property="og:image:type" content="image/png">
@@ -30,8 +30,8 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Deploy windows beyond Friday: nights, holidays, one-off dates · Deploy Center">
-<meta name="twitter:description" content="A deploy window is a list of closed times: days, dates and hours, also over midnight. How to write one, how to ask it from a script and where to schedule a deploy instead.">
+<meta name="twitter:title" content="Deploy windows beyond Friday: nights, holidays, dates · Deploy Center">
+<meta name="twitter:description" content="A deploy window is a list of closed times: days, dates and hours, also over midnight. How to write one, ask it from a script, and where to schedule a deploy instead.">
 <meta name="twitter:image" content="https://deploycenter.app/img/og.png">
 <meta name="twitter:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
 <link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
@@ -48,7 +48,7 @@
   "@context": "https://schema.org",
   "@type": "BlogPosting",
   "headline": "Deploy windows beyond Friday: nights, holidays, one-off dates",
-  "description": "A deploy window is a list of closed times: days, dates and hours, also over midnight. How to write one, how to ask it from a script and where to schedule a deploy instead.",
+  "description": "A deploy window is a list of closed times: days, dates and hours, also over midnight. How to write one, ask it from a script, and where to schedule a deploy instead.",
   "url": "https://deploycenter.app/blog/deploy-windows-beyond-friday/",
   "mainEntityOfPage": "https://deploycenter.app/blog/deploy-windows-beyond-friday/",
   "datePublished": "2026-12-11",
@@ -157,11 +157,11 @@
 }</code></pre>
 <p>This is <code>window.json</code> in <code>~/.config/deploys/</code>. <code>days</code> are <code>mon</code> to <code>sun</code>, <code>dates</code> are <code>YYYY-MM-DD</code>, times are local. If <code>from</code> is later than <code>to</code>, the rule runs over midnight. A rule without <code>days</code> applies every day.</p>
 <h2 id="ask">Ask it from a script</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys window
+<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">deploys window
 deploys freeze status</code></pre>
 <p><code>deploys window</code> exits 0 when the window is open, 1 when it is closed and 2 when the file cannot be read. <code>freeze status</code> says whether deploys are closed now and which times are set. Inside a closed window, production deploys are refused unless you pass <code>--force</code> with a reason; previews, rollbacks and verify still run.</p>
 <h2 id="allowed">The opposite: only inside a time</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys deploy-changed --between 03:00-05:00 --yes</code></pre>
+<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">deploys deploy-changed --between 03:00-05:00 --yes</code></pre>
 <p>With <code>--between</code> the command starts nothing outside the given local times and ends with exit 0, so a job that runs every hour deploys only at night. Combine it with <code>--when-green</code> so the night deploy takes only what passed CI.</p>
 <h2 id="side">Close the side doors</h2>
 <p>The window guards deploys started with Deploy Center. A host that still builds on push ignores it, so turn auto-deploy off as well. See <a href="/blog/friday-freeze-is-a-setting/">A Friday freeze should be a setting</a> for the reasoning.</p>
@@ -217,7 +217,7 @@ deploys freeze status</code></pre>
       <li><a href="/">Home</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
-      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
       <li><a href="/llms.txt">llms.txt</a></li>
     </ul></div>
     <div><h2>Legal</h2><ul>

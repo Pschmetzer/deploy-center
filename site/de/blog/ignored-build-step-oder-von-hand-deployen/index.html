@@ -38,7 +38,7 @@
 <link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
 <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
 <link rel="manifest" href="/site.webmanifest">
-<link rel="alternate" type="application/atom+xml" title="Deploy Center blog" href="/de/blog/feed.xml">
+<link rel="alternate" type="application/atom+xml" title="Deploy Center Blog (Deutsch)" href="/de/blog/feed.xml">
 <script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 <link rel="stylesheet" href="/css/tokens.css">
 <link rel="stylesheet" href="/css/site.css">
@@ -113,7 +113,7 @@
     "@type": "ListItem",
     "position": 1,
     "name": "Startseite",
-    "item": "https://deploycenter.app/"
+    "item": "https://deploycenter.app/de/"
    },
    {
     "@type": "ListItem",
@@ -135,12 +135,12 @@
 <body>
 <a class="skip" href="#main">Zum Inhalt springen</a>
 <nav class="top" aria-label="Hauptmenü"><div class="wrap">
-  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <a class="brand" href="/de/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
   <div class="links"><a href="/de/docs/">Doku</a><a href="/de/anleitungen/">Anleitungen</a><a href="/de/vercel-build-kosten-rechner/">Rechner</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
 </div></nav>
 
 <main id="main" class="wrap narrow"><article>
-<p class="crumbs"><a href="/">Startseite</a> › <a href="/de/blog/">Blog</a></p>
+<p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/blog/">Blog</a></p>
 <h1>Ignored Build Step oder von Hand deployen: was wählen</h1>
 <p class="answer">Ein Ignored Build Step entscheidet pro Push per Skript, ob gebaut wird. Von Hand deployen entscheidest du einmal selbst. Nimm die Regel, wenn die meisten Pushes für ein Projekt unwichtig sind; nimm den Schalter, wenn Production live gehen soll, wenn du es sagst.</p>
 <p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-11">11. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
@@ -152,7 +152,7 @@
 <p>Bei abgeschaltetem Auto-Deploy baut nichts, bis du es startest, es gibt also keine Regel zu pflegen. Der Preis: Jemand muss deployen. Dafür sind <code>deploys changed</code> und <code>deploy-changed</code> da: Sie listen, was wartet, und starten es, wenn du mit <code>--yes</code> bestätigst.</p>
 <h2 id="pick">So wählst du</h2>
 <ul><li>Viele Projekte in einem Repository, ein Push berührt meist eins: eine <a href="/de/blog/monorepo-ein-push-viele-builds/">Regel pro Projekt</a>.</li><li>Ein Projekt, viele Pushes am Tag, Production, wenn du entscheidest: der Schalter.</li><li>Beides: der Schalter für Production, eine Regel für Previews von Bot-Branches.</li></ul>
-<p>Die Anleitung <a href="/guides/ignored-build-step-or-auto-deploy-off/" lang="en">Ignored Build Step or auto-deploy off</a> geht dieselbe Wahl mit den Schritten für jede durch.</p>
+<p>Die Anleitung <a href="/de/anleitungen/ignored-build-step-oder-auto-deploy-aus/">Ignored Build Step oder Auto-Deploy aus</a> geht dieselbe Wahl mit den Schritten für jede durch.</p>
 <h2 id="test">Teste, was du wählst</h2>
 <p>Führe die Regel lokal aus und gib ihren Exit-Code aus, bevor du ihr vertraust. Für den Schalter: Mach einen unwichtigen Push und prüfe, dass kein Build startet. Beide Tests dauern eine Minute und fangen die üblichen Fehler.</p>
 
@@ -173,8 +173,8 @@
 <p class="reference"><b>Nachschlagen:</b> <a href="/docs/auto-deploy/" lang="en">Auto-deploy</a></p>
 
 <div class="related"><h2>Verwandt</h2><ul>
-  <li><a href="/guides/vercel-ignored-build-step/" lang="en">Vercel Ignored Build Step</a></li>
-  <li><a href="/guides/ignored-build-step-or-auto-deploy-off/" lang="en">Ignored Build Step or auto-deploy off</a></li>
+  <li><a href="/de/anleitungen/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+  <li><a href="/de/anleitungen/ignored-build-step-oder-auto-deploy-aus/">Ignored Build Step oder Auto-Deploy aus</a></li>
   <li><a href="/de/vergleich/push-builds-stoppen-vergleich/">Push-Builds stoppen im Vergleich</a></li>
 </ul></div>
 </article></main>

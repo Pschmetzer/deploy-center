@@ -124,7 +124,7 @@ struct SettingsView: View {
     var body: some View {
         TabView(selection: tab) {
             page(.general) { _ in generalSection; notificationsSection; updatesSection; CommandPaletteSettings() }
-            page(.platforms) { _ in platformsSection; HealthCard(store: store); HealthScoreCard(store: store); AccountsCard(store: store); FailureGroupsCard(store: store) }
+            page(.platforms) { _ in platformsSection; HealthCard(store: store); HealthScoreCard(store: store); AccountsCard(store: store); FailureGroupsCard(store: store); StalePreviewsCard(); EnvAgeCard(); DomainExpiryCard() }
             page(.projects) { _ in projectsSection }
             page(.deploy) { _ in deploySection; AutoDeploySettings(); DeployWindowSettings(); RulesSettings(); AutoshipSettings(store: store); GuardSettings(store: store); PRsSettingsSection(); SpeedSettings(); EveningReportSettings(); BackgroundJobsSettings() }
             page(.costs) { _ in costsSection }
@@ -139,7 +139,7 @@ struct SettingsView: View {
             page(.tasks) { _ in TasksSettings() }
             page(.iphone) { _ in PhoneLinkSettings() }
             page(.team) { _ in TeamSettings(store: store) }
-            page(.help) { _ in helpSection; shortcutsSection }
+            page(.help) { _ in SetupChecklistSection(); helpSection; shortcutsSection }
         }
         .frame(minWidth: 560, minHeight: SettingsTab.resolve(tabRaw).height)
         // The window keeps its place (it covered the main window's banners when it always opened on top of it).

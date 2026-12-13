@@ -220,7 +220,7 @@
     "@type": "ListItem",
     "position": 1,
     "name": "Startseite",
-    "item": "https://deploycenter.app/"
+    "item": "https://deploycenter.app/de/"
    },
    {
     "@type": "ListItem",
@@ -236,15 +236,20 @@
 <body>
 <a class="skip" href="#main">Zum Inhalt springen</a>
 <nav class="top" aria-label="Hauptmenü"><div class="wrap">
-  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <a class="brand" href="/de/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
   <div class="links"><a href="/de/docs/">Doku</a><a href="/de/anleitungen/">Anleitungen</a><a href="/de/vercel-build-kosten-rechner/">Rechner</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
 </div></nav>
 
 <main id="main" class="wrap narrow"><article>
-<p class="crumbs"><a href="/">Startseite</a></p>
+<p class="crumbs"><a href="/de/">Startseite</a></p>
 <h1>Anleitungen: Build-Kosten senken und sicher deployen</h1>
-<p class="answer">Anleitungen zu dem, was Entwickler am häufigsten suchen: Build-Minuten und Kosten senken, Deploys planen und prüfen, bei Problemen zurückrollen und eine Statusseite veröffentlichen. Die Anleitungen zu einzelnen Anbietern (Vercel, Render, Netlify und mehr) gibt es auf Englisch.</p>
+<p class="answer">Anleitungen zu dem, was Entwickler am häufigsten suchen: Build-Minuten und Kosten senken, Deploys planen und prüfen, bei Problemen zurückrollen und eine Statusseite veröffentlichen. Jede Anleitung gibt es auch auf Englisch, in der <a href="/guides/" hreflang="en" lang="en">englischen Übersicht</a>.</p>
 <p class="langnote"><a href="/guides/" hreflang="en" lang="en">English version</a></p>
+<div class="site-search" role="search" hidden>
+<label class="sr" for="site-q">Anleitungen, Blog und Doku durchsuchen</label>
+<input id="site-q" type="search" data-site-search placeholder="Anleitungen, Blog und Doku durchsuchen" autocomplete="off" aria-controls="site-results">
+<ul id="site-results" hidden></ul>
+</div>
 
 <div class="cards">
   <a href="/de/anleitungen/variablen-produktion-vorschau-vergleichen/"><b>Variablen von Produktion und Vorschau vergleichen</b><span>Finde Umgebungsvariablen, die nur in Produktion oder nur in der Vorschau existieren, und solche, die der wartende Code liest: deploys env-diff und env-check, nur Namen, nie Werte.</span></a>
@@ -252,6 +257,21 @@
   <a href="/de/anleitungen/netlify-builds-stoppen/"><b>Netlify-Builds bei jedem Push stoppen</b><span>Netlify soll nicht bei jedem Push bauen: Stop builds einschalten oder ein ignore-Befehl in netlify.toml, der nur Build-Hooks durchlässt. Schritte, Code und Abwägungen.</span></a>
   <a href="/de/anleitungen/render-auto-deploy-abschalten/"><b>Auto-Deploy bei Render abschalten</b><span>Render soll nicht bei jedem Push deployen: Auto-Deploy im Dashboard, in render.yaml oder über die API abschalten, dazu checksPass, Build-Filter und [skip render].</span></a>
   <a href="/de/anleitungen/vercel-auto-deploy-abschalten/"><b>Vercel Auto-Deploy abschalten: drei Wege</b><span>Vercel soll nicht bei jedem Push deployen: Git trennen, git.deploymentEnabled in vercel.json setzen oder einen Ignored Build Step anlegen. Schritte, Code und Abwägungen.</span></a>
+  <a href="/de/anleitungen/vercel-bei-jedem-push-nicht-bauen/"><b>So baut Vercel nicht mehr bei jedem Push</b><span>Warum Vercel bei jedem Push baut und wie du weniger baust: Vorschauen für Bots auslassen, unveränderte Apps überspringen, selbst deployen.</span></a>
+  <a href="/de/anleitungen/vercel-ignored-build-step/"><b>Vercel Ignored Build Step: Skript-Beispiele und Stolperfallen</b><span>Der Ignored Build Step von Vercel überspringt einen Build bei Exit-Code 0 und baut bei 1. Skripte zum Kopieren und die Stolperfallen, durch die doch gebaut wird.</span></a>
+  <a href="/de/anleitungen/ignored-build-step-oder-auto-deploy-aus/"><b>Ignored Build Step oder Auto-Deploy aus: was passt?</b><span>Der Ignored Build Step von Vercel im Vergleich mit Auto-Deploy aus: was beides überspringt, was trotzdem ein Deployment anlegt und wann ein Skript das falsche Werkzeug ist.</span></a>
+  <a href="/de/anleitungen/vercel-vorschauen-fuer-bots-und-agenten-ueberspringen/"><b>Vercel-Vorschauen für Dependabot und KI-Agenten überspringen</b><span>Ein Ignored Build Step, der Vorschau-Builds für Bot- und Agenten-Branches überspringt, damit automatische Pushes keine Build-Minuten mehr kosten.</span></a>
+  <a href="/de/anleitungen/vercel-build-minuten-und-build-warteschlange/"><b>Vercel-Build-Minuten und Build-Warteschlange: warum viele Pushes kosten und warten</b><span>Wie Build-Minuten durch Pushes, Projekte und Branches wachsen, wie du sie mit eigenen Zahlen misst und was die Warteschlange verkürzt.</span></a>
+  <a href="/de/anleitungen/vercel-kosten-senken/"><b>Vercel-Kosten senken: eine Checkliste</b><span>Checkliste gegen hohe Vercel-Rechnungen: Kosten finden, weniger bauen, passende Build-Maschine, dann Functions, Bilder und Datenverkehr.</span></a>
+  <a href="/de/anleitungen/vercel-build-rechnung-im-monat-vorhersagen/"><b>Die Vercel-Build-Rechnung dieses Monats vorhersagen</b><span>Wie deploys forecast aus den bisherigen Build-Kosten das Monatsende schätzt, je Projekt, mit Warnung kurz vor deinem Budget.</span></a>
+  <a href="/de/anleitungen/vercel-aus-github-actions-deployen/"><b>Aus GitHub Actions auf Vercel deployen: per Label oder Zeitplan</b><span>Aus GitHub Actions deployen, wann du willst: Deploy-Hook per Label, Prebuilt-Deploy mit der Vercel-CLI oder täglich nur das Geänderte.</span></a>
+  <a href="/de/anleitungen/cloudflare-pages-builds-stoppen/"><b>So baut Cloudflare Pages nicht mehr bei jedem Push</b><span>Schalte Produktions- und Vorschau-Deployments in Cloudflare Pages ab, damit ein Push keinen Build mehr verbraucht, und deploye, wann du willst.</span></a>
+  <a href="/de/anleitungen/aws-amplify-auto-build-abschalten/"><b>AWS Amplify: Auto-Build für einen Branch abschalten</b><span>Schalte den Auto-Build eines Branches in AWS Amplify Hosting mit der AWS CLI ab, starte Builds selbst und sieh, was sonst noch baut.</span></a>
+  <a href="/de/anleitungen/digitalocean-app-platform-builds-stoppen/"><b>DigitalOcean App Platform nicht mehr bei jedem Push deployen</b><span>Setze deploy_on_push in jeder Komponente deiner DigitalOcean-App auf false. Warum die API den ganzen Spec braucht und wie du von Hand deployst.</span></a>
+  <a href="/de/anleitungen/coolify-auto-deploy-aus/"><b>Auto Deploy in Coolify ausschalten und Build-Stürme stoppen</b><span>Warum bei Coolify jeder Push auf deinem eigenen Server baut, wie du Auto Deploy für eine Anwendung ausschaltest und deployst, wann du willst.</span></a>
+  <a href="/de/anleitungen/deploy-hooks-fuer-jeden-hoster/"><b>Deploy-Hooks: jeden Hoster mit einer URL deployen</b><span>Was ein Deploy-Hook ist, wo Vercel, Netlify, Cloudflare Pages, Coolify und DigitalOcean ihn haben, wie du ihn mit curl aufrufst und geheim hältst.</span></a>
+  <a href="/de/anleitungen/fehlgeschlagene-builds-mit-claude-autofix/"><b>Fehlgeschlagene Vercel-Builds automatisch mit Claude reparieren</b><span>Fehlgeschlagene Vercel- oder Render-Builds automatisch reparieren: Deploy Center gibt das Log an eine Claude-Code-Routine, die einen PR öffnet.</span></a>
+  <a href="/de/anleitungen/mac-haengt-wenn-agenten-zusammen-bauen/"><b>Eine Lastbremse, wenn Claude-Code-Agenten deinen Mac lahmlegen</b><span>Warum viele Claude-Code-Sitzungen mit tsc, vitest oder next build den Mac einfrieren und wie eine Lastbremse schwere Befehle warten lässt.</span></a>
   <a href="/de/anleitungen/build-minuten-sparen/"><b>Build-Minuten sparen, bei jedem Hosting-Anbieter</b><span>Build-Minuten sind Builds mal Build-Dauer. Builds zählen, überflüssige streichen, den Rest verkürzen: bei Vercel, Netlify, Render und Cloudflare.</span></a>
   <a href="/de/anleitungen/deploy-warteschlange/"><b>Deine Deploy-Warteschlange: gemergt, aber nicht live</b><span>Sieh, welche Commits und Pull Requests gemergt, aber nicht live sind, plane den nächsten Deploy, starte ihn bewusst und beobachte oder brich ihn ab.</span></a>
   <a href="/de/anleitungen/automatischer-rollback-nach-deploy/"><b>Automatisch zurückrollen, wenn ein Deploy die Seite kaputt macht</b><span>Frage nach jedem Deploy die Live-Seite und gehe bei einem 5xx zum vorigen Deployment zurück: deploys verify, die Exit-Codes und der Countdown in der App.</span></a>

@@ -165,6 +165,7 @@ struct TasksSettings: View {
     @State private var sendNow: ScheduledTask?
     @State private var deleting: ScheduledTask?
     @State private var deletingBlock: TaskBlock?
+    @State private var templates: [TaskBlock] = []
     /// The last deleted task and where it stood, for "Undo".
     @State private var undoTask: (task: ScheduledTask, index: Int)?
     @State private var runs: [String: [TaskFire]] = (try? JSONDecoder().decode([String: [TaskFire]].self, from: UserDefaults.standard.data(forKey: "taskRunHistory") ?? Data())) ?? [:]
@@ -358,7 +359,23 @@ struct TasksSettings: View {
                         .help(L("A block that a task uses cannot be deleted.", "Ein Baustein, den eine Aufgabe nutzt, lässt sich nicht löschen."))
                 }
             }
-            Button(L("Add block …", "Baustein hinzufügen …")) { editBlock = TaskBlock(id: "", name: "", text: "") }.disabled(busy || status == nil)
+            HStack {
+                Button(L("Add block …", "Baustein hinzufügen …")) { editBlock = TaskBlock(id: "", name: "", text: "") }.disabled(busy || status == nil)
+                // Ready-made blocks (deploys tasks templates): one click copies a template in as a block of your own.
+                Menu(L("Add from a template", "Aus Vorlage hinzufügen")) {
+                    ForEach(templates) { t in
+                        let there = TaskTemplates.has(t, in: status?.blocks ?? [])
+                        Button(there ? L("\(t.name) (added)", "\(t.name) (hinzugefügt)") : t.name) { Task { await addTemplate(t) } }
+                            .disabled(there)
+                            .help(t.text)
+                    }
+                }
+                .fixedSize()
+                .disabled(busy || status == nil || templates.isEmpty)
+                .help(L("Ready-made prompts: dependency updates, flaky tests, docs, changelog, security and more. Edit them after adding.",
+                        "Fertige Prompts: Abhängigkeiten, wackelige Tests, Doku, Changelog, Sicherheit und mehr. Nach dem Hinzufügen frei bearbeitbar."))
+                .task { if templates.isEmpty { templates = await TaskTemplates.load() } }
+            }
         } header: {
             Text(L("Prompt blocks", "Prompt-Bausteine"))
         } footer: {
@@ -605,6 +622,11 @@ struct TasksSettings: View {
             b.id = id
             blocks.append(b)
         } else if let i = blocks.firstIndex(where: { $0.id == b.id }) { blocks[i] = b }
+        await save(blocks: blocks, tasks: s.tasks)
+    }
+
+    private func addTemplate(_ t: TaskBlock) async {
+        guard let s = status, let blocks = TaskTemplates.adding(t, to: s.blocks) else { return }
         await save(blocks: blocks, tasks: s.tasks)
     }
 
