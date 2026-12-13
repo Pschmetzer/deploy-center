@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Docs: the search page names the buttons as the app shows them ("Tick N waiting", the German log search and failed-only labels).
+- Website: a guide to searching many projects with operators (`is:failed`, `is:migration`, `pr:42` …), saved searches, repo groups and the log search, in English and German.
 - Website: a guide to turning auto-deploy back on (guard first, `autodeploy-on` per host, Netlify and Blueprints, `autodeploy allow` for a few hours), in English and German.
 - Website: a guide to moving Deploy Center to a new Mac (`deploys config export` and `import`, the journal, keys, `deploys where`), in English and German.
 - Website: a guide to keeping local checkouts on origin/main and rescuing left-behind work (`deploys repos` sync, stranded, rescue, clean), in English and German.

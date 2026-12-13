@@ -40,15 +40,15 @@ Der Lesezeichen-Knopf neben dem Feld merkt sich die aktuelle Suche, etwa `is:fai
 
 ## Repo-Gruppen
 
-Projekte desselben Repos stehen unter einem Repo-Kopf. Ein Klick auf den Kopf klappt ihn zu (der Zustand wird gemerkt). Ein Kopf zählt seine fehlgeschlagenen Projekte und bietet **Fehlgeschlagene N anhaken** neben **Alle N anhaken**, wenn nur einige fehlschlugen. **Mehr → Alle Repo-Gruppen zuklappen** und **aufklappen** wirken auf alle Köpfe.
+Projekte desselben Repos stehen unter einem Repo-Kopf. Ein Klick auf den Kopf klappt ihn zu (der Zustand wird gemerkt). Ein Kopf zählt seine fehlgeschlagenen Projekte und bietet **Fehlgeschlagene N anhaken** neben **N wartende anhaken**, wenn nur einige fehlschlugen. **Mehr → Alle Repo-Gruppen zuklappen** und **aufklappen** wirken auf alle Köpfe.
 
 ## In der Befehlspalette
 
-Die Befehlspalette hat **Nur fehlgeschlagene (an/aus)** und eine Zeile je gespeicherte Suche. Eine Zeile füllt das Suchfeld; es läuft nichts. Wahl-Befehl-F tut dasselbe wie **Nur fehlgeschlagene**. Rechtsklick auf einen Repo-Kopf bietet **Nur dieses Repo zeigen**, das die Suche mit `repo:name` füllt.
+Die Befehlspalette hat **Nur Fehlgeschlagene (an/aus)** und eine Zeile je gespeicherte Suche. Eine Zeile füllt das Suchfeld; es läuft nichts. Wahl-Befehl-F tut dasselbe wie **Nur fehlgeschlagene**. Rechtsklick auf einen Repo-Kopf bietet **Nur dieses Repo zeigen**, das die Suche mit `repo:name` füllt.
 
 ## Logs durchsuchen
 
-Die Befehlspalette hat **Logs fehlgeschlagener Projekte durchsuchen**: eine Suche über die Logs jedes fehlgeschlagenen Projekts. Ohne Suchtext gruppiert sie die Fehler nach derselben Fehlerzeile, zehn Projekte mit demselben Fehler erscheinen also als eine Gruppe. Es liest nur.
+Die Befehlspalette hat **In den Logs fehlgeschlagener Projekte suchen**: eine Suche über die Logs jedes fehlgeschlagenen Projekts. Ohne Suchtext gruppiert sie die Fehler nach derselben Fehlerzeile, zehn Projekte mit demselben Fehler erscheinen also als eine Gruppe. Es liest nur.
 
 ## Gemergte Fixes
 
