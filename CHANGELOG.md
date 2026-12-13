@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys preview-links`: the preview address of every project in one list; `--pr 42` for that pull request across every project, `--markdown` to paste it. The Mac app copies the list from the command palette (⌘K, "Copy preview links").
 - `deploys star <project>`: favourites that come first in `changed`, `plan` and `deploy-changed` (`--starred` for only them); the Mac app pins starred projects to the top and stars what you pin there.
 - `changed` and `idle` go by when the live deploy was made (`liveAt`, now read on Render, Netlify, Cloudflare, Amplify, Coolify and DigitalOcean), not by a newer failed attempt.
 - Guard: `autodeploy allow` refuses Netlify again (switching it on there only removes the build hook; the ignore rule in netlify.toml still skips pushes), so an allowance never does nothing.
