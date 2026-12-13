@@ -8,3 +8,17 @@ for _v in $(env | sed -n 's/^\(DEPLOYS_[A-Z0-9_]*\)=.*/\1/p'); do
   case "$_v" in DEPLOYS_TESTING|DEPLOYS_CONFIG|DEPLOYS_JOURNAL|DEPLOYS_TEST_*|DEPLOYS_BIN|DEPLOYS_LIB) ;; *) unset "$_v" ;; esac
 done
 unset _v
+# Nor this shell's tokens: a suite that misses a stand-in must not reach a real account.
+for _v in $(env | sed -n 's/^\([A-Z][A-Z0-9_]*\)=.*/\1/p'); do
+  case "$_v" in *_TOKEN|*_TOKEN_CMD|*_API_KEY|*_API_KEY_CMD|*_PAT|CLOUDFLARE_ACCOUNT_ID|COOLIFY_URL) unset "$_v" ;; esac
+done
+unset _v
+# A HOME of its own: no suite sees this account's settings, keychain or logins.
+HOME="$(mktemp -d "${TMPDIR:-/tmp}/dc-test-home.XXXXXX")" || exit 1
+export HOME
+printf '[user]\n\tname = Test\n\temail = test@example.invalid\n[init]\n\tdefaultBranch = main\n' > "$HOME/.gitconfig"
+unset XDG_CONFIG_HOME CLAUDE_CONFIG_DIR
+# Harmless stand-ins for CLIs that would touch the account (vercel, gh, security, launchctl), also for a suite
+# started on its own. A suite with stand-ins of its own puts them before these.
+PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/stubs:$PATH"
+export PATH
