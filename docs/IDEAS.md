@@ -247,4 +247,13 @@ Ideas for users that need a decision before they are built.
 - A "dry week" report: what would have shipped with auto-deploy on in the last 7 days, built from the journal and GitHub merges, to show the savings. **M**
 - Menu bar: a small "next window opens in 2 h" line when a deploy window is closed. **S**
 - iPhone: a lock-screen widget with only the count of commits waiting. **M**
-- `deploys pin <project> <sha>`: remember a known-good commit per project for a later rollback, shown in the rollback dialog. **M**
+- [x] `deploys pin <project> <sha>`: remember a known-good commit per project for a later rollback, shown in the rollback dialog. **M** (see New features)
+
+## New features
+
+Built end to end (CLI command, Mac app, tests, docs), one pull request each. `[x]` is done, with its pull request.
+
+- [ ] `deploys pin`: a known-good commit per project; `rollback --dry-run` and the app's rollback question name it; `pin restore --yes` goes back to it. **M**
+- [ ] `deploys why <project>`: one answer to "why is this not live?" (ignored, snoozed, locked, frozen, window closed, held by a rule, failed, CI red, auto-deploy off), with the command that clears each reason; the app's details show the same list. **M**
+- [ ] Daily tasks templates: ready-made prompts (dependency updates, flaky tests, docs drift, changelog) to add with one command or click. **M**
+- [ ] A first-run checklist (`deploys setup`): what is set up and what is next, step by step, read from doctor, providers, the guard and the schedule. **M**
