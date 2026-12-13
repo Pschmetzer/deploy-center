@@ -127,14 +127,14 @@ speed_blocker() {
 # speed_kick: start the speed job now: a normal pass that holds the lock is ended (its work is kept: what it merged is
 # merged), then launchd starts a tick at once. Called by `speed on` and the app's "Start now".
 speed_kick() {
-  local b pid i
+  local b pid
   b="$(speed_blocker)"
   if [ -n "$b" ]; then
     pid="$(jq -r .pid <<<"$b")"
     if [ -n "${DEPLOYS_TESTING:-}" ]; then echo "speed: would end the normal pass $pid"
     else
       pkill -TERM -P "$pid" 2>/dev/null || true; kill -TERM "$pid" 2>/dev/null || true
-      for i in 1 2 3 4 5 6 7 8 9 10; do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
+      for _ in 1 2 3 4 5 6 7 8 9 10; do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
       echo "speed: ended the normal pass of deploys prs that held the lock (pid $pid)."
     fi
   fi

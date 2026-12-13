@@ -1765,15 +1765,13 @@ af_preview() {  # af_preview <platform> <project>
   text="$(af_payload "$c")" || die "the log could not be masked; nothing is shown"
   cls="$(printf '%s\n' "$text" | sed -n '/^```$/,/^```$/p' | af_classify)"
   if [ "$json" != 1 ]; then printf '%s\n' "$text"; return 0; fi
-  # The payload (up to 60000 bytes of log) goes to jq as a file, not as an argument `ps` shows.
-  local tf; tf="$(umask 077; mktemp)"; trap_fn exit_rm "$tf"; printf '%s' "$text" > "$tf"
+  local tf; tf="$(umask 077; mktemp)"; trap_fn exit_rm "$tf"; printf '%s' "$text" > "$tf"   # up to 60000 bytes of log: a file, not an argument `ps` shows
   jq -n --argjson c "$c" --rawfile t "$tf" --arg pr "$(af_prompt)" --arg r "$(af_routine)" \
     --arg k "${cls%%$'\t'*}" --arg why "${cls#*$'\t'}" \
     '{project:$c.name, platform:$c.platform, repo:$c.repo, deployId:$c.latestId, sha:($c.latestSha // null),
       routine:(if $r == "" then null else $r end), prompt:$pr, payload:$t,
       masked_log:($t | split("\n```\n") | .[1] // "" | sub("\n```\n?$"; "")),
       class:$k, reason:(if $why == "" then null else $why end)}'
-  rm -f "$tf"
 }
 
 # FEA-007: Vercel builds nobody started from here (stdin: /v6/deployments), each with its minutes
@@ -3037,10 +3035,6 @@ case "${1:-} ${2:-}" in
   # autofix hands failed builds to a routine that opens pull requests, and guard turns auto-deploy
   # off: both change something unless --dry-run (also after --only). Their settings and status only read.
   "config import"*) args_has "--yes" "${@:3}" && require_write "config import --yes" || true ;;
-  "prs check")   # turning a check off removes the rule on GitHub; auto --yes adds rules there
-    if [ "${3:-}" = auto ]; then ! args_has "--yes" "${@:4}" || require_write "prs check auto --yes"
-    elif [ "${4:-}" = off ]; then require_write "prs check off"; fi ;;
-  "repos rescue") ! args_has "--yes" "${@:3}" || require_write "repos rescue --yes" ;;   # pushes and opens pull requests
   "scan start"|"scan run") require_write "scan" ;;
   "check start"|"check run") require_write "check" ;;
   "nightly run"|"nightly start"|"nightly ") require_write "nightly" ;;   # may open fix PRs; its settings only read

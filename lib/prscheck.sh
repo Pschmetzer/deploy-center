@@ -26,7 +26,7 @@ prscheck_set() {  # prscheck_set <owner/name> <command|off> [--install <cmd>] [-
   local repo="${1:-}" run="${2:-}" install="" batch=""
   # auto changes many repos (a local check each, a ruleset on GitHub): only with --yes; without it, what it would do.
   if [ "$repo" = auto ]; then
-    if [ "${2:-}" = --yes ]; then prscheck_auto
+    if [ "${2:-}" = --yes ]; then require_write "prs check auto --yes"; prscheck_auto
     else
       [ -z "${2:-}" ] || [ "${2:-}" = --dry-run ] || die_usage "deploys prs check auto [--dry-run|--yes]"
       prscheck_auto 1
@@ -46,6 +46,7 @@ prscheck_set() {  # prscheck_set <owner/name> <command|off> [--install <cmd>] [-
     shift
   done
   if [ "$run" = off ]; then
+    require_write "prs check off"   # removes the rule on GitHub
     { cat "$PRS_FILE" 2>/dev/null || echo '{}'; } | jq --arg r "$repo" 'del(.localCheck[$r])' | prs_save
     echo "$repo: no local check any more."
     prscheck_ruleset_off "$repo"; return

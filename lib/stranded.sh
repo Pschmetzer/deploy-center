@@ -235,6 +235,7 @@ stranded_rescue() {
   local yes=0 t="" a
   for a in "$@"; do case "$a" in --yes) yes=1 ;; --json) json=1 ;; -*) die "Unknown option $a" ;; *) t="$a" ;; esac; done
   [ -n "$t" ] || die "Usage: deploys repos rescue <folder> [--yes] [--json]"
+  [ "$yes" != 1 ] || require_write "repos rescue --yes"   # pushes and opens pull requests
   t="${t%/}"; [ -d "$t" ] || die "No folder $t"
   t="$(cd "$t" && pwd -P)"
   local top; top="$(git -C "$t" rev-parse --show-toplevel 2>/dev/null)" || die "$t is not a git work tree"

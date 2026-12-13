@@ -116,6 +116,7 @@ expect "too many files refused" "$(DEPLOYS_STRANDED_MAX_FILES=10 D repos rescue 
 expect "big file refused" "$(DEPLOYS_STRANDED_MAX_KB=0 D repos rescue "$root/dirty" --json | jq -r '.problems | length > 0')" true
 D repos rescue "$root/live" --yes >/dev/null 2>&1; expect "live session refused" "$?" 1
 expect "nothing pushed when refused" "$(git -C "$tmp/origin-secret.git" branch --list 'rescue/*' | wc -l | tr -d ' ')" 0
+DEPLOYS_READONLY=1 D repos rescue "$root/w1" --yes >/dev/null 2>&1; expect "observer mode: rescue --yes refused" "$?" 1
 expect "clean: nothing to rescue" "$(D repos rescue "$root/clean" --yes --json | jq -r .state)" nothing
 GH_VIS=PUBLIC; export GH_VIS
 case "$(D repos rescue "$root/w1" 2>&1; D repos rescue "$root/wt/.claude/worktrees/w1")" in *"PUBLIC"*) ok "public repo warned" ;; *) fail "public repo warned" "no warning" ;; esac
