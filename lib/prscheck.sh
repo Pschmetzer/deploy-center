@@ -26,7 +26,7 @@ prscheck_set() {  # prscheck_set <owner/name> <command|off> [--install <cmd>] [-
   local repo="${1:-}" run="${2:-}" install="" batch=""
   # auto changes many repos (a local check each, a ruleset on GitHub): only with --yes; without it, what it would do.
   if [ "$repo" = auto ]; then
-    if [ "${2:-}" = --yes ]; then prscheck_auto
+    if [ "${2:-}" = --yes ]; then require_write "prs check auto --yes"; prscheck_auto
     else
       [ -z "${2:-}" ] || [ "${2:-}" = --dry-run ] || die_usage "deploys prs check auto [--dry-run|--yes]"
       prscheck_auto 1
@@ -46,6 +46,7 @@ prscheck_set() {  # prscheck_set <owner/name> <command|off> [--install <cmd>] [-
     shift
   done
   if [ "$run" = off ]; then
+    require_write "prs check off"   # removes the rule on GitHub
     { cat "$PRS_FILE" 2>/dev/null || echo '{}'; } | jq --arg r "$repo" 'del(.localCheck[$r])' | prs_save
     echo "$repo: no local check any more."
     prscheck_ruleset_off "$repo"; return
@@ -177,11 +178,14 @@ prscheck_timed() {  # <dir> <command>
     if (kill 0, -$pid) { kill "TERM", -$pid; sleep 1; kill "KILL", -$pid; }   # a dev server the check left behind
     exit($st & 127 ? 128 + ($st & 127) : $st >> 8);' "${PRSCHECK_TIMEOUT:-1200}" "$2") </dev/null
 }
+# A line of a build log leaves this Mac (commit status, commit message, Claude's prompt): masked first. Without
+# af_mask (deploys defines it) nothing is changed; when masking fails, nothing goes out.
+prscheck_mask() { if declare -F af_mask >/dev/null 2>&1; then af_mask 2>/dev/null; else cat; fi; }
 prscheck_why() {  # the error line of the last run, short: the last FAIL or Error line, else the first that says so
   local skip='(^|[^0-9])0 (errors?|failed|failures)|warn' l
   l="$(grep -E '(^|[^A-Za-z_])(FAIL(ED)?|Error:|ERR!|✗)|timed out after' "$1.log" 2>/dev/null | grep -viE "$skip" | tail -1)"
   [ -n "$l" ] || l="$(grep -iE 'error|failed|✗' "$1.log" 2>/dev/null | grep -viE "$skip" | head -1)"
-  printf '%s' "$l" | sed -E 's/^[[:space:]]+//' | cut -c1-120
+  printf '%s' "$l" | prscheck_mask | sed -E 's/^[[:space:]]+//' | cut -c1-120
 }
 
 # A run takes up to this many pull requests: one build for a large group, bisected only when it fails. Entries
@@ -572,7 +576,7 @@ prscheck_red() {  # <repo> <row json> <dir with the failed run's log> <cfg> [<it
   fi
   prscheck_deps "$dir" "$wt"
   local before why; before="$(git -C "$wt" rev-parse HEAD)"
-  report="$(prscheck_claude "$wt" "$(prscheck_prompt "$head" "$(jq -r .run <<<"$cfg")" "$(tail -60 "$dir.log")")" "$(jq -r .run <<<"$cfg")" </dev/null 2>/dev/null)" || report=""
+  report="$(prscheck_claude "$wt" "$(prscheck_prompt "$head" "$(jq -r .run <<<"$cfg")" "$(tail -60 "$dir.log" | prscheck_mask)")" "$(jq -r .run <<<"$cfg")" </dev/null 2>/dev/null)" || report=""
   if printf '%s\n' "$report" | grep -qE '^RESULT: PASS[[:space:]]*$' && [ -n "$(git -C "$wt" status --porcelain)" ]; then
     prs_git -C "$wt" add -A && prs_git -c user.name="Deploy Center" -c user.email="deploy-center@users.noreply.github.com" -C "$wt" \
       commit -qm "fix: what the local check of Deploy Center found ($(prscheck_why "$dir" | cut -c1-60))" </dev/null >/dev/null 2>&1
@@ -601,7 +605,7 @@ prscheck_basefix() {  # <repo> <base> <base sha> <dir with the base's failed log
   echo "  check $repo: Claude fixes $base itself"
   prscheck_deps "$dir" "$wt"
   local why
-  report="$(prscheck_claude "$wt" "$(prscheck_prompt "$branch" "$(jq -r .run <<<"$cfg")" "$(tail -60 "$dir.log")")" "$(jq -r .run <<<"$cfg")" </dev/null 2>/dev/null)" || report=""
+  report="$(prscheck_claude "$wt" "$(prscheck_prompt "$branch" "$(jq -r .run <<<"$cfg")" "$(tail -60 "$dir.log" | prscheck_mask)")" "$(jq -r .run <<<"$cfg")" </dev/null 2>/dev/null)" || report=""
   if printf '%s\n' "$report" | grep -qE '^RESULT: PASS[[:space:]]*$' && [ -n "$(git -C "$wt" status --porcelain)" ]; then
     prs_git -C "$wt" add -A && prs_git -c user.name="Deploy Center" -c user.email="deploy-center@users.noreply.github.com" -C "$wt" \
       commit -qm "fix: $base fails the local check of Deploy Center ($(prscheck_why "$dir" | cut -c1-60))" </dev/null >/dev/null 2>&1
