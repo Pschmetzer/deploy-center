@@ -15,16 +15,18 @@ enum DeepLink {
         return (kind, value)
     }
 
-    /// Links that open a panel, read only: `deploycenter://disk`, `report?days=7`, `costs`, `sessions`,
+    /// Links that open a panel, read only: `deploycenter://disk`, `waiting`, `speed`, `report?days=7`, `costs`, `sessions`,
     /// `journal?project=name`. Anything else (and a `days` that is not a number from 1 to 366) is nil or
     /// dropped: the link is never trusted further than "look here".
-    enum Panel: Equatable { case disk, report(days: Int?), costs, sessions, journal(project: String?) }
+    enum Panel: Equatable { case disk, report(days: Int?), costs, sessions, journal(project: String?), waiting, speed }
     static func panel(_ url: URL) -> Panel? {
         guard url.scheme == "deploycenter", let host = url.host else { return nil }
         let q = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
         func value(_ n: String) -> String? { q.first { $0.name == n }?.value?.trimmingCharacters(in: .whitespaces).nilIfEmpty }
         switch host {
         case "disk": return .disk
+        case "waiting": return .waiting
+        case "speed": return .speed
         case "costs": return .costs
         case "sessions": return .sessions
         case "report":

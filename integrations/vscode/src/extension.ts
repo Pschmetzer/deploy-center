@@ -3,8 +3,8 @@
 
 import { execFile } from "node:child_process";
 import * as vscode from "vscode";
-import { cancelArgs, canCancel, canPreview, canRollback, deployArgs, deployFailure, errorLine, findCli, loadFreeze, loadOutages, loadDeployPreview, loadHistory, loadIsLive, loadTimeline, loadCaps, loadMonthCost, loadRollbackDry, loadStates, parseRollbackDry, rollbackDryArgs, loadPlanTotal, loadProjects, makeRunner, parseDeploy, projectArgs, rollbackArgs, Runner, setCaps, snoozeArgs, snoozeUntil, urlIn } from "./cli";
-import { costStatusText, costTooltip, deployPreviewLines, Freeze, freezeStatusText, freezeTooltip, isLiveRef, isLiveText, MonthCost, OpenOutage, outageStatusText, outageTooltip, pendingDetails, pendingLabel, pendingRows, PendingRow, pendingSummary, rollbackDryText, rollbackPreview, rollbackPreviewText, projectOf, localTime, timelineFor, timelineIcon, timelineWhen } from "./insights";
+import { cancelArgs, canCancel, canPreview, canRollback, deployArgs, deployFailure, errorLine, findCli, loadFreeze, loadOutages, loadDeployPreview, loadHistory, loadIsLive, loadSiteChecks, loadTimeline, loadCaps, loadMonthCost, loadRollbackDry, loadStates, parseRollbackDry, rollbackDryArgs, loadPlanTotal, loadProjects, makeRunner, parseDeploy, projectArgs, rollbackArgs, Runner, setCaps, snoozeArgs, snoozeUntil, urlIn } from "./cli";
+import { costStatusText, costTooltip, deployPreviewLines, Freeze, freezeStatusText, freezeTooltip, isLiveRef, isLiveText, MonthCost, OpenOutage, outageStatusText, outageTooltip, pendingDetails, pendingLabel, pendingRows, PendingRow, pendingSummary, rollbackDryText, rollbackPreview, rollbackPreviewText, siteCheckText, projectOf, localTime, timelineFor, timelineIcon, timelineWhen } from "./insights";
 import { count, setTranslator, t } from "./i18n";
 import { coalesce } from "./coalesce";
 import { aiPrompt, maskSecrets } from "./log";
@@ -557,6 +557,20 @@ export class Controller implements vscode.TreeDataProvider<Project> {
     void vscode.window.showInformationMessage(message, { modal: true, detail });
   }
 
+  /**
+   * The checks of the production sites in one run (`deploys site-check --exit-zero --json`): DNS, search engines, security
+   * headers, redirects, mixed content, cookies, caching, compression and head tags, each with what needs a look. Reads only; "Copy" copies the text.
+   */
+  async siteChecks(): Promise<void> {
+    const run = this.need(); if (!run) return;
+    const r = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: t("Checking the production sites…") },
+      () => loadSiteChecks(run, Math.max(cfg().timeoutMs, 300_000)).catch(() => null));
+    if (!r) { void vscode.window.showWarningMessage(t("The sites could not be checked. In a terminal: deploys site-check")); return; }
+    const { message, detail } = siteCheckText(r);
+    const copy = t("Copy");
+    if (await vscode.window.showInformationMessage(message, { modal: true, detail }, copy) === copy) await vscode.env.clipboard.writeText(`${message}\n\n${detail}`);
+  }
+
   /** The month's costs, read again now (the status bar item's click). */
   async showCosts(): Promise<void> {
     if (!this.run) { await this.missingMenu(); return; }
@@ -851,6 +865,7 @@ export function activate(context: vscode.ExtensionContext): void {
   reg("deployCenter.recent", () => c.recent());
   reg("deployCenter.costs", () => c.showCosts());
   reg("deployCenter.isLive", () => c.isLive());
+  reg("deployCenter.siteChecks", () => c.siteChecks());
   reg("deployCenter.rollback", async (a) => { const p = await c.pick(a, canRollback); if (p) await c.rollback(p); });
   reg("deployCenter.openSite", async (a) => { const p = await c.pick(a); if (p) await c.open(p, false); });
   reg("deployCenter.openDashboard", async (a) => { const p = await c.pick(a); if (p) await c.open(p, true); });

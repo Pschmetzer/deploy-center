@@ -102,33 +102,35 @@ struct FreezeNote: View {
 }
 
 enum QuickFilter: CaseIterable {
-    case failed, waiting, running
+    case failed, waiting, running, migrations
 
     var token: String {
-        switch self { case .failed: return "is:failed"; case .waiting: return "is:waiting"; case .running: return "is:running" }
+        switch self { case .failed: return "is:failed"; case .waiting: return "is:waiting"; case .running: return "is:running"; case .migrations: return "is:migration" }
     }
     var title: String {
         switch self {
         case .failed: return L("Failed", "Fehler")
         case .waiting: return L("Waiting", "Wartend")
         case .running: return L("Running", "Läuft")
+        case .migrations: return L("Migrations", "Migrationen")
         }
     }
     var symbol: String {
-        switch self { case .failed: return "xmark.octagon"; case .waiting: return "arrow.up.circle"; case .running: return "arrow.triangle.2.circlepath" }
+        switch self { case .failed: return "xmark.octagon"; case .waiting: return "arrow.up.circle"; case .running: return "arrow.triangle.2.circlepath"; case .migrations: return "cylinder.split.1x2" }
     }
     /// ⌥⌘1, ⌥⌘2, ⌥⌘3 (⌥⌘4 cycles the platform).
     var key: Character {
-        switch self { case .failed: return "1"; case .waiting: return "2"; case .running: return "3" }
+        switch self { case .failed: return "1"; case .waiting: return "2"; case .running: return "3"; case .migrations: return "5" }
     }
 
     func active(in search: String) -> Bool { SearchQuery.has(search, token) }
-    func count(in items: [Item]) -> Int {
+    @MainActor func count(in items: [Item]) -> Int {
         switch self {
         case .failed: return items.filter(\.failed).count
         // The rule of `is:waiting` (SearchFilter), so the chip counts what a click on it shows.
         case .waiting: return items.filter(\.hasNewCommits).count
         case .running: return items.filter { $0.state.isActive }.count
+        case .migrations: return items.filter { $0.hasNewCommits && SearchFilter.hasMigration($0) }.count
         }
     }
 }
@@ -298,7 +300,8 @@ struct QuickFilterBar: View {
     var body: some View {
         let platform = SearchQuery(search).platform
         HStack(spacing: 6) {
-            ForEach(QuickFilter.allCases, id: \.token) { f in
+            // "Migrations" only when there is one: it is the chip that asks for handwork.
+            ForEach(QuickFilter.allCases.filter { $0 != .migrations || $0.count(in: items) > 0 || $0.active(in: search) }, id: \.token) { f in
                 chip(title: f.title, symbol: f.symbol, count: f.count(in: items), on: f.active(in: search),
                      help: L("Shows only these projects (⌥⌘\(String(f.key)))", "Zeigt nur diese Projekte (⌥⌘\(String(f.key)))")) {
                     search = SearchQuery.toggled(search, f.token)
@@ -315,7 +318,13 @@ struct QuickFilterBar: View {
             }
             Spacer()
         }
-        .padding(.horizontal, 12).padding(.vertical, 5)
+        .padding(.horizontal, 12).padding(.vertical, shown ? 5 : 0)
+        // With nothing to filter the line goes away; the chips stay (flat), so their shortcuts still work.
+        .frame(height: shown ? nil : 0).clipped().opacity(shown ? 1 : 0).accessibilityHidden(!shown)
+    }
+
+    private var shown: Bool {
+        SearchQuery(search).platform != nil || QuickFilter.allCases.contains { $0.count(in: items) > 0 || $0.active(in: search) }
     }
 
     private func chip(title: String, symbol: String, count: Int?, on: Bool, help: String, action: @escaping () -> Void) -> some View {

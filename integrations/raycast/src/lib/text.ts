@@ -514,3 +514,197 @@ export function isLiveSummary(a: LiveAnswer, asked: string): string {
     ? `${asked} is live on every project (${live})`
     : `${asked} is live on ${live} of ${a.projects.length} projects`;
 }
+
+// ---- site checks (`deploys site-check --exit-zero --json`) ----
+
+export interface SiteCheckRow {
+  title: string;
+  detail: string;
+}
+export interface SiteCheck {
+  id: string;
+  title: string;
+  command: string;
+  ran: boolean;
+  summary: string;
+  rows: SiteCheckRow[];
+}
+export interface SiteChecks {
+  checks: SiteCheck[];
+  problems: number;
+}
+
+type Obj = Record<string, unknown>;
+const scObj = (v: unknown): Obj | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Obj) : null);
+const scList = (v: unknown): Obj[] => (Array.isArray(v) ? v.map(scObj).filter((x): x is Obj => x !== null) : []);
+const scStr = (v: unknown): string => (typeof v === "string" ? v : "");
+const scNum = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+const scStrs = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+
+// The checks, each with what needs a look; a check that could not run says so. Null for anything else.
+export function parseSiteCheck(v: unknown): SiteChecks | null {
+  const o = scObj(v);
+  if (!o || !("dns" in o) || !("seo" in o)) return null;
+  const checks: SiteCheck[] = [];
+  const add = (
+    id: string,
+    title: string,
+    command: string,
+    f: (x: Obj) => { summary: string; rows: SiteCheckRow[] },
+  ) => {
+    const x = scObj(o[id]);
+    if (!(id in o) && id !== "dns" && id !== "seo") return; // an older CLI without this check
+    if (!x) {
+      checks.push({ id, title, command, ran: false, summary: `Could not run (deploys ${command})`, rows: [] });
+      return;
+    }
+    checks.push({ id, title, command, ran: true, ...f(x) });
+  };
+  add("dns", "DNS", "dns-check", (x) => {
+    const all = scList(x.domains);
+    const bad = all.filter((d) => d.state === "elsewhere" || d.state === "none");
+    return {
+      summary: bad.length
+        ? `${bad.length} of ${plural(all.length, "domain")} not pointing at their host`
+        : `${plural(all.length, "domain")}, all point at their host`,
+      rows: bad.map((d) => ({
+        title: scStr(d.host),
+        detail:
+          d.state === "none"
+            ? "No record: the name does not resolve"
+            : `Points at ${scStrs(d.pointsTo).join("/")}, not ${scStr(d.platform)}`,
+      })),
+    };
+  });
+  add("seo", "Search engines", "seo-check", (x) => {
+    const all = scList(x.sites);
+    const bad = all.filter((s) => s.state === "hidden");
+    return {
+      summary: bad.length
+        ? `${bad.length} of ${plural(all.length, "site")} hidden from search engines`
+        : `${plural(all.length, "site")}, all indexable`,
+      rows: bad.map((s) => ({ title: scStr(s.name), detail: `Hidden: ${scStrs(s.hidden).join(", ")}` })),
+    };
+  });
+  add("headers", "Security headers", "headers-check", (x) => {
+    const all = scList(x.sites).filter((s) => s.state !== "down");
+    const bad = all.filter((s) => s.state === "weak");
+    const grades = all.map((s) => `${scStr(s.name)} ${scStr(s.grade) || "–"}`).join(", ");
+    return {
+      summary:
+        (grades || "No site answered") + (bad.length ? ` (${bad.length} without HSTS and frame protection)` : ""),
+      rows: bad.map((s) => ({
+        title: scStr(s.name),
+        detail: `Grade ${scStr(s.grade) || "–"}, missing: ${scStrs(s.missing).join(", ")}`,
+      })),
+    };
+  });
+  add("redirects", "Redirects", "redirect-check", (x) => {
+    const all = scList(x.domains);
+    const bad = all.filter((d) => d.state === "problem");
+    return {
+      summary: bad.length
+        ? `${bad.length} of ${plural(all.length, "domain")} redirect badly`
+        : `${plural(all.length, "domain")}, each leads to one https address`,
+      rows: bad.map((d) => ({ title: scStr(d.host), detail: scStrs(d.problems).join("; ") })),
+    };
+  });
+  add("mixed", "Mixed content", "mixed-content", (x) => {
+    const bad = scList(x.sites).filter((s) => scList(s.blocked).length + scList(s.warned).length > 0);
+    return {
+      summary:
+        scNum(x.blocked) + scNum(x.warned)
+          ? `${scNum(x.blocked)} blocked, ${scNum(x.warned)} warned`
+          : "No http:// resources",
+      rows: bad.map((s) => ({
+        title: scStr(s.project),
+        detail: `${scList(s.blocked).length} blocked, ${scList(s.warned).length} warned`,
+      })),
+    };
+  });
+  add("cookies", "Cookies", "cookie-check", (x) => {
+    const bad = scList(x.sites).filter((s) => scNum(s.weak) > 0);
+    return {
+      summary: scNum(x.weak)
+        ? `${scNum(x.weak)} of ${plural(scNum(x.cookies), "cookie")} weak`
+        : `${plural(scNum(x.cookies), "cookie")}, none weak`,
+      rows: bad.map((s) => ({
+        title: scStr(s.project),
+        detail: `Weak: ${scList(s.cookies)
+          .filter((c) => c.state === "weak")
+          .map((c) => scStr(c.name))
+          .join(", ")}`,
+      })),
+    };
+  });
+  add("cache", "Caching", "cache-check", (x) => {
+    const bad = scList(x.sites).filter((s) => scNum(s.problems) > 0);
+    return {
+      summary: scNum(x.problems)
+        ? `${plural(scNum(x.problems), "cache")} too long`
+        : "A deploy reaches browsers at once",
+      rows: bad.map((s) => ({
+        title: scStr(s.project),
+        detail: `${plural(scNum(s.problems), "problem")}: deploys cache-check ${scStr(s.project)}`,
+      })),
+    };
+  });
+  add("compression", "Compression", "compress-check", (x) => {
+    const bad = scList(x.sites).filter((s) => scNum(s.problems) > 0);
+    return {
+      summary: scNum(x.problems)
+        ? `${plural(scNum(x.problems), "file")} sent uncompressed`
+        : "Text files are sent compressed",
+      rows: bad.map((s) => ({
+        title: scStr(s.project),
+        detail: `${plural(scNum(s.problems), "file")} sent uncompressed`,
+      })),
+    };
+  });
+  add("meta", "Head tags", "meta-check", (x) => {
+    const bad = scList(x.sites).filter((s) => scStrs(s.problems).length > 0);
+    return {
+      summary: scNum(x.problems)
+        ? `${plural(scNum(x.problems), "tag")} to fix`
+        : "Title, viewport, canonical and preview image in order",
+      rows: bad.map((s) => ({ title: scStr(s.project), detail: scStrs(s.problems).join("; ") })),
+    };
+  });
+  // A check a newer CLI adds: its name and how many problems it counts.
+  const known = new Set([...checks.map((c) => c.id), "problems", "failed"]);
+  for (const id of Object.keys(o).filter((k) => !known.has(k))) {
+    const x = scObj(o[id]);
+    const n = x ? scNum(x.problems) + scNum(x.weak) + scNum(x.hidden) + scNum(x.blocked) : 0;
+    checks.push({
+      id,
+      title: id.charAt(0).toUpperCase() + id.slice(1),
+      command: "site-check",
+      ran: x !== null,
+      summary: x
+        ? n
+          ? `${plural(n, "problem")}: deploys site-check`
+          : "Nothing to look at"
+        : "Could not run (deploys site-check)",
+      rows: [],
+    });
+  }
+  return { checks, problems: scNum(o.problems) };
+}
+
+// One line for the navigation title and the copied summary.
+export function siteCheckSummary(s: SiteChecks): string {
+  const failed = s.checks.filter((c) => !c.ran).length;
+  const head =
+    s.problems === 0 ? "Site checks: nothing to look at" : `Site checks: ${plural(s.problems, "thing")} to look at`;
+  return failed ? `${head} (${failed} could not run)` : head;
+}
+
+// The whole answer as Markdown, to paste into an issue or a chat.
+export function siteCheckMarkdown(s: SiteChecks): string {
+  const out = [`## ${siteCheckSummary(s)}`, ""];
+  for (const c of s.checks) {
+    out.push(`- **${c.title}**: ${c.summary}`);
+    for (const r of c.rows) out.push(`  - ${r.title}: ${r.detail}`);
+  }
+  return out.join("\n");
+}

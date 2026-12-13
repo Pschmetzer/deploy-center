@@ -36,6 +36,7 @@ ready to paste back into the agent.
 | Deploy Center: Show Recent Deploys | The last 7 days from the journal (`deploys timeline --json`, a local file): deploys, failures, rollbacks, stops, newest first, only this repo's projects when the folder matches one. Pick an entry for its project's actions. Also the history button in the tree's title bar |
 | Deploy Center: Show Deploy Freeze / Show This Month's Costs | The closed times and the month's charges, read now |
 | Deploy Center: Is This Commit Live Yet? | The commit checked out here (or `#42`), per project: live since when, or not yet (`deploys is-live`). Reads only |
+| Deploy Center: Check the Production Sites | DNS, search engines, security headers, redirects, mixed content, cookies, caching, compression and head tags in one run, with what needs a look (`deploys site-check`). Reads only; Copy copies the text |
 | Deploy Center: Roll Back Production | Where the platform can roll back: production back to the deploy before, after a confirmation |
 | Deploy Center: Stop a Running Build | A project that is building, where the platform can cancel: stops that build after a confirmation; production stays. Also the ⏹ button on a building project in the tree |
 

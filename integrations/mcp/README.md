@@ -116,16 +116,35 @@ a different one needs `DEPLOYS_BIN`.
 | `deploys_env_age(project?, days?, all?)` | `deploys env-age --json` | Variable names not changed for 180 days, a reminder to rotate keys. Never a value. |
 | `deploys_ci_minutes(days?, repo?, price?)` | `deploys ci-minutes --json` | GitHub Actions minutes per repo and workflow, the most first; with `price` the cost. An estimate, not the bill. |
 | `deploys_desktop_today()` | `deploys desktop-sessions today --json` | The Claude desktop sessions that finished today: time, title, project, summary, pull requests. |
+| `deploys_site_check(project?)` | `deploys site-check --exit-zero --json` | DNS, search engines, security headers, redirects, mixed content, cookies, caching, compression and head tags of the production sites in one run, as the Mac app's "Site checks" card. |
+| `deploys_link_check(project?, max?, external?)` | `deploys link-check --exit-zero --json` | Broken links on the production sites: the home page's links and the sitemap. |
+| `deploys_cache_check(project?)` | `deploys cache-check --exit-zero --json` | Cache-Control of the production pages and assets: does a deploy reach browsers at once? |
+| `deploys_compress_check(project?)` | `deploys compress-check --exit-zero --json` | brotli or gzip on the production pages, scripts and style sheets. |
+| `deploys_meta_check(project?)` | `deploys meta-check --exit-zero --json` | Title, viewport, canonical link and link-preview tags of the production home pages. |
+| `deploys_cookie_check(project?)` | `deploys cookie-check --exit-zero --json` | Secure, HttpOnly and SameSite of the cookies the production sites set. Names only, never a value. |
+| `deploys_mixed_content(project?)` | `deploys mixed-content --exit-zero --json` | http:// scripts, styles, images and frames on the https production sites. |
+| `deploys_page_weight(project?)` | `deploys page-weight --no-save --json` | How many bytes each production home page ships (HTML, JS, CSS) and how much it grew. Never saves. |
+| `deploys_runtimes(warn?)` | `deploys runtimes --exit-zero --json` | The Node and Python version each repo pins and when its support ends. |
+| `deploys_vulns(min?)` | `deploys vulns --exit-zero --json` | Open Dependabot security alerts per repo, worst first. Nothing is dismissed. |
+| `deploys_deps_drift(package?, dev?)` | `deploys deps-drift --json` | npm packages used at different major versions across the repos, the widest spread first. |
+| `deploys_eta(project?, days?)` | `deploys eta --json` | How long the waiting deploys would take, one after the other and all at once. |
+| `deploys_wrapped(year?)` | `deploys wrapped --json` | The year in deploys: how many, the busiest day, the fastest build, the longest run without a failure. |
+| `deploys_since(hours?)` | `deploys since --peek --json` | What happened since the human last looked; the mark stays where it is. |
 | `deploys_seo_check(project?)` | `deploys seo-check --exit-zero --json` | Production sites hidden from search engines by accident: noindex, or a robots.txt that disallows all. |
 | `deploys_dns_check()` | `deploys dns-check --exit-zero --json` | Whether each custom domain's DNS points at the host its project runs on. |
+| `deploys_redirect_check(project?)` | `deploys redirect-check --exit-zero --json` | Whether http:// and the www/apex twin of each custom domain lead to one https address. |
+| `deploys_headers_check(project?)` | `deploys headers-check --exit-zero --json` | The security headers of each production site (HSTS, CSP, nosniff, framing …), graded A to F. |
 | `deploys_unreleased(repo?, min?)` | `deploys unreleased --json` | Commits on each repo's default branch since its last release or tag, most first. Nothing is tagged. |
 | `deploys_ci_health(repo?, days?)` | `deploys ci-health --exit-zero --json` | GitHub Actions workflows on the default branches: red now, pass rate, flaky re-runs. |
 | `deploys_actions_secrets(repo?, days?, all?)` | `deploys actions-secrets --json` | Actions secrets not changed for 365 days, a reminder to rotate. Names and dates only. |
+| `deploys_actions_audit(repo?)` | `deploys actions-audit --exit-zero --json` | Risky patterns in the GitHub Actions workflows: write-all, pwn requests, untrusted text in `run:`, unpinned actions. |
+| `deploys_branch_protection(repo?)` | `deploys branch-protection --exit-zero --json` | Whether the default branch of each repo is protected (pull request, checks, force push). |
 | `deploys_stale_branches(repo?, days?)` | `deploys stale-branches --json` | Merged or stale branches to clean up. Nothing is deleted. |
 | `deploys_idle(days?)` | `deploys idle --days <n> --json` | Projects with no deploy for N days (default 90): candidates to pause. Nothing is paused. |
 | `deploys_digest(days?)` | `deploys digest --days <n> --json` | The last N days (default 7) from the journal: deploys, failures and their rate, rollbacks, forced starts, busiest day, estimated saving. Read-only. |
 | `deploys_freeze()` | `deploys freeze status --json` | Are deploys closed now by the closed times of `window.json`, and which times are set. Read-only: no time is added or removed. |
 | `deploys_morning(hours?, offline?)` | `deploys morning --hours N --json --no-notify --no-file` | What happened in the last 1–168 hours: deployed, failed, merged, handed to Autofix, waiting, on call. No notification, no file. |
+| `deploys_codex_last(repo?, severity?)` | `deploys codex last --json` | The newest Codex bug scan: findings numbered (n) with severity, file, line, title and detail per repo; no scan yet is `{scan:null}`. Nothing is scanned or fixed; the fix PR is `deploys codex fix <n>` in a terminal. |
 | `deploys_prs()` | `deploys prs --json` | Your open pull requests in every repo and what blocks each. Read-only: nothing is resolved or merged. |
 | `deploys_compare(a, b)` | `deploys compare <a> <b> --json` | Two projects side by side (staging and production): platform, branch, auto-deploy, live commit, state, age, and which rows differ. Read-only. |
 | `deploys_secrets(project)` | `deploys secrets <project> --json` | Added lines in what waits to go live that look like a key or token: file and masked line, never the secret. Exit 1 (found) is an answer. Read-only. |

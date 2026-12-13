@@ -30,6 +30,11 @@ nothing itself.
 "Recent deploys" (the clock at the top) is the timeline of all projects. It starts with "Today at a glance": how many
 deploys went live and failed today, and which projects wait.
 
+With the Mac connected through iCloud Keychain, an "Autopilot" card on the list shows what the Mac last reported:
+open pull requests, merged today, live today, speed mode on or off, conflicts, when the Mac's disk will be full and
+whether Claude is at its limit (and until when), with the age of that state. It shows only, starts nothing, and is
+hidden once the state is a day old.
+
 ## Deploy and roll back
 
 Nothing starts without Face ID (or the device code):
@@ -40,15 +45,18 @@ Nothing starts without Face ID (or the device code):
   deploy before.
 - **Render:** "Pause the service …", "Resume the service …" and "Restart the service …", each with Face ID.
 
-A deploy or rollback started here shows on the lock screen and in the Dynamic Island while the app runs.
+A deploy or rollback started here shows on the lock screen and in the Dynamic Island while the app runs. "Cancel the
+build …" on a running deploy opens the app, which asks for Face ID exactly as its own Cancel button does.
 
 ## Notifications, widgets and Siri
 
 - **Notifications.** A background refresh says when something new waits or a build failed, per project ("Notifications
   for this project"). The note has "Mute for today" and, for a waiting project, "Deploy with Face ID", which opens the
   app and asks for Face ID there.
-- **Widgets.** "Deploy Center" (what waits) and "Failed deploys" on the home screen; on iOS 18 a control for Control Center, the
-  lock screen and the Action button. Widgets only show; they hold no keys.
+- **Widgets.** "Deploy Center" (what waits), "Deploy Center, filtered" (one platform, or only failed deploys), "Failed deploys" and "Open outages" on the home screen; on iOS 18 controls for Control Center, the
+  lock screen and the Action button: what waits, "Failed deploys", "Project state" for one project you choose, and "Refresh now". Widgets
+  hold no keys. A waiting project in the widget has a deploy button that only opens the app's question for it; the
+  deploy starts after a tap there and Face ID.
 - **Siri and Shortcuts.** "What waits in Deploy Center", "Failed deploys in Deploy Center" and "Live today in Deploy
   Center" answer from the last saved state, with its age. There is no deploy by voice.
 

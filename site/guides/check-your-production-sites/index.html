@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Check your production sites: DNS, SEO, headers · Deploy Center</title>
+<meta name="description" content="Check your production sites in one run: DNS on the right host, nothing hidden from search engines, security headers graded, one https address.">
+<meta name="author" content="Deploy Center">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://deploycenter.app/guides/check-your-production-sites/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/guides/check-your-production-sites/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/anleitungen/produktionsseiten-pruefen/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/guides/check-your-production-sites/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Deploy Center">
+<meta property="og:locale" content="en_US">
+<meta property="article:author" content="https://deploycenter.app/">
+<meta property="article:modified_time" content="2026-12-13">
+<meta property="article:published_time" content="2026-12-13">
+<meta property="og:title" content="Check your production sites: DNS, SEO, headers · Deploy Center">
+<meta property="og:description" content="Check your production sites in one run: DNS on the right host, nothing hidden from search engines, security headers graded, one https address.">
+<meta property="og:url" content="https://deploycenter.app/guides/check-your-production-sites/">
+<meta property="og:image" content="https://deploycenter.app/img/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Check your production sites: DNS, SEO, headers · Deploy Center">
+<meta name="twitter:description" content="Check your production sites in one run: DNS on the right host, nothing hidden from search engines, security headers graded, one https address.">
+<meta name="twitter:image" content="https://deploycenter.app/img/og.png">
+<meta name="twitter:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/site.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Check your production sites: DNS, SEO, headers",
+  "description": "Check your production sites in one run: DNS on the right host, nothing hidden from search engines, security headers graded, one https address.",
+  "url": "https://deploycenter.app/guides/check-your-production-sites/",
+  "mainEntityOfPage": "https://deploycenter.app/guides/check-your-production-sites/",
+  "datePublished": "2026-12-13",
+  "dateModified": "2026-12-13",
+  "inLanguage": "en",
+  "image": "https://deploycenter.app/img/og.png",
+  "author": {
+   "@type": "Person",
+   "name": "Patrick Schmetzer",
+   "url": "https://github.com/Pschmetzer/deploy-center"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/",
+   "logo": {
+    "@type": "ImageObject",
+    "url": "https://deploycenter.app/img/icon-512.png"
+   }
+  },
+  "about": {
+   "@type": "SoftwareApplication",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/"
+  }
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "Does deploys site-check change anything?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "No. It reads DNS answers and fetches pages with curl. No record, header or setting is changed, and nothing starts a build, a deploy or a rollback without a click or a command with --yes."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "What leaves my Mac?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "DNS questions to your own resolver and ordinary requests to your own sites, as a browser would make. No account or key is sent anywhere."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Why is a domain unknown?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "It answers through a proxy such as Cloudflare, or with an address the check does not know. Look at the host's domain settings to be sure."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Why is my preview not checked for noindex?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Previews should be hidden from search engines. Only the production address counts: the custom domain, else the project's URL."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "Home",
+    "item": "https://deploycenter.app/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "Guides",
+    "item": "https://deploycenter.app/guides/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 3,
+    "name": "Check your production sites",
+    "item": "https://deploycenter.app/guides/check-your-production-sites/"
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "HowTo",
+  "name": "Check your production sites: DNS, SEO, headers",
+  "description": "Check your production sites in one run: DNS on the right host, nothing hidden from search engines, security headers graded, one https address.",
+  "step": [
+   {
+    "@type": "HowToStep",
+    "position": 1,
+    "name": "1. Run it",
+    "url": "https://deploycenter.app/guides/check-your-production-sites/#run"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 2,
+    "name": "2. What each check looks at",
+    "url": "https://deploycenter.app/guides/check-your-production-sites/#what"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 3,
+    "name": "3. Fix what it finds",
+    "url": "https://deploycenter.app/guides/check-your-production-sites/#fix"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 4,
+    "name": "4. In the Mac app and for agents",
+    "url": "https://deploycenter.app/guides/check-your-production-sites/#app"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="top" aria-label="Main"><div class="wrap">
+  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <div class="links"><a href="/docs/getting-started/">Docs</a><a href="/guides/">Guides</a><a href="/vercel-build-cost-calculator/">Calculator</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
+</div></nav>
+
+<main id="main" class="wrap narrow"><article>
+<p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
+<h1>Check your production sites: DNS, SEO, headers</h1>
+<p class="answer"><code>deploys site-check</code> runs nine read-only checks on the production sites of your projects at once: whether each custom domain's DNS points at the host the project runs on, whether a site is hidden from search engines by accident, which security headers it sends (graded A to F), whether http:// and the www twin lead to one https address, whether a page loads anything over plain http://, which flags its cookies carry, whether a deploy reaches browsers at once, whether pages are sent compressed, and whether the head tags (title, viewport, canonical link, link preview) are in order. It changes nothing.</p>
+<p class="meta">Last updated <time datetime="2026-12-13">13 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="langnote"><a href="/de/anleitungen/produktionsseiten-pruefen/" hreflang="de" lang="de">Deutsche Fassung</a></p>
+
+<h2 id="run">1. Run it</h2>
+<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys site-check                # all nine, one line each
+deploys site-check shop-web       # one project
+deploys dns-check
+deploys seo-check
+deploys headers-check
+deploys redirect-check
+deploys mixed-content
+deploys cookie-check
+deploys cache-check
+deploys compress-check
+deploys meta-check
+deploys site-check --json</code></pre>
+<p>The answer looks like this (made-up projects and domains):</p>
+<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">Site checks:
+  DNS             3 domains, 1 not pointing at their host: shop.example
+  Search engines  3 sites, 1 HIDDEN: shop-web (robots.txt disallows all)
+  Headers         shop-web C, docs-web A, blog-web F (1 without HSTS and frame protection)
+  Redirects       3 domains, 1 redirect badly: blog.example
+  Mixed content   1 blocked, 2 warned: blog-web
+  Cookies         4 cookies, none weak
+  Caching         a deploy reaches browsers at once
+  Compression     text files are sent compressed
+  Head tags       1 to fix: docs-web
+Details: deploys dns-check, seo-check, headers-check, redirect-check, mixed-content, cookie-check, cache-check, compress-check, meta-check. Nothing was changed.</code></pre>
+<p>Each check can run on its own, with its own details. With a problem the commands exit 1, so they fit a script or a CI step; <code>--exit-zero</code> keeps 0.</p>
+<h2 id="what">2. What each check looks at</h2>
+<ul>
+<li><b>DNS</b> (<code>deploys dns-check</code>): the CNAME, else the A records, of each custom domain, from your Mac's own resolver. <i>ok</i> when it points at the project's host, <i>elsewhere</i> when it names another host (a move half done), <i>none</i> when the name does not resolve, <i>unknown</i> behind a proxy.</li>
+<li><b>Search engines</b> (<code>deploys seo-check</code>): the home page and <code>/robots.txt</code> of each production address. Flagged: a noindex header or meta tag, and a robots.txt with <code>Disallow: /</code> for every crawler, the staging setting that reached production. Previews are not checked; they should stay hidden.</li>
+<li><b>Security headers</b> (<code>deploys headers-check</code>): HSTS (180 days or more), Content-Security-Policy, nosniff, frame protection, Referrer-Policy and Permissions-Policy. All six give an A. A Server or X-Powered-By header that names a version is noted.</li>
+<li><b>Redirects</b> (<code>deploys redirect-check</code>): http:// and https:// of each custom domain and of its twin (www.example.com for example.com, and back). http:// should end on https://, and every address that answers on the same one.</li>
+<li><b>Mixed content</b> (<code>deploys mixed-content</code>): scripts, style sheets, images, frames, media and fonts the home page loads over plain http://. Browsers block scripts, styles and frames loaded that way and warn about images and media.</li>
+<li><b>Cookies</b> (<code>deploys cookie-check</code>): Secure, HttpOnly and SameSite of each cookie the home page sets. Weak: no Secure on an https site, or a session cookie that scripts can read. Only names are kept, never a value.</li>
+<li><b>Caching</b> (<code>deploys cache-check</code>): the Cache-Control of the home page and up to six of its scripts and style sheets. A problem: HTML kept longer than five minutes without revalidation, or an asset without a content hash in its name kept for a day or more, so a deploy does not reach browsers at once.</li>
+<li><b>Compression</b> (<code>deploys compress-check</code>): the same files, asked for brotli or gzip. A problem: a text file over 1 KB sent uncompressed. A note: gzip where brotli would be smaller.</li>
+<li><b>Head tags</b> (<code>deploys meta-check</code>): the title, viewport, lang, description, canonical link and the Open Graph tags of the home page. A problem: no title, no viewport, a canonical link to another host (often staging or the platform's own address), or a preview image that does not load.</li>
+</ul>
+<h2 id="fix">3. Fix what it finds</h2>
+<p>The fixes are in the host's settings or in your build, never made by Deploy Center. Security headers go in the host's config: <code>headers</code> in <code>vercel.json</code>, <code>[[headers]]</code> in <code>netlify.toml</code>, or a <code>_headers</code> file on Netlify and Cloudflare Pages:</p>
+<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-text">/*
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  Content-Security-Policy: default-src 'self'; frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()</code></pre>
+<p>Test a Content-Security-Policy on a preview first: a strict one can block your own scripts. For redirects, set one primary domain in the host's domain settings and let the other redirect to it. For a hidden site, remove the noindex or the <code>Disallow: /</code> from the production build. Certificates are covered in <a href="/guides/tls-certificate-expiry-check/">check when your TLS certificates expire</a>.</p>
+<h2 id="app">4. In the Mac app and for agents</h2>
+<p>The Mac app has a "Site checks" card in Settings → Platforms; "Check all" runs the same checks. An AI agent with the <a href="/docs/integrations/mcp/">MCP server</a> asks with <code>deploys_site_check</code>, or each check on its own: <code>deploys_dns_check</code>, <code>deploys_seo_check</code>, <code>deploys_headers_check</code>, <code>deploys_redirect_check</code>, <code>deploys_mixed_content</code>, <code>deploys_cookie_check</code>, <code>deploys_cache_check</code>, <code>deploys_compress_check</code>, <code>deploys_meta_check</code>.</p>
+
+<h2 id="faq">Questions</h2>
+  <details><summary>Does deploys site-check change anything?</summary><p>No. It reads DNS answers and fetches pages with curl. No record, header or setting is changed, and nothing starts a build, a deploy or a rollback without a click or a command with <code>--yes</code>.</p></details>
+  <details><summary>What leaves my Mac?</summary><p>DNS questions to your own resolver and ordinary requests to your own sites, as a browser would make. No account or key is sent anywhere.</p></details>
+  <details><summary>Why is a domain unknown?</summary><p>It answers through a proxy such as Cloudflare, or with an address the check does not know. Look at the host's domain settings to be sure.</p></details>
+  <details><summary>Why is my preview not checked for noindex?</summary><p>Previews should be hidden from search engines. Only the production address counts: the custom domain, else the project's URL.</p></details>
+
+<div class="ctabox">
+  <h2>Use Vercel or Render too?</h2>
+  <p>Deploy Center turns off auto-deploy on Vercel and Render in one click, Netlify and other hosts opt-in, and deploys what changed when you decide. Free and open source for macOS.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download Deploy Center for Mac</a>
+    <a class="btn" href="https://github.com/Pschmetzer/deploy-center">View source</a>
+  </div>
+</div>
+
+<p class="reference"><b>Reference:</b> <a href="/docs/cli/">CLI reference</a> · <a href="/docs/troubleshooting/">Troubleshooting</a></p>
+
+<div class="related"><h2>Related</h2><ul>
+  <li><a href="/guides/tls-certificate-expiry-check/">Check when your TLS certificates expire</a></li>
+  <li><a href="/guides/check-your-setup-deploys-doctor/">Check your setup with deploys doctor</a></li>
+  <li><a href="/guides/check-before-you-deploy/">Check before you deploy</a></li>
+</ul></div>
+</article></main>
+
+<footer class="site"><div class="wrap">
+  <div class="cols">
+    <div><h2>Guides</h2><ul>
+      <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
+      <li><a href="/guides/stop-vercel-building-every-push/">Stop Vercel building every push</a></li>
+      <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+      <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
+      <li><a href="/guides/netlify-stop-builds/">Stop Netlify builds</a></li>
+      <li><a href="/guides/vercel-build-minutes-and-build-queue/">Vercel build minutes and the build queue</a></li>
+      <li><a href="/guides/deploy-to-vercel-from-github-actions/">Deploy to Vercel from GitHub Actions</a></li>
+      <li><a href="/guides/skip-vercel-previews-for-bots-and-agents/">Skip Vercel previews for bots and agents</a></li>
+      <li><a href="/guides/ignored-build-step-or-auto-deploy-off/">Ignored Build Step or auto-deploy off</a></li>
+      <li><a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a></li>
+      <li><a href="/guides/aws-amplify-disable-auto-build/">Disable AWS Amplify auto-build</a></li>
+      <li><a href="/guides/digitalocean-app-platform-deploy-on-push/">Stop DigitalOcean App Platform builds</a></li>
+      <li><a href="/guides/coolify-auto-deploy-off/">Coolify: Auto Deploy off</a></li>
+      <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deploy</a></li>
+      <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
+      <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
+      <li><a href="/guides/deploy-hooks/">Deploy hooks for any host</a></li>
+      <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
+      <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
+      <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+    </ul></div>
+    <div><h2>Deploy Center</h2><ul>
+      <li><a href="/">Home</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+    <div><h2>Legal</h2><ul>
+      <li><a href="/impressum.html">Impressum</a></li>
+      <li><a href="/privacy.html">Privacy</a></li>
+    </ul></div>
+  </div>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+</div></footer>
+<script src="/js/site.js" defer></script>
+</body>
+</html>

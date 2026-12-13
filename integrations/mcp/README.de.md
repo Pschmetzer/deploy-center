@@ -120,16 +120,35 @@ Die Beschreibungen, die der Agent sieht, sind englisch. Diese Tabelle sagt auf D
 | `deploys_env_age(project?, days?, all?)` | `deploys env-age --json` | Variablennamen, die seit 180 Tagen nicht geändert wurden, als Erinnerung, Schlüssel zu tauschen. Nie ein Wert. |
 | `deploys_ci_minutes(days?, repo?, price?)` | `deploys ci-minutes --json` | GitHub-Actions-Minuten je Repo und Workflow, die meisten zuerst; mit `price` die Kosten. Eine Schätzung, nicht die Rechnung. |
 | `deploys_desktop_today()` | `deploys desktop-sessions today --json` | Die Claude-Desktop-Sessions, die heute fertig wurden: Uhrzeit, Titel, Projekt, Zusammenfassung, Pull Requests. |
+| `deploys_site_check(project?)` | `deploys site-check --exit-zero --json` | DNS, Suchmaschinen, Sicherheits-Header, Weiterleitungen, gemischte Inhalte, Cookies, Caching, Komprimierung und Head-Tags der Produktionsseiten in einem Lauf, wie die Karte „Seiten-Checks“ der Mac-App. |
+| `deploys_link_check(project?, max?, external?)` | `deploys link-check --exit-zero --json` | Kaputte Links auf den Produktionsseiten: die Links der Startseite und die Sitemap. |
+| `deploys_cache_check(project?)` | `deploys cache-check --exit-zero --json` | Cache-Control der Produktionsseiten und -Dateien: Erreicht ein Deploy die Browser sofort? |
+| `deploys_compress_check(project?)` | `deploys compress-check --exit-zero --json` | brotli oder gzip auf den Produktionsseiten, Skripten und Stylesheets. |
+| `deploys_meta_check(project?)` | `deploys meta-check --exit-zero --json` | Titel, Viewport, Canonical-Link und Link-Vorschau-Tags der Produktions-Startseiten. |
+| `deploys_cookie_check(project?)` | `deploys cookie-check --exit-zero --json` | Secure, HttpOnly und SameSite der Cookies, die die Produktionsseiten setzen. Nur Namen, nie ein Wert. |
+| `deploys_mixed_content(project?)` | `deploys mixed-content --exit-zero --json` | http://-Skripte, -Styles, -Bilder und -Frames auf den https-Produktionsseiten. |
+| `deploys_page_weight(project?)` | `deploys page-weight --no-save --json` | Wie viele Bytes jede Produktions-Startseite ausliefert (HTML, JS, CSS) und wie viel sie gewachsen ist. Speichert nie. |
+| `deploys_runtimes(warn?)` | `deploys runtimes --exit-zero --json` | Die Node- und Python-Version, die jedes Repo festlegt, und wann ihre Unterstützung endet. |
+| `deploys_vulns(min?)` | `deploys vulns --exit-zero --json` | Offene Dependabot-Sicherheitswarnungen je Repo, die schlimmsten zuerst. Nichts wird verworfen. |
+| `deploys_deps_drift(package?, dev?)` | `deploys deps-drift --json` | npm-Pakete, die die Repos in verschiedenen Hauptversionen nutzen, die größte Spanne zuerst. |
+| `deploys_eta(project?, days?)` | `deploys eta --json` | Wie lange die wartenden Deploys dauern würden, nacheinander und alle zugleich. |
+| `deploys_wrapped(year?)` | `deploys wrapped --json` | Das Jahr in Deploys: wie viele, der vollste Tag, der schnellste Build, die längste Serie ohne Fehlschlag. |
+| `deploys_since(hours?)` | `deploys since --peek --json` | Was seit dem letzten Blick des Menschen passiert ist; die Marke bleibt, wo sie ist. |
 | `deploys_seo_check(project?)` | `deploys seo-check --exit-zero --json` | Produktionsseiten, die versehentlich vor Suchmaschinen verborgen sind: noindex oder eine robots.txt, die alles verbietet. |
 | `deploys_dns_check()` | `deploys dns-check --exit-zero --json` | Ob das DNS jeder eigenen Domain auf den Host zeigt, auf dem ihr Projekt läuft. |
+| `deploys_redirect_check(project?)` | `deploys redirect-check --exit-zero --json` | Ob http:// und der www-/Apex-Zwilling jeder eigenen Domain zu einer https-Adresse führen. |
+| `deploys_headers_check(project?)` | `deploys headers-check --exit-zero --json` | Die Sicherheits-Header jeder Produktionsseite (HSTS, CSP, nosniff, Framing …), bewertet von A bis F. |
 | `deploys_unreleased(repo?, min?)` | `deploys unreleased --json` | Commits auf dem Standard-Branch jedes Repos seit dem letzten Release oder Tag, die meisten zuerst. Nichts wird getaggt. |
 | `deploys_ci_health(repo?, days?)` | `deploys ci-health --exit-zero --json` | GitHub-Actions-Workflows auf den Standard-Branches: jetzt rot, Erfolgsquote, wackelige Wiederholungen. |
 | `deploys_actions_secrets(repo?, days?, all?)` | `deploys actions-secrets --json` | Actions-Secrets, die seit 365 Tagen nicht geändert wurden, als Erinnerung zum Tauschen. Nur Namen und Daten. |
+| `deploys_actions_audit(repo?)` | `deploys actions-audit --exit-zero --json` | Riskante Muster in den GitHub-Actions-Workflows: write-all, Pwn-Requests, unsicherer Text in `run:`, nicht festgepinnte Actions. |
+| `deploys_branch_protection(repo?)` | `deploys branch-protection --exit-zero --json` | Ob der Standard-Branch jedes Repos geschützt ist (Pull Request, Checks, Force-Push). |
 | `deploys_stale_branches(repo?, days?)` | `deploys stale-branches --json` | Gemergte oder alte Branches zum Aufräumen. Nichts wird gelöscht. |
 | `deploys_idle(days?)` | `deploys idle --days <n> --json` | Projekte ohne Deploy seit N Tagen (Standard 90): Kandidaten zum Pausieren. Nichts wird pausiert. |
 | `deploys_digest(days?)` | `deploys digest --days <n> --json` | Die letzten N Tage (Standard 7) aus dem Journal: Deploys, Fehlschläge und ihre Quote, Rollbacks, erzwungene Starts, der vollste Tag, geschätzte Ersparnis. Nur lesend. |
 | `deploys_freeze()` | `deploys freeze status --json` | Sind Deploys gerade durch die Sperrzeiten aus `window.json` zu, und welche Zeiten sind gesetzt. Nur lesend: keine Zeit wird hinzugefügt oder entfernt. |
 | `deploys_morning(hours?, offline?)` | `deploys morning --hours N --json --no-notify --no-file` | Was in den letzten 1–168 Stunden passiert ist: deployt, fehlgeschlagen, gemergt, an Autofix übergeben, wartend, Bereitschaft. Keine Mitteilung, keine Datei. |
+| `deploys_codex_last(repo?, severity?)` | `deploys codex last --json` | Der neueste Codex-Bug-Scan: Funde nummeriert (n), mit Schwere, Datei, Zeile, Titel und Detail je Repo; noch kein Scan ergibt `{scan:null}`. Nichts wird gescannt oder behoben; den Fix-PR öffnet `deploys codex fix <n>` im Terminal. |
 | `deploys_prs()` | `deploys prs --json` | Deine offenen Pull Requests in allen Repos und was jeden blockiert. Nur lesend: nichts wird aufgelöst oder gemergt. |
 | `deploys_compare(a, b)` | `deploys compare <a> <b> --json` | Zwei Projekte nebeneinander (Staging und Produktion): Plattform, Branch, Auto-Deploy, Live-Commit, Zustand, Alter und welche Zeilen sich unterscheiden. Nur lesend. |
 | `deploys_secrets(project)` | `deploys secrets <project> --json` | Hinzugefügte Zeilen in dem, was auf Live wartet, die wie ein Schlüssel oder Token aussehen: Datei und maskierte Zeile, nie das Secret. Exit 1 (gefunden) ist eine Antwort. Nur lesend. |

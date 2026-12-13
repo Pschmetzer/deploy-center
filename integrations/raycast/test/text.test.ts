@@ -7,7 +7,14 @@ import { test } from "node:test";
 import type { ChangedProject } from "../src/lib/deploys";
 import { changesMarkdown } from "../src/lib/changes";
 import { aiPrompt, firstErrorBlock, isErrorLine, maskSecrets } from "../src/lib/log";
-import { isLiveRef, isLiveSummary, parseIsLive } from "../src/lib/text";
+import {
+  isLiveRef,
+  isLiveSummary,
+  parseIsLive,
+  parseSiteCheck,
+  siteCheckMarkdown,
+  siteCheckSummary,
+} from "../src/lib/text";
 import {
   compareURL,
   followStep,
@@ -428,4 +435,106 @@ test("parseIsLive: live first, malformed rows out; isLiveSummary", () => {
     "No project's repo holds abc1234",
   );
   for (const bad of [null, [], {}, "x", { projects: "no" }]) assert.equal(parseIsLive(bad), null);
+});
+
+test("parseSiteCheck: what needs a look per check; a check that did not run; summary and Markdown", () => {
+  const s = parseSiteCheck({
+    dns: {
+      domains: [
+        { host: "shop.example", platform: "vercel", state: "elsewhere", pointsTo: ["netlify"] },
+        { host: "docs.example", state: "ok" },
+      ],
+      problems: 1,
+    },
+    seo: {
+      sites: [
+        { name: "shop-web", state: "hidden", hidden: ["robots.txt disallows all"] },
+        { name: "docs-web", state: "ok" },
+      ],
+      hidden: 1,
+    },
+    headers: {
+      sites: [
+        { name: "shop-web", grade: "F", state: "weak", missing: ["hsts", "frames"] },
+        { name: "docs-web", grade: "A", state: "ok", missing: [] },
+      ],
+      weak: 1,
+    },
+    redirects: { domains: [{ host: "shop.example", state: "ok" }], problems: 0 },
+    mixed: null,
+    cookies: {
+      sites: [
+        {
+          project: "shop-web",
+          weak: 1,
+          cookies: [
+            { name: "sid", state: "weak" },
+            { name: "theme", state: "ok" },
+          ],
+        },
+      ],
+      cookies: 2,
+      weak: 1,
+    },
+    cache: { sites: [{ project: "docs-web", problems: 0 }], problems: 0 },
+    compression: { sites: [{ project: "blog-web", problems: 2 }], problems: 2 },
+    meta: { sites: [{ project: "shop-web", problems: ["no viewport"], notes: [] }], problems: 1 },
+    problems: 4,
+    failed: ["mixed-content"],
+  })!;
+  assert.deepEqual(
+    s.checks.map((c) => `${c.id}:${c.ran}:${c.rows.length}`),
+    [
+      "dns:true:1",
+      "seo:true:1",
+      "headers:true:1",
+      "redirects:true:0",
+      "mixed:false:0",
+      "cookies:true:1",
+      "cache:true:0",
+      "compression:true:1",
+      "meta:true:1",
+    ],
+  );
+  assert.equal(s.checks[0].rows[0].detail, "Points at netlify, not vercel");
+  assert.equal(s.checks[0].summary, "1 of 2 domains not pointing at their host");
+  assert.equal(s.checks[2].summary, "shop-web F, docs-web A (1 without HSTS and frame protection)");
+  assert.equal(s.checks[3].summary, "1 domain, each leads to one https address");
+  assert.equal(s.checks[4].summary, "Could not run (deploys mixed-content)");
+  assert.equal(s.checks[5].rows[0].detail, "Weak: sid");
+  assert.equal(s.checks[6].summary, "A deploy reaches browsers at once");
+  assert.equal(s.checks[7].rows[0].detail, "2 files sent uncompressed");
+  assert.equal(s.checks[8].rows[0].detail, "no viewport");
+  assert.equal(siteCheckSummary(s), "Site checks: 4 things to look at (1 could not run)");
+  assert.match(siteCheckMarkdown(s), /^## Site checks: 4 things/);
+  assert.match(siteCheckMarkdown(s), /\n {2}- shop\.example: Points at netlify, not vercel/);
+  const old = parseSiteCheck({
+    dns: { domains: [], problems: 0 },
+    seo: { sites: [], hidden: 0 },
+    headers: null,
+    redirects: null,
+    problems: 0,
+  })!;
+  assert.deepEqual(
+    old.checks.map((c) => c.id),
+    ["dns", "seo", "headers", "redirects"],
+  );
+  assert.equal(siteCheckSummary({ checks: [], problems: 0 }), "Site checks: nothing to look at");
+  const newer = parseSiteCheck({
+    dns: { domains: [] },
+    seo: { sites: [] },
+    fonts: { problems: 2 },
+    other: null,
+    problems: 2,
+  })!;
+  assert.deepEqual(
+    newer.checks.map((c) => `${c.id}:${c.ran}:${c.summary}`),
+    [
+      "dns:true:0 domains, all point at their host",
+      "seo:true:0 sites, all indexable",
+      "fonts:true:2 problems: deploys site-check",
+      "other:false:Could not run (deploys site-check)",
+    ],
+  );
+  for (const bad of [null, [], {}, "x", { dns: {} }]) assert.equal(parseSiteCheck(bad), null);
 });

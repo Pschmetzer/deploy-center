@@ -55,7 +55,7 @@ x_calendar_main() {
     esac
     shift
   done
-  [ "$days" -le 366 ] || die "--days: 366 at most"
+  [ "$days" -le 366 ] || die_usage "--days: 366 at most"
   f="${WINDOW:-$CONFIG_DIR/window.json}"; src=/dev/null
   if [ -s "$f" ]; then
     jq -e 'type == "object"' "$f" >/dev/null 2>&1 || die "$f is not a JSON object: deploys freeze shows what is wrong"

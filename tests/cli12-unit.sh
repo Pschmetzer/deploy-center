@@ -181,8 +181,8 @@ expect "digest --days 30 --json" "$(cli digest --no-savings --days 30 --json | j
 for bad in "--days 0" "--days x" "--days" "--days 99999" "--nope"; do
   # shellcheck disable=SC2086
   cli digest --no-savings $bad >/dev/null 2>&1; rc=$?
-  # A wrong value or an unknown option is a wrong call (2); a number past the limit is refused as an error (1).
-  want=2; [ "$bad" != "--days 99999" ] || want=1
+  # A wrong value, a number past the limit or an unknown option is a wrong call (2).
+  want=2
   expect "digest: refuses [$bad]" "$rc" "$want"
 done
 expect "digest: reads the journal and starts nothing" "$(wc -l < "$DEPLOYS_JOURNAL" | tr -d ' ')" "2"

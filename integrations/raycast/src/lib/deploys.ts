@@ -37,6 +37,8 @@ import {
   parseDomains,
   LiveAnswer,
   parseIsLive,
+  SiteChecks,
+  parseSiteCheck,
 } from "./text";
 
 // Pure helpers (no Raycast API) live in ./text, so they can be tested with node --test.
@@ -633,6 +635,21 @@ export async function isLive(ref: string): Promise<LiveAnswer> {
   let v: LiveAnswer | null = null;
   try {
     v = parseIsLive(JSON.parse(r.stdout));
+  } catch {
+    v = null;
+  }
+  if (!v) throw failure(args, r);
+  return v;
+}
+
+// The checks of the production sites in one run (`deploys site-check --exit-zero --json`). Reads only:
+// DNS answers and ordinary requests to the sites.
+export async function siteChecks(): Promise<SiteChecks> {
+  const args = ["site-check", "--exit-zero", "--json"];
+  const r = await run(args, 300_000);
+  let v: SiteChecks | null = null;
+  try {
+    v = parseSiteCheck(JSON.parse(r.stdout));
   } catch {
     v = null;
   }

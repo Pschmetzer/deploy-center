@@ -97,12 +97,12 @@ x_slo_main() {
       --project) [ -n "${2:-}" ] || die_usage "--project takes a project name"; project="$2"; shift ;;
       --by-month) [ "$months" != 0 ] || months=6 ;;
       --months) case "${2:-}" in ''|*[!0-9]*|0|???*) die_usage "--months takes a number of months, 1 to 24" ;; esac
-        [ "$2" -le 24 ] || die "--months: 24 at most"; months="$2"; shift ;;
+        [ "$2" -le 24 ] || die_usage "--months: 24 at most"; months="$2"; shift ;;
       *) die_usage "Unknown option $1. $SLO_USAGE" ;;
     esac
     shift
   done
-  [ "${#days}" -le 5 ] && [ "$days" -le 3650 ] || die "--days: 3650 at most"
+  [ "${#days}" -le 5 ] && [ "$days" -le 3650 ] || die_usage "--days: 3650 at most"
   if [ "$goal" = null ] && [ -f "$f" ]; then
     goal="$(jq -c '.percent | select(type == "number" and . > 0 and . <= 100)' "$f" 2>/dev/null)" || goal=""
     [ -n "$goal" ] || { echo "Warning: $f holds no goal between 0 and 100; set one with deploys slo set 95" >&2; goal=null; }
