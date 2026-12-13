@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys bugscan`: OpenAI Codex reads the new commits of each repo (read-only, on a temporary worktree) and lists bugs with file, line and severity; `deploys bugscan last` shows the result, `deploys bugscan schedule on` runs it every morning. It fixes and deploys nothing.
 - Website: the 404 page has a German part with links to the German pages, and on a German address its "did you mean" suggestion prefers a German page and asks in German.
 - `deploys wrapped`: the year in deploys from the journal (how many, the busiest day, the fastest build, the longest run without a failure); the Mac app copies it from the journal's Markdown menu.
 - Website: the German docs pages have a search box, the docs search finds German docs pages and ranks pages in your language first, the search messages are German on German pages, and the German guides and blog overviews have the search box too.

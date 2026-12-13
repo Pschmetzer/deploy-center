@@ -91,6 +91,7 @@
 #   deploys since [--peek] [--hours N] [--json]   what happened since you last looked: deploys, failures, rollbacks, notes, what fails now (journal; the mark moves unless --peek)
 #   deploys morning [--hours 24] [--json] [--no-notify] [--offline] | schedule on [HH:MM]|off|status   overnight: deployed, failed, merged, waiting, on call, claims (a file and a notification)
 #   deploys evening [--hours N] [--json] [--offline] | last | schedule on [HH:MM]|off|status   the day: PRs merged per owner, live, failed, fixed by autofix, still open (a file and a notification)
+#   deploys bugscan [--only <repo>] [--full] [--dry-run] [--json] | last | schedule on [HH:MM]|off|status   OpenAI Codex reads the new commits of each repo and lists bugs (read-only; nothing is fixed)
 #   deploys autoship on|off|status | run [--dry-run] [--yes]   deploy by itself only when every waiting commit matches your patterns (off until turned on)
 #   deploys digest [--days 7] [--json] [--no-savings] [--by-owner]   the last week from the journal: deploys, failures, savings
 #   deploys oncall [now|list] | set <name> [--from <date>] | rota <a,b,c>   who is on call (the digest names it)
