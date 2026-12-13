@@ -25,6 +25,7 @@
 - Website: the Changelog links in the footers go to the changelog page on the site instead of GitHub.
 - Website: every German blog post names the German feed (one did not), and its title says it is the German one.
 
+- Tasks: every Claude account saved in Deploy Center is used; one routine with its token serves all of them, whoever is signed in. A routine without token waits and is tried again instead of failing, Settings › Tasks offers “Get the token …” for it, accounts show their saved names, and “Set up this account …” opens the form in a sheet.
 - Autofix runs on this Mac by default (`deploys autofix engine local|cloud`). The script checks out the repo, lets the local `claude` fix the build (restricted, payload on stdin), and pushes and opens the PR itself on `claude/autofix-<project>-<sha7>`. The run is detached and records its step and end; the app shows "Claude on this Mac for X · step" only while its process lives, and "Ended without a PR · <cause>" after. A cloud hand-over that opened no PR is taken over at once. It waits while memory or swap is tight.
 
 - Website: the German guides, blog posts and comparisons have a German footer that links the German guides first; `check-site.py` flags a German page with the English footer.
