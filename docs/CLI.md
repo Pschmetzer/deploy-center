@@ -173,6 +173,7 @@ deploys window                          # is the deploy window (window.json) ope
 deploys zones --zones Europe/Berlin,America/New_York,Asia/Tokyo   # the closed times of the deploy window for the next 7 days (--days) in each zone side by side; the team's zones can live in zones.json {"zones":[...]} (--json)
 deploys zones --at 18:00 [--date 2026-12-14]   # one time of this machine in every zone, and whether the deploy window is open then (--json)
 deploys window test "fri 16:00"         # would it be open then (the next Friday; also "16:00", "tomorrow 16:00", "next fri 16:00" or "2026-12-24 16:00"), and which rule closes it; exit 1 when closed, --json
+deploys window next [--json]              # when the window closes or opens next (window.json, within 8 days); exit 0
 deploys freeze                          # the closed times of window.json, numbered, and whether deploys are closed now (--json too)
 deploys freeze add fri 15:00            # close Fridays from 15:00 (<days>: fri, fri,sat, mon-fri, weekend, weekdays, daily; <to> is 24:00 unless given; the same times twice are not added again)
 deploys freeze add sat,sun 0 --reason "weekend"   # a reason is shown in the refusal
