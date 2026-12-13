@@ -89,12 +89,13 @@ for path in sorted(glob.glob(os.path.join(root, "docs", "*.md")) + glob.glob(os.
 
 # 4. the Settings tabs named in docs/README.md are the tabs of the app
 if os.path.exists(os.path.join(root, "app", "SettingsSupport.swift")):
-    m = re.search(r"enum SettingsTab[^{]*\{\s*(?:///[^\n]*\n\s*)*case ([a-z, ]+)", read("app/SettingsSupport.swift"))
+    m = re.search(r"enum SettingsTab[^{]*\{((?:\s*(?:///[^\n]*|case [a-z, ]+))+)", read("app/SettingsSupport.swift"))
     if m:
-        tabs = [t.strip() for t in m.group(1).split(",") if t.strip()]
+        # Every `case` line at the top of the enum, not only the first.
+        tabs = [t.strip() for c in re.findall(r"case ([a-z, ]+)", m.group(1)) for t in c.split(",") if t.strip()]
         words = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"]
         said = re.search(r"Settings window has (\w+) tabs", index)
-        if said and said.group(1) != words[len(tabs)]:
+        if said and said.group(1) != (words[len(tabs)] if len(tabs) < len(words) else str(len(tabs))):
             problems.append(f'docs/README.md: says "{said.group(1)} tabs", the app has {len(tabs)} ({", ".join(tabs)})')
         first_cells = [ln.split("|")[1].strip().lower() for ln in index.splitlines() if ln.startswith("| ") and ln.count("|") >= 3]
         for t in tabs:
@@ -198,6 +199,8 @@ for path in sorted(p for pat in ("*.md", "docs/**/*.md", "integrations/*/README*
             table = True
         else:
             table = False
+    if fence:
+        problems.append(f"{rel}:{start}: a code block that is never closed (the rest of the file is hidden from these checks)")
 
 for line in warnings:
     print(line)

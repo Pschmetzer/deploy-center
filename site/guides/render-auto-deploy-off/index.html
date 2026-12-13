@@ -175,23 +175,23 @@
 
 <h2>3. With the Render API</h2>
 <p>Create an API key under <b>Account Settings → API Keys</b>. List your services and their current setting:</p>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">curl -s "https://api.render.com/v1/services?limit=100" \
+<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">curl -s "https://api.render.com/v1/services?limit=100" \
   -H "Authorization: Bearer $RENDER_API_KEY" \
   | jq -r '.[].service | [.id, .name, (.autoDeployTrigger // .autoDeploy)] | @tsv'</code></pre>
 <p>This returns at most 100 services. With more, pass the <code>cursor</code> of the last item as <code>&amp;cursor=…</code> to get the next page, or some services are missing from the list.</p>
 <p>Turn it off for one service:</p>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">curl -s -X PATCH "https://api.render.com/v1/services/$SERVICE_ID" \
+<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">curl -s -X PATCH "https://api.render.com/v1/services/$SERVICE_ID" \
   -H "Authorization: Bearer $RENDER_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"autoDeployTrigger":"off"}'</code></pre>
 <p>Older responses carry <code>autoDeploy: "yes" | "no"</code> instead; the jq line above prints whichever is there. Deploy the latest commit by hand:</p>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">curl -s -X POST "https://api.render.com/v1/services/$SERVICE_ID/deploys" \
+<pre tabindex="0" role="region" aria-label="Code example 4"><code class="language-bash">curl -s -X POST "https://api.render.com/v1/services/$SERVICE_ID/deploys" \
   -H "Authorization: Bearer $RENDER_API_KEY" \
   -H "Content-Type: application/json" -d '{}'</code></pre>
 
 <h2>4. Every service at once: Deploy Center</h2>
 <p><a href="/">Deploy Center</a> keeps the API key in your macOS keychain, turns auto-deploy off for every service in one click, and lists the commits and PRs each service is behind.</p>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys render set-key                 # store the API key in the keychain
+<pre tabindex="0" role="region" aria-label="Code example 5"><code class="language-bash">deploys render set-key                 # store the API key in the keychain
 deploys render autodeploy-off --all
 deploys changed
 deploys deploy-changed --yes</code></pre>
