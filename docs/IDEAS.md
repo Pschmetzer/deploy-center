@@ -260,3 +260,6 @@ Built end to end (CLI command, Mac app, tests, docs), one pull request each. `[x
 - [x] `deploys why <project>`: one answer to "why is this not live?" (observer mode, ignored, snoozed, locked or over its limit, window closed, failed, nothing new, a hold rule), with the command that clears each reason; the app's details show the same list. **M** (this PR)
 - [ ] Daily tasks templates: ready-made prompts (dependency updates, flaky tests, docs drift, changelog) to add with one command or click. **M**
 - [ ] A first-run checklist (`deploys setup`): what is set up and what is next, step by step, read from doctor, providers, the guard and the schedule. **M**
+- [x] Ready-made Daily Tasks presets (maintenance, quality, release prep, hardening): `deploys tasks presets`, `tasks add <repo> --preset <id>`, and a "Ready-made" menu in the Daily Tasks window. **M** (this PR)
+- [ ] `deploys eta`: how long the waiting deploys take, from each project's median build time (one after the other and side by side); the deploy question in the app says "about 4 min". **S**
+- [ ] `deploys since`: what happened since you last looked (deploys, failures, new waiting commits), with a mark that moves on each look; the app's window says it once after a long break. **M**
