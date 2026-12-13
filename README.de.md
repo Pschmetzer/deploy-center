@@ -105,6 +105,7 @@ Viele Pushes auf einmal (KI-Agenten)? [Sichere Deploys](docs/SAFE-DEPLOY.de.md):
 - Leistungswächter: wie voll der Mac ist (grün, gelb, rot in der Menüleiste), schwere Checks wie `tsc` oder `next build` warten auf Platz, statt alle gleichzeitig zu starten, hängende Prüfläufe werden nach ihrem Zeitlimit beendet, Docker-Stacks lassen sich per Klick stoppen und wecken, und verwaiste Dev-Prozesse werden gefunden. [Leistungswächter](docs/PERF.de.md)
 - Bug-Scan: Claude Code auf deinem Mac sucht im Repo nach Bugs und öffnet einen Fix-PR. [Bug-Scan](docs/SCAN.de.md)
 - Sicherheits-Check: OSV-Scanner, gitleaks und Semgrep (kostenlos; gitleaks arbeitet offline, OSV-Scanner und Semgrep fragen `api.osv.dev` und `semgrep.dev`; kein Code verlässt Ihren Mac); Funde können an den Bug-Scan gehen. [Sicherheits-Check](docs/SCAN.de.md#sicherheits-check-osv-scanner-gitleaks-und-semgrep)
+- Seiten- und Repo-Checks: `deploys site-check` prüft jede Produktionsseite auf fünfzehn Arten (DNS, Sicherheits-Header, Weiterleitungen, TLS, die Sitemap, fehlende Seiten, Bilder, Barrierefreiheit …), `deploys repo-check` die GitHub-Repos (Sicherheitswarnungen, Branch-Schutz, Actions …). Beide lesen nur. [Seiten-Checks](https://deploycenter.app/de/anleitungen/#sites) · [Repo-Checks](https://deploycenter.app/de/anleitungen/github-repos-absichern-workflows-und-branch-schutz/)
 - Englisch und Deutsch: die Sprache des Macs, oder wähle eine unter Einstellungen → Allgemein → Sprache
 
 ## Deploy Center + Claude Code

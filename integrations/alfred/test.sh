@@ -41,6 +41,7 @@ case "\$*" in
   "journal export --since "*) cat "$tmp/journal.csv" ;;
   "timeline --days 7 --limit 200 --json") cat "$tmp/timeline.json" ;;
   "guard status --json") cat "$tmp/guard.json" ;;
+  "site-check --exit-zero --json") cat "$tmp/sites.json" ;;
   "freeze --json") [ -n "\${NO_FREEZE:-}" ] && exit 1; cat "$tmp/freeze.json" ;;
   *) echo "unexpected: \$*" >&2; exit 2 ;;
 esac
@@ -90,7 +91,29 @@ expect "guard: the query filters" "$(./deploys-guard.sh allowance | jq -c '[.ite
 expect "guard: a CLI without a guard status says so" "$(DEPLOYS=/usr/bin/false ./deploys-guard.sh | jq -r '.items[0].title')" "Could not read the guard"
 expect "guard: items are not actionable" "$(jq -c '[.items[].valid] | unique' <<<"$g")" '[false]'
 
+cat > "$tmp/sites.json" <<'JSON'
+{"dns":{"domains":[{"host":"shop.example","state":"ok"},{"host":"old.example","state":"elsewhere"}],"problems":1},
+ "seo":{"sites":[{"name":"shop-web","state":"ok"}],"hidden":0},
+ "headers":{"sites":[{"name":"shop-web","grade":"B"}],"weak":0},
+ "redirects":{"domains":[],"problems":0},"mixed":{"sites":[],"blocked":0,"warned":0},
+ "cookies":{"sites":[],"cookies":0,"weak":0},"cache":{"sites":[],"problems":0},"compression":{"sites":[],"problems":0},
+ "meta":{"sites":[{"project":"docs-web","problems":["no canonical"]},{"project":"shop-web","problems":[]}],"problems":1},
+ "tls":null,"notfound":{"sites":[],"problems":0},"securitytxt":{"sites":[],"problems":0,"missing":1},
+ "images":{"sites":[{"project":"shop-web","problems":2}],"images":9,"problems":2},
+ "sitemap":{"sites":[],"problems":0,"without":0},"a11y":{"sites":[],"problems":0},
+ "problems":4,"failed":["tls-check"]}
+JSON
+s="$(./deploys-sites.sh)"
+expect "sites: the sum first, then problems, then what could not run" "$(jq -c '[.items[0:5][].title]' <<<"$s")" '["4 problems in 3 checks","DNS · 1 to fix","Head tags · 1 to fix","Images · 2 to fix","TLS · could not run"]'
+expect "sites: a check names the sites that need a look" "$(jq -r '.items[1].subtitle + " | " + .items[2].subtitle' <<<"$s")" "old.example · deploys dns-check | docs-web · deploys meta-check"
+expect "sites: ↵ opens the check's guide, ⌘C copies its command" "$(jq -r '.items[3] | .arg + " | " + .text.copy' <<<"$s")" "https://deploycenter.app/guides/images-alt-text-and-size-check/ | deploys image-check"
+expect "sites: every check has a row" "$(jq -r '.items | length' <<<"$s")" 16
+expect "sites: the sum says how many could not run" "$(jq -r '.items[0].subtitle' <<<"$s")" "15 checks of the production sites · 1 could not run"
+expect "sites: the query filters by check or site" "$(./deploys-sites.sh DOCS | jq -c '[.items[].title]')" '["4 problems in 3 checks","Head tags · 1 to fix"]'
+expect "sites: the answer is kept 10 minutes" "$(jq -c '.cache' <<<"$s")" '{"seconds":600,"loose_reload":true}'
+expect "sites: a CLI without site-check says so" "$(DEPLOYS=/usr/bin/false ./deploys-sites.sh | jq -r '.items[0].title')" "Could not run the site checks"
+
 # Nothing here may start anything: only reads were asked of the CLI.
-expect "read-only: the CLI was asked for reads only" "$(grep -Ev '^(costs 31|journal export --since |timeline --days 7 --limit 200 --json|guard status --json|freeze --json)' "$tmp/calls" | grep -c . || true)" 0
+expect "read-only: the CLI was asked for reads only" "$(grep -Ev '^(costs 31|journal export --since |timeline --days 7 --limit 200 --json|guard status --json|freeze --json|site-check --exit-zero --json$)' "$tmp/calls" | grep -c . || true)" 0
 
 echo; [ "$fails" = 0 ] && echo "alfred: all passed" || { echo "alfred: $fails failed"; exit 1; }

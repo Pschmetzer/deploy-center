@@ -369,3 +369,214 @@ export function isLiveText(r: IsLive, asked: string): { message: string; detail:
   });
   return { message, detail: lines.join("\n") };
 }
+
+// ---- repo checks ----
+
+/** `deploys repo-check --markdown`: "## Repo checks: N problems" and one "- **Title** (needs a look): text" line per
+ *  check, as the message and plain lines under it. Null for anything else. */
+export function repoCheckText(md: string): { message: string; detail: string } | null {
+  const lines = md.split("\n");
+  const head = /^## Repo checks: (\d+) problems?$/.exec((lines[0] ?? "").trim());
+  if (!head) return null;
+  const n = Number(head[1]);
+  const rows: string[] = [];
+  for (const l of lines.slice(1)) {
+    const m = /^- \*\*(.+?)\*\*( \(needs a look\))?: (.*)$/.exec(l.trim());
+    if (m) rows.push(`${m[2] ? "⚠" : "✓"} ${plain(m[1], 40)}: ${plain(m[3], 300)}`);
+  }
+  const message = n ? count(n, "Repo checks: {0} problem.", "Repo checks: {0} problems.") : t("Repo checks: nothing to fix.");
+  return { message, detail: rows.join("\n") };
+}
+
+// ---- why not live ----
+
+export interface WhyCheck { check: string; holds: boolean; says: string; clear: string | null }
+export interface Why { project: string; offline: boolean; held: number; checks: WhyCheck[] }
+
+/** `deploys why <project> --json`: each check, whether it holds the project back, and the command that clears it. */
+export function parseWhy(stdout: string): Why | null {
+  const o = obj(stdout);
+  if (!o || !Array.isArray(o.checks)) return null;
+  const checks: WhyCheck[] = [];
+  for (const v of o.checks) {
+    const r = rec(v); const says = r && str(r.says);
+    if (!r || !says) continue;
+    checks.push({ check: str(r.check) ?? "", holds: r.holds === true, says, clear: str(r.clear) });
+  }
+  return { project: str(o.project) ?? "", offline: o.offline === true, held: checks.filter((c) => c.holds).length, checks };
+}
+
+/** The message, the lines under it (what holds first) and the commands that clear them, for the Copy button. */
+export function whyText(w: Why, name: string): { message: string; detail: string; commands: string } {
+  const n = plain(name, 60);
+  const held = w.checks.filter((c) => c.holds);
+  const message = held.length
+    ? (held.length === 1 ? t("{0} thing holds {1} back.", 1, n) : t("{0} things hold {1} back.", held.length, n))
+    : t("Nothing holds {0} back.", n);
+  const line = (c: WhyCheck) => `${c.holds ? "✗" : "✓"} ${plain(c.says, 200)}${c.holds && c.clear ? `\n    → ${plain(c.clear, 120)}` : ""}`;
+  const lines = [...held, ...w.checks.filter((c) => !c.holds)].map(line);
+  if (!held.length) lines.push("", w.offline ? t("Nothing on this Mac holds it back.") : t("Deploy it when you are ready."));
+  const commands = held.map((c) => c.clear).filter((c): c is string => !!c).map((c) => plain(c, 120)).join("\n");
+  return { message, detail: lines.join("\n"), commands };
+}
+
+// ---- site checks ----
+
+export interface SiteCheckRow { title: string; detail: string }
+export interface SiteCheck { id: string; title: string; command: string; ran: boolean; summary: string; rows: SiteCheckRow[] }
+export interface SiteChecks { checks: SiteCheck[]; problems: number }
+
+const recs = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.map(rec).filter((x): x is Record<string, unknown> => x !== null) : []);
+const strs = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string").map((x) => plain(x, 60)) : []);
+const n0 = (v: unknown): number => num(v) ?? 0;
+const s0 = (v: unknown, max = 60): string => plain(str(v) ?? "", max);
+
+/** `deploys site-check --exit-zero --json`: the checks with what needs a look; a check that could not run says so. Null for anything else. */
+export function parseSiteCheck(stdout: string): SiteChecks | null {
+  const o = obj(stdout);
+  if (!o || !("dns" in o) || !("seo" in o)) return null;
+  const checks: SiteCheck[] = [];
+  const add = (id: string, title: string, command: string, f: (x: Record<string, unknown>) => { summary: string; rows: SiteCheckRow[] }) => {
+    if (!(id in o)) return; // an older CLI without this check
+    const x = rec(o[id]);
+    checks.push(x ? { id, title, command, ran: true, ...f(x) } : { id, title, command, ran: false, summary: t("Could not run (deploys {0})", command), rows: [] });
+  };
+  add("dns", t("DNS"), "dns-check", (x) => {
+    const all = recs(x.domains), bad = all.filter((d) => d.state === "elsewhere" || d.state === "none");
+    return {
+      summary: bad.length ? t("{0} of {1} domains not pointing at their host", bad.length, all.length) : count(all.length, "{0} domain, pointing at its host", "{0} domains, all pointing at their host"),
+      rows: bad.map((d) => ({ title: s0(d.host), detail: d.state === "none" ? t("No record: the name does not resolve") : t("Points at {0}, not {1}", strs(d.pointsTo).join("/"), s0(d.platform, 20)) })),
+    };
+  });
+  add("seo", t("Search engines"), "seo-check", (x) => {
+    const all = recs(x.sites), bad = all.filter((s) => s.state === "hidden");
+    return {
+      summary: bad.length ? t("{0} of {1} sites hidden from search engines", bad.length, all.length) : count(all.length, "{0} site, indexable", "{0} sites, all indexable"),
+      rows: bad.map((s) => ({ title: s0(s.name), detail: t("Hidden: {0}", strs(s.hidden).join(", ")) })),
+    };
+  });
+  add("headers", t("Security headers"), "headers-check", (x) => {
+    const all = recs(x.sites).filter((s) => s.state !== "down"), bad = all.filter((s) => s.state === "weak");
+    const grades = all.map((s) => `${s0(s.name)} ${s0(s.grade, 2) || "–"}`).join(", ");
+    return {
+      summary: (grades || t("No site answered")) + (bad.length ? " " + t("({0} without HSTS and frame protection)", bad.length) : ""),
+      rows: bad.map((s) => ({ title: s0(s.name), detail: t("Grade {0}, missing: {1}", s0(s.grade, 2) || "–", strs(s.missing).join(", ")) })),
+    };
+  });
+  add("redirects", t("Redirects"), "redirect-check", (x) => {
+    const all = recs(x.domains), bad = all.filter((d) => d.state === "problem");
+    return {
+      summary: bad.length ? t("{0} of {1} domains redirect badly", bad.length, all.length) : count(all.length, "{0} domain, leading to one https address", "{0} domains, each leading to one https address"),
+      rows: bad.map((d) => ({ title: s0(d.host), detail: strs(d.problems).join("; ") })),
+    };
+  });
+  add("mixed", t("Mixed content"), "mixed-content", (x) => {
+    const bad = recs(x.sites).filter((s) => recs(s.blocked).length + recs(s.warned).length > 0);
+    return {
+      summary: n0(x.blocked) + n0(x.warned) ? t("{0} blocked, {1} warned", n0(x.blocked), n0(x.warned)) : t("No http:// resources"),
+      rows: bad.map((s) => ({ title: s0(s.project), detail: t("{0} blocked, {1} warned", recs(s.blocked).length, recs(s.warned).length) })),
+    };
+  });
+  add("cookies", t("Cookies"), "cookie-check", (x) => {
+    const bad = recs(x.sites).filter((s) => n0(s.weak) > 0);
+    return {
+      summary: n0(x.weak) ? t("{0} of {1} cookies weak", n0(x.weak), n0(x.cookies)) : count(n0(x.cookies), "{0} cookie, not weak", "{0} cookies, none weak"),
+      rows: bad.map((s) => ({ title: s0(s.project), detail: t("Weak: {0}", recs(s.cookies).filter((c) => c.state === "weak").map((c) => s0(c.name)).join(", ")) })),
+    };
+  });
+  add("cache", t("Caching"), "cache-check", (x) => {
+    const bad = recs(x.sites).filter((s) => n0(s.problems) > 0);
+    return {
+      summary: n0(x.problems) ? t("{0} cached too long", n0(x.problems)) : t("A deploy reaches browsers at once"),
+      rows: bad.map((s) => ({ title: s0(s.project), detail: count(n0(s.problems), "{0} file cached too long", "{0} files cached too long") })),
+    };
+  });
+  add("compression", t("Compression"), "compress-check", (x) => {
+    const bad = recs(x.sites).filter((s) => n0(s.problems) > 0);
+    return {
+      summary: n0(x.problems) ? count(n0(x.problems), "{0} file sent uncompressed", "{0} files sent uncompressed") : t("Text files are sent compressed"),
+      rows: bad.map((s) => ({ title: s0(s.project), detail: count(n0(s.problems), "{0} file sent uncompressed", "{0} files sent uncompressed") })),
+    };
+  });
+  add("meta", t("Head tags"), "meta-check", (x) => {
+    const bad = recs(x.sites).filter((s) => strs(s.problems).length > 0);
+    return {
+      summary: n0(x.problems) ? count(n0(x.problems), "{0} tag to fix", "{0} tags to fix") : t("Title, viewport, canonical and preview image in order"),
+      rows: bad.map((s) => ({ title: s0(s.project), detail: strs(s.problems).join("; ") })),
+    };
+  });
+  add("tls", t("TLS versions"), "tls-check", (x) => {
+    const bad = recs(x.sites).filter((s) => strs(s.problems).length > 0);
+    const n = bad.length || n0(x.problems);
+    return {
+      summary: n0(x.problems) ? count(n, "{0} site accepts TLS 1.0 or 1.1", "{0} sites accept TLS 1.0 or 1.1") : t("No site accepts TLS 1.0 or 1.1"),
+      rows: bad.map((s) => ({ title: s0(s.project), detail: strs(s.problems).join("; ") })),
+    };
+  });
+  add("notfound", t("Missing pages"), "notfound-check", (x) => {
+    const bad = recs(x.sites).filter((s) => strs(s.problems).length > 0);
+    const n = bad.length || n0(x.problems);
+    return {
+      summary: n0(x.problems) ? count(n, "{0} site does not answer 404", "{0} sites do not answer 404") : t("A missing page answers 404"),
+      rows: bad.map((s) => ({ title: s0(s.project), detail: strs(s.problems).join("; ") })),
+    };
+  });
+  add("securitytxt", "security.txt", "security-txt", (x) => {
+    const bad = recs(x.sites).filter((s) => strs(s.problems).length > 0);
+    const missing = n0(x.missing);
+    return {
+      summary: n0(x.problems)
+        ? count(n0(x.problems), "{0} thing to fix", "{0} things to fix")
+        : missing ? count(missing, "Valid where there is one; {0} site without", "Valid where there is one; {0} sites without") : t("Valid on every site"),
+      rows: bad.map((s) => ({ title: s0(s.project), detail: strs(s.problems).join("; ") })),
+    };
+  });
+  add("images", t("Images"), "image-check", (x) => {
+    const bad = recs(x.sites).filter((s) => n0(s.problems) > 0);
+    return {
+      summary: n0(x.problems) ? count(n0(x.problems), "{0} image problem", "{0} image problems") : count(n0(x.images), "{0} image, with alt text, loading, under 500 KB", "{0} images, each with alt text, loading, under 500 KB"),
+      rows: bad.map((s) => ({ title: s0(s.project), detail: count(n0(s.problems), "{0} image problem", "{0} image problems") })),
+    };
+  });
+  add("sitemap", t("Sitemap"), "sitemap-check", (x) => {
+    const bad = recs(x.sites).filter((s) => strs(s.problems).length > 0);
+    const without = n0(x.without);
+    return {
+      summary: n0(x.problems)
+        ? count(n0(x.problems), "{0} thing to fix", "{0} things to fix")
+        : without ? count(without, "In order where there is one; {0} site without", "In order where there is one; {0} sites without") : t("Every site has one, its addresses answer"),
+      rows: bad.map((s) => ({ title: s0(s.project), detail: strs(s.problems).join("; ") })),
+    };
+  });
+  add("a11y", t("Accessibility"), "access-check", (x) => {
+    const bad = recs(x.sites).filter((s) => strs(s.problems).length > 0);
+    return {
+      summary: n0(x.problems) ? count(n0(x.problems), "{0} thing to fix", "{0} things to fix") : t("Links, buttons and fields named, zoom allowed"),
+      rows: bad.map((s) => ({ title: s0(s.project), detail: strs(s.problems).join("; ") })),
+    };
+  });
+  // A check a newer CLI adds: its name and how many problems it counts.
+  const known = new Set([...checks.map((c) => c.id), "problems", "failed"]);
+  for (const id of Object.keys(o).filter((k) => !known.has(k))) {
+    const x = rec(o[id]);
+    const n = x ? n0(x.problems) + n0(x.weak) + n0(x.hidden) + n0(x.blocked) : 0;
+    const title = plain(id, 30);
+    checks.push(x
+      ? { id, title, command: "site-check", ran: true, summary: n ? count(n, "{0} problem: deploys site-check", "{0} problems: deploys site-check") : t("Nothing to look at"), rows: [] }
+      : { id, title, command: "site-check", ran: false, summary: t("Could not run (deploys {0})", "site-check"), rows: [] });
+  }
+  return { checks, problems: n0(o.problems) };
+}
+
+/** The message and the lines under it. */
+export function siteCheckText(s: SiteChecks): { message: string; detail: string } {
+  const failed = s.checks.filter((c) => !c.ran).length;
+  let message = s.problems === 0 ? t("Site checks: nothing to look at.") : count(s.problems, "Site checks: {0} thing to look at.", "Site checks: {0} things to look at.");
+  if (failed) message += " " + count(failed, "{0} check could not run.", "{0} checks could not run.");
+  const lines: string[] = [];
+  for (const c of s.checks) {
+    lines.push(`${c.title}: ${c.summary}`);
+    for (const r of c.rows) lines.push(`    ${r.title}: ${r.detail}`);
+  }
+  return { message, detail: lines.join("\n") };
+}

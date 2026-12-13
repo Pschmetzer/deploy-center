@@ -39,14 +39,16 @@ sched_skip_load() {
 # sched_run_dates <schedule.json> <n>: the dates of the next n runs of the daily deploy (local time): today when its time
 # is still to come, else from tomorrow; with weekdays only Monday to Friday.
 sched_run_dates() {
-  local f="$1" n="$2" now at wd
-  at="$(jq -r '.daily.at // empty' "$f" 2>/dev/null)"; [ -n "$at" ] || return 1
-  wd="$(jq -r '.daily.weekdays // false' "$f" 2>/dev/null)"
+  local f="$1" n="$2" now jobs
+  # The unnamed daily deploy and every named one: a skipped day holds them all.
+  jobs="$(jq -c '[.daily, ((.named // {}) | .[])] | map(select(type == "object" and (.at // "") != "") | {at, weekdays: (.weekdays // false)})' "$f" 2>/dev/null)" || return 1
+  [ -n "$jobs" ] && [ "$jobs" != "[]" ] || return 1
   now="$(now_parts)"
-  jq -nr --arg date "${now##* }" --arg time "$(echo "$now" | cut -d' ' -f2)" --arg at "$at" --argjson wd "$wd" --argjson n "$n" '
+  jq -nr --arg date "${now##* }" --arg time "$(echo "$now" | cut -d' ' -f2)" --argjson jobs "$jobs" --argjson n "$n" '
     (($date + "T12:00:00Z") | fromdateiso8601) as $noon
-    | [range(0; 3 * $n + 7) | ($noon + . * 86400) | {d: strftime("%Y-%m-%d"), w: strftime("%u")}]
-    | map(select(.d != $date or $time < $at)) | map(select(($wd | not) or (.w | tonumber) <= 5)) | .[0:$n][] | .d'
+    | [range(0; 3 * $n + 7) | ($noon + . * 86400) | {d: strftime("%Y-%m-%d"), w: strftime("%u")}] as $days
+    | [$jobs[] as $j | $days | map(select(.d != $date or $time < $j.at)) | map(select(($j.weekdays | not) or (.w | tonumber) <= 5)) | .[0:$n][] | .d]
+    | unique | .[0:$n][]'
 }
 # sched_skip_now <the words of deploy-changed>: in a run the daily job started (launchd names it, the cron line sets
 # DEPLOYS_LOG_ROTATE), with --yes, on a skipped day: says so, journals it, and ends the run without an error.
@@ -100,7 +102,7 @@ sched_every() {
       --when-green|--by-rules|--strict|--skip-failed|--only-green-risk) extra+=("$a") ;;
       --between) between_valid "${2:-}" || die_usage "--between takes two local times like 03:00-05:00"; extra+=("$a" "$2"); shift ;;
       --only|--exclude) [ -n "${2:-}" ] || die "$a takes a project name"; safe_name "$2"; extra+=("$a" "$2"); shift ;;
-      --platform) [ -n "${2:-}" ] || die_usage "--platform takes a platform"; is_provider "$2" || die "--platform: \"$2\" is not a platform here"; extra+=("$a" "$2"); shift ;;
+      --platform) [ -n "${2:-}" ] || die_usage "--platform takes a platform"; is_provider "$2" || die_usage "--platform: \"$2\" is not a platform here"; extra+=("$a" "$2"); shift ;;
       --max) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--max takes a number of projects, 1 or more" ;; esac; extra+=("$a" "$2"); shift ;;
       --wait|--wait-for-window) duration_s "${2:-}" >/dev/null 2>&1 || die "$a takes a time like 30m, 90s or 3h"; extra+=("$a" "$2"); shift ;;
       *) die "$u" ;;
@@ -175,7 +177,7 @@ schedule_main() {
           --between) between_valid "${2:-}" || die_usage "--between takes two local times like 03:00-05:00"; extra+=("$a" "$2"); shift ;;
           # The options of deploy-changed that take a value, checked the way it checks them.
           --only|--exclude) [ -n "${2:-}" ] || die "$a takes a project name"; safe_name "$2"; extra+=("$a" "$2"); shift ;;
-          --platform) [ -n "${2:-}" ] || die_usage "--platform takes a platform"; is_provider "$2" || die "--platform: \"$2\" is not a platform here"; extra+=("$a" "$2"); shift ;;
+          --platform) [ -n "${2:-}" ] || die_usage "--platform takes a platform"; is_provider "$2" || die_usage "--platform: \"$2\" is not a platform here"; extra+=("$a" "$2"); shift ;;
           --max) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--max takes a number of projects, 1 or more" ;; esac; extra+=("$a" "$2"); shift ;;
           --wait|--wait-for-window) duration_s "${2:-}" >/dev/null 2>&1 || die "$a takes a time like 30m, 90s or 3h"; extra+=("$a" "$2"); shift ;;
           *) die "$sd_usage" ;;

@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deploy freezes and planned deploys in your calendar · Deploy Center</title>
+<meta name="description" content="Export the closed times of your deploy window and the planned runs as an .ics file with deploys calendar, so the team sees freezes next to its meetings.">
+<meta name="author" content="Deploy Center">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://deploycenter.app/guides/deploy-freezes-in-your-calendar/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/guides/deploy-freezes-in-your-calendar/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/anleitungen/deploy-freezes-im-kalender/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/guides/deploy-freezes-in-your-calendar/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Deploy Center">
+<meta property="og:locale" content="en_US">
+<meta property="article:author" content="https://deploycenter.app/">
+<meta property="article:modified_time" content="2026-12-13">
+<meta property="article:published_time" content="2026-12-13">
+<meta property="og:title" content="Deploy freezes and planned deploys in your calendar · Deploy Center">
+<meta property="og:description" content="Export the closed times of your deploy window and the planned runs as an .ics file with deploys calendar, so the team sees freezes next to its meetings.">
+<meta property="og:url" content="https://deploycenter.app/guides/deploy-freezes-in-your-calendar/">
+<meta property="og:image" content="https://deploycenter.app/img/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Deploy freezes and planned deploys in your calendar · Deploy Center">
+<meta name="twitter:description" content="Export the closed times of your deploy window and the planned runs as an .ics file with deploys calendar, so the team sees freezes next to its meetings.">
+<meta name="twitter:image" content="https://deploycenter.app/img/og.png">
+<meta name="twitter:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/site.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Deploy freezes and planned deploys in your calendar",
+  "description": "Export the closed times of your deploy window and the planned runs as an .ics file with deploys calendar, so the team sees freezes next to its meetings.",
+  "url": "https://deploycenter.app/guides/deploy-freezes-in-your-calendar/",
+  "mainEntityOfPage": "https://deploycenter.app/guides/deploy-freezes-in-your-calendar/",
+  "datePublished": "2026-12-13",
+  "dateModified": "2026-12-13",
+  "inLanguage": "en",
+  "image": "https://deploycenter.app/img/og.png",
+  "author": {
+   "@type": "Person",
+   "name": "Patrick Schmetzer",
+   "url": "https://github.com/Pschmetzer/deploy-center"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/",
+   "logo": {
+    "@type": "ImageObject",
+    "url": "https://deploycenter.app/img/icon-512.png"
+   }
+  },
+  "about": {
+   "@type": "SoftwareApplication",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/"
+  }
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "Does deploys calendar change the window?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "No. It reads window.json and the schedule and writes a file only with --out. Nothing starts a build, a deploy or a rollback; freeze import is the one that changes the window, and --dry-run shows the rules first."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Does a calendar event close deploys?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Only after deploys freeze import. The exported file is a picture of the window, not its source."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Which calendars read the file?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Any that imports iCalendar (.ics): Google Calendar, Apple Calendar, Outlook, Thunderbird."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "Home",
+    "item": "https://deploycenter.app/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "Guides",
+    "item": "https://deploycenter.app/guides/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 3,
+    "name": "Freezes in your calendar",
+    "item": "https://deploycenter.app/guides/deploy-freezes-in-your-calendar/"
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "HowTo",
+  "name": "Deploy freezes and planned deploys in your calendar",
+  "description": "Export the closed times of your deploy window and the planned runs as an .ics file with deploys calendar, so the team sees freezes next to its meetings.",
+  "step": [
+   {
+    "@type": "HowToStep",
+    "position": 1,
+    "name": "Export the calendar",
+    "url": "https://deploycenter.app/guides/deploy-freezes-in-your-calendar/#export"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 2,
+    "name": "Times and zones",
+    "url": "https://deploycenter.app/guides/deploy-freezes-in-your-calendar/#zone"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 3,
+    "name": "Holidays into the window",
+    "url": "https://deploycenter.app/guides/deploy-freezes-in-your-calendar/#import"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 4,
+    "name": "Share it",
+    "url": "https://deploycenter.app/guides/deploy-freezes-in-your-calendar/#share"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="top" aria-label="Main"><div class="wrap">
+  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <div class="links"><a href="/docs/getting-started/">Docs</a><a href="/guides/">Guides</a><a href="/vercel-build-cost-calculator/">Calculator</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
+</div></nav>
+
+<main id="main" class="wrap narrow"><article>
+<p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
+<h1>Deploy freezes and planned deploys in your team calendar</h1>
+<p class="answer"><code>deploys calendar</code> writes the closed times of your deploy window and the planned runs (the daily deploy, prepare, deploy-at, the nightly check) as an .ics calendar for the next 30 days. Import it into Google Calendar, Apple Calendar or Outlook, and a freeze sits next to the release meeting instead of in a file nobody opens. <code>deploys freeze import</code> goes the other way: holidays from a calendar become freeze days. Exporting deploys nothing and changes nothing.</p>
+<p class="meta">Last updated <time datetime="2026-12-13">13 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="langnote"><a href="/de/anleitungen/deploy-freezes-im-kalender/" hreflang="de" lang="de">Deutsche Fassung</a></p>
+
+<h2 id="export">1. Export the calendar</h2>
+<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys calendar                        # the next 30 days, to the terminal
+deploys calendar --days 90 --out deploys.ics
+deploys calendar --freezes-only         # only the closed times</code></pre>
+<p>One event "Deploys closed" per closed period of the window, with its reason as the text; one event of 15 minutes per planned run, "Deploy Center: daily" and so on. A day skipped with <code>schedule skip-next</code> is left out. A part of it (made-up dates):</p>
+<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-text">BEGIN:VEVENT
+SUMMARY:Deploys closed
+DTSTART;TZID=Europe/Berlin:20270108T150000
+DTEND;TZID=Europe/Berlin:20270109T000000
+DESCRIPTION:release freeze
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY:Deploy Center: daily
+DTSTART:20270111T080000Z
+DTEND:20270111T081500Z
+END:VEVENT</code></pre>
+<h2 id="zone">2. Times and zones</h2>
+<p>Closed times are in the window's own local time: with a <code>tz</code> in the window they carry that zone, without one they are floating times that every calendar shows as written. Planned runs are in UTC, as the scheduler runs them. <code>--days</code> goes up to 366; planned runs reach 31 days ahead at most.</p>
+<h2 id="import">3. Holidays into the window</h2>
+<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">deploys freeze import holidays.ics --dry-run   # show the rules first
+deploys freeze import holidays.ics</code></pre>
+<p>All-day events close their days; a timed event of one day closes those hours; a longer one, or one in UTC, closes whole days. Past events and repeating ones are left out (with a count); add those with <code>deploys freeze add</code>.</p>
+<h2 id="share">4. Share it</h2>
+<p>Write the file to a folder your calendar subscribes to, or regenerate it from a scheduled job with <code>--out</code>, which replaces the file in one step. Set up the window itself first: <a href="/guides/deploy-freeze-friday/">a deploy freeze for Friday afternoon</a>.</p>
+
+<h2 id="faq">Questions</h2>
+  <details><summary>Does deploys calendar change the window?</summary><p>No. It reads <code>window.json</code> and the schedule and writes a file only with <code>--out</code>. Nothing starts a build, a deploy or a rollback; <code>freeze import</code> is the one that changes the window, and <code>--dry-run</code> shows the rules first.</p></details>
+  <details><summary>Does a calendar event close deploys?</summary><p>Only after <code>deploys freeze import</code>. The exported file is a picture of the window, not its source.</p></details>
+  <details><summary>Which calendars read the file?</summary><p>Any that imports iCalendar (.ics): Google Calendar, Apple Calendar, Outlook, Thunderbird.</p></details>
+
+<div class="ctabox">
+  <h2>Use Vercel or Render too?</h2>
+  <p>Deploy Center turns off auto-deploy on Vercel and Render in one click, Netlify and other hosts opt-in, and deploys what changed when you decide. Free and open source for macOS.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download Deploy Center for Mac</a>
+    <a class="btn" href="https://github.com/Pschmetzer/deploy-center">View source</a>
+  </div>
+</div>
+
+<p class="reference"><b>Reference:</b> <a href="/docs/cli/">CLI reference</a> · <a href="/docs/troubleshooting/">Troubleshooting</a></p>
+
+<div class="related"><h2>Related</h2><ul>
+  <li><a href="/guides/deploy-freeze-friday/">Set up a deploy freeze for Friday afternoon</a></li>
+  <li><a href="/guides/scheduled-daily-deploy/">Deploy once a day on a schedule</a></li>
+  <li><a href="/guides/deploy-status-page/">A status page for your deploys</a></li>
+</ul></div>
+</article></main>
+
+<footer class="site"><div class="wrap">
+  <div class="cols">
+    <div><h2>Guides</h2><ul>
+      <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
+      <li><a href="/guides/stop-vercel-building-every-push/">Stop Vercel building every push</a></li>
+      <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+      <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
+      <li><a href="/guides/netlify-stop-builds/">Stop Netlify builds</a></li>
+      <li><a href="/guides/vercel-build-minutes-and-build-queue/">Vercel build minutes and the build queue</a></li>
+      <li><a href="/guides/deploy-to-vercel-from-github-actions/">Deploy to Vercel from GitHub Actions</a></li>
+      <li><a href="/guides/skip-vercel-previews-for-bots-and-agents/">Skip Vercel previews for bots and agents</a></li>
+      <li><a href="/guides/ignored-build-step-or-auto-deploy-off/">Ignored Build Step or auto-deploy off</a></li>
+      <li><a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a></li>
+      <li><a href="/guides/aws-amplify-disable-auto-build/">Disable AWS Amplify auto-build</a></li>
+      <li><a href="/guides/digitalocean-app-platform-deploy-on-push/">Stop DigitalOcean App Platform builds</a></li>
+      <li><a href="/guides/coolify-auto-deploy-off/">Coolify: Auto Deploy off</a></li>
+      <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deploy</a></li>
+      <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
+      <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
+      <li><a href="/guides/deploy-hooks/">Deploy hooks for any host</a></li>
+      <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
+      <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
+      <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+    </ul></div>
+    <div><h2>Deploy Center</h2><ul>
+      <li><a href="/">Home</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+    <div><h2>Legal</h2><ul>
+      <li><a href="/impressum.html">Impressum</a></li>
+      <li><a href="/privacy.html">Privacy</a></li>
+    </ul></div>
+  </div>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+</div></footer>
+<script src="/js/site.js" defer></script>
+</body>
+</html>

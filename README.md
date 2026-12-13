@@ -104,6 +104,7 @@ Batching many pushes (AI agents)? [Safe deploys](docs/SAFE-DEPLOY.md): green CI 
 - Bug scan: Claude Code on your Mac looks through a repo for bugs and opens one fix PR. [Bug scan](docs/SCAN.md)
 - Performance guard: how full the Mac is (green, yellow, red in the menu bar), heavy checks like `tsc` or `next build` wait for room instead of starting all at once, hung check runs are stopped after their time limit, Docker stacks stop and wake with a click, and orphaned dev processes are found. [Performance guard](docs/PERF.md)
 - Security check: OSV-Scanner, gitleaks and Semgrep (free; gitleaks is offline, OSV-Scanner and Semgrep ask `api.osv.dev` and `semgrep.dev`; no code leaves your Mac); findings can go to the bug scan. [Security check](docs/SCAN.md#security-check-osv-scanner-gitleaks-and-semgrep)
+- Site and repo checks: `deploys site-check` checks each production site fifteen ways (DNS, security headers, redirects, TLS, the sitemap, missing pages, images, accessibility …), `deploys repo-check` the GitHub repos (security alerts, branch protection, Actions …). Both only read. [Site checks](https://deploycenter.app/guides/#sites) · [Repo checks](https://deploycenter.app/guides/github-repo-security-workflows-and-branch-protection/)
 - English and German: the Mac's language, or pick one in Settings → General → Language (it takes effect after a restart)
 
 ## Deploy Center + Claude Code

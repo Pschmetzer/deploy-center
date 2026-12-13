@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Accessibility basics of your home pages · Deploy Center</title>
+<meta name="description" content="Find links and buttons with no name, form fields without a label and blocked zoom on your production home pages, with deploys access-check.">
+<meta name="author" content="Deploy Center">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://deploycenter.app/guides/accessibility-basics-of-your-home-page/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/guides/accessibility-basics-of-your-home-page/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/anleitungen/barrierefreiheit-deiner-startseite-pruefen/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/guides/accessibility-basics-of-your-home-page/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Deploy Center">
+<meta property="og:locale" content="en_US">
+<meta property="article:author" content="https://deploycenter.app/">
+<meta property="article:modified_time" content="2026-12-13">
+<meta property="article:published_time" content="2026-12-13">
+<meta property="og:title" content="Accessibility basics of your home pages · Deploy Center">
+<meta property="og:description" content="Find links and buttons with no name, form fields without a label and blocked zoom on your production home pages, with deploys access-check.">
+<meta property="og:url" content="https://deploycenter.app/guides/accessibility-basics-of-your-home-page/">
+<meta property="og:image" content="https://deploycenter.app/img/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Accessibility basics of your home pages · Deploy Center">
+<meta name="twitter:description" content="Find links and buttons with no name, form fields without a label and blocked zoom on your production home pages, with deploys access-check.">
+<meta name="twitter:image" content="https://deploycenter.app/img/og.png">
+<meta name="twitter:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/site.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Accessibility basics of your home pages",
+  "description": "Find links and buttons with no name, form fields without a label and blocked zoom on your production home pages, with deploys access-check.",
+  "url": "https://deploycenter.app/guides/accessibility-basics-of-your-home-page/",
+  "mainEntityOfPage": "https://deploycenter.app/guides/accessibility-basics-of-your-home-page/",
+  "datePublished": "2026-12-13",
+  "dateModified": "2026-12-13",
+  "inLanguage": "en",
+  "image": "https://deploycenter.app/img/og.png",
+  "author": {
+   "@type": "Person",
+   "name": "Patrick Schmetzer",
+   "url": "https://github.com/Pschmetzer/deploy-center"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/",
+   "logo": {
+    "@type": "ImageObject",
+    "url": "https://deploycenter.app/img/icon-512.png"
+   }
+  },
+  "about": {
+   "@type": "SoftwareApplication",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/"
+  }
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "Does deploys access-check change anything?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "No. It reads one page per site and prints. Nothing starts a build, a deploy or a rollback without a click or a command with --yes."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Does a clean result mean my site is accessible?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "No. It checks a few basics in the HTML of the home page. Contrast, keyboard use, focus order and content added by scripts need a real test."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Why only the home page?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "It is the page most people land on, and the header and navigation it shares with every other page are where unnamed icon links usually sit."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "Home",
+    "item": "https://deploycenter.app/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "Guides",
+    "item": "https://deploycenter.app/guides/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 3,
+    "name": "Accessibility basics",
+    "item": "https://deploycenter.app/guides/accessibility-basics-of-your-home-page/"
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "HowTo",
+  "name": "Accessibility basics of your home pages",
+  "description": "Find links and buttons with no name, form fields without a label and blocked zoom on your production home pages, with deploys access-check.",
+  "step": [
+   {
+    "@type": "HowToStep",
+    "position": 1,
+    "name": "Run it",
+    "url": "https://deploycenter.app/guides/accessibility-basics-of-your-home-page/#run"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 2,
+    "name": "What it looks for",
+    "url": "https://deploycenter.app/guides/accessibility-basics-of-your-home-page/#count"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 3,
+    "name": "Fix it",
+    "url": "https://deploycenter.app/guides/accessibility-basics-of-your-home-page/#fix"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 4,
+    "name": "In the Mac app and for agents",
+    "url": "https://deploycenter.app/guides/accessibility-basics-of-your-home-page/#app"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="top" aria-label="Main"><div class="wrap">
+  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <div class="links"><a href="/docs/getting-started/">Docs</a><a href="/guides/">Guides</a><a href="/vercel-build-cost-calculator/">Calculator</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
+</div></nav>
+
+<main id="main" class="wrap narrow"><article>
+<p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
+<h1>Accessibility basics of your home pages, checked after each deploy</h1>
+<p class="answer"><code>deploys access-check</code> reads the HTML of each production home page as it is served and flags what most often locks people out: links and buttons with no text a screen reader could say, form fields with no label, and a viewport that blocks zooming. It also notes a missing or doubled <code>&lt;h1&gt;</code>, heading levels that skip and iframes without a title. It only reads, and it is a first look, not an audit.</p>
+<p class="meta">Last updated <time datetime="2026-12-13">13 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="langnote"><a href="/de/anleitungen/barrierefreiheit-deiner-startseite-pruefen/" hreflang="de" lang="de">Deutsche Fassung</a></p>
+
+<h2 id="run">1. Run it</h2>
+<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys access-check
+deploys access-check shop-web
+deploys access-check --json</code></pre>
+<p>The answer looks like this (made-up projects):</p>
+<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">Accessibility basics of the production home pages, most problems first:
+  vercel:shop-web  48 links, 6 buttons, 2 form fields
+    PROBLEM  3 links without text (e.g. /cart)
+    PROBLEM  1 form field without a label (email)
+    PROBLEM  the viewport blocks zooming
+    note     heading levels skip: h2 → h4
+  netlify:docs-web  120 links, 2 buttons, 1 form field
+    note     no &lt;h1&gt;
+Give icon links and buttons an aria-label, every form field a &lt;label&gt;, and let people zoom. Only the HTML as served was read. Nothing was changed here.</code></pre>
+<p>With a problem the command exits 1, so it fits a script after a deploy; <code>--exit-zero</code> keeps 0.</p>
+<h2 id="count">2. What it looks for</h2>
+<ul>
+<li><b>Links and buttons without a name</b>: no words, no <code>aria-label</code> or <code>title</code>, and no image with alt text inside. A screen reader says "link" and nothing more; icon buttons are the usual cause.</li>
+<li><b>Form fields without a label</b>: no <code>&lt;label for&gt;</code>, no wrapping <code>&lt;label&gt;</code>, no <code>aria-label</code>, <code>aria-labelledby</code> or <code>title</code>. A placeholder is not a label: it disappears as soon as someone types.</li>
+<li><b>Zoom blocked</b>: <code>user-scalable=no</code> or <code>maximum-scale=1</code> in the viewport stops people who need larger text.</li>
+<li>Notes: no <code>&lt;h1&gt;</code> or more than one, heading levels that skip (h2 to h4), iframes without a title.</li>
+</ul>
+<p>Only the HTML as served is read: what a script adds later is not seen. Images without alt text are <a href="/guides/check-your-production-sites/"><code>deploys image-check</code></a>.</p>
+<h2 id="fix">3. Fix it</h2>
+<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-html">&lt;!-- an icon link: give it a name --&gt;
+&lt;a href="/cart" aria-label="Cart"&gt;&lt;svg aria-hidden="true"&gt;…&lt;/svg&gt;&lt;/a&gt;
+
+&lt;!-- a form field: a label, not only a placeholder --&gt;
+&lt;label for="email"&gt;Email&lt;/label&gt;
+&lt;input id="email" type="email" placeholder="you@example.com"&gt;
+
+&lt;!-- let people zoom --&gt;
+&lt;meta name="viewport" content="width=device-width, initial-scale=1"&gt;</code></pre>
+<p>Deploy the change yourself, then run the check again. For a full review, test with a screen reader (VoiceOver on the Mac: Command-F5) and a tool such as axe or Lighthouse.</p>
+<h2 id="app">4. In the Mac app and for agents</h2>
+<p>The Mac app's "Site checks" card in Settings → Platforms has a row for accessibility, and <code>deploys site-check</code> runs it with the other checks. An AI agent with the <a href="/docs/integrations/mcp/">MCP server</a> asks with <code>deploys_access_check</code>.</p>
+
+<h2 id="faq">Questions</h2>
+  <details><summary>Does deploys access-check change anything?</summary><p>No. It reads one page per site and prints. Nothing starts a build, a deploy or a rollback without a click or a command with <code>--yes</code>.</p></details>
+  <details><summary>Does a clean result mean my site is accessible?</summary><p>No. It checks a few basics in the HTML of the home page. Contrast, keyboard use, focus order and content added by scripts need a real test.</p></details>
+  <details><summary>Why only the home page?</summary><p>It is the page most people land on, and the header and navigation it shares with every other page are where unnamed icon links usually sit.</p></details>
+
+<div class="ctabox">
+  <h2>Use Vercel or Render too?</h2>
+  <p>Deploy Center turns off auto-deploy on Vercel and Render in one click, Netlify and other hosts opt-in, and deploys what changed when you decide. Free and open source for macOS.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download Deploy Center for Mac</a>
+    <a class="btn" href="https://github.com/Pschmetzer/deploy-center">View source</a>
+  </div>
+</div>
+
+<p class="reference"><b>Reference:</b> <a href="/docs/cli/">CLI reference</a> · <a href="/docs/troubleshooting/">Troubleshooting</a></p>
+
+<div class="related"><h2>Related</h2><ul>
+  <li><a href="/guides/check-your-production-sites/">Check your production sites</a></li>
+  <li><a href="/guides/find-soft-404-pages/">Find soft 404 pages</a></li>
+  <li><a href="/guides/page-weight-after-each-deploy/">Page weight after each deploy</a></li>
+</ul></div>
+</article></main>
+
+<footer class="site"><div class="wrap">
+  <div class="cols">
+    <div><h2>Guides</h2><ul>
+      <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
+      <li><a href="/guides/stop-vercel-building-every-push/">Stop Vercel building every push</a></li>
+      <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+      <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
+      <li><a href="/guides/netlify-stop-builds/">Stop Netlify builds</a></li>
+      <li><a href="/guides/vercel-build-minutes-and-build-queue/">Vercel build minutes and the build queue</a></li>
+      <li><a href="/guides/deploy-to-vercel-from-github-actions/">Deploy to Vercel from GitHub Actions</a></li>
+      <li><a href="/guides/skip-vercel-previews-for-bots-and-agents/">Skip Vercel previews for bots and agents</a></li>
+      <li><a href="/guides/ignored-build-step-or-auto-deploy-off/">Ignored Build Step or auto-deploy off</a></li>
+      <li><a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a></li>
+      <li><a href="/guides/aws-amplify-disable-auto-build/">Disable AWS Amplify auto-build</a></li>
+      <li><a href="/guides/digitalocean-app-platform-deploy-on-push/">Stop DigitalOcean App Platform builds</a></li>
+      <li><a href="/guides/coolify-auto-deploy-off/">Coolify: Auto Deploy off</a></li>
+      <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deploy</a></li>
+      <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
+      <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
+      <li><a href="/guides/deploy-hooks/">Deploy hooks for any host</a></li>
+      <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
+      <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
+      <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+    </ul></div>
+    <div><h2>Deploy Center</h2><ul>
+      <li><a href="/">Home</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+    <div><h2>Legal</h2><ul>
+      <li><a href="/impressum.html">Impressum</a></li>
+      <li><a href="/privacy.html">Privacy</a></li>
+    </ul></div>
+  </div>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+</div></footer>
+<script src="/js/site.js" defer></script>
+</body>
+</html>

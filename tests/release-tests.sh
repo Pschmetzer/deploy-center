@@ -202,6 +202,24 @@ sed -i.bak 's/"@type": "WebPage"/"@type": "WebPage",/' "$site/index.html"
 out="$(python3 "$repo/scripts/check-site.py" "$site" 2>&1)"; expect "check-site: broken JSON-LD fails" "$?" 1
 contains "check-site: says so" "$out" "index.html: invalid JSON-LD"
 
+# A section index whose ItemList leaves out one of its cards
+cat > "$site/index.html" <<'HTML'
+<!doctype html><html lang="en"><head><title>T</title>
+<meta name="description" content="d"><link rel="canonical" href="https://deploycenter.app/">
+<meta property="og:title" content="t"><meta property="og:url" content="https://deploycenter.app/">
+<meta property="og:image" content="https://deploycenter.app/og.png">
+<link rel="shortcut icon" href="/favicon.ico">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "CollectionPage", "mainEntity": {"@type": "ItemList", "itemListElement": []}}</script>
+</head><body><h1 id="top">T</h1>
+  <a href="/docs/a/"><b>A</b></a>
+</body></html>
+HTML
+out="$(python3 "$repo/scripts/check-site.py" "$site" 2>&1)"; expect "check-site: a card missing from the ItemList fails" "$?" 1
+contains "check-site: names the card" "$out" "index.html: 1 card(s) not in the ItemList JSON-LD, e.g. /docs/a/"
+sed -i.itemlist 's#"itemListElement": \[\]#"itemListElement": [{"@type": "ListItem", "position": 1, "url": "https://deploycenter.app/docs/a/", "name": "A"}]#' "$site/index.html"
+out="$(python3 "$repo/scripts/check-site.py" "$site" 2>&1)"; expect "check-site: an ItemList with every card passes" "$?" 0
+rm -f "$site/index.html.itemlist"
+
 page index.html / '<a href="/docs/a/">a</a>'
 mkdir -p "$site/de" "$tmp/providers"; touch "$tmp/providers/one.sh"
 page de/index.html /de/ ''

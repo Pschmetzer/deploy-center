@@ -194,14 +194,15 @@ struct ContentView: View {
                                     "\(waiting) \(waiting == 1 ? "Commit wartet" : "Commits warten")")
     }
 
-    /// "35" projects, or "35 · 9" when 9 of them have changes waiting.
+
+    /// The tab's badge: only what waits (the totals are in the tooltip).
     private static func tabCount(_ store: Store, _ p: Platform) -> String {
         tabCountText(shown: (store.items[p] ?? []).filter { !store.isHidden($0) }.count, waiting: changedShown(store, p))
     }
 
     /// Only shown projects count, so both numbers measure the same rows.
     static func tabCountText(shown: Int, waiting: Int) -> String {
-        waiting > 0 ? "\(shown) · " + L("\(waiting) waiting", "\(waiting) wartend") : "\(shown)"
+        waiting > 0 ? "\(waiting)" : ""
     }
 
     /// "All", or the provider's name.
@@ -269,7 +270,8 @@ struct ContentView: View {
             all = all.filter { $0.name == exact }
         } else if !appliedSearch.isEmpty {
             let q = SearchQuery(appliedSearch)
-            all = all.filter { SearchFilter.matches($0, q, note: store.note($0)) }
+            let journal = q.pr == nil ? [] : Journal.load(limit: 3000)
+            all = all.filter { SearchFilter.matches($0, q, note: store.note($0), marks: store.searchMarks($0, journal)) }
         }
         // Pinned first, then what waits to go live (most commits first), then the rest by name.
         let pins = all.filter { store.isPinned($0) }
@@ -580,6 +582,12 @@ struct ContentView: View {
                     a.isEligibleForHandoff = true; a.isEligibleForSearch = false
                 }
         }
+        .onChange(of: store.pendingAskDeploy?.id, initial: true) { _, _ in
+            guard let i = store.pendingAskDeploy else { return }
+            store.pendingAskDeploy = nil
+            askDeployItem = i
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in SeenHeads.mark(store.allItems) }
         .onChange(of: store.pendingDeploy?.id, initial: true) { _, _ in
             guard let i = store.pendingDeploy else { return }
             store.pendingDeploy = nil
@@ -686,6 +694,7 @@ struct ContentView: View {
                 } else { store.openSettings(.platforms) }
             case "shortcuts": showShortcuts = true
             case "journal": showJournal = true
+            case "messages": showMessages = true
             case "firstStart": showFirstStart = true
             case "sample": openWindow(id: "sample")
             default: break
@@ -786,7 +795,7 @@ struct ContentView: View {
                     .accessibilityLabel(L("Demo mode is on: names are replaced by stand-ins", "Demo-Modus ist an: Namen sind durch Platzhalter ersetzt"))
             }
 
-            MergesHeadline(store: store)   // "today N PRs merged · M live" (Shipped.swift)
+            MergesHeadline(store: store, showWaiting: { search = "is:waiting" })   // "today N PRs merged · M live" (Shipped.swift)
             SpeedBadge()   // the speed mode: its switch and throughput (Speed.swift)
             TextField(L("Search", "Suchen"), text: $search,
                       prompt: Text(L("Search – e.g. is:failed platform:render", "Suchen – z. B. is:failed platform:render")))
@@ -862,6 +871,8 @@ struct ContentView: View {
                     + (store.fromCache.contains(p) ? L(" (saved copy, not current)", " (gespeicherte Kopie, nicht aktuell)") : "")
             }
         }.joined(separator: "\n")
+            // Fewer refreshes on battery, in Low Power Mode or under load: said, not silent.
+            + (PollPace.now > 1 ? L("\nSaving power: refreshes less often", "\nStromsparen: seltener aktualisiert") : "")
     }
 
     /// No tabs for one provider, a segmented control for two or three, a menu from four on.
@@ -869,6 +880,7 @@ struct ContentView: View {
         let keys = ProviderTab.shortcuts(tabs).values.sorted()
         let hint = L("Projects · of them with changes waiting", "Projekte · davon mit wartenden Änderungen")
             + (keys.isEmpty ? "" : " (" + keys.map { "⌘\($0)" }.joined(separator: ", ") + ")")
+            + "\n" + providers.compactMap(\.platform).map { Self.tabLabel(store, $0) }.joined(separator: "\n")
         switch tabLayout {
         case .hidden:
             EmptyView()
@@ -897,6 +909,8 @@ struct ContentView: View {
     @State private var forceSetup: Platform?
     /// A line for a key that does nothing here (instead of a beep); clears itself.
     @State private var keyHintText: String?
+    /// "i" on a row: a short look at it.
+    @State private var peekItem: Item?
     @State private var previewAfterConfirm = false
     @FocusState private var listFocused: Bool
     /// The "GitHub CLI is not logged in" hint closed for this session (the budget warning stays).
@@ -1220,6 +1234,8 @@ struct ContentView: View {
                     .buttonStyle(.plain)
                     .help(summaryHelp(w))
                     .accessibilityHint(L("Shows the projects with changes", "Zeigt die Projekte mit Änderungen"))
+                    WaitingTrend(history: store.history)
+                    NextUpButton(items: store.allItems.filter { !store.isHidden($0) })
                 } else {
                     Text(line).font(.callout.weight(.medium)).foregroundStyle(.secondary)
                         .help(summaryHelp(w))
@@ -1588,6 +1604,11 @@ struct ContentView: View {
             .focused($listFocused)
             .onKeyPress(.space) { keyTick() }
             .onKeyPress(.return) { keyOpen() }
+            .onKeyPress(characters: CharacterSet(charactersIn: "i")) { press in
+                guard press.modifiers.isEmpty, let i = ListKeys.item(cursor, in: visible) else { return .ignored }
+                peekItem = i; return .handled
+            }
+            .sheet(item: $peekItem) { PeekSheet(item: $0) }
             .onKeyPress(.escape) {
                 guard EscapeClear.applies(search: search, onlyChanged: onlyChanged) else { return .ignored }
                 // The search first; a second Esc turns "Changed only" off.
@@ -1877,7 +1898,7 @@ struct ContentView: View {
         let base = scopes.flatMap { store.items[$0] ?? [] }.filter { !store.isHidden($0) && (!onlyChanged || $0.hasNewCommits) }
         // Counted once per state of the list, not on every redraw (and twice under ViewThatFits).
         let counts = savedCounts.counts(savedSearches, key: "\(store.itemsVersion)|\(onlyChanged)|\(showsAll)|\(scopes)|\(store.hidden.count)|\(Demo.on)") {
-            SearchFilter.count(base, query: $0, note: { store.note($0) })
+            SearchFilter.count(base, query: $0, note: { store.note($0) }, marks: { store.searchMarks($0, []) })
         }
         ForEach(savedSearches, id: \.self) { q in
             Button(SearchFilter.title(q, count: counts[q] ?? 0)) { search = q }
@@ -1917,7 +1938,7 @@ struct ContentView: View {
             Button { toggleCollapsed(repo) } label: {
                 HStack(spacing: 4) {
                     Image(systemName: collapsed ? "chevron.right" : "chevron.down").font(.caption2).frame(width: 10)
-                    Text(Demo.mask(repo) + " · " + Self.repoSummary(items)).font(.caption.weight(.semibold))
+                    Text(Demo.mask(repo) + " · " + Self.repoSummary(items) + GroupAge.text(items)).font(.caption.weight(.semibold))
                 }
                 .foregroundStyle(.secondary)
             }
@@ -1957,6 +1978,9 @@ struct ContentView: View {
                 Button(L("Open the repo on \(GitHost(first).name)", "Repo auf \(GitHost(first).name) öffnen")) { SafeLink.open(u) }
             }
             Button(collapsed ? L("Expand", "Aufklappen") : L("Collapse", "Zuklappen")) { toggleCollapsed(repo) }
+            if !store.observer {
+                Button(L("Save as deploy group …", "Als Deploy-Gruppe speichern …")) { DeployGroupSave.ask(repo: repo, items: items, store: store) }
+            }
         }
     }
 
@@ -1998,7 +2022,8 @@ struct ContentView: View {
                 confirming = true
             } : nil,
             onDismissAutofix: AgentChips.dismissable(fix) ? { store.dismissAutofix(item) } : nil,
-            colorTag: store.projectColor(item)) { tick(item) }
+            colorTag: store.projectColor(item), unread: SeenHeads.isNew(item), symbol: ProjectSymbol.of(item),
+            slower: store.buildSlowdown(item)) { tick(item) }
             // A merged fix waits for a click: the row stands out until it is live.
             .listRowBackground(isMerged(fix) ? ground(Color.good, 0.12) : nil)
             .contextMenu { rowMenu(item) }
@@ -2113,6 +2138,7 @@ struct ContentView: View {
             }
             Divider()
             Button(store.isPinned(item) ? L("Unpin", "Nicht mehr anheften") : L("Pin to the top", "Oben anheften")) { store.togglePin(item) }
+            RowOrderMenu(store: store, item: item)
             Picker(L("Colour", "Farbe"), selection: Binding(get: { store.projectColor(item) ?? "" }, set: { store.setProjectColor(item, $0.isEmpty ? nil : $0) })) {
                 Text(L("None", "Keine")).tag("")
                 ForEach(Store.projectColorNames, id: \.self) { Text(Row.tagName($0)).tag($0) }
@@ -2160,13 +2186,17 @@ struct ContentView: View {
         let count = selectedAll.count
         let changedHere = scopes.map { Self.changedShown(store, $0) }.reduce(0, +)
         return HStack {
+            TickedCount(items: selectedAll, onRemove: { store.toggle($0.platform, $0.id) }) {
             Text(nothingConnected ? Connection.footerHint
                  : count == 0 && store.observer ? L("Observer mode: nothing is deployed from here", "Beobachter-Modus: von hier wird nichts deployt")
                  : count == 0 ? L("Tick the projects that should go live", "Projekte anhaken, die live gehen sollen")
                             : L("\(count) ticked", "\(count) angehakt"))
                 .foregroundStyle(.secondary)
                 .help(L("Shift-click ticks everything between the last tick and this one", "Mit ⇧-Klick wird alles zwischen dem letzten Haken und diesem angehakt"))
-            ClaudeAccountChip()
+            }
+            TickSetsMenu(selected: selectedAll, all: scopes.flatMap { store.items[$0] ?? [] }.filter { !store.isHidden($0) },
+                         onTick: { for i in $0 { store.toggle(i.platform, i.id) } })
+            QueueLeftNote(items: allItems, parallel: store.maxParallel, usual: { store.usualMinutes($0) })
             // Ticks out of sight go along with a deploy: say so, with a way back to them.
             let hiddenTicks = HiddenTicks.count(selected: selectedAll, visible: visible)
             if hiddenTicks > 0 {
@@ -2198,6 +2228,7 @@ struct ContentView: View {
                     .help(L("Ticked on another tab", "Auf einem anderen Tab angehakt"))
             }
             Spacer()
+            ClaudeAccountChip()
             if scopes.contains(where: { p in (store.items[p] ?? []).contains { $0.state.isActive } }) {
                 Button(L("Stop all …", "Alles abbrechen …"), role: .destructive) { confirmingStop = true }
                     .controlSize(.small).padding(.trailing, 8)   // apart from the buttons next to it
@@ -2298,6 +2329,11 @@ struct ContentView: View {
                     store.show(Store.Toast(text: L(plural(visible.count, "row", "rows") + " copied", plural(visible.count, "Zeile", "Zeilen") + " kopiert"), ok: true))
                 }
                 .disabled(visible.isEmpty)
+                Button(L("Copy as Markdown with pull request links", "Als Markdown mit Pull-Request-Links kopieren")) {
+                    Pasteboard.copy(ListMarkdown.textWithPRs(waitingRows))
+                    store.show(Store.Toast(text: L(plural(waitingRows.count, "project", "projects") + " copied", plural(waitingRows.count, "Projekt", "Projekte") + " kopiert"), ok: true))
+                }
+                .disabled(waitingRows.isEmpty)
                 // Every error of the rows shown, for a ticket.
                 Button(L("Copy all errors", "Alle Fehler kopieren")) {
                     Pasteboard.copy(Self.errorList(errorRows))

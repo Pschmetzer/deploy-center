@@ -5,7 +5,7 @@ import { ChildProcess, spawn } from "node:child_process";
 import { accessSync, constants, statSync } from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { Freeze, HistoryRow, IsLive, MonthCost, OpenOutage, parseFreeze, parseHistory, parseIsLive, parseMonthCost, parseOutages, parseTimeline, TimelineEntry } from "./insights";
+import { Freeze, HistoryRow, IsLive, MonthCost, OpenOutage, parseFreeze, parseHistory, parseIsLive, parseMonthCost, parseOutages, parseSiteCheck, parseTimeline, parseWhy, SiteChecks, TimelineEntry, Why } from "./insights";
 import { mergeProjects, parseArray, PlanTotal, Project } from "./model";
 import { t } from "./i18n";
 
@@ -253,6 +253,25 @@ export async function loadTimeline(run: Runner, days: number, timeoutMs: number)
 export async function loadIsLive(run: Runner, ref: string, timeoutMs: number): Promise<IsLive | null> {
   const r = await run(["is-live", ref, "--exit-zero", "--json"], timeoutMs);
   return r.code === 0 ? parseIsLive(r.stdout) : null;
+}
+
+/** `deploys repo-check --markdown --exit-zero`: the seven checks of the projects' GitHub repos as a Markdown list.
+ *  Null when it fails (a CLI too old for it, or gh missing). Reads GitHub only. */
+export async function loadRepoChecks(run: Runner, timeoutMs: number): Promise<string | null> {
+  const r = await run(["repo-check", "--markdown", "--exit-zero"], timeoutMs);
+  return r.code === 0 && r.stdout.trim() ? r.stdout.trim() : null;
+}
+
+/** `deploys why <project> --json`: what holds a project back, each with the command that clears it. Reads only; null when the CLI is too old. */
+export async function loadWhy(run: Runner, p: { ref: string }, timeoutMs: number): Promise<Why | null> {
+  const r = await run(["why", p.ref, "--json"], timeoutMs);
+  return r.code === 0 ? parseWhy(r.stdout) : null;
+}
+
+/** `deploys site-check --exit-zero --json`: the checks of the production sites. DNS answers and ordinary requests to the sites. */
+export async function loadSiteChecks(run: Runner, timeoutMs: number): Promise<SiteChecks | null> {
+  const r = await run(["site-check", "--exit-zero", "--json"], timeoutMs);
+  return r.code === 0 ? parseSiteCheck(r.stdout) : null;
 }
 
 /** `deploys history <project> 20 --json`: the newest deploys, for the rollback preview. Null when unreadable. */

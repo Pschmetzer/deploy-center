@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Node versions, security alerts and dependency drift · Deploy Center</title>
+<meta name="description" content="Across all your repos: which Node or Python version is out of support, which Dependabot alerts are open, and which npm packages drift across major versions.">
+<meta name="author" content="Deploy Center">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://deploycenter.app/guides/node-versions-security-alerts-and-dependency-drift/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/guides/node-versions-security-alerts-and-dependency-drift/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/anleitungen/node-versionen-sicherheitswarnungen-und-abhaengigkeiten/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/guides/node-versions-security-alerts-and-dependency-drift/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Deploy Center">
+<meta property="og:locale" content="en_US">
+<meta property="article:author" content="https://deploycenter.app/">
+<meta property="article:modified_time" content="2026-12-13">
+<meta property="article:published_time" content="2026-12-13">
+<meta property="og:title" content="Node versions, security alerts and dependency drift · Deploy Center">
+<meta property="og:description" content="Across all your repos: which Node or Python version is out of support, which Dependabot alerts are open, and which npm packages drift across major versions.">
+<meta property="og:url" content="https://deploycenter.app/guides/node-versions-security-alerts-and-dependency-drift/">
+<meta property="og:image" content="https://deploycenter.app/img/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Node versions, security alerts and dependency drift · Deploy Center">
+<meta name="twitter:description" content="Across all your repos: which Node or Python version is out of support, which Dependabot alerts are open, and which npm packages drift across major versions.">
+<meta name="twitter:image" content="https://deploycenter.app/img/og.png">
+<meta name="twitter:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/site.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Node versions, security alerts and dependency drift",
+  "description": "Across all your repos: which Node or Python version is out of support, which Dependabot alerts are open, and which npm packages drift across major versions.",
+  "url": "https://deploycenter.app/guides/node-versions-security-alerts-and-dependency-drift/",
+  "mainEntityOfPage": "https://deploycenter.app/guides/node-versions-security-alerts-and-dependency-drift/",
+  "datePublished": "2026-12-13",
+  "dateModified": "2026-12-13",
+  "inLanguage": "en",
+  "image": "https://deploycenter.app/img/og.png",
+  "author": {
+   "@type": "Person",
+   "name": "Patrick Schmetzer",
+   "url": "https://github.com/Pschmetzer/deploy-center"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/",
+   "logo": {
+    "@type": "ImageObject",
+    "url": "https://deploycenter.app/img/icon-512.png"
+   }
+  },
+  "about": {
+   "@type": "SoftwareApplication",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/"
+  }
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "Do these commands upgrade or dismiss anything?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "No. They read files and alerts on GitHub and print. Nothing is upgraded, no alert is dismissed, and nothing starts a build, a deploy or a rollback without a click or a command with --yes."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "What do they need?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "The GitHub command line gh, logged in with access to the repos. Security alerts need Dependabot alerts turned on for the repo."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "A repo pins no version. Is that a problem?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Then the host picks one, and it can change under you. Pin it with .nvmrc or engines.node."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Which package managers does deps-drift read?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "npm's package.json, which pnpm and Yarn use too. workspace:, file:, git and latest versions are left out."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "Home",
+    "item": "https://deploycenter.app/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "Guides",
+    "item": "https://deploycenter.app/guides/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 3,
+    "name": "Dependencies across repos",
+    "item": "https://deploycenter.app/guides/node-versions-security-alerts-and-dependency-drift/"
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "HowTo",
+  "name": "Node versions, security alerts and dependency drift",
+  "description": "Across all your repos: which Node or Python version is out of support, which Dependabot alerts are open, and which npm packages drift across major versions.",
+  "step": [
+   {
+    "@type": "HowToStep",
+    "position": 1,
+    "name": "Run them",
+    "url": "https://deploycenter.app/guides/node-versions-security-alerts-and-dependency-drift/#run"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 2,
+    "name": "Where the answers come from",
+    "url": "https://deploycenter.app/guides/node-versions-security-alerts-and-dependency-drift/#read"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 3,
+    "name": "What to do",
+    "url": "https://deploycenter.app/guides/node-versions-security-alerts-and-dependency-drift/#fix"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 4,
+    "name": "In the Mac app and for agents",
+    "url": "https://deploycenter.app/guides/node-versions-security-alerts-and-dependency-drift/#app"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="top" aria-label="Main"><div class="wrap">
+  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <div class="links"><a href="/docs/getting-started/">Docs</a><a href="/guides/">Guides</a><a href="/vercel-build-cost-calculator/">Calculator</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
+</div></nav>
+
+<main id="main" class="wrap narrow"><article>
+<p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
+<h1>Node versions, security alerts and dependency drift, across repos</h1>
+<p class="answer">Three read-only commands look at the dependencies of all your projects' repos at once. <code>deploys runtimes</code> shows the Node.js or Python version each repo pins and when its support ends. <code>deploys vulns</code> lists the open Dependabot security alerts, worst first. <code>deploys deps-drift</code> shows the npm packages your repos use at different major versions. None of them changes anything.</p>
+<p class="meta">Last updated <time datetime="2026-12-13">13 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="langnote"><a href="/de/anleitungen/node-versionen-sicherheitswarnungen-und-abhaengigkeiten/" hreflang="de" lang="de">Deutsche Fassung</a></p>
+
+<h2 id="run">1. Run them</h2>
+<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys runtimes                 # Node and Python versions and their end of support
+deploys vulns --min high         # open Dependabot alerts, high and critical
+deploys deps-drift               # npm packages on different major versions
+deploys deps-drift --package react</code></pre>
+<p>The answers look like this (made-up repos and alerts):</p>
+<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">Runtimes, ended first:
+  vercel:shop-web  Node 18 (.nvmrc: 18)  SUPPORT ENDED 2025-04-30, 227 days ago
+  render:shop-api  Node 22 (package.json: &gt;=22)  until 2027-04-30
+  netlify:docs-web  no version pinned in acme/docs</code></pre>
+<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">Open security alerts, worst first:
+  acme/shop  1 high, 2 medium, oldest 34 days
+    projects: vercel:shop-web, render:shop-api
+    high  undici → 6.21.1  Unbounded memory use on large responses
+    medium  cookie → 0.7.0  Out-of-bounds characters in cookie name
+Merge the Dependabot pull requests or update the packages; nothing was changed here.</code></pre>
+<pre tabindex="0" role="region" aria-label="Code example 4"><code class="language-bash">Packages on more than one major version, the widest spread first:
+  react  newest 19
+    19  acme/shop  (^19.0.0)
+    18  acme/docs, acme/admin  (^18.2.0, 18.3.1)</code></pre>
+<h2 id="read">2. Where the answers come from</h2>
+<ul>
+<li><b>Runtimes</b>: the first of <code>.nvmrc</code>, <code>.node-version</code>, <code>engines.node</code> in <code>package.json</code>, <code>.tool-versions</code>, <code>.python-version</code> and <code>runtime.txt</code> on the default branch, checked against the end-of-support dates of Node.js and Python. Kept for a day; <code>--refresh</code> asks again. Within <code>--warn</code> days (90) is a warning.</li>
+<li><b>Security alerts</b>: the repo's open Dependabot alerts: how many of each severity, the packages, the fix version where there is one, and since when the oldest is open. A repo with Dependabot alerts off is named as not readable.</li>
+<li><b>Drift</b>: <code>package.json</code> on each default branch, a version range reduced to its major (<code>^18.2.0</code> is 18; 0.x keeps its minor). Shown: each package two or more repos use on more than one major.</li>
+</ul>
+<h2 id="fix">3. What to do</h2>
+<p>An ended runtime gets no security fixes: move the repo to a supported version, and set the same version in the host's settings where it has one. Open alerts usually have a Dependabot pull request waiting; merge it, or update the package. <code>deploys bot-prs</code> lists the open Dependabot and Renovate pull requests of every repo with their age and whether their checks are green, failing or pending: the green ones are the cheap wins (<code>--stale 14</code> flags those open longer than 14 days; 30 by default). Drift is not wrong in itself, but a library on three majors across repos means three upgrade paths: move the oldest first. Each change goes live with a deploy you start yourself; <a href="/guides/check-before-you-deploy/">check before you deploy</a> shows what would go out.</p>
+<h2 id="app">4. In the Mac app and for agents</h2>
+<p>The Mac app has the cards "Runtimes", "Security alerts" and "Bot pull requests" in Settings → Platforms, and the command palette has "Copy the dependency drift (Markdown)". An AI agent with the <a href="/docs/integrations/mcp/">MCP server</a> asks with <code>deploys_runtimes</code>, <code>deploys_vulns</code>, <code>deploys_deps_drift</code> and <code>deploys_bot_prs</code>.</p>
+
+<h2 id="faq">Questions</h2>
+  <details><summary>Do these commands upgrade or dismiss anything?</summary><p>No. They read files and alerts on GitHub and print. Nothing is upgraded, no alert is dismissed, and nothing starts a build, a deploy or a rollback without a click or a command with <code>--yes</code>.</p></details>
+  <details><summary>What do they need?</summary><p>The GitHub command line <code>gh</code>, logged in with access to the repos. Security alerts need Dependabot alerts turned on for the repo.</p></details>
+  <details><summary>A repo pins no version. Is that a problem?</summary><p>Then the host picks one, and it can change under you. Pin it with <code>.nvmrc</code> or <code>engines.node</code>.</p></details>
+  <details><summary>Which package managers does deps-drift read?</summary><p>npm's <code>package.json</code>, which pnpm and Yarn use too. <code>workspace:</code>, <code>file:</code>, git and <code>latest</code> versions are left out.</p></details>
+
+<div class="ctabox">
+  <h2>Use Vercel or Render too?</h2>
+  <p>Deploy Center turns off auto-deploy on Vercel and Render in one click, Netlify and other hosts opt-in, and deploys what changed when you decide. Free and open source for macOS.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download Deploy Center for Mac</a>
+    <a class="btn" href="https://github.com/Pschmetzer/deploy-center">View source</a>
+  </div>
+</div>
+
+<p class="reference"><b>Reference:</b> <a href="/docs/cli/">CLI reference</a> · <a href="/docs/troubleshooting/">Troubleshooting</a></p>
+
+<div class="related"><h2>Related</h2><ul>
+  <li><a href="/guides/rotate-old-keys-actions-secrets-and-env-vars/">Rotate old keys</a></li>
+  <li><a href="/guides/check-your-production-sites/">Check your production sites</a></li>
+  <li><a href="/guides/flaky-and-red-github-actions-workflows/">Flaky and red GitHub Actions workflows</a></li>
+</ul></div>
+</article></main>
+
+<footer class="site"><div class="wrap">
+  <div class="cols">
+    <div><h2>Guides</h2><ul>
+      <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
+      <li><a href="/guides/stop-vercel-building-every-push/">Stop Vercel building every push</a></li>
+      <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+      <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
+      <li><a href="/guides/netlify-stop-builds/">Stop Netlify builds</a></li>
+      <li><a href="/guides/vercel-build-minutes-and-build-queue/">Vercel build minutes and the build queue</a></li>
+      <li><a href="/guides/deploy-to-vercel-from-github-actions/">Deploy to Vercel from GitHub Actions</a></li>
+      <li><a href="/guides/skip-vercel-previews-for-bots-and-agents/">Skip Vercel previews for bots and agents</a></li>
+      <li><a href="/guides/ignored-build-step-or-auto-deploy-off/">Ignored Build Step or auto-deploy off</a></li>
+      <li><a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a></li>
+      <li><a href="/guides/aws-amplify-disable-auto-build/">Disable AWS Amplify auto-build</a></li>
+      <li><a href="/guides/digitalocean-app-platform-deploy-on-push/">Stop DigitalOcean App Platform builds</a></li>
+      <li><a href="/guides/coolify-auto-deploy-off/">Coolify: Auto Deploy off</a></li>
+      <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deploy</a></li>
+      <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
+      <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
+      <li><a href="/guides/deploy-hooks/">Deploy hooks for any host</a></li>
+      <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
+      <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
+      <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+    </ul></div>
+    <div><h2>Deploy Center</h2><ul>
+      <li><a href="/">Home</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+    <div><h2>Legal</h2><ul>
+      <li><a href="/impressum.html">Impressum</a></li>
+      <li><a href="/privacy.html">Privacy</a></li>
+    </ul></div>
+  </div>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+</div></footer>
+<script src="/js/site.js" defer></script>
+</body>
+</html>

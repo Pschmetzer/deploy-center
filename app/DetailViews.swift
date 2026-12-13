@@ -108,6 +108,7 @@ struct BuildLog: View {
                     Toggle(L("Errors only", "Nur Fehler"), isOn: $onlyErrors).toggleStyle(.button)
                         .disabled(firstError == nil)
                         .help(firstError == nil ? L("No error line found in this log", "In diesem Log wurde keine Fehlerzeile gefunden") : L("Show only the lines around errors", "Nur Zeilen um Fehler zeigen"))
+                    LogDiffButton(item: live, lines: lines)
                     ClaudeMenu(store: store, item: live, waiting: false)
                     // The two copies in one menu: the header had too many buttons.
                     Menu(L("Copy", "Kopieren")) {
@@ -498,6 +499,7 @@ struct ProjectDetail: View {
                 Button(L("Close", "Schließen")) { dismiss() }.keyboardShortcut(.cancelAction)
             }
             .padding(16)
+            ProjectSessionHint(item: item)
             Divider()
             ShippedSection(item: item)   // which PRs the next deploy takes live, and which the last ones did
             WhyNotLiveSection(item: item)   // what holds it back (deploys why --offline): lock, snooze, window, failure ...
@@ -707,6 +709,7 @@ struct ProjectDetail: View {
                 }
             }
             risk(item)
+                        TwinAhead(item: item, all: allItems)
             waiting(d)
             let checks = SiteLog.checks(Store.key(item))
             if let up = SiteLog.uptime(checks) {
@@ -762,6 +765,14 @@ struct ProjectDetail: View {
                 ForEach(Array(r.reasons.enumerated()), id: \.offset) { _, reason in
                     Label(r.text(reason), systemImage: reason.level == "red" ? "exclamationmark.octagon.fill" : "exclamationmark.triangle")
                         .font(.caption).foregroundStyle(reason.level == "red" ? Color.red : Color.secondary).textSelection(.enabled)
+                    if reason.kind == "migrations", !Demo.on, let repo = item.repo, let at = item.headSha ?? item.ref {
+                        ForEach((reason.files ?? []).prefix(5), id: \.self) { f in
+                            if let u = MigrationFile.url(repo: repo, at: at, file: f) {
+                                Button(f) { SafeLink.open(u) }.buttonStyle(.link).font(.caption.monospaced())
+                                    .help(L("Open the migration file", "Migrationsdatei öffnen"))
+                            }
+                        }
+                    }
                 }
             }
         }

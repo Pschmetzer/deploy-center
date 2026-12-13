@@ -42,6 +42,8 @@ shows what it loaded. More in [docs/CLAUDE-CODE.md](../../docs/CLAUDE-CODE.md).
 | Command | `/deploy-center:deploys-ship <project>` | Shows what would go live and the open points of your `deploys checklist`, asks "Deploy … now? (yes/no)", and deploys only on yes. |
 | Command | `/deploy-center:deploys-incident <project>` | A live site errors or is down, read-only: who is on call, whether a deploy went live just before, the first runtime error, earlier outages, and one way out (roll back, fix forward, wait). Changes nothing. |
 | Command | `/deploy-center:deploys-weekly` | The last 7 days, read-only: what went live with its pull requests, failures, flaky and slow builds, what waits, the month's cost, and one or two things worth fixing. |
+| Command | `/deploy-center:deploys-sites [project]` | The production sites, read-only: the fifteen site checks in one run (`deploys site-check`), and the few problems worth fixing first, each with its fix in one line. Changes nothing. |
+| Command | `/deploy-center:deploys-repos` | The GitHub repositories, read-only: security alerts, scanning, branch protection, Actions, runtimes, hygiene and bot pull requests in one run (`deploys repo-check`), and the gaps worth closing first. Changes nothing. |
 | Command | `/deploy-center:deploys-notes <project>` | The release notes of what waits, and one or two sentences on what changes for users. |
 | Command | `/deploy-center:deploys-rollback <project>` | Shows the last deploys, asks "Roll back … ? (yes/no)", and rolls back only on yes. |
 | Subagent | `ship-reviewer` | Read-only: plan, notes and risk per project, then ship now / check first / wait. Never deploys. |
@@ -175,7 +177,7 @@ integrations/claude-code/
 ├── .claude-plugin/plugin.json         the manifest (name, version, the options push_reminder, session_hint, deploy_gate, failure_hint, session_control)
 ├── .claude-plugin/icon.png
 ├── skills/deploy-center/SKILL.md      the skill Claude loads by itself
-├── skills/deploys-*/SKILL.md          the commands (waiting, status, precheck, diagnose, fix, ship, notes, rollback, sessions, incident, weekly)
+├── skills/deploys-*/SKILL.md          the commands (waiting, status, precheck, diagnose, fix, ship, notes, rollback, sessions, incident, weekly, sites, repos)
 ├── agents/ship-reviewer.md            the read-only review subagent
 ├── agents/session-watch.md            the subagent that looks for stuck sessions
 ├── hooks/hooks.json                   PreToolUse and PostToolUse(Failure), matcher Bash (the scripts find the command); SessionStart

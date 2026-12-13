@@ -128,7 +128,6 @@ extension Store {
         guard Self.todayWatch == nil else { return }
         // Both answer from local files: the autopilot part of the snapshot stays fresh with the window closed.
         SpeedWatch.shared.start()
-        DiskModel.shared.poll()
         // @Published sends before the value is set: the debounce on the main queue reads the new one.
         let changes: [AnyPublisher<Void, Never>] = [
             DesktopSessionsMonitor.shared.$snapshot.map { _ in () }.eraseToAnyPublisher(),

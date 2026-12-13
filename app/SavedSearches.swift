@@ -38,13 +38,18 @@ struct SearchQuery {
     var running = false
     var platform: String?
     var repo: String?
+    /// `is:pinned`, `is:auto`, `is:migration`, `has:note`, `color:red`, `branch:dev`, `pr:123`.
+    var pinned = false, auto = false, migration = false, noted = false
+    /// `is:stale`: waiting longer than the reminder's days (Settings), 7 without one.
+    var stale = false
+    var color: String?, branch: String?, pr: Int?
     var text = ""
     /// Each word on its own (a quoted phrase is one): all of them have to be found.
     var terms: [String] = []
     /// A word that looks like an operator but is none (`is:faild`): what it was probably meant to be.
     var typo: (word: String, suggestion: String)?
 
-    static let operators = ["is:failed", "is:waiting", "is:running", "platform:vercel", "platform:render", "host:vercel", "host:render"]
+    static let operators = ["is:failed", "is:waiting", "is:running", "is:pinned", "is:auto", "is:stale", "is:migration", "has:note", "platform:vercel", "platform:render", "host:vercel", "host:render"]
 
     /// Words split at spaces, except inside double quotes: `"my app" is:failed` is a phrase and an operator.
     /// A quoted word is never an operator (`"is:failed"` looks for that text). An open quote runs to the end.
@@ -93,6 +98,14 @@ struct SearchQuery {
             else if l == "is:failed" { failed = true }
             else if l == "is:waiting" { waiting = true }
             else if l == "is:running" { running = true }
+            else if l == "is:pinned" { pinned = true }
+            else if l == "is:auto" { auto = true }
+            else if l == "is:stale" { stale = true }
+            else if l == "is:migration" { migration = true }
+            else if l == "has:note" { noted = true }
+            else if l.hasPrefix("color:"), l.count > 6 { color = String(l.dropFirst(6)) }
+            else if l.hasPrefix("branch:"), l.count > 7 { branch = String(l.dropFirst(7)) }
+            else if l.hasPrefix("pr:"), let n = Int(l.dropFirst(3).drop { $0 == "#" }) { pr = n }
             else if l.hasPrefix("platform:"), Platform.allCases.contains(where: { $0.cli == String(l.dropFirst(9)) }) { platform = String(l.dropFirst(9)) }
             else if l.hasPrefix("host:"), Platform.allCases.contains(where: { $0.cli == String(l.dropFirst(5)) }) { platform = String(l.dropFirst(5)) }
             else if l.hasPrefix("repo:"), l.count > 5 { repo = String(l.dropFirst(5)) }

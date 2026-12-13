@@ -80,7 +80,7 @@ case "\$*" in
   *) exit 1 ;;
 esac
 SH
-printf '#!/bin/sh\nexit 1\n' > "$tmp/bin/claude"
+printf '#!/bin/sh\n[ "$1" = agents ] && { echo "[]"; exit 0; }\nexit 1\n' > "$tmp/bin/claude"
 chmod +x "$tmp/bin/"*
 export PATH="$tmp/bin:$PATH"
 cli() { bash ./deploys "$@"; }

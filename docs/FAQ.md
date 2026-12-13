@@ -55,6 +55,15 @@ The deploy journal on your Mac lists every deploy. `deploys journal export` writ
 ## How do I find the failed Render services quickly?
 Type `is:failed host:render` in the search field and save it with the bookmark button. See [SEARCH.md](SEARCH.md).
 
+## How do I read a failed build log quickly?
+Open the project and its build log. **Errors only** keeps the lines around errors; **Jump to the first error**, **Previous error** and **Next error** move between them; **Load more** shows up to 2000 lines instead of the last 200. **New since last good** compares with the last build that went live and shows only the warnings and errors that build did not have, which is usually what broke. **Copy for Claude** copies a prompt with the error and the log around it. A known message has a link to the troubleshooting page. Reading the log changes nothing.
+
+## How do I check my production sites after a deploy?
+`deploys site-check` runs fifteen checks of each production site in one go: DNS, search engines, security headers, redirects, mixed content, cookies, cache, compression, head tags, TLS, missing pages, security.txt, images, sitemap and accessibility. It prints one line per check, and with a problem it exits 1, so it fits a script after a deploy. In the Mac app the "Site checks" card in Settings → Platforms runs the same. The [guides](https://deploycenter.app/guides/#sites) have one page per check, with the fixes. It only reads.
+
+## How do I check my GitHub repos for security gaps?
+`deploys repo-check` checks the repos of your projects in one run: open security alerts, secret and code scanning, branch protection, Actions permissions and pinning, runtimes, hygiene and bot pull requests. `--markdown` prints a list to paste into an issue. It changes nothing on GitHub; the [guide](https://deploycenter.app/guides/github-repo-security-workflows-and-branch-protection/) shows where each setting is.
+
 ## Something does not work.
 See [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
 
@@ -66,6 +75,9 @@ Yes, on every host except a plain deploy hook: the Rollback button in the app, o
 
 ## Is there an iPhone app?
 It is built for the App Store: what waits, deploy and rollback with Face ID, and widgets. It shows Vercel and Render projects only (the other hosts are not in the iPhone app or the widgets). The guide: [IPHONE.md](IPHONE.md); how it is built: [WIDGETS-IOS.md](WIDGETS-IOS.md).
+
+## Which widgets are there?
+On the Mac (right-click the desktop → Edit Widgets → Deploy Center): **Deploy Center** (waiting pull requests, builds, failures and the saving), **Today** (sessions, deploys, pull requests and the Mac's load today), **Failed deploys**, **Open outages** (failed and not followed by a good deploy, with how long), **Next scheduled deploy**, **Mac load** (free memory and disk, heat, the load brake, "disk full in N days") and **Backlog** (open pull requests, merged today, the trend and speed mode). On macOS 26 a Control Center control shows whether speed mode is on. On the iPhone: "Deploy Center", "Deploy Center, filtered" (one platform, or only failed deploys), "Failed deploys" and "Open outages", and on iOS 18 controls ([IPHONE.md](IPHONE.md)). Widgets only show and hold no keys; a tap opens the app.
 
 ## Can my team use it?
 Yes, without a server: a shared `deploy-center.json` per repo, observer mode and an optional two-person rule. See [TEAM.md](TEAM.md).

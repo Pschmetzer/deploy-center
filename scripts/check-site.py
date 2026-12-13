@@ -156,6 +156,17 @@ for p, pg in pages.items():
                     for what, val in (("question", q.get("name", "")), ("answer", q.get("acceptedAnswer", {}).get("text", ""))):
                         if re.sub(r"\s+", " ", val).strip() not in shown:
                             problems.append(f"{rel(p)}: FAQPage JSON-LD {what} is not on the page in the same words: {val[:60]!r} (run scripts/build-docs.py)")
+            # A section index (guides, comparisons, posts): every card of its own section is in its ItemList
+            for item in data if isinstance(data, list) else [data]:
+                lst = item.get("mainEntity") if item.get("@type") == "CollectionPage" else None
+                if not isinstance(lst, dict) or lst.get("@type") != "ItemList":
+                    continue
+                own = re.sub(r"^" + re.escape(SITE), "", pg.meta.get("canonical") or "")
+                listed = {re.sub(r"^" + re.escape(SITE), "", e.get("url", "")) for e in lst.get("itemListElement", [])}
+                cards = [u for u in re.findall(r'^  <a href="(/[^"]+)"><b>', pg.raw, re.M) if own and u.startswith(own) and u != own]
+                missing = [u for u in dict.fromkeys(cards) if u not in listed]
+                if missing:
+                    problems.append(f"{rel(p)}: {len(missing)} card(s) not in the ItemList JSON-LD, e.g. {missing[0]} (add a ListItem for each)")
         except ValueError as e:
             problems.append(f"{rel(p)}: invalid JSON-LD: {e}")
     if not pg.lang:

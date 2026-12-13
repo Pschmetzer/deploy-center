@@ -5,7 +5,8 @@
 #   deploys morning schedule on [HH:MM] | off | status [--json]     (launchd, 08:00 by default; off until turned on)
 #
 # From what this Mac already has: the journal (deployed, failed), prs-state.json of `deploys prs` (merged),
-# autofix.json (handed to the routine), and `deploys changed` (still waiting; --offline leaves it out). Reads
+# autofix.json (handed to the routine), the newest bug scan of `deploys codex` (codex/<date>.json, lib/x-codex.sh) and
+# `deploys changed` (still waiting; --offline leaves it out). Reads
 # only; starts nothing. The text goes to $CONFIG_DIR/morning/<date>.txt (the newest 30 are kept) and one line to
 # af_notify (the Mac notification, and DEPLOYS_NOTIFY_CMD when you set one). Sourced by deploys; uses
 # journal_file, af_notify, af_state, job_on, job_off, job_plist, atomic_write, SELF, die and json from there.
@@ -55,6 +56,23 @@ morning_sessions() {
   jq -c --argjson c "${c:-null}" '. + {sessions: $c}'
 }
 
+# morning_codex: stdin is morning JSON; adds codex: the newest bug scan of `deploys codex` (its newest codex/<date>.json,
+# however old: `at` says when) as {at, findings, high, medium, low, repos: [{repo, findings}], errors}; null when
+# there is no scan or lib/x-codex.sh is not there.
+morning_codex() {
+  local f="" c="null"
+  if declare -F codex_scan_last_file >/dev/null; then f="$(codex_scan_last_file 2>/dev/null)" || f=""; fi
+  if [ -n "$f" ]; then
+    c="$(jq -c 'def clean: tostring | gsub("[\\x00-\\x1f\\x7f]"; " ") | .[0:160];
+      def sev($s): [(.repos // [])[] | (.findings // [])[] | select(.severity == $s)] | length;
+      {at: (.at // null), findings: ([(.repos // [])[] | (.findings // []) | length] | add // 0),
+       high: sev("high"), medium: sev("medium"), low: sev("low"),
+       repos: [(.repos // [])[] | select((.findings // []) | length > 0) | {repo: (.repo // "" | clean), findings: (.findings | length)}],
+       errors: ([(.repos // [])[] | select(.status == "error")] | length)}' "$f" 2>/dev/null)" || c="null"
+  fi
+  jq -c --argjson c "${c:-null}" '. + {codex: $c}'
+}
+
 # morning_todo: stdin is morning JSON; adds todo (at most 3): what no automatic part settles by itself, each with the
 # command that does it. Also onlyHere: checkouts with commits or changes on no remote, idle for 3 days or more
 # (the last `deploys repos stranded`; nothing is scanned here).
@@ -70,8 +88,9 @@ morning_todo() {
     ([($st.items // [])[] | select(((.hasRemote == false) or ((.unpushed // 0) > 0)) and ((.idleHours // 0) >= 72)) | .name]) as $here
     | (.autofix.projects) as $fixing
     | . + {onlyHere: $here, todo: ([
-        (.failed[] | select(.name as $n | $fixing | index($n) | not) | {text: "\(.name) failed to build", command: ((.platform | ascii_downcase) as $pl
+        (.failed[] | select(.name as $n | $fixing | index($n) | not) | {text: "\(.name) failed to build", command: ((.platform // "" | ascii_downcase) as $pl
           | if $fix == "autofix" and ($pl == "vercel" or $pl == "render") then "deploys autofix --only \($pl) \(.name)" else "deploys logs \(.name)" end)}),
+        (if .codex and .codex.high > 0 then {text: "Codex found \(.codex.high) high-severity bug\(if .codex.high > 1 then "s" else "" end)", command: "deploys codex last"} else empty end),
         (if .sessions and .sessions.asking > 0 then {text: "\(.sessions.asking) Claude session(s) wait for a permission answer", command: "deploys control list"} else empty end),
         (if ($here | length) > 0 then {text: "work only on this Mac for 3 days or more: \($here[0:3] | join(", "))", command: "deploys repos stranded"} else empty end),
         (if ($auto | not) and ((.waiting // []) | length) > 0 then {text: "\(.waiting | length) project(s) wait to go live", command: "deploys deploy-changed"} else empty end)
@@ -90,6 +109,12 @@ morning_text() {
     "  Handed to autofix: \(.autofix.handedOver)\(if .autofix.handedOver > 0 then " (\(.autofix.projects | join(", ")))" else "" end)",
     (if .waiting == null then "  Still waiting: not read (offline, or the platforms could not be asked)"
      else "  Still waiting: \(.waiting | length)", (.waiting[] | "    \(.name) (\(.platform))\(if .commits then ", \(.commits) commits" else "" end)") end),
+    (if .codex then "  Codex bugs: \(.codex.findings)"
+       + (if .codex.high > 0 then " (\(.codex.high) high)" else "" end)
+       + (if (.codex.repos | length) > 0 then " in " + (.codex.repos | map("\(.repo) \(.findings)") | join(", ")) else "" end)
+       + (if .codex.errors > 0 then ", \(.codex.errors) repo(s) not scanned" else "" end)
+       + ", scan of \((.codex.at // "?")[0:16] | sub("T"; " ")) UTC"
+       + (if .codex.findings > 0 then "  ->  deploys codex last" else "" end) else empty end),
     (if .onCall then "  On call today: \(.onCall)" else empty end),
     (if (.claims // []) | length > 0 then "  Claimed: \(.claims | length)", (.claims[] | "    \(.name): \(.note) (until \(.until | strflocaltime("%H:%M")))") else empty end),
     (if .sessions then "  Claude Code: " + ([(if (.sessions.stuck | length) > 0 then "\(.sessions.stuck | length) stuck (\(.sessions.stuck | join(", ")))" else empty end),
@@ -101,7 +126,8 @@ morning_text() {
 morning_line() {
   jq -r '"\(.deployed | length) deployed, \(.failed | length) failed, \(.merged | length) PRs merged"
     + (if .waiting == null then "" else ", \(.waiting | length) waiting" end)
-    + (if .autofix.handedOver > 0 then ", \(.autofix.handedOver) to autofix" else "" end)'
+    + (if .autofix.handedOver > 0 then ", \(.autofix.handedOver) to autofix" else "" end)
+    + (if .codex and .codex.findings > 0 then ", \(.codex.findings) Codex finding\(if .codex.findings > 1 then "s" else "" end)" else "" end)'
 }
 
 morning_dir() { echo "$CONFIG_DIR/morning"; }
@@ -152,6 +178,7 @@ morning_main() {
   if [ -s "$jf" ]; then out="$(morning_from "$now" "$hours" "$d" "$f" "$w" < "$jf")"; else out="$(morning_from "$now" "$hours" "$d" "$f" "$w" < /dev/null)"; fi
   out="$(morning_people <<<"$out")"
   out="$(morning_sessions <<<"$out")"
+  out="$(morning_codex <<<"$out")"
   out="$(morning_todo <<<"$out")"
   txt="$(morning_text <<<"$out")"
   if [ "$file" = 1 ]; then

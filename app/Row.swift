@@ -47,6 +47,12 @@ struct Row: View {
     var onDeployMerged: (() -> Void)? = nil
     var onDismissAutofix: (() -> Void)? = nil
     var colorTag: String? = nil
+    /// Commits came in since the app was last left (`SeenHeads`).
+    var unread = false
+    /// The person's own symbol instead of the site's logo.
+    var symbol: String? = nil
+    /// The last build took this many percent longer than usual.
+    var slower: Int? = nil
     let toggle: () -> Void
     /// Settings → General: less space between rows (FEA-130).
     @AppStorage("compactRows") private var compact = false
@@ -97,7 +103,11 @@ struct Row: View {
             .accessibilityLabel(Demo.mask(item.name))
             .accessibilityValue(item.selected ? L("selected", "ausgewählt") : L("not selected", "nicht ausgewählt"))
 
-            Logo(domain: Demo.on ? nil : item.domain, name: Demo.mask(item.name))
+            if let symbol {
+                Text(symbol).font(.system(size: 24)).frame(width: 34, height: 34).accessibilityHidden(true)
+            } else {
+                Logo(domain: Demo.on ? nil : item.domain, name: Demo.mask(item.name))
+            }
 
             // "3 minutes ago" is kept fresh by one timer around the whole list, not one per row.
             VStack(alignment: .leading, spacing: 3) {
@@ -106,10 +116,19 @@ struct Row: View {
                     if let c = colorTag { Circle().fill(Self.tagColor(c)).frame(width: 8, height: 8).accessibilityHidden(true) }
                     Text(Demo.on ? AttributedString(Demo.mask(item.name)) : highlighted(item.name)).font(.body.weight(.medium))
                         .lineLimit(1).truncationMode(.middle).help(Demo.mask(item.name))
+                    if unread {
+                        Circle().fill(Color.accentColor).frame(width: 7, height: 7)
+                            .help(L("New commits since you last looked", "Neue Commits seit dem letzten Hinsehen"))
+                            .accessibilityLabel(L("new commits", "neue Commits"))
+                    }
+                    if let slower {
+                        Text(L("build \(slower) % longer", "Build \(slower) % länger")).font(.caption2).foregroundStyle(Color.warningText)
+                            .help(L("The last build took longer than the builds before it usually did", "Der letzte Build dauerte länger als die Builds davor üblicherweise"))
+                    }
                     // Only red is shown in the row; yellow and the reasons are in the details.
                     if item.hasNewCommits, let r = item.risk, r.isRed {
                         // A shape and a word: a bare red dot looks like a colour tag and explains nothing.
-                        Label(L("risky", "riskant"), systemImage: "exclamationmark.triangle.fill")
+                        Label(Self.riskWord(r), systemImage: "exclamationmark.triangle.fill")
                             .font(.caption2).foregroundStyle(Color.dangerText)
                             .help(L("Risky to ship: ", "Riskant zum Ausliefern: ") + r.reasons.filter { $0.level == "red" }.map(r.text).joined(separator: "; "))
                             .accessibilityHidden(true)   // said in `spoken`
@@ -308,6 +327,7 @@ struct Row: View {
                 // A backlog of a week or more should not look like this morning's merge.
                 if let days = Self.waitingDays(item) {
                     Text(L("for \(days) days", "seit \(days) Tagen")).font(.caption).foregroundStyle(Color.warningText)
+                        .help(Self.waitingSince(item))
                 }
                 if let copy = Self.waitingCopy(item) {
                     CopyButton(title: L("Copy the waiting commits", "Wartende Commits kopieren"), systemImage: "doc.on.doc") { copy }
@@ -329,6 +349,29 @@ struct Row: View {
     }
 
     /// Whole days the oldest waiting commit has waited, from a week on; else nil.
+    /// The strongest red reason as the chip's word.
+    static func riskWord(_ r: Risk) -> String {
+        let order = ["migrations", "env", "runtime", "size", "lockfile", "config"]
+        let top = r.reasons.filter { $0.level == "red" }.min { (order.firstIndex(of: $0.kind) ?? order.count) < (order.firstIndex(of: $1.kind) ?? order.count) }
+        switch top?.kind {
+        case "migrations": return L("migration", "Migration")
+        case "env": return L("env files", "Env-Dateien")
+        case "runtime": return L("runtime", "Laufzeit")
+        case "size": return L("large diff", "großer Diff")
+        case "lockfile": return L("dependencies", "Abhängigkeiten")
+        case "config": return L("config", "Konfiguration")
+        default: return L("risky", "riskant")
+        }
+    }
+
+    /// What "for 91 days" counts from: the oldest waiting commit, and when the last deploy was.
+    static func waitingSince(_ i: Item) -> String {
+        var lines: [String] = []
+        if let d = i.oldestPendingAt { lines.append(L("Oldest waiting commit: ", "Ältester wartender Commit: ") + uiTime(d)) }
+        lines.append(i.lastAt.map { L("Last deploy: ", "Letzter Deploy: ") + uiTime($0) } ?? L("Never deployed", "Nie deployt"))
+        return lines.joined(separator: "\n")
+    }
+
     static func waitingDays(_ i: Item, now: Date = Date()) -> Int? {
         guard i.hasNewCommits, let since = i.oldestPendingAt else { return nil }
         let days = now.timeIntervalSince(since) / 86400
