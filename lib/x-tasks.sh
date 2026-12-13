@@ -278,6 +278,17 @@ tasks_cap() {  # tasks_cap <env value> <json key> <default>
   case "$v" in ''|*[!0-9]*) v="$3" ;; esac; echo "$v"
 }
 
+# The lock of tick and run, for the commands that change the files: a send in between would lose one of the changes.
+tasks_locked() {
+  local i=0
+  mkdir -p "$CONFIG_DIR"
+  while ! job_lock "$CONFIG_DIR/tasks.lock"; do
+    i=$((i + 1)); [ "$i" -le "${DEPLOYS_TASKS_LOCK_TRIES:-100}" ] || die "another tasks run is busy; try again in a minute"
+    sleep 0.2
+  done
+  trap_fn job_unlock "$CONFIG_DIR/tasks.lock"
+}
+
 tasks_tick() {  # tasks_tick <dry>
   local clk d hm wd due id slot n nt cap per rc=0 lock="$CONFIG_DIR/tasks.lock"
   clk="$(tasks_clock)"; d="${clk%% *}"; hm="$(echo "$clk" | cut -d' ' -f2)"; wd="${clk##* }"
@@ -466,6 +477,7 @@ tasks_token_cmd() {  # set|forget --routine <id>
 
 x_tasks_main() {
   local cmd="${1:-list}"; [ "$#" -eq 0 ] || shift
+  case "$cmd" in add|remove|enable|disable|save|routine) tasks_locked ;; esac
   case "$cmd" in
     list) [ "$#" -eq 0 ] || die "Usage: deploys tasks list [--json]"; tasks_list ;;
     status) tasks_status_json ;;
