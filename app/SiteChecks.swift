@@ -1,6 +1,6 @@
-// Deploy Center — Site checks: six reads of the production sites in one card of Settings → Platforms. "Check all"
-// runs `deploys dns-check`, `seo-check`, `headers-check`, `redirect-check`, `mixed-content` and `cookie-check` side by
-// side (each with --exit-zero, so a problem is an answer, not a failure) and lists what needs a look; `deploys site-check` is the same in the
+// Deploy Center — Site checks: seven reads of the production sites in one card of Settings → Platforms. "Check all"
+// runs `deploys dns-check`, `seo-check`, `headers-check`, `redirect-check`, `mixed-content`, `cookie-check` and
+// `cache-check` side by side (each with --exit-zero, so a problem is an answer, not a failure) and lists what needs a look; `deploys site-check` is the same in the
 // terminal. Nothing is changed.
 
 import SwiftUI
@@ -52,6 +52,12 @@ struct SiteCheckResult: Equatable, Identifiable {
                         failed: r == nil)
     }
 
+    static func cache(_ r: CacheCheckReport?) -> SiteCheckResult {
+        SiteCheckResult(id: "cache", title: L("Caching", "Caching"), summary: r?.summary ?? failedText("cache-check"),
+                        rows: (r?.sites ?? []).filter { $0.problems > 0 }.map { Row(title: $0.project, detail: CacheCheckReport.line($0), warn: true) },
+                        failed: r == nil)
+    }
+
     static func failedText(_ cmd: String) -> String {
         L("Could not check. In the terminal: deploys \(cmd)", "Ließ sich nicht prüfen. Im Terminal: deploys \(cmd)")
     }
@@ -65,8 +71,8 @@ struct SiteChecksCard: View {
         Section(L("Site checks", "Seiten-Checks")) {
             HStack {
                 Text(results.isEmpty
-                     ? L("DNS, search engines, security headers, redirects, mixed content and cookies of the production sites, in one go.",
-                         "DNS, Suchmaschinen, Sicherheits-Header, Weiterleitungen, gemischte Inhalte und Cookies der Produktionsseiten, in einem Rutsch.")
+                     ? L("DNS, search engines, security headers, redirects, mixed content, cookies and caching of the production sites, in one go.",
+                         "DNS, Suchmaschinen, Sicherheits-Header, Weiterleitungen, gemischte Inhalte, Cookies und Caching der Produktionsseiten, in einem Rutsch.")
                      : L("\(results.reduce(0) { $0 + $1.rows.count }) things to look at.", "\(results.reduce(0) { $0 + $1.rows.count }) Dinge zum Ansehen."))
                     .font(.callout).foregroundStyle(results.isEmpty ? .secondary : .primary)
                 Spacer()
@@ -97,6 +103,7 @@ struct SiteChecksCard: View {
         async let redirects = Tool.run(["redirect-check", "--json", "--exit-zero"], timeout: 240)
         async let mixed = Tool.run(["mixed-content", "--json", "--exit-zero"], timeout: 180)
         async let cookies = Tool.run(["cookie-check", "--json", "--exit-zero"], timeout: 180)
+        async let cache = Tool.run(["cache-check", "--json", "--exit-zero"], timeout: 240)
         results = [
             .dns(DNSCheckReport.parse(try? await dns)),
             .seo(SEOCheckReport.parse(try? await seo)),
@@ -104,6 +111,7 @@ struct SiteChecksCard: View {
             .redirects(RedirectCheckReport.parse(try? await redirects)),
             .mixed(MixedContentReport.parse(try? await mixed)),
             .cookies(CookieCheckReport.parse(try? await cookies)),
+            .cache(CacheCheckReport.parse(try? await cache)),
         ]
         checking = false
     }
