@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Website: a new guide, Deploy status on Linux: a count in Waybar, Polybar or i3blocks, every project in rofi, wofi or dmenu, and the count in tmux and the prompt (EN and DE).
 - Integrations: `integrations/rofi/deploys-rofi.sh` puts your projects in rofi, wofi, fuzzel, bemenu or dmenu on Linux: failed, building, waiting and live in one list, then why it is not live, the site, the build log in a terminal, or a deploy behind a second menu that starts on "No".
 - Website: the launcher and prompt guide mentions the fzf picker, in English and German.
 - Integrations: `integrations/fzf/deploys-fzf.sh` picks a project with fzf: failed, building, waiting and live in one list, `deploys why` in the preview, the build log and the site on a key, Enter prints `platform:name`; ctrl-d deploys only after a y/N question.

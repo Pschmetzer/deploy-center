@@ -2,6 +2,8 @@
 
 [English](README.md)
 
+Eine Anleitung mit Waybar und tmux: [Deploy-Status unter Linux: Waybar, rofi und tmux](https://deploycenter.app/de/anleitungen/deploy-status-auf-dem-linux-desktop-waybar-rofi-und-tmux/).
+
 `deploys-rofi.sh` zeigt alle Projekte in einem Launcher-Menü unter Linux: Fehlgeschlagenes zuerst, dann Bauendes, dann
 Wartendes mit der Zahl der Commits, dann Live. Such dir eins aus, dann, was damit passieren soll: warum es nicht live
 ist, die Seite öffnen, das neueste Build-Log in einem Terminal oder in Produktion deployen. Deployen fragt ein zweites

@@ -2,6 +2,8 @@
 
 [Deutsch](README.de.md)
 
+A walk-through with Waybar and tmux: [Deploy status on Linux: Waybar, rofi and tmux](https://deploycenter.app/guides/deploy-status-on-a-linux-desktop-waybar-rofi-and-tmux/).
+
 `deploys-rofi.sh` puts every project in a launcher menu on Linux: failed first, then building, then waiting with its
 commit count, then live. Pick one, then what to do with it: why it is not live, open the site, the newest build log
 in a terminal, or deploy to production. Deploy asks a second time, and that menu starts on "No". For people on i3,
