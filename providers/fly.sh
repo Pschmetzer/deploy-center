@@ -55,7 +55,8 @@ fly_call() {
   local HTTP_AUTH="$auth" HTTP_FIX="$fix"
   e="$(mktemp)"
   ( http_call "Fly.io" "$1" "$FLY_API$2" "${3:-}" ) 2>"$e" || rc=$?
-  [ "$rc" = 0 ] || sed '1s/^[^ ]*Error:[^ ]* //' "$e" >&2
+  # On success its stderr is dropped, except the DEPLOYS_HTTP_TRACE lines (--debug) asked for.
+  if [ "$rc" = 0 ]; then [ -z "${DEPLOYS_HTTP_TRACE:-}" ] || cat "$e" >&2; else sed '1s/^[^ ]*Error:[^ ]* //' "$e" >&2; fi
   rm -f "$e"; return "$rc"
 }
 
@@ -132,8 +133,10 @@ fly_json() {
     map(. as $a | ($a.ms | live) as $m
       | ($m | sort_by(.updated_at // "") | last // {}) as $new
       | ([$m[] | mphase]) as $ph
-      | {name:$a.name, id:$a.name, auto:false, deployable:true,
-         paused:(($m | length) > 0 and ([$m[] | select(.state == "started")] | length) == 0),
+      | ([$m[] | select(.state == "started")] | length) as $up
+      # deploy restarts the running machines: with none running there is nothing it can do.
+      | {name:$a.name, id:$a.name, auto:false, deployable:($up > 0),
+         paused:(($m | length) > 0 and $up == 0),
          repo:null, ref:null, domain:($a.name + ".fly.dev"), url:("https://" + $a.name + ".fly.dev"),
          dashboardUrl:("https://fly.io/apps/" + $a.name),
          lastAt:($new.updated_at | t), lastState:($new.state // null), lastSha:null,
@@ -258,6 +261,8 @@ fly_doctor() {
   local src="missing" ok=false err="" n=null e org=""
   org="$(fly_org 2>/dev/null)" || org=""
   if [ -n "${FLY_API_TOKEN:-}" ]; then src="env"
+  # A command that prints the key (<VAR>_CMD) is a source too: key_of asks it after the variable.
+  elif [ -n "${FLY_API_TOKEN_CMD:-}" ]; then src="command"
   elif security find-generic-password -a "${USER:-$(id -un)}" -s "$FLY_KEYCHAIN" >/dev/null 2>&1; then src="keychain"; fi
   if [ "$src" != missing ] && [ -n "$org" ]; then
     e="$(mktemp)"

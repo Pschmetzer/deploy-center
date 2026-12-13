@@ -41,6 +41,17 @@ expect "has: odd names never reach the API" "$(: > "$CALLS"; deno_has 'a/b' >/de
 d="$(deno_deploy_json alpha)"
 expect "deploy: redeploys the newest deployment" "$(echo "$d" | jq -c '[.id, .phase, .url]')" '["dpl-alpha-4","building","https://alpha.deno.dev"]'
 expect "deploy: one POST, on the newest id" "$(grep -c '^curl POST .*/deployments/dpl-alpha-3/redeploy' "$CALLS")" "1"
+# IDEAS 31: a preview branch's newer deployment never goes to production.
+rm -rf "$tmp/fx"; cp -R tests/fixtures "$tmp/fx"
+f="$tmp/fx/deno/GET_v1_projects_alpha_deployments_limit_20_order_desc.json"
+jq -c '[{"id":"dpl-alpha-9","status":"success","createdAt":"2026-03-05T10:00:00Z","relatedCommit":{"hash":"ffff999","branch":"feature/x"}}] + .' <(head -n 1 "$f") | { cat; echo 200; } > "$f.new" && mv "$f.new" "$f"
+: > "$CALLS"; ( FIXTURES="$tmp/fx" deno_deploy_json alpha ) >/dev/null 2>&1
+expect "deploy: the newest main deployment, not the preview branch's" "$(grep -c '^curl POST .*/deployments/dpl-alpha-3/redeploy' "$CALLS"):$(grep -c 'dpl-alpha-9' "$CALLS")" "1:0"
+mkdir -p "$DEPLOYS_CONFIG"; [ -f "$DEPLOYS_CONFIG/deno.json" ] && cp "$DEPLOYS_CONFIG/deno.json" "$tmp/deno.json.keep"
+jq -n --slurpfile o <(cat "$DEPLOYS_CONFIG/deno.json" 2>/dev/null || echo '{}') '$o[0] + {branches:{alpha:"feature/x"}}' > "$tmp/d.json" && mv "$tmp/d.json" "$DEPLOYS_CONFIG/deno.json"
+: > "$CALLS"; ( FIXTURES="$tmp/fx" deno_deploy_json alpha ) >/dev/null 2>&1
+expect "deploy: branches in deno.json names the production branch" "$(grep -c '^curl POST .*/deployments/dpl-alpha-9/redeploy' "$CALLS")" "1"
+if [ -f "$tmp/deno.json.keep" ]; then mv "$tmp/deno.json.keep" "$DEPLOYS_CONFIG/deno.json"; else rm -f "$DEPLOYS_CONFIG/deno.json"; fi
 expect "deploy: a project without deployment sends no POST" "$(: > "$CALLS"; ( deno_deploy_json delta ) >/dev/null 2>&1; echo $?:"$(grep -c '^curl POST' "$CALLS")")" "1:0"
 for o in --sha --preview --no-cache; do
   : > "$CALLS"; msg="$( (deno_deploy_json alpha $o x) 2>&1 )"

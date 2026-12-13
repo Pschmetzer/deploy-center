@@ -62,7 +62,7 @@ struct PerfGauges: View {
             out.append((L("Memory", "Speicher"), (100 - free) / 100, "\(Int(100 - free)) %", p >= 4 ? .red : (p >= 2 || (s.memoryTight ?? false) ? .yellow : .green)))
         }
         let maxL = lim?.maxLoadPerCore ?? 1, redL = lim?.redLoadPerCore ?? 4
-        out.append((L("Load/core", "Last/Kern"), min(1, s.load.perCore / redL), String(format: "%.1f", s.load.perCore),
+        out.append((L("Load/core", "Last/Kern"), min(1, s.load.perCore / redL), decimal(s.load.perCore),
                     s.load.perCore >= redL ? .red : (s.load.perCore >= maxL ? .yellow : .green)))
         let total = Double(s.swap.totalMB ?? max(1, s.swap.usedMB + (s.swap.freeMB ?? 0)))
         let maxS = Double(lim?.maxSwapUsedMB ?? 3072)
@@ -76,7 +76,7 @@ struct PerfGauges: View {
         }
         if let d = s.disk?.freeGB {
             let minD = Double(lim?.minFreeDiskGB ?? 100)
-            out.append((L("Disk free", "Platte frei"), min(1, d / max(1, minD * 3)), String(format: "%.0f GB", d),
+            out.append((L("Disk free", "Platte frei"), min(1, d / max(1, minD * 3)), decimal(d, 0) + " GB",
                         d < minD / 2 ? .red : (d < minD ? .yellow : .green)))
         }
         return out
@@ -102,10 +102,17 @@ struct PerfGauges: View {
 struct PerfHistoryCharts: View {
     let s: PerfStatus
     @State private var points: [PerfHistoryPoint] = []
+    /// When deploys of the last hour ended (this Mac's history).
+    @State private var deploys: [Date] = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(L("Last 60 minutes", "Letzte 60 Minuten")).font(.subheadline.weight(.semibold))
+            if !deploys.isEmpty {
+                Text(deploys.count == 1 ? L("Grey line: 1 deploy ended", "Graue Linie: 1 Deploy beendet")
+                                        : L("Grey lines: \(deploys.count) deploys ended", "Graue Linien: \(deploys.count) Deploys beendet"))
+                    .font(.caption2).foregroundStyle(.secondary)
+            }
             if points.count < 2 {
                 Text(L("The history fills in once the agent runs (deploys perf install --yes).",
                        "Der Verlauf füllt sich, sobald der Agent läuft (deploys perf install --yes)."))
@@ -126,6 +133,8 @@ struct PerfHistoryCharts: View {
         .task(id: s.time) {
             let file = PerfHistory.file
             points = await Task.detached { PerfHistory.read(file, minutes: 60) }.value
+            let from = Date().addingTimeInterval(-3600)
+            deploys = Journal.load(limit: 100).filter { $0.at >= from && [.live, .forced, .failed, .preview, .rollback].contains($0.kind) }.map(\.at)
         }
     }
 
@@ -133,6 +142,10 @@ struct PerfHistoryCharts: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title).font(.caption2).foregroundStyle(.secondary)
             Chart {
+                // Only inside the drawn span, so a marker never stretches the axis.
+                ForEach(deploys.filter { d in (points.first.map { d >= $0.date } ?? false) && (points.last.map { d <= $0.date } ?? false) }, id: \.self) { d in
+                    RuleMark(x: .value(L("Deploy", "Deploy"), d)).foregroundStyle(.gray.opacity(0.5))
+                }
                 ForEach(points) { p in
                     if let v = value(p) { LineMark(x: .value(L("Time", "Zeit"), p.date), y: .value(title, v)).foregroundStyle(color).interpolationMethod(.monotone) }
                 }
