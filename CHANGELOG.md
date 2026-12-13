@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- MCP server: `deploys_dora`, `deploys_pr_lead` and `deploys_cost_per_pr` give agents the DORA metrics, a pull request's way to live and the build cost per pull request. All read-only.
 
 - `deploys runtimes`: the Node and Python version each project's repo pins (.nvmrc, package.json engines, .python-version …) and when its support ends, ended first; the Mac app checks it in Settings → Platforms.
 - Mac app: 24-hour bar of the site checks, before/after pictures of the site (off until switched on), a list of certificates ending within 30 days, a text check like `status == ok` for the health path, last night's check as a card in the morning, "End of day" (idle Docker, dev servers, sessions, after a preview), how much memory a relief freed, a note while the Mac throttles, and "Copy calculation" for the savings figures.
