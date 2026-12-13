@@ -4328,6 +4328,7 @@ case "${1:-} ${2:-}" in
     yes=""; green=""; maxw=1800; strict=""; byrules=""; dryc=""; only=(); excl=(); platf=""; maxn=0; wfw=""; skipf=""; betw=""; greenrisk=""
     shift
     while [ $# -gt 0 ]; do
+      # shellcheck disable=SC2034  # read by star_first (lib/x-star.sh), through changed_json below
       case "$1" in
         --yes) yes=1 ;;
         --starred) starred=1 ;;
