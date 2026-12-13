@@ -350,6 +350,10 @@ expect "auto: stays on down to half the threshold" "$(cli speed status --json | 
 cli speed auto on --threshold 100 >/dev/null
 expect "auto: below half the threshold it ends" "$(cli speed tick --once)" "speed: auto: 8 pull requests to work on, below the threshold 100"
 cli speed auto off >/dev/null
+cli speed auto on 100 >/dev/null 2>&1; expect "auto: a stray word is refused" "$?" 2
+cli speed auto on --threshold >/dev/null 2>&1; expect "auto: --threshold without a number is refused" "$?" 2
+cli speed auto on --threshold 08 >/dev/null 2>&1; expect "auto: a leading zero is a number" "$?" 0
+cli speed auto off >/dev/null
 expect "auto off: the job is gone" "$([ -f "$tmp/launch/app.deploycenter.speed.plist" ] && echo there || echo gone)" gone
 cli speed auto on --threshold 0 >/dev/null 2>&1; expect "auto: threshold 0 is refused" "$?" 2
 cli speed set workers 3 >/dev/null; expect "set workers" "$(cli speed status --json | jq .workers)" 3

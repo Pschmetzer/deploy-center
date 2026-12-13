@@ -160,6 +160,8 @@ for p, pg in pages.items():
             problems.append(f"{rel(p)}: invalid JSON-LD: {e}")
     if not pg.lang:
         problems.append(f"{rel(p)}: no <html lang>")
+    elif pg.lang == "de" and '<footer class="site" lang="en">' in open(p, encoding="utf-8").read():
+        problems.append(f"{rel(p)}: German page with the English footer (run scripts/build-docs.py)")
     if re.search(r"<th\b[^>]*>\s*</th>", pg.raw):
         problems.append(f"{rel(p)}: an empty <th> (a header cell must name its column or row; use <td></td>)")
     for name in sorted({r for r in pg.regions if pg.regions.count(r) > 1 or not r}):
