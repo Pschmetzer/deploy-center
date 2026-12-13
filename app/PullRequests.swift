@@ -182,10 +182,11 @@ enum PRsNews {
             : L("From now on, without asking again: conflicts are resolved and/or green pull requests merged. Right now:", "Ab jetzt ohne Nachfrage: Konflikte werden gelöst bzw. grüne Pull Requests gemergt. Aktuell:"))
             + "\n\n" + (list.isEmpty ? "" : list + (rows.count > 10 ? "\n…" : "") + "\n")
             + L("\(ready) ready to merge", "\(ready) bereit zum Mergen")
-        a.addButton(withTitle: isRun ? L("Resolve and merge", "Lösen und mergen") : L("Switch on", "Einschalten"))
+        // The safe answer is the default (Return): merging is the second button.
         a.addButton(withTitle: L("Cancel", "Abbrechen"))
+        a.addButton(withTitle: isRun ? L("Resolve and merge", "Lösen und mergen") : L("Switch on", "Einschalten"))
         NSApp.activate(ignoringOtherApps: true)
-        return a.runModal() == .alertFirstButtonReturn
+        return a.runModal() == .alertSecondButtonReturn
     }
 
     /// `deploys prs set …`, `deploys prs schedule …` or `deploys prs run --yes`: always after a click.
@@ -291,7 +292,7 @@ enum ClaudeLimitText {
     }
     static func when(_ t: Double?) -> String {
         guard let t, t > 0 else { return "" }
-        let f = DateFormatter(); f.locale = Locale.current; f.setLocalizedDateFormatFromTemplate("EEE d MMM HH:mm")
+        let f = DateFormatter(); f.locale = uiLocale; f.setLocalizedDateFormatFromTemplate("EEE d MMM HH:mm")
         return f.string(from: Date(timeIntervalSince1970: t))
     }
     static func percent(_ u: Double?) -> String { "\(Int(((u ?? 0) * 100).rounded())) %" }
@@ -333,7 +334,8 @@ enum ClaudeLimitText {
         guard timer == nil else { return }
         Task { await load(probe: false) }
         timer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { _ in
-            Task { @MainActor in await ClaudeAccountWatch.shared.load(probe: false) }
+            // Not while the screens sleep: nobody sees the account then, and the next look after waking catches up.
+            Task { @MainActor in guard !PollPace.screensAsleep else { return }; await ClaudeAccountWatch.shared.load(probe: false) }
         }
     }
     func load(probe: Bool) async {
@@ -585,7 +587,7 @@ struct ClaudeProfilesList: View {
                     }
                     Spacer()
                     if let w = p.usage?.week {
-                        Text(L("week \(ClaudeLimitText.percent(w))", "Woche \(ClaudeLimitText.percent(w))"))
+                        Text(L("week: \(ClaudeLimitText.percent(w)) used", "Woche: \(ClaudeLimitText.percent(w)) verbraucht"))
                             .font(.caption.monospacedDigit()).foregroundStyle(w >= 0.9 ? Color.red : Color.secondary)
                     }
                     if p.loggedIn != true && p.name != "default" {
@@ -630,8 +632,9 @@ struct ClaudeProfilesList: View {
         a.messageText = L("Remove the account \(name)?", "Konto \(name) entfernen?")
         a.informativeText = L("Its sign-in on this Mac is deleted; the Claude account itself stays. You can add it again any time.",
                               "Die Anmeldung auf diesem Mac wird gelöscht; das Claude-Konto selbst bleibt. Du kannst es jederzeit neu hinzufügen.")
-        a.addButton(withTitle: L("Remove", "Entfernen")); a.addButton(withTitle: L("Cancel", "Abbrechen"))
-        guard a.runModal() == .alertFirstButtonReturn else { return }
+        a.addButton(withTitle: L("Cancel", "Abbrechen")); a.addButton(withTitle: L("Remove", "Entfernen")).hasDestructiveAction = true
+        NSApp.activate(ignoringOtherApps: true)
+        guard a.runModal() == .alertSecondButtonReturn else { return }
         busy = true; failure = nil
         Task {
             do { _ = try await Tool.run(["prs", "claude", "remove", name], timeout: 30) } catch { failure = Self.why(error) }

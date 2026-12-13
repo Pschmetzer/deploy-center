@@ -62,7 +62,7 @@ https://deploycenter.app
 https://deploycenter.app
 
 ## Privacy policy URL
-https://deploycenter.app/datenschutz.html
+https://deploycenter.app/privacy.html
 
 ## Copyright
 © 2026 Deploy Center contributors

@@ -89,6 +89,15 @@ struct BuildLogView: View {
     @State private var copied = false
     /// Filters the lines shown (the copied and shared text stays the whole masked log).
     @State private var find = ""
+    /// The whole masked log instead of the part around the error.
+    @State private var showAll = false
+
+    private func shown(_ log: BuildLog) -> (lines: [String], errorAt: Int?) {
+        guard showAll, !log.full.isEmpty else { return (log.lines, log.errorAt) }
+        let lines = log.full.components(separatedBy: "\n")
+        let first = log.errorAt.flatMap { i in log.lines.indices.contains(i) ? log.lines[i] : nil }
+        return (lines, first.flatMap { lines.firstIndex(of: $0) })
+    }
 
     private func load() async { log = nil; log = await store.buildLog(project, record) }
 
@@ -103,19 +112,23 @@ struct BuildLogView: View {
                         Button(L("Try again", "Erneut versuchen")) { Task { await load() } }
                     }
                 } else {
+                    let view = shown(log)
                     ScrollView {
+                        if !find.isEmpty && !view.lines.contains(where: { $0.localizedCaseInsensitiveContains(find) }) {
+                            ContentUnavailableView.search(text: find)
+                        }
                         if let hint = FailureHint.hint(lines: log.lines, errorAt: log.errorAt) {
                             HintCard(hint: hint)
                         }
                         LazyVStack(alignment: .leading, spacing: 1) {
-                            ForEach(Array(log.lines.enumerated()), id: \.offset) { i, l in
+                            ForEach(Array(view.lines.enumerated()), id: \.offset) { i, l in
                                 if find.isEmpty || l.localizedCaseInsensitiveContains(find) {
                                     Text(l.isEmpty ? " " : l).font(.caption.monospaced())
-                                        .foregroundStyle(i == log.errorAt ? .red : .primary)
-                                        .fontWeight(i == log.errorAt ? .bold : .regular)
+                                        .foregroundStyle(i == view.errorAt ? .red : .primary)
+                                        .fontWeight(i == view.errorAt ? .bold : .regular)
                                         // Colour is no information for VoiceOver: the first error line says so (IDEEN-12 C45).
-                                        .accessibilityLabel(i == log.errorAt ? L("Error: ", "Fehler: ") + l : l)
-                                        .accessibilityAddTraits(i == log.errorAt ? .isHeader : [])
+                                        .accessibilityLabel(i == view.errorAt ? L("Error: ", "Fehler: ") + l : l)
+                                        .accessibilityAddTraits(i == view.errorAt ? .isHeader : [])
                                 }
                             }
                         }
@@ -126,11 +139,19 @@ struct BuildLogView: View {
                     .refreshable { await load() }
                     .searchable(text: $find, prompt: L("Find in the log", "Im Log suchen"))
                     .safeAreaInset(edge: .bottom) {
-                        Text(log.errorAt != nil ? L("From shortly before the first error line. Secrets are masked as well as known, check before sharing.",
+                        VStack(spacing: 4) {
+                        if log.full.count > log.lines.joined(separator: "\n").count {
+                            Toggle(L("Whole log", "Ganzes Log"), isOn: $showAll).toggleStyle(.button).font(.footnote)
+                        }
+                        Text(showAll ? L("The whole log (at most its last part). Secrets are masked as well as known, check before sharing.",
+                                         "Das ganze Log (höchstens sein letzter Teil). Geheimnisse sind nach bestem Wissen maskiert, vor dem Teilen prüfen.")
+                             : log.errorAt != nil ? L("From shortly before the first error line. Secrets are masked as well as known, check before sharing.",
                                                     "Ab kurz vor der ersten Fehlerzeile. Geheimnisse sind nach bestem Wissen maskiert, vor dem Teilen prüfen.")
                                                   : L("The last lines. Secrets are masked as well as known, check before sharing.",
                                                       "Die letzten Zeilen. Geheimnisse sind nach bestem Wissen maskiert, vor dem Teilen prüfen."))
-                            .font(.footnote).foregroundStyle(.secondary).padding(8).frame(maxWidth: .infinity).background(.bar)
+                            .font(.footnote).foregroundStyle(.secondary)
+                        }
+                        .padding(8).frame(maxWidth: .infinity).background(.bar)
                     }
                 }
             } else { ProgressView().accessibilityLabel(L("Loading log", "Log wird geladen")) }

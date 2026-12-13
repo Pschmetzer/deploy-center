@@ -198,9 +198,10 @@ struct AutoDeploySettings: View {
             a.messageText = L("Deploy by itself from now on?", "Ab jetzt selbst deployen?")
             a.informativeText = L("Every project with new commits is deployed to production at these times without asking again. Switch it off here at any time.",
                                   "Jedes Projekt mit neuen Commits wird zu diesen Zeiten ohne weitere Nachfrage in Produktion deployt. Hier jederzeit ausschaltbar.")
-            a.addButton(withTitle: L("Switch on", "Einschalten")); a.addButton(withTitle: L("Cancel", "Abbrechen"))
+            // The safe answer is the default (Return): switching on is the second button.
+            a.addButton(withTitle: L("Cancel", "Abbrechen")); a.addButton(withTitle: L("Switch on", "Einschalten"))
             NSApp.activate(ignoringOtherApps: true)
-            guard a.runModal() == .alertFirstButtonReturn else { return }
+            guard a.runModal() == .alertSecondButtonReturn else { return }
         }
         busy = true; defer { busy = false }
         do {
@@ -278,9 +279,10 @@ struct BackgroundJobsSettings: View {
             a.informativeText = j.deploys == true
                 ? L("It deploys to production without asking again.", "Er deployt ohne weitere Nachfrage in Produktion.")
                 : L("It merges pull requests without asking again.", "Er mergt Pull Requests ohne weitere Nachfrage.")
-            a.addButton(withTitle: L("Switch on", "Einschalten")); a.addButton(withTitle: L("Cancel", "Abbrechen"))
+            // The safe answer is the default (Return): switching on is the second button.
+            a.addButton(withTitle: L("Cancel", "Abbrechen")); a.addButton(withTitle: L("Switch on", "Einschalten"))
             NSApp.activate(ignoringOtherApps: true)
-            guard a.runModal() == .alertFirstButtonReturn else { return }
+            guard a.runModal() == .alertSecondButtonReturn else { return }
         }
         busy = true; switching = j.name; defer { busy = false; switching = nil }
         do {

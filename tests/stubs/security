@@ -1,0 +1,4 @@
+#!/bin/sh
+# Stand-in for the tests: an empty keychain ("item not found"). Suites override it.
+echo "security: not found (test stand-in)" >&2
+exit 44

@@ -201,17 +201,18 @@ perf_dur() {  # perf_dur 10m|90s|1h|90 → seconds
   case "$1" in *m) echo $(( ${1%m} * 60 )) ;; *h) echo $(( ${1%h} * 3600 )) ;; *s) echo "${1%s}" ;; *) echo "$1" ;; esac
 }
 
-perf_lock() {  # mkdir lock with pid and time; a lock older than 30 s or of a dead process is broken
+perf_lock() {  # mkdir lock with pid and time; a lock of a dead process, or one without a pid after 30 s, is broken
   local l="$PERF_DIR/admit.lock" i=0 pid age
   mkdir -p "$PERF_DIR" 2>/dev/null || return 1
   while ! mkdir "$l" 2>/dev/null; do
     pid="$(cat "$l/pid" 2>/dev/null || true)"; age=$(( $(date +%s) - $(stat -c %Y "$l" 2>/dev/null || stat -f %m "$l" 2>/dev/null || date +%s) ))
-    if [ "$age" -gt 30 ] || { [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null; }; then rm -rf "$l"; continue; fi
+    if { [ -z "$pid" ] && [ "$age" -gt 30 ]; } || { [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null; }; then rm -rf "$l"; continue; fi
     i=$((i + 1)); [ "$i" -lt 50 ] || return 1; sleep 0.2
   done
-  echo "$$" > "$l/pid"
+  ( set -C; echo "$$" > "$l/pid" ) 2>/dev/null || return 1   # O_EXCL: of two mkdirs that both "succeeded", one holds it
 }
-perf_unlock() { rm -rf "$PERF_DIR/admit.lock"; }
+# Only our own lock: one that was broken and taken by another process stays theirs.
+perf_unlock() { [ "$(cat "$PERF_DIR/admit.lock/pid" 2>/dev/null || true)" = "$$" ] && rm -rf "$PERF_DIR/admit.lock"; return 0; }
 
 # perf_wait_main [--max-wait 10m] [--fail-open] [--quiet]: 0 when a heavy command may start, 75 when the Mac stayed red
 # for the whole wait (and no --fail-open). Every error of the guard itself is 0: it never stops work on its own fault.

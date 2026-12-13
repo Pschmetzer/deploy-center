@@ -6,7 +6,9 @@ import Foundation
 /// (and keep their Live Activity). Only ids and keys: no names, no keys of accounts.
 enum FollowedRuns {
     static let defaultsKey = "followedRuns"
-    struct Run: Codable, Equatable { var key: String; var id: String; var started: Date }
+    /// `rollback` and `sha` are optional, so runs saved by an older version still read.
+    /// `byTarget`: done when the target is live, not when a deploy of this id ends.
+    struct Run: Codable, Equatable { var key: String; var id: String; var started: Date; var rollback: Bool? = nil; var byTarget: Bool? = nil; var sha: String? = nil }
     /// A run is followed for 20 minutes at most (the limit of `follow`).
     static let maxAge: TimeInterval = 20 * 60
 
@@ -21,9 +23,10 @@ enum FollowedRuns {
     static func fresh(now: Date = Date()) -> [Run] { all().filter { now.timeIntervalSince($0.started) < maxAge } }
     /// The same deploy keeps the time it was first followed (a restart must not reset the 20 minutes);
     /// a new deploy of the project starts afresh.
-    static func add(key: String, id: String, now: Date = Date()) {
+    static func add(key: String, id: String, rollback: Bool = false, byTarget: Bool = false, sha: String? = nil, now: Date = Date()) {
         let old = all().first { $0.key == key && $0.id == id }
-        save(all().filter { $0.key != key } + [Run(key: key, id: id, started: old?.started ?? now)])
+        save(all().filter { $0.key != key }
+             + [Run(key: key, id: id, started: old?.started ?? now, rollback: rollback ? true : nil, byTarget: byTarget ? true : nil, sha: sha)])
     }
     static func remove(_ key: String) { save(all().filter { $0.key != key }) }
 }
