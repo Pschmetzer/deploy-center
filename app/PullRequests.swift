@@ -303,16 +303,18 @@ enum ClaudeLimitText {
         default: return (p ?? "").replacingOccurrences(of: "_", with: " ").capitalized
         }
     }
-    /// The short footer line: "Claude: a@b.c · Week 100 % · resets Tue 15 Dec 11:00".
+    /// The short footer line: "Claude · Week: 12 % used · resets Tue 11:00". The e-mail address is only in the
+    /// popover: the footer is always on screen.
     static func line(_ c: PRsReport.Claude) -> String {
         guard c.signedIn == true else { return L("Claude: not signed in", "Claude: nicht angemeldet") }
-        var parts = ["Claude: " + Demo.mask(c.email ?? "")]
-        if let w = c.limit?.unifiedWindows?.max(by: { ($0.value.utilization ?? 0) < ($1.value.utilization ?? 0) }) {
-            parts.append(window(w.key) + " " + percent(w.value.utilization))
-        }
+        var parts = ["Claude"]
+        let top = c.limit?.unifiedWindows?.max(by: { ($0.value.utilization ?? 0) < ($1.value.utilization ?? 0) })
+        if let w = top { parts.append(window(w.key) + ": " + L("\(percent(w.value.utilization)) used", "\(percent(w.value.utilization)) verbraucht")) }
         if c.down == true {
             parts.append(L("at its limit", "im Limit"))
             if let r = c.limit?.resetsAt { parts.append(L("back \(when(r))", "wieder ab \(when(r))")) }
+        } else if let r = top?.value.resetsAt, r > 0 {
+            parts.append(L("resets \(when(r))", "Reset \(when(r))"))
         }
         return parts.joined(separator: " · ")
     }

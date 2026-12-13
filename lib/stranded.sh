@@ -360,6 +360,7 @@ stranded_auto() {
     else echo "The automatic rescue is off. Turn it on: deploys repos rescue schedule on (deploys repos rescue --auto shows what it would do)."; fi
     return 0
   fi
+  [ "$yes" != 1 ] || require_write "repos rescue --auto --yes"   # pushes and opens pull requests, like rescue --yes
   local per_run per_day idle pub
   per_run="$(stranded_num "$(stranded_cfg .perRun)" 3)"; per_day="$(stranded_num "$(stranded_cfg .perDay)" 10)"
   idle="$(stranded_num "$(stranded_cfg .idleHours)" 24)"; pub="$(stranded_cfg .public)"
