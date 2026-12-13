@@ -2189,7 +2189,8 @@ autofix_run() {  # autofix_run [dry] [<platform> <project> [again]]  (the two: -
         --arg br "$(echo "$c" | jq -r '.ref // "main"')" --arg eng "$eng" \
         '.prev as $v | del(.prev) | .fires += [{deployId:$d, project:$p, platform:$pl, repo:$r, sha:$s, branch:$br, engine:$eng, at:$t, status:"pending", class:$k, classReason:(if $why == "" then null else $why end), tries:$v.tries, firstAt:$v.firstAt}]')"
     echo "$st" | af_save
-    if [ "$eng" = local ]; then st="$(af_local_fire "$st" "$did" "$text" "$p" "$now")"; rm -f "$text"; break; fi
+    # Local: every failed project in this run, not one per run (the memory brake above is checked before each).
+    if [ "$eng" = local ]; then st="$(af_local_fire "$st" "$did" "$text" "$p" "$now")"; rm -f "$text"; continue; fi
     resp="$(af_fire "$trig" "$text")"; rm -f "$text"; code="${resp%%$'\t'*}"; resp="${resp#*$'\t'}"
     case "$code" in
       2*) local url; url="$(echo "$resp" | jq -r '.claude_code_session_url // empty' 2>/dev/null)"
