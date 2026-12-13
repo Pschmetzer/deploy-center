@@ -8,27 +8,41 @@ import SwiftUI
 struct FreezeReply: Decodable, Equatable {
     struct Rule: Decodable, Equatable {
         let n: Int?; let days: [String]?; let from: String?; let to: String?; let reason: String?
+        var dates: [String]? = nil
     }
     let configured: Bool?
     let closedNow: Bool?
     let reason: String?
     let rules: [Rule]?
+    /// The time zone of window.json; the rules are read in it, not in the Mac's.
+    var tz: String? = nil
 
     var ruleCount: Int { rules?.count ?? 0 }
 
-    /// "HH:MM" when the closed time that holds now ends, if the script names an end ("to"). Today's weekday decides.
+    /// "HH:MM" when the closed time that holds now ends, if the script names an end ("to"). Read as the
+    /// script reads it: in `tz`, and a time past midnight belongs to the day it started on.
     func opensAt(now: Date = Date(), calendar: Calendar = .current) -> String? {
-        let wd = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"][calendar.component(.weekday, from: now) - 1]
-        let minutes = calendar.component(.hour, from: now) * 60 + calendar.component(.minute, from: now)
+        var cal = calendar
+        if let tz, let zone = TimeZone(identifier: tz) { cal.timeZone = zone }
+        let minutes = cal.component(.hour, from: now) * 60 + cal.component(.minute, from: now)
         func mins(_ t: String?) -> Int? {
             guard let p = t?.split(separator: ":"), p.count == 2, let h = Int(p[0]), let m = Int(p[1]) else { return nil }
             return h * 60 + m
         }
+        func on(_ r: Rule, _ day: Date) -> Bool {
+            let wd = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"][cal.component(.weekday, from: day) - 1]
+            if let d = r.days, !d.isEmpty, !d.contains(where: { $0.lowercased().hasPrefix(wd) }) { return false }
+            guard let dates = r.dates else { return true }
+            let c = cal.dateComponents([.year, .month, .day], from: day)
+            return dates.contains(String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0))
+        }
+        let yesterday = cal.date(byAdding: .day, value: -1, to: now) ?? now
         for r in rules ?? [] {
             guard let to = r.to, let end = mins(to) else { continue }
-            if let d = r.days, !d.isEmpty, !d.contains(where: { $0.lowercased().hasPrefix(wd) }) { continue }
             let start = mins(r.from) ?? 0
-            if start <= end ? (minutes >= start && minutes < end) : (minutes >= start || minutes < end) { return to }
+            let holds = start <= end ? on(r, now) && minutes >= start && minutes < end
+                                     : (on(r, now) && minutes >= start) || (on(r, yesterday) && minutes < end)
+            if holds { return to }
         }
         return nil
     }
@@ -48,7 +62,9 @@ struct FreezeReply: Decodable, Equatable {
 
     /// One rule as text: "fri,sat 15:00-24:00" (every day when no days are named).
     static func ruleText(_ r: Rule) -> String {
-        let days = (r.days?.isEmpty ?? true) ? L("every day", "täglich") : (r.days ?? []).map { DeployWindowSettings.dayName($0.lowercased()) }.joined(separator: ",")
+        let dates = r.dates ?? []
+        let days = !dates.isEmpty ? (dates.count > 3 ? "\(dates[0]) … \(dates[dates.count - 1])" : dates.joined(separator: ","))
+            : (r.days?.isEmpty ?? true) ? L("every day", "täglich") : (r.days ?? []).map { DeployWindowSettings.dayName($0.lowercased()) }.joined(separator: ",")
         return "\(days) \(r.from ?? "00:00")-\(r.to ?? "24:00")"
     }
 
@@ -76,7 +92,8 @@ struct FreezeNote: View {
         }
         .task {
             while !Task.isCancelled {
-                reply = try? await Tool.json(["freeze", "--json"], as: FreezeReply.self, timeout: 30)
+                // A failed ask keeps the last answer: the lock does not vanish because of a hiccup.
+                if let r = try? await Tool.json(["freeze", "--json"], as: FreezeReply.self, timeout: 30) { reply = r }
                 let f = await MainActor.run { PollPace.now }
                 try? await Task.sleep(nanoseconds: 60_000_000_000 * UInt64(f))
             }
@@ -108,9 +125,9 @@ enum QuickFilter: CaseIterable {
     func active(in search: String) -> Bool { SearchQuery.has(search, token) }
     func count(in items: [Item]) -> Int {
         switch self {
-        case .failed: return items.filter { Row.keyFigure($0) == .failed }.count
-        // Store.isWaiting's rule (the caller passes no hidden rows), so chip, tab and title agree.
-        case .waiting: return items.filter { $0.hasNewCommits && $0.state == .idle && $0.deployable }.count
+        case .failed: return items.filter(\.failed).count
+        // The rule of `is:waiting` (SearchFilter), so the chip counts what a click on it shows.
+        case .waiting: return items.filter(\.hasNewCommits).count
         case .running: return items.filter { $0.state.isActive }.count
         }
     }

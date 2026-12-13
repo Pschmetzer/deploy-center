@@ -32,19 +32,25 @@ extension Store {
         if let last = Self.lastSnapshot, last.sameContent(as: snap) { return }
         // Only the "Today" part changed (a session, the free memory): reload only that widget.
         let onlyToday = Self.lastSnapshot.map { var a = $0; a.today = snap.today; return a.sameContent(as: snap) } ?? false
-        do {
-            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try PrivateFile.write(try DeploySnapshot.encoder.encode(snap), to: url)
-            Self.lastSnapshot = snap
-            if onlyToday {
-                WidgetCenter.shared.reloadTimelines(ofKind: DeploySnapshot.todayKind)
-                WidgetCenter.shared.reloadTimelines(ofKind: DeploySnapshot.macKind)
+        guard let data = try? DeploySnapshot.encoder.encode(snap) else { return }
+        Self.lastSnapshot = snap
+        // The disk is written off the main thread, in order.
+        Self.snapshotQueue.async {
+            do {
+                try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try PrivateFile.write(data, to: url)
+                if onlyToday {
+                    WidgetCenter.shared.reloadTimelines(ofKind: DeploySnapshot.todayKind)
+                    WidgetCenter.shared.reloadTimelines(ofKind: DeploySnapshot.macKind)
+                }
+                else { WidgetCenter.shared.reloadAllTimelines() }
+            } catch {
+                Log.write("snapshot: \(error.localizedDescription)")
+                DispatchQueue.main.async { MainActor.assumeIsolated { Self.lastSnapshot = nil } }
             }
-            else { WidgetCenter.shared.reloadAllTimelines() }
-        } catch {
-            Log.write("snapshot: \(error.localizedDescription)")
         }
     }
+    nonisolated private static let snapshotQueue = DispatchQueue(label: "snapshot", qos: .utility)
 
     func makeSnapshot() -> DeploySnapshot {
         let w = waiting
