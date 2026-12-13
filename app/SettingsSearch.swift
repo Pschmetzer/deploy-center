@@ -34,6 +34,7 @@ enum SettingsSearch {
         Entry(en: "Claude accounts", de: "Claude-Konten", tab: .claude, anchor: "claudeAI", words: "claude.ai account"),
         Entry(en: "Autofix", de: "Autofix", tab: .claude, anchor: "autofix", words: "failed build fehlgeschlagen fix"),
         Entry(en: "Nightly check", de: "Nächtliche Prüfung", tab: .claude, anchor: "nightly", words: "repo leak secrets"),
+        Entry(en: "Codex bug scan", de: "Codex-Bugsuche", tab: .claude, anchor: "codex", words: "codex openai bugs scan prüfen"),
         Entry(en: "Scheduled tasks", de: "Geplante Aufgaben", tab: .tasks, words: "tasks aufgaben presets"),
         Entry(en: "iPhone link", de: "iPhone-Kopplung", tab: .iphone, words: "phone handy pair koppeln"),
         Entry(en: "Team", de: "Team", tab: .team, words: "shared repo gemeinsam"),

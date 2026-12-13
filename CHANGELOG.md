@@ -2,6 +2,7 @@
 
 ## Unreleased
 - Website: a guide to `deploys pairs` and `deploys group`, deploying projects in order, in English and German.
+- Mac app: Settings > Claude has a Codex bug scan section: a "Check with Codex now" button (one repo or all), the daily switch and the findings of the newest scan.
 - Website: a guide to `deploys trend`, `deploys heatmap` and `deploys bursts`, the deploy history at a glance in the terminal, in English and German.
 - Website: a guide to `deploys merges`, merged pull requests a day and how many went live, in English and German.
 - Website: a guide to `deploys owners` and `deploys digest --by-owner`, an owner for each project and a digest per owner, in English and German.
