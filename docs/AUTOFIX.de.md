@@ -133,7 +133,7 @@ deploys autofix --only vercel my-project     # or render; add --dry-run to only 
 | 2 | nichts zu reparieren: Der neueste Build des Projekts ist nicht fehlgeschlagen, oder es gibt kein solches Projekt |
 | 3 | wird schon repariert: Dieser fehlgeschlagene Build wurde schon übergeben, ein Autofix-PR ist offen, oder der Fix selbst ist fehlgeschlagen |
 | 4 | eine Obergrenze ist erreicht (pro Projekt oder pro Tag) |
-| 5 | keine Routine oder kein Routine-Token gesetzt |
+| 5 | keine Routine oder kein Routine-Token gesetzt (nur Cloud-Engine) |
 | 6 | ein anderer Autofix-Lauf hält die Sperre |
 
 ## Status für die App

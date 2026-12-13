@@ -21,11 +21,11 @@
 # lock locks/prs.<owner>__<name> and its own state file), as many at once as there are workers. The round holds the global
 # lock locks/prs, so the normal 5-minute pass waits meanwhile. Workers have no caps and may merge several PRs per base.
 # After a round that merged something: `deploy-changed --yes --skip-failed` (set deploy off to leave going live to you),
-# and autofix without caps when a routine is set up (set autofix off to leave it). A round waits only while memory or swap is
+# and autofix without caps (the cloud engine needs a routine; set autofix off to leave it). A round waits only while memory or swap is
 # tight (the same brake as deploys prs); CPU load never stops merging. The Mac must never hang.
 # What `prs run` allows still holds: autoResolve and autoMerge (prs.json) decide what a worker may do at all.
 # Settings: speed.json, state: speed-state.json in the config folder. Sourced by deploys; uses CONFIG_DIR, SELF, job_on,
-# job_off, job_plist, prs_report, prs_brake, prs_conf, job_lock, job_unlock (lib/x-joblock.sh), af_routine, atomic_write, die, die_usage, json.
+# job_off, job_plist, prs_report, prs_brake, prs_conf, job_lock, job_unlock (lib/x-joblock.sh), af_routine, af_engine, atomic_write, die, die_usage, json.
 # x-command: speed | the speed mode for a PR backlog: parallel merges without a pause, then deploy and autofix | deploys speed on|off|status [--json] | auto on [--threshold N]|auto off | set deploy|autofix|loadguard on|off | set threshold|workers <n> | focus on [--yes]|off|status | log [-n N] [--follow] [--json]
 
 SPEED_LABEL="app.deploycenter.speed"
@@ -296,7 +296,7 @@ speed_after() {
     n="$(printf '%s\n' "$out" | sed -n 's/^\([0-9][0-9]*\) started.*/\1/p' | tail -n 1)"
     speed_put --argjson now "$1" --argjson n "${n:-0}" '.tally.deploys = ((.tally.deploys // 0) + $n) | .deploying = null | .deploys = (((.deploys // []) + [range(0; $n) | $now]) | map(select(. >= $now - 3600)))'
   fi
-  if jq -e .autofix <<<"$c" >/dev/null && [ -n "$(af_routine 2>/dev/null)" ]; then
+  if jq -e .autofix <<<"$c" >/dev/null && { [ "$(af_engine 2>/dev/null)" = local ] || [ -n "$(af_routine 2>/dev/null)" ]; }; then
     DEPLOYS_AUTOFIX_PER_DAY=0 DEPLOYS_AUTOFIX_PER_PROJECT=0 bash "$SELF" autofix 2>&1 | while IFS= read -r l; do echo "[autofix] $l"; case "$l" in *[![:space:]]*) speed_jlog autofix "$l" ;; esac; done
   fi
 }
