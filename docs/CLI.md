@@ -668,6 +668,8 @@ an override never adds a condition. `skip` lists rule names that do not apply to
   `code`, `unknown`) and `reason` (the masked log line that says so); `null` for older fires.
 - `deploys triggers --json`: build entries carry `minutes` and `usd` (minutes × your price per minute
   from `deploys price`; `null` when either is unknown).
+  An entry `{kind: "unchecked", where, detail}` means that place could not be read, so it is not
+  known to be quiet.
 - `deploys team add` takes `https://github.com/owner/repo(.git)` and `git@github.com:owner/repo.git` too.
 - `deploys verify <p> --json` when nothing was checked (exit 3, after the newest deploy was looked for): `{project, checked:false, reason}` with `reason` `watch-timeout`, `unreachable`, `not-live` or `no-address`.
 - `deploys verify <p> --json`: `checks` `[{url, codes, healthy}]`, one per check asked. `url` and
