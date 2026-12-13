@@ -40,7 +40,7 @@ deploys oncall swap 2026-12-24 sam       # one day with someone else, the rota s
 deploys oncall at 2026-12-24 [--json]    # who is on call that day, past or to come (a swap counted)
 deploys digest --by-owner [--days 7] [--json]   # the same per owner of owners.json: deploys, failures and projects of each, "no owner" last
 deploys owners set shop team-web        # who looks after a project (free text; a name, platform:name, or a prefix like shop-*); `deploys owners` lists every project seen with its owner, `owners remove <p>`
-deploys preview <project> [--json]       # what a production deploy would do: commits, files, risk, rule, deploy window, budget, your checklist points, verdict. Starts nothing
+deploys preview <project> [--json]       # what a production deploy would do: commits, files, risk, rule, deploy window, budget, your checklist points, verdict (`unknown` when the commits or rules could not be read). Starts nothing
 deploys timeline [--days 3] [--project <name>] [--limit 50] [--platform <p>] [--tz <zone>] [--json]   # what happened, newest day first: deploys, failures, rollbacks, forced starts (from the journal; UTC, or --tz for the text; reads only)
 deploys timeline --cost                 # with an estimated cost per deploy: a build with its length in the journal at your price of a minute (deploys price), else this month's Vercel spend shared by its deploys (the share of `forecast`); a sum at the end
 deploys recovery [--days 30] [--project <name>] [--json]   # how long a failure lasted until the next deploy of that project; an outage without a later deploy is "open"
@@ -120,7 +120,7 @@ deploys render deploy my-service --no-cache  # build without the host's cache (R
 deploys deploy my-group                 # a group from deploy-center.json, in its order (TEAM.md)
 deploys deploy-changed --skip-failed      # leave out a project whose newest build failed at the commit that would go out; a newer commit (a fix) still goes
 deploys deploy-changed --between 03:00-05:00 --yes  # outside these local times --yes starts nothing and ends with exit 0
-deploys plan [--when-green] [--skip-failed] [--since 1d]  # the same list with an estimate per build and the sum (starts nothing); --since: only what changed in that time
+deploys plan [--when-green] [--skip-failed] [--since 1d] [--only <p>] [--exclude <p>] [--platform <p>] [--max <n>]  # the same list with an estimate per build and the sum (starts nothing); --since: only what changed in that time
 deploys status                          # what is building now, and what failed last
 deploys status --watch [--interval 10]  # redraw every 10 s (or --interval, or DEPLOYS_WATCH_EVERY); Ctrl-C ends it
 deploys watch my-project [--timeout 30m] [--interval 6s] [--quiet] [--json]  # follow the newest deploy until live or failed
@@ -668,7 +668,7 @@ an override never adds a condition. `skip` lists rule names that do not apply to
 - `deploys triggers --json`: build entries carry `minutes` and `usd` (minutes × your price per minute
   from `deploys price`; `null` when either is unknown).
 - `deploys team add` takes `https://github.com/owner/repo(.git)` and `git@github.com:owner/repo.git` too.
-- `deploys verify <p> --json` when nothing was checked (exit 3, after the newest deploy was looked for): `{project, checked:false, reason}` with `reason` `watch-timeout`, `unreachable`, `not-live` or `no-address`.
+- `deploys verify <p> --json` when nothing was checked (exit 3, after the newest deploy was looked for): `{project, checked:false, reason}` with `reason` `watch-timeout`, `unreachable`, `not-live`, `no-address` or `network` (this Mac is offline).
 - `deploys verify <p> --json`: `checks` `[{url, codes, healthy}]`, one per check asked. `url` and
   `codes` stay those of the first failing check (else the first).
 
