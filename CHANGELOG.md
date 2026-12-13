@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Website: a guide to `deploys notfound-check`, finding soft 404 pages, in English and German.
 - `deploys access-check`: the accessibility basics of the production home pages (links, buttons and form fields without a name, zoom blocked, heading order); a fifteenth row in `deploys site-check` and the Mac app's "Site checks" card.
 - Docs: an FAQ entry on reading a failed build log (errors only, jumps, New since last good, Copy for Claude).
 - Docs: the search page lists every operator (`is:running`, `is:stale`, `is:migration`, `is:pinned`, `is:auto`, `has:note`, `color:`, `branch:`, `pr:`), quoted phrases and the typo hint.
