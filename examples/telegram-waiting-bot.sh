@@ -36,7 +36,7 @@ reply_to() {
         || echo "Could not read the projects." ;;
     /failed)
       "$DEPLOYS" status --json --no-github </dev/null 2>/dev/null | jq -r 'if type != "array" then "Could not read the projects."
-        else map(select((.state // "") | test("error|fail"; "i"))) | if length == 0 then "No newest build failed."
+        else map(select(.phase == "failed")) | if length == 0 then "No newest build failed."
         else "Newest build failed (\(length)):\n" + (map("• \(.name) (\(.platform // "?")): \(.state)") | join("\n")) end end' \
         || echo "Could not read the projects." ;;
     /help|/start) echo "Read-only Deploy Center bot. /waiting: what is not live yet. /failed: failed builds. It never deploys." ;;
