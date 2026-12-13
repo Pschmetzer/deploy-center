@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { costStatusText, costTooltip, deployPreviewLines, parseTimeline, projectOf, timelineFor, timelineIcon, timelineWhen, freezeStatusText, freezeTooltip, parseFreeze, outageStatusText, outageTooltip, parseHistory, parseOutages, parseMonthCost, pendingDetails, pendingLabel, pendingRows, pendingSummary, plain, rollbackPreview, rollbackPreviewText, ruleText } from "../src/insights";
+import { costStatusText, costTooltip, deployPreviewLines, parseTimeline, projectOf, timelineFor, timelineIcon, localTime, timelineWhen, freezeStatusText, freezeTooltip, parseFreeze, outageStatusText, outageTooltip, parseHistory, parseOutages, parseMonthCost, pendingDetails, pendingLabel, pendingRows, pendingSummary, plain, rollbackPreview, rollbackPreviewText, ruleText } from "../src/insights";
 import { mergeProjects } from "../src/model";
 
 const NOW = new Date("2026-11-20T10:00:00Z");
@@ -98,7 +98,7 @@ test("parseOutages: only the open ones, a text that is not the answer is refused
   assert.deepEqual(list, [{ name: "api", since: "2026-11-19T08:00:00Z" }]);
   assert.equal(outageStatusText(list), "$(error) 1 open outage");
   assert.equal(outageStatusText([]), null);
-  assert.match(outageTooltip(list ?? []), /api · 2026-11-19 08:00/);
+  assert.match(outageTooltip(list ?? []), /api · 2026-11-19 \d\d:00/);
   assert.equal(parseOutages("nope"), null);
 });
 
@@ -121,6 +121,7 @@ test("timeline: parsed, filtered to the shown projects, the right twin, icons an
   assert.equal(timelineIcon("failed"), "$(error)");
   assert.equal(timelineIcon("rollback"), "$(history)");
   assert.equal(timelineIcon("deploy"), "$(rocket)");
-  assert.equal(timelineWhen("2026-11-19T10:30:00Z"), "2026-11-19 10:30 UTC");
+  assert.equal(timelineWhen("2026-11-19T10:30:00Z"), localTime(Date.parse("2026-11-19T10:30:00Z")));
+  assert.match(timelineWhen("2026-11-19T10:30:00Z"), /^2026-11-(18|19|20) \d\d:\d\d$/);
   assert.equal(parseTimeline("[]"), null);
 });

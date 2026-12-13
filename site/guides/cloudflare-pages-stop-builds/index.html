@@ -12,6 +12,9 @@
 <meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
 <link rel="canonical" href="https://deploycenter.app/guides/cloudflare-pages-stop-builds/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/guides/cloudflare-pages-stop-builds/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/anleitungen/cloudflare-pages-builds-stoppen/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/guides/cloudflare-pages-stop-builds/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="en_US">
@@ -168,6 +171,7 @@
 <h1>How to stop Cloudflare Pages building on every push</h1>
 <p class="answer">In the Pages project open <b>Settings → Builds &amp; deployments</b> and set <b>Production deployments</b> and <b>Preview deployments</b> to off (none). A push then builds nothing and no longer uses one of your monthly builds. Deploy by hand when you want to ship.</p>
 <p class="meta">Last updated <time datetime="2026-12-13">13 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="langnote"><a href="/de/anleitungen/cloudflare-pages-builds-stoppen/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <p>Cloudflare does not charge per build. Pages plans have a <b>build count limit</b>, and every push to a connected repository, and every push to a preview branch, uses one build. Pushing often does not cost more money, but it uses up the quota and builds queue behind each other.</p>
 <h2 id="dashboard">1. In the dashboard</h2>

@@ -8,6 +8,10 @@ import type { ChangedProject } from "../src/lib/deploys";
 import { changesMarkdown } from "../src/lib/changes";
 import { aiPrompt, firstErrorBlock, isErrorLine, maskSecrets } from "../src/lib/log";
 import {
+  compareURL,
+  followStep,
+  localDayTime,
+  planDrift,
   certDaysText,
   classify,
   cliEnv,
@@ -358,4 +362,31 @@ test("snoozeUntil: the time from the CLI's sentence, nothing when it says none",
     "until 2026-12-13 09:00",
   );
   assert.equal(snoozeUntil("snoozed"), undefined);
+});
+
+test("followStep, planDrift and compareURL", () => {
+  assert.equal(followStep({ building: false, state: "READY" }, false, 1), "wait");
+  assert.equal(followStep({ building: false, state: "READY" }, true, 2), "live");
+  assert.equal(followStep({ building: false, state: "ERROR" }, true, 2), "failed");
+  assert.equal(followStep(undefined, true, 2), "gone");
+  const shown = [
+    { platform: "vercel", name: "a" },
+    { platform: "vercel", name: "b" },
+  ];
+  assert.deepEqual(
+    planDrift(shown, [
+      { platform: "vercel", name: "a", action: "started" },
+      { platform: "render", name: "c", action: "started" },
+    ]),
+    {
+      extra: ["c"],
+      missing: ["b"],
+    },
+  );
+  assert.equal(
+    compareURL("x https://github.com/me/app/compare/abc...main\n"),
+    "https://github.com/me/app/compare/abc...main",
+  );
+  assert.equal(compareURL("no link"), null);
+  assert.deepEqual(localDayTime("unreadable"), ["unreadable", ""]);
 });

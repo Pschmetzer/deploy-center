@@ -75,6 +75,7 @@ for f in providers/*.sh; do
        (.keyEnv | type == "array" and all(type == "string")), (.keychain == null or (.keychain | type == "string")),
        ((.defaultOn // false) | type == "boolean"),
        (.caps | type == "object" and ([.off, .sha, .cancel, .rollback, .logs, .preview] | all(type == "boolean")))] | all' 2>&1)" "true"
+  expect "$p: _meta has no fields of its own" "$(echo "$meta" | jq -c 'keys - ["auth","billing","caps","default","defaultOn","id","keyEnv","keychain","label","name","needs","note","noun","onDryRun","profileEnv","runtimeLogs","urlEnv"]')" "[]"
   expect "$p: _meta is one line (deploys greps it)" "$(printf '%s\n' "$meta" | grep -c .)" "1"
   [ "$p" = vercel ] || [ "$p" = render ] || expect "$p: off by default" "$(echo "$meta" | jq -c '.defaultOn // false')" "false"
 
@@ -132,6 +133,8 @@ for f in providers/*.sh; do
       unset CURLSTUB
       expect "$p: deploy under $stub is not reported as started" "$frc" "1"
       posts="$(grep -c '^curl POST ' "$CALLS")"
+      # Railway reads with POST too (GraphQL queries), and a read may be asked again; no write follows a failed one.
+      [ "$p" != railway ] || { [ "$posts" -gt 3 ] || posts=1; }
       expect "$p: deploy under $stub is never repeated" "$([ "$posts" -le 1 ] && echo ok || echo "$posts POSTs")" "ok"
     done
   fi

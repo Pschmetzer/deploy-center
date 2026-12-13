@@ -118,7 +118,7 @@ expect "rollback target: its time in epoch seconds (finishedAt first)" "$(echo "
 expect "rollback target: only reads" "$(grep -c '^call \(POST\|PATCH\|PUT\|DELETE\)' "$CALLS")" 0
 out="$(rlib 'render_rollback web')"
 expect "rollback: goes back to that deploy" "$(grep -c '^call POST /services/srv-a/rollback {"deployId":"dep-old"}$' "$CALLS")" 1
-expect "rollback: answers id, service and state" "$(echo "$out" | jq -c .)" '{"id":"dep-rb","serviceId":"srv-a","state":"created"}'
+expect "rollback: answers id, service and state" "$(echo "$out" | jq -c .)" '{"id":"dep-rb","serviceId":"srv-a","state":"created","phase":"queued"}'
 echo '[{"deploy":{"id":"dep-new","status":"live","commit":{"id":"ccc3333"}}},{"deploy":{"id":"dep-same","status":"deactivated","commit":{"id":"ccc3333"}}}]' > "$RDEPLOYS"
 out="$(rlib '(render_rollback web); echo rc=$?')"
 expect "rollback: nothing earlier of another commit is an error, nothing is posted" \
@@ -130,10 +130,10 @@ expect "rollback target: an unknown service too" "$(rlib '(render_rollback_targe
 expect "deploy: an unknown service starts nothing and says why" "$(rlib '(render_deploy_json nope); echo rc=$?' | tail -n 1):$(grep -c 'No Render service named "nope"' "$tmp/err"):$(grep -c '^call \(POST\|GET /services/ \)' "$CALLS")" "rc=1:1:0"
 expect "status: an unknown service too" "$(rlib '(render_cli_status nope dep-new); echo rc=$?' | tail -n 1):$(grep -c '/deploys/' "$CALLS")" "rc=1:0"
 out="$(rlib 'render_cancel srv-a dep-new')"
-expect "cancel: posts to the deploy, says its state" "$(grep -c '^call POST /services/srv-a/deploys/dep-new/cancel {}$' "$CALLS"):$(echo "$out" | jq -c .)" '1:{"id":"dep-new","state":"canceled"}'
+expect "cancel: posts to the deploy, says its state" "$(grep -c '^call POST /services/srv-a/deploys/dep-new/cancel {}$' "$CALLS"):$(echo "$out" | jq -c .)" '1:{"id":"dep-new","state":"canceled","phase":"canceled"}'
 expect "cancel: a deploy id is needed" "$(rlib '(render_cancel srv-a) && echo rc=0 || echo failed' | tail -n 1):$(grep -c '^call' "$CALLS")" "failed:0"
 out="$(rlib 'render_cli_status web dep-new')"
-expect "status: id and state of one deploy, by service name" "$(echo "$out" | jq -c .)" '{"id":"dep-new","state":"build_in_progress"}'
+expect "status: id and state of one deploy, by service name" "$(echo "$out" | jq -c .)" '{"id":"dep-new","state":"build_in_progress","phase":"building"}'
 rm -f "$tmp/config/render-off.json"
 out="$(rlib 'render_off_one srv-a web')"
 expect "off: turns auto-deploy off" "$(grep -c '^call PATCH /services/srv-a {"autoDeployTrigger":"off"}$' "$CALLS"):$out" "1:Render: web no longer deploys on push"
