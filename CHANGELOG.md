@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Autofix: a row no longer says "Claude is working on it" forever. After 30 minutes without a PR it says "no PR yet · see the session", and when the routine's newest sessions all ended without a PR (`autofix status --json` → `health`), rows warn "Autofix has opened no PR since … · check the routine" instead.
+
 - Hosts: "not found" is only said when the platform said so (a network or login problem is named); why a key could not be read is shown; a broken `RENDER_API_KEY(_CMD)` no longer falls back to the old keychain key; a new Vercel token forgets the old team; `vercel list` names GitLab repos; two Koyeb or Northflank services of one name are never picked at random; Deno, Heroku, Koyeb and GitHub Pages report auto-deploy as unknown; DigitalOcean checks tokens with the apps list; GitHub Pages checks the token and `add` against the repo.
 - Render: `autodeploy-on --all` only switches on what Deploy Center had switched off, restores "after CI checks pass", and forgets the switched-off time (Vercel too); the state files of Render, Coolify, Amplify, Netlify, Cloudflare and `vercel map` are written one at a time and atomically.
 - Disk: `disk apps trash` moves apps again (every app counted as running, because the check saw its own search); old dependency folders are each checked against the clean root they are in, and those of a nested repo are left to that repo; logs and Mail copies are deleted only after the same safety check as every other step (no links, no `..`).
