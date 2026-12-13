@@ -96,6 +96,7 @@ expect "lock_clear_stale: a lock made in between is given back" "$r" 1
 h="$(bash ./deploys help 2>&1)"
 # every command the dispatcher knows, read from the script, so a new one cannot be forgotten
 cmds="$(sed -n 's/^  "\([a-z][a-z-]*\)[ "*].*/\1/p' deploys | sort -u)"
+cmds="$(grep -vx -e details -e github-budget <<<"$cmds")"   # for the app: JSON only, not in the help
 [ "$(wc -w <<<"$cmds")" -ge 29 ] && ok "help: the command list was read" || fail "help: the command list was read" "$cmds"
 for c in $cmds; do
   has "help: names $c" "$h" "deploys $c"
