@@ -46,6 +46,7 @@ zurückzugeben.
 | Deploy Center: Deploy-Freeze anzeigen / Kosten des Monats anzeigen | Die Sperrzeiten und die Kosten des Monats, jetzt gelesen |
 | Deploy Center: Ist dieser Commit schon live? | Der hier ausgecheckte Commit (oder `#42`), je Projekt: live seit wann oder noch nicht (`deploys is-live`). Liest nur |
 | Deploy Center: Produktionsseiten prüfen | DNS, Suchmaschinen, Sicherheits-Header, Weiterleitungen, gemischte Inhalte, Cookies, Caching, Komprimierung, Head-Tags, TLS-Versionen, fehlende Seiten und security.txt in einem Lauf, mit dem, was einen Blick braucht (`deploys site-check`). Liest nur; Kopieren kopiert den Text |
+| Deploy Center: Warum ist es nicht live? | Für ein wartendes oder fehlgeschlagenes Projekt: was es aufhält (Snooze, Sperre, Deploy-Fenster, ein fehlgeschlagener Build, eine Halte-Regel, nichts Neues), jeweils mit dem Befehl, der es aufhebt (`deploys why`). Auch im Projektmenü und im Kontextmenü des Baums. Liest nur; „Befehle kopieren“ kopiert diese Befehle und führt keinen aus |
 | Deploy Center: Produktion zurückrollen | Wo die Plattform zurückrollen kann: die Produktion zurück auf den Deploy davor, nach einer Bestätigung |
 | Deploy Center: Laufenden Build abbrechen | Ein Projekt, das baut, wo die Plattform abbrechen kann: stoppt diesen Build nach einer Bestätigung; die Produktion bleibt. Auch der Knopf ⏹ an einem bauenden Projekt im Baum |
 
