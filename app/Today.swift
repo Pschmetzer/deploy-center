@@ -125,6 +125,9 @@ extension Store {
     /// written only when its content changed).
     func watchToday() {
         guard Self.todayWatch == nil else { return }
+        // Both answer from local files: the autopilot part of the snapshot stays fresh with the window closed.
+        SpeedWatch.shared.start()
+        DiskModel.shared.poll()
         // @Published sends before the value is set: the debounce on the main queue reads the new one.
         let changes: [AnyPublisher<Void, Never>] = [
             DesktopSessionsMonitor.shared.$snapshot.map { _ in () }.eraseToAnyPublisher(),
@@ -133,6 +136,10 @@ extension Store {
             SessionControlStore.shared.$sessions.map { _ in () }.eraseToAnyPublisher(),
             PerfMonitor.shared.$status.map { _ in () }.eraseToAnyPublisher(),
             NotificationCenter.default.publisher(for: Journal.didAppend).map { _ in () }.eraseToAnyPublisher(),
+            SpeedWatch.shared.$status.map { _ in () }.eraseToAnyPublisher(),
+            DiskModel.shared.$history.map { _ in () }.eraseToAnyPublisher(),
+            $autofix.map { _ in () }.eraseToAnyPublisher(),
+            $autofixRunning.map { _ in () }.eraseToAnyPublisher(),
             // The "Mac load" widget shows it: a Mac that runs hot is news before the next tick of the guard.
             NotificationCenter.default.publisher(for: ProcessInfo.thermalStateDidChangeNotification).map { _ in () }.eraseToAnyPublisher(),
         ]

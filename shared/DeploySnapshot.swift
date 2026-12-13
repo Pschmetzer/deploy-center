@@ -21,6 +21,8 @@ struct DeploySnapshot: Codable, Equatable {
         /// The provider's own id ("Vercel/prj_…"), so two projects of one name (two teams) stay apart.
         /// Last and optional: older snapshots and the Mac app's rows without it still decode and build.
         var key: String? = nil
+        /// A failed row an autofix is already working on (Mac only). Last and optional.
+        var autofix: Bool? = nil
         var id: String { key ?? (platform + "/" + name) }
     }
 
@@ -61,6 +63,34 @@ struct DeploySnapshot: Codable, Equatable {
     /// Last and optional, so older snapshots still decode. Every part is optional too: a source that is
     /// switched off or did not answer is unknown ("–"), never 0.
     var today: Today? = nil
+
+    /// What the autopilot does (speed mode, pull request backlog, disk, Claude account limit). Mac only, and the
+    /// iPhone gets the same value through iCloud Keychain. Last and optional; every part is optional too:
+    /// unknown is nil, never 0.
+    var autopilot: Autopilot? = nil
+
+    struct Autopilot: Codable, Equatable {
+        /// The start of the day the numbers belong to ("merged today" is unknown on another day).
+        let day: Date
+        var speedOn: Bool? = nil
+        var speedActive: Bool? = nil
+        /// Open pull requests and how many of them conflict (`deploys prs --json`).
+        var openPRs: Int? = nil
+        var conflicts: Int? = nil
+        var mergedToday: Int? = nil
+        /// Open pull requests at most once an hour, oldest first, at most 24 values.
+        var trend: [Int]? = nil
+        var diskFreeGB: Int? = nil
+        /// Days until the disk is full at the current rate; nil when the trend says nothing credible.
+        var diskFullInDays: Int? = nil
+        /// The Claude account the merges and fixes run with is at its limit.
+        var claudeLimited: Bool? = nil
+        var claudeResetsAt: Date? = nil
+
+        func mergedToday(at date: Date, calendar: Calendar = .current) -> Int? {
+            calendar.isDate(day, inSameDayAs: date) ? mergedToday : nil
+        }
+    }
 
     struct Today: Codable, Equatable {
         /// Claude Code sessions: the desktop app's (all accounts) and, when known, the cloud ones.
@@ -223,6 +253,9 @@ struct DeploySnapshot: Codable, Equatable {
     static let todayKind = "DeployCenterToday"
     /// The "Mac load" widget's kind: reloaded with "Today", it reads the same part of the snapshot.
     static let macKind = "DeployCenterMac"
+    /// The "Backlog" widget's kind and the "Speed mode" control's (Mac).
+    static let backlogKind = "DeployCenterBacklog"
+    static let speedControlKind = "app.deploycenter.control.speed"
     /// The App Group shared by the Mac app and its widget. It is set at build time
     /// (`DCAppGroup` in Info.plist) so no team id lives in the source.
     static var appGroup: String? {
@@ -296,5 +329,7 @@ struct DeploySnapshot: Codable, Equatable {
                         .init(kind: .conflict, title: "Atlas-214#42", detail: "New pricing page"),
                         .init(kind: .waiting, title: "Harbor-307", detail: "Account 2"),
                         .init(kind: .stopped, title: "Nova-820", detail: "usage limit"),
-                     ], attentionTotal: 4))
+                     ], attentionTotal: 4),
+        autopilot: Autopilot(day: Calendar.current.startOfDay(for: Date()), speedOn: true, speedActive: true, openPRs: 14, conflicts: 2,
+                             mergedToday: 7, trend: [31, 29, 30, 26, 22, 23, 19, 14], diskFreeGB: 180, diskFullInDays: 21, claudeLimited: false))
 }
