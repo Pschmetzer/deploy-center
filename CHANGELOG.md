@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- `deploys repo-check`: the seven checks of your repos in one run (security alerts, scanning, branch protection, Actions, runtimes, hygiene, bot pull requests); "Check the repos" in the Mac app's command palette copies the result as Markdown.
 - `deploys scan-alerts`: the open secret-scanning and code-scanning alerts of your repos, leaked secrets first (the secret itself is never read); also a card in Settings → Platforms.
 - `deploys image-check` in MCP (`deploys_image_check`), Raycast and VS Code (an Images row in the site checks), the site-check guide and the home page; `deploys repo-hygiene` in MCP (`deploys_repo_hygiene`) and the GitHub repo security guide.
 - `deploys sitemap-check`: is each production sitemap readable, on the right host, and do its addresses answer 200? Also the fourteenth check of `deploys site-check` and the app's "Site checks" card.
