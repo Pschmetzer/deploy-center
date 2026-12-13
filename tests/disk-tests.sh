@@ -159,7 +159,8 @@ printf '#!/bin/bash\necho "lsof ok"\n' > "$tmp/bin/lsof"
 printf '#!/bin/bash\necho "npm $*" >> "%s"\nsleep 3\n' "$calls" > "$tmp/bin/npm"; : > "$calls"
 env DEPLOYS_JOURNAL="$tmp/journal.jsonl" bash ./deploys disk free --yes --json > /dev/null 2>&1 &
 p=$!
-for _ in $(seq 1 50); do grep -q '^npm cache clean' "$calls" && break; sleep 0.1; done
+for _ in $(seq 1 600); do grep -q '^npm cache clean' "$calls" && break; sleep 0.1; done
+expect "SIGTERM: the run reached the step (within 60 s)" "$(grep -c '^npm cache clean' "$calls")" 1
 kill -TERM "$p"; wait "$p" 2>/dev/null
 expect "SIGTERM: lock released" "$([ -d "$DEPLOYS_CONFIG/disk/lock" ] || echo free)" free
 expect "SIGTERM: later steps do not run" "$(grep -c '^brew' "$calls")" 0

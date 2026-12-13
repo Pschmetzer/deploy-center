@@ -289,3 +289,12 @@ tests/cli33-tests.sh providers/*
 tests/cli33-tests.sh tests/fixtures/*
 tests/cli33-tests.sh tests/cli/*
 tests/cli33-tests.sh tests/providers/*
+tests/app-tests.sh widgets/*
+tests/cli12-unit.sh deploys
+tests/cli12-unit.sh lib/*
+tests/cli12-unit.sh providers/*
+tests/cli12-unit.sh tests/fixtures/*
+tests/savings-tests.sh deploys
+tests/savings-tests.sh lib/*
+tests/savings-tests.sh providers/*
+tests/savings-tests.sh tests/fixtures/*

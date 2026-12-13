@@ -4,6 +4,8 @@
 #   full  not in `all.sh --quick` (needs a Swift build or node)
 # tests/release-tests.sh checks that every tests/*-tests.sh is listed here and has a step in ci.yml.
 tests/script-tests.sh
+tests/savings-tests.sh
+tests/cli12-unit.sh
 tests/team-tests.sh
 tests/install-tests.sh
 tests/release-tests.sh

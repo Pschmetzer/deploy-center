@@ -94,8 +94,10 @@ expect "lock_clear_stale: a lock made in between is given back" "$r" 1
 
 # --- help lists what the dispatcher knows (a command nobody can find is a command nobody uses) ---
 h="$(bash ./deploys help 2>&1)"
-for c in doctor changed deploy-changed plan deploy rollback cancel journal status watch logs history explain diff notes open ignore \
-         certs creds idle list verify secrets risk ci window freeze digest timeline where triggers; do
+# every command the dispatcher knows, read from the script, so a new one cannot be forgotten
+cmds="$(sed -n 's/^  "\([a-z][a-z-]*\)[ "*].*/\1/p' deploys | sort -u)"
+[ "$(wc -w <<<"$cmds")" -ge 29 ] && ok "help: the command list was read" || fail "help: the command list was read" "$cmds"
+for c in $cmds; do
   has "help: names $c" "$h" "deploys $c"
 done
 
