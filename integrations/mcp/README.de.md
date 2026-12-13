@@ -129,6 +129,7 @@ Die Beschreibungen, die der Agent sieht, sind englisch. Diese Tabelle sagt auf D
 | `deploys_sitemap_check(project?)` | `deploys sitemap-check --exit-zero --json` | Jede Produktions-Sitemap: gefunden, lesbar, ihre Adressen auf der Seite und mit 200. |
 | `deploys_image_check(project?)` | `deploys image-check --exit-zero --json` | Bilder auf den Produktions-Startseiten: Alt-Text, kaputt, zu groß, ohne Breite und Höhe, alte Formate. |
 | `deploys_repo_hygiene(repo?)` | `deploys repo-hygiene --json` | README, LICENSE, SECURITY.md, CODEOWNERS, Dependabot- oder Renovate-Konfiguration und .gitignore in jedem Repo. |
+| `deploys_repo_check()` | `deploys repo-check --exit-zero --json` | Die sieben Repo-Checks in einem Lauf: Sicherheitswarnungen, Scanning-Warnungen, Branch-Schutz, Workflows, Laufzeiten, Hygiene, Bot-Pull-Requests. |
 | `deploys_scan_alerts()` | `deploys scan-alerts --exit-zero --json` | Offene Secret-Scanning- und Code-Scanning-Warnungen jedes Repos (das Secret selbst wird nie gelesen). |
 | `deploys_pr_size(days?, project?, top?)` | `deploys pr-size --days 30 --json` | Größen der Pull Requests hinter den Deploys (S/M/L/XL) und wie oft die Builds jeder Größe fehlschlugen. |
 | `deploys_bot_prs(stale?)` | `deploys bot-prs --stale 30 --json` | Offene Dependabot- und Renovate-Pull-Requests je Repo: Alter, Checks grün oder rot, veraltet. |
