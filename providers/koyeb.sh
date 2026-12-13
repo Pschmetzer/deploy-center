@@ -95,7 +95,9 @@ koyeb_json() {
   out="$(koyeb_services)" || die "Could not list Koyeb services"
   printf '%s' "$out" | jq "$KOYEB_JQ"'
     [.services[] | . as $s
-      | {name:$s.name, id:$s.id, auto:null, deployable:true,
+      # A redeploy repeats a deployment: a service that never had one cannot be deployed from here.
+      | {name:$s.name, id:$s.id, auto:null,
+         deployable:((($s.latest_deployment_id // $s.active_deployment_id // "") | tostring) != ""),
          paused:(($s.status // "") | test("^(PAUSED|PAUSING)$")),
          repo:null, ref:null, domain:null, url:null,
          dashboardUrl:("https://app.koyeb.com/services/" + $s.id),

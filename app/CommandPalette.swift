@@ -715,8 +715,8 @@ private struct PaletteQuestions: ViewModifier {
                 Button(L("Cancel", "Abbrechen"), role: .cancel) { rollbackItem = nil }
                 Button(L("Roll back", "Zurückrollen"), role: .destructive) { if let i = rollbackItem, !store.observer { store.rollback(i) }; rollbackItem = nil }
             } message: {
-                Text(L("\(shown(rollbackItem)) goes back to the deploy that was live before this one.",
-                       "\(shown(rollbackItem)) geht zurück auf den Stand, der davor live war."))
+                Text(Pins.rollbackMessage(L("\(shown(rollbackItem)) goes back to the deploy that was live before this one.",
+                                            "\(shown(rollbackItem)) geht zurück auf den Stand, der davor live war."), item: rollbackItem))
             }
             .alert(L("Note", "Notiz"), isPresented: binding($noteItem)) {
                 TextField(L("e.g. only after the release mail", "z. B. erst nach der Release-Mail"), text: $noteText)
