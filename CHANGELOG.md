@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Website: the top menu stays on one line on mid-size windows.
 
 - Reports: `morning` starts with up to three things for you (failed builds, permission questions, work only on this Mac, waiting projects), `digest` lists what changed per project, `sessions --summary` counts today's cloud sessions up to live, and `desktop-sessions close` notes in the history what each session brought.
 - Website: the 404 page has a German part with links to the German pages, and on a German address its "did you mean" suggestion prefers a German page and asks in German.
