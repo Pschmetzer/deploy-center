@@ -738,3 +738,62 @@ export function siteCheckMarkdown(s: SiteChecks): string {
   }
   return out.join("\n");
 }
+
+// ---- why not live (`deploys why <project> --json`) ----
+
+export interface WhyCheck {
+  check: string;
+  holds: boolean;
+  says: string;
+  clear: string | null;
+}
+export interface WhyNotLive {
+  project: string;
+  offline: boolean;
+  checks: WhyCheck[];
+}
+
+// Each check with whether it holds the project back and the command that clears it. Null for anything else.
+export function parseWhy(v: unknown): WhyNotLive | null {
+  const o = scObj(v);
+  if (!o || !Array.isArray(o.checks)) return null;
+  const checks: WhyCheck[] = [];
+  for (const x of o.checks) {
+    const r = scObj(x);
+    const says = r ? scStr(r.says) : "";
+    if (!r || !says) continue;
+    checks.push({ check: scStr(r.check), holds: r.holds === true, says, clear: scStr(r.clear) || null });
+  }
+  return { project: scStr(o.project), offline: o.offline === true, checks };
+}
+
+const whyEsc = (s: string) => s.replace(/[\\`*_[\]<>#|]/g, "\\$&");
+
+// What holds the project back first (with the command that clears it), then what does not.
+export function whyMarkdown(name: string, w: WhyNotLive): string {
+  const held = w.checks.filter((c) => c.holds);
+  const out = [
+    `## ${whyEsc(name)} · ${held.length ? `${plural(held.length, "thing")} ${held.length === 1 ? "holds" : "hold"} it back` : "nothing holds it back"}`,
+    "",
+  ];
+  for (const c of held) {
+    out.push(`- ✗ ${whyEsc(c.says)}`);
+    if (c.clear) out.push(`  - \`${c.clear.replace(/`/g, "'")}\``);
+  }
+  for (const c of w.checks.filter((x) => !x.holds)) out.push(`- ✓ ${whyEsc(c.says)}`);
+  if (!held.length) {
+    out.push(
+      "",
+      w.offline ? "Nothing on this Mac holds it back." : "Nothing holds it back: deploy it when you are ready.",
+    );
+  }
+  return out.join("\n");
+}
+
+// The commands that clear what holds, one per line ("" when nothing holds).
+export function whyCommands(w: WhyNotLive): string {
+  return w.checks
+    .filter((c) => c.holds && c.clear)
+    .map((c) => c.clear as string)
+    .join("\n");
+}

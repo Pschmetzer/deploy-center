@@ -17,5 +17,6 @@
 - **Costs**, **Search Journal** and **Guard Status**, and a **Costs Menu Bar** with this month's charges, the deploy freeze and the guard. They only read: nothing starts, rolls back or runs the guard from them.
 - The deploy question adds what `deploys preview` knows: risk, a closed deploy window, a hold rule, the budget and your checklist (preference **Show the deploy preview**).
 - **Show Waiting Changes** (Waiting Deploys, Search Projects; ⌘⇧W): why a project counts as changed and the commits and files that are not live yet. Reads only.
+- **Why Is It Not Live?** (Waiting Deploys, Search Projects for a waiting or failed project; ⌘⇧Y): what holds it back, each with the command that clears it (`deploys why`). Copy Commands copies them; reads only.
 - The menu bar counts what waits as Waiting Deploys does: ignored and snoozed projects are left out. Deploy Status marks "changes waiting" the same way; Deploy Status, Deploy Project and Rollback Preview no longer ask GitHub. A commit sum with an unknown count says "12+ commits".
 - Waiting Deploys and Deploy Status show the last list at once and read it again in the background.
