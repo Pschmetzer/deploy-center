@@ -122,6 +122,14 @@ check("prompts and resources are offered", info?.capabilities?.prompts && info?.
   check("weekly-review: report, flaky, shipped, forecast, and changes nothing", /deploys_report with period week/.test(wk) && /report flaky/.test(wk) && /deploys_shipped/.test(wk) && /deploys_forecast/.test(wk) && /Change nothing/.test(wk), wk);
   const mo = (await s.request("prompts/get", { name: "morning-briefing", arguments: {} })).result?.messages?.[0]?.content?.text ?? "";
   check("morning-briefing: morning, freeze, agenda, changed, and changes nothing", /deploys_morning/.test(mo) && /deploys_freeze/.test(mo) && /deploys_agenda/.test(mo) && /deploys_changed/.test(mo) && /Change nothing/.test(mo), mo);
+  const wn = (await s.request("prompts/get", { name: "why-not-live", arguments: { project: "app-web" } })).result?.messages?.[0]?.content?.text ?? "";
+  check("why-not-live: reads why, never runs clear, changes nothing", /deploys_why_not_live for app-web/.test(wn) && /never run it/.test(wn) && /Change nothing/.test(wn), wn);
+  check("why-not-live needs a project", !!(await s.request("prompts/get", { name: "why-not-live", arguments: {} })).error);
+  const sh = (await s.request("prompts/get", { name: "site-health", arguments: { project: "app-web" } })).result?.messages?.[0]?.content?.text ?? "";
+  const sha = (await s.request("prompts/get", { name: "site-health", arguments: {} })).result?.messages?.[0]?.content?.text ?? "";
+  check("site-health: site_check for one project or all, changes nothing", /deploys_site_check with project app-web/.test(sh) && /Call deploys_site_check\./.test(sha) && /Change nothing/.test(sha), sh + " | " + sha);
+  const rs = (await s.request("prompts/get", { name: "repo-security" })).result?.messages?.[0]?.content?.text ?? "";
+  check("repo-security: repo_check, changes nothing on GitHub", /deploys_repo_check/.test(rs) && /Change nothing on GitHub/.test(rs), rs);
   // Completion of the project argument: names of deploys list that start with (then contain) what was typed.
   const comp = async (ref, name, value) => (await s.request("completion/complete", { ref, argument: { name, value } }));
   check("completions are offered", !!info?.capabilities?.completions, JSON.stringify(info?.capabilities));

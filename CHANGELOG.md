@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- MCP server: three prompts, `why-not-live`, `site-health` (the fifteen site checks) and `repo-security` (the repo checks); each changes nothing.
 
 - Mac app: click the e-mail address in the Claude account popover (or under Saved accounts) to copy it.
 - Docs: two FAQ entries, checking the production sites (`deploys site-check`) and the GitHub repos (`deploys repo-check`), in English and German.
