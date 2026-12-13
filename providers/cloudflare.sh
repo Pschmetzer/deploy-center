@@ -308,7 +308,7 @@ cloudflare_json() {
          ref:($c.production_branch // .production_branch // null),
          domain:$dom, url:(if $dom then "https://\($dom)" else null end),
          dashboardUrl:"https://dash.cloudflare.com/\($a)/pages/view/\(.name)",
-         lastAt:(($new // {}).created_on | cf_t), lastState:(($new // {}).latest_stage | if . and .name then "\(.name):\(.status // "")" else null end),
+         lastAt:(($new // {}).created_on | cf_t), liveAt:($live.created_on | cf_t), lastState:(($new // {}).latest_stage | if . and .name then "\(.name):\(.status // "")" else null end),
          lastSha:($live.deployment_trigger.metadata.commit_hash // null),
          lastMsg:($live.deployment_trigger.metadata.commit_message // null | if . then split("\n")[0] else null end),
          fetchError:null,

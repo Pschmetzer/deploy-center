@@ -168,8 +168,11 @@ lastSha, lastMsg, fetchError, phase}`. Every key is present; unknown values are 
   Vercel: only a repo written down counts. A project connected to Git without one is `deployable:false`
   with `repoUnknown:true` and is never built from its live link (`deploys vercel map` writes it down).
 - `repo` is `owner/name` on GitHub, `ref` the branch. Both are needed for "changed".
-- `lastAt` (Unix seconds), `lastSha`, `lastMsg`: what is live. `lastState`: the platform's own
-  word for the newest attempt, kept raw for display.
+- `lastSha`, `lastMsg`: what is live. `lastAt` (Unix seconds): when the live deploy was made on Vercel; on the other
+  hosts when the newest attempt was, which the app shows next to its state. `liveAt` (optional, Unix seconds): when
+  what is live was made, where the host says (Render, Netlify, Cloudflare, Amplify, Coolify, DigitalOcean); `changed`
+  and `idle` read `liveAt` before `lastAt`. `lastState`: the platform's own word for the newest attempt, kept raw for
+  display.
 - `fetchError`: why the live deploy could not be read. A project with one is never counted as
   changed and never as up to date.
 - `phase`: see below. Extra fields (`latestState`, `latestSha`, `type`) are welcome.
