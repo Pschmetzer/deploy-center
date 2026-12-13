@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Mac app: German Siri and Shortcuts phrases; the footer says how much of the Claude week is used and no longer shows the e-mail address; the nightly check names failed repos and shows a run in progress; the Vercel token for the iPhone can be removed (with Undo).
 - Mac app settings: commas can be typed in rule fields and rules can be reordered; the deploy window takes "9:00" and edits holiday dates; added team repos can be removed; the auto-deploy switch says why it is grey; Repo Upkeep shows local times, names each state and resets its switch on failure.
 - Mac app: outdated performance figures show grey; the performance panel scrolls on small screens; its history, cooling and relief lists are read in the background; a Docker stack in use says "Stop anyway"; the guard's last run says "3 matches".
 - Mac app, speed mode: the capsule reads "21 open · 0 merged/h", names why nothing gets through and stays clickable; an unreadable status says so; the live window reads only new journal lines in the background, counts the whole day and moves on at midnight.
