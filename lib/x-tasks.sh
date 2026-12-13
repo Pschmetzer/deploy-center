@@ -358,11 +358,14 @@ tasks_schedule() {
 
 # The accounts with a routine (ids, labels, which models have a routine and a token) and the one signed in now.
 tasks_accounts_json() {
-  local r a m id has="[]"; r="$(tasks_routines)"
+  local r a m id has="[]" read_ids=" " with=" "; r="$(tasks_routines)"
   for a in $(echo "$r" | jq -r '.accounts | keys[]'); do
     for m in sonnet haiku opus; do
       id="$(echo "$r" | jq -r --arg a "$a" --arg m "$m" '.accounts[$a][$m] // empty')"
-      [ -z "$id" ] || [ -z "$(tasks_token "$id")" ] || has="$(echo "$has" | jq -c --arg a "$a" --arg m "$m" '. + [$a + "/" + $m]')"
+      [ -n "$id" ] || continue
+      # One routine often serves several models: its keychain entry is read once.
+      case "$read_ids" in *" $id "*) ;; *) read_ids="$read_ids$id "; [ -z "$(tasks_token "$id")" ] || with="$with$id " ;; esac
+      case "$with" in *" $id "*) has="$(echo "$has" | jq -c --arg a "$a" --arg m "$m" '. + [$a + "/" + $m]')" ;; esac
     done
   done
   echo "$r" | jq -c --arg cur "$(tasks_active_account)" --argjson has "$has" '

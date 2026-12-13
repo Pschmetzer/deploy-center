@@ -49,7 +49,7 @@ x_agenda_main() {
   local -a zlist=()
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --days) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--days takes a number, 1 to 31" ;; esac; days="$2"; shift ;;
+      --days) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--days takes a number, 1 to 31" ;; esac; days=$((10#$2)); shift ;;
       # --zones [<a,b>]: each time in those zones too; without names, the ones of zones.json (IDEEN-23-cli-b #8)
       --zones) case "${2:-}" in ''|-*) zl="@" ;; *) zl="$2"; shift ;; esac ;;
       *) die_usage "Usage: deploys agenda [--days 7] [--zones [<a,b>]] [--json]" ;;
