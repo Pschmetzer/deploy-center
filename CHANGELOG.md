@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Website: a comparison of GitHub auto-merge, a merge queue and `deploys prs` for keeping pull requests mergeable, in English and German.
 - Website: the footer of every guide, blog and comparison page links the blog, and the English Guides column ends with All guides (as the German one does).
 - Website: the English home page footer links Compare, Blog, Press and All guides, as the German one does.
 - Website: a blog post, "Nothing starts without a yes", on where Deploy Center waits for a person (`--yes`, a click, Face ID, schedules you set up, the MCP switch) and what that does not cover, in English and German.
