@@ -1,6 +1,6 @@
 // Deploy Center — Is it live yet? (`deploys is-live`, lib/x-is-live.sh): type a commit or "#42" into the command
 // palette (⌘K); when nothing matches, "Is … live?" asks GitHub through the CLI and says in a toast on which projects
-// it is live and where it still waits. Reads only.
+// it is live and where it still waits. For "#42" it also copies the way of the pull request (`deploys pr-lead`). Reads only.
 
 import Foundation
 
@@ -47,5 +47,22 @@ struct IsLiveReport: Decodable, Equatable {
         }
         let t = r.toast(mask: Demo.mask)
         store.show(Store.Toast(text: t.text, ok: t.ok))
+    }
+
+    /// Whether a query is a pull request ("#42"), for "the way of #42" (`deploys pr-lead`). Pure.
+    static func isPullRequest(_ q: String) -> Bool {
+        let s = q.trimmingCharacters(in: .whitespaces)
+        return askable(s) && s.hasPrefix("#")
+    }
+
+    /// Copies a pull request's way (opened → merged → live per project) as Markdown, from `deploys pr-lead`.
+    @MainActor static func copyWay(_ store: Store, _ query: String) async {
+        let q = query.trimmingCharacters(in: .whitespaces)
+        guard let d = try? await Tool.run(["pr-lead", q, "--markdown"], timeout: 60), let text = String(data: d, encoding: .utf8), !text.isEmpty else {
+            store.show(Store.Toast(text: L("Could not trace \(q). In the terminal: deploys pr-lead \(q)", "\(q) ließ sich nicht verfolgen. Im Terminal: deploys pr-lead \(q)"), ok: false))
+            return
+        }
+        Pasteboard.copy(text)
+        store.show(Store.Toast(text: L("The way of \(q) copied", "Der Weg von \(q) kopiert"), ok: true))
     }
 }
