@@ -277,12 +277,25 @@ struct SessionRow: View {
                     .buttonStyle(.borderless).help(L("Open the Claude session", "Claude-Session öffnen"))
                     .accessibilityLabel(L("Open the Claude session of \(row.title ?? row.branch)", "Claude-Session von \(row.title ?? row.branch) öffnen"))
             }
+            // Cloud sessions take no message from here: the follow-up is copied and pasted in the session.
+            if row.state == "stuck" || row.state == "waiting" {
+                CopyButton(title: L("Copy follow-up", "Nachfrage kopieren")) { SessionRow.followUp(row) }.buttonStyle(.borderless).font(.caption)
+            }
             if let s = row.url, let u = URL(string: s), let n = row.pr {
                 Button("#\(n)") { SafeLink.open(u) }.buttonStyle(.borderless).help(L("Open the pull request", "Pull Request öffnen"))
                     .accessibilityLabel(L("Open pull request \(n) of \(row.title ?? row.branch)", "Pull Request \(n) von \(row.title ?? row.branch) öffnen"))
             }
         }
         .padding(.vertical, 2)
+    }
+
+    static func followUp(_ r: SessionsReport.Row) -> String {
+        let what = r.pr.map { "#\($0)" } ?? Demo.mask(r.branch)
+        return r.pr != nil
+            ? L("Pull request \(what) is not merged yet. Find what blocks it, fix it, merge the base into the branch if it is behind, and push.",
+                "Pull Request \(what) ist noch nicht gemergt. Finde heraus, was ihn blockiert, behebe es, merge die Basis in den Branch, falls er zurückliegt, und pushe.")
+            : L("Branch \(what) is pushed but has no pull request. Finish the work and open one.",
+                "Der Branch \(what) ist gepusht, hat aber keinen Pull Request. Schließe die Arbeit ab und öffne einen.")
     }
 
     private var stateText: String {

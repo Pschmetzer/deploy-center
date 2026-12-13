@@ -55,6 +55,21 @@ enum LogGroups {
     }
 }
 
+/// When each error signature was first seen on this Mac; kept 30 days after it was last seen.
+enum LogFirstSeen {
+    static let key = "logFirstSeen"
+    static func update(_ held: [String: [Double]], signatures: [String], now: Double) -> [String: [Double]] {
+        var out = held.filter { $0.value.count == 2 && now - $0.value[1] < 30 * 86400 }
+        for s in signatures { out[s] = [out[s]?.first ?? now, now] }
+        return out
+    }
+    static func record(_ signatures: [String], _ d: UserDefaults = .standard, now: Date = Date()) -> [String: Date] {
+        let new = update(d.dictionary(forKey: key) as? [String: [Double]] ?? [:], signatures: signatures, now: now.timeIntervalSince1970)
+        d.set(new, forKey: key)
+        return new.compactMapValues { $0.first.map(Date.init(timeIntervalSince1970:)) }
+    }
+}
+
 struct LogSearchView: View {
     @ObservedObject var store: Store
     @Environment(\.dismiss) private var dismiss
@@ -68,6 +83,7 @@ struct LogSearchView: View {
 
     /// The failed rows, taken once per read (`shown` runs for every line and every match).
     @State private var failed: [Item] = []
+    @State private var firstSeen: [String: Date] = [:]
     private func shown(_ s: String) -> String { Demo.scrub(LogTools.maskSecrets(s), items: failed) }
 
     var body: some View {
@@ -100,7 +116,19 @@ struct LogSearchView: View {
                                 Text(shown(g.sample)).font(.system(.caption, design: .monospaced)).lineLimit(3).textSelection(.enabled)
                                 Text(L("\(g.projects.count) projects: ", "\(g.projects.count) Projekte: ") + g.projects.map(shown).joined(separator: ", "))
                                     .font(.caption).foregroundStyle(.secondary)
-                                CopyButton(title: L("Copy error line", "Fehlerzeile kopieren")) { shown(g.sample) }.buttonStyle(.link).font(.caption)
+                                if let at = firstSeen[g.signature] {
+                                    Text(L("First seen \(uiDate(at))", "Zuerst gesehen am \(uiDate(at))")).font(.caption).foregroundStyle(.secondary)
+                                }
+                                HStack(spacing: 12) {
+                                    CopyButton(title: L("Copy error line", "Fehlerzeile kopieren")) { shown(g.sample) }.buttonStyle(.link).font(.caption)
+                                    let same = failed.filter { g.projects.contains($0.name) && store.canFixWithClaude($0) }
+                                    if same.count > 1 && !store.observer {
+                                        Button(L("Fix all \(same.count) with Claude", "Alle \(same.count) mit Claude beheben")) {
+                                            Task { for i in same { await store.fixWithClaude(i) } }
+                                        }
+                                        .buttonStyle(.link).font(.caption).disabled(same.contains { store.autofixBusy($0) })
+                                    }
+                                }
                             }
                             .accessibilityElement(children: .contain)
                         }
@@ -141,6 +169,6 @@ struct LogSearchView: View {
                 got.append((i.name, t))
             } else { bad += 1 }
         }
-        logs = got; unreadable = bad; readAt = Date(); loading = false
+        logs = got; firstSeen = LogFirstSeen.record(LogGroups.group(got).map(\.signature)); unreadable = bad; readAt = Date(); loading = false
     }
 }

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Claude, logs and sessions: at the account limit the saved account with the most left is one click away, a test question for the MCP server, "Remember as pattern" for unknown build failures, "Fix all with Claude" and "first seen" in the failed-builds search, "Copy follow-up" for stuck cloud sessions, memory per local session, the fix PR line says when it merges by itself, "Renew now" for old logins, the sample tour plays the speed mode, and an app update waits for a running speed round.
+
 - Website: German versions of the Ignored Build Step guide, "Ignored Build Step or auto-deploy off", the agents build bill post and the Claude Code page; German pages link them, and the German guides overview lists the 15 German guides it was missing.
 - Mac app: dates, weekdays and chart labels follow the app language; counts read "1 waits", "1 conflict", "1 build" in the widgets, palette, costs and disk lists; icon buttons in the disk views have VoiceOver labels; the tasks token watch ends with the sheet; the repeat of a neutral failure note reads "A deploy still needs a look"; the journal, PR list and cache writes do less work and keep their order. iPhone: German Shortcuts titles and error texts.
 - Website: an English privacy policy at `/privacy.html` (a translation of the German Datenschutzerklärung); English pages, the docs and the iPhone app in English link it.

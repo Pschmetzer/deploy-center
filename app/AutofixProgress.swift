@@ -51,7 +51,7 @@ extension AutofixReport.Fire {
     }
 
     /// One short line: what happened and what is next.
-    func progressText(now: Date = Date(), failedNow: Bool? = nil) -> String {
+    func progressText(now: Date = Date(), failedNow: Bool? = nil, autoMerge: Bool = false) -> String {
         let a = age(now: now)
         switch outcome(now: now, failedNow: failedNow) {
         case .starting: return L("Handing over to Claude …", "Übergabe an Claude …")
@@ -60,7 +60,8 @@ extension AutofixReport.Fire {
         case .unsupported: return L("Autofix: GitHub repos only", "Autofix: nur GitHub-Repos")
         case .working: return L("Claude is working on it for \(a) · no PR yet", "Claude arbeitet seit \(a) · noch kein PR")
         case .noPR: return L("No PR after \(a) · see the session", "Nach \(a) kein PR · Sitzung ansehen")
-        case .prOpen(let n): return L("Fix PR #\(n) open · waiting for your merge", "Fix-PR #\(n) offen · wartet auf deinen Merge")
+        case .prOpen(let n): return autoMerge ? L("Fix PR #\(n) open · merged in the next run", "Fix-PR #\(n) offen · wird beim nächsten Lauf gemergt")
+                                         : L("Fix PR #\(n) open · waiting for your merge", "Fix-PR #\(n) offen · wartet auf deinen Merge")
         case .prClosed(let n): return n.map { L("PR #\($0) closed without merge · over to you", "PR #\($0) ohne Merge geschlossen · an dich") }
                                      ?? L("Fix failed · over to you", "Fix fehlgeschlagen · an dich")
         case .merged(let n): return (n.map { L("PR #\($0) merged", "PR #\($0) gemergt") } ?? L("Fix merged", "Fix gemergt"))
@@ -130,7 +131,7 @@ struct AutofixMenuSection: View {
                 Menu("Autofix: " + Self.headline(recent) { Self.failedNow($0, store) }) {   // "Autofix" in both languages; headline is L()
                     ForEach(recent) { f in
                         let red = Self.failedNow(f, store)
-                        let line = Demo.mask(f.project) + " — " + f.progressText(failedNow: red)
+                        let line = Demo.mask(f.project) + " — " + f.progressText(failedNow: red, autoMerge: PRsWatch.shared.report?.settings?.autoMerge == true)
                         if let u = f.link {
                             Button(line) { SafeLink.open(u) }.help(f.detailLines(failedNow: red).joined(separator: "\n"))
                         } else {

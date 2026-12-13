@@ -554,6 +554,7 @@ struct ClaudeSettings: View {
             desktopRow
             codeRow
             autofixRow
+            ClaudeProbeButton()
 
             Toggle(L("Let Claude deploy (asks you first)", "Claude deployen lassen (fragt vorher)"), isOn: Binding(
                 get: { allowDeploy },
