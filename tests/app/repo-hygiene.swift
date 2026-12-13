@@ -10,5 +10,5 @@ func suite_repo_hygiene() {
     expect("repo-hygiene: the line", RepoHygieneReport.line(r!.repos[0]),
            L("Missing: ", "Fehlt: ") + "SECURITY.md, " + L("Dependabot or Renovate config", "Dependabot- oder Renovate-Konfiguration"))
     expect("repo-hygiene: private decodes", r!.repos[1].private, true)
-    expect("repo-hygiene: the community page", RepoHygieneReport.url("acme/shop")?.absoluteString, "https://github.com/acme/shop/community")
+    expect("repo-hygiene: the community page", RepoHygieneReport.url("acme/shop")?.absoluteString ?? "nil", "https://github.com/acme/shop/community")
 }
