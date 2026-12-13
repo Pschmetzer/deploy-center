@@ -223,7 +223,7 @@ CF_AUTO='def cf_auto: (.source.config // null) as $c
 # doctor). Contract fields: id, label, noun, defaultOn, keyEnv (an array), keychain, caps
 # (docs/PROVIDERS.md). Off by default.
 cloudflare_meta() {
-  printf '%s\n' '{"id":"cloudflare","name":"cloudflare","label":"Cloudflare Pages","noun":"project","defaultOn":false,"default":false,"caps":{"off":true,"sha":false,"cancel":false,"rollback":true,"logs":true,"preview":true},"keyEnv":["CLOUDFLARE_API_TOKEN"],"keychain":"deploy-center-cloudflare","billing":"build count (Free: 500 per month), not price per build"}'
+  printf '%s\n' '{"id":"cloudflare","label":"Cloudflare Pages","noun":"project","defaultOn":false,"onDryRun":true,"caps":{"off":true,"sha":false,"cancel":false,"rollback":true,"logs":true,"preview":true},"keyEnv":["CLOUDFLARE_API_TOKEN"],"keychain":"deploy-center-cloudflare","billing":"build count (Free: 500 per month), not price per build"}'
 }
 
 # Ready when there is a token. Says nothing, decides by its exit status.
@@ -351,7 +351,10 @@ cloudflare_off_one() {
 }
 
 # The settings from before `off`, or both on when none were kept.
-cloudflare_on() {
+# shellcheck source=../lib/onmany.sh
+declare -F on_many >/dev/null || . "$(dirname "${BASH_SOURCE[0]}")/../lib/onmany.sh"
+cloudflare_on() { on_many cloudflare "Cloudflare" cloudflare_on_one "$(cf_state | jq -r '.off // {} | keys[]' 2>/dev/null)" "$@"; }
+cloudflare_on_one() {
   local p="$1" prev
   prev="$(cf_state | jq -c --arg p "$p" '.off[$p] // {production_deployments_enabled:true, preview_deployment_setting:"all"}
     | {production_deployments_enabled, preview_deployment_setting}')"
