@@ -10,6 +10,15 @@ Put operators next to ordinary words. Everything that is not an operator is sear
 | --- | --- |
 | `is:failed` | projects whose last build failed |
 | `is:waiting` | projects with commits waiting to go live |
+| `is:running` | projects building or deploying right now |
+| `is:stale` | projects whose oldest waiting commit is older than the reminder's days in Settings (7 without one) |
+| `is:migration` | waiting projects whose changes touch database migrations |
+| `is:pinned` | pinned projects |
+| `is:auto` | projects the host deploys on every push (auto-deploy on) |
+| `has:note` | projects with a note of yours |
+| `color:red` | projects you marked with that color |
+| `branch:dev` | projects whose production branch contains the text |
+| `pr:42` (or `pr:#42`) | projects where pull request 42 waits, or that one of their deploys took live |
 | `host:render` (or `platform:render`) | only one host; the name is the CLI name of the platform, such as `vercel` or `render` |
 | `repo:my-repo` | projects of one repo |
 
@@ -21,7 +30,7 @@ is:waiting repo:my-shop      what waits in one repo
 is:failed checkout           failed projects that mention "checkout"
 ```
 
-An operator with an unknown host name is searched as plain text.
+An operator with an unknown host name is searched as plain text. A word in double quotes is never an operator: `"is:failed"` looks for that text, and `"my app"` is one phrase. A word that looks like a mistyped operator (`is:faild`) gets a "Did you mean is:failed?" button under the field. In demo mode, repo and branch names cannot be searched.
 
 ## Saved searches
 

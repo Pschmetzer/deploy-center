@@ -12,6 +12,15 @@ Operatoren stehen neben gewöhnlichen Wörtern. Alles, was kein Operator ist, wi
 | --- | --- |
 | `is:failed` | Projekte, deren letzter Build fehlschlug |
 | `is:waiting` | Projekte mit wartenden Commits |
+| `is:running` | Projekte, die gerade bauen oder deployen |
+| `is:stale` | Projekte, deren ältester wartender Commit älter ist als die Tage der Erinnerung in den Einstellungen (ohne Erinnerung 7) |
+| `is:migration` | wartende Projekte, deren Änderungen Datenbank-Migrationen berühren |
+| `is:pinned` | angeheftete Projekte |
+| `is:auto` | Projekte, die der Anbieter bei jedem Push deployt (Auto-Deploy an) |
+| `has:note` | Projekte mit einer Notiz von dir |
+| `color:red` | Projekte, die du mit dieser Farbe markiert hast |
+| `branch:dev` | Projekte, deren Produktions-Branch den Text enthält |
+| `pr:42` (oder `pr:#42`) | Projekte, in denen Pull Request 42 wartet oder die einer ihrer Deploys live gebracht hat |
 | `host:render` (oder `platform:render`) | nur ein Anbieter; der Name ist der CLI-Name der Plattform, etwa `vercel` oder `render` |
 | `repo:my-repo` | Projekte eines Repos |
 
@@ -23,7 +32,7 @@ is:waiting repo:my-shop      was in einem Repo wartet
 is:failed checkout           fehlgeschlagene Projekte, die „checkout“ erwähnen
 ```
 
-Ein Operator mit unbekanntem Anbieternamen wird als normaler Text gesucht.
+Ein Operator mit unbekanntem Anbieternamen wird als normaler Text gesucht. Ein Wort in doppelten Anführungszeichen ist nie ein Operator: `"is:failed"` sucht genau diesen Text, und `"my app"` ist eine Wortgruppe. Ein Wort, das wie ein vertippter Operator aussieht (`is:faild`), bekommt unter dem Feld die Taste „Meintest du is:failed?“. Im Demo-Modus lassen sich Repo- und Branch-Namen nicht suchen.
 
 ## Gespeicherte Suchen
 
