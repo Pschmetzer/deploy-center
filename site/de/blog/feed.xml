@@ -7,6 +7,14 @@
   <updated>2026-12-13T00:00:00Z</updated>
   <author><name>Deploy Center</name></author>
   <entry>
+    <title>Was Coding-Agenten auf der Platte lassen</title>
+    <link href="https://deploycenter.app/de/blog/was-coding-agenten-auf-der-platte-lassen/"/>
+    <id>https://deploycenter.app/de/blog/was-coding-agenten-auf-der-platte-lassen/</id>
+    <published>2026-12-13T00:00:00Z</published>
+    <updated>2026-12-13T00:00:00Z</updated>
+    <summary>Jede Agenten-Sitzung bekommt einen Worktree, installiert Pakete und baut. Der Mac ist nach einer Woche voll. Was wächst, was von selbst wiederkommt und was Daten hält.</summary>
+  </entry>
+  <entry>
     <title>Nichts startet ohne ein Ja</title>
     <link href="https://deploycenter.app/de/blog/nichts-startet-ohne-ein-ja/"/>
     <id>https://deploycenter.app/de/blog/nichts-startet-ohne-ein-ja/</id>
