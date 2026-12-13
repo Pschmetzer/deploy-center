@@ -109,7 +109,7 @@ duplicate rules and lock apply. Exit codes:
 | 2 | nothing to fix: the project's newest build did not fail, or there is no such project |
 | 3 | already being fixed: this failed build was handed over before, an autofix PR is open, or it is the fix itself that failed |
 | 4 | a cap is reached (per project or per day) |
-| 5 | no routine or no routine token set |
+| 5 | no routine or no routine token set (cloud engine only) |
 | 6 | another autofix run holds the lock |
 
 ## Status for the app
