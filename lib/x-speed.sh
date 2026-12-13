@@ -48,7 +48,8 @@ speed_jprune() { find "$(speed_jdir)" -name '*.jsonl' -mtime +14 -delete 2>/dev/
 # speed_log [-n N] [--follow] [--json] [--day YYYY-MM-DD]: the journal, oldest first.
 speed_log() {
   local n=200 follow="" asjson="" day="" f
-  while [ $# -gt 0 ]; do case "$1" in -n) n="$2"; shift ;; --follow|-f) follow=1 ;; --json) asjson=1 ;; --day) day="$2"; shift ;;
+  while [ $# -gt 0 ]; do case "$1" in -n) n="${2:-}"; [ $# -lt 2 ] || shift ;; --follow|-f) follow=1 ;; --json) asjson=1 ;;
+    --day) day="${2:-}"; [[ "$day" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || die_usage "deploys speed log --day YYYY-MM-DD"; shift ;;
     *) die_usage "deploys speed log [-n N] [--follow] [--json] [--day YYYY-MM-DD]" ;; esac; shift; done
   [[ "$n" =~ ^[0-9]+$ ]] || die_usage "deploys speed log -n <number>"
   f="$(speed_jdir)/${day:-$(date +%F)}.jsonl"
@@ -123,17 +124,28 @@ speed_blocker() {
   since="$(stat -f %B "$l/pid" 2>/dev/null || stat -c %W "$l/pid" 2>/dev/null || echo 0)"
   jq -nc --argjson p "$pid" --argjson s "${since:-0}" '{by: "prs", pid: $p, since: $s}'
 }
+# Whether the pass <pid> is inside a step that must not be cut off: a merge, a push or a deploy below it.
+speed_in_step() {  # speed_in_step <pid>
+  ps -axo pid=,ppid=,command= 2>/dev/null | awk -v root="$1" '
+    { p = $1; par[p] = $2; $1 = ""; $2 = ""; cmd[p] = $0 }
+    END { for (p in par) { q = par[p]; h = 0; while (q > 1 && q != root && h++ < 30) q = par[q]
+            if (q == root && cmd[p] ~ /gh pr (merge|update-branch)|git .* push( |$)|git push|deploys (deploy|deploy-changed)( |$)/) f = 1 }
+          exit !f }'
+}
+
 # speed_kick: start the speed job now: a normal pass that holds the lock is ended (its work is kept: what it merged is
 # merged), then launchd starts a tick at once. Called by `speed on` and the app's "Start now".
 speed_kick() {
-  local b pid i
+  local b pid
   b="$(speed_blocker)"
   if [ -n "$b" ]; then
     pid="$(jq -r .pid <<<"$b")"
     if [ -n "${DEPLOYS_TESTING:-}" ]; then echo "speed: would end the normal pass $pid"
     else
+      # Up to two minutes for the merge, push or deploy under way to finish.
+      for _ in $(seq 1 120); do speed_in_step "$pid" || break; sleep 1; done
       pkill -TERM -P "$pid" 2>/dev/null || true; kill -TERM "$pid" 2>/dev/null || true
-      for i in 1 2 3 4 5 6 7 8 9 10; do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
+      for _ in 1 2 3 4 5 6 7 8 9 10; do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
       echo "speed: ended the normal pass of deploys prs that held the lock (pid $pid)."
     fi
   fi
@@ -158,9 +170,33 @@ speed_worker() {
   DEPLOYS_PRS_REPO="$repo" DEPLOYS_PRS_SHARD="$shard" DEPLOYS_PRS_STATE_FILE="$sf" DEPLOYS_PRS_SPEED=1 bash "$SELF" prs run --yes 2>&1 | sed "s#^#[$repo${shard:+ $shard}] #"
 }
 
+# The workers' attempts and events go into the one state file of deploys prs (the app and `deploys prs` read it).
+# Sets SPEED_MERGED, SPEED_RESOLVED, SPEED_FAILED.
+speed_collect() {  # speed_collect <dir of the workers' state files>
+  local d="$1" f st main merged=0 resolved=0 failed=0
+  main="$CONFIG_DIR/prs-state.json"
+  for f in "$d"/*__*.json; do
+    [ -f "$f" ] || continue
+    st="$(jq -c 'del(.run, .running, .firstRunPending) | .events = (.events // [])' "$f" 2>/dev/null)" || continue
+    merged=$((merged + $(jq '[.events[] | select(.kind == "merge" and .result == "merged")] | length' <<<"$st")))
+    resolved=$((resolved + $(jq '[.events[] | select((.kind == "resolve" or .kind == "update") and .result == "pushed")] | length' <<<"$st")))
+    failed=$((failed + $(jq '[.events[] | select(.result == "failed")] | length' <<<"$st")))
+    { cat "$main" 2>/dev/null || echo '{}'; } | jq -c --argjson w "$st" '(if type == "object" then . else {} end)
+      | reduce ($w | del(.events, .lastRun) | to_entries[]) as $e (.;
+          if (.[$e.key] | type) == "object" and ($e.value | type) == "object" then .[$e.key] += $e.value
+          elif ($e.value | type) == "number" and (.[$e.key] | type) == "number" then .[$e.key] = ([.[$e.key], $e.value] | max)
+          else .[$e.key] = $e.value end)
+      | .events = (((.events // []) + $w.events) | sort_by(.at) | .[-300:])' \
+      | atomic_write "$main" 2>/dev/null || true
+  done
+  SPEED_MERGED=$merged SPEED_RESOLVED=$resolved SPEED_FAILED=$failed
+}
+# A round that is cut off still keeps what its workers did (the attempt counts) and removes its folder.
+speed_abandon() { [ ! -d "$1" ] || { speed_collect "$1"; rm -rf "$1"; }; }
+
 # speed_round: one round. Prints a summary line; returns 0 when it did something, 1 when there was nothing to do or it waited.
 speed_round() {
-  local now report backlog dec active reason brake d repos w merged=0 resolved=0 failed=0 f t0 st main
+  local now report backlog dec active reason brake d repos w merged=0 resolved=0 failed=0 t0
   now="$(speed_now)"; t0=$SECONDS
   report="$(prs_report)"
   if jq -e '.errors | length > 0' <<<"$report" >/dev/null; then
@@ -183,6 +219,7 @@ speed_round() {
   repos="$(jq -r '[.prs[]? | select(.state == "ready" or .state == "behind" or .state == "conflict" or .state == "queued" or .state == "draft") | .repo] | unique | .[]' <<<"$report")"
   if [ -z "$repos" ]; then speed_put '.outcome = "nothing"'; speed_say "nothing to merge or bring up to date"; return 1; fi
   d="$(mktemp -d)"; printf '%s' "$report" > "$d/report.json"
+  trap_fn speed_abandon "$d"
   w="$(speed_workers)"
   local off=""; if [ "$lg" = throttled ]; then off=1; reason="$reason; load guard: $(lg_workers "$w") of $w workers, heavy work to the cloud or paused"; w="$(lg_workers "$w")"; fi
   # Shards (speed set shards n): a repo with several conflicts gets up to n workers, each on its share of the conflicts;
@@ -193,22 +230,8 @@ speed_round() {
       | if $k <= 1 then .[0].repo else range(0; $k) as $i | "\(.[0].repo)@\($i)/\($k)" end' <<<"$report")"
   speed_say "$backlog pull requests in $(printf '%s\n' "$repos" | wc -l | tr -d ' ') repos, $(printf '%s\n' "$jobs" | wc -l | tr -d ' ') jobs, $w workers ($reason)"
   printf '%s\n' "$jobs" | DEPLOYS_SPEED_DIR="$d" DEPLOYS_PRS_REPORT="$d/report.json" DEPLOYS_PRS_OFFLOAD="$off" xargs -P "$w" -n 1 bash "$SELF" speed worker
-  # The workers' attempts and events go into the one state file of deploys prs (the app and `deploys prs` read it).
-  main="$CONFIG_DIR/prs-state.json"
-  for f in "$d"/*__*.json; do
-    [ -f "$f" ] || continue
-    st="$(jq -c 'del(.run, .running, .firstRunPending) | .events = (.events // [])' "$f" 2>/dev/null)" || continue
-    merged=$((merged + $(jq '[.events[] | select(.kind == "merge" and .result == "merged")] | length' <<<"$st")))
-    resolved=$((resolved + $(jq '[.events[] | select((.kind == "resolve" or .kind == "update") and .result == "pushed")] | length' <<<"$st")))
-    failed=$((failed + $(jq '[.events[] | select(.result == "failed")] | length' <<<"$st")))
-    { cat "$main" 2>/dev/null || echo '{}'; } | jq -c --argjson w "$st" '(if type == "object" then . else {} end)
-      | reduce ($w | del(.events, .lastRun) | to_entries[]) as $e (.;
-          if (.[$e.key] | type) == "object" and ($e.value | type) == "object" then .[$e.key] += $e.value
-          elif ($e.value | type) == "number" and (.[$e.key] | type) == "number" then .[$e.key] = ([.[$e.key], $e.value] | max)
-          else .[$e.key] = $e.value end)
-      | .events = (((.events // []) + $w.events) | sort_by(.at) | .[-300:])' \
-      | atomic_write "$main" 2>/dev/null || true
-  done
+  speed_collect "$d"
+  merged="$SPEED_MERGED" resolved="$SPEED_RESOLVED" failed="$SPEED_FAILED"
   rm -rf "$d"
   speed_put --argjson now "$now" --argjson m "$merged" --argjson r "$resolved" --argjson fl "$failed" --argjson s "$((SECONDS - t0))" --argjson w "$w" '
     .round = {at: $now, seconds: $s, merged: $m, resolved: $r, failed: $fl, workers: $w}

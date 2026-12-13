@@ -15,10 +15,10 @@ Status: **PR** = umgesetzt, **offen** = noch nicht.
 
 ## MCP-Server
 
-7. Werkzeug `deploys_waiting`: alles Gemergte, das noch nicht live ist, als ein Bericht. Beleg: `deploys waiting` hat kein Werkzeug (`grep deploys_waiting integrations/mcp/server.mjs`: nichts). Status: offen.
-8. Werkzeug `deploys_env_check`: welche Variablen der wartende Code liest, die der Produktion fehlen. Beleg: nur `deploys_env_diff`, kein `env_check` in `server.mjs`. Status: offen.
-9. Werkzeug `deploys_failing`: was gerade scheitert, ohne Netz. Beleg: kein `deploys_failing` in `server.mjs`. Status: offen.
-10. Werkzeug `deploys_outages`: die Ausfälle mit Anfang, Ende und Dauer. Beleg: nur `deploys_recovery` (Zeiten je Projekt), kein `outages` in `server.mjs`. Status: offen.
-11. Werkzeug `deploys_window`: jetzt offen oder zu, und der nächste Wechsel. Beleg: nur `deploys_window_test` (ein gefragter Zeitpunkt). Status: offen.
+7. Werkzeug `deploys_waiting`: alles Gemergte, das noch nicht live ist, als ein Bericht. Beleg: `deploys waiting` hat kein Werkzeug (`grep deploys_waiting integrations/mcp/server.mjs`: nichts). Status: PR (`feat/cli33-mcp-waiting`).
+8. Werkzeug `deploys_env_check`: welche Variablen der wartende Code liest, die der Produktion fehlen. Beleg: nur `deploys_env_diff`, kein `env_check` in `server.mjs`. Status: PR (`feat/cli33-mcp-env-check`).
+9. Werkzeug `deploys_failing`: was gerade scheitert, ohne Netz. Beleg: kein `deploys_failing` in `server.mjs`. Status: PR (`feat/cli33-mcp-failing`).
+10. Werkzeug `deploys_outages`: die Ausfälle mit Anfang, Ende und Dauer. Beleg: nur `deploys_recovery` (Zeiten je Projekt), kein `outages` in `server.mjs`. Status: PR (`feat/cli33-mcp-outages-tool`).
+11. Werkzeug `deploys_window`: jetzt offen oder zu, und der nächste Wechsel. Beleg: nur `deploys_window_test` (ein gefragter Zeitpunkt). Status: PR (`feat/cli33-mcp-window-tool`).
 
-12. Werkzeug `deploys_flaky`: Projekte, deren Builds scheitern und kurz darauf wieder gehen. Beleg: kein `deploys_flaky` in `server.mjs` (Raycast hat schon „Waiting Deploys“ und „Deploy Status“, daher hier kein Raycast-Befehl). Status: offen.
+12. Werkzeug `deploys_flaky`: Projekte, deren Builds scheitern und kurz darauf wieder gehen. Beleg: kein `deploys_flaky` in `server.mjs` (Raycast hat schon „Waiting Deploys“ und „Deploy Status“, daher hier kein Raycast-Befehl). Status: PR (`feat/cli33-mcp-flaky2`).

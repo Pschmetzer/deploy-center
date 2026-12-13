@@ -30,7 +30,7 @@ sessions_conf() {  # the settings with their defaults
     | {repos: ([.repos[]? | strings] | unique), prefix: (.prefix // "claude/"), wait: (.wait | n(3)), idle: (.idle | n(20)), hours: (.hours | n(6))}' 2>/dev/null \
     || echo '{"repos":[],"prefix":"claude/","wait":3,"idle":20,"hours":6}'
 }
-sessions_save() { jq . | atomic_write "$SESSIONS_FILE"; }
+sessions_save() { json_keep "$SESSIONS_FILE"; jq . | atomic_write "$SESSIONS_FILE"; }
 
 sessions_query() {
   cat <<'GRAPHQL'
@@ -114,14 +114,25 @@ sessions_report() {  # sessions_report <hours or ""> <repo or "">: the whole ans
   from=$((now - $(jq -r .hours <<<"$conf") * 3600))
   ! declare -F lsess_conf >/dev/null || bundle="$(lsess_conf | jq -r .bundleTo)"
   if [ -n "$2" ]; then repos="$2"; else repos="$(jq -r '.repos[]' <<<"$conf")"; fi
+  # All of them at the same time (at most 6), then judged in their order.
+  local t i=0 prefix; t="$(mktemp -d)"; prefix="$(jq -r .prefix <<<"$conf")"
   for r in $repos; do
-    data="$(sessions_fetch "$r" "$(jq -r .prefix <<<"$conf")" "$from")"
+    i=$((i + 1))
+    while [ "$(jobs -r | wc -l)" -ge 6 ]; do sleep 0.1; done
+    sessions_fetch "$r" "$prefix" "$from" > "$t/$i" </dev/null &
+  done
+  wait
+  i=0
+  for r in $repos; do
+    i=$((i + 1)); data="$(cat "$t/$i")"
+    [ -n "$data" ] || data='{"error":"the repo could not be read"}'
     if jq -e '.error' >/dev/null <<<"$data"; then
       errors="$(jq -c --arg r "$r" --argjson d "$data" '. + [{repo: $r, error: $d.error}]' <<<"$errors")"; continue
     fi
     rows="$(printf '%s\n%s\n' "$rows" "$data" | jq -sc --arg r "$r" --argjson now "$now" --argjson c "$conf" \
       ".[0] + (.[1] | {repo: \$r, data: ., now: \$now, conf: \$c} | $(sessions_jq))")"
   done
+  rm -rf "${t:?}"
   printf '%s\n' "$rows" | jq --argjson errors "$errors" --argjson conf "$conf" --argjson now "$now" --argjson bundle "$bundle" '
     (sort_by(.ended // .pushed // .opened // "") | reverse) as $r
     | {at: ($now | todate), settings: ($conf | del(.repos)), repos: $conf.repos, errors: $errors,

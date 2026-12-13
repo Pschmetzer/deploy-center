@@ -197,6 +197,7 @@ tasks_fire() {  # tasks_fire <routine id> <text file>
   return "$rc"
 }
 tasks_fire_inner() {
+  ! declare -F routine_api_check >/dev/null || routine_api_check
   local tok body out code errf rc=0
   # The id goes into the URL, and tasks-routines is a file anyone can edit.
   printf '%s\n' "$1" | grep -Eqx "$TASKS_TRIG_RE" || { printf '000\tthat is not a routine id (deploys tasks routine <trig_id>)'; return; }
@@ -278,6 +279,17 @@ tasks_cap() {  # tasks_cap <env value> <json key> <default>
   case "$v" in ''|*[!0-9]*) v="$3" ;; esac; echo "$v"
 }
 
+# The lock of tick and run, for the commands that change the files: a send in between would lose one of the changes.
+tasks_locked() {
+  local i=0
+  mkdir -p "$CONFIG_DIR"
+  while ! job_lock "$CONFIG_DIR/tasks.lock"; do
+    i=$((i + 1)); [ "$i" -le 100 ] || die "another tasks run is busy; try again in a minute"
+    sleep 0.2
+  done
+  trap_fn job_unlock "$CONFIG_DIR/tasks.lock"
+}
+
 tasks_tick() {  # tasks_tick <dry>
   local clk d hm wd due id slot n nt cap per rc=0 lock="$CONFIG_DIR/tasks.lock"
   clk="$(tasks_clock)"; d="${clk%% *}"; hm="$(echo "$clk" | cut -d' ' -f2)"; wd="${clk##* }"
@@ -347,11 +359,14 @@ tasks_schedule() {
 
 # The accounts with a routine (ids, labels, which models have a routine and a token) and the one signed in now.
 tasks_accounts_json() {
-  local r a m id has="[]"; r="$(tasks_routines)"
+  local r a m id has="[]" read_ids=" " with=" "; r="$(tasks_routines)"
   for a in $(echo "$r" | jq -r '.accounts | keys[]'); do
     for m in sonnet haiku opus; do
       id="$(echo "$r" | jq -r --arg a "$a" --arg m "$m" '.accounts[$a][$m] // empty')"
-      [ -z "$id" ] || [ -z "$(tasks_token "$id")" ] || has="$(echo "$has" | jq -c --arg a "$a" --arg m "$m" '. + [$a + "/" + $m]')"
+      [ -n "$id" ] || continue
+      # One routine often serves several models: its keychain entry is read once.
+      case "$read_ids" in *" $id "*) ;; *) read_ids="$read_ids$id "; [ -z "$(tasks_token "$id")" ] || with="$with$id " ;; esac
+      case "$with" in *" $id "*) has="$(echo "$has" | jq -c --arg a "$a" --arg m "$m" '. + [$a + "/" + $m]')" ;; esac
     done
   done
   echo "$r" | jq -c --arg cur "$(tasks_active_account)" --argjson has "$has" '
@@ -466,6 +481,7 @@ tasks_token_cmd() {  # set|forget --routine <id>
 
 x_tasks_main() {
   local cmd="${1:-list}"; [ "$#" -eq 0 ] || shift
+  case "$cmd" in add|remove|enable|disable|save|routine) tasks_locked ;; esac
   case "$cmd" in
     list) [ "$#" -eq 0 ] || die "Usage: deploys tasks list [--json]"; tasks_list ;;
     status) tasks_status_json ;;

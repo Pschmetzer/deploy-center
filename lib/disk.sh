@@ -180,9 +180,17 @@ disk_measure_one() {  # disk_measure_one <id> <seconds> <dir>
 }
 
 # Measures every category at once; writes and prints the report.
-disk_measure() {
+# A process and everything it started (du runs a level below the job).
+disk_kill_tree() {  # disk_kill_tree <pid>
+  local c
+  for c in $(pgrep -P "$1" 2>/dev/null); do disk_kill_tree "$c"; done
+  kill "$1" 2>/dev/null || true
+}
+disk_measure() (  # its own shell: the traps end the du jobs and remove the temp folder on Ctrl-C
   local t="${DEPLOYS_DISK_TIMEOUT:-120}" tmp c id pids="" left start now
   tmp="$(mktemp -d)"
+  trap 'for c in $pids; do disk_kill_tree "${c#*:}"; done; rm -rf "$tmp"' EXIT
+  trap 'exit 130' INT TERM HUP
   for c in $DISK_CATS; do
     id="${c%%:*}"
     disk_measure_one "$id" "$t" "$tmp" </dev/null >/dev/null 2>&1 &
@@ -198,7 +206,7 @@ disk_measure() {
   for c in $pids; do
     id="${c%%:*}"
     [ -f "$tmp/$id.json" ] && continue
-    pkill -P "${c#*:}" 2>/dev/null || true; kill "${c#*:}" 2>/dev/null || true
+    disk_kill_tree "${c#*:}"
     jq -nc --arg id "$id" '{id:$id, kb:0, timedOut:true, paths:[], parts:[]}' > "$tmp/$id.json"
   done
   wait 2>/dev/null
@@ -208,7 +216,7 @@ disk_measure() {
     cats="$cats$(jq -c --arg a "$act" --arg l "$(disk_label "$id")" --arg h "$(disk_hint "$id")" '. + {action:$a, label:$l, hint:$h}' "$tmp/$id.json")
 "
   done
-  rm -rf "$tmp"
+  rm -rf "$tmp"; pids=""
   local df_line; df_line="$(df -k "$HOME" 2>/dev/null | awk 'NR==2{print $2+0, $3+0, $4+0}')"
   mkdir -p "$DISK_DIR"
   # A category that ran out of time keeps the number of the last report that had one (marked stale).
@@ -224,13 +232,15 @@ disk_measure() {
     .unassignedKB = ([.usedKB - .measuredKB, 0] | max)' > "$DISK_DIR/report.json.$$" \
     && mv -f "$DISK_DIR/report.json.$$" "$DISK_DIR/report.json"
   cat "$DISK_DIR/report.json"
-}
+)
 
 # The report: from the cache when it is younger than 6 hours (or --refresh), else measured now.
 disk_report() {  # disk_report [refresh 0|1]
   local f="$DISK_DIR/report.json" age
   if [ "${1:-0}" != 1 ] && [ -f "$f" ]; then
-    age=$(( $(disk_now) - $(jq -r '.time // 0' "$f" 2>/dev/null || echo 0) ))
+    local at; at="$(jq -r '.time // 0 | floor' "$f" 2>/dev/null || true)"
+    [[ "$at" =~ ^[0-9]+$ ]] || at=0   # an empty or broken report is measured again
+    age=$(( $(disk_now) - at ))
     if [ "$age" -lt 21600 ]; then jq -c --argjson a "$age" --argjson f "$(disk_free_kb)" '. + {cached:true, ageSec:$a, freeKB:$f}' "$f"; return 0; fi
   fi
   disk_measure | jq -c '. + {cached:false, ageSec:0}'
@@ -277,7 +287,10 @@ disk_transcripts_old() {
 # tracks nothing in them. They come back with npm install or the next build. Worktrees are `deploys clean`'s.
 disk_deps_old() {
   declare -F clean_cfg >/dev/null && declare -F clean_recent >/dev/null || return 0
-  local days="${DEPLOYS_DEPS_DAYS:-14}" r repo
+  local days="${DEPLOYS_DEPS_DAYS:-14}" r repo cwds="" procs
+  # A dev server may run from a project nobody has edited for weeks: its dependencies stay.
+  ! declare -F disk_wt_cwds >/dev/null || cwds="$(disk_wt_cwds)" || return 0
+  procs="$(ps -axo args= 2>/dev/null)"
   while IFS= read -r r; do
     [ -n "$r" ] || continue; r="${r/#\~/$HOME}"
     [ -d "$r" ] || continue
@@ -286,6 +299,9 @@ disk_deps_old() {
       [ -d "$repo/.git" ] || continue
       case "$repo" in */.claude/worktrees/*) continue ;; esac
       clean_recent "$repo" "$days" && continue
+      local rp; rp="$(cd "$repo" && pwd -P)"
+      ! declare -F disk_wt_used >/dev/null || ! disk_wt_used "$cwds" "$rp" || continue
+      ! printf '%s\n' "$procs" | grep -qF -e "$repo/" -e "$rp/" || continue
       # Up to four levels down (monorepos: apps/web/node_modules), never into .git or .claude (worktrees).
       find "$repo" -maxdepth 4 \( -name .git -o -name .claude \) -prune -o -type d \( -name node_modules -o -name .next -o -name .turbo -o -name __pycache__ \) -prune ! -path $'*\n*' -print 2>/dev/null |
         while IFS= read -r d; do
@@ -324,59 +340,6 @@ disk_own_list() {
         printf '%s\n' "$d"
       done ;;
   esac
-  return 0
-}
-
-# Your own scratch folders (disk.json "scratchDirs": ["~/.cache/myproj-*", ...]; nothing without it): matching folders
-# under the home folder untouched for transcriptDays days and not in use. Kept, and only shown in the log: a link, a
-# path outside the home folder or in ~/Library, a folder a running process names or has a file open in, a live
-# Postgres (postmaster.pid), a git work tree anywhere
-# in it with changes, a stash or unpushed commits, a .env file. Prints one path per line.
-disk_scratch_hold() {  # disk_scratch_hold <folder>: why it must stay, or nothing
-  local g r e
-  while IFS= read -r g; do
-    [ -n "$g" ] || continue
-    r="${g%/.git}"
-    e="$(git -C "$r" status --porcelain 2>/dev/null)" || { echo "a git folder that cannot be read"; return; }
-    [ -z "$e" ] || { echo "git changes not pushed"; return; }
-    [ -z "$(git -C "$r" rev-list -n 1 --all --not --remotes 2>/dev/null)" ] || { echo "git changes not pushed"; return; }
-  done < <(find "$1" -name node_modules -prune -o -name .git -print 2>/dev/null)
-  [ -z "$(find "$1" -name node_modules -prune -o \( -name .env -o -name '.env.*' -o -name '*.env' \) ! -name '*.example' ! -name '*.sample' ! -name '*.template' -print 2>/dev/null | head -n 1)" ] || echo "a .env file"
-}
-disk_scratch_list() {
-  local pats days hreal pat d real ps_out open_out pid
-  pats="$(disk_cfg '.scratchDirs[]?')"; [ -n "$pats" ] || return 0
-  days="$(disk_transcript_days)"; hreal="$(cd "$HOME" && pwd -P)"
-  ps_out="${DEPLOYS_DISK_PS-$(ps -Ao command= 2>/dev/null)}"
-  open_out="${DEPLOYS_DISK_LSOF-$(lsof -Fn -u "$(id -u)" 2>/dev/null | sed -n 's/^n//p')}"
-  while IFS= read -r pat; do
-    [ -n "$pat" ] || continue
-    # shellcheck disable=SC2088  # a literal ~/ in disk.json, expanded here
-    case "$pat" in "~/"*) pat="$HOME/${pat#\~/}" ;; esac
-    # Only globbing, no word splitting: a pattern with spaces names one folder, never its parts.
-    local matches oifs="$IFS"; IFS=''
-    # shellcheck disable=SC2206
-    matches=($pat); IFS="$oifs"
-    for d in "${matches[@]}"; do
-      [ -d "$d" ] && [ ! -L "$d" ] || continue
-      real="$(cd "$d" 2>/dev/null && pwd -P)" || continue
-      disk_one_line "$real" || continue
-      case "$real" in "$hreal"/?*) ;; *) echo "scratch: outside the home folder, kept: $d" >&2; continue ;; esac
-      case "$real" in "$hreal"/Library|"$hreal"/Library/*|"$hreal"/.cache|"$hreal"/.cache/huggingface*) continue ;; esac
-      [ -z "$(find "$real" -mtime -"$days" -print -quit 2>/dev/null)" ] || continue
-      if printf '%s\n' "$ps_out" | grep -qF -e "$d" -e "$real"; then echo "scratch: in use, kept: $d" >&2; continue; fi
-      if printf '%s\n' "$open_out" | grep -qF -e "$real/" -e "$d/"; then echo "scratch: open file, kept: $d" >&2; continue; fi
-      local pf live=0
-      for pf in "$real/postmaster.pid" "$real"/*/postmaster.pid; do
-        [ -f "$pf" ] || continue; pid="$(head -1 "$pf" 2>/dev/null)"
-        if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then live=1; fi
-      done
-      if [ "$live" = 1 ]; then echo "scratch: Postgres runs, kept: $d" >&2; continue; fi
-      local hold; hold="$(disk_scratch_hold "$real")"
-      [ -z "$hold" ] || { echo "scratch: $hold, kept: $d" >&2; continue; }
-      printf '%s\n' "$real"
-    done
-  done <<<"$pats"
   return 0
 }
 
@@ -537,10 +500,10 @@ disk_free_main() {
   # is stopped. This shell forwards a stop to it and waits, so the lock never outlives the run.
   (
     own=0 stop=0 skip=0
-    trap '[ "$own" = 1 ] && { [ "$skip" = 1 ] || { disk_now > "$DISK_DIR/last-free"; [ "$auto" = 0 ] || disk_now > "$DISK_DIR/last-auto"; }; rmdir "$DISK_DIR/lock" 2>/dev/null; }' EXIT
+    trap '[ "$own" = 1 ] && { [ "$skip" = 1 ] || { disk_now > "$DISK_DIR/last-free"; [ "$auto" = 0 ] || disk_now > "$DISK_DIR/last-auto"; }; job_unlock "$DISK_DIR/lock"; }' EXIT
     # While the lock is taken a stop is only noted: between mkdir and own=1 it would leave the lock behind.
     trap 'stop=1' INT TERM HUP
-    mkdir "$DISK_DIR/lock" 2>/dev/null || { echo "disk free runs already (remove $DISK_DIR/lock if it does not)." >&2; exit 3; }
+    job_lock "$DISK_DIR/lock" || { echo "disk free runs already (remove $DISK_DIR/lock if it does not)." >&2; exit 3; }
     [ -z "${DEPLOYS_DISK_TEST_AFTER_LOCK:-}" ] || "$DEPLOYS_DISK_TEST_AFTER_LOCK"
     own=1
     trap 'exit 130' INT TERM HUP
@@ -613,7 +576,7 @@ disk_tick() {
   [ $(( now - last )) -ge 600 ] || return 0
   mkdir -p "$DISK_DIR"; echo "$now" > "$DISK_DIR/last-check"
   ! declare -F disk_history_record >/dev/null || { disk_history_record; disk_history_warn; } || true  # lib/diskhistory.sh
-  if [ ! -d "$DISK_DIR/lock" ] && disk_auto_due; then
+  if ! job_locked "$DISK_DIR/lock" && disk_auto_due; then
     disk_detach "$DISK_DIR/free.log" disk free --yes --auto
     return 0
   fi
@@ -661,13 +624,16 @@ disk_clear_what() {
   esac
 }
 disk_caches_list() {
-  local running e n
+  local running names e n
   running="$(lsappinfo list 2>/dev/null | sed -n 's/.*bundleID="\([^"]*\)".*/\1/p' | sort -u)"
+  # Some caches are named after the app, not its bundle id: the names of the running programs count too.
+  names="$(ps -axco comm= 2>/dev/null | sort -u)"
   for e in "$HOME/Library/Caches"/* "$HOME/Library/Caches"/.[!.]*; do
     [ -e "$e" ] && [ ! -L "$e" ] && disk_one_line "$e" || continue
     n="${e##*/}"
     case "$n" in com.apple.*|CloudKit|FamilyCircle|GeoServices|*Spotlight*) continue ;; esac
     printf '%s\n' "$running" | grep -qxF "$n" && continue
+    [ -z "$names" ] || ! printf '%s\n' "$names" | grep -qixF -- "$n" || continue
     printf '%s\n' "$e"
   done
   return 0
@@ -699,8 +665,13 @@ disk_clear_run() {
       return "$rc" ;;
     pip) if command -v pip3 >/dev/null 2>&1; then pip3 cache purge; else pip cache purge; fi ;;
     bun) bun pm cache rm ;;
-    trash) find "$HOME/.Trash" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + 2>/dev/null \
-             || osascript -e 'tell application "Finder" to empty trash' >/dev/null 2>&1 ;;
+    # Only ~/.Trash, what was counted. Never the Finder's "empty trash": it empties every volume, more than shown.
+    trash)
+      if [ -e "$HOME/.Trash" ] && ! ls "$HOME/.Trash" >/dev/null 2>&1; then
+        echo "The Trash cannot be read: give the terminal (or Deploy Center) Full Disk Access in System Settings, Privacy & Security. Nothing was deleted." >&2
+        return 1
+      fi
+      [ ! -d "$HOME/.Trash" ] || find "$HOME/.Trash" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + 2>/dev/null ;;
   esac
 }
 disk_clear_main() {
@@ -710,8 +681,16 @@ disk_clear_main() {
   for a in "$@"; do case "$a" in -*) ;; *) if declare -F disk_junk_is >/dev/null && disk_junk_is "$a"; then disk_clear_more "$@"; return; fi ;; esac; done
   for a in "$@"; do case "$a" in --yes) yes=1 ;; --json) ;; -*) die "Usage: deploys disk clear <$(echo "$DISK_CLEAR_IDS" | tr ' ' '|')> [--yes] [--json]" ;; *) id="$a" ;; esac; done
   case " $DISK_CLEAR_IDS " in *" $id "*) [ -n "$id" ] ;; *) false ;; esac || die "Usage: deploys disk clear <$(echo "$DISK_CLEAR_IDS" | tr ' ' '|')> [--yes] [--json]"
-  rep="$(disk_report 0)"
   local n=""
+  case "$id" in
+    docker|caches|pip|bun|trash)   # only the chosen one is measured, unless a fresh report has it
+      if [ -f "$DISK_DIR/report.json" ] && [ $(( $(disk_now) - $(jq -r '.time // 0 | floor' "$DISK_DIR/report.json" 2>/dev/null || echo 0) )) -lt 21600 ] 2>/dev/null; then rep="$(cat "$DISK_DIR/report.json")"
+      else
+        local one; one="$(mktemp -d)"; (disk_measure_one "$id" "${DEPLOYS_DISK_TIMEOUT:-120}" "$one") >/dev/null 2>&1 || true
+        rep="$(jq -sc '{categories:.}' "$one/$id.json" 2>/dev/null || echo '{"categories":[]}')"; rm -rf "$one"
+      fi ;;
+    *) rep="$(disk_report 0)" ;;
+  esac
   if [ "$id" = worktrees-idle ]; then
     local l; l="$(disk_old_worktrees named | grep '^go-' || true)"
     n="$(printf '%s' "$l" | grep -c . || true)"
@@ -753,7 +732,8 @@ disk_main() {
   case "${1:-}" in
     free) shift; disk_free_main "$@"; return ;;
     clear) shift; case " $* " in *" --yes "*) disk_locked disk_clear_any "$@" ;; *) disk_clear_any "$@" ;; esac; return ;;
-    dupes) shift; disk_dupes_main "$@"; return ;;
+    dupes) shift; case " $* " in *" --clone "*" --yes "*|*" --yes "*" --clone "*) disk_locked disk_dupes_main "$@" ;; *) disk_dupes_main "$@" ;; esac; return ;;
+    putback) shift; if [ -n "${1:-}" ] && [ "${1:-}" != --json ]; then disk_locked disk_putback_main "$@"; else disk_putback_main "$@"; fi; return ;;
     idle) shift; declare -F disk_idle_main >/dev/null || die "lib/diskidle.sh is missing next to deploys."
       case "${1:-} $* " in "apply "*" --yes "*) disk_locked disk_idle_main "$@" ;; *) disk_idle_main "$@" ;; esac; return ;;
     large|apps|large-scan) declare -F disk_large_main >/dev/null || die "lib/disklarge.sh is missing next to deploys."

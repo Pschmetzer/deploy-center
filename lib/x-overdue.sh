@@ -57,6 +57,10 @@ x_overdue_main() {
   [ "${#factor}" -le 3 ] && [ "${#min}" -le 5 ] || die "--factor and --min: too large"
   jf="$(journal_file)"; now="$(date +%s)"; [ -s "$jf" ] || jf=/dev/null
   out="$(overdue_from "$now" "$days" "$factor" "$min" "$project" < "$jf")" || die "Could not read the journal"
+  if declare -F ignored_list >/dev/null; then
+    out="$(jq -c --argjson i "$(ignored_list)" '.projects |= map(select(((.project | index("/")) as $c | .project[0:$c] as $pf | .project[$c + 1:] as $n
+        | ($i | index($n)) or ($i | index(($pf | ascii_downcase) + ":" + $n))) | not)) | .overdue = (.projects | map(select(.overdue)) | length)' <<<"$out")" || die "Could not read the journal"
+  fi
   if [ "${json:-0}" = 1 ]; then jq . <<<"$out"; else overdue_print <<<"$out"; fi
   [ "$(jq -r .overdue <<<"$out")" = 0 ]
 }

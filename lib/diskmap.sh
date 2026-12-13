@@ -50,14 +50,15 @@ disk_map_measure() {
     # The other home folders next to this one (Shared aside).
     for r in "$(dirname "$HOME")"/*; do [ "$r" = "$HOME" ] || [ "${r##*/}" = Shared ] || [ ! -d "$r" ] || roots+=("$r"); done
   fi
+  local late; late="$(mktemp "${TMPDIR:-/tmp}/dc-map.XXXXXX")" || return 1
   nodes="$(for r in "${roots[@]}"; do
       [ -d "$r" ] || continue
-      perl -e 'alarm shift; exec @ARGV' "$t" nice -n 19 du -x -k -d 3 "$r" 2>/dev/null |
+      { perl -e 'alarm shift; exec @ARGV' "$t" nice -n 19 du -x -k -d 3 "$r" 2>/dev/null || [ $? != 142 ] || echo "$r" >> "$late"; } |
         awk -F'\t' -v root="$r" '$1 >= 524288 || $2 == root { print $1 "\t" $2 }'
     done | while IFS=$'\t' read -r kb p; do printf '%s\t%s\t%s\n' "$kb" "$p" "$(disk_map_kind "$p")"; done)"
   local big runtimes snaps vols
-  big="$(find "$HOME" -xdev -type f -size +2G 2>/dev/null | head -100 | while IFS= read -r f; do
-      printf '%s\t%s\t%s\n' "$(du -k "$f" 2>/dev/null | cut -f1)" "$(stat -f %a "$f" 2>/dev/null)" "$f"; done)"
+  big="$(find "$HOME" -xdev -type f -size +2G 2>/dev/null | while IFS= read -r f; do
+      printf '%s\t%s\t%s\n' "$(du -k "$f" 2>/dev/null | cut -f1)" "$(stat -f %a "$f" 2>/dev/null)" "$f"; done | sort -t "$(printf '\t')" -k1,1nr | awk 'NR <= 100')"
   runtimes="$(xcrun simctl runtime list -j 2>/dev/null | jq -c '[.[]? | {name:(.platformIdentifier // "" | split(".") | last) + " " + (.version // ""), kb:((.sizeBytes // 0) / 1024 | floor), id:.identifier}]' 2>/dev/null || echo '[]')"
   [ -n "$runtimes" ] || runtimes='[]'
   snaps="$(tmutil listlocalsnapshots / 2>/dev/null | grep -c '^com\.apple' || true)"
@@ -66,7 +67,8 @@ disk_map_measure() {
        {name:.Name, role:((.Roles // [])[0] // ""), kb:((.CapacityInUse // 0) / 1024 | floor)}]' 2>/dev/null || echo '[]')"
   [ -n "$vols" ] || vols='[]'
   local df_line; df_line="$(df -k "$HOME" 2>/dev/null | awk 'NR==2{print $2+0, $4+0}')"
-  jq -n --argjson time "$(disk_now)" --arg nodes "$nodes" --arg big "$big" --argjson rt "$runtimes" --argjson snaps "${snaps:-0}" \
+  local timed=false; [ ! -s "$late" ] || timed=true; rm -f "$late"
+  jq -n --argjson timedOut "$timed" --argjson time "$(disk_now)" --arg nodes "$nodes" --arg big "$big" --argjson rt "$runtimes" --argjson snaps "${snaps:-0}" \
      --argjson vols "$vols" --arg df "$df_line" --arg home "$HOME" --arg roots "$(printf '%s\n' "${roots[@]}")" '
     ($df | split(" ") | map(tonumber? // 0)) as $d |
     ($roots | split("\n") | map(select(length > 0))) as $rs |
@@ -77,7 +79,7 @@ disk_map_measure() {
      measuredKB:([$n[] | select(.path as $p | $rs | index($p)) | .kb] | add // 0),
      nodes:($n | sort_by(-.kb)),
      bigFiles:($big | split("\n") | map(select(length > 0) | split("\t") | {kb:(.[0] | tonumber? // 0), atime:(.[1] | tonumber? // 0), path:.[2]}) | sort_by(-.kb))}
-    | .restKB = ([.dataKB - .measuredKB, 0] | max)'
+    | .restKB = ([.dataKB - .measuredKB, 0] | max) | if $timedOut then .timedOut = true else . end'
 }
 
 disk_map_delta() {  # disk_map_delta <new map> <previous map>: the new map with prevTime and deltaKB per node
@@ -102,12 +104,14 @@ disk_map() {  # disk_map [refresh 0|1]
     disk_map_delta "$f.$$" "$DISK_DIR/map.prev.json" > "$f.d.$$" && mv -f "$f.d.$$" "$f" || mv -f "$f.$$" "$f"
   fi
   rm -f "$DISK_DIR/map.pid" "$f.$$" "$f.d.$$"
+  [ -f "$f" ] || die "The disk map could not be measured; try again with deploys disk map --refresh."
   jq -c '. + {cached:false, ageSec:0}' "$f"
 }
 
 disk_map_print() {
   jq -r --arg home "$HOME" '
     def gb: . / 1048576 * 10 | round / 10 | tostring + " GB";
+    (if .timedOut then "Time ran out while measuring: the sizes are lower bounds." else empty end),
     "Data volume: \(.dataKB | gb) used, measured \(.measuredKB | gb), rest \(.restKB | gb) (system data, \(.snapshots) local snapshots, other users, swap)",
     (.nodes[] | "  \(.kb | gb | (" " * (9 - length)) + .)  \(.path | sub("^" + $home; "~"))\(if .kind != "" then "  [" + .kind + "]" else "" end)\(if (.deltaKB // 0) >= 104858 then "  +" + (.deltaKB | gb) else "" end)"),
     (if .prevTime != null then

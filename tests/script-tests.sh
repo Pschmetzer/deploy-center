@@ -205,7 +205,7 @@ case "$*" in
     [ -n "${HEAD2:-}" ] && [ "$hn" -ge 1 ] && hs="$HEAD2"
     printf '{"sha":"%s","commit":{"message":"feat: new","committer":{"date":"2026-01-02T00:00:00Z"}}}\n' "$hs" ;;
   # The PRs a start takes live (lib/x-shipped.sh): the live commit against the commit that is built.
-  *"compare/aaaa...bbbb"*) echo '{"ahead_by":2,"commits":[{"sha":"c1","commit":{"message":"Add the login page (#21)"}},{"sha":"bbbb","commit":{"message":"Merge pull request #22 from me/fix\n\nFix the footer"}}]}' ;;
+  *"compare/aaaa...bbbb"*) [ -n "${BIG:-}" ] && { cat "$BIG"; exit 0; }; echo '{"ahead_by":2,"commits":[{"sha":"c1","commit":{"message":"Add the login page (#21)"}},{"sha":"bbbb","commit":{"message":"Merge pull request #22 from me/fix\n\nFix the footer"}}]}' ;;
   *"compare/aaaa...main"*) [ -n "${BIG:-}" ] && { cat "$BIG"; exit 0; }
                            echo '{"status":"ahead","ahead_by":1,"behind_by":0,"commits":[{"sha":"bbbb","commit":{"message":"feat: new\n\nCo-Authored-By: Some Agent <agent@example.test>","committer":{"date":"2026-01-02T00:00:00Z"}},"author":{"type":"User"}}]}' ;;
   *"pulls?state=open"*) echo '{"key":"me/app","value":{"all":0,"drafts":0,"bots":0}}' ;;
@@ -1428,15 +1428,18 @@ echo '{"runs":[],"checks":[{"id":"c0","repo":"me/web","at":'"$(date +%s)"',"stat
 expect "check start: one check of a repo at a time" "$( ( PATH="$ck/bin:$PATH"; check_start me/web main ) 2>&1 | grep -c 'a check of me/web is running already')" "1"
 expect "check start: a bad branch name is refused" "$( ( PATH="$ck/bin:$PATH"; check_start me/web 'a..b' ) 2>&1 | grep -c 'not a branch name')" "1"
 now_s="$(date +%s)"
+bash -c 'perl -e "sleep 60"; :' x "check run" & livepid=$!   # perl: sleep is a stub here
+for _ in $(seq 50); do case "$(ps -o command= -p "$livepid" 2>/dev/null)" in *"check run"*) break ;; esac; perl -e 'select(undef,undef,undef,0.1)'; done
 echo '{"runs":[],"checks":[{"id":"gone","repo":"me/a","at":'"$now_s"',"status":"running","pid":999999},
   {"id":"young","repo":"me/b","at":'"$now_s"',"status":"running"},
   {"id":"old","repo":"me/c","at":1,"status":"running"},
-  {"id":"live","repo":"me/d","at":1,"status":"running","pid":'"$$"'},
+  {"id":"live","repo":"me/d","at":1,"status":"running","pid":'"$livepid"'},
   {"id":"over","repo":"me/e","at":1,"status":"done"}]}' > "$SCAN_STATE"
 ck_reap
 expect "ck_reap: a check whose process is gone, or that never got one in 2 minutes, failed; the rest stay" \
   "$(jq -c '[.checks[] | "\(.id)=\(.status)"]' "$SCAN_STATE")" '["gone=failed","young=running","old=failed","live=running","over=done"]'
 expect "ck_reap: says why" "$(jq -r '.checks[0].error' "$SCAN_STATE")" "the check stopped"
+kill "$livepid" 2>/dev/null
 sc_reset; unset -f gh; unset DEPLOYS_SCAN_FOREGROUND
 
 # --- appcast.py: newest first, same version replaced, bad input refused ---

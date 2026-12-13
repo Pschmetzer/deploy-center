@@ -14,6 +14,14 @@
 # The part every view shares: parse the lines, keep those in the window, name the kind, and pair failures with the
 # deploy that ended them (outage_spans, on one project's lines in time order). Only a deploy ends an outage (a live
 # result or a journaled start); a rollback, a skipped project or a note leaves it open.
+# ignored_list: the projects `deploys ignore` leaves out (the team's list with team mode), as a JSON list.
+ignored_list() {
+  local l=""
+  if declare -F team_on >/dev/null && team_on; then l="$(team_ignored 2>/dev/null)" || l=""; fi
+  [ -n "$l" ] || l="$(jq -c 'if type == "array" then . else [] end' "${CONFIG_DIR:-}/ignored.json" 2>/dev/null)" || l=""
+  printf '%s' "${l:-[]}"
+}
+
 INSIGHTS_JQ='
   def ts: (.at // "" | tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null);
   def clean: tostring | gsub("[\\x00-\\x1f\\x7f]"; " ") | .[0:160];
@@ -440,7 +448,7 @@ journal_restore_main() {
   if [ "$broken" != 0 ] && [ -z "$broken_ok" ]; then die "The copy's chain does not hold (deploys journal verify): add --allow-broken to restore it all the same"; fi
   [ -n "$yes" ] || { echo "Nothing was changed. To restore it: deploys journal restore $src --yes"; return 0; }
   require_write "journal restore"
-  if [ -s "$jf" ]; then journal_backup_main --dir "$dir" --keep 1000 >/dev/null 2>&1 || true; fi
+  if [ -s "$jf" ]; then ( journal_backup_main --dir "$dir" --keep 1000 ) >/dev/null 2>&1 || die "The journal of now could not be backed up first; nothing was restored."; fi
   mkdir -p "$(dirname "$jf")" 2>/dev/null || die "No folder for $jf"
   file_lock "$jf" 0 || die "The journal is in use (its lock is held); try again in a moment"
   if ( umask 077; cp "$src" "$jf.restore.$$" ) && mv -f "$jf.restore.$$" "$jf"; then file_unlock "$jf"

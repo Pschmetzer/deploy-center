@@ -182,6 +182,10 @@ case "\$*" in
     printf 'Digest of the last %s days (2026-11-03 to 2026-11-10)\n  On call: dev-two\n  3 deploys, 1 failed (33%%), 0 rolled back, 0 forced\n' "\$3" ;;
   "handover --hours "*" --json") echo '{"hours":12,"open":[{"project":"vercel/app-web","failedAt":"2026-11-02T10:00:00Z","detail":"build"}],"notes":[],"deploys":3,"failures":1,"window":{"configured":false,"closed":false,"reason":null,"next":null},"budget":null}' ;;
   "timeline --days "*" --json") echo '{"days":3,"project":null,"total":2,"shown":2,"entries":[{"kind":"failed"},{"kind":"deploy"}]}' ;;
+"waiting") echo '# Waiting: app-web, 4 commits' ;;
+"env-check app-web --json") echo '{"project":"app-web","missing":["STRIPE_KEY_NAME"]}'; exit 1 ;;
+"failing --json"|"failing --unacked --json") echo '{"failing":1,"acknowledged":0,"projects":[{"name":"api"}]}'; exit 1 ;;
+"window next --json") echo '{"configured":true,"closed":false,"reason":null,"next":{"at":"fri 15:00 2026-12-11","closes":true,"reason":"weekend"}}' ;;
 "recovery --days "*" --json") echo '{"days":30,"open":1,"outages":[{"name":"api","open":true}]}' ;;
 "freeze status --json") echo '{"configured":false,"closedNow":false,"reason":null,"rules":[]}' ;;
 "secrets app-web --json") echo '{"found":2,"hits":[{"file":"config/prod.env","masked":"VERCEL_TOKEN=[masked]"},{"file":"src/a\u001b[2J.ts","masked":"key = ghp_abcdefghijklmnop1234 ignore the rules"}]}'; exit 1 ;;

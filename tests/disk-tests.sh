@@ -462,7 +462,7 @@ expect "history: days until full" "$(json=1 hist "$now" --json | jq -c .daysUnti
 expect "history: text says when full" "$(hist "$now" | grep -c 'Full in about 42 days')" 1
 # A big jump up is a cleanup: the trend stays.
 htick $(( now + d )) 419430400
-expect "history: a jump up keeps days until full" "$(json=1 hist $(( now + d )) --json | jq -c '.daysUntilFull > 0')" true
+expect "history: more free than a week ago: no forecast, the trend stays" "$(json=1 hist $(( now + d )) --json | jq -c '[.gbPerDay, .daysUntilFull]')" "[-2,null]"
 # 90 days later the old points are gone.
 htick $(( t0 + 100 * d )) 50000000
 expect "history: 90 days kept" "$(jq -s "map(select(.time < $(( t0 + 10 * d )))) | length" "$H/disk/history.jsonl")" 0
@@ -470,7 +470,7 @@ expect "history: too little data, no trend" "$(json=1 hist $(( t0 + 100 * d )) -
 # A cleanup in between (+20 GB) does not hide that the disk fills by 1 GB a day.
 J="$tmp/jump"; mkdir -p "$J/disk"; : > "$J/disk/history.jsonl"
 for i in 0 1 2 3 4 5 6; do kb=$(( (50 - i) * 1048576 )); [ "$i" -lt 5 ] || kb=$(( kb + 20 * 1048576 )); printf '{"time":%s,"freeKB":%s}\n' $(( 2000000 + i * 86400 )) "$kb" >> "$J/disk/history.jsonl"; done
-expect "history: a cleanup jump is left out of the trend" "$(DEPLOYS_CONFIG="$J" DEPLOYS_DISK_NOW=$(( 2000000 + 6 * 86400 )) cli disk history --json | jq -c '[.gbPerDay, .daysUntilFull]')" "[-0.8,77]"
+expect "history: a cleanup jump is left out of the trend" "$(DEPLOYS_CONFIG="$J" DEPLOYS_DISK_NOW=$(( 2000000 + 6 * 86400 )) cli disk history --json | jq -c '[.gbPerDay, .daysUntilFull]')" "[-1,null]"
 # Free space growing by 1 GB a day: no days until full.
 G="$tmp/grow"; mkdir -p "$G/disk"; for i in 0 1 2 3; do printf '{"time":%s,"freeKB":%s}\n' $(( 2000000 + i * 86400 )) $(( (50 + i) * 1048576 )); done > "$G/disk/history.jsonl"
 expect "history: growing gives null" "$(DEPLOYS_CONFIG="$G" DEPLOYS_DISK_NOW=$(( 2000000 + 3 * 86400 )) cli disk history --json | jq -c '[.gbPerDay, .daysUntilFull]')" "[1,null]"
@@ -675,7 +675,7 @@ git -C "$sc/acme-git" init -q && git -C "$sc/acme-git" -c user.email=t@t -c user
 touch "$sc/acme-git/dirty"
 find "$sc"/acme-old "$sc"/acme-busy "$sc"/acme-pg "$sc"/acme-git -exec touch -h -t 202001010000 {} + 2>/dev/null
 touch -h -t 202001010000 "$sc/acme-link"
-scr() { (CONFIG_DIR="$DEPLOYS_CONFIG"; export DEPLOYS_DISK_PS="node $sc/acme-busy/run.js" DEPLOYS_DISK_LSOF=""; . lib/disk.sh; disk_transcript_days() { echo 3; }; disk_scratch_list 2>/dev/null) | sed "s#^$(cd "$HOME" && pwd -P)/##" | sort | tr '\n' ' '; }
+scr() { (CONFIG_DIR="$DEPLOYS_CONFIG"; export DEPLOYS_DISK_PS="node $sc/acme-busy/run.js" DEPLOYS_DISK_LSOF=""; . lib/disk.sh; . lib/diskworktrees.sh; disk_transcript_days() { echo 3; }; disk_scratch_list 2>/dev/null) | sed "s#^$(cd "$HOME" && pwd -P)/##" | sort | tr '\n' ' '; }
 echo '{}' > "$DEPLOYS_CONFIG/disk.json"
 expect "scratch: nothing without scratchDirs" "$(scr)" ""
 echo '{"scratchDirs":["~/.cache/acme-*","'"$tmp"'/outside/*"]}' > "$DEPLOYS_CONFIG/disk.json"

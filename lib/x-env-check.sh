@@ -4,10 +4,10 @@
 #   deploys env-check <project> [--json]
 #
 # The lines added since the live commit (GitHub compare) are searched for process.env.X, import.meta.env.X, os.environ,
-# os.getenv, Deno.env.get and ENV["X"]; the names are compared with the production NAMES of the host (the same
+# os.getenv, Deno.env.get, ENV["X"], Go os.Getenv, Rust env::var, PHP and Java getenv; the names are compared with the production NAMES of the host (the same
 # <p>_env_names that env-diff uses, values are never read into output). Only names and file names are printed, never a
 # line of code. Tests, docs and example files are not searched; variables the host or the framework sets are not
-# reported. Exit 1 when a name is missing, so it can gate a deploy: `deploys env-check web && deploys deploy web`.
+# reported. Exit 1 when a name is missing (3 when none is, but not every file could be searched), so it can gate a deploy: `deploys env-check web && deploys deploy web`.
 # Nothing is deployed. Sourced by deploys; uses resolve, safe_name, die, die_usage, githost_of, default_branch_of, SELF.
 # x-command: env-check | environment variables the waiting code reads that production does not have (names only, exit 1 as a gate) | deploys env-check <project> [--json]
 
@@ -15,12 +15,14 @@
 envcheck_used() {
   jq -c '
     def skipfile: test("(^|/)(tests?|__tests__|__mocks__|spec|e2e|docs?|examples?)/|[._-](test|spec)\\.[a-z]+$|_test\\.[a-z]+$|\\.(md|mdx|txt|lock|snap)$|\\.(example|sample|template)($|\\.)");
-    def code: test("\\.([cm]?[jt]sx?|py|rb|vue|svelte|astro|yml|yaml|toml)$");
+    def code: test("\\.([cm]?[jt]sx?|go|rs|php|java|kt|py|rb|vue|svelte|astro|yml|yaml|toml)$");
     def builtin: test("^(NODE_ENV|CI|PORT|HOST|HOSTNAME|HOME|PATH|PWD|USER|SHELL|LANG|TZ|TMPDIR|DEBUG|NEXT_RUNTIME|NEXT_PHASE|MODE|DEV|PROD|SSR|BASE_URL)$|^(VERCEL|RENDER|NETLIFY|AWS_LAMBDA|npm)(_|$)|^NEXT_PUBLIC_VERCEL_");
     def names:
       (scan("(?:process\\.env|import\\.meta\\.env)\\.([A-Za-z_][A-Za-z0-9_]*)") | .[0]),
       (scan("(?:process\\.env|import\\.meta\\.env|os\\.environ|\\bENV)\\[\\s*[\"\u0027]([A-Za-z_][A-Za-z0-9_]*)[\"\u0027]\\s*\\]") | .[0]),
       (scan("(?:os\\.environ\\.get|os\\.getenv|Deno\\.env\\.get|\\bENV\\.fetch)\\(\\s*[\"\u0027]([A-Za-z_][A-Za-z0-9_]*)[\"\u0027]") | .[0]),
+      (scan("(?:os\\.Getenv|os\\.LookupEnv|env::var(?:_os)?|\\bgetenv)\\(\\s*[\"\u0027]([A-Za-z_][A-Za-z0-9_]*)[\"\u0027]") | .[0]),
+      (scan("\\$_ENV\\[\\s*[\"\u0027]([A-Za-z_][A-Za-z0-9_]*)[\"\u0027]") | .[0]),
       (scan("\\{([^{}]*)\\}\\s*=\\s*(?:process\\.env|import\\.meta\\.env)\\b") | .[0] | split(",")[]
         | capture("^\\s*(?<n>[A-Za-z_][A-Za-z0-9_]*)")? | .n);
     ([.files[]? | select((.filename | code) and (.filename | skipfile | not) and (.status != "removed"))]) as $f
@@ -54,7 +56,7 @@ x_env_check_main() {
     else echo "$(meta_str "$PLAT" label) does not list environment variables here: nothing to compare."; fi
     return 0
   fi
-  j="$("$SELF" "$PLAT" json </dev/null | jq -c --arg p "$p" --arg id "$PID" '[.[] | select(.id == $id or .name == $p)][0] // empty')"
+  j="$(DEPLOYS_ONLY="$p" DEPLOYS_ONLY_ID="$PID" "$SELF" "$PLAT" json </dev/null | jq -c --arg p "$p" --arg id "$PID" '[.[] | select(.id == $id or .name == $p)][0] // empty')"
   [ -n "$j" ] || die "$p not found"
   repo="$(jq -r '.repo // empty' <<<"$j")"; base="$(jq -r '.lastSha // empty' <<<"$j")"; ref="$(jq -r '.ref // empty' <<<"$j")"
   [ -n "$repo" ] || die "$p has no known repo"
@@ -77,4 +79,6 @@ x_env_check_main() {
       (if .capped then "GitHub lists 300 files at most: the rest were not searched." else empty end)' <<<"$out"
   fi
   [ "$(jq '.missing | length' <<<"$out")" = 0 ] || return 1
+  # Nothing missing in what was searched, but not everything was: not the same as "all set".
+  [ "$(jq '.unread > 0 or .capped' <<<"$out")" = false ] || return 3
 }
