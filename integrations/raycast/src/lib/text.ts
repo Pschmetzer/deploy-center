@@ -541,7 +541,7 @@ const scStr = (v: unknown): string => (typeof v === "string" ? v : "");
 const scNum = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
 const scStrs = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
 
-// The seven checks, each with what needs a look; a check that could not run says so. Null for anything else.
+// The checks, each with what needs a look; a check that could not run says so. Null for anything else.
 export function parseSiteCheck(v: unknown): SiteChecks | null {
   const o = scObj(v);
   if (!o || !("dns" in o) || !("seo" in o)) return null;
@@ -649,6 +649,96 @@ export function parseSiteCheck(v: unknown): SiteChecks | null {
       })),
     };
   });
+  add("compression", "Compression", "compress-check", (x) => {
+    const bad = scList(x.sites).filter((s) => scNum(s.problems) > 0);
+    return {
+      summary: scNum(x.problems)
+        ? `${plural(scNum(x.problems), "file")} sent uncompressed`
+        : "Text files are sent compressed",
+      rows: bad.map((s) => ({
+        title: scStr(s.project),
+        detail: `${plural(scNum(s.problems), "file")} sent uncompressed`,
+      })),
+    };
+  });
+  add("meta", "Head tags", "meta-check", (x) => {
+    const bad = scList(x.sites).filter((s) => scStrs(s.problems).length > 0);
+    return {
+      summary: scNum(x.problems)
+        ? `${plural(scNum(x.problems), "tag")} to fix`
+        : "Title, viewport, canonical and preview image in order",
+      rows: bad.map((s) => ({ title: scStr(s.project), detail: scStrs(s.problems).join("; ") })),
+    };
+  });
+  add("tls", "TLS versions", "tls-check", (x) => {
+    const bad = scList(x.sites).filter((s) => scStrs(s.problems).length > 0);
+    return {
+      summary: scNum(x.problems)
+        ? `${plural(bad.length || scNum(x.problems), "site")} accepting TLS 1.0 or 1.1`
+        : "No site accepts TLS 1.0 or 1.1",
+      rows: bad.map((s) => ({ title: scStr(s.project), detail: scStrs(s.problems).join("; ") })),
+    };
+  });
+  add("notfound", "Missing pages", "notfound-check", (x) => {
+    const bad = scList(x.sites).filter((s) => scStrs(s.problems).length > 0);
+    return {
+      summary: scNum(x.problems)
+        ? `${plural(bad.length || scNum(x.problems), "site")} not answering 404`
+        : "A missing page answers 404",
+      rows: bad.map((s) => ({ title: scStr(s.project), detail: scStrs(s.problems).join("; ") })),
+    };
+  });
+  add("securitytxt", "security.txt", "security-txt", (x) => {
+    const bad = scList(x.sites).filter((s) => scStrs(s.problems).length > 0);
+    const missing = scNum(x.missing);
+    return {
+      summary: scNum(x.problems)
+        ? `${plural(scNum(x.problems), "thing")} to fix`
+        : missing
+          ? `Valid where there is one; ${plural(missing, "site")} without`
+          : "Valid on every site",
+      rows: bad.map((s) => ({ title: scStr(s.project), detail: scStrs(s.problems).join("; ") })),
+    };
+  });
+  add("images", "Images", "image-check", (x) => {
+    const bad = scList(x.sites).filter((s) => scNum(s.problems) > 0);
+    return {
+      summary: scNum(x.problems)
+        ? `${plural(scNum(x.problems), "image problem")}`
+        : `${plural(scNum(x.images), "image")}, each with alt text, loading, under 500 KB`,
+      rows: bad.map((s) => ({ title: scStr(s.project), detail: plural(scNum(s.problems), "image problem") })),
+    };
+  });
+  add("sitemap", "Sitemap", "sitemap-check", (x) => {
+    const bad = scList(x.sites).filter((s) => scStrs(s.problems).length > 0);
+    const without = scNum(x.without);
+    return {
+      summary: scNum(x.problems)
+        ? `${plural(scNum(x.problems), "thing")} to fix`
+        : without
+          ? `In order where there is one; ${plural(without, "site")} without`
+          : "Every site has one, its addresses answer",
+      rows: bad.map((s) => ({ title: scStr(s.project), detail: scStrs(s.problems).join("; ") })),
+    };
+  });
+  // A check a newer CLI adds: its name and how many problems it counts.
+  const known = new Set([...checks.map((c) => c.id), "problems", "failed"]);
+  for (const id of Object.keys(o).filter((k) => !known.has(k))) {
+    const x = scObj(o[id]);
+    const n = x ? scNum(x.problems) + scNum(x.weak) + scNum(x.hidden) + scNum(x.blocked) : 0;
+    checks.push({
+      id,
+      title: id.charAt(0).toUpperCase() + id.slice(1),
+      command: "site-check",
+      ran: x !== null,
+      summary: x
+        ? n
+          ? `${plural(n, "problem")}: deploys site-check`
+          : "Nothing to look at"
+        : "Could not run (deploys site-check)",
+      rows: [],
+    });
+  }
   return { checks, problems: scNum(o.problems) };
 }
 
@@ -668,4 +758,63 @@ export function siteCheckMarkdown(s: SiteChecks): string {
     for (const r of c.rows) out.push(`  - ${r.title}: ${r.detail}`);
   }
   return out.join("\n");
+}
+
+// ---- why not live (`deploys why <project> --json`) ----
+
+export interface WhyCheck {
+  check: string;
+  holds: boolean;
+  says: string;
+  clear: string | null;
+}
+export interface WhyNotLive {
+  project: string;
+  offline: boolean;
+  checks: WhyCheck[];
+}
+
+// Each check with whether it holds the project back and the command that clears it. Null for anything else.
+export function parseWhy(v: unknown): WhyNotLive | null {
+  const o = scObj(v);
+  if (!o || !Array.isArray(o.checks)) return null;
+  const checks: WhyCheck[] = [];
+  for (const x of o.checks) {
+    const r = scObj(x);
+    const says = r ? scStr(r.says) : "";
+    if (!r || !says) continue;
+    checks.push({ check: scStr(r.check), holds: r.holds === true, says, clear: scStr(r.clear) || null });
+  }
+  return { project: scStr(o.project), offline: o.offline === true, checks };
+}
+
+const whyEsc = (s: string) => s.replace(/[\\`*_[\]<>#|]/g, "\\$&");
+
+// What holds the project back first (with the command that clears it), then what does not.
+export function whyMarkdown(name: string, w: WhyNotLive): string {
+  const held = w.checks.filter((c) => c.holds);
+  const out = [
+    `## ${whyEsc(name)} · ${held.length ? `${plural(held.length, "thing")} ${held.length === 1 ? "holds" : "hold"} it back` : "nothing holds it back"}`,
+    "",
+  ];
+  for (const c of held) {
+    out.push(`- ✗ ${whyEsc(c.says)}`);
+    if (c.clear) out.push(`  - \`${c.clear.replace(/`/g, "'")}\``);
+  }
+  for (const c of w.checks.filter((x) => !x.holds)) out.push(`- ✓ ${whyEsc(c.says)}`);
+  if (!held.length) {
+    out.push(
+      "",
+      w.offline ? "Nothing on this Mac holds it back." : "Nothing holds it back: deploy it when you are ready.",
+    );
+  }
+  return out.join("\n");
+}
+
+// The commands that clear what holds, one per line ("" when nothing holds).
+export function whyCommands(w: WhyNotLive): string {
+  return w.checks
+    .filter((c) => c.holds && c.clear)
+    .map((c) => c.clear as string)
+    .join("\n");
 }

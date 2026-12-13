@@ -338,6 +338,20 @@ enum ClaudeLimitText {
     @Published private(set) var checking = false
     private var timer: Timer?
     private var lastAutoProbe: Double = 0
+    /// The account to switch to while this one is at its limit; only a click switches.
+    @Published private(set) var suggestion: ClaudeProfile?
+
+    private func suggest(_ down: Bool) async {
+        guard down else { suggestion = nil; return }
+        let all = try? await Tool.json(["prs", "claude", "accounts", "--json"], as: [ClaudeProfile].self, timeout: 60)
+        suggestion = ClaudeProfile.suggestion(all ?? [])
+    }
+
+    func use(_ name: String) async {
+        _ = try? await Tool.run(["prs", "claude", "use", name], timeout: 20)
+        suggestion = nil
+        await load(probe: false)
+    }
     func start() {
         guard timer == nil else { return }
         Task { await load(probe: false) }
@@ -350,7 +364,9 @@ enum ClaudeLimitText {
         if probe { checking = true }
         defer { if probe { checking = false } }
         if let c = try? await Tool.json(["prs", "claude", "--json"] + (probe ? [] : ["--cached"]), as: PRsReport.Claude.self, timeout: probe ? 120 : 20) {
+            let wasDown = info?.down == true
             info = c
+            if (c.down == true) != wasDown { await suggest(c.down == true) }
             // The cached use is only renewed when a pass asks Claude; with no pass for a while it stayed at an old value
             // (0 % for hours). Older than 30 minutes: ask again once.
             let now = Date().timeIntervalSince1970
@@ -368,6 +384,13 @@ struct ClaudeAccountChip: View {
     var body: some View {
         HStack(spacing: 6) {
             chip
+            if let s = account.suggestion {
+                let free = ClaudeLimitText.percent(1 - (s.usage?.week ?? 0))
+                Button(L("Use \(s.name == "default" ? "Standard" : s.name) (\(free) left)", "\(s.name == "default" ? "Standard" : s.name) verwenden (\(free) frei)")) {
+                    Task { await account.use(s.name) }
+                }
+                .buttonStyle(.link).font(.caption)
+            }
             Button { Task { await account.load(probe: true) } } label: {
                 if account.checking { ProgressView().controlSize(.mini) } else { Image(systemName: "arrow.clockwise") }
             }
@@ -433,6 +456,7 @@ struct ClaudeAccountChip: View {
             } else {
                 Text(L("Not signed in: conflicts and fixes wait.", "Nicht angemeldet: Konflikte und Reparaturen warten.")).foregroundStyle(.red)
             }
+            PrsUsageList()
             Divider()
             ClaudeProfilesList()
             Divider()
@@ -563,6 +587,14 @@ struct PRsLastField: View {
 
 /// Saved Claude accounts (`deploys prs claude accounts|add|use`): each signed in once and kept; one click switches the
 /// account Deploy Center uses for conflicts and fixes. The Claude app keeps its own account. Nothing switches by itself.
+/// At the limit: the saved account with the most left this week (signed in, not in use, usage known and under 100 %).
+extension ClaudeProfile {
+    static func suggestion(_ all: [ClaudeProfile]) -> ClaudeProfile? {
+        all.filter { $0.loggedIn == true && $0.active != true && ($0.usage?.week ?? 1) < 1 }
+            .min { ($0.usage?.week ?? 1) < ($1.usage?.week ?? 1) }
+    }
+}
+
 struct ClaudeProfile: Decodable, Identifiable, Equatable {
     struct Usage: Decodable, Equatable { let week: Double?; let resetsAt: Double? }
     let name: String
@@ -713,6 +745,43 @@ struct ClaudeProfilesList: View {
     }
 }
 
+/// `deploys prs-usage --json`: Claude runs and tokens of the conflict fixes per repo, last 7 days.
+struct PrsUsage: Decodable, Equatable {
+    struct Repo: Decodable, Equatable, Identifiable {
+        let repo: String; let runs: Int; let inTokens: Double?; let outTokens: Double?; let usd: Double?
+        var id: String { repo }
+    }
+    let days: Int?; let repos: [Repo]
+
+    static func tokens(_ n: Double) -> String {
+        n >= 1_000_000 ? DiskText.number(n / 1_000_000) + " M" : n >= 1000 ? "\(Int((n / 1000).rounded())) k" : "\(Int(n))"
+    }
+}
+
+struct PrsUsageList: View {
+    @State private var usage: PrsUsage?
+
+    var body: some View {
+        Group {
+            if let u = usage, !u.repos.isEmpty {
+                VStack(alignment: .leading, spacing: 3) {
+                    Divider()
+                    Text(L("Conflict fixes, last \(u.days ?? 7) days", "Konfliktlösung, letzte \(u.days ?? 7) Tage")).font(.subheadline.bold())
+                    ForEach(u.repos.prefix(8)) { r in
+                        HStack {
+                            Text(Demo.mask(r.repo)).lineLimit(1).truncationMode(.middle)
+                            Spacer(minLength: 8)
+                            let t = PrsUsage.tokens((r.inTokens ?? 0) + (r.outTokens ?? 0))
+                            Text(L("\(r.runs) runs · \(t) tokens", "\(r.runs) Läufe · \(t) Tokens")).foregroundStyle(.secondary).monospacedDigit()
+                        }
+                        .font(.caption)
+                    }
+                }
+            }
+        }
+        .task { usage = try? await Tool.json(["prs-usage", "--json"], as: PrsUsage.self, timeout: 30) }
+    }
+}
 
 /// An e-mail address that copies itself to the clipboard when clicked and briefly says so.
 struct CopyableEmail: View {

@@ -39,6 +39,8 @@ import {
   parseIsLive,
   SiteChecks,
   parseSiteCheck,
+  WhyNotLive,
+  parseWhy,
 } from "./text";
 
 // Pure helpers (no Raycast API) live in ./text, so they can be tested with node --test.
@@ -492,7 +494,7 @@ export async function deployChanged(
       "What waits changed since the list was shown (a push or a finished build). Nothing was started; refresh and confirm again.",
     );
   }
-  if (want.size === 0) return plan;   // nothing confirmed: nothing to start (deploy-changed --yes alone would take all)
+  if (want.size === 0) return plan; // nothing confirmed: nothing to start (deploy-changed --yes alone would take all)
   const only = confirmed.flatMap((p) => ["--only", `${p.platform}:${p.name}`]);
   return runJson<DeployChangedRow[]>(["deploy-changed", "--yes", "--json", ...only], TIMEOUT.many);
 }
@@ -642,7 +644,7 @@ export async function isLive(ref: string): Promise<LiveAnswer> {
   return v;
 }
 
-// The seven checks of the production sites in one run (`deploys site-check --exit-zero --json`). Reads only:
+// The checks of the production sites in one run (`deploys site-check --exit-zero --json`). Reads only:
 // DNS answers and ordinary requests to the sites.
 export async function siteChecks(): Promise<SiteChecks> {
   const args = ["site-check", "--exit-zero", "--json"];
@@ -655,6 +657,18 @@ export async function siteChecks(): Promise<SiteChecks> {
   }
   if (!v) throw failure(args, r);
   return v;
+}
+
+// What holds a project back (`deploys why <project> --json`): snooze, lock, window, a failed build, a hold rule or
+// nothing new, each with the command that clears it. Reads only (the platform and GitHub, as `explain` does).
+export function whyNotLive(ref: string): Promise<WhyNotLive> {
+  return readParsed(["why", ref, "--json"], (s) => {
+    try {
+      return parseWhy(JSON.parse(s));
+    } catch {
+      return null;
+    }
+  });
 }
 
 // This month's Vercel charges and the days and projects behind them (`deploys costs 31`: 31 days always

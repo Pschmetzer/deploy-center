@@ -31,6 +31,11 @@ GitHub-Issue notieren“, das GitHubs eigenes Formular ist: Die App selbst sende
 „Letzte Deploys“ (die Uhr oben) ist die Zeitleiste aller Projekte. Sie beginnt mit „Heute im Überblick“: wie viele
 Deploys heute live gingen und fehlschlugen und welche Projekte warten.
 
+Ist der Mac über den iCloud-Schlüsselbund verbunden, zeigt eine Karte „Autopilot“ in der Liste, was der Mac zuletzt
+gemeldet hat: offene Pull Requests, heute gemergt, heute live, Speed-Modus an oder aus, Konflikte, wann die Platte des
+Macs voll ist und ob Claude am Limit ist (und bis wann), mit dem Alter dieses Stands. Sie zeigt nur, startet nichts und
+verschwindet, sobald der Stand einen Tag alt ist.
+
 ## Deployen und zurückrollen
 
 Nichts startet ohne Face ID (oder den Gerätecode):
@@ -42,14 +47,17 @@ Nichts startet ohne Face ID (oder den Gerätecode):
 - **Render:** „Dienst pausieren …“, „Dienst fortsetzen …“ und „Dienst neu starten …“, jeweils mit Face ID.
 
 Ein hier gestarteter Deploy oder Rollback steht auf dem Sperrbildschirm und in der Dynamic Island, solange die App läuft.
+„Build abbrechen …“ bei einem laufenden Deploy öffnet die App, die genau wie ihr eigener Abbrechen-Knopf nach Face ID fragt.
 
 ## Mitteilungen, Widgets und Siri
 
 - **Mitteilungen.** Eine Aktualisierung im Hintergrund sagt, wenn etwas Neues wartet oder ein Build fehlschlug, je
   Projekt („Mitteilungen für dieses Projekt“). Die Mitteilung hat „Heute stumm“ und bei einem wartenden Projekt „Mit
   Face ID deployen“, das die App öffnet und dort nach Face ID fragt.
-- **Widgets.** „Deploy Center“ (was wartet) und „Fehlgeschlagene Deploys“ auf dem Home-Bildschirm; ab iOS 18 ein Steuerelement
-  für das Kontrollzentrum, den Sperrbildschirm und die Aktionstaste. Widgets zeigen nur; sie halten keine Schlüssel.
+- **Widgets.** „Deploy Center“ (was wartet), „Deploy Center, gefiltert“ (eine Plattform oder nur fehlgeschlagene Deploys), „Fehlgeschlagene Deploys“ und „Offene Ausfälle“ auf dem Home-Bildschirm; ab iOS 18 Steuerelemente
+  für das Kontrollzentrum, den Sperrbildschirm und die Aktionstaste: was wartet, „Fehlgeschlagene Deploys“, „Projektstand“
+  für ein Projekt deiner Wahl und „Jetzt aktualisieren“. Widgets halten keine Schlüssel. Ein wartendes Projekt im Widget hat einen Deploy-Knopf, der nur
+  die Frage der App dazu öffnet; der Deploy startet nach einem Tipp dort und Face ID.
 - **Siri und Kurzbefehle.** „Was wartet in Deploy Center“, „Fehlgeschlagene Deploys in Deploy Center“ und „Heute live in
   Deploy Center“ antworten aus dem zuletzt gespeicherten Stand, mit seinem Alter. Deployen per Sprache gibt es nicht.
 

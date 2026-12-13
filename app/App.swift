@@ -124,7 +124,7 @@ struct SettingsView: View {
     var body: some View {
         TabView(selection: tab) {
             page(.general) { _ in generalSection.id("general"); notificationsSection.id("notifications"); updatesSection.id("updates"); CommandPaletteSettings() }
-            page(.platforms) { _ in platformsSection; HealthCard(store: store); CertificateList(store: store); HealthScoreCard(store: store); AccountsCard(store: store); FailureGroupsCard(store: store); StalePreviewsCard(); EnvAgeCard(); DomainExpiryCard(); SiteChecksCard(); RuntimesCard(); VulnsCard(); ActionsSecretsCard() }
+            page(.platforms) { _ in platformsSection; HealthCard(store: store); CertificateList(store: store); HealthScoreCard(store: store); AccountsCard(store: store); FailureGroupsCard(store: store); StalePreviewsCard(); EnvAgeCard(); DomainExpiryCard(); SiteChecksCard(); RuntimesCard(); VulnsCard(); BotPRsCard(); ScanAlertsCard(); ActionsSecretsCard(); BranchProtectionCard(); RepoHygieneCard(); ActionsAuditCard() }
             page(.projects) { _ in projectsSection; SiteShotSettings() }
             page(.deploy) { _ in
                 deploySection.id("deploy"); AutoDeploySettings().id("autoDeploy"); DeployWindowSettings().id("window"); RulesSettings().id("rules")
@@ -572,7 +572,7 @@ struct SettingsView: View {
                 .font(.caption).foregroundStyle(.secondary)
             if let s = store.staleNote("costs") { Text(s).font(.caption).foregroundStyle(Color.warningText) }
         }
-        GoalsSection()
+        GoalsSection(store: store)
         Section(L("Savings", "Ersparnis")) { SavingsLink() }
     }
 
@@ -710,6 +710,7 @@ struct SettingsView: View {
 struct DeployCenterApp: App {
     /// One store for the window and the menu bar, so both show the same counts.
     @StateObject private var store: Store
+    @AppStorage(MenuBarSummary.Counter.key) private var menuCounter = "waiting"
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @ObservedObject private var updates = SoftwareUpdate.shared
     @AppStorage("showMenuBar") private var showMenuBar = true
@@ -724,7 +725,8 @@ struct DeployCenterApp: App {
         let store = Store()
         _store = StateObject(wrappedValue: store)
         JournalRowActions.shared = JournalRowActions.make(store: store)
-        SoftwareUpdate.shared.isBusy = { [weak store] in store?.deploysBusy ?? false }
+        // A speed round runs the script inside the app bundle: a restart waits for its end too.
+        SoftwareUpdate.shared.isBusy = { [weak store] in (store?.deploysBusy ?? false) || SpeedWatch.shared.status?.now?.at != nil }
         // No menu bar and no Dock icon would leave the app without any way in.
         let d = UserDefaults.standard
         if d.object(forKey: "showMenuBar") as? Bool == false && d.bool(forKey: "hideDock") { d.set(false, forKey: "hideDock") }
@@ -745,6 +747,9 @@ struct DeployCenterApp: App {
                     if let panel = DeepLink.panel(url) {
                         switch panel {
                         case .disk: openWindow(id: "clean")
+                        // Only the window with its filter and the live view: nothing is ticked or switched.
+                        case .waiting: UserDefaults.standard.set(true, forKey: "showAll"); UserDefaults.standard.set(true, forKey: "onlyChanged"); store.windowRequest += 1
+                        case .speed: openWindow(id: "speed")
                         case .sessions: openWindow(id: "sessions")
                         case .report(let days):
                             if let days { let r = DeepLink.reportSettings(days: days); UserDefaults.standard.set(r.choice, forKey: "reportDays"); UserDefaults.standard.set(r.custom, forKey: "reportCustomDays") }
@@ -826,7 +831,7 @@ struct DeployCenterApp: App {
         // Claude Code sessions on this Mac: message, stop, end a hung test (app/SessionControl.swift).
         Window(L("Claude Code Sessions", "Claude-Code-Sitzungen"), id: "control") { SessionControlView().panelHelp(.localSessions) }
         // Free disk space: a report of old worktrees, deleted only after a click and a confirmation.
-        Window(L("Speed Mode Live", "Speed-Modus live"), id: "speed") { SpeedLiveView() }
+        Window(L("Speed Mode Live", "Speed-Modus live"), id: "speed") { SpeedLiveView(store: store) }
             .defaultSize(width: 760, height: 560)
         Window(L("Free Disk Space", "Speicher freigeben"), id: "clean") { DiskCleanView().panelHelp(.disk) }
         // Local checkouts against origin/main: fast-forward and back to main, never a checkout with changes (app/RepoCare.swift).
@@ -839,6 +844,7 @@ struct DeployCenterApp: App {
         // Made-up projects and a four-step guide, for trying the app without an account; it never deploys (app/SampleTour.swift).
         Window(L("Sample Projects", "Beispielprojekte"), id: "sample") { SampleTourView(store: store) }
         Settings { SettingsView(store: store) }
+        // The number beside the menu bar icon: what "Menu bar shows" picked.
         MenuBarExtra(isInserted: $showMenuBar) {
             MenuBarContent(store: store)
         } label: {
@@ -855,14 +861,27 @@ struct DeployCenterApp: App {
             // drawn into the icon (PerfMonitor.icon) instead of standing next to it.
             Image(nsImage: PerfMonitor.icon(active ? "paperplane.fill" : (failed ? "exclamationmark.triangle.fill" : (overBudget ? "dollarsign.circle.fill" : "paperplane")),
                                             level: perfIndicator ? perf.level : nil, stale: perfIndicator && perf.stale))
-                .task { appDelegate.attach(store); store.boot(); PerfMonitor.shared.start(); LocalSessionsMonitor.shared.start(); SessionControlStore.shared.start() }
+                .task { appDelegate.attach(store); store.boot(); SpeedWatch.shared.start(); PerfMonitor.shared.start(); LocalSessionsMonitor.shared.start(); SessionControlStore.shared.start() }
                 .modifier(OpensSettingsOnRequest(store: store))
                 .accessibilityLabel("Deploy Center")
                 .accessibilityValue(active ? L("deploying", "deployt gerade")
                     : failed ? L("a deploy failed", "ein Deploy ist fehlgeschlagen")
                     : MenuBarSummary.text(waiting: n, failed: MenuBarSummary.failed(store.allItems, hidden: { store.isHidden($0) }).count) ?? L("everything is live", "alles ist live"))
-            if n > 0 { Text("\(n)") }
+            MenuCounterText(choice: MenuBarSummary.Counter(rawValue: menuCounter) ?? .waiting, waiting: n,
+                            failed: MenuBarSummary.failed(store.allItems, hidden: { store.isHidden($0) }).count)
         }
+    }
+}
+
+/// The number beside the menu bar icon, following the speed status and the disk as they change.
+struct MenuCounterText: View {
+    let choice: MenuBarSummary.Counter
+    let waiting: Int
+    let failed: Int
+    @ObservedObject private var speed = SpeedWatch.shared
+    @ObservedObject private var disk = DiskModel.shared
+    var body: some View {
+        if let t = MenuBarSummary.counter(choice, waiting: waiting, failed: failed, backlog: speed.status?.backlog, freeBytes: disk.freeBytes) { Text(t) }
     }
 }
 
@@ -871,6 +890,7 @@ struct DeployCenterApp: App {
 struct MenuBarContent: View {
     @ObservedObject var store: Store
     @AppStorage(Tips.key) private var tipOn = true
+    @AppStorage(MenuBarSummary.Counter.key) private var menuCounter = "waiting"
     @Environment(\.openWindow) private var openWindow
     @Environment(\.openSettings) private var openSettings
     @AppStorage("demoMode") private var demoMode = false
@@ -938,6 +958,12 @@ struct MenuBarContent: View {
                 }
             }
         }
+        if let last = MenuBarSummary.lastLive(store.allItems, hidden: { store.isHidden($0) }), let at = last.lastAt {
+            let line = MenuBarSummary.lastLiveLine(Demo.mask(last.name), at: at)
+            if let u = last.link.flatMap(URL.init(string:)) {
+                Menu(line) { Button(L("Open site", "Seite öffnen")) { SafeLink.open(u) } }
+            } else { Text(line) }
+        }
         if !failedRows.isEmpty {
             Divider()
             Text(L("Failed", "Fehlgeschlagen"))
@@ -972,7 +998,7 @@ struct MenuBarContent: View {
         SpeedMenuSection()
         UpdateMenuSection()
         if tipOn {
-            let tip = Tips.entry()
+            let tip = Tips.entry(failed: failedRows.count, backlog: SpeedWatch.shared.status?.backlog ?? 0, speedOn: SpeedWatch.shared.status?.on == true)
             if let action = tip.action {
                 // A tip about something the app can do shows it: the window opens and does it.
                 Button(L("Tip: ", "Tipp: ") + tip.text) { openMain(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { Tips.run(action) } }
@@ -1011,6 +1037,10 @@ struct MenuBarContent: View {
                 store.pendingDeployAll = true
             }
         }
+        Picker(L("Menu bar shows", "Menüleiste zeigt"), selection: $menuCounter) {
+            ForEach(MenuBarSummary.Counter.allCases, id: \.rawValue) { Text($0.title).tag($0.rawValue) }
+        }
+        .pickerStyle(.menu)
         Button(store.loading.isEmpty ? L("Reload", "Neu laden") : L("Loading …", "Lädt …")) { Task { await store.autoRefresh() } }
             .disabled(!store.loading.isEmpty)
             .keyboardShortcut("r")

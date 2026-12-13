@@ -4,6 +4,14 @@
 import Foundation
 
 @MainActor enum IntentText {
+    static func speed(_ s: SpeedStatus) -> String {
+        let state = s.active == true ? L("The speed mode is running.", "Der Speed-Modus läuft.")
+            : s.on == true ? L("The speed mode is on, but not running.", "Der Speed-Modus ist an, läuft aber nicht.")
+            : L("The speed mode is off.", "Der Speed-Modus ist aus.")
+        return state + " " + L("\(s.backlog ?? 0) pull requests left, \(s.mergedLastHour ?? 0) merged in the last hour.",
+                               "\(s.backlog ?? 0) Pull Requests übrig, \(s.mergedLastHour ?? 0) in der letzten Stunde gemergt.")
+    }
+
     /// How many names a spoken answer lists before "and 3 more".
     static let maxNames = 5
 

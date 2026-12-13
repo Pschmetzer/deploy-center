@@ -372,9 +372,11 @@ digitalocean_on_one() {
   info="$(digitalocean_app "$id")" || die "DigitalOcean: could not read $app"
   spec="$(echo "$info" | jq -c '.app.spec')"
   new="$(echo "$spec" | jq -c --slurpfile old "$back" "$DIGITALOCEAN_JQ"'push_from($old[0])')"
-  if [ "$new" = "$spec" ]; then echo "DigitalOcean: $app already has the saved deploy-on-push settings"; return 0; fi
+  # Restored: the saved spec is set aside, so a later `on --all` does not undo what was turned off by hand since.
+  if [ "$new" = "$spec" ]; then mv -f "$back" "$back.restored"; echo "DigitalOcean: $app already has the saved deploy-on-push settings"; return 0; fi
   digitalocean_call PUT "/v2/apps/$id" "$(jq -nc --argjson s "$new" '{spec:$s, update_all_source_versions:false}')" >/dev/null \
     || die "DigitalOcean: could not update the spec of $app"
+  mv -f "$back" "$back.restored"
   echo "DigitalOcean: $app deploys on push again, as before"
 }
 

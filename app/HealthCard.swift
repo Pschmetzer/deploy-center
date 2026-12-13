@@ -114,6 +114,12 @@ struct HealthCard: View {
                         if let f = c.fix { Text(f).font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled) }
                     }
                     Spacer()
+                    if c.id == "age-vercel" {
+                        Button(L("Renew now", "Jetzt erneuern")) { TerminalRun.open("vercel login") }.controlSize(.small)
+                    } else if c.id == "age-render" {
+                        Button(L("Renew now", "Jetzt erneuern")) { store.openSettings(.platforms) }.controlSize(.small)
+                            .help(L("Settings → Platforms: enter a new Render API key.", "Einstellungen → Plattformen: neuen Render-API-Schlüssel eingeben."))
+                    }
                     Text(c.group).font(.caption).foregroundStyle(.secondary)
                 }
                 // One VoiceOver element per row: the state, the text, the fix and the group together.

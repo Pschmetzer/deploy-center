@@ -47,4 +47,22 @@ echo '{broken' > "$DEPLOYS_CONFIG/pins.json"
 expect "a damaged file reads as no pins" "$(cli pin --json)" "[]"
 cli pin web abcdef1 >/dev/null 2>&1; expect "and is kept as .bak on the next write" "$(cat "$DEPLOYS_CONFIG/pins.json.bak")" "{broken"
 has "more lists it" "$(cli more)" "pin"
+# the same name on two platforms: a pin, its restore and its removal stay on the platform named
+cat > "$DEPLOYS_JOURNAL" <<'J'
+{"at":"2026-09-20T10:00:00Z","platform":"Vercel","name":"web","result":"live","sha":"1111111aaaaaaa","deployId":"dpl_V"}
+not json
+{"at":"2026-09-21T10:00:00Z","platform":"Render","name":"web","result":"live","sha":"5555555eeeeeee","deployId":"dep-R"}
+J
+rm -f "$DEPLOYS_CONFIG/pins.json"
+cli pin vercel:web --live >/dev/null 2>&1; expect "pin --live takes the named platform, past a broken line" "$(jq -r '."vercel:web".deployId' "$DEPLOYS_CONFIG/pins.json")" "dpl_V"
+has "the other platform has no pin" "$(cli pin restore render:web 2>&1)" "has no pin"
+cli pin web --remove >/dev/null 2>&1; expect "remove by bare name takes the entry that matched" "$(jq -c keys "$DEPLOYS_CONFIG/pins.json")" '[]'
+cli pin --all --live >/dev/null 2>&1; expect "pin --all --live: one per platform" "$(jq -c 'keys' "$DEPLOYS_CONFIG/pins.json")" '["render:web","vercel:web"]'
+out="$(DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; set +e; SELF="$1"; json=0; forced=1 force_reason="hot fix"; x_pin_main restore render:web --yes' _ "$tmp/self" 2>&1)"
+expect "restore hands --force on" "$out" "CALLED rollback render:web dep-R --force hot fix"
+printf '{"api":{"sha":"9999999aaaaaaa","deployId":"uuid-1","platform":"Coolify","at":1}}' > "$DEPLOYS_CONFIG/pins.json"
+out="$(DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; set +e; SELF="$1"; json=0; x_pin_main restore api --yes' _ "$tmp/self" 2>&1)"
+expect "Coolify rolls back to the commit" "$out" "CALLED rollback coolify:api 9999999aaaaaaa"
+printf '{"api":{"sha":"9999999aaaaaaa","deployId":"rel-1","platform":"Fly.io","at":1}}' > "$DEPLOYS_CONFIG/pins.json"
+has "no rollback there: the commit is built again" "$(cli pin restore api)" "would build commit 9999999 again"
 exit "$fails"

@@ -370,6 +370,38 @@ export function isLiveText(r: IsLive, asked: string): { message: string; detail:
   return { message, detail: lines.join("\n") };
 }
 
+// ---- why not live ----
+
+export interface WhyCheck { check: string; holds: boolean; says: string; clear: string | null }
+export interface Why { project: string; offline: boolean; held: number; checks: WhyCheck[] }
+
+/** `deploys why <project> --json`: each check, whether it holds the project back, and the command that clears it. */
+export function parseWhy(stdout: string): Why | null {
+  const o = obj(stdout);
+  if (!o || !Array.isArray(o.checks)) return null;
+  const checks: WhyCheck[] = [];
+  for (const v of o.checks) {
+    const r = rec(v); const says = r && str(r.says);
+    if (!r || !says) continue;
+    checks.push({ check: str(r.check) ?? "", holds: r.holds === true, says, clear: str(r.clear) });
+  }
+  return { project: str(o.project) ?? "", offline: o.offline === true, held: checks.filter((c) => c.holds).length, checks };
+}
+
+/** The message, the lines under it (what holds first) and the commands that clear them, for the Copy button. */
+export function whyText(w: Why, name: string): { message: string; detail: string; commands: string } {
+  const n = plain(name, 60);
+  const held = w.checks.filter((c) => c.holds);
+  const message = held.length
+    ? (held.length === 1 ? t("{0} thing holds {1} back.", 1, n) : t("{0} things hold {1} back.", held.length, n))
+    : t("Nothing holds {0} back.", n);
+  const line = (c: WhyCheck) => `${c.holds ? "✗" : "✓"} ${plain(c.says, 200)}${c.holds && c.clear ? `\n    → ${plain(c.clear, 120)}` : ""}`;
+  const lines = [...held, ...w.checks.filter((c) => !c.holds)].map(line);
+  if (!held.length) lines.push("", w.offline ? t("Nothing on this Mac holds it back.") : t("Deploy it when you are ready."));
+  const commands = held.map((c) => c.clear).filter((c): c is string => !!c).map((c) => plain(c, 120)).join("\n");
+  return { message, detail: lines.join("\n"), commands };
+}
+
 // ---- site checks ----
 
 export interface SiteCheckRow { title: string; detail: string }
@@ -441,6 +473,73 @@ export function parseSiteCheck(stdout: string): SiteChecks | null {
       rows: bad.map((s) => ({ title: s0(s.project), detail: count(n0(s.problems), "{0} file cached too long", "{0} files cached too long") })),
     };
   });
+  add("compression", t("Compression"), "compress-check", (x) => {
+    const bad = recs(x.sites).filter((s) => n0(s.problems) > 0);
+    return {
+      summary: n0(x.problems) ? count(n0(x.problems), "{0} file sent uncompressed", "{0} files sent uncompressed") : t("Text files are sent compressed"),
+      rows: bad.map((s) => ({ title: s0(s.project), detail: count(n0(s.problems), "{0} file sent uncompressed", "{0} files sent uncompressed") })),
+    };
+  });
+  add("meta", t("Head tags"), "meta-check", (x) => {
+    const bad = recs(x.sites).filter((s) => strs(s.problems).length > 0);
+    return {
+      summary: n0(x.problems) ? count(n0(x.problems), "{0} tag to fix", "{0} tags to fix") : t("Title, viewport, canonical and preview image in order"),
+      rows: bad.map((s) => ({ title: s0(s.project), detail: strs(s.problems).join("; ") })),
+    };
+  });
+  add("tls", t("TLS versions"), "tls-check", (x) => {
+    const bad = recs(x.sites).filter((s) => strs(s.problems).length > 0);
+    const n = bad.length || n0(x.problems);
+    return {
+      summary: n0(x.problems) ? count(n, "{0} site accepts TLS 1.0 or 1.1", "{0} sites accept TLS 1.0 or 1.1") : t("No site accepts TLS 1.0 or 1.1"),
+      rows: bad.map((s) => ({ title: s0(s.project), detail: strs(s.problems).join("; ") })),
+    };
+  });
+  add("notfound", t("Missing pages"), "notfound-check", (x) => {
+    const bad = recs(x.sites).filter((s) => strs(s.problems).length > 0);
+    const n = bad.length || n0(x.problems);
+    return {
+      summary: n0(x.problems) ? count(n, "{0} site does not answer 404", "{0} sites do not answer 404") : t("A missing page answers 404"),
+      rows: bad.map((s) => ({ title: s0(s.project), detail: strs(s.problems).join("; ") })),
+    };
+  });
+  add("securitytxt", "security.txt", "security-txt", (x) => {
+    const bad = recs(x.sites).filter((s) => strs(s.problems).length > 0);
+    const missing = n0(x.missing);
+    return {
+      summary: n0(x.problems)
+        ? count(n0(x.problems), "{0} thing to fix", "{0} things to fix")
+        : missing ? count(missing, "Valid where there is one; {0} site without", "Valid where there is one; {0} sites without") : t("Valid on every site"),
+      rows: bad.map((s) => ({ title: s0(s.project), detail: strs(s.problems).join("; ") })),
+    };
+  });
+  add("images", t("Images"), "image-check", (x) => {
+    const bad = recs(x.sites).filter((s) => n0(s.problems) > 0);
+    return {
+      summary: n0(x.problems) ? count(n0(x.problems), "{0} image problem", "{0} image problems") : count(n0(x.images), "{0} image, with alt text, loading, under 500 KB", "{0} images, each with alt text, loading, under 500 KB"),
+      rows: bad.map((s) => ({ title: s0(s.project), detail: count(n0(s.problems), "{0} image problem", "{0} image problems") })),
+    };
+  });
+  add("sitemap", t("Sitemap"), "sitemap-check", (x) => {
+    const bad = recs(x.sites).filter((s) => strs(s.problems).length > 0);
+    const without = n0(x.without);
+    return {
+      summary: n0(x.problems)
+        ? count(n0(x.problems), "{0} thing to fix", "{0} things to fix")
+        : without ? count(without, "In order where there is one; {0} site without", "In order where there is one; {0} sites without") : t("Every site has one, its addresses answer"),
+      rows: bad.map((s) => ({ title: s0(s.project), detail: strs(s.problems).join("; ") })),
+    };
+  });
+  // A check a newer CLI adds: its name and how many problems it counts.
+  const known = new Set([...checks.map((c) => c.id), "problems", "failed"]);
+  for (const id of Object.keys(o).filter((k) => !known.has(k))) {
+    const x = rec(o[id]);
+    const n = x ? n0(x.problems) + n0(x.weak) + n0(x.hidden) + n0(x.blocked) : 0;
+    const title = plain(id, 30);
+    checks.push(x
+      ? { id, title, command: "site-check", ran: true, summary: n ? count(n, "{0} problem: deploys site-check", "{0} problems: deploys site-check") : t("Nothing to look at"), rows: [] }
+      : { id, title, command: "site-check", ran: false, summary: t("Could not run (deploys {0})", "site-check"), rows: [] });
+  }
   return { checks, problems: n0(o.problems) };
 }
 
