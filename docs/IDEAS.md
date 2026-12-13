@@ -258,5 +258,5 @@ Built end to end (CLI command, Mac app, tests, docs), one pull request each. `[x
 - [x] Daily tasks templates: ready-made prompts (dependency updates, flaky tests, docs drift, changelog, security, speed, accessibility, dead code, translations, CI) to add with one command or click. **M** (#1241)
 - [x] A first-run checklist (`deploys setup`): what is set up and what is next, step by step, read from doctor, providers, the guard and the schedule; Settings → Help shows it. **M** (#1244)
 - [x] Ready-made Daily Tasks presets (maintenance, quality, release prep, hardening): `deploys tasks presets`, `tasks add <repo> --preset <id>`, and a "Ready-made" menu in the Daily Tasks window. **M** (#1246)
-- [x] `deploys eta`: how long the waiting deploys take, from each project's median build time (one after the other and side by side); the deploy question in the app says "about 4 min". **S** (this PR)
+- [x] `deploys eta`: how long the waiting deploys take, from each project's median build time (one after the other and side by side); the deploy question in the app says "about 4 min". **S** (#1249)
 - [ ] `deploys since`: what happened since you last looked (deploys, failures, new waiting commits), with a mark that moves on each look; the app's window says it once after a long break. **M**
