@@ -2,6 +2,8 @@
 
 Die deutsche Fassung von [README.md](README.md).
 
+Eine Anleitung mit Beispielen: [Deploy-Status und Deploys von Hand in Emacs](https://deploycenter.app/de/anleitungen/deploy-status-und-deploys-in-emacs/).
+
 Was bei Vercel, Render und jedem anderen Host, den `deploys` kennt, wartet, baut oder fehlgeschlagen ist, direkt in Emacs:
 eine Projektliste, „Warum ist es nicht live?“, das Build-Log, „Ist dieser Commit schon live?“ und `✗1 ⚙1 ⏳3` in der
 Modeline. Es liest mit `deploys status --json --no-github` und `deploys changed --json`, wie das Neovim-Plugin und der
