@@ -220,10 +220,11 @@ struct DiskDupesView: View {
                     Text(DiskMapText.short(p)).lineLimit(1).truncationMode(.middle)
                     Spacer()
                     Button { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: p)]) } label: { Image(systemName: "magnifyingglass") }
-                        .buttonStyle(.borderless)
+                        .buttonStyle(.borderless).help(L("Show in Finder", "Im Finder zeigen")).accessibilityLabel(L("Show in Finder", "Im Finder zeigen"))
                         .help(L("Show in Finder", "Im Finder zeigen"))
                     Button { model.exclude((p as NSString).deletingLastPathComponent) } label: { Image(systemName: "eye.slash") }
                         .buttonStyle(.borderless).help(L("Leave this folder out of the list", "Diesen Ordner aus der Liste ausschließen"))
+                        .accessibilityLabel(L("Leave this folder out of the list", "Diesen Ordner aus der Liste ausschließen"))
                     Button(L("Move to Trash …", "In den Papierkorb …"), role: .destructive) { toTrash = p }
                         .controlSize(.small)
                         .disabled(g.paths.count < 2)

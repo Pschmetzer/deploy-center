@@ -858,7 +858,7 @@ final class PhoneStore: ObservableObject {
                          message: nil, key: p.key)
         }
         let order: [DeploySnapshot.Project.Status: Int] = [.building: 0, .failed: 1, .waiting: 2]
-        let sorted = rows.sorted { (order[$0.status]!, -$0.prs, $0.name) < (order[$1.status]!, -$1.prs, $1.name) }
+        let sorted = rows.sorted { (order[$0.status] ?? order.count, -$0.prs, $0.name) < (order[$1.status] ?? order.count, -$1.prs, $1.name) }
         // The saving is the Mac app's figure (handed over with the keys, a month's worth); without it the widget hides the line (IDEEN-12 C37).
         let saving: DeploySnapshot.Saving? = {
             guard !demo, !ignoreLink, let m = linked?.savingPerMonth, m > 0 else { return nil }

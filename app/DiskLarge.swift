@@ -344,9 +344,10 @@ struct DiskLargeSection: View {
             }
             .frame(width: 110, alignment: .trailing)
             Button { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: f.path)]) } label: { Image(systemName: "magnifyingglass") }
-                .buttonStyle(.borderless).help(L("Show in Finder", "Im Finder zeigen"))
+                .buttonStyle(.borderless).help(L("Show in Finder", "Im Finder zeigen")).accessibilityLabel(L("Show in Finder", "Im Finder zeigen"))
             Button { fileToTrash = f } label: { Image(systemName: "trash") }
                 .buttonStyle(.borderless).foregroundStyle(Color.dangerText).help(L("Move to Trash …", "In den Papierkorb …"))
+                .accessibilityLabel(L("Move to Trash …", "In den Papierkorb …"))
         }
         .padding(.vertical, 6)
     }
@@ -362,7 +363,7 @@ struct DiskLargeSection: View {
                 Spacer()
             }
             HStack {
-                Text(L("\(shown.count) apps", "\(shown.count) Apps")).font(.headline)
+                Text(shown.count == 1 ? L("1 app", "1 App") : L("\(shown.count) apps", "\(shown.count) Apps")).font(.headline)
                 Spacer()
                 Text(DiskLargeText.size(shown.reduce(0) { $0 + $1.kb })).font(.headline).monospacedDigit()
             }
@@ -418,9 +419,10 @@ struct DiskLargeSection: View {
                     .help(L("Its cache and old update downloads outside the app", "Ihr Cache und alte Update-Downloads außerhalb der App"))
             }
             Button { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: a.path)]) } label: { Image(systemName: "magnifyingglass") }
-                .buttonStyle(.borderless).help(L("Show in Finder", "Im Finder zeigen"))
+                .buttonStyle(.borderless).help(L("Show in Finder", "Im Finder zeigen")).accessibilityLabel(L("Show in Finder", "Im Finder zeigen"))
             Button { appToTrash = a } label: { Image(systemName: "trash") }
                 .buttonStyle(.borderless).foregroundStyle(Color.dangerText).help(L("Move to Trash …", "In den Papierkorb …"))
+                .accessibilityLabel(L("Move to Trash …", "In den Papierkorb …"))
         }
         .padding(.vertical, 6)
     }

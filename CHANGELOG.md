@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Mac app: dates, weekdays and chart labels follow the app language; counts read "1 waits", "1 conflict", "1 build" in the widgets, palette, costs and disk lists; icon buttons in the disk views have VoiceOver labels; the tasks token watch ends with the sheet; the repeat of a neutral failure note reads "A deploy still needs a look"; the journal, PR list and cache writes do less work and keep their order. iPhone: German Shortcuts titles and error texts.
 - A second rollback no longer brings the broken deploy back (Cloudflare Pages, Coolify, Amplify, Heroku, Firebase, Railway, DigitalOcean, Render); Render service lookups that fail stop the command; a Vercel start is not repeated because this Mac's clock runs ahead; Deno Deploy asks for the newest deploys first.
 - Mac app settings: commas can be typed in rule fields and rules can be reordered; the deploy window takes "9:00" and edits holiday dates; added team repos can be removed; the auto-deploy switch says why it is grey; Repo Upkeep shows local times, names each state and resets its switch on failure.
 - Mac app: outdated performance figures show grey; the performance panel scrolls on small screens; its history, cooling and relief lists are read in the background; a Docker stack in use says "Stop anyway"; the guard's last run says "3 matches".
