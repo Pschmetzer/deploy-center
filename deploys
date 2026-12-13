@@ -3260,6 +3260,7 @@ case "${1:-} ${2:-}" in
         sha="$(ref_sha "$plat" "${p#*:}" "$pid" "$ref")" || exit 1
         export DEPLOYS_REF="$ref"
       fi
+      # shellcheck disable=SC2034  # read by hook_run (lib/risk.sh)
       DEPLOY_TARGET="$([ -n "$pv" ] && echo preview || echo production)"
       # --dry-run: what would start, nothing is started (an observer is not stopped by it either).
       if [ -n "$dry" ]; then

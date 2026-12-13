@@ -579,6 +579,12 @@ app: set by the Mac app when it runs deploys; the terminal journal line is skipp
 .B DEPLOYS_LIB
 1: source deploys only loads the functions and runs nothing (what providers/hook.sh and the tests do)
 .TP
+.B DEPLOYS_TARGET
+set for hooks.d scripts: production or preview
+.TP
+.B DEPLOYS_PRS_CLONE_WAIT
+seconds a prs pass waits for a repo's first clone before it goes on without it (default 120)
+.TP
 .B DEPLOYS_HOOK_TIMEOUT
 seconds one hooks.d script may run (default 300; 0 no limit; see "Hooks" below)
 .TP
