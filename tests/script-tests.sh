@@ -1885,9 +1885,12 @@ echo '{"web":{"org":"me","repo":"web","offAt":1}}' > "$REPOS"
 tv='{"deployments":[{"name":"web","source":"git","created":1767000000000,"buildingAt":1767000000000,"ready":1767000090000},{"name":"web","source":"git","created":1767000000000}]}'
 expect "FEA-007: triggers: minutes and usd per build, null when unknown" \
   "$(echo "$tv" | trig_vercel_rows 0.1 | jq -sc 'map([.minutes, .usd])'):$(echo "$tv" | trig_vercel_rows "" | jq -sc 'map(.usd)')" '[[1.5,0.15],[null,null]]:[null,null]'
-tv2='{"deployments":[{"name":"web","source":"git","created":1767000000000,"buildingAt":1767000000000,"ready":1767000090000},{"name":"web","source":"cli","created":1767000000000}]}'
+nms=$(( $(date +%s) * 1000 - 60000 ))   # a minute ago: after auto-deploy was turned off, inside the 24 h
+tv2='{"deployments":[{"name":"web","source":"git","created":'$nms',"buildingAt":'$nms',"ready":'$((nms + 90000))'},{"name":"web","source":"cli","created":'$nms'}]}'
+cp "$e2e/config/vercel-repos.json" "$e2e/repos.bak" 2>/dev/null; echo '{"web":{"org":"me","repo":"web","offAt":1}}' > "$e2e/config/vercel-repos.json"
 expect "FEA-007: deploys triggers lists the git build, not the one started by hand" \
   "$(TRIG="$tv2" run "$O" "$E" triggers; jq -c '[.[] | select(.kind == "vercel-build") | [.where, .minutes]]' "$O")" $'0\n[["web",1.5]]'
+if [ -f "$e2e/repos.bak" ]; then mv "$e2e/repos.bak" "$e2e/config/vercel-repos.json"; else rm -f "$e2e/config/vercel-repos.json"; fi
 # lib/http.sh: a body from a file, and the response headers kept where asked.
 echo '{"big":1}' > "$tmp/http/body.json"
 out="$( ( PATH="$hb:$PATH"; export HTTP_LOG="$tmp/http/log" HTTP_MODE=ok; : > "$HTTP_LOG"; . ./lib/http.sh; export HTTP_HEADERS="$tmp/http/h.txt"; http_call X POST https://api.x.test/v1/things "@$tmp/http/body.json" ) 2>&1)"
