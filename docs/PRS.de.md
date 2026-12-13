@@ -109,6 +109,8 @@ sich der Head nach 90 Minuten nicht bewegt, geht er wieder hinaus, so oft es nö
 
 ## Speed-Modus (ein Rückstau)
 
+Kürzer erklärt: [Rückstau von Hunderten Pull Requests abarbeiten](https://deploycenter.app/de/anleitungen/rueckstau-von-hunderten-pull-requests-abarbeiten/).
+
 `deploys speed on` (oder der Blitz im Kopf des Hauptfensters) ist für einen Rückstau von Hunderten Pull Requests.
 Standardmäßig ist er aus. Solange er an ist, lässt launchd Runden ohne Pause laufen statt eines Durchlaufs alle
 5 Minuten: GitHub wird einmal gelesen, und jedes Repo mit Arbeit bekommt einen eigenen Worker (`prs run` für dieses

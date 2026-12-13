@@ -103,6 +103,8 @@ runs on this Mac.
 
 ## Speed mode (a backlog)
 
+A shorter walk-through: [Clear a backlog of hundreds of pull requests](https://deploycenter.app/guides/clear-a-backlog-of-hundreds-of-pull-requests/).
+
 `deploys speed on` (or the bolt in the main window's header) is for a backlog of hundreds of pull requests. It is off by
 default. While it is on, launchd runs rounds without a pause instead of one pass every 5 minutes: GitHub is read once, and
 every repo with work gets its own worker (`prs run` for that repo, with its own lock `locks/prs.<owner>__<name>`), as many
