@@ -108,6 +108,7 @@ struct BuildLog: View {
                     Toggle(L("Errors only", "Nur Fehler"), isOn: $onlyErrors).toggleStyle(.button)
                         .disabled(firstError == nil)
                         .help(firstError == nil ? L("No error line found in this log", "In diesem Log wurde keine Fehlerzeile gefunden") : L("Show only the lines around errors", "Nur Zeilen um Fehler zeigen"))
+                    LogDiffButton(item: live, lines: lines)
                     ClaudeMenu(store: store, item: live, waiting: false)
                     // The two copies in one menu: the header had too many buttons.
                     Menu(L("Copy", "Kopieren")) {
