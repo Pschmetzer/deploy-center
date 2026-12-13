@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Docs: the pages on tasks, pull request upkeep, repo upkeep, search, the security model, uninstalling, the iPhone and GitLab link their shorter guide (English and German).
 - Website: the home page's feature list names "New since last good" in build logs and the search operators, with links to their guides (English and German).
 - Website: the guides index has two new sections, "Claude, agents and pull requests" and "The app, the iPhone and your Mac", so "Deploy safely" is about deploying again (English and German).
 - Website: a guide to verifying a Deploy Center download (SHA-256, codesign, spctl and stapler, the CLI's checksums.txt), in English and German.

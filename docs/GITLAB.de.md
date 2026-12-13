@@ -2,6 +2,8 @@
 
 Die deutsche Fassung von [GITLAB.md](GITLAB.md). Verlinkte Seiten ohne eigene deutsche Fassung sind englisch.
 
+Kürzer und mit Beispielen: [Projekte, die von GitLab deployen: was wartet, und ihre Merge Requests](https://deploycenter.app/de/anleitungen/projekte-die-von-gitlab-deployen/).
+
 Deploy Center zählt, was gemergt, aber nicht live ist: die Commits zwischen dem Live-Commit und dem
 Branch, die Merge Requests darunter und die noch offenen Merge Requests. Bei einem Projekt, dessen
 Repo auf GitLab liegt (gitlab.com oder dein eigenes GitLab), liest es dafür jetzt GitLab, genauso wie es

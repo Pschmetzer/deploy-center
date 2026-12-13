@@ -2,6 +2,8 @@
 
 Uninstalling does not turn auto-deploy back on. Your projects stay manual until you reconnect them ([AUTO-DEPLOY.md](AUTO-DEPLOY.md#back-to-auto-deploy)). Do that first if you want it, while `~/.config/deploys/vercel-repos.json` still tells you which repo each project came from: `deploys vercel autodeploy-on --all` and `deploys render autodeploy-on --all`.
 
+A shorter walk-through with examples: [Uninstall Deploy Center completely](https://deploycenter.app/guides/uninstall-deploy-center-completely/).
+
 ## 1. Stop what runs on its own
 
 - In the app, turn off **Settings → General → Open at login** (or remove Deploy Center under System Settings → General → Login Items).

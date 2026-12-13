@@ -2,6 +2,8 @@
 
 Aufgaben schicken eigene Prompts an eine Claude-Code-Routine in der Cloud, für die Repos, die du auswählst, nach einem Zeitplan, den du festlegst: einmal, stündlich, täglich oder wöchentlich. Die Routine arbeitet im Repo und öffnet Pull Requests. Deploy Center deployt, mergt und force-pusht für eine Aufgabe nie. Der PR-Wächter (`deploys prs`) kann die Pull Requests mergen, wenn du das eingeschaltet hast.
 
+Kürzer und mit Beispielen: [Claude Code nach Zeitplan an deinen Repos arbeiten lassen, auch über Nacht](https://deploycenter.app/de/anleitungen/claude-code-nach-zeitplan-an-repos-arbeiten-lassen/).
+
 ```
 Deploy Center (dieser Mac, alle 10 Minuten)
   └─ eine Aufgabe ist fällig (ihr Termin ist vorbei, noch nicht gesendet)

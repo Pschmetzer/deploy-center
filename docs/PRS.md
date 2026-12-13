@@ -6,6 +6,8 @@ conflicts: it merges the base branch into a conflicting branch (with Claude Code
 GitHub bring branches that are behind up to date, and merges the ones that are green. Both automatic parts are off
 until you turn them on.
 
+A shorter walk-through with examples: [Keep pull requests conflict-free, merge the green ones](https://deploycenter.app/guides/keep-pull-requests-free-of-conflicts-and-merged/).
+
 ## In the terminal
 
 ```bash

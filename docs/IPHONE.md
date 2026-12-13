@@ -4,6 +4,8 @@ Deploy Center for iPhone and iPad shows what waits, builds and failed on Vercel 
 back one project after Face ID. It talks to the hosts and GitHub directly with your keys: no account and no server
 of ours. How it is built, and why, is in [WIDGETS-IOS.md](WIDGETS-IOS.md).
 
+A shorter walk-through with examples: [Deploy and roll back from your iPhone with Face ID](https://deploycenter.app/guides/deploy-and-roll-back-from-your-iphone/).
+
 ## Connect it to the Mac
 
 The Mac app hands its keys to the phone. Two ways:

@@ -5,6 +5,8 @@ project stays on the branch it was last on. A few days later it is hundreds of c
 branches pile up, and so do worktrees nobody uses. `deploys repos` brings those checkouts back on top of origin,
 and only where that cannot lose anything.
 
+A shorter walk-through with examples: [Keep checkouts on origin/main, rescue left-behind work](https://deploycenter.app/guides/keep-checkouts-on-origin-main-and-rescue-left-behind-work/).
+
 German: [REPOS.de.md](REPOS.de.md)
 
 ## In the terminal
