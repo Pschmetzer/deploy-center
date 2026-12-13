@@ -148,8 +148,25 @@ struct SpeedLiveView: View {
                 .font(.title).foregroundStyle(active ? Color.orange : Color.secondary)
                 .symbolEffect(.pulse, isActive: active)
             VStack(alignment: .leading, spacing: 3) {
-                Text(active ? L("Speed mode is running", "Speed-Modus läuft") : L("Speed mode is off", "Speed-Modus ist aus"))
+                Text(active ? L("Speed mode is running", "Speed-Modus läuft")
+                     : (s?.on == true ? L("Speed mode is on, but not running yet", "Speed-Modus ist an, läuft aber noch nicht")
+                                      : L("Speed mode is off", "Speed-Modus ist aus")))
                     .font(.headline)
+                    .foregroundStyle(s?.on == true && !active ? Color.orange : Color.primary)
+                if let b = s?.blocked {
+                    Text(L("Waiting for a normal pull request pass\(b.since.map { " (since " + SpeedJournal.time($0) + ")" } ?? ""). Start now ends it; what it merged stays merged.",
+                           "Wartet auf einen normalen PR-Durchlauf\(b.since.map { " (seit " + SpeedJournal.time($0) + ")" } ?? ""). Jetzt starten beendet ihn; was er gemergt hat, bleibt gemergt."))
+                        .font(.caption).foregroundStyle(.orange)
+                }
+                if s?.on == true && !active || s?.blocked != nil {
+                    Button {
+                        Task { await watch.run(["kick"]) }
+                    } label: { Label(L("Start now", "Jetzt starten"), systemImage: "play.fill") }
+                    .buttonStyle(.borderedProminent).tint(.orange).controlSize(.small)
+                    .disabled(watch.busy)
+                    .help(L("Ends a normal pull request pass that holds the lock and starts the speed mode at once.",
+                            "Beendet einen normalen PR-Durchlauf, der die Sperre hält, und startet den Speed-Modus sofort."))
+                }
                 if let s {
                     Text(L("\(s.mergedLastHour ?? 0) merged in the last hour · \(s.backlog ?? 0) waiting · \(SpeedText.line(s))",
                            "\(s.mergedLastHour ?? 0) gemergt in der letzten Stunde · \(s.backlog ?? 0) warten · \(SpeedText.line(s))"))
