@@ -101,7 +101,7 @@ struct ProjectRow: View {
     private var detail: String {
         switch p.status {
         case .building: return w("building · \(p.platform)", "baut · \(p.platform)")
-        case .failed: return w("failed · \(p.platform)", "fehlgeschlagen · \(p.platform)")
+        case .failed: return w("failed · \(p.platform)", "fehlgeschlagen · \(p.platform)") + (p.autofix == true ? w(" · autofix is on it", " · Autofix ist dran") : "")
         case .waiting:
             let prs = p.prs > 0 ? w.n(p.prs, ("PR", "PR"), ("PRs", "PRs")) + " · " : ""
             // A waiting row with 0 commits means the count is unknown (e.g. rewritten history).

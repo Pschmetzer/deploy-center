@@ -62,11 +62,11 @@ export_main() {
   local fmt=csv what=journal days=30 project="" out="" jf now rows costs jcsv ccsv
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --format) case "${2:-}" in csv|json) fmt="$2" ;; *) die "--format takes csv or json" ;; esac; shift ;;
-      --what) case "${2:-}" in journal|costs|all) what="$2" ;; *) die "--what takes journal, costs or all" ;; esac; shift ;;
-      --days) case "${2:-}" in ''|*[!0-9]*|0|???????*) die "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
-      --project) [ -n "${2:-}" ] || die "--project takes a project name"; project="$2"; shift ;;
-      --out) [ -n "${2:-}" ] || die "--out takes a file (a folder for --what all with csv)"; out="$2"; shift ;;
+      --format) case "${2:-}" in csv|json) fmt="$2" ;; *) die_usage "--format takes csv or json" ;; esac; shift ;;
+      --what) case "${2:-}" in journal|costs|all) what="$2" ;; *) die_usage "--what takes journal, costs or all" ;; esac; shift ;;
+      --days) case "${2:-}" in ''|*[!0-9]*|0|???????*) die_usage "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
+      --project) [ -n "${2:-}" ] || die_usage "--project takes a project name"; project="$2"; shift ;;
+      --out) [ -n "${2:-}" ] || die_usage "--out takes a file (a folder for --what all with csv)"; out="$2"; shift ;;
       *) die "Unknown option $1. Usage: deploys export [--format csv|json] [--what journal|costs|all] [--days 30] [--project <name>] [--out <file>]" ;;
     esac
     shift

@@ -148,7 +148,7 @@ struct BuildLogView: View {
                                     find = ""
                                     withAnimation { scroller.scrollTo(at, anchor: .center) }
                                 }
-                                ShareLink(item: FailureHint.shareText(project: project.name, platform: project.provider.rawValue,
+                                ShareLink(item: FailureHint.shareText(project: project.shownName, platform: project.provider.rawValue,
                                                                       lines: log.lines, errorAt: log.errorAt, german: appIsGerman)) {
                                     Text(L("Share the error", "Fehler teilen"))
                                 }
@@ -203,7 +203,7 @@ extension PhoneStore {
     var shareText: String {
         var lines = [L("Deploy Center: \(plural(waitingPRs, ("PR", "PR"), ("PRs", "PRs"))) waiting in \(plural(waiting.count, ("project", "Projekt"), ("projects", "Projekten")))",
                        "Deploy Center: \(plural(waitingPRs, ("PR", "PR"), ("PRs", "PRs"))) warten in \(plural(waiting.count, ("project", "Projekt"), ("projects", "Projekten")))")]
-        for p in projects where p.group != .live { lines.append("• \(p.name) (\(p.provider.rawValue)): \(p.stateText)") }
+        for p in projects where p.group != .live { lines.append("• \(p.shownName) (\(p.provider.rawValue)): \(p.stateText)") }
         if demo { lines.append(L("(demo data)", "(Demodaten)")) }
         return lines.joined(separator: "\n")
     }

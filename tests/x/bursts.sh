@@ -21,7 +21,7 @@ has "text: a storm" "$txt" "2026-09-11  8 deploys, 1 failures, 8 project(s): p1,
 has "text: usual" "$txt" "Usually 2 deploy(s)"
 has "text: empty" "$(bursts_from "$now" 90 3 5 </dev/null | bursts_print)" "No deploys in the journal"
 has "text: no storm" "$(bursts_from "$now" 7 3 5 <<<"$j" | bursts_print)" "No storm."
-cli bursts --factor 1 >/dev/null 2>&1; expect "cli: --factor 1 refused" "$?" "1"
+cli bursts --factor 1 >/dev/null 2>&1; expect "cli: --factor 1 refused" "$?" "2"
 cli bursts --bad >/dev/null 2>&1; expect "cli: unknown option, usage" "$?" "2"
 expect "cli: --json" "$(cli bursts --json | jq -c .bursts)" "[]"
 has "more lists it" "$(cli more)" "bursts"

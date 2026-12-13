@@ -225,7 +225,7 @@ var later = DeploySnapshot.sample
 later = DeploySnapshot(at: Date().addingTimeInterval(60), demo: later.demo, waitingProjects: later.waitingProjects,
                        waitingCommits: later.waitingCommits, waitingPRs: later.waitingPRs, building: later.building,
                        failed: later.failed, saving: later.saving, projects: later.projects, language: later.language,
-                       today: later.today)
+                       today: later.today, autopilot: later.autopilot)
 check(later.sameShown(as: DeploySnapshot.sample), "a snapshot that differs only in time shows the same")
 
 // The QR code: the Mac shows it for 60 s; a photo of it is good for 90 s, a code from the future for 30 s of clock difference.
@@ -551,6 +551,9 @@ do {
     fine.latestState = "READY"
     let out = PhoneHealth.outages([broken, fine], history: { _ in [rec("1", "READY", 4), rec("2", "ERROR", 1)] }, now: now)
     check(out.map(\.name) == ["shop"], "outages: only the project whose newest deploy failed")
+    var down = PhoneProject(provider: .render, id: "s1", name: "api"); down.latestState = "build_failed"
+    let pages = PhoneHealth.statusPages(PhoneHealth.outages([broken, down, broken], history: { _ in nil }, now: now))
+    check(pages.map(\.0) == [.vercel, .render] && pages[1].1.host == "status.render.com", "outages: one status page per host")
     check(PhoneHealth.average([fine], history: { _ in nil }, now: now) == nil, "average: nothing cached, nothing said")
     check(PhoneHealth.average([fine], history: { _ in [rec("1", "READY", 1)] }, now: now)?.score == 100, "average: one clean project")
 }
@@ -691,6 +694,15 @@ check(LockGrace.expired(since: since33, now: since33, minutes: 0) && !LockGrace.
 var live33 = named("shop"); live33.liveAt = since33
 check(Spoken.liveToday([live33], now: since33).contains("shop") && !Spoken.liveToday([live33], now: since33, hideNames: true).contains("shop")
       && !Spoken.liveToday([live33], now: since33.addingTimeInterval(3 * 86400)).contains("shop"), "live today: today only, names hidden behind the lock")
+
+// Hide names: a stable stand-in per project, apart for different projects, never the real name.
+let maskA = NameMask.alias("vercel/prj_1"), maskB = NameMask.alias("render/srv-2")
+check(maskA == NameMask.alias("vercel/prj_1") && maskA != maskB && maskA.count == maskB.count, "hide names: one stand-in per key, the same every time")
+UserDefaults.standard.set(true, forKey: "maskNames")
+var masked = PhoneProject(provider: .vercel, id: "prj_1", name: "shop"); masked.domain = "shop.example.com"
+check(masked.shownName != "shop" && !masked.shownName.contains("shop") && masked.shownDomain == nil, "hide names: name and domain are hidden")
+UserDefaults.standard.removeObject(forKey: "maskNames")
+check(masked.shownName == "shop" && masked.shownDomain == "shop.example.com", "hide names: off shows the real name")
 
 print(failures == 0 ? "All checks passed." : "\(failures) check(s) failed.")
 exit(failures == 0 ? 0 : 1)

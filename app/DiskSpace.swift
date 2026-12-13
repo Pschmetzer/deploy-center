@@ -443,6 +443,14 @@ final class DiskModel: ObservableObject {
     }
 
     struct ClearPlan: Decodable { let kb: Int; let count: Int? }
+    /// A wrong forecast: `deploys disk history reset` starts again (the old points stay as a backup file).
+    func resetHistory() async {
+        do { _ = try await Tool.run(["disk", "history", "reset"], timeout: 30) }
+        catch { self.error = "\(error.localizedDescription)"; return }
+        history = nil
+        await loadHistory()
+    }
+
     func loadMerged() async {
         guard !checkingMerged else { return }
         checkingMerged = true; checkErrors = [:]; begin("merged")
@@ -538,10 +546,10 @@ struct DiskDetailSheet: View {
             case .trash:
                 if let t = trash {
                     Text(L("The five biggest", "Die fünf größten")).font(.headline)
-                    ForEach(t.biggest, id: \.name) { i in HStack { Text(i.name).lineLimit(1); Spacer(); Text(DiskText.gb(i.kb)).monospacedDigit() } }
+                    ForEach(t.biggest, id: \.name) { i in HStack { Text(Demo.file(i.name)).lineLimit(1); Spacer(); Text(DiskText.gb(i.kb)).monospacedDigit() } }
                     Text(L("Younger than 7 days (you may still want them)", "Jünger als 7 Tage (vielleicht brauchst du sie noch)")).font(.headline)
                     if t.recent.isEmpty { Text(L("None", "Keine")).foregroundStyle(.secondary) }
-                    ForEach(t.recent, id: \.name) { i in HStack { Text(i.name).lineLimit(1); Spacer(); Text(i.modified.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted).locale(uiLocale))).foregroundStyle(.secondary) } }
+                    ForEach(t.recent, id: \.name) { i in HStack { Text(Demo.file(i.name)).lineLimit(1); Spacer(); Text(i.modified.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted).locale(uiLocale))).foregroundStyle(.secondary) } }
                     Text(L("Empty the Trash in Finder.", "Leere den Papierkorb im Finder.")).font(.caption).foregroundStyle(.secondary)
                 } else if error == nil { ProgressView() }
             case .volumes:
@@ -692,6 +700,10 @@ struct DiskPill: View {
                 HStack(spacing: 6) {
                     Image(systemName: disk.level == .ok ? "internaldrive" : "exclamationmark.triangle.fill")
                     Text(L("Disk: \(disk.freeText) free", "Speicher: \(disk.freeText) frei")).monospacedDigit().fontWeight(.semibold)
+                    // A red or orange pill says why, when the forecast is the reason to hurry.
+                    if disk.level != .ok, let n = disk.history?.daysUntilFull {
+                        Text(L("· full in ~\(n) \(n == 1 ? "day" : "days")", "· voll in ~\(n) \(n == 1 ? "Tag" : "Tagen")")).monospacedDigit()
+                    }
                     if let t = disk.trendIcon {
                         Image(systemName: t).font(.caption2.bold())
                             .accessibilityLabel(t == "arrow.down.right" ? L("free space is falling", "freier Platz sinkt")
@@ -770,7 +782,10 @@ struct DiskSpaceSection: View {
                        "von \(DiskText.gb(bytes: t, decimals: 0)), jede Minute geprüft"))
                     .font(.caption).foregroundStyle(.secondary)
             }
-            if let h = disk.history { DiskHistoryChart(history: h) }
+            if let h = disk.history {
+                DiskHistoryChart(history: h)
+                if !h.points.isEmpty { DiskHistoryResetButton() }
+            }
 
             // What the button does, first.
             HStack(spacing: 12) {

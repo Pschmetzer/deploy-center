@@ -14,9 +14,10 @@ cc=integrations/claude-code
 sub() { deploys_call "$1"; printf '%s' "$DC_SUB"; }
 
 # Every one of these starts or undoes a deploy (or runs a program we cannot read with a deploy verb): the gate asks.
+asks() { deploys_call "$1"; if [ -n "$DC_SUB" ] && [ "$DC_DRY" = 0 ]; then echo ask; else echo pass; fi; }
 while IFS= read -r c; do
   [ -n "$c" ] || continue
-  expect "ask: $c" "$([ -n "$(sub "$c")" ] && echo ask || echo pass)" ask
+  expect "ask: $c" "$(asks "$c")" ask
 done <<'LIST'
 deploys deploy web
 command deploys deploy web
@@ -44,6 +45,66 @@ deploys ignore web
 deploys freeze clear
 deploys freeze remove 1
 deploys guard schedule off
+deploys netlify cancel x y
+deploys netlify autodeploy-on web
+deploys autoship run --yes
+deploys --json autoship run --yes
+deploys autoship run --json --yes
+deploys verify web
+deploys verify web -n
+deploys prs run --yes
+~/bin/deploys prs run --yes
+"$HOME/bin/deploys" prs run --yes
+"/Applications/Deploy Center.app/Contents/Resources/deploys" cancel web
+/Applications/Deploy\ Center.app/Contents/Resources/deploys cancel web
+D=deploys; $D netlify cancel x
+$(which deploys) prs run --yes
+deploys status & deploys cancel web
+deploys cancel web --dry-run
+deploys netlify cancel x -n
+deploys render autodeploy-off api
+deploys cloudflare selftest web
+deploys vercel map web o/r
+deploys hook deploy web
+deploys prepare run
+deploys autodeploy revoke all web
+deploys autofix
+deploys autofix --only netlify web
+deploys guard
+deploys guard > log
+deploys unlock web
+deploys limit web off
+deploys limit web 3/h
+deploys readonly off
+deploys config import f --yes
+deploys scan start o/r
+deploys check run o/r
+deploys nightly
+deploys autoship on
+deploys schedule daily 09:00
+deploys speed on
+deploys speed focus on --yes
+deploys deploy-at web 18:00 --yes
+deploys group run g
+deploys journal restore latest --yes
+deploys repos rescue d --yes
+deploys pin restore web --yes
+deploys jobs prs on
+deploys codex
+deploys morning schedule on
+deploys desktop-sessions wake on
+deploys tasks run t --yes
+deploys tasks add o/r
+deploys settings import f --yes
+deploys slo set 95
+deploys checklist add web "x"
+deploys prs check auto --yes
+deploys prs check o/r off
+deploys prs schedule on
+deploys -- netlify cancel x
+deploys --json -- prs run --yes
+deploys guard # --help
+deploys cancel web --force "x -h"
 LIST
 # These must stay quiet.
 while IFS= read -r c; do
@@ -58,8 +119,34 @@ deploys deploy-changed
 deploys changed --json
 deploys freeze status
 deploys ignore list
-deploys prepare run
+deploys ignore --list
 deploys guard schedule on
+deploys guard status
+deploys guard --dry-run
+deploys netlify list
+deploys netlify status
+deploys autoship status
+deploys autoship run
+deploys prs
+deploys prs --json
+deploys autofix status
+deploys autofix --dry-run
+deploys verify web --no-rollback
+deploys tasks run t --dry-run
+deploys tasks list
+deploys codex --dry-run
+deploys schedule status
+deploys deploy-at list
+deploys freeze
+deploys limit
+deploys jobs
+deploys pin restore web
+deploys checklist web
+deploys autodeploy allowed
+"$HOME/bin/deploys" status
+deploys guard --help
+deploys autofix -h
+deploys verify web --help
 LIST
 deploys_call "deploys deploy --sha abc123 web"; expect "project after --sha" "$DC_PROJECT" "web"
 deploys_call "deploys deploy web --dry-run"; expect "dry run is seen" "$DC_DRY" "1"
@@ -69,6 +156,13 @@ deploys_call 'deploys deploy web --force "hotfix -n"'; expect "a dry run inside 
 deploys_call "deploys deploy web --force 'a --dry-run b'"; expect "a dry run inside single quotes does not count" "$DC_DRY" "0"
 deploys_call "deploys deploy web --timeout -n"; expect "-n as the value of --timeout does not count" "$DC_SUB:$DC_DRY" "deploy:0"
 deploys_call 'deploys deploy "web" --dry-run'; expect "a quoted project with a real dry run" "$DC_DRY:$DC_PROJECT" "1:web"
+dry() { deploys_call "$1"; printf '%s:%s' "$DC_SUB" "$DC_DRY"; }
+expect "a dry run before a real deploy still asks" "$(dry 'deploys deploy web -n && deploys deploy web')" "deploy:0"
+expect "rollback takes no -n" "$(dry 'deploys rollback web -n')" "rollback:0"
+expect "--help only prints" "$(dry 'deploys deploy web --help')" "deploy:1"
+expect "rollback --dry-run is dry" "$(dry 'deploys rollback web --dry-run')" "rollback:1"
+expect "a platform deploy has no dry run" "$(dry 'deploys vercel deploy web --dry-run')" "deploy:0"
+expect "--no-rollback inside quotes does not count" "$(dry 'deploys verify web --match "a --no-rollback b"')" "write:0"
 deploys_call 'deploys deploy-changed "--yes"'; expect "a quoted --yes still counts" "$DC_SUB:$DC_YES" "deploy-changed:1"
 deploys_call $'deploys status # x\ndeploys deploy web'; expect "a comment ends at the line break" "$DC_SUB:$DC_PROJECT" "deploy:web"
 deploys_call "deploys freeze clear"; expect "weaken text" "$DC_WEAKEN" "removes a freeze"
@@ -88,6 +182,8 @@ expect "hook leaves a file named readonly-notes alone" "$(hook 'rm ~/.config/dep
 expect "hook asks when --dry-run is only a comment" "$(hook 'deploys deploy web # --dry-run' | jq -r .hookSpecificOutput.permissionDecision)" "ask"
 expect "hook asks when -n is only inside quotes" "$(hook 'deploys deploy web --force "hotfix -n"' | jq -r .hookSpecificOutput.permissionDecision)" "ask"
 expect "hook asks when -n is the value of --timeout" "$(hook 'deploys deploy web --timeout -n' | jq -r .hookSpecificOutput.permissionDecision)" "ask"
+expect "hook asks for a write command and names it" "$(hook 'deploys prs run --yes' | jq -r '.hookSpecificOutput | .permissionDecision + " " + (.permissionDecisionReason | split(" changes")[0])')" "ask Deploy Center: deploys prs run"
+expect "a failed write command is no failed deploy" "$(jq -nc '{hook_event_name:"PostToolUseFailure",tool_input:{command:"deploys prs run --yes"}}' | bash "$cc/scripts/after-failure.sh")" ""
 expect "hook stays quiet for a real dry run" "$(hook 'deploys deploy web --dry-run')" ""
 cfg() { jq -nc --arg f "$1" '{tool_input:{file_path:$f}}' | bash "$cc/scripts/before-config-edit.sh"; }
 expect "edit of window.json is asked" "$(cfg /home/u/.config/deploys/window.json | jq -r .hookSpecificOutput.permissionDecision)" "ask"

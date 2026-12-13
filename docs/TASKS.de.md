@@ -16,7 +16,7 @@ Deploy Center (dieser Mac, alle 10 Minuten)
 - **Jede Sendung bringt die Regeln mit**: nur in diesem Repo arbeiten, umsetzen statt auflisten, vorher `gh pr list` und `origin/main` prüfen, die Arbeit in wenigen PRs bündeln, nie deployen, nie force-pushen, keine Geheimnisse.
 - **Nichts geht von selbst raus**, bis du den Zeitplan einschaltest (`deploys tasks schedule on` oder der Schalter in der App). Eine ausgeschaltete Aufgabe wird nie gesendet. `deploys tasks run <aufgabe>` braucht `--yes`.
 - **Einmal pro Termin**: Ein Termin ist ein Zeitpunkt, zu dem eine Aufgabe laufen soll (der Tag bei täglich und wöchentlich, die Stunde bei stündlich, Datum und Uhrzeit bei einmal). Jeder Termin geht einmal raus. Ein Mac, der geschlafen hat, sendet ihn beim Aufwachen, am selben Tag und höchstens 6 Stunden zu spät (`DEPLOYS_TASKS_LATE`, in Minuten; stündlich höchstens 50 Minuten, damit eine verspätete Sendung nie auf die nächste Stunde trifft). Danach wird der Termin übersprungen.
-- **Obergrenzen**: Alle Aufgaben zusammen senden höchstens 30 am Tag (`perDay` in `tasks.json` oder `DEPLOYS_TASKS_PER_DAY`), eine Aufgabe höchstens 24 am Tag (`perTask` oder `DEPLOYS_TASKS_PER_TASK`). 0 heißt keine Grenze.
+- **Obergrenzen**: Standardmäßig keine. Setzen lässt sich eine für alle Aufgaben zusammen (`perDay` in `tasks.json` oder `DEPLOYS_TASKS_PER_DAY`) und eine pro Aufgabe (`perTask` oder `DEPLOYS_TASKS_PER_TASK`). 0 heißt keine Grenze.
 - **Wiederholungen**: Ein 429 wird beim nächsten Lauf (10 Minuten später) erneut versucht. Kam gar keine Verbindung zustande (nichts wurde gesendet), wird ebenfalls erneut versucht, solange der Termin im Zeitfenster liegt; das zählt nicht zu den Obergrenzen. Jeder andere Fehler wird festgehalten, und dieser Termin wird nicht noch einmal versucht, weil eine Sitzung gestartet sein kann. Eine Stunde, die der Mac verschlafen hat, wird nicht nachgeholt. Ein abgebrochener Versand steht als unklar in der Liste: erst auf claude.ai/code nachsehen, dann erneut senden.
 - **Journal**: Jede Sendung ist eine Zeile im Journal (Plattform `claude`, das Repo als Name), mit dem Link zur Cloud-Sitzung.
 
@@ -91,6 +91,9 @@ deploys tasks presets [--lang en|de] [--json]     # fertige Presets: Wartung (mo
 deploys tasks add owner/repo --preset maintenance [--at 04:00] [--model opus]   # eine Aufgabe aus einem Preset: seine Vorlagen werden zu Bausteinen, wo sie fehlen; Optionen gehen vor Zeit, Tagen und Modell des Presets
 deploys tasks add <owner/repo> --blocks <id,id> [--every daily|hourly|weekly|once] [--at HH:MM] [--minute MM] [--date YYYY-MM-DD] [--days 1,...,7] [--model sonnet|haiku|opus] [--account <id>] [--name "…"] [--on]
 deploys tasks remove|enable|disable <aufgabe>
+deploys tasks export <aufgabe> [--with-repo] [--out datei.json]   # eine Aufgabe weitergeben: ihre Bausteine, Zeitplan und Modell; nie ein Konto, eine Routine, ein Schlüssel oder der Ein-Schalter, das Repo nur mit --with-repo. Ein Baustein, der nach Geheimnis aussieht, bleibt draußen
+deploys tasks export --blocks [<id>...]       # nur Bausteine (ohne IDs alle)
+deploys tasks import datei.json | - [--repo besitzer/repo] [--on] [--dry-run]   # eine übernehmen: sie kommt ausgeschaltet an; ein Baustein mit gleicher ID und anderem Text bekommt eine neue ID; eine ganze tasks.json (der App-Export) geht auch
 deploys tasks run <aufgabe> --yes | --dry-run # eine jetzt senden, oder ausgeben, was rausgehen würde
 deploys tasks tick --yes [--dry-run]          # senden, was fällig ist (das macht der launchd-Job)
 deploys tasks schedule on | off | status [--json]
@@ -108,7 +111,7 @@ deploys tasks status --json                   # alles, was die App zeigt
 ```json
 {
   "version": 1,
-  "perDay": 30,
+  "perDay": 0,
   "blocks": [{"id": "ideas", "name": "Ideas & improvements", "text": "Go through the whole repo …"}],
   "tasks": [
     {"id": "web", "repo": "acme/web", "blocks": ["ideas"], "model": "sonnet", "on": false,

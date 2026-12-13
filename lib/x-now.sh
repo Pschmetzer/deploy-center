@@ -66,7 +66,7 @@ watch_then() {
   while [ $# -gt 0 ]; do
     case "$1" in
       --notify) notify=1 ;;
-      --then) [ -n "${2:-}" ] || die "--then takes a command"; then_="$2"; shift ;;
+      --then) [ -n "${2:-}" ] || die_usage "--then takes a command"; then_="$2"; shift ;;
       *) args+=("$1") ;;
     esac
     shift
