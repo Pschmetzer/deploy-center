@@ -36,7 +36,6 @@
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
 <link rel="manifest" href="site.webmanifest">
 <script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
-<link rel="preload" as="image" type="image/webp" href="img/app-dark-1800.webp" imagesrcset="img/app-dark-900.webp 900w, img/app-dark-1800.webp 1800w" imagesizes="(max-width: 960px) 100vw, 920px">
 <script type="application/ld+json">
 [{"@context": "https://schema.org", "@type": "WebSite", "@id": "https://deploycenter.app/#website", "name": "Deploy Center", "url": "https://deploycenter.app/", "inLanguage": "en", "publisher": {"@id": "https://deploycenter.app/#org"}},
 {"@context": "https://schema.org", "@type": "Organization", "@id": "https://deploycenter.app/#org", "name": "Deploy Center", "url": "https://deploycenter.app/", "logo": "https://deploycenter.app/img/icon-512.png", "sameAs": ["https://github.com/Pschmetzer/deploy-center", "https://github.com/Pschmetzer/homebrew-tap"]},
@@ -92,9 +91,9 @@
 
 <main id="main">
 <header class="hero"><div class="wrap">
-  <a class="pill" href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md"><b>●</b> New in 0.17: speed mode for pull requests, saved Claude accounts, a window for your Claude Code sessions →</a>
-  <h1>Stop paying for a build on <s class="strike">every push</s><span class="sr"> (struck through: not on every push)</span>.<br>Pay for what you ship.</h1>
-  <p class="lead">Turn off auto-deploy on Vercel, Render and 14 more hosts in one click. See what waits, deploy when <em>you</em> decide, keep your pull requests merged, and let <b>Claude open a fix PR</b> when a build fails.</p>
+  <a class="pill" href="/docs/changelog/"><b>●</b> New in 0.17: speed mode for pull requests, saved Claude accounts, a window for your Claude Code sessions →</a>
+  <h1>Your agents push all day.<br><span class="grad">You decide what ships.</span></h1>
+  <p class="lead">Deploy Center turns off auto-deploy on Vercel, Render and 14 more hosts, so a push no longer costs a build. See what waits, go live with one click, keep pull requests merged, and let <b>Claude open a fix PR</b> when a build fails. Pay for what you ship.</p>
   <div class="cta">
     <a class="btn primary" id="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">
       <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.37 12.62c-.02-2.3 1.88-3.4 1.96-3.46-1.07-1.56-2.73-1.77-3.32-1.8-1.41-.14-2.76.83-3.47.83-.72 0-1.82-.81-3-.79-1.54.02-2.96.9-3.76 2.28-1.6 2.78-.41 6.9 1.15 9.16.76 1.1 1.67 2.34 2.86 2.3 1.15-.05 1.58-.74 2.97-.74 1.38 0 1.77.74 2.98.72 1.23-.02 2.01-1.12 2.76-2.23.87-1.28 1.23-2.52 1.25-2.58-.03-.01-2.39-.92-2.38-3.69zM14.1 5.86c.63-.77 1.06-1.83.94-2.89-.91.04-2.02.61-2.67 1.37-.58.67-1.09 1.76-.96 2.8 1.02.08 2.06-.52 2.69-1.28z"/></svg>
@@ -103,7 +102,7 @@
       <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.03 1.76 2.69 1.25 3.35.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.42-2.7 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5z"/></svg>
       Star on GitHub</a>
   </div>
-  <p class="small">Free · MIT · macOS 15+, Apple silicon and Intel · signed and notarized · no account · no telemetry</p>
+  <ul class="trust"><li>Free and open source (MIT)</li><li>macOS 15+, Apple silicon and Intel</li><li>Signed and notarized</li><li>No account, no telemetry</li></ul>
 
   <div class="install">
     <div class="tabs" role="tablist" aria-label="Install">
@@ -126,130 +125,329 @@ shasum -a 256 ~/Downloads/DeployCenter-*-universal.zip</pre><button type="button
   <p class="small" id="version">Version 0.17.1 · <a href="/docs/changelog/">What’s new</a> · <a href="https://github.com/Pschmetzer/deploy-center/releases">All releases</a> · <a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download the zip</a> · <a href="/docs/verify/">Verify a release</a></p>
   <span class="sr" aria-live="polite" id="copied"></span>
 
-  <figure class="shot">
-    <picture>
-      <source type="image/webp" srcset="img/app-dark-900.webp 900w, img/app-dark-1800.webp 1800w" sizes="(max-width: 960px) 100vw, 920px">
-      <img src="img/app-dark-1800.webp" width="1800" height="1144" alt="The Deploy Center window: 38 PRs waiting in 5 projects on Vercel and Render, Vercel build costs of the last 7 days, and a Deploy button" fetchpriority="high">
-    </picture>
-  </figure>
-  <p class="caption">The real app in demo mode: project names are stand-ins.</p>
+  <div class="stage">
+    <figure class="mock hero-win" role="img" aria-label="The Deploy Center window (made-up projects): 6 of 14 projects wait on Vercel and Render, 31 pull requests waiting, 412 dollars saved, disk, Claude and Mac status in the status bar, three projects ticked and a Go live button">
+      <div class="win">
+        <div class="tb"><span class="lights"><i></i><i></i><i></i></span><span class="ttl">Deploy Center<small>6 projects wait · 1 failed</small></span><span class="help">?</span></div>
+        <div class="toolbar">
+          <span class="seg"><span class="on">All 14 · 6 waiting</span><span>Vercel 9 · 4 waiting</span><span class="hide-s">Render 5 · 2 waiting</span></span>
+          <span class="chipm speed live">⚡ Speed</span>
+          <span class="field hide-s">Search – e.g. is:failed platform:render</span>
+          <span class="chipm out hide-s"><span class="radio on"></span>Changed only (6)</span>
+          <span class="btnm hide-s">Waiting first ⌃</span>
+        </div>
+        <div class="status">
+          <span class="b">14 projects · 31 PRs waiting · <span class="gr">412 US$ saved</span> ›</span><span class="sp"></span>
+          <span class="pillm disk hide-s">Disk: 182 GB free ↗</span>
+          <span class="hide-s"><span class="gr">✓</span> Claude: 4 done</span>
+          <span class="hide-s"><span class="dot"></span> Mac: calm</span>
+          <span class="muted">Builds, 7 days <b class="b">4.80 US$</b></span>
+        </div>
+        <div class="filters"><span class="chipm"><span class="re">⊗</span> Failed <span class="n">1</span></span><span class="chipm"><span class="bl">⬆</span> Waiting <span class="n">6</span></span><span class="chipm">⟳ Running <span class="n">1</span></span><span class="chipm hide-s">▤ Platform</span></div>
+        <div class="savings hide-s">› Savings: auto-deploy would have built <b>187 times</b> this week, you shipped <b>23</b>.</div>
+        <div class="grp"><span>⌄ Storefront · 3 projects · 27 commits waiting</span><span class="sp"></span><span class="hide-s">Tick 3 waiting</span></div>
+        <div class="prow sel"><span class="radio on"></span><span class="av">A</span><span><span class="pname">atlas-web <small>main</small></span><span class="meta"><span class="dot"></span> Last deploy 2 days ago <span class="bl">· 18 commits · 7 PRs waiting</span><span class="hide-s">· risk low · Vercel</span></span></span><span class="info">i</span></div>
+        <div class="prow sel"><span class="radio on"></span><span class="av g">N</span><span><span class="pname">nova-api <small>main</small></span><span class="meta"><span class="dot"></span> Last deploy 1 day ago <span class="bl">· 6 commits · 3 PRs waiting</span><span class="hide-s">· Render</span></span></span><span class="info">i</span></div>
+        <div class="prow"><span class="radio"></span><span class="av o">P</span><span><span class="pname">pixel-shop <small>main</small></span><span class="meta"><span class="dot re"></span> Last deploy 3 hours ago · build failed <span class="or">· Claude is fixing: PR #57 opened</span><span class="hide-s">· Vercel</span></span></span><span class="info">i</span></div>
+        <div class="grp"><span>⌄ Content · 3 projects · 12 commits waiting</span><span class="sp"></span><span class="hide-s">Tick 2 waiting</span></div>
+        <div class="prow sel"><span class="radio on"></span><span class="av p">C</span><span><span class="pname">cedar-docs</span><span class="meta"><span class="dot"></span> Last deploy 4 days ago <span class="bl">· 9 commits · 4 PRs waiting</span><span class="hide-s">· Vercel</span></span></span><span class="info">i</span></div>
+        <div class="prow"><span class="radio"></span><span class="av b">W</span><span><span class="pname">willow-blog</span><span class="meta"><span class="dot"></span> Last deploy 5 days ago <span class="bl">· 3 commits · 2 PRs waiting</span><span class="hide-s">· Vercel</span></span></span><span class="info">i</span></div>
+        <div class="prow hide-s"><span class="radio"></span><span class="av v">J</span><span><span class="pname">juno-worker</span><span class="meta"><span class="dot"></span> Live · up to date · Render</span></span><span class="info">i</span></div>
+        <div class="foot"><span class="b">3 ticked</span><span class="muted hide-s">Claude · Week: 32 % used</span><span class="sp"></span><span class="btnm hide-s">More ⌄</span><span class="go">➤ Go live: 3</span></div>
+      </div>
+    </figure>
+  </div>
+  <p class="caption">Drawn after the real window, with made-up projects.</p>
   <p class="platforms"><b>Vercel</b> and <b>Render</b> by default · opt-in: Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Koyeb, Northflank, Deno Deploy, any deploy hook · GitHub and GitLab · <a href="#faq-hosts">Which hosts?</a></p>
 </div></header>
 
 <section id="overview"><div class="wrap">
+  <ul class="stats">
+    <li><b><span>1 click</span></b>auto-deploy off on every project, and a guard that keeps it off</li>
+    <li><b><span>16 hosts</span></b>Vercel and Render by default, 14 more opt-in, GitHub and GitLab</li>
+    <li><b><span>5 min</span></b>pull request upkeep: conflicts fixed, green PRs merged, in every repo</li>
+    <li><b><span>$0</span></b>MIT licence, no account, no telemetry, no server of ours</li>
+  </ul>
   <span class="eyebrow">What Deploy Center does</span>
   <h2>Six jobs, one free app.</h2>
   <p class="sub">Each one works on its own. Turn on what you need; everything else stays off.</p>
   <ul class="list">
     <li><b><a href="#how">1 · Builds only when you ship</a></b>Auto-deploy off on every project in one click. Pushes wait; one deploy ships them.</li>
     <li><b><a href="#prs">2 · Pull requests that merge themselves</a></b>Conflicts resolved, green PRs merged, a speed mode for a big backlog. Off until you switch it on.</li>
-    <li><b><a href="#ai">3 · Claude fixes what breaks</a></b>A failed build becomes a fix PR. Bug scan, tasks and release notes on top.</li>
+    <li><b><a href="#ai">3 · Claude fixes what breaks</a></b>A failed build becomes a fix PR. Bug scan, daily tasks and release notes on top.</li>
     <li><b><a href="#safe">4 · Deploys that cannot surprise you</a></b>Green CI only, site check with rollback, freeze times, secrets check, guard.</li>
-    <li><b><a href="#mac">5 · A Mac that does not hang</a></b>Many Claude Code sessions, one view: stuck ones flagged, heavy builds wait for room.</li>
-    <li><b><a href="#savings">6 · The bill, in numbers</a></b>Build costs, a simulator before you switch and a ledger of what you saved.</li>
+    <li><b><a href="#mac">5 · A Mac that does not hang</a></b>Many Claude Code sessions, one view: stuck ones flagged, heavy builds wait, disk space freed.</li>
+    <li><b><a href="#savings">6 · The bill, in numbers</a></b>Build costs, a simulator before you switch, a ledger and a weekly report.</li>
   </ul>
 </div></section>
 
-<section class="alt" id="why"><div class="wrap two wide">
-  <div>
-    <h2>Every push builds every project.</h2>
-    <p class="sub">Typos, dependency bumps, an AI agent pushing after every step: each one is a paid build. You only needed the last one live.</p>
-    <div class="pushes">
-      <div class="lane bad">
-        <h3>Auto-deploy</h3>
-        <div class="meta">Each push builds all 3 projects.</div>
-        <div class="ticks" id="laneA" aria-hidden="true"></div>
-        <div class="bill" aria-hidden="true"><span id="billA">0</span> builds<small id="costA">≈ $0.00 today</small></div>
-        <p class="sr">With auto-deploy, 14 pushes to 3 projects make 42 builds, about $2.52 at 6 cents a build.</p>
-      </div>
-      <div class="lane good">
-        <h3>Deploy Center</h3>
-        <div class="meta">Pushes wait; one deploy ships them.</div>
-        <div class="ticks" id="laneB" aria-hidden="true"></div>
-        <div class="bill" aria-hidden="true"><span id="billB">0</span> builds<small id="costB">≈ $0.00 today</small></div>
-        <p class="sr">With Deploy Center, one deploy of the last commit makes 3 builds, about $0.18.</p>
-      </div>
+<section class="alt" id="why"><div class="wrap">
+  <h2>Every push builds every project.</h2>
+  <p class="sub">Typos, dependency bumps, an AI agent pushing after every step: each one is a paid build. You only needed the last one live.</p>
+  <div class="pushes">
+    <div class="lane bad">
+      <h3>Auto-deploy</h3>
+      <div class="meta">Each push builds all 3 projects.</div>
+      <div class="ticks" id="laneA" aria-hidden="true"></div>
+      <div class="bill" aria-hidden="true"><span id="billA">0</span> builds<small id="costA">≈ $0.00 today</small></div>
+      <p class="sr">With auto-deploy, 14 pushes to 3 projects make 42 builds, about $2.52 at 6 cents a build.</p>
     </div>
-    <div class="simbar">
-      <span>Illustration: 14 pushes, 3 projects, ≈ 6 ¢ a build.</span>
-      <button type="button" id="animctl" aria-pressed="false">Pause animation</button>
+    <div class="lane good">
+      <h3>Deploy Center</h3>
+      <div class="meta">Pushes wait; one deploy ships them.</div>
+      <div class="ticks" id="laneB" aria-hidden="true"></div>
+      <div class="bill" aria-hidden="true"><span id="billB">0</span> builds<small id="costB">≈ $0.00 today</small></div>
+      <p class="sr">With Deploy Center, one deploy of the last commit makes 3 builds, about $0.18.</p>
     </div>
   </div>
-  <div id="savings">
-    <span class="eyebrow">Savings, in numbers</span>
-    <ul class="list two one">
-      <li><b>Simulator</b>Your last 30 days of pushes: “auto-deploy ≈ $X a month” next to “once a day ≈ $Y”, before you switch.</li>
-      <li><b>Ledger</b>“≈ $X saved since …” per project, in dollars and build minutes.</li>
-      <li><b>Build costs</b>Vercel spend for 7 days, the monthly pace, a budget warning at 80 %.</li>
-      <li><b>Share the saving</b>A picture and a sentence, without project names.</li>
+  <div class="simbar">
+    <span>Illustration: 14 pushes, 3 projects, ≈ 6 ¢ a build.</span>
+    <button type="button" id="animctl" aria-pressed="false">Pause animation</button>
+  </div>
+</div></section>
+
+<section id="how"><div class="wrap feat">
+  <div class="copy">
+    <span class="eyebrow">Deploy by hand</span>
+    <h2>Three steps. Then two clicks a day.</h2>
+    <p class="sub">Your own logins; nothing goes through a server of ours. Pushes pile up quietly, and one deploy ships them all.</p>
+    <ol class="steps compact">
+      <li><span><b>Connect</b><code>vercel</code> CLI login, a Render key in the keychain, <code>gh</code> or <code>glab</code>.</span></li>
+      <li><span><b>Turn auto-deploy off</b>One click for all projects. The guard keeps it off.</span></li>
+      <li><span><b>Deploy when you want</b>Select all changed (<span class="kbd">⌘A</span>), Go live. In the CLI, optionally only when CI is green (<code>--when-green</code>).</span></li>
+    </ol>
+    <p class="more">Or zero clicks: a <a href="/docs/ci/">daily deploy from CI</a>, a nightly schedule (<code>deploys schedule daily</code>) or a set time (<code>deploys deploy-at</code>). New to it? <a href="/docs/safe-start/">Try it safely</a>.</p>
+  </div>
+  <figure class="mock side" role="img" aria-label="The question before a deploy (made-up projects): put 3 projects live now, with commits, a risk light per project and about 4 minutes for all builds">
+    <div class="win sheet">
+      <div class="tb"><span class="lights"><i></i><i></i><i></i></span><span class="ttl c">Deploy Center</span></div>
+      <div class="body">
+        <div class="q">Put this live now?</div>
+        <div class="muted">3 projects · 33 commits · about 4 min when they build together</div>
+        <hr>
+        <div class="lrow"><span class="av">A</span><span><span class="b">atlas-web</span> <span class="tagm gr">risk low</span><br><span class="muted">18 commits · 7 PRs · Vercel · production</span></span><span class="sp"></span><span class="muted">1 m 50 s</span></div>
+        <div class="lrow"><span class="av g">N</span><span><span class="b">nova-api</span> <span class="tagm or">lockfile changed</span><br><span class="muted">6 commits · 3 PRs · Render · production</span></span><span class="sp"></span><span class="muted">3 m 40 s</span></div>
+        <div class="lrow"><span class="av p">C</span><span><span class="b">cedar-docs</span> <span class="tagm gr">risk low</span><br><span class="muted">9 commits · 4 PRs · Vercel · production</span></span><span class="sp"></span><span class="muted">48 s</span></div>
+        <hr>
+        <div class="row-flex"><span class="box on"></span><span class="muted">Check the site after the deploy, roll back if it fails</span></div>
+        <div class="row-flex gap-row"><span class="sp"></span><span class="btnm">Cancel</span><span class="btnm blue">Go live: 3</span></div>
+      </div>
+    </div>
+  </figure>
+</div></section>
+
+<section class="alt" id="prs"><div class="wrap feat rev">
+  <div class="copy">
+    <span class="eyebrow">Pull requests &amp; speed mode <span class="tag new">new</span></span>
+    <h2>Ten agents, forty pull requests, zero conflicts.</h2>
+    <p class="sub">When many Claude Code sessions work on the same repos, their PRs collide and wait. Deploy Center keeps every open PR you wrote free of conflicts and merges the green ones, in every repo, every 5 minutes.</p>
+    <ul class="checks">
+      <li><b>Conflicts resolved:</b> git first, Claude Code when git cannot; a red check reruns before the PR is blamed.</li>
+      <li><b>Speed mode</b> for a big backlog: merges in parallel, deploys what changed, then lets Autofix follow up. The bolt in the toolbar, or <code>deploys speed on</code>.</li>
+      <li><b>Load guard:</b> speed mode steps back while the Mac is busy.</li>
+      <li><b>Saved Claude accounts:</b> conflict fixes run on the account you pick.</li>
+      <li><b>Stranded work rescued</b> to a draft PR, merged worktrees tidied every week.</li>
     </ul>
-    <p class="more"><a href="/vercel-build-cost-calculator/">Build cost calculator →</a> · <a href="/docs/savings/">How it is counted</a></p>
+    <p class="more">Both parts are off by default; <code>deploys prs run --dry-run</code> shows what a pass would do. <a href="/docs/prs/">Pull request upkeep</a> · <a href="/docs/repos/">Repo upkeep</a></p>
   </div>
-</div></section>
-
-<section id="how"><div class="wrap">
-  <h2>Three steps. Then two clicks a day.</h2>
-  <p class="sub">Your own logins; nothing goes through a server of ours.</p>
-  <ol class="steps">
-    <li><span><b>Connect</b><code>vercel</code> CLI login, a Render key in the keychain, <code>gh</code> or <code>glab</code>.</span></li>
-    <li><span><b>Turn auto-deploy off</b>One click for all projects. The guard keeps it off.</span></li>
-    <li><span><b>Deploy when you want</b>Select all changed (<span class="kbd">⌘A</span>), Deploy. In the CLI, optionally only when CI is green (<code>--when-green</code>).</span></li>
-  </ol>
-  <p class="more">Or zero clicks: a <a href="/docs/ci/">daily deploy from CI</a>, a nightly schedule (<code>deploys schedule daily</code>) or a set time (<code>deploys deploy-at</code>). New to it? <a href="/docs/safe-start/">Try it safely</a>.</p>
-</div></section>
-
-<section class="alt" id="prs"><div class="wrap">
-  <span class="eyebrow">Pull request upkeep <span class="tag new">new</span></span>
-  <h2>Ten agents, forty pull requests, zero conflicts.</h2>
-  <p class="sub">When many Claude Code sessions work on the same repos, their PRs collide and wait. Deploy Center keeps every open PR you wrote free of conflicts and merges the green ones, in every repo, every 5 minutes.</p>
-  <ol class="steps five">
-    <li><span><b>Finds your PRs</b>one search, every repo, nothing to set up</span></li>
-    <li><span><b>Resolves conflicts</b>git first, Claude Code when git cannot</span></li>
-    <li><span><b>Checks twice</b>a red check reruns before the PR is blamed</span></li>
-    <li><span><b>Merges green ones</b>with a risk light per PR</span></li>
-    <li class="you"><span><b>You switch it on</b>both parts are off by default</span></li>
-  </ol>
-  <ul class="list gap-top">
-    <li><b>Speed mode</b>For a big backlog: merges in parallel, deploys what changed, then lets Autofix follow up. A bolt switch in the app, <code>deploys speed on</code>, and <i>Start now</i> when a normal pass holds the lock.</li>
-    <li><b>Load guard</b>Speed mode steps back while the Mac is busy (<code>deploys speed set loadguard on</code>).</li>
-    <li><b>Saved Claude accounts</b>Conflict fixes run on the Claude account you pick; add one by name or e-mail, sign in again or remove it from a menu.</li>
-    <li><b>Repos without CI</b>Work too; a dry run (<code>deploys prs run --dry-run</code>) shows what a pass would do first.</li>
-    <li><b>Stranded work rescued</b>Uncommitted or unpushed work in a forgotten folder goes to a draft PR (<code>deploys repos rescue</code>), hourly if you like.</li>
-    <li><b>Tidy worktrees</b>A weekly clean-up removes merged worktrees and branches, after a backup of ignored files.</li>
-  </ul>
-  <p class="more"><a href="/docs/prs/">Pull request upkeep</a> · <a href="/docs/repos/">Repo upkeep</a></p>
+  <figure class="mock side" role="img" aria-label="Speed mode live (made-up repos): round 3 with 4 workers, 14 merged, 5 conflicts fixed, 2 deployed, and a log of merged pull requests such as atlas-web 412">
+    <div class="win">
+      <div class="tb"><span class="lights"><i></i><i></i><i></i></span><span class="ttl c">Speed Mode Live</span></div>
+      <div class="body">
+        <div class="row-flex"><span class="chipm speed live">⚡ Speed</span><span class="b">Round 3 · 4 workers</span><span class="sp"></span><span class="tagm gr">Load: calm</span></div>
+        <div class="kpis">
+          <div class="kpi"><small>Merged</small><b class="gr">14</b><i>this backlog</i></div>
+          <div class="kpi"><small>Conflicts fixed</small><b>5</b><i>2 by Claude</i></div>
+          <div class="kpi"><small>Deployed</small><b>2</b><i>after round 2</i></div>
+          <div class="kpi"><small>Waiting</small><b class="bl">9</b><i>oldest first</i></div>
+        </div>
+        <div class="log">
+          <div><span class="t">09:41:02</span><span class="gr">✓ merged</span><span>atlas-web#412 fix: cart total rounding</span></div>
+          <div><span class="t">09:41:09</span><span class="gr">✓ merged</span><span>nova-api#88 add rate limit headers</span></div>
+          <div><span class="t">09:41:15</span><span class="bl">⇄ conflict</span><span>pixel-shop#57 resolved by git</span></div>
+          <div><span class="t">09:41:31</span><span class="or">✦ claude</span><span>cedar-docs#203 merging main into branch</span></div>
+          <div><span class="t">09:41:48</span><span class="muted">↻ rerun</span><span>juno-worker#23 check flaked, running again</span></div>
+          <div><span class="t">09:42:05</span><span class="gr">✓ merged</span><span>willow-blog#19 new post layout</span></div>
+          <div><span class="t">09:42:11</span><span class="gr">▲ deployed</span><span>atlas-web, nova-api live in 2 m 10 s</span></div>
+          <div><span class="t">09:42:20</span><span class="muted">… next</span><span>atlas-web#415, cedar-docs#204</span></div>
+        </div>
+        <div class="row-flex gap-row"><span class="muted">Speed switches itself off when the backlog is done.</span><span class="sp"></span><span class="btnm hide-s">Deploy now</span><span class="btnm">Stop</span></div>
+      </div>
+    </div>
+  </figure>
 </div></section>
 
 <section id="ai"><div class="wrap">
-  <span class="eyebrow">Claude &amp; AI agents</span>
-  <h2>Let the agent push. Let Claude fix. You decide what ships.</h2>
-  <p class="sub">With auto-deploy off, agent pushes cost nothing. When a build fails, Claude takes the first shot at the fix.</p>
-  <ol class="steps five">
+  <div class="feat">
+    <div class="copy">
+      <span class="eyebrow">Claude &amp; Autofix</span>
+      <h2>Let the agent push. Let Claude fix. You decide what ships.</h2>
+      <p class="sub">With auto-deploy off, agent pushes cost nothing. When a build fails, Claude takes the first shot at the fix, and the sessions window shows what every agent on your Mac is doing.</p>
+      <ul class="checks">
+        <li><b>Autofix:</b> the masked log goes to your Claude Code routine, which opens a fix PR. It never merges its own fix.</li>
+        <li><b>Claude Code sessions:</b> working, waiting, asking or stuck, with CPU and memory. Send a message, end a hung call after your OK.</li>
+        <li><b>Claude in the app:</b> explain a failure, release notes, “Is this safe to ship?”. Your key, a monthly cap.</li>
+      </ul>
+    </div>
+    <figure class="mock side" role="img" aria-label="The Claude Code sessions window (made-up sessions): 3 working, 1 asking and 1 stuck, each with its current command, steps, CPU and memory">
+      <div class="win">
+        <div class="tb"><span class="lights"><i></i><i></i><i></i></span><span class="ttl c">Claude Code sessions</span><span class="help">?</span></div>
+        <div class="body">
+          <div class="row-flex"><span class="b">3 working · 1 asking · 1 stuck</span><span class="muted hide-s">updated just now</span><span class="sp"></span><span class="btnm hide-s">🔔 Notifications ⌄</span><span class="btnm">By folder ⌃</span></div>
+          <div class="row-flex gap-row"><span class="field">Search folder, name, state or command</span></div>
+          <div class="sess"><div class="row-flex"><span class="star">☆</span><span class="b">atlas-web</span><span class="gr">working</span><span class="tagm">Desktop</span><span class="muted hide-s">running 42 min · 61 steps</span><span class="sp"></span><span class="muted">CPU 38 % · 1.2 GB</span></div><div class="cmd">Bash 1 min: npm test -- --run src/cart · limit 20 min</div><div class="bar p30"><i></i></div></div>
+          <div class="sess"><div class="row-flex"><span class="star">☆</span><span class="b">nova-api</span><span class="or">asking</span><span class="muted hide-s">waits 6 min for you</span><span class="sp"></span><span class="btnm">Message …</span></div><div class="cmd">Wants to run: npx prisma migrate dev</div></div>
+          <div class="sess"><div class="row-flex"><span class="star">☆</span><span class="b">cedar-docs</span><span class="re">stuck</span><span class="muted hide-s">bash call 22 min</span><span class="sp"></span><span class="btnm">End call …</span></div><div class="cmd">Bash 22 min: npm run dev · no output for 18 min</div></div>
+          <div class="note or">5 sessions: CPU 84 % · 5.1 GB · heavy checks wait for room</div>
+          <div class="note">Messages are plain text the session reads at its next step. Nothing here approves a permission prompt.</div>
+        </div>
+      </div>
+    </figure>
+  </div>
+  <ol class="steps five gap-top">
     <li><span><b>Build fails</b>on Vercel or Render</span></li>
     <li><span><b>Log is masked</b>keys, tokens, emails out</span></li>
     <li><span><b>Claude Code routine</b>reads log and repo</span></li>
     <li><span><b>Fix PR opens</b>“Claude is fixing” on the row</span></li>
     <li class="you"><span><b>You merge, deploy</b>Claude never merges</span></li>
   </ol>
-  <div class="two wide gap-top">
-    <ul class="list two">
-      <li><b>Claude in the app</b>Explain a failure (then <i>Fix with Claude</i>), plain release notes in English or German, “Is this safe to ship?”. Your key, a monthly cap. <a href="/docs/claude/" aria-label="More about Claude in the app">More</a></li>
-      <li><b>Connect in one click</b>Settings → Claude connects Claude Desktop and Claude Code. Claude deploys only if you allow it, and asks each time. <a href="/docs/integrations/mcp/">MCP server</a></li>
-      <li><b>Claude Code plugin</b>A skill and four commands for what waits, status, shipping and fixing, plus a reminder after each push. <a href="/claude-code/" aria-label="More about the Claude Code plugin">More</a></li>
-      <li><b>Agent digest</b>Daily: agent and human commits apart, PRs, risk hints, with an approve button. <a href="/docs/integrations/digest/" aria-label="More about the agent digest">More</a></li>
-      <li><b>Bug scan <span class="tag new">new</span></b>Claude Code reads a repo for bugs and opens one fix PR; a nightly security check (OSV-Scanner, gitleaks, Semgrep) can feed it. <a href="/docs/scan/" aria-label="More about the bug scan">More</a></li>
-      <li><b>Tasks <span class="tag new">new</span></b>A scheduler for Claude: your own prompt blocks, run as routines at the times you set. Settings → Tasks or <code>deploys tasks</code>.</li>
-      <li><b>“What this ships” on PRs</b>Claude Code action comments affected projects and a risk level. <a href="https://github.com/Pschmetzer/deploy-center/blob/main/examples/claude-pr-ship-check.yml">Workflow</a></li>
-      <li><b>Copy for Claude</b>The build log copies the first error and its context as a prompt, secrets masked. <a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Guide</a></li>
+  <ul class="list gap-top">
+    <li><b>Connect in one click</b>Settings → Claude connects Claude Desktop and Claude Code. Claude deploys only if you allow it, and asks each time. <a href="/docs/integrations/mcp/">MCP server</a></li>
+    <li><b>Claude Code plugin</b>A skill and four commands for what waits, status, shipping and fixing, plus a reminder after each push. <a href="/claude-code/" aria-label="More about the Claude Code plugin">More</a></li>
+    <li><b>Agent digest</b>Daily: agent and human commits apart, PRs, risk hints, with an approve button. <a href="/docs/integrations/digest/" aria-label="More about the agent digest">More</a></li>
+    <li><b>Bug scan <span class="tag new">new</span></b>Claude Code reads a repo for bugs and opens one fix PR; a nightly security check (OSV-Scanner, gitleaks, Semgrep) can feed it. <a href="/docs/scan/" aria-label="More about the bug scan">More</a></li>
+    <li><b>“What this ships” on PRs</b>Claude Code action comments affected projects and a risk level. <a href="https://github.com/Pschmetzer/deploy-center/blob/main/examples/claude-pr-ship-check.yml">Workflow</a></li>
+    <li><b>Copy for Claude</b>The build log copies the first error and its context as a prompt, secrets masked. <a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Guide</a></li>
+  </ul>
+  <p class="more">Autofix never merges its own fix, opens no duplicate PRs, and tells you where each hand-over stands. <a href="/docs/autofix/">Autofix docs →</a> · <a href="/docs/claude/">Claude in the app</a></p>
+</div></section>
+
+<section class="alt" id="tasks"><div class="wrap feat rev">
+  <div class="copy">
+    <span class="eyebrow">Daily Tasks <span class="tag new">new</span></span>
+    <h2>A to-do list your Claude works through every day.</h2>
+    <p class="sub">Tick which prompt blocks run in which repo. Each run goes to your Claude routine in the cloud, which opens pull requests; nothing is deployed.</p>
+    <ul class="checks">
+      <li><b>Ready-made presets:</b> maintenance, quality, release prep and hardening, each with a time and a model.</li>
+      <li><b>Ten templates</b> in English and German: dependency updates, flaky tests, docs that follow the code, accessibility, dead code and more.</li>
+      <li><b>See what Claude gets:</b> every preset and block shows its full prompt before it runs.</li>
     </ul>
-    <figure class="figure">
-      <picture>
-        <source media="(prefers-color-scheme: light)" srcset="img/claude-settings-light.webp">
-        <img src="img/claude-settings-dark.webp" width="1120" height="740" alt="Settings, Claude: Claude Desktop and Claude Code connected, Autofix on, and a switch Let Claude deploy (asks you first)" loading="lazy" data-light="img/claude-settings-light.webp" data-dark="img/claude-settings-dark.webp">
-      </picture>
-    </figure>
+    <p class="more">Settings → Tasks, or <code>deploys tasks presets</code> and <code>deploys tasks add</code>.</p>
   </div>
-  <p class="more">Autofix never merges its own fix, opens no duplicate PRs, and tells you where each hand-over stands. <a href="/docs/autofix/">Autofix docs →</a></p>
+  <figure class="mock side" role="img" aria-label="The Daily Tasks window (made-up repos): ready-made presets as columns, ticked per repo, with the time each repo runs">
+    <div class="win">
+      <div class="tb"><span class="lights"><i></i><i></i><i></i></span><span class="ttl c">Daily Tasks</span></div>
+      <div class="body">
+        <div class="muted">Tick which prompt blocks run every day in which repo. A click saves at once.</div>
+        <div class="row-flex gap-row"><span class="box on"></span><span>Send by themselves every day</span><span class="sp"></span><span class="field hide-s">Filter repos</span><span class="btnm">Ready-made ⌄</span></div>
+        <div class="tgrid">
+          <span class="h">Repo</span><span class="h">Maintenance</span><span class="h">Quality</span><span class="h">Release prep</span><span class="h">Hardening</span><span class="h">Runs</span>
+          <span class="n">atlas-web</span><span class="c"><span class="box on"></span></span><span class="c"><span class="box on"></span></span><span class="c"><span class="box on"></span></span><span class="c"><span class="box"></span></span><span class="t">07:00</span>
+          <span class="n">nova-api</span><span class="c"><span class="box"></span></span><span class="c"><span class="box on"></span></span><span class="c"><span class="box"></span></span><span class="c"><span class="box on"></span></span><span class="t">07:30</span>
+          <span class="n">cedar-docs</span><span class="c"><span class="box"></span></span><span class="c"><span class="box"></span></span><span class="c"><span class="box"></span></span><span class="c"><span class="box on"></span></span><span class="t">08:00</span>
+          <span class="n">pixel-shop</span><span class="c"><span class="box on"></span></span><span class="c"><span class="box on"></span></span><span class="c"><span class="box on"></span></span><span class="c"><span class="box on"></span></span><span class="t">06:30</span>
+          <span class="n">juno-worker</span><span class="c"><span class="box"></span></span><span class="c"><span class="box on"></span></span><span class="c"><span class="box"></span></span><span class="c"><span class="box"></span></span><span class="t">09:00</span>
+          <span class="n">willow-blog</span><span class="c"><span class="box on"></span></span><span class="c"><span class="box"></span></span><span class="c"><span class="box on"></span></span><span class="c"><span class="box"></span></span><span class="t">—</span>
+        </div>
+        <hr>
+        <div class="row-flex"><span class="tagm pu">Preset: quality</span><span class="muted hide-s">6 repos · 14 blocks · next run 06:30</span><span class="sp"></span><span class="btnm">Settings &gt; Tasks …</span></div>
+      </div>
+    </div>
+  </figure>
+</div></section>
+
+<section id="mac"><div class="wrap feat">
+  <div class="copy">
+    <span class="eyebrow">Mac health for AI coding <span class="tag new">new</span></span>
+    <h2>Run a dozen Claude Code sessions. Keep a Mac that answers.</h2>
+    <p class="sub">When every agent starts <code>tsc</code> or <code>next build</code> at once, memory fills, macOS swaps and everything hangs. Deploy Center watches the load, the sessions and the disk for you.</p>
+    <ul class="checks">
+      <li><b>Performance guard:</b> a green, yellow or red dot in the menu bar. Heavy checks wait for room (<code>deploys perf gate</code>), hung process trees are stopped.</li>
+      <li><b>Free Disk Space:</b> idle folders, duplicate files, big caches, each with a recommendation. Green is safe, yellow is your call; files go to the Trash only on your click.</li>
+      <li><b>Finished work, cleaned up:</b> dev servers and Docker stacks of finished sessions stop with a click and wake again when needed.</li>
+      <li><b>Desktop sessions and MCP servers:</b> done-but-open sessions closed after your yes; which MCP servers run and sit unused.</li>
+    </ul>
+    <p class="more"><a href="/docs/perf/">Performance guard</a> · <a href="/docs/local-sessions/">Session counter</a></p>
+  </div>
+  <figure class="mock side" id="perf-term" role="img" aria-label="The Free Disk Space window (made-up folders): duplicate files from 500 MB, and idle folders where green plans free 6.4 GB, each with a recommendation">
+    <div class="win">
+      <div class="tb"><span class="lights"><i></i><i></i><i></i></span><span class="ttl c">Free Disk Space</span><span class="help">?</span></div>
+      <div class="body">
+        <div class="row-flex"><span class="sec">Where is the space?</span><span class="sp"></span><span class="btnm">Measure again</span></div>
+        <div class="muted">Every folder of 0.5 GB and more on this Mac, with what it is. Runs in the background at the lowest priority.</div>
+        <hr>
+        <div class="row-flex"><span class="b">▣ Duplicate files</span><span class="muted">from 500 MB</span><span class="sp"></span><span class="btnm">Find duplicates</span></div>
+        <hr>
+        <div class="row-flex"><span class="sec">Idle folders</span><span class="sp"></span><span class="btnm hide-s">Rate again</span></div>
+        <div class="row-flex"><span class="gr b">Green plans free 6.4 GB</span><span class="muted">yellow ones 3.1 GB more</span></div>
+        <div class="plan gap-row"><div class="row-flex"><span class="safe">✓ Safe</span><span class="b mono">~/code/willow-blog</span><span class="sp"></span><span class="b">2.3 GB</span></div><div class="muted">Last change 3 weeks ago · Caches and build output: node_modules, .next</div><div class="row-flex gap-row"><span class="btnm">Carry out recommendation (2.3 GB)</span><span class="btnm hide-s">Show in Finder</span></div></div>
+        <div class="plan"><div class="row-flex"><span class="safe">✓ Safe</span><span class="b mono">~/code/atlas-web-old</span><span class="sp"></span><span class="b">4.1 GB</span></div><div class="muted">Last change 2 months ago · merged worktree, backup of ignored files first</div></div>
+        <div class="plan y"><div class="row-flex"><span class="safe y">Your call</span><span class="b mono">~/code/pixel-shop</span><span class="sp"></span><span class="b">3.1 GB</span></div><div class="muted">Last change 16 days ago · Docker images and a local database</div></div>
+      </div>
+    </div>
+  </figure>
+</div></section>
+
+<section class="alt" id="savings"><div class="wrap feat rev">
+  <div class="copy">
+    <span class="eyebrow">Savings &amp; reports</span>
+    <h2>See the bill shrink, week by week.</h2>
+    <p class="sub">Deploy Center counts what auto-deploy would have built and what you actually shipped, from your own journal.</p>
+    <ul class="checks">
+      <li><b>Simulator:</b> your last 30 days of pushes, “auto-deploy ≈ $X a month” next to “once a day ≈ $Y”, before you switch.</li>
+      <li><b>Ledger:</b> “≈ $X saved since …” per project, in dollars and build minutes.</li>
+      <li><b>Build costs:</b> Vercel spend for 7 days, the monthly pace, a budget warning at 80 %.</li>
+      <li><b>Weekly report:</b> deploys, failures, build minutes and slowest builds; export as CSV, JSON or PDF.</li>
+    </ul>
+    <p class="more"><a href="/vercel-build-cost-calculator/">Build cost calculator →</a> · <a href="/docs/savings/">How it is counted</a></p>
+  </div>
+  <figure class="mock side" role="img" aria-label="The weekly report (made-up numbers): 23 deploys, 1 failure, 38 build minutes, 187 builds skipped, and the slowest builds of the week">
+    <div class="win">
+      <div class="tb"><span class="lights"><i></i><i></i><i></i></span><span class="ttl c">Report</span><span class="help">?</span></div>
+      <div class="body">
+        <div class="row-flex"><span class="seg grey"><span class="on">Week</span><span>Month</span><span>Quarter</span><span class="hide-s">Span</span></span><span class="sp"></span><span class="btnm hide-s">Export CSV …</span><span class="btnm">Export PDF …</span></div>
+        <hr>
+        <div class="sec">Weekly report</div>
+        <div class="muted">Dec 7 – Dec 13</div>
+        <div class="kpis">
+          <div class="kpi"><small>Deploys</small><b>23</b><i>+5 against before</i></div>
+          <div class="kpi"><small>Failures</small><b>1</b><i>4 % of deploys</i></div>
+          <div class="kpi"><small>Build minutes</small><b>38</b><i>−212 vs. auto-deploy</i></div>
+          <div class="kpi"><small>Saved</small><b class="gr">187</b><i>187 builds skipped</i></div>
+        </div>
+        <div class="b">Slowest builds</div>
+        <div class="tbl">
+          <span class="muted">3m 40s</span><span><span class="b">nova-api</span> <span class="muted">Render</span></span><span class="r">Dec 12 at 17:04</span>
+          <span class="muted">1m 50s</span><span><span class="b">atlas-web</span> <span class="muted">Vercel</span></span><span class="r">Dec 12 at 17:03</span>
+          <span class="muted">1m 12s</span><span><span class="b">pixel-shop</span> <span class="muted">Vercel</span></span><span class="r">Dec 11 at 09:15</span>
+          <span class="muted">48s</span><span><span class="b">cedar-docs</span> <span class="muted">Vercel</span></span><span class="r">Dec 10 at 18:40</span>
+        </div>
+      </div>
+    </div>
+  </figure>
+</div></section>
+
+<section id="everywhere"><div class="wrap two">
+  <div>
+    <span class="eyebrow">Everywhere you look</span>
+    <h2>What waits, at a glance.</h2>
+    <p class="sub">No need to remember to deploy: the count is on your desktop and soon in your pocket.</p>
+    <ul class="list two">
+      <li><b>Mac widgets</b>Small: PRs waiting, building, failed. Medium: top projects and the saving.</li>
+      <li><b><a href="/docs/iphone/">iPhone and iPad</a> <span class="tag soon">soon</span></b>Deploy and roll back with Face ID, Live Activities on the lock screen, Siri and Shortcuts, Home Screen widgets, offline view. Pairs with your Mac by QR code.</li>
+      <li><b>Menu bar and Dock</b>PRs waiting, failures, provider outages, a note when a deploy ends, “Remind me in 1 h”.</li>
+      <li><b>Morning summary</b><code>deploys morning</code>: what happened overnight in one file and one notification.</li>
+      <li><b>Command palette <span class="kbd">⌘K</span></b>Every action by fuzzy search; optional global <span class="kbd">⌥⌘K</span>.</li>
+    </ul>
+  </div>
+  <div class="devices">
+    <img class="w-s" src="img/widget-small.webp" width="388" height="388" alt="Small widget: 5 PRs waiting in 3 projects, 1 building, 1 failed (demo data)" loading="lazy">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="img/widget-medium-dark.webp">
+      <img class="w-m" src="img/widget-medium.webp" width="776" height="388" alt="Medium widget: 5 PRs waiting, about 83 dollars a month saved, and three projects (demo data)" loading="lazy" data-light="img/widget-medium.webp" data-dark="img/widget-medium-dark.webp">
+    </picture>
+    <img class="phone" src="img/iphone-list.webp" width="660" height="1434" alt="iPhone: the Deploy Center list with 5 PRs waiting and projects building, failed, waiting and up to date (demo data)" loading="lazy">
+  </div>
 </div></section>
 
 <section class="alt" id="safe"><div class="wrap">
@@ -279,61 +477,6 @@ shasum -a 256 ~/Downloads/DeployCenter-*-universal.zip</pre><button type="button
     <li><b>Settings that move</b><code>deploys settings export</code> and <code>import</code> carry rules, windows, budget and groups to a new Mac.</li>
   </ul>
   <p class="more"><a href="/docs/safe-deploy/">Safe deploys</a> · <a href="/docs/guard/">Guard</a> · <a href="/docs/team/">Team mode</a></p>
-</div></section>
-
-<section id="mac"><div class="wrap two wide">
-  <div>
-    <span class="eyebrow">Mac health for AI coding <span class="tag new">new</span></span>
-    <h2>Run a dozen Claude Code sessions. Keep a Mac that answers.</h2>
-    <p class="sub">When every agent starts <code>tsc</code> or <code>next build</code> at once, memory fills, macOS swaps and everything hangs. Deploy Center watches the load and the sessions for you.</p>
-    <ul class="list two">
-      <li><b>Claude Code sessions window</b>Every session on this Mac: working, waiting, asking or stuck, with CPU and memory. Send a message, end a hung call after your OK, or ask all to stop.</li>
-      <li><b>Performance guard</b>A green, yellow or red dot in the menu bar. Heavy checks wait for room (<code>deploys perf gate</code>), hung process trees are stopped.</li>
-      <li><b>Finished work, cleaned up</b>Dev servers and Docker stacks of finished sessions stop with a click and wake again when needed.</li>
-      <li><b>Disk space</b>Idle folders, duplicate <code>node_modules</code>, big caches: <code>deploys disk free</code> shows them, a backup comes before anything goes.</li>
-      <li><b>Desktop sessions</b>Done-but-open sessions of every Claude account, closed after your yes (<code>deploys desktop-sessions</code>).</li>
-      <li><b>MCP servers</b>Which ones run, what they cost and where they sit unused (<code>deploys perf mcp</code>, read-only).</li>
-    </ul>
-    <p class="more"><a href="/docs/perf/">Performance guard</a> · <a href="/docs/local-sessions/">Session counter</a></p>
-  </div>
-  <div id="perf-term">
-    <div class="term" role="img" aria-label="Terminal example: deploys perf status and deploys control list">
-      <div class="bar"><i></i><i></i><i></i></div>
-<pre tabindex="0" role="region" aria-label="Code example 5"><span class="p">$</span> deploys perf status
-<span class="y">● yellow</span>  <span class="c">swap 3.4 GB · load 1.2 per core</span>
-<span class="c">  heavy checks: 2 of 3 running</span>
-<span class="p">$</span> deploys control list
-<span class="g">working</span>  web-shop   <span class="c">41 steps · 12 % CPU</span>
-<span class="y">asking</span>   api        <span class="c">waits 6 min for you</span>
-<span class="r">stuck</span>    docs       <span class="c">bash call 22 min</span>
-<span class="p">$</span> deploys perf gate -- npm run verify
-<span class="c">waiting for room … started after 40 s</span></pre>
-    </div>
-    <p class="caption">Shortened illustration.</p>
-  </div>
-</div></section>
-
-<section class="alt" id="everywhere"><div class="wrap two">
-  <div>
-    <span class="eyebrow">Everywhere you look</span>
-    <h2>What waits, at a glance.</h2>
-    <p class="sub">No need to remember to deploy: the count is on your desktop and soon in your pocket.</p>
-    <ul class="list two">
-      <li><b>Mac widgets</b>Small: PRs waiting, building, failed. Medium: top projects and the saving.</li>
-      <li><b><a href="/docs/iphone/">iPhone and iPad</a> <span class="tag soon">soon</span></b>Deploy and roll back with Face ID, Live Activities on the lock screen, Siri and Shortcuts, Home Screen widgets, offline view. Pairs with your Mac by QR code.</li>
-      <li><b>Menu bar and Dock</b>PRs waiting, failures, provider outages, a note when a deploy ends, “Remind me in 1 h”.</li>
-      <li><b>Morning summary</b><code>deploys morning</code>: what happened overnight in one file and one notification.</li>
-      <li><b>Command palette <span class="kbd">⌘K</span></b>Every action by fuzzy search; optional global <span class="kbd">⌥⌘K</span>.</li>
-    </ul>
-  </div>
-  <div class="devices">
-    <img class="w-s" src="img/widget-small.webp" width="388" height="388" alt="Small widget: 5 PRs waiting in 3 projects, 1 building, 1 failed (demo data)" loading="lazy">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="img/widget-medium-dark.webp">
-      <img class="w-m" src="img/widget-medium.webp" width="776" height="388" alt="Medium widget: 5 PRs waiting, about 83 dollars a month saved, and three projects (demo data)" loading="lazy" data-light="img/widget-medium.webp" data-dark="img/widget-medium-dark.webp">
-    </picture>
-    <img class="phone" src="img/iphone-list.webp" width="660" height="1434" alt="iPhone: the Deploy Center list with 5 PRs waiting and projects building, failed, waiting and up to date (demo data)" loading="lazy">
-  </div>
 </div></section>
 
 <section id="features"><div class="wrap">
@@ -430,13 +573,17 @@ shasum -a 256 ~/Downloads/DeployCenter-*-universal.zip</pre><button type="button
 </div></section>
 
 <section class="final"><div class="wrap">
-  <h2>Ship when you decide.</h2>
-  <p class="sub center">Made by an indie dev whose Vercel bill hit $99 in 7 days. Free for macOS 15 and newer.</p>
-  <div class="cta">
-    <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a>
-    <a class="btn" href="https://github.com/Pschmetzer/deploy-center">View source</a>
+  <div class="final-card">
+    <img src="img/icon-192.png" width="72" height="72" alt="">
+    <h2>Ship when you decide.</h2>
+    <p class="sub center">Made by an indie dev whose Vercel bill hit $99 in 7 days. Free for macOS 15 and newer, Apple silicon and Intel.</p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.37 12.62c-.02-2.3 1.88-3.4 1.96-3.46-1.07-1.56-2.73-1.77-3.32-1.8-1.41-.14-2.76.83-3.47.83-.72 0-1.82-.81-3-.79-1.54.02-2.96.9-3.76 2.28-1.6 2.78-.41 6.9 1.15 9.16.76 1.1 1.67 2.34 2.86 2.3 1.15-.05 1.58-.74 2.97-.74 1.38 0 1.77.74 2.98.72 1.23-.02 2.01-1.12 2.76-2.23.87-1.28 1.23-2.52 1.25-2.58-.03-.01-2.39-.92-2.38-3.69zM14.1 5.86c.63-.77 1.06-1.83.94-2.89-.91.04-2.02.61-2.67 1.37-.58.67-1.09 1.76-.96 2.8 1.02.08 2.06-.52 2.69-1.28z"/></svg>Download for Mac</a>
+      <a class="btn" href="https://github.com/Pschmetzer/deploy-center">View source</a>
+    </div>
+    <ul class="trust"><li>Signed and notarized</li><li>Updates via Sparkle</li><li>No account</li><li>No telemetry</li></ul>
+    <p class="small gap-top-s">Not on a Mac? <a href="/docs/install-cli/">Use the CLI</a>. Using Claude Code? <a href="/claude-code/">Add the plugin</a>. Ideas? <a href="https://github.com/Pschmetzer/deploy-center/issues">Open an issue</a> · <a href="https://github.com/Pschmetzer/deploy-center/blob/main/docs/GOOD-FIRST-ISSUES.md">Good first issues</a></p>
   </div>
-  <p class="small gap-top-s">Not on a Mac? <a href="/docs/install-cli/">Use the CLI</a>. Using Claude Code? <a href="/claude-code/">Add the plugin</a>. Ideas? <a href="https://github.com/Pschmetzer/deploy-center/issues">Open an issue</a> · <a href="https://github.com/Pschmetzer/deploy-center/blob/main/docs/GOOD-FIRST-ISSUES.md">Good first issues</a></p>
 </div></section>
 </main>
 

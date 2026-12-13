@@ -2,6 +2,11 @@
 
 ## Unreleased
 - Widgets (Mac): a new "Backlog" widget (open pull requests, merged today, trend, speed mode), a Control Center control that shows whether speed mode is on and opens the app (macOS 26), "disk full in N days" in the Mac load widget when the trend says so, and "autofix is on it" in the failure widgets.
+
+- Settings > Tasks: the task editor is laid out again in sections (repo, blocks, schedule, Claude); no more cut-off labels, minute picker or weekdays. Fixed the app build (pins and stars read the config folder from the right place).
+- German website: guides, blog posts and comparison pages link the German docs pages where there is one (94 links), with German link texts; the German numbers and savings pages are in the sitemap.
+- `deploys cost-per-pr`: the build minutes (and cost, with a price set) behind each pull request, the dearest first; the Mac app shows the top five in the Costs sheet.
+- Docs: the Raycast extension's README in German (`integrations/raycast/README.de.md`), also on the German website.
 - iPhone and iPad: jump to the error line in a build log and share the error with its likely cause, "Lock after" immediately, 1 or 5 minutes, "Today at a glance" over the recent deploys, the Siri shortcut "Live today", and a link to note an idea as a GitHub issue.
 - `deploys pr-lead '#42'`: one pull request's way from opened to merged to live on each project, with the waits between; the Mac app copies it from the command palette.
 - Privacy policy: the SwiftBar and xbar plugin is named among the tools that call the `deploys` command line and send nothing to us.
@@ -12,12 +17,16 @@
 - Integrations: a menu-bar plugin for SwiftBar and xbar (`integrations/swiftbar/`): how many projects failed, build or wait, with links into Deploy Center, for people who use the CLI without the app. It deploys nothing.
 - `deploys domains-expiry`: when the registration of each custom domain runs out (RDAP), soonest first, exit 1 within 30 days; in the Mac app under Settings → Platforms, "Domain registrations".
 - `deploys env-age`: environment variable names (never values) not changed for 180 days, per project, as a reminder to rotate keys (Vercel); in the Mac app under Settings → Platforms, "Keys to rotate".
+- Website: new home page: a new first screen with the download button and a large drawing of the app window, key numbers, and a feature tour with drawn windows (deploy question, speed mode, Claude Code sessions, Daily Tasks, Free Disk Space, weekly report) built in HTML and CSS with made-up projects instead of screenshots; English and German.
 - iPhone app: "Open the troubleshooting guide" on a failed build opens the troubleshooting page on the website (in German when the app is German) instead of the Markdown file on GitHub; "Website and help" opens the German site when the app is German.
 - `deploys review-queue`: the open pull requests that have a ready preview, newest first, with every preview address (`--markdown` to paste); the Mac app copies it from the command palette. The tests of `stale-previews` no longer reach a real `gh`.
 - Website: the top menu stays on one line on mid-size windows.
 - Website: the Changelog links in the footers go to the changelog page on the site instead of GitHub.
 - Website: every German blog post names the German feed (one did not), and its title says it is the German one.
 
+- Autofix runs on this Mac by default (`deploys autofix engine local|cloud`). The script checks out the repo, lets the local `claude` fix the build (restricted, payload on stdin), and pushes and opens the PR itself on `claude/autofix-<project>-<sha7>`. The run is detached and records its step and end; the app shows "Claude on this Mac for X · step" only while its process lives, and "Ended without a PR · <cause>" after. A cloud hand-over that opened no PR is taken over at once. It waits while memory or swap is tight.
+
+- Website: the German guides, blog posts and comparisons have a German footer that links the German guides first; `check-site.py` flags a German page with the English footer.
 - History and report: dates follow the app’s language, release notes have German headings, PR numbers open GitHub, a log search hit opens the log at that line, the Today widget marks partial PR figures, the report counts every skipped build of the period, PDF pages break between rows.
 - Costs: forecast and budget light use the header’s month estimate, over-budget projects always show, USD/EUR covers the whole sheet, it scrolls, rows have a budget button. Money follows the app’s language; the savings line says its age; the summary reads “17 of 56 projects waiting · 46 merged PRs not live”.
 - History: the monthly archives are read again (older entries, quarterly report, streaks, idle projects, health score), in the background. A … button per row, filters rest while figures show, weekly goals can be typed, the health score shows all projects with their points.
@@ -62,6 +71,8 @@
 - `deploys pin`: remember a known-good commit per project (`pin <p> --live` or `pin <p> <sha>`); `rollback --dry-run` and the Mac app's rollback question name it, the row menu has "Remember the live commit as known good", and `pin restore <p> --yes` goes back to it (a rollback to its deploy, or a build of that commit).
 - Koyeb: a service that never had a deployment is no longer offered for a deploy, since a redeploy needs one.
 - Website: German versions of the Ignored Build Step guide, "Ignored Build Step or auto-deploy off", the agents build bill post and the Claude Code page; German pages link them, and the German guides overview lists the 15 German guides it was missing.
+- Autofix: a row no longer says "Claude is working on it" forever. After 30 minutes without a PR it says "no PR yet · see the session", and when the routine's newest sessions all ended without a PR (`autofix status --json` → `health`), rows warn "Autofix has opened no PR since … · check the routine" instead.
+
 - Mac app: dates, weekdays and chart labels follow the app language; counts read "1 waits", "1 conflict", "1 build" in the widgets, palette, costs and disk lists; icon buttons in the disk views have VoiceOver labels; the tasks token watch ends with the sheet; the repeat of a neutral failure note reads "A deploy still needs a look"; the journal, PR list and cache writes do less work and keep their order. iPhone: German Shortcuts titles and error texts.
 - Website: an English privacy policy at `/privacy.html` (a translation of the German Datenschutzerklärung); English pages, the docs and the iPhone app in English link it.
 - CLI: `secrets` no longer flags e-mail addresses or long lines; a Claude question that went out and got no answer is not sent again; `deploy-changed --when-green` skips a project when the window closed while it waited; `certs` asks six hosts at once; `logs web foo` says the count must be a number; locks take names with spaces; `schedule every` takes `--wait-for-window`; `rollback`/`cancel` keep `--json` and `--force`; GitLab details name a failed compare.
