@@ -120,7 +120,23 @@ final class PerfMonitor: ObservableObject {
     private var task: Task<Void, Never>?
     private var lastDocker = Date.distantPast
 
-    var level: PerfLevel? { status.flatMap { PerfLevel(rawValue: $0.level) } }
+    /// The last figures are over 3 minutes old and no new ones came: shown grey, not as the last colour.
+    @Published private(set) var stale = false
+    var level: PerfLevel? { stale ? nil : status.flatMap { PerfLevel(rawValue: $0.level) } }
+
+    nonisolated static func outdated(_ s: PerfStatus?, now: Date = Date()) -> Bool {
+        s.map { now.timeIntervalSince1970 - Double($0.time) > 180 } ?? false
+    }
+
+    static var outdatedText: String { L("Mac: figures outdated", "Mac: Werte veraltet") }
+    static func greyDot() -> NSImage {
+        let img = NSImage(size: NSSize(width: 8, height: 8), flipped: false) { r in
+            NSColor.systemGray.setFill(); NSBezierPath(ovalIn: r.insetBy(dx: 0.5, dy: 0.5)).fill(); return true
+        }
+        img.isTemplate = false
+        img.accessibilityDescription = outdatedText
+        return img
+    }
 
     func start() {
         guard task == nil else { return }
@@ -153,6 +169,7 @@ final class PerfMonitor: ObservableObject {
     /// The agent's file when it is at most 3 minutes old, else one `deploys perf status --json` (at most every minute).
     private var lastRun = Date.distantPast
     func refresh() async {
+        defer { let old = Self.outdated(status); if old != stale { stale = old } }
         let f = Self.agentFile
         if let a = try? FileManager.default.attributesOfItem(atPath: f.path), let m = a[.modificationDate] as? Date,
            Date().timeIntervalSince(m) < 180, let d = try? Data(contentsOf: f),
@@ -280,11 +297,11 @@ struct PerfMenuSection: View {
     @ObservedObject var perf = PerfMonitor.shared
 
     var body: some View {
-        if let s = perf.status, let lvl = perf.level {
+        if let s = perf.status {
             Divider()
             Label {
-                Text(lvl.text + (s.reasons.first.map { " – " + $0 } ?? ""))
-            } icon: { Image(nsImage: PerfMonitor.dot(lvl)) }
+                Text((perf.level?.text ?? PerfMonitor.outdatedText) + (perf.level == nil ? "" : s.reasons.first.map { " – " + $0 } ?? ""))
+            } icon: { Image(nsImage: perf.level.map(PerfMonitor.dot) ?? PerfMonitor.greyDot()) }
             ForEach(PerfText.top(s), id: \.self) { Text("   " + $0).font(.caption) }
             Text(L("\(s.claudeSessions) Claude Code sessions · \(s.checks.running) heavy checks (cap \(s.checks.cap))",
                    "\(s.claudeSessions) Claude-Code-Sitzungen · \(s.checks.running) schwere Checks (Grenze \(s.checks.cap))"))
@@ -337,11 +354,12 @@ struct PerfPill: View {
     }
 
     @ViewBuilder private var pill: some View {
-        if perfIndicator, let s = perf.status, let lvl = perf.level {
+        if perfIndicator, let s = perf.status {
+            let lvl = perf.level
             Button { open.toggle() } label: {
                 HStack(spacing: 5) {
-                    Image(nsImage: PerfMonitor.dot(lvl))
-                    Text(lvl.text).foregroundStyle(lvl == .green ? Color.secondary : Color.primary)
+                    Image(nsImage: lvl.map(PerfMonitor.dot) ?? PerfMonitor.greyDot())
+                    Text(lvl?.text ?? PerfMonitor.outdatedText).foregroundStyle(lvl == .yellow || lvl == .red ? Color.primary : Color.secondary)
                     if let c = perf.cpuCelsius {
                         Text(String(format: "· %.0f °C", c)).monospacedDigit()
                             .foregroundStyle(perf.thermalState.rawValue >= 2 ? Color.red : (perf.thermalState == .fair ? Color.orange : Color.secondary))
@@ -352,7 +370,7 @@ struct PerfPill: View {
             }
             .buttonStyle(.plain).font(.callout)
             .help(s.reasons.first ?? L("Memory, swap and load of this Mac", "Speicher, Swap und Last dieses Macs"))
-            .accessibilityLabel(lvl.text)
+            .accessibilityLabel(lvl?.text ?? PerfMonitor.outdatedText)
             .popover(isPresented: $open, arrowEdge: .bottom) { PerfPanel().frame(width: 460) }
             .padding(.trailing, 8)
         }
@@ -362,13 +380,23 @@ struct PerfPill: View {
 /// The performance guard's panel: what the menu shows, with room for every line.
 struct PerfPanel: View {
     @ObservedObject var perf = PerfMonitor.shared
+    @State private var contentHeight: CGFloat = 400
 
     var body: some View {
+        // As tall as its content; on a small screen it scrolls instead of running off it.
+        ScrollView {
+            content.onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { contentHeight = $0 }
+        }
+        .frame(height: min(contentHeight, max(400, (NSScreen.main?.visibleFrame.height ?? 900) - 80)))
+        .task { await perf.refreshRuns(force: true); await perf.refreshDocker(force: true) }
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if let s = perf.status, let lvl = perf.level {
+            if let s = perf.status {
                 HStack(spacing: 6) {
-                    Image(nsImage: PerfMonitor.dot(lvl))
-                    Text(lvl.text).font(.headline)
+                    Image(nsImage: perf.level.map(PerfMonitor.dot) ?? PerfMonitor.greyDot())
+                    Text(perf.level?.text ?? PerfMonitor.outdatedText).font(.headline)
                 }
                 if !s.reasons.isEmpty { Text(s.reasons.joined(separator: " · ")).font(.callout).foregroundStyle(.secondary) }
                 PerfGauges(s: s)
@@ -408,7 +436,9 @@ struct PerfPanel: View {
                         Text(Demo.mask(d.stack) + " – \(PerfText.gb(d.memMB))" + (d.active ? L(" (in use)", " (in Benutzung)") : L(" (idle)", " (ungenutzt)")))
                             .font(.callout).lineLimit(1)
                         Spacer()
-                        Button(L("Stop", "Stoppen")) { Task { await perf.act(d.stack, wake: false) } }.controlSize(.small).disabled(d.always)
+                        // A stack in use says so on the button itself; "Wake" below brings a stopped one back.
+                        Button(d.active ? L("Stop anyway", "Trotzdem stoppen") : L("Stop", "Stoppen")) { Task { await perf.act(d.stack, wake: false) } }
+                            .controlSize(.small).disabled(d.always).tint(d.active ? .orange : nil)
                     }
                 }
                 ForEach(perf.stopped, id: \.self) { k in
@@ -427,6 +457,5 @@ struct PerfPanel: View {
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .padding(14)
-        .task { await perf.refreshRuns(force: true); await perf.refreshDocker(force: true) }
     }
 }
