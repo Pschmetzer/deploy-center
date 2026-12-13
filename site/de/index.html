@@ -232,7 +232,7 @@ shasum -a 256 ~/Downloads/DeployCenter-*-universal.zip</pre><button type="button
     <ul class="list two">
       <li><b>Claude in der App</b>Einen Fehler erklären (dann <i>Mit Claude fixen</i>), verständliche Release Notes auf Englisch oder Deutsch, „Ist das sicher zu deployen?“. Dein Key, ein Monatslimit. <a href="/de/docs/claude/" aria-label="Mehr zu Claude in der App">Mehr</a></li>
       <li><b>Mit einem Klick verbinden</b>Einstellungen → Claude verbindet Claude Desktop und Claude Code. Claude deployt nur, wenn du es erlaubst, und fragt jedes Mal. <a href="/docs/integrations/mcp/" lang="en" hreflang="en">MCP-Server</a></li>
-      <li><b>Claude-Code-Plugin</b>Ein Skill und vier Befehle für Wartendes, Status, Ausliefern und Fixen, dazu eine Erinnerung nach jedem Push. <a href="/claude-code/" lang="en" hreflang="en" aria-label="Mehr zum Claude-Code-Plugin">Mehr</a></li>
+      <li><b>Claude-Code-Plugin</b>Ein Skill und vier Befehle für Wartendes, Status, Ausliefern und Fixen, dazu eine Erinnerung nach jedem Push. <a href="/de/claude-code/" aria-label="Mehr zum Claude-Code-Plugin">Mehr</a></li>
       <li><b>Agenten-Digest</b>Täglich: Commits von Agenten und Menschen getrennt, PRs, Risikohinweise, mit einem Freigabe-Button. <a href="/docs/integrations/digest/" lang="en" hreflang="en" aria-label="Mehr zum Agenten-Digest">Mehr</a></li>
       <li><b>Bug-Scan <span class="tag new">neu</span></b>Claude Code liest ein Repo auf Fehler und öffnet einen Fix-PR; ein nächtlicher Sicherheitscheck (OSV-Scanner, gitleaks, Semgrep) kann ihn füttern. <a href="/de/docs/scan/" aria-label="Mehr zum Bug-Scan">Mehr</a></li>
       <li><b>Aufgaben <span class="tag new">neu</span></b>Ein Zeitplaner für Claude: deine eigenen Prompt-Blöcke, als Routinen zu den Zeiten ausgeführt, die du setzt. Einstellungen → Aufgaben oder <code>deploys tasks</code>.</li>
@@ -359,14 +359,14 @@ shasum -a 256 ~/Downloads/DeployCenter-*-universal.zip</pre><button type="button
     <h2>Dort, wo du schon arbeitest.</h2>
     <p class="sub">Alles auf demselben <code>deploys</code>-Skript, das auf macOS, Linux, WSL und in CI läuft. Hänge <code>--json</code> an jeden Befehl.</p>
     <ul class="list two">
-      <li><b>VS Code, Cursor, Windsurf</b>Zahl der Wartenden, Projektbaum, Deploy, „Für KI kopieren“.</li>
-      <li><b>Raycast</b>Wartende Deploys, Status, alle geänderten deployen.</li>
-      <li><b>GitHub Action</b>Job-Zusammenfassung, täglicher Deploy, Deploy bei einem Label.</li>
-      <li><b>Benachrichtigungen</b>Slack, Teams, Discord, Telegram, Signal, ntfy, Bark, Mattermost, E-Mail, PagerDuty, jeder Webhook.</li>
-      <li><b>MCP-Server</b>Für Claude Desktop und Claude Code: was wartet, Risiko, Logs, Kosten, Sitzungen; Prompts für Ship-Check, Vorfall und Morgenbriefing.</li>
-      <li><b>Alfred</b>Wartende Deploys und Deploy aus der Alfred-Leiste.</li>
-      <li><b>Statusseite</b>„Was wann live ging“, mit Atom-Feed.</li>
-      <li><b>Badges, Pre-Push-Hook, Docker</b>Für die README, vor einem Push, in jeder CI.</li>
+      <li><b><a href="/de/docs/integrations/vscode/">VS Code, Cursor, Windsurf</a></b>Zahl der Wartenden, Projektbaum, Deploy, „Für KI kopieren“.</li>
+      <li><b><a href="/docs/integrations/raycast/" hreflang="en">Raycast</a></b>Wartende Deploys, Status, alle geänderten deployen.</li>
+      <li><b><a href="/de/docs/integrations/action/">GitHub Action</a></b>Job-Zusammenfassung, täglicher Deploy, Deploy bei einem Label.</li>
+      <li><b><a href="/de/docs/integrations/notify/">Benachrichtigungen</a></b>Slack, Teams, Discord, Telegram, Signal, ntfy, Bark, Mattermost, E-Mail, PagerDuty, jeder Webhook.</li>
+      <li><b><a href="/de/docs/integrations/mcp/">MCP-Server</a></b>Für Claude Desktop und Claude Code: was wartet, Risiko, Logs, Kosten, Sitzungen; Prompts für Ship-Check, Vorfall und Morgenbriefing.</li>
+      <li><b><a href="/de/docs/integrations/alfred/">Alfred</a></b>Was baut, fehlschlug oder wartet, Kosten und eine Rollback-Vorschau in der Alfred-Leiste. Deployt nichts.</li>
+      <li><b><a href="/de/docs/integrations/statuspage/">Statusseite</a></b>„Was wann live ging“, mit Atom-Feed.</li>
+      <li><b><a href="/de/docs/integrations/badge/">Badges</a>, <a href="/de/docs/integrations/hooks/">Pre-Push-Hook</a>, <a href="/de/docs/integrations/docker/">Docker</a></b>Für die README, vor einem Push, in jeder CI.</li>
     </ul>
     <p class="more"><a href="/de/docs/integrations/">Alle Integrationen</a> · <a href="/de/docs/cli/">CLI-Referenz</a></p>
   </div>
@@ -432,7 +432,7 @@ shasum -a 256 ~/Downloads/DeployCenter-*-universal.zip</pre><button type="button
     <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download für den Mac</a>
     <a class="btn" href="https://github.com/Pschmetzer/deploy-center">Quellcode ansehen</a>
   </div>
-  <p class="small gap-top-s">Kein Mac? <a href="/docs/install-cli/" lang="en" hreflang="en">Nutze das CLI</a>. Du nutzt Claude Code? <a href="/claude-code/" lang="en" hreflang="en">Füge das Plugin hinzu</a>. Ideen? <a href="https://github.com/Pschmetzer/deploy-center/issues">Eröffne ein Issue</a> · <a href="https://github.com/Pschmetzer/deploy-center/blob/main/docs/GOOD-FIRST-ISSUES.md">Gute erste Issues</a> · <a href="https://github.com/Pschmetzer/deploy-center/blob/main/README.de.md">README auf Deutsch</a></p>
+  <p class="small gap-top-s">Kein Mac? <a href="/docs/install-cli/" lang="en" hreflang="en">Nutze das CLI</a>. Du nutzt Claude Code? <a href="/de/claude-code/">Füge das Plugin hinzu</a>. Ideen? <a href="https://github.com/Pschmetzer/deploy-center/issues">Eröffne ein Issue</a> · <a href="https://github.com/Pschmetzer/deploy-center/blob/main/docs/GOOD-FIRST-ISSUES.md">Gute erste Issues</a> · <a href="https://github.com/Pschmetzer/deploy-center/blob/main/README.de.md">README auf Deutsch</a></p>
 </div></section>
 </main>
 

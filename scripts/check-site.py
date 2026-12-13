@@ -8,6 +8,7 @@
   every indexable page one <h1>; no image in site/ is larger than MAX_IMAGE (webp: MAX_WEBP) bytes
 - .well-known/security.txt, when there, has Contact and an Expires date still in the future
 - every indexable German page under de/ names its English version (hreflang), and llms.txt counts the providers right
+  and lists every English docs page, guide, comparison and post
     scripts/check-site.py [site]   exits 1 and lists the problems (default: site/ of this repo)
 """
 import base64, hashlib, html, importlib.util, json, os, re, sys
@@ -230,6 +231,15 @@ if os.path.isdir(PROVIDERS) and os.path.isfile(llms):
     said = re.search(r"\((\d+) providers in all\)", open(llms, encoding="utf-8").read())
     if said and int(said.group(1)) != have:
         problems.append(f"llms.txt: says {said.group(1)} providers, providers/ has {have}")
+
+# llms.txt is written by hand: every English docs page, guide, comparison and post is in it (section indexes excepted)
+if os.path.isfile(llms):
+    listed = set(re.findall(r"\]\((https://deploycenter\.app/[^)\s]*)\)", open(llms, encoding="utf-8").read()))
+    for p, pg in pages.items():
+        url = pg.meta.get("canonical") or ""
+        m = re.match(re.escape(SITE) + r"/(docs|guides|compare|blog)/(.+)$", url)
+        if m and not pg.meta.get("robots", "").startswith("noindex") and url not in listed:
+            problems.append(f"llms.txt: {url} is not listed (add a line with its title and description)")
 
 for d, _, files in os.walk(ROOT):
     for f in files:

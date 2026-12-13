@@ -76,9 +76,9 @@ struct MacLoadText {
     func sessions(_ c: DeploySnapshot.Today.Control?) -> String? {
         guard let c else { return nil }
         var parts: [String] = []
-        if c.stuck > 0 { parts.append(w("\(c.stuck) stuck", "\(c.stuck) hängen")) }
+        if c.stuck > 0 { parts.append(c.stuck == 1 ? w("1 stuck", "1 hängt") : w("\(c.stuck) stuck", "\(c.stuck) hängen")) }
         if c.asking > 0 { parts.append(w("\(c.asking) asking", "\(c.asking) mit Frage")) }
-        if c.waiting > 0 { parts.append(w("\(c.waiting) waiting", "\(c.waiting) warten")) }
+        if c.waiting > 0 { parts.append(c.waiting == 1 ? w("1 waiting", "1 wartet") : w("\(c.waiting) waiting", "\(c.waiting) warten")) }
         return parts.isEmpty ? nil : w("Sessions: ", "Sitzungen: ") + parts.joined(separator: " · ")
     }
     func spoken(_ m: DeploySnapshot.Today.Mac?, at date: Date) -> String {

@@ -37,7 +37,7 @@ enum EveningReportText {
     /// "2026-12-12 20:00" from the report's end (UTC in the file), in the Mac's time zone.
     static func when(_ r: EveningReport) -> String? {
         guard let u = r.until, let d = ISO8601DateFormatter().date(from: u) else { return nil }
-        return d.formatted(date: .abbreviated, time: .shortened)
+        return d.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(uiLocale))
     }
 }
 

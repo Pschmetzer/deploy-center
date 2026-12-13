@@ -209,10 +209,12 @@
   <url><loc>https://deploycenter.app/docs/integrations/raycast/</loc><lastmod>2026-12-12</lastmod></url>
   <url><loc>https://deploycenter.app/docs/integrations/vscode/</loc><lastmod>2026-12-12</lastmod></url>
   <url><loc>https://deploycenter.app/docs/integrations/docker/</loc><lastmod>2026-12-12</lastmod></url>
+  <url><loc>https://deploycenter.app/de/docs/getting-started/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/docs/integrations/alfred/</loc><lastmod>2026-12-12</lastmod></url>
   <url><loc>https://deploycenter.app/docs/integrations/vercel-shim/</loc><lastmod>2026-12-12</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/safe-start/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/first-start/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/docs/install-cli/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/cli/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/deploy-from-app/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/journal/</loc><lastmod>2026-12-13</lastmod></url>
@@ -250,6 +252,7 @@
   <url><loc>https://deploycenter.app/de/docs/koyeb/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/northflank/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/deno-deploy/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/docs/ci/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/uninstall/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/migrating/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/security-model/</loc><lastmod>2026-12-13</lastmod></url>
@@ -261,8 +264,24 @@
   <url><loc>https://deploycenter.app/de/docs/git-hosts/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/verify/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/integrations/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/docs/integrations/action/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/docs/integrations/badge/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/docs/integrations/statuspage/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/docs/integrations/notify/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/docs/integrations/hooks/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/docs/integrations/mcp/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/docs/integrations/claude-code/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/docs/integrations/digest/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/docs/integrations/vscode/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/docs/integrations/alfred/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/docs/integrations/vercel-shim/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/docs/integrations/docker/</loc><lastmod>2026-12-13</lastmod></url>
   <!-- /docs -->
   <url><loc>https://deploycenter.app/de/anleitungen/vercel-bei-jedem-push-nicht-bauen/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/vercel-ignored-build-step/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/ignored-build-step-oder-auto-deploy-aus/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/blog/ki-agenten-und-die-build-rechnung/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/claude-code/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/vercel-kosten-senken/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/fehlgeschlagene-builds-mit-claude-autofix/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/mac-haengt-wenn-agenten-zusammen-bauen/</loc><lastmod>2026-12-13</lastmod></url>

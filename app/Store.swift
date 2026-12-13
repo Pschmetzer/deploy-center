@@ -750,7 +750,7 @@ final class Store: ObservableObject {
         // Project, repo and commit texts: readable by this user only, like the messages. Off the main thread.
         let url = cacheURL(p), same = cached[p] == data
         cached[p] = data
-        Task.detached(priority: .utility) {
+        PrivateFile.ordered.async {   // in order: an older answer never lands after a newer one
             // The same answer again: only its time moves (it is the "as of" of the next start).
             if same, (try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: url.path)) != nil { return }
             try? PrivateFile.write(data, to: url)
@@ -813,6 +813,7 @@ final class Store: ObservableObject {
                 await self.autoRefresh()
             }
         }
+        SinceDigest.install(self)   // after a long break: one toast with what happened meanwhile (deploys since)
         // After sleep the lists can be hours old, and the daily reminder may be overdue.
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in self?.woke(always: true) }
