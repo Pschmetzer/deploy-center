@@ -46,7 +46,15 @@ enum PhoneLink {
         return g
     }
 
-    private static func base(_ group: String) -> [String: Any] {
+    /// The Mac's autopilot state, in an item of its own so a change never rewrites the keys.
+    static let autopilotAccount = "autopilot"
+
+    struct AutopilotState: Codable, Equatable {
+        var at: Date
+        var autopilot: DeploySnapshot.Autopilot
+    }
+
+    private static func base(_ group: String, account: String = PhoneLink.account) -> [String: Any] {
         var q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
                                 kSecAttrAccount as String: account, kSecAttrAccessGroup as String: group]
         #if os(macOS)
@@ -87,10 +95,38 @@ enum PhoneLink {
         return SecItemAdd(add as CFDictionary, nil)
     }
 
+    static func readAutopilot() -> AutopilotState? {
+        guard let g = group else { return nil }
+        var q = base(g, account: autopilotAccount)
+        q[kSecAttrSynchronizable as String] = kSecAttrSynchronizableAny
+        q[kSecReturnData as String] = true
+        q[kSecMatchLimit as String] = kSecMatchLimitOne
+        var out: CFTypeRef?
+        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data else { return nil }
+        return try? DeploySnapshot.decoder.decode(AutopilotState.self, from: d)
+    }
+
+    @discardableResult
+    static func writeAutopilot(_ state: AutopilotState) -> OSStatus {
+        guard let g = group else { return errSecMissingEntitlement }
+        guard let d = try? DeploySnapshot.encoder.encode(state) else { return errSecParam }
+        var find = base(g, account: autopilotAccount); find[kSecAttrSynchronizable as String] = kSecAttrSynchronizableAny
+        let s = SecItemUpdate(find as CFDictionary, [kSecValueData as String: d] as CFDictionary)
+        guard s == errSecItemNotFound else { return s }
+        var add = base(g, account: autopilotAccount)
+        add[kSecAttrSynchronizable as String] = kCFBooleanTrue
+        add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
+        add[kSecAttrLabel as String] = "Deploy Center: autopilot state for the iPhone"
+        add[kSecValueData as String] = d
+        return SecItemAdd(add as CFDictionary, nil)
+    }
+
     /// Removes the item here and, through iCloud Keychain, on the other devices.
     @discardableResult
     static func remove() -> OSStatus {
         guard let g = group else { return errSecMissingEntitlement }
+        var state = base(g, account: autopilotAccount); state[kSecAttrSynchronizable as String] = kSecAttrSynchronizableAny
+        SecItemDelete(state as CFDictionary)
         var del = base(g); del[kSecAttrSynchronizable as String] = kSecAttrSynchronizableAny
         return SecItemDelete(del as CFDictionary)
     }

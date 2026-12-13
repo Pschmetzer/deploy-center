@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- iPhone and iPad: an "Autopilot" card with what the Mac reports (open pull requests, merged today, speed mode, disk, Claude limit), "Cancel" on the Live Activity (with Face ID), one Live Activity for "Deploy all", a deploy button in the widgets that opens the confirmation, and controls for failed deploys and for one chosen project.
 - Widgets (Mac): a new "Backlog" widget (open pull requests, merged today, trend, speed mode), a Control Center control that shows whether speed mode is on and opens the app (macOS 26), "disk full in N days" in the Mac load widget when the trend says so, and "autofix is on it" in the failure widgets.
 
 - CLI: `secrets` no longer flags e-mail addresses or long lines; a Claude question that went out and got no answer is not sent again; `deploy-changed --when-green` skips a project when the window closed while it waited; `certs` asks six hosts at once; `logs web foo` says the count must be a number; locks take names with spaces; `schedule every` takes `--wait-for-window`; `rollback`/`cancel` keep `--json` and `--force`; GitLab details name a failed compare.

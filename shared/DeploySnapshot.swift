@@ -69,6 +69,14 @@ struct DeploySnapshot: Codable, Equatable {
     /// unknown is nil, never 0.
     var autopilot: Autopilot? = nil
 
+    /// Every project by name, for the picker of the "Project state" control (iPhone). Nil from the Mac, from older
+    /// apps and with "Unlock on open". Last and optional.
+    var catalog: [Ref]? = nil
+
+    struct Ref: Codable, Equatable {
+        let key: String, name: String, platform: String
+    }
+
     struct Autopilot: Codable, Equatable {
         /// The start of the day the numbers belong to ("merged today" is unknown on another day).
         let day: Date

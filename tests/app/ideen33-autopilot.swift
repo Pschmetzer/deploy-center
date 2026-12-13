@@ -15,6 +15,9 @@ import Foundation
     expect("i33 trend: one value is no line", AutopilotSummary.trend(open: 5, now: now, defaults: d) == nil, true)
     _ = AutopilotSummary.trend(open: 6, now: now, defaults: d)
     expect("i33 trend: one value an hour", AutopilotSummary.trend(open: 2, now: now.addingTimeInterval(3600), defaults: d) ?? [], [6, 2])
+    expect("i33 phone: not twice within ten minutes", AutopilotPhone.due(a, sent: none, at: now, now: now.addingTimeInterval(60)), false)
+    expect("i33 phone: a change goes out later", AutopilotPhone.due(a, sent: none, at: now, now: now.addingTimeInterval(700)), true)
+    expect("i33 phone: unchanged waits an hour", [AutopilotPhone.due(a, sent: a, at: now, now: now.addingTimeInterval(700)), AutopilotPhone.due(a, sent: a, at: now, now: now.addingTimeInterval(3700))], [false, true])
     var snap = DeploySnapshot.sample
     snap.autopilot = nil
     let old = try! DeploySnapshot.decoder.decode(DeploySnapshot.self, from: try! DeploySnapshot.encoder.encode(snap))
