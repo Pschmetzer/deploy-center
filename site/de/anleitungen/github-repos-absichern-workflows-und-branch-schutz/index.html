@@ -189,7 +189,8 @@
 <pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys actions-audit
 deploys branch-protection
 deploys actions-audit --repo acme/shop
-deploys branch-protection --json</code></pre>
+deploys branch-protection --json
+deploys repo-hygiene</code></pre>
 <p>Ohne <code>--repo</code> prüfen sie das GitHub-Repo jedes Projekts. Bei einem Problem oder einem ungeschützten Branch enden sie mit Exit 1, passen also in ein Skript; <code>--exit-zero</code> behält 0.</p>
 <h2 id="workflows">2. Riskante Workflows</h2>
 <p><code>deploys actions-audit</code> liest je Repo bis zu 30 Dateien in <code>.github/workflows</code> mit <code>gh</code> und durchsucht sie Zeile für Zeile (erfundene Repos; die Ausgabe ist englisch):</p>
@@ -219,8 +220,9 @@ deploys branch-protection --json</code></pre>
   acme/shop  main  protected: pull request and checks required  (shop-web)</code></pre>
 <p><b>Ungeschützt</b> heißt: Wer pushen darf, kann den Branch, von dem die Produktion deployt, per Force-Push überschreiben oder löschen. Ein geschützter Branch ohne nötigen Pull Request oder Status-Check ist ein Hinweis. Wo nur ein Admin die klassischen Einstellungen lesen darf, lautet die Antwort „unknown“ statt einer Vermutung. Im kostenlosen Plan lassen sich Branches privater Repos nicht schützen.</p>
 <p>Beheb es auf GitHub mit einer Branch-Regel oder einem Ruleset: Verlang einen Pull Request und die Checks, die bestehen müssen, und sperr Force-Pushes und Löschen. Ein nötiger Check passt gut zu <a href="/de/anleitungen/nur-bei-gruenem-ci-deployen/">nur bei grünem CI deployen</a>.</p>
+<p><code>deploys repo-hygiene</code> ergänzt die Dateien, die jedes Repo haben sollte: ein README, CODEOWNERS (wer was prüft), eine Dependabot- oder Renovate-Konfiguration (Abhängigkeiten, die sich selbst aktualisieren) und eine .gitignore, bei öffentlichen Repos außerdem eine LICENSE (ohne sie darf niemand den Code nutzen) und eine SECURITY.md (wohin man eine Lücke meldet). Archivierte Repos bleiben draußen; die Repos, denen am meisten fehlt, kommen zuerst.</p>
 <h2 id="app">4. In der Mac-App und für Agenten</h2>
-<p>In der Mac-App hat Einstellungen → Plattformen je eine Karte, „GitHub-Actions-Workflows“ und „Branch-Schutz“, mit einer Prüfen-Taste und einem Link zum Repo. Ein KI-Agent mit dem <a href="/de/docs/integrations/mcp/">MCP-Server</a> fragt mit <code>deploys_actions_audit</code> und <code>deploys_branch_protection</code>.</p>
+<p>In der Mac-App hat Einstellungen → Plattformen je eine Karte, „GitHub-Actions-Workflows“, „Branch-Schutz“ und „Repo-Hygiene“, mit einer Prüfen-Taste und einem Link zum Repo. Ein KI-Agent mit dem <a href="/de/docs/integrations/mcp/">MCP-Server</a> fragt mit <code>deploys_actions_audit</code>, <code>deploys_branch_protection</code> und <code>deploys_repo_hygiene</code>.</p>
 
 <h2 id="faq">Fragen</h2>
   <details><summary>Ändern die Befehle meine Workflows oder Einstellungen?</summary><p>Nein. Beide lesen nur mit <code>gh</code> und zeigen an. Eine Korrektur machst und prüfst du selbst.</p></details>

@@ -161,9 +161,10 @@ test("parseSiteCheck and siteCheckText: what needs a look per check; a check tha
     tls: { sites: [{ project: "vercel:shop-web", problems: ["accepts TLS 1.0 or 1.1, which browsers dropped in 2020"], notes: [] }], problems: 1 },
     notfound: { sites: [{ project: "vercel:shop-web", problems: ["a missing page answers 200: a soft 404"], notes: [] }], problems: 1 },
     securitytxt: { sites: [{ project: "vercel:docs-web", problems: ["expired 3 days ago"], notes: [] }], problems: 1, missing: 0 },
+    images: { sites: [{ project: "vercel:shop-web", problems: 0, notes: 1 }], problems: 0, images: 4 },
     problems: 9,
   }))!;
-  assert.deepEqual(s.checks.map((c) => `${c.id}:${c.ran}:${c.rows.length}`), ["dns:true:1", "seo:true:1", "headers:true:1", "redirects:true:0", "mixed:false:0", "cookies:true:1", "cache:true:1", "compression:true:1", "meta:true:1", "tls:true:1", "notfound:true:1", "securitytxt:true:1"]);
+  assert.deepEqual(s.checks.map((c) => `${c.id}:${c.ran}:${c.rows.length}`), ["dns:true:1", "seo:true:1", "headers:true:1", "redirects:true:0", "mixed:false:0", "cookies:true:1", "cache:true:1", "compression:true:1", "meta:true:1", "tls:true:1", "notfound:true:1", "securitytxt:true:1", "images:true:0"]);
   assert.equal(s.checks[0].rows[0].detail, "Points at netlify, not vercel");
   assert.equal(s.checks[2].summary, "shop-web F, docs-web A (1 without HSTS and frame protection)");
   assert.equal(s.checks[3].summary, "1 domain, leading to one https address");
@@ -175,6 +176,7 @@ test("parseSiteCheck and siteCheckText: what needs a look per check; a check tha
   assert.equal(s.checks[9].summary, "1 site accepts TLS 1.0 or 1.1");
   assert.equal(s.checks[10].summary, "1 site does not answer 404");
   assert.equal(s.checks[11].rows[0].detail, "expired 3 days ago");
+  assert.equal(s.checks[12].summary, "4 images, each with alt text, loading, under 500 KB");
   const tx = siteCheckText(s);
   assert.equal(tx.message, "Site checks: 9 things to look at. 1 check could not run.");
   assert.match(tx.detail, /^DNS: 1 of 2 domains not pointing at their host\n {4}shop\.example: Points at netlify, not vercel\n/);

@@ -181,12 +181,12 @@
 <main id="main" class="wrap narrow"><article>
 <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
 <h1>Check your production sites: DNS, SEO, headers</h1>
-<p class="answer"><code>deploys site-check</code> runs twelve read-only checks on the production sites of your projects at once: whether each custom domain's DNS points at the host the project runs on, whether a site is hidden from search engines by accident, which security headers it sends (graded A to F), whether http:// and the www twin lead to one https address, whether a page loads anything over plain http://, which flags its cookies carry, whether a deploy reaches browsers at once, whether pages are sent compressed, and whether the head tags (title, viewport, canonical link, link preview) are in order, whether the old TLS 1.0 and 1.1 are still accepted, whether a missing page answers 404, and whether a valid security.txt is there. It changes nothing.</p>
+<p class="answer"><code>deploys site-check</code> runs thirteen read-only checks on the production sites of your projects at once: whether each custom domain's DNS points at the host the project runs on, whether a site is hidden from search engines by accident, which security headers it sends (graded A to F), whether http:// and the www twin lead to one https address, whether a page loads anything over plain http://, which flags its cookies carry, whether a deploy reaches browsers at once, whether pages are sent compressed, and whether the head tags (title, viewport, canonical link, link preview) are in order, whether the old TLS 1.0 and 1.1 are still accepted, whether a missing page answers 404, whether a valid security.txt is there, and whether the images have alt text and load at a sane size. It changes nothing.</p>
 <p class="meta">Last updated <time datetime="2026-12-13">13 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
 <p class="langnote"><a href="/de/anleitungen/produktionsseiten-pruefen/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="run">1. Run it</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys site-check                # all twelve, one line each
+<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys site-check                # all thirteen, one line each
 deploys site-check shop-web       # one project
 deploys dns-check
 deploys seo-check
@@ -200,6 +200,7 @@ deploys meta-check
 deploys tls-check
 deploys notfound-check
 deploys security-txt
+deploys image-check
 deploys site-check --json</code></pre>
 <p>The answer looks like this (made-up projects and domains):</p>
 <pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">Site checks:
@@ -215,7 +216,8 @@ deploys site-check --json</code></pre>
   TLS             no site accepts TLS 1.0 or 1.1
   Missing pages   1 do not answer 404: blog-web
   security.txt    valid where there is one; 2 sites have none
-Details: deploys dns-check, seo-check, headers-check, redirect-check, mixed-content, cookie-check, cache-check, compress-check, meta-check, tls-check, notfound-check, security-txt. Nothing was changed.</code></pre>
+  Images          2 to fix: shop-web
+Details: deploys dns-check, seo-check, headers-check, redirect-check, mixed-content, cookie-check, cache-check, compress-check, meta-check, tls-check, notfound-check, security-txt, image-check. Nothing was changed.</code></pre>
 <p>Each check can run on its own, with its own details. With a problem the commands exit 1, so they fit a script or a CI step; <code>--exit-zero</code> keeps 0.</p>
 <h2 id="what">2. What each check looks at</h2>
 <ul>
@@ -231,6 +233,7 @@ Details: deploys dns-check, seo-check, headers-check, redirect-check, mixed-cont
 <li><b>TLS versions</b> (<code>deploys tls-check</code>): curl asks each production address as a browser would, then with TLS 1.3 only and with TLS 1.0 or 1.1 only. A problem: the old versions are still accepted (browsers dropped them in 2020); set the lowest version to 1.2 in the host or CDN settings. Notes: no TLS 1.3, HTTP/1.1 only.</li>
 <li><b>Missing pages</b> (<code>deploys notfound-check</code>): a made-up path that cannot exist. A problem: it answers 200, a "soft 404" that search engines index and monitors miss (common for single-page apps that answer every path with index.html), or a server error. Notes: a redirect instead of a 404, and a 404 page with no link back.</li>
 <li><b>security.txt</b> (<code>deploys security-txt</code>): <code>/.well-known/security.txt</code> (RFC 9116), where a researcher who finds a hole looks for an address. A problem: no Contact field, no Expires field, or an Expires date in the past. Notes: no file at all, Expires within 30 days or more than a year ahead.</li>
+<li><b>Images</b> (<code>deploys image-check</code>): the first 20 images of the home page, each fetched once. A problem: no alt attribute (screen readers read out the file name; <code>alt=""</code> is fine for a decorative image), an image that does not load, or one over 500 KB. Notes: no width and height (the page jumps while it loads), a JPEG or PNG over 100 KB (WebP or AVIF is usually far smaller).</li>
 </ul>
 <h2 id="fix">3. Fix what it finds</h2>
 <p>The fixes are in the host's settings or in your build, never made by Deploy Center. Security headers go in the host's config: <code>headers</code> in <code>vercel.json</code>, <code>[[headers]]</code> in <code>netlify.toml</code>, or a <code>_headers</code> file on Netlify and Cloudflare Pages:</p>
@@ -243,7 +246,7 @@ Details: deploys dns-check, seo-check, headers-check, redirect-check, mixed-cont
   Permissions-Policy: camera=(), microphone=(), geolocation=()</code></pre>
 <p>Test a Content-Security-Policy on a preview first: a strict one can block your own scripts. For redirects, set one primary domain in the host's domain settings and let the other redirect to it. For a hidden site, remove the noindex or the <code>Disallow: /</code> from the production build. Certificates are covered in <a href="/guides/tls-certificate-expiry-check/">check when your TLS certificates expire</a>.</p>
 <h2 id="app">4. In the Mac app and for agents</h2>
-<p>The Mac app has a "Site checks" card in Settings → Platforms; "Check all" runs the same checks. An AI agent with the <a href="/docs/integrations/mcp/">MCP server</a> asks with <code>deploys_site_check</code>, or each check on its own: <code>deploys_dns_check</code>, <code>deploys_seo_check</code>, <code>deploys_headers_check</code>, <code>deploys_redirect_check</code>, <code>deploys_mixed_content</code>, <code>deploys_cookie_check</code>, <code>deploys_cache_check</code>, <code>deploys_compress_check</code>, <code>deploys_meta_check</code>, <code>deploys_tls_check</code>, <code>deploys_notfound_check</code>, <code>deploys_security_txt</code>.</p>
+<p>The Mac app has a "Site checks" card in Settings → Platforms; "Check all" runs the same checks. An AI agent with the <a href="/docs/integrations/mcp/">MCP server</a> asks with <code>deploys_site_check</code>, or each check on its own: <code>deploys_dns_check</code>, <code>deploys_seo_check</code>, <code>deploys_headers_check</code>, <code>deploys_redirect_check</code>, <code>deploys_mixed_content</code>, <code>deploys_cookie_check</code>, <code>deploys_cache_check</code>, <code>deploys_compress_check</code>, <code>deploys_meta_check</code>, <code>deploys_tls_check</code>, <code>deploys_notfound_check</code>, <code>deploys_security_txt</code>, <code>deploys_image_check</code>.</p>
 
 <h2 id="faq">Questions</h2>
   <details><summary>Does deploys site-check change anything?</summary><p>No. It reads DNS answers and fetches pages with curl. No record, header or setting is changed, and nothing starts a build, a deploy or a rollback without a click or a command with <code>--yes</code>.</p></details>

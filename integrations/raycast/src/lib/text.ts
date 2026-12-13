@@ -700,6 +700,15 @@ export function parseSiteCheck(v: unknown): SiteChecks | null {
       rows: bad.map((s) => ({ title: scStr(s.project), detail: scStrs(s.problems).join("; ") })),
     };
   });
+  add("images", "Images", "image-check", (x) => {
+    const bad = scList(x.sites).filter((s) => scNum(s.problems) > 0);
+    return {
+      summary: scNum(x.problems)
+        ? `${plural(scNum(x.problems), "image problem")}`
+        : `${plural(scNum(x.images), "image")}, each with alt text, loading, under 500 KB`,
+      rows: bad.map((s) => ({ title: scStr(s.project), detail: plural(scNum(s.problems), "image problem") })),
+    };
+  });
   // A check a newer CLI adds: its name and how many problems it counts.
   const known = new Set([...checks.map((c) => c.id), "problems", "failed"]);
   for (const id of Object.keys(o).filter((k) => !known.has(k))) {

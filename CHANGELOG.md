@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- `deploys image-check` in MCP (`deploys_image_check`), Raycast and VS Code (an Images row in the site checks), the site-check guide and the home page; `deploys repo-hygiene` in MCP (`deploys_repo_hygiene`) and the GitHub repo security guide.
 - Raycast: "Why Is It Not Live?" (⌘⇧Y) in Waiting Deploys and Search Projects shows what holds a project back, with the command that clears each (`deploys why`).
 - VS Code: "Why Is It Not Live?" shows what holds a waiting or failed project back, with the command that clears each (`deploys why`).
 - `deploys repo-hygiene`: which of your repos lack a README, LICENSE, SECURITY.md, CODEOWNERS, a Dependabot or Renovate config or a .gitignore; also a card in Settings → Platforms.

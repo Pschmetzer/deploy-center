@@ -1275,6 +1275,28 @@ const tools = [
       JSON.stringify(await jsonOf(["pr-size", "--days", String(checkRange(a.days, "days", 30, 3650)), ...(a.project !== undefined && a.project !== null ? ["--project", checkProject(a.project)] : []), "--top", String(checkRange(a.top, "top", 5, 100)), "--json"])),
   },
   {
+    name: "deploys_image_check",
+    description:
+      "The images on the production home pages (deploys image-check --exit-zero --json): the first 20 <img> tags of each, each image fetched once. " +
+      "Problems: no alt attribute (alt=\"\" is fine for a decorative one), an image that does not load, an image over 500 KB. Notes: no width and height, a JPEG or PNG over 100 KB. " +
+      "Most problems first. Read-only. Returns {sites: [{project, url, reached, images: [{src, url, alt, sized, status, bytes, type, problems: [...], notes: [...]}], problems, notes}], problems, images}.",
+    inputSchema: { type: "object", properties: { project: { ...projectProp, description: "Only this project." } }, additionalProperties: false },
+    annotations: { title: "Images", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["image-check", ...(a.project !== undefined && a.project !== null ? [checkProject(a.project)] : []), "--exit-zero", "--json"])),
+  },
+  {
+    name: "deploys_repo_hygiene",
+    description:
+      "Do the projects' repos have the files every repo should have? (deploys repo-hygiene --json): a README, a LICENSE and a SECURITY.md (the two only for public repos), CODEOWNERS, " +
+      "a Dependabot or Renovate config and a .gitignore. Archived repos are skipped. The repos missing most first. Read-only: nothing is added. " +
+      "Returns {repos: [{repo, projects, private, have: [...], missing: [{key, label}], checked}], complete, archived, unreadable, noRepo}.",
+    inputSchema: { type: "object", properties: { repo: repoProp }, additionalProperties: false },
+    annotations: { title: "Repo hygiene", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["repo-hygiene", ...(await repoArgs(a.repo)), "--json"])),
+  },
+  {
     name: "deploys_tls_check",
     description:
       "Which TLS and HTTP versions the production sites speak (deploys tls-check --exit-zero --json): curl asks as a browser would (HTTP version, HTTP/3 offered in Alt-Svc), with TLS 1.3 only, and with TLS 1.0/1.1 only. " +
@@ -1426,8 +1448,8 @@ const tools = [
     description:
       "The checks of the production sites in one run (deploys site-check --exit-zero --json): DNS (deploys_dns_check), search engines (deploys_seo_check), security headers (deploys_headers_check), " +
       "redirects (deploys_redirect_check), mixed content (deploys_mixed_content), cookies (deploys_cookie_check), caching (deploys_cache_check), compression (deploys_compress_check), " +
-      "head tags (deploys_meta_check), TLS versions (deploys_tls_check), missing pages (deploys_notfound_check) and security.txt (deploys_security_txt), side by side; a newer CLI may add more. What the Mac app's \"Site checks\" card shows. Read-only: nothing is changed. " +
-      "Returns {dns, seo, headers, redirects, mixed, cookies, cache, compression, meta, tls, notfound, securitytxt, problems, failed}: each the check's own JSON, null for one that could not run (named in failed); problems added up.",
+      "head tags (deploys_meta_check), TLS versions (deploys_tls_check), missing pages (deploys_notfound_check), security.txt (deploys_security_txt) and images (deploys_image_check), side by side; a newer CLI may add more. What the Mac app's \"Site checks\" card shows. Read-only: nothing is changed. " +
+      "Returns {dns, seo, headers, redirects, mixed, cookies, cache, compression, meta, tls, notfound, securitytxt, images, problems, failed}: each the check's own JSON, null for one that could not run (named in failed); problems added up.",
     inputSchema: { type: "object", properties: { project: { ...projectProp, description: "Only this project (DNS always covers every custom domain)." } }, additionalProperties: false },
     annotations: { title: "Site checks", ...READ },
     json: true,
