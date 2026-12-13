@@ -55,7 +55,7 @@ No key is ever printed.
   deploys compare <A> <B> [\-\-json]          two projects side by side: branch, live commit, state, age (read only)
   deploys waiting [\-\-out <file>]            all that is merged but not live as one Markdown report (riskiest first)
   deploys notes <project> [\-\-json]          the same as release notes (Markdown; \-\-json: author as a field)
-  deploys open <project> [\-\-dashboard] [\-\-print]   the site, or its page at the platform (\-\-print: only the address)
+  deploys open <p> [\-\-dashboard|\-\-repo] [\-\-print]   the site, its page at the platform or its repository (\-\-print: the address)
   deploys ignore <p> [\-\-undo] | \-\-list      leave a project out of changed and deploy\-changed
   deploys snooze <p> <2d|6h|30m> | \-\-undo   the same for a while; it comes back by itself (\-\-list)
   deploys certs [\-\-days 14] [\-\-json]        TLS certificate of every project's address (also the platform's own domain); exit 1 when one runs out soon
@@ -68,7 +68,7 @@ No key is ever printed.
   deploys prepare on [HH:MM] [\-\-when\-green] [\-\-no\-freeze] [\-\-yes] | off | status | show | run   a morning job that gets a deploy ready; it starts only with \-\-yes stored
   deploys creds [\-\-max\-age 90] [\-\-json]     where each platform's key comes from, if it works, how old a keychain key is
   deploys idle [\-\-days 90] [\-\-json]         projects with no deploy for N days (candidates to pause)
-  deploys list [\-\-platform <p>] [\-\-auto|\-\-manual] [\-\-format tsv] [\-\-json]   every project on every provider that is on, with its platform
+  deploys list [\-\-platform <p>] [\-\-auto|\-\-manual] [\-\-repo <o/r>] [\-\-format tsv] [\-\-json]   every project of every platform that is on
 
   deploys verify <p> [\-\-path /health]       after a deploy: ask the site 3 times; on 5xx or no answer
     [\-\-rollback\-after 10] [\-\-no\-rollback] [\-\-watch\-timeout 30m]   count down, then roll back (Ctrl\-C stops it)
@@ -93,7 +93,7 @@ No key is ever printed.
   deploys oncall [now|list] | set <name> [\-\-from <date>] | rota <a,b,c>   who is on call (the digest names it)
   deploys timeline [\-\-days 3] [\-\-project <p>] [\-\-limit 50] [\-\-result failed] [\-\-grep text] [\-\-platform <p>] [\-\-tz <zone>] [\-\-cost]   what happened, newest day first (from the journal)
   deploys recovery [\-\-days 30] [\-\-project <p>]   how long a failure lasted until the next deploy
-  deploys outages [\-\-days 30] [\-\-project <p>] [\-\-limit 20] [\-\-csv]   every outage with start, end and length, longest first
+  deploys outages [\-\-days 30] [\-\-project <p>] [\-\-limit 20] [\-\-open] [\-\-csv]   every outage, longest first (\-\-open: still going)
   deploys claim <p> "note" [\-\-for 4h] | \-\-done <p> | [list]   "I am on it" for a failure; outages show it
   deploys streak [\-\-days 90] [\-\-project <p>]   deploys in a row without a failure, per project
   deploys note <project> "text"             one line in the journal (shows in timeline); a text that looks like a secret is refused

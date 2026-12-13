@@ -708,7 +708,7 @@ res="$(json=1 cli disk clear repo-copies --yes --json)"
 expect "repo-copies: result" "$(echo "$res" | jq -c '{deleted, ok, count}')" '{"deleted":true,"ok":true,"count":1}'
 expect "repo-copies: the copy goes, main, dirty and stash stay" "$([ -d "$R/code/old/widget-copy" ] && echo kept || echo gone) $(ls "$R/code/old" | tr '\n' ' ')$([ -d "$R/code/widget" ] && echo main)" "gone widget-dirty widget-stash main"
 bun="$(jq -r '[.[] | select(.kind == "repo-copy")][0].bundle' "$DEPLOYS_CONFIG/disk/archived.json")"
-expect "repo-copies: a verified bundle with both branches" "$(case "$bun" in ("$DEPLOYS_CONFIG"/disk/backups/widget-copy-*.bundle) echo path ;; esac) $(git -C "$R/code/widget" bundle verify -q "$bun" >/dev/null 2>&1 && echo verified) $(git bundle list-heads "$bun" | awk '{print $2}' | sort | tr '\n' ' ')" "path verified refs/heads/main refs/heads/side " 
+expect "repo-copies: a verified bundle with both branches" "$(case "$bun" in ("$DEPLOYS_CONFIG"/disk/backup/widget-copy-*.bundle) echo path ;; esac) $(git -C "$R/code/widget" bundle verify -q "$bun" >/dev/null 2>&1 && echo verified) $(git bundle list-heads "$bun" | awk '{print $2}' | sort | tr '\n' ' ')" "path verified refs/heads/main refs/heads/side " 
 expect "repo-copies: .env kept" "$(cat "$DEPLOYS_CONFIG/disk/backup/widget-copy/.env" 2>/dev/null)" "TOKEN=made-up"
 cli disk restore widget-copy >/dev/null 2>&1
 expect "repo-copies: restore brings the local commits back" "$(git -C "$R/code/old/widget-copy" rev-parse HEAD 2>/dev/null) $(git -C "$R/code/old/widget-copy" log -1 --format=%s side 2>/dev/null) $(cat "$R/code/old/widget-copy/.env" 2>/dev/null)" "$head_main side work TOKEN=made-up"
