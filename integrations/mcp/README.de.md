@@ -120,8 +120,11 @@ Die Beschreibungen, die der Agent sieht, sind englisch. Diese Tabelle sagt auf D
 | `deploys_env_age(project?, days?, all?)` | `deploys env-age --json` | Variablennamen, die seit 180 Tagen nicht geändert wurden, als Erinnerung, Schlüssel zu tauschen. Nie ein Wert. |
 | `deploys_ci_minutes(days?, repo?, price?)` | `deploys ci-minutes --json` | GitHub-Actions-Minuten je Repo und Workflow, die meisten zuerst; mit `price` die Kosten. Eine Schätzung, nicht die Rechnung. |
 | `deploys_desktop_today()` | `deploys desktop-sessions today --json` | Die Claude-Desktop-Sessions, die heute fertig wurden: Uhrzeit, Titel, Projekt, Zusammenfassung, Pull Requests. |
+| `deploys_site_check(project?)` | `deploys site-check --exit-zero --json` | DNS, Suchmaschinen, Sicherheits-Header und Weiterleitungen der Produktionsseiten in einem Lauf, wie die Karte „Seiten-Checks“ der Mac-App. |
 | `deploys_seo_check(project?)` | `deploys seo-check --exit-zero --json` | Produktionsseiten, die versehentlich vor Suchmaschinen verborgen sind: noindex oder eine robots.txt, die alles verbietet. |
 | `deploys_dns_check()` | `deploys dns-check --exit-zero --json` | Ob das DNS jeder eigenen Domain auf den Host zeigt, auf dem ihr Projekt läuft. |
+| `deploys_redirect_check(project?)` | `deploys redirect-check --exit-zero --json` | Ob http:// und der www-/Apex-Zwilling jeder eigenen Domain zu einer https-Adresse führen. |
+| `deploys_headers_check(project?)` | `deploys headers-check --exit-zero --json` | Die Sicherheits-Header jeder Produktionsseite (HSTS, CSP, nosniff, Framing …), bewertet von A bis F. |
 | `deploys_unreleased(repo?, min?)` | `deploys unreleased --json` | Commits auf dem Standard-Branch jedes Repos seit dem letzten Release oder Tag, die meisten zuerst. Nichts wird getaggt. |
 | `deploys_ci_health(repo?, days?)` | `deploys ci-health --exit-zero --json` | GitHub-Actions-Workflows auf den Standard-Branches: jetzt rot, Erfolgsquote, wackelige Wiederholungen. |
 | `deploys_actions_secrets(repo?, days?, all?)` | `deploys actions-secrets --json` | Actions-Secrets, die seit 365 Tagen nicht geändert wurden, als Erinnerung zum Tauschen. Nur Namen und Daten. |
