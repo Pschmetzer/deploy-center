@@ -41,7 +41,7 @@ x_by_platform_main() {
     esac
     shift
   done
-  [ "${#days}" -le 5 ] && [ "$days" -le 3650 ] || die "--days: 3650 at most"
+  [ "${#days}" -le 5 ] && [ "$days" -le 3650 ] || die_usage "--days: 3650 at most"
   jf="$(journal_file)"; now="$(date +%s)"; [ -s "$jf" ] || jf=/dev/null
   out="$(by_platform_from "$now" "$days" < "$jf")" || die "Could not read the journal"
   if [ "${json:-0}" = 1 ]; then jq . <<<"$out"; else by_platform_print <<<"$out"; fi

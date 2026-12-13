@@ -155,6 +155,12 @@
         "title": "%command.isLive%",
         "category": "Deploy Center",
         "icon": "$(pass)"
+      },
+      {
+        "command": "deployCenter.siteChecks",
+        "title": "%command.siteChecks%",
+        "category": "Deploy Center",
+        "icon": "$(globe)"
       }
     ],
     "views": {

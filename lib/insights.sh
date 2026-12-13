@@ -123,14 +123,14 @@ timeline_main() {
       --platform) [ -n "${2:-}" ] || die_usage "--platform takes a platform such as vercel or render"; TIMELINE_PLATFORM="$2"; shift ;;
       --tz)
         case "${2:-}" in ''|/*|*..*|*[!A-Za-z0-9_+/-]*) die_usage "--tz takes a time zone like Europe/Berlin" ;; esac
-        if [ -d /usr/share/zoneinfo ] && [ ! -f "/usr/share/zoneinfo/$2" ]; then die "--tz: the time zone \"$2\" is not known on this machine"; fi
+        if [ -d /usr/share/zoneinfo ] && [ ! -f "/usr/share/zoneinfo/$2" ]; then die_usage "--tz: the time zone \"$2\" is not known on this machine"; fi
         tz="$2"; shift ;;
       *) die "Unknown option $1. Usage: deploys timeline [--days 3] [--project <name>] [--limit 50] [--result <kind>] [--grep <text>] [--platform <p>] [--tz <zone>] [--cost] [--json]" ;;
     esac
     shift
   done
-  [ "$days" -le 3650 ] || die "--days: 3650 at most"
-  [ "$limit" -le 10000 ] || die "--limit: 10000 at most"
+  [ "$days" -le 3650 ] || die_usage "--days: 3650 at most"
+  [ "$limit" -le 10000 ] || die_usage "--limit: 10000 at most"
   jf="$(journal_file)"; now="$(date +%s)"
   local out
   [ -s "$jf" ] || jf=/dev/null
@@ -200,7 +200,7 @@ recovery_main() {
     esac
     shift
   done
-  [ "$days" -le 3650 ] || die "--days: 3650 at most"
+  [ "$days" -le 3650 ] || die_usage "--days: 3650 at most"
   jf="$(journal_file)"; now="$(date +%s)"
   if [ -s "$jf" ]; then out="$(recovery_from "$now" "$days" "$project" < "$jf")"; else out="$(recovery_from "$now" "$days" "$project" < /dev/null)"; fi
   if [ "${json:-0}" = 1 ]; then jq . <<<"$out"; else recovery_print <<<"$out"; fi
@@ -256,8 +256,8 @@ outages_main() {
     esac
     shift
   done
-  [ "$days" -le 3650 ] || die "--days: 3650 at most"
-  [ "$limit" -le 10000 ] || die "--limit: 10000 at most"
+  [ "$days" -le 3650 ] || die_usage "--days: 3650 at most"
+  [ "$limit" -le 10000 ] || die_usage "--limit: 10000 at most"
   jf="$(journal_file)"; now="$(date +%s)"
   if [ -s "$jf" ]; then out="$(outages_from "$now" "$days" "$project" "$limit" < "$jf")"; else out="$(outages_from "$now" "$days" "$project" "$limit" < /dev/null)"; fi
   # --open: only what still lasts, counted before --limit cuts.
@@ -301,7 +301,7 @@ quietdays_main() {
     esac
     shift
   done
-  [ "$days" -le 3650 ] || die "--days: 3650 at most"
+  [ "$days" -le 3650 ] || die_usage "--days: 3650 at most"
   jf="$(journal_file)"; now="$(date +%s)"
   if [ -s "$jf" ]; then out="$(quietdays_from "$now" "$days" "$project" < "$jf")"; else out="$(quietdays_from "$now" "$days" "$project" < /dev/null)"; fi
   if [ "$json" = 1 ]; then jq . <<<"$out"; else quietdays_print <<<"$out"; fi
@@ -344,7 +344,7 @@ when_main() {
     esac
     shift
   done
-  [ "$days" -le 3650 ] || die "--days: 3650 at most"
+  [ "$days" -le 3650 ] || die_usage "--days: 3650 at most"
   jf="$(journal_file)"; now="$(date +%s)"
   if [ -s "$jf" ]; then out="$(when_from "$now" "$days" "$by" < "$jf")"; else out="$(when_from "$now" "$days" "$by" < /dev/null)"; fi
   if [ "${json:-0}" = 1 ]; then jq . <<<"$out"; else when_print <<<"$out"; fi
