@@ -157,6 +157,12 @@
     "position": 4,
     "name": "Keep space free by itself",
     "url": "https://deploycenter.app/guides/free-disk-space-on-a-developer-mac/#auto"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 5,
+    "name": "Old git worktrees",
+    "url": "https://deploycenter.app/guides/free-disk-space-on-a-developer-mac/#worktrees"
    }
   ]
  }
@@ -204,6 +210,14 @@ deploys disk clear xcode-archives        # Xcode archives older than 90 days: to
 <pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">deploys perf install --yes                # the agent that looks every 10 minutes
 deploys disk schedule on --min-free 100 --yes</code></pre>
 <p>Below the free space you set (100 GB by default) the agent runs <code>disk free --yes</code> in the background, at most every six hours, with a notification of the GB freed. In the Mac app: Deploy → Free up space. When the Mac slows down rather than fills up, see <a href="/guides/mac-hangs-when-agents-build-together/">a build gate for agents that hang your Mac</a>.</p>
+
+<h2 id="worktrees">5. Old git worktrees</h2>
+<p>Parallel sessions leave worktrees behind, each with its own <code>node_modules</code> and build output. <code>deploys clean</code> frees that space in the git repos under a folder you name, or under the <code>roots</code> in <code>clean.json</code>.</p>
+<pre tabindex="0" role="region" aria-label="Code example 4"><code class="language-bash">deploys clean --root ~/Code                 # what would go, and how much space; deletes nothing
+deploys clean --root ~/Code --yes           # build output in worktrees untouched for 2 days
+deploys clean --worktrees --docker --yes    # also merged worktrees and Docker's old build cache
+deploys clean schedule on --min-free 60     # daily at 04:30, when less than 60 GB are free</code></pre>
+<p>Build output (<code>node_modules</code>, <code>.next</code>, <code>dist</code>, <code>target</code> and the like) only goes when git ignores the folder and tracks no file in it; <code>npm install</code> brings it back. With <code>--worktrees</code> a whole worktree goes when it has no uncommitted change and everything on it is already in <code>origin/main</code>; its branch stays. The main checkout is never touched, and neither is a worktree used in the last two days (<code>--days</code>).</p>
 
 <h2 id="faq">Questions</h2>
   <details><summary>Can it delete my work?</summary><p><code>disk free</code> only clears caches and build output that come back. Removing old worktrees is a step of its own, and they keep their changes in a backup ref and their ignored files such as <code>.env</code> in a backup folder; scratch folders with unpushed git work are never removed.</p></details>

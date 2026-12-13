@@ -157,6 +157,12 @@
     "position": 4,
     "name": "Platz von selbst frei halten",
     "url": "https://deploycenter.app/de/anleitungen/speicherplatz-auf-dem-entwickler-mac-freigeben/#auto"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 5,
+    "name": "Alte Git-Worktrees",
+    "url": "https://deploycenter.app/de/anleitungen/speicherplatz-auf-dem-entwickler-mac-freigeben/#worktrees"
    }
   ]
  }
@@ -204,6 +210,14 @@ deploys disk clear xcode-archives        # Xcode archives older than 90 days: to
 <pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">deploys perf install --yes                # the agent that looks every 10 minutes
 deploys disk schedule on --min-free 100 --yes</code></pre>
 <p>Unter dem freien Platz, den du festlegst (Standard 100 GB), führt der Agent <code>disk free --yes</code> im Hintergrund aus, höchstens alle sechs Stunden, mit einer Mitteilung über die freigegebenen GB. In der Mac-App: Deploy → Speicher freigeben. Wird der Mac eher langsam als voll, siehe <a href="/de/anleitungen/mac-haengt-wenn-agenten-zusammen-bauen/">eine Lastbremse für Agenten, die den Mac aufhängen</a>.</p>
+
+<h2 id="worktrees">5. Alte Git-Worktrees</h2>
+<p>Parallele Sessions hinterlassen Worktrees, jede mit eigenem <code>node_modules</code> und eigener Build-Ausgabe. <code>deploys clean</code> gibt diesen Platz in den Git-Repos unter einem Ordner frei, den du nennst, oder unter den <code>roots</code> in <code>clean.json</code>.</p>
+<pre tabindex="0" role="region" aria-label="Codebeispiel 4"><code class="language-bash">deploys clean --root ~/Code                 # was ginge und wie viel Platz; löscht nichts
+deploys clean --root ~/Code --yes           # Build-Ausgabe in Worktrees, 2 Tage unberührt
+deploys clean --worktrees --docker --yes    # auch gemergte Worktrees und Dockers alter Build-Cache
+deploys clean schedule on --min-free 60     # täglich um 04:30, wenn weniger als 60 GB frei sind</code></pre>
+<p>Build-Ausgabe (<code>node_modules</code>, <code>.next</code>, <code>dist</code>, <code>target</code> und Ähnliches) geht nur, wenn Git den Ordner ignoriert und keine Datei darin verfolgt; <code>npm install</code> bringt sie zurück. Mit <code>--worktrees</code> geht ein ganzer Worktree, wenn er keine offene Änderung hat und alles darauf schon in <code>origin/main</code> ist; sein Branch bleibt. Der Haupt-Checkout wird nie angefasst, ebenso wenig ein Worktree, der in den letzten zwei Tagen benutzt wurde (<code>--days</code>).</p>
 
 <h2 id="faq">Fragen</h2>
   <details><summary>Kann es meine Arbeit löschen?</summary><p><code>disk free</code> räumt nur Caches und Build-Ausgaben, die wiederkommen. Alte Worktrees zu entfernen ist ein eigener Schritt, und sie behalten ihre Änderungen in einem Backup-Ref und ihre ignorierten Dateien wie <code>.env</code> in einem Backup-Ordner; Scratch-Ordner mit nicht gepushter git-Arbeit werden nie entfernt.</p></details>
