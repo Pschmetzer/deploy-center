@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Mac app: a `perf.json` with a typo is no longer overwritten; "Pick these" adds only the apps shown; picked apps that are not running show their name and can be removed; an API key typed for one host no longer stays in the form of another; Return saves an account; the routine token field keeps its text when saving fails.
+- Mac app, security: error messages from the script are masked before they show; demo mode also covers Claude account names, repo upkeep, pull request dialog and notifications, watched repos and session titles; turning iPhone linking off reports a failed iCloud Keychain delete.
 - iPhone app: version 1.1, so new builds reach TestFlight again (App Store Connect takes no new builds for the approved 1.0).
 - Docs: SECURITY lists the DigitalOcean spec folder, deploy-at, autoship and prepare with their switches, and a section on what can change code or branches; the release guide says how to resume a published release (`--publish-only --force-republish`); the man page shows the flags of clean, disk idle, desktop-sessions, control history and perf install.
 - MCP server: `deploys_list` takes `repo` to find the projects that deploy from a repository.
