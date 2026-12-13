@@ -186,6 +186,8 @@ rm -rf "$FW/XPCServices" "$FW/Versions/B/XPCServices" "$FW/Headers" "$FW/Version
 # The German titles of the Shortcuts actions (LocalizedStringResource reads Localizable.strings).
 mkdir -p "$BUILD/Contents/Resources/de.lproj"
 cp app/Localizable/de.lproj/Localizable.strings "$BUILD/Contents/Resources/de.lproj/Localizable.strings"
+# The German Siri and Shortcuts phrases.
+cp app/Localizable/de.lproj/AppShortcuts.strings "$BUILD/Contents/Resources/de.lproj/AppShortcuts.strings"
 
 cp deploys "$BUILD/Contents/Resources/deploys"
 chmod +x "$BUILD/Contents/Resources/deploys"
