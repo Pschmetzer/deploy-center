@@ -116,7 +116,7 @@ sf_close() {
       [ -n "$start" ] || continue
       lsess_end "$pid" lsess_same_start "$pid" "$start" || true
       ended="$(jq -c --argjson s "$s" '. + [$s | {kind: "cli", pid, sessionId, cwd, title}]' <<<"$ended")"
-    done < <(jq -c '.sessions[]?' <<<"$snap")
+    done < <(jq -c '.sessions[]? | select(.entrypoint != "claude-desktop")' <<<"$snap")
   fi
   sf_put --argjson now "$(speed_now)" --argjson e "$ended" --argjson p "$plan" '
     .phase = "closed" | .closedAt = $now | .closed = ((.closed // []) + $e) | .idleRounds = 0 | del(.waitingFor)

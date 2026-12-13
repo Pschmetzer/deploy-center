@@ -1088,6 +1088,38 @@ const tools = [
     run: async (a) => JSON.stringify(await jsonOf(["cache-check", ...(a.project !== undefined && a.project !== null ? [checkProject(a.project)] : []), "--exit-zero", "--json"])),
   },
   {
+    name: "deploys_compress_check",
+    description:
+      "Are the production pages, scripts and style sheets sent compressed? (deploys compress-check --exit-zero --json). The home page and up to six same-site assets are fetched asking for brotli or gzip. " +
+      "A problem: a text file over 1 KB sent uncompressed. A note: gzip where brotli would be smaller. Most problems first. Read-only. Returns {sites: [{project, url, files, problems}], problems}.",
+    inputSchema: { type: "object", properties: { project: { ...projectProp, description: "Only this project." } }, additionalProperties: false },
+    annotations: { title: "Compression", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["compress-check", ...(a.project !== undefined && a.project !== null ? [checkProject(a.project)] : []), "--exit-zero", "--json"])),
+  },
+  {
+    name: "deploys_meta_check",
+    description:
+      "The head tags of the production home pages (deploys meta-check --exit-zero --json): title, viewport, lang, description, canonical link and the Open Graph tags link previews use. " +
+      "A problem: no title, no viewport, a canonical link to another host (often staging or the platform's address), or an og:image that does not load. Notes: no description, lang, og:title or og:image. " +
+      "Most problems first. Read-only. Returns {sites: [{project, url, meta, problems: [...], notes: [...]}], problems, notes}; titles and descriptions were written on the sites.",
+    inputSchema: { type: "object", properties: { project: { ...projectProp, description: "Only this project." } }, additionalProperties: false },
+    annotations: { title: "Head tags", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["meta-check", ...(a.project !== undefined && a.project !== null ? [checkProject(a.project)] : []), "--exit-zero", "--json"])),
+  },
+  {
+    name: "deploys_tls_check",
+    description:
+      "Which TLS and HTTP versions the production sites speak (deploys tls-check --exit-zero --json): curl asks as a browser would (HTTP version, HTTP/3 offered in Alt-Svc), with TLS 1.3 only, and with TLS 1.0/1.1 only. " +
+      "A problem: TLS 1.0 or 1.1 still accepted (browsers dropped them in 2020). Notes: no TLS 1.3, HTTP/1.1 only. Most problems first. Read-only. " +
+      "Returns {sites: [{project, url, reached, http, h3, tls13, oldTls, problems: [...], notes: [...]}], problems}.",
+    inputSchema: { type: "object", properties: { project: { ...projectProp, description: "Only this project." } }, additionalProperties: false },
+    annotations: { title: "TLS versions", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["tls-check", ...(a.project !== undefined && a.project !== null ? [checkProject(a.project)] : []), "--exit-zero", "--json"])),
+  },
+  {
     name: "deploys_cookie_check",
     description:
       "Secure, HttpOnly and SameSite of the cookies the production sites set on their home page (deploys cookie-check --exit-zero --json). Weak: a cookie without Secure on an https site, " +
@@ -1226,9 +1258,10 @@ const tools = [
   {
     name: "deploys_site_check",
     description:
-      "The seven checks of the production sites in one run (deploys site-check --exit-zero --json): DNS (deploys_dns_check), search engines (deploys_seo_check), security headers (deploys_headers_check), " +
-      "redirects (deploys_redirect_check), mixed content (deploys_mixed_content), cookies (deploys_cookie_check) and caching (deploys_cache_check), side by side. What the Mac app's \"Site checks\" card shows. Read-only: nothing is changed. " +
-      "Returns {dns, seo, headers, redirects, mixed, cookies, cache, problems, failed}: each the check's own JSON, null for one that could not run (named in failed); problems added up.",
+      "The checks of the production sites in one run (deploys site-check --exit-zero --json): DNS (deploys_dns_check), search engines (deploys_seo_check), security headers (deploys_headers_check), " +
+      "redirects (deploys_redirect_check), mixed content (deploys_mixed_content), cookies (deploys_cookie_check), caching (deploys_cache_check), compression (deploys_compress_check), " +
+      "head tags (deploys_meta_check) and TLS versions (deploys_tls_check), side by side; a newer CLI may add more. What the Mac app's \"Site checks\" card shows. Read-only: nothing is changed. " +
+      "Returns {dns, seo, headers, redirects, mixed, cookies, cache, compression, meta, tls, problems, failed}: each the check's own JSON, null for one that could not run (named in failed); problems added up.",
     inputSchema: { type: "object", properties: { project: { ...projectProp, description: "Only this project (DNS always covers every custom domain)." } }, additionalProperties: false },
     annotations: { title: "Site checks", ...READ },
     json: true,
@@ -1326,6 +1359,28 @@ const tools = [
     annotations: { title: "Old Actions secrets", ...READ },
     json: true,
     run: async (a) => JSON.stringify(await jsonOf(["actions-secrets", "--days", String(checkRange(a.days, "days", 365, 3650)), ...(a.all === true ? ["--all"] : []), ...(await repoArgs(a.repo)), "--json"])),
+  },
+  {
+    name: "deploys_actions_audit",
+    description:
+      "Risky patterns in the GitHub Actions workflows of each project's repo (deploys actions-audit --exit-zero --json). Problems: permissions: write-all; pull_request_target with a checkout of the pull request's code; " +
+      "untrusted event text (an issue or pull request title or body, a branch name, a commit message) put straight into a run: script. Warnings: no permissions: in a file, third-party actions not pinned to a commit SHA. " +
+      "Most problems first. Read-only: no workflow is changed; a fix is for the human to review. Returns {repos: [{repo, workflows: [{file, problems, warnings}], problems, warnings}], problems, warnings, unreadable}; the texts quote workflow files, which were written in the repos.",
+    inputSchema: { type: "object", properties: { repo: repoProp }, additionalProperties: false },
+    annotations: { title: "Actions audit", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["actions-audit", ...(await repoArgs(a.repo)), "--exit-zero", "--json"])),
+  },
+  {
+    name: "deploys_branch_protection",
+    description:
+      "Is the default branch of each project's repo protected? (deploys branch-protection --exit-zero --json). Classic protection and the rulesets that apply: a required pull request, required status checks, " +
+      "force pushes and deletion blocked. state is ok (pull request and checks required), partial (protected, but no pull request or check required, or only an admin may read which) or unprotected (anyone who can push can force-push or delete it). " +
+      "Unprotected first. Read-only: nothing is changed on GitHub. Returns {repos: [{repo, default, state, notes, …}], unprotected, partial, unreadable}.",
+    inputSchema: { type: "object", properties: { repo: repoProp }, additionalProperties: false },
+    annotations: { title: "Branch protection", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["branch-protection", ...(await repoArgs(a.repo)), "--exit-zero", "--json"])),
   },
   {
     name: "deploys_stale_branches",

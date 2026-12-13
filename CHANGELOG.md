@@ -5,11 +5,29 @@
 - `repos sync` and `repos clean` copy ignored files such as `.env` or a local database to the backup folder before they remove a worktree; a worktree whose files cannot be copied stays.
 - Autofix on this Mac does not push a fix that holds a key or a secret file; a local check fix waits while `claude agents` gives no answer; a set daily autofix number counts local runs too.
 - `logs --grep` and `watch --then` take any text; `--only` and `--exclude` take `project/service`; `schedule skip-next` works with named daily deploys; `digitalocean on` sets the saved spec aside after restoring it; the approval message names the 12 characters that count.
+- `deploys tls-check` in MCP (`deploys_tls_check`), Raycast and VS Code (a TLS row in the site checks), the site-check guide and the home page.
+- `deploys notfound-check`: does a page that does not exist answer 404, or 200 (a soft 404) or a server error? Also the eleventh check of `deploys site-check` and the app's "Site checks" card.
+- Widgets (Mac): the disk numbers in the autopilot state follow the disk again, not only the reading at launch.
+- Website: a guide to `deploys actions-audit` and `deploys branch-protection`, risky workflows and unprotected branches, in English and German.
+- `deploys tls-check`: whether the production sites still accept TLS 1.0 or 1.1, speak TLS 1.3, HTTP/2 and offer HTTP/3; also the tenth check of `deploys site-check` and the app's "Site checks" card.
+- MCP: `deploys_actions_audit` and `deploys_branch_protection`, read-only; a `repo` must be one of the projects' repos.
+- Website: a guide to `deploys wrapped`, your year in deploys from the journal, in English and German.
+- Raycast and VS Code: the site checks also list a check a newer CLI adds, with its problem count, instead of leaving it out.
+- MCP: `deploys_compress_check` and `deploys_meta_check`; `deploys_site_check`, Raycast's Site Checks, VS Code's Check the Production Sites, the site-checks guide and the home page cover compression and head tags.
+
+- `deploys actions-audit`: risky GitHub Actions workflows in your repos (write-all, pull_request_target running pull request code, event text in run: scripts, unpinned third-party actions); also a card in Settings → Platforms.
+- `deploys pin`: `<platform>:<name>` no longer takes the pin or the journal line of the same name on another platform (restore could roll back the wrong live project); `--remove` removes the entry that matched; restore hands `--force` on, rolls Coolify back to the commit and builds it again where the platform cannot roll back. New: `deploys pin --all --live` pins what is live everywhere.
+- Speed mode: `speed off` during a round no longer deploys or autofixes after it; parallel workers no longer overwrite each other's retry times; `speed focus` leaves the sessions of a desktop app that did not quit; `speed log --json` prints JSON.
+- `why` counts a `<platform>:<name>` ignore for the bare name; `dora` counts two restores of the same length twice; a broken journal line no longer hides the others from `setup` and `pin --live`.
+- `deploys branch-protection`: is the default branch of each project's repo protected (pull request, status checks, force push, deletion)? Classic protection and rulesets, "unknown" where only an admin may read; also a card in Settings → Platforms.
+- Docs: the FAQ lists every widget on the Mac and the iPhone, including the new Backlog widget and the speed mode control (English and German).
+- Docs: the iPhone page covers the Autopilot card, "Cancel the build …" on the Live Activity, the deploy button in the widget and the "Failed deploys" and "Project state" controls (English and German).
 - Website: the home page lists the site checks and the repo checks (CI health, stale branches, unreleased commits, old secrets, runtimes), in English and German.
 
+- `deploys meta-check`: title, viewport, canonical link and link-preview tags of the production home pages, a canonical to another host and a broken og:image flagged; also the ninth check of `deploys site-check` and the app's "Site checks" card.
 - `deploys compress-check`: brotli or gzip on the production pages, scripts and style sheets; also the eighth check of `deploys site-check` and the app's "Site checks" card.
-- VS Code: **Check the Production Sites**, the seven site checks in one run with what needs a look (`deploys site-check`, read-only).
-- Raycast: **Site Checks**, the seven checks of the production sites in one list, with what needs a look (`deploys site-check`, read-only).
+- VS Code: **Check the Production Sites**, every site check in one run with what needs a look (`deploys site-check`, read-only).
+- Raycast: **Site Checks**, every check of the production sites in one list, with what needs a look (`deploys site-check`, read-only).
 - `deploys morning`: the to-do block works again for a failed build whose platform is unknown.
 - CLI: an option value out of range or not one of the choices (`--days 99999`, `--format xml`, `--platform` typo, `--tz` unknown) is a wrong call too and exits 2.
 - MCP: `deploys_cache_check`; `deploys_site_check` describes all seven checks. The site-checks guide covers caching.

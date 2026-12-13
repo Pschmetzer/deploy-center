@@ -28,6 +28,8 @@ extension Store {
             }
         }
         watchToday()
+        // Free space for the autopilot part: the disk model's own timer only runs once a disk view was open.
+        DiskModel.shared.poll()
         let snap = makeSnapshot()
         AutopilotPhone.push(snap.autopilot)
         if let last = Self.lastSnapshot, last.sameContent(as: snap) { return }

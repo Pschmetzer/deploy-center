@@ -541,7 +541,7 @@ const scStr = (v: unknown): string => (typeof v === "string" ? v : "");
 const scNum = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
 const scStrs = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
 
-// The seven checks, each with what needs a look; a check that could not run says so. Null for anything else.
+// The checks, each with what needs a look; a check that could not run says so. Null for anything else.
 export function parseSiteCheck(v: unknown): SiteChecks | null {
   const o = scObj(v);
   if (!o || !("dns" in o) || !("seo" in o)) return null;
@@ -649,6 +649,54 @@ export function parseSiteCheck(v: unknown): SiteChecks | null {
       })),
     };
   });
+  add("compression", "Compression", "compress-check", (x) => {
+    const bad = scList(x.sites).filter((s) => scNum(s.problems) > 0);
+    return {
+      summary: scNum(x.problems)
+        ? `${plural(scNum(x.problems), "file")} sent uncompressed`
+        : "Text files are sent compressed",
+      rows: bad.map((s) => ({
+        title: scStr(s.project),
+        detail: `${plural(scNum(s.problems), "file")} sent uncompressed`,
+      })),
+    };
+  });
+  add("meta", "Head tags", "meta-check", (x) => {
+    const bad = scList(x.sites).filter((s) => scStrs(s.problems).length > 0);
+    return {
+      summary: scNum(x.problems)
+        ? `${plural(scNum(x.problems), "tag")} to fix`
+        : "Title, viewport, canonical and preview image in order",
+      rows: bad.map((s) => ({ title: scStr(s.project), detail: scStrs(s.problems).join("; ") })),
+    };
+  });
+  add("tls", "TLS versions", "tls-check", (x) => {
+    const bad = scList(x.sites).filter((s) => scStrs(s.problems).length > 0);
+    return {
+      summary: scNum(x.problems)
+        ? `${plural(bad.length || scNum(x.problems), "site")} accepting TLS 1.0 or 1.1`
+        : "No site accepts TLS 1.0 or 1.1",
+      rows: bad.map((s) => ({ title: scStr(s.project), detail: scStrs(s.problems).join("; ") })),
+    };
+  });
+  // A check a newer CLI adds: its name and how many problems it counts.
+  const known = new Set([...checks.map((c) => c.id), "problems", "failed"]);
+  for (const id of Object.keys(o).filter((k) => !known.has(k))) {
+    const x = scObj(o[id]);
+    const n = x ? scNum(x.problems) + scNum(x.weak) + scNum(x.hidden) + scNum(x.blocked) : 0;
+    checks.push({
+      id,
+      title: id.charAt(0).toUpperCase() + id.slice(1),
+      command: "site-check",
+      ran: x !== null,
+      summary: x
+        ? n
+          ? `${plural(n, "problem")}: deploys site-check`
+          : "Nothing to look at"
+        : "Could not run (deploys site-check)",
+      rows: [],
+    });
+  }
   return { checks, problems: scNum(o.problems) };
 }
 
