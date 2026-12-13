@@ -241,18 +241,6 @@ final class Store: ObservableObject {
             Self.staleBody(oldest), ok: false, project: Self.staleClick)
     }
 
-    /// The `project` of the reminder's notification: a click shows exactly this list.
-    nonisolated static let staleClick = "search:is:stale"
-    /// "Build failed: a · only not deployed: b, c"
-    static func staleBody(_ old: [Item]) -> String {
-        let names = { (l: [Item]) in l.prefix(5).map(\.name).joined(separator: ", ") + (l.count > 5 ? " …" : "") }
-        let red = old.filter(\.anyFailure), rest = old.filter { !$0.anyFailure }
-        var parts: [String] = []
-        if !red.isEmpty { parts.append(L("Build failed: ", "Build fehlgeschlagen: ") + names(red)) }
-        if !rest.isEmpty { parts.append(L("Only not deployed: ", "Nur nicht ausgeliefert: ") + names(rest)) }
-        return parts.joined(separator: " · ")
-    }
-
     /// "Place 2 of 5" for a queued row (only queued ones count, not the builds already running),
     /// or "waits for <backend>" for a frontend held for its backend; nil when it is alone.
     /// Every row asks on each redraw: worked out once per state of the queue, the rows and the build times (IDEEN-17 9).
