@@ -265,6 +265,12 @@ every project, so they can take a minute or two, and have their own timeout
   (`deploys_insight`), the pull requests that went live, what waits and the cost forecast.
 - Prompt **`morning-briefing`**: overnight (`deploys_morning`), today's deploy window, what is
   planned (`deploys_agenda`) and what waits.
+- Prompt **`why-not-live`** (argument `project`): `deploys_why_not_live`, then what holds the project back and the
+  one step that clears it, which the human runs. Changes nothing.
+- Prompt **`site-health`** (optional argument `project`): the fifteen site checks (`deploys_site_check`), then the
+  problems worth fixing first, each with its fix in one line. Changes nothing.
+- Prompt **`repo-security`**: the repo checks (`deploys_repo_check`), then the gaps worth closing first. Changes
+  nothing on GitHub.
 - **Completion**: the `project` argument of the prompts and the `{name}` of the resource templates
   complete from `deploys list` (names that start with what was typed first, then those that contain
   it; a name on two platforms as `platform:name`).

@@ -267,6 +267,12 @@ und haben ihr eigenes Timeout (`DEPLOYS_MCP_SLOW_TIMEOUT`, Standard 300 s).
   (`deploys_insight`), die Pull Requests, die live gingen, was wartet, und die Kostenprognose.
 - Prompt **`morning-briefing`**: die Nacht (`deploys_morning`), das heutige Deploy-Fenster, was geplant ist
   (`deploys_agenda`) und was wartet.
+- Prompt **`why-not-live`** (Argument `project`): `deploys_why_not_live`, dann was das Projekt zurückhält und der
+  eine Schritt, der es löst, den der Mensch ausführt. Ändert nichts.
+- Prompt **`site-health`** (optionales Argument `project`): die fünfzehn Seiten-Checks (`deploys_site_check`), dann die
+  Probleme, die sich zuerst zu beheben lohnen, jedes mit seiner Lösung in einer Zeile. Ändert nichts.
+- Prompt **`repo-security`**: die Repo-Checks (`deploys_repo_check`), dann die Lücken, die sich zuerst zu schließen lohnen.
+  Ändert nichts auf GitHub.
 - **Vervollständigung**: Das Argument `project` der Prompts und der `{name}` der Ressourcen-Vorlagen werden aus
   `deploys list` vervollständigt (zuerst Namen, die mit dem Getippten beginnen, dann solche, die es enthalten; ein Name
   auf zwei Plattformen als `platform:name`).
