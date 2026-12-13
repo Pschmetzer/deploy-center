@@ -106,6 +106,9 @@ Die Beschreibungen, die der Agent sieht, sind englisch. Diese Tabelle sagt auf D
 | `deploys_plan` | `deploys deploy-changed --json` (ohne `--yes`) | Was ein täglicher Deploy starten würde: Projekt, Commit, wartende Commits, Risiko. Startet nichts. Ohne Kostenschätzung (siehe `deploys_simulate`). |
 | `deploys_cost` | `deploys plan --json` | Schätzung: was der nächste Deploy starten würde, ein Preis je Projekt und die Summe; Fenster und Budget. Startet nichts. |
 | `deploys_costs` | `deploys costs N` | Die von Vercel abgerechneten Kosten je Tag, je Monat und je Projekt (`days` 1–90, Standard 7); ein Tag, der nicht lesbar war, zählt in `missingDays`, nicht als 0 $. Nur Vercel. Nur lesend. |
+| `deploys_why(platform?, query?, limit?)` | `deploys changed --why --json` | Warum jedes wartende Projekt wartet, mit dem Befehl, der es weiterbringt. |
+| `deploys_speed_status()` | `deploys speed status --json` | Speed-Modus: Rückstand, Merges, Deploys, was jeder Job tut. Schaltet nichts um. |
+| `deploys_disk()` | `deploys disk history --json`, `disk free --dry-run --top 5 --json` | Freier Platz, Verlauf, Tage bis voll und die größten Dinge, die sich zurückholen ließen. Löscht nichts. |
 | `deploys_idle(days?)` | `deploys idle --days <n> --json` | Projekte ohne Deploy seit N Tagen (Standard 90): Kandidaten zum Pausieren. Nichts wird pausiert. |
 | `deploys_digest(days?)` | `deploys digest --days <n> --json` | Die letzten N Tage (Standard 7) aus dem Journal: Deploys, Fehlschläge und ihre Quote, Rollbacks, erzwungene Starts, der vollste Tag, geschätzte Ersparnis. Nur lesend. |
 | `deploys_freeze()` | `deploys freeze status --json` | Sind Deploys gerade durch die Sperrzeiten aus `window.json` zu, und welche Zeiten sind gesetzt. Nur lesend: keine Zeit wird hinzugefügt oder entfernt. |
