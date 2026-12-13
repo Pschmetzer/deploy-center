@@ -3,6 +3,13 @@
 ## Unreleased
 
 - Website: the German guides, blog posts and comparisons have a German footer that links the German guides first; `check-site.py` flags a German page with the English footer.
+- Website: the integrations on the home page link to their docs pages, and the Alfred line no longer claims it deploys (it is read-only).
+- CLI: `scan start --findings` without a check id is a wrong call instead of a scan without the findings; `disk dupes` names `--clone [--yes]` in its usage line. The text check compares interpolations at any depth and says how many `L(…)` calls it cannot read.
+- `deploys repo-match`: which of your GitHub repos a project without a Git source most likely deploys from, by name (`--all` for every such project); the Mac app's "Link … to a repo" sheet shows the best matches as buttons.
+- Website: `llms.txt` lists every docs page (36 were missing: the CLI reference, troubleshooting, the newer hosts, the integrations) and the German docs; the sitemap has the 15 German docs pages that were missing.
+- `deploys since`: what happened since you last looked (deploys, failures, rollbacks, notes, what fails now), offline from the journal; `--peek` looks without moving the mark. The Mac app says it once as a toast when you come back after 8 hours.
+- Website: German docs pages for getting started, installing the CLI and deploying from CI (`/de/docs/getting-started/`, `/de/docs/install-cli/`, `/de/docs/ci/`), from `README.de.md` and the new `README-CLI.de.md` and `examples/README.de.md`.
+- `deploys eta`: how long the waiting deploys take, one after the other and all at once, from each project's median build time in the journal. The Mac app's "Put this live now?" question says it too ("about 4 min when they build at once").
 - Docs: German pages for the Claude Code plugin and the MCP server (`/de/docs/integrations/claude-code/`, `/de/docs/integrations/mcp/`). The MCP tool table lists `deploys_desktop_archive` once instead of twice.
 - Daily Tasks presets: four ready-made ones (maintenance, quality, release prep, hardening), each a few templates with a time and a model. `deploys tasks presets` lists them, `deploys tasks add <repo> --preset <id>` makes a task from one; the Daily Tasks window has a "Ready-made" menu next to "New preset …".
 - CLI: `deploys now` shows what waits, fails, speed mode and disk at one look; `changed --why` says why each project waits and how to move it on; `plan` names the command for what it leaves out.
