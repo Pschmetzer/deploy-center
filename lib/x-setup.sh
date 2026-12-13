@@ -45,7 +45,7 @@ setup_steps() {
   else setup_row guard todo "The guard" "off: a teammate or a dashboard click can turn auto-deploy on again unnoticed" "deploys guard schedule on"; fi
   # 5. a first deploy by hand
   jf="$(journal_file)"
-  if [ -s "$jf" ] && jq -e 'select(.result == "live" or .result == "forced")' "$jf" 2>/dev/null | grep -q .; then
+  if [ -s "$jf" ] && jq -Rc 'fromjson? | objects | select(.result == "live" or .result == "forced")' "$jf" 2>/dev/null | grep -q .; then
     setup_row first-deploy "done" "A deploy by hand" "the journal has deploys that went live"
   else setup_row first-deploy todo "A deploy by hand" "nothing went live from here yet: see what waits, then deploy it" "deploys deploy-changed   (shows the list; add --yes to start it)"; fi
   # 6. a deploy window (yours to choose)

@@ -156,21 +156,27 @@ test("parseSiteCheck and siteCheckText: what needs a look per check; a check tha
     mixed: null,
     cookies: { sites: [{ project: "shop-web", weak: 1, cookies: [{ name: "sid", state: "weak" }, { name: "theme", state: "ok" }] }], cookies: 2, weak: 1 },
     cache: { sites: [{ project: "docs-web", problems: 2 }], problems: 2 },
+    compression: { sites: [{ project: "blog-web", problems: 1 }], problems: 1 },
+    meta: { sites: [{ project: "shop-web", problems: ["no viewport", "no title"], notes: [] }], problems: 2 },
     problems: 6,
   }))!;
-  assert.deepEqual(s.checks.map((c) => `${c.id}:${c.ran}:${c.rows.length}`), ["dns:true:1", "seo:true:1", "headers:true:1", "redirects:true:0", "mixed:false:0", "cookies:true:1", "cache:true:1"]);
+  assert.deepEqual(s.checks.map((c) => `${c.id}:${c.ran}:${c.rows.length}`), ["dns:true:1", "seo:true:1", "headers:true:1", "redirects:true:0", "mixed:false:0", "cookies:true:1", "cache:true:1", "compression:true:1", "meta:true:1"]);
   assert.equal(s.checks[0].rows[0].detail, "Points at netlify, not vercel");
   assert.equal(s.checks[2].summary, "shop-web F, docs-web A (1 without HSTS and frame protection)");
   assert.equal(s.checks[3].summary, "1 domain, leading to one https address");
   assert.equal(s.checks[4].summary, "Could not run (deploys mixed-content)");
   assert.equal(s.checks[5].rows[0].detail, "Weak: sid");
   assert.equal(s.checks[6].rows[0].detail, "2 files cached too long");
+  assert.equal(s.checks[7].summary, "1 file sent uncompressed");
+  assert.equal(s.checks[8].rows[0].detail, "no viewport; no title");
   const tx = siteCheckText(s);
   assert.equal(tx.message, "Site checks: 6 things to look at. 1 check could not run.");
   assert.match(tx.detail, /^DNS: 1 of 2 domains not pointing at their host\n {4}shop\.example: Points at netlify, not vercel\n/);
   const old = parseSiteCheck('{"dns":{"domains":[]},"seo":{"sites":[]},"headers":null,"problems":0}')!;
   assert.deepEqual(old.checks.map((c) => c.id), ["dns", "seo", "headers"]);
   assert.equal(siteCheckText(old).message, "Site checks: nothing to look at. 1 check could not run.");
+  const newer = parseSiteCheck('{"dns":{"domains":[]},"seo":{"sites":[]},"fonts":{"problems":2},"other":null,"problems":2}')!;
+  assert.deepEqual(newer.checks.map((c) => `${c.id}:${c.ran}:${c.summary}`), ["dns:true:0 domains, all pointing at their host", "seo:true:0 sites, all indexable", "fonts:true:2 problems: deploys site-check", "other:false:Could not run (deploys site-check)"]);
   const esc = parseSiteCheck(JSON.stringify({ dns: { domains: [{ host: "a\u001b[2Jb.example", state: "none" }] }, seo: { sites: [] }, problems: 1 }))!;
   assert.ok(!/\u001b/.test(esc.checks[0].rows[0].title));
   for (const bad of ["", "null", "[]", "{}", "x", '{"dns":{}}']) assert.equal(parseSiteCheck(bad), null, bad);

@@ -477,6 +477,8 @@ test("parseSiteCheck: what needs a look per check; a check that did not run; sum
       weak: 1,
     },
     cache: { sites: [{ project: "docs-web", problems: 0 }], problems: 0 },
+    compression: { sites: [{ project: "blog-web", problems: 2 }], problems: 2 },
+    meta: { sites: [{ project: "shop-web", problems: ["no viewport"], notes: [] }], problems: 1 },
     problems: 4,
     failed: ["mixed-content"],
   })!;
@@ -490,6 +492,8 @@ test("parseSiteCheck: what needs a look per check; a check that did not run; sum
       "mixed:false:0",
       "cookies:true:1",
       "cache:true:0",
+      "compression:true:1",
+      "meta:true:1",
     ],
   );
   assert.equal(s.checks[0].rows[0].detail, "Points at netlify, not vercel");
@@ -499,6 +503,8 @@ test("parseSiteCheck: what needs a look per check; a check that did not run; sum
   assert.equal(s.checks[4].summary, "Could not run (deploys mixed-content)");
   assert.equal(s.checks[5].rows[0].detail, "Weak: sid");
   assert.equal(s.checks[6].summary, "A deploy reaches browsers at once");
+  assert.equal(s.checks[7].rows[0].detail, "2 files sent uncompressed");
+  assert.equal(s.checks[8].rows[0].detail, "no viewport");
   assert.equal(siteCheckSummary(s), "Site checks: 4 things to look at (1 could not run)");
   assert.match(siteCheckMarkdown(s), /^## Site checks: 4 things/);
   assert.match(siteCheckMarkdown(s), /\n {2}- shop\.example: Points at netlify, not vercel/);
@@ -514,5 +520,21 @@ test("parseSiteCheck: what needs a look per check; a check that did not run; sum
     ["dns", "seo", "headers", "redirects"],
   );
   assert.equal(siteCheckSummary({ checks: [], problems: 0 }), "Site checks: nothing to look at");
+  const newer = parseSiteCheck({
+    dns: { domains: [] },
+    seo: { sites: [] },
+    fonts: { problems: 2 },
+    other: null,
+    problems: 2,
+  })!;
+  assert.deepEqual(
+    newer.checks.map((c) => `${c.id}:${c.ran}:${c.summary}`),
+    [
+      "dns:true:0 domains, all point at their host",
+      "seo:true:0 sites, all indexable",
+      "fonts:true:2 problems: deploys site-check",
+      "other:false:Could not run (deploys site-check)",
+    ],
+  );
   for (const bad of [null, [], {}, "x", { dns: {} }]) assert.equal(parseSiteCheck(bad), null);
 });
