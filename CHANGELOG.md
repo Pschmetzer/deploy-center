@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `deploys pin`: `<platform>:<name>` no longer takes the pin or the journal line of the same name on another platform (restore could roll back the wrong live project); `--remove` removes the entry that matched; restore hands `--force` on, rolls Coolify back to the commit and builds it again where the platform cannot roll back. New: `deploys pin --all --live` pins what is live everywhere.
+- Speed mode: `speed off` during a round no longer deploys or autofixes after it; parallel workers no longer overwrite each other's retry times; `speed focus` leaves the sessions of a desktop app that did not quit; `speed log --json` prints JSON.
+- `why` counts a `<platform>:<name>` ignore for the bare name; `dora` counts two restores of the same length twice; a broken journal line no longer hides the others from `setup` and `pin --live`.
 - `deploys branch-protection`: is the default branch of each project's repo protected (pull request, status checks, force push, deletion)? Classic protection and rulesets, "unknown" where only an admin may read; also a card in Settings → Platforms.
 - Docs: the FAQ lists every widget on the Mac and the iPhone, including the new Backlog widget and the speed mode control (English and German).
 - Docs: the iPhone page covers the Autopilot card, "Cancel the build …" on the Live Activity, the deploy button in the widget and the "Failed deploys" and "Project state" controls (English and German).
