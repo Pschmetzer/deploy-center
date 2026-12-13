@@ -102,10 +102,17 @@ struct PerfGauges: View {
 struct PerfHistoryCharts: View {
     let s: PerfStatus
     @State private var points: [PerfHistoryPoint] = []
+    /// When deploys of the last hour ended (this Mac's history).
+    @State private var deploys: [Date] = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(L("Last 60 minutes", "Letzte 60 Minuten")).font(.subheadline.weight(.semibold))
+            if !deploys.isEmpty {
+                Text(deploys.count == 1 ? L("Grey line: 1 deploy ended", "Graue Linie: 1 Deploy beendet")
+                                        : L("Grey lines: \(deploys.count) deploys ended", "Graue Linien: \(deploys.count) Deploys beendet"))
+                    .font(.caption2).foregroundStyle(.secondary)
+            }
             if points.count < 2 {
                 Text(L("The history fills in once the agent runs (deploys perf install --yes).",
                        "Der Verlauf füllt sich, sobald der Agent läuft (deploys perf install --yes)."))
@@ -126,6 +133,8 @@ struct PerfHistoryCharts: View {
         .task(id: s.time) {
             let file = PerfHistory.file
             points = await Task.detached { PerfHistory.read(file, minutes: 60) }.value
+            let from = Date().addingTimeInterval(-3600)
+            deploys = Journal.load(limit: 100).filter { $0.at >= from && [.live, .forced, .failed, .preview, .rollback].contains($0.kind) }.map(\.at)
         }
     }
 
@@ -133,6 +142,10 @@ struct PerfHistoryCharts: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title).font(.caption2).foregroundStyle(.secondary)
             Chart {
+                // Only inside the drawn span, so a marker never stretches the axis.
+                ForEach(deploys.filter { d in (points.first.map { d >= $0.date } ?? false) && (points.last.map { d <= $0.date } ?? false) }, id: \.self) { d in
+                    RuleMark(x: .value(L("Deploy", "Deploy"), d)).foregroundStyle(.gray.opacity(0.5))
+                }
                 ForEach(points) { p in
                     if let v = value(p) { LineMark(x: .value(L("Time", "Zeit"), p.date), y: .value(title, v)).foregroundStyle(color).interpolationMethod(.monotone) }
                 }
