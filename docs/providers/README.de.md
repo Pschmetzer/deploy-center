@@ -1,6 +1,8 @@
 # Hosts und was sie können
 
 Was jeder Host unterstützt, aus den `caps`, die jede Anbieter-Datei meldet (`deploys providers --json`).
+
+Diese Seite ist nur eine Übersicht. Die vollständige Vorlage, mit den Schritten für einen neuen Anbieter, ist nur auf Englisch: [README.md](README.md).
 Vercel und Render sind standardmäßig an; die anderen sind opt-in (`deploys providers enable <host>`).
 
 | Host | Auto-Deploy abschalten | Einen bestimmten Commit deployen (`--sha`) | Abbrechen | Zurückrollen | Build-Logs | Vorschau-Deploys |

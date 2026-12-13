@@ -155,6 +155,14 @@ is closed". Click **Deploy anyway…**, then give the reason, which goes to the 
 **Settings → Deploy → Deploy window** edits the same `window.json`: add a time (days, from, to,
 over midnight too), **Save**. Keys the editor does not know are kept.
 
+### Calendar import
+
+`deploys freeze import <calendar.ics> [--dry-run]` turns the closed dates of a calendar file into freeze days. All-day
+events close their days (the end is exclusive); a timed event of one day closes those hours; a longer one, or one in
+UTC, closes whole days, because the calendar's zone may not be the window's zone. Events that ended before today are
+left out, and repeating events (RRULE) are left out too, with a count; add those days with `deploys freeze add`.
+`--dry-run` shows the rules without saving them.
+
 ## 4. Risk light
 
 ```bash

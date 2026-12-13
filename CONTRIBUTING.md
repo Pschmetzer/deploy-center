@@ -66,7 +66,7 @@ parallel ([docs/PERF.md](docs/PERF.md) holds heavy commands back). A test that p
 `scripts/coverage.sh` needs bash 4.1 or newer: on a Mac `brew install bash`, then `bash scripts/coverage.sh` with
 the Homebrew bash before `/bin` in `PATH`.
 
-CI (`.github/workflows/ci.yml`) runs these, and they must pass. The two checks for personal data and file sizes run on Ubuntu, shellcheck and the tests on macOS:
+`scripts/ci-local.sh` runs these before a merge, and they must pass. GitHub Actions is off for this repo, so nothing else runs them. The workflow `.github/workflows/ci.yml` lists the same checks (the two for personal data and file sizes on Ubuntu, shellcheck and the tests on macOS):
 
 ```bash
 scripts/precheck.sh                 # before a pull request (about two minutes): lint.sh and the docs, man page and text checks
@@ -169,7 +169,9 @@ First release on a new Mac, once: install the "Developer ID Application" certifi
 keychain, `xcrun notarytool store-credentials deploy-center` (asks for the Apple ID, the team id and an
 app-specific password), bring the Sparkle private key over (`generate_keys --account deploy-center -f <file>`
 from `$(scripts/sparkle.sh)/bin`; a new key would not be trusted by installed copies), `gh auth login`,
-then `./release.sh --publish --dry-run`.
+then `./release.sh --publish --dry-run`. The old Mac exports the key with `generate_keys --account deploy-center -x <file>`
+(the same folder). The file is the private key: delete it once the new Mac has it (`rm -P <file>`), and
+never commit it.
 
 
 1. `scripts/bump.sh patch|minor|major` (or a version) sets `VERSION`, moves the lines under
@@ -197,3 +199,9 @@ then `./release.sh --publish --dry-run`.
    `main`), and one in the tap with the cask and the formula. `release.sh` prints the commands.
 
 `./release.sh --publish-only` publishes the zip already in `dist/` after a failed upload.
+
+If the run stopped after the GitHub release was made but before the appcast was written: run
+`./release.sh --publish-only` again. It checks the zip and `checksums.txt` against the published release, then
+signs the zip and adds it to `site/appcast.xml`. If the signing step itself failed, sign by hand with
+`sign_update` from the same Sparkle folder and do the appcast step as `release.sh` prints it. Then open the
+appcast pull request (step 7) for the rest.

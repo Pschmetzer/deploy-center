@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Docs: CONTRIBUTING and AGENTS name `scripts/ci-local.sh` as the gate (GitHub Actions is off); the Sparkle key export and the appcast resume steps are written; the speed mode, troubleshooting, glossary, auto-deploy and calendar import (`deploys freeze import`) pages match the code.
 - Website: the privacy notice, the home page FAQ (JSON-LD too), llms.txt, the press text and the Claude Code page now say what Claude sees in PR upkeep, speed mode, bug scans and tasks, which hosts are opt-in, and where Claude accounts are stored; missing guides, comparisons and posts listed; table headers and German meta descriptions fixed.
 - `deploys window <typo>` is a wrong call (exit 2) instead of silently showing the state of now.
 - CLI: tab completion knows the missing subcommands and flags, the short overview names `prs` and `repos`, and only database migrations make a diff red (a very large one is yellow).
