@@ -50,5 +50,23 @@ fake logs shop --grep nothing-here >/dev/null 2>&1; expect "logs --grep: no matc
 fake logs shop --grep abcdefghij >/dev/null 2>&1; expect "logs --grep: searches the masked text" "$?" 1
 fake logs shop --grep x --follow >/dev/null 2>&1; expect "logs --grep: not with --follow" "$?" 1
 
+# --- open --repo ---
+expect "open --repo: GitHub" "$(fake open shop --repo --print)" "https://github.com/acme/shop"
+expect "open --repo: another host" "$(fake open blog --repo --print)" "https://gitlab.com/acme/blog"
+fake open bare --repo --print >/dev/null 2>&1; expect "open --repo: no repo is an error" "$?" 1
+
+# --- list --repo ---
+expect "list --repo: the projects of that repo, case does not count" "$(fake list --repo Acme/Shop --json | jq -r '[.[].name] | join(" ")')" "shop"
+expect "list --repo: none" "$(fake list --repo acme/none --json)" "[]"
+fake list --repo >/dev/null 2>&1; expect "list --repo: a repo is needed" "$?" 1
+
+# --- outages --open ---
+now=$(date -u +%s); iso() { date -u -r "$1" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d "@$1" +%Y-%m-%dT%H:%M:%SZ; }
+{ printf '{"at":"%s","platform":"vercel","name":"done","result":"failed"}\n' "$(iso $((now-7200)))"
+  printf '{"at":"%s","platform":"vercel","name":"done","result":"live"}\n' "$(iso $((now-3600)))"
+  printf '{"at":"%s","platform":"vercel","name":"still","result":"failed"}\n' "$(iso $((now-1800)))"; } > "$DEPLOYS_JOURNAL"
+expect "outages: both" "$(cli outages --json | jq .total)" 2
+expect "outages --open: only the one still going" "$(cli outages --open --json | jq -r '[.total, .outages[].name] | join(" ")')" "1 still"
+
 echo; [ "$fails" = 0 ] && echo "cli-r33: all passed" || echo "cli-r33: $fails failed"
 [ "$fails" = 0 ]

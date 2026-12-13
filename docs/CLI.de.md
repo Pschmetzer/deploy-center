@@ -46,6 +46,9 @@ deploys status                          # was gerade baut und was zuletzt fehlsc
 deploys watch mein-projekt [--timeout 30m]  # dem neuesten Deploy folgen, bis es live oder fehlgeschlagen ist
 deploys logs mein-projekt               # das Ende des neuesten Build-Logs, Schlüssel und Tokens immer maskiert
 deploys logs mein-projekt 200 --id <deploy>   # das Log dieses Deploys statt des neuesten, 200 Zeilen
+deploys outages --open                      # nur die Ausfälle, die noch dauern
+deploys list --repo acme/shop             # nur die Projekte, die aus diesem Repository deployen
+deploys open mein-projekt --repo            # das Repository, aus dem es deployt (GitHub oder GitLab)
 deploys logs mein-projekt 500 --grep error  # nur die Zeilen mit diesem Text (Groß/klein egal; nach dem Maskieren gesucht); Exit 1: keine
 deploys open mein-projekt [--dashboard] [--print]   # die Seite oder ihre Seite bei der Plattform; --print schreibt nur die Adresse
 deploys ignore mein-projekt             # aus changed / deploy-changed herauslassen

@@ -3,7 +3,7 @@
 #
 #   deploys timeline [--days 3] [--project <name>] [--limit 50] [--result <kind>] [--grep <text>] [--platform <p>] [--tz <zone>] [--cost] [--json] what happened, newest day first
 #   deploys recovery [--days 30] [--project <name>] [--json]               how long a failure lasted until the next deploy
-#   deploys outages [--days 30] [--project <name>] [--limit 20] [--csv] [--json]   every outage, longest first
+#   deploys outages [--days 30] [--project <name>] [--limit 20] [--open] [--csv] [--json]   every outage, longest first
 #   deploys quiet-days [--days 30] [--project <name>] [--json]   days without a deploy and without a failure
 #   deploys when [--days 90] [--by weekday|hour] [--json]                  when deploys fail more often (UTC, a hint, not a rule)
 #
@@ -235,15 +235,16 @@ outages_csv() {  # stdin is outages JSON; fields that could hold a formula are k
 }
 
 outages_main() {
-  local days=30 project="" limit=20 csv=0 jf now out
+  local days=30 project="" limit=20 csv=0 jf now out open_=0
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --days) case "${2:-}" in ''|*[!0-9]*|0|???????*) die "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
       --project) [ -n "${2:-}" ] || die "--project takes a project name"; project="$2"; shift ;;
       --limit) case "${2:-}" in ''|*[!0-9]*|0|??????*) die "--limit takes a number, 1 or more" ;; esac; limit="$2"; shift ;;
+      --open) open_=1 ;;
       --csv) csv=1 ;;
       --json) json=1 ;;
-      *) die "Unknown option $1. Usage: deploys outages [--days 30] [--project <name>] [--limit 20] [--csv] [--json]" ;;
+      *) die "Unknown option $1. Usage: deploys outages [--days 30] [--project <name>] [--limit 20] [--open] [--csv] [--json]" ;;
     esac
     shift
   done
@@ -251,6 +252,11 @@ outages_main() {
   [ "$limit" -le 10000 ] || die "--limit: 10000 at most"
   jf="$(journal_file)"; now="$(date +%s)"
   if [ -s "$jf" ]; then out="$(outages_from "$now" "$days" "$project" "$limit" < "$jf")"; else out="$(outages_from "$now" "$days" "$project" "$limit" < /dev/null)"; fi
+  # --open: only what still lasts, counted before --limit cuts.
+  if [ "$open_" = 1 ]; then
+    if [ -s "$jf" ]; then out="$(outages_from "$now" "$days" "$project" 100000 < "$jf")"; else out="$(outages_from "$now" "$days" "$project" 100000 < /dev/null)"; fi
+    out="$(jq -c --argjson l "$limit" '(.outages | map(select(.open))) as $o | .total = ($o | length) | .outages = $o[0:$l] | .shown = (.outages | length)' <<<"$out")"
+  fi
   # An open outage someone works on (deploys claim, lib/x-claim.sh) carries the claim.
   if declare -F claim_annotate >/dev/null; then out="$(claim_annotate <<<"$out")"; fi
   if [ "$csv" = 1 ]; then outages_csv <<<"$out"
