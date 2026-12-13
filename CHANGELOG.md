@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- `deploys repo-hygiene`: which of your repos lack a README, LICENSE, SECURITY.md, CODEOWNERS, a Dependabot or Renovate config or a .gitignore; also a card in Settings → Platforms.
 - `deploys image-check`: the images on your production home pages without alt text, broken, over 500 KB, without width and height, or big JPEG and PNG files; also the thirteenth check of `deploys site-check` and the app's "Site checks" card.
 - Website: a guide to `deploys pr-size`, do big pull requests fail more often, in English and German.
 - MCP: `deploys_pr_size`, pull request sizes behind the deploys and whether big ones fail more; read-only.
