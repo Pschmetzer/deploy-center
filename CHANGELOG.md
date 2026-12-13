@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Hosts: "not found" is only said when the platform said so (a network or login problem is named); why a key could not be read is shown; a broken `RENDER_API_KEY(_CMD)` no longer falls back to the old keychain key; a new Vercel token forgets the old team; `vercel list` names GitLab repos; two Koyeb or Northflank services of one name are never picked at random; Deno, Heroku, Koyeb and GitHub Pages report auto-deploy as unknown; DigitalOcean checks tokens with the apps list; GitHub Pages checks the token and `add` against the repo.
+
 - Website: the privacy notice, the home page FAQ (JSON-LD too), llms.txt, the press text and the Claude Code page now say what Claude sees in PR upkeep, speed mode, bug scans and tasks, which hosts are opt-in, and where Claude accounts are stored; missing guides, comparisons and posts listed; table headers and German meta descriptions fixed.
 - `deploys window <typo>` is a wrong call (exit 2) instead of silently showing the state of now.
 - CLI: tab completion knows the missing subcommands and flags, the short overview names `prs` and `repos`, and only database migrations make a diff red (a very large one is yellow).

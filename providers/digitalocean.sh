@@ -48,7 +48,7 @@ digitalocean_key() {
   local k=""
   # Read once per list (digitalocean_json): its parallel reads must not each ask the keychain.
   if [ -n "${_DIGITALOCEAN_KEY:-}" ]; then printf '%s' "$_DIGITALOCEAN_KEY"; return 0; fi
-  if declare -F key_of >/dev/null; then k="$(key_of digitalocean 2>/dev/null)" || k=""
+  if declare -F key_of >/dev/null; then k="$(key_of digitalocean)" || k=""
   elif [ -n "${DIGITALOCEAN_TOKEN:-}" ]; then k="$DIGITALOCEAN_TOKEN"
   else k="$(security find-generic-password -a "${USER:-$(id -un)}" -s "$DIGITALOCEAN_KEYCHAIN" -w 2>/dev/null)" || k=""
   fi
@@ -173,7 +173,7 @@ digitalocean_id_of() {
   # An app id (a UUID) needs no listing of every app; a wrong one fails at the next call.
   if [[ "$n" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]; then echo "$n"; return 0; fi
   id="$(digitalocean_apps | jq -r --arg n "$n" '.[] | select(.id==$n or .spec.name==$n
-    or .live_domain==$n or ([.spec.domains[]?.domain] | index($n))) | .id')" || return 1
+    or .live_domain==$n or ([.spec.domains[]?.domain] | index($n))) | .id')" || return 2
   [ -n "$id" ] || { echo "No DigitalOcean app named \"$n\". See: deploys digitalocean list" >&2; return 1; }
   # Two apps may share a name (or a domain after a move): never pick one at random, a deploy would go to the wrong app.
   [ "$(printf '%s\n' "$id" | wc -l | tr -d ' ')" = 1 ] \
@@ -555,7 +555,7 @@ digitalocean_url() {
   echo "$info" | jq -r "$DIGITALOCEAN_JQ"'.app | url_of // empty'
 }
 
-# The token on stdin. Tried against GET /v2/account first, saved only when DigitalOcean takes it.
+# The token on stdin. Tried against GET /v2/apps first (a token with app scopes only has no account), saved only when DigitalOcean takes it.
 digitalocean_set_key() {
   local key=""
   if [ -t 0 ]; then IFS= read -rs key || true; echo >&2; else IFS= read -r key || true; fi
@@ -563,7 +563,7 @@ digitalocean_set_key() {
   key="$(printf "%s" "$key" | tr -d "\r" | sed "s/^[[:space:]]*//; s/[[:space:]]*\$//")"
   [ -n "$key" ] || die "Pipe the token in: pbpaste | deploys digitalocean set-key"
   case "$key" in *\'*|*\"*|*\\*|*[[:space:]]*|*[[:cntrl:]]*) die "That does not look like a DigitalOcean token";; esac
-  ( DIGITALOCEAN_TOKEN="$key"; key_of() { printf '%s' "$DIGITALOCEAN_TOKEN"; }; digitalocean_call GET /v2/account >/dev/null ) \
+  ( DIGITALOCEAN_TOKEN="$key"; key_of() { printf '%s' "$DIGITALOCEAN_TOKEN"; }; digitalocean_call GET "/v2/apps?per_page=1" >/dev/null ) \
     || die "DigitalOcean did not accept that token; nothing was saved"
   # On stdin to `security -i`, so the token is never an argument anyone can see.
   printf 'add-generic-password -U -a %s -s %s -w %s\n' "${USER:-$(id -un)}" "$DIGITALOCEAN_KEYCHAIN" "$key" | security -i >/dev/null \
@@ -577,7 +577,7 @@ digitalocean_doctor() {
   elif security find-generic-password -a "${USER:-$(id -un)}" -s "$DIGITALOCEAN_KEYCHAIN" >/dev/null 2>&1; then src="keychain"; fi
   if [ "$src" != missing ]; then
     h="$(mktemp)"
-    if err="$(DIGITALOCEAN_HEADERS="$h" digitalocean_call GET /v2/account 2>&1 >/dev/null)"; then ok=true; err=""
+    if err="$(DIGITALOCEAN_HEADERS="$h" digitalocean_call GET "/v2/apps?per_page=1" 2>&1 >/dev/null)"; then ok=true; err=""
       n="$(digitalocean_apps 2>/dev/null | jq 'length' 2>/dev/null)" || n=null
     fi
     rl="$(digitalocean_ratelimit "$h")"; rm -f "$h"

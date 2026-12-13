@@ -56,7 +56,7 @@ amp_profile() {
   fi
   [ -z "${AWS_PROFILE:-}" ] || return 0   # the CLI reads AWS_PROFILE itself
   local p=""
-  if declare -F key_of >/dev/null; then p="$(key_of amplify 2>/dev/null)" || p=""; fi
+  if declare -F key_of >/dev/null; then p="$(key_of amplify)" || p=""; fi
   [ -n "$p" ] || p="$(security find-generic-password -a "$USER" -s "$AMPLIFY_KEYCHAIN" -w 2>/dev/null)" || p=""
   [ "$p" = default ] || printf '%s' "$p"
 }
@@ -181,8 +181,15 @@ amplify_setup_hint() {
 }
 
 amplify_has() {
-  ( amp_resolve "$1" && amp_branches "$AMP_APP" | jq -e --arg b "$AMP_BRANCH" 'any(.[]; .branchName == $b)' >/dev/null \
-      && printf '%s/%s\n' "$AMP_APP" "$AMP_BRANCH" ) 2>/dev/null
+  local e rc=0; e="$(mktemp)" || return 2
+  ( amp_resolve "$1" && { amp_branches "$AMP_APP" | jq -e --arg b "$AMP_BRANCH" 'any(.[]; .branchName == $b)' >/dev/null || exit 3; } \
+      && printf '%s/%s\n' "$AMP_APP" "$AMP_BRANCH" ) 2>"$e" || rc=$?
+  # 3: the branch is not there; "no app", "several apps" and "no production branch" are answers too.
+  if [ "$rc" != 0 ]; then
+    if [ "$rc" = 3 ] || grep -qE 'no app|several apps|no production branch|NotFoundException' "$e"; then rc=1
+    else cat "$e" >&2; rc=2; fi
+  fi
+  rm -f "$e"; return "$rc"
 }
 
 # One app to one project. A failed read of its branches or jobs becomes fetchError, not a stop.

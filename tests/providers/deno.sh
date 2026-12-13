@@ -32,7 +32,7 @@ expect "meta is one valid line with the token variable" "$(deno_meta | jq -c '[.
 expect "json: phases from the newest deployment" "$(deno_json | jq -c 'map({(.name): .phase}) | add')" '{"alpha":"ready","beta":"building","delta":null,"gamma":"failed"}'
 expect "json: url, dashboard, sha, message" "$(deno_json | jq -r '.[] | select(.name == "alpha") | "\(.url) \(.dashboardUrl) \(.lastSha) \(.lastMsg)"')" "https://alpha.deno.dev https://dash.deno.com/projects/alpha aaaa333 Add page"
 expect "json: a project without deployments is not deployable" "$(deno_json | jq -c '.[] | select(.name == "delta") | [.deployable, .fetchError]')" "[false,null]"
-expect "json: nothing counts as auto" "$(deno_json | jq -c 'map(.auto) | unique')" "[false]"
+expect "json: nothing counts as auto" "$(deno_json | jq -c 'map(.auto) | unique')" "[null]"
 expect "has: prints the name" "$(deno_has alpha)" "alpha"
 expect "has: unknown is rc 1" "$(deno_has nope >/dev/null; echo $?)" "1"
 expect "has: odd names never reach the API" "$(: > "$CALLS"; deno_has 'a/b' >/dev/null; grep -c '^curl' "$CALLS")" "0"

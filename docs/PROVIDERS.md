@@ -164,7 +164,7 @@ next step `deploys providers enable <p>` prints while the provider is not set up
 lastSha, lastMsg, fetchError, phase}`. Every key is present; unknown values are `null`.
 
 - `id`: what the other functions take. For Vercel it is the project name; for Render the `srv-` id.
-- `auto`: a push still deploys it. `deployable`: this tool can start a deploy (the repo is known).
+- `auto`: a push still deploys it (`null`: not known, the platform's own Git connection is not read). `deployable`: this tool can start a deploy (the repo is known).
   Vercel: only a repo written down counts. A project connected to Git without one is `deployable:false`
   with `repoUnknown:true` and is never built from its live link (`deploys vercel map` writes it down).
 - `repo` is `owner/name` on GitHub, `ref` the branch. Both are needed for "changed".

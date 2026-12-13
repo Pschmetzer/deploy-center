@@ -230,7 +230,12 @@ cloudflare_meta() {
 cloudflare_ready() { [ -n "${CLOUDFLARE_API_TOKEN:-}" ] || ( cloudflare_key ) >/dev/null 2>&1; }
 
 # The project name is its id here: every Pages API path takes the name.
-cloudflare_has() { ( cf_call GET "$(cf_proj "$1")" ) 2>/dev/null | jq -er '.name // empty'; }
+cloudflare_has() {
+  local u o
+  u="$(cf_proj "$1")" || return 2
+  o="$(has_call cf_call GET "$u")" || return $?
+  printf '%s' "$o" | jq -er '.name // empty' || return 1
+}
 
 cf_projects() {
   local page=1 all="[]" out n total err again="" per="${DEPLOYS_CLOUDFLARE_PER_PAGE:-10}"

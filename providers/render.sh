@@ -22,8 +22,10 @@ render_meta() {
 
 render_key() {
   # On a server or in CI there is no keychain: the key may come from the environment (key_of).
-  key_of render \
-    || security find-generic-password -a "$USER" -s "$RENDER_LEGACY_KEYCHAIN_SERVICE" -w 2>/dev/null \
+  key_of render && return 0
+  # A configured key that does not work is said, never silently replaced by the old keychain item.
+  [ -z "${RENDER_API_KEY:-}${RENDER_API_KEY_CMD:-}" ] || die "Render: RENDER_API_KEY or RENDER_API_KEY_CMD is set but gave no usable key (see above)"
+  security find-generic-password -a "$USER" -s "$RENDER_LEGACY_KEYCHAIN_SERVICE" -w 2>/dev/null \
     || { if declare -F keychain_broken >/dev/null && keychain_broken render; then
            die "Render: the keychain could not be read (locked, or no access from here: launchd, SSH). Unlock it (security unlock-keychain) or set RENDER_API_KEY"
          fi
@@ -126,7 +128,10 @@ render_id_of() {
   echo "$id"
 }
 
-render_has() { render_id_of "$1"; }
+render_has() {
+  case "$1" in srv-*|crn-*) ;; *) render_names >/dev/null || return 2 ;; esac
+  render_id_of "$1"
+}
 
 render_off_one() {
   render_call PATCH "/services/$1" '{"autoDeployTrigger":"off"}' >/dev/null

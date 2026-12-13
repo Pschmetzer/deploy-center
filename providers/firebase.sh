@@ -28,7 +28,7 @@ firebase_config_dir() { echo "${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/depl
 
 firebase_key() {
   local k=""
-  if declare -F key_of >/dev/null; then k="$(key_of firebase 2>/dev/null)" || k=""
+  if declare -F key_of >/dev/null; then k="$(key_of firebase)" || k=""
   elif [ -n "${FIREBASE_ACCESS_TOKEN:-}" ]; then k="$FIREBASE_ACCESS_TOKEN"
   elif [ -n "${GOOGLE_OAUTH_ACCESS_TOKEN:-}" ]; then k="$GOOGLE_OAUTH_ACCESS_TOKEN"
   else k="$(security find-generic-password -a "${USER:-$(id -un)}" -s "$FIREBASE_KEYCHAIN" -w 2>/dev/null)" || k=""
@@ -108,10 +108,11 @@ firebase_releases() {  # firebase_releases <site> [n]
 }
 
 firebase_has() {
-  local id
+  local p o
   firebase_valid "$1" || return 1
-  id="$(firebase_sites 2>/dev/null | jq -r --arg n "$1" "$FIREBASE_JQ"'(.sites // [])[] | select(sid == $n) | sid' | head -n 1)"
-  [ -n "$id" ] && printf '%s\n' "$id"
+  p="$(firebase_project)" || return 2
+  o="$(has_call firebase_call GET "/projects/$p/sites/$1")" || return $?
+  printf '%s' "$o" | jq -er "$FIREBASE_JQ"'select((.name // "") != "") | sid' || return 1
 }
 
 firebase_json() {
