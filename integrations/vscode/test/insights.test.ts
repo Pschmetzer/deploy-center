@@ -156,15 +156,19 @@ test("parseSiteCheck and siteCheckText: what needs a look per check; a check tha
     mixed: null,
     cookies: { sites: [{ project: "shop-web", weak: 1, cookies: [{ name: "sid", state: "weak" }, { name: "theme", state: "ok" }] }], cookies: 2, weak: 1 },
     cache: { sites: [{ project: "docs-web", problems: 2 }], problems: 2 },
+    compression: { sites: [{ project: "blog-web", problems: 1 }], problems: 1 },
+    meta: { sites: [{ project: "shop-web", problems: ["no viewport", "no title"], notes: [] }], problems: 2 },
     problems: 6,
   }))!;
-  assert.deepEqual(s.checks.map((c) => `${c.id}:${c.ran}:${c.rows.length}`), ["dns:true:1", "seo:true:1", "headers:true:1", "redirects:true:0", "mixed:false:0", "cookies:true:1", "cache:true:1"]);
+  assert.deepEqual(s.checks.map((c) => `${c.id}:${c.ran}:${c.rows.length}`), ["dns:true:1", "seo:true:1", "headers:true:1", "redirects:true:0", "mixed:false:0", "cookies:true:1", "cache:true:1", "compression:true:1", "meta:true:1"]);
   assert.equal(s.checks[0].rows[0].detail, "Points at netlify, not vercel");
   assert.equal(s.checks[2].summary, "shop-web F, docs-web A (1 without HSTS and frame protection)");
   assert.equal(s.checks[3].summary, "1 domain, leading to one https address");
   assert.equal(s.checks[4].summary, "Could not run (deploys mixed-content)");
   assert.equal(s.checks[5].rows[0].detail, "Weak: sid");
   assert.equal(s.checks[6].rows[0].detail, "2 files cached too long");
+  assert.equal(s.checks[7].summary, "1 file sent uncompressed");
+  assert.equal(s.checks[8].rows[0].detail, "no viewport; no title");
   const tx = siteCheckText(s);
   assert.equal(tx.message, "Site checks: 6 things to look at. 1 check could not run.");
   assert.match(tx.detail, /^DNS: 1 of 2 domains not pointing at their host\n {4}shop\.example: Points at netlify, not vercel\n/);

@@ -559,7 +559,7 @@ export class Controller implements vscode.TreeDataProvider<Project> {
 
   /**
    * The checks of the production sites in one run (`deploys site-check --exit-zero --json`): DNS, search engines, security
-   * headers, redirects, mixed content, cookies and caching, each with what needs a look. Reads only; "Copy" copies the text.
+   * headers, redirects, mixed content, cookies, caching, compression and head tags, each with what needs a look. Reads only; "Copy" copies the text.
    */
   async siteChecks(): Promise<void> {
     const run = this.need(); if (!run) return;

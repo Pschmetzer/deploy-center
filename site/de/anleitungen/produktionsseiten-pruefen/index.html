@@ -181,12 +181,12 @@
 <main id="main" class="wrap narrow"><article>
 <p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
 <h1>Produktionsseiten prüfen: DNS, SEO, Header</h1>
-<p class="answer"><code>deploys site-check</code> führt sieben reine Lese-Checks an den Produktionsseiten deiner Projekte auf einmal aus: ob das DNS jeder eigenen Domain auf den Host zeigt, auf dem das Projekt läuft, ob eine Seite versehentlich vor Suchmaschinen versteckt ist, welche Sicherheits-Header sie sendet (Note A bis F), ob http:// und der www-Zwilling zu einer https-Adresse führen, ob eine Seite etwas über einfaches http:// lädt, welche Flags ihre Cookies tragen und ob ein Deploy die Browser sofort erreicht. Es ändert nichts.</p>
+<p class="answer"><code>deploys site-check</code> führt neun reine Lese-Checks an den Produktionsseiten deiner Projekte auf einmal aus: ob das DNS jeder eigenen Domain auf den Host zeigt, auf dem das Projekt läuft, ob eine Seite versehentlich vor Suchmaschinen versteckt ist, welche Sicherheits-Header sie sendet (Note A bis F), ob http:// und der www-Zwilling zu einer https-Adresse führen, ob eine Seite etwas über einfaches http:// lädt, welche Flags ihre Cookies tragen, ob ein Deploy die Browser sofort erreicht, ob Seiten komprimiert gesendet werden und ob die Head-Tags (Titel, Viewport, Canonical-Link, Link-Vorschau) stimmen. Es ändert nichts.</p>
 <p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-13">13. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
 <p class="langnote"><a href="/guides/check-your-production-sites/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="run">1. Aufrufen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys site-check                # alle sieben, je eine Zeile
+<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys site-check                # alle neun, je eine Zeile
 deploys site-check shop-web       # ein Projekt
 deploys dns-check
 deploys seo-check
@@ -195,6 +195,8 @@ deploys redirect-check
 deploys mixed-content
 deploys cookie-check
 deploys cache-check
+deploys compress-check
+deploys meta-check
 deploys site-check --json</code></pre>
 <p>Die Antwort sieht so aus (erfundene Projekte und Domains; die Ausgabe ist englisch):</p>
 <pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">Site checks:
@@ -205,7 +207,9 @@ deploys site-check --json</code></pre>
   Mixed content   1 blocked, 2 warned: blog-web
   Cookies         4 cookies, none weak
   Caching         a deploy reaches browsers at once
-Details: deploys dns-check, seo-check, headers-check, redirect-check, mixed-content, cookie-check, cache-check. Nothing was changed.</code></pre>
+  Compression     text files are sent compressed
+  Head tags       1 to fix: docs-web
+Details: deploys dns-check, seo-check, headers-check, redirect-check, mixed-content, cookie-check, cache-check, compress-check, meta-check. Nothing was changed.</code></pre>
 <p>Jeder Check läuft auch allein, mit seinen eigenen Einzelheiten. Bei einem Problem enden die Befehle mit Exit 1, passen also in ein Skript oder einen CI-Schritt; <code>--exit-zero</code> behält 0.</p>
 <h2 id="what">2. Was jeder Check ansieht</h2>
 <ul>
@@ -216,6 +220,8 @@ Details: deploys dns-check, seo-check, headers-check, redirect-check, mixed-cont
 <li><b>Gemischte Inhalte</b> (<code>deploys mixed-content</code>): Skripte, Stylesheets, Bilder, Frames, Medien und Schriften, die die Startseite über einfaches http:// lädt. Browser sperren so geladene Skripte, Styles und Frames und warnen bei Bildern und Medien.</li>
 <li><b>Cookies</b> (<code>deploys cookie-check</code>): Secure, HttpOnly und SameSite jedes Cookies, das die Startseite setzt. Schwach: kein Secure auf einer https-Seite oder ein Sitzungs-Cookie, das Skripte lesen können. Behalten werden nur Namen, nie ein Wert.</li>
 <li><b>Caching</b> (<code>deploys cache-check</code>): das Cache-Control der Startseite und von bis zu sechs ihrer Skripte und Stylesheets. Ein Problem: HTML, das länger als fünf Minuten ohne Revalidierung behalten wird, oder eine Datei ohne Inhalts-Hash im Namen, die einen Tag oder länger behalten wird, sodass ein Deploy die Browser nicht sofort erreicht.</li>
+<li><b>Komprimierung</b> (<code>deploys compress-check</code>): dieselben Dateien, mit der Bitte um brotli oder gzip. Ein Problem: eine Textdatei über 1 KB, unkomprimiert gesendet. Ein Hinweis: gzip, wo brotli kleiner wäre.</li>
+<li><b>Head-Tags</b> (<code>deploys meta-check</code>): Titel, Viewport, lang, Beschreibung, Canonical-Link und die Open-Graph-Tags der Startseite. Ein Problem: kein Titel, kein Viewport, ein Canonical-Link auf einen anderen Host (oft Staging oder die eigene Adresse der Plattform) oder ein Vorschaubild, das nicht lädt.</li>
 </ul>
 <h2 id="fix">3. Beheben, was es findet</h2>
 <p>Behoben wird in den Einstellungen des Hosts oder im Build, nie von Deploy Center. Sicherheits-Header gehören in die Konfiguration des Hosts: <code>headers</code> in <code>vercel.json</code>, <code>[[headers]]</code> in <code>netlify.toml</code> oder eine Datei <code>_headers</code> bei Netlify und Cloudflare Pages:</p>
@@ -228,7 +234,7 @@ Details: deploys dns-check, seo-check, headers-check, redirect-check, mixed-cont
   Permissions-Policy: camera=(), microphone=(), geolocation=()</code></pre>
 <p>Probier eine Content-Security-Policy erst an einer Vorschau aus: Eine strenge kann deine eigenen Skripte sperren. Für Weiterleitungen legst du in den Domain-Einstellungen des Hosts eine Hauptdomain fest und lässt die andere dorthin weiterleiten. Bei einer versteckten Seite nimm das noindex oder das <code>Disallow: /</code> aus dem Produktions-Build. Zertifikate behandelt <a href="/de/anleitungen/tls-zertifikat-ablauf-pruefen/">prüfen, wann deine TLS-Zertifikate ablaufen</a>.</p>
 <h2 id="app">4. In der Mac-App und für Agenten</h2>
-<p>Die Mac-App hat eine Karte „Seiten-Checks“ unter Einstellungen → Plattformen; „Alle prüfen“ führt dieselben sieben aus. Ein KI-Agent mit dem <a href="/de/docs/integrations/mcp/">MCP-Server</a> fragt mit <code>deploys_site_check</code> oder jeden Check einzeln: <code>deploys_dns_check</code>, <code>deploys_seo_check</code>, <code>deploys_headers_check</code>, <code>deploys_redirect_check</code>, <code>deploys_mixed_content</code>, <code>deploys_cookie_check</code>, <code>deploys_cache_check</code>.</p>
+<p>Die Mac-App hat eine Karte „Seiten-Checks“ unter Einstellungen → Plattformen; „Alle prüfen“ führt dieselben Checks aus. Ein KI-Agent mit dem <a href="/de/docs/integrations/mcp/">MCP-Server</a> fragt mit <code>deploys_site_check</code> oder jeden Check einzeln: <code>deploys_dns_check</code>, <code>deploys_seo_check</code>, <code>deploys_headers_check</code>, <code>deploys_redirect_check</code>, <code>deploys_mixed_content</code>, <code>deploys_cookie_check</code>, <code>deploys_cache_check</code>, <code>deploys_compress_check</code>, <code>deploys_meta_check</code>.</p>
 
 <h2 id="faq">Fragen</h2>
   <details><summary>Ändert deploys site-check etwas?</summary><p>Nein. Es liest DNS-Antworten und ruft Seiten mit curl ab. Kein Eintrag, kein Header und keine Einstellung wird geändert, und nichts startet einen Build, einen Deploy oder einen Rollback ohne Klick oder einen Befehl mit <code>--yes</code>.</p></details>

@@ -4,8 +4,8 @@ import { siteChecks } from "./lib/deploys";
 import { siteCheckMarkdown, siteCheckSummary } from "./lib/text";
 import { ErrorView } from "./lib/ui";
 
-// "Site Checks": DNS, search engines, security headers, redirects, mixed content, cookies and caching of the
-// production sites in one run (`deploys site-check --exit-zero --json`), each with what needs a look. Only reads.
+// "Site Checks": DNS, search engines, security headers, redirects, mixed content, cookies, caching, compression
+// and head tags of the production sites in one run (`deploys site-check --exit-zero --json`), each with what needs a look. Only reads.
 export default function SiteChecks() {
   const { data, error, isLoading, revalidate } = useCachedPromise(siteChecks, [], { onError: () => undefined });
   const summary = data ? siteCheckSummary(data) : "";
