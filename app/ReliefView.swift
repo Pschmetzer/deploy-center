@@ -163,6 +163,18 @@ final class ReliefCenter: ObservableObject {
         return ok
     }
 
+    /// Runs `work`, then says how much memory became free.
+    func measured(_ work: () async -> Void) async {
+        guard !busy else { return }
+        busy = true
+        defer { busy = false }
+        let before = MemoryNow.availableMB()
+        await work()
+        // Quitting apps and containers take a few seconds to give their memory back.
+        try? await Task.sleep(nanoseconds: 5_000_000_000)
+        if let t = MemoryNow.freedText(before: before, after: MemoryNow.availableMB()) { message = t }
+    }
+
     func resume(_ e: PausedEntry) {
         let n = ledger.resume(e.target)
         paused = ledger.entries
@@ -198,8 +210,7 @@ final class ReliefCenter: ObservableObject {
         a.addButton(withTitle: L("Relieve now", "Jetzt entlasten"))
         NSApp.activate(ignoringOtherApps: true)
         guard a.runModal() == .alertSecondButtonReturn else { return }
-        busy = true
-        defer { busy = false }
+        await measured {
         // Fresh figures after the answer: what changed while the question was open drops out.
         await PerfMonitor.shared.refreshDocker(force: true)
         await PerfMonitor.shared.refreshRuns(force: true)
@@ -207,6 +218,7 @@ final class ReliefCenter: ObservableObject {
         await AppQuitter.shared.refreshApps()
         await replan()
         for s in suggestions where chosen.contains(where: { $0.id == s.id && $0.action == s.action }) { await perform(s, s.action) }
+        }
         ticked = []
     }
 
@@ -249,6 +261,11 @@ struct ReliefSection: View {
 
     var body: some View {
         let high = r.load?.high ?? false
+        Button(L("End of day …", "Feierabend …")) { Task { await r.endOfDay() } }
+            .buttonStyle(.link).font(.caption).disabled(r.busy)
+            .help(L("Idle Docker stacks, dev servers and idle Claude sessions, after a preview.",
+                    "Ungenutzte Docker-Stacks, Dev-Server und ruhende Claude-Sitzungen, nach einer Vorschau."))
+        if let m = r.message, !(high || !r.paused.isEmpty) { Text(m).font(.caption).foregroundStyle(.secondary) }
         if high || !r.paused.isEmpty || (r.records.last.map { Date().timeIntervalSince1970 - $0.at < 86400 } ?? false) {
             Divider()
             VStack(alignment: .leading, spacing: 6) {

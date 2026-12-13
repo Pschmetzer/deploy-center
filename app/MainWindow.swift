@@ -544,6 +544,7 @@ struct ContentView: View {
             }
             .padding(20).frame(width: 400)
         }
+        .nightlyCard()
         .sheet(isPresented: $showFirstStart) { FirstStartView(store: store) }
         .whatsNewSheet()
         .onAppear { checkFirstStartOnce() }
@@ -633,7 +634,7 @@ struct ContentView: View {
         withSheets
         .alert(L("Check after deploy", "Prüfung nach dem Deploy"), isPresented: Binding(get: { pathItem != nil }, set: { if !$0 { pathItem = nil } })) {
             TextField("/health, /api/ping", text: $pathText)
-            TextField(L("Text the page must show (optional)", "Text, den die Seite zeigen muss (optional)"), text: $siteText)
+            TextField(L("Text the page must show, or status == ok (optional)", "Text, den die Seite zeigen muss, oder status == ok (optional)"), text: $siteText)
             Button(L("Cancel", "Abbrechen"), role: .cancel) { pathItem = nil }
             Button(L("Save", "Speichern")) { if let i = pathItem { store.setHealthPath(i, pathText); store.setSiteText(i, siteText) }; pathItem = nil }
         } message: {
@@ -2166,6 +2167,7 @@ struct ContentView: View {
                             "Übliche Build-Zeit je angehaktem Projekt, aus den Builds, die dieser Mac gesehen hat"))
             }
             FreezeNote(reply: $store.freezeReply)
+            ThrottleNotice()
             // What these builds cost, before the button is pressed (an average build of the week each).
             let cost = Store.selectionCost(perBuild: selectedAll.map { $0.platform == .vercel ? store.costs?.perBuild($0.name) : nil })
             if count > 0, !cost.isEmpty {

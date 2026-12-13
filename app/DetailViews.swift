@@ -699,6 +699,8 @@ struct ProjectDetail: View {
                        "Erreichbar bei \(decimal(up * 100)) % von \(checks.count) Prüfungen nach Deploys (30 Tage, dieser Mac)"))
                     .font(.caption).foregroundStyle(up < 0.99 ? Color.warningText : .secondary)
             }
+            SiteHourBar(checks: checks)
+            SiteShotButton(project: Store.key(item))
             Toggle(L("Roll back if the check fails", "Zurückrollen, wenn der Check fehlschlägt"),
                    isOn: Binding(get: { store.rollsBack(item) }, set: { store.setRollsBack(item, $0) }))
                 .toggleStyle(.checkbox)

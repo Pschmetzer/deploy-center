@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Mac app: 24-hour bar of the site checks, before/after pictures of the site (off until switched on), a list of certificates ending within 30 days, a text check like `status == ok` for the health path, last night's check as a card in the morning, "End of day" (idle Docker, dev servers, sessions, after a preview), how much memory a relief freed, a note while the Mac throttles, and "Copy calculation" for the savings figures.
 - Mac app: dates, weekdays and chart labels follow the app language; counts read "1 waits", "1 conflict", "1 build" in the widgets, palette, costs and disk lists; icon buttons in the disk views have VoiceOver labels; the tasks token watch ends with the sheet; the repeat of a neutral failure note reads "A deploy still needs a look"; the journal, PR list and cache writes do less work and keep their order. iPhone: German Shortcuts titles and error texts.
 - Website: an English privacy policy at `/privacy.html` (a translation of the German Datenschutzerklärung); English pages, the docs and the iPhone app in English link it.
 - CLI: `secrets` no longer flags e-mail addresses or long lines; a Claude question that went out and got no answer is not sent again; `deploy-changed --when-green` skips a project when the window closed while it waited; `certs` asks six hosts at once; `logs web foo` says the count must be a number; locks take names with spaces; `schedule every` takes `--wait-for-window`; `rollback`/`cancel` keep `--json` and `--force`; GitLab details name a failed compare.

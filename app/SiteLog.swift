@@ -4,7 +4,8 @@
 import Foundation
 
 enum SiteLog {
-    struct Check: Codable, Equatable { let t: Double; let ok: Bool }
+    /// `code` and `ms`: what the site answered and how long it took; older entries have neither.
+    struct Check: Codable, Equatable { let t: Double; let ok: Bool; var code: Int? = nil; var ms: Int? = nil }
     static let key = "siteChecks"
     /// Room for a long watch: checks of one burst (a few minutes, same answer) are merged, see `note`.
     static let keep = 1500
@@ -17,13 +18,13 @@ enum SiteLog {
 
     /// An answer that was fine counts as up; broken counts as down. "Unreachable" (this Mac
     /// offline) and "odd" (a 4xx, maybe a wrong path) are not the site's uptime and are not kept.
-    static func note(_ project: String, up: Bool, at: Date = Date()) {
+    static func note(_ project: String, up: Bool, at: Date = Date(), code: Int? = nil, ms: Int? = nil) {
         lock.lock(); defer { lock.unlock() }
         var all = load()
         var list = all[project] ?? []
         let t = at.timeIntervalSince1970
-        if let last = list.last, last.ok == up, t - last.t < merge, t >= last.t { list[list.count - 1] = Check(t: t, ok: up) }
-        else { list.append(Check(t: t, ok: up)) }
+        if let last = list.last, last.ok == up, t - last.t < merge, t >= last.t { list[list.count - 1] = Check(t: t, ok: up, code: code, ms: ms) }
+        else { list.append(Check(t: t, ok: up, code: code, ms: ms)) }
         all[project] = trim(list, now: at)
         if let d = try? JSONEncoder().encode(all) { UserDefaults.standard.set(d, forKey: key) }
     }

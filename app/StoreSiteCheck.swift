@@ -18,6 +18,7 @@ extension Store {
     }
     private func checkCertificate(_ item: Item, _ url: URL) async {
         guard url.scheme == "https", let end = await CertificateProbe.expiry(url) else { return }
+        SiteHistory.noteCertificate(Self.key(item), ends: end)
         guard let days = Self.certificateWarning(expires: end) else { return }
         let d = UserDefaults.standard, k = "certWarned." + Self.key(item), today = localDay()
         guard d.string(forKey: k) != today else { return }
@@ -159,8 +160,23 @@ extension Store {
         guard let url = asked.first(where: { fine.contains($0.n) })?.url else { return }
         watch(item, url, mayRollBack: mayRollBack)
         await checkCertificate(item, url)
+        // Beside the checks, not before them: a picture takes a while.
+        let shotKey = Self.key(item)
+        Task { await SiteShot.take(url, project: shotKey) }
         // The text is a person's words on the front page, not in /health's JSON.
         let want = siteText(item)
+        if let rule = SiteHistory.jsonRule(want) {
+            // "status == ok": read from what the checked address (the health path) answers.
+            var answer = await Self.pageText(url) ?? ""
+            for _ in 0..<2 where !SiteHistory.jsonHolds(answer, path: rule.path, want: rule.want) {
+                try? await Task.sleep(nanoseconds: 10_000_000_000)
+                answer = await Self.pageText(url) ?? answer
+            }
+            guard !SiteHistory.jsonHolds(answer, path: rule.path, want: rule.want) else { return }
+            say(L("\(item.name) is live, but the answer lacks \(want)", "\(item.name) ist live, aber in der Antwort fehlt \(want)"),
+                url.absoluteString, ok: false, project: item.name, key: Self.key(item), rollBack: true)
+            return
+        }
         guard !want.isEmpty, let page = item.link.flatMap(URL.init(string:)),
               var body = await Self.pageText(page) else { return }
         // A CDN may still hand out the old page: asked again twice before saying anything.
@@ -186,7 +202,10 @@ extension Store {
             if Self.siteVerdict(code: code, networkUp: true) == .fine {
                 // Every address keeps its own last status; only the first is timed and watched.
                 if let c = code { noteAccessChange(item, c, url: url) }
-                if timed { noteResponseTime(item, Date().timeIntervalSince(t0)); SiteLog.note(Self.key(item), up: true) }
+                if timed {
+                    let took = Date().timeIntervalSince(t0)
+                    noteResponseTime(item, took); SiteLog.note(Self.key(item), up: true, code: code, ms: Int(took * 1000))
+                }
                 return true
             }
             // A 4xx is an answer (a wrong path, say): asking again will not change it.
@@ -199,7 +218,7 @@ extension Store {
         if code == nil { networkUp = await Self.networkUp() }
         let verdict = Self.siteVerdict(code: code, networkUp: networkUp)
         if verdict == .fine { return true }
-        if verdict == .broken { SiteLog.note(Self.key(item), up: false) }
+        if verdict == .broken { SiteLog.note(Self.key(item), up: false, code: code) }
         // A 404 may only be a wrong path, so it is not rolled back.
         if verdict == .broken, mayRollBack, rollsBack(item) { countDownToRollback(item, link, code); return false }
         if verdict == .unreachable {
@@ -253,12 +272,14 @@ extension Store {
                 guard !Task.isCancelled, let self else { return }
                 // A new deploy of the row is checked on its own.
                 if self.itemNow(item)?.state.isActive == true { self.endWatch(key); return }
+                let t0 = Date()
                 let code = await Self.probe(url, timeout: 20)
+                let took = Int(Date().timeIntervalSince(t0) * 1000)
                 let up = code != nil ? true : await Self.networkUp()
                 let v = Self.siteVerdict(code: code, networkUp: up)
                 if let c = code { self.noteAccessChange(item, c, url: url) }
                 seen.append(v)
-                if v == .fine || v == .broken { SiteLog.note(key, up: v == .fine) }
+                if v == .fine || v == .broken { SiteLog.note(key, up: v == .fine, code: code, ms: code == nil ? nil : took) }
                 guard Self.watchFails(seen) else { continue }
                 self.endWatch(key)
                 if mayRollBack, self.rollsBack(item) { self.countDownToRollback(item, url.absoluteString, code); return }
