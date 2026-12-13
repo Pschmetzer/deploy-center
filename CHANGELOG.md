@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Website: a guide to sending a daily summary and each finished deploy to Slack, Discord, Teams, ntfy or e-mail with `integrations/notify` (routes, quiet hours, the URL kept secret), in English and German.
 - Website: the iPhone guide answers whether someone who saw your passcode can deploy, in English and German.
 - Docs: the badge and digest READMEs say how to get German texts (`--lang de`, `DEPLOYS_LANG=de`).
 - Docs: the iPhone page names the passcode switch for deploys, "Failures only" notifications, Spotlight, "Test the keys", the language setting and how long a started deploy is followed.

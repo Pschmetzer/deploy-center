@@ -3,6 +3,7 @@
 Die deutsche Fassung von [README.md](README.md).
 
 Das Skript schickt eine Nachricht an einen Webhook. Es deployt nichts.
+Eine Anleitung mit Beispielen: [Jeden Deploy an Slack, Discord, Teams oder ntfy senden](https://deploycenter.app/de/anleitungen/jeden-deploy-an-slack-discord-teams-oder-ntfy-senden/).
 
 ```
 Deploy Center, 2026-11-10 (UTC)
