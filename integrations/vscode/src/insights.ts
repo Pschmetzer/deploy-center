@@ -520,6 +520,16 @@ export function parseSiteCheck(stdout: string): SiteChecks | null {
       rows: bad.map((s) => ({ title: s0(s.project), detail: count(n0(s.problems), "{0} image problem", "{0} image problems") })),
     };
   });
+  add("sitemap", t("Sitemap"), "sitemap-check", (x) => {
+    const bad = recs(x.sites).filter((s) => strs(s.problems).length > 0);
+    const without = n0(x.without);
+    return {
+      summary: n0(x.problems)
+        ? count(n0(x.problems), "{0} thing to fix", "{0} things to fix")
+        : without ? count(without, "In order where there is one; {0} site without", "In order where there is one; {0} sites without") : t("Every site has one, its addresses answer"),
+      rows: bad.map((s) => ({ title: s0(s.project), detail: strs(s.problems).join("; ") })),
+    };
+  });
   // A check a newer CLI adds: its name and how many problems it counts.
   const known = new Set([...checks.map((c) => c.id), "problems", "failed"]);
   for (const id of Object.keys(o).filter((k) => !known.has(k))) {
