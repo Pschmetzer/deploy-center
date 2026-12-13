@@ -287,7 +287,7 @@ repos_worktrees() {  # repos_worktrees <repo> <base ref> <apply>
     else repos_dirty "$wt" && continue; repos_pr_merged "$repo" "$b" "$h" "$base" || continue; fi
     repos_in_use "$wt" && continue
     if [ "$apply" = 1 ]; then
-      git -C "$repo" worktree remove "$wt" >/dev/null 2>&1 || continue
+      disk_retire_worktree "$wt" "$repo" >/dev/null 2>&1 || continue   # ignored files (.env, a local db) are copied to the backup folder first
       if [ -n "$b" ] && git -C "$repo" branch -D "$b" >/dev/null 2>&1; then
         journal_add cli repos live "worktree $wt removed, branch $b was at $h" 2>/dev/null || true
       fi
@@ -479,7 +479,7 @@ repos_clean_one() {  # repos_clean_one <repo> <apply> <live cwds> <sessions JSON
     kb="$(du -sk "$wt" 2>/dev/null | awk '{print $1+0}')"
     local how="merged"; case "$gone_list" in *" $b "*) how="gone on origin, every commit pushed" ;; esac
     if [ "$apply" = 1 ]; then
-      if ! git -C "$repo" worktree remove "$wt" >/dev/null 2>&1; then row kept "$wt" "$b" "git worktree remove refused"; [ -z "$b" ] || keep_br="$keep_br$b "; continue; fi
+      if ! disk_retire_worktree "$wt" "$repo" >/dev/null 2>&1; then row kept "$wt" "$b" "not removed (git refused, or its ignored files could not be backed up)"; [ -z "$b" ] || keep_br="$keep_br$b "; continue; fi
       journal_add cli repos live "worktree $wt removed ($how), was at $h" 2>/dev/null || true
     fi
     row worktree "$wt" "$b" "$how" "$kb" "$h"

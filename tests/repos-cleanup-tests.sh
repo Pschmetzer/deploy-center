@@ -36,14 +36,14 @@ r="$root/app"
 git init -q --bare -b main "$tmp/origin.git"
 git init -q -b main "$r"; echo one > "$r/a.txt"; g "$r" add a.txt; g "$r" commit -qm one
 g "$r" remote add origin "$tmp/origin.git"; g "$r" push -q -u origin main 2>/dev/null; g "$r" remote set-head origin main >/dev/null 2>&1
-printf '.claude/\nnode_modules/\n' > "$r/.git/info/exclude"
+printf '.claude/\nnode_modules/\n.env\n' > "$r/.git/info/exclude"
 W="$r/.claude/worktrees"
 wt() { g "$r" worktree add -q -b "$1" "$W/$1" origin/main 2>/dev/null; }
 # old <worktree>: everything in it and its git folder two years old
 old() { local gd; gd="$(g "$1" rev-parse --absolute-git-dir)"; find "$1" "$gd" -exec touch -t 202001010000 {} + 2>/dev/null; }
 session() { jq -n --arg c "$1" --argjson a "$2" '{cwd: $c, isArchived: $a, title: "t", lastActivityAt: 1}' > "$desk/local_cccccccc-0000-4000-8000-00000000000$3.json"; }
 
-wt merged;    mkdir -p "$W/merged/node_modules/x"; echo big > "$W/merged/node_modules/x/i.js"
+wt merged;    mkdir -p "$W/merged/node_modules/x"; echo big > "$W/merged/node_modules/x/i.js"; echo LOCAL=1 > "$W/merged/.env"
 wt gone;      echo g > "$W/gone/g.txt"; g "$W/gone" add g.txt; g "$W/gone" commit -qm g; g "$W/gone" push -q -u origin gone 2>/dev/null
               git --git-dir="$tmp/origin.git" branch -D gone >/dev/null
 wt dirty;     echo change >> "$W/dirty/a.txt"
@@ -85,6 +85,7 @@ before="$(list)"; j="$(AGENTS_FAIL=1 D repos clean --yes --json 2>/dev/null)"
 expect "claude agents without an answer: nothing removed" "$(jq -r '.skipped // "ran"' <<<"$j" | cut -c1-13):$([ "$(list)" = "$before" ] && echo same)" "claude agents:same"
 j="$(D repos clean --yes --json)"
 expect "removed" "$(list)" "$(printf '%s\n' "$before" | tr ' ' '\n' | grep -vxE 'archrec|detached|gone|merged' | tr '\n' ' ' | sed 's/ $//')"
+expect "an ignored .env is kept in the backup" "$(cat "$tmp"/config/disk/backup/*merged*/.env 2>/dev/null)" "LOCAL=1"
 expect "folders gone" "$([ -e "$W/merged" ] || [ -e "$W/gone" ] || [ -e "$W/archrec" ] || [ -e "$W/detached" ] && echo there || echo gone)" gone
 expect "merged branches deleted, gone and own kept" "$(g "$r" for-each-ref --format='%(refname:short)' refs/heads/ | sort | tr '\n' ' ')" "b-own dirty gone live locked main open recent unmerged unpushed "
 expect "dirty work untouched" "$(g "$W/dirty" status --porcelain)" " M a.txt"

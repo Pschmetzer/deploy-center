@@ -124,7 +124,15 @@ af_local_run() {
       { cat "$log"; printf '\n---\nFixed by Claude Code on this Mac (Deploy Center autofix) after the %s build failed at %s. Review before merging.\n' "$p" "${sha:0:7}"; } > "$body"
     fi
     n="autofix($p): ${cause:-fix the failed build}"
-    if ! git -C "$work" diff --cached --quiet \
+    # What is staged goes through the same look for keys and secret files as every other push of this tool.
+    local bad=""
+    ! declare -F stranded_check >/dev/null \
+      || bad="$(stranded_check "$work" "$(git -C "$work" -c core.quotePath=false diff --cached --name-only --diff-filter=ACMRT)" | grep -E '^(secret-like file|looks like a key|nested repository|file name with a line break)' | head -n 1)" || bad=""
+    if [ -n "$bad" ]; then
+      rm -f "$body"
+      af_local_end "$did" "Not pushed: $bad"
+      af_notify "Autofix: $p needs you, the fix was not pushed ($bad)."
+    elif ! git -C "$work" diff --cached --quiet \
        && git -C "$work" -c core.hooksPath=/dev/null -c user.name="Deploy Center" -c user.email="deploy-center@users.noreply.github.com" commit -q --no-verify -m "$n" \
        && git -C "$work" -c core.hooksPath=/dev/null push -q --no-verify origin "$fb" \
        && url="$(sc_pr "$repo" "$fb" "$br" "$n" "$body")"; then

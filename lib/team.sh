@@ -401,7 +401,7 @@ team_journal() {  # team_journal <json object>
 # Approvals of <sha> in <owner/repo> by anyone but <me>, as JSON {have:[{user, via, url}], prs:[...]}.
 # Counted: an APPROVED review (the newest review of that person) on a PR the commit belongs to,
 # and a label deploy-approved-by:<user> on that PR, or on an open issue that names the commit
-# (its first 7 characters), added by <user> themself (read from the issue's events: anyone may
+# (its first 12 characters), added by <user> themself (read from the issue's events: anyone may
 # add a label with someone else's name, and that does not count).
 # Whether <login> may push to <repo> (admin, maintain or write). An approval from a triage or
 # read-only account is no approval; a permission that cannot be read does not count either.
@@ -594,7 +594,7 @@ team_gate() {
     jq -r 'if ((.expired // []) | length) > 0 then "  Expired (approvals count for \(.validHours) h): " + ([.expired[] | "\(.user) (\(.via), \(.ageHours) h ago)"] | join(", ")) + ". Ask again." else empty end' <<< "$a"
     echo "  Any of these counts:"
     jq -r '.prs[] | "    - an approving review on PR #\(.number) (\(.url))"' <<< "$a"
-    echo "    - the label deploy-approved-by:<their login> on $(jq -r 'if (.prs | length) > 0 then "that PR, or " else "" end' <<< "$a")an open issue in $repo that names ${sha:0:7}, added by that person"
+    echo "    - the label deploy-approved-by:<their login> on $(jq -r 'if (.prs | length) > 0 then "that PR, or " else "" end' <<< "$a")an open issue in $repo that names ${sha:0:12}, added by that person"
     echo "  Or, deliberately: deploys deploy $p --force \"reason\" (written to the team journal)"
     echo "Error: $p needs $need approval(s) from someone other than you ($me) before ${sha:0:7} goes live."
   } >&2
