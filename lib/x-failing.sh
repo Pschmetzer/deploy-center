@@ -7,7 +7,7 @@
 # --unacked leaves it out (and out of the exit code). Each project names its owner (`deploys owners`) and the answer who
 # is on call today (`deploys oncall`), where those are set (IDEEN-21-cli-b #2). Read-only. Sourced by deploys; uses journal_file,
 # INSIGHTS_JQ (lib/insights.sh), die and die_usage.
-# x-command: failing | the projects that fail right now (newest start or failure is a failure), offline; exit 1 when one does | deploys failing [--unacked] [--json]
+# x-command: failing | the projects that fail right now (newest start or failure is a failure), offline; exit 1 when one does | deploys failing [--unacked] [--all] [--json]
 
 # failing_from <now> [unacked]: stdin is the journal.
 # {failing, acknowledged, projects:[{project, platform, name, failedAt, sinceHours, detail, ack:{at, text}|null}]}
@@ -52,16 +52,22 @@ failing_people() {
 }
 
 x_failing_main() {
-  local jf now out only=""
+  local jf now out only="" all=0
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --unacked) only=unacked ;;
-      *) die_usage "Unknown option $1. Usage: deploys failing [--unacked] [--json]" ;;
+      --all) all=1 ;;
+      *) die_usage "Unknown option $1. Usage: deploys failing [--unacked] [--all] [--json]" ;;
     esac
     shift
   done
   jf="$(journal_file)"; now="$(date +%s)"; [ -s "$jf" ] || jf=/dev/null
   out="$(failing_from "$now" "$only" < "$jf")" || die "Could not read the journal"
+  # Left out on purpose (deploys ignore): not shown and no exit 1, unless --all asks.
+  if [ "$all" = 0 ] && declare -F ignored_list >/dev/null; then
+    out="$(jq -c --argjson i "$(ignored_list)" '.projects |= map(select(((.name as $n | $i | index($n)) or ((((.platform // "") | ascii_downcase) + ":" + (.name // "")) as $q | $i | index($q))) | not))
+      | .failing = (.projects | length) | .acknowledged = (.projects | map(select(.ack != null)) | length)' <<<"$out")" || die "Could not read the journal"
+  fi
   out="$(failing_people "$out")"
   if [ "${json:-0}" = 1 ]; then jq . <<<"$out"; else failing_print <<<"$out"; fi
   [ "$(jq -r .failing <<<"$out")" = 0 ]

@@ -64,7 +64,7 @@ prs_profiles_main() {
       [ "${2:-}" = default ] || { cp_name_ok "${2:-}" && [ -d "$d/$2" ]; } || die_usage "deploys prs claude use <name|default> (deploys prs claude accounts)"
       jq -n --arg a "$2" '{active: $a}' | atomic_write "$(cp_file)" || die "Could not write $(cp_file)"
       echo "Deploy Center uses the Claude account $2 from now on."
-      PRS_CLAUDE=""; : "$PRS_CLAUDE" ;;
+      PRS_CLAUDE=""; : "$PRS_CLAUDE" ;;   # read again by prs_claude_down (lib/prsfix.sh)
     remove)
       cp_name_ok "${2:-}" && [ -d "$d/$2" ] || die_usage "deploys prs claude remove <name>"
       local out_ok=1

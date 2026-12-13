@@ -69,12 +69,14 @@ repos_list() {  # one absolute repo path per line
   while IFS= read -r r; do [ -z "$r" ] || skip+=("$r"); done < <(repos_cfg repos.json '.skip[]?')
   depth="$(repos_cfg repos.json '.depth')"; case "$depth" in [1-4]) ;; *) depth=1 ;; esac
   {
-    for r in "${roots[@]}"; do repos_find "$r" "$depth"; done
+    for r in ${roots[@]+"${roots[@]}"}; do repos_find "$r" "$depth"; done
     repos_cfg repos.json '.repos[]?' | while IFS= read -r d; do d="${d/#\~/$HOME}"; [ -d "$d/.git" ] && echo "${d%/}"; done
   } | awk '!seen[$0]++' | while IFS= read -r d; do
     repos_skipped "$d" ${skip[@]+"${skip[@]}"} || echo "$d"
   done
 }
+
+declare -F job_lock >/dev/null || . "${BASH_SOURCE[0]%/*}/x-joblock.sh"
 
 repos_git() { git -c core.hooksPath=/dev/null -c advice.detachedHead=false "$@"; }
 
@@ -100,13 +102,14 @@ repos_in_base() {  # repos_in_base <repo> <base ref> <commit>
 }
 # A merged pull request on GitHub whose head is exactly <commit> (gh, when it is there and signed in). The last
 # 200 merged pull requests of a repo are read once per run (REPOS_PR_CACHE), not once per branch.
-repos_pr_merged() {  # repos_pr_merged <repo> <branch> <commit>
+repos_pr_merged() {  # repos_pr_merged <repo> <branch> <commit> <base ref>: merged into that base, not into a feature branch
   [ "${DEPLOYS_REPOS_NO_GH:-}" = 1 ] && return 1
   [ -n "$2" ] && command -v gh >/dev/null 2>&1 || return 1
+  local base="${4:-}"; base="${base#refs/remotes/}"; base="${base#origin/}"
   local c="${REPOS_PR_CACHE:-}"
   [ -n "$c" ] && [ -d "$c" ] || return 1
   if [ ! -f "$c/list" ]; then
-    (cd "$1" && GH_PROMPT_DISABLED=1 perl -e 'alarm 30; exec @ARGV' gh pr list --state merged --limit 200 \
+    (cd "$1" && GH_PROMPT_DISABLED=1 perl -e 'alarm 30; exec @ARGV' gh pr list --state merged ${base:+--base "$base"} --limit 200 \
       --json headRefName,headRefOid -q '.[] | "\(.headRefName)\t\(.headRefOid)"' > "$c/list" 2>/dev/null) || : > "$c/list"
   fi
   grep -qxF "$2"$'\t'"$3" "$c/list" && return 0
@@ -114,11 +117,11 @@ repos_pr_merged() {  # repos_pr_merged <repo> <branch> <commit>
   [ "$(grep -c . "$c/list")" -ge 200 ] || return 1
   if [ -f "$c/asked" ] && [ "$(grep -c . "$c/asked")" -ge 20 ]; then return 1; fi
   echo "$2" >> "$c/asked"
-  (cd "$1" && GH_PROMPT_DISABLED=1 perl -e 'alarm 30; exec @ARGV' gh pr list --state merged --head "$2" \
+  (cd "$1" && GH_PROMPT_DISABLED=1 perl -e 'alarm 30; exec @ARGV' gh pr list --state merged ${base:+--base "$base"} --head "$2" \
     --json headRefOid -q '.[].headRefOid' 2>/dev/null) | grep -qxF "$3"
 }
 repos_merged() {  # repos_merged <repo> <base ref> <branch> <commit>
-  repos_in_base "$1" "$2" "$4" || repos_pr_merged "$1" "$3" "$4"
+  repos_in_base "$1" "$2" "$4" || repos_pr_merged "$1" "$3" "$4" "$2"
 }
 
 # A process (a shell, an editor, a session) has its working folder inside <dir>.
@@ -273,7 +276,7 @@ repos_worktrees() {  # repos_worktrees <repo> <base ref> <apply>
   local repo="$1" base="$2" apply="$3" n=0 wt b lk h
   local REPOS_CWDS=""
   [ "$apply" = 1 ] && git -C "$repo" worktree prune 2>/dev/null
-  while IFS=$'\t' read -r wt b lk; do
+  while IFS=$'\037' read -r wt b lk; do
     [ -d "$wt" ] && [ "$lk" = 0 ] || continue
     case "$wt" in */.claude/worktrees/*) continue ;; esac
     # Cheap checks first: git status in a big worktree takes a second, gh a round trip.
@@ -281,7 +284,7 @@ repos_worktrees() {  # repos_worktrees <repo> <base ref> <apply>
     repos_recent "$wt" && continue
     h="$(git -C "$wt" rev-parse HEAD 2>/dev/null)" || continue
     if repos_in_base "$repo" "$base" "$h"; then repos_dirty "$wt" && continue
-    else repos_dirty "$wt" && continue; repos_pr_merged "$repo" "$b" "$h" || continue; fi
+    else repos_dirty "$wt" && continue; repos_pr_merged "$repo" "$b" "$h" "$base" || continue; fi
     repos_in_use "$wt" && continue
     if [ "$apply" = 1 ]; then
       git -C "$repo" worktree remove "$wt" >/dev/null 2>&1 || continue
@@ -292,7 +295,7 @@ repos_worktrees() {  # repos_worktrees <repo> <base ref> <apply>
     n=$((n+1))
   done < <(git -C "$repo" worktree list --porcelain 2>/dev/null | awk '
     /^worktree /{p=substr($0,10); b=""; l=0} /^branch /{b=substr($0,19)} /^locked/{l=1}
-    /^$/{ if (n++) print p "\t" b "\t" l; p="" } END{ if (p!="" && n++) print p "\t" b "\t" l }')
+    /^$/{ if (n++) print p "\037" b "\037" l; p="" } END{ if (p!="" && n++) print p "\037" b "\037" l }')
   echo "$n"
 }
 
@@ -328,8 +331,7 @@ repos_main() {
   [ "$cmd" = sync ] && [ "$yes" = 1 ] && apply=1
   mkdir -p "$CONFIG_DIR/locks"
   local lock="$CONFIG_DIR/locks/repos.lock"
-  lock_clear_stale "$lock" 1800
-  if ! mkdir "$lock" 2>/dev/null; then
+  if ! job_lock "$lock"; then
     echo "Another repos run is going on; try again in a minute." >&2
     # For the app and scripts: the last result, marked busy, rather than nothing on stdout.
     if [ "${json:-0}" = 1 ]; then
@@ -338,7 +340,7 @@ repos_main() {
     fi
     return 0
   fi
-  trap_add "rmdir '$lock' 2>/dev/null || true"
+  trap_add "job_unlock '$lock'"
   local GIT_OPTIONAL_LOCKS=0; export GIT_OPTIONAL_LOCKS
   # A few repos at a time (each its own row file, joined in order): fetches wait on the network, not the Mac.
   local rows r i=0 par="${DEPLOYS_REPOS_PARALLEL:-6}" parts; rows="$(mktemp)"; parts="$(mktemp -d)"
@@ -346,7 +348,7 @@ repos_main() {
     [ -z "$want" ] || [ "${r##*/}" = "$want" ] || continue
     i=$((i+1)); printf '%s' "$r" > "$parts/$(printf '%05d' "$i").path"
     ( repos_one "$r" "$apply" "$fetch" > "$parts/$(printf '%05d' "$i")" ) &
-    [ $((i % par)) -ne 0 ] || wait
+    while [ "$(jobs -r | wc -l)" -ge "$par" ]; do sleep 0.2; done   # the next starts as soon as one is done
   done < <(repos_list)
   wait
   local f p
@@ -366,7 +368,7 @@ repos_main() {
      summary:{repos:($r|length), updated:([$r[]|select(.state=="updated" or .state=="switched")]|length),
        needsHand:([$r[]|select(.needsHand)]|length), unmerged:([$r[]|select(.state=="unmerged")]|length),
        worktrees:([$r[].worktrees]|add // 0)}}' < "$rows")"
-  rm -f "$rows"; rmdir "$lock" 2>/dev/null || true; trap_pop
+  rm -f "$rows"; job_unlock "$lock" 2>/dev/null || true; trap_pop
   # A run over one repo is not "the last result": the app and the MCP server read that file as all of them.
   [ -n "$want" ] || { printf '%s\n' "$res" > "$CONFIG_DIR/repos-last.json.tmp" && mv -f "$CONFIG_DIR/repos-last.json.tmp" "$CONFIG_DIR/repos-last.json"; }
   if [ "$apply" = 1 ]; then
@@ -408,7 +410,7 @@ repos_unpushed() {
   done < <(repos_list)
   res="$(jq -sc '{branches: .}' < "$rows")"; rm -f "$rows"
   if [ "${json:-0}" = 1 ]; then printf '%s\n' "$res"; return 0; fi
-  printf '%s' "$res" | jq -r 'if (.branches | length) == 0 then "Every local commit is on a remote."
+  printf '%s' "$res" | jq -r 'if (.branches | length) == 0 then "Every commit of a local branch is on a remote (stashes and detached commits are not looked at)."
     else (.branches[] | "  \(.name)  [\(.branch)]  \(.commits) commits on no remote"),
       "\(.branches | length) branches hold work that is only on this computer." end'
 }
@@ -515,16 +517,20 @@ repos_clean() {
   fi
   local rescued=0 rj
   if [ "$yes" = 1 ] && declare -F stranded_auto >/dev/null && [ "$(stranded_cfg .auto 2>/dev/null)" = true ]; then
-    rj="$( ([ -z "$(readonly_from 2>/dev/null)" ] || exit 0; json=1 stranded_auto --yes) 2>/dev/null | tail -n 1)"; rescued="$(jq -r '.summary.rescued // 0' <<<"$rj" 2>/dev/null || echo 0)"
+    local rerr; rerr="$(mktemp)"
+    rj="$( ([ -z "$(readonly_from 2>/dev/null)" ] || { echo '{}'; exit 0; }; json=1 stranded_auto --yes) 2>"$rerr" | tail -n 1)"
+    if ! rescued="$(jq -er '.summary.rescued // 0' <<<"$rj" 2>/dev/null)"; then
+      rescued=0; echo "The automatic rescue before the cleanup failed: $(tail -n 1 "$rerr")" >&2
+    fi
+    rm -f "$rerr"
   fi
   mkdir -p "$CONFIG_DIR/locks"
   local lock="$CONFIG_DIR/locks/repos.lock"
-  lock_clear_stale "$lock" 1800
-  mkdir "$lock" 2>/dev/null || { echo "A repos run is going on; try again in a minute." >&2; [ "${json:-0}" != 1 ] || echo '{"ranAt":null,"busy":true}'; return 0; }
-  trap_add "rmdir '$lock' 2>/dev/null || true"
+  job_lock "$lock" || { echo "A repos run is going on; try again in a minute." >&2; [ "${json:-0}" != 1 ] || echo '{"ranAt":null,"busy":true}'; return 0; }
+  trap_add "job_unlock '$lock'"
   local GIT_OPTIONAL_LOCKS=0; export GIT_OPTIONAL_LOCKS
   local live sess rows r i=0 par="${DEPLOYS_REPOS_PARALLEL:-6}" parts f; live="$(STRANDED_STRICT=1 stranded_live_cwds 2>/dev/null)" || {
-    rmdir "$lock" 2>/dev/null || true; trap_pop
+    job_unlock "$lock"; trap_pop
     echo "Not now: claude agents --json gave no answer, so it is unclear which worktrees are in use." >&2
     [ "${json:-0}" != 1 ] || echo '{"ranAt":null,"skipped":"claude agents --json gave no answer"}'; return 0; }
   sess="$(stranded_sessions 2>/dev/null || echo '{}')"; [ -n "$sess" ] || sess='{}'
@@ -533,7 +539,7 @@ repos_clean() {
   while IFS= read -r r; do
     i=$((i+1))
     ( repos_clean_one "$r" "$yes" "$live" "$sess" > "$parts/$(printf '%05d' "$i")" ) &
-    [ $((i % par)) -ne 0 ] || wait
+    while [ "$(jobs -r | wc -l)" -ge "$par" ]; do sleep 0.2; done   # the next starts as soon as one is done
   done < <(repos_list)
   wait
   for f in "$parts"/*; do [ ! -e "$f" ] || cat "$f"; done > "$rows"
@@ -544,7 +550,7 @@ repos_clean() {
      worktrees: [.[] | select(.kind == "worktree")], branches: [.[] | select(.kind == "branch")], kept: [.[] | select(.kind == "kept")]}
     | . + {summary: {worktrees: (.worktrees | length), branches: (.branches | length), kept: (.kept | length),
                      kb: ([.worktrees[].kb] | add // 0), rescued: $rescued}}' < "$rows")"
-  rm -f "$rows"; rmdir "$lock" 2>/dev/null || true; trap_pop
+  rm -f "$rows"; job_unlock "$lock" 2>/dev/null || true; trap_pop
   printf '%s\n' "$res" > "$CONFIG_DIR/repos-clean-last.json.tmp" && mv -f "$CONFIG_DIR/repos-clean-last.json.tmp" "$CONFIG_DIR/repos-clean-last.json"
   local sum; sum="$(jq -r '.summary | "\(.worktrees) worktrees and \(.branches) merged branches, \(.kb / 1048576 * 10 | round / 10) GB; \(.kept) worktrees kept"' <<<"$res")"
   if [ "$yes" = 1 ]; then

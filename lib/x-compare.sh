@@ -44,8 +44,13 @@ x_compare_main() {
   done
   [ "$n" = 2 ] || die_usage "Usage: deploys compare <A> <B> [--json]"
   [ "$a" != "$b" ] || die "Compare two different projects (A and B are both \"$a\")"
-  ja="$(compare_one "$a")" || exit $?
-  jb="$(compare_one "$b")" || exit $?
+  local bf be brc=0 bp
+  bf="$(mktemp)" && be="$(mktemp)" || die "Could not make a temporary file"
+  compare_one "$b" > "$bf" 2> "$be" & bp=$!
+  ja="$(compare_one "$a")" || { brc=$?; wait "$bp" 2>/dev/null || true; rm -f "$bf" "$be"; exit "$brc"; }
+  wait "$bp" || brc=$?
+  jb="$(cat "$bf")"; cat "$be" >&2; rm -f "$bf" "$be"
+  [ "$brc" = 0 ] || exit "$brc"
   rows="$(compare_rows "$ja" "$jb")" || die "Could not compare"
   if [ "${json:-0}" = 1 ]; then
     jq -nc --arg a "$a" --arg b "$b" --argjson r "$rows" '{a:$a, b:$b, rows:$r, same:(($r | map(select(.differs)) | length) == 0)}'

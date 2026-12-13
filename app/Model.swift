@@ -284,12 +284,13 @@ struct Risk: Decodable, Equatable {
         switch r.kind {
         case "migrations": return L("Database migrations: ", "Datenbank-Migrationen: ") + f
         case "lockfile": return L("Dependencies changed: ", "Abhängigkeiten geändert: ") + f
+        case "runtime": return L("Runtime version changed: ", "Laufzeitversion geändert: ") + f
         case "env": return L("Environment files: ", "Umgebungsdateien: ") + f
         case "config": return L("Build or platform config: ", "Build- oder Plattform-Konfiguration: ") + f
         case "size":
             let n = files ?? 0, l = lines ?? 0
-            return r.level == "red" ? L("A very large diff: \(n) files, \(l) lines", "Ein sehr großer Diff: \(n) Dateien, \(l) Zeilen")
-                                    : L("A large diff: \(n) files, \(l) lines", "Ein großer Diff: \(n) Dateien, \(l) Zeilen")
+            let size = L("\(plural(n, "file", "files")), \(plural(l, "line", "lines"))", "\(plural(n, "Datei", "Dateien")), \(plural(l, "Zeile", "Zeilen"))")
+            return r.level == "red" ? L("A very large diff: ", "Ein sehr großer Diff: ") + size : L("A large diff: ", "Ein großer Diff: ") + size
         default: return r.text
         }
     }
