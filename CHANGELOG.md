@@ -1,8 +1,22 @@
 # Changelog
 
 ## Unreleased
+- Website: the top menu stays on one line on mid-size windows.
+- Website: every German blog post names the German feed (one did not), and its title says it is the German one.
 
 - Docs: the German security model lists the same exceptions as the English one (PR conflicts, rescue, tasks, scheduled deploys, autoship, speed mode, auto-merge); German pages for uninstall, autofix, troubleshooting, sessions, disk clearing and the nightly check catch up; German pages link German twins; `ZAHLEN.md` and `ERSPARNIS.md` are on the German website; the guard docs name every host it covers.
+- `deploys stale-previews`: previews whose pull request is merged or closed, or untouched for 14 days, as candidates to tidy up (deletes nothing); in the Mac app under Settings → Platforms. `deploys preview-links` no longer shifts its columns for a preview without a pull request.
+- Website: on German pages the logo and the first breadcrumb go to the German home page (`/de/`) instead of the English one, and German integration pages have a breadcrumb to the German integrations overview.
+- Reports: `morning` starts with up to three things for you (failed builds, permission questions, work only on this Mac, waiting projects), `digest` lists what changed per project, `sessions --summary` counts today's cloud sessions up to live, and `desktop-sessions close` notes in the history what each session brought.
+- Website: the 404 page has a German part with links to the German pages, and on a German address its "did you mean" suggestion prefers a German page and asks in German.
+- `deploys wrapped`: the year in deploys from the journal (how many, the busiest day, the fastest build, the longest run without a failure); the Mac app copies it from the journal's Markdown menu.
+- Website: the German docs pages have a search box, the docs search finds German docs pages and ranks pages in your language first, the search messages are German on German pages, and the German guides and blog overviews have the search box too.
+- `deploys preview-links`: the preview address of every project in one list; `--pr 42` for that pull request across every project, `--markdown` to paste it. The Mac app copies the list from the command palette (⌘K, "Copy preview links").
+- Website: empty table header cells on the comparison pages are plain cells now, and links in docs table headers are underlined; `README.de.md` links the German docs and integration pages instead of the English ones.
+- `deploys star <project>`: favourites that come first in `changed`, `plan` and `deploy-changed` (`--starred` for only them); the Mac app pins starred projects to the top and stars what you pin there.
+- `changed` and `idle` go by when the live deploy was made (`liveAt`, now read on Render, Netlify, Cloudflare, Amplify, Coolify and DigitalOcean), not by a newer failed attempt.
+- Guard: `autodeploy allow` refuses Netlify again (switching it on there only removes the build hook; the ignore rule in netlify.toml still skips pushes), so an allowance never does nothing.
+- Contributors: `scripts/precheck.sh` also runs the workflow, script-flag, build and missing-text checks; the personal-data check finds a home folder at the end of a path and an address next to an allowed one; the bash 3.2 and secrets checks see `declare -g`, `${x:0:-1}`, headers on continuation lines or in variables and `wget --header`; the site checks follow `srcset`; several tests no longer depend on the hour, the day or a real `launchctl`.
 - Speed mode: repos whose pull requests wait longest go to the workers first; one notification says what was merged, started and left when the backlog is worked off or speed is switched off; `speed deploy-now` ships what waits without a merge first; `prs-usage` shows Claude runs and tokens of the conflict fixes per repo.
 - Website: better accessibility found with axe: links in running text on the home page are underlined, the orange "soon" tag and the docs download button have enough contrast, landmarks have names of their own, German docs pages name their tables and code blocks in German, and empty table headers are no longer headers.
 - Website: the integrations on the home page link to their docs pages, and the Alfred line no longer claims it deploys (it is read-only).

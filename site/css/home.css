@@ -35,8 +35,9 @@ nav .links a.dl{color:#fff;background:linear-gradient(135deg,var(--btn-a),var(--
 .menu .panel a{padding:9px 12px;border-radius:8px;color:var(--text)}
 .menu .panel a:hover{background:var(--bg2);text-decoration:none}
 .mobile-tools{display:none;margin-left:auto;align-items:center;gap:6px}
-@media (max-width:1240px){nav .links .opt2{display:none}}
-@media (max-width:1000px){nav .links .opt{display:none}}
+nav .links a{white-space:nowrap}
+@media (max-width:1480px){nav .links .opt2{display:none}}
+@media (max-width:1100px){nav .links .opt{display:none}}
 @media (max-width:700px){nav .links{display:none}.mobile-tools{display:flex}.menu{display:block}}
 /* hero */
 .hero{padding:52px 0 28px;text-align:center;position:relative;overflow:hidden}
