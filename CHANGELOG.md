@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- `deploys sitemap-check`: is each production sitemap readable, on the right host, and do its addresses answer 200? Also the fourteenth check of `deploys site-check` and the app's "Site checks" card.
 - Raycast: "Why Is It Not Live?" (⌘⇧Y) in Waiting Deploys and Search Projects shows what holds a project back, with the command that clears each (`deploys why`).
 - VS Code: "Why Is It Not Live?" shows what holds a waiting or failed project back, with the command that clears each (`deploys why`).
 - `deploys repo-hygiene`: which of your repos lack a README, LICENSE, SECURITY.md, CODEOWNERS, a Dependabot or Renovate config or a .gitignore; also a card in Settings → Platforms.
