@@ -36,6 +36,19 @@ disk_schedule() {
   esac
 }
 
+# The notification after an automatic `disk free`: how much came back and the three biggest steps that ran (their
+# sizes are the estimates from before).
+disk_freed_notify() {  # disk_freed_notify <freed KB> <free KB> <steps tsv> <results "id ok|failed" lines>
+  local top l
+  top="$(printf '%s\n' "$3" | awk 'NF' | sort -t $'\t' -k2,2nr | while IFS=$'\t' read -r id kb _; do
+      if printf '%s\n' "$4" | grep -qx "$id ok" && [ "${kb:-0}" -gt 0 ]; then echo "$id $(disk_gb "$kb") GB"; fi; done | awk 'NR<=3' | paste -sd ',' - | sed 's/,/, /g')" || top=""
+  if declare -F disk_de >/dev/null && disk_de; then
+    l="$(disk_gb "$1") GB frei geworden, jetzt $(disk_gb "$2") GB frei.${top:+ Am meisten: $top.}"; perf_notify "Speicher freigeräumt" "$l"
+  else
+    l="$(disk_gb "$1") GB freed, $(disk_gb "$2") GB free now.${top:+ Most: $top.}"; perf_notify "Disk space freed" "$l"
+  fi
+}
+
 # Rewrites disk.json with a jq filter, under a lock: a click in the app and a command at once would lose one change.
 disk_cfg_set() {  # disk_cfg_set <jq args>...
   local f="$CONFIG_DIR/disk.json" rc=0
