@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Website: a guide to `deploys link-check`, broken links on the production sites, in English and German.
 - MCP: `deploys_cookie_check`; `deploys_site_check` describes all six checks. The site-checks guide covers mixed content and cookies.
 
 - `deploys cache-check`: Cache-Control of the production pages and their scripts and style sheets, so a deploy reaches browsers at once; also the seventh check of `deploys site-check` and the app's "Site checks" card.
