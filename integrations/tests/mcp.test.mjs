@@ -75,7 +75,7 @@ function start(env = {}, { elicit = null } = {}) {
   return s;
 }
 
-const READ = ["deploys_agenda", "deploys_allowed", "deploys_certs", "deploys_changed", "deploys_ci", "deploys_codex_last", "deploys_compare", "deploys_control_history", "deploys_control_list", "deploys_control_log", "deploys_cost", "deploys_costs", "deploys_creds", "deploys_desktop_sessions", "deploys_diff", "deploys_digest", "deploys_disk", "deploys_doctor", "deploys_domains", "deploys_env_check", "deploys_env_diff", "deploys_explain", "deploys_failing", "deploys_flaky", "deploys_forecast", "deploys_freeze", "deploys_guard_status", "deploys_handover", "deploys_health", "deploys_history", "deploys_idle", "deploys_insight", "deploys_journal_check", "deploys_journal_report", "deploys_journal_search", "deploys_journal_verify", "deploys_ledger", "deploys_limits", "deploys_list", "deploys_local_sessions", "deploys_locks", "deploys_logs", "deploys_merges", "deploys_morning", "deploys_notes", "deploys_oncall", "deploys_outages", "deploys_owners", "deploys_perf", "deploys_plan", "deploys_preview", "deploys_providers", "deploys_prs", "deploys_recovery", "deploys_report", "deploys_repos", "deploys_risk", "deploys_rollback_preview", "deploys_rules_check", "deploys_schedule", "deploys_secrets", "deploys_sessions", "deploys_shipped", "deploys_simulate", "deploys_speed_status", "deploys_status", "deploys_streak", "deploys_team_budgets", "deploys_timeline", "deploys_tips", "deploys_waiting", "deploys_weeks", "deploys_when", "deploys_why", "deploys_window", "deploys_window_test", "deploys_zones"];
+const READ = ["deploys_agenda", "deploys_allowed", "deploys_certs", "deploys_changed", "deploys_ci", "deploys_codex_last", "deploys_compare", "deploys_control_history", "deploys_control_list", "deploys_control_log", "deploys_cost", "deploys_cost_per_pr", "deploys_costs", "deploys_creds", "deploys_desktop_sessions", "deploys_diff", "deploys_digest", "deploys_disk", "deploys_doctor", "deploys_domains", "deploys_domains_expiry", "deploys_dora", "deploys_env_age", "deploys_env_check", "deploys_env_diff", "deploys_explain", "deploys_failing", "deploys_flaky", "deploys_forecast", "deploys_freeze", "deploys_guard_status", "deploys_handover", "deploys_health", "deploys_history", "deploys_idle", "deploys_insight", "deploys_is_live", "deploys_journal_check", "deploys_journal_report", "deploys_journal_search", "deploys_journal_verify", "deploys_ledger", "deploys_limits", "deploys_list", "deploys_local_sessions", "deploys_locks", "deploys_logs", "deploys_merges", "deploys_morning", "deploys_notes", "deploys_oncall", "deploys_outages", "deploys_owners", "deploys_perf", "deploys_plan", "deploys_pr_lead", "deploys_preview", "deploys_preview_links", "deploys_providers", "deploys_prs", "deploys_recovery", "deploys_report", "deploys_repos", "deploys_review_queue", "deploys_risk", "deploys_rollback_preview", "deploys_rules_check", "deploys_schedule", "deploys_secrets", "deploys_sessions", "deploys_shipped", "deploys_simulate", "deploys_speed_status", "deploys_stale_previews", "deploys_status", "deploys_streak", "deploys_team_budgets", "deploys_timeline", "deploys_tips", "deploys_waiting", "deploys_weeks", "deploys_when", "deploys_why", "deploys_window", "deploys_window_test", "deploys_zones"];
 
 // --- read-only by default ---
 let s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "" });
@@ -402,6 +402,55 @@ check("journal report passes the month", !r.error && /2026-03/.test(r.text) && c
     check("window: asks the CLI, read only", !t.error && callLog().trim() === "window next --json" && JSON.parse(t.text).next.closes === true, t.text + callLog());
   }
   writeFileSync(calls, "");
+  writeFileSync(calls, "");
+  {
+    const j = (t) => JSON.parse(t.text);
+    const il = await s.call("deploys_is_live", { ref: "abc1234" });
+    check("is_live: a commit, with --exit-zero", !il.error && j(il).args === "is-live abc1234 --exit-zero --json", il.text);
+    const il2 = await s.call("deploys_is_live", { ref: "#42", repo: "acme/shop" });
+    check("is_live: a pull request with its repo", !il2.error && j(il2).args === "is-live #42 --repo acme/shop --exit-zero --json", il2.text);
+    writeFileSync(calls, "");
+    const il3 = await s.call("deploys_is_live", { ref: "main" });
+    check("is_live: a branch name is refused before the CLI", il3.error && !/is-live/.test(callLog()), il3.text);
+    const rq = await s.call("deploys_review_queue", { all: true, no_drafts: true });
+    check("review_queue: all and no_drafts reach the CLI, titles scrubbed", !rq.error && /review-queue --all --no-drafts --json/.test(rq.text) && !/ghp_abcdefghijklmnop1234/.test(rq.text), rq.text);
+    const pl1 = await s.call("deploys_preview_links", { pr: 42 });
+    check("preview_links: a pull request", !pl1.error && /preview-links --pr 42 --json/.test(pl1.text), pl1.text);
+    const pl2 = await s.call("deploys_preview_links", { branch: "feature/x", all: true });
+    check("preview_links: a branch, every preview", !pl2.error && /preview-links --branch feature\/x --all --json/.test(pl2.text), pl2.text);
+    const pl3 = await s.call("deploys_preview_links", { branch: "-x" });
+    check("preview_links: a branch that reads as an option is refused", pl3.error, pl3.text);
+    const pl4 = await s.call("deploys_preview_links", { pr: 1, branch: "x" });
+    check("preview_links: pr and branch together are refused", pl4.error, pl4.text);
+    const sp = await s.call("deploys_stale_previews");
+    check("stale_previews: 14 days by default", !sp.error && /stale-previews --days 14 --json/.test(sp.text), sp.text);
+    const de = await s.call("deploys_domains_expiry", { warn: 60 });
+    check("domains_expiry: warn, with --exit-zero", !de.error && j(de).args === "domains-expiry --warn 60 --exit-zero --json", de.text);
+    const ea = await s.call("deploys_env_age", { project: "app-web", all: true });
+    check("env_age: a project and all", !ea.error && j(ea).args === "env-age app-web --days 180 --all --json", ea.text);
+    const ea2 = await s.call("deploys_env_age", { project: "-all" });
+    check("env_age: a project that reads as an option is refused", ea2.error, ea2.text);
+  }
+  writeFileSync(calls, "");
+  {
+    const d = await s.call("deploys_dora");
+    check("dora: 30 days by default, read only", !d.error && JSON.parse(d.text).args === "dora --days 30 --json", d.text);
+    const d2 = await s.call("deploys_dora", { days: 90, project: "app-web", offline: true });
+    check("dora: days, project and offline reach the CLI", !d2.error && JSON.parse(d2.text).args === "dora --days 90 --project app-web --offline --json", d2.text);
+    const d3 = await s.call("deploys_dora", { project: "--all" });
+    check("dora: a project that reads as an option is refused", d3.error, d3.text);
+    const p1 = await s.call("deploys_pr_lead", { pr: "acme/shop#42" });
+    check("pr_lead: owner/name#n reaches the CLI", !p1.error && JSON.parse(p1.text).args === "pr-lead acme/shop#42 --json", p1.text);
+    const p2 = await s.call("deploys_pr_lead", { pr: "#7" });
+    check("pr_lead: a bare #n reaches the CLI", !p2.error && JSON.parse(p2.text).args === "pr-lead #7 --json", p2.text);
+    writeFileSync(calls, "");
+    const p3 = await s.call("deploys_pr_lead", { pr: "acme/shop#42 --repo x" });
+    check("pr_lead: anything but a pull request is refused before the CLI", p3.error && !/pr-lead/.test(callLog()), p3.text + callLog());
+    const c1 = await s.call("deploys_cost_per_pr", { days: 7, top: 3 });
+    check("cost_per_pr: days and top reach the CLI", !c1.error && JSON.parse(c1.text).args === "cost-per-pr --days 7 --top 3 --json", c1.text);
+    const c2 = await s.call("deploys_cost_per_pr", { top: 0 });
+    check("cost_per_pr: top 0 is refused", c2.error, c2.text);
+  }
   writeFileSync(calls, "");
   {
     const t = await s.call("deploys_flaky", { days: 14 });

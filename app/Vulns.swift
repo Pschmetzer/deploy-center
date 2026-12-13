@@ -1,0 +1,94 @@
+// Deploy Center — Security alerts (`deploys vulns`, lib/x-vulns.sh): the open Dependabot alerts of each project's
+// GitHub repo, worst first. In Settings → Platforms; "Check" runs the read (gh). Nothing is dismissed from here.
+
+import SwiftUI
+
+struct VulnsReport: Decodable, Equatable {
+    struct Counts: Decodable, Equatable { let critical: Int; let high: Int; let medium: Int; let low: Int }
+    struct Repo: Decodable, Equatable {
+        let repo: String
+        let projects: [String]
+        let open: Int
+        let counts: Counts
+        let worst: String
+        let oldestDays: Int?
+    }
+    let min: String
+    let repos: [Repo]
+    let open: Int
+    let unreadable: [String]
+
+    /// What `deploys vulns --json` prints; nil for anything else. Pure.
+    static func parse(_ data: Data?) -> VulnsReport? {
+        guard let data else { return nil }
+        return try? JSONDecoder().decode(VulnsReport.self, from: data)
+    }
+
+    /// The headline after a check. Pure.
+    var summary: String {
+        switch open {
+        case 0: return L("No open security alert in the projects' repos.", "Keine offene Sicherheitswarnung in den Repos der Projekte.")
+        case 1: return L("1 open security alert.", "1 offene Sicherheitswarnung.")
+        default: return L("\(open) open security alerts in \(repos.count) repos.", "\(open) offene Sicherheitswarnungen in \(repos.count) Repos.")
+        }
+    }
+
+    /// "1 critical, 2 high" for one repo. Pure.
+    static func counts(_ c: Counts) -> String {
+        var parts: [String] = []
+        if c.critical > 0 { parts.append(L("\(c.critical) critical", "\(c.critical) kritisch")) }
+        if c.high > 0 { parts.append(L("\(c.high) high", "\(c.high) hoch")) }
+        if c.medium > 0 { parts.append(L("\(c.medium) medium", "\(c.medium) mittel")) }
+        if c.low > 0 { parts.append(L("\(c.low) low", "\(c.low) niedrig")) }
+        return parts.joined(separator: ", ")
+    }
+
+    /// The repo's Dependabot page. Pure.
+    static func url(_ repo: String) -> URL? { URL(string: "https://github.com/\(repo)/security/dependabot") }
+}
+
+struct VulnsCard: View {
+    @State private var report: VulnsReport?
+    @State private var checking = false
+    @State private var failed = false
+
+    var body: some View {
+        Section(L("Security alerts", "Sicherheitswarnungen")) {
+            HStack {
+                Text(report?.summary ?? L("The open Dependabot alerts of each project's repo, worst first (reads them with gh).",
+                                          "Die offenen Dependabot-Warnungen im Repo jedes Projekts, schlimmste zuerst (liest sie mit gh)."))
+                    .font(.callout).foregroundStyle(report == nil ? .secondary : .primary)
+                Spacer()
+                if checking { ProgressView().controlSize(.small) }
+                Button(L("Check", "Prüfen")) { Task { await check() } }.disabled(checking)
+            }
+            if failed {
+                Text(L("Could not read the alerts. In the terminal: deploys vulns", "Die Warnungen ließen sich nicht lesen. Im Terminal: deploys vulns"))
+                    .font(.caption).foregroundStyle(Color.warningText)
+            }
+            ForEach(report?.repos ?? [], id: \.repo) { r in
+                HStack(alignment: .firstTextBaseline) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(Demo.mask(r.repo)).font(.callout)
+                        Text(VulnsReport.counts(r.counts)).font(.caption)
+                            .foregroundStyle(r.counts.critical + r.counts.high > 0 ? Color.warningText : Color.secondary)
+                    }
+                    Spacer()
+                    if let u = VulnsReport.url(r.repo) { Link(L("Open", "Öffnen"), destination: u).font(.caption) }
+                }
+                .accessibilityElement(children: .combine)
+            }
+            if let u = report?.unreadable, !u.isEmpty {
+                Text(L("Not readable (alerts off, or no access): ", "Nicht lesbar (Warnungen aus oder kein Zugriff): ") + u.map { Demo.mask($0) }.joined(separator: ", "))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func check() async {
+        checking = true; failed = false
+        // --exit-zero: "alerts are open" is an answer here, not a failure.
+        let r = VulnsReport.parse(try? await Tool.run(["vulns", "--json", "--exit-zero"], timeout: 180))
+        report = r; failed = r == nil; checking = false
+    }
+}

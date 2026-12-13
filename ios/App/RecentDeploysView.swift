@@ -17,6 +17,7 @@ struct RecentDeploysView: View {
                     if loading { HStack { Spacer(); ProgressView().accessibilityLabel(L("Loading history", "Verlauf wird geladen")); Spacer() } }
                     else { Text(L("No deploys in the last 7 days.", "Keine Deploys in den letzten 7 Tagen.")).foregroundStyle(.secondary) }
                 }
+                if !loading || !days.isEmpty { todaySection }
                 ForEach(days) { day in
                     Section {
                         ForEach(day.items) { item in row(item) }
@@ -39,6 +40,21 @@ struct RecentDeploysView: View {
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(L("Done", "Fertig")) { dismiss() } } }
             .task { await load() }
             .refreshable { await load() }
+        }
+    }
+
+    /// The day at a glance: what went live, what failed, what waits.
+    private var todaySection: some View {
+        let t = DeployTimeline.today(days), waiting = store.projects.waitingOnly
+        return Section {
+            LabeledContent(L("Went live", "Live gegangen"), value: "\(t.live)")
+            LabeledContent(L("Failed", "Fehlgeschlagen"), value: "\(t.failed)")
+            LabeledContent(L("Waiting", "Wartet"), value: plural(waiting.count, ("project", "Projekt"), ("projects", "Projekte")))
+            if !waiting.isEmpty {
+                Text(waiting.map(\.shownName).joined(separator: ", ")).font(.footnote).foregroundStyle(.secondary)
+            }
+        } header: {
+            Text(L("Today at a glance", "Heute im Überblick")).accessibilityAddTraits(.isHeader)
         }
     }
 
@@ -73,7 +89,7 @@ struct RecentDeploysView: View {
         var read: [String: [DeployRecord]] = [:]
         for p in store.projects { if let c = HistoryCache.load(p.key) { read[p.key] = c } }
         func show() {
-            days = DeployTimeline.build(store.projects.compactMap { p in read[p.key].map { DeployTimeline.Source(key: p.key, name: p.name, records: $0) } }, now: Date())
+            days = DeployTimeline.build(store.projects.compactMap { p in read[p.key].map { DeployTimeline.Source(key: p.key, name: p.shownName, records: $0) } }, now: Date())
         }
         show()
         var failed = 0

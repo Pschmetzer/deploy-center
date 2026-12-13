@@ -146,6 +146,10 @@ case "\$*" in
     [ -n "\${FAKE_INSIGHT_CUT:-}" ] && { printf '%s' '[{"name":"app-web","note":"password=\\"hunter2-very-secret\\" ghp_abcdefghijklmnop1234'; exit 1; }
     [ -n "\${FAKE_INSIGHT_TEXT:-}" ] && { echo "Error: journal unreadable near token ghp_abcdefghijklmnop1234"; exit 2; }
     printf '{"args":"%s","note":"%s"}\n' "\$*" 'pushed by someone\u001b[2J'; [ -n "\${FAKE_FOUND:-}" ] && exit 1; exit 0 ;;
+  # deploys_dora, deploys_pr_lead, deploys_cost_per_pr: the arguments back as JSON.
+  "is-live "*|"domains-expiry "*|"env-age"*) printf '{"args":"%s"}\n' "\$*" ;;
+  "review-queue"*|"preview-links"*|"stale-previews"*) printf '[{"args":"%s","title":"token ghp_abcdefghijklmnop1234"}]\n' "\$*" ;;
+  "dora --days "*|"pr-lead "*|"cost-per-pr --days "*) printf '{"args":"%s"}\n' "\$*" ;;
   "doctor") [ -n "\${FAKE_ENV_DUMP:-}" ] && { env | cut -d= -f1; exit 0; }
     [ -n "\${FAKE_DOCTOR_SLEEP:-}" ] && sleep "\$FAKE_DOCTOR_SLEEP"; echo "{\"renderKey\":\${FAKE_RENDER_KEY:-false}}" ;;
   "changed --json") [ -n "\${FAKE_NOTHING:-}" ] && { echo '[]'; exit 0; }
@@ -666,6 +670,22 @@ expect "alfred: a CLI that gives no list says so" "$(DEPLOYS=/usr/bin/false alfr
 aff="$(FAKE_FAILED=app-web alfred/deploys-filter.sh)"
 expect "alfred: ⌥ on a failed build copies its error" "$(jq -c '.items[] | select(.title == "app-web") | .mods.alt | [.arg, .valid]' <<<"$aff")" '["error vercel:app-web",true]'
 expect "alfred: ⌥ on a project that did not fail does nothing" "$(jq -c '.items[] | select(.title == "site") | .mods.alt.valid' <<<"$aff")" false
+# --- prompt segment ---
+pd="$tmp/prompt"
+expect "prompt: no cache yet prints nothing at once" "$(DEPLOYS_PROMPT_DIR="$pd" prompt/deploys-prompt.sh)" ""
+for _ in 1 2 3 4 5 6 7 8 9 10; do [ -f "$pd/prompt.json" ] && break; sleep 0.5; done
+expect "prompt: and refreshes in the background" "$(DEPLOYS_PROMPT_DIR="$pd" prompt/deploys-prompt.sh)" "⏳2"
+expect "prompt: --refresh reads now" "$(FAKE_FAILED=app-web DEPLOYS_PROMPT_DIR="$pd" prompt/deploys-prompt.sh --refresh)" "✗1 ⏳1"
+expect "prompt: tmux colours when something failed" "$(DEPLOYS_PROMPT_DIR="$pd" prompt/deploys-prompt.sh --tmux)" "#[fg=red]✗1 ⏳1#[default]"
+expect "prompt: a fresh cache starts no refresh" "$(DEPLOYS=/usr/bin/false DEPLOYS_PROMPT_DIR="$pd" prompt/deploys-prompt.sh; sleep 0.3; jq -r .failed "$pd/prompt.json")" "✗1 ⏳1
+1"
+expect "prompt: a CLI that fails keeps the cache" "$(DEPLOYS=/usr/bin/false DEPLOYS_PROMPT_DIR="$pd" prompt/deploys-prompt.sh --refresh 2>/dev/null; echo "rc=$?"; jq -r .failed "$pd/prompt.json")" "rc=1
+1"
+expect "prompt: nothing waits prints nothing" "$(FAKE_NOTHING=1 DEPLOYS_PROMPT_DIR="$pd" prompt/deploys-prompt.sh --refresh)" ""
+expect "prompt: building counts apart" "$(FAKE_BUILDING=site DEPLOYS_PROMPT_DIR="$pd" prompt/deploys-prompt.sh --refresh)" "⚙1 ⏳2"
+expect "prompt: an unknown option" "$(prompt/deploys-prompt.sh --x 2>&1; echo "rc=$?")" "deploys-prompt: unknown option --x
+rc=2"
+
 # --- SwiftBar / xbar plugin ---
 sb="$(LANG=en_US.UTF-8 swiftbar/deploys.5m.sh)"
 expect "swiftbar: the title counts what waits" "$(head -1 <<<"$sb")" "⏳2"

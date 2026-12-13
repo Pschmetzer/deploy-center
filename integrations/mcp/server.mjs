@@ -869,6 +869,182 @@ const tools = [
     },
   },
   {
+    name: "deploys_is_live",
+    description:
+      "Is a commit or pull request live yet, on which projects and since when (deploys is-live --exit-zero --json): GitHub's compare of it with the live commit of each project " +
+      "whose repo holds it, and from the journal the first deploy after it. A project where it is not live yet names the command that would take it live: for the human, do not run it unasked. " +
+      "Read-only. `ref` is a commit (7 to 40 hex digits) or #42; a pull request needs one repo: `repo`, or projects that share one. Returns {commit, pr, projects: [{project, platform, state, liveSince, …}]}.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        ref: { type: "string", pattern: "^([0-9a-fA-F]{7,40}|#[0-9]{1,7})$", description: "A commit (abc1234) or a pull request (#42)." },
+        repo: { type: "string", pattern: "^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$", description: "owner/name, for a pull request when the projects use more than one repo." },
+      },
+      required: ["ref"],
+      additionalProperties: false,
+    },
+    annotations: { title: "Is it live yet", ...READ },
+    json: true,
+    run: async (a) => {
+      if (typeof a.ref !== "string" || !/^([0-9a-fA-F]{7,40}|#[0-9]{1,7})$/.test(a.ref)) throw new ToolError("ref must be a commit (7 to 40 hex digits) or #42.");
+      if (a.repo !== undefined && a.repo !== null && (typeof a.repo !== "string" || !/^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/.test(a.repo))) throw new ToolError("repo must look like owner/name.");
+      return JSON.stringify(await jsonOf(["is-live", a.ref, ...(a.repo ? ["--repo", a.repo] : []), "--exit-zero", "--json"]));
+    },
+  },
+  {
+    name: "deploys_review_queue",
+    description:
+      "The open pull requests of the projects' repos that have a ready preview, newest first, each with the address of every preview (deploys review-queue --json), " +
+      "for whoever reviews. `all` lists open pull requests without a ready preview too; `no_drafts` leaves drafts out. Read-only. " +
+      "Returns [{repo, number, title, author, draft, updatedAt, url, previews: [{project, platform, url}]}]; titles were written by whoever opened the pull request.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        all: { type: "boolean", description: "Also pull requests without a ready preview." },
+        no_drafts: { type: "boolean", description: "Leave drafts out." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: "Review queue", ...READ },
+    json: true,
+    run: (a) => jsonListOf(["review-queue", ...(a.all === true ? ["--all"] : []), ...(a.no_drafts === true ? ["--no-drafts"] : []), "--json"]),
+  },
+  {
+    name: "deploys_preview_links",
+    description:
+      "The preview addresses of every project in one list (deploys preview-links --json): the newest ready preview of each project, or with `pr` or `branch` the previews of " +
+      "that pull request or branch across every project. `all` lists every preview a host keeps, not only the newest. Read-only. " +
+      "Returns [{project, platform, pr, branch, url, phase, at}], newest first.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        pr: { type: "integer", minimum: 1, maximum: 9999999, description: "Only the previews of this pull request." },
+        branch: { type: "string", pattern: "^[A-Za-z0-9._/][A-Za-z0-9._/-]{0,199}$", description: "Only the previews of this branch." },
+        all: { type: "boolean", description: "Every preview each host keeps, not only the newest." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: "Preview addresses", ...READ },
+    json: true,
+    run: (a) => {
+      if (a.pr !== undefined && a.pr !== null && a.branch !== undefined && a.branch !== null) throw new ToolError("Give pr or branch, not both.");
+      const args = ["preview-links"];
+      if (a.pr !== undefined && a.pr !== null) args.push("--pr", String(checkRange(a.pr, "pr", 1, 9999999)));
+      if (a.branch !== undefined && a.branch !== null) {
+        if (typeof a.branch !== "string" || !/^[A-Za-z0-9._/][A-Za-z0-9._/-]{0,199}$/.test(a.branch)) throw new ToolError("branch must be a branch name (letters, digits, . _ / -).");
+        args.push("--branch", a.branch);
+      }
+      if (a.all === true) args.push("--all");
+      return jsonListOf([...args, "--json"]);
+    },
+  },
+  {
+    name: "deploys_stale_previews",
+    description:
+      "Previews nobody needs any more (deploys stale-previews --json): their pull request is merged or closed, or their newest deploy is older than `days` (14) and their pull request is not open. " +
+      "Read-only: nothing is deleted; the answer names where to tidy up. Returns [{project, platform, pr, branch, url, at, why, days}].",
+    inputSchema: {
+      type: "object",
+      properties: { days: { type: "integer", minimum: 1, maximum: 365, description: "Untouched for this many days counts as stale (default 14)." } },
+      additionalProperties: false,
+    },
+    annotations: { title: "Stale previews", ...READ },
+    json: true,
+    run: (a) => jsonListOf(["stale-previews", "--days", String(checkRange(a.days, "days", 14, 365)), "--json"]),
+  },
+  {
+    name: "deploys_domains_expiry",
+    description:
+      "When the registration of each custom domain runs out (deploys domains-expiry --exit-zero --json), from RDAP, the public registration data (only the domain name is sent), soonest first. " +
+      "state is ok, warn (within `warn` days, 30), expired or unknown (RDAP did not say). Read-only. deploys_domains reads the TLS certificates instead. " +
+      "Returns {warnDays, domains: [{domain, expires, daysLeft, state, …}], problems}.",
+    inputSchema: {
+      type: "object",
+      properties: { warn: { type: "integer", minimum: 1, maximum: 365, description: "Days before the end that count as warn (default 30)." } },
+      additionalProperties: false,
+    },
+    annotations: { title: "Domain registrations", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["domains-expiry", "--warn", String(checkRange(a.warn, "warn", 30, 365)), "--exit-zero", "--json"])),
+  },
+  {
+    name: "deploys_env_age",
+    description:
+      "Environment variables not changed for `days` (180), per project, as a reminder to rotate keys (deploys env-age --json). Names and dates only: no value is read, shown or kept. " +
+      "Hosts that say when a variable changed (Vercel). `all` lists every variable with its age. Read-only. Returns {days, projects: [{project, platform, total, old, vars: [{key, targets, days}]}]}.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        project: { ...projectProp, description: "Only this project." },
+        days: { type: "integer", minimum: 1, maximum: 3650, description: "Unchanged for this many days counts as old (default 180)." },
+        all: { type: "boolean", description: "Every variable with its age, not only the old ones." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: "Keys to rotate", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["env-age", ...(a.project !== undefined && a.project !== null ? [checkProject(a.project)] : []),
+      "--days", String(checkRange(a.days, "days", 180, 3650)), ...(a.all === true ? ["--all"] : []), "--json"])),
+  },
+  {
+    name: "deploys_dora",
+    description:
+      "The four DORA metrics from the journal (deploys dora --json): deploys a day, lead time from merge to live (median, from GitHub's merge times), " +
+      "change failure rate (went live and rolled back before the next) and time to restore (failed to live again, median), each with its band (elite, high, medium, low). " +
+      "Read-only. `offline` leaves GitHub out (lead time then null). Returns {days, project, deploys, perDay, leadTime, leadSamples, changeFailureRate, rolledBack, timeToRestore, restores, bands}; times are seconds.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        days: { type: "integer", minimum: 1, maximum: 365, description: "How many days to look back (default 30)." },
+        project: { ...projectProp, description: "Only this project." },
+        offline: { type: "boolean", description: "Leave GitHub out: only the journal, no lead time." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: "DORA metrics", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["dora", "--days", String(checkRange(a.days, "days", 30, 365)),
+      ...(a.project !== undefined && a.project !== null ? ["--project", checkProject(a.project)] : []), ...(a.offline === true ? ["--offline"] : []), "--json"])),
+  },
+  {
+    name: "deploys_pr_lead",
+    description:
+      "One pull request's way (deploys pr-lead --json): when it was opened and merged (GitHub) and when it went live on each project of that repo (the journal), " +
+      "with the waits between. A project the journal names in no deploy is not live yet. Read-only. `pr` is owner/name#42, or #42 when the projects use one repo.",
+    inputSchema: {
+      type: "object",
+      properties: { pr: { type: "string", pattern: "^([A-Za-z0-9._-]+/[A-Za-z0-9._-]+)?#[0-9]{1,7}$", description: "The pull request: owner/name#42 or #42." } },
+      required: ["pr"],
+      additionalProperties: false,
+    },
+    annotations: { title: "A pull request's way to live", ...READ },
+    json: true,
+    run: async (a) => {
+      if (typeof a.pr !== "string" || !/^([A-Za-z0-9._-]+\/[A-Za-z0-9._-]+)?#[0-9]{1,7}$/.test(a.pr)) throw new ToolError("pr must look like owner/name#42 or #42.");
+      return JSON.stringify(await jsonOf(["pr-lead", a.pr, "--json"]));
+    },
+  },
+  {
+    name: "deploys_cost_per_pr",
+    description:
+      "Build minutes and cost behind each pull request (deploys cost-per-pr --json), the dearest first, offline from the journal: each build's seconds " +
+      "(failed ones too) split over the pull requests it took along, priced with the price of a build minute where one is set. Builds that name no pull request are counted apart. " +
+      "Read-only. Returns {days, project, priced, pullRequests, minutes, usd, perPullRequest, withoutPullRequest, list}.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        days: { type: "integer", minimum: 1, maximum: 365, description: "How many days to look back (default 30)." },
+        project: { ...projectProp, description: "Only this project." },
+        top: { type: "integer", minimum: 1, maximum: 500, description: "How many pull requests to list (default 10)." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: "Cost per pull request", ...READ, openWorldHint: false },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["cost-per-pr", "--days", String(checkRange(a.days, "days", 30, 365)),
+      ...(a.project !== undefined && a.project !== null ? ["--project", checkProject(a.project)] : []), "--top", String(checkRange(a.top, "top", 10, 500)), "--json"])),
+  },
+  {
     name: "deploys_plan",
     description:
       "What a daily deploy would start, without starting anything (deploys deploy-changed --json, no --yes): each project with " +

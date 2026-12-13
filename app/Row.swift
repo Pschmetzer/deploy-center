@@ -731,7 +731,7 @@ struct AgentChips: View {
             switch a {
             case .fixing: return fire.progressText()
             // With the age; "see the session" only when there is one to see.
-            case .noPR(let u): return u == nil ? L("No PR after \(fire.age())", "Nach \(fire.age()) kein PR") : fire.progressText()
+            case .noPR(let u): return u == nil && !fire.isLocal ? L("No PR after \(fire.age())", "Nach \(fire.age()) kein PR") : fire.progressText()
             default: break
             }
         }
