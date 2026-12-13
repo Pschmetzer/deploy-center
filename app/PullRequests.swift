@@ -585,7 +585,7 @@ struct ClaudeProfilesList: View {
                     }
                     Spacer()
                     if let w = p.usage?.week {
-                        Text(L("week \(ClaudeLimitText.percent(w))", "Woche \(ClaudeLimitText.percent(w))"))
+                        Text(L("week: \(ClaudeLimitText.percent(w)) used", "Woche: \(ClaudeLimitText.percent(w)) verbraucht"))
                             .font(.caption.monospacedDigit()).foregroundStyle(w >= 0.9 ? Color.red : Color.secondary)
                     }
                     if p.loggedIn != true && p.name != "default" {
