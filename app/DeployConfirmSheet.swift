@@ -32,6 +32,8 @@ struct DeployConfirmSheet: View {
     @State private var removed: Set<String> = []
     private var kept: [Item] { items.filter { !removed.contains(Store.key($0)) } }
     private var previewCount: Int { kept.filter(canPreview).count }
+    /// Median build seconds per project from the journal (DeployETA), read off the main thread when the sheet opens.
+    @State private var medians: [String: Double] = [:]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -60,7 +62,7 @@ struct DeployConfirmSheet: View {
                 .frame(height: min(CGFloat(items.count) * 20, 220))
             }
             ScrollView {
-                Text(note + DeployConfirm.message(kept, platforms: platforms) + DeployConfirm.headNote(kept) + DeployConfirm.freshnessNote(kept) + DeployConfirm.unchangedNote(kept) + costNote(kept) + marks(kept))
+                Text(note + DeployConfirm.message(kept, platforms: platforms) + DeployConfirm.headNote(kept) + DeployConfirm.freshnessNote(kept) + DeployConfirm.unchangedNote(kept) + costNote(kept) + marks(kept) + DeployETA.note(kept, medians: medians))
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -107,5 +109,9 @@ struct DeployConfirmSheet: View {
         }
         .padding(20)
         .frame(width: 440)
+        .task {
+            let m = await Task.detached(priority: .utility) { DeployETA.medians(Journal.load(limit: 5000)) }.value
+            medians = m
+        }
     }
 }

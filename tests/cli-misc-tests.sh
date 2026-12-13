@@ -72,7 +72,9 @@ for call in "with_timeout 1 deaf" "DEPLOYS_CLI_TIMEOUT=1 cli_limit deaf"; do
   rm -f "$tmp/kid"; s="$(date +%s)"; r="$(lib "rc=0; $call >/dev/null 2>&1 || rc=\$?; echo \$rc")"
   expect "$call: exit 124" "$r" 124
   [ "$(( $(date +%s) - s ))" -lt 10 ] && ok "$call: a program that ignores TERM does not hold it" || fail "$call" "took too long"
-  sleep 0.3; kill -0 "$(cat "$tmp/kid" 2>/dev/null)" 2>/dev/null && fail "$call: its child is gone" "still running" || ok "$call: its child is gone"
+  sleep 0.3; kid="$(cat "$tmp/kid" 2>/dev/null)"
+  [ -n "$kid" ] && ok "$call: the child was started" || fail "$call: the child was started" "no pid written"
+  [ -n "$kid" ] && pid_alive "$kid" && fail "$call: its child is gone" "still running" || ok "$call: its child is gone"
 done
 expect "with_timeout: the exit code of the command" "$(lib 'rc=0; with_timeout 5 bash -c "exit 7" || rc=$?; echo $rc')" 7
 
@@ -143,17 +145,24 @@ refused=(
 for c in "${refused[@]}"; do
   has "observer: \"$c\" is refused" "$(ro $c)" "Observer mode"
 done
-hasnt "observer: freeze add only closes, so it is allowed" "$(ro freeze add fri 15:00)" "Observer mode"
-hasnt "observer: limit list only reads" "$(ro limit)" "Observer mode"
+o="$(ro freeze add fri 15:00; echo "rc=$?")"
+hasnt "observer: freeze add only closes, so it is allowed" "$o" "Observer mode"
+has "observer: freeze add really adds the rule" "$o" "Closed: fri 15:00"
+expect "observer: freeze add ends well" "${o##*$'\n'}" "rc=0"
+o="$(ro limit; echo "rc=$?")"
+hasnt "observer: limit list only reads" "$o" "Observer mode"
+expect "observer: limit list ends well" "${o##*$'\n'}" "rc=0"
 # Every command of the dispatcher and of lib/x-*.sh is named here: a new one has to be sorted in. A command that changes
 # something on a platform or GitHub, or opens what was closed for starts, belongs in the guard (and in the list above).
 writes="autodeploy autofix autoship cancel check deploy deploy-at deploy-changed freeze guard limit nightly rollback scan unlock verify vercel render hook config jobs speed"
 reads="agenda ai after-hours ack badge besttime budget buildtimes bursts by-platform calendar certs changed changelog checklist ci claim clean compare control cost creds
   costs desktop-sessions details diff digest disk doctor domains env-check env-diff exit-codes explain export failing flaky forecast github-budget gitlab group handover health heatmap history hooks
-  idle ignore journal journal-check ledger lint list local-sessions lock logs merges metrics more morning evening note notes oncall open outages overdue owners pairs perf plan preview prepare
-  price prs quiet-days readonly recovery report repos risk rules schedule secrets sessions settings shipped shortcuts simulate slo slowbuilds snooze status streak stranded tasks team
-  team-budget timeline tips trend triggers unignore update waiting watch weeks whatsnew when where window worktree-deps zones completion providers self-update"
-names="$( { sed -n 's/^  "\([a-z][a-z-]*\)[ "*].*/\1/p' deploys; sed -n 's/^# x-command: \([a-z][a-z-]*\).*/\1/p' lib/x-*.sh; } | sort -u)"
+  idle ignore journal journal-check ledger lint list local-sessions lock logs merges metrics more morning evening note notes now oncall open outages overdue owners pairs perf plan preview prepare
+  price prs prs-usage quiet-days readonly recovery report repos risk rules schedule secrets sessions settings shipped shortcuts simulate slo slowbuilds snooze status streak stranded tasks team
+  team-budget timeline tips trend triggers unignore update waiting watch weeks whatsnew when where window worktree-deps zones completion providers self-update
+  why pin setup eta since repo-match star preview-links wrapped stale-previews review-queue env-age domains-expiry is-live dora"
+# every label of a case line ("lock "*|"unlock "*), not only the first
+names="$( { grep -E '^  "[a-z]' deploys | sed 's/).*//' | grep -oE '"[a-z][a-z-]*[ "*]' | sed 's/^"//; s/.$//'; sed -n 's/^# x-command: \([a-z][a-z-]*\).*/\1/p' lib/x-*.sh; } | sort -u)"
 unsorted=""
 for c in $names; do case " $(echo $writes $reads) " in *" $c "*) ;; *) unsorted="$unsorted $c" ;; esac; done
 expect "observer: every command is sorted into writes or reads" "$unsorted" ""

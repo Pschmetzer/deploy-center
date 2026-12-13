@@ -189,7 +189,7 @@
 <pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys env-diff example-web
 deploys env-diff example-web --json</code></pre>
 <p>Example output (made-up names):</p>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-text">Environment variable names of example-web (values are never read here)
+<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-text">Environment variable names of example-web (values are never read here)
   production: 12, preview: 10, in both: 10
   Only in production (a preview build may miss them):
     - STRIPE_WEBHOOK_SECRET
@@ -198,11 +198,11 @@ deploys env-diff example-web --json</code></pre>
 <p>Not every difference is a bug. A production-only secret for a live webhook should not exist in preview. A variable that the build needs, such as a public API URL, should. Add the second kind to the preview environment in the host's settings. Deploy Center reads names; it does not copy values between environments.</p>
 <h2 id="script">3. Use it in a check</h2>
 <p>The command exits with 1 when the names differ and 0 when they match, so a script can stop before a deploy:</p>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys env-diff example-web --json >/dev/null || echo "variables differ between production and preview"</code></pre>
+<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">deploys env-diff example-web --json >/dev/null || echo "variables differ between production and preview"</code></pre>
 <h2 id="env-check">4. Before a deploy: what the waiting code reads</h2>
 <p><code>env-diff</code> compares two environments. <code>deploys env-check</code> asks a different question: does the code that is merged but not live yet read a variable that production does not have? It searches the lines added since the live commit for <code>process.env.X</code>, <code>import.meta.env.X</code>, <code>os.environ</code>, <code>os.getenv</code>, <code>Deno.env.get</code> and <code>ENV["X"]</code>, and compares those names with production's names.</p>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys env-check example-web &amp;&amp; deploys deploy example-web</code></pre>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-text">Read by the waiting code of example-web, not set in production:
+<pre tabindex="0" role="region" aria-label="Code example 4"><code class="language-bash">deploys env-check example-web &amp;&amp; deploys deploy example-web</code></pre>
+<pre tabindex="0" role="region" aria-label="Code example 5"><code class="language-text">Read by the waiting code of example-web, not set in production:
   PAYMENTS_API_URL  (src/lib/payments.ts)
 Shared or build-time variables of the host may not be listed here.</code></pre>
 <p>It prints names and file names only, never a line of code, skips tests, docs and example files, and leaves out variables the host or the framework sets (<code>NODE_ENV</code>, <code>VERCEL_*</code> ...). Exit 1 when a name is missing, so it gates a deploy as above. It reads GitHub's compare of the live commit and the branch; GitLab repositories are not covered.</p>
@@ -261,12 +261,12 @@ Shared or build-time variables of the host may not be listed here.</code></pre>
       <li><a href="/">Home</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
-      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
       <li><a href="/llms.txt">llms.txt</a></li>
     </ul></div>
     <div><h2>Legal</h2><ul>
       <li><a href="/impressum.html">Impressum</a></li>
-      <li><a href="/datenschutz.html">Datenschutz</a></li>
+      <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
   <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>

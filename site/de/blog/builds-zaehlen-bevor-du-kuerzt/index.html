@@ -38,7 +38,7 @@
 <link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
 <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
 <link rel="manifest" href="/site.webmanifest">
-<link rel="alternate" type="application/atom+xml" title="Deploy Center blog" href="/de/blog/feed.xml">
+<link rel="alternate" type="application/atom+xml" title="Deploy Center Blog (Deutsch)" href="/de/blog/feed.xml">
 <script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 <link rel="stylesheet" href="/css/tokens.css">
 <link rel="stylesheet" href="/css/site.css">
@@ -121,7 +121,7 @@
     "@type": "ListItem",
     "position": 1,
     "name": "Startseite",
-    "item": "https://deploycenter.app/"
+    "item": "https://deploycenter.app/de/"
    },
    {
     "@type": "ListItem",
@@ -143,12 +143,12 @@
 <body>
 <a class="skip" href="#main">Zum Inhalt springen</a>
 <nav class="top" aria-label="Hauptmenü"><div class="wrap">
-  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <a class="brand" href="/de/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
   <div class="links"><a href="/de/docs/">Doku</a><a href="/de/anleitungen/">Anleitungen</a><a href="/de/vercel-build-kosten-rechner/">Rechner</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
 </div></nav>
 
 <main id="main" class="wrap narrow"><article>
-<p class="crumbs"><a href="/">Startseite</a> › <a href="/de/blog/">Blog</a></p>
+<p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/blog/">Blog</a></p>
 <h1>Zähle deine Builds, bevor du sie kürzt</h1>
 <p class="answer">Fang nicht bei der Einstellung an. Fang beim Zählen an: Builds sind Pushes mal verbundene Projekte, und wenige Quellen machen meist den größten Teil aus. Finde sie, kürze sie der Reihe nach und miss erneut, mit deinen eigenen Zahlen.</p>
 <p class="meta">Zuletzt aktualisiert am <time datetime="2026-11-20">20. November 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
@@ -158,7 +158,7 @@
 <pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-text">Builds pro Tag = Pushes x Projekte, die mit dem Repository verbunden sind</code></pre>
 <p>Die Zahlen unten sind ausgedacht, um die Rechnung zu zeigen, keine Messwerte. Bekommt ein Repository mit 3 verbundenen Projekten 10 Pushes am Tag, sind das 30 Builds. Zwei dieser 10 Pushes kommen von einem Bot, und das sind trotzdem 6 der 30 Builds. Hat sich in jedem Push nur ein Projekt geändert, waren 2 der 3 Builds umsonst.</p>
 <h2 id="measure">Finde heraus, woher deine kommen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys history web 20     # die letzten 20 Deploys eines Projekts
+<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">deploys history web 20     # die letzten 20 Deploys eines Projekts
 deploys costs 14           # Vercel: Kosten pro Tag der letzten 14 Tage
 deploys triggers           # Builds, die niemand von hier gestartet hat, letzte 24 Stunden
 deploys simulate --days 30 # eine Schätzung gegen einen Deploy am Tag</code></pre>

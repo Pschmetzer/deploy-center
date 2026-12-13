@@ -24,7 +24,7 @@ behind the app are in `docs/WIDGETS-IOS.md`.
 | Store texts, English and German | `ios/AppStore/en.md`, `ios/AppStore/de.md` |
 | Review notes | `ios/AppStore/en.md`, section "Notes for App Review" |
 | Screenshots, 6.9" and 6.3" iPhone, 13" iPad | `ios/AppStore/screenshots/` (demo data, native size) |
-| Privacy policy with an iOS section | `site/datenschutz.html`, URL https://deploycenter.app/datenschutz.html |
+| Privacy policy with an iOS section | `site/datenschutz.html` (German, binding), URL https://deploycenter.app/datenschutz.html; English translation `site/privacy.html`, URL https://deploycenter.app/privacy.html |
 
 ### Review risks and how they are handled
 
@@ -51,7 +51,7 @@ behind the app are in `docs/WIDGETS-IOS.md`.
 | App Store Connect record | done: **"Deploy Center: Hand Deploys"** ("Deploy Center" is taken on the store; the name can change before review, the name under the icon stays "Deploy Center"). SKU `deploycenter-ios`, English (U.S.) |
 | Store page, English (U.S.) and German | done: subtitle, promotional text, description, keywords, support and marketing URL, copyright, 3 screenshots each for the 6.3" iPhone and the 13" iPad (the German page uses the English ones). Developer Tools, secondary Productivity. Age rating 4+ (all "None"). Free, in all 175 countries. "Sign-in required" off |
 | App Privacy | privacy policy URL for each language; answer "Data Not Collected" |
-| Builds | 1.0 (1) uploaded; 1.0 (2), with the Mac connection, uploaded and submitted for review (see [Submissions](#submissions)) |
+| Builds | 1.0 (1) uploaded; 1.0 (2), with the Mac connection, uploaded and submitted for review (see [Submissions](#submissions)). The project is now at 1.1, so new builds reach TestFlight again; 1.1 is not submitted yet |
 | Checked on a device | the QR connection, on a real iPhone (TestFlight build 2). Not yet: the iCloud Keychain connection, VoiceOver |
 
 These owner steps were open before the first submission. Check in App Store Connect that they are
@@ -85,7 +85,7 @@ second app.
    | Price | free |
    | Category | Developer Tools; secondary: Productivity |
    | App Privacy | "Data Not Collected" |
-   | Privacy policy URL | https://deploycenter.app/datenschutz.html |
+   | Privacy policy URL | English: https://deploycenter.app/privacy.html, German: https://deploycenter.app/datenschutz.html |
    | Age rating questionnaire | all "None", which gives 4+ |
    | Pricing and Availability | turn off "iPhone and iPad Apps on Apple Silicon Macs" and "Apple Vision Pro": the Mac has its own app |
 

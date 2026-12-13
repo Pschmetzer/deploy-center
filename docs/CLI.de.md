@@ -14,11 +14,15 @@ Ein Projekt heißt überall gleich: mit seinem Namen, oder als `<plattform>:<nam
 deploys doctor                          # was verbunden ist (JSON)
 deploys secrets my-project              # hinzugefügte Zeilen, die wie ein Schlüssel oder Token aussehen; Exit 1, wenn es welche gibt (ein Tor)
 deploys <vercel|netlify|cloudflare> previews <project>   # neueste Vorschau je Pull Request mit URL (JSON, nur lesend)
+deploys preview-links [--pr <n>|--branch <b>] [--all] [--project <p>]... [--markdown] [--json]   # die Vorschau-Adresse jedes Projekts in einer Liste: die neueste fertige Vorschau je Projekt, oder mit --pr 42 dieser Pull Request über alle Projekte (--branch dasselbe für einen Branch; nicht fertige dann mit ihrem Zustand); --all jede Vorschau, die die Hosts behalten; --markdown eine Liste zum Einfügen in einen Pull Request. Die Mac-App kopiert dieselbe Liste aus der Befehlspalette (⌘K, „Vorschau-Links kopieren“). Nur lesend
+deploys stale-previews [--days 14] [--project <p>]... [--json]   # Vorschauen, die niemand mehr braucht: ihr Pull Request ist gemergt oder geschlossen (per gh gefragt, wenn das Repo auf GitHub liegt), oder ihr neuester Deploy ist älter als --days und der Pull Request nicht offen. Löscht nichts: aufräumen beim Host. Die Mac-App prüft dasselbe unter Einstellungen → Plattformen, „Vorschauen zum Aufräumen“. Nur lesend
+deploys review-queue [--all] [--no-drafts] [--project <p>]... [--markdown] [--json]   # die offenen Pull Requests der Repos deiner Projekte mit fertiger Vorschau, neueste zuerst, jeweils mit der Adresse jeder Vorschau (offene Pull Requests über gh, 5 Minuten zwischengespeichert; Vorschauen von den Hosts, die welche haben); --all auch die ohne fertige Vorschau, --no-drafts ohne Entwürfe, --markdown eine Liste zum Einfügen. Die Mac-App kopiert sie aus der Befehlspalette (⌘K, „Review-Liste kopieren“). Nur lesend
 deploys certs [--days 14] [--json]      # TLS-Zertifikat der Adresse jedes Projekts (auch der Anbieter-Domain); Exit 1, wenn eines innerhalb von N Tagen abläuft. Ein nicht erreichbarer Host ist „unknown“, kein Fehler.
 deploys creds [--max-age 90] [--json]   # je Plattform: woher der Schlüssel kommt (Umgebung, Schlüsselbund, Login), ob er geht, wie alt ein Schlüsselbund-Schlüssel ist. Nur lesend; zeigt nie einen Schlüssel.
 deploys tips [--all] [--json]           # je Aufruf ein Hinweis auf etwas, das dieser Mac noch nie benutzt hat (aus den Einstellungsdateien und dem Journal); jeder kommt einmal, bevor einer wiederkommt
 deploys doctor --text                   # eine Zeile je Prüfung (ok oder das Problem), mit der Lösung; auch die Einstellungsdateien, wie die Erweiterung `lint` sie prüft, und das Alter der neuesten Journal-Sicherung
 deploys doctor --fix [--json]           # was bei jedem Problem zu tun ist, als Befehle zum Selbsttippen; zeigt nur an, führt nichts aus und ändert nichts
+deploys setup [--offline] [--json]      # eine Checkliste für den Anfang in sieben Schritten: Werkzeuge, eine Plattform, Auto-Deploy aus, der Wächter, ein Deploy von Hand und (dir überlassen) ein Deploy-Fenster und ein täglicher Deploy; jeder offene Schritt mit dem Befehl dafür. Nur lesend; Einstellungen → Hilfe zeigt dasselbe
 deploys morning [--hours 24] [--json] [--no-notify] [--no-file] [--offline]   # über Nacht: was deployt wurde, gescheitert ist, gemergt wurde (deploys prs), an Autofix ging und noch wartet, wer heute Bereitschaft hat und die offenen Ansprüche (claim); schreibt ~/.config/deploys/morning/<Datum>.txt (die neuesten 30 bleiben) und schickt eine Mitteilung (auch an DEPLOYS_NOTIFY_CMD). Startet nichts
 deploys morning schedule on [08:00] | off | status [--json]   # dasselbe jeden Morgen (launchd; aus, bis du es einschaltest)
 deploys digest [--days 7] [--json] [--no-savings]   # die letzte Woche aus dem Journal: Deploys, Fehler, Rollbacks, aktivster Tag, wer sie gestartet hat, die Freigaben des Teams (freigegeben, von wem, erzwungen, angefragt), Projekte und die Ersparnis aus `ledger` (eine Schätzung; --no-savings lässt sie weg, sie braucht das Netz)
@@ -34,10 +38,12 @@ deploys report [--week | --month] [--json | --csv] [--no-savings]   # die letzte
 deploys owners set shop team-web        # wer sich um ein Projekt kümmert (freier Text; ein Name, platform:name oder ein Präfix wie shop-*); `deploys owners` zeigt jedes gesehene Projekt mit Besitzer, `owners remove <p>`
 deploys list --format tsv               # Plattform, Projekt, auto oder manuell, letzter Stand: Tabs, ohne Kopfzeile, für Skripte ohne jq
 deploys idle [--days 90] [--json]       # Projekte ohne Deploy seit N Tagen: Kandidaten zum Pausieren (nur lesend)
+deploys now                              # in fünf Zeilen: was wartet, was fehlschlägt, Speed-Modus, Platte, nächster Befehl
+deploys prs-usage [--days 7]             # Claude-Läufe und Tokens der Konfliktlösung je Repo
 deploys changed                         # was auf GitHub gemergt und nicht live ist: Commits und PRs je Projekt
 deploys deploy-changed                  # das tägliche Deploy: zeigt die Liste; mit --yes startet es
 deploys deploy-changed --when-green --yes  # nur Commits, deren CI bestanden hat (wartet auf laufende Checks)
-deploys deploy-json my-project --no-cache --yes   # Build ohne den Cache des Anbieters (Render, Netlify, DigitalOcean, Coolify; andere Anbieter lehnen es ab)
+deploys render deploy mein-dienst --no-cache  # Build ohne den Cache des Anbieters (Render, Netlify, DigitalOcean, Coolify; andere Anbieter lehnen es ab)
 deploys deploy mein-projekt             # ein Projekt nach Produktion, auf welcher Plattform auch immer
 deploys deploy-changed --skip-failed      # lässt ein Projekt aus, dessen neuester Build am Commit scheiterte, der jetzt rausginge; ein neuerer Commit (ein Fix) geht trotzdem
 deploys deploy-changed --between 03:00-05:00 --yes  # außerhalb dieser Ortszeiten startet --yes nichts und endet mit Exit 0
@@ -61,7 +67,7 @@ deploys list --platform render --manual   # eingrenzen: eine Plattform; --auto (
 `freeze` schreibt nur die `deny`-Liste von `window.json` (`tz` und andere Schlüssel bleiben) und startet nichts; im Beobachter-Modus ist es erlaubt, weil es nur Zeiten sperrt. Eine `window.json`, die nicht lesbar ist, wird nie überschrieben.
 `--json` gibt es bei jedem Befehl, der etwas auflistet: `list`, `idle`, `certs`, `creds`, `plan`, `history`, `providers`, `window`, `freeze`, `digest`, `timeline`, `recovery`, `outages`, `quiet-days`, `journal-check`, `failing`, `pairs`, `bursts`, `by-platform`, `after-hours`, `heatmap`, `trend`, `shortcuts`, `handover`, `flaky`, `besttime`, `slo`, `overdue`, `buildtimes`, `slowbuilds`, `when`, `health`, `weeks`, `export --format json`, `streak`, `doctor --fix`, `ignore --list`, `team list`, `scan list` und `autofix list`.
 
-## Sicher deployen ([SAFE-DEPLOY.md](SAFE-DEPLOY.md), englisch)
+## Sicher deployen ([SAFE-DEPLOY.de.md](SAFE-DEPLOY.de.md))
 
 ```bash
 deploys verify mein-projekt [--path /health] [--no-rollback]   # die Seite fragen; bei 5xx zurückrollen
@@ -81,7 +87,7 @@ deploys deploy mein-projekt --force "hotfix"   # im geschlossenen Fenster; der G
 
 ## Plattformen
 
-Vercel und Render sind standardmäßig an; Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean App Platform, Coolify, Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages und Deploy-Hooks sind aus, bis `deploys providers enable <p>` sie einschaltet ([PROVIDERS.md](PROVIDERS.md), und je eine Seite in [providers/](providers/), englisch).
+Vercel und Render sind standardmäßig an; Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean App Platform, Coolify, Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages und Deploy-Hooks sind aus, bis `deploys providers enable <p>` sie einschaltet ([PROVIDERS.de.md](PROVIDERS.de.md), und je eine Seite in [providers/](providers/), englisch).
 
 ```bash
 deploys providers [--json]              # jede Plattform: an oder aus, eingerichtet oder nicht
@@ -94,7 +100,7 @@ deploys <p> rollback <name>
 deploys <p> set-key                     # Schlüssel im Schlüsselbund speichern (liest stdin)
 ```
 
-## Team ([TEAM.md](TEAM.md), englisch)
+## Team ([TEAM.de.md](TEAM.de.md))
 
 ```bash
 deploys config [--json] [--refresh]     # die gültige Konfiguration und woher jeder Wert kommt
@@ -123,11 +129,14 @@ deploys diff mein-projekt               # Commits und Dateien zwischen live und 
 deploys waiting [--out waiting.md]      # alles, was gemergt und nicht live ist, als ein Markdown-Bericht zum Einfügen: Commits, Risiko und Pull Requests je Projekt, das riskanteste zuerst
 deploys preview mein-projekt [--json]   # was ein Produktions-Deploy tun würde: Commits, Dateien, Risiko, Regel, Deploy-Fenster, Budget, deine Checkliste, Urteil; startet nichts
 deploys shipped [mein-projekt] [--days 7]   # die Pull Requests, die jeder Deploy live gebracht hat (deploy und deploy-changed schreiben sie ins Journal; nur lesend)
+deploys is-live <commit>|'#<pr>' [--repo <owner/name>] [--project <p>]... [--exit-zero] [--json]   # ist dieser Commit (oder der Merge-Commit von Pull Request #42) schon live: je Projekt, dessen Repo ihn enthält, sagt GitHubs Vergleich mit dem Live-Commit live oder noch nicht; ein live gegangener nennt den ersten Deploy nach dem Commit aus dem Journal („live since“), ein wartender nennt `deploys deploy`. Ein Pull Request braucht ein Repo (--repo, --project oder Projekte mit einem gemeinsamen). Exit 1, solange einer wartet (--exit-zero: 0). In der Mac-App: Commit oder #42 in die Befehlspalette tippen, „Ist … schon live?“. Nur lesend
 deploys env-diff mein-projekt [--json]  # Variablen-NAMEN, die es in Produktion, aber nicht in der Vorschau gibt, und umgekehrt (Vercel; nie Werte); Exit 1, wenn sie sich unterscheiden
 deploys env-diff warn on|off|status     # aus, bis du es einschaltest: preview und plan nennen vor einem Deploy jedes Projekt, dessen Namen sich unterscheiden; nie ein Wert, nie ein Stopp
+deploys env-age [<projekt>...] [--days 180] [--all] [--json]   # Umgebungsvariablen-NAMEN, die seit --days (180) Tagen oder länger nicht geändert wurden, je Projekt, älteste zuerst, von den Hosts, die sagen, wann eine Variable zuletzt geändert wurde (Vercel); Variablen, die der Host selbst setzt, fehlen; --all listet jede Variable mit ihrem Alter. Eine Erinnerung, Schlüssel zu erneuern; Werte werden nie gelesen. Die Mac-App prüft dasselbe unter Einstellungen → Plattformen, „Schlüssel zum Erneuern“. Nur lesend
 deploys env-check mein-projekt [--json] # Namen, die der wartende Code liest (process.env.X, os.environ …) und die Produktion nicht hat; nur Namen, Exit 1 als Tor, 3 wenn nicht jede Datei durchsucht werden konnte (Vercel)
 deploys forecast [--warn 80] [--json]   # die Build-Kosten des Monats bis jetzt und wo sie enden (Schätzung) gegen `budget`; Exit 1 darüber
 deploys domains [--warn 30] [--json]    # eigene Domains und Plattform-Adressen mit den Tagen, die ihr TLS-Zertifikat noch hat; Exit 1 innerhalb von --warn
+deploys domains-expiry [--warn 30] [--exit-zero] [--json]   # wann die Registrierung jeder eigenen Domain ausläuft, früheste zuerst: der registrierte Name (shop.example.com → example.com) wird einmal per RDAP nachgeschlagen (rdap.org, nur der Domainname geht hinaus; Antworten einen Tag in rdap-cache.json). Exit 1, wenn eine binnen --warn Tagen ausläuft oder abgelaufen ist (--exit-zero: trotzdem 0); ein Name ohne RDAP-Antwort ist „unknown“. Die Mac-App prüft dasselbe unter Einstellungen → Plattformen, „Domain-Registrierungen“. Nur lesend
 deploys failing [--unacked] [--all] [--json]    # die Projekte, die gerade scheitern, aus dem Journal, ohne Netz; Exit 1, wenn eines scheitert (für Cron und den Shell-Prompt)
 deploys ack mein-projekt "schaue mir die Lockfile an"   # einen Fehlschlag bestätigen (eine Journal-Zeile); failing und handover zeigen ihn als bekannt
 deploys timeline [--days 3] [--project <name>] [--cost]   # was geschah, der neueste Tag zuerst: Deploys, Fehler, Rollbacks, erzwungene Starts (aus dem Journal; nur lesend)
@@ -161,6 +170,13 @@ deploys hooks install [<repo>]          # vor jedem Push: welche Builds er start
 deploys logs mein-projekt --follow      # Build-Log laufend lesen (DEPLOYS_FOLLOW_EVERY Sekunden)
 deploys rollback mein-projekt | cancel mein-projekt   # zurück auf den Deploy davor, oder einen laufenden Build stoppen
 deploys rollback mein-projekt --dry-run   # auf welchen Deploy es zurückginge (ID, Commit, Alter, ob er live war) und was jetzt live ist; nichts geht zurück, auch im Beobachter-Modus (--json)
+deploys pin mein-projekt --live ["vor dem Umbau"]   # den Commit des neuesten Live-Deploys, der geklappt hat, als bekannt gut merken (oder `pin mein-projekt <sha>`); `rollback --dry-run` und die Rollback-Frage der App nennen ihn; `pin` listet alle, `pin mein-projekt --remove` vergisst einen (pins.json)
+deploys pin restore mein-projekt [--yes]   # zurück zum gemerkten Stand: ein Rollback auf dessen Deploy, wenn das Journal die Deploy-ID kennt, sonst ein neuer Build dieses Commits (deploy --sha); ohne --yes sagt es nur, was es täte
+deploys why mein-projekt [--offline] [--json]   # warum es nicht live ist, eine Prüfung pro Zeile: Beobachter-Modus, ignore, snooze, lock und limit, das Deploy-Fenster, ein fehlgeschlagener neuester Deploy, ein geplantes deploy-at, ein claim und (ohne --offline) ob es überhaupt Neues gibt und eine Halte-Regel; jeder Grund mit dem Befehl, der ihn aufhebt. Nur lesend, Exit 0; die Details der App zeigen dasselbe
+deploys eta [mein-projekt ...] [--days 90] [--json]   # wie lange die wartenden Deploys dauern (ohne Namen: was `changed` listet), aus der mittleren Build-Zeit jedes Projekts im Journal: nacheinander und gleichzeitig; ein Projekt ohne gemessenen Build zählt mit dem Median der anderen. Die Deploy-Frage der App sagt dasselbe („etwa 4 Min.“)
+deploys since [--peek] [--hours N] [--json]   # was seit dem letzten Blick passiert ist (beim ersten Mal: die letzten 24 Stunden): Deploys, die live gingen, Fehlschläge, Rollbacks, erzwungene und abgebrochene Starts, Notizen und was jetzt scheitert; offline, aus dem Journal. Die Marke (since-mark) rückt auf jetzt, außer mit --peek; --hours schaut so weit zurück und lässt sie stehen. Nach 8 Stunden Pause sagt die App dasselbe einmal als Hinweis
+deploys repo-match mein-projekt | --all [--json]   # aus welchem deiner GitHub-Repos (und dem deiner Organisationen, über gh) ein Projekt ohne Git-Quelle am ehesten deployt, die besten drei nach Namen mit Punktzahl; --all nimmt jedes Projekt ohne Repo. Verknüpft nichts: es nennt `deploys vercel map`, und der Dialog „Mit Repo verknüpfen“ der App zeigt dasselbe als Knöpfe
+deploys star [<projekt>...] [--off] [--clear] [--json]   # Favoriten: markierte Projekte stehen in changed, plan und deploy-changed vorn (sonst in ihrer Reihenfolge, `"starred": true` in --json); `--starred` zeigt bei diesen dreien nur sie. Die Mac-App heftet markierte Projekte oben an und markiert, was du dort anheftest. Liegt in stars.json; startet nichts
 deploys metrics --out datei.prom        # wartende Commits, Alter, Fehler als Prometheus-Text (Grafana)
 eval "$(deploys completion zsh)"        # Tab-Vervollständigung (auch bash; fish: deploys completion fish | source)
 ```
@@ -183,6 +199,8 @@ deploys flaky [--days 30] [--within 30m] # Builds, die scheitern und kurz darauf
 deploys recovery [--days 30]             # wie lange ein Fehlschlag bis zum nächsten Deploy dauerte
 deploys quiet-days [--days 30]           # Tage (UTC) ohne Deploy und ohne Fehlschlag
 deploys streak [--days 90]               # Deploys in Folge ohne Fehlschlag je Projekt
+deploys dora [--days 30] [--project <p>] [--offline] [--markdown] [--json]   # die vier DORA-Kennzahlen mit ihrer Stufe (elite, high, medium, low): Deploy-Häufigkeit (live gegangene Deploys am Tag), Vorlaufzeit (Median vom Merge eines Pull Requests bis zum Deploy, der ihn live brachte: die Pull Requests aus dem Journal, ihre Merge-Zeit über gh, in dora-cache.json gemerkt; --offline lässt sie unbekannt), Fehlerquote (live gegangene Deploys, die vor dem nächsten zurückgerollt wurden), Wiederherstellungszeit (Median von einem fehlgeschlagenen Deploy bis zum nächsten, der live ging). Die Mac-App kopiert sie aus der Befehlspalette (⌘K). Nur lesend
+deploys wrapped [--year 2026] [--markdown] [--json]   # das Jahr in Deploys aus dem Journal: wie viele live gingen, fehlschlugen und zurückgerollt wurden, das häufigste Projekt, der stärkste Tag, Monat und Wochentag, der schnellste und langsamste Build, die Build-Zeit gesamt, die längste Serie ohne Fehler, der erste und letzte Deploy. Die Mac-App kopiert es aus dem Markdown-Menü des Journals. Nur lesend
 deploys bursts [--factor 3]              # Tage mit weit mehr Deploys als üblich
 deploys pairs [--within 10m]             # oft zusammen deployte Projekte, Kandidaten für deploys group
 deploys overdue [--factor 3]             # Projekte, die sonst regelmäßig deployen und es lange nicht mehr taten (Exit 1)

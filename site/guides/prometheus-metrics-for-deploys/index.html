@@ -201,7 +201,7 @@ deploys metrics --out /var/lib/node_exporter/deploys.prom</code></pre>
 <p>And for the whole run: <code>deploycenter_up</code> (0 when a platform did not answer, then the numbers may be short), <code>deploycenter_scrape_timestamp_seconds</code> and <code>deploycenter_projects</code> per platform. The exit code is 1 when a platform did not answer.</p>
 <h2 id="schedule">3. Run it on a schedule</h2>
 <p>Run the command from cron or launchd every few minutes and let node_exporter read the folder with <code>--collector.textfile.directory</code>:</p>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">*/5 * * * * deploys metrics --out /var/lib/node_exporter/deploys.prom</code></pre>
+<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">*/5 * * * * deploys metrics --out /var/lib/node_exporter/deploys.prom</code></pre>
 <p>Use <code>deploycenter_scrape_timestamp_seconds</code> to alert when the file is stale. Names of projects are labels, so use made-up names in public dashboards and screenshots.</p>
 <h2 id="alerts">4. Alerts worth having</h2>
 <ul>
@@ -262,12 +262,12 @@ deploys metrics --out /var/lib/node_exporter/deploys.prom</code></pre>
       <li><a href="/">Home</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
-      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
       <li><a href="/llms.txt">llms.txt</a></li>
     </ul></div>
     <div><h2>Legal</h2><ul>
       <li><a href="/impressum.html">Impressum</a></li>
-      <li><a href="/datenschutz.html">Datenschutz</a></li>
+      <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
   <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>

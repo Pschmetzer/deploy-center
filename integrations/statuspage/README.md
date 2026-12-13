@@ -108,6 +108,7 @@ The name in an id is the project's `label` when you set one: changing a label ch
 | `strict` | `false` | `true` is the setting for a page anyone may see: it implies `hideMessages`, moves the page's script into `status.js` (no inline script, so a `script-src 'self'` policy holds; the page carries one as a meta tag) and adds `noindex`. Off by default, so existing pages do not change. |
 | `texts` | none | Your own wording for any text of the page: `{"recent": "History", "noDeploys": "Nothing yet."}` replaces the text of the chosen `lang` under that key. Plain strings only. |
 | `hideMessages` | `false` | `true` shows "Updated" instead of every commit message, in the page, the feed and `status.json`. The example config sets it to `true`: commit messages and the titles of waiting commits ("Coming next") are often not meant for the public. Set `false` only for a page you would show anyone. |
+| `shipped` | `false` | Per project "Recently shipped": the titles of the newest pull requests that went live (from the journal). Off with `hideMessages` or `strict`. |
 | `showAuthors` | `false` | Keep the author names that `deploys notes` adds. |
 | `timeline` | `30` | How many deploys the timeline keeps. |
 | `timelinePerProject` | `10` | At most this many of them per project, so one busy project does not push the others out of the list. |
@@ -154,6 +155,39 @@ cd /tmp/status && git init -q && git add . && git commit -qm status && git push 
 (`rsync -a public/ host:/var/www/status/`). Nothing runs on the server.
 
 To refresh it daily from the Mac, run the script from launchd or cron and then upload.
+
+## Reading `status.json` from other tools
+
+`status.json` is a plain file on the same host as the page, so a dashboard or a monitor can read it without an
+account. Each project in `projects` has a `state`: `live`, `building`, `failed`, `live-failed` (the newest attempt
+failed, the one before is still live), `never` or `unknown`, and `waiting` (`true` when commits are merged but not
+live). The examples use `https://status.example.com/`; put in your page's address.
+
+**Home Assistant**: a [RESTful sensor](https://www.home-assistant.io/integrations/rest/) in `configuration.yaml`.
+It reads the file every 5 minutes and gives two numbers and the names of what failed:
+
+```yaml
+rest:
+  - resource: https://status.example.com/status.json
+    scan_interval: 300
+    sensor:
+      - name: "Deploys failed"
+        value_template: "{{ value_json.projects | selectattr('state', 'in', ['failed', 'live-failed']) | list | count }}"
+      - name: "Deploys waiting"
+        value_template: "{{ value_json.projects | selectattr('waiting') | list | count }}"
+      - name: "Deploys failed names"
+        value_template: "{{ value_json.projects | selectattr('state', 'in', ['failed', 'live-failed']) | map(attribute='name') | join(', ') }}"
+```
+
+**Uptime Kuma**: a monitor of the type "HTTP(s) - Json Query" on `https://status.example.com/status.json`, with
+this expression and the expected value `0`. It goes down when a project's newest deploy failed:
+
+```text
+$count(projects[state in ["failed", "live-failed"]])
+```
+
+Both only read the file. The page is as fresh as its last run (`staleHours`, `generatedAt`), so a monitor that checks
+every minute still sees the state of the last run.
 
 ## Tests
 

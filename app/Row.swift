@@ -370,7 +370,7 @@ struct Row: View {
             parts.append(L("last deploy ", "zuletzt deployt ") + Self.ago(at) + (Self.look(s) == .ok ? "" : ", " + Self.stateText(s)))
         }
         switch item.state {
-        case .queued: parts.append(queueText ?? L("queued", "in der Schlange"))
+        case .queued: parts.append(queueText ?? L("queued", "in der Warteschlange"))
         case .starting: parts.append(L("starting", "startet"))
         case .running(let s): parts.append(s)
         case .done: parts.append(item.previewId != nil ? L("preview ready", "Vorschau fertig") : item.rolledBack ? L("rolled back", "zurückgerollt") : L("live", "live"))
@@ -515,7 +515,7 @@ struct Row: View {
         case .queued:
             HStack(spacing: 6) {
                 Image(systemName: "hourglass").foregroundStyle(.secondary).accessibilityHidden(true)
-                Text(queueText ?? L("queued", "in der Schlange")).font(.caption)
+                Text(queueText ?? L("queued", "in der Warteschlange")).font(.caption)
                 if let blocker, let onShowBlocker {
                     Button(QueueBlock.showTitle(blocker), action: onShowBlocker).buttonStyle(.link).font(.caption)
                         .help(L("This frontend goes out after the backend of its repo. Shows that row.",

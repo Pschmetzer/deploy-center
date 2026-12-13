@@ -25,3 +25,4 @@ trig_…
 Autofix: 
 Sonnet
 ^rescue
+\(uiDate(Date(timeIntervalSince1970: rec.at), date: .numeric, time: .shortened)) · \(Demo.mask(rec.name)) \(rec.action.verb) · \(rec.effect(points))

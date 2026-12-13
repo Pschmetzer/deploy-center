@@ -18,6 +18,8 @@ tests/round12-tests.sh
 tests/welle10-tests.sh
 tests/cli-fixes-tests.sh
 tests/cli33-tests.sh
+tests/ideas-cli2-tests.sh
+tests/cli-coverage-tests.sh
 tests/cli-r12b-tests.sh
 tests/cli-r15-tests.sh
 tests/cli-r33-tests.sh

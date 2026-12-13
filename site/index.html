@@ -114,16 +114,16 @@
     </div>
     <div class="code" role="tabpanel" id="p-app" aria-labelledby="t-app"><pre tabindex="0" role="region" aria-label="Code example">brew tap pschmetzer/tap &amp;&amp; brew trust pschmetzer/tap
 brew install --cask deploy-center</pre><button type="button" data-copy="brew tap pschmetzer/tap &amp;&amp; brew trust pschmetzer/tap &amp;&amp; brew install --cask deploy-center" aria-label="Copy the Homebrew command">Copy</button></div>
-    <div class="code" role="tabpanel" id="p-cli" aria-labelledby="t-cli" hidden><pre tabindex="0" role="region" aria-label="Code example"># read the script first: curl -fsSL https://deploycenter.app/install.sh | less
+    <div class="code" role="tabpanel" id="p-cli" aria-labelledby="t-cli" hidden><pre tabindex="0" role="region" aria-label="Code example 2"># read the script first: curl -fsSL https://deploycenter.app/install.sh | less
 curl -fsSL https://deploycenter.app/install.sh | sh</pre><button type="button" data-copy="curl -fsSL https://deploycenter.app/install.sh | sh" aria-label="Copy the CLI install command">Copy</button></div>
-    <div class="code" role="tabpanel" id="p-claude" aria-labelledby="t-claude" hidden><pre tabindex="0" role="region" aria-label="Code example">/plugin marketplace add Pschmetzer/deploy-center
+    <div class="code" role="tabpanel" id="p-claude" aria-labelledby="t-claude" hidden><pre tabindex="0" role="region" aria-label="Code example 3">/plugin marketplace add Pschmetzer/deploy-center
 /plugin install deploy-center@deploy-center</pre><button type="button" data-copy="/plugin marketplace add Pschmetzer/deploy-center
 /plugin install deploy-center@deploy-center" aria-label="Copy the Claude Code plugin commands">Copy</button></div>
-    <div class="code" role="tabpanel" id="p-zip" aria-labelledby="t-zip" hidden><pre tabindex="0" role="region" aria-label="Code example"># the zip from GitHub releases, unzip, drag to Applications
+    <div class="code" role="tabpanel" id="p-zip" aria-labelledby="t-zip" hidden><pre tabindex="0" role="region" aria-label="Code example 4"># the zip from GitHub releases, unzip, drag to Applications
 # then compare with the SHA-256 in the release notes:
 shasum -a 256 ~/Downloads/DeployCenter-*-universal.zip</pre><button type="button" data-copy="shasum -a 256 ~/Downloads/DeployCenter-*-universal.zip" aria-label="Copy the checksum command">Copy</button></div>
   </div>
-  <p class="small" id="version">Version 0.17.1 · <a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md">What’s new</a> · <a href="https://github.com/Pschmetzer/deploy-center/releases">All releases</a> · <a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download the zip</a> · <a href="/docs/verify/">Verify a release</a></p>
+  <p class="small" id="version">Version 0.17.1 · <a href="/docs/changelog/">What’s new</a> · <a href="https://github.com/Pschmetzer/deploy-center/releases">All releases</a> · <a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download the zip</a> · <a href="/docs/verify/">Verify a release</a></p>
   <span class="sr" aria-live="polite" id="copied"></span>
 
   <figure class="shot">
@@ -299,7 +299,7 @@ shasum -a 256 ~/Downloads/DeployCenter-*-universal.zip</pre><button type="button
   <div id="perf-term">
     <div class="term" role="img" aria-label="Terminal example: deploys perf status and deploys control list">
       <div class="bar"><i></i><i></i><i></i></div>
-<pre tabindex="0" role="region" aria-label="Code example"><span class="p">$</span> deploys perf status
+<pre tabindex="0" role="region" aria-label="Code example 5"><span class="p">$</span> deploys perf status
 <span class="y">● yellow</span>  <span class="c">swap 3.4 GB · load 1.2 per core</span>
 <span class="c">  heavy checks: 2 of 3 running</span>
 <span class="p">$</span> deploys control list
@@ -320,7 +320,7 @@ shasum -a 256 ~/Downloads/DeployCenter-*-universal.zip</pre><button type="button
     <p class="sub">No need to remember to deploy: the count is on your desktop and soon in your pocket.</p>
     <ul class="list two">
       <li><b>Mac widgets</b>Small: PRs waiting, building, failed. Medium: top projects and the saving.</li>
-      <li><b>iPhone and iPad <span class="tag soon">soon</span></b>Deploy and roll back with Face ID, Live Activities on the lock screen, Siri and Shortcuts, Home Screen widgets, offline view. Pairs with your Mac by QR code.</li>
+      <li><b><a href="/docs/iphone/">iPhone and iPad</a> <span class="tag soon">soon</span></b>Deploy and roll back with Face ID, Live Activities on the lock screen, Siri and Shortcuts, Home Screen widgets, offline view. Pairs with your Mac by QR code.</li>
       <li><b>Menu bar and Dock</b>PRs waiting, failures, provider outages, a note when a deploy ends, “Remind me in 1 h”.</li>
       <li><b>Morning summary</b><code>deploys morning</code>: what happened overnight in one file and one notification.</li>
       <li><b>Command palette <span class="kbd">⌘K</span></b>Every action by fuzzy search; optional global <span class="kbd">⌥⌘K</span>.</li>
@@ -362,21 +362,22 @@ shasum -a 256 ~/Downloads/DeployCenter-*-universal.zip</pre><button type="button
     <h2>Where you already work.</h2>
     <p class="sub">All on the same <code>deploys</code> script, which runs on macOS, Linux, WSL and CI. Add <code>--json</code> to anything.</p>
     <ul class="list two">
-      <li><b>VS Code, Cursor, Windsurf</b>Waiting count, project tree, deploy, “Copy for AI”.</li>
-      <li><b>Raycast</b>Waiting deploys, status, deploy all changed.</li>
-      <li><b>GitHub Action</b>Job summary, daily deploy, deploy on a label.</li>
-      <li><b>Notifications</b>Slack, Teams, Discord, Telegram, Signal, ntfy, Bark, Mattermost, e-mail, PagerDuty, any webhook.</li>
-      <li><b>MCP server</b>For Claude Desktop and Claude Code: what waits, risk, logs, costs, sessions; prompts for ship check, incident and morning briefing.</li>
-      <li><b>Alfred</b>Waiting deploys and deploy from the Alfred bar.</li>
-      <li><b>Status page</b>“What shipped when”, with an Atom feed.</li>
-      <li><b>Badges, pre-push hook, Docker</b>For the README, before a push, in any CI.</li>
+      <li><b><a href="/docs/integrations/vscode/">VS Code, Cursor, Windsurf</a></b>Waiting count, project tree, deploy, “Copy for AI”.</li>
+      <li><b><a href="/docs/integrations/raycast/">Raycast</a></b>Waiting deploys, status, deploy all changed.</li>
+      <li><b><a href="/docs/integrations/action/">GitHub Action</a></b>Job summary, daily deploy, deploy on a label.</li>
+      <li><b><a href="/docs/integrations/notify/">Notifications</a></b>Slack, Teams, Discord, Telegram, Signal, ntfy, Bark, Mattermost, e-mail, PagerDuty, any webhook.</li>
+      <li><b><a href="/docs/integrations/mcp/">MCP server</a></b>For Claude Desktop and Claude Code: what waits, risk, logs, costs, sessions; prompts for ship check, incident and morning briefing.</li>
+      <li><b><a href="/docs/integrations/alfred/">Alfred</a></b>What is building, failed or waiting, costs and a rollback preview in the Alfred bar. It deploys nothing.</li>
+      <li><b><a href="/docs/integrations/swiftbar/">SwiftBar and xbar</a></b>How many projects failed, build or wait, in the menu bar, for the CLI without the app. It deploys nothing.</li>
+      <li><b><a href="/docs/integrations/statuspage/">Status page</a></b>“What shipped when”, with an Atom feed.</li>
+      <li><b><a href="/docs/integrations/badge/">Badges</a>, <a href="/docs/integrations/hooks/">pre-push hook</a>, <a href="/docs/integrations/docker/">Docker</a></b>For the README, before a push, in any CI.</li>
     </ul>
     <p class="more"><a href="/docs/integrations/">All integrations</a> · <a href="/docs/cli/">CLI reference</a></p>
   </div>
   <div id="cli">
     <div class="term" role="img" aria-label="Terminal example: deploys changed, risk, deploy-changed and ai notes">
       <div class="bar"><i></i><i></i><i></i></div>
-<pre tabindex="0" role="region" aria-label="Code example"><span class="p">$</span> deploys changed
+<pre tabindex="0" role="region" aria-label="Code example 6"><span class="p">$</span> deploys changed
 <span class="b">web-shop</span>  <span class="y">12 commits · 9 PRs waiting</span>
 <span class="b">api</span>       <span class="y"> 3 commits · 3 PRs waiting</span>
 <span class="p">$</span> deploys risk web-shop
@@ -483,7 +484,7 @@ shasum -a 256 ~/Downloads/DeployCenter-*-universal.zip</pre><button type="button
     </ul></div>
     <div><p class="h">Project</p><ul>
       <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
-      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
       <li><a href="/docs/integrations/">Integrations</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/SECURITY.md">Security</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CONTRIBUTING.md">Contributing</a></li>
@@ -491,7 +492,7 @@ shasum -a 256 ~/Downloads/DeployCenter-*-universal.zip</pre><button type="button
     </ul></div>
     <div><p class="h">Legal</p><ul>
       <li><a href="/impressum.html">Impressum</a></li>
-      <li><a href="/datenschutz.html">Datenschutz</a></li>
+      <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
   <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>

@@ -5,7 +5,9 @@
 #
 #   deploys tasks [list] [--json]                 the tasks, their schedule and how the last send went
 #   deploys tasks blocks [--json]                 the prompt blocks (four come with it; change them as you like)
-#   deploys tasks add <owner/repo> --blocks <id,id> [--every daily|hourly|weekly|once] [--at HH:MM] [--minute MM]
+#   deploys tasks templates [--json] | template add <id>... [--all]   ready-made blocks (lib/tasktemplates.sh) to copy in
+#   deploys tasks presets [--json]                ready-made presets (templates, schedule, model) for add --preset
+#   deploys tasks add <owner/repo> --blocks <id,id> | --preset <id> [--every daily|hourly|weekly|once] [--at HH:MM] [--minute MM]
 #                     [--date YYYY-MM-DD] [--days 1,...,7] [--model sonnet|haiku|opus] [--account <uuid>] [--name "…"] [--on]
 #   deploys tasks remove <task> | enable <task> | disable <task>
 #   deploys tasks run <task> --yes | --dry-run    send one task now (--dry-run prints what would go out)
@@ -30,10 +32,12 @@
 # the app's button; `schedule on` is that consent for the tasks switched on.
 # Sourced by deploys; uses AUTOFIX_API, af_notify, journal_add, job_on, job_off, job_plist, atomic_write, trap_fn,
 # exit_rm, require_write, dsess_active_account, table, die and json from there.
-# x-command: tasks | prompts of your own sent to a Claude routine for chosen repos on a schedule | deploys tasks [list|blocks|add|remove|enable|disable|run|tick|schedule|save|routine|set-token|accounts|repos|prompt|status] [--json]
+# x-command: tasks | prompts of your own sent to a Claude routine for chosen repos on a schedule | deploys tasks [list|blocks|templates|template add|presets|add|remove|enable|disable|run|tick|schedule|save|routine|set-token|accounts|repos|prompt|status] [--json]
 
 # shellcheck source=lib/x-joblock.sh
 declare -F job_lock >/dev/null || . "${BASH_SOURCE[0]%/*}/x-joblock.sh"
+# shellcheck source=lib/tasktemplates.sh
+declare -F tasktpl_all >/dev/null || ! [ -f "${BASH_SOURCE[0]%/*}/tasktemplates.sh" ] || . "${BASH_SOURCE[0]%/*}/tasktemplates.sh"
 TASKS_FILE="$CONFIG_DIR/tasks.json"
 TASKS_STATE="$CONFIG_DIR/tasks-state.json"
 TASKS_ROUTINES="$CONFIG_DIR/tasks-routines"
@@ -169,10 +173,40 @@ tasks_payload() {
   tasks_rules "$repo"
 }
 
-# The account signed in to Claude now (only its id; nothing else of ~/.claude.json is read).
+# The account id of one CLI folder (only .oauthAccount.accountUuid of its .claude.json is read).
+tasks_folder_account() { [ -f "$1/.claude.json" ] && jq -r '.oauthAccount.accountUuid // "" | if type == "string" then . else "" end' "$1/.claude.json" 2>/dev/null || true; }
+
+# Every Claude login saved on this Mac: {"<accountUuid>": "<name>"}. "default" is the CLI's own login, the others are
+# the accounts saved in Deploy Center (Claude account > Saved accounts). Only the account ids are read.
+tasks_logins() {
+  local out="{}" u d n
+  if [ -n "${DEPLOYS_TASKS_LOGINS:-}" ]; then echo "$DEPLOYS_TASKS_LOGINS"; return; fi
+  if declare -F dsess_active_account >/dev/null; then u="$(dsess_active_account)"; [ -z "$u" ] || out="$(jq -c --arg u "$u" '.[$u] = "default"' <<<"$out")"; fi
+  d="${CLAUDE_PROFILES_DIR:-$CONFIG_DIR/claude-profiles}"
+  for n in "$d"/*/; do
+    [ -d "$n" ] || continue; n="${n%/}"; u="$(tasks_folder_account "$n")"; [ -n "$u" ] || continue
+    out="$(jq -c --arg u "$u" --arg n "${n##*/}" '.[$u] = $n' <<<"$out")"
+  done
+  echo "$out"
+}
+
+# The account signed in now: the one Deploy Center uses (Claude account > Use), else the CLI's own login. Only its id.
 tasks_active_account() {
   if [ -n "${DEPLOYS_TASKS_ACCOUNT:-}" ]; then echo "$DEPLOYS_TASKS_ACCOUNT"; return; fi
-  if declare -F dsess_active_account >/dev/null; then dsess_active_account; fi
+  local p u=""; p="$(jq -r '.active // "default"' "$CONFIG_DIR/claude.json" 2>/dev/null || echo default)"
+  if [ "$p" != default ] && [[ "$p" =~ ^[A-Za-z0-9_-]{1,32}$ ]]; then u="$(tasks_folder_account "${CLAUDE_PROFILES_DIR:-$CONFIG_DIR/claude-profiles}/$p")"; fi
+  if [ -z "$u" ] && declare -F dsess_active_account >/dev/null; then u="$(dsess_active_account)"; fi
+  echo "$u"
+}
+
+# When the account in use has no routine with a token: another account's routine for <model> that has one.
+# A routine runs on the account it belongs to whoever is signed in, so one set-up account serves all of them.
+tasks_fallback_account() {  # tasks_fallback_account <model>
+  local a r
+  for a in $(tasks_routines | jq -r '.accounts | keys[]'); do
+    r="$(tasks_routine_for "$a" "$1")"; [ -n "$r" ] || continue
+    [ -z "$(tasks_token "$r")" ] || { echo "$a"; return; }
+  done
 }
 
 # The routine for <account> and <model>: that account's routine of the model, else its Sonnet one. Empty when none.
@@ -181,7 +215,7 @@ tasks_routine_for() {  # tasks_routine_for <account> <model>
   tasks_routines | jq -r --arg a "$1" --arg m "$2" '.accounts[$a] // {} | .[$m] // .sonnet // empty'
 }
 # The name you gave an account, else the start of its id (never an email: none is read).
-tasks_account_label() { local l; l="$(tasks_routines | jq -r --arg a "$1" '.accounts[$a].label // ""')"; echo "${l:-${1:0:8}}"; }
+tasks_account_label() { local l; l="$(tasks_routines | jq -r --arg a "$1" --argjson n "$(tasks_logins)" '.accounts[$a].label // $n[$a] // ""')"; echo "${l:-${1:0:8}}"; }
 
 tasks_token() {  # tasks_token <routine id>
   if [ -n "${DEPLOYS_TASKS_TOKEN:-}" ]; then printf '%s' "$DEPLOYS_TASKS_TOKEN"; return; fi
@@ -227,6 +261,13 @@ tasks_send() {
   repo="$(echo "$t" | jq -r .repo)"; model="$(echo "$t" | jq -r '.model // "sonnet"')"; name="$(echo "$t" | jq -r '.name // .id')"
   acct="$(echo "$t" | jq -r '.account // empty')"; [ -n "$acct" ] || acct="$(tasks_active_account)"
   routine="$(tasks_routine_for "$acct" "$model")"
+  # A task without its own account takes any account's routine rather than sending nothing.
+  if [ -z "$(echo "$t" | jq -r '.account // empty')" ] && { [ -z "$routine" ] || [ -z "$(tasks_token "$routine")" ]; }; then
+    local other; other="$(tasks_fallback_account "$model")"
+    [ -z "$other" ] || { acct="$other"; routine="$(tasks_routine_for "$acct" "$model")"; }
+  fi
+  # A routine without its token cannot send: noted as needs-setup (tried again), not as failed.
+  [ -z "$routine" ] || [ -n "${3:-}" ] || [ -n "$(tasks_token "$routine")" ] || routine=""
   text="$(mktemp)"; trap_fn exit_rm "$text"
   echo "$c" | tasks_payload "$1" "$2" > "$text" || die "Task $1 could not be put together"
   if [ -n "$3" ]; then
@@ -241,7 +282,7 @@ tasks_send() {
       '.fires += [{task:$id, repo:$r, slot:$s, at:$t, account:(if $a == "" then null else $a end), status:"needs-setup"}]')"
     # One notification a day per account: the tick runs every 10 minutes.
     if [ "$(echo "$st" | jq -r --arg a "${acct:-none}" '.notices[$a] // ""')" != "$today" ]; then
-      if [ -n "$acct" ]; then af_notify "Tasks: set up a routine for the Claude account $(tasks_account_label "$acct") (Settings > Tasks). Nothing was sent."
+      if [ -n "$acct" ]; then af_notify "Tasks: set up a routine for the Claude account $(tasks_account_label "$acct") or get its token (Settings > Tasks). Nothing was sent."
       else af_notify "Tasks: no Claude account is signed in on this Mac, so nothing was sent."; fi
       st="$(echo "$st" | jq -c --arg a "${acct:-none}" --arg d "$today" '.notices[$a] = $d')"
     fi
@@ -369,9 +410,9 @@ tasks_accounts_json() {
       case "$with" in *" $id "*) has="$(echo "$has" | jq -c --arg a "$a" --arg m "$m" '. + [$a + "/" + $m]')" ;; esac
     done
   done
-  echo "$r" | jq -c --arg cur "$(tasks_active_account)" --argjson has "$has" '
-    {active:(if $cur == "" then null else $cur end),
-     accounts:[.accounts | to_entries[] | .key as $a | {id:$a, label:(.value.label // null),
+  echo "$r" | jq -c --arg cur "$(tasks_active_account)" --argjson has "$has" --argjson logins "$(tasks_logins)" '
+    {active:(if $cur == "" then null else $cur end), logins:$logins,
+     accounts:[.accounts | to_entries[] | .key as $a | {id:$a, label:(.value.label // $logins[$a] // null),
        routines:(.value | del(.label)), tokens:[$has[] | select(startswith($a + "/")) | split("/")[1]]}]}'
 }
 
@@ -380,8 +421,9 @@ tasks_status_json() {
   local sched acc; sched="$(json=1 tasks_schedule status | jq .scheduled)"; acc="$(tasks_accounts_json)"
   tasks_conf | jq --argjson st "$(tasks_state)" --argjson acc "$acc" --argjson sched "$sched" --argjson now "$(date +%s)" \
     --argjson cap "$(tasks_cap "${DEPLOYS_TASKS_PER_DAY:-}" perDay 30)" '
-    . + {scheduled:$sched, perDay:$cap, active:$acc.active, accounts:$acc.accounts,
-         needsSetup:([$st.fires[] | select(.status == "needs-setup" and (.at // 0) > ($now - 86400)) | .account // "none"] | unique),
+    . + {scheduled:$sched, perDay:$cap, active:$acc.active, accounts:$acc.accounts, logins:$acc.logins,
+         needsSetup:(if [$acc.accounts[] | select((.tokens | length) > 0)] | length > 0 then []
+           else [$st.fires[] | select(.status == "needs-setup" and (.at // 0) > ($now - 86400)) | .account // "none"] | unique end),
          tasks:[.tasks[] | .id as $id | . + {last:([$st.fires[] | select(.task == $id)] | sort_by(.at) | last // null
            # Still "pending" after curl gave up: the run broke off, and nobody knows whether it was sent.
            | if . != null and .status == "pending" and (.at // 0) < ($now - 300) then . + {unclear:true} else . end)}]}'
@@ -403,17 +445,34 @@ tasks_list() {
 
 # deploys tasks add <repo> --blocks a,b [--every kind] [--at HH:MM] [--minute MM] [--date D] [--days 1,2] [--model m] [--account a] [--name n] [--on] [--id id]
 tasks_add() {
-  local repo="" blocks="" every=daily at="02:00" minute=0 date="" days="" model=sonnet name="" on=false id="" acct="" c
-  local usage="Usage: deploys tasks add <owner/repo> --blocks <id,id> [--every daily|hourly|weekly|once] [--at HH:MM] [--minute MM] [--date YYYY-MM-DD] [--days 1,...,7] [--model sonnet|haiku|opus] [--account <uuid>] [--name \"…\"] [--on]"
+  local repo="" blocks="" every=daily at="02:00" minute=0 date="" days="" model=sonnet name="" on=false id="" acct="" c preset="" pre r set=" "
+  local usage="Usage: deploys tasks add <owner/repo> --blocks <id,id> | --preset <id> [--every daily|hourly|weekly|once] [--at HH:MM] [--minute MM] [--date YYYY-MM-DD] [--days 1,...,7] [--model sonnet|haiku|opus] [--account <uuid>] [--name \"…\"] [--on]"
   while [ "$#" -gt 0 ]; do
+    case "$1" in --every|--at|--days|--model) set="$set$1 " ;; esac
     case "$1" in
       --blocks) blocks="${2:-}"; shift ;; --every) every="${2:-}"; shift ;; --at) at="${2:-}"; shift ;; --minute) minute="${2:-}"; shift ;;
       --date) date="${2:-}"; shift ;; --days) days="${2:-}"; shift ;; --model) model="${2:-}"; shift ;; --account) acct="${2:-}"; shift ;;
-      --name) name="${2:-}"; shift ;; --id) id="${2:-}"; shift ;; --on) on=true ;;
+      --name) name="${2:-}"; shift ;; --id) id="${2:-}"; shift ;; --on) on=true ;; --preset) preset="${2:-}"; shift ;;
       -*) die "Unknown option $1. $usage" ;;
       *) [ -z "$repo" ] || die "$usage"; repo="$1" ;;
-    esac; shift
+    esac
+    shift
   done
+  c="$(tasks_conf)"
+  if [ -n "$preset" ]; then
+    # A ready-made preset (lib/tasktemplates.sh): its templates become blocks (where they are not yet), its schedule and
+    # model count where no option says otherwise.
+    [ -z "$blocks" ] || die "Give --blocks or --preset, not both"
+    declare -F tasktpl_preset_get >/dev/null || die "--preset needs lib/tasktemplates.sh next to deploys."
+    pre="$(tasktpl_preset_get "$preset")"; [ -n "$pre" ] || die "No preset \"$preset\". The list: deploys tasks presets"
+    r="$(tasktpl_add_json "$(jq -c .blocks <<<"$pre")" "$c")" || die "Could not read tasks.json"
+    c="$(jq -c .conf <<<"$r")"; blocks="$(tasktpl_ids_in "$c" "$(jq -c .blocks <<<"$pre")")"
+    case "$set" in *" --every "*) ;; *) every="$(jq -r .every <<<"$pre")" ;; esac
+    case "$set" in *" --at "*) ;; *) at="$(jq -r .at <<<"$pre")" ;; esac
+    case "$set" in *" --days "*) ;; *) days="$(jq -r '.days | join(",")' <<<"$pre")" ;; esac
+    case "$set" in *" --model "*) ;; *) model="$(jq -r .model <<<"$pre")" ;; esac
+    [ -n "$name" ] || name="${repo##*/} · $(jq -r .name <<<"$pre")"
+  fi
   [ -n "$repo" ] && [ -n "$blocks" ] || die "$usage"
   [ -n "$days" ] || { if [ "$every" = weekly ]; then days=1; else days="1,2,3,4,5,6,7"; fi; }
   case "$days" in *[!0-9,]*) die "--days is a list of 1 (Monday) to 7 (Sunday), like 1,2,3,4,5" ;; esac
@@ -421,7 +480,6 @@ tasks_add() {
   [ "$every" != once ] || [ -n "$date" ] || die "--every once needs --date YYYY-MM-DD"
   [ -n "$id" ] || id="$(echo "${repo##*/}" | tr 'A-Z_.' 'a-z--' | tr -cd 'a-z0-9-' | sed 's/^-*//' | cut -c1-32)"
   [ -n "$id" ] || id=task
-  c="$(tasks_conf)"
   local base="$id" k=2
   while [ -n "$(echo "$c" | jq -r --arg id "$id" '.tasks[] | select(.id == $id) | .id')" ]; do id="$base-$k"; k=$((k + 1)); done
   require_write "tasks add"
@@ -486,6 +544,10 @@ x_tasks_main() {
     list) [ "$#" -eq 0 ] || die "Usage: deploys tasks list [--json]"; tasks_list ;;
     status) tasks_status_json ;;
     blocks) if [ "${json:-0}" = 1 ]; then tasks_conf | jq .blocks; else tasks_conf | jq -r '.blocks[] | "\(.id)\t\(.name)\t\(.text | .[0:70])…"' | table; fi ;;
+    presets) declare -F tasktpl_presets_list >/dev/null || die "tasks presets needs lib/tasktemplates.sh next to deploys."; tasktpl_presets_list "$@" ;;
+    templates) declare -F tasktpl_list >/dev/null || die "tasks templates needs lib/tasktemplates.sh next to deploys."; tasktpl_list "$@" ;;
+    template) declare -F tasktpl_add >/dev/null || die "tasks template needs lib/tasktemplates.sh next to deploys."
+              [ "${1:-}" = add ] || die "Usage: deploys tasks template add <id>... | --all"; shift; tasktpl_add "$@" ;;
     add) tasks_add "$@" ;;
     remove) tasks_set_task "${1:-}" ".tasks |= map(select(.id != \$id))" "Task ${1:-} removed." ;;
     enable) tasks_set_task "${1:-}" "(.tasks[] | select(.id == \$id)).on = true" "Task ${1:-} is on (it goes out by itself once deploys tasks schedule on)." ;;
@@ -517,6 +579,6 @@ x_tasks_main() {
     forget-token) tasks_token_cmd forget "$@" ;;
     repos) if [ "${json:-0}" = 1 ]; then tasks_repos; else tasks_repos | jq -r '.[]'; fi ;;
     prompt) tasks_prompt ;;
-    *) die "Usage: deploys tasks [list|blocks|add|remove|enable|disable|run|tick|schedule|save|routine|set-token|forget-token|accounts|repos|prompt|status] (deploys more tasks)" ;;
+    *) die "Usage: deploys tasks [list|blocks|templates|template add|presets|add|remove|enable|disable|run|tick|schedule|save|routine|set-token|forget-token|accounts|repos|prompt|status] (deploys more tasks)" ;;
   esac
 }

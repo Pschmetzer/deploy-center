@@ -120,7 +120,7 @@
     "@type": "ListItem",
     "position": 1,
     "name": "Startseite",
-    "item": "https://deploycenter.app/"
+    "item": "https://deploycenter.app/de/"
    },
    {
     "@type": "ListItem",
@@ -174,12 +174,12 @@
 <body>
 <a class="skip" href="#main">Zum Inhalt springen</a>
 <nav class="top" aria-label="Hauptmenü"><div class="wrap">
-  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <a class="brand" href="/de/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
   <div class="links"><a href="/de/docs/">Doku</a><a href="/de/anleitungen/">Anleitungen</a><a href="/de/vercel-build-kosten-rechner/">Rechner</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
 </div></nav>
 
 <main id="main" class="wrap narrow"><article>
-<p class="crumbs"><a href="/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
+<p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
 <h1>Wöchentlicher Bericht über deine Deploys</h1>
 <p class="answer"><code>deploys digest</code> fasst die letzten 7 Tage aus dem Journal zusammen: Deploys, Fehlschläge, Rollbacks, erzwungene Starts, den betriebsamsten Tag, Deploys je Projekt und die letzten Fehlschläge. Dazu kommt eine Schätzung der gesparten Build-Kosten. Es startet nichts.</p>
 <p class="meta">Zuletzt aktualisiert am <time datetime="2026-11-23">23. November 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
@@ -191,7 +191,7 @@ deploys digest --days 30
 deploys digest --no-savings       # ohne Ersparnis (kein Netz)
 deploys digest --json</code></pre>
 <p>Ein ausgedachtes Beispiel (die Ausgabe der CLI ist englisch):</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-text">Digest of the last 7 days (2026-11-16 to 2026-11-23)
+<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-text">Digest of the last 7 days (2026-11-16 to 2026-11-23)
   2 deploys, 2 failed (50%), 1 rolled back, 1 forced
   Busiest day: 2026-11-21 (1)
   Projects:
@@ -204,7 +204,7 @@ deploys digest --json</code></pre>
 <p>Die Ersparnis kommt aus <code>deploys ledger</code>: Builds, die nicht liefen, weil Auto-Deploy aus ist, mal ein durchschnittlicher Build-Preis. Sie ist eine Schätzung, keine Rechnung, und braucht das Netz. <code>--no-savings</code> lässt sie weg, der Rest geht dann offline. Die Rechnung steht in <a href="/de/anleitungen/build-minuten-sparen/">Build-Minuten sparen</a>.</p>
 <h2 id="send">3. Irgendwohin schicken</h2>
 <p>Der Text ist schlicht und passt in eine Chat-Nachricht oder eine E-Mail. Starte ihn einmal pro Woche aus einem Zeitplaner deiner Wahl und poste die Ausgabe:</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys digest --no-savings > /tmp/digest.txt</code></pre>
+<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">deploys digest --no-savings > /tmp/digest.txt</code></pre>
 <p>Die Integrationen schicken eine tägliche Zusammenfassung selbst an Slack, Discord, Telegram oder ntfy. Der Bericht ist die Wochenansicht desselben Journals.</p>
 <h2 id="read">4. Wie du ihn liest</h2>
 <ul>

@@ -221,13 +221,13 @@ vercel deploy --prebuilt --prod</code></pre>
 <h2 id="deployment-enabled">2. <code>git.deploymentEnabled</code> in vercel.json</h2>
 <p>The repository stays connected, but Vercel skips Git deployments for the branches you turn off. Put <code>vercel.json</code> in the project's root directory.</p>
 <p>Off for every branch:</p>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-json">{
+<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-json">{
   "git": {
     "deploymentEnabled": false
   }
 }</code></pre>
 <p>Off for production only, previews keep working:</p>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-json">{
+<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-json">{
   "git": {
     "deploymentEnabled": {
       "main": false
@@ -239,7 +239,7 @@ vercel deploy --prebuilt --prod</code></pre>
 
 <h2 id="ignored-build-step">3. Ignored Build Step</h2>
 <p>Vercel runs a command before each Git build. Exit code <b>0 cancels</b> the build, exit code <b>1 lets it run</b>. Set it in <b>Settings → Git → Ignored Build Step</b> (choose <b>Custom</b>), or in <code>vercel.json</code>:</p>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-json">{
+<pre tabindex="0" role="region" aria-label="Code example 4"><code class="language-json">{
   "ignoreCommand": "git diff --quiet HEAD^ HEAD -- ."
 }</code></pre>
 <p>This example builds only when the last commit changed something in the project's folder. To cancel every Git build, the command is simply <code>exit 0</code>.</p>
@@ -251,7 +251,7 @@ vercel deploy --prebuilt --prod</code></pre>
   <li>Install the app and connect with your <code>vercel</code> CLI login.</li>
   <li>Click <b>Turn off auto-deploy</b> on the banner. Or in the terminal:</li>
 </ol>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys vercel autodeploy-off --all   # disconnect Git, remember repo and branch
+<pre tabindex="0" role="region" aria-label="Code example 5"><code class="language-bash">deploys vercel autodeploy-off --all   # disconnect Git, remember repo and branch
 deploys changed                        # what is waiting to go live
 deploys deploy-changed --yes           # ship the newest commit of each</code></pre>
 <p>The repositories are recorded in <code>~/.config/deploys/vercel-repos.json</code>, so you can reconnect any project later.</p>
@@ -326,12 +326,12 @@ deploys deploy-changed --yes           # ship the newest commit of each</code></
       <li><a href="/">Home</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
-      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
       <li><a href="/llms.txt">llms.txt</a></li>
     </ul></div>
     <div><h2>Legal</h2><ul>
       <li><a href="/impressum.html">Impressum</a></li>
-      <li><a href="/datenschutz.html">Datenschutz</a></li>
+      <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
   <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>

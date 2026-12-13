@@ -191,7 +191,7 @@ deploys digest --days 30
 deploys digest --no-savings       # skip the saving (no network)
 deploys digest --json</code></pre>
 <p>A made-up example:</p>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-text">Digest of the last 7 days (2026-11-16 to 2026-11-23)
+<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-text">Digest of the last 7 days (2026-11-16 to 2026-11-23)
   2 deploys, 2 failed (50%), 1 rolled back, 1 forced
   Busiest day: 2026-11-21 (1)
   Projects:
@@ -204,7 +204,7 @@ deploys digest --json</code></pre>
 <p>The saving comes from <code>deploys ledger</code>: builds that did not run because auto-deploy is off, times an average build price. It is an estimate, not an invoice, and it needs the network. <code>--no-savings</code> leaves it out, and the rest then works offline. See <a href="/guides/save-build-minutes/">how to save build minutes</a> for the arithmetic.</p>
 <h2 id="send">3. Send it somewhere</h2>
 <p>The text is plain, so it fits a chat message or an email. Run it once a week from a scheduler of your choice and post the output:</p>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys digest --no-savings > /tmp/digest.txt</code></pre>
+<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">deploys digest --no-savings > /tmp/digest.txt</code></pre>
 <p>The integrations send a daily summary to Slack, Discord, Telegram or ntfy on their own. The digest is the weekly view of the same journal.</p>
 <h2 id="read">4. How to read it</h2>
 <ul>
@@ -267,12 +267,12 @@ deploys digest --json</code></pre>
       <li><a href="/">Home</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
-      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
       <li><a href="/llms.txt">llms.txt</a></li>
     </ul></div>
     <div><h2>Legal</h2><ul>
       <li><a href="/impressum.html">Impressum</a></li>
-      <li><a href="/datenschutz.html">Datenschutz</a></li>
+      <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
   <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>

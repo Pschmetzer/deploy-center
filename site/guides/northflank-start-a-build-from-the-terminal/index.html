@@ -187,16 +187,16 @@
 <p>You need a Northflank API token (team settings, API) with the rights to read projects, services and builds and to start a build.</p><pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys providers enable northflank
 pbpaste | deploys northflank set-key</code></pre><p>The token is tried against the API first and saved in the keychain (<code>deploy-center-northflank</code>) only if Northflank takes it. <code>NORTHFLANK_TOKEN</code> in the environment wins over the keychain. The token goes to curl on stdin, never as an argument.</p>
 <h2 id="list">2. List your services</h2>
-<p>The list shows the services of all your projects with the state of their newest build. A service is addressed as <code>&lt;project&gt;/&lt;service&gt;</code>, both slugs. Lists are read 100 items per page, up to 20 pages.</p><pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys northflank list
+<p>The list shows the services of all your projects with the state of their newest build. A service is addressed as <code>&lt;project&gt;/&lt;service&gt;</code>, both slugs. Lists are read 100 items per page, up to 20 pages.</p><pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">deploys northflank list
 deploys northflank latest &lt;project&gt;/&lt;service&gt;
 deploys northflank url &lt;project&gt;/&lt;service&gt;</code></pre><p>A service that only runs an image has no build: it is listed, not deployable.</p>
 <h2 id="push">3. Build rules stay in the console</h2>
 <p>Turning push-deploys off is not available from here. Change the build rules of a service in the Northflank console; <code>deploys northflank autodeploy-off</code> says so and sends nothing.</p>
 <h2 id="deploy">4. Start a build</h2>
-<p>The service is read first (its branch, its type), then a build is started.</p><pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys northflank deploy &lt;project&gt;/&lt;service&gt; --yes
+<p>The service is read first (its branch, its type), then a build is started.</p><pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">deploys northflank deploy &lt;project&gt;/&lt;service&gt; --yes
 deploys northflank deploy &lt;project&gt;/&lt;service&gt; --sha &lt;commit&gt; --yes</code></pre>
 <h2 id="follow">5. Follow the build</h2>
-<p>The new build's id is the deploy id.</p><pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys northflank status &lt;project&gt;/&lt;service&gt; &lt;build id&gt;</code></pre><p><code>PENDING</code> is queued, <code>IN_PROGRESS</code> building, <code>SUCCESS</code> ready, <code>FAILURE</code> failed, <code>CANCELLED</code> canceled.</p>
+<p>The new build's id is the deploy id.</p><pre tabindex="0" role="region" aria-label="Code example 4"><code class="language-bash">deploys northflank status &lt;project&gt;/&lt;service&gt; &lt;build id&gt;</code></pre><p><code>PENDING</code> is queued, <code>IN_PROGRESS</code> building, <code>SUCCESS</code> ready, <code>FAILURE</code> failed, <code>CANCELLED</code> canceled.</p>
 <h2 id="errors">Error patterns</h2>
 <div class="tablewrap" role="region" aria-label="Table" tabindex="0"><table>
   <thead><tr><th scope="col">Symptom</th><th scope="col">Cause</th><th scope="col">What to do</th></tr></thead>
@@ -264,12 +264,12 @@ deploys northflank deploy &lt;project&gt;/&lt;service&gt; --sha &lt;commit&gt; -
       <li><a href="/">Home</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
-      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
       <li><a href="/llms.txt">llms.txt</a></li>
     </ul></div>
     <div><h2>Legal</h2><ul>
       <li><a href="/impressum.html">Impressum</a></li>
-      <li><a href="/datenschutz.html">Datenschutz</a></li>
+      <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
   <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>

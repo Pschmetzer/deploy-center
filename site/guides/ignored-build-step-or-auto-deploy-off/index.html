@@ -12,6 +12,9 @@
 <meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
 <link rel="canonical" href="https://deploycenter.app/guides/ignored-build-step-or-auto-deploy-off/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/guides/ignored-build-step-or-auto-deploy-off/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/anleitungen/ignored-build-step-oder-auto-deploy-aus/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/guides/ignored-build-step-or-auto-deploy-off/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="en_US">
@@ -148,12 +151,13 @@
 <h1>Ignored Build Step or auto-deploy off: which one fits?</h1>
 <p class="answer">Use an <b>Ignored Build Step</b> when most pushes should still build and you can describe the exceptions in a script. <b>Turn auto-deploy off</b> when you want to decide when production goes live: a push starts nothing, and you deploy what changed in one step.</p>
 <p class="meta">Last updated <time datetime="2026-12-13">13 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="langnote"><a href="/de/anleitungen/ignored-build-step-oder-auto-deploy-aus/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <p>Both stop a push from costing a full build. They work in different places: the Ignored Build Step is a script Vercel runs before each Git build, and turning auto-deploy off in Deploy Center removes the project's Git connection, so a push starts nothing. This page lines them up. Script examples are in <a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step: script examples and pitfalls</a>.</p>
 
 <h2 id="side-by-side">Side by side</h2>
 <table>
-<thead><tr><th scope="col"></th><th scope="col">Ignored Build Step</th><th scope="col">Auto-deploy off (Deploy Center)</th></tr></thead>
+<thead><tr><td></td><th scope="col">Ignored Build Step</th><th scope="col">Auto-deploy off (Deploy Center)</th></tr></thead>
 <tbody>
 <tr><th scope="row">On a push</th><td>Vercel creates the deployment, clones the repository, runs your check and cancels the build when it exits 0.</td><td>Nothing: the Git connection is removed, so no deployment is created.</td></tr>
 <tr><th scope="row">Who decides what goes live</th><td>The script, for every push.</td><td>You, when you deploy what changed.</td></tr>
@@ -236,12 +240,12 @@
       <li><a href="/">Home</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
-      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
       <li><a href="/llms.txt">llms.txt</a></li>
     </ul></div>
     <div><h2>Legal</h2><ul>
       <li><a href="/impressum.html">Impressum</a></li>
-      <li><a href="/datenschutz.html">Datenschutz</a></li>
+      <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
   <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>

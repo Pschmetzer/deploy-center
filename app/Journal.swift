@@ -273,7 +273,19 @@ enum Journal {
         migrate()
         guard let text = try? String(contentsOf: url, encoding: .utf8) else { return [] }
         let dec = JSONDecoder(); dec.dateDecodingStrategy = .iso8601
-        var all = text.split(separator: "\n").compactMap { try? dec.decode(JournalEntry.self, from: Data($0.utf8)) }
+        let lines = text.split(separator: "\n")
+        var all: [JournalEntry]
+        if limit == .max {
+            all = lines.compactMap { try? dec.decode(JournalEntry.self, from: Data($0.utf8)) }
+        } else {
+            // Only the newest lines are decoded: from the end, until `limit` entries were read (a broken line is skipped).
+            all = []; all.reserveCapacity(max(0, min(limit, lines.count)))
+            for line in lines.reversed() {
+                if all.count >= limit { break }
+                if let e = try? dec.decode(JournalEntry.self, from: Data(line.utf8)) { all.append(e) }
+            }
+            all.reverse()
+        }
         // Lines parked while the lock was busy show up at once, before the next append merges them.
         if let p = try? String(contentsOf: pendingURL, encoding: .utf8) {
             all += p.split(separator: "\n").compactMap { try? dec.decode(JournalEntry.self, from: Data($0.utf8)) }
@@ -511,6 +523,9 @@ struct JournalView: View {
                 Menu(L("Markdown", "Markdown")) {
                     Button(L("Copy the list as a table", "Liste als Tabelle kopieren")) { copy(JournalStats.markdown(shown, mask: Demo.mask, scrub: scrub)) }
                     Button(L("Copy this month's report", "Bericht dieses Monats kopieren")) { copy(JournalStats.monthReport(entries, mask: Demo.mask)) }
+                    Button(L("Copy the year in deploys", "Das Jahr in Deploys kopieren")) {
+                        copy(Wrapped.markdown(Wrapped.compute(entries, year: Calendar.current.component(.year, from: Date())), mask: Demo.mask))
+                    }
                 }.fixedSize().disabled(entries.isEmpty)
                 Toggle(L("Figures", "Zahlen"), isOn: Binding(get: { stats }, set: { stats = $0; if $0 { week = false } }))
                     .toggleStyle(.button).disabled(entries.isEmpty)

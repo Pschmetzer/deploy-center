@@ -191,7 +191,7 @@ deploys doctor --text --strict     # exit 1 when a line says FIX
 deploys doctor --fix               # the commands to type, nothing is run
 deploys doctor                     # the same facts as JSON</code></pre>
 <p>An example from a fresh machine:</p>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-text">ok   jq
+<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-text">ok   jq
 ok   gh (GitHub CLI)
 FIX  gh is logged in   -> gh auth login
 ok   curl
@@ -209,10 +209,10 @@ off  secret-tool is missing: the keychain (keys fall back to the environment) do
 </ul>
 <p><code>deploys doctor --fix</code> lists the same problems as numbered suggestions. It shows commands for you to type. It never runs them.</p>
 <h2 id="creds">3. Check the keys</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys creds                  # where each key comes from, if it works, how old
+<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">deploys creds                  # where each key comes from, if it works, how old
 deploys creds --max-age 90 --json</code></pre>
 <p>It prints one row per platform:</p>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-text">PLATFORM  KEY FROM  STATE         KEY AGE  NOTE
+<pre tabindex="0" role="region" aria-label="Code example 4"><code class="language-text">PLATFORM  KEY FROM  STATE         KEY AGE  NOTE
 Render    missing   NOT accepted  -
 Vercel    login     NOT accepted  -</code></pre>
 <p>The key comes from the environment, the keychain or a login. A key in the keychain also shows its age, and one older than <code>--max-age</code> days is flagged so you rotate it. The command never prints a key.</p>
@@ -275,12 +275,12 @@ Vercel    login     NOT accepted  -</code></pre>
       <li><a href="/">Home</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
-      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
       <li><a href="/llms.txt">llms.txt</a></li>
     </ul></div>
     <div><h2>Legal</h2><ul>
       <li><a href="/impressum.html">Impressum</a></li>
-      <li><a href="/datenschutz.html">Datenschutz</a></li>
+      <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
   <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
