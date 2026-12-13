@@ -16,3 +16,14 @@ func suite_disk_idle_result() {
     expect("idle: nothing moved", DiskIdleText.problem(r(#"{"moved":false}"#), name: "x") != nil, true)
     expect("idle: partly moved", DiskIdleText.problem(r(#"{"moved":true,"count":1,"failed":1}"#), name: "x") != nil, true)
 }
+
+func suite_disk_map_sizes() {
+    func n(_ p: String, _ kb: Int) -> DiskMap.Node { try! JSONDecoder().decode(DiskMap.Node.self, from: Data(#"{"kb":\(kb),"path":"\(p)","kind":"x"}"#.utf8)) }
+    let all = [n("/a", 100), n("/a/b", 60), n("/a/b/c", 20), n("/a/bb", 5)]
+    let cut = DiskMap.without(all[1], in: all)
+    expect("map: the folder and its content go", cut.nodes.map(\.path), ["/a", "/a/bb"])
+    expect("map: the parent shrinks", cut.nodes.map(\.kb), [40, 5])
+    let back = DiskMap.restoring(all[1], cut.removed, in: cut.nodes)
+    expect("map: undo restores the sizes", back.map(\.kb).reduce(0, +), 185)
+    expect("map: undo after a new scan changes nothing", DiskMap.restoring(all[1], cut.removed, in: all).count, 4)
+}
