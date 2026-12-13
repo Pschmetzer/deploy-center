@@ -215,7 +215,7 @@ Nothing here adds caps, limits, gates or new questions; nothing may start a buil
 177. [x] `tests/evening-tests.sh:66` — "today" is computed apart from the run: flaky at midnight (also morning, handover-people, morning-people). **S** · low (#1221)
 178. [x] `tests/cli12-unit.sh:206` — "doctor --fix writes nothing" compares `ls -lR`, which has minute resolution. **S** · low (#1221)
 179. [x] `tests/providers/coolify.sh:99` — "all 14 functions defined" prints ok after a loop of fails (also netlify, digitalocean, hook). **S** · low (#1221)
-180. [ ] `tests/` — no test runs `ci --exit-code`, `scan start --findings`, `verify --max-time` and `--retry-connrefused`, `disk dupes --clone`, `prs check --install`, `deploys triggers`, or `nightly fix|review` through the CLI. **M** · med
+180. [x] `tests/` — no test runs `ci --exit-code`, `scan start --findings`, `verify --max-time` and `--retry-connrefused`, `disk dupes --clone`, `prs check --install`, `deploys triggers`, or `nightly fix|review` through the CLI. **M** · med (#1243)
 181. [x] `scripts/check-public.sh:52` — `/home/<name>` without a trailing slash is not caught. **S** · med (#1221)
 182. [x] `scripts/check-public.sh:61` — `/Users/me/../<name>` passes the allow-list. **S** · low (#1221)
 183. [x] `scripts/check-public.sh:139` — a line with one allowed address (`demo@example.com`) hides a real one on the same line. **S** · high (#1221)
@@ -224,8 +224,8 @@ Nothing here adds caps, limits, gates or new questions; nothing may start a buil
 186. [x] `scripts/check-bash32.py:16` — misses `declare -g`, `${x:0:-1}` and `exec {FD}>` with capitals. **S** · med (#1221)
 187. [x] `scripts/check-bash32.py:47` — `\"` inside a string is not handled, so a later `# mapfile` comment is flagged. **S** · low (#1221)
 188. [x] `scripts/check-secrets.py:21` — misses a header on a continuation line, a header in a variable and `wget --header=`. **S** · med (#1221)
-189. [ ] `scripts/check-strings.py:22` — interpolation with three levels of parentheses is not compared. **M** · low
-190. [ ] `scripts/check-strings.py:30` — 41 `L(` calls are never parsed, and nothing says so. **M** · low
+189. [x] `scripts/check-strings.py:22` — interpolation with three levels of parentheses is not compared. **M** · low (#1243)
+190. [x] `scripts/check-strings.py:30` — 41 `L(` calls are never parsed, and nothing says so. **M** · low (#1243)
 191. [x] `scripts/check-docs.py:98` — an IndexError at 13 Settings tabs; tabs on a second `case` line are missed. **S** · low (#1221)
 192. [x] `scripts/check-docs.py:174` — a code fence that is never closed hides the rest of the file from the checks. **S** · low (#1221)
 193. [x] `scripts/check-links.py:34` — `srcset` is not checked (also check-site.py:55). **S** · med (#1221)
@@ -258,5 +258,8 @@ Built end to end (CLI command, Mac app, tests, docs), one pull request each. `[x
 - [x] Daily tasks templates: ready-made prompts (dependency updates, flaky tests, docs drift, changelog, security, speed, accessibility, dead code, translations, CI) to add with one command or click. **M** (#1241)
 - [x] A first-run checklist (`deploys setup`): what is set up and what is next, step by step, read from doctor, providers, the guard and the schedule; Settings → Help shows it. **M** (#1244)
 - [x] Ready-made Daily Tasks presets (maintenance, quality, release prep, hardening): `deploys tasks presets`, `tasks add <repo> --preset <id>`, and a "Ready-made" menu in the Daily Tasks window. **M** (#1246)
-- [ ] `deploys eta`: how long the waiting deploys take, from each project's median build time (one after the other and side by side); the deploy question in the app says "about 4 min". **S**
-- [ ] `deploys since`: what happened since you last looked (deploys, failures, new waiting commits), with a mark that moves on each look; the app's window says it once after a long break. **M**
+- [x] `deploys eta`: how long the waiting deploys take, from each project's median build time (one after the other and side by side); the deploy question in the app says "about 4 min". **S** (#1249)
+- [x] `deploys since`: what happened since you last looked (deploys, failures, new waiting commits), with a mark that moves on each look; the app's window says it once after a long break. **M** (#1252)
+- [x] `deploys repo-match`: the GitHub repo a project without a Git source most likely deploys from (by name); the app's "Link repo" sheet shows the matches as buttons. **S** (#1254)
+- [ ] `deploys star <project>`: favourites that come first in `changed`, `plan` and the app's list, with `--starred` to look at only them. **S**
+- [ ] `deploys preview-links`: the newest preview of each project with its address, ready to paste into a review; the app copies the same list. **M**
