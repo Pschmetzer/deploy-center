@@ -366,6 +366,9 @@ echo 'not json' | "$af"; expect "hook after: bad input is silent and exit 0" "$?
 hooks="$plug/hooks/hooks.json"
 expect "hooks.json: PreToolUse runs before-deploy.sh on Bash" "$(jq -r '.hooks.PreToolUse[0] | [.matcher, (.hooks[0].command | test("before-deploy.sh"))] | join(" ")' "$hooks")" "Bash true"
 expect "hooks.json: PostToolUseFailure and PostToolUse run after-failure.sh" "$(jq -r '[.hooks.PostToolUseFailure[0].hooks[0].command, .hooks.PostToolUse[1].hooks[0].command] | map(test("after-failure.sh")) | join(" ")' "$hooks")" "true true"
+hd() { jq -nc --arg c "$1" '{hook_event_name:"PostToolUseFailure",tool_input:{command:$c}}' | "$af"; }
+expect "after-failure: deploys in a here-document for python is no deploy" "$(hd $'python3 - <<\'EOF\'\ndeploys deploy web\nEOF')" ""
+contains "after-failure: a here-document for bash is one" "$(hd $'bash <<EOF\ndeploys deploy web\nEOF')" "Deploy Center"
 expect "hooks.json: the push hook stays first" "$(jq -r '.hooks.PostToolUse[0].hooks[0].command | test("after-push.sh")' "$hooks")" true
 expect "plugin.json: deploy_gate and failure_hint are on by default" "$(jq -r '[.userConfig.deploy_gate.default, .userConfig.failure_hint.default] | join(" ")' "$plug/.claude-plugin/plugin.json")" "true true"
 for f in before-deploy.sh after-failure.sh deploys-call.sh; do [ -x "$plug/scripts/$f" ] && ok "plugin: scripts/$f is executable" || fail "plugin: scripts/$f is executable" "not +x"; done

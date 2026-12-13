@@ -6,6 +6,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Datenschutz · Deploy Center</title>
 <meta name="robots" content="noindex">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/datenschutz.html">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/privacy.html">
 <link rel="canonical" href="https://deploycenter.app/datenschutz.html">
 <meta name="color-scheme" content="dark light">
 <meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
@@ -25,7 +27,7 @@
 </div></nav>
 <main id="main" class="wrap narrow legal">
   <h1>Datenschutzerklärung</h1>
-  <p class="lead">Stand: 13. Dezember 2026. Diese Erklärung gilt für die Website deploycenter.app und für die App Deploy Center.</p>
+  <p class="lead">Stand: 13. Dezember 2026. Diese Erklärung gilt für die Website deploycenter.app und für die App Deploy Center. <a href="/privacy.html" hreflang="en" lang="en">English version</a></p>
 
   <section><h2>Verantwortlicher</h2>
     <p>Multi Media Design Patrick Schmetzer, Adam-Foßhag-Straße 37, 65428 Rüsselsheim am Main, Deutschland<br>
@@ -61,7 +63,7 @@
       <li><b>GitLab</b> (GitLab Inc., USA, oder Ihre eigene GitLab-Instanz): Liegt ein Repository auf GitLab, liest die App über <code>glab</code> oder Ihren <code>GITLAB_TOKEN</code> Commits und Merge Requests von <code>gitlab.com</code> bzw. von der Adresse in <code>GITLAB_HOST</code>.</li>
       <li><b>Weitere Hosting-Anbieter</b>: Schalten Sie Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean App Platform, Coolify, Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Koyeb, Northflank oder Deno Deploy ein, spricht die App mit deren Schnittstellen (<code>api.netlify.com</code>, <code>api.cloudflare.com</code>, AWS über die <code>aws</code>-CLI, <code>api.digitalocean.com</code>, Ihre Coolify-Instanz, <code>api.machines.dev</code> (Fly.io), <code>backboard.railway.com</code> (Railway), <code>api.heroku.com</code>, <code>firebasehosting.googleapis.com</code> (Firebase), <code>api.github.com</code> (GitHub Pages), <code>app.koyeb.com</code>, <code>api.northflank.com</code>, <code>api.deno.com</code>), um Projekte zu lesen und auf Ihren Wunsch zu deployen oder zurückzurollen. Auch Deploy-Hook-Adressen, die Sie hinterlegen, werden nur auf Ihren Wunsch aufgerufen.</li>
       <li><b>Sicherheitsprüfung und Fehlersuche</b> (<code>deploys check</code> und <code>deploys scan</code>, in der App „Sicherheitsprüfung“ und „Fehler mit Claude suchen“): Die Sicherheitsprüfung läuft auf Ihrem Mac. gitleaks arbeitet offline. OSV-Scanner fragt die Namen und Versionen Ihrer Abhängigkeiten bei <code>api.osv.dev</code> (Google LLC, USA) ab, Semgrep lädt seine Regeln von <code>semgrep.dev</code> (Semgrep, Inc., USA); Quellcode und Schlüssel werden dabei nicht gesendet. Die Fehlersuche startet die Claude-Code-CLI auf Ihrem Mac, die mit Ihrem Claude-Konto Daten an Anthropic (USA) überträgt, nach den Bedingungen von Anthropic.</li>
-      <li><b>Erweiterungen und Werkzeuge</b>: Der MCP-Server und das Claude-Code-Plugin laufen auf Ihrem Rechner und geben Antworten an den MCP-Client weiter, den Sie nutzen (zum Beispiel Claude Desktop oder Claude Code; dort gilt dessen Datenschutzerklärung). Die Erweiterungen für VS Code und Raycast, Alfred, die GitHub Action und das Docker-Image rufen die Kommandozeile <code>deploys</code> auf und senden selbst nichts an uns; ihre Datenflüsse sind die der Kommandozeile (Vercel, Render, GitHub und die anderen Anbieter oben, mit Ihrem Zugang). In einer GitHub Action oder einem Container läuft das auf den Servern von GitHub bzw. Ihres Anbieters.</li>
+      <li><b>Erweiterungen und Werkzeuge</b>: Der MCP-Server und das Claude-Code-Plugin laufen auf Ihrem Rechner und geben Antworten an den MCP-Client weiter, den Sie nutzen (zum Beispiel Claude Desktop oder Claude Code; dort gilt dessen Datenschutzerklärung). Die Erweiterungen für VS Code und Raycast, Alfred, das SwiftBar-/xbar-Plugin, der Baustein für den Shell-Prompt, die GitHub Action und das Docker-Image rufen die Kommandozeile <code>deploys</code> auf und senden selbst nichts an uns; ihre Datenflüsse sind die der Kommandozeile (Vercel, Render, GitHub und die anderen Anbieter oben, mit Ihrem Zugang). In einer GitHub Action oder einem Container läuft das auf den Servern von GitHub bzw. Ihres Anbieters.</li>
       <li><b>Deploy-Hooks und Webhooks</b>: Eine Deploy-Hook-Adresse, die Sie hinterlegen, wird beim Deployen aufgerufen. Die Zusatzwerkzeuge für eine tägliche Zusammenfassung und den Agent-Digest senden Projektnamen, Zahlen und bei Digest auch Commit- und PR-Titel samt Autorennamen an die Webhook-Adresse, die Sie angeben (zum Beispiel Slack, Discord, Telegram oder ntfy), und legen beim Digest ein Issue in einem GitHub-Repository von Ihnen an. Empfänger ist der Dienst, den Sie wählen.</li>
     </ul></section>
 
@@ -86,7 +88,7 @@
     <p>Sie haben das Recht auf Auskunft (Art. 15 DSGVO), Berichtigung (Art. 16), Löschung (Art. 17), Einschränkung der Verarbeitung (Art. 18), Datenübertragbarkeit (Art. 20) und Widerspruch gegen Verarbeitungen auf Grundlage berechtigter Interessen (Art. 21). Schreiben Sie dazu an die oben genannte Adresse.</p>
     <p>Sie können sich außerdem bei einer Datenschutz-Aufsichtsbehörde beschweren, zum Beispiel beim Hessischen Beauftragten für Datenschutz und Informationsfreiheit, Gustav-Stresemann-Ring 1, 65189 Wiesbaden.</p></section>
 </main>
-<footer class="site"><div class="wrap"><p class="fine"><a href="/">← Zurück zu Deploy Center</a> · <a href="/impressum.html">Impressum</a> · <a href="/docs/getting-started/" lang="en">Docs</a> · <a href="/guides/" lang="en">Guides</a></p></div></footer>
+<footer class="site"><div class="wrap"><p class="fine"><a href="/">← Zurück zu Deploy Center</a> · <a href="/impressum.html">Impressum</a> · <a href="/privacy.html" hreflang="en" lang="en">Privacy (English)</a> · <a href="/docs/getting-started/" lang="en">Docs</a> · <a href="/guides/" lang="en">Guides</a></p></div></footer>
 <script src="/js/site.js" defer></script>
 </body>
 </html>

@@ -123,10 +123,14 @@ struct SettingsView: View {
 
     var body: some View {
         TabView(selection: tab) {
-            page(.general) { _ in generalSection; notificationsSection; updatesSection; CommandPaletteSettings() }
-            page(.platforms) { _ in platformsSection; HealthCard(store: store); HealthScoreCard(store: store); AccountsCard(store: store); FailureGroupsCard(store: store) }
-            page(.projects) { _ in projectsSection }
-            page(.deploy) { _ in deploySection; AutoDeploySettings(); DeployWindowSettings(); RulesSettings(); AutoshipSettings(store: store); GuardSettings(store: store); PRsSettingsSection(); SpeedSettings(); EveningReportSettings(); BackgroundJobsSettings() }
+            page(.general) { _ in generalSection.id("general"); notificationsSection.id("notifications"); updatesSection.id("updates"); CommandPaletteSettings() }
+            page(.platforms) { _ in platformsSection; HealthCard(store: store); CertificateList(store: store); HealthScoreCard(store: store); AccountsCard(store: store); FailureGroupsCard(store: store); StalePreviewsCard(); EnvAgeCard(); DomainExpiryCard(); SiteChecksCard(); RuntimesCard(); VulnsCard(); ActionsSecretsCard() }
+            page(.projects) { _ in projectsSection; SiteShotSettings() }
+            page(.deploy) { _ in
+                deploySection.id("deploy"); AutoDeploySettings().id("autoDeploy"); DeployWindowSettings().id("window"); RulesSettings().id("rules")
+                AutoshipSettings(store: store).id("autoship"); GuardSettings(store: store).id("guard"); PRsSettingsSection().id("prs")
+                SpeedSettings().id("speed"); EveningReportSettings().id("evening"); BackgroundJobsSettings().id("jobs")
+            }
             page(.costs) { _ in costsSection }
             page(.claude) { proxy in
                 ClaudeSettings { withAnimation { proxy.scrollTo("autofix", anchor: .top) } }
@@ -139,9 +143,10 @@ struct SettingsView: View {
             page(.tasks) { _ in TasksSettings() }
             page(.iphone) { _ in PhoneLinkSettings() }
             page(.team) { _ in TeamSettings(store: store) }
-            page(.help) { _ in helpSection; shortcutsSection }
+            page(.help) { _ in SetupChecklistSection(); helpSection; shortcutsSection }
         }
         .frame(minWidth: 560, minHeight: SettingsTab.resolve(tabRaw).height)
+        .safeAreaInset(edge: .bottom, spacing: 0) { SettingsSearchBar() }
         // The window keeps its place (it covered the main window's banners when it always opened on top of it).
         .background(WindowAccessor { $0.setFrameAutosaveName("DeployCenterSettings") })
         .task {
@@ -554,7 +559,7 @@ struct SettingsView: View {
             HStack {
                 Text(L("Monthly build budget (0 = off)", "Monatliches Build-Budget (0 = aus)"))
                 Spacer()
-                TextField("0", value: $monthlyBudget, format: .currency(code: "USD").precision(.fractionLength(0...2)))
+                TextField("0", value: $monthlyBudget, format: .currency(code: "USD").precision(.fractionLength(0...2)).locale(uiLocale))
                     .frame(width: 90).multilineTextAlignment(.trailing)
                     .accessibilityLabel(L("Monthly build budget in dollars", "Monatliches Build-Budget in Dollar"))
                     // A budget below zero means nothing; it becomes "off".
@@ -667,7 +672,7 @@ struct SettingsView: View {
     func applicationDidFinishLaunching(_ notification: Notification) {
         // The login shell's PATH takes seconds: read on a thread of its own, not on one of the async pool.
         Thread.detachNewThread { _ = Tool.searchPath }
-        SessionsWatch.shared.start(); DesktopSessionsMonitor.shared.start(); PRsWatch.shared.start(); StatusAlertsWatch.shared.start(); StrandedMonitor.shared.start()
+        SessionsWatch.shared.start(); DesktopSessionsMonitor.shared.start(); PRsWatch.shared.start(); StatusAlertsWatch.shared.start(); StrandedMonitor.shared.start(); ReportAuto.start()
     }
 
     func attach(_ s: Store) {
@@ -825,7 +830,7 @@ struct DeployCenterApp: App {
         Window(L("Free Disk Space", "Speicher freigeben"), id: "clean") { DiskCleanView().panelHelp(.disk) }
         // Local checkouts against origin/main: fast-forward and back to main, never a checkout with changes (app/RepoCare.swift).
         // Daily Claude tasks as a grid, repo by prompt block, with presets (app/PresetManager.swift).
-        Window(L("Daily Tasks", "Tägliche Aufgaben"), id: "presets") { PresetManagerView() }
+        Window(L("Daily Tasks", "Tägliche Aufgaben"), id: "presets") { PresetManagerView(store: store) }
             .defaultSize(width: 900, height: 600)
         Window(L("Repo Upkeep", "Repo-Pflege"), id: "repos") { RepoCareView().panelHelp(.repos) }
         // The weekly and monthly report: deploys, failures, build minutes, savings; CSV and PDF (app/Report.swift).
@@ -848,7 +853,7 @@ struct DeployCenterApp: App {
             // One image: the menu bar shows only the first image of the label, so the performance guard's dot is
             // drawn into the icon (PerfMonitor.icon) instead of standing next to it.
             Image(nsImage: PerfMonitor.icon(active ? "paperplane.fill" : (failed ? "exclamationmark.triangle.fill" : (overBudget ? "dollarsign.circle.fill" : "paperplane")),
-                                            level: perfIndicator ? perf.level : nil))
+                                            level: perfIndicator ? perf.level : nil, stale: perfIndicator && perf.stale))
                 .task { appDelegate.attach(store); store.boot(); PerfMonitor.shared.start(); LocalSessionsMonitor.shared.start(); SessionControlStore.shared.start() }
                 .modifier(OpensSettingsOnRequest(store: store))
                 .accessibilityLabel("Deploy Center")

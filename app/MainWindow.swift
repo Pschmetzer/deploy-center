@@ -388,6 +388,7 @@ struct ContentView: View {
         VStack(spacing: 0) {
             header
             Divider()
+            DoneTodayBar()   // Claude sessions finished today (DoneToday.swift)
             noticeArea
             if let err = store.doctorError, !scopes.allSatisfy({ (store.items[$0] ?? []).isEmpty }) {
                 HStack(spacing: 8) {
@@ -533,6 +534,7 @@ struct ContentView: View {
                     .font(.caption).foregroundStyle(.secondary)
                 TextField(L("owner/name", "owner/name"), text: $linkRepoText).textFieldStyle(.roundedBorder)
                     .accessibilityLabel(L("Repo address", "Repo-Adresse"))
+                RepoSuggestions(item: i) { linkRepoText = $0; linkRepoError = nil }   // deploys repo-match: repos with a similar name
                 if let e = linkRepoError { ErrorText(e) }
                 HStack {
                     Spacer()
@@ -544,8 +546,10 @@ struct ContentView: View {
             }
             .padding(20).frame(width: 400)
         }
+        .nightlyCard()
         .sheet(isPresented: $showFirstStart) { FirstStartView(store: store) }
         .whatsNewSheet()
+        .languageNotice(store)
         .onAppear { checkFirstStartOnce() }
         .onChange(of: autoOnTotal + (firstStartDone ? 0 : 1_000_000) + (nothingConnected ? 1 : 0)) { _, _ in
             if FirstStart.due(done: firstStartDone, autoOn: autoOnTotal, nothingConnected: nothingConnected), !Demo.on { showFirstStart = true }
@@ -597,7 +601,8 @@ struct ContentView: View {
             let job = retryJob; retryJob = nil
             if let i = confirmedItem { confirmedItem = nil; deployOne(i, sha: job?.sha, clearCache: job?.clearCache ?? false) }
         }) { i in DeployConfirmSheet(items: [i], platforms: false, marks: store.confirmMarks,
-                                     note: retryJob?.sha.map { L("Commit \($0.prefix(7)) goes live again.", "Commit \($0.prefix(7)) geht erneut live.") + "\n\n" } ?? "") { confirmedItem = i } }
+                                     note: retryJob?.sha.map { L("Commit \($0.prefix(7)) goes live again.", "Commit \($0.prefix(7)) geht erneut live.") + "\n\n" } ?? "",
+                                     onDeploy: { confirmedItem = i }, atHead: retryJob?.sha == nil, onLater: { store.deployLater($0) }) }
         .sheet(isPresented: $confirming, onDismiss: {
             if confirmedAll { confirmedAll = false; startDeploy() }
             else if previewAfterConfirm { previewAfterConfirm = false; previewScopes.forEach { store.deploySelected($0, preview: true) } }
@@ -609,7 +614,8 @@ struct ContentView: View {
                                onDeploy: { confirmedKeys = Set(selectedAll.map { Store.key($0) }); confirmedAll = true },
                                onPreview: previewScopes.isEmpty ? nil : { previewAfterConfirm = true },
                                canPreview: { previewScopes.contains($0.platform) },
-                               onRemoved: { gone in for i in gone where i.selected { store.toggle(i.platform, i.id) } })
+                               onRemoved: { gone in for i in gone where i.selected { store.toggle(i.platform, i.id) } },
+                               atHead: true, onLater: { store.deployLater($0) })
         }
         // Each on a view of its own: one long chain of alerts is too much for the type checker.
         .background {
@@ -633,7 +639,7 @@ struct ContentView: View {
         withSheets
         .alert(L("Check after deploy", "Prüfung nach dem Deploy"), isPresented: Binding(get: { pathItem != nil }, set: { if !$0 { pathItem = nil } })) {
             TextField("/health, /api/ping", text: $pathText)
-            TextField(L("Text the page must show (optional)", "Text, den die Seite zeigen muss (optional)"), text: $siteText)
+            TextField(L("Text the page must show, or status == ok (optional)", "Text, den die Seite zeigen muss, oder status == ok (optional)"), text: $siteText)
             Button(L("Cancel", "Abbrechen"), role: .cancel) { pathItem = nil }
             Button(L("Save", "Speichern")) { if let i = pathItem { store.setHealthPath(i, pathText); store.setSiteText(i, siteText) }; pathItem = nil }
         } message: {
@@ -750,8 +756,8 @@ struct ContentView: View {
             Button(L("Cancel", "Abbrechen"), role: .cancel) { rollbackItem = nil }
             Button(L("Roll back", "Zurückrollen"), role: .destructive) { if let i = rollbackItem { store.rollback(i) }; rollbackItem = nil }
         } message: {
-            Text(L("\(shown(rollbackItem?.name)) goes back to the deploy that was live before this one.",
-                   "\(shown(rollbackItem?.name)) geht zurück auf den Stand, der davor live war."))
+            Text(Pins.rollbackMessage(L("\(shown(rollbackItem?.name)) goes back to the deploy that was live before this one.",
+                                        "\(shown(rollbackItem?.name)) geht zurück auf den Stand, der davor live war."), item: rollbackItem))
         }
         .alert(L("Turn off auto-deploy?", "Auto-Deploy ausschalten?"), isPresented: $confirmingOff) {
             Button(L("Cancel", "Abbrechen"), role: .cancel) {}
@@ -1198,7 +1204,7 @@ struct ContentView: View {
         let elsewhere = showsAll ? 0 : store.waiting.projects - w.projects
         let costs = scopes.contains(.vercel) && !nothingConnected ? store.costs : nil
         let saved = costs?.saved(today: CostsSheet.today())
-        let line = waitingSummary(w, saved: saved, elsewhere: elsewhere, here: platform?.rawValue)
+        let line = waitingSummary(w, saved: saved, elsewhere: elsewhere, here: platform?.rawValue, total: scopes.flatMap { store.items[$0] ?? [] }.filter { !store.isHidden($0) }.count)
         if w.projects > 0 || elsewhere > 0 || w.openPRs > 0 || costs != nil || (sessionsOn && (sessionsMon.snapshot?.totals.done ?? 0) > 0) {
             HStack(spacing: 8) {
                 if w.projects > 0 || elsewhere > 0 {
@@ -1228,7 +1234,7 @@ struct ContentView: View {
                     Button { showCosts = true } label: {
                         HStack(spacing: 4) {
                             Text(L("Builds, 7 days", "Builds, 7 Tage")).foregroundStyle(.secondary)
-                            Text(c.week, format: .currency(code: "USD")).monospacedDigit()
+                            Text(uiMoney(c.week)).monospacedDigit()
                             // The last read failed: an older number, said as such.
                             if let s = store.staleNote("costs") { Text("· " + s).font(.caption).foregroundStyle(Color.warningText) }
                             Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.secondary)
@@ -1237,7 +1243,7 @@ struct ContentView: View {
                     }
                     .buttonStyle(.plain).font(.callout)
                     .help(L("Vercel build costs of the last 7 days. Click for the chart.", "Vercel-Build-Kosten der letzten 7 Tage. Klick zeigt das Diagramm."))
-                    .accessibilityLabel(L("Vercel builds, last 7 days: ", "Vercel-Builds, letzte 7 Tage: ") + c.week.formatted(.currency(code: "USD")))
+                    .accessibilityLabel(L("Vercel builds, last 7 days: ", "Vercel-Builds, letzte 7 Tage: ") + uiMoney(c.week))
                     .accessibilityHint(L("Opens the costs", "Öffnet die Kosten"))
                 }
             }
@@ -1779,7 +1785,7 @@ struct ContentView: View {
         guard let i = ListKeys.item(cursor, in: visible), ListKeys.canDeploy(i, observer: store.observer) else { keyHint(); return }
         askDeployItem = i
     }
-    /// ⌥⌘R: build a failed row again, after the same question.
+    /// ⌥⌘R: build a failed row again, after the same question (a failed preview starts again at once, as from its row).
     private func keyRetry() {
         guard let i = ListKeys.item(cursor, in: visible), ListKeys.canRetry(i, observer: store.observer) else { keyHint(); return }
         retryRow(i, ask: true)
@@ -1981,7 +1987,7 @@ struct ContentView: View {
             onCancel: { store.cancel(item) },
             onRetry: item.deployable && !store.observer ? { retryRow(item, ask: confirmSingle) } : nil,
             readOnly: store.observer,
-            usualMinutes: store.usualMinutes(item), queueText: store.queueText(item), waitWhy: store.waitReason(item), blocker: item.state == .queued ? store.blocker(item) : nil,
+            usualMinutes: store.usualMinutes(item), queueText: store.queueText(item), waitWhy: store.waitReason(item), waitFix: store.waitFix(item), blocker: item.state == .queued ? store.blocker(item) : nil,
             onShowBlocker: { if let b = store.blocker(item) { store.show(b) } }, earlierError: Row.earlierError(item), loadHover: item.repo != nil && item.hasNewCommits ? { await WaitingHover.load(item, budgetRemaining: store.githubBudget?.remaining) } : nil,
             onLinkRepo: !item.deployable && item.repo == nil && !store.observer ? { linkRepoText = ""; linkRepoError = nil; linkRepoItem = item } : nil, search: found,
             autofix: fix, autofixFire: fix == nil ? nil : store.autofixFire(item), allowedUntil: store.allowance(item)?.expiresAt,
@@ -2005,6 +2011,7 @@ struct ContentView: View {
     @ViewBuilder private func rowMenu(_ item: Item) -> some View {
         let canDeploy = item.deployable && !item.state.isActive && !store.observer
         let caps = store.provider(item.platform)?.caps ?? ProviderCaps()
+        LocalCheckoutMenu(repo: item.repo)
         if store.canFixWithClaude(item) {
             Button(L("Fix with Claude", "Mit Claude beheben")) { Task { await store.fixWithClaude(item) } }
                 .disabled(store.autofixBusy(item))
@@ -2078,6 +2085,15 @@ struct ContentView: View {
                 }
                 if store.provider(item.platform)?.caps.rollback ?? true {
                     Button(L("Roll back production …", "Live zurückrollen …")) { rollbackItem = item }
+                }
+                if item.lastSha != nil {
+                    // `deploys pin`: the live commit is remembered as known good; the rollback question names it.
+                    Button(L("Remember the live commit as known good", "Live-Commit als bekannt gut merken")) {
+                        Task {
+                            let err = await Pins.pinLive(item)
+                            store.show(Store.Toast(text: err ?? Pins.pinnedText(item), ok: err == nil))
+                        }
+                    }
                 }
             }
             if let u = item.compareURL {
@@ -2166,6 +2182,7 @@ struct ContentView: View {
                             "Übliche Build-Zeit je angehaktem Projekt, aus den Builds, die dieser Mac gesehen hat"))
             }
             FreezeNote(reply: $store.freezeReply)
+            ThrottleNotice()
             // What these builds cost, before the button is pressed (an average build of the week each).
             let cost = Store.selectionCost(perBuild: selectedAll.map { $0.platform == .vercel ? store.costs?.perBuild($0.name) : nil })
             if count > 0, !cost.isEmpty {

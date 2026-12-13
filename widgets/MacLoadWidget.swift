@@ -39,7 +39,8 @@ struct MacLoadWidgetView: View {
         Group {
             if let s = entry.snap {
                 MacLoadContent(snap: s, mac: s.today?.current(at: entry.date)?.mac,
-                               control: s.today?.current(at: entry.date)?.control, date: entry.date, family: family)
+                               control: s.today?.current(at: entry.date)?.control, fullInDays: s.autopilot?.diskFullInDays,
+                               date: entry.date, family: family)
             } else {
                 NoSnapshotView(problem: entry.problem)
             }
@@ -53,12 +54,15 @@ struct MacLoadWidgetView: View {
 /// Words and colours of the Mac's state, shared by the sizes and VoiceOver.
 struct MacLoadText {
     let w: Words
+    func fullIn(_ days: Int) -> String { w("full in \(days) days", "voll in \(days) Tagen") }
     func level(_ l: String) -> String {
         switch l { case "green": w("Load green", "Last grün"); case "yellow": w("Load yellow", "Last gelb"); default: w("Load red", "Last rot") }
     }
     func levelColor(_ l: String?) -> Color {
         switch l { case "green"?: .green; case "yellow"?: .yellow; case "red"?: .red; default: .secondary }
     }
+    /// The same for text: a yellow that can be read on a light background.
+    func textColor(_ c: Color, _ scheme: ColorScheme) -> Color { c == .yellow ? .readableYellow(scheme) : c }
     func thermal(_ t: String) -> String {
         switch t { case "fair": w("warm", "warm"); case "serious": w("hot", "heiß"); case "critical": w("very hot", "sehr heiß"); default: w("normal", "normal") }
     }
@@ -74,9 +78,9 @@ struct MacLoadText {
     func sessions(_ c: DeploySnapshot.Today.Control?) -> String? {
         guard let c else { return nil }
         var parts: [String] = []
-        if c.stuck > 0 { parts.append(w("\(c.stuck) stuck", "\(c.stuck) hängen")) }
+        if c.stuck > 0 { parts.append(c.stuck == 1 ? w("1 stuck", "1 hängt") : w("\(c.stuck) stuck", "\(c.stuck) hängen")) }
         if c.asking > 0 { parts.append(w("\(c.asking) asking", "\(c.asking) mit Frage")) }
-        if c.waiting > 0 { parts.append(w("\(c.waiting) waiting", "\(c.waiting) warten")) }
+        if c.waiting > 0 { parts.append(c.waiting == 1 ? w("1 waiting", "1 wartet") : w("\(c.waiting) waiting", "\(c.waiting) warten")) }
         return parts.isEmpty ? nil : w("Sessions: ", "Sitzungen: ") + parts.joined(separator: " · ")
     }
     func spoken(_ m: DeploySnapshot.Today.Mac?, at date: Date) -> String {
@@ -95,9 +99,11 @@ struct MacLoadContent: View {
     let snap: DeploySnapshot
     let mac: DeploySnapshot.Today.Mac?
     var control: DeploySnapshot.Today.Control? = nil
+    var fullInDays: Int? = nil
     let date: Date
     let family: WidgetFamily
     @Environment(\.words) private var w
+    @Environment(\.colorScheme) private var scheme
     /// The big number of the small size grows with Dynamic Type, like the one of the other widgets.
     @ScaledMetric(relativeTo: .largeTitle) private var bigSize: CGFloat = 36
     private var t: MacLoadText { MacLoadText(w: w) }
@@ -110,7 +116,7 @@ struct MacLoadContent: View {
                 if snap.demo { Text("Demo").padding(.horizontal, 4).background(.quaternary, in: Capsule()) }
                 Spacer(minLength: 2)
                 if let m = mac {
-                    Text(t.level(m.level)).foregroundStyle(t.levelColor(m.level)).lineLimit(1).widgetAccentable()
+                    Text(t.level(m.level)).foregroundStyle(t.textColor(t.levelColor(m.level), scheme)).lineLimit(1).widgetAccentable()
                 }
             }
             .font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
@@ -127,7 +133,7 @@ struct MacLoadContent: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(t.spoken(mac, at: date) + (t.sessions(control).map { " " + $0 + "." } ?? "") + (snap.demo ? w(" Demo data.", " Demodaten.") : ""))
+        .accessibilityLabel(t.spoken(mac, at: date) + (fullInDays.map { " " + t.fullIn($0) + "." } ?? "") + (t.sessions(control).map { " " + $0 + "." } ?? "") + (snap.demo ? w(" Demo data.", " Demodaten.") : ""))
     }
 
     private func num(_ n: Int?) -> String { n.map(String.init) ?? "–" }
@@ -137,11 +143,11 @@ struct MacLoadContent: View {
         Spacer(minLength: 0)
         HStack(alignment: .firstTextBaseline, spacing: 4) {
             Text(num(m?.freeGB)).font(.system(size: bigSize, weight: .bold, design: .rounded)).monospacedDigit()
-                .foregroundStyle(t.levelColor(m?.level)).contentTransition(.numericText()).lineLimit(1).minimumScaleFactor(0.6)
+                .foregroundStyle(t.textColor(t.levelColor(m?.level), scheme)).contentTransition(.numericText()).lineLimit(1).minimumScaleFactor(0.6)
             Text(w("GB free", "GB frei")).font(.caption.weight(.medium)).lineLimit(1)
         }
         if let d = m?.diskFreeGB {
-            Text(w("\(d) GB disk free", "\(d) GB Platte frei")).font(.caption2).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
+            Text(w("\(d) GB disk free", "\(d) GB Platte frei") + (fullInDays.map { " · " + t.fullIn($0) } ?? "")).font(.caption2).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
         }
         if let th = m?.thermal, let c = t.thermalColor(th) {
             // Yellow and orange text in the darker orange of warnText, for contrast; red as it is.
@@ -162,7 +168,7 @@ struct MacLoadContent: View {
                 TodayTile(title: w("Memory", "Speicher"), icon: "memorychip", tint: t.levelColor(m?.level),
                           value: num(m?.freeGB), unit: w("GB free", "GB frei"), parts: [])
                 TodayTile(title: w("Disk", "Platte"), icon: "internaldrive", tint: .gray,
-                          value: num(m?.diskFreeGB), unit: w("GB free", "GB frei"), parts: [])
+                          value: num(m?.diskFreeGB), unit: w("GB free", "GB frei"), parts: fullInDays.map { [(t.fullIn($0), $0 < 7 ? Color.orange : nil)] } ?? [])
             }
             GridRow {
                 TodayTile(title: w("Heat", "Wärme"), icon: "thermometer.medium", tint: t.thermalColor(m?.thermal) ?? .green,

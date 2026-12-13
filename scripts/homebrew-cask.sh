@@ -78,6 +78,7 @@ cask "deploy-center" do
               "app.deploycenter.guard",
               "app.deploycenter.autofix",
               "app.deploycenter.daily",
+              "app.deploycenter.daily.*",
             ],
             quit:      "app.deploycenter.mac"
 

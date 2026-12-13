@@ -190,7 +190,7 @@ case "$*" in
   "api /v6/deployments?projectId=web"*) echo '{"deployments":[{"uid":"dpl_old","meta":{"githubCommitSha":"bbbb"}},{"uid":"dpl_prev","meta":{"githubCommitSha":"aaaa"}}]}' ;;
   "api /v1/projects/prj_web/rollback/dpl_prev"*POST*) echo '{}' ;;
   "api /v6/deployments?app=web"*) [ "${WSTUB:-}" = down ] && exit 1; echo '{"deployments":[{"uid":"dpl_old","state":"READY","created":1767225600000,"target":"production"}]}' ;;
-  "api /v6/deployments"*) echo '{"deployments":[]}' ;;
+  "api /v6/deployments"*) if [ -n "${TRIG:-}" ]; then echo "$TRIG"; else echo '{"deployments":[]}'; fi ;;
   "api /v1/billing"*) [ -n "${BILL:-}" ] || exit 1; echo "$BILL" ;;
   *) exit 1 ;;
 esac
@@ -260,6 +260,7 @@ case "$m $url" in
       notfound) printf 404 ;;
       flaky) n=$(( $(cat "$E2E/site" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$E2E/site"; [ "$n" = 1 ] && printf 502 || printf 200 ;;
       pathy) case "${*: -1}" in */bad) printf 503 ;; */moved) printf 301 ;; *) printf 200 ;; esac ;;
+      args) printf '%s\n' "$*" >> "$E2E/site-args"; printf 200 ;;   # keeps the options verify passed
       *) printf 200 ;;
     esac ;;
   "POST http://ai.test/v1/messages")   # deploys ai: keep the body it was given
@@ -291,7 +292,7 @@ expect "changed --platform render --json keeps the filter" "$(run "$O" "$E" chan
 expect "changed --json --platform vercel too" "$(run "$O" "$E" changed --json --platform vercel; jq -c 'map(.name)' "$O")" $'0\n["web"]'
 expect "changed --min-age 10y leaves out what has not waited that long" "$(run "$O" "$E" changed --json --min-age 3650d; jq -c 'length' "$O")" $'0\n0'
 expect "changed --sort name keeps every project" "$(run "$O" "$E" changed --json --sort name; jq -c 'map(.name)' "$O")" $'0\n["api","web"]'
-expect "changed --sort bogus is refused" "$(run "$O" "$E" changed --sort bogus; head -c 30 "$E")" $'1\nError: --sort takes age, commi'
+expect "changed --sort bogus is refused" "$(run "$O" "$E" changed --sort bogus; head -c 30 "$E")" $'2\nError: --sort takes age, commi'
 
 # Everything live: `vercel json` must still answer (with nothing to compare, it used to fail).
 fresh; unset RENDER_API_KEY
@@ -428,7 +429,7 @@ fresh
 expect "when-green --json: one record per project" \
   "$(CI=red run "$O" "$E" deploy-changed --yes --when-green --json; jq -c 'map({name, action}) | sort_by(.name)' "$O")" \
   $'0\n[{"name":"api","action":"skipped"},{"name":"web","action":"skipped"}]'
-expect "when-green: a wrong --wait is refused" "$(run "$O" "$E" deploy-changed --yes --when-green --wait soon; grep -c 'takes a time' "$E")" $'1\n1'
+expect "when-green: a wrong --wait is refused" "$(run "$O" "$E" deploy-changed --yes --when-green --wait soon; grep -c 'takes a time' "$E")" $'2\n1'
 # A provider that cannot deploy a given commit (caps.sha false) is started without --sha, and says
 # so, instead of failing on the flag. Its own folder of providers (DEPLOYS_DIR), switched on.
 nd="$tmp/nosha"; mkdir -p "$nd/providers" "$nd/config"; cp providers/vercel.sh providers/render.sh "$nd/providers/"; cp -R lib "$nd/"
@@ -459,6 +460,9 @@ expect "when-green, no sha capability: and nothing was started on it" "$(grep -c
 expect "ci: green, exit 0" "$(run "$O" "$E" ci me/app bbbb --json; jq -c '{state, checks}' "$O")" $'0\n{"state":"green","checks":2}'
 expect "ci: red, exit 1" "$(CI=red run "$O" "$E" ci me/app bbbb; cat "$O")" $'1\nred: failed: test'
 expect "ci: still pending, exit 2 (with --json 0)" "$(CI=pending run "$O" "$E" ci me/app bbbb; CI=pending run "$O" "$E" ci me/app bbbb --json; jq -r .state "$O")" $'2\n0\npending'
+expect "ci --exit-code: red is exit 1 also with --json" "$(CI=red run "$O" "$E" ci me/app bbbb --json --exit-code; jq -r .state "$O")" $'1\nred'
+expect "ci --exit-code: pending is exit 2 also with --json" "$(CI=pending run "$O" "$E" ci me/app bbbb --exit-code --json; jq -r .state "$O")" $'2\npending'
+expect "ci --exit-code: green stays 0" "$(run "$O" "$E" ci me/app bbbb --json --exit-code; jq -r .state "$O")" $'0\ngreen'
 expect "ci: GitHub down is unknown, not green" "$(GSTUB=down run "$O" "$E" ci me/app bbbb --json; jq -r .state "$O")" $'0\nunknown'
 
 # The window: Fridays from 15:00, and a night rule over midnight.
@@ -542,7 +546,7 @@ expect "deploy --dry-run --json" "$(run "$O" "$E" deploy web --preview --dry-run
 expect "deploy --dry-run is allowed in observer mode" "$(DEPLOYS_READONLY=1 run "$O" "$E" deploy web -n)" "0"
 # An option's value is not a flag: "-n" after --timeout is no dry run, so observer mode must refuse the deploy.
 expect "deploy --timeout -n is refused in observer mode, nothing starts" "$(DEPLOYS_READONLY=1 run "$O" "$E" deploy web --timeout -n; started)" $'1\n0'
-expect "deploy --timeout -n: a time cannot start with -" "$(run "$O" "$E" deploy web --wait --timeout -n; grep -c 'takes a time like 30m, not' "$E"; started)" $'1\n1\n0'
+expect "deploy --timeout -n: a time cannot start with -" "$(run "$O" "$E" deploy web --wait --timeout -n; grep -c 'takes a time like 30m, not' "$E"; started)" $'2\n1\n0'
 expect "deploy --sha -n is refused in observer mode" "$(DEPLOYS_READONLY=1 run "$O" "$E" deploy web --sha -n; started)" $'1\n0'
 fresh
 expect "rollback <project>: the provider rolls it back" "$(run "$O" "$E" rollback web; rolled)" $'0\n1'
@@ -563,15 +567,15 @@ expect "certs --json: a list (the fake projects have no address: empty)" "$(run 
 expect "--json contract: idle, creds, certs and journal verify print one JSON value each" "$(for c in "idle --json" "creds --json" "certs --json" "journal verify --json"; do run "$O" "$E" $c >/dev/null; jq -e . "$O" >/dev/null 2>&1 && printf 'ok '; done)" "ok ok ok ok "
 expect "certs: a certificate past its date is marked and the exit code is 1" "$(ALIAS='["web.example.test"]' run "$O" "$E" certs --json; jq -c '[.[] | select(.name == "web") | [.expiring, .daysLeft < 0]]' "$O")" $'1\n[[true,true]]'
 expect "certs: one far in the future is fine" "$(ALIAS='["web.example.test"]' CERT_YEAR=2099 run "$O" "$E" certs --json; jq -c '[.[] | select(.name == "web") | .expiring]' "$O")" $'0\n[false]'
-expect "certs: a bad --days is refused" "$(run "$O" "$E" certs --days x)" "1"
+expect "certs: a bad --days is refused" "$(run "$O" "$E" certs --days x)" "2"
 expect "list --platform render: only Render" "$(run "$O" "$E" list --platform render; grep -c '^vercel ' "$O"; grep -c '^render ' "$O")" $'0\n0\n1'
 expect "list --auto and --manual together are the whole list" \
   "$(run "$O" "$E" list --json; tot="$(jq length "$O")"; run "$O" "$E" list --json --auto >/dev/null; au="$(jq length "$O")"; run "$O" "$E" list --json --manual >/dev/null; ma="$(jq length "$O")"; [ "$tot" = "$((au + ma))" ] && echo same)" $'0\nsame'
 fresh
 expect "list --format tsv: no header, one line per project" "$(run "$O" "$E" list --json >/dev/null; n="$(jq length "$O")"; run "$O" "$E" list --format tsv >/dev/null; echo "$n:$(wc -l < "$O" | tr -d ' '):$(grep -c PLATFORM "$O")")" "2:2:0"
-expect "list --format xml is refused" "$(run "$O" "$E" list --format xml)" "1"
+expect "list --format xml is refused" "$(run "$O" "$E" list --format xml)" "2"
 expect "idle --json: a list, sorted, nothing paused" "$(run "$O" "$E" idle --days 1 --json; jq -r 'type' "$O")" $'0\narray'
-expect "idle: a bad --days is refused" "$(run "$O" "$E" idle --days 0)" "1"
+expect "idle: a bad --days is refused" "$(run "$O" "$E" idle --days 0)" "2"
 expect "doctor --text: the settings folder is checked" "$(run "$O" "$E" doctor --text; grep -c 'ok   the settings folder is writable' "$O")" $'0\n1'
 expect "metrics: waiting commits per project, in Prometheus text" \
   "$(run "$O" "$E" metrics; grep -c '^deploycenter_waiting_commits{platform="vercel",project="web"} 1$' "$O"; grep -c '^# TYPE deploycenter_failed gauge$' "$O")" $'0\n1\n1'
@@ -609,6 +613,13 @@ echo '{"projects":{"web":{"checks":["/ok","/bad"]}}}' > "$e2e/config/overrides.j
 expect "FEA-033: one failing check fails verify and names it" \
   "$(SITE=pathy run "$O" "$E" verify web --no-rollback --json; jq -c '[.healthy, .url]' "$O"; rolled)" $'2\n[false,"https://web.example.test/bad"]\n0'
 fresh
+rm -f "$e2e/site-args"
+expect "verify --max-time and --retry-connrefused reach curl" \
+  "$(SITE=args run "$O" "$E" verify web --tries 1 --max-time 7 --retry-connrefused --no-rollback; grep -vc -- '--max-time 7 ' "$e2e/site-args"; grep -vc -- '--retry-connrefused' "$e2e/site-args")" $'0\n0\n0'
+rm -f "$e2e/site-args"
+expect "verify: 20 s and no connection retries by default" \
+  "$(SITE=args run "$O" "$E" verify web --tries 1 --no-rollback; grep -vc -- '--max-time 20 ' "$e2e/site-args"; grep -c -- '--retry-connrefused' "$e2e/site-args")" $'0\n0\n0'
+expect "verify --max-time 0 is refused, nothing checked (exit 3)" "$(SITE=args run "$O" "$E" verify web --max-time 0; grep -c 'max-time takes seconds' "$E")" $'3\n1'
 expect "FEA-033: --path wins over the checks" "$(SITE=pathy run "$O" "$E" verify web --path /ok --json; jq -c '.checks | length' "$O")" $'0\n1'
 # FEA-072: a group with checks asks each member once live; stopOnFail stops the rest.
 # api has no address here, so its check fails; web comes after it.
@@ -849,6 +860,8 @@ rmdir "$DEPLOYS_CONFIG/locks/autofix"
 af_reset; mv "$DEPLOYS_CONFIG/autofix-routine" "$af/routine.off"
 out="$(env -u DEPLOYS_LIB PATH="$tmp/bin:/usr/bin:/bin" DEPLOYS_ROUTINE_TOKEN=sk-ant-x /bin/bash ./deploys autofix --only vercel web 2>&1 </dev/null)"; rc=$?
 expect "autofix --only: no routine is 5" "$rc:$(echo "$out" | grep -c 'No routine set')" "5:1"
+out="$(env -u DEPLOYS_LIB PATH="$tmp/bin:/usr/bin:/bin" DEPLOYS_AUTOFIX_ENGINE=local /bin/bash ./deploys autofix --only vercel nope 2>&1 </dev/null)"
+expect "autofix --only: the local engine needs no routine or token" "$(echo "$out" | grep -c 'No routine')" "0"
 mv "$af/routine.off" "$DEPLOYS_CONFIG/autofix-routine"
 out="$(env -u DEPLOYS_LIB PATH="$tmp/bin:/usr/bin:/bin" /bin/bash ./deploys autofix --only heroku web 2>&1 </dev/null)"; rc=$?
 expect "autofix --only: a wrong platform is a usage error" "$rc:$(echo "$out" | grep -c 'Usage: deploys autofix --only')" "2:1"
@@ -1150,7 +1163,7 @@ expect "vercel deploy refuses a path in the name, nothing started" "$rc:$(grep -
 rc="$(run "$O" "$E" render status srv-1 'dep-1?x')"
 expect "render status refuses a query in the deploy id" "$rc:$(wc -l < "$e2e/calls.log" | tr -d ' ')" "1:0"
 rc="$(run "$O" "$E" logs web 5x)"
-expect "logs: the line count is digits only" "$rc:$(grep -c 'Unknown option' "$E")" "2:1"
+expect "logs: the line count is digits only" "$rc:$(grep -c 'line count must be a number' "$E")" "2:1"
 
 # The routine token goes to `security -i` on one line: spaces or quotes would add arguments.
 : > "$CALLS"
@@ -1278,7 +1291,7 @@ expect "details (GitLab): files, lines, risky files, CI, open MRs" \
   "$(echo "$d" | jq -c '{files, additions, deletions, risky, onlyBots, compareUrl, checks, open:(.open | map([.number, .draft, .bot, .ci]))}')" \
   '{"files":2,"additions":3,"deletions":2,"risky":[".gitlab-ci.yml"],"onlyBots":false,"compareUrl":"https://gl/compare","checks":{"total":3,"failed":1,"running":1},"open":[[20,false,false,"none"],[21,true,false,"none"],[22,false,true,"none"],[23,false,true,"none"]]}'
 expect "details (GitLab): the keys the app reads, as for GitHub" \
-  "$(echo "$d" | jq -c 'keys')" '["additions","checks","commits","compareUrl","deletions","files","onlyBots","open","risky"]'
+  "$(echo "$d" | jq -c 'keys')" '["additions","checks","commits","compareError","compareUrl","deletions","files","onlyBots","open","risky"]'
 
 # doctor: gitlabCli and gitlabLoggedIn, from glab or from GITLAB_TOKEN.
 expect "doctor: glab installed and logged in" "$(glcli doctor | jq -c '{gitlabCli, gitlabLoggedIn}')" '{"gitlabCli":true,"gitlabLoggedIn":true}'
@@ -1543,7 +1556,7 @@ expect "CLI-032: deploy --help shows its lines" "$(run "$O" "$E" deploy --help; 
 expect "CLI-033: an unknown command is named" "$(run "$O" "$E" deplyo; grep -ci 'unknown command "deplyo"' "$E")" $'2\n1'
 expect "CLI-034: vercel map without arguments is a usage line" "$(run "$O" "$E" vercel map; grep -c 'Usage: deploys vercel map' "$E"; grep -c 'unbound' "$E")" $'2\n1\n0'
 fresh
-expect "CLI-048: changed --platform with a typo is refused, nothing read" "$(run "$O" "$E" changed --platform verzel; grep -c 'takes one of' "$E"; wc -l < "$e2e/calls.log" | tr -d ' ')" $'1\n1\n0'
+expect "CLI-048: changed --platform with a typo is refused, nothing read" "$(run "$O" "$E" changed --platform verzel; grep -c 'takes one of' "$E"; wc -l < "$e2e/calls.log" | tr -d ' ')" $'2\n1\n0'
 expect "CLI-050: status --watch --json is refused" "$(run "$O" "$E" status --watch --json; grep -c 'watch draws a table' "$E")" $'1\n1'
 
 # CLI-076: deploy-changed --when-green --strict says so when something was skipped.
@@ -1770,7 +1783,7 @@ expect "FEA-114: plan --json lists what deploy-changed would start, each with a 
   $'0\n["plan",true,'"$dc"',true,'"$(echo "$dc" | jq length)"']'$'\n0'
 expect "plan --since: a window that holds the old commit keeps the list, a short one empties it" \
   "$(run "$O" "$E" plan --json --since 100000d >/dev/null; jq '.projects | length' "$O"; run "$O" "$E" plan --json --since 1h >/dev/null; jq '.projects | length' "$O")" "$(jq length <<<"$dc")"$'\n0'
-expect "plan --since: a bad time is refused" "$(run "$O" "$E" plan --since soon)" "1"
+expect "plan --since: a bad time is refused" "$(run "$O" "$E" plan --since soon)" "2"
 expect "FEA-114: deploy-changed --json is unchanged (no price fields)" "$(run "$O" "$E" deploy-changed --json; jq -c '.[0] | keys' "$O")" $'0\n["action","commits","name","platform","risk","sha"]'
 expect "FEA-010: price set is read by plan (a rate, not billing)" \
   "$(run "$O" "$E" price set render 0.5; run "$O" "$E" price --json; jq -c '[.renderUsdPerMinute, .source.render]' "$O")" $'0\n0\n[0.5,"file"]'
@@ -1785,13 +1798,15 @@ expect "FEA-009: costs sums per month" \
 export DEPLOYS_JOURNAL="$e2e/journal.jsonl" RENDER_API_KEY=rnd_test
 fresh; : > "$DEPLOYS_JOURNAL"; run "$O" "$E" budget set 1 >/dev/null
 bill='{"BilledCost":5,"ServiceName":"Build","Tags":{"ProjectName":"web"}}'
-if [ "$(date -u +%d)" != 01 ]; then
+# A fixed day in the middle of a month: on the 1st no day of this month is billed yet.
+export DEPLOYS_TEST_TODAY=2026-11-15
   expect "FEA-002: over budget, deploy-changed --yes starts nothing" \
     "$(BILL="$bill" run "$O" "$E" deploy-changed --yes; started; grep -c 'Over budget' "$E")" $'1\n0\n1'
   expect "FEA-002: --force \"why\" goes ahead and journals it" \
     "$(BILL="$bill" run "$O" "$E" deploy-changed --yes --force "release day"; started; grep -c 'over budget.*release day' "$DEPLOYS_JOURNAL")" $'0\n2\n2'
   expect "FEA-002: plan says it would go over" "$(BILL="$bill" run "$O" "$E" plan --json; jq -c '.budget | [.monthlyUsd, .over]' "$O")" $'0\n[1,true]'
-fi
+  expect "FEA-002: only this month's days count" "$(BILL="$bill" run "$O" "$E" budget; cat "$O")" $'0\n$70 of $1 spent this month.'
+unset DEPLOYS_TEST_TODAY
 fresh
 expect "FEA-002: unknown spending warns and goes ahead" "$(run "$O" "$E" deploy-changed --yes; started; grep -c 'budget is not checked' "$E")" $'0\n2\n1'
 fresh; run "$O" "$E" budget set 1 --strict >/dev/null
@@ -1872,6 +1887,12 @@ echo '{"web":{"org":"me","repo":"web","offAt":1}}' > "$REPOS"
 tv='{"deployments":[{"name":"web","source":"git","created":1767000000000,"buildingAt":1767000000000,"ready":1767000090000},{"name":"web","source":"git","created":1767000000000}]}'
 expect "FEA-007: triggers: minutes and usd per build, null when unknown" \
   "$(echo "$tv" | trig_vercel_rows 0.1 | jq -sc 'map([.minutes, .usd])'):$(echo "$tv" | trig_vercel_rows "" | jq -sc 'map(.usd)')" '[[1.5,0.15],[null,null]]:[null,null]'
+nms=$(( $(date +%s) * 1000 - 60000 ))   # a minute ago: after auto-deploy was turned off, inside the 24 h
+tv2='{"deployments":[{"name":"web","source":"git","created":'$nms',"buildingAt":'$nms',"ready":'$((nms + 90000))'},{"name":"web","source":"cli","created":'$nms'}]}'
+cp "$e2e/config/vercel-repos.json" "$e2e/repos.bak" 2>/dev/null; echo '{"web":{"org":"me","repo":"web","offAt":1}}' > "$e2e/config/vercel-repos.json"
+expect "FEA-007: deploys triggers lists the git build, not the one started by hand" \
+  "$(TRIG="$tv2" run "$O" "$E" triggers; jq -c '[.[] | select(.kind == "vercel-build") | [.where, .minutes]]' "$O")" $'0\n[["web",1.5]]'
+if [ -f "$e2e/repos.bak" ]; then mv "$e2e/repos.bak" "$e2e/config/vercel-repos.json"; else rm -f "$e2e/config/vercel-repos.json"; fi
 # lib/http.sh: a body from a file, and the response headers kept where asked.
 echo '{"big":1}' > "$tmp/http/body.json"
 out="$( ( PATH="$hb:$PATH"; export HTTP_LOG="$tmp/http/log" HTTP_MODE=ok; : > "$HTTP_LOG"; . ./lib/http.sh; export HTTP_HEADERS="$tmp/http/h.txt"; http_call X POST https://api.x.test/v1/things "@$tmp/http/body.json" ) 2>&1)"

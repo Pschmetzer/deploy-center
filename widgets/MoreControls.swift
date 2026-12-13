@@ -1,0 +1,109 @@
+// Deploy Center — Widgets: more Control Center controls (iPhone and iPad): the failed deploys and one chosen
+// project. They only read the snapshot; a tap opens the app.
+
+#if os(iOS)
+import SwiftUI
+import WidgetKit
+import AppIntents
+
+/// The failed deploys as a red number.
+struct FailedControl: ControlWidget {
+    struct Value: ControlValueProvider {
+        var previewValue: Int { 1 }
+        /// -1: not known.
+        func currentValue() async throws -> Int {
+            guard let s = DeploySnapshot.read(), s.connected != false, !s.isStale(at: Date()) else { return -1 }
+            return s.failed
+        }
+    }
+    var body: some ControlWidgetConfiguration {
+        let w = Words(DeploySnapshot.read())
+        return StaticControlConfiguration(kind: "app.deploycenter.ios.control.failed", provider: Value()) { n in
+            ControlWidgetButton(action: OpenURLIntent(URL(string: "deploycenter://")!)) {
+                if n < 0 { Label(w("Open Deploy Center", "Deploy Center öffnen"), systemImage: "paperplane") }
+                else { Label(w.n(n, ("failed deploy", "fehlgeschlagener Deploy"), ("failed deploys", "fehlgeschlagene Deploys")), systemImage: n > 0 ? "xmark.octagon.fill" : "checkmark.circle") }
+            }
+            .tint(n > 0 ? .red : nil)
+        }
+        .displayName(LocalizedStringResource(String.LocalizationValue(w("Failed deploys", "Fehlgeschlagene Deploys"))))
+        .description(LocalizedStringResource(String.LocalizationValue(w("Opens Deploy Center.", "Öffnet Deploy Center."))))
+    }
+}
+
+/// A project as the control's picker knows it: from the snapshot the app wrote.
+struct ControlProject: AppEntity {
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Project"
+    static let defaultQuery = ControlProjectQuery()
+    var id: String
+    var name: String
+    var platform: String
+    var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(name)", subtitle: "\(platform)") }
+}
+
+struct ControlProjectQuery: EntityQuery {
+    private func all() -> [ControlProject] {
+        (DeploySnapshot.read()?.catalog ?? []).map { ControlProject(id: $0.key, name: $0.name, platform: $0.platform) }
+    }
+    func entities(for identifiers: [String]) async throws -> [ControlProject] { all().filter { identifiers.contains($0.id) } }
+    func suggestedEntities() async throws -> [ControlProject] { all() }
+}
+
+struct ProjectControlIntent: ControlConfigurationIntent {
+    static let title: LocalizedStringResource = "Project"
+    static let isDiscoverable = false
+    @Parameter(title: "Project") var project: ControlProject?
+}
+
+/// One project's state; a tap opens it in the app.
+struct ProjectControl: ControlWidget {
+    struct State: Sendable {
+        let key: String?
+        let name: String?
+        /// nil: nothing waits or the state is not known (`known` tells which).
+        let status: DeploySnapshot.Project.Status?
+        let known: Bool
+    }
+    struct Value: AppIntentControlValueProvider {
+        func previewValue(configuration: ProjectControlIntent) -> State { State(key: nil, name: configuration.project?.name, status: nil, known: false) }
+        func currentValue(configuration: ProjectControlIntent) async throws -> State {
+            guard let p = configuration.project else { return State(key: nil, name: nil, status: nil, known: false) }
+            let s = DeploySnapshot.read()
+            let row = s?.projects.first { $0.key == p.id }
+            // A project without a row is up to date only when the list was not cut and the snapshot is fresh.
+            let complete = s.map { !$0.isStale(at: Date()) && $0.projects.count < 10 } ?? false
+            return State(key: p.id, name: p.name, status: row?.status, known: row != nil || complete)
+        }
+    }
+    var body: some ControlWidgetConfiguration {
+        let w = Words(DeploySnapshot.read())
+        return AppIntentControlConfiguration(kind: "app.deploycenter.ios.control.project", provider: Value()) { s in
+            ControlWidgetButton(action: OpenURLIntent(url(s.key))) {
+                Label {
+                    Text(s.name ?? w("Choose a project", "Projekt wählen"))
+                    if s.key != nil { Text(text(s, w)) }
+                } icon: {
+                    Image(systemName: s.status == .failed ? "xmark.octagon.fill" : s.status == .building ? "hammer.fill"
+                          : s.status == .waiting ? "arrow.up.circle.fill" : "paperplane")
+                }
+            }
+        }
+        .displayName(LocalizedStringResource(String.LocalizationValue(w("Project state", "Projektstand"))))
+        .description(LocalizedStringResource(String.LocalizationValue(w("The state of one project. Opens Deploy Center.", "Der Stand eines Projekts. Öffnet Deploy Center."))))
+        .promptsForUserConfiguration()
+    }
+    private func text(_ s: State, _ w: Words) -> String {
+        guard s.known else { return w("State unknown", "Stand unbekannt") }
+        switch s.status {
+        case .failed: return w("Failed", "Fehlgeschlagen")
+        case .building: return w("Building", "Wird gebaut")
+        case .waiting: return w("Waiting", "Wartet")
+        case nil: return w("Nothing waits", "Nichts wartet")
+        }
+    }
+    private func url(_ key: String?) -> URL {
+        var c = URLComponents(); c.scheme = "deploycenter"; c.host = "select"
+        if let key { c.queryItems = [URLQueryItem(name: "key", value: key)] }
+        return key == nil ? URL(string: "deploycenter://")! : c.url ?? URL(string: "deploycenter://")!
+    }
+}
+#endif

@@ -23,11 +23,17 @@ struct DeployConfirmSheet: View {
     var canPreview: (Item) -> Bool = { _ in true }
     /// Called with the projects taken off the list just before Deploy / Preview (the window unticks them).
     var onRemoved: ([Item]) -> Void = { _ in }
+    /// Set where the newest commit of each project goes live: the waiting pull requests and "tonight" make sense only then.
+    var atHead = false
+    /// "Tonight at 18:00": plans the deploy (`deploys deploy-at`) instead of starting it.
+    var onLater: (([Item]) -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
     /// Projects taken off this one deploy; the ticks themselves stay as they are.
     @State private var removed: Set<String> = []
     private var kept: [Item] { items.filter { !removed.contains(Store.key($0)) } }
     private var previewCount: Int { kept.filter(canPreview).count }
+    /// Median build seconds per project from the journal (DeployETA), read off the main thread when the sheet opens.
+    @State private var medians: [String: Double] = [:]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -56,11 +62,21 @@ struct DeployConfirmSheet: View {
                 .frame(height: min(CGFloat(items.count) * 20, 220))
             }
             ScrollView {
-                Text(note + DeployConfirm.message(kept, platforms: platforms) + DeployConfirm.headNote(kept) + DeployConfirm.freshnessNote(kept) + DeployConfirm.unchangedNote(kept) + costNote(kept) + marks(kept))
+                Text(note + DeployConfirm.message(kept, platforms: platforms) + DeployConfirm.headNote(kept) + DeployConfirm.freshnessNote(kept) + DeployConfirm.unchangedNote(kept) + costNote(kept) + marks(kept) + DeployETA.note(kept, medians: medians))
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .frame(maxHeight: 300)
+            ConfirmExtras(items: kept, atHead: atHead)
+            if atHead, let onLater, !kept.isEmpty {
+                let t = DeployLater.next()
+                Button(t.tomorrow ? L("Tomorrow at \(t.time) instead", "Stattdessen morgen um \(t.time)") : L("Tonight at \(t.time) instead", "Stattdessen heute Abend um \(t.time)")) {
+                    onRemoved(items.filter { removed.contains(Store.key($0)) }); onLater(kept); dismiss()
+                }
+                .buttonStyle(.link).font(.caption)
+                .help(L("Plans one deploy of the commit seen now (deploys deploy-at); it starts only if the branch has not moved by then.",
+                        "Plant einen Deploy des jetzt gesehenen Commits (deploys deploy-at); er startet nur, wenn der Branch bis dahin unverändert ist."))
+            }
             HStack {
                 CopyButton(title: L("Copy list", "Liste kopieren")) { DeployConfirm.message(kept, platforms: platforms) }
                 .buttonStyle(.link).font(.caption)
@@ -71,7 +87,8 @@ struct DeployConfirmSheet: View {
                         .help(L("Builds a preview that is not live", "Baut eine Vorschau, die nicht live ist"))
                 }
                 // Many projects or a red risk: Return must not be the way to go live; Cancel is the default then.
-                let careful = kept.count > 3 || kept.contains { $0.risk?.isRed == true } || !marks(kept).isEmpty
+                // From the list as it opened (items), not what is left: removing a project must not move Return onto "Go live".
+                let careful = items.count > 3 || items.contains { $0.risk?.isRed == true } || !marks(items).isEmpty
                 Button(L("Cancel", "Abbrechen")) { dismiss() }.keyboardShortcut(careful ? .defaultAction : .cancelAction)
                 Button(Wording.goLive) { onRemoved(items.filter { removed.contains(Store.key($0)) }); onDeploy(); dismiss() }
                     .disabled(kept.isEmpty)
@@ -92,5 +109,9 @@ struct DeployConfirmSheet: View {
         }
         .padding(20)
         .frame(width: 440)
+        .task {
+            let m = await Task.detached(priority: .utility) { DeployETA.medians(Journal.load(limit: 5000)) }.value
+            medians = m
+        }
     }
 }

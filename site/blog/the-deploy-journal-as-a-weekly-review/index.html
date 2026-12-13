@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="en_US">
 <meta property="article:author" content="https://deploycenter.app/">
-<meta property="article:modified_time" content="2026-12-11">
+<meta property="article:modified_time" content="2026-12-13">
 <meta property="article:published_time" content="2026-12-11">
 <meta property="og:title" content="The deploy journal as a weekly review · Deploy Center">
 <meta property="og:description" content="Deploy Center writes a local journal of every deploy, failure, rollback and forced start. Five read-only commands turn it into a ten-minute weekly review.">
@@ -52,7 +52,7 @@
   "url": "https://deploycenter.app/blog/the-deploy-journal-as-a-weekly-review/",
   "mainEntityOfPage": "https://deploycenter.app/blog/the-deploy-journal-as-a-weekly-review/",
   "datePublished": "2026-12-11",
-  "dateModified": "2026-12-11",
+  "dateModified": "2026-12-13",
   "inLanguage": "en",
   "image": "https://deploycenter.app/img/og.png",
   "author": {
@@ -143,7 +143,7 @@
 <p class="crumbs"><a href="/">Home</a> › <a href="/blog/">Blog</a></p>
 <h1>The deploy journal as a weekly review</h1>
 <p class="answer">Every deploy, failure, rollback and forced start goes into a journal on your Mac. A few read-only commands answer the weekly questions: what happened, what failed, how long it lasted and whether it is getting better.</p>
-<p class="meta">Last updated <time datetime="2026-12-11">11 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="meta">Last updated <time datetime="2026-12-13">13 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
 <p class="langnote"><a href="/de/blog/das-deploy-journal-als-wochenrueckblick/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="week">What happened this week</h2>
@@ -151,15 +151,15 @@
 deploys timeline --days 7</code></pre>
 <p><code>digest</code> summarizes the days from the journal: deploys, failures and their rate, rollbacks, forced starts, the busiest day, and an estimated saving. <code>timeline</code> lists what happened, newest day first, with notes.</p>
 <h2 id="trend">Is it getting better</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys weeks --days 7
+<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">deploys weeks --days 7
 deploys streak --days 90</code></pre>
 <p><code>weeks</code> sets the last days against the same number before: deploys, failure rate, typical recovery and open failures. <code>streak</code> shows deploys in a row without a failure, now and longest, per project.</p>
 <h2 id="when">Where it fails</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys when --days 90 --by weekday
+<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">deploys when --days 90 --by weekday
 deploys recovery --days 30</code></pre>
 <p><code>when</code> says on which weekday or hour deploys failed more often (UTC); a slot needs five tries to count. <code>recovery</code> shows how long each failure lasted until the next deploy, and which are still open. If one weekday stands out, that is a candidate for a <a href="/blog/deploy-windows-beyond-friday/">deploy window</a>.</p>
 <h2 id="trust">Can the journal be trusted</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys journal verify</code></pre>
+<pre tabindex="0" role="region" aria-label="Code example 4"><code class="language-bash">deploys journal verify</code></pre>
 <p>The journal is a hash chain, and <code>journal verify</code> says whether it is intact. A monthly report as Markdown comes from <code>deploys journal report</code>. Secrets are masked and a note that looks like one is refused.</p>
 
 <h2 id="faq">Questions</h2>
@@ -213,12 +213,12 @@ deploys recovery --days 30</code></pre>
       <li><a href="/">Home</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
-      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
       <li><a href="/llms.txt">llms.txt</a></li>
     </ul></div>
     <div><h2>Legal</h2><ul>
       <li><a href="/impressum.html">Impressum</a></li>
-      <li><a href="/datenschutz.html">Datenschutz</a></li>
+      <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
   <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>

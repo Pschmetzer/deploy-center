@@ -101,12 +101,12 @@ disk_dupes_main() {
   local mb=500 rf=0 clone=0 yes=0
   while [ $# -gt 0 ]; do
     case "$1" in
-      --min-mb) [[ "${2:-}" =~ ^[0-9]+$ ]] && [ "$2" -ge 1 ] || die "--min-mb needs a number of MB (1 or more)"; mb="$2"; shift 2 ;;
+      --min-mb) [[ "${2:-}" =~ ^[0-9]+$ ]] && [ "$2" -ge 1 ] || die_usage "--min-mb needs a number of MB (1 or more)"; mb="$2"; shift 2 ;;
       --refresh) rf=1; shift ;;
       --clone) clone=1; shift ;;
       --yes) yes=1; shift ;;
       --json) shift ;;
-      *) die "Usage: deploys disk dupes [--min-mb 500] [--refresh] [--json]" ;;
+      *) die "Usage: deploys disk dupes [--min-mb 500] [--refresh] [--clone [--yes]] [--json]" ;;
     esac
   done
   if [ "$clone" = 1 ]; then disk_dupes_clone "$(disk_dupes "$mb" "$rf")" "$yes"; return; fi

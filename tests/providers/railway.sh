@@ -53,6 +53,7 @@ expect "json: the production environment is used, not the first one" "$(echo "$j
 expect "json: a name two projects share gets the project in front" "$(echo "$j" | jq -c '[.[].name | select(test("web"))] | sort')" '["demo/web","other/web"]'
 expect "json: sha only for what is live, message first line, repo and ref" "$(echo "$j" | jq -c '.[] | select(.name == "demo/web") | [.lastSha, .lastMsg, .repo, .ref, .auto]')" '["1a2b3c4d5e6f7a8b9c0d","feat: add cart","example/shop","main",true]'
 expect "json: no sha for a build that is not live" "$(echo "$j" | jq -c '.[] | select(.name == "worker") | .lastSha')" "null"
+expect "json: a service without a deployment is not deployable, the others are (IDEAS 38)" "$(echo "$j" | jq -cS 'map({(.name): .deployable}) | add')" '{"api":false,"cron":true,"demo/web":true,"other/web":true,"worker":true}'
 expect "json: a service without a deployment is not failed" "$(echo "$j" | jq -c '.[] | select(.name == "api") | [.phase, .lastState, .url, .auto]')" '[null,null,null,false]'
 expect "json: the timestamp with fractions is read" "$(echo "$j" | jq -c '.[] | select(.name == "worker") | .lastAt')" "1772445600"
 expect "has: name and id both give the id" "$(railway_has worker):$(railway_has "$ID")" "$ID:$ID"
@@ -98,12 +99,15 @@ rm -rf "$tmp/fx"; cp -R tests/fixtures "$tmp/fx"
 expect "cancel" "$(railway_cancel "$ID" dep-worker-2 | jq -c '[.id, .phase]')" '["dep-worker-2","canceled"]'
 expect "cancel: the id is a variable" "$(bodies | jq -r '.variables.d')" "dep-worker-2"
 : > "$CALLS"
-: > "$CALLS"
+# The live deployment runs a newer commit than the one before it (rollbacks skip older deploys of the live commit).
+f="$tmp/fx/railway/POST_graphql_v2.json"
+printf '%s\n200\n' "$(head -n 1 "$f" | jq -c '.data.deployments.edges[0].node.meta.commitHash = "9f8e7d6c5b4a39281706"')" > "$f.new" && mv "$f.new" "$f"
 t="$(railway_rollback_target "$ID")"
 expect "rollback target: the same one, read only" "$(echo "$t" | jq -c '[.id, .wasLive, .liveId, .sha[0:7]]'):$(bodies | grep -c deploymentRollback)" '["dep-old-2",true,"dep-live-3","2b3c4d5"]:0'
 : > "$CALLS"
 expect "rollback: the newest earlier deployment Railway can go back to" "$(railway_rollback "$ID" | jq -r '.id')" "dep-old-2"
 expect "rollback: the mutation names it" "$(bodies | grep deploymentRollback | jq -r '.variables.d')" "dep-old-2"
+rm -rf "$tmp/fx"; cp -R tests/fixtures "$tmp/fx"
 expect "logs: the end of the build log" "$(railway_logs "$ID" 2 | tr '\n' '|')" "Step 2/4: build|Step 3/4: ship|"
 expect "logs: lines must be a number" "$( (railway_logs "$ID" x) >/dev/null 2>&1; echo $?)" "1"
 expect "url" "$(railway_url "$ID")" "https://worker-production-3c4d.up.railway.app"
@@ -156,6 +160,20 @@ expect "set-key refuses a space or a quote" "$(printf 'a b\n' | railway_set_key 
 doc="$(railway_doctor)"
 expect "doctor" "$(echo "$doc" | jq -c '[.key, .keyOk, .services, .expiresAt, .rateLimit]')" '["env",true,5,null,null]'
 expect "doctor: a refused token is reported" "$(CURLSTUB=401 railway_doctor | jq -c '[.keyOk, (.error | length > 0)]')" "[false,true]"
+
+# Through the CLI, as the integrations call it: a name is looked up, a shared one is never picked.
+cli() { : > "$CALLS"; rm -rf "$tmp/cli/locks"; FIXTURES="$PWD/tests/fixtures" DEPLOYS_RAILWAY_POLLS=1 DEPLOYS_CONFIG="$tmp/cli" bash ./deploys railway "$@" 2>&1; }
+DEPLOYS_CONFIG="$tmp/cli" bash ./deploys providers enable railway >/dev/null 2>&1
+out="$(cli deploy-json worker)"
+expect "cli deploy-json by name redeploys that service" "$?:$(grep -c "serviceInstanceRedeploy.*$W" "$CALLS")" "0:1"
+out="$(cli deploy-json demo/web)"
+expect "cli deploy-json by project/service" "$?:$(grep -c 'serviceInstanceRedeploy.*a0000000-0000-4000-8000-000000000001' "$CALLS")" "0:1"
+out="$(cli deploy-json web)"
+expect "cli deploy-json: a shared name fails, nothing sent" "$?:$(grep -c 'mutation' "$CALLS")" "1:0"
+has "cli deploy-json: and says which to use" "$out" "Several Railway services are named"
+out="$(cli rollback nope)"
+expect "cli rollback: an unknown name fails, nothing sent" "$?:$(grep -c 'mutation' "$CALLS")" "1:0"
+has "cli rollback: and says so" "$out" 'No Railway service named "nope"'
 
 echo
 [ "$fails" = 0 ] && echo "All Railway tests passed." || { echo "$fails failed."; exit 1; }

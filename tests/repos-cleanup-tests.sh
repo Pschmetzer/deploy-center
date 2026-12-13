@@ -103,19 +103,18 @@ j="$(D repos clean --yes --json)"
 expect "rescued first" "$(jq -r .rescued <<<"$j"):$(git --git-dir="$tmp/origin.git" branch --list 'rescue/leftover-*' | wc -l | tr -d ' ')" "3:1"
 expect "rescued folder kept" "$(kept leftover):$([ -f "$W/leftover/w.txt" ] && echo here)" "uncommitted changes:here"
 
-# --scheduled: only on Sundays or a week after the last one
-if [ "$(date +%u)" != 7 ]; then
-  case "$(D repos clean --yes --scheduled)" in "Not today"*) ok "scheduled: waits for Sunday" ;; *) fail "scheduled: waits for Sunday" "ran" ;; esac
-  echo 1 > "$tmp/config/repos-clean.stamp"
-  case "$(D repos clean --yes --scheduled)" in *"Removed:"*) ok "scheduled: catches up after a week" ;; *) fail "scheduled: catches up" "$(D repos clean --yes --scheduled)" ;; esac
-else ok "scheduled: skipped on a Sunday"; fi
+# --scheduled: only on Sundays or a week after the last one (the weekday is set, so this runs on any day)
+case "$(DEPLOYS_TEST_WEEKDAY=3 D repos clean --yes --scheduled)" in "Not today"*) ok "scheduled: waits for Sunday" ;; *) fail "scheduled: waits for Sunday" "ran" ;; esac
+case "$(DEPLOYS_TEST_WEEKDAY=7 D repos clean --yes --scheduled)" in "Not today"*) fail "scheduled: runs on a Sunday" "waited" ;; *) ok "scheduled: runs on a Sunday" ;; esac
+echo 1 > "$tmp/config/repos-clean.stamp"
+case "$(DEPLOYS_TEST_WEEKDAY=3 D repos clean --yes --scheduled)" in *"Removed:"*) ok "scheduled: catches up after a week" ;; *) fail "scheduled: catches up" "$(DEPLOYS_TEST_WEEKDAY=3 D repos clean --yes --scheduled)" ;; esac
 expect "usage" "$(D repos clean --bogus 2>&1 >/dev/null | grep -c Usage)" 1
 
-if command -v launchctl >/dev/null 2>&1 && command -v plutil >/dev/null 2>&1; then
-  ( export DEPLOYS_LAUNCH_DIR="$tmp/la"; launchctl() { [ "$1" != print ]; }; export -f launchctl; D repos clean schedule on >/dev/null 2>&1 || true )
-  plist="$tmp/la/com.deploycenter.repos-clean.plist"
-  expect "schedule: 04:00, --yes --scheduled" "$(grep -c '<key>Hour</key><integer>4</integer>' "$plist"):$(grep -c '<string>--scheduled</string>' "$plist")" "1:1"
-else ok "schedule: skipped (no launchd here)"; fi
+# A launchctl stand-in and a test folder: the job file is checked on Linux too.
+mkdir -p "$tmp/lbin"; printf '#!/bin/sh\ncase "$1" in print) exit 1;; esac\nexit 0\n' > "$tmp/lbin/launchctl"; chmod +x "$tmp/lbin/launchctl"
+( export DEPLOYS_LAUNCH_DIR="$tmp/la" PATH="$tmp/lbin:$PATH"; D repos clean schedule on >/dev/null 2>&1 || true )
+plist="$tmp/la/com.deploycenter.repos-clean.plist"
+expect "schedule: 04:00, --yes --scheduled" "$(grep -c '<key>Hour</key><integer>4</integer>' "$plist" 2>/dev/null):$(grep -c '<string>--scheduled</string>' "$plist" 2>/dev/null)" "1:1"
 
 echo
 if [ "$fails" = 0 ]; then echo "all repos clean tests passed"; else echo "$fails failed"; exit 1; fi

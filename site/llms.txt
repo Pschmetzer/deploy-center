@@ -24,7 +24,7 @@
 - [Local session counter](https://deploycenter.app/docs/local-sessions/): counts and archives finished Claude Code sessions on this Mac.
 - [Download (GitHub releases)](https://github.com/Pschmetzer/deploy-center/releases/latest): Signed and notarized Mac app.
 - [Source code](https://github.com/Pschmetzer/deploy-center): MIT-licensed repository with README and docs.
-- [Changelog](https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md)
+- [Changelog](https://deploycenter.app/docs/changelog/): every release, newest first.
 
 ## Guides
 
@@ -61,13 +61,24 @@
 - [Deploy metrics in Grafana, without a server](https://deploycenter.app/guides/prometheus-metrics-for-deploys/): Write waiting commits, their age, failed deploys and auto-deploy state as a Prometheus text file for node_exporter and Grafana, with deploys metrics.
 - [Find projects that nobody deploys](https://deploycenter.app/guides/find-projects-nobody-deploys/): List every project with no deploy for 90 days or any number you choose, so you can pause or delete what you no longer need, with the deploys idle command.
 - [Find TLS certificates that run out soon](https://deploycenter.app/guides/tls-certificate-expiry-check/): Check the TLS certificate of every project's address in one command, get an exit code for a scheduler or CI, and see who is unreachable, with deploys certs.
+- [Check your production sites: DNS, SEO, headers](https://deploycenter.app/guides/check-your-production-sites/): Check your production sites in one run: DNS on the right host, nothing hidden from search engines, security headers graded, one https address.
+- [Page weight after each deploy: did the bundle grow?](https://deploycenter.app/guides/page-weight-after-each-deploy/): See how many bytes each production home page ships, HTML, JS and CSS as sent, and how much it grew since the last run and since the first. deploys page-weight.
+- [Rotate old keys: Actions secrets and host variables](https://deploycenter.app/guides/rotate-old-keys-actions-secrets-and-env-vars/): Find the API keys nobody rotated: GitHub Actions secrets unchanged for a year and host variables unchanged for 180 days, names and dates only.
 - [A weekly digest of your deploys](https://deploycenter.app/guides/weekly-deploy-digest/): Get the last week of your deploys in one block: deploys, failures, rollbacks, the busiest day, the projects and the estimated saving, with deploys digest.
+- [DORA metrics from your deploys, without a dashboard](https://deploycenter.app/guides/dora-metrics-from-your-deploys/): Deploy frequency, lead time for changes, change failure rate and time to restore for Vercel, Render and other hosts in one command, each with its band: deploys dora.
+- [Is my commit live yet? Check every project at once](https://deploycenter.app/guides/is-my-commit-live-yet/): Find out whether a commit or a merged pull request is live on Vercel, Render and your other hosts, on which projects and since when, with deploys is-live.
+- [Preview links for a pull request, across every project](https://deploycenter.app/guides/preview-links-for-pull-requests/): Get the preview address of every project for a pull request, the open pull requests that are ready to review, and the previews nobody needs, from the terminal.
 - [Deploys in a row without a failure: your streak](https://deploycenter.app/guides/deploys-in-a-row-without-failure/): Count how many deploys in a row went live without a failure, per project, now and at best, and see when the last failure was, with deploys streak.
 - [When do your deploys fail most often?](https://deploycenter.app/guides/which-day-do-deploys-fail/): Find out whether your deploys fail more often on a weekday or at an hour of the day, from your own history, and what to do with it, with deploys when.
 - [How long do failed deploys last? Recovery time](https://deploycenter.app/guides/how-long-do-failed-deploys-last/): Measure how long a failure lasted until the next deploy of that project, per project and as a typical value, and see open outages, with deploys recovery.
 - [A deploy timeline: what happened, day by day](https://deploycenter.app/guides/deploy-timeline/): Read what your deploys did in the last days: deploys, failures, rollbacks and forced starts per day, from the journal, with the deploys CLI.
 - [A build gate for Claude Code agents that hang your Mac](https://deploycenter.app/guides/mac-hangs-when-agents-build-together/): A build gate: heavy commands wait for memory, swap and load to leave room. Works as a Claude Code hook.
 - [Forecast this month's Vercel build bill](https://deploycenter.app/guides/forecast-your-monthly-vercel-build-bill/): deploys forecast projects the spend so far to the end of the month, per project, with a budget warning.
+- [What each pull request costs in build minutes](https://deploycenter.app/guides/build-minutes-per-pull-request/): See the build minutes and the cost behind each pull request, the dearest first, failed builds included, for Vercel, Render and other hosts, with deploys cost-per-pr.
+- [GitHub Actions minutes per repo and workflow](https://deploycenter.app/guides/github-actions-minutes-per-workflow/): See how many GitHub Actions minutes each repo and workflow used in the last 30 days, the most first, with failed runs and an estimated cost, using deploys ci-minutes.
+- [Flaky and red GitHub Actions workflows, across repos](https://deploycenter.app/guides/flaky-and-red-github-actions-workflows/): See which GitHub Actions workflows are red on the default branch, since when, their pass rate and the flaky re-runs, for all your repos at once, with deploys ci-health.
+- [Find stale branches to delete, across repos](https://deploycenter.app/guides/find-stale-branches-to-delete/): Find the branches in your repos that are merged or untouched for 90 days, merged first, leaving out default, protected and open pull request branches.
+- [What is not released yet, across repos](https://deploycenter.app/guides/what-is-not-released-yet/): See how many commits wait on each repo's default branch since its last release or tag, with the pull requests among them, most first. deploys unreleased.
 - [Compare production and preview variables](https://deploycenter.app/guides/env-diff-missing-variables-production-preview/): deploys env-diff compares production and preview variable names on Vercel, never values.
 - [Redeploy a Deno Deploy project as production](https://deploycenter.app/guides/deno-deploy-redeploy-as-production-from-the-terminal/): Redeploy the newest Deno Deploy deployment as production with deploys deno deploy: org token, org id, status, refused flags. Tested with fixtures.
 - [Deploy a GitHub Pages site from the terminal](https://deploycenter.app/guides/deploy-github-pages-workflow-from-the-terminal/): Start your GitHub Pages workflow with deploys ghpages deploy: token, sites, run lookup, cancel, refused flags. Not checked against a live account.
@@ -110,7 +121,7 @@
 - [The deploy journal as a weekly review](https://deploycenter.app/blog/the-deploy-journal-as-a-weekly-review/): Deploy Center writes a local journal of every deploy, failure, rollback and forced start. Five read-only commands turn it into a ten-minute weekly review.
 - [What a preview build costs, and how to see yours](https://deploycenter.app/blog/what-a-preview-build-costs/): A preview is a full build per push to a branch. How to see which previews exist, why the cost estimate leaves them out, and when a preview is worth its minutes.
 - [Where your Vercel build minutes go](https://deploycenter.app/blog/where-vercel-build-minutes-go/): Build minutes are spent by every push to every connected project, production or preview. Three multipliers, three commands to measure them and the order to cut.
-- German versions: [Anleitungen](https://deploycenter.app/de/anleitungen/), [Vergleiche](https://deploycenter.app/de/vergleich/), [Blog](https://deploycenter.app/de/blog/).
+- German versions: [Anleitungen](https://deploycenter.app/de/anleitungen/), [Vergleiche](https://deploycenter.app/de/vergleich/), [Blog](https://deploycenter.app/de/blog/), [Doku](https://deploycenter.app/de/docs/).
 
 ## Optional
 
@@ -121,6 +132,7 @@
 - [Claude in the app](https://deploycenter.app/docs/claude/): explain a failure, release notes, ship check, with your own key.
 - [Safe deploys](https://deploycenter.app/docs/safe-deploy/)
 - [Bug scan and security check](https://deploycenter.app/docs/scan/): Claude Code looks for bugs and opens one fix PR; OSV-Scanner, gitleaks and Semgrep run locally.
+- [The iPhone app](https://deploycenter.app/docs/iphone/): connect it to the Mac, what it shows, deploy and roll back with Face ID, notifications, widgets and Siri.
 - [Widgets and iPhone app](https://deploycenter.app/docs/widgets-ios/)
 - [Team mode](https://deploycenter.app/docs/team/)
 - [Savings](https://deploycenter.app/docs/savings/)
@@ -146,3 +158,41 @@
 - [Search and saved searches](https://deploycenter.app/docs/search/)
 - [Deploying from the app](https://deploycenter.app/docs/deploy-from-app/)
 - [The deploy journal](https://deploycenter.app/docs/journal/): verify, CSV export, monthly report.
+- [Try it safely](https://deploycenter.app/docs/safe-start/): Try Deploy Center without risk: only look first, then turn off auto-deploy for one project, then for all.
+- [CLI reference](https://deploycenter.app/docs/cli/): Every command of the deploys CLI: changed, deploy-changed, status, watch, logs, Vercel, Render, autofix, CI variables, exit codes and settings.
+- [Extra commands](https://deploycenter.app/docs/extras/): deploys more lists the extra commands that live in lib/x-*.sh, one line each, and how to add one.
+- [Claude Code](https://deploycenter.app/docs/claude-code/): Deploy Center with Claude Code: the MCP server, the plugin and Autofix. Claude writes and fixes the code, you decide what ships.
+- [Hosts and what they can do](https://deploycenter.app/docs/hosts/): A table of what each host supports in Deploy Center: turning auto-deploy off, deploying a commit, cancel, rollback, build logs and previews.
+- [Fly.io](https://deploycenter.app/docs/fly-io/): Fly.io in Deploy Center: see your apps and machines and restart them by hand. It never builds or uploads code.
+- [Railway](https://deploycenter.app/docs/railway/): Railway in Deploy Center: list services, redeploy by hand, cancel, go back to an earlier deployment and read build logs.
+- [Heroku](https://deploycenter.app/docs/heroku/): Heroku in Deploy Center: your apps and releases, restart dynos by hand, roll back to an earlier release and read the build log.
+- [Firebase Hosting](https://deploycenter.app/docs/firebase-hosting/): Firebase Hosting in Deploy Center: your sites and live releases, and making a finished version live by hand.
+- [GitHub Pages](https://deploycenter.app/docs/github-pages/): GitHub Pages in Deploy Center: the newest run of your Pages workflow, and starting a deploy by dispatching it.
+- [Koyeb](https://deploycenter.app/docs/koyeb/): Koyeb in Deploy Center: your services and their newest deployment, and redeploying a service by hand.
+- [Northflank](https://deploycenter.app/docs/northflank/): Northflank in Deploy Center: the services of your projects and their newest build, and starting a build of a branch or commit by hand.
+- [Deno Deploy](https://deploycenter.app/docs/deno-deploy/): Deno Deploy in Deploy Center: the projects of one organization and redeploying a deployment as production by hand.
+- [Deploy from CI](https://deploycenter.app/docs/ci/): Run the deploys CLI without a Mac: a daily deploy from GitHub Actions, the environment variables it needs.
+- [Uninstall](https://deploycenter.app/docs/uninstall/): Remove Deploy Center, its Render key, its settings and its scheduled jobs from your Mac.
+- [Moving from auto-deploy](https://deploycenter.app/docs/migrating/): A plan for moving from every-push deploys to one deploy a day: find what builds, agree a rule, turn it off, set up the daily deploy.
+- [Security model](https://deploycenter.app/docs/security-model/): What Deploy Center reads, stores and sends: keys, config, journal, and every host it talks to, in plain language.
+- [Numbers explained](https://deploycenter.app/docs/numbers/): How Deploy Center counts changed projects, commits waiting, PRs waiting and open pull requests.
+- [Glossary](https://deploycenter.app/docs/glossary/): Auto-deploy, Git connection, Ignored Build Step, Blueprint, deploy hook and the other words used in Deploy Center.
+- [Troubleshooting](https://deploycenter.app/docs/troubleshooting/): The error messages of Deploy Center and the deploys CLI, word for word, and what to do about each.
+- [Adding a host](https://deploycenter.app/docs/providers/): How a platform plugs into deploys: one file in providers/, its functions, its metadata and the contract tests.
+- [Adding a git host](https://deploycenter.app/docs/git-hosts/): How deploys asks a git host what is waiting: the repo slug, the functions a host provides, the token rule and the tests.
+- [Verify a release](https://deploycenter.app/docs/verify/): Check a Deploy Center release before you open it: SHA-256, codesign and Gatekeeper.
+- [Overview](https://deploycenter.app/docs/integrations/): Add-ons around the deploys CLI: GitHub Action, status badges, daily summary, pre-push hook, MCP server and Docker image.
+- [GitHub Action](https://deploycenter.app/docs/integrations/action/): A GitHub Action that lists what has changed with deploys changed --json, and deploys only with deploy: true.
+- [Status badges](https://deploycenter.app/docs/integrations/badge/): SVG status badges per project, such as deployed 3 d ago, 4 commits waiting. No server needed.
+- [Status page](https://deploycenter.app/docs/integrations/statuspage/): A static what-shipped-when page with an Atom feed and status.json, for any static host.
+- [Daily summary](https://deploycenter.app/docs/integrations/notify/): A daily live today / waiting summary to Discord, Slack, ntfy or Telegram.
+- [pre-push hook](https://deploycenter.app/docs/integrations/hooks/): A git pre-push hook that warns how many Vercel and Render builds a push would start.
+- [Claude Code plugin](https://deploycenter.app/docs/integrations/claude-code/): A Claude Code plugin: the MCP server, a skill, commands and a push hook, so Claude knows how deploys work.
+- [Agent digest](https://deploycenter.app/docs/integrations/digest/): Once a day, what coding agents pushed per project, with a one-click approval through a GitHub workflow.
+- [Raycast extension](https://deploycenter.app/docs/integrations/raycast/): See which projects have commits waiting and deploy them by hand, from Raycast.
+- [VS Code extension](https://deploycenter.app/docs/integrations/vscode/): What is merged but not live, and a deploy by hand, inside VS Code, Cursor and Windsurf.
+- [Alfred workflow](https://deploycenter.app/docs/integrations/alfred/): An Alfred Script Filter: type a keyword and see which projects are building, failed or waiting. It deploys nothing.
+- [Shell prompt and tmux](https://deploycenter.app/docs/integrations/prompt/): A segment for the shell prompt and the tmux status line: how many projects failed, build or wait, from a cache, never slowing the prompt.
+- [SwiftBar and xbar](https://deploycenter.app/docs/integrations/swiftbar/): A menu-bar plugin for SwiftBar and xbar: how many projects failed, build or wait, from the deploys CLI. It deploys nothing.
+- [vercel shim](https://deploycenter.app/docs/integrations/vercel-shim/): A small vercel in front of the real CLI that passes on Deploy Center's keychain token, so an expired login stops opening the browser.
+- [Docker image](https://deploycenter.app/docs/integrations/docker/): A Linux image with the deploys CLI, jq, curl, git and gh, for CI and a read-only cron job.

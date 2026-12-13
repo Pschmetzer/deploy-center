@@ -235,7 +235,20 @@ NETLIFY_JQ='
 # A reversed test (-n) or one under [context.deploy-preview] does not turn pushes off.
 netlify_rule_in_build() {
   local want; want="$(printf '%s' "$NETLIFY_IGNORE_LINE" | tr -d '[:space:]')"
-  awk '/^[[:space:]]*\[/ { s = $0; gsub(/[[:space:]]/, "", s); inb = (s == "[build]"); next }
+  # A TOML comment (# outside a string) after a header or after the rule does not count.
+  awk 'function nocomment(x,   i, c, q, out) {
+         q = 0; out = ""
+         for (i = 1; i <= length(x); i++) {
+           c = substr(x, i, 1)
+           if (q && c == "\\") { out = out c substr(x, i + 1, 1); i++; continue }
+           if (c == "\"") q = !q
+           else if (c == "#" && !q) break
+           out = out c
+         }
+         return out
+       }
+       { $0 = nocomment($0) }
+       /^[[:space:]]*\[/ { s = $0; gsub(/[[:space:]]/, "", s); inb = (s == "[build]"); next }
        inb { l = $0; gsub(/[[:space:]]/, "", l); print l }' | grep -qxF "$want"
 }
 
@@ -337,6 +350,7 @@ netlify_json() {
          domain:(.custom_domain // ((.ssl_url // .url // "") | sub("^https?://";"") | if . == "" then null else . end)),
          url:(.ssl_url // .url // null), dashboardUrl:(.admin_url // null),
          lastAt:(($new.published_at // $new.created_at) | t), lastState:($new.state // null),
+         liveAt:(($live.published_at // $live.created_at) | t),
          lastSha:($live.commit_ref // null),
          lastMsg:(($live.title // null) | if . then split("\n")[0] else null end),
          fetchError:(._d.fetchError // null), phase:($new.state // null | phase),
@@ -349,7 +363,7 @@ netlify_json() {
 # netlify_on <site>|--all [--dry-run]: take our build hook away again. The ignore rule lives in the repo's
 # netlify.toml, which only you can change: the step is named.
 # shellcheck source=../lib/onmany.sh
-declare -F on_many >/dev/null || { _om="$(dirname "${BASH_SOURCE[0]}")/../lib/onmany.sh"; [ ! -f "$_om" ] || . "$_om"; unset _om; }
+declare -F on_many >/dev/null || [ ! -f "$(dirname "${BASH_SOURCE[0]}")/../lib/onmany.sh" ] || . "$(dirname "${BASH_SOURCE[0]}")/../lib/onmany.sh"
 netlify_on() { on_many netlify "Netlify" netlify_on_one "$(jq -r 'keys[]' "$(netlify_hooks_file)" 2>/dev/null)" "$@"; }
 netlify_on_one() {
   local site="$1" id rec hook repo ref base rule
@@ -650,6 +664,8 @@ netlify_set_key() {
 netlify_doctor() {
   local src="missing" ok=false err="" n=null hooks h rl=null
   if [ -n "${NETLIFY_AUTH_TOKEN:-}" ]; then src="env"
+  # A command that prints the key (<VAR>_CMD) is a source too: key_of asks it after the variable.
+  elif [ -n "${NETLIFY_AUTH_TOKEN_CMD:-}" ]; then src="command"
   elif security find-generic-password -a "${USER:-$(id -un)}" -s "$NETLIFY_KEYCHAIN" >/dev/null 2>&1; then src="keychain"; fi
   if [ "$src" != missing ]; then
     h="$(mktemp)"

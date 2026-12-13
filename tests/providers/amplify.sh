@@ -142,12 +142,13 @@ expect "json: runs" "$rc" 0
 expect "json: sorted by name" "$(echo "$out" | jq -c 'map(.name)')" '["blog","Shop","static"]'
 s="$(echo "$out" | jq -c '.[] | select(.name=="Shop")')"
 expect "json: contract fields" "$(echo "$s" | jq -c 'keys')" \
-  '["auto","dashboardUrl","deployable","domain","fetchError","fetchWarn","id","lastAt","lastMsg","lastSha","lastState","latestId","latestSha","name","paused","phase","ref","repo","url"]'
+  '["auto","dashboardUrl","deployable","domain","fetchError","fetchWarn","id","lastAt","lastMsg","lastSha","lastState","latestId","latestSha","liveAt","name","paused","phase","ref","repo","url"]'
 expect "json: id is app/branch" "$(echo "$s" | jq -r .id)" "d1shop0001/main"
 expect "json: auto is enableAutoBuild" "$(echo "$s" | jq .auto)" true
 expect "json: custom domain of the branch" "$(echo "$s" | jq -r '.domain + " " + .url')" "www.example.com https://www.example.com"
 expect "json: phase and state of the newest job" "$(echo "$s" | jq -r '.phase + " " + .lastState')" "building RUNNING"
 expect "json: lastAt in seconds" "$(echo "$s" | jq .lastAt)" 1767326645
+expect "json: liveAt is the newest succeeded job's time" "$(echo "$s" | jq '.liveAt | type')" '"number"'
 expect "json: live commit is the newest succeeded" "$(echo "$s" | jq -r '.lastSha + " " + .lastMsg')" "bbbb222 feat: b"
 expect "json: repo and ref" "$(echo "$s" | jq -r '.repo + "@" + .ref')" "me/shop@main"
 expect "json: dashboard" "$(echo "$s" | jq -r .dashboardUrl)" "https://eu-central-1.console.aws.amazon.com/amplify/apps/d1shop0001/branches/main/deployments"
@@ -200,6 +201,13 @@ out="$(amp off Shop --all 2>&1)"; rc=$?
 expect "off --all: every branch" "$rc/$(calls update-branch)" "0/2"
 has "off --all: dev too" "$(grep update-branch "$CALLS" | tail -n 1)" "--branch-name dev --no-enable-auto-build"
 has "off --all: new branches too" "$(grep update-app "$CALLS")" "--no-enable-branch-auto-build"
+# IDEAS 40: --all alone names no app; --all in front of the app is the same as behind it.
+routes
+out="$(amp off --all 2>&1)"; rc=$?
+expect "off --all without an app: usage, nothing asked" "$rc:$(case "$out" in (*"Usage: deploys amplify off <app> [--all]"*) echo usage;; esac):$(grep -c amplify "$CALLS")" "1:usage:0"
+routes "amplify list-apps . apps.json" "amplify list-branches d1shop0001 branches-shop.json" "amplify update-branch d1shop0001 update-off.json" "amplify update-app d1shop0001 update-app.json"
+out="$(amp off --all Shop 2>&1)"; rc=$?
+expect "off --all <app>: every branch too" "$rc/$(calls update-branch)" "0/2"
 routes "amplify get-app d1shop0001 get-app-shop.json" "amplify list-branches d1shop0001 branches-shop-off.json"
 out="$(amp off d1shop0001/main 2>/dev/null)"
 expect "off: already manual, nothing changed" "$out/$(calls update-branch)" "Amplify: main of d1shop0001/main was already manual/0"

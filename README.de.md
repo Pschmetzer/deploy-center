@@ -47,7 +47,7 @@ curl -fsSL https://deploycenter.app/install.sh | sh
 brew install pschmetzer/tap/deploys
 ```
 
-Docker, CI-Keys und erste Schritte: [README-CLI.md](README-CLI.md) (Englisch).
+Docker, CI-Keys und erste Schritte: [README-CLI.de.md](README-CLI.de.md).
 
 <details>
 <summary>Hinweise zu Homebrew und Voraussetzungen</summary>
@@ -94,11 +94,11 @@ Viele Pushes auf einmal (KI-Agenten)? [Sichere Deploys](docs/SAFE-DEPLOY.de.md):
 - Schätzt, was Auto-Deploy im Monat kosten würde und was das Abschalten seitdem gespart hat. [Wie geschätzt wird](docs/ERSPARNIS.md)
 - Menüleisten-Symbol mit der Zahl wartender PRs, eine Mitteilung, wenn ein Deploy fertig ist, Mac-Widgets, eine Befehlspalette (⌘K, oder ⌥⌘K aus jeder App) und Projekte in Spotlight
 - Preview-Deploys und Rollback auf das vorige Live-Deploy, bei den Hosts, die das können
-- PR-Pflege (`deploys prs`, standardmäßig aus): hält deine offenen PRs frei von Merge-Konflikten und merged die grünen, wenn du es einschaltest; der Speed-Modus arbeitet einen Rückstau parallel ab. [PRS](docs/PRS.md)
-- Repo-Pflege: hält Checkouts auf dem neuesten `origin/main` und rettet liegengebliebene Arbeit in Draft-PRs. [Repos](docs/REPOS.md)
-- Sitzungszähler: listet die Claude-Code-Sitzungen auf diesem Mac und markiert Aufgaben, die hätten gebündelt werden sollen, und untätige Sitzungen. [Sitzungen](docs/LOCAL-SESSIONS.md)
+- PR-Pflege (`deploys prs`, standardmäßig aus): hält deine offenen PRs frei von Merge-Konflikten und merged die grünen, wenn du es einschaltest; der Speed-Modus arbeitet einen Rückstau parallel ab. [PRS](docs/PRS.de.md)
+- Repo-Pflege: hält Checkouts auf dem neuesten `origin/main` und rettet liegengebliebene Arbeit in Draft-PRs. [Repos](docs/REPOS.de.md)
+- Sitzungszähler: listet die Claude-Code-Sitzungen auf diesem Mac und markiert Aufgaben, die hätten gebündelt werden sollen, und untätige Sitzungen. [Sitzungen](docs/LOCAL-SESSIONS.de.md)
 - Eine Bash-CLI, `deploys`, die all das ohne die App kann, auch unter Linux und in CI. [CLI-Referenz](docs/CLI.de.md)
-- Erweiterungen: eine GitHub Action, Badges, eine tägliche Zusammenfassung an einen Webhook, ein Pre-Push-Hook, ein Docker-Image, ein MCP-Server, ein Claude-Code-Plugin, Erweiterungen für VS Code und Raycast, ein Agent-Digest. [Integrationen](integrations/)
+- Erweiterungen: eine GitHub Action, Badges, eine tägliche Zusammenfassung an einen Webhook, ein Pre-Push-Hook, ein Docker-Image, ein MCP-Server, ein Claude-Code-Plugin, Erweiterungen für VS Code und Raycast, ein Agent-Digest. [Integrationen](integrations/README.de.md)
 - Autofix: Ein fehlgeschlagener Build geht an eine Claude-Code-Routine, die einen Fix-PR öffnet. [Autofix](docs/AUTOFIX.de.md)
 - Claude fragen, mit deinem eigenen Anthropic-Key: warum ein Build scheiterte, Release-Notes, ist das sicher zu deployen. [Claude in der App](docs/CLAUDE-IN-APP.de.md)
 - Sichere Deploys (CLI: nur bei grüner CI mit `--when-green`, Health-Check mit Rollback, Deploy-Fenster), ein Wächter, der Auto-Deploy wieder abschaltet, und ein Team-Modus ohne Server. [Sichere Deploys](docs/SAFE-DEPLOY.de.md) · [Wächter](docs/GUARD.de.md) · [Team](docs/TEAM.de.md)
@@ -114,9 +114,9 @@ Viele Pushes auf einmal (KI-Agenten)? [Sichere Deploys](docs/SAFE-DEPLOY.de.md):
   Bescheid; du deployst den Fix mit einem Klick. Gemergt und deployt wird nie von selbst. [Autofix](docs/AUTOFIX.de.md)
 - **Ein Deploy für viele Pushes.** Der Agent darf pushen, so oft er will; gebaut wird erst, wenn du deployst, was sich geändert hat.
 - **Für Claude kopieren.** Im Build-Log eines fehlgeschlagenen Deploys kopiert ein Knopf den Fehler und das Log drumherum als Prompt, fertig zum Einfügen.
-- **MCP-Server.** Claude kann fragen, was wartet, und deployt nur mit deinem OK. [MCP-Server](integrations/mcp/) · [Claude-Code-Plugin](integrations/claude-code/) (Englisch)
-- **Agent-Digest.** Einmal am Tag, was der Agent gepusht hat, zum Freigeben. [Digest](integrations/digest/) (Englisch)
-- **Sitzungssteuerung.** `deploys control` zeigt die Claude-Code-Sitzungen auf deinem Mac und markiert die hängenden. Du schickst einer Sitzung eine Nachricht oder beendest einen hängenden Test mit deinem OK. Aus, bis du die Plugin-Option `session_control` einschaltest. [Claude-Code-Sitzungen](README-CLI.md#claude-code-sessions) (Englisch)
+- **MCP-Server.** Claude kann fragen, was wartet, und deployt nur mit deinem OK. [MCP-Server](integrations/mcp/README.de.md) · [Claude-Code-Plugin](integrations/claude-code/README.de.md)
+- **Agent-Digest.** Einmal am Tag, was der Agent gepusht hat, zum Freigeben. [Digest](integrations/digest/README.de.md)
+- **Sitzungssteuerung.** `deploys control` zeigt die Claude-Code-Sitzungen auf deinem Mac und markiert die hängenden. Du schickst einer Sitzung eine Nachricht oder beendest einen hängenden Test mit deinem OK. Aus, bis du die Plugin-Option `session_control` einschaltest. [Claude-Code-Sitzungen](README-CLI.de.md#claude-code-sitzungen)
 
 Mehr: [deploycenter.app/claude-code](https://deploycenter.app/claude-code/)
 
@@ -126,7 +126,7 @@ Mehr: [deploycenter.app/claude-code](https://deploycenter.app/claude-code/)
 |---|---|---|
 | **Vercel** | Entfernt die Git-Verbindung des Projekts. Vorher notiert es Repo und Branch in `~/.config/deploys/vercel-repos.json`. | Project → Settings → Git → Repository wieder verbinden. |
 | **Render** | Stellt Auto-Deploy des Service auf *Off*. Der Service bleibt mit seinem Repo verbunden. | Service → Settings → Build & Deploy → Auto-Deploy → *On Commit*. |
-| **Opt-in-Hosts** | Nichts, bis du den Host einschaltest (`deploys providers enable <name>`) und dann Auto-Deploy für ein Projekt ausschaltest. Netlify: legt einen Build-Hook namens `deploy-center` an und zeigt die `ignore`-Zeile, die du in `netlify.toml` einträgst. Cloudflare Pages, AWS Amplify, DigitalOcean und Coolify: schaltet das Bauen bei jedem Push ab. Deploy-Hooks ändern beim Host nichts. | Wie es wieder angeht, auf der Seite des Hosts (Englisch): [Netlify](docs/providers/netlify.md#undo), [Cloudflare Pages](docs/providers/cloudflare.md#undo), [AWS Amplify](docs/providers/amplify.md#turning-auto-build-off), [DigitalOcean](docs/providers/digitalocean.md#undo), [Coolify](docs/providers/coolify.md#commands). |
+| **Opt-in-Hosts** | Nichts, bis du den Host einschaltest (`deploys providers enable <name>`) und dann Auto-Deploy für ein Projekt ausschaltest. Netlify: legt einen Build-Hook namens `deploy-center` an und zeigt die `ignore`-Zeile, die du in `netlify.toml` einträgst. Cloudflare Pages, AWS Amplify, DigitalOcean und Coolify: schaltet das Bauen bei jedem Push ab. Deploy-Hooks ändern beim Host nichts. | Wie es wieder angeht, auf der Seite des Hosts: [Netlify](docs/providers/netlify.de.md#rückgängig-machen), [Cloudflare Pages](docs/providers/cloudflare.de.md#rückgängig-machen), [AWS Amplify](docs/providers/amplify.de.md#auto-build-abschalten), [DigitalOcean](docs/providers/digitalocean.de.md#rückgängig-machen), [Coolify](docs/providers/coolify.de.md#befehle). |
 
 Auto-Deploy wieder einschalten: `deploys vercel autodeploy-on <projekt>|--all` und `deploys render autodeploy-on <service>|--all`, oder im jeweiligen Dashboard.
 Deinstallieren schaltet es nicht wieder ein. Deploy-Hooks und GitHub-Workflows, die deployen, laufen weiter;
@@ -144,7 +144,7 @@ deploys ledger                # Schätzung: gespart, seit Auto-Deploy aus ist
 ```
 
 Liegt in der App unter `Deploy Center.app/Contents/Resources/deploys`. Alle Befehle, CI-Variablen und
-Einstellungen: [docs/CLI.de.md](docs/CLI.de.md), die vollständige englische Referenz: [docs/CLI.md](docs/CLI.md).
+Einstellungen: [docs/CLI.de.md](docs/CLI.de.md), die vollständige englische Referenz: [docs/CLI.md](docs/CLI.de.md).
 
 ## Roadmap
 

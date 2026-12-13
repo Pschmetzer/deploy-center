@@ -6,7 +6,7 @@
 #
 # Read-only: it calls `deploys changed --json` and nothing else. It never deploys.
 # Silent (exit 0, no output) when: the command was not a git push (`git stash push`, a
-# `--dry-run`, a rejected or failed push do not count), `deploys` or `jq` is missing,
+# `--dry-run`, a rejected or failed push, or one with nothing to send do not count), `deploys` or `jq` is missing,
 # the remote is not a known git URL, nothing is waiting, the CLI does not answer in time, or the
 # reminder is turned off (plugin option push_reminder, or DEPLOYS_PUSH_REMINDER=off).
 #
@@ -39,7 +39,7 @@ case "$cmd" in *"git push"*|*"git "*" push"*) ;; *) exit 0 ;; esac
 [ "$(jq -r '.tool_response.interrupted // false' <<<"$input" 2>/dev/null)" = true ] && exit 0
 # A push that did not happen: rejected, or git gave up.
 case "$(jq -r '.tool_response.stderr // empty' <<<"$input" 2>/dev/null)" in
-  *"[rejected]"*|*"failed to push"*|*"fatal:"*) exit 0 ;;
+  *"[rejected]"*|*"failed to push"*|*"fatal:"*|*"Everything up-to-date"*) exit 0 ;;
 esac
 [ -n "$cwd" ] && [ -d "$cwd" ] || cwd="$PWD"
 

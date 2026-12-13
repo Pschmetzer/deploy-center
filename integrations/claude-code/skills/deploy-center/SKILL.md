@@ -22,7 +22,7 @@ that `deploys` is not installed, say so once and point to https://deploycenter.a
   it should go live now ("deploy app-web", "ship it", "yes").
 - Never add `--force "…"`, even with an OK: it opens a closed deploy window and goes past
   approvals. If a deploy is refused for the window or an approval, say so; the user decides.
-- Never run `deploys autodeploy allow`, `deploys autodeploy-on`, `deploys guard`, or
+- Never run `deploys autodeploy allow`, `deploys <platform> autodeploy-on` (e.g. `deploys vercel autodeploy-on`), `deploys guard`, or
   `deploys autofix --only` (it hands a build to a routine). They change what deploys on its own.
 - The same goes for every way around `deploys`: `vercel --prod`, `vercel deploy`, `vercel promote`,
   `curl` to a deploy-hook URL, `gh workflow run` of a deploy workflow, `render deploys create`,

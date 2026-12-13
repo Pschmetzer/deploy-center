@@ -75,9 +75,10 @@ struct DeployWindowSettings: View {
                 Button(L("Revert", "Zurücksetzen")) { config = saved; error = nil }.disabled(config == saved)
                 Button(L("Save", "Speichern")) {
                     Task {
-                        if DeployWindowConfig.loosens(from: saved, to: config),
+                        // "9:00" and "09:00" are the same block, not a loosened one.
+                        if DeployWindowConfig.loosens(from: saved.normalized, to: config.normalized),
                            !(await OwnerCheck.confirm(L("loosen the deploy window", "das Deploy-Fenster lockern"))) { return }
-                        config = config.normalized; error = config.save()
+                        error = config.save()
                         if error == nil { saved = config; done = true }
                     }
                 }

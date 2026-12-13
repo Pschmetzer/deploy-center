@@ -43,7 +43,7 @@ struct ListView: View {
                     .lineLimit(1).minimumScaleFactor(0.7)
                 if let s = snap.saving, s.after < s.before {
                     Text(w("≈ \(money(s.month, w))/mo saved", "≈ \(money(s.month, w))/Monat gespart"))
-                        .font(.caption2.weight(.semibold)).foregroundStyle(.green)
+                        .font(.caption2.weight(.semibold)).goodText()
                         .lineLimit(2).minimumScaleFactor(0.7)
                 }
             }
@@ -61,7 +61,19 @@ struct ListView: View {
                     }
                     Spacer()
                 } else {
-                    ForEach(snap.projects.prefix(rows)) { p in Link(destination: link(p)) { ProjectRow(p: p) } }
+                    ForEach(snap.projects.prefix(rows)) { p in
+                        HStack(spacing: 4) {
+                            Link(destination: link(p)) { ProjectRow(p: p) }
+                            #if os(iOS)
+                            Spacer(minLength: 0)
+                            // Only opens the app's question for this project; a tap there and Face ID start it.
+                            if p.status == .waiting, let url = deployLink(p) {
+                                Link(destination: url) { Image(systemName: "paperplane.circle.fill").font(.title3) }
+                                    .accessibilityLabel(w("Deploy \(p.name) …", "\(p.name) deployen …"))
+                            }
+                            #endif
+                        }
+                    }
                     // The snapshot lists at most ten rows: the rest is counted from the totals.
                     let more = snap.waitingProjects + snap.building + snap.failed - min(rows, snap.projects.count)
                     if more > 0 {
@@ -101,7 +113,7 @@ struct ProjectRow: View {
     private var detail: String {
         switch p.status {
         case .building: return w("building · \(p.platform)", "baut · \(p.platform)")
-        case .failed: return w("failed · \(p.platform)", "fehlgeschlagen · \(p.platform)")
+        case .failed: return w("failed · \(p.platform)", "fehlgeschlagen · \(p.platform)") + (p.autofix == true ? w(" · autofix is on it", " · Autofix ist dran") : "")
         case .waiting:
             let prs = p.prs > 0 ? w.n(p.prs, ("PR", "PR"), ("PRs", "PRs")) + " · " : ""
             // A waiting row with 0 commits means the count is unknown (e.g. rewritten history).
@@ -120,22 +132,28 @@ struct AccessoryView: View {
     @Environment(\.words) private var w
     var body: some View {
         if let s = snap, s.connected != false {
+            // Old data is marked: a clock instead of the state, "old" in the texts.
+            let stale = s.isStale(at: date)
+            let age = stale ? w(" · old", " · alt") : ""
+            let spoken = s.spoken(w) + (stale ? w(" Out of date.", " Veraltet.") : "")
             switch family {
             case .accessoryCircular:
                 ZStack {
                     AccessoryWidgetBackground()
                     VStack(spacing: 0) {
-                        Image(systemName: worst(s)).font(.caption2)
+                        Image(systemName: stale ? "clock.badge.exclamationmark" : worst(s)).font(.caption2)
                         Text("\(s.waitingPRs)").font(.title3.weight(.bold).monospacedDigit()).minimumScaleFactor(0.6)
                     }
                 }
-                .accessibilityElement(children: .ignore).accessibilityLabel(s.spoken(w))
+                .accessibilityElement(children: .ignore).accessibilityLabel(spoken)
             case .accessoryInline:
                 Label(w("\(w.n(s.waitingPRs, ("PR", "PR"), ("PRs", "PRs"))) waiting", "\(w.n(s.waitingPRs, ("PR", "PR"), ("PRs", "PRs"))) \(s.waitingPRs == 1 ? "wartet" : "warten")")
-                      + (s.failed > 0 ? w(" · \(s.failed) failed", " · \(s.failed) fehlgeschlagen") : ""), systemImage: worst(s))
+                      + (s.failed > 0 ? w(" · \(s.failed) failed", " · \(s.failed) fehlgeschlagen") : "") + age,
+                      systemImage: stale ? "clock.badge.exclamationmark" : worst(s))
             default:
                 VStack(alignment: .leading, spacing: 1) {
-                    Label(w("\(s.waitingPRs) waiting", "\(s.waitingPRs) wartend"), systemImage: "paperplane.fill").font(.headline).widgetAccentable()
+                    Label(w("\(s.waitingPRs) waiting", "\(s.waitingPRs) wartend") + age,
+                          systemImage: stale ? "clock.badge.exclamationmark" : "paperplane.fill").font(.headline).widgetAccentable()
                     Text(w.n(s.waitingProjects, ("project", "Projekt"), ("projects", "Projekte"))
                          + (s.building > 0 ? w(" · \(s.building) building", " · \(s.building) im Bau") : "")
                          + (s.failed > 0 ? w(" · \(s.failed) failed", " · \(s.failed) fehlgeschlagen") : ""))
@@ -143,7 +161,7 @@ struct AccessoryView: View {
                     if let p = s.projects.first { Text(p.name).font(.caption2).lineLimit(1).privacySensitive() }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityElement(children: .ignore).accessibilityLabel(s.spoken(w))
+                .accessibilityElement(children: .ignore).accessibilityLabel(spoken)
             }
         } else {
             Image(systemName: "paperplane").accessibilityLabel("Deploy Center")

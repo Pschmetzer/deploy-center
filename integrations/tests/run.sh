@@ -80,7 +80,7 @@ case "\$*" in
   "control send "*) echo '{"sent":true}' ;;
   "control log s1-abcd --last "*" --json") echo '{"session":"s1-abcd","delivered":[{"at":1,"event":"PostToolUse","text":"use token ghp_abcdefghijklmnop1234 please"}]}' ;;
   "control history --last "*) echo '[{"session":"s9","cwd":"/w/shop","startedAt":1,"endedAt":61,"runS":60,"tools":3,"prompts":1,"how":"ended"}]' ;;
-  "control list --json") echo '[{"session":"s1","state":"working","stuck":true,"bash":{"command":"curl -H \\"Authorization: Bearer ghp_abcdefghijklmnop1234\\" https://api.example.invalid"}},{"session":"s2","state":"working","stuck":false},{"session":"s3","state":"ended","stuck":false},{"session":"s4","state":"waiting","stuck":false,"waitingS":600},{"session":"s5","state":"working","stuck":false,"askingS":60,"asking":{"kind":"permission","since":1}}]' ;;
+  "control list --json") echo '[{"session":"s1-abcd","folder":"shopfolder","state":"working","stuck":true,"bash":{"command":"curl -H \\"Authorization: Bearer ghp_abcdefghijklmnop1234\\" https://api.example.invalid"}},{"session":"s2","state":"working","stuck":false},{"session":"s3","state":"ended","stuck":false},{"session":"s4","state":"waiting","stuck":false,"waitingS":600},{"session":"s5","state":"working","stuck":false,"askingS":60,"asking":{"kind":"permission","since":1}}]' ;;
   # FAKE_GROW=1: from the second look on, one more call or session qualifies (it crossed the age while the human was asked).
   "control abort s1-abcd --min-age "*" --yes --json"*) echo '{"ended":[701]}' ;;
   "control abort s1-abcd --min-age "*" --json") n="\$(cat "$tmp/grow.n" 2>/dev/null || echo 0)"; echo \$((n + 1)) > "$tmp/grow.n"
@@ -146,6 +146,11 @@ case "\$*" in
     [ -n "\${FAKE_INSIGHT_CUT:-}" ] && { printf '%s' '[{"name":"app-web","note":"password=\\"hunter2-very-secret\\" ghp_abcdefghijklmnop1234'; exit 1; }
     [ -n "\${FAKE_INSIGHT_TEXT:-}" ] && { echo "Error: journal unreadable near token ghp_abcdefghijklmnop1234"; exit 2; }
     printf '{"args":"%s","note":"%s"}\n' "\$*" 'pushed by someone\u001b[2J'; [ -n "\${FAKE_FOUND:-}" ] && exit 1; exit 0 ;;
+  # deploys_dora, deploys_pr_lead, deploys_cost_per_pr: the arguments back as JSON.
+  "ci-minutes "*|"desktop-sessions today --json") printf '{"args":"%s","note":"ghp_abcdefghijklmnop1234"}\n' "\$*" ;;
+  "is-live "*|"domains-expiry "*|"env-age"*|"site-check "*|"link-check "*|"mixed-content "*|"page-weight "*|"runtimes "*|"vulns "*|"deps-drift"*|"eta "*|"wrapped"*|"since "*|"seo-check "*|"dns-check "*|"redirect-check "*|"headers-check "*|"unreleased "*|"ci-health "*|"actions-secrets "*|"stale-branches "*) printf '{"args":"%s"}\n' "\$*" ;;
+  "review-queue"*|"preview-links"*|"stale-previews"*) printf '[{"args":"%s","title":"token ghp_abcdefghijklmnop1234"}]\n' "\$*" ;;
+  "dora --days "*|"pr-lead "*|"cost-per-pr --days "*) printf '{"args":"%s"}\n' "\$*" ;;
   "doctor") [ -n "\${FAKE_ENV_DUMP:-}" ] && { env | cut -d= -f1; exit 0; }
     [ -n "\${FAKE_DOCTOR_SLEEP:-}" ] && sleep "\$FAKE_DOCTOR_SLEEP"; echo "{\"renderKey\":\${FAKE_RENDER_KEY:-false}}" ;;
   "changed --json") [ -n "\${FAKE_NOTHING:-}" ] && { echo '[]'; exit 0; }
@@ -345,13 +350,18 @@ d3="$(day $((now - 3*86400)))"; d1="$(day $((now - 26*3600)))"
 contains "badge: the date and commits, not a relative age" "$(cat "$tmp/b/app-web.svg")" "$d3 · 4 commits waiting"
 contains "badge: Render shows the live commit's date, and a failed newest build" "$(cat "$tmp/b/api.svg")" "$d1 · build failed"
 contains "badge: a failed build is red" "$(cat "$tmp/b/api.svg")" 'fill="#c0392b'
+touch "$tmp/b/other.svg"; printf 'gone-project\n' >> "$tmp/b/.badges"; touch "$tmp/b/gone-project.svg" "$tmp/b/gone-project.json"
+RENDER_API_KEY=x badge/badge.sh "$tmp/b" >/dev/null
+expect "badge: a badge of a project that is gone is removed, other files stay" "$(cd "$tmp/b" && ls gone-project.* 2>/dev/null; echo other.*)" "other.svg"
+rm -f "$tmp/b/other.svg"
+expect "badge: German texts" "$(echo '[{"name":"neu","changed":false,"lastAt":0}]' | badge/badge.sh --lang de "$tmp/de" - >/dev/null; jq -r '.label + " " + .message' "$tmp/de/neu.json")" "live noch nie"
 echo '[{"name":"busy","changed":false,"lastAt":1,"building":true}]' | badge/badge.sh "$tmp/bb" - >/dev/null
 contains "badge: a running build is blue, not up to date" "$(cat "$tmp/bb/busy.svg")" 'building'
 contains "badge: up to date is green" "$(cat "$tmp/b/site.svg")" 'fill="#2e7d32"'
 echo '[{"name":"web","platform":"vercel","changed":false,"lastAt":0},{"name":"web","platform":"netlify","changed":false,"lastAt":0},{"name":"solo","platform":"render","changed":false,"lastAt":0}]' | badge/badge.sh "$tmp/tw" - >/dev/null
 expect "badge: a name on two platforms gets one badge each" "$(cd "$tmp/tw" && echo *.svg)" "netlify-web.svg solo.svg vercel-web.svg"
 echo '[{"name":"a<b>&\"c","changed":false,"lastAt":0}]' | badge/badge.sh "$tmp/e" - >/dev/null
-contains "badge: names are XML-escaped" "$(cat "$tmp/e/a_b___c.svg")" 'a&lt;b&gt;&amp;&quot;c: deployed never'
+contains "badge: names are XML-escaped" "$(cat "$tmp/e/a_b___c.svg")" 'a&lt;b&gt;&amp;&quot;c: deployed not yet'
 echo '[{"name":"web","platform":"vercel","lastAt":1},{"name":"web","platform":"render","lastAt":1},{"name":"a/b","lastAt":1},{"name":"a_b","lastAt":1}]' | badge/badge.sh "$tmp/c" - >/dev/null
 expect "badge: colliding names do not overwrite each other" "$(cd "$tmp/c" && echo *.svg)" "a_b.svg other_a_b.svg render-web.svg vercel-web.svg"
 expect "badge: a shields.io endpoint JSON next to each SVG" "$(jq -c '[.schemaVersion, .label, .message, .color]' "$tmp/b/app-web.json")" "[1,\"deployed\",\"$d3 · 4 commits waiting\",\"9a6700\"]"
@@ -659,6 +669,40 @@ expect "alfred: a CLI that gives no list says so" "$(DEPLOYS=/usr/bin/false alfr
 aff="$(FAKE_FAILED=app-web alfred/deploys-filter.sh)"
 expect "alfred: ⌥ on a failed build copies its error" "$(jq -c '.items[] | select(.title == "app-web") | .mods.alt | [.arg, .valid]' <<<"$aff")" '["error vercel:app-web",true]'
 expect "alfred: ⌥ on a project that did not fail does nothing" "$(jq -c '.items[] | select(.title == "site") | .mods.alt.valid' <<<"$aff")" false
+# --- prompt segment ---
+pd="$tmp/prompt"
+expect "prompt: no cache yet prints nothing at once" "$(DEPLOYS_PROMPT_DIR="$pd" prompt/deploys-prompt.sh)" ""
+for _ in 1 2 3 4 5 6 7 8 9 10; do [ -f "$pd/prompt.json" ] && break; sleep 0.5; done
+expect "prompt: and refreshes in the background" "$(DEPLOYS_PROMPT_DIR="$pd" prompt/deploys-prompt.sh)" "⏳2"
+expect "prompt: --refresh reads now" "$(FAKE_FAILED=app-web DEPLOYS_PROMPT_DIR="$pd" prompt/deploys-prompt.sh --refresh)" "✗1 ⏳1"
+expect "prompt: tmux colours when something failed" "$(DEPLOYS_PROMPT_DIR="$pd" prompt/deploys-prompt.sh --tmux)" "#[fg=red]✗1 ⏳1#[default]"
+expect "prompt: a fresh cache starts no refresh" "$(DEPLOYS=/usr/bin/false DEPLOYS_PROMPT_DIR="$pd" prompt/deploys-prompt.sh; sleep 0.3; jq -r .failed "$pd/prompt.json")" "✗1 ⏳1
+1"
+expect "prompt: a CLI that fails keeps the cache" "$(DEPLOYS=/usr/bin/false DEPLOYS_PROMPT_DIR="$pd" prompt/deploys-prompt.sh --refresh 2>/dev/null; echo "rc=$?"; jq -r .failed "$pd/prompt.json")" "rc=1
+1"
+expect "prompt: nothing waits prints nothing" "$(FAKE_NOTHING=1 DEPLOYS_PROMPT_DIR="$pd" prompt/deploys-prompt.sh --refresh)" ""
+expect "prompt: building counts apart" "$(FAKE_BUILDING=site DEPLOYS_PROMPT_DIR="$pd" prompt/deploys-prompt.sh --refresh)" "⚙1 ⏳2"
+expect "prompt: an unknown option" "$(prompt/deploys-prompt.sh --x 2>&1; echo "rc=$?")" "deploys-prompt: unknown option --x
+rc=2"
+
+# --- SwiftBar / xbar plugin ---
+sb="$(LANG=en_US.UTF-8 swiftbar/deploys.5m.sh)"
+expect "swiftbar: the title counts what waits" "$(head -1 <<<"$sb")" "⏳2"
+contains "swiftbar: a waiting project with its commits, a click shows it in the app" "$sb" "app-web — 4 commits · vercel | href=deploycenter://select?project=vercel%3Aapp-web"
+contains "swiftbar: an unknown count says changes" "$sb" "api — changes · render | href=deploycenter://select?project=render%3Aapi"
+contains "swiftbar: the submenu opens the build log in the app" "$sb" "--Build log in Deploy Center | href=deploycenter://log?project=vercel%3Aapp-web"
+contains "swiftbar: the site opens through deploys open, no shell" "$sb" "param1=open param2=vercel:app-web terminal=false"
+case "$sb" in *"site —"*) fail "swiftbar: an up-to-date project is not listed" "$sb" ;; *) ok "swiftbar: an up-to-date project is not listed" ;; esac
+case "$sb" in *deploy-changed*|*"param1=deploy "*|*rollback*) fail "swiftbar: nothing in the menu deploys" "$sb" ;; *) ok "swiftbar: nothing in the menu deploys" ;; esac
+sbf="$(LANG=C FAKE_FAILED=app-web FAKE_BUILDING=site swiftbar/deploys.5m.sh)"
+expect "swiftbar: failed and building first, in red" "$(head -1 <<<"$sbf")" "✗1 ⚙1 ⏳1 | color=red"
+contains "swiftbar: a failed project is listed as failed" "$sbf" "app-web — newest deploy failed · vercel"
+expect "swiftbar: nothing waits is a tick" "$(FAKE_NOTHING=1 swiftbar/deploys.5m.sh | head -1)" "✓"
+contains "swiftbar: nothing waits says so" "$(FAKE_NOTHING=1 swiftbar/deploys.5m.sh)" "Everything is live | color=gray"
+expect "swiftbar: German with DEPLOYS_LANG=de" "$(DEPLOYS_LANG=de FAKE_NOTHING=1 swiftbar/deploys.5m.sh | sed -n 3p)" "Alles ist live | color=gray"
+expect "swiftbar: a CLI that gives no list says so" "$(DEPLOYS=/usr/bin/false swiftbar/deploys.5m.sh | sed -n 1,3p | tr '\n' '|')" "Deploys ?|---|Could not read the projects|"
+expect "swiftbar: no deploys is named" "$(DEPLOYS=/nonexistent/deploys swiftbar/deploys.5m.sh | sed -n 3p)" "deploys not found"
+
 ae="$(alfred/deploys-error.sh "error vercel:app-web")"
 expect "alfred error: names the platform and the project" "$(head -1 <<<"$ae")" 'The Vercel deploy of "app-web" failed.'
 expect "alfred error: from 10 lines before the first error, colour codes gone" "$(sed -n '5p;15p' <<<"$ae" | tr '\n' '|')" 'step 5|Error: Cannot find module x|'
@@ -1543,6 +1587,10 @@ else fail "notify watch: routes, quiet hours, bursts" "$(grep '^FAIL' <<<"$nw_ou
 # --- vercel-shim: which vercel it runs, the keychain token, no loop (tests/vercel-shim.sh) ---
 if vs_out="$(tests/vercel-shim.sh 2>&1)"; then ok "vercel shim: $(grep -c '^ok' <<<"$vs_out") checks (real CLI, keychain token, no loop)"
 else fail "vercel shim: real CLI, keychain token, no loop" "$(grep '^FAIL' <<<"$vs_out" | head -8)"; fi
+
+# --- the Alfred scripts for costs, journal and guard (alfred/test.sh) ---
+if al_out="$(alfred/test.sh 2>&1)"; then ok "alfred scripts: $(grep -c '^ok' <<<"$al_out") checks (costs, journal, guard)"
+else fail "alfred scripts: costs, journal, guard" "$(grep '^FAIL' <<<"$al_out" | head -8)"; fi
 
 echo
 if [ "$skips" -gt 0 ] && [ "${REQUIRE_ALL:-0}" = 1 ]; then

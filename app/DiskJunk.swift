@@ -95,7 +95,7 @@ struct DiskListSheet: View {
     /// "2025-01-02T03:04:05Z" → the date in the user's format; anything else as it is.
     static func day(_ s: String) -> String {
         guard let d = ISO8601DateFormatter().date(from: s) else { return s }
-        return d.formatted(date: .abbreviated, time: .shortened)
+        return d.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(uiLocale))
     }
 
     private func load() async {

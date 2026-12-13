@@ -42,11 +42,13 @@ forecast_main() {
   local warn=80 spent limit out j
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --warn) case "${2:-}" in ''|*[!0-9]*|0) die "--warn takes a percent of the budget, 1 or more" ;; esac; warn="$2"; shift ;;
+      --warn) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--warn takes a percent of the budget, 1 or more" ;; esac; warn="$2"; shift ;;
       *) die "Unknown option $1. Usage: deploys forecast [--warn 80] [--json]" ;;
     esac
     shift
   done
+  # budget_spent lives in lib/plan.sh, which deploys loads only for the commands that put a price on builds.
+  declare -F budget_spent >/dev/null || load_savings
   spent="$(budget_spent | jq -c '.spentUsd')"; [ -n "$spent" ] || spent=null
   limit=null; [ ! -f "$BUDGET" ] || limit="$(jq -c '.monthlyUsd | numbers' "$BUDGET" 2>/dev/null)"; [ -n "$limit" ] || limit=null
   j="$(journal_file)"; [ -f "$j" ] || j=/dev/null

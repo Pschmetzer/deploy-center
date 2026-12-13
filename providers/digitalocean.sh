@@ -79,7 +79,8 @@ digitalocean_http() {  # <method> <url> <body> <key> <fix>
   local HTTP_AUTH="Authorization: Bearer $4" HTTP_FIX="$5"
   e="$(mktemp)"
   ( http_call DigitalOcean "$1" "$2" "$3" ) 2>"$e" || rc=$?
-  [ "$rc" = 0 ] || sed '1s/^[^ ]*Error:[^ ]* //' "$e" >&2
+  # On success its stderr is dropped, except the DEPLOYS_HTTP_TRACE lines (--debug) asked for.
+  if [ "$rc" = 0 ]; then [ -z "${DEPLOYS_HTTP_TRACE:-}" ] || cat "$e" >&2; else sed '1s/^[^ ]*Error:[^ ]* //' "$e" >&2; fi
   rm -f "$e"; return "$rc"
 }
 
@@ -309,7 +310,7 @@ digitalocean_json() {
          ref:($git.branch // null),
          domain:(.live_domain // ((url_of // "") | sub("^https?://";"") | sub("/.*$";"") | if . == "" then null else . end)),
          url:url_of, dashboardUrl:"'"$DIGITALOCEAN_DASHBOARD"'/\(.id)",
-         lastAt:($new.created_at | t), lastState:($new.phase // null),
+         lastAt:($new.created_at | t), lastState:($new.phase // null), liveAt:(($live.updated_at // $live.created_at) | t),
          lastSha:(($live | sha_of) // ($new | sha_of)),
          lastMsg:($live.cause // $new.cause // null),
          fetchError:(._d.fetchError // null), phase:($new.phase // null | phase),
@@ -361,7 +362,7 @@ digitalocean_off_one() {
 # digitalocean_on <app>: the deploy_on_push flags from the saved spec put back on the current
 # spec. Only the flags: other changes made since `off` (env, sizes, domains) are kept.
 # shellcheck source=../lib/onmany.sh
-declare -F on_many >/dev/null || { _om="$(dirname "${BASH_SOURCE[0]}")/../lib/onmany.sh"; [ ! -f "$_om" ] || . "$_om"; unset _om; }
+declare -F on_many >/dev/null || [ ! -f "$(dirname "${BASH_SOURCE[0]}")/../lib/onmany.sh" ] || . "$(dirname "${BASH_SOURCE[0]}")/../lib/onmany.sh"
 digitalocean_on() { on_many digitalocean "DigitalOcean" digitalocean_on_one "$(for f in "$(digitalocean_specs_dir)"/*.json; do [ ! -e "$f" ] || basename "$f" .json; done)" "$@"; }
 digitalocean_on_one() {
   local app="$1" id info spec back new
@@ -584,6 +585,8 @@ digitalocean_set_key() {
 digitalocean_doctor() {
   local src="missing" ok=false err="" n=null specs h rl=null
   if [ -n "${DIGITALOCEAN_TOKEN:-}" ]; then src="env"
+  # A command that prints the key (<VAR>_CMD) is a source too: key_of asks it after the variable.
+  elif [ -n "${DIGITALOCEAN_TOKEN_CMD:-}" ]; then src="command"
   elif security find-generic-password -a "${USER:-$(id -un)}" -s "$DIGITALOCEAN_KEYCHAIN" >/dev/null 2>&1; then src="keychain"; fi
   if [ "$src" != missing ]; then
     h="$(mktemp)"

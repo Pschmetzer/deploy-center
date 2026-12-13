@@ -1,18 +1,22 @@
 #!/bin/sh
 # Install: cp pre-deploy-backup ~/.config/deploys/hooks.d/ && chmod 700 ~/.config/deploys/hooks.d/pre-deploy-backup
-# Before a start, copies your settings (window.json, rules.json, budget.json, ignored.json, journal.jsonl) into a
-# tar file under DEPLOY_BACKUP_DIR (default: <config folder>/backups) and keeps the newest DEPLOY_BACKUP_KEEP (default 20).
+# Before a start, copies your settings (window.json, rules.json, budget.json, ignored.json) and the journal
+# (DEPLOYS_JOURNAL when set, else journal.jsonl in the config folder) into a tar file under DEPLOY_BACKUP_DIR (default: <config folder>/backups) and keeps the newest DEPLOY_BACKUP_KEEP (default 20).
 # No network. If the backup fails, the start is stopped (a pre-deploy hook that exits non-zero stops it).
 cfg="${DEPLOYS_CONFIG:-$HOME/.config/deploys}"
 dir="${DEPLOY_BACKUP_DIR:-$cfg/backups}"
 keep="${DEPLOY_BACKUP_KEEP:-20}"
 files=""
-for f in window.json rules.json budget.json ignored.json journal.jsonl; do [ -f "$cfg/$f" ] && files="$files $f"; done
-[ -n "$files" ] || exit 0
+for f in window.json rules.json budget.json ignored.json; do [ -f "$cfg/$f" ] && files="$files $f"; done
+# The journal deploys writes: DEPLOYS_JOURNAL can put it outside the config folder.
+journal="${DEPLOYS_JOURNAL:-$cfg/journal.jsonl}"
+[ -f "$journal" ] || journal=""
+[ -n "$files" ] || [ -n "$journal" ] || exit 0
 mkdir -p "$dir" && chmod 700 "$dir" || { echo "pre-deploy: cannot make $dir (start stopped)" >&2; exit 1; }
 out="$dir/deploys-$(date -u +%Y%m%dT%H%M%S)-$$.tar"
 # shellcheck disable=SC2086  # $files is a list of plain names without spaces
-if ! tar -C "$cfg" -cf "$out" $files 2>/dev/null; then
+if ! { if [ -n "$journal" ]; then tar -C "$cfg" -cf "$out" $files -C "$(dirname "$journal")" "$(basename "$journal")"
+       else tar -C "$cfg" -cf "$out" $files; fi; } 2>/dev/null; then
   rm -f "$out"; echo "pre-deploy: the backup failed (start stopped)" >&2; exit 1
 fi
 chmod 600 "$out"

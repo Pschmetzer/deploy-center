@@ -32,6 +32,7 @@ expect "meta is one valid line with the token variable" "$(koyeb_meta | jq -c '[
 expect "json: phases from the newest deployment" "$(koyeb_json | jq -c 'map({(.name): .phase}) | add')" '{"alpha":"ready","beta":"building","delta":null,"gamma":"failed"}'
 expect "json: id, dashboard and the newest deployment" "$(koyeb_json | jq -r '.[] | select(.name == "alpha") | "\(.id) \(.dashboardUrl) \(.latestId)"')" "svc-alpha https://app.koyeb.com/services/svc-alpha dep-alpha-3"
 expect "json: a service without a state has no phase" "$(koyeb_json | jq -c '.[] | select(.name == "delta") | [.phase, .fetchError]')" "[null,null]"
+expect "json: a service without any deployment is not deployable" "$(koyeb_json | jq -c 'map({(.name): .deployable}) | add')" '{"alpha":true,"beta":true,"delta":false,"gamma":true}'
 expect "json: nothing counts as auto" "$(koyeb_json | jq -c 'map(.auto) | unique')" "[null]"
 expect "has: prints the id" "$(koyeb_has alpha)" "svc-alpha"
 expect "has: unknown is rc 1" "$(koyeb_has nope >/dev/null; echo $?)" "1"
@@ -88,6 +89,23 @@ done
 doc="$(koyeb_doctor)"
 expect "doctor: key works and the count" "$(echo "$doc" | jq -c '[.key, .keyOk, .services, .expiresAt, .rateLimit]')" '["env",true,4,null,null]'
 expect "doctor: a refused key is reported" "$(CURLSTUB=401 koyeb_doctor | jq -c '[.keyOk, (.error | length > 0)]')" "[false,true]"
+
+# The token stays out of curl's environment (and jq's).
+cp "$tmp/bin/curl" "$tmp/curl.fake"
+printf '#!/bin/bash\nenv > "%s/curl.env"\nexec bash "%s/curl.fake" "$@"\n' "$tmp" "$tmp" > "$tmp/bin/curl"
+( unset HTTP_AUTH; koyeb_services >/dev/null )
+expect "the token is not in curl's environment" "$(grep -c '^HTTP_AUTH=' "$tmp/curl.env"):$([ -s "$tmp/curl.env" ] && echo seen)" "0:seen"
+cp "$tmp/curl.fake" "$tmp/bin/curl"
+
+# Through the CLI, as the integrations call it: a name is looked up, an unknown one never reaches a change.
+cli() { : > "$CALLS"; rm -rf "$tmp/cli/locks"; DEPLOYS_CONFIG="$tmp/cli" bash ./deploys koyeb "$@" 2>&1; }
+DEPLOYS_CONFIG="$tmp/cli" bash ./deploys providers enable koyeb >/dev/null 2>&1
+out="$(cli deploy-json alpha)"
+expect "cli deploy-json by name redeploys that service" "$?:$(grep -c '^curl POST .*/services/svc-alpha/redeploy' "$CALLS")" "0:1"
+expect "cli deploy-json by id still works" "$(cli deploy-json svc-alpha >/dev/null; echo $?:"$(grep -c '^curl POST .*/services/svc-alpha/redeploy' "$CALLS")")" "0:1"
+out="$(cli deploy-json nope)"
+expect "cli deploy-json: an unknown name fails, nothing sent" "$?:$(grep -c '^curl POST' "$CALLS")" "1:0"
+has "cli deploy-json: and says so" "$out" 'No Koyeb service named "nope"'
 
 echo
 [ "$fails" = 0 ] && echo "All Koyeb tests passed." || { echo "$fails failed."; exit 1; }

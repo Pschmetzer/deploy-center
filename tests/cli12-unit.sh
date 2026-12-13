@@ -181,7 +181,8 @@ expect "digest --days 30 --json" "$(cli digest --no-savings --days 30 --json | j
 for bad in "--days 0" "--days x" "--days" "--days 99999" "--nope"; do
   # shellcheck disable=SC2086
   cli digest --no-savings $bad >/dev/null 2>&1; rc=$?
-  want=1; [ "$bad" != "--nope" ] || want=2   # an unknown option is a wrong call
+  # A wrong value or an unknown option is a wrong call (2); a number past the limit is refused as an error (1).
+  want=2; [ "$bad" != "--days 99999" ] || want=1
   expect "digest: refuses [$bad]" "$rc" "$want"
 done
 expect "digest: reads the journal and starts nothing" "$(wc -l < "$DEPLOYS_JOURNAL" | tr -d ' ')" "2"
@@ -203,9 +204,12 @@ expect "fixes_print: says nothing was run" "$(jq -c '.[0:1]' <<<"$fx" | fixes_pr
 out="$(cli doctor --fix --json)"
 expect "doctor --fix --json: changed is false and fixes is a list" "$(jq -c '[.changed, (.fixes | type)]' <<<"$out")" '[false,"array"]'
 expect "doctor --fix: text" "$(cli doctor --fix | grep -c 'Nothing to fix\|Suggestions (shown only')" "1"
-before="$(ls -lR "$DEPLOYS_CONFIG" | md5sum 2>/dev/null || ls -lR "$DEPLOYS_CONFIG" | md5)"
-cli doctor --fix >/dev/null 2>&1; after="$(ls -lR "$DEPLOYS_CONFIG" | md5sum 2>/dev/null || ls -lR "$DEPLOYS_CONFIG" | md5)"
+# Contents of every file, and a marker for the time: ls -lR shows minutes, so a write in the same minute went unseen.
+cfg_sum() { find "$DEPLOYS_CONFIG" -type f | LC_ALL=C sort | while IFS= read -r f; do cksum < "$f" | sed "s|\$| $f|"; done; }
+before="$(cfg_sum)"; touch "$tmp/doctor-fix-marker"
+cli doctor --fix >/dev/null 2>&1; after="$(cfg_sum)"
 expect "doctor --fix: writes nothing" "$after" "$before"
+expect "doctor --fix: touches no file" "$(find "$DEPLOYS_CONFIG" -newer "$tmp/doctor-fix-marker" | head -3)" ""
 
 # --- --json on the list commands that lacked it ---
 expect "ignore --list --json: empty" "$(cli ignore --list --json)" "[]"

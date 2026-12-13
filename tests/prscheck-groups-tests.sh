@@ -95,12 +95,16 @@ expect "batch: an old entry with another batch keeps it" "$(lib 'prscheck_batch 
 expect "batch: 5 set on purpose stays" "$(lib 'prscheck_batch "$1"' '{"run":"x","batch":5,"batchSet":true}')" 5
 cli prs set autoMerge on >/dev/null
 expect "batch: 200 accepted" "$(cli prs check acme/big true --batch 200 >/dev/null 2>&1 && jq -c '.localCheck["acme/big"] | [.batch, .batchSet]' "$DEPLOYS_CONFIG/prs.json")" "[200,true]"
-expect "batch: 201 refused" "$(cli prs check acme/big true --batch 201 >/dev/null 2>&1; echo $?)" 1
-expect "batch: 0 refused" "$(cli prs check acme/big true --batch 0 >/dev/null 2>&1; echo $?)" 1
+expect "batch: 201 refused" "$(cli prs check acme/big true --batch 201 >/dev/null 2>&1; echo $?)" 2
+expect "batch: 0 refused" "$(cli prs check acme/big true --batch 0 >/dev/null 2>&1; echo $?)" 2
 out="$(cli prs check acme/big "echo run >> '$tmp/runs'; test ! -e broken.txt || { echo \"error: broken.txt is there\"; exit 1; }")"
 expect "batch: without --batch, the default is said" "$(grep -c 'up to 50 together' <<<"$out")" 1
 expect "batch: without --batch, none stored" "$(jq -c '.localCheck["acme/big"] | has("batch")' "$DEPLOYS_CONFIG/prs.json")" false
 expect "help: --batch 1 to 200" "$(cli prs check acme/big true --batch x 2>&1 | grep -c '1 to 200')" 1
+# --install: stored next to the check (its own config: acme/big keeps its settings), a missing command is a wrong call.
+expect "install: stored with the check" "$(DEPLOYS_CONFIG="$tmp/cfg-install" cli prs check acme/other "npm test" --install "npm ci" >/dev/null 2>&1; jq -c '.localCheck["acme/other"] | [.run, .install]' "$tmp/cfg-install/prs.json")" '["npm test","npm ci"]'
+expect "install: without a command, exit 2" "$(DEPLOYS_CONFIG="$tmp/cfg-install" cli prs check acme/other "npm test" --install >/dev/null 2>&1; echo $?)" 2
+expect "install: and the stored one stays" "$(jq -r '.localCheck["acme/other"].install' "$tmp/cfg-install/prs.json")" "npm ci"
 
 # A group of 12, #6 broken: one build for all, then a bisection (not twelve builds). #1-#5 merged, #6 blamed.
 specs=()

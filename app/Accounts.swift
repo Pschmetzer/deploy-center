@@ -66,8 +66,8 @@ enum Accounts {
     static func names(_ host: String, _ d: UserDefaults = .standard) -> [String] { d.stringArray(forKey: namesKey(host)) ?? [] }
     static func active(_ host: String, _ d: UserDefaults = .standard) -> String? { d.string(forKey: activeKey(host)) }
 
-    /// Adds an account. The first one becomes the active one (it is the key the script already uses only when
-    /// the person saved it with the same key; switching is what hands it over). False when the label or key is
+    /// Adds an account. None is marked active by adding, the first one neither: it is the key the script uses only
+    /// when the person saved it with the same key; switching is what hands it over. False when the label or key is
     /// unusable, the label exists or the keychain refused.
     @discardableResult
     static func add(host: String, label: String, key: String, secrets: SecretStore = KeychainSecrets(), _ d: UserDefaults = .standard) -> Bool {
@@ -150,7 +150,8 @@ struct AccountsCard: View {
                                 Button(role: .destructive) { removing = RemoveAsk(host: h.id, label: n) } label: { Image(systemName: "trash") }
                                     .buttonStyle(.borderless).accessibilityLabel(L("Remove account \(n)", "Konto \(n) entfernen"))
                             }
-                            .accessibilityElement(children: .combine)
+                            // .contain, not .combine: the Switch and trash buttons stay reachable one by one with VoiceOver.
+                            .accessibilityElement(children: .contain)
                             .accessibilityValue(n == active ? L("active", "aktiv") : "")
                         }
                         if host == h.id {
@@ -191,6 +192,7 @@ struct AccountsCard: View {
     }
 
     private func save(_ h: String) {
+        KeychainSecrets.lastFailure = nil   // only a refusal of this save may show, not an old one
         if Accounts.add(host: h, label: label, key: key) { label = ""; key = ""; host = ""; message = nil }
         else {
             message = KeychainSecrets.lastFailure.map { L("The keychain refused the key: \($0)", "Der Schlüsselbund hat den Schlüssel abgelehnt: \($0)") }

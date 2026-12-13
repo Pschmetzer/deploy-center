@@ -331,7 +331,7 @@ gitlab_open_prs_of() {
 # `deploys details` for a GitLab repo: the same JSON as for GitHub. Checks come from the commit
 # statuses of the branch head (one per CI job). Open MRs have no CI state in GitLab's list: "none".
 gitlab_details() {
-  local repo="$1" base="${2:-}" ref="${3:-main}" host id path dt sha
+  local repo="$1" base="${2:-}" ref="${3:-main}" host id path dt sha cmperr=""
   read -r host id < <(gitlab_project "$repo"); read -r _ path < <(githost_split "$repo")
   dt="$(mktemp -d)"; echo null > "$dt/cmp"
   if [ -n "$base" ] && [ "$base" != "null" ]; then
@@ -341,6 +341,8 @@ gitlab_details() {
               additions:((.diff // "") | split("\n") | map(select(startswith("+"))) | length),
               deletions:((.diff // "") | split("\n") | map(select(startswith("-"))) | length)}]' > "$dt/cmp.t" 2>/dev/null \
       && [ -s "$dt/cmp.t" ] && mv "$dt/cmp.t" "$dt/cmp"
+    # Not compared is not "0 commits": said in compareError, as details does for GitHub.
+    [ "$(head -c 4 "$dt/cmp")" != null ] || cmperr="GitLab could not compare $base with $ref"
   fi
   sha="$(jq -r '.commit.id // empty' "$dt/cmp")"
   [ -n "$sha" ] || sha="$(gitlab_api "$host" "projects/$id/repository/commits/$(gitlab_enc "$ref")" 2>/dev/null | jq -r '.id // empty' 2>/dev/null)"
@@ -354,19 +356,18 @@ gitlab_details() {
           draft:(.draft // .work_in_progress // false), updatedAt:.updated_at, url:.web_url, ci:"none"}]' > "$dt/open" 2>/dev/null \
     || echo '[]' > "$dt/open"
   [ -s "$dt/open" ] || echo '[]' > "$dt/open"
-  # Same list of risky files as `details` for GitHub.
-  jq -n --slurpfile c "$dt/cmp" --slurpfile checks "$dt/checks" --slurpfile open "$dt/open" \
-     --arg url "https://$host/$path/-/compare/$base...$ref" "$GITLAB_JQ"'
+  # Same list of risky files as `details` for GitHub (risky_files of RISK_DEF in lib/risk.sh).
+  jq -n --slurpfile c "$dt/cmp" --slurpfile checks "$dt/checks" --slurpfile open "$dt/open" --arg cmperr "$cmperr" \
+     --arg url "https://$host/$path/-/compare/$base...$ref" "${RISK_DEF:-}$GITLAB_JQ"'
     ($c[0] // {}) as $c |
     {commits:[($c.commits // [])[] | {sha:.id[0:7], full:.id, url:.web_url, msg:(.title // (.message | split("\n")[0])),
                author:.author_name, bot:glbot, at:(.committed_date | gldate), pr:glmr}] | sort_by(.at) | reverse,
      files:($c.diffs // [] | length), additions:($c.diffs // [] | map(.additions) | add // 0),
      deletions:($c.diffs // [] | map(.deletions) | add // 0),
-     risky:[($c.diffs // [])[] | .filename
-            | select(test("(^|/)(migrations?|prisma)/|schema\\.(prisma|sql|rb)$|(^|/)\\.env|(^|/)(package\\.json|package-lock\\.json|pnpm-lock\\.yaml|yarn\\.lock|requirements\\.txt|Pipfile\\.lock|poetry\\.lock|go\\.mod|Gemfile\\.lock|Cargo\\.lock)$|Dockerfile|render\\.yaml$|vercel\\.json$|\\.github/workflows/|\\.gitlab-ci\\.yml$"))],
+     risky:({files:($c.diffs // [])} | risky_files),
      onlyBots:(($c.commits // []) | length > 0 and all(glbot)),
      compareUrl:(if $c.commits then ($c.web_url // $url) else null end),
-     checks:$checks[0], open:$open[0]}'
+     checks:$checks[0], open:$open[0], compareError:(if $cmperr == "" then null else $cmperr end)}'
   rm -rf "$dt"
 }
 

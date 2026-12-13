@@ -1,6 +1,6 @@
 # Autofix: a failed build fixes itself (almost)
 
-`deploys autofix` watches for builds that failed. It hands each one to a Claude Code routine in the cloud. The routine fixes the build and opens a pull request. After you merge it, the next run sends a notification; you deploy the fix yourself, in the app or with `deploys`. Autofix never deploys: that would bring back the automatic builds Deploy Center turns off.
+`deploys autofix` watches for builds that failed. It hands each one to Claude: on this Mac by default, or to a Claude Code routine in the cloud ([where the fix runs](#where-the-fix-runs-this-mac-or-the-cloud)). Claude fixes the build and a pull request opens. After you merge it, the next run sends a notification; you deploy the fix yourself, in the app or with `deploys`. Autofix never deploys: that would bring back the automatic builds Deploy Center turns off.
 
 ```
 build fails ──> deploys autofix (this Mac, every 10 min)
@@ -20,6 +20,26 @@ you merge ──> deploys autofix: notifies you; you deploy with a click
 - **The real error line.** The hand-over carries an `error line:` above the log: the line that names the cause (`error TS6133 …`, `ESLint found too many warnings`, `✖ …`, `Error: …`), not the first `npm warn ERESOLVE` and not the closing `Command "npm run build" exited with 1`. The same line is the reason the app shows next to the kind of failure.
 - **It never merges.** A person merges, or the repo's own GitHub auto-merge does. It never deploys either; the merge is only announced.
 - **Retries.** A 429 from the routines API is tried again on the next run. Any other error is recorded and not retried.
+
+## Where the fix runs: this Mac or the cloud
+
+By default (`local`) a failed build goes to the `claude` CLI on this Mac, not to the cloud routine: the cloud
+routine could not be watched, and a session that did nothing looked like one at work. The local run checks out the
+repo into a worktree, runs Claude restricted (as the bug scan does) with the masked end of the build log as untrusted
+data, then commits, pushes and opens the pull request on `claude/autofix-<project>-<sha7>` itself. It runs detached,
+so the autofix job is never blocked while Claude works; `deploys autofix status --json` says whether its process still
+lives, so the app shows "working" only while it does. Claude is told to change nothing when the cause is not in the
+code (a missing secret, an expired key, an outage), and never to touch workflows, secrets, `.env` files or deploy
+settings.
+
+```bash
+deploys autofix engine          # which one is on: local or cloud
+deploys autofix engine cloud    # hand failed builds to the cloud routine (the setup below)
+deploys autofix engine local    # back to Claude on this Mac
+```
+
+The choice is kept in `~/.config/deploys/autofix-engine`; `DEPLOYS_AUTOFIX_ENGINE=local|cloud` wins over the file for
+one run. The routine setup below is only needed for `cloud`.
 
 ## Setup (once)
 
@@ -89,7 +109,7 @@ duplicate rules and lock apply. Exit codes:
 | 2 | nothing to fix: the project's newest build did not fail, or there is no such project |
 | 3 | already being fixed: this failed build was handed over before, an autofix PR is open, or it is the fix itself that failed |
 | 4 | a cap is reached (per project or per day) |
-| 5 | no routine or no routine token set |
+| 5 | no routine or no routine token set (cloud engine only) |
 | 6 | another autofix run holds the lock |
 
 ## Status for the app

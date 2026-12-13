@@ -35,3 +35,20 @@ func suite_disk_sizes() {
     let r = try! JSONDecoder().decode(DiskFreeResult.self, from: Data(#"{"deleted":true,"failed":1,"steps":[{"id":"npm","status":"failed"},{"id":"pip","status":"ok"}]}"#.utf8))
     expect("free: one failed step, named", DiskText.failedSteps(r), L(", 1 step failed: npm cache", ", 1 Schritt fehlgeschlagen: npm-Cache"))
 }
+
+func suite_disk_lists() {
+    func n(_ p: String, _ kb: Int) -> DiskMap.Node { try! JSONDecoder().decode(DiskMap.Node.self, from: Data(#"{"kb":\#(kb),"path":"\#(p)","kind":"x"}"#.utf8)) }
+    let t = DiskMap.tree([n("/a", 100), n("/a/x/deep", 60), n("/a/b", 10), n("/a/b/c", 5), n("/ab", 1)])
+    expect("tree: roots", t.roots.map(\.path), ["/a", "/ab"])
+    expect("tree: nearest listed parent, biggest first", (t.children["/a"] ?? []).map(\.path), ["/a/x/deep", "/a/b"])
+    expect("tree: grandchild", (t.children["/a/b"] ?? []).map(\.path), ["/a/b/c"])
+    expect("du: several lines", DiskRules.duSizes("12\t/t/a\n3\t/t/b c\n") == ["/t/a": 12, "/t/b c": 3], true)
+    let g = try! JSONDecoder().decode(DiskDupes.self, from: Data(#"{"minMB":500,"groups":[{"hash":"h","kb":10,"paths":["/a","/b","/c"]}]}"#.utf8)).groups
+    var now = g; now[0].paths = ["/a", "/c"]
+    expect("undo: copy back in its group", DupeRules.restoring(["/b"], from: g, into: now)[0].paths, ["/a", "/b", "/c"])
+    expect("undo: group back", DupeRules.restoring(["/b"], from: g, into: [])[0].paths, ["/a", "/b", "/c"])
+    let f = try! JSONDecoder().decode(DiskLarge.self, from: Data(#"{"minMB":1,"files":[{"path":"/x/new.mov","name":"new.mov","kb":9,"kind":"video","group":"other","modified":200},{"path":"/x/unknown","name":"unknown","kb":8,"kind":"other","group":"other"},{"path":"/x/old.zip","name":"old.zip","kb":7,"kind":"archive","group":"other","modified":100}]}"#.utf8)).files
+    expect("large: longest untouched first, unknown last", DiskLargeText.arrange(f, search: "", oldestFirst: true).map(\.name), ["old.zip", "new.mov", "unknown"])
+    expect("large: search", DiskLargeText.arrange(f, search: "OLD", oldestFirst: false).map(\.name), ["old.zip"])
+    expect("large: running app", DiskLargeText.isRunning("/Applications/A.app", in: ["/Applications/A.app"]), true)
+}

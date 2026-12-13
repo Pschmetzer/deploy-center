@@ -32,7 +32,7 @@ cd "$(dirname "$0")/.."
 
 patterns=(
   '/Users/[A-Za-z0-9._-]+'                      # macOS home folders
-  '/home/[a-z][a-z0-9._-]+/'                    # Linux home folders
+  '/home/[a-z][a-z0-9._-]+([^A-Za-z0-9._-]|$)'  # Linux home folders, also at the end of a path
   'Developer ID Application: [^"]*\([A-Z0-9]{10}\)'  # a real Team ID (the placeholder is TEAMID)
   'TeamIdentifier=[A-Z0-9]{10}'                 # codesign -dv output
   'DEVELOPMENT_TEAM *= *"?[A-Z0-9]{10}'         # an Xcode project with the team filled in
@@ -42,7 +42,10 @@ patterns=(
 )
 # Placeholders that may appear in docs and examples.
 # Shared: the system's shared folder, not a person. A whole path part: /Users/Shared-x is not it.
-allowed='/Users/(YOURNAME|you|me|name|Shared)([^A-Za-z0-9._-]|$)'
+# On Linux: node (the Node images' user), runner (CI) and user are accounts, not people.
+allowed='/(Users/(YOURNAME|you|me|name|Shared)|home/(YOURNAME|you|me|name|node|runner|user))([^A-Za-z0-9._-]|$)'
+# A placeholder that climbs out again is no placeholder: /Users/me/../someone.
+climb='/(Users|home)/[A-Za-z0-9._-]*/\.\./[A-Za-z0-9._-]'
 
 # Tokens and keys. Tests carry made-up ones on purpose (to check the masking), so test folders are
 # left out of these; everywhere else a token is never right.
@@ -63,9 +66,13 @@ is_test_path() { case "$1" in tests/*|*/tests/*|*/Tests/*|*/test/*) return 0 ;; 
 
 # Email addresses: not after ":" or "/" (user:password@host in a URL), and not the placeholders,
 # no-reply addresses or git@host remotes. The legal pages carry the contact address the law asks for.
-email='(^|[^A-Za-z0-9._%+:/-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}'
-email_ok='git@|@([A-Za-z0-9-]+\.)*(example|invalid|test|localhost)\b|noreply|no-reply|@users\.noreply\.github\.com|\[bot\] <'
-email_files='^site/(impressum|datenschutz)\.html$'
+email_at='[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}'
+email="(^|[^A-Za-z0-9._%+:/-])$email_at"
+# The same after grep -n's "<line>:" in front.
+email_n="^[0-9]+:(.*[^A-Za-z0-9._%+:/-])?$email_at"
+# The allowed addresses are taken out of a line, one by one, so another address on the same line is still found.
+email_ok='cursoragent@cursor\.com|git@[A-Za-z0-9.-]+|[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+\.)*(example|invalid|test|localhost)(\.[A-Za-z0-9-]+)*([^A-Za-z0-9.-]|$)|[A-Za-z0-9._%+-]*(noreply|no-reply)[A-Za-z0-9._%+-]*@[A-Za-z0-9.-]+|[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+\.)*(noreply|no-reply)[A-Za-z0-9.-]*'
+email_files='^site/(impressum|datenschutz|privacy)\.html$'
 
 words_file="${DEPLOYS_PRIVATE_WORDS:-$HOME/.config/deploys/private-words}"
 words="" t=""
@@ -85,8 +92,9 @@ check() {
   local name="$1" file="$2" p hits
   for p in "${patterns[@]}"; do
     # Only the allowed paths are taken out of a line, so another path on the same line is still found.
-    if hits="$(grep -nIE -e "$p" "$file" | sed -E "s#${allowed}#<ok>\\2#g" | grep -E -e "$p")"; then report "$name" "$hits"; fi
+    if hits="$(grep -nIE -e "$p" "$file" | sed -E "s#${allowed}#<ok>\\4#g" | grep -E -e "$p")"; then report "$name" "$hits"; fi
   done
+  if hits="$(grep -nIE -e "$climb" "$file")"; then report "$name" "$hits"; fi
   if ! is_test_path "$name"; then
     for p in "${tokens[@]}"; do
       if hits="$(grep -nIE -e "$p" "$file")"; then report "$name" "$hits"; fi
@@ -96,7 +104,7 @@ check() {
       report "$name" "$hits"
     fi
   fi
-  if ! [[ "$name" =~ $email_files ]] && hits="$(grep -nIE -e "$email" "$file" | grep -vE "$email_ok")"; then
+  if ! [[ "$name" =~ $email_files ]] && hits="$(grep -nIE -e "$email" "$file" | sed -E "s#${email_ok}#<ok>#g" | grep -E -e "$email_n")"; then
     report "$name" "$hits"
   fi
   if [ -n "$words" ] && hits="$(grep -nIiF -f "$words" "$file")"; then
@@ -116,8 +124,8 @@ identity() {  # identity <what> <role> <address>
   grep -qE "$id_ok" <<<"$3" || { echo "$1: the $2 address is not a no-reply address"; found=1; }
 }
 
-# What a commit adds: its names and new lines (removed lines are left out).
-added() { git show --no-color --format='%an%n%cn' "$1" | grep -v '^-' || true; }
+# What a commit adds: its names and new lines (removed lines and the diff's context lines are left out).
+added() { git show -s --format='%an%n%cn' "$1"; git show --no-color --format= "$1" | grep '^+' || true; }
 # The same without test folders (they carry made-up tokens) and this script.
 added_code() {
   git show --no-color --format= "$1" -- . ':(exclude)tests' ':(exclude)*/tests/*' ':(exclude)*/Tests/*' \

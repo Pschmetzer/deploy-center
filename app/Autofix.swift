@@ -76,7 +76,8 @@ struct AutofixSettings: View {
                 get: { status?.scheduled ?? false },
                 set: { on in Task {
                     // Every 10 minutes build logs may go to the cloud routine: the same check as "Run now".
-                    if on, !(await OwnerCheck.confirm(L("send build logs to your Claude routine every 10 minutes", "Build-Logs alle 10 Minuten an deine Claude-Routine senden"))) { return }
+                    let m = status?.everyMinutes ?? 10   // the interval picked below, not always 10
+                    if on, !(await OwnerCheck.confirm(L("send build logs to your Claude routine every \(m) minutes", "Build-Logs alle \(m) Minuten an deine Claude-Routine senden"))) { return }
                     await run(["autofix", "schedule", on ? "on" : "off"]) } }))
                 .disabled(!ready || busy)
             if let s = status, s.scheduled, !s.pathMissing.isEmpty {

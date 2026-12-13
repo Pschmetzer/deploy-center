@@ -108,7 +108,8 @@ coolify_http() {  # <method> <url> <body> <key> <fix>
   local HTTP_AUTH="Authorization: Bearer $4" HTTP_FIX="$5"
   e="$(mktemp)"
   ( http_call Coolify "$1" "$2" "$3" ) 2>"$e" || rc=$?
-  [ "$rc" = 0 ] || sed '1s/^[^ ]*Error:[^ ]* //' "$e" >&2
+  # On success its stderr is dropped, except the DEPLOYS_HTTP_TRACE lines (--debug) asked for.
+  if [ "$rc" = 0 ]; then [ -z "${DEPLOYS_HTTP_TRACE:-}" ] || cat "$e" >&2; else sed '1s/^[^ ]*Error:[^ ]* //' "$e" >&2; fi
   rm -f "$e"; return "$rc"
 }
 
@@ -188,7 +189,8 @@ COOLIFY_JQ='
     elif . == "finished" then "ready"
     elif . == "failed" then "failed"
     elif test("^cancel") then "canceled"
-    else "building" end;
+    elif . == "in_progress" then "building"
+    else null end;
   # owner/repo for GitHub (the GitHub App stores it short), null for other hosts and image apps.
   def repo_of: (.git_repository // "") as $r
     | if (.build_pack // "") == "dockerimage" or $r == "" then null
@@ -283,7 +285,7 @@ coolify_json() {
          domain:((domains[0] // null) | if . then sub("^https?://";"") | sub("/.*$";"") else null end),
          url:app_url,
          dashboardUrl:(($ds[0] // {}) | app_dash),
-         lastAt:($new.created_at | t), lastState:($new.status // null),
+         lastAt:($new.created_at | t), lastState:($new.status // null), liveAt:(($live.finished_at // $live.created_at) | t),
          lastSha:(($live.commit // null) | if . == "HEAD" then null else . end),
          lastMsg:(($live.commit_message // null) | if . then split("\n")[0] else null end),
          fetchError:(._d.fetchError // null), phase:($new.status // null | phase),
@@ -339,7 +341,7 @@ coolify_off_one() {
 
 # coolify_on <app>: put back what coolify_off found (not part of the contract).
 # shellcheck source=../lib/onmany.sh
-declare -F on_many >/dev/null || { _om="$(dirname "${BASH_SOURCE[0]}")/../lib/onmany.sh"; [ ! -f "$_om" ] || . "$_om"; unset _om; }
+declare -F on_many >/dev/null || [ ! -f "$(dirname "${BASH_SOURCE[0]}")/../lib/onmany.sh" ] || . "$(dirname "${BASH_SOURCE[0]}")/../lib/onmany.sh"
 coolify_on() { on_many coolify "Coolify" coolify_on_one "$(jq -r 'keys[]' "$(coolify_off_file)" 2>/dev/null)" "$@"; }
 coolify_on_one() {
   local app="$1" id rec body
@@ -638,6 +640,8 @@ coolify_doctor() {
   elif [ -f "$(coolify_config_dir)/coolify.json" ] && jq -e '.url' "$(coolify_config_dir)/coolify.json" >/dev/null 2>&1; then usrc="file"; fi
   base="$(coolify_base 2>/dev/null)" || base=""
   if [ -n "${COOLIFY_TOKEN:-}" ]; then src="env"
+  # A command that prints the key (<VAR>_CMD) is a source too: key_of asks it after the variable.
+  elif [ -n "${COOLIFY_TOKEN_CMD:-}" ]; then src="command"
   elif security find-generic-password -a "${USER:-$(id -un)}" -s "$COOLIFY_KEYCHAIN" >/dev/null 2>&1; then src="keychain"; fi
   if [ -n "$base" ] && [ "$src" != missing ]; then
     e="$(mktemp)"; h="$(mktemp)"

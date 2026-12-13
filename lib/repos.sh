@@ -320,8 +320,8 @@ repos_main() {
       --yes) yes=1 ;; --no-fetch) fetch=0 ;; --json) json=1 ;;
       --only) only="${2:-}"; shift
         case "$only" in current|updated|switched|behind|merged|unmerged|diverged|detached|needs-hand|error|no-remote) ;;
-          *) die "--only takes a state: needs-hand, behind, merged, unmerged, current, updated, switched, diverged, detached, no-remote or error" ;; esac ;;
-      --name) want="${2:-}"; shift; [ -n "$want" ] || die "--name needs the folder name of a repo" ;;
+          *) die_usage "--only takes a state: needs-hand, behind, merged, unmerged, current, updated, switched, diverged, detached, no-remote or error" ;; esac ;;
+      --name) want="${2:-}"; shift; [ -n "$want" ] || die_usage "--name needs the folder name of a repo" ;;
       *) die "Unknown option $1 for deploys repos $cmd" ;;
     esac; shift
   done
@@ -511,8 +511,10 @@ repos_clean() {
   local yes=0 sched=0 a
   case "${1:-}" in schedule) shift; repos_clean_schedule "$@"; return ;; esac
   for a in "$@"; do case "$a" in --yes) yes=1 ;; --json) json=1 ;; --scheduled) sched=1 ;; *) die "Usage: deploys repos clean [--yes] [--json] | repos clean schedule on|off|status" ;; esac; done
-  local stamp="$CONFIG_DIR/repos-clean.stamp" now; now="$(date +%s)"
-  if [ "$sched" = 1 ] && [ "$(date +%u)" != 7 ] && [ -f "$stamp" ] && [ $(( now - $(cat "$stamp" 2>/dev/null || echo 0) )) -lt 518400 ]; then
+  local stamp="$CONFIG_DIR/repos-clean.stamp" now wd; now="$(date +%s)"; wd="$(date +%u)"
+  # Tests set the weekday (1 Monday … 7 Sunday), so both cases run on any day.
+  if [ "${DEPLOYS_TESTING:-}" = 1 ] && [ -n "${DEPLOYS_TEST_WEEKDAY:-}" ]; then wd="$DEPLOYS_TEST_WEEKDAY"; fi
+  if [ "$sched" = 1 ] && [ "$wd" != 7 ] && [ -f "$stamp" ] && [ $(( now - $(cat "$stamp" 2>/dev/null || echo 0) )) -lt 518400 ]; then
     echo "Not today: the weekly cleanup runs on Sundays (or when the last one is a week old)."; return 0
   fi
   local rescued=0 rj

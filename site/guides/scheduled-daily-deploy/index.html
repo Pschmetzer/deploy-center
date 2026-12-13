@@ -190,7 +190,7 @@
 deploys deploy-changed --when-green   # the list, with CI verdicts; starts nothing</code></pre>
 <p>Run these a few days by hand. If the list is what you expect, schedule it.</p>
 <h2 id="mac">2. On your Mac</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys schedule daily 09:00 --when-green   # once a day at 09:00, only green commits
+<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">deploys schedule daily 09:00 --when-green   # once a day at 09:00, only green commits
 deploys schedule status                     # is it set up, and with which arguments
 deploys schedule off                        # remove it</code></pre>
 <p>The job runs <code>deploys deploy-changed --yes</code> with the options you gave, through launchd, or prints the cron line. The same rules apply as for a deploy by hand: the <a href="/guides/deploy-freeze-friday/">deploy window</a> can refuse it, your <code>pre-deploy</code> and <code>post-deploy</code> hooks run around it, and a budget set with <code>deploys budget set</code> stops it before going over.</p>
@@ -259,12 +259,12 @@ deploys schedule off                        # remove it</code></pre>
       <li><a href="/">Home</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
-      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
       <li><a href="/llms.txt">llms.txt</a></li>
     </ul></div>
     <div><h2>Legal</h2><ul>
       <li><a href="/impressum.html">Impressum</a></li>
-      <li><a href="/datenschutz.html">Datenschutz</a></li>
+      <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
   <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>

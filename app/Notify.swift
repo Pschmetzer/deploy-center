@@ -91,7 +91,10 @@ enum Notify {
         if failed, let key, d.bool(forKey: "remindFailures") {
             // The repeat does not wake anyone in quiet hours: it waits for them to end.
             let wait = repeatWait(30 * 60, from: d.integer(forKey: "quietFrom"), to: d.integer(forKey: "quietTo"))
-            add(L("Still failing: ", "Immer noch fehlgeschlagen: ") + title, body, id: escalationPrefix + key,
+            // Neutral: "A deploy still needs a look", not "Still failing: A deploy needs a look".
+            let again = neutral ? L("A deploy still needs a look", "Ein Deploy braucht noch einen Blick")
+                : L("Still failing: ", "Immer noch fehlgeschlagen: ") + title
+            add(again, body, id: escalationPrefix + key,
                 category: category, project: project, key: key, after: wait)
         }
     }

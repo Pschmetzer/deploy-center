@@ -96,7 +96,7 @@ out="$(cf json)"
 expect "json: sorted by name" "$(echo "$out" | jq -c 'map(.name)')" '["Blog","site","upload"]'
 s="$(echo "$out" | jq -c '.[] | select(.name=="site")')"
 expect "json: contract fields" "$(echo "$s" | jq -c 'keys')" \
-  '["auto","dashboardUrl","deployable","domain","fetchError","id","lastAt","lastMsg","lastSha","lastState","latestId","latestSha","name","paused","phase","projectId","ref","repo","url"]'
+  '["auto","dashboardUrl","deployable","domain","fetchError","id","lastAt","lastMsg","lastSha","lastState","latestId","latestSha","liveAt","name","paused","phase","projectId","ref","repo","url"]'
 # The id is the name (cf_proj puts it in the URL path); the UUID would 404 there.
 expect "json: id is the project name, the UUID is projectId" "$(echo "$s" | jq -c '[.id, .projectId]')" '["site","p1"]'
 expect "json: off project is not auto" "$(echo "$s" | jq .auto)" false
@@ -104,6 +104,7 @@ expect "json: custom domain over pages.dev" "$(echo "$s" | jq -r .url)" "https:/
 expect "json: live commit" "$(echo "$s" | jq -r '.lastSha + " " + .lastMsg')" "aaaa111 fix: live"
 expect "json: phase of the newest" "$(echo "$s" | jq -r .phase)" building
 expect "json: lastAt in seconds" "$(echo "$s" | jq .lastAt)" 1767323045
+expect "json: liveAt is the live deployment's time" "$(echo "$s" | jq .liveAt)" 1767258000
 expect "json: repo and ref" "$(echo "$s" | jq -r '.repo + "@" + .ref')" "me/site@main"
 expect "json: off + unverified is not deployable" "$(echo "$s" | jq .deployable)" false
 expect "json: on project is auto and deployable" "$(echo "$out" | jq -c '.[] | select(.name=="Blog") | [.auto, .deployable, .phase]')" '[true,true,"ready"]'
@@ -328,6 +329,27 @@ routes "GET /user/tokens/verify$ unauthorized.json:200"
 out="$( http_stub; cf_call GET /user/tokens/verify 2>&1 )"; rc=$?
 expect "PRV-130: success:false with a 2xx still fails" "$rc" 1
 has "PRV-130: with Cloudflare's own error text" "$out" "Cloudflare GET /user/tokens/verify:"
+
+
+# --- a broken state file is kept as .bak, not a jq riddle (IDEAS 18) ---
+routes "GET /user/tokens/verify token-active.json"
+printf '{"off":{"site":' > "$DEPLOYS_CONFIG/cloudflare.json"
+out="$(cf doctor 2>"$tmp/err")"; rc=$?
+expect "broken state: doctor still answers" "$rc:$(echo "$out" | jq -r .provider)" "0:cloudflare"
+expect "broken state: kept as .bak and said so" "$(head -c 9 "$DEPLOYS_CONFIG/cloudflare.json.bak"):$(grep -c 'kept as' "$tmp/err"):$(grep -c 'jq:' "$tmp/err")" '{"off":{":1:0'
+rm -f "$DEPLOYS_CONFIG/cloudflare.json.bak"
+
+# --- cancel asks no API for its dashboard link (IDEAS 21) ---
+routes
+out="$(CLOUDFLARE_ACCOUNT_ID='' cf cancel site d-1 2>&1)"
+expect "cancel: no API call, the dashboard picks the account" "$(calls GET):$(case "$out" in (*'?to=/:account/pages/view/site'*) echo link;; esac)" "0:link"
+
+# --- doctor follows the per-project self-tests that still count (IDEAS 22) ---
+routes "GET /user/tokens/verify token-active.json"
+echo '{"selftest":{"result":"verified","at":1,"project":"old"},"selftests":{"old":{"result":"verified","at":1}}}' > "$DEPLOYS_CONFIG/cloudflare.json"
+expect "doctor: an expired self-test is unverified" "$(cf doctor | jq -r .deployWhileOff)" unverified
+echo "{\"selftests\":{\"site\":{\"result\":\"verified\",\"at\":$(date +%s)}}}" > "$DEPLOYS_CONFIG/cloudflare.json"
+expect "doctor: a current self-test is verified, by name" "$(cf doctor | jq -r '"\(.deployWhileOff) \(.note)"' | cut -c1-79)" "verified a deploy builds while push-deploys are off (self-test passed for site;"
 
 
 echo

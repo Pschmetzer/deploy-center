@@ -60,6 +60,9 @@ expect "evening: nothing at all; a GitHub count that is not complete is not used
 mkdir -p "$DEPLOYS_CONFIG/evening"
 for i in $(seq 1 35); do echo '{}' > "$DEPLOYS_CONFIG/evening/2020-01-$(printf '%02d' "$i").json"; : > "$DEPLOYS_CONFIG/evening/2020-01-$(printf '%02d' "$i").txt"; done
 echo "$prs" > "$DEPLOYS_CONFIG/prs-state.json"
+# away_from_midnight [seconds]: a test that takes "today" apart from the run waits until the day cannot change under it.
+away_from_midnight() { local s; s=$((86400 - 10#$(date +%H) * 3600 - 10#$(date +%M) * 60 - 10#$(date +%S))); [ "$s" -gt "${1:-60}" ] || sleep "$((s + 1))"; }
+away_from_midnight 60
 out="$(env -u DEPLOYS_LIB bash ./deploys evening --offline --hours 6 2>&1)"; rc=$?
 expect "evening --offline: exit 0" "$rc" "0"
 case "$out" in *"Went live: 2 (docs, shop)"*) ok "evening: the text" ;; *) fail "evening: the text" "$out" ;; esac
@@ -76,7 +79,7 @@ expect "evening last: none yet is exit 1" "$rc" "1"
 rc=0; env -u DEPLOYS_LIB bash ./deploys evening --nope >/dev/null 2>&1 || rc=$?
 expect "evening: an unknown option is a wrong call" "$rc" "2"
 rc=0; env -u DEPLOYS_LIB bash ./deploys evening --hours 0 >/dev/null 2>&1 || rc=$?
-expect "evening: --hours 0 is refused" "$rc" "1"
+expect "evening: --hours 0 is refused" "$rc" "2"
 # The day starts at local midnight (a fixed clock: 2027-01-15 08:00 UTC).
 expect "evening: the day starts at local midnight (UTC)" "$(TZ=UTC DEPLOYS_NOW=1800000000 env -u DEPLOYS_LIB bash ./deploys evening --offline --no-file --json 2>/dev/null | jq -r .since)" "2027-01-15T00:00:00Z"
 expect "evening: the day starts at local midnight (Berlin)" "$(TZ=Europe/Berlin DEPLOYS_NOW=1800000000 env -u DEPLOYS_LIB bash ./deploys evening --offline --no-file --json 2>/dev/null | jq -r .since)" "2027-01-14T23:00:00Z"

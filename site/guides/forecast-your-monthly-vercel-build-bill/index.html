@@ -183,16 +183,16 @@
 <p>The budget is the number the forecast compares against. It is stored on your Mac.</p>
 <pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys budget set 50</code></pre>
 <h2 id="run">2. Run the forecast</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys forecast
+<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">deploys forecast
 deploys forecast --warn 70   # warn from 70 % of the budget
 deploys forecast --json</code></pre>
 <p>The output looks like this (made-up numbers):</p>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-text">Forecast for 2026-11 (day 10 of 30), an estimate
+<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-text">Forecast for 2026-11 (day 10 of 30), an estimate
   Spent so far: $12
   End of month: about $36 of the $50 budget
   Per project (deploys this month, share of the spend by deploys):
-    vercel/example-web: 31 deploys, about $24.19
-    vercel/example-api: 9 deploys, about $7.02</code></pre>
+    vercel/example-web: 31 deploys, about $27.9
+    vercel/example-api: 9 deploys, about $8.1</code></pre>
 <p>A warning appears from 80 percent of the budget by default (<code>--warn</code> changes that), and the command exits with 1 when the projection is over the budget, so a scheduled job or a CI step can fail on it.</p>
 <h2 id="read">3. Read it for what it is</h2>
 <p>The spend comes from Vercel's billing; the split per project comes from the deploy journal on your Mac, so only deploys made through Deploy Center count there. Render has no billing API, so its projects only show deploy counts. Early in a month the projection is rough, and a single large build moves it a lot.</p>
@@ -251,12 +251,12 @@ deploys forecast --json</code></pre>
       <li><a href="/">Home</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
-      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
       <li><a href="/llms.txt">llms.txt</a></li>
     </ul></div>
     <div><h2>Legal</h2><ul>
       <li><a href="/impressum.html">Impressum</a></li>
-      <li><a href="/datenschutz.html">Datenschutz</a></li>
+      <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
   <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>

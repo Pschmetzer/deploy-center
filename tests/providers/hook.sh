@@ -69,10 +69,11 @@ leaks() { grep -c 's3cr3t' <<< "$1"; }
 # --- contract shape ---
 expect "meta names the provider" "$(hook_meta | jq -r .name)" "hook"
 expect "every cap is false" "$(hook_meta | jq -c '.caps | [.off, .sha, .cancel, .rollback, .logs, .preview] | unique')" "[false]"
+missing=0
 for f in meta ready json has off deploy_json status latest cancel rollback logs url set_key doctor; do
-  declare -F "hook_$f" >/dev/null || fail "contract function hook_$f" "missing"
+  declare -F "hook_$f" >/dev/null || { fail "contract function hook_$f" "missing"; missing=1; }
 done
-ok "all contract functions are defined"
+[ "$missing" = 0 ] && ok "all contract functions are defined"
 hook_ready; expect "not ready without hooks (opt-in)" "$?" "1"
 expect "an empty list without hooks" "$(DEPLOYS_NO_GITHUB=1 hook_json | jq -c .)" "[]"
 
@@ -244,6 +245,10 @@ expect "keychain: remove deletes it" "$([ -e "$KCDIR/deploy-center-hook-kc" ] &&
 export DEPLOYS_HOOK_STORE=file
 out="$(env -u DEPLOYS_LIB bash providers/hook.sh list 2>&1)"
 expect "providers/hook.sh runs on its own" "$?:$(grep -c '^ci' <<< "$out")" "0:1"
+
+hook_cli add st "https://hooks.example.com/st/s3cr3t-4" --status-url "https://status.example.com/s?token=s3cr3t-5" >/dev/null 2>&1
+out="$(hook_cli add st "https://hooks.example.com/st/s3cr3t-4" 2>&1)"
+expect "add again: the kept status URL is masked" "$out" "Hook st updated (https://hooks.example.com/•••); kept: statusUrl https://status.example.com/•••; method POST."
 
 echo
 if [ "$fails" = 0 ]; then echo "All hook provider tests passed."; else echo "$fails failed."; exit 1; fi

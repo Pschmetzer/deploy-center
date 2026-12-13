@@ -35,6 +35,8 @@ import {
   parseRollbackDry,
   DomainCert,
   parseDomains,
+  LiveAnswer,
+  parseIsLive,
 } from "./text";
 
 // Pure helpers (no Raycast API) live in ./text, so they can be tested with node --test.
@@ -183,6 +185,8 @@ export interface RunResult {
 }
 
 const MAX_OUTPUT = 16 * 1024 * 1024;
+// After `deploys` exits, how long the last output may take before the pipes are let go (a helper may keep them open).
+const EXIT_GRACE_MS = 1500;
 
 // The CLI runs in its own process group: a timeout ends it and what it started (vercel, gh, curl).
 function killGroup(child: ChildProcess, signal: NodeJS.Signals) {
@@ -241,7 +245,7 @@ export function run(args: string[], timeout = TIMEOUT.read): Promise<RunResult> 
       end();
       reject(new DeploysError("missing", `Could not start ${bin}: ${e.message}`));
     });
-    child.on("close", (code) => {
+    const closed = (code: number | null) => {
       if (done) return;
       end();
       if (timedOut) {
@@ -259,6 +263,20 @@ export function run(args: string[], timeout = TIMEOUT.read): Promise<RunResult> 
         stderr: Buffer.concat(err).toString(),
         code: typeof code === "number" ? code : 1,
       });
+    };
+    child.on("close", (code) => closed(code));
+    // `deploys` has exited, but a helper it left behind (of vercel or gh) may still hold the pipes open: "close"
+    // would wait for the timeout, and a finished deploy would read as "did not finish". After a short grace for the
+    // last output the pipes are let go and the call ends with the exit code (as the MCP server does). The helper is
+    // not killed: it is not this call's to stop.
+    child.on("exit", (code, signal) => {
+      const t = setTimeout(() => {
+        if (done) return;
+        child.stdout?.destroy();
+        child.stderr?.destroy();
+        closed(code ?? (signal ? 1 : 0));
+      }, EXIT_GRACE_MS);
+      t.unref?.();
     });
   });
 }
@@ -455,8 +473,9 @@ export interface DeployChangedRow {
 }
 
 // Several projects at once go through the CLI's own deploy-changed, as the daily job does: one run
-// with its rules (freeze, deploy window, start lock, journal). It takes no names, so it first
-// shows what it would start; if that is not exactly the confirmed list, nothing starts.
+// with its rules (freeze, deploy window, start lock, journal). It first shows what it would start; if
+// that is not exactly the confirmed list, nothing starts. The start itself names every confirmed project
+// with --only platform:name, so a push between the two calls cannot add one that was never confirmed.
 export async function deployChanged(
   confirmed: { name: string; platform: string }[],
 ): Promise<JsonResult<DeployChangedRow[]>> {
@@ -471,7 +490,9 @@ export async function deployChanged(
       "What waits changed since the list was shown (a push or a finished build). Nothing was started; refresh and confirm again.",
     );
   }
-  return runJson<DeployChangedRow[]>(["deploy-changed", "--yes", "--json"], TIMEOUT.many);
+  if (want.size === 0) return plan;   // nothing confirmed: nothing to start (deploy-changed --yes alone would take all)
+  const only = confirmed.flatMap((p) => ["--only", `${p.platform}:${p.name}`]);
+  return runJson<DeployChangedRow[]>(["deploy-changed", "--yes", "--json", ...only], TIMEOUT.many);
 }
 
 // What a rollback or a stop answered: {id, state, phase} by the provider contract (docs/PROVIDERS.md).
@@ -602,6 +623,21 @@ export async function domainCerts(): Promise<JsonResult<{ warnDays: number; doma
   if (!v) throw failure(args, r);
   const warning = r.stderr.trim() ? lastLines(r.stderr, 4).replace(/^Error:\s*/gm, "") : "";
   return warning ? { data: v, warning, warningKind: classify(r.stderr) } : { data: v };
+}
+
+// Whether a commit or pull request is live yet, per project (`deploys is-live <ref> --exit-zero --json`). Reads GitHub
+// (through gh) and the journal; starts nothing.
+export async function isLive(ref: string): Promise<LiveAnswer> {
+  const args = ["is-live", ref, "--exit-zero", "--json"];
+  const r = await run(args, 120_000);
+  let v: LiveAnswer | null = null;
+  try {
+    v = parseIsLive(JSON.parse(r.stdout));
+  } catch {
+    v = null;
+  }
+  if (!v) throw failure(args, r);
+  return v;
 }
 
 // This month's Vercel charges and the days and projects behind them (`deploys costs 31`: 31 days always

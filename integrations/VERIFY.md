@@ -1,6 +1,7 @@
 # Check a release before you open it
 
-Every release on GitHub is one zip, `DeployCenter-<version>-universal.zip`. `release.sh` signs it
+Every release on GitHub holds the app as one zip, `DeployCenter-<version>-universal.zip` (and the CLI as a tarball
+with `checksums.txt`, see below). `release.sh` signs the zip
 with a Developer ID, has Apple notarize it, staples the ticket, and writes the zip's SHA-256 into
 the release notes. Three checks, each a single command, tell you the zip is that file.
 

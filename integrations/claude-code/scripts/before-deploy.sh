@@ -1,13 +1,14 @@
 #!/bin/bash
 # before-deploy.sh — Claude Code PreToolUse hook (plugin deploy-center). When Claude is about to run a command that
 # starts a deploy or a rollback (`deploys deploy`, `deploys deploy-changed --yes`, `deploys rollback`, a platform's
-# deploy through deploys), Claude Code is told to ask the user first, and the question carries what a check reads:
+# deploy through deploys) or changes anything else through deploys, Claude Code is told to ask the user first. For a
+# deploy the question carries what a check reads:
 #   Deploy Center: app-web goes to production. Risk: yellow (a lockfile changed). Deploy window: closed (Friday freeze).
 #
 # It never allows anything: the answer is "ask" (or nothing), so the user's own permission rules cannot be loosened by
 # it, and it never denies. Read-only: it calls `deploys risk <project> --json` and `deploys window --json`, nothing
-# else, and gives up after DEPLOYS_HOOK_TIMEOUT seconds (default 8). `--dry-run` calls and commands that are no deploy
-# pass without a word. It always exits 0.
+# else, and gives up after DEPLOYS_HOOK_TIMEOUT seconds (default 8). Commands that only read and the dry runs
+# the CLI honours pass without a word. It always exits 0.
 #
 # Off with the plugin option deploy_gate, or DEPLOYS_DEPLOY_GATE=off. Input: the hook JSON on stdin (tool_input.command).
 # Env: DEPLOYS               the CLI to call (default: the app bundle, then deploys on PATH)
@@ -46,6 +47,13 @@ if [ "$DC_SUB" = weaken ]; then
   exit 0
 fi
 
+if [ "$DC_SUB" = write ]; then
+  # Not more than plain words of the command go into the question.
+  case "$DC_WEAKEN" in *[!A-Za-z0-9._:\ \(\)/-]*) DC_WEAKEN="a command" ;; esac
+  jq -cn --arg w "$DC_WEAKEN" '{hookSpecificOutput:{hookEventName:"PreToolUse",permissionDecision: "ask",permissionDecisionReason:("Deploy Center: deploys " + $w + " changes something (it is refused in observer mode). Confirm only if the user asked for it.")}}'
+  exit 0
+fi
+
 what="a deploy to production"
 [ "$DC_SUB" != rollback ] || what="a rollback"
 if [ "$DC_SUB" = deploy-changed ]; then what="a deploy of every project that has changes waiting"
@@ -53,6 +61,25 @@ elif [ -n "$DC_PROJECT" ]; then what="$what of $DC_PROJECT"; fi
 note=""
 
 bin="$(deploys_bin)"
+# A rollback: name the target and what is live, from the CLI's dry run. Only with a CLI whose help names
+# `rollback --dry-run`: an older one would take the flag for nothing and roll back.
+if [ -n "$bin" ] && [ "$DC_SUB" = rollback ] && [ -n "$DC_PROJECT" ]; then
+  tmp="$(mktemp -d 2>/dev/null)" || tmp=""
+  if [ -n "$tmp" ]; then
+    trap 'rm -rf "$tmp"' EXIT
+    limit="${DEPLOYS_HOOK_TIMEOUT:-8}"; case "$limit" in ''|*[!0-9]*) limit=8 ;; esac
+    if run_limited "$limit" "$tmp/help" "$bin" help && grep -Eq '^[[:space:]]*deploys rollback <p>.*--dry-run' "$tmp/help" \
+       && run_limited "$limit" "$tmp/roll" "$bin" rollback "$DC_PROJECT" --dry-run --json; then
+      r="$(jq -r 'def clean: tostring | gsub("[\\x00-\\x1f\\x7f]"; " ") | .[0:60];
+            if type == "object" and .started == false and .known == true and (.target.id | type) == "string" then
+              "Goes back to: \((.target.sha // .target.id) | clean | .[0:12])" +
+              (if (.target.createdAt | type) == "number" then " from \(.target.createdAt | floor | strftime("%Y-%m-%d %H:%M")) UTC" else "" end) +
+              (if (.target.liveId | type) == "string" then ". Live now: \(.target.liveId | clean)" else "" end) + "."
+            else empty end' "$tmp/roll" 2>/dev/null)"
+      [ -z "$r" ] || note="$note $r"
+    fi
+  fi
+fi
 if [ -n "$bin" ] && [ "$DC_SUB" != rollback ]; then
   tmp="$(mktemp -d 2>/dev/null)" || tmp=""
   if [ -n "$tmp" ]; then

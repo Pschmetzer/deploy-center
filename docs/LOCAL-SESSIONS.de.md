@@ -74,11 +74,35 @@ Deshalb steht im JSON „unbekannt“ statt einer geratenen Zahl. Details in [LO
 angemeldete Konto: offen, fertig aber noch offen, wartet auf dich, läuft. Nur lesend. Fertig heißt: alle Pull Requests
 gemergt oder geschlossen, nichts läuft, niemand wird gefragt, nicht `review_ready` oder `blocked`. Archivieren macht
 die Claude-App selbst: in jedem Konto „Auto-archive sessions when their pull request closes“ einschalten
-(Einstellungen → Claude Code). Details in der englischen Fassung.
+(Einstellungen → Claude Code). Die App archiviert eine Sitzung dann, wenn ihr Pull Request gemergt oder geschlossen wird,
+auch während sie weiterläuft. Deploy Center ändert die Sitzungsdateien der App nicht: Sie sind privater Zustand der App,
+und eine Änderung liefe der laufenden App in die Quere.
+
+Fertig wird vorsichtig beurteilt. Ein lebender, aber untätiger Prozess hält eine Sitzung nicht davon ab, fertig zu sein
+(die App hält Prozesse offener Sitzungen vor). Eine abgeschlossene Sitzung ohne Pull Request gilt erst nach `idleHours`
+als untätig (Standard 4; in `desktop-sessions.json` oder je Aufruf mit `--idle-hours N`).
+
+Woher es liest: `~/Library/Application Support/Claude/claude-code-sessions/<konto>/<org>/local_*.json`, eine Datei je
+Desktop-Sitzung (Titel, Ordner, Branch, Pull Requests, letzte Aktivität, archiviert oder nicht). Gelesen wird nur
+`local_*.json`, nie `.key`-Dateien, IndexedDB oder Local Storage, und dort wird nie etwas geschrieben. `claude auth status
+--json` markiert das benutzte Konto; nur seine `orgId` wird gelesen. Gehört dieselbe Org zu mehr als einem Kontoordner,
+sind mehrere markiert, und das JSON sagt `"activeAmbiguous": true`.
+
+Konten heißen „Account N (erste 8 Hex-Zeichen)“, nie nach der E-Mail. Eigene Namen kommen nach
+`~/.config/deploys/desktop-sessions.json`:
+
+```json
+{"labels": {"<kontoordner-id>": "Arbeit"}, "idleHours": 24, "stoppedMin": 10}
+```
+
+In der Menüleiste (mit „Claude-Code-Sitzungen auf diesem Mac zeigen“) öffnet eine Zeile „Fertig, noch offen: 14 in 5
+Konten“ die Liste je Konto mit diesem Hinweis. Eine Mitteilung kommt nur für eine Sitzung, die neu fertig wurde oder neu
+auf dich wartet; der erste Blick nach der Installation bleibt still.
 
 Stehen gebliebene Sitzungen (Nutzungslimit, API-Fehler, mitten im Schritt abgebrochen, seit `stoppedMin` Minuten
 untätig) zeigt der Befehl als `stopped` mit einem Link `claude://claude.ai/epitaxy/<id>`, der sie in der Claude-App
-öffnet. Selbst fortgesetzt wird nichts: von außen gibt es dafür keinen sauberen Weg (siehe englische Fassung).
+öffnet. Selbst fortgesetzt wird nichts: von außen gibt es dafür keinen sauberen Weg (unten unter „Warum es kein
+automatisches Fortsetzen gibt“).
 
 Fertige Sitzungen beenden (nur mit deinem Ja): Als Kandidat gilt eine Sitzung, die seit `idleHours` (Standard 4, auch
 `--idle-hours N`) untätig ist und entweder fertig ist (alle Pull Requests gemergt oder geschlossen) oder keinen Pull
@@ -122,6 +146,17 @@ Jede Sitzung hat `openUrl` (`claude://claude.ai/epitaxy/<lokale Id>`), das sie i
 gestoppte Sitzungen mit einem Knopf „In Claude öffnen“. Mitteilungen dazu sind optional (ein Schalter in diesem Menü),
 je Haltepunkt einmal, höchstens 6 pro Stunde und 30 pro Tag.
 
+**Gestoppte Sitzungen wecken.** `deploys desktop-sessions wake on|off|status` (auch `deploys jobs wake on` und die Zeile
+„Stehen gebliebene Claude-Sitzungen nach dem Limit-Reset wecken“ unter den Hintergrundjobs in den Einstellungen) richtet einen Job ein,
+der alle 10 Minuten `deploys desktop-sessions wake run --yes` ausführt; aus, bis du ihn einschaltest. Jede **gestoppte** Sitzung
+(oben) bekommt ein „weiter“ über den Posteingang der Sitzungssteuerung (`deploys control send`; das Plugin deploy-center mit
+`session_control` an übergibt es beim nächsten Schritt der Sitzung): bei einem Nutzungslimit, sobald die Reset-Zeit vorbei ist
+(gelesen aus dem Hinweis „resets 3pm (Area/City)“, plus 2 Minuten; ohne Zeit 5 Stunden nach dem Stopp), bei einem API-Fehler
+oder einem abgebrochenen Zug nach `wakeAfterMin` Minuten (30, in `desktop-sessions.json`). Ein Zug, den du selbst angehalten
+hast („[Request interrupted by user“), gilt nie als gestoppt und wird also nie geweckt. Jeder Haltepunkt wird einmal geweckt
+(`wake-state.json`); ein neuer Stopp, nachdem sie wieder lief, zählt neu. `wake run` ohne `--yes` listet, was fällig ist und wann.
+Von der Claude-App wird nichts geschrieben.
+
 ### Warnen, wenn Auto-Archivieren aus ist
 
 `deploys desktop-sessions warn on|off|status` (auch `deploys jobs warn-archive on` und der Schalter „Warnen, wenn Auto-Archivieren
@@ -131,3 +166,24 @@ fünf Minuten, oder dieser Befehl) je Claude-Konto eine Mitteilung, dessen gemer
 their pull request closes“ aus ist, mit dem Weg dorthin (Claude → Einstellungen → Claude Code). Ein Konto wird einmal gewarnt
 und erst wieder, nachdem die Einstellung zwischendurch an war (`warnedOff` in `claude-accounts.json`). `--json` nennt in
 `archiveWarnings` die gerade gewarnten Konten. Ein reiner Lesedurchlauf (`DEPLOYS_READONLY`) warnt nie.
+
+**Warum es kein automatisches Fortsetzen gibt.** Geprüft wurde: `claude --bg --resume <id>` setzt eine Sitzung nur dann
+unter derselben Id fort, wenn kein Prozess sie ausführt, und startet eine Kopie, wenn einer läuft (`claude --help`). Die
+Desktop-App hält für jede offene Sitzung des benutzten Kontos einen Prozess, also wäre für dieses Konto jedes Fortsetzen
+eine Kopie auf demselben Protokoll. Für die anderen Konten ist `claude` nicht angemeldet, und ein Fortsetzen liefe unter dem
+falschen Konto. Der eigene Weg der App, eine Nachricht in eine Sitzung zu schicken, steht nur Claude-Sitzungen in der App
+offen. Deploy Center erkennt also, sagt Bescheid und verlinkt, und du (oder eine Claude-Sitzung in der App) machst weiter.
+
+Das benutzte Konto kommt aus `oauthAccount.accountUuid` in `~/.claude.json` (nur dieses Feld wird gelesen); es benennt den
+Kontoordner. Fehlt es, dient die `orgId` aus `claude auth status` als Ersatz.
+
+## Tests
+
+`tests/localsessions-tests.sh` läuft auf erfundenen Dateien: `DEPLOYS_LOCAL_SESSIONS_FIXTURE` (ein Ordner mit einer
+`ps`-Ausgabe), `DEPLOYS_LOCAL_SESSIONS_DIR` (die Sitzungsdateien), `DEPLOYS_CLAUDE_PROJECTS` (die Protokolle) und
+`DEPLOYS_LOCAL_SESSIONS_NOW` (die Uhr). Mit gesetztem `DEPLOYS_LOCAL_SESSIONS_FIXTURE` sendet `stop --yes` nichts.
+
+`tests/desktopsessions-tests.sh` läuft auf erfundenen Kontoordnern mit erfundenen UUIDs: `DEPLOYS_DESKTOP_SESSIONS_BASE`
+(der Ordner `claude-code-sessions`), `DEPLOYS_LOCAL_SESSIONS_DIR` (die Live-Dateien), `DEPLOYS_DESKTOP_SESSIONS_FIXTURE`
+(ein Ordner mit `auth.json`, `agents.json`, `alive` und `claude.json`, damit `claude`, `kill -0` und `~/.claude.json` nie
+benutzt werden), `DEPLOYS_CLAUDE_PROJECTS` (erfundene Protokolle) und `DEPLOYS_DESKTOP_SESSIONS_NOW` (die Uhr).

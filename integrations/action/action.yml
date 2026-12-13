@@ -549,6 +549,7 @@ runs:
         RISK: ${{ steps.changed.outputs.risk }}
         PLAN: ${{ steps.plan.outputs.plan }}
         STARTED: ${{ steps.deploy.outputs.started-json }}
+        STATES: ${{ steps.wait.outputs.states }}
       run: |
         set -uo pipefail
         # One comment, found again by its marker and updated: a busy pull request is not filled with one per push.
@@ -571,6 +572,13 @@ runs:
           [ -z "$plan" ] || echo "Dry run, nothing was started. Would deploy: $plan."
           started="$(names . "${STARTED:-}")" || started=""
           [ -z "$started" ] || echo "Started: $started."
+          # The starts that failed (every record of the run) and how the waited-for builds ended.
+          if [ -s "${RUNNER_TEMP:-/tmp}/deploys-result.json" ]; then
+            nostart="$(names 'map(select(.action == "failed"))' "$(cat "${RUNNER_TEMP:-/tmp}/deploys-result.json")")" || nostart=""
+            [ -z "$nostart" ] || echo "Did not start: $nostart."
+          fi
+          builds="$(printf '%s' "${STATES:-}" | jq -r --arg bt '`' 'to_entries | map(select(.key | test("^[A-Za-z0-9._:-]+$")) | $bt + .key + $bt + " " + (.value | tostring | gsub("[^A-Za-z0-9_ -]"; ""))) | join(", ")' 2>/dev/null)" || builds=""
+          [ -z "$builds" ] || echo "Builds: $builds."
           echo
           echo "_Nothing here deploys by itself: a deploy starts only with deploy: true in the workflow, or with an explicit click or --yes._"
         } > "${RUNNER_TEMP:-/tmp}/dc-comment.md"

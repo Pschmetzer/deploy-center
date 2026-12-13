@@ -3,7 +3,7 @@
 #   scripts/flaky-check.sh [--runs N] [--only <name>] [--quick] [--history <file>] [--weeks N]
 # --history appends this run (date, flaky lines, lines compared, the flaky tests) to <file>, keeps the last 52 runs
 # and prints the last --weeks runs (8 by default) as a Markdown table: CI keeps the file in its cache between runs.
-# A test line is a line of a suite starting with `ok` or `FAIL` (timing in the text is not compared: digits are
+# A test line is a line of a suite starting with `ok` or `FAIL`, compared with its suite (timing in the text is not compared: digits are
 # masked). Exit 0 when all runs agree, 1 when a line differs or a suite failed in one run only, 2 for a wrong call.
 # Runs tests/all.sh (FLAKY_ALL_SH=<script> instead, for tests), so no network and no real projects; nothing is changed in the repo.
 set -uo pipefail
@@ -24,7 +24,10 @@ done
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 i=1
 while [ "$i" -le "$runs" ]; do
-  bash "${FLAKY_ALL_SH:-tests/all.sh}" ${args[@]+"${args[@]}"} 2>&1 | grep -E '^(ok|FAIL|=== )' | sed -E 's/[0-9]+/N/g' | sort > "$tmp/run$i"
+  # Each test line carries its suite ("[tests/a.sh] ok   x"): sorted alone, the same test name in two suites
+  # could be blamed on the wrong one.
+  bash "${FLAKY_ALL_SH:-tests/all.sh}" ${args[@]+"${args[@]}"} 2>&1 | grep -E '^(ok|FAIL|=== )' \
+    | awk '/^=== /{ s = substr($0, 5); print; next } { print "[" s "] " $0 }' | sed -E 's/[0-9]+/N/g' | sort > "$tmp/run$i"
   i=$((i + 1))
 done
 rc=0 i=2
@@ -40,7 +43,7 @@ total="$(wc -l < "$tmp/run1" | tr -d ' ')"
 [ "$rc" = 0 ] && echo "No flaky tests in $runs runs ($total test lines compared)."
 if [ -n "$history" ]; then
   # the names of the flaky tests: the differing lines without their ok/FAIL, each once
-  cat "$tmp"/diff* 2>/dev/null | sed -n 's/^[<>] //p' | grep -v '^=== ' | sed -E 's/^ok +//; s/^FAIL +([^:]*):.*/\1/; s/^FAIL +//' | sort -u > "$tmp/names" || true
+  cat "$tmp"/diff* 2>/dev/null | sed -n 's/^[<>] //p' | grep -v '^=== ' | sed -E 's/^(\[[^]]*\] )?ok +/\1/; s/^(\[[^]]*\] )?FAIL +([^:]*):.*/\1\2/; s/^(\[[^]]*\] )?FAIL +/\1/' | sort -u > "$tmp/names" || true
   n="$(wc -l < "$tmp/names" | tr -d ' ')"
   names="$(head -5 "$tmp/names" | tr '\t|' '  ' | paste -sd ';' - | sed 's/;/ · /g')"
   [ "$n" -gt 5 ] && names="$names (+$((n - 5)))"

@@ -185,7 +185,14 @@ actor LogoCache {
     /// a front page's <head> is enough for the icon links); `transient` when the answer says
     /// nothing about the site (no answer, 429, 5xx).
     private func get(_ url: URL, limit: Int, cut: Bool = false) async -> (data: Data?, transient: Bool) {
-        guard Self.allowed(url), Self.resolvesPublic(url.host ?? "") else { return (nil, false) }
+        guard Self.allowed(url) else { return (nil, false) }
+        // getaddrinfo blocks for seconds on a slow resolver: on a GCD thread, so neither this actor nor a thread of
+        // Swift's small cooperative pool waits for it.
+        let host = url.host ?? ""
+        let isPublic = await withCheckedContinuation { (c: CheckedContinuation<Bool, Never>) in
+            DispatchQueue.global(qos: .utility).async { c.resume(returning: Self.resolvesPublic(host)) }
+        }
+        guard isPublic else { return (nil, false) }
         var req = URLRequest(url: url, timeoutInterval: 8)
         req.setValue("Mozilla/5.0 (Macintosh) DeployCenter", forHTTPHeaderField: "User-Agent")
         guard let (bytes, resp) = try? await Self.session.bytes(for: req, delegate: Guard()),
@@ -248,6 +255,8 @@ actor LogoCache {
 struct Logo: View {
     let domain: String?
     let name: String
+    /// Side of the tile; the main list uses 34, small lists (Daily Tasks) less.
+    var size: CGFloat = 34
     @State private var image: NSImage?
     /// Measured once when the logo arrives, not on every redraw.
     @State private var lightOnClear = false
@@ -267,12 +276,12 @@ struct Logo: View {
             } else {
                 RoundedRectangle(cornerRadius: 8).fill(color.gradient)
                 Text(String(name.prefix(1)).uppercased())
-                    .font(.system(size: 16, weight: .bold, design: .rounded))
+                    .font(.system(size: size * 0.47, weight: .bold, design: .rounded))
                     .foregroundStyle(.white)
             }
         }
-        .frame(width: 34, height: 34)
-        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .frame(width: size, height: size)
+        .clipShape(RoundedRectangle(cornerRadius: size * 0.24))
         // Decoration: the name next to it is read out already.
         .accessibilityHidden(true)
         // In demo mode no real logo, also not the one fetched before demo mode was switched on.

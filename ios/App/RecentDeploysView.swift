@@ -7,6 +7,7 @@ struct RecentDeploysView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var days: [DeployTimeline.Day] = []
     @State private var loading = true
+    @State private var unread = 0
     @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
@@ -16,6 +17,7 @@ struct RecentDeploysView: View {
                     if loading { HStack { Spacer(); ProgressView().accessibilityLabel(L("Loading history", "Verlauf wird geladen")); Spacer() } }
                     else { Text(L("No deploys in the last 7 days.", "Keine Deploys in den letzten 7 Tagen.")).foregroundStyle(.secondary) }
                 }
+                if !loading || !days.isEmpty { todaySection }
                 ForEach(days) { day in
                     Section {
                         ForEach(day.items) { item in row(item) }
@@ -27,12 +29,32 @@ struct RecentDeploysView: View {
                         }
                     }
                 }
+                if unread > 0 {
+                    Text(unread == 1 ? L("1 project could not be read: the list may be incomplete.", "1 Projekt nicht gelesen: die Liste kann unvollständig sein.")
+                                     : L("\(unread) projects could not be read: the list may be incomplete.", "\(unread) Projekte nicht gelesen: die Liste kann unvollständig sein."))
+                        .font(.footnote).foregroundStyle(Color.warningText)
+                }
             }
             .navigationTitle(L("Recent deploys", "Letzte Deploys"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(L("Done", "Fertig")) { dismiss() } } }
             .task { await load() }
             .refreshable { await load() }
+        }
+    }
+
+    /// The day at a glance: what went live, what failed, what waits.
+    private var todaySection: some View {
+        let t = DeployTimeline.today(days), waiting = store.projects.waitingOnly
+        return Section {
+            LabeledContent(L("Went live", "Live gegangen"), value: "\(t.live)")
+            LabeledContent(L("Failed", "Fehlgeschlagen"), value: "\(t.failed)")
+            LabeledContent(L("Waiting", "Wartet"), value: plural(waiting.count, ("project", "Projekt"), ("projects", "Projekte")))
+            if !waiting.isEmpty {
+                Text(waiting.map(\.shownName).joined(separator: ", ")).font(.footnote).foregroundStyle(.secondary)
+            }
+        } header: {
+            Text(L("Today at a glance", "Heute im Überblick")).accessibilityAddTraits(.isHeader)
         }
     }
 
@@ -54,7 +76,7 @@ struct RecentDeploysView: View {
             if AdaptiveLayout.timeBesideName(scale) { HStack { name; Spacer(); time } }
             else { name; time }
             HStack(spacing: 6) {
-                Text(PhoneProject.stateWord(r.state)).foregroundStyle(r.failed ? .red : r.current ? .green : .secondary)
+                Text(PhoneProject.stateWord(r.state)).foregroundStyle(r.failed ? Color.errorText : r.current ? Color.successText : Color.secondary)
                 if let t = r.title { Text(t).lineLimit(AdaptiveLayout.titleLines(scale)) }
             }
             .font(.caption).foregroundStyle(.secondary)
@@ -67,12 +89,14 @@ struct RecentDeploysView: View {
         var read: [String: [DeployRecord]] = [:]
         for p in store.projects { if let c = HistoryCache.load(p.key) { read[p.key] = c } }
         func show() {
-            days = DeployTimeline.build(store.projects.compactMap { p in read[p.key].map { DeployTimeline.Source(key: p.key, name: p.name, records: $0) } }, now: Date())
+            days = DeployTimeline.build(store.projects.compactMap { p in read[p.key].map { DeployTimeline.Source(key: p.key, name: p.shownName, records: $0) } }, now: Date())
         }
         show()
+        var failed = 0
         for p in store.projects.sorted(by: { ($0.latestAt ?? .distantPast) > ($1.latestAt ?? .distantPast) }).prefix(8) {
-            if let r = await store.history(p, quiet: true) { read[p.key] = r; show() }
+            if let r = await store.history(p, quiet: true, failed: { failed += 1 }) { read[p.key] = r; show() }
         }
+        unread = failed
         loading = false
     }
 }

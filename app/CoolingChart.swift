@@ -34,8 +34,8 @@ struct CoolingChart: View {
         let pts = CoolingExport.chartPoints(samples, hours: 24)
         if pts.count >= 2 {
             Chart(pts, id: \.t) { s in
-                LineMark(x: .value("Time", Date(timeIntervalSince1970: TimeInterval(s.t))), y: .value("°C", s.c ?? 0), series: .value("Pad", s.pad ? L("with pad", "mit Pad") : L("without pad", "ohne Pad")))
-                    .foregroundStyle(by: .value("Pad", s.pad ? L("with pad", "mit Pad") : L("without pad", "ohne Pad")))
+                LineMark(x: .value(L("Time", "Zeit"), Date(timeIntervalSince1970: TimeInterval(s.t))), y: .value(L("Temperature °C", "Temperatur °C"), s.c ?? 0), series: .value(L("Cooling pad", "Kühlpad"), s.pad ? L("with pad", "mit Pad") : L("without pad", "ohne Pad")))
+                    .foregroundStyle(by: .value(L("Cooling pad", "Kühlpad"), s.pad ? L("with pad", "mit Pad") : L("without pad", "ohne Pad")))
             }
             .chartYScale(domain: .automatic(includesZero: false))
             .frame(height: 90)

@@ -48,6 +48,7 @@ expect "history --failed table has both" "$(fake history shop 3 --failed | grep 
 expect "logs --grep: only matching lines, case does not count" "$(fake logs shop --grep error | tr '\n' ' ')" "Error: module not found "
 fake logs shop --grep nothing-here >/dev/null 2>&1; expect "logs --grep: no match is exit 1" "$?" 1
 fake logs shop --grep abcdefghij >/dev/null 2>&1; expect "logs --grep: searches the masked text" "$?" 1
+expect "logs --grep: a search text that looks like a flag" "$(fake logs shop --grep --force 2>&1 | grep -c -- 'needs a reason')" 0
 fake logs shop --grep x --follow >/dev/null 2>&1; expect "logs --grep: not with --follow" "$?" 1
 
 # --- open --repo ---
@@ -58,7 +59,7 @@ fake open bare --repo --print >/dev/null 2>&1; expect "open --repo: no repo is a
 # --- list --repo ---
 expect "list --repo: the projects of that repo, case does not count" "$(fake list --repo Acme/Shop --json | jq -r '[.[].name] | join(" ")')" "shop"
 expect "list --repo: none" "$(fake list --repo acme/none --json)" "[]"
-fake list --repo >/dev/null 2>&1; expect "list --repo: a repo is needed" "$?" 1
+fake list --repo >/dev/null 2>&1; expect "list --repo: a repo is needed" "$?" 2
 
 # --- outages --open ---
 now=$(date -u +%s); iso() { date -u -r "$1" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d "@$1" +%Y-%m-%dT%H:%M:%SZ; }

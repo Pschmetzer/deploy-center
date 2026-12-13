@@ -50,7 +50,11 @@ on never sends the past; a line older than a day is never sent. It deploys nothi
 ```bash
 integrations/notify/watch.sh             # posts what is new (launchd or cron, every 5 minutes)
 integrations/notify/watch.sh --dry-run   # what it would post; remembers nothing
+integrations/notify/watch.sh --journal <file> --routes <file> --state <file>   # another journal, routes file or state file
 ```
+
+`--journal` reads another journal (as `DEPLOYS_JOURNAL`), `--routes` another routes file (as `DEPLOYS_NOTIFY_ROUTES`),
+and `--state` keeps where it stopped in another file, for two watchers side by side.
 
 Three or more deploys in one run (a burst) come as one list instead of three messages (`DEPLOYS_NOTIFY_BURST`, 2 or
 more). Without a routes file every message goes to the targets above (`DEPLOYS_NOTIFY_URL`, `_URLS`, `_URL_FILE`).

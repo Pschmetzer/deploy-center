@@ -71,6 +71,7 @@ check(p.changed && !p.upToDate && p.group == .waiting, "a new head commit waits"
 check(GitHub.prNumber("Fix the header (#12)") == 12, "squash merge title gives the PR number")
 check(GitHub.prNumber("Merge pull request #7 from someone/branch") == 7, "merge commit gives the PR number")
 check(GitHub.prNumber("Plain commit") == nil, "a plain commit has no PR number")
+check(GitHub.prNumber("Fix the header\n\nCloses the issue (#4)") == nil, "a number in the body is not the PR number")
 
 var filled = PhoneProject(provider: .vercel, id: "other", name: "other")
 filled.headSha = "h"; filled.pendingCommits = 3; filled.pendingPRs = 2; filled.fetchError = nil
@@ -185,7 +186,7 @@ Stub.reset()
 let manyCommits = (1...12).map { #"{"sha":"s\#($0)","commit":{"message":"plain \#($0)","committer":{"date":"2026-01-02T03:04:05Z"}}}"# }.joined(separator: ",")
 Stub.routes["/repos/o/r/commits/main"] = (200, [:], #"{"sha":"new","commit":{"message":"x","committer":{"date":"2026-01-02T03:04:05Z"}}}"#)
 Stub.routes["/repos/o/r/compare/old...main"] = (200, [:], #"{"ahead_by":12,"status":"ahead","commits":["# + manyCommits + "]}")
-Stub.routes["/repos/o/r/pulls?state=open&per_page=100"] = (200, [:], "[]")
+Stub.routes["/repos/o/r/pulls?state=open&per_page=100&base=main"] = (200, [:], "[]")
 var many = PhoneProject(provider: .vercel, id: "prj_5", name: "theta"); many.repo = "o/r"; many.branch = "main"; many.liveSha = "old"
 await GitHub(token: "g", session: Stub.session).fill(&many)
 check(many.pendingPRs == 0 && many.pendingPRsAtLeast && many.prsAtLeast, "GitHub: commits whose PRs are not looked up make the PR count a minimum")
@@ -224,7 +225,7 @@ var later = DeploySnapshot.sample
 later = DeploySnapshot(at: Date().addingTimeInterval(60), demo: later.demo, waitingProjects: later.waitingProjects,
                        waitingCommits: later.waitingCommits, waitingPRs: later.waitingPRs, building: later.building,
                        failed: later.failed, saving: later.saving, projects: later.projects, language: later.language,
-                       today: later.today)
+                       today: later.today, autopilot: later.autopilot)
 check(later.sameShown(as: DeploySnapshot.sample), "a snapshot that differs only in time shows the same")
 
 // The QR code: the Mac shows it for 60 s; a photo of it is good for 90 s, a code from the future for 30 s of clock difference.
@@ -346,6 +347,29 @@ check(FollowedRuns.fresh(now: sNow).count == 1 && FollowedRuns.fresh(now: sNow).
 check(FollowedRuns.fresh(now: sNow.addingTimeInterval(21 * 60)).isEmpty, "followed runs: none after 20 minutes")
 FollowedRuns.remove("Vercel/a")
 check(FollowedRuns.fresh(now: sNow).isEmpty, "followed runs: removed at the end")
+// Notification choice and "hide until tomorrow".
+check(NoteChoice.wanted(id: "failed:p", key: "p", failuresOnly: true, muted: []) && !NoteChoice.wanted(id: "waiting:p", key: "p", failuresOnly: true, muted: []), "notes: failures only")
+check(!NoteChoice.wanted(id: "failed:p", key: "p", failuresOnly: false, muted: ["p"]) && !NoteChoice.wanted(id: "waiting:p", key: "p", failuresOnly: false, muted: [], hidden: true), "notes: muted project, hidden waiting")
+let snoozeStore = UserDefaults(suiteName: "snooze-test")!
+Snooze.clear(snoozeStore)
+Snooze.hide("Vercel/a", now: sNow, snoozeStore)
+check(Snooze.active(now: sNow, snoozeStore)["Vercel/a"] != nil && Snooze.active(now: sNow.addingTimeInterval(25 * 3600), snoozeStore).isEmpty, "hide until tomorrow ends with the day")
+Snooze.clear(snoozeStore)
+check(PhoneProject.vercelProjectPage(inspector: "https://vercel.com/team/web/abc") == "https://vercel.com/team/web" && PhoneProject.vercelProjectPage(inspector: "http://evil.example/a/b/c") == nil, "Vercel project page from the inspector address")
+// Widgets: what a failure widget may say, and which run is "next".
+var ws = DeploySnapshot.sample
+ws.failed = 2
+check(ws.failures(stale: true) == .failed(2), "widgets: a failure stays a failure when old")
+ws.failed = 0
+check(ws.failures(stale: true) == .unknown && ws.failures(stale: false) == .none, "widgets: an old snapshot cannot say nothing failed")
+ws.nextScheduled = .init(name: "web", platform: "Vercel", at: sNow)
+check(ws.upcomingRun(at: sNow.addingTimeInterval(-1))?.name == "web" && ws.upcomingRun(at: sNow) == nil, "widgets: a past run is not the next one")
+// Runs saved before rollbacks were kept still read.
+UserDefaults.standard.set(Data(#"[{"key":"Vercel/a","id":"d1","started":\#(sNow.timeIntervalSinceReferenceDate)}]"#.utf8), forKey: FollowedRuns.defaultsKey)
+check(FollowedRuns.fresh(now: sNow).first?.rollback == nil && FollowedRuns.fresh(now: sNow).first?.id == "d1", "followed runs: an older record still reads")
+FollowedRuns.add(key: "Vercel/a", id: "d3", rollback: true, byTarget: true, sha: "abc", now: sNow)
+check(FollowedRuns.fresh(now: sNow).first?.rollback == true && FollowedRuns.fresh(now: sNow).first?.byTarget == true, "followed runs: a rollback is kept")
+FollowedRuns.remove("Vercel/a")
 
 // The filtered widget picture
 let fSnap = DeploySnapshot(at: sNow, demo: false, waitingProjects: 2, waitingCommits: 3, waitingPRs: 2, building: 1, failed: 1,
@@ -438,8 +462,9 @@ check(FailureHint.hint(lines: hintLog, errorAt: nil)?.en.contains("disk") == tru
 check(FailureHint.hint(lines: hintLog, errorAt: 9)?.en.contains("disk") == true, "hint: an error index out of range falls back")
 check(FailureHint.hint(lines: [], errorAt: 0) == nil, "hint: an empty log has none")
 let anchored = FailureHint.hint(for: "deploy window closed")!
-check(FailureHint.url(for: anchored, german: true)?.absoluteString.hasSuffix("TROUBLESHOOTING.de.md#deploy-window-closed") == true
-      && FailureHint.url(for: anchored, german: false)?.absoluteString.contains("TROUBLESHOOTING.md#") == true, "hint: the link follows the language")
+check(FailureHint.url(for: anchored, german: true)?.absoluteString == "https://deploycenter.app/de/docs/troubleshooting/#deploy-window-closed"
+      && FailureHint.url(for: anchored, german: false)?.absoluteString == "https://deploycenter.app/docs/troubleshooting/#deploy-window-closed",
+      "hint: the link follows the language")
 check(FailureHint.url(for: FailureHint.hint(for: "ENOSPC")!, german: false) == nil, "hint: a cause without a topic has no link")
 check(FailureHint.causes.allSatisfy { !$0.needles.isEmpty && $0.needles.allSatisfy { $0 == $0.lowercased() } && !$0.en.isEmpty && !$0.de.isEmpty },
       "hint: every cause has lowercase phrases and both texts")
@@ -526,6 +551,9 @@ do {
     fine.latestState = "READY"
     let out = PhoneHealth.outages([broken, fine], history: { _ in [rec("1", "READY", 4), rec("2", "ERROR", 1)] }, now: now)
     check(out.map(\.name) == ["shop"], "outages: only the project whose newest deploy failed")
+    var down = PhoneProject(provider: .render, id: "s1", name: "api"); down.latestState = "build_failed"
+    let pages = PhoneHealth.statusPages(PhoneHealth.outages([broken, down, broken], history: { _ in nil }, now: now))
+    check(pages.map(\.0) == [.vercel, .render] && pages[1].1.host == "status.render.com", "outages: one status page per host")
     check(PhoneHealth.average([fine], history: { _ in nil }, now: now) == nil, "average: nothing cached, nothing said")
     check(PhoneHealth.average([fine], history: { _ in [rec("1", "READY", 1)] }, now: now)?.score == 100, "average: one clean project")
 }
@@ -656,6 +684,25 @@ check(PhoneProject.nameOrder(named("web", "a"), named("web", "b")) && !PhoneProj
 check(PhoneProject.nameList(["a", "b"]) == "a, b", "name list: a short list is shown whole")
 check(PhoneProject.nameList((1...40).map { "p\($0)" }) == "p1, p2, p3, p4, p5 and 35 more", "name list: 40 projects become five and a count")
 check(TokenShape.teamProblem("team_abc123") == nil && TokenShape.teamProblem("") == nil && TokenShape.teamProblem("my-team") != nil, "team id: a slug is refused, an id and nothing are fine")
+
+// IDEEN-33 welle2: share the failure, lock grace, live today
+let shared33 = FailureHint.shareText(project: "shop", platform: "Vercel", lines: (1...40).map { $0 == 20 ? "Error: heap out of memory" : "line \($0)" }, errorAt: 19, german: false)
+check(shared33.hasPrefix("shop (Vercel)\nLikely cause: ") && shared33.contains("line 17") && !shared33.contains("line 16\n") && !shared33.contains("line 32"), "share: cause and the lines around the error")
+let since33 = Date(timeIntervalSince1970: 1_700_000_000)
+check(LockGrace.expired(since: since33, now: since33, minutes: 0) && !LockGrace.expired(since: since33, now: since33.addingTimeInterval(59), minutes: 1)
+      && LockGrace.expired(since: since33, now: since33.addingTimeInterval(60), minutes: 1) && LockGrace.expired(since: since33, now: since33.addingTimeInterval(-5), minutes: 5), "lock grace: after the period, and when the clock went back")
+var live33 = named("shop"); live33.liveAt = since33
+check(Spoken.liveToday([live33], now: since33).contains("shop") && !Spoken.liveToday([live33], now: since33, hideNames: true).contains("shop")
+      && !Spoken.liveToday([live33], now: since33.addingTimeInterval(3 * 86400)).contains("shop"), "live today: today only, names hidden behind the lock")
+
+// Hide names: a stable stand-in per project, apart for different projects, never the real name.
+let maskA = NameMask.alias("vercel/prj_1"), maskB = NameMask.alias("render/srv-2")
+check(maskA == NameMask.alias("vercel/prj_1") && maskA != maskB && maskA.count == maskB.count, "hide names: one stand-in per key, the same every time")
+UserDefaults.standard.set(true, forKey: "maskNames")
+var masked = PhoneProject(provider: .vercel, id: "prj_1", name: "shop"); masked.domain = "shop.example.com"
+check(masked.shownName != "shop" && !masked.shownName.contains("shop") && masked.shownDomain == nil, "hide names: name and domain are hidden")
+UserDefaults.standard.removeObject(forKey: "maskNames")
+check(masked.shownName == "shop" && masked.shownDomain == "shop.example.com", "hide names: off shows the real name")
 
 print(failures == 0 ? "All checks passed." : "\(failures) check(s) failed.")
 exit(failures == 0 ? 0 : 1)

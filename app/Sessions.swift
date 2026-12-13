@@ -192,7 +192,7 @@ struct SessionsView: View {
             Spacer()
             if let at = watch.checkedAt { Text(L("As of ", "Stand ") + uiTime(at)).foregroundStyle(.secondary).font(.caption) }
             Button { Task { await watch.refresh() } } label: { Image(systemName: "arrow.clockwise") }
-                .disabled(watch.loading).help(L("Check now", "Jetzt prüfen"))
+                .disabled(watch.loading).help(L("Check now", "Jetzt prüfen")).accessibilityLabel(L("Check now", "Jetzt prüfen"))
         }
     }
 

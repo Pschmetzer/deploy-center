@@ -37,3 +37,30 @@ struct NotePlan: Equatable {
     /// The identifier of a request: the same news replaces itself instead of piling up.
     static func identifier(id: String?, project: String?) -> String { id ?? "deploy-\(project ?? "")" }
 }
+
+/// What the person wants to be told about, on this iPhone.
+enum NoteChoice {
+    static let failuresOnlyKey = "notifyFailuresOnly", mutedKey = "notifyMutedProjects"
+    /// `id` as in `NotePlan.make`. "Failures only" keeps failures and their recovery.
+    static func wanted(id: String, key: String, failuresOnly: Bool, muted: [String], hidden: Bool = false) -> Bool {
+        if muted.contains(key) { return false }
+        let kind = id.split(separator: ":").first.map(String.init) ?? ""
+        if hidden && kind == "waiting" { return false }
+        return !failuresOnly || kind == "failed" || kind == "recovered"
+    }
+}
+
+/// "Hide until tomorrow": a project leaves the waiting list of this iPhone until the next day starts.
+enum Snooze {
+    static let defaultsKey = "snoozedProjects"
+    static func active(now: Date = Date(), _ d: UserDefaults = .standard) -> [String: Date] {
+        ((d.dictionary(forKey: defaultsKey) as? [String: Date]) ?? [:]).filter { $0.value > now }
+    }
+    static func hide(_ key: String, now: Date = Date(), _ d: UserDefaults = .standard) {
+        let cal = Calendar.current
+        var all = active(now: now, d)
+        all[key] = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: now))
+        d.set(all, forKey: defaultsKey)
+    }
+    static func clear(_ d: UserDefaults = .standard) { d.removeObject(forKey: defaultsKey) }
+}

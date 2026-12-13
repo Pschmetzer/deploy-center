@@ -50,6 +50,8 @@ import AppKit
     expect("report json: days and projects", "\(obj?["days"] ?? "-") \((obj?["projects"] as? [Any])?.count ?? -1)", "90 1")
     expect("report: file stems", [7, 30, 90, 14].map { PeriodReport.stem(days: $0) }, ["week", "month", "quarter", "14-days"])
     expect("pdf: pages of A4", [PDFPaging.pageCount(contentHeight: 100), PDFPaging.pageCount(contentHeight: 842), PDFPaging.pageCount(contentHeight: 843)], [1, 1, 2])
+    var rows = [Bool](repeating: false, count: 250); rows[90] = true
+    expect("pdf: a page ends at a blank row", PDFPaging.starts(height: 250, page: 100, blank: rows), [0, 90, 190])
     expect("pdf: first page shows the top", PDFPaging.shift(page: 0, contentHeight: 1000), CGFloat(-158))
     expect("pdf: second page pulls the content up", PDFPaging.shift(page: 1, contentHeight: 1000), CGFloat(684))
 

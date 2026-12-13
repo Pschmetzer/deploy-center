@@ -1,0 +1,37 @@
+# pre-push-Hook
+
+Die deutsche Fassung von [README.md](README.md).
+
+Vor einem Push sagt der Hook, wie viele Builds der Push bei Projekten starten würde, die noch bei jedem
+Push deployen:
+
+```
+deploys: this push starts 2 build(s), auto-deploy is still on for:
+  vercel  site  (production, branch main)
+  render  api  (production, branch main)
+```
+
+Der Hook weiß, wie jede Plattform auf einen Push reagiert. Vercel baut mit verbundenem Git jeden Branch,
+den du pushst: den Produktions-Branch als Produktion, jeden anderen als Vorschau. Render baut nur den
+Branch, auf den es eingestellt ist. Ein Projekt zählt, wenn sein Repository das Remote ist, in das du pushst.
+
+```bash
+integrations/hooks/install.sh path/to/repo              # oder im Repo ohne Pfad ausführen
+integrations/hooks/install.sh path/to/repo --uninstall  # wieder entfernen, den alten Hook zurücklegen
+```
+
+Ein `pre-push`-Hook, den das Repo schon hat, wird nicht überschrieben: Er bleibt als `pre-push.local` erhalten und läuft
+zuerst, mit denselben Argumenten und Refs, und sagt er Nein, stoppt der Push wie bisher. Ein Repo, das seine Hooks über
+`core.hooksPath` ausführt (husky, lefthook, ein gemeinsamer Ordner), bleibt, wie es ist: Das Skript gibt die eine Zeile aus,
+die in den `pre-push`-Hook dieses Werkzeugs gehört. Von Hand, ohne einen früheren Hook zu behalten:
+`cp integrations/hooks/pre-push .git/hooks/pre-push && chmod +x .git/hooks/pre-push`.
+
+| Einstellung | |
+|---|---|
+| (keine) | Warnen, dann pushen. |
+| `git config deploys.prepush.block true` | Den Push stoppen, wenn er Builds starten würde. `git push --no-verify` pusht trotzdem. |
+| `git config deploys.prepush.skip true` oder `DEPLOYS_PREPUSH=off` | Nicht prüfen. |
+
+Fehlt `deploys` oder `jq`, liegt das Remote nicht auf GitHub oder schlägt etwas fehl, geht der Push ohne ein Wort
+durch. Die Prüfung liest beide Plattformen (ohne GitHub-Aufrufe), rechne also mit ein paar Sekunden. Nach
+`DEPLOYS_PREPUSH_TIMEOUT` Sekunden (Standard 20) gibt sie auf und lässt den Push durch.

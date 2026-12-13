@@ -52,6 +52,8 @@ struct BuildLog: View {
     @ObservedObject var store: Store
     /// The row as it was when the sheet opened; `live` follows the store.
     let item: Item
+    /// Opened from a search hit: this line is marked and scrolled to.
+    var line: Int? = nil
     @Environment(\.dismiss) private var dismiss
     @AppStorage("demoMode") private var demoMode = false
     @State private var text: String?
@@ -75,6 +77,12 @@ struct BuildLog: View {
     @State private var reloadFailed: Date?
 
     private var live: Item { store.items[item.platform]?.first { $0.id == item.id } ?? item }
+    /// What failed in this run, so "Build again" repeats it: a failed preview stays a preview, with its commit and cache
+    /// choice (as the row's retry does), instead of going live. Nil for a failure read from the platform.
+    private var rebuildJob: Store.Job? {
+        if case .deploy(let j)? = store.failedAttempt(live) { return j }
+        return nil
+    }
 
     private func copy(_ s: String) { Pasteboard.copy(s) }
 
@@ -137,8 +145,14 @@ struct BuildLog: View {
                 Button(L("Close", "Schließen")) { dismiss() }.keyboardShortcut(.cancelAction)
             }
             .padding(12)
-            .confirmationDialog(L("Build \(Demo.mask(live.name)) again and put it live?", "\(Demo.mask(live.name)) nochmal bauen und live schalten?"), isPresented: $askRebuild) {
-                Button(Wording.goLive) { if !store.observer { store.deployOne(live, preview: false) } }
+            .confirmationDialog(rebuildJob?.preview == true
+                                ? L("Build the preview of \(Demo.mask(live.name)) again?", "Vorschau von \(Demo.mask(live.name)) nochmal bauen?")
+                                : L("Build \(Demo.mask(live.name)) again and put it live?", "\(Demo.mask(live.name)) nochmal bauen und live schalten?"),
+                                isPresented: $askRebuild) {
+                Button(rebuildJob?.preview == true ? L("Build preview", "Vorschau bauen") : Wording.goLive) {
+                    guard !store.observer else { return }
+                    if let j = rebuildJob { store.retry([j]) } else { store.deployOne(live, preview: false) }
+                }
                 Button(L("Cancel", "Abbrechen"), role: .cancel) {}
             }
             Divider()
@@ -176,7 +190,7 @@ struct BuildLog: View {
                     .font(.caption).foregroundStyle(.secondary).padding(.horizontal, 12).padding(.vertical, 4)
                 }
                 if live.failed, let text { ErrorHintCard(log: text, project: FailureCauses.key(platform: live.platform.cli, name: live.name)) }
-                LogText(lines: shownLines, onlyErrors: onlyErrors, firstError: firstError, jump: jump, nextError: nextError, prevError: prevError, fontSize: fontSize,
+                LogText(lines: shownLines, onlyErrors: onlyErrors, firstError: firstError, jump: jump, nextError: nextError, prevError: prevError, fontSize: fontSize, line: line,
                         label: L("Build log of \(Demo.mask(live.name))", "Build-Log von \(Demo.mask(live.name))"))
                 // The error buttons sit in a bar under the log, so they never cover its last lines.
                 if firstError != nil {
@@ -276,6 +290,8 @@ struct LogText: NSViewRepresentable {
     var nextError = 0
     var prevError = 0
     var fontSize = Double(NSFont.smallSystemFontSize)
+    /// A line (from 1) to mark once, when the log first shows.
+    var line: Int? = nil
     /// What VoiceOver calls the text view ("Build log of shop").
     var label = ""
     @Environment(\.accessibilityDifferentiateWithoutColor) private var noColour
@@ -283,7 +299,7 @@ struct LogText: NSViewRepresentable {
     /// An error line as the log shows it: with "Differentiate without colour" a mark in front, not red alone.
     static func shown(_ line: String, bad: Bool, noColour: Bool) -> String { bad && noColour ? "✖ " + line : line }
 
-    final class Coordinator { var shown: [String]?; var filter = false; var noColour = false; var jump = 0; var errorRange: NSRange?; var size = 0.0
+    final class Coordinator { var shown: [String]?; var filter = false; var noColour = false; var jump = 0; var errorRange: NSRange?; var size = 0.0; var marked = false
         // Error flags are worked out once per text, not on every update; the ranges serve next/previous.
         var firstError: Int?; var flagsFor: [String]?; var flags: [Bool] = []; var errorRanges: [NSRange] = []; var cursor = -1; var next = 0; var prev = 0 }
     func makeCoordinator() -> Coordinator { Coordinator() }
@@ -364,6 +380,16 @@ struct LogText: NSViewRepresentable {
             if filterChanged, let r = c.errorRange { tv.scrollRangeToVisible(r) }
             else if sizeChanged || !atEnd { tv.scroll(visible.origin) }
             else { tv.scrollToEndOfDocument(nil) }
+        }
+        if let line, !c.marked, !onlyErrors, line >= 1, line <= lines.count {
+            c.marked = true
+            let at = zip(lines, c.flags).prefix(line - 1).reduce(0) { $0 + (Self.shown($1.0, bad: $1.1, noColour: noColour) as NSString).length + 1 }
+            let range = NSRange(location: at, length: (Self.shown(lines[line - 1], bad: c.flags[line - 1], noColour: noColour) as NSString).length)
+            // After the first layout, so there is something to scroll.
+            DispatchQueue.main.async {
+                guard NSMaxRange(range) <= tv.textStorage?.length ?? 0 else { return }
+                tv.setSelectedRange(range); tv.scrollRangeToVisible(range); tv.showFindIndicator(for: range)
+            }
         }
         if c.jump != jump {
             c.jump = jump; c.cursor = c.errorRange.flatMap { r in c.errorRanges.firstIndex(of: r) } ?? -1
@@ -474,6 +500,7 @@ struct ProjectDetail: View {
             .padding(16)
             Divider()
             ShippedSection(item: item)   // which PRs the next deploy takes live, and which the last ones did
+            WhyNotLiveSection(item: item)   // what holds it back (deploys why --offline): lock, snooze, window, failure ...
             EnvDiffNote(item: item)   // production and preview variable names differ (switch off by default)
             if let error {
                 VStack(alignment: .leading, spacing: 10) {
@@ -687,6 +714,8 @@ struct ProjectDetail: View {
                        "Erreichbar bei \(decimal(up * 100)) % von \(checks.count) Prüfungen nach Deploys (30 Tage, dieser Mac)"))
                     .font(.caption).foregroundStyle(up < 0.99 ? Color.warningText : .secondary)
             }
+            SiteHourBar(checks: checks)
+            SiteShotButton(project: Store.key(item))
             Toggle(L("Roll back if the check fails", "Zurückrollen, wenn der Check fehlschlägt"),
                    isOn: Binding(get: { store.rollsBack(item) }, set: { store.setRollsBack(item, $0) }))
                 .toggleStyle(.checkbox)
@@ -790,6 +819,10 @@ struct ProjectDetail: View {
                             .contextMenu {
                                 Button(L("Copy SHA", "SHA kopieren")) { Pasteboard.copy(c.full ?? c.sha) }
                                 Button(L("Copy line", "Zeile kopieren")) { Pasteboard.copy("\(c.sha) \(scrub(c.msg))") }
+                                // Asks first, like the paper plane: nothing starts from the menu itself.
+                                if staleSince == nil, deployCommit != nil, item.deployable, let full = c.full, full != item.headSha {
+                                    Button(L("Deploy up to this commit …", "Bis zu diesem Commit deployen …")) { commitToDeploy = c }
+                                }
                             }
                         Spacer(minLength: 8)
                         Text([Demo.person(c.author), Row.ago(Date(timeIntervalSince1970: c.at))].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))

@@ -34,6 +34,7 @@ Everything that comes from outside (project names, commit messages, build logs, 
 | `deploycenter.app/appcast.xml` | an update check, no system profile | once a day, can be turned off; the update itself comes from GitHub |
 | Anthropic | a masked log excerpt or commit titles, only with your own key or routine | only after you set up Claude in the app, Autofix or a scan, and only when you ask ([CLAUDE-IN-APP.md](CLAUDE-IN-APP.md#privacy), [AUTOFIX.md](AUTOFIX.md)) |
 | Anthropic, for pull request conflicts | the code of a conflicting PR branch, through the `claude` CLI with your login | only after you turn on `deploys prs` conflict resolution, which is off by default ([PRS.md](PRS.md)) |
+| your Claude routine, for pull request conflicts | repo, PR number and link, base and head branch, head commit and why it failed; the routine fetches the code itself | only with `cloudResolve` on (off by default); with `autoResolve` off a conflict then goes straight to the routine, without the `claude` CLI on the Mac ([PRS.md](PRS.md)) |
 | OSV and Semgrep | package names and versions; the rule set is downloaded | only for the security check ([SCAN.md](SCAN.md)) |
 | a webhook you chose | project names and counts | only when you run the daily summary |
 

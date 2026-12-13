@@ -79,10 +79,11 @@ reset() { : > "$CALLS"; rm -f "$FAKE_STATE/hooked"; }
 . ./providers/netlify.sh
 
 # --- contract ---
+missing=0
 for f in meta ready json has off deploy_json status latest cancel rollback logs url set_key doctor; do
-  declare -F "netlify_$f" >/dev/null || fail "contract: netlify_$f" "not defined"
+  declare -F "netlify_$f" >/dev/null || { fail "contract: netlify_$f" "not defined"; missing=1; }
 done
-ok "contract: all 14 functions defined"
+[ "$missing" = 0 ] && ok "contract: all 14 functions defined"
 meta="$(netlify_meta)"
 expect "meta: shape" "$(echo "$meta" | jq -c '[.id, .label, .keyEnv, .keychain, (.caps | keys)]')" \
   '["netlify","Netlify",["NETLIFY_AUTH_TOKEN"],"deploy-center-netlify",["cancel","logs","off","preview","rollback","sha"]]'
@@ -106,7 +107,7 @@ out="$(DEPLOYS_NO_GITHUB=1 netlify_json)"; rc=$?
 expect "json: exit 0" "$rc" 0
 expect "json: sorted names" "$(echo "$out" | jq -c 'map(.name)')" '["blog","Paused","shop","static"]'
 expect "json: every contract field on every site" "$(echo "$out" | jq -c 'map(keys) | unique')" \
-  '[["auto","dashboardUrl","deployable","domain","fetchError","id","lastAt","lastMsg","lastSha","lastState","latestId","latestSha","name","paused","phase","ref","repo","url"]]'
+  '[["auto","dashboardUrl","deployable","domain","fetchError","id","lastAt","lastMsg","lastSha","lastState","latestId","latestSha","liveAt","name","paused","phase","ref","repo","url"]]'
 expect "json: phases are contract phases" "$(echo "$out" | jq '[.[].phase] - ["queued","building","ready","failed","canceled",null] | length')" 0
 shop="$(echo "$out" | jq -c '.[] | select(.name=="shop")')"
 expect "json: shop off and deployable" "$(echo "$shop" | jq -c '[.auto, .deployable, .paused]')" '[false,true,false]'
@@ -159,6 +160,8 @@ expect "off --rule-added: gh not asked" "$(calls '^gh api repos/me/blog/contents
 rule() { printf '%b' "$1" | netlify_rule_in_build && echo yes || echo no; }
 expect "rule: our line in [build]" "$(rule '[build]\n  command = "x"\n  ignore = "[ -z \\"$INCOMING_HOOK_TITLE\\" ]"\n')" yes
 expect "rule: the same line under a context does not count" "$(rule '[build]\n  command = "x"\n[context.deploy-preview]\n  ignore = "[ -z \\"$INCOMING_HOOK_TITLE\\" ]"\n')" no
+expect "rule: comments after the header and the rule still count (IDEAS 45)" "$(rule '[build] # site\n  ignore = "[ -z \\"$INCOMING_HOOK_TITLE\\" ]" # deploy center\n')" yes
+expect "rule: a commented-out rule does not count" "$(rule '[build]\n  # ignore = "[ -z \\"$INCOMING_HOOK_TITLE\\" ]"\n')" no
 expect "rule: a reversed test does not count" "$(rule '[build]\n  ignore = "[ -n \\"$INCOMING_HOOK_TITLE\\" ]"\n')" no
 # --all: each site, one failing does not stop the next, and the exit code says so.
 out="$( netlify_sites() { echo '[{"id":"s-a"},{"id":"s-b"}]'; }; netlify_off_one() { echo "off $1"; [ "$1" = s-b ]; }
@@ -293,6 +296,8 @@ expect "doctor 401" "$(echo "$out" | jq -c '[.key, .tokenOk, (.error | test("401
 expect "doctor ok" "$(netlify_doctor | jq -c '[.provider, .key, .tokenOk, .sites, .gh]')" '["netlify","env",true,4,true]'
 out="$( unset NETLIFY_AUTH_TOKEN; netlify_doctor )"
 expect "doctor: no token" "$(echo "$out" | jq -c '[.key, .tokenOk]')" '["missing",false]'
+out="$( unset NETLIFY_AUTH_TOKEN; NETLIFY_AUTH_TOKEN_CMD='echo tok' netlify_doctor 2>/dev/null )"
+expect "doctor: a _CMD counts as a key source (IDEAS 46)" "$(echo "$out" | jq -r '.key')" "command"
 
 # --- history: the last deploys as a table ---
 reset

@@ -30,7 +30,12 @@ if [ -r "$hf" ]; then extra="$extra|$(grep -Ev '^[[:space:]]*(#|$)' "$hf" 2>/dev
 extra="${extra#|}"; extra="${extra%|}"
 [ -z "$extra" ] || heavy="$heavy|$extra"
 heavy="$heavy)"
-printf '%s' "$one" | grep -Eq "$heavy" || exit 0
+# Text in quotes is no command ('git commit -m "x; make it"'), except where a shell runs it (sh -c "…"). Quotes that
+# hold $( ) or backticks stay: what is in them runs.
+match="$one"
+printf '%s' "$one" | grep -Eq '(^|[^A-Za-z0-9_])(ba|z|da)?sh[[:space:]]+-[a-z]*c([[:space:]]|$)|(^|[[:space:];&|(])eval[[:space:]]' \
+  || match="$(printf '%s' "$one" | sed -E "s/\"([^\"\\\$\`]|\\\\.)*\"|'[^']*'/Q/g")"
+printf '%s' "$match" | grep -Eq "$heavy" || exit 0
 
 # lib/perf.sh: DEPLOYS_PERF_LIB, else next to the deploys on PATH (symlinks followed), else the app's copy.
 lib="${DEPLOYS_PERF_LIB:-}"

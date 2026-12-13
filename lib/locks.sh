@@ -35,7 +35,8 @@ locks_main() {  # locks_main lock|unlock [args...]
     exit 0
   fi
   n="${1:-}"; shift || true
-  [[ "$n" =~ ^[A-Za-z0-9._:-]{1,100}$ ]] || die "Usage: deploys lock <project> \"why\" | deploys unlock <project> | deploys lock [list] [--json]"
+  # Spaces inside are fine (a Render service name may hold them), not at either end.
+  [[ "$n" =~ ^[A-Za-z0-9._:-]([A-Za-z0-9._:\ -]{0,98}[A-Za-z0-9._:-])?$ ]] || die "Usage: deploys lock <project> \"why\" | deploys unlock <project> | deploys lock [list] [--json]"
   n="$(lock_name "$n")"
   # Read again under a lock: two lock or unlock calls at once must not lose one of them.
   local held=""; file_lock "$LOCKS_FILE" && held=1

@@ -537,8 +537,10 @@ hook_add() {
         + (if $ap != "" or $o.allowPrivate == true then {allowPrivate:true} else {} end)]
       | sort_by(.name)' | hook_write "$(hook_config)"
   if [ "$existed" = 1 ]; then
-    kept="$(echo "$old" | jq -r --arg m "$method" --argjson h "$headers" --arg b "$body" --arg r "$repo" --arg f "$ref" --arg s "$site" --arg su "$status_url" '
-      [ (if $su == "" and .statusUrl then "statusUrl \(.statusUrl)" else empty end),
+    local old_su; old_su="$(echo "$old" | jq -r '.statusUrl // ""')"
+    [ -z "$old_su" ] || old_su="$(hook_mask "$old_su")"
+    kept="$(echo "$old" | jq -r --arg msu "$old_su" --arg m "$method" --argjson h "$headers" --arg b "$body" --arg r "$repo" --arg f "$ref" --arg s "$site" --arg su "$status_url" '
+      [ (if $su == "" and .statusUrl then "statusUrl \($msu)" else empty end),
         (if $m == "" and .method then "method \(.method)" else empty end),
         (((.headers // {}) | keys) - ($h | keys) | select(length > 0) | "headers \(join(", "))"),
         (if $b == "" and .body then "body" else empty end),

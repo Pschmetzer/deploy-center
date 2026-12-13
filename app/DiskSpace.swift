@@ -89,6 +89,16 @@ enum DiskRules {
         return lines.joined(separator: "\n")
     }
 
+    /// `du -sk a b c`: "<kb>\t<path>" per line.
+    static func duSizes(_ out: String) -> [String: Int] {
+        var d: [String: Int] = [:]
+        for line in out.split(separator: "\n") {
+            let f = line.split(separator: "\t", maxSplits: 1)
+            if f.count == 2, let kb = Int(f[0].trimmingCharacters(in: .whitespaces)) { d[String(f[1])] = kb }
+        }
+        return d
+    }
+
     struct TrashItem: Equatable { let name: String; let kb: Int; let modified: Date }
 
     /// The five biggest, and everything younger than 7 days (it may still be wanted).
@@ -433,6 +443,14 @@ final class DiskModel: ObservableObject {
     }
 
     struct ClearPlan: Decodable { let kb: Int; let count: Int? }
+    /// A wrong forecast: `deploys disk history reset` starts again (the old points stay as a backup file).
+    func resetHistory() async {
+        do { _ = try await Tool.run(["disk", "history", "reset"], timeout: 30) }
+        catch { self.error = "\(error.localizedDescription)"; return }
+        history = nil
+        await loadHistory()
+    }
+
     func loadMerged() async {
         guard !checkingMerged else { return }
         checkingMerged = true; checkErrors = [:]; begin("merged")
@@ -528,10 +546,10 @@ struct DiskDetailSheet: View {
             case .trash:
                 if let t = trash {
                     Text(L("The five biggest", "Die fünf größten")).font(.headline)
-                    ForEach(t.biggest, id: \.name) { i in HStack { Text(i.name).lineLimit(1); Spacer(); Text(DiskText.gb(i.kb)).monospacedDigit() } }
+                    ForEach(t.biggest, id: \.name) { i in HStack { Text(Demo.file(i.name)).lineLimit(1); Spacer(); Text(DiskText.gb(i.kb)).monospacedDigit() } }
                     Text(L("Younger than 7 days (you may still want them)", "Jünger als 7 Tage (vielleicht brauchst du sie noch)")).font(.headline)
                     if t.recent.isEmpty { Text(L("None", "Keine")).foregroundStyle(.secondary) }
-                    ForEach(t.recent, id: \.name) { i in HStack { Text(i.name).lineLimit(1); Spacer(); Text(i.modified.formatted(date: .abbreviated, time: .omitted)).foregroundStyle(.secondary) } }
+                    ForEach(t.recent, id: \.name) { i in HStack { Text(Demo.file(i.name)).lineLimit(1); Spacer(); Text(i.modified.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted).locale(uiLocale))).foregroundStyle(.secondary) } }
                     Text(L("Empty the Trash in Finder.", "Leere den Papierkorb im Finder.")).font(.caption).foregroundStyle(.secondary)
                 } else if error == nil { ProgressView() }
             case .volumes:
@@ -579,14 +597,20 @@ struct DiskDetailSheet: View {
                 return
             }
             var items: [DiskRules.TrashItem] = []
-            for n in names where n != ".DS_Store" {
-                let u = dir.appendingPathComponent(n)
-                let r = await Tool.exec("/usr/bin/du", ["-sk", u.path], timeout: 20)
-                let kb = Int(String(decoding: r.out, as: UTF8.self).split(whereSeparator: { $0 == "\t" || $0 == " " }).first ?? "") ?? 0
-                let m = (try? u.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast
-                items.append(.init(name: n, kb: kb, modified: m))
+            let urls = names.filter { $0 != ".DS_Store" }.map { dir.appendingPathComponent($0) }
+            if urls.isEmpty { trash = DiskRules.trashView([]) }
+            // One du for many entries, a batch at a time, so the list fills while the rest is measured.
+            for start in stride(from: 0, to: urls.count, by: 50) {
+                let batch = Array(urls[start..<min(start + 50, urls.count)])
+                let r = await Tool.exec("/usr/bin/du", ["-sk"] + batch.map(\.path), timeout: 120)
+                let sizes = DiskRules.duSizes(String(decoding: r.out, as: UTF8.self))
+                items += batch.map { u in
+                    let m = (try? u.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast
+                    return DiskRules.TrashItem(name: u.lastPathComponent, kb: sizes[u.path] ?? 0, modified: m)
+                }
+                trash = DiskRules.trashView(items)
+                if Task.isCancelled { return }
             }
-            trash = DiskRules.trashView(items)
         case .volumes:
             let r = await Tool.exec("/usr/bin/env", ["docker", "volume", "ls", "-q", "-f", "dangling=true"], timeout: 20)
             if r.status == 0 { volumes = String(decoding: r.out, as: UTF8.self).split(separator: "\n").map(String.init) }
@@ -676,6 +700,10 @@ struct DiskPill: View {
                 HStack(spacing: 6) {
                     Image(systemName: disk.level == .ok ? "internaldrive" : "exclamationmark.triangle.fill")
                     Text(L("Disk: \(disk.freeText) free", "Speicher: \(disk.freeText) frei")).monospacedDigit().fontWeight(.semibold)
+                    // A red or orange pill says why, when the forecast is the reason to hurry.
+                    if disk.level != .ok, let n = disk.history?.daysUntilFull {
+                        Text(L("· full in ~\(n) \(n == 1 ? "day" : "days")", "· voll in ~\(n) \(n == 1 ? "Tag" : "Tagen")")).monospacedDigit()
+                    }
                     if let t = disk.trendIcon {
                         Image(systemName: t).font(.caption2.bold())
                             .accessibilityLabel(t == "arrow.down.right" ? L("free space is falling", "freier Platz sinkt")
@@ -754,7 +782,10 @@ struct DiskSpaceSection: View {
                        "von \(DiskText.gb(bytes: t, decimals: 0)), jede Minute geprüft"))
                     .font(.caption).foregroundStyle(.secondary)
             }
-            if let h = disk.history { DiskHistoryChart(history: h) }
+            if let h = disk.history {
+                DiskHistoryChart(history: h)
+                if !h.points.isEmpty { DiskHistoryResetButton() }
+            }
 
             // What the button does, first.
             HStack(spacing: 12) {
@@ -830,9 +861,13 @@ struct DiskSpaceSection: View {
             }
             Button(L("Measure again", "Neu messen")) { Task { await disk.load(refresh: true) } }.disabled(disk.measuring || disk.freeing)
         }
-        .task { disk.start(); if disk.report == nil { await disk.load(refresh: false) } }
-        .task { if disk.extras.isEmpty { await disk.loadMerged() } }
-        .task { await disk.loadAutoAll() }
+        // Tasks of their own: scrolling the section out of the lazy list must not cancel a measurement.
+        .onAppear {
+            disk.start()
+            if disk.report == nil && !disk.measuring { Task { await disk.load(refresh: false) } }
+            if disk.extras.isEmpty { Task { await disk.loadMerged() } }
+            Task { await disk.loadAutoAll() }
+        }
         .sheet(isPresented: $confirming) { DiskFreeConfirm(shown: $confirming) }
         .sheet(isPresented: Binding(get: { listing != nil }, set: { if !$0 { listing = nil } })) {
             if let id = listing { DiskListSheet(id: id, shown: Binding(get: { listing != nil }, set: { if !$0 { listing = nil } })) }

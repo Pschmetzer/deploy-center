@@ -16,7 +16,7 @@ Deploy Center (this Mac, every 10 minutes)
 - **Every send carries the rules**: work only in that repo, implement rather than list, check `gh pr list` and `origin/main` first, bundle the work into a few PRs, never deploy, never force-push, no secrets.
 - **Nothing goes out by itself** until you turn the schedule on (`deploys tasks schedule on`, or the switch in the app). A task that is off is never sent. `deploys tasks run <task>` needs `--yes`.
 - **Once a slot**: a slot is one time a task is meant to run (the day for daily and weekly, the hour for hourly, the date and time for once). Each slot goes out once. A Mac that was asleep sends it when it wakes, on the same day, up to 6 hours late (`DEPLOYS_TASKS_LATE`, in minutes; hourly at most 50 minutes, so a late send never meets the next hour). After that the slot is skipped.
-- **Caps**: all tasks together send at most 30 a day (`perDay` in `tasks.json`, or `DEPLOYS_TASKS_PER_DAY`), one task at most 24 a day (`perTask`, or `DEPLOYS_TASKS_PER_TASK`). 0 is no cap.
+- **Caps**: none by default. You can set one for all tasks together (`perDay` in `tasks.json`, or `DEPLOYS_TASKS_PER_DAY`) and one per task (`perTask`, or `DEPLOYS_TASKS_PER_TASK`). 0 is no cap.
 - **Retries**: a 429 is tried again on the next run (10 minutes later). When no connection came up at all (nothing was sent), it is also tried again while the slot is in its window, and does not count toward the caps. Any other error is recorded and that slot is not tried again, since a session may have started. An hour that passed while the Mac slept is not made up for. A send that was cut off is listed as unclear: look at claude.ai/code before you send it again.
 - **Journal**: every send is a line in the journal (platform `claude`, the repo as name), with the link to the Cloud session.
 
@@ -85,8 +85,15 @@ and the rules. If there is no payload (a scheduled or manual run), do nothing an
 ```bash
 deploys tasks [list] [--json]                 # the tasks, their schedule and how the last send went
 deploys tasks blocks [--json]                 # the prompt blocks
+deploys tasks templates [--lang en|de] [--json]   # ready-made blocks: dependency updates, flaky tests, docs that follow the code, changelog, security, speed, accessibility, dead code, translations, CI
+deploys tasks template add deps flaky | --all     # copy templates into tasks.json as blocks of your own (one that is there already is left out); sends nothing
+deploys tasks presets [--lang en|de] [--json]     # ready-made presets: maintenance (Mondays), quality (daily), release prep (Fridays), hardening (Wednesdays), each a few templates with a time and a model
+deploys tasks add owner/repo --preset maintenance [--at 04:00] [--model opus]   # a task from a preset: its templates become blocks where they are not yet; options beat the preset's time, days and model
 deploys tasks add <owner/repo> --blocks <id,id> [--every daily|hourly|weekly|once] [--at HH:MM] [--minute MM] [--date YYYY-MM-DD] [--days 1,...,7] [--model sonnet|haiku|opus] [--account <id>] [--name "…"] [--on]
 deploys tasks remove|enable|disable <task>
+deploys tasks export <task> [--with-repo] [--out file.json]   # share a task with someone: its blocks, schedule and model; never an account, routine, token or the on switch, the repo only with --with-repo. A block that looks like a secret is left out
+deploys tasks export --blocks [<id>...]       # blocks only (all without ids)
+deploys tasks import file.json | - [--repo owner/repo] [--on] [--dry-run]   # take one in: it comes in off; a block with the same id and another text gets a new id; a whole tasks.json (the app's export) works too
 deploys tasks run <task> --yes | --dry-run    # send one now, or print what would go out
 deploys tasks tick --yes [--dry-run]          # send what is due (the launchd job runs this)
 deploys tasks schedule on | off | status [--json]
@@ -104,7 +111,7 @@ deploys tasks status --json                   # all the app shows
 ```json
 {
   "version": 1,
-  "perDay": 30,
+  "perDay": 0,
   "blocks": [{"id": "ideas", "name": "Ideas & improvements", "text": "Go through the whole repo …"}],
   "tasks": [
     {"id": "web", "repo": "acme/web", "blocks": ["ideas"], "model": "sonnet", "on": false,

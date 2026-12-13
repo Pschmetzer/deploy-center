@@ -23,6 +23,8 @@ struct Row: View {
     var queueText: String? = nil
     /// "Why is this waiting?" (WaitReason), only for a row that waits.
     var waitWhy: String? = nil
+    /// The button that lifts that reason (`Store.waitFix`).
+    var waitFix: (title: String, run: () -> Void)? = nil
     /// A queued frontend that waits for its backend: "Show <backend> first" jumps to that row.
     var blocker: Item? = nil
     var onShowBlocker: (() -> Void)? = nil
@@ -142,7 +144,10 @@ struct Row: View {
                 }
                 .help(moreText)
                 if let w = waitWhy, item.hasNewCommits, item.state == .idle {
-                    Label(w, systemImage: "pause.circle").font(.caption).foregroundStyle(.secondary).lineLimit(1).help(w)
+                    HStack(spacing: 6) {
+                        Label(w, systemImage: "pause.circle").font(.caption).foregroundStyle(.secondary).lineLimit(1).help(w)
+                        if let f = waitFix { Button(f.title, action: f.run).buttonStyle(.link).font(.caption) }
+                    }
                 }
                 reasonLine
             }
@@ -346,8 +351,8 @@ struct Row: View {
         if let o = item.openPRs, o > 0 { lines.append(Self.openText(item, o)) }
         lines.append(contentsOf: Self.gapTexts(item))
         if let cost, cost >= 0.01 {
-            lines.append(L("Builds 7 days: ", "Builds 7 Tage: ") + cost.formatted(.currency(code: "USD"))
-                         + (perBuild.map { L(", about ", ", etwa ") + $0.formatted(.currency(code: "USD")) + L(" per build", " pro Build") } ?? ""))
+            lines.append(L("Builds 7 days: ", "Builds 7 Tage: ") + uiMoney(cost)
+                         + (perBuild.map { L(", about ", ", etwa ") + uiMoney($0) + L(" per build", " pro Build") } ?? ""))
         }
         return lines.filter { !$0.isEmpty }.joined(separator: "\n")
     }
@@ -365,7 +370,7 @@ struct Row: View {
             parts.append(L("last deploy ", "zuletzt deployt ") + Self.ago(at) + (Self.look(s) == .ok ? "" : ", " + Self.stateText(s)))
         }
         switch item.state {
-        case .queued: parts.append(queueText ?? L("queued", "in der Schlange"))
+        case .queued: parts.append(queueText ?? L("queued", "in der Warteschlange"))
         case .starting: parts.append(L("starting", "startet"))
         case .running(let s): parts.append(s)
         case .done: parts.append(item.previewId != nil ? L("preview ready", "Vorschau fertig") : item.rolledBack ? L("rolled back", "zurückgerollt") : L("live", "live"))
@@ -510,7 +515,7 @@ struct Row: View {
         case .queued:
             HStack(spacing: 6) {
                 Image(systemName: "hourglass").foregroundStyle(.secondary).accessibilityHidden(true)
-                Text(queueText ?? L("queued", "in der Schlange")).font(.caption)
+                Text(queueText ?? L("queued", "in der Warteschlange")).font(.caption)
                 if let blocker, let onShowBlocker {
                     Button(QueueBlock.showTitle(blocker), action: onShowBlocker).buttonStyle(.link).font(.caption)
                         .help(L("This frontend goes out after the backend of its repo. Shows that row.",
@@ -731,7 +736,7 @@ struct AgentChips: View {
             switch a {
             case .fixing: return fire.progressText()
             // With the age; "see the session" only when there is one to see.
-            case .noPR(let u): return u == nil ? L("No PR after \(fire.age())", "Nach \(fire.age()) kein PR") : fire.progressText()
+            case .noPR(let u): return u == nil && !fire.isLocal ? L("No PR after \(fire.age())", "Nach \(fire.age()) kein PR") : fire.progressText()
             default: break
             }
         }

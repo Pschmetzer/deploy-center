@@ -34,7 +34,7 @@ expect "a window closed all the time leaves no slot" "$(jq -c '[.next, .closedSk
 has "text: all closed" "$(besttime_print <<<"$b")" "the deploy window closes them all"
 # the command
 has "cli: --next on an empty journal" "$(cli besttime --next)" "no good slot yet"
-cli besttime --min 0 >/dev/null 2>&1; expect "cli: --min 0 refused" "$?" "1"
+cli besttime --min 0 >/dev/null 2>&1; expect "cli: --min 0 refused" "$?" "2"
 cli besttime --days 99999999999999999999 >/dev/null 2>&1; expect "cli: a huge --days refused" "$?" "1"
 cli besttime --bad >/dev/null 2>&1; expect "cli: unknown option, usage" "$?" "2"
 echo "$j" > "$DEPLOYS_JOURNAL"

@@ -67,9 +67,12 @@ struct PhoneProject: Identifiable, Equatable, Codable {
 
     var key: String { provider.rawValue + "/" + id }
 
-    /// The service's page on Render. Vercel's address needs the team's slug, which the list does not carry.
+    /// Vercel: the project's page, taken from a deploy's inspector address (the list does not carry the team's slug).
+    var vercelDashboard: String? = nil
+
+    /// The project's page at its provider; nil when it is not known.
     var dashboardURL: URL? {
-        guard provider == .render else { return nil }
+        if provider == .vercel { return vercelDashboard.flatMap { URL(string: $0) } }
         let section = ["static_site": "static", "cron_job": "cron", "background_worker": "worker"][kind ?? ""] ?? "web"
         return URL(string: "https://dashboard.render.com/\(section)/\(id)")
     }
@@ -91,6 +94,11 @@ struct PhoneProject: Identifiable, Equatable, Codable {
     var neverDeployed: Bool {
         DeployRule.neverDeployed(deployable: deployable, paused: paused, building: building, readError: fetchError != nil,
                                  liveSha: liveSha, liveAt: liveAt, liveState: liveState, headSha: headSha, headAt: headAt)
+    }
+    /// "https://vercel.com/team/project/abc123" (a deploy's inspector page) → the project's page; anything else → nil.
+    static func vercelProjectPage(inspector: String?) -> String? {
+        guard let s = inspector, let u = URL(string: s), u.scheme == "https", u.host == "vercel.com", u.pathComponents.count == 4 else { return nil }
+        return u.deletingLastPathComponent().absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
     }
     /// "Deploy" would build what is already live: nothing new, failed or unknown.
     var upToDate: Bool { !changed && !neverDeployed && !failed && !building && !unknown && liveSha != nil && liveSha == headSha }
@@ -139,6 +147,26 @@ let appLocale: Locale = {
     c.languageComponents = .init(identifier: appLanguage)
     return Locale(components: c)
 }()
+
+/// Settings → "Hide names": the screen can be shown to others. Every project gets a stable stand-in
+/// ("Project K7Q") on every screen, in notifications, Siri answers and widgets; the real names stay on the phone.
+enum NameMask {
+    static var on: Bool { UserDefaults.standard.bool(forKey: "maskNames") }
+    /// The same key always gives the same stand-in (FNV-1a, three base-36 letters), so rows stay apart.
+    static func alias(_ key: String) -> String {
+        var h: UInt64 = 0xcbf29ce484222325
+        for b in key.utf8 { h = (h ^ UInt64(b)) &* 0x100000001b3 }
+        let code = String(String(h % 46656, radix: 36).uppercased().reversed()).padding(toLength: 3, withPad: "0", startingAt: 0)
+        return L("Project ", "Projekt ") + code
+    }
+}
+
+extension PhoneProject {
+    /// The name to show: the real one, or the stand-in while "Hide names" is on.
+    var shownName: String { NameMask.on ? NameMask.alias(key) : name }
+    /// The domain names the project too: hidden while "Hide names" is on.
+    var shownDomain: String? { NameMask.on ? nil : domain }
+}
 
 func L(_ en: String, _ de: String) -> String { DeploySnapshot.localized(appLanguage, en, de) }
 var appIsGerman: Bool { appLanguage == "de" }

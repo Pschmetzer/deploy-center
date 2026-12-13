@@ -102,6 +102,38 @@ a different one needs `DEPLOYS_BIN`.
 | `deploys_plan` | `deploys deploy-changed --json` (no `--yes`) | What a daily deploy would start: project, commit, commits waiting, risk. Starts nothing. No cost estimate (see `deploys_simulate`). |
 | `deploys_cost` | `deploys plan --json` | Estimate: what the next deploy would start, a price per project and the sum; window and budget. Starts nothing. |
 | `deploys_costs` | `deploys costs N` | Vercel's billed charges per day, per month and per project (`days` 1–90, default 7); a day that could not be read counts in `missingDays`, not as $0. Vercel only. Read-only. |
+| `deploys_why(platform?, query?, limit?)` | `deploys changed --why --json` | Why each waiting project waits, with the command that moves it on. |
+| `deploys_speed_status()` | `deploys speed status --json` | Speed mode: backlog, merges, deploys, what each job does. Switches nothing. |
+| `deploys_disk()` | `deploys disk history --json`, `disk free --dry-run --top 5 --json` | Free space, trend, days until full and the biggest things that would come back. Deletes nothing. |
+| `deploys_dora(days?, project?, offline?)` | `deploys dora --json` | The four DORA metrics with their band: deploys a day, lead time, change failure rate, time to restore. `offline` leaves GitHub out. |
+| `deploys_pr_lead(pr)` | `deploys pr-lead <pr> --json` | One pull request's way: opened, merged, live on each project, with the waits between. `pr` is `owner/name#42` or `#42`. |
+| `deploys_cost_per_pr(days?, project?, top?)` | `deploys cost-per-pr --json` | Build minutes and cost behind each pull request, the dearest first, from the journal. |
+| `deploys_is_live(ref, repo?)` | `deploys is-live <ref> --exit-zero --json` | Is a commit or pull request (`#42`) live yet, on which projects and since when. |
+| `deploys_review_queue(all?, no_drafts?)` | `deploys review-queue --json` | Open pull requests with a ready preview, newest first, with every preview address. |
+| `deploys_preview_links(pr?, branch?, all?)` | `deploys preview-links --json` | The preview address of every project, or of one pull request or branch. |
+| `deploys_stale_previews(days?)` | `deploys stale-previews --json` | Previews whose pull request is merged or closed, or untouched for days. Deletes nothing. |
+| `deploys_domains_expiry(warn?)` | `deploys domains-expiry --exit-zero --json` | When each custom domain's registration runs out (RDAP; only the domain name is sent). |
+| `deploys_env_age(project?, days?, all?)` | `deploys env-age --json` | Variable names not changed for 180 days, a reminder to rotate keys. Never a value. |
+| `deploys_ci_minutes(days?, repo?, price?)` | `deploys ci-minutes --json` | GitHub Actions minutes per repo and workflow, the most first; with `price` the cost. An estimate, not the bill. |
+| `deploys_desktop_today()` | `deploys desktop-sessions today --json` | The Claude desktop sessions that finished today: time, title, project, summary, pull requests. |
+| `deploys_site_check(project?)` | `deploys site-check --exit-zero --json` | DNS, search engines, security headers and redirects of the production sites in one run, as the Mac app's "Site checks" card. |
+| `deploys_link_check(project?, max?, external?)` | `deploys link-check --exit-zero --json` | Broken links on the production sites: the home page's links and the sitemap. |
+| `deploys_mixed_content(project?)` | `deploys mixed-content --exit-zero --json` | http:// scripts, styles, images and frames on the https production sites. |
+| `deploys_page_weight(project?)` | `deploys page-weight --no-save --json` | How many bytes each production home page ships (HTML, JS, CSS) and how much it grew. Never saves. |
+| `deploys_runtimes(warn?)` | `deploys runtimes --exit-zero --json` | The Node and Python version each repo pins and when its support ends. |
+| `deploys_vulns(min?)` | `deploys vulns --exit-zero --json` | Open Dependabot security alerts per repo, worst first. Nothing is dismissed. |
+| `deploys_deps_drift(package?, dev?)` | `deploys deps-drift --json` | npm packages used at different major versions across the repos, the widest spread first. |
+| `deploys_eta(project?, days?)` | `deploys eta --json` | How long the waiting deploys would take, one after the other and all at once. |
+| `deploys_wrapped(year?)` | `deploys wrapped --json` | The year in deploys: how many, the busiest day, the fastest build, the longest run without a failure. |
+| `deploys_since(hours?)` | `deploys since --peek --json` | What happened since the human last looked; the mark stays where it is. |
+| `deploys_seo_check(project?)` | `deploys seo-check --exit-zero --json` | Production sites hidden from search engines by accident: noindex, or a robots.txt that disallows all. |
+| `deploys_dns_check()` | `deploys dns-check --exit-zero --json` | Whether each custom domain's DNS points at the host its project runs on. |
+| `deploys_redirect_check(project?)` | `deploys redirect-check --exit-zero --json` | Whether http:// and the www/apex twin of each custom domain lead to one https address. |
+| `deploys_headers_check(project?)` | `deploys headers-check --exit-zero --json` | The security headers of each production site (HSTS, CSP, nosniff, framing …), graded A to F. |
+| `deploys_unreleased(repo?, min?)` | `deploys unreleased --json` | Commits on each repo's default branch since its last release or tag, most first. Nothing is tagged. |
+| `deploys_ci_health(repo?, days?)` | `deploys ci-health --exit-zero --json` | GitHub Actions workflows on the default branches: red now, pass rate, flaky re-runs. |
+| `deploys_actions_secrets(repo?, days?, all?)` | `deploys actions-secrets --json` | Actions secrets not changed for 365 days, a reminder to rotate. Names and dates only. |
+| `deploys_stale_branches(repo?, days?)` | `deploys stale-branches --json` | Merged or stale branches to clean up. Nothing is deleted. |
 | `deploys_idle(days?)` | `deploys idle --days <n> --json` | Projects with no deploy for N days (default 90): candidates to pause. Nothing is paused. |
 | `deploys_digest(days?)` | `deploys digest --days <n> --json` | The last N days (default 7) from the journal: deploys, failures and their rate, rollbacks, forced starts, busiest day, estimated saving. Read-only. |
 | `deploys_freeze()` | `deploys freeze status --json` | Are deploys closed now by the closed times of `window.json`, and which times are set. Read-only: no time is added or removed. |
@@ -139,7 +171,7 @@ a different one needs `DEPLOYS_BIN`.
 | `deploys_control_send(session, text?, stop?)` | `deploys control send` | Only with `DEPLOYS_MCP_SESSION_CONTROL=1`. Hands one session the human's message at its next step; `stop` asks it to stop and report. The server shows the human the exact text and sends only after their yes (MCP elicitation). Approves nothing. Text with invisible, direction or control characters is refused. |
 | `deploys_control_abort(session, minAgeS?, note?)` | `deploys control abort --yes` | Only with `DEPLOYS_MCP_SESSION_CONTROL=1`. Ends the hung Bash calls of one session (a test that never ends) and tells it why; the server asks the human first. If more qualify after the human's yes than were shown, nothing ends. |
 | `deploys_desktop_close(idleHours?)` | `deploys desktop-sessions close --yes` | Only with `DEPLOYS_MCP_SESSION_CONTROL=1`. Ends the processes of those finished, idle sessions that still run (frees memory; archives nothing, the Claude app does that). The server asks the human itself and ends nothing without the yes. If more qualify after the human's yes than were shown, nothing ends. |
-| `deploys_desktop_archive(ids?, finished?)` | `deploys desktop-sessions archive` | Only with `DEPLOYS_MCP_SESSION_CONTROL=1`. Queues finished, unpinned sessions (every pull request merged or closed) for archiving; only the queue file changes, the Claude app archives them later. The server names the sessions and asks the human itself. |
+| `deploys_desktop_archive(ids?, finished?)` | `deploys desktop-sessions archive` | Only with `DEPLOYS_MCP_SESSION_CONTROL=1`. Queues finished, unpinned Claude desktop sessions whose pull requests are all merged or closed for archiving; it writes only the queue file, and the Claude app archives them later with its own confirmation. The server names the sessions and asks the human first. |
 | `deploys_health(days?, project?, ci?)` | `deploys health --days <n> [--project p] [--no-ci] --json` | 0–100 health per project, worst first. Read-only. |
 | `deploys_sessions(hours?, repo?)` | `deploys sessions [--hours n] [--repo o/n] --json` | Claude Code cloud sessions on GitHub: merged (a slot is free), waiting, stuck, with pull request and session links. Read-only. |
 | `deploys_weeks(days?, project?)` | `deploys weeks --days <n> --json` | The last N days against the N before: deploys, failure rate, rollbacks. Read-only. |
@@ -340,7 +372,8 @@ and tells you to deploy in Deploy Center or with `deploys vercel deploy app-web`
 | `DEPLOYS_MCP_WRITE_TIMEOUT` | `300` | Seconds for a deploy or rollback to start. |
 | `DEPLOYS_BIN` | search | The `deploys` to run. |
 | `DEPLOYS_MCP_TIMEOUT` | `90` | Seconds per command. |
-| `DEPLOYS_MCP_SLOW_TIMEOUT` | `300` | Seconds for `deploys_simulate` and `deploys_ledger`. |
+| `DEPLOYS_MCP_SLOW_TIMEOUT` | `300` | Seconds for the slow reads: `deploys_simulate`, `deploys_ledger`, `deploys_plan`, `deploys_costs`, `deploys_repos` with `refresh` and the other calls that ask GitHub or every host at once. |
+| `DEPLOYS_MCP_SESSION_CONTROL` | off | `1` (or `on`, `true`, `yes`) adds `deploys_control_send`, `deploys_control_abort`, `deploys_desktop_close` and `deploys_desktop_archive`. Each asks the human before it acts. The Claude Code plugin's example config (`integrations/claude-code/mcp/deploys.mcp.json`) turns it on; leave it out to keep these tools away. |
 | `DEPLOYS_MCP_PROGRESS_MS` | `10000` | When the client sends a `progressToken`, how often (milliseconds) a running call sends `notifications/progress` ("… still running (40 s)"), so a slow call (merges, simulate, a deploy start, the human's answer) is not given up on. |
 | `DEPLOYS_MCP_MAX_OUTPUT` | `20000` | Characters per answer. |
 | `DEPLOYS_MCP_MAX_PARALLEL` | `3` | Reading `deploys` runs at once. An agent that calls ten tools together waits for its turn instead of starting ten CLIs (each with `jq`, `gh`, `curl`); the timeout starts when a run starts. A deploy or rollback never waits behind reads. |

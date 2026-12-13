@@ -6,8 +6,8 @@ Deploy Center ist eine Mac-App und ein Bash-Skript, die als du laufen, mit deine
 
 ## Was es liest
 
-- **Deine Hosts**: Projekt- und Service-Listen, Deploys, Build-Logs und die Auto-Deploy-Einstellung von Vercel, Render und den Hosts zum Zuschalten ([providers/README.md](providers/README.md)), über den Login der `vercel`-CLI oder einen API-Key, den du angegeben hast.
-- **Deine Git-Hosts**: Commits, Vergleiche, Pull Requests, Check-Runs und Workflow-Dateinamen von GitHub (Login der `gh`-CLI) und für Repos dort von GitLab ([GITLAB.md](GITLAB.md)). Quellcode auf deiner Platte liest es nicht; für einen Bug-Scan oder Sicherheitscheck startet es Werkzeuge auf einem Klon, den du gewählt hast ([SCAN.md](SCAN.md)).
+- **Deine Hosts**: Projekt- und Service-Listen, Deploys, Build-Logs und die Auto-Deploy-Einstellung von Vercel, Render und den Hosts zum Zuschalten ([providers/README.de.md](providers/README.de.md)), über den Login der `vercel`-CLI oder einen API-Key, den du angegeben hast.
+- **Deine Git-Hosts**: Commits, Vergleiche, Pull Requests, Check-Runs und Workflow-Dateinamen von GitHub (Login der `gh`-CLI) und für Repos dort von GitLab ([GITLAB.de.md](GITLAB.de.md)). Quellcode auf deiner Platte liest es nicht; für einen Bug-Scan oder Sicherheitscheck startet es Werkzeuge auf einem Klon, den du gewählt hast ([SCAN.de.md](SCAN.de.md)).
 - **Deine eigenen Seiten**: ihre Icons und ein einfaches GET nach einem Deploy, wenn du `deploys verify` nutzt.
 - **Die Konfiguration auf deinem Mac**: `~/.config/deploys` (siehe unten) und die CLI-Logins, die schon da sind.
 
@@ -34,22 +34,24 @@ Alles, was von außen kommt (Projektnamen, Commit-Nachrichten, Build-Logs, eine 
 | deine eigenen Domains | ein GET für das Icon und die Seitenprüfung | nach einem Deploy mit `verify` und für Icons |
 | die Statusseiten von Vercel, Render und GitHub | ein einfaches GET, nichts von dir | die App, um zu sagen, ob ein Host gestört ist |
 | `deploycenter.app/appcast.xml` | eine Update-Prüfung, ohne Systemprofil | einmal am Tag, abschaltbar; das Update selbst kommt von GitHub |
-| Anthropic | ein maskierter Log-Ausschnitt oder Commit-Titel, nur mit deinem eigenen Key oder deiner Routine | erst nachdem du Claude in der App, Autofix oder einen Scan eingerichtet hast, und nur wenn du fragst ([CLAUDE-IN-APP.md](CLAUDE-IN-APP.md#privacy), [AUTOFIX.md](AUTOFIX.md)) |
-| OSV und Semgrep | Paketnamen und -versionen; das Regelwerk wird heruntergeladen | nur für den Sicherheitscheck ([SCAN.md](SCAN.md)) |
+| Anthropic | ein maskierter Log-Ausschnitt oder Commit-Titel, nur mit deinem eigenen Key oder deiner Routine | erst nachdem du Claude in der App, Autofix oder einen Scan eingerichtet hast, und nur wenn du fragst ([CLAUDE-IN-APP.md](CLAUDE-IN-APP.md#privacy), [AUTOFIX.de.md](AUTOFIX.de.md)) |
+| Anthropic, für Konflikte in Pull Requests | der Code eines PR-Branches mit Konflikt, über die `claude`-CLI mit deinem Login | erst nachdem du die Konfliktlösung von `deploys prs` eingeschaltet hast, die standardmäßig aus ist ([PRS.de.md](PRS.de.md)) |
+| deine Claude-Routine, für Konflikte in Pull Requests | Repo, PR-Nummer und -Link, Base- und Head-Branch, Head-Commit und der Grund des Fehlschlags; die Routine holt den Code selbst | nur mit `cloudResolve` an (standardmäßig aus); ist dann `autoResolve` aus, geht ein Konflikt direkt an die Routine, ohne die `claude`-CLI auf dem Mac ([PRS.de.md](PRS.de.md)) |
+| OSV und Semgrep | Paketnamen und -versionen; das Regelwerk wird heruntergeladen | nur für den Sicherheitscheck ([SCAN.de.md](SCAN.de.md)) |
 | ein Webhook deiner Wahl | Projektnamen und Zahlen | nur wenn du die tägliche Zusammenfassung startest |
 
-Sonst verlässt nichts den Mac. Das Maskieren von Build-Logs (Tokens, Passwörter, Keys) ist eine Hilfe, keine Garantie: Kann ein Build Geheimnisse in ungewöhnlicher Form ausgeben, schalte Autofix nicht ein.
+Dazu kommen die GitHub- und GitLab-Aufrufe von `deploys prs` und `deploys repos rescue` (das einen Branch pusht und einen Pull Request als Entwurf öffnet) und deine geplanten Prompts an eine Claude-Routine (`deploys tasks`). Sonst verlässt nichts den Mac. Das Maskieren von Build-Logs (Tokens, Passwörter, Keys) ist eine Hilfe, keine Garantie: Kann ein Build Geheimnisse in ungewöhnlicher Form ausgeben, schalte Autofix nicht ein.
 
-## Was es nie von selbst tut
+## Was es nicht von selbst tut
 
-- Einen Build, einen Rollback oder einen Abbruch starten: nur ein Klick oder ein Befehl mit `--yes`. Ein `deploycenter://`-Link zeigt nur ein Projekt oder öffnet einen Einstellungs-Tab.
-- Etwas mergen. Autofix und Scans öffnen Pull Requests; ein Mensch mergt.
+- Einen Build, einen Rollback oder einen Abbruch starten: nur ein Klick oder ein Befehl mit `--yes`, außer den Automatiken, die du selbst einschaltest: geplante Deploys (`deploys schedule`, `deploys deploy-at`), Autoship (`deploys autoship`) und der Speed-Modus, der nach jeder Runde deployt, was sich geändert hat. Ein `deploycenter://`-Link zeigt nur ein Projekt oder öffnet einen Einstellungs-Tab. [SECURITY.md](../SECURITY.md#what-starts-a-build-and-what-runs-on-its-own) listet jeden Job.
+- Etwas mergen, es sei denn, du schaltest das Mergen grüner Pull Requests ein (`deploys prs set autoMerge on`, standardmäßig aus) oder den Speed-Modus, der in Runden mergt. Autofix und Scans öffnen Pull Requests und mergen sie nie; siehe [PRS.de.md](PRS.de.md).
 - Von einem KI-Agenten aus deployen: Der MCP-Server ist nur lesend, es sei denn, du startest ihn mit `DEPLOYS_MCP_ALLOW_DEPLOY=1`, und selbst dann fragt er dich standardmäßig bei jedem (mit `DEPLOYS_MCP_CONFIRM=client` ist die Freigabe des Clients das einzige Ja) ([integrations/mcp](../integrations/mcp/README.md#safety)).
 - Auto-Deploy wieder einschalten: Das kannst nur du, und der [Wächter](GUARD.de.md) schaltet es wieder aus.
 
 ## So bleibt es dicht
 
-- Lege Keys nur für diese App an und widerrufe sie, wenn du sie deinstallierst ([UNINSTALL.md](UNINSTALL.md)).
-- Schalte den Beobachter-Modus ein (`deploys readonly on`) auf Macs, die nur ansehen sollen ([TEAM.md](TEAM.md)). Er verhindert Ausrutscher; er ist keine Zugriffskontrolle.
-- Prüfe einen Download, bevor du ihn öffnest ([integrations/VERIFY.md](../integrations/VERIFY.md)).
+- Lege Keys nur für diese App an und widerrufe sie, wenn du sie deinstallierst ([UNINSTALL.de.md](UNINSTALL.de.md)).
+- Schalte den Beobachter-Modus ein (`deploys readonly on`) auf Macs, die nur ansehen sollen ([TEAM.de.md](TEAM.de.md)). Er verhindert Ausrutscher; er ist keine Zugriffskontrolle.
+- Prüfe einen Download, bevor du ihn öffnest ([integrations/VERIFY.de.md](../integrations/VERIFY.de.md)).
 - Melde ein Problem über ein privates Security Advisory, nicht über ein öffentliches Issue ([SECURITY.md](../SECURITY.md#report-a-problem)).

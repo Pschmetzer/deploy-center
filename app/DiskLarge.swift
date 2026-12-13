@@ -77,6 +77,21 @@ enum DiskLargeText {
         let f = RelativeDateTimeFormatter(); f.locale = uiLocale; f.unitsStyle = .short
         return f.localizedString(for: d, relativeTo: Date())
     }
+    /// The search field and the order of the file list: biggest first (as they come), or longest untouched first
+    /// (a file without a known date last: unknown is not old).
+    static func arrange(_ files: [DiskLarge.File], search: String, oldestFirst: Bool) -> [DiskLarge.File] {
+        let q = search.trimmingCharacters(in: .whitespaces)
+        let found = q.isEmpty ? files : files.filter { $0.name.localizedCaseInsensitiveContains(q) || $0.path.localizedCaseInsensitiveContains(q) }
+        guard oldestFirst else { return found }
+        return found.sorted { ($0.lastTouched ?? .distantFuture) < ($1.lastTouched ?? .distantFuture) }
+    }
+
+    /// Whether an app at `path` is among the bundles that run now.
+    static func isRunning(_ path: String, in running: Set<String>) -> Bool { running.contains(URL(fileURLWithPath: path).standardizedFileURL.path) }
+    @MainActor static func runningBundles() -> Set<String> {
+        Set(NSWorkspace.shared.runningApplications.compactMap { $0.bundleURL?.standardizedFileURL.path })
+    }
+
     /// The folder a file lies in, from the home folder.
     static func folder(_ p: String) -> String { DiskMapText.short((p as NSString).deletingLastPathComponent) }
 }
@@ -89,9 +104,50 @@ final class DiskLargeModel: ObservableObject {
     @Published var loadingFiles = false
     @Published var loadingApps = false
     @Published var filesError: String?
-    @Published var filesDone: String?
     @Published var appsError: String?
-    @Published var appsDone: String?
+
+    /// The last move of a tab, to put it back, with the list as it was.
+    struct Undo { let items: [TrashedItem]; let large: DiskLarge?; let apps: DiskApps? }
+    @Published var filesUndo: Undo?
+    @Published var appsUndo: Undo?
+    private var filesScan: Task<Data, Error>?
+    private var appsScan: Task<Data, Error>?
+    func cancel(apps: Bool) { if apps { appsScan?.cancel() } else { filesScan?.cancel() } }
+
+    func undoFiles() {
+        guard let u = filesUndo else { return }
+        let r = putBack(u.items)
+        filesUndo = nil; filesError = r.problem
+        guard var l = large, let old = u.large else { return }
+        let have = Set(l.files.map(\.path))
+        l.files += old.files.filter { f in !have.contains(f.path) && !isTrashed(f.path) && r.restored.contains { $0.original.path == f.path } }
+        l.files.sort { $0.kb > $1.kb }
+        large = l
+    }
+
+    func undoApps() {
+        guard let u = appsUndo else { return }
+        let r = putBack(u.items)
+        appsUndo = nil; appsError = r.problem
+        guard var d = apps, let old = u.apps else { return }
+        // Every app the move touched is taken from before it: the app itself, its caches, "installed twice".
+        let back = r.restored.map(\.original.path)
+        let touched = old.apps.filter { a in
+            back.contains(a.path) || a.extras.contains { back.contains($0.path) } || a.duplicates.contains { back.contains($0) }
+        }
+        let paths = Set(touched.map(\.path))
+        d.apps = d.apps.filter { !paths.contains($0.path) } + touched
+        d.apps.sort { $0.kb > $1.kb }
+        apps = d
+        reconcile()
+    }
+
+    private func putBack(_ items: [TrashedItem]) -> (restored: [TrashedItem], problem: String?) {
+        let r = TrashUndo.putBack(items)
+        trashed.subtract(r.restored.map(\.original.path))
+        DiskModel.shared.poll()
+        return r
+    }
 
     /// Everything moved to the Trash in this run of the app: a search that started before a move and ends after it
     /// must not bring the row back.
@@ -101,37 +157,46 @@ final class DiskLargeModel: ObservableObject {
     func loadFiles(refresh: Bool) async {
         guard !loadingFiles else { return }
         loadingFiles = true; filesError = nil; defer { loadingFiles = false }
+        let started = Date()
+        let task = Task { try await Tool.run(["disk", "large", "--json"] + (refresh ? ["--refresh"] : []), timeout: 3600) }
+        filesScan = task
         do {
-            var l = try JSONDecoder().decode(DiskLarge.self, from: try await Tool.run(["disk", "large", "--json"] + (refresh ? ["--refresh"] : []), timeout: 3600))
+            var l = try JSONDecoder().decode(DiskLarge.self, from: try await task.value)
             l.files.removeAll { isTrashed($0.path) }
             large = l
-        } catch { filesError = error.localizedDescription }
+            DiskScanNotice.finished(L("Large files", "Große Dateien"), since: started)
+        } catch { if !task.isCancelled { filesError = error.localizedDescription } }
     }
 
     func loadApps(refresh: Bool) async {
         guard !loadingApps else { return }
         loadingApps = true; appsError = nil; defer { loadingApps = false }
+        let started = Date()
+        let task = Task { try await Tool.run(["disk", "apps", "--json"] + (refresh ? ["--refresh"] : []), timeout: 1800) }
+        appsScan = task
         do {
-            apps = try JSONDecoder().decode(DiskApps.self, from: try await Tool.run(["disk", "apps", "--json"] + (refresh ? ["--refresh"] : []), timeout: 1800))
+            apps = try JSONDecoder().decode(DiskApps.self, from: try await task.value)
             reconcile()
-        } catch { appsError = error.localizedDescription }
+            DiskScanNotice.finished(L("Apps", "Apps"), since: started)
+        } catch { if !task.isCancelled { appsError = error.localizedDescription } }
     }
 
     /// Moves to the Trash, never deletes: until the Trash is emptied it can be put back. Returns the paths that moved,
     /// also when others failed (then `problem` says so).
-    private func recycle(_ paths: [String]) async -> (moved: Set<String>, problem: String?) {
-        let (moved, err): (Set<String>, Error?) = await withCheckedContinuation { c in
+    private func recycle(_ paths: [String]) async -> (moved: Set<String>, items: [TrashedItem], problem: String?) {
+        let (items, err): ([TrashedItem], Error?) = await withCheckedContinuation { c in
             NSWorkspace.shared.recycle(paths.map { URL(fileURLWithPath: $0) }) { urls, err in
-                c.resume(returning: (Set(urls.keys.map { $0.path }), err))
+                c.resume(returning: (urls.map { TrashedItem(original: $0.key, trashed: $0.value) }, err))
             }
         }
+        let moved = Set(items.map(\.original.path))
         let problem = err.map { L("Could not move it to the Trash: ", "Ließ sich nicht in den Papierkorb legen: ") + $0.localizedDescription }
         trashed.formUnion(moved)
         if !moved.isEmpty {
             reconcile()
             DiskModel.shared.poll()
         }
-        return (moved, problem)
+        return (moved, items, problem)
     }
 
     /// Takes what is in the Trash off both lists: files, files inside moved folders, apps and their extras; an app
@@ -153,29 +218,33 @@ final class DiskLargeModel: ObservableObject {
     }
 
     func trash(_ f: DiskLarge.File) async {
-        filesError = nil; filesDone = nil
+        filesError = nil; filesUndo = nil
+        let before = large
         let r = await recycle([f.path])
         filesError = r.problem
-        guard r.moved.contains(f.path) else { return }
-        filesDone = L("Moved to the Trash: ", "In den Papierkorb gelegt: ") + f.name
+        if !r.items.isEmpty { filesUndo = Undo(items: r.items, large: before, apps: nil) }
     }
 
     /// The whole app bundle goes to the Trash as it is (nothing inside it is changed).
     func trash(_ a: DiskApps.App) async {
-        appsError = nil; appsDone = nil
+        appsError = nil; appsUndo = nil
+        if DiskLargeText.isRunning(a.path, in: DiskLargeText.runningBundles()) {
+            appsError = L("\(a.name) is running. Quit it first.", "\(a.name) läuft noch. Beende die App zuerst.")
+            return
+        }
+        let before = apps
         let r = await recycle([a.path])
         appsError = r.problem
-        guard r.moved.contains(a.path) else { return }
-        appsDone = L("Moved to the Trash: ", "In den Papierkorb gelegt: ") + a.name
+        if !r.items.isEmpty { appsUndo = Undo(items: r.items, large: nil, apps: before) }
     }
 
     /// Only what lies outside the bundle: its cache and old updater downloads.
     func trashExtras(_ a: DiskApps.App) async {
-        appsError = nil; appsDone = nil
+        appsError = nil; appsUndo = nil
+        let before = apps
         let r = await recycle(a.extras.map(\.path))
         appsError = r.problem
-        guard !r.moved.isEmpty, r.problem == nil else { return }
-        appsDone = L("Caches of \(a.name) moved to the Trash", "Caches von \(a.name) in den Papierkorb gelegt")
+        if !r.items.isEmpty { appsUndo = Undo(items: r.items, large: nil, apps: before) }
     }
 }
 
@@ -225,12 +294,17 @@ struct DiskLargeSection: View {
     @State private var kind = ""
     @State private var group = ""
     @State private var onlyFlagged = false
+    @State private var search = ""
+    @State private var oldestFirst = false
+    /// Bundle paths of the apps that run now; kept current while the section is open.
+    @State private var running: Set<String> = []
     @State private var fileToTrash: DiskLarge.File?
     @State private var appToTrash: DiskApps.App?
     @State private var extrasToTrash: DiskApps.App?
 
     private var files: [DiskLarge.File] {
-        (model.large?.files ?? []).filter { (kind.isEmpty || $0.kind == kind) && (group.isEmpty || $0.group == group) }
+        DiskLargeText.arrange((model.large?.files ?? []).filter { (kind.isEmpty || $0.kind == kind) && (group.isEmpty || $0.group == group) },
+                              search: search, oldestFirst: oldestFirst)
     }
     private var apps: [DiskApps.App] {
         (model.apps?.apps ?? []).filter { !onlyFlagged || $0.unused || $0.duplicate }
@@ -242,6 +316,9 @@ struct DiskLargeSection: View {
                 Text(L("Large files & apps", "Große Dateien & Apps")).font(.title2.bold())
                 Spacer()
                 if model.loadingFiles || model.loadingApps { ProgressView().controlSize(.small) }
+                if tab == .files ? model.loadingFiles : model.loadingApps {
+                    Button(L("Cancel", "Abbrechen")) { model.cancel(apps: tab == .apps) }.controlSize(.small)
+                }
                 Button(L("Search again", "Neu durchsuchen")) {
                     Task { if tab == .files { await model.loadFiles(refresh: true) } else { await model.loadApps(refresh: true) } }
                 }
@@ -256,13 +333,19 @@ struct DiskLargeSection: View {
             }
             .pickerStyle(.segmented).labelsHidden().frame(maxWidth: 320)
             if let e = tab == .files ? model.filesError : model.appsError { Text(e).foregroundStyle(Color.dangerText).font(.callout) }
-            if let d = tab == .files ? model.filesDone : model.appsDone { Label(d, systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
+            if tab == .files, let u = model.filesUndo { TrashUndoBar(items: u.items, undo: { model.undoFiles() }, close: { model.filesUndo = nil }) }
+            if tab == .apps, let u = model.appsUndo { TrashUndoBar(items: u.items, undo: { model.undoApps() }, close: { model.appsUndo = nil }) }
             switch tab {
             case .files: filesTab
             case .apps: appsTab
             }
         }
-        .task { if model.large == nil { await model.loadFiles(refresh: false) } }
+        .onAppear {
+            running = DiskLargeText.runningBundles()
+            if model.large == nil { Task { await model.loadFiles(refresh: false) } }
+        }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didLaunchApplicationNotification)) { _ in running = DiskLargeText.runningBundles() }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didTerminateApplicationNotification)) { _ in running = DiskLargeText.runningBundles() }
         .onChange(of: tab) { _, t in if t == .apps && model.apps == nil { Task { await model.loadApps(refresh: false) } } }
         .alert(L("Move this file to the Trash?", "Diese Datei in den Papierkorb legen?"),
                isPresented: Binding(get: { fileToTrash != nil }, set: { if !$0 { fileToTrash = nil } }), presenting: fileToTrash) { f in
@@ -309,6 +392,16 @@ struct DiskLargeSection: View {
                     ForEach(DiskLargeText.groups, id: \.self) { g in Text(DiskLargeText.group(g)).tag(g) }
                 }
                 .frame(maxWidth: 220)
+                Spacer()
+            }
+            HStack(spacing: 12) {
+                TextField(L("Search name or folder", "Name oder Ordner suchen"), text: $search)
+                    .textFieldStyle(.roundedBorder).frame(maxWidth: 260)
+                Picker(L("Sort", "Sortieren"), selection: $oldestFirst) {
+                    Text(L("Biggest first", "Größte zuerst")).tag(false)
+                    Text(L("Longest untouched first", "Am längsten nicht geöffnet")).tag(true)
+                }
+                .frame(maxWidth: 300)
                 Spacer()
             }
             HStack {
@@ -372,7 +465,7 @@ struct DiskLargeSection: View {
                 Spacer()
             }
             HStack {
-                Text(L("\(shown.count) apps", "\(shown.count) Apps")).font(.headline)
+                Text(shown.count == 1 ? L("1 app", "1 App") : L("\(shown.count) apps", "\(shown.count) Apps")).font(.headline)
                 Spacer()
                 Text(DiskLargeText.size(shown.reduce(0) { $0 + $1.kb })).font(.headline).monospacedDigit()
             }
@@ -412,6 +505,7 @@ struct DiskLargeSection: View {
                     if !a.version.isEmpty { Text(a.version).font(.caption).foregroundStyle(.secondary) }
                     if a.unused { badge(L("unused \(days) days", "\(days) Tage ungenutzt"), .orange) }
                     if a.duplicate { badge(L("installed twice", "doppelt installiert"), .purple) }
+                    if DiskLargeText.isRunning(a.path, in: running) { badge(L("running: quit it first", "läuft: erst beenden"), .blue) }
                 }
                 Text(DiskMapText.short(a.path)).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                 DiskSizeBar(kb: a.kb, maxKB: maxKB)
@@ -434,6 +528,7 @@ struct DiskLargeSection: View {
             Button { appToTrash = a } label: { Image(systemName: "trash") }
                 .buttonStyle(.borderless).foregroundStyle(Color.dangerText).help(L("Move to Trash …", "In den Papierkorb …"))
                 .accessibilityLabel(L("Move \(a.name) to the Trash", "\(a.name) in den Papierkorb legen"))
+                .disabled(DiskLargeText.isRunning(a.path, in: running))
         }
         .padding(.vertical, 6)
     }

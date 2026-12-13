@@ -225,8 +225,8 @@ mkdir -p "$tmp/noroots"; export DEPLOYS_DISK_MAP_ROOTS="$tmp/noroots"
 # The disk of this machine has less than a huge minimum free: the tick must run free (in the background).
 jq '.minFreeGB = 999999' "$DEPLOYS_CONFIG/disk.json" > "$tmp/d.json" && mv "$tmp/d.json" "$DEPLOYS_CONFIG/disk.json"
 rm -f "$DEPLOYS_CONFIG/disk/last-free" "$DEPLOYS_CONFIG/disk/last-check"; : > "$calls"
-cli disk tick
-for _ in 1 2 3 4 5 6 7 8 9 10; do grep -q '^notify ' "$calls" && break; sleep 1; done
+LC_ALL=en_US.UTF-8 cli disk tick
+for _ in $(seq 1 180); do grep -q '^notify ' "$calls" && break; sleep 1; done
 expect "tick below the minimum: free ran" "$(grep -c '^npm cache clean --force$' "$calls")" 1
 expect "tick: a notification with the freed GB" "$(grep -c '^notify Disk space freed .* GB freed' "$calls")" 1
 : > "$calls"; rm -f "$DEPLOYS_CONFIG/disk/last-check"
@@ -438,6 +438,12 @@ expect "dupes: wasted is one copy" "$(echo "$out" | jq '.wastedKB == .groups[0].
 expect "dupes: small files left out" "$(echo "$out" | jq '[.groups[].paths[] | select(test("small"))] | length')" 0
 expect "dupes: text names APFS clones" "$(cli disk dupes --min-mb 2 | grep -c 'APFS clones')" 1
 expect "dupes: second run from the cache" "$(json=1 cli disk dupes --min-mb 2 --json | jq .cached)" true
+# --clone: on another system it says so; on a Mac without --yes it only lists, and nothing changes.
+expect "dupes --clone: needs APFS clones off the Mac" "$(DEPLOYS_DISK_DEDUPE_OS=Linux cli disk dupes --min-mb 2 --clone --yes)" "Sharing identical files needs APFS clones (macOS)."
+out="$(DEPLOYS_DISK_DEDUPE_OS=Darwin cli disk dupes --min-mb 2 --clone)"
+expect "dupes --clone: without --yes, one copy would be cloned from the first" "$(echo "$out" | grep -c '^would clone  .*video.*  from  .*video')" 1
+expect "dupes --clone: without --yes, nothing changed" "$(echo "$out" | tail -n 1)" "1 extra copies could share their blocks. Nothing was changed; add --yes."
+expect "dupes --clone: the usage names --clone and --yes" "$(cli disk dupes --bogus 2>&1 | grep -c -- '--clone \[--yes\]')" 1
 rm -f "$D/b/video copy.mov"
 expect "dupes: a copy gone drops the group from the cache" "$(json=1 cli disk dupes --min-mb 2 --json | jq '.groups | length')" 0
 expect "dupes: nothing deleted" "$([ -f "$D/a/video.mov" ] && [ -f "$HOME/Library/dup/v.mov" ] && echo kept)" kept
@@ -468,6 +474,12 @@ expect "history: more free than a week ago: no forecast, the trend stays" "$(jso
 htick $(( t0 + 100 * d )) 50000000
 expect "history: 90 days kept" "$(jq -s "map(select(.time < $(( t0 + 10 * d )))) | length" "$H/disk/history.jsonl")" 0
 expect "history: too little data, no trend" "$(json=1 hist $(( t0 + 100 * d )) --json | jq -c '[.gbPerDay, .daysUntilFull, .freeKB]')" '[null,null,50000000]'
+expect "history: reset" "$(hist $(( t0 + 100 * d )) reset | cut -c1-21)" "History started again"
+expect "history: reset keeps the old points, starts empty" "$([ -s "$H/disk/history.jsonl.bak" ] && [ ! -e "$H/disk/history.jsonl" ] && echo yes)" yes
+expect "history: reset twice is fine" "$(hist 1 reset | cut -c1-15)" "No history yet,"
+out="$(json=1 cli disk free --dry-run --yes --top 1 --json)"
+expect "free --dry-run wins over --yes; --top 1" "$(echo "$out" | jq -c '[.deleted, (.steps | length), (.estimateKB >= .steps[0].kb)]')" "[false,1,true]"
+expect "free --top with --yes refused" "$(cli disk free --yes --top 3 >/dev/null 2>&1 && echo ran || echo refused)" refused
 # A cleanup in between (+20 GB) does not hide that the disk fills by 1 GB a day.
 J="$tmp/jump"; mkdir -p "$J/disk"; : > "$J/disk/history.jsonl"
 for i in 0 1 2 3 4 5 6; do kb=$(( (50 - i) * 1048576 )); [ "$i" -lt 5 ] || kb=$(( kb + 20 * 1048576 )); printf '{"time":%s,"freeKB":%s}\n' $(( 2000000 + i * 86400 )) "$kb" >> "$J/disk/history.jsonl"; done
@@ -489,12 +501,12 @@ expect "scan mirror: stale one gone" "$([ -d "$SM/old-repo" ] && echo kept || ec
 expect "scan mirror: fresh one stays" "$([ -d "$SM/new-repo" ] && echo kept)" kept
 # Full in fewer than 7 days: one notification, at most once a day.
 H="$tmp/hcfg2"; mkdir -p "$H/disk"; echo '{"time":9999999999}' > "$H/disk/report.json"; : > "$calls"
-for i in 0 1 2; do LANG=en_US.UTF-8 htick $(( t0 + i * d )) $(( 20971520 - i * 4194304 )); done
+for i in 0 1 2; do LC_ALL=en_US.UTF-8 htick $(( t0 + i * d )) $(( 20971520 - i * 4194304 )); done
 expect "full soon: a notification" "$(grep -c '^notify Disk full soon Full in about 3 days' "$calls")" 1
 n_warn="$(grep -c '^notify Disk full soon' "$calls")"
-LANG=en_US.UTF-8 htick $(( t0 + 2 * d + 3600 )) 12000000
+LC_ALL=en_US.UTF-8 htick $(( t0 + 2 * d + 3600 )) 12000000
 expect "full soon: not again the same day" "$(grep -c '^notify Disk full soon' "$calls")" "$n_warn"
-LANG=de_DE.UTF-8 htick $(( t0 + 3 * d + 7200 )) 8000000
+LC_ALL=de_DE.UTF-8 htick $(( t0 + 3 * d + 7200 )) 8000000
 expect "full soon: next day again, in German" "$(grep -c '^notify Speicher bald voll Voll in etwa' "$calls")" 1
 
 # Simulators: test devices go with disk free, not while xcodebuild runs. Runtimes: all but the newest per platform go

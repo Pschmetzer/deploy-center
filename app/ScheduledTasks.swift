@@ -27,6 +27,9 @@ struct TaskFire: Codable, Hashable {
     let slot: String?
     let session: String?
     let error: String?
+    /// "no-token": the routine exists but has no token yet (needs-setup only).
+    var reason: String? = nil
+    var routine: String? = nil
 }
 
 /// Pure rules for the task list: the last runs kept here (the script keeps only the last one), copies, undo.
@@ -130,6 +133,8 @@ struct TasksStatus: Decodable {
     let active: String?
     let accounts: [TaskAccount]
     let needsSetup: [String]
+    /// Every Claude login saved on this Mac, id → name ("default" = the CLI's own login).
+    let logins: [String: String]?
 }
 
 /// What "Import tasks …" shows before it adds anything.
@@ -163,10 +168,15 @@ struct TasksSettings: View {
     @State private var sendNow: ScheduledTask?
     @State private var deleting: ScheduledTask?
     @State private var deletingBlock: TaskBlock?
+    /// A shared task from the clipboard, waiting for "Import" (and a repo where the file names none).
+    @State private var pasted: TaskShare.Pasted?
+    @State private var pastedRepo = ""
+    @State private var templates: [TaskBlock] = []
     /// The last deleted task and where it stood, for "Undo".
     @State private var undoTask: (task: ScheduledTask, index: Int)?
     @State private var runs: [String: [TaskFire]] = (try? JSONDecoder().decode([String: [TaskFire]].self, from: UserDefaults.standard.data(forKey: "taskRunHistory") ?? Data())) ?? [:]
     @State private var setupAccount = ""
+    @State private var showSetup = false
     @State private var setupLabel = ""
     @State private var setupModel = "sonnet"
     @State private var routineId = ""
@@ -178,8 +188,25 @@ struct TasksSettings: View {
 
     static let models = ["sonnet", "haiku", "opus"]
 
+    /// The name of an account: the one you gave it, else its saved login, else the start of its id.
+    private func accountName(_ id: String) -> String {
+        if let l = status?.accounts.first(where: { $0.id == id })?.label { return l }
+        if let n = status?.logins?[id] { return n == "default" ? L("CLI login", "CLI-Anmeldung") : n }
+        return String(id.prefix(8))
+    }
+
+    /// One account with a routine and its token serves every task, whoever is signed in.
+    private var ready: Bool { status?.accounts.contains { !$0.tokens.isEmpty } ?? false }
+
+    /// Routines that are set up but have no token yet (the one step left when nothing can send).
+    private var tokenless: [(account: TaskAccount, routine: String)] {
+        guard !ready else { return [] }
+        return (status?.accounts ?? []).flatMap { a in Set(a.routines.values).sorted().map { (a, $0) } }
+    }
+
     /// Accounts that a task wanted, or the one signed in, that have no routine yet ("none": nobody signed in).
     private var missing: [String] {
+        if ready || !tokenless.isEmpty { return [] }
         let have = Set(status?.accounts.filter { !$0.routines.isEmpty }.map(\.id) ?? [])
         var out = (status?.needsSetup ?? []).filter { !have.contains($0) }
         if let a = status?.active, !have.contains(a), !out.contains(a) { out.insert(a, at: 0) }
@@ -196,13 +223,30 @@ struct TasksSettings: View {
             }
             ForEach(missing, id: \.self) { a in
                 Label(a == "none" ? L("No Claude account is signed in on this Mac, so tasks are not sent.", "Auf diesem Mac ist kein Claude-Konto angemeldet, daher gehen keine Aufgaben raus.")
-                                  : L("Set up tasks for the Claude account \(a.prefix(8)): nothing is sent to it until it has a routine.",
-                                      "Aufgaben für das Claude-Konto \(a.prefix(8)) einrichten: Bis es eine Routine hat, geht nichts raus."),
+                                  : L("Set up tasks for the Claude account \(accountName(a)): nothing is sent until one account has a routine.",
+                                      "Aufgaben für das Claude-Konto \(accountName(a)) einrichten: Bis ein Konto eine Routine hat, geht nichts raus."),
                       systemImage: "exclamationmark.triangle")
                     .font(.caption).foregroundStyle(.orange)
                 if a != "none" {
-                    Button(L("Set up this account …", "Dieses Konto einrichten …")) { setupAccount = a }.disabled(busy)
+                    Button(L("Set up this account …", "Dieses Konto einrichten …")) { setupAccount = a; showSetup = true }.disabled(busy)
                 }
+            }
+            ForEach(tokenless, id: \.routine) { x in
+                Label(L("The routine \(x.routine) of \(x.account.title) has no token yet, so nothing is sent. One click: Get the token, then copy it on the page (Trigger › + › API › Generate token).",
+                        "Die Routine \(x.routine) von \(x.account.title) hat noch keinen Schlüssel, daher geht nichts raus. Ein Klick: Schlüssel holen, dann auf der Seite kopieren (Trigger › + › API › Generate token)."),
+                      systemImage: "exclamationmark.triangle")
+                    .font(.caption).foregroundStyle(.orange)
+                if watching == x.routine {
+                    Button(L("Cancel", "Abbrechen")) { tokenTask?.cancel() }
+                } else {
+                    Button(L("Get the token …", "Schlüssel holen …")) { tokenTask = Task { await fetchToken(routine: x.routine) } }
+                        .disabled(busy || !watching.isEmpty)
+                }
+            }
+            if ready, let s = status, s.accounts.count < (s.logins?.count ?? 0) {
+                Text(L("All Claude accounts on this Mac use the routines set up here: a routine runs on its own account, whoever is signed in.",
+                       "Alle Claude-Konten auf diesem Mac nutzen die hier eingerichteten Routinen: Eine Routine läuft auf ihrem eigenen Konto, egal wer angemeldet ist."))
+                    .font(.caption).foregroundStyle(.secondary)
             }
             Toggle(L("Send by themselves at their times", "Zu ihren Zeiten selbst senden"), isOn: Binding(
                 get: { status?.scheduled ?? false },
@@ -234,6 +278,7 @@ struct TasksSettings: View {
             if status != nil {
                 Button(L("Export tasks …", "Aufgaben exportieren …")) { exportTasks() }.disabled(busy)
                 Button(L("Import tasks …", "Aufgaben importieren …")) { importTasks() }.disabled(busy)
+                Button(L("Paste a shared task …", "Geteilte Aufgabe einfügen …")) { pasteShared() }.disabled(busy)
             }
             if let m = message {
                 Text(m).font(.caption).foregroundStyle(failed ? .red : .secondary).textSelection(.enabled)
@@ -242,6 +287,25 @@ struct TasksSettings: View {
             Text(L("Tasks", "Aufgaben"))
         }
         .task { await reload() }
+        // The clipboard watch ends with the page, not five minutes later.
+        .onDisappear { tokenTask?.cancel() }
+        .sheet(isPresented: $showSetup) {
+            VStack(alignment: .leading, spacing: 0) {
+                Form {
+                    Section {
+                        Link(L("Open claude.ai/code › Routines", "claude.ai/code › Routinen öffnen"), destination: URL(string: "https://claude.ai/code/routines")!)
+                        setupForm
+                    } header: { Text(setupAccount.isEmpty ? L("Set up the account signed in now", "Angemeldetes Konto einrichten")
+                                                          : L("Set up \(accountName(setupAccount))", "\(accountName(setupAccount)) einrichten")) }
+                    if let m = message { Text(m).font(.caption).foregroundStyle(failed ? .red : .secondary) }
+                }
+                .formStyle(.grouped)
+                HStack { Spacer(); Button(L("Done", "Fertig")) { showSetup = false }.keyboardShortcut(.defaultAction) }.padding()
+            }
+            .frame(width: 560, height: 520)
+            // The clipboard watch ends with the setup sheet too.
+            .onDisappear { tokenTask?.cancel() }
+        }
         .sheet(item: $editTask) { t in
             TaskEditor(task: t, blocks: status?.blocks ?? [], repos: repos, accounts: status?.accounts ?? []) { saved, afterFail in
                 editTask = nil
@@ -267,6 +331,20 @@ struct TasksSettings: View {
             Button(L("Cancel", "Abbrechen"), role: .cancel) { deleting = nil }
         } message: {
             Text(L("Nothing more is sent for it. You can undo this right after.", "Dafür wird nichts mehr gesendet. Gleich danach kannst du es rückgängig machen."))
+        }
+        .alert(L("Import the shared task?", "Geteilte Aufgabe importieren?"),
+               isPresented: Binding(get: { pasted != nil }, set: { if !$0 { pasted = nil } })) {
+            if pasted?.needsRepo == true {
+                TextField(L("owner/repo", "Besitzer/Repo"), text: $pastedRepo)
+            }
+            Button(L("Import", "Importieren")) {
+                if let p = pasted { Task { await run(TaskShare.importArgs(p, repo: pastedRepo), stdin: p.text) } }
+                pasted = nil
+            }
+            .disabled(pasted?.needsRepo == true && !TaskShare.validRepo(pastedRepo))
+            Button(L("Cancel", "Abbrechen"), role: .cancel) { pasted = nil }
+        } message: {
+            Text(pasted.map { TaskShare.summary($0) + ($0.needsRepo ? L(" Which repo is it for?", " Für welches Repo ist sie?") : "") } ?? "")
         }
         .confirmationDialog(L("Delete the block “\(deletingBlock?.name ?? "")”?", "Baustein „\(deletingBlock?.name ?? "")“ löschen?"),
                             isPresented: Binding(get: { deletingBlock != nil }, set: { if !$0 { deletingBlock = nil } }), titleVisibility: .visible) {
@@ -302,7 +380,23 @@ struct TasksSettings: View {
                         .help(L("A block that a task uses cannot be deleted.", "Ein Baustein, den eine Aufgabe nutzt, lässt sich nicht löschen."))
                 }
             }
-            Button(L("Add block …", "Baustein hinzufügen …")) { editBlock = TaskBlock(id: "", name: "", text: "") }.disabled(busy || status == nil)
+            HStack {
+                Button(L("Add block …", "Baustein hinzufügen …")) { editBlock = TaskBlock(id: "", name: "", text: "") }.disabled(busy || status == nil)
+                // Ready-made blocks (deploys tasks templates): one click copies a template in as a block of your own.
+                Menu(L("Add from a template", "Aus Vorlage hinzufügen")) {
+                    ForEach(templates) { t in
+                        let there = TaskTemplates.has(t, in: status?.blocks ?? [])
+                        Button(there ? L("\(t.name) (added)", "\(t.name) (hinzugefügt)") : t.name) { Task { await addTemplate(t) } }
+                            .disabled(there)
+                            .help(t.text)
+                    }
+                }
+                .fixedSize()
+                .disabled(busy || status == nil || templates.isEmpty)
+                .help(L("Ready-made prompts: dependency updates, flaky tests, docs, changelog, security and more. Edit them after adding.",
+                        "Fertige Prompts: Abhängigkeiten, wackelige Tests, Doku, Changelog, Sicherheit und mehr. Nach dem Hinzufügen frei bearbeitbar."))
+                .task { if templates.isEmpty { templates = await TaskTemplates.load() } }
+            }
         } header: {
             Text(L("Prompt blocks", "Prompt-Bausteine"))
         } footer: {
@@ -338,6 +432,9 @@ struct TasksSettings: View {
             Button(L("Send now", "Jetzt senden")) { sendNow = t }.disabled(busy)
             Button(L("Edit", "Bearbeiten")) { editTask = t }.buttonStyle(.link).disabled(busy)
             Button(L("Duplicate", "Duplizieren")) { editTask = TaskRules.duplicate(t) }.buttonStyle(.link).disabled(busy)
+            Button(L("Share", "Teilen")) { Task { await share(t) } }.buttonStyle(.link).disabled(busy)
+                .help(L("Copies the task and its blocks to send to someone: no account, routine, token or repo.",
+                        "Kopiert die Aufgabe und ihre Bausteine zum Weitergeben: ohne Konto, Routine, Schlüssel und Repo."))
             Button(L("Delete", "Löschen")) { deleting = t }.buttonStyle(.link).disabled(busy)
         }
     }
@@ -366,9 +463,29 @@ struct TasksSettings: View {
         guard let data = try? enc.encode(TasksFile(perDay: s.perDay, perTask: s.perTask, blocks: s.blocks, tasks: s.tasks.map(\.saved))) else { return }
         let p = NSSavePanel(); p.nameFieldStringValue = "tasks.json"
         if p.runModal() == .OK, let u = p.url {
-            do { try data.write(to: u); message = L("Exported.", "Exportiert."); failed = false }
+            do { try data.write(to: u, options: .atomic); message = L("Exported.", "Exportiert."); failed = false }
             catch { message = error.localizedDescription; failed = true }
         }
+    }
+
+    /// Copies `deploys tasks export <task>` for someone else; a block that looks like a secret is left out by the CLI.
+    private func share(_ t: ScheduledTask) async {
+        do {
+            let out = String(data: try await Tool.run(["tasks", "export", t.id], timeout: 20), encoding: .utf8) ?? ""
+            Pasteboard.copy(out)
+            message = L("Copied “\(t.name ?? t.id)” to share: no account, routine, token or repo. They add it with “Paste a shared task …”.",
+                        "„\(t.name ?? t.id)“ zum Teilen kopiert: ohne Konto, Routine, Schlüssel und Repo. Eingefügt wird es mit „Geteilte Aufgabe einfügen …“.")
+            failed = false
+        } catch { message = LogTools.maskSecrets(error.localizedDescription); failed = true }
+    }
+
+    private func pasteShared() {
+        guard let p = TaskShare.clipboard() else {
+            message = L("The clipboard holds no shared task. Copy one with “Share” first.",
+                        "In der Zwischenablage ist keine geteilte Aufgabe. Kopiere zuerst eine mit „Teilen“.")
+            failed = true; return
+        }
+        pastedRepo = ""; pasted = p
     }
 
     private func importTasks() {
@@ -412,38 +529,8 @@ struct TasksSettings: View {
         }
     }
 
-    @ViewBuilder private var accountsSection: some View {
-        Section {
-            ForEach(status?.accounts ?? []) { a in
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack {
-                        Text(a.title).bold()
-                        if a.id == status?.active { Text(L("signed in", "angemeldet")).font(.caption).foregroundStyle(.green) }
-                        Spacer()
-                        Button(L("Change …", "Ändern …")) { setupAccount = a.id; setupLabel = a.label ?? "" }.buttonStyle(.link).disabled(busy)
-                    }
-                    ForEach(Self.models, id: \.self) { m in
-                        if let r = a.routines[m] {
-                            Label("\(m.capitalized): \(r)", systemImage: a.tokens.contains(m) ? "checkmark.circle.fill" : "exclamationmark.triangle")
-                                .font(.caption.monospaced()).foregroundStyle(a.tokens.contains(m) ? Color.secondary : Color.orange)
-                                .help(a.tokens.contains(m) ? L("Token saved", "Token gespeichert") : L("No token for this routine", "Kein Token für diese Routine"))
-                            if !a.tokens.contains(m) {
-                                if watching == r {
-                                    Text(L("Waiting for the token: on the page, Trigger › + › API › Generate token, then copy it.",
-                                           "Warte auf den Schlüssel: auf der Seite Trigger › + › API › Generate token, dann kopieren."))
-                                        .font(.caption).foregroundStyle(.secondary)
-                                    Button(L("Cancel", "Abbrechen")) { tokenTask?.cancel() }.buttonStyle(.link)
-                                } else {
-                                    Button(L("Get the token …", "Schlüssel holen …")) { tokenTask = Task { await fetchToken(routine: r) } }
-                                        .buttonStyle(.link).disabled(busy || !watching.isEmpty)
-                                        .help(L("Opens the routine in the browser. Copy the new token there: Deploy Center takes it from the clipboard into the keychain and clears the clipboard.",
-                                                "Öffnet die Routine im Browser. Kopiere dort den neuen Schlüssel: Deploy Center übernimmt ihn aus der Zwischenablage in den Schlüsselbund und leert die Zwischenablage."))
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+    /// The routine form: in the accounts section and in the sheet "Set up this account …" opens.
+    @ViewBuilder private var setupForm: some View {
             Text(L("Once per Claude account: at claude.ai/code, Routines › New, attach every repo a task should work in, pick Sonnet (recommended), paste the prompt. Then Trigger › + › API › Generate token, and enter the routine id and the token here. Haiku or Opus tasks go to that account's Sonnet routine unless it has one of their own.",
                    "Einmal je Claude-Konto: auf claude.ai/code Routines › New, alle Repos anhängen, in denen Aufgaben arbeiten sollen, Sonnet wählen (empfohlen), Prompt einfügen. Dann Trigger › + › API › Generate token und Routinen-ID und Token hier eintragen. Haiku- oder Opus-Aufgaben gehen an die Sonnet-Routine des Kontos, außer es hat eine eigene."))
                 .font(.caption).foregroundStyle(.secondary)
@@ -452,8 +539,8 @@ struct TasksSettings: View {
             }
             Picker(L("Account", "Konto"), selection: $setupAccount) {
                 Text(L("Signed in now", "Gerade angemeldet")).tag("")
-                ForEach(Array(Set((status?.accounts.map(\.id) ?? []) + missing.filter { $0 != "none" })).sorted(), id: \.self) { a in
-                    Text(status?.accounts.first { $0.id == a }?.title ?? String(a.prefix(8))).tag(a)
+                ForEach(Array(Set((status?.accounts.map(\.id) ?? []) + Array((status?.logins ?? [:]).keys) + missing.filter { $0 != "none" })).sorted(), id: \.self) { a in
+                    Text(accountName(a)).tag(a)
                 }
             }
             TextField(L("Name for this account (optional, e.g. Work)", "Name für das Konto (optional, z. B. Arbeit)"), text: $setupLabel).textFieldStyle(.roundedBorder)
@@ -464,11 +551,46 @@ struct TasksSettings: View {
             SecureField(L("Token of this routine", "Token dieser Routine"), text: $token).textFieldStyle(.roundedBorder)
             Button(L("Save routine", "Routine speichern")) { Task { await saveRoutine() } }
                 .disabled(busy || routineId.trimmingCharacters(in: .whitespaces).isEmpty)
+    }
+
+    @ViewBuilder private var accountsSection: some View {
+        Section {
+            ForEach(status?.accounts ?? []) { a in
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack {
+                        Text(a.title).bold()
+                        if a.id == status?.active { Text(L("signed in", "angemeldet")).font(.caption).foregroundStyle(.green) }
+                        Spacer()
+                        Button(L("Change …", "Ändern …")) { setupAccount = a.id; setupLabel = a.label ?? ""; showSetup = true }.buttonStyle(.link).disabled(busy)
+                    }
+                    ForEach(Self.models, id: \.self) { m in
+                        if let r = a.routines[m] {
+                            Label("\(m.capitalized): \(r)", systemImage: a.tokens.contains(m) ? "checkmark.circle.fill" : "exclamationmark.triangle")
+                                .font(.caption.monospaced()).foregroundStyle(a.tokens.contains(m) ? Color.secondary : Color.orange)
+                                .help(a.tokens.contains(m) ? L("Token saved", "Token gespeichert") : L("No token for this routine", "Kein Token für diese Routine"))
+                            if !a.tokens.contains(m) {
+                                if watching == r {
+                                    Text(L("Waiting for the token: on the page, Trigger › + › API › Generate token, then copy it.",
+                                           "Warte auf den Token: auf der Seite Trigger › + › API › Generate token, dann kopieren."))
+                                        .font(.caption).foregroundStyle(.secondary)
+                                    Button(L("Cancel", "Abbrechen")) { tokenTask?.cancel() }.buttonStyle(.link)
+                                } else {
+                                    Button(L("Get the token …", "Token holen …")) { tokenTask = Task { await fetchToken(routine: r) } }
+                                        .buttonStyle(.link).disabled(busy || !watching.isEmpty)
+                                        .help(L("Opens the routine in the browser. Copy the new token there: Deploy Center takes it from the clipboard into the keychain and clears the clipboard.",
+                                                "Öffnet die Routine im Browser. Kopiere dort den neuen Token: Deploy Center übernimmt ihn aus der Zwischenablage in den Schlüsselbund und leert die Zwischenablage."))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            setupForm
         } header: {
             Text(L("Claude accounts and routines", "Claude-Konten und Routinen"))
         } footer: {
-            Text(L("Each routine's token is kept in the keychain (deploy-center-tasks) and goes to curl on stdin only. Only the id of the signed-in account is read, never its email.",
-                   "Der Token jeder Routine liegt im Schlüsselbund (deploy-center-tasks) und geht nur über stdin an curl. Gelesen wird nur die ID des angemeldeten Kontos, nie seine E-Mail."))
+            Text(L("Each routine's token is kept in the keychain (deploy-center-tasks) and goes to curl on stdin only. Of each Claude login only its id is read; accounts are named as you named them in Deploy Center.",
+                   "Der Token jeder Routine liegt im Schlüsselbund (deploy-center-tasks) und geht nur über stdin an curl. Von jeder Claude-Anmeldung wird nur die ID gelesen; Konten heißen so, wie du sie in Deploy Center benannt hast."))
         }
     }
 
@@ -496,6 +618,8 @@ struct TasksSettings: View {
         case "fired": return L("sent, a session works on it", "gesendet, eine Sitzung arbeitet daran") + when
         case "pending": return L("sending", "wird gesendet") + when
         case "ratelimited": return L("waiting (rate limit), tried again", "wartet (Rate-Limit), neuer Versuch") + when
+        case "needs-setup" where f.reason == "no-token":
+            return L("not sent: the routine has no token yet (Get the token … above)", "nicht gesendet: die Routine hat noch keinen Schlüssel (oben „Schlüssel holen …“)") + when
         case "needs-setup": return L("not sent: the Claude account has no routine yet", "nicht gesendet: das Claude-Konto hat noch keine Routine") + when
         case "failed": return L("could not send: ", "Senden fehlgeschlagen: ") + LogTools.maskSecrets(f.error ?? "") + when
         default: return f.status + when
@@ -547,6 +671,11 @@ struct TasksSettings: View {
         await save(blocks: blocks, tasks: s.tasks)
     }
 
+    private func addTemplate(_ t: TaskBlock) async {
+        guard let s = status, let blocks = TaskTemplates.adding(t, to: s.blocks) else { return }
+        await save(blocks: blocks, tasks: s.tasks)
+    }
+
     private func deleteBlock(_ b: TaskBlock) async {
         guard let s = status else { return }
         await save(blocks: s.blocks.filter { $0.id != b.id }, tasks: s.tasks)
@@ -578,15 +707,15 @@ struct TasksSettings: View {
                     || pb.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines) == t
                 if stillToken { pb.clearContents() }
                 message = stillToken
-                    ? L("Token saved in the keychain; the clipboard is cleared.", "Schlüssel im Schlüsselbund gespeichert, Zwischenablage geleert.")
-                    : L("Token saved in the keychain. The clipboard changed meanwhile and was left as it is.", "Schlüssel im Schlüsselbund gespeichert. Die Zwischenablage hat sich inzwischen geändert und bleibt, wie sie ist.")
+                    ? L("Token saved in the keychain; the clipboard is cleared.", "Token im Schlüsselbund gespeichert, Zwischenablage geleert.")
+                    : L("Token saved in the keychain. The clipboard changed meanwhile and was left as it is.", "Token im Schlüsselbund gespeichert. Die Zwischenablage hat sich inzwischen geändert und bleibt, wie sie ist.")
                 failed = false
             } catch { message = LogTools.maskSecrets(error.localizedDescription); failed = true }
             await reload()
             return
         }
         message = L("No token was copied within 5 minutes. Try again, or paste it in the field below.",
-                    "Innerhalb von 5 Minuten wurde kein Schlüssel kopiert. Nochmal versuchen oder unten ins Feld einfügen."); failed = true
+                    "Innerhalb von 5 Minuten wurde kein Token kopiert. Nochmal versuchen oder unten ins Feld einfügen."); failed = true
     }
 
     private func saveRoutine() async {
@@ -684,98 +813,133 @@ struct TaskEditor: View {
         return out.isEmpty ? nil : L("Still needed: ", "Es fehlt: ") + out.joined(separator: ", ")
     }
 
+    /// Hour and minute side by side, labelled once; both pickers keep their natural width.
     private var timePickers: some View {
-        HStack {
-            Picker(L("At", "Um"), selection: hour) { ForEach(0..<24, id: \.self) { Text(String(format: "%02d", $0)).tag($0) } }.fixedSize()
-            Picker(":", selection: minute) { ForEach(TaskRules.minutes(with: minute.wrappedValue), id: \.self) { Text(String(format: "%02d", $0)).tag($0) } }.fixedSize()
-            Text(L("local time", "Ortszeit")).font(.caption).foregroundStyle(.secondary)
+        LabeledContent(L("At", "Um")) {
+            HStack(spacing: 4) {
+                Picker(L("Hour", "Stunde"), selection: hour) { ForEach(0..<24, id: \.self) { Text(String(format: "%02d", $0)).tag($0) } }
+                    .labelsHidden().fixedSize()
+                Text(":")
+                Picker(L("Minute", "Minute"), selection: minute) { ForEach(TaskRules.minutes(with: minute.wrappedValue), id: \.self) { Text(String(format: "%02d", $0)).tag($0) } }
+                    .labelsHidden().fixedSize()
+                Text(L("local time", "Ortszeit")).font(.caption).foregroundStyle(.secondary)
+            }
         }
     }
     private var dayToggles: some View {
-        HStack {
-            ForEach(1...7, id: \.self) { d in
-                Toggle(String(NightlySettings.weekday(d).prefix(2)), isOn: Binding(
-                    get: { (task.schedule.days ?? []).contains(d) },
-                    set: { on in var ds = task.schedule.days ?? []; ds.removeAll { $0 == d }; if on { ds.append(d); ds.sort() }; task.schedule.days = ds }))
-                    .toggleStyle(.button)
+        LabeledContent(L("Days", "Tage")) {
+            HStack(spacing: 4) {
+                ForEach(1...7, id: \.self) { d in
+                    Toggle(String(NightlySettings.weekday(d).prefix(2)), isOn: Binding(
+                        get: { (task.schedule.days ?? []).contains(d) },
+                        set: { on in var ds = task.schedule.days ?? []; ds.removeAll { $0 == d }; if on { ds.append(d); ds.sort() }; task.schedule.days = ds }))
+                        .toggleStyle(.button).controlSize(.small)
+                }
             }
+            .fixedSize()
         }
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 0) {
             Text(task.id.isEmpty ? L("New task", "Neue Aufgabe") : L("Task", "Aufgabe")).font(.headline)
+                .padding([.horizontal, .top]).padding(.bottom, 4)
             Form {
-                HStack {
-                    TextField(L("Repo (owner/name)", "Repo (owner/name)"), text: $task.repo).textFieldStyle(.roundedBorder)
-                    if !repos.isEmpty {
-                        Menu(L("Pick", "Wählen")) { ForEach(repos, id: \.self) { r in Button(r) { task.repo = r } } }.fixedSize()
+                Section {
+                    LabeledContent(L("Repo", "Repo")) {
+                        HStack {
+                            TextField(L("Repo", "Repo"), text: $task.repo, prompt: Text(L("owner/name", "Besitzer/Name"))).labelsHidden()
+                            if !repos.isEmpty {
+                                Menu(L("Pick", "Wählen")) { ForEach(repos, id: \.self) { r in Button(r) { task.repo = r } } }.fixedSize()
+                            }
+                        }
                     }
+                    TextField(L("Name", "Name"), text: Binding(get: { task.name ?? "" }, set: { task.name = $0.isEmpty ? nil : $0 }),
+                              prompt: Text(L("optional", "optional")))
                 }
-                TextField(L("Name (optional)", "Name (optional)"), text: Binding(get: { task.name ?? "" }, set: { task.name = $0.isEmpty ? nil : $0 }))
-                    .textFieldStyle(.roundedBorder)
-                VStack(alignment: .leading) {
-                    Text(L("Blocks", "Bausteine")).font(.caption).foregroundStyle(.secondary)
+                Section(L("Blocks", "Bausteine")) {
+                    if blocks.isEmpty {
+                        Text(L("No prompt blocks yet.", "Noch keine Prompt-Bausteine.")).foregroundStyle(.secondary)
+                    }
                     ForEach(blocks) { b in
-                        Toggle(b.name, isOn: Binding(get: { task.blocks.contains(b.id) },
-                                                     set: { on in task.blocks.removeAll { $0 == b.id }; if on { task.blocks.append(b.id) } }))
+                        Toggle(isOn: Binding(get: { task.blocks.contains(b.id) },
+                                             set: { on in task.blocks.removeAll { $0 == b.id }; if on { task.blocks.append(b.id) } })) {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(b.name)
+                                Text(b.text).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                            }
+                        }
+                        .help(b.text)
                     }
                 }
-                Picker(L("Schedule", "Zeitplan"), selection: kind) {
-                    Text(L("Once", "Einmalig")).tag("once"); Text(L("Hourly", "Stündlich")).tag("hourly")
-                    Text(L("Daily", "Täglich")).tag("daily"); Text(L("Weekly", "Wöchentlich")).tag("weekly")
-                }
-                HStack {
-                    Button(L("Friday 16:00", "Freitag 16 Uhr")) { task.schedule = TaskPresets.fridayAfternoon(task.schedule) }.buttonStyle(.link)
-                    Toggle(L("Also after a failed deploy of this repo", "Auch nach einem fehlgeschlagenen Deploy dieses Repos"),
-                           isOn: $afterFail)
-                        .help(L("Sends the task when a deploy of this repo fails, at most once every 6 hours. The task opens pull requests; nothing is deployed.",
-                                "Schickt die Aufgabe, wenn ein Deploy dieses Repos fehlschlägt, höchstens alle 6 Stunden. Die Aufgabe öffnet Pull Requests; nichts wird deployt."))
-                }
-                switch task.schedule.kind {
-                case "once":
-                    DatePicker(L("On", "Am"), selection: date, displayedComponents: .date)
-                    timePickers
-                    if TaskRules.isPast(date: task.schedule.date, at: task.schedule.at) {
-                        Label(L("This time has passed: a one-time task sent nothing before now will not be sent later.",
-                                "Dieser Zeitpunkt ist vorbei: eine einmalige Aufgabe geht dann womöglich nie raus."), systemImage: "exclamationmark.triangle")
-                            .font(.caption).foregroundStyle(.orange)
+                Section(L("Schedule", "Zeitplan")) {
+                    Picker(L("Repeat", "Wiederholen"), selection: kind) {
+                        Text(L("Once", "Einmalig")).tag("once"); Text(L("Hourly", "Stündlich")).tag("hourly")
+                        Text(L("Daily", "Täglich")).tag("daily"); Text(L("Weekly", "Wöchentlich")).tag("weekly")
                     }
-                case "hourly":
-                    Picker(L("Minutes past the hour", "Minuten nach der vollen Stunde"), selection: Binding(get: { task.schedule.minute ?? 0 }, set: { task.schedule.minute = $0 })) {
-                        ForEach(TaskRules.minutes(with: task.schedule.minute ?? 0), id: \.self) { Text(String(format: ":%02d", $0)).tag($0) }
+                    switch task.schedule.kind {
+                    case "once":
+                        DatePicker(L("On", "Am"), selection: date, displayedComponents: .date)
+                        timePickers
+                        if TaskRules.isPast(date: task.schedule.date, at: task.schedule.at) {
+                            Label(L("This time has passed: a one-time task sent nothing before now will not be sent later.",
+                                    "Dieser Zeitpunkt ist vorbei: eine einmalige Aufgabe geht dann womöglich nie raus."), systemImage: "exclamationmark.triangle")
+                                .font(.caption).foregroundStyle(.orange)
+                        }
+                    case "hourly":
+                        Picker(L("Minutes past the hour", "Minuten nach der vollen Stunde"), selection: Binding(get: { task.schedule.minute ?? 0 }, set: { task.schedule.minute = $0 })) {
+                            ForEach(TaskRules.minutes(with: task.schedule.minute ?? 0), id: \.self) { Text(String(format: ":%02d", $0)).tag($0) }
+                        }
+                        dayToggles
+                    case "weekly":
+                        Picker(L("Day", "Tag"), selection: Binding(get: { task.schedule.days?.first ?? 1 }, set: { task.schedule.days = [$0] })) {
+                            ForEach(1...7, id: \.self) { Text(NightlySettings.weekday($0)).tag($0) }
+                        }
+                        timePickers
+                    default:
+                        timePickers
+                        dayToggles
                     }
-                    dayToggles
-                case "weekly":
-                    Picker(L("Day", "Tag"), selection: Binding(get: { task.schedule.days?.first ?? 1 }, set: { task.schedule.days = [$0] })) {
-                        ForEach(1...7, id: \.self) { Text(NightlySettings.weekday($0)).tag($0) }
+                    LabeledContent(L("Shortcut", "Schnellwahl")) {
+                        Button(L("Friday 16:00", "Freitag 16 Uhr")) { task.schedule = TaskPresets.fridayAfternoon(task.schedule) }
                     }
-                    timePickers
-                default:
-                    timePickers
-                    dayToggles
+                    Toggle(isOn: $afterFail) {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(L("Also after a failed deploy", "Auch nach fehlgeschlagenem Deploy"))
+                            Text(L("Sends the task when a deploy of this repo fails, at most once every 6 hours.",
+                                   "Schickt die Aufgabe, wenn ein Deploy dieses Repos fehlschlägt, höchstens alle 6 Stunden."))
+                                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
                 }
-                Picker(L("Model", "Modell"), selection: Binding(get: { task.model ?? "sonnet" }, set: { task.model = $0 })) {
-                    Text(L("Sonnet (recommended)", "Sonnet (empfohlen)")).tag("sonnet"); Text("Haiku").tag("haiku"); Text("Opus").tag("opus")
+                Section(L("Claude", "Claude")) {
+                    Picker(selection: Binding(get: { task.model ?? "sonnet" }, set: { task.model = $0 })) {
+                        Text(L("Sonnet (recommended)", "Sonnet (empfohlen)")).tag("sonnet"); Text("Haiku").tag("haiku"); Text("Opus").tag("opus")
+                    } label: {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(L("Model", "Modell"))
+                            Text(L("Haiku uses less and is enough for check and status tasks.", "Haiku verbraucht weniger und reicht für Prüf- und Statusaufgaben."))
+                                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    Picker(L("Claude account", "Claude-Konto"), selection: Binding(get: { task.account ?? "" }, set: { task.account = $0.isEmpty ? nil : $0 })) {
+                        Text(L("The one signed in at the time", "Das zur Zeit angemeldete")).tag("")
+                        ForEach(accounts) { a in Text(a.title).tag(a.id) }
+                    }
+                    Toggle(L("Task switched on", "Aufgabe eingeschaltet"), isOn: Binding(get: { task.on ?? false }, set: { task.on = $0 }))
                 }
-                Text(L("Haiku uses less and is enough for check and status tasks.", "Haiku verbraucht weniger und reicht für Prüf- und Statusaufgaben."))
-                    .font(.caption).foregroundStyle(.secondary)
-                Picker(L("Claude account", "Claude-Konto"), selection: Binding(get: { task.account ?? "" }, set: { task.account = $0.isEmpty ? nil : $0 })) {
-                    Text(L("The one signed in at the time", "Das zur Zeit angemeldete")).tag("")
-                    ForEach(accounts) { a in Text(a.title).tag(a.id) }
-                }
-                Toggle(L("On", "An"), isOn: Binding(get: { task.on ?? false }, set: { task.on = $0 }))
             }
             .formStyle(.grouped)
+            Divider()
             HStack {
-                if let m = missingText { Text(m).font(.caption).foregroundStyle(.secondary) }
+                if let m = missingText { Text(m).font(.caption).foregroundStyle(.orange) }
                 Spacer()
                 Button(L("Cancel", "Abbrechen"), role: .cancel) { done(nil, afterFail) }.keyboardShortcut(.cancelAction)
                 Button(L("Save", "Sichern")) { done(task, afterFail) }.keyboardShortcut(.defaultAction).disabled(missingText != nil)
             }
+            .padding()
         }
-        .padding()
-        .frame(width: 540)
+        .frame(width: 600).frame(minHeight: 420, idealHeight: 680, maxHeight: 680)
     }
 }
 

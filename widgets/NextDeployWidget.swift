@@ -14,7 +14,11 @@ struct NextDeployWidget: Widget {
             .supportedFamilies(Self.families)
     }
     static var families: [WidgetFamily] {
+        #if os(iOS)
+        [.systemSmall, .systemMedium, .accessoryInline]
+        #else
         [.systemSmall, .systemMedium]
+        #endif
     }
 }
 
@@ -39,7 +43,7 @@ struct NextDeployContent: View {
     @Environment(\.words) private var w
     var body: some View {
         // An old snapshot cannot say that nothing is planned, and a time in the past is not "next".
-        let run = snap.nextScheduled.flatMap { $0.at > date ? $0 : nil }
+        let run = snap.upcomingRun(at: date)
         let stale = snap.isStale(at: date)
         switch family {
         #if os(iOS)
