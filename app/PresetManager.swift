@@ -6,6 +6,7 @@
 
 import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// A named set of prompt blocks with a model and a daily start time.
 struct TaskPreset: Codable, Identifiable, Hashable {
@@ -14,6 +15,26 @@ struct TaskPreset: Codable, Identifiable, Hashable {
     var blocks: [String]
     var model: String
     var at: String              // HH:MM, the first repo; the next ones follow every `step` minutes
+    /// Weekdays 1 (Monday) … 7; nil or empty: every day.
+    var days: [Int]? = nil
+    /// Minutes between one repo and the next; nil: `PresetRules.step`.
+    var step: Int? = nil
+    /// An SF Symbol shown on the chip and the badge; nil: none.
+    var symbol: String? = nil
+}
+
+/// Which repos the grid shows.
+enum PresetRowFilter: String, CaseIterable, Identifiable {
+    case all, withTask, withoutTask, noPreset
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .all: return L("All", "Alle")
+        case .withTask: return L("With task", "Mit Aufgabe")
+        case .withoutTask: return L("Without", "Ohne")
+        case .noPreset: return L("No preset", "Ohne Preset")
+        }
+    }
 }
 
 /// Pure rules of the grid and the presets, tested in tests/app/preset-manager.swift.
@@ -81,15 +102,76 @@ enum PresetRules {
     /// An existing task keeps its id, name and account.
     static func apply(_ p: TaskPreset, to repos: [String], in tasks: [ScheduledTask]) -> [ScheduledTask] {
         var out = tasks
-        for (k, repo) in repos.enumerated() {
-            let at = shifted(p.at, by: k * step) ?? p.at
-            let schedule = TaskSchedule(kind: "daily", at: at, date: nil, minute: nil, days: Array(1...7))
+        for (repo, at) in plan(p, repos: repos) {
+            let schedule = TaskSchedule(kind: "daily", at: at, date: nil, minute: nil, days: days(of: p))
             if let i = out.firstIndex(where: { $0.repo.caseInsensitiveCompare(repo) == .orderedSame }) {
                 out[i].blocks = p.blocks; out[i].model = p.model; out[i].schedule = schedule; out[i].on = true
             } else {
                 out.append(ScheduledTask(id: newId(repo, in: out), name: nil, repo: repo, blocks: p.blocks,
                                          schedule: schedule, model: p.model, on: true, account: nil, last: nil))
             }
+        }
+        return out
+    }
+
+    /// Minutes between two repos of a preset: its own (0 … 240) or the default.
+    static func step(of p: TaskPreset) -> Int { min(240, max(0, p.step ?? step)) }
+
+    /// The weekdays of a preset, sorted; every day when it names none.
+    static func days(of p: TaskPreset) -> [Int] {
+        let d = Array(Set((p.days ?? []).filter { (1...7).contains($0) })).sorted()
+        return d.isEmpty ? Array(1...7) : d
+    }
+
+    /// Each repo with the time it starts at, in the order given.
+    static func plan(_ p: TaskPreset, repos: [String]) -> [(repo: String, at: String)] {
+        repos.enumerated().map { k, r in (r, shifted(p.at, by: k * step(of: p)) ?? p.at) }
+    }
+
+    /// "Mo–Fr", "every day", "Mo, We, Fr": the weekdays of a preset in short.
+    static func daysText(_ p: TaskPreset) -> String {
+        let d = days(of: p)
+        if d.count == 7 { return L("every day", "täglich") }
+        if d == [1, 2, 3, 4, 5] { return L("Mon–Fri", "Mo–Fr") }
+        if d == [6, 7] { return L("weekends", "am Wochenende") }
+        return d.map { String(NightlySettings.weekday($0).prefix(2)) }.joined(separator: ", ")
+    }
+
+    /// The repos whose task follows this preset now.
+    static func following(_ p: TaskPreset, tasks: [ScheduledTask]) -> [String] {
+        tasks.filter { matching([p], task: $0) != nil }.map(\.repo)
+    }
+
+    /// Switches the tasks of these repos on or off; repos without a task stay without one.
+    static func setOn(_ on: Bool, repos: Set<String>, in tasks: [ScheduledTask]) -> [ScheduledTask] {
+        let keys = Set(repos.map { $0.lowercased() })
+        return tasks.map { t in var t = t; if keys.contains(t.repo.lowercased()) { t.on = on }; return t }
+    }
+
+    /// Gives the tasks of these repos another model.
+    static func setModel(_ model: String, repos: Set<String>, in tasks: [ScheduledTask]) -> [ScheduledTask] {
+        let keys = Set(repos.map { $0.lowercased() })
+        return tasks.map { t in var t = t; if keys.contains(t.repo.lowercased()) { t.model = model }; return t }
+    }
+
+    /// The rows a filter keeps.
+    static func filter(_ rows: [String], by f: PresetRowFilter, tasks: [ScheduledTask], presets: [TaskPreset]) -> [String] {
+        switch f {
+        case .all: return rows
+        case .withTask: return rows.filter { task(for: $0, in: tasks) != nil }
+        case .withoutTask: return rows.filter { task(for: $0, in: tasks) == nil }
+        case .noPreset: return rows.filter { task(for: $0, in: tasks) != nil && matching(presets, task: task(for: $0, in: tasks)) == nil }
+        }
+    }
+
+    /// Presets read from a file join the list: an id that is taken gets a new one, blocks that do not exist here are
+    /// dropped (a preset left with none is not taken). Nil when the data is no list of presets.
+    static func importing(_ data: Data, into list: [TaskPreset], blocks: [TaskBlock], newId: () -> String = { UUID().uuidString }) -> [TaskPreset]? {
+        guard let read = try? JSONDecoder().decode([TaskPreset].self, from: data) else { return nil }
+        var out = list
+        for var p in clean(read, blocks: blocks) {
+            if out.contains(where: { $0.id == p.id }) { p.id = newId() }
+            out.append(p)
         }
         return out
     }
@@ -156,12 +238,16 @@ struct PresetManagerView: View {
     @State private var showBlock: TaskBlock?
     @State private var previewTask: ScheduledTask?
     @State private var ready: [TaskTemplates.Ready] = []
+    @State private var rowFilter: PresetRowFilter = .all
+    @State private var sendMany = false
     @State private var stored: [TaskPreset]? = (try? JSONDecoder().decode([TaskPreset].self, from: UserDefaults.standard.data(forKey: "taskPresets") ?? Data()))
 
     private var blocks: [TaskBlock] { status?.blocks ?? [] }
     private var tasks: [ScheduledTask] { status?.tasks ?? [] }
     private var presets: [TaskPreset] { stored.map { PresetRules.clean($0, blocks: blocks) } ?? PresetRules.defaults(blocks) }
-    private var rows: [String] { PresetRules.rows(tasks: tasks, known: known, query: query) }
+    private var rows: [String] { PresetRules.filter(PresetRules.rows(tasks: tasks, known: known, query: query), by: rowFilter, tasks: tasks, presets: presets) }
+    /// The picked repos that have a task, in the order of the grid.
+    private var pickedTasks: [ScheduledTask] { rows.filter { picked.contains($0) }.compactMap { PresetRules.task(for: $0, in: tasks) } }
     private var sites: [(repo: String?, domain: String?)] { store.allItems.map { ($0.repo, $0.domain) } }
 
     /// Nothing goes out while the account signed in now has no routine (the tasks then say "needs-setup").
@@ -175,6 +261,7 @@ struct PresetManagerView: View {
         VStack(alignment: .leading, spacing: 10) {
             header
             presetBar
+            if !picked.isEmpty { bulkBar }
             Divider()
             grid
             footer
@@ -193,23 +280,26 @@ struct PresetManagerView: View {
                 storePresets(list)
             }
         }
-        .confirmationDialog(L("Apply “\(applying?.name ?? "")” to \(picked.count) repos?", "„\(applying?.name ?? "")“ auf \(picked.count) Repos anwenden?"),
-                            isPresented: Binding(get: { applying != nil }, set: { if !$0 { applying = nil } }), titleVisibility: .visible) {
-            Button(L("Apply", "Anwenden")) {
-                if let p = applying { Task { await save(PresetRules.apply(p, to: rows.filter { picked.contains($0) }, in: tasks)) } }
+        .sheet(item: $applying) { p in
+            PresetApplySheet(preset: p, plan: PresetRules.plan(p, repos: rows.filter { picked.contains($0) }), tasks: tasks, blocks: blocks) { ok in
                 applying = nil
+                if ok { Task { await save(PresetRules.apply(p, to: rows.filter { picked.contains($0) }, in: tasks)) } }
             }
-            Button(L("Cancel", "Abbrechen"), role: .cancel) { applying = nil }
+        }
+        .confirmationDialog(L("Send \(pickedTasks.filter { $0.on != false }.count) tasks to Claude now?", "\(pickedTasks.filter { $0.on != false }.count) Aufgaben jetzt an Claude senden?"),
+                            isPresented: $sendMany, titleVisibility: .visible) {
+            Button(L("Send now", "Jetzt senden")) { let list = pickedTasks.filter { $0.on != false }; Task { await sendAll(list) } }
+            Button(L("Cancel", "Abbrechen"), role: .cancel) {}
         } message: {
-            Text(L("Each picked repo then sends these blocks every day from \(applying?.at ?? ""), \(PresetRules.step) minutes apart. Their old blocks are replaced.",
-                   "Jedes gewählte Repo sendet dann täglich diese Bausteine, ab \(applying?.at ?? "") im Abstand von \(PresetRules.step) Minuten. Die bisherigen Bausteine werden ersetzt."))
+            Text(L("One Claude session per repo starts in the cloud and opens pull requests. Switched-off tasks are left out.",
+                   "Pro Repo startet eine Claude-Sitzung in der Cloud und öffnet Pull Requests. Ausgeschaltete Aufgaben bleiben draußen."))
         }
         .confirmationDialog(L("Send “\(sendNow?.name ?? sendNow?.id ?? "")” to Claude now?", "„\(sendNow?.name ?? sendNow?.id ?? "")“ jetzt an Claude senden?"),
                             isPresented: Binding(get: { sendNow != nil }, set: { if !$0 { sendNow = nil } }), titleVisibility: .visible) {
             Button(L("Send now", "Jetzt senden")) { if let t = sendNow { Task { await run(["tasks", "run", t.id, "--yes"], timeout: 90) } }; sendNow = nil }
             Button(L("Cancel", "Abbrechen"), role: .cancel) { sendNow = nil }
         } message: {
-            Text(L("A Claude session starts in the cloud and opens pull requests in \(sendNow?.repo ?? "").", "In der Cloud startet eine Claude-Sitzung und öffnet Pull Requests in \(sendNow?.repo ?? "")."))
+            Text(L("A Claude session starts in the cloud and opens pull requests in \(Demo.mask(sendNow?.repo ?? "")).", "In der Cloud startet eine Claude-Sitzung und öffnet Pull Requests in \(Demo.mask(sendNow?.repo ?? ""))."))
         }
     }
 
@@ -240,7 +330,12 @@ struct PresetManagerView: View {
                     await run(["tasks", "schedule", on ? "on" : "off"]) } }))
                 .disabled(busy || status == nil)
             Spacer()
-            TextField(L("Filter repos", "Repos filtern"), text: $query).textFieldStyle(.roundedBorder).frame(width: 200)
+            Picker(L("Show", "Zeigen"), selection: $rowFilter) {
+                ForEach(PresetRowFilter.allCases) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.segmented).labelsHidden().fixedSize()
+            .help(L("Which repos the list shows", "Welche Repos die Liste zeigt"))
+            TextField(L("Filter repos", "Repos filtern"), text: $query).textFieldStyle(.roundedBorder).frame(width: 180)
             Button { Task { await reload(); await loadRepos() } } label: { Image(systemName: "arrow.clockwise") }
                 .help(L("Reload", "Neu laden")).accessibilityLabel(L("Reload", "Neu laden")).disabled(busy)
         }
@@ -253,21 +348,29 @@ struct PresetManagerView: View {
                 HStack(spacing: 6) {
                     ForEach(presets) { p in
                         HStack(spacing: 0) {
-                            Button(p.name) { applying = p }
+                            Button { applying = p } label: {
+                                HStack(spacing: 4) {
+                                    if let sym = p.symbol { Image(systemName: sym) }
+                                    Text(p.name)
+                                    let n = PresetRules.following(p, tasks: tasks).count
+                                    if n > 0 { Text("\(n)").font(.caption2.monospacedDigit()).foregroundStyle(.secondary) }
+                                }
+                            }
                                 .disabled(busy || picked.isEmpty)
                                 .help(L("Apply to the ticked repos (left column). Right-click to edit.", "Auf die angehakten Repos anwenden (linke Spalte). Rechtsklick zum Bearbeiten."))
                             Button { showPrompts = p } label: { Image(systemName: "text.magnifyingglass") }
                                 .buttonStyle(.borderless).padding(.horizontal, 4)
                                 .help(L("Show the prompts of this preset", "Prompts dieses Presets zeigen"))
                                 .popover(isPresented: Binding(get: { showPrompts?.id == p.id }, set: { if !$0 { showPrompts = nil } })) {
-                                    PromptPreview(title: p.name, subtitle: L("Model \(p.model) · daily from \(p.at), every next repo \(PresetRules.step) min later",
-                                                                             "Modell \(p.model) · täglich ab \(p.at), jedes weitere Repo \(PresetRules.step) Min. später"),
+                                    PromptPreview(title: p.name, subtitle: L("Model \(p.model) · \(PresetRules.daysText(p)) from \(p.at), every next repo \(PresetRules.step(of: p)) min later",
+                                                                             "Modell \(p.model) · \(PresetRules.daysText(p)) ab \(p.at), jedes weitere Repo \(PresetRules.step(of: p)) Min. später"),
                                                   ids: p.blocks, blocks: blocks)
                                 }
                         }
                         .contextMenu {
                                 Button(L("Show prompts", "Prompts zeigen")) { showPrompts = p }
                                 Button(L("Edit …", "Bearbeiten …")) { editPreset = p }
+                                Button(L("Tick the repos that follow it", "Repos mit diesem Preset anhaken")) { picked = Set(PresetRules.following(p, tasks: tasks)) }
                                 Button(L("Duplicate", "Duplizieren")) {
                                     var c = p; c.id = UUID().uuidString; c.name += L(" (copy)", " (Kopie)"); storePresets(presets + [c])
                                 }
@@ -290,7 +393,36 @@ struct PresetManagerView: View {
             .help(L("Add a ready-made preset: maintenance, quality, release prep or hardening. Its prompts become blocks you can edit.",
                     "Ein fertiges Preset hinzufügen: Wartung, Qualität, Release vorbereiten oder Härten. Seine Prompts werden zu Bausteinen, die du bearbeiten kannst."))
             .task { if ready.isEmpty { ready = await TaskTemplates.loadPresets() } }
+            Menu {
+                Button(L("Export presets …", "Presets exportieren …")) { exportPresets() }
+                Button(L("Import presets …", "Presets importieren …")) { importPresets() }
+            } label: { Image(systemName: "ellipsis.circle") }
+            .menuStyle(.borderlessButton).fixedSize()
+            .help(L("Export or import presets as a file", "Presets als Datei exportieren oder importieren"))
+            .accessibilityLabel(L("More preset actions", "Weitere Preset-Aktionen"))
         }
+    }
+
+    /// What can be done with the ticked repos at once.
+    private var bulkBar: some View {
+        HStack(spacing: 10) {
+            Text(L("\(picked.count) ticked:", "\(picked.count) angehakt:")).font(.callout.weight(.semibold))
+            Button(L("Switch on", "Einschalten")) { Task { await save(PresetRules.setOn(true, repos: picked, in: tasks)) } }
+                .disabled(busy || pickedTasks.isEmpty)
+            Button(L("Switch off", "Ausschalten")) { Task { await save(PresetRules.setOn(false, repos: picked, in: tasks)) } }
+                .disabled(busy || pickedTasks.isEmpty)
+            Menu(L("Model", "Modell")) {
+                ForEach(TasksSettings.models, id: \.self) { m in Button(m) { Task { await save(PresetRules.setModel(m, repos: picked, in: tasks)) } } }
+            }
+            .fixedSize().disabled(busy || pickedTasks.isEmpty)
+            Button(L("Send now …", "Jetzt senden …")) { sendMany = true }
+                .disabled(busy || !pickedTasks.contains { $0.on != false })
+            Spacer()
+            Button(L("Untick all", "Alle abhaken")) { picked = [] }.buttonStyle(.link)
+        }
+        .font(.callout)
+        .padding(.horizontal, 8).padding(.vertical, 5)
+        .background(RoundedRectangle(cornerRadius: 6).fill(Color.accentColor.opacity(0.08)))
     }
 
     private var grid: some View {
@@ -339,11 +471,19 @@ struct PresetManagerView: View {
                     .opacity(t?.on == false || t == nil ? 0.5 : 1)
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 6) {
-                        Text(repo).foregroundStyle(t?.on == false || t == nil ? .secondary : .primary)
+                        Text(Demo.mask(repo)).foregroundStyle(t?.on == false || t == nil ? .secondary : .primary)
                         if let m = PresetRules.matching(presets, task: t) {
-                            Text(m.name).font(.caption2.weight(.medium)).padding(.horizontal, 5).padding(.vertical, 1)
+                            Button { picked = Set(PresetRules.following(m, tasks: tasks)) } label: {
+                                HStack(spacing: 3) {
+                                    if let sym = m.symbol { Image(systemName: sym) }
+                                    Text(m.name)
+                                }
+                                .font(.caption2.weight(.medium)).padding(.horizontal, 5).padding(.vertical, 1)
                                 .background(Capsule().fill(Color.accentColor.opacity(0.15))).foregroundStyle(Color.accentColor)
-                                .help(L("This repo follows the preset “\(m.name)”", "Dieses Repo folgt dem Preset „\(m.name)“"))
+                            }
+                            .buttonStyle(.plain)
+                            .help(L("Follows the preset “\(m.name)”. Click to tick every repo that follows it.",
+                                    "Folgt dem Preset „\(m.name)“. Klicken hakt alle Repos mit diesem Preset an."))
                         }
                     }
                     if let l = t?.last { Text(TasksSettings.statusText(l)).font(.caption2).foregroundStyle(.secondary).lineLimit(1) }
@@ -361,7 +501,7 @@ struct PresetManagerView: View {
                         .buttonStyle(.borderless)
                         .help(L("What Claude gets for this repo", "Was Claude für dieses Repo bekommt"))
                         .popover(isPresented: Binding(get: { previewTask?.id == t.id }, set: { if !$0 { previewTask = nil } })) {
-                            PromptPreview(title: t.name ?? repo, subtitle: L("Model \(t.model ?? "sonnet") · \(TasksSettings.scheduleText(t.schedule))",
+                            PromptPreview(title: Demo.mask(t.name ?? repo), subtitle: L("Model \(t.model ?? "sonnet") · \(TasksSettings.scheduleText(t.schedule))",
                                                                            "Modell \(t.model ?? "sonnet") · \(TasksSettings.scheduleText(t.schedule))"),
                                           ids: t.blocks, blocks: blocks)
                         }
@@ -401,6 +541,34 @@ struct PresetManagerView: View {
             guard status?.blocks == newBlocks else { return }   // not saved: the message of run says why
         }
         storePresets(list + [TaskTemplates.preset(r, ids: ids)])
+    }
+
+    /// Sends the tasks one after the other; the message shows the last answer.
+    private func sendAll(_ list: [ScheduledTask]) async {
+        for t in list { await run(["tasks", "run", t.id, "--yes"], timeout: 90); if failed { return } }
+        message = L("Sent \(list.count) tasks to Claude.", "\(list.count) Aufgaben an Claude gesendet.")
+    }
+
+    private func exportPresets() {
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = "deploy-center-presets.json"
+        panel.allowedContentTypes = [.json]
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        let enc = JSONEncoder(); enc.outputFormatting = [.prettyPrinted, .sortedKeys]
+        do { try enc.encode(presets).write(to: url, options: .atomic); message = L("Exported \(presets.count) presets.", "\(presets.count) Presets exportiert."); failed = false }
+        catch { message = error.localizedDescription; failed = true }
+    }
+
+    private func importPresets() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.json]; panel.allowsMultipleSelection = false
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        guard let data = try? Data(contentsOf: url), let list = PresetRules.importing(data, into: presets, blocks: blocks) else {
+            message = L("That file holds no presets.", "Die Datei enthält keine Presets."); failed = true; return
+        }
+        let added = list.count - presets.count
+        storePresets(list)
+        message = L("Imported \(added) presets. Blocks that do not exist here were left out.", "\(added) Presets importiert. Bausteine, die es hier nicht gibt, wurden weggelassen."); failed = false
     }
 
     private func storePresets(_ list: [TaskPreset]) {
@@ -448,6 +616,8 @@ private struct TasksFileOut: Encodable {
 
 /// One preset: name, blocks, model, start time.
 struct PresetEditor: View {
+    static let symbols = ["sparkles", "ladybug", "paintbrush", "checkmark.seal", "doc.text", "lock.shield", "bolt", "hammer",
+                          "wrench.and.screwdriver", "chart.bar", "leaf", "flame", "star", "shippingbox"]
     @State var preset: TaskPreset
     @State private var showText = false
     let blocks: [TaskBlock]
@@ -479,9 +649,30 @@ struct PresetEditor: View {
             Picker(L("Model", "Modell"), selection: $preset.model) {
                 ForEach(TasksSettings.models, id: \.self) { Text($0).tag($0) }
             }
-            TextField(L("Daily from (HH:MM)", "Täglich ab (HH:MM)"), text: $preset.at)
-            Text(L("The first repo starts at this time, each next one \(PresetRules.step) minutes later.",
-                   "Das erste Repo startet zu dieser Zeit, jedes weitere \(PresetRules.step) Minuten später."))
+            TextField(L("From (HH:MM)", "Ab (HH:MM)"), text: $preset.at)
+            LabeledContent(L("Days", "Tage")) {
+                HStack(spacing: 4) {
+                    ForEach(1...7, id: \.self) { d in
+                        Toggle(String(NightlySettings.weekday(d).prefix(2)), isOn: Binding(
+                            get: { PresetRules.days(of: preset).contains(d) },
+                            set: { on in
+                                var ds = Set(PresetRules.days(of: preset)); if on { ds.insert(d) } else { ds.remove(d) }
+                                preset.days = ds.count == 7 || ds.isEmpty ? nil : ds.sorted()
+                            }))
+                            .toggleStyle(.button).controlSize(.small)
+                    }
+                }
+                .fixedSize()
+            }
+            Stepper(value: Binding(get: { PresetRules.step(of: preset) }, set: { preset.step = $0 == PresetRules.step ? nil : $0 }), in: 0...240, step: 5) {
+                LabeledContent(L("Minutes between repos", "Minuten zwischen Repos"), value: "\(PresetRules.step(of: preset))")
+            }
+            Picker(L("Symbol", "Symbol"), selection: Binding(get: { preset.symbol ?? "" }, set: { preset.symbol = $0.isEmpty ? nil : $0 })) {
+                Text(L("None", "Keins")).tag("")
+                ForEach(PresetEditor.symbols, id: \.self) { Label($0, systemImage: $0).labelStyle(.iconOnly).tag($0) }
+            }
+            Text(L("The first repo starts at this time, each next one \(PresetRules.step(of: preset)) minutes later, \(PresetRules.daysText(preset)).",
+                   "Das erste Repo startet zu dieser Zeit, jedes weitere \(PresetRules.step(of: preset)) Minuten später, \(PresetRules.daysText(preset))."))
                 .font(.caption).foregroundStyle(.secondary)
         }
         .formStyle(.grouped)
@@ -491,6 +682,54 @@ struct PresetEditor: View {
             ToolbarItem(placement: .destructiveAction) { Button(L("Delete", "Löschen"), role: .destructive) { done(preset, true) } }
             ToolbarItem(placement: .confirmationAction) { Button(L("Save", "Speichern")) { done(preset, false) }.disabled(!ok) }
         }
+    }
+}
+
+/// Before a preset is applied: every picked repo with its start time and what changes.
+struct PresetApplySheet: View {
+    let preset: TaskPreset
+    let plan: [(repo: String, at: String)]
+    let tasks: [ScheduledTask]
+    let blocks: [TaskBlock]
+    let done: (Bool) -> Void
+
+    private func names(_ ids: [String]) -> String {
+        let n = ids.compactMap { id in blocks.first { $0.id == id }?.name }
+        return n.isEmpty ? "–" : n.joined(separator: ", ")
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(L("Apply “\(preset.name)” to \(plan.count) repos?", "„\(preset.name)“ auf \(plan.count) Repos anwenden?")).font(.headline)
+            Text(L("Model \(preset.model) · \(PresetRules.daysText(preset)) · blocks: \(names(preset.blocks)). Their old blocks are replaced.",
+                   "Modell \(preset.model) · \(PresetRules.daysText(preset)) · Bausteine: \(names(preset.blocks)). Die bisherigen Bausteine werden ersetzt."))
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            ScrollView {
+                Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 6) {
+                    GridRow {
+                        Text(L("Repo", "Repo")).bold(); Text(L("Starts", "Start")).bold(); Text(L("Before", "Vorher")).bold()
+                    }
+                    Divider().gridCellUnsizedAxes(.horizontal)
+                    ForEach(plan, id: \.repo) { item in
+                        let old = PresetRules.task(for: item.repo, in: tasks)
+                        GridRow {
+                            Text(Demo.mask(item.repo))
+                            Text(item.at).monospacedDigit()
+                            Text(old.map { ($0.on == false ? L("off · ", "aus · ") : "") + names($0.blocks) } ?? L("no task yet", "noch keine Aufgabe"))
+                                .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                    }
+                }
+            }
+            .frame(maxHeight: 320)
+            HStack {
+                Spacer()
+                Button(L("Cancel", "Abbrechen"), role: .cancel) { done(false) }.keyboardShortcut(.cancelAction)
+                Button(L("Apply", "Anwenden")) { done(true) }.keyboardShortcut(.defaultAction).disabled(plan.isEmpty)
+            }
+        }
+        .padding(16)
+        .frame(width: 560)
     }
 }
 

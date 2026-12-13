@@ -8,7 +8,7 @@ disk_schedule() {
   while [ $# -gt 0 ]; do
     case "$1" in
       --yes) yes=1; shift ;;
-      --min-free) [[ "${2:-}" =~ ^[0-9]+$ ]] || die "--min-free needs a number of GB"; min="$2"; shift 2 ;;
+      --min-free) [[ "${2:-}" =~ ^[0-9]+$ ]] || die_usage "--min-free needs a number of GB"; min="$2"; shift 2 ;;
       *) die "Usage: deploys disk schedule on|off|status [--min-free 100] [--yes]" ;;
     esac
   done

@@ -161,5 +161,19 @@ doc="$(railway_doctor)"
 expect "doctor" "$(echo "$doc" | jq -c '[.key, .keyOk, .services, .expiresAt, .rateLimit]')" '["env",true,5,null,null]'
 expect "doctor: a refused token is reported" "$(CURLSTUB=401 railway_doctor | jq -c '[.keyOk, (.error | length > 0)]')" "[false,true]"
 
+# Through the CLI, as the integrations call it: a name is looked up, a shared one is never picked.
+cli() { : > "$CALLS"; rm -rf "$tmp/cli/locks"; FIXTURES="$PWD/tests/fixtures" DEPLOYS_RAILWAY_POLLS=1 DEPLOYS_CONFIG="$tmp/cli" bash ./deploys railway "$@" 2>&1; }
+DEPLOYS_CONFIG="$tmp/cli" bash ./deploys providers enable railway >/dev/null 2>&1
+out="$(cli deploy-json worker)"
+expect "cli deploy-json by name redeploys that service" "$?:$(grep -c "serviceInstanceRedeploy.*$W" "$CALLS")" "0:1"
+out="$(cli deploy-json demo/web)"
+expect "cli deploy-json by project/service" "$?:$(grep -c 'serviceInstanceRedeploy.*a0000000-0000-4000-8000-000000000001' "$CALLS")" "0:1"
+out="$(cli deploy-json web)"
+expect "cli deploy-json: a shared name fails, nothing sent" "$?:$(grep -c 'mutation' "$CALLS")" "1:0"
+has "cli deploy-json: and says which to use" "$out" "Several Railway services are named"
+out="$(cli rollback nope)"
+expect "cli rollback: an unknown name fails, nothing sent" "$?:$(grep -c 'mutation' "$CALLS")" "1:0"
+has "cli rollback: and says so" "$out" 'No Railway service named "nope"'
+
 echo
 [ "$fails" = 0 ] && echo "All Railway tests passed." || { echo "$fails failed."; exit 1; }

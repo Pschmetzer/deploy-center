@@ -300,4 +300,16 @@ w warn off >/dev/null; w --json >/dev/null
 expect "warn: off again tells nothing" "$(told)" 2
 expect "warn: a wrong word is a usage error" "$(w warn maybe >/dev/null 2>&1; echo $?)" 2
 
+# today: finished since midnight, archived included; blocked without a merged PR and yesterday's are not
+tj="$(DEPLOYS_DESKTOP_SESSIONS_MIDNIGHT=$((now - 10 * 3600)) d today --json)"
+has() { jq -e --arg t "$1" 'any(.sessions[]; .title == $t)' <<<"$tj" >/dev/null && echo yes || echo no; }
+expect "today: an archived session that finished counts" "$(has Archived)" yes
+expect "today: review_ready counts" "$(has 'Review ready')" yes
+expect "today: blocked without a merged PR does not" "$(has Blocked)" no
+expect "today: one before midnight does not" "$(has 'No PR, idle')" no
+expect "today: count matches the list" "$(jq '.count == (.sessions | length)' <<<"$tj")" true
+expect "today: newest first" "$(jq '[.sessions[].time] | . == (sort | reverse)' <<<"$tj")" true
+expect "today: the folder is the last part of cwd" "$(jq -r '.sessions[] | select(.title == "Merged and closed") | .folder' <<<"$tj")" blog
+expect "today: nothing finished says so" "$(DEPLOYS_DESKTOP_SESSIONS_MIDNIGHT=$((now + 60)) d today)" "No Claude session finished today yet."
+
 [ "$fails" = 0 ] && echo "all desktop-sessions tests passed" || { echo "$fails failed"; exit 1; }

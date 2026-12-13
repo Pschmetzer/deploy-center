@@ -5,7 +5,7 @@ import { ChildProcess, spawn } from "node:child_process";
 import { accessSync, constants, statSync } from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { Freeze, HistoryRow, MonthCost, OpenOutage, parseFreeze, parseHistory, parseMonthCost, parseOutages, parseTimeline, TimelineEntry } from "./insights";
+import { Freeze, HistoryRow, IsLive, MonthCost, OpenOutage, parseFreeze, parseHistory, parseIsLive, parseMonthCost, parseOutages, parseTimeline, TimelineEntry } from "./insights";
 import { mergeProjects, parseArray, PlanTotal, Project } from "./model";
 import { t } from "./i18n";
 
@@ -247,6 +247,12 @@ export async function loadOutages(run: Runner, timeoutMs: number): Promise<OpenO
 export async function loadTimeline(run: Runner, days: number, timeoutMs: number): Promise<TimelineEntry[] | null> {
   const r = await run(["timeline", "--days", String(days), "--limit", "200", "--json"], timeoutMs);
   return r.code === 0 ? parseTimeline(r.stdout) : null;
+}
+
+/** `deploys is-live <commit>|#<n> --exit-zero --json`: whether it is live, per project. Reads GitHub and the journal. */
+export async function loadIsLive(run: Runner, ref: string, timeoutMs: number): Promise<IsLive | null> {
+  const r = await run(["is-live", ref, "--exit-zero", "--json"], timeoutMs);
+  return r.code === 0 ? parseIsLive(r.stdout) : null;
 }
 
 /** `deploys history <project> 20 --json`: the newest deploys, for the rollback preview. Null when unreadable. */

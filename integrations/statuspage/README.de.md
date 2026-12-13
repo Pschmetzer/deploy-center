@@ -109,6 +109,7 @@ verlinken auf `baseUrl` (die `feed_url` des JSON-Feeds ist `<baseUrl>feed.json`)
 | `strict` | `false` | `true` ist die Einstellung für eine Seite, die jeder sehen darf: Es schließt `hideMessages` ein, verlegt das Skript der Seite in `status.js` (kein Inline-Skript, also hält eine Richtlinie `script-src 'self'`; die Seite trägt eine als Meta-Tag) und ergänzt `noindex`. Standardmäßig aus, damit bestehende Seiten sich nicht ändern. |
 | `texts` | keiner | Eigene Worte für jeden Text der Seite: `{"recent": "History", "noDeploys": "Nothing yet."}` ersetzt den Text der gewählten `lang` unter diesem Schlüssel. Nur einfache Zeichenketten. |
 | `hideMessages` | `false` | `true` zeigt „Updated“ statt jeder Commit-Nachricht, auf der Seite, im Feed und in `status.json`. Die Beispielkonfiguration setzt es auf `true`: Commit-Nachrichten und die Titel wartender Commits („Als Nächstes“) sind oft nicht für die Öffentlichkeit gedacht. Setz es nur für eine Seite, die du jedem zeigen würdest, auf `false`. |
+| `shipped` | `false` | Je Projekt „Zuletzt ausgeliefert“: die Titel der neuesten Pull Requests, die live gingen (aus dem Journal). Aus mit `hideMessages` oder `strict`. |
 | `showAuthors` | `false` | Die Autorennamen behalten, die `deploys notes` hinzufügt. |
 | `timeline` | `30` | Wie viele Deploys die Zeitleiste behält. |
 | `timelinePerProject` | `10` | Höchstens so viele davon je Projekt, damit ein geschäftiges Projekt die anderen nicht aus der Liste drängt. |

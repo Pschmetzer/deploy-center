@@ -120,8 +120,8 @@ disk_large_main() {
   local mb=200 n=100 rf=0
   while [ $# -gt 0 ]; do
     case "$1" in
-      --min-mb) [[ "${2:-}" =~ ^[0-9]+$ ]] && [ $(( 10#$2 )) -ge 1 ] || die "--min-mb needs a number of MB (1 or more)"; mb=$(( 10#$2 )); shift 2 ;;
-      --limit) [[ "${2:-}" =~ ^[0-9]+$ ]] && [ $(( 10#$2 )) -ge 1 ] && [ $(( 10#$2 )) -le 1000 ] || die "--limit needs a number from 1 to 1000"; n=$(( 10#$2 )); shift 2 ;;
+      --min-mb) [[ "${2:-}" =~ ^[0-9]+$ ]] && [ $(( 10#$2 )) -ge 1 ] || die_usage "--min-mb needs a number of MB (1 or more)"; mb=$(( 10#$2 )); shift 2 ;;
+      --limit) [[ "${2:-}" =~ ^[0-9]+$ ]] && [ $(( 10#$2 )) -ge 1 ] && [ $(( 10#$2 )) -le 1000 ] || die_usage "--limit needs a number from 1 to 1000"; n=$(( 10#$2 )); shift 2 ;;
       --refresh) rf=1; shift ;;
       --json) shift ;;
       *) die "Usage: deploys disk large [--min-mb 200] [--limit 100] [--refresh] [--json]" ;;

@@ -148,7 +148,7 @@ x_handover_main() {
   local hours=24 jf now win tz next bud=1 budget=null held ppl
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --hours) case "${2:-}" in ''|*[!0-9]*|0) die "--hours takes a number of hours, 1 or more" ;; esac; hours="$2"; shift ;;
+      --hours) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--hours takes a number of hours, 1 or more" ;; esac; hours="$2"; shift ;;
       --no-budget) bud="" ;;
       *) die_usage "Unknown option $1. Usage: deploys handover [--hours 24] [--no-budget] [--json]" ;;
     esac

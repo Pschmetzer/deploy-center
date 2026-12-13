@@ -114,15 +114,15 @@ timeline_main() {
   local days=3 project="" limit=50 jf now kind="" text="" cost=0 tz="" TIMELINE_PLATFORM=""
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --days) case "${2:-}" in ''|*[!0-9]*|0|???????*) die "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
-      --limit) case "${2:-}" in ''|*[!0-9]*|0) die "--limit takes a number, 1 or more" ;; esac; limit="$2"; shift ;;
-      --project) [ -n "${2:-}" ] || die "--project takes a project name"; project="$2"; shift ;;
-      --result) case "${2:-}" in ''|*[!a-z]*) die "--result takes a kind such as deploy, failed, rollback, forced or note" ;; *) kind="$2" ;; esac; shift ;;
-      --grep) [ -n "${2:-}" ] || die "--grep takes a text"; text="$2"; shift ;;
+      --days) case "${2:-}" in ''|*[!0-9]*|0|???????*) die_usage "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
+      --limit) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--limit takes a number, 1 or more" ;; esac; limit="$2"; shift ;;
+      --project) [ -n "${2:-}" ] || die_usage "--project takes a project name"; project="$2"; shift ;;
+      --result) case "${2:-}" in ''|*[!a-z]*) die_usage "--result takes a kind such as deploy, failed, rollback, forced or note" ;; *) kind="$2" ;; esac; shift ;;
+      --grep) [ -n "${2:-}" ] || die_usage "--grep takes a text"; text="$2"; shift ;;
       --cost) cost=1 ;;
-      --platform) [ -n "${2:-}" ] || die "--platform takes a platform such as vercel or render"; TIMELINE_PLATFORM="$2"; shift ;;
+      --platform) [ -n "${2:-}" ] || die_usage "--platform takes a platform such as vercel or render"; TIMELINE_PLATFORM="$2"; shift ;;
       --tz)
-        case "${2:-}" in ''|/*|*..*|*[!A-Za-z0-9_+/-]*) die "--tz takes a time zone like Europe/Berlin" ;; esac
+        case "${2:-}" in ''|/*|*..*|*[!A-Za-z0-9_+/-]*) die_usage "--tz takes a time zone like Europe/Berlin" ;; esac
         if [ -d /usr/share/zoneinfo ] && [ ! -f "/usr/share/zoneinfo/$2" ]; then die "--tz: the time zone \"$2\" is not known on this machine"; fi
         tz="$2"; shift ;;
       *) die "Unknown option $1. Usage: deploys timeline [--days 3] [--project <name>] [--limit 50] [--result <kind>] [--grep <text>] [--platform <p>] [--tz <zone>] [--cost] [--json]" ;;
@@ -194,8 +194,8 @@ recovery_main() {
   local days=30 project="" jf now out
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --days) case "${2:-}" in ''|*[!0-9]*|0|???????*) die "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
-      --project) [ -n "${2:-}" ] || die "--project takes a project name"; project="$2"; shift ;;
+      --days) case "${2:-}" in ''|*[!0-9]*|0|???????*) die_usage "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
+      --project) [ -n "${2:-}" ] || die_usage "--project takes a project name"; project="$2"; shift ;;
       *) die "Unknown option $1. Usage: deploys recovery [--days 30] [--project <name>] [--json]" ;;
     esac
     shift
@@ -246,9 +246,9 @@ outages_main() {
   local days=30 project="" limit=20 csv=0 jf now out open_=0
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --days) case "${2:-}" in ''|*[!0-9]*|0|???????*) die "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
-      --project) [ -n "${2:-}" ] || die "--project takes a project name"; project="$2"; shift ;;
-      --limit) case "${2:-}" in ''|*[!0-9]*|0|??????*) die "--limit takes a number, 1 or more" ;; esac; limit="$2"; shift ;;
+      --days) case "${2:-}" in ''|*[!0-9]*|0|???????*) die_usage "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
+      --project) [ -n "${2:-}" ] || die_usage "--project takes a project name"; project="$2"; shift ;;
+      --limit) case "${2:-}" in ''|*[!0-9]*|0|??????*) die_usage "--limit takes a number, 1 or more" ;; esac; limit="$2"; shift ;;
       --open) open_=1 ;;
       --csv) csv=1 ;;
       --json) json=1 ;;
@@ -294,8 +294,8 @@ quietdays_main() {
   local days=30 project="" json="${json:-0}" jf now out   # deploys takes --json off the words
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --days) case "${2:-}" in ''|*[!0-9]*|0|???????*) die "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
-      --project) [ -n "${2:-}" ] || die "--project takes a project name"; project="$2"; shift ;;
+      --days) case "${2:-}" in ''|*[!0-9]*|0|???????*) die_usage "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
+      --project) [ -n "${2:-}" ] || die_usage "--project takes a project name"; project="$2"; shift ;;
       --json) json=1 ;;
       *) die "Unknown option $1. Usage: deploys quiet-days [--days 30] [--project <name>] [--json]" ;;
     esac
@@ -338,8 +338,8 @@ when_main() {
   local days=90 by=weekday jf now out
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --days) case "${2:-}" in ''|*[!0-9]*|0|???????*) die "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
-      --by) case "${2:-}" in weekday|hour) by="$2" ;; *) die "--by takes weekday or hour" ;; esac; shift ;;
+      --days) case "${2:-}" in ''|*[!0-9]*|0|???????*) die_usage "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
+      --by) case "${2:-}" in weekday|hour) by="$2" ;; *) die_usage "--by takes weekday or hour" ;; esac; shift ;;
       *) die "Unknown option $1. Usage: deploys when [--days 90] [--by weekday|hour] [--json]" ;;
     esac
     shift

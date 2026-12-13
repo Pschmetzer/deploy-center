@@ -137,8 +137,12 @@ railway_has() {
   items="$(railway_items)" || return 2
   id="$(printf '%s' "$items" | jq -r --arg n "$1" '
     (map(.sname) | group_by(.) | map({(.[0]): length}) | add // {}) as $c
-    | [.[] | select((if $c[.sname] > 1 then .project + "/" + .sname else .sname end) == $n or (.sid + ":" + .eid) == $n) | (.sid + ":" + .eid)] | .[0] // empty')"
-  [ -n "$id" ] && printf '%s\n' "$id"
+    | .[] | select((if $c[.sname] > 1 then .project + "/" + .sname else .sname end) == $n or (.sid + ":" + .eid) == $n or ($c[$n] > 1 and .sname == $n)) | (.sid + ":" + .eid)')"
+  [ -n "$id" ] || return 1
+  # Never pick one of several at random.
+  [ "$(printf '%s\n' "$id" | wc -l | tr -d ' ')" = 1 ] \
+    || { echo "Several Railway services are named \"$1\"; use project/service or the service id: $(printf '%s' "$id" | tr '\n' ' ')" >&2; return 1; }
+  printf '%s\n' "$id"
 }
 
 railway_json() {
