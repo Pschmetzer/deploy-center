@@ -984,7 +984,7 @@ Stand: origin/main (aa128e9). Bereits Bekanntes aus IDEEN 1–5, CHANGELOG und g
 666. [Feature] **Linear/Jira: „deployed“ markieren.** Issues, die in den gerade live gegangenen Commits stehen (`ABC-123`, `Fixes #12`), bekommen einen Kommentar bzw. einen Status „Released“. Dann sehen auch Kunden-Teams, was live ist.
 667. [Feature] **GitHub Deployments API.** Nach jedem Deploy aus Deploy Center ein `deployment` und einen `deployment_status` am Commit anlegen. Die GitHub-Oberfläche („Environments“) zeigt dann, was live ist, wie bei Auto-Deploy.
 668. [Feature] **Cursor-/Windsurf-Regeldatei.** Analog zum CLAUDE.md-Block eine `.cursor/rules/deploys.mdc` bzw. AGENTS.md-Vorlage mit denselben Sicherheitsregeln. (docs/CLAUDE-CODE.md:22-43)
-669. ✅ [Feature] **SwiftBar-/xbar-Skript.** (integrations/swiftbar/, PR folgt) Für Nutzer, die nur das CLI ohne App haben, ein Menüleisten-Plugin aus `deploys changed --json` (eine Datei in integrations/).
+669. ✅ [Feature] **SwiftBar-/xbar-Skript.** (integrations/swiftbar/, #1282) Für Nutzer, die nur das CLI ohne App haben, ein Menüleisten-Plugin aus `deploys changed --json` (eine Datei in integrations/).
 
 ## 6. Website, Doku, README, Datenschutz (140)
 Geprüft: `site/`, `README.md`, `README.de.md`, `README-CLI.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, `docs/*.md` (ohne IDEEN*), `docs/providers/*.md`, `scripts/build-docs.py`. `marketing/` ist per `.gitignore` ausgeschlossen (0 getrackte Dateien), deshalb nicht geprüft. Bekanntes aus IDEEN 1–5, CHANGELOG und git log ist weggelassen.
