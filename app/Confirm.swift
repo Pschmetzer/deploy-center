@@ -171,12 +171,12 @@ enum MigrationCheck {
                 + (files.isEmpty ? "" : "\n\n" + Demo.scrub(files, items: items))
             let box = NSButton(checkboxWithTitle: L("I checked the migrations", "Ich habe die Migrationen geprüft"), target: nil, action: nil)
             box.setAccessibilityLabel(L("I checked the migrations", "Ich habe die Migrationen geprüft"))
-            let links = compares.count > 1 ? compares.map { c in
+            let links: [(button: NSButton, target: LinkTarget)] = (compares.count > 1 ? compares : []).map { c in
                 let open = LinkTarget(c.url)
                 let b = NSButton(title: L("View changes: \(c.name)", "Änderungen ansehen: \(c.name)"), target: open, action: #selector(LinkTarget.open))
                 b.bezelStyle = .inline
                 return (button: b, target: open)
-            } : []
+            }
             if links.isEmpty { a.accessoryView = box } else {
                 let stack = NSStackView(views: [box] + links.map(\.button))
                 stack.orientation = .vertical; stack.alignment = .leading
