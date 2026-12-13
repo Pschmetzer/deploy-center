@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Netlify has `autodeploy-on`; Netlify, Coolify, DigitalOcean, Amplify and Cloudflare take `autodeploy-on --all` (only what Deploy Center switched off) and `--dry-run`; `doctor` checks the Render key and gives every host `keySource`, `keyOk` and `error`.
 - Mac app: pull request, nightly leak, guard and left-behind-work notifications held back by quiet hours or a Focus now arrive later instead of getting lost; one failing repository no longer silences the others; a failed poll, scan or Claude account action says so; "Relieve the Mac" in Shortcuts counts only what worked.
 - Building and releasing: `release.sh --finish` completes appcast, cask and formula after a public release, resumes a waiting notarization, never overwrites a release it cannot read as a draft, requires the Shortcuts metadata and writes the file size; `build.sh` ships only the MCP server's production packages, builds app and widgets at once, shares module and Sparkle caches, and `--fast` skips optimizing; the appcast is sorted by version; docs tables and code blocks have names screen readers can tell apart.
 - Watching a restart is stricter: Heroku waits for new dynos, Fly.io restarts one machine at a time and follows all of them (a crashed machine is failed); Railway reads are retried, `RAILWAY_ENVIRONMENT` picks the environment and a cut-off list is said; a Vercel rollback is "building" until production has moved; `cancel` and `rollback` answer `{id, state, phase}`; a hook's `queued` and `canceled` stay what they are.
