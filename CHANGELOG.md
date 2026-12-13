@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Docs: German pages for the Claude Code plugin and the MCP server (`/de/docs/integrations/claude-code/`, `/de/docs/integrations/mcp/`). The MCP tool table lists `deploys_desktop_archive` once instead of twice.
 - Docs: German pages for the daily summary (notify), the status page and the agent digest.
 - `deploys setup`: a first-run checklist in seven steps (tools, a platform, auto-deploy off, the guard, a deploy by hand, a deploy window, a daily deploy), each open step with its command. The Mac app shows it under Settings → Help → Setting up.
 - Docs: German pages for the GitHub Action and the VS Code extension (`/de/docs/integrations/action/`, `/de/docs/integrations/vscode/`).

@@ -495,6 +495,8 @@ DESC_DE = {
     "integrations/notify": "Eine tägliche Zusammenfassung (heute live, wartet) an Slack, Discord, Teams, ntfy, Telegram oder per E-Mail, und jeder Deploy, sobald er endet.",
     "integrations/statuspage": "Eine statische Seite „Was wurde wann ausgeliefert“ mit Atom- und JSON-Feed und status.json, für jeden statischen Host.",
     "integrations/digest": "Einmal am Tag, was Coding-Agenten je Projekt gepusht haben, mit einer Freigabe per Klick über einen GitHub-Workflow.",
+    "integrations/claude-code": "Das Claude-Code-Plugin: sagt nach einem Push, was wartet, liest fehlgeschlagene Build-Logs und deployt erst nach deinem Ja.",
+    "integrations/mcp": "Ein MCP-Server für Claude Code, Cursor und VS Code: was wartet, Release Notes und Build-Logs, Deploys nur, wenn du sie einschaltest.",
     "integrations/docker": "Ein Linux-Image mit der CLI deploys, jq, curl, git und gh, für CI, und eine Cron-Variante, die nur lesende Jobs ausführt.",
     "netlify": "Netlify in Deploy Center: einschalten, Token, Builds bei jedem Push stoppen, von Hand deployen und zurückrollen.",
     "coolify": "Coolify in Deploy Center: einschalten, Instanz und Token, Auto Deploy aus, von Hand deployen und zurückrollen.",
