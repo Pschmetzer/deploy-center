@@ -636,6 +636,7 @@ JSON is `{"kind":"deploys-export","schema":1,"journal":[...],"costs":{"rows":[..
 | `DEPLOYS_NET_PROBE` | address `verify` asks before a rollback when a site name was not found: no answer there means this Mac is offline and nothing is rolled back (default `http://captive.apple.com`) |
 | `DEPLOYS_FOLLOW_EVERY` | seconds between two reads of `logs --follow` (default 5) |
 | `DEPLOYS_STRIP_ESC` | `1`: cut colors and control characters out of build logs also on a pipe or into a file (for text that goes into a ticket) |
+| `DEPLOYS_AUTOFIX_ENGINE` | where autofix runs: `local` (default, the `claude` CLI on this Mac) or `cloud` (the routine); wins over `~/.config/deploys/autofix-engine` ([AUTOFIX.md](AUTOFIX.md)) |
 | `DEPLOYS_ROUTINE_API` | where autofix hand-overs go (default Anthropic's routines API; https only, it receives your token) |
 | `DEPLOYS_ROUTINE_BETA` | the `anthropic-beta` header of those calls (default `experimental-cc-routine-2026-04-01`); set it when Anthropic renames the beta and autofix answers with an API error ([AUTOFIX.md](AUTOFIX.md)) |
 | `DEPLOYS_SCAN_FOREGROUND` | `1`: `scan start` and `check start` run in the foreground instead of a background process, so a CI job ends after the scan ([SCAN.md](SCAN.md)) |
