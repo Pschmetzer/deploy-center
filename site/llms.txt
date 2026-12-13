@@ -30,6 +30,7 @@
 
 - [All guides](https://deploycenter.app/guides/)
 - [Disable Vercel auto-deploy](https://deploycenter.app/guides/disable-vercel-auto-deploy/): Three ways to stop Vercel deploying on every push, and how to undo each.
+- [Stop the Vercel CLI asking you to log in again](https://deploycenter.app/guides/stop-the-vercel-cli-asking-you-to-log-in-again/): A small vercel in front of the real CLI hands it the token from the macOS keychain, so a plain vercel command no longer opens the Authorize Device page after a few hours.
 - [Turn auto-deploy back on, for one project or all](https://deploycenter.app/guides/turn-auto-deploy-back-on/): Changed your mind, or need every push to deploy for a while? Put auto-deploy back on Vercel, Render, Cloudflare Pages, DigitalOcean, Coolify, Amplify or Netlify.
 - [Stop Vercel building every push](https://deploycenter.app/guides/stop-vercel-building-every-push/): Build less without turning Git off: previews, bots, monorepos, batching.
 - [See how many builds a git push starts, before it does](https://deploycenter.app/guides/see-how-many-builds-a-push-starts-before-you-push/): A pre-push hook that names every Vercel and Render project a push would build, because auto-deploy is still on for it. Warn, or stop the push, and keep your other hooks.
