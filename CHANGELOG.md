@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys ci-health`: the GitHub Actions workflows on each repo's default branch, red now first, with the pass rate and flaky re-runs; the command palette copies it as Markdown.
 - `deploys actions-secrets`: the GitHub Actions secrets of your projects' repos not changed for a year, oldest first (names and dates only), as a reminder to rotate keys; the Mac app checks them in Settings → Platforms.
 - Claude Code plugin (safety): the deploy gate now asks before every `deploys` command that changes something (`netlify cancel`, `autodeploy-on`, `autoship run --yes`, `verify`, `prs run --yes` ...), also behind `$HOME/...` or the app's path. A dry-run flag silences it only where the CLI honours it.
 - Website: a guide to preview links for a pull request, the review queue and stale previews, in English and German.
