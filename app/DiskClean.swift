@@ -70,7 +70,7 @@ struct DiskCleanView: View {
     @State private var done: String?
     @State private var checkedAt: Date?
 
-    private static func gb(_ kb: Int) -> String { String(format: "%.1f GB", Double(kb) / 1_048_576) }
+    private static func gb(_ kb: Int) -> String { DiskText.gb(kb) }
 
     private var byRepo: [(repo: String, kb: Int, n: Int)] {
         guard let r = report else { return [] }

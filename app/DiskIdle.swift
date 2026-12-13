@@ -37,7 +37,7 @@ struct DiskIdleApplied: Decodable { let moved: Bool; let count: Int?; let failed
 
 enum DiskIdleText {
     /// "0.4 GB", or MB below 0.1 GB.
-    static func size(_ kb: Int) -> String { kb < 104_858 ? "\(Int((Double(kb) / 1024).rounded())) MB" : DiskText.gb(kb) }
+    static func size(_ kb: Int) -> String { DiskText.size(kb, gbFrom: 0.1) }
 
     /// Why a folder stays in the list after "carry out": nothing moved, or some paths did not. Nil when all went.
     static func problem(_ r: DiskIdleApplied, name: String) -> String? {
@@ -127,6 +127,8 @@ final class DiskIdleModel: ObservableObject {
 struct DiskIdleSection: View {
     @ObservedObject var model = DiskIdleModel.shared
     @State private var toApply: DiskIdle.Folder?
+    /// Cards that list every path, not only the first six.
+    @State private var showingAll: Set<String> = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -166,13 +168,14 @@ struct DiskIdleSection: View {
             Button(L("Move to the Trash", "In den Papierkorb legen"), role: .destructive) { Task { await model.apply(f) } }
             Button(L("Cancel", "Abbrechen"), role: .cancel) {}
         } message: { f in
-            Text(L("\(f.goes.count) paths of “\(f.name)” (\(DiskIdleText.size(f.freesKB))) go to the Trash; \(f.stays.count) stay. The folder is checked again first; if its plan changed, nothing is moved. The space comes back when you empty the Trash.",
+            Text(f.goes.map { "\($0.path) (\(DiskIdleText.size($0.kb)))" }.joined(separator: "\n") + "\n\n" + L("\(f.goes.count) paths of “\(f.name)” (\(DiskIdleText.size(f.freesKB))) go to the Trash; \(f.stays.count) stay. The folder is checked again first; if its plan changed, nothing is moved. The space comes back when you empty the Trash.",
                    "\(f.goes.count) Pfade aus „\(f.name)“ (\(DiskIdleText.size(f.freesKB))) kommen in den Papierkorb, \(f.stays.count) bleiben. Der Ordner wird vorher neu geprüft; hat sich sein Plan geändert, wird nichts verschoben. Der Platz wird frei, wenn du den Papierkorb leerst."))
         }
     }
 
     private func card(_ f: DiskIdle.Folder) -> some View {
         let b = DiskIdleText.badge(f.rating)
+        let all = showingAll.contains(f.path)
         return VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Label(b.title, systemImage: b.icon)
@@ -189,12 +192,18 @@ struct DiskIdleSection: View {
                 Text("• " + DiskIdleText.reason(r)).font(.callout).fixedSize(horizontal: false, vertical: true)
             }
             if !f.goes.isEmpty {
-                Text(L("Goes: ", "Kommt weg: ") + f.goes.prefix(6).map { "\($0.path) (\(DiskIdleText.size($0.kb)))" }.joined(separator: ", ") + (f.goes.count > 6 ? " …" : ""))
-                    .font(.caption).foregroundStyle(Color.warningText).lineLimit(3)
+                Text(L("Goes: ", "Kommt weg: ") + f.goes.prefix(all ? f.goes.count : 6).map { "\($0.path) (\(DiskIdleText.size($0.kb)))" }.joined(separator: ", ") + (!all && f.goes.count > 6 ? " …" : ""))
+                    .font(.caption).foregroundStyle(Color.warningText).lineLimit(all ? nil : 3)
             }
             if f.rating != "red", !f.stays.isEmpty {
-                Text(L("Stays: ", "Bleibt: ") + f.stays.prefix(6).map(\.path).joined(separator: ", ") + (f.stays.count > 6 ? " …" : ""))
-                    .font(.caption).foregroundStyle(.secondary).lineLimit(3)
+                Text(L("Stays: ", "Bleibt: ") + f.stays.prefix(all ? f.stays.count : 6).map(\.path).joined(separator: ", ") + (!all && f.stays.count > 6 ? " …" : ""))
+                    .font(.caption).foregroundStyle(.secondary).lineLimit(all ? nil : 3)
+            }
+            if f.goes.count > 6 || f.stays.count > 6 {
+                Button(all ? L("Show fewer", "Weniger anzeigen") : L("Show all", "Alle anzeigen")) {
+                    if all { showingAll.remove(f.path) } else { showingAll.insert(f.path) }
+                }
+                .buttonStyle(.link).font(.caption)
             }
             HStack {
                 if f.rating != "red", !f.goes.isEmpty {
@@ -204,6 +213,7 @@ struct DiskIdleSection: View {
                         Button(L("Carry out recommendation", "Empfehlung umsetzen") + " (" + DiskIdleText.size(f.freesKB) + ")") { toApply = f }
                             .controlSize(.small)
                             .disabled(model.applying != nil || model.searching)
+                            .accessibilityLabel(L("Carry out recommendation for \(f.name)", "Empfehlung für \(f.name) umsetzen"))
                     }
                 }
                 Button(L("Show in Finder", "Im Finder zeigen")) { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: f.path)]) }
