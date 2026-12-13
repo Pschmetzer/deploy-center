@@ -193,6 +193,8 @@
   <url><loc>https://deploycenter.app/de/anleitungen/claude-code-nach-zeitplan-an-repos-arbeiten-lassen/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/guides/keep-pull-requests-free-of-conflicts-and-merged/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/pull-requests-konfliktfrei-halten-und-mergen/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/keep-checkouts-on-origin-main-and-rescue-left-behind-work/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/checkouts-auf-origin-main-halten-und-arbeit-retten/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/guides/roll-back-netlify-cloudflare-digitalocean-coolify-amplify/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/zurueckrollen-netlify-cloudflare-digitalocean-coolify-amplify/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/guides/find-projects-nobody-deploys/</loc><lastmod>2026-12-13</lastmod></url>
