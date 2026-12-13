@@ -158,7 +158,7 @@
 deploys deploy-changed --when-green   # die Liste mit CI-Urteilen; startet nichts</code></pre>
 <p>Führe das einige Tage von Hand aus. Entspricht die Liste deiner Erwartung, plane es.</p>
 <h2 id="mac">2. Auf deinem Mac</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys schedule daily 09:00 --when-green   # einmal täglich um 09:00, nur grüne Commits
+<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">deploys schedule daily 09:00 --when-green   # einmal täglich um 09:00, nur grüne Commits
 deploys schedule status                     # ist es eingerichtet, und mit welchen Argumenten
 deploys schedule off                        # entfernen</code></pre>
 <p>Der Job führt <code>deploys deploy-changed --yes</code> mit den Optionen aus, die du angegeben hast, über launchd, oder gibt die Cron-Zeile aus. Es gelten dieselben Regeln wie bei einem Deploy von Hand: Das <a href="/de/anleitungen/deploy-freeze-freitag/">Deploy-Fenster</a> kann ihn ablehnen, deine <code>pre-deploy</code>- und <code>post-deploy</code>-Hooks laufen darum herum, und ein Budget aus <code>deploys budget set</code> hält ihn an, bevor er darüber geht.</p>

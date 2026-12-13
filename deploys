@@ -52,6 +52,7 @@
 #   deploys diff <project>                    commits and files between what is live and the branch, and the GitHub compare link
 #   deploys compare <A> <B> [--json]          two projects side by side: branch, live commit, state, age (read only)
 #   deploys now [--json]                      what waits, what fails, speed mode and the disk at one look
+#   deploys prs-usage [--days 7] [--json]     Claude runs and tokens of the conflict fixes per repo
 #   deploys waiting [--out <file>]            all that is merged but not live as one Markdown report (riskiest first)
 #   deploys notes <project> [--format slack|markdown|html] [--json]   the same as release notes (Markdown; --json: author as a field)
 #   deploys open <p> [--dashboard|--repo] [--print]   the site, its page at the platform or its repository (--print: the address)
@@ -2248,7 +2249,7 @@ sc_claude() {  # sc_claude <dir> <prompt>: the report on stdout. The CLI's own l
       "$(sc_claude_bin)" -p "$2" --model "$SCAN_MODEL" --restricted --strict-mcp-config \
       --tools "Read,Grep,Glob,Edit,Write,MultiEdit,TodoWrite,Bash" --allowedTools "${SCAN_TOOLS[@]}" \
       --permission-mode acceptEdits --permission-prompts none --no-session-persistence --output-format json ) \
-    | jq -r 'if .is_error == true then ("claude: " + (.result // "error") + "\n" | halt_error(1)) else (.result // empty) end'
+    | { local ans; ans="$(cat)"; prs_usage_record <<<"$ans"; printf '%s\n' "$ans"; } | jq -r 'if .is_error == true then ("claude: " + (.result // "error") + "\n" | halt_error(1)) else (.result // empty) end'
 }
 sc_open_prs() {  # open scan PRs of a repo
   gh api "repos/$1/pulls?state=open&per_page=100" | jq -c --arg b "claude/scan-$(sc_slug "${1#*/}")-" '[.[] | select(.head.ref | startswith($b)) | {number, url:.html_url}]'

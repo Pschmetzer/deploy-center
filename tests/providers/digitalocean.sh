@@ -96,10 +96,11 @@ last_body() { local f; f="$(grep -o 'BODY\[body-[0-9]*\.json\]' "$CALLS" | tail 
 . ./providers/digitalocean.sh
 
 # --- contract ---
+missing=0
 for f in meta ready json has off deploy_json status latest cancel rollback logs url set_key doctor; do
-  declare -F "digitalocean_$f" >/dev/null || fail "contract: digitalocean_$f" "not defined"
+  declare -F "digitalocean_$f" >/dev/null || { fail "contract: digitalocean_$f" "not defined"; missing=1; }
 done
-ok "contract: all 14 functions defined"
+[ "$missing" = 0 ] && ok "contract: all 14 functions defined"
 meta="$(digitalocean_meta)"
 expect "meta: shape" "$(echo "$meta" | jq -c '[.id, .label, .keyEnv, .keychain, (.caps | keys)]')" \
   '["digitalocean","DigitalOcean App Platform",["DIGITALOCEAN_TOKEN"],"deploy-center-digitalocean",["cancel","logs","off","preview","rollback","sha"]]'
