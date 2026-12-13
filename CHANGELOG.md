@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+- Daily Tasks: presets get their own weekdays, minutes between repos and a symbol; applying shows each repo with its start time and what it had before; ticked repos can be switched on or off, given another model or sent at once; filter All / With task / Without / No preset; a click on a preset badge ticks every repo that follows it; presets export and import as JSON.
 - Website: a guide to `deploys cost-per-pr`, "What each pull request costs in build minutes", in English and German.
 
 - `deploys ci-minutes`: how many minutes GitHub Actions ran for your projects' repos, per repo and workflow, the most first (optionally in dollars with `--price`); the Mac app checks it in the Costs sheet.
