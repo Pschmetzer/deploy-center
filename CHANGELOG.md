@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Docs: the Raycast extension's README in German (`integrations/raycast/README.de.md`), also on the German website.
 - iPhone and iPad: jump to the error line in a build log and share the error with its likely cause, "Lock after" immediately, 1 or 5 minutes, "Today at a glance" over the recent deploys, the Siri shortcut "Live today", and a link to note an idea as a GitHub issue.
 - `deploys pr-lead '#42'`: one pull request's way from opened to merged to live on each project, with the waits between; the Mac app copies it from the command palette.
 - Privacy policy: the SwiftBar and xbar plugin is named among the tools that call the `deploys` command line and send nothing to us.
