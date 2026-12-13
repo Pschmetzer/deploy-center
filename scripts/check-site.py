@@ -242,6 +242,25 @@ if os.path.isdir(PROVIDERS) and os.path.isfile(llms):
     if said and int(said.group(1)) != have:
         problems.append(f"llms.txt: says {said.group(1)} providers, providers/ has {have}")
 
+# every blog page names its feed, in its own language (build-docs adds it to new English posts; German ones are by hand)
+for p, pg in pages.items():
+    r = rel(p).replace(os.sep, "/")
+    for prefix, feed in (("blog/", "/blog/feed.xml"), ("de/blog/", "/de/blog/feed.xml")):
+        if r.startswith(prefix) and r.endswith("index.html") and 'type="application/atom+xml"' not in pg.raw:
+            problems.append(f"{r}: no <link rel=\"alternate\" type=\"application/atom+xml\" href=\"{feed}\">")
+        elif r.startswith(prefix) and r.endswith("index.html") and f'href="{feed}"' not in pg.raw:
+            problems.append(f"{r}: the feed link does not point to {feed}")
+
+# the iPhone app links sections of the troubleshooting page by anchor (ios/App/FailureHint.swift): each one is on both pages
+hints = os.path.join(os.path.dirname(ROOT), "ios", "App", "FailureHint.swift")
+if os.path.isfile(hints):
+    topics = open(hints, encoding="utf-8").read().split("static let topics", 1)[-1].split("static let causes", 1)[0]
+    for page in ("docs/troubleshooting/index.html", "de/docs/troubleshooting/index.html"):
+        pg = pages.get(os.path.normpath(os.path.join(ROOT, page)))
+        for anchor in re.findall(r'\("[^"]*",\s*"([^"]+)"\)', topics) if pg else []:
+            if anchor not in pg.ids:
+                problems.append(f"ios/App/FailureHint.swift: #{anchor} is not a section of /{page[:-10]}")
+
 # llms.txt is written by hand: every English docs page, guide, comparison and post is in it (section indexes excepted)
 if os.path.isfile(llms):
     listed = set(re.findall(r"\]\((https://deploycenter\.app/[^)\s]*)\)", open(llms, encoding="utf-8").read()))

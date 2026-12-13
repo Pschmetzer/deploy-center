@@ -114,6 +114,7 @@ watch:--preview --timeout --interval --quiet --json --and --notify --then
 deploy:--preview --sha --ref --wait --timeout --dry-run
 notes:--format --json
 schedule:--name --weekdays --when-green --skip-failed --only-green-risk
+sessions:--hours --repo --summary --json
 clean:--root --days --worktrees --docker --min-free --yes --json
 zones:--zones --days --at --date --json
 agenda:--zones --json
