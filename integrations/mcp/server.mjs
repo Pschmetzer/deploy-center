@@ -1918,12 +1918,12 @@ const tools = [
     description: "The last deploys of one project: when, state, commit, source (deploys history). Read-only. Read it before a rollback, to see what would be live again.",
     inputSchema: {
       type: "object",
-      properties: { project: projectProp, count: { type: "integer", minimum: 1, maximum: 100, default: 10, description: "How many deploys (default 10)." } },
+      properties: { project: projectProp, count: { type: "integer", minimum: 1, maximum: 100, default: 10, description: "How many deploys (default 10)." }, failed: { type: "boolean", description: "Only the failed deploys among them." } },
       required: ["project"],
       additionalProperties: false,
     },
     annotations: { title: "Deploy history", ...READ },
-    run: async (a) => untrusted("deploy history", await textOf(["history", checkProject(a.project), String(checkCount(a.count))], { mask: true })),
+    run: async (a) => untrusted("deploy history", await textOf(["history", checkProject(a.project), String(checkCount(a.count)), ...(a.failed === true ? ["--failed"] : [])], { mask: true })),
   },
   {
     name: "deploys_explain",
