@@ -231,5 +231,5 @@ disk_copies_main() {
   else
     echo "$id: $nd of $n folders $([ "$id" = app-copies ] && echo "moved to the Trash (empty it to free the space)" || echo deleted), $(disk_gb "$freed") GB freed, $(disk_gb "$after") GB free now.$([ "$rc" = 0 ] || echo " Some stayed (log: $DISK_DIR/free.log).")"
   fi
-  return 0
+  return "$rc"
 }

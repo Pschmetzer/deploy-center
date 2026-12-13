@@ -25,6 +25,8 @@ struct SettingsView: View {
     @AppStorage("quietFrom") private var quietFrom = 0
     @AppStorage(FocusRule.defaultsKey) private var focusRuleData: Data?
     @AppStorage("quietTo") private var quietTo = 0
+    @AppStorage(SessionControlText.quietFromKey) private var sessionQuietFrom = SessionControlText.quietHours().from
+    @AppStorage(SessionControlText.quietToKey) private var sessionQuietTo = SessionControlText.quietHours().to
     @AppStorage("remindFailures") private var remindFailures = false
     @AppStorage("showMenuBar") private var showMenuBar = true
     @AppStorage("perfIndicator") private var perfIndicator = true
@@ -296,6 +298,18 @@ struct SettingsView: View {
             Text(SettingsText.quietHint(from: quietFrom, to: quietTo)).font(.caption).foregroundStyle(.secondary)
                 .onChange(of: quietTo) { Notify.rescheduleDigest() }
                 .onChange(of: quietFrom) { Notify.rescheduleDigest() }
+            HStack {
+                Text(L("Claude Code sessions quiet", "Claude-Code-Sitzungen still"))
+                Spacer()
+                Picker(L("from", "von"), selection: $sessionQuietFrom) { ForEach(0...23, id: \.self) { Text(uiHour($0)).tag($0) } }.fixedSize()
+                Picker(L("to", "bis"), selection: $sessionQuietTo) { ForEach(0...23, id: \.self) { Text(uiHour($0)).tag($0) } }.fixedSize()
+            }
+            // Both are stored together: one alone would drop the default of DEPLOYS_CONTROL_QUIET for the other.
+            .onChange(of: sessionQuietFrom) { UserDefaults.standard.set(sessionQuietTo, forKey: SessionControlText.quietToKey) }
+            .onChange(of: sessionQuietTo) { UserDefaults.standard.set(sessionQuietFrom, forKey: SessionControlText.quietFromKey) }
+            Text(L("Equal times: off. A hang or a question that lasts is told afterwards. Starts with DEPLOYS_CONTROL_QUIET when that is set.",
+                   "Gleiche Zeiten: aus. Ein anhaltendes Hängen oder eine offene Frage wird danach gemeldet. Beginnt mit DEPLOYS_CONTROL_QUIET, wenn gesetzt."))
+                .font(.caption).foregroundStyle(.secondary)
             // A Focus filter is set in System Settings → Focus; here it is only named (FocusFilter.swift).
             if focusRuleData != nil, let rule = FocusRule.current() {
                 Label(L("Focus filter on: \(rule.summary)", "Fokusfilter an: \(rule.summary)"),

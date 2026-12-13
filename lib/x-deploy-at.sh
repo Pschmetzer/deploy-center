@@ -123,6 +123,8 @@ deployat_take_due() {
   jq -c --argjson now "$1" '[.[] | select(.at <= $now)]' <<<"$all"
 }
 
+deployat_tell() { ! declare -F af_notify >/dev/null || af_notify "$1" || true; }
+
 deployat_tick() {
   local now due e n pl sha grace at row head pin rc=0
   now="$(deployat_now)"
@@ -135,6 +137,7 @@ deployat_tick() {
     if [ "$now" -gt $((at + grace)) ]; then
       echo "Skipped $pl:$n: planned for $(deployat_fmt "$at"), and the $((grace / 60)) minutes after it are over."
       journal_add "$pl" "$n" skipped "deploy-at: not started, the time ($(deployat_fmt "$at")) was missed" 2>/dev/null || true
+      deployat_tell "$pl:$n was not deployed: the planned time ($(deployat_fmt "$at")) was missed."
       continue
     fi
     if [ -n "$sha" ]; then
@@ -143,13 +146,15 @@ deployat_tick() {
       if [ "$head" != "$sha" ]; then
         echo "Skipped $pl:$n: the branch is at ${head:-an unknown commit} now, not at ${sha:0:7} as agreed."
         journal_add "$pl" "$n" skipped "deploy-at: not started, the branch moved from ${sha:0:7} to ${head:0:7}" 2>/dev/null || true
+        deployat_tell "$pl:$n was not deployed: the branch moved since it was planned."
         continue
       fi
     fi
     echo "Deploying $pl:$n (planned for $(deployat_fmt "$at"))"
     # The agreed commit, not whatever is pushed between the check above and the start (where the host can pin one).
     pin=""; if [ -n "$sha" ] && meta_flag "$pl" sha 2>/dev/null; then pin=1; fi
-    "$SELF" deploy "$pl:$n" ${pin:+--sha "$sha"} || { rc=1; journal_add "$pl" "$n" failed "deploy-at: the start was refused or failed" 2>/dev/null || true; }
+    "$SELF" deploy "$pl:$n" ${pin:+--sha "$sha"} || { rc=1; journal_add "$pl" "$n" failed "deploy-at: the start was refused or failed" 2>/dev/null || true
+      deployat_tell "$pl:$n did not start at its planned time: refused or failed (deploys history)."; }
   done < <(jq -c '.[]' <<<"$due")
   if [ "$(deployat_load | jq length)" = 0 ]; then job_off "$DEPLOY_AT_LABEL" >/dev/null 2>&1 || true; fi
   return "$rc"
@@ -163,6 +168,10 @@ x_deploy_at_main() {
       [ -n "${2:-}" ] || die_usage "Usage: deploys deploy-at cancel <project>"
       local c="$2" before after
       before="$(deployat_load | jq length)"
+      case "$c" in *:*) ;; *)
+        [ "$(deployat_load | jq --arg c "$c" '[.[] | select(.name == $c) | .platform] | unique | length')" -le 1 ] ||
+          die "\"$c\" is planned on more than one platform: name it as platform:name ($(deployat_load | jq -r --arg c "$c" '[.[] | select(.name == $c) | "\(.platform):\(.name)"] | unique | join(", ")'))" ;;
+      esac
       deployat_edit '[.[] | select(.name != $c and "\(.platform):\(.name)" != $c)]' --arg c "$c" || die "Could not write $(deployat_file)"
       after="$(deployat_load | jq length)"
       [ "$before" != "$after" ] || die "No deploy of \"$c\" is planned (deploys deploy-at list)"
