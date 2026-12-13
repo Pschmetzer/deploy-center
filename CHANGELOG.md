@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Website: a guide to rotating old keys with `deploys actions-secrets` and `deploys env-age`, in English and German.
 - Website: a guide to `deploys unreleased`, the commits since each repo's last release or tag, in English and German.
 - Website: a guide to `deploys stale-branches`, merged and old branches to delete across repos, in English and German.
 - Website: a guide to `deploys ci-health`, flaky and red GitHub Actions workflows across repos, in English and German.
