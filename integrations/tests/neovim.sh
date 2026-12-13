@@ -118,4 +118,11 @@ vim.cmd((fails == 0) and "qa!" or "cq!")
 LUA
 FAKE_LOG="$tmp/log" FAKE_CLI="$tmp/deploys" nvim --headless --clean -u NONE \
   --cmd "set rtp^=$PWD/neovim" --cmd "runtime plugin/deploy-center.lua" -c "luafile $tmp/test.lua" 2>&1 | tr -d '\r' | grep -E '^(ok|FAIL) '
-exit "${PIPESTATUS[0]}"
+rc="${PIPESTATUS[0]}"
+# The :help page: helptags builds its tags without an error (in a copy, so no tags file lands in the repo).
+mkdir -p "$tmp/help" && cp neovim/doc/deploy-center.txt "$tmp/help/"
+herr="$(nvim --headless --clean -u NONE -c "helptags $tmp/help" -c "qa!" 2>&1)"
+if [ -z "$herr" ] && grep -q '^:DeploysDeploy' "$tmp/help/tags" && grep -q '^deploy-center-statusline' "$tmp/help/tags"; then
+  echo "ok   :help deploy-center builds its tags"
+else echo "FAIL :help deploy-center: ${herr:-tags missing}"; rc=1; fi
+exit "$rc"
