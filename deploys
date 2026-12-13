@@ -13,6 +13,7 @@
 # Commands:
 #   deploys doctor [--text [--strict]]        check tools and access (JSON; --text: one line each, with the fix, and the settings files as lint does; --strict: exit 1 on a FIX)
 #   deploys setup [--offline] [--json]        a first-run checklist: tools, a platform, auto-deploy off, the guard, a deploy by hand, a window, a daily deploy; the command for each next step (reads only)
+#   deploys star <project>... [--off] | [list] [--json]   favourites: first in changed, plan and deploy-changed (--starred: only them), pinned in the app
 #   deploys changed [--why] [--min-age 1d] [--sort age|commits|name] [--json]          what has commits on GitHub that are not live
 #   deploys deploy-changed [--yes]            deploy all of those (shows the list without --yes; --dry-run says so too)
 #     [--only <p>]... [--exclude <p>]... [--platform <p>] [--max <n>]   narrow what it looks at
@@ -661,7 +662,7 @@ unset _p _ok
 
 is_provider() { local p; for p in "${PROVIDERS[@]}"; do [ "$p" = "${1:-}" ] && return 0; done; return 1; }
 # --json anywhere asks for the machine answer (`<p> list|deploy --json` is `<p> json|deploy-json`); old spellings keep working.
-json=0
+json=0; starred=""   # starred: --starred of changed, plan and deploy-changed (lib/x-star.sh)
 args=()
 forced=0; force_reason=""   # --force "reason" anywhere starts inside a closed deploy window; the reason goes to the journal
 while [ $# -gt 0 ]; do
@@ -1178,7 +1179,7 @@ changed_json() {
   if [ -n "$unknown" ]; then
     rc=1; echo "Error: state unknown, left out:" >&2; echo "$unknown" | sed 's/^/  /' >&2
   fi
-  all="$(echo "$all" | jq 'map(select(.changed))')"; echo "$all"
+  all="$(echo "$all" | jq 'map(select(.changed))')"; ! declare -F star_first >/dev/null || all="$(star_first <<<"$all")"; echo "$all"   # lib/x-star.sh
   ! declare -F waiting_remember >/dev/null || waiting_remember <<<"$all"
   return "$rc"
 }
@@ -4085,6 +4086,7 @@ case "${1:-} ${2:-}" in
         --min-age) minage="$(duration_s "${2:-}")" || die "--min-age takes a time like 90m, 6h or 1d"; shift ;;
         --sort) csort="${2:-}"; case "$csort" in age|commits|name) ;; *) die "--sort takes age, commits or name" ;; esac; shift ;;
         --why) why=1 ;;
+        --starred) starred=1 ;;   # lib/x-star.sh
         *) die "Unknown option $1. Usage: deploys changed [--why] [--platform <provider>] [--min-age 1d] [--sort age|commits|name] [--json]" ;;
       esac; shift
     done
@@ -4280,6 +4282,7 @@ case "${1:-} ${2:-}" in
     while [ $# -gt 0 ]; do
       case "$1" in
         --when-green) green=1 ;;
+        --starred) starred=1 ;;
         --skip-failed) skipf=1 ;;
         --only-green-risk) greenrisk=1 ;;
         --since) since="$(duration_s "${2:-}")" || die "--since takes a time like 1d, 12h or 30m"; [ "$since" -gt 0 ] || die "--since takes a time like 1d, 12h or 30m"; shift ;;
@@ -4327,6 +4330,7 @@ case "${1:-} ${2:-}" in
     while [ $# -gt 0 ]; do
       case "$1" in
         --yes) yes=1 ;;
+        --starred) starred=1 ;;
         --when-green) green=1 ;;
         --strict) strict=1 ;;   # exit 2 when anything was skipped (cron and CI see it)
         --by-rules) byrules=1 ;;  # only what a "deploy" rule in rules.json matches
