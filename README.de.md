@@ -94,6 +94,9 @@ Viele Pushes auf einmal (KI-Agenten)? [Sichere Deploys](docs/SAFE-DEPLOY.de.md):
 - Schätzt, was Auto-Deploy im Monat kosten würde und was das Abschalten seitdem gespart hat. [Wie geschätzt wird](docs/ERSPARNIS.md)
 - Menüleisten-Symbol mit der Zahl wartender PRs, eine Mitteilung, wenn ein Deploy fertig ist, Mac-Widgets, eine Befehlspalette (⌘K, oder ⌥⌘K aus jeder App) und Projekte in Spotlight
 - Preview-Deploys und Rollback auf das vorige Live-Deploy, bei den Hosts, die das können
+- PR-Pflege (`deploys prs`, standardmäßig aus): hält deine offenen PRs frei von Merge-Konflikten und merged die grünen, wenn du es einschaltest; der Speed-Modus arbeitet einen Rückstau parallel ab. [PRS](docs/PRS.md)
+- Repo-Pflege: hält Checkouts auf dem neuesten `origin/main` und rettet liegengebliebene Arbeit in Draft-PRs. [Repos](docs/REPOS.md)
+- Sitzungszähler: listet die Claude-Code-Sitzungen auf diesem Mac und markiert Aufgaben, die hätten gebündelt werden sollen, und untätige Sitzungen. [Sitzungen](docs/LOCAL-SESSIONS.md)
 - Eine Bash-CLI, `deploys`, die all das ohne die App kann, auch unter Linux und in CI. [CLI-Referenz](docs/CLI.de.md)
 - Erweiterungen: eine GitHub Action, Badges, eine tägliche Zusammenfassung an einen Webhook, ein Pre-Push-Hook, ein Docker-Image, ein MCP-Server, ein Claude-Code-Plugin, Erweiterungen für VS Code und Raycast, ein Agent-Digest. [Integrationen](integrations/)
 - Autofix: Ein fehlgeschlagener Build geht an eine Claude-Code-Routine, die einen Fix-PR öffnet. [Autofix](docs/AUTOFIX.de.md)
@@ -177,15 +180,14 @@ Welche Plattform soll als Nächstes kommen? [Stimm per Issue ab](https://github.
 
 **Was kostet es?** Nichts. Deine Hosts (Vercel, Render, …) bezahlst du für die Builds, die du startest, und davon gibt es weniger.
 
-**Deployt es etwas von selbst?** Nein. Es deployt, wenn du **Deployen** drückst oder einen `deploys`-Befehl
-mit `--yes` ausführst. Ein geplantes Deploy richtest du selbst ein: [examples/](examples/).
+**Deployt es etwas von selbst?** Nicht solange du es nicht einschaltest. Geplante Deploys (`deploys schedule`, `deploys deploy-at`), Autoship oder der Speed-Modus deployen von selbst, wenn du sie einschaltest; der Speed-Modus deployt die Änderungen nach jeder PR-Runde. Sonst deployt es, wenn du **Deployen** drückst oder einen `deploys`-Befehl mit `--yes` ausführst. Beispiele für geplante Deploys: [examples/](examples/). Die Liste der Hintergrundjobs: [SECURITY.md](SECURITY.md#what-starts-a-build-and-what-runs-on-its-own).
 
 **Wo liegt mein Render-Key?** Im macOS-Schlüsselbund. Er geht nur an api.render.com. Er gibt vollen Zugriff
 auf dein Render-Konto.
 
 **Schickt die App Daten irgendwohin?** Keine Telemetrie, kein Konto, kein eigener Server. Sie spricht mit
 Vercel, Render und GitHub über deine eigenen Logins, mit deinen Websites für Logos und den Check nach einem
-Deploy, und einmal am Tag mit deploycenter.app/appcast.xml wegen Updates, die von GitHub geladen werden (abschaltbar in den Einstellungen). Fehler landen in `~/Library/Logs/DeployCenter.log` auf deinem Mac.
+Deploy, mit den öffentlichen Statusseiten von Vercel, Render und GitHub, und einmal am Tag mit deploycenter.app/appcast.xml wegen Updates, die von GitHub geladen werden (abschaltbar in den Einstellungen). Claude bekommt Text oder Code nur, wenn du Claude in der App, Autofix, einen Bug-Scan oder die PR-Pflege einschaltest. [Datenschutz (englisch)](SECURITY.md#what-is-sent-where). Fehler landen in `~/Library/Logs/DeployCenter.log` auf deinem Mac.
 
 **GitLab oder Bitbucket?** GitLab ja: gitlab.com und eigene Instanzen, über `glab` oder `GITLAB_TOKEN` ([GitLab](docs/GITLAB.de.md), Englisch). Bitbucket noch nicht.
 

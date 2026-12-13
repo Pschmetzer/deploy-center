@@ -50,7 +50,7 @@ deploys sessions add|remove <owner/name> | repos | set prefix|wait|idle|hours <v
 deploys prs [--json] | run --yes [--dry-run] | schedule on|off | set <key> <value>   # your open PRs in every repo: resolve conflicts, merge green ones (docs/PRS.md)
 deploys outages [--days 30] [--project <name>] [--limit 20] [--open] [--csv] [--json]   # every outage (first failure until the next deploy of that project) with start, end and length, longest first; an open one lasts until now; only a deploy ends an outage, a rollback does not --open: only those still going (from the journal; reads only)
 deploys heatmap [--weeks 12] [--project <name>] [--json]   # the last weeks as a calendar, one block per day, Monday on top: darker = more deploys, ! = a failure that day (UTC, from the journal; reads only)
-deploys merges [--days 14] [--owner <o>]... [--refresh] [--json]   # pull requests merged a day (UTC) per GitHub owner and per deployed repo, and how many went out in a deploy (GitHub's search: total_count of `is:pr is:merged user:<owner> merged:<day>`; owners from vercel-repos.json, merges-repos.txt, the local checkouts, merges.json and --owner; each day cached in merges-cache.json)
+deploys merges [--days 14] [--owner <o>]... [--refresh] [--json]   # pull requests merged a day (UTC) per GitHub owner and per deployed repo, and how many went out in a deploy (one GitHub GraphQL call a day of history: issueCount of `is:pr is:merged user:<owner> merged:<day>`; owners from vercel-repos.json, merges-repos.txt, the local checkouts, merges.json and --owner; each day cached in merges-cache.json)
 deploys shipped [<project>] [--days 7] [--json]   # the pull requests each deploy took live: `deploy` and `deploy-changed` write them (number and title, between the live commit and the commit built) into the journal line of the start; `changed --json` lists the waiting ones as pendingList (reads only)
 deploys trend [<project>] [--days 30] [--json]   # one sparkline per project (▁▂▃▄▅▆▇█): deploys a day, oldest first, ! under each day with a failure (UTC, from the journal; reads only)
 deploys shortcuts [<word>...] [--lang en|de] [--markdown] [--json]   # the keyboard shortcuts of the Mac app, per window, read from the list the app shows on ⌘/; words narrow it (needs the app's copy next to the script; reads only)
@@ -88,6 +88,9 @@ deploys disk dupes --clone [--yes]   # every extra copy becomes an APFS clone of
 deploys disk putback [<name>] [--json]   # what Deploy Center moved to the Trash and is still there; with a name or path it goes back
 deploys disk idle [--days 14] [--refresh] [--json]   # project folders under the clean roots unchanged for --days days, each rated red "keep" (marker file, git changes/stash/unpushed commits, named by an active folder, unique trained weights), green "safe" (intermediate checkpoints next to a final file, weights identical elsewhere or in the Hugging Face cache, caches, venvs, node_modules, build output, data of a benchmark with a written result) or yellow "your call" (media in out/, measurement data, the rest), with reasons and a plan (what goes, what stays, GB); cached 6 hours, refreshed daily by the perf agent; deletes nothing
 deploys disk idle apply <folder> [--yes] [--include-yellow] [--json]   # rate the folder again and move exactly its plan to the Trash (never rm): red refused, yellow only with --include-yellow, refused when the plan changed since the list; without --yes only the plan
+deploys disk backups [--json] | trash <name>... [--yes]   # the copies made before something was removed (.env files, databases), with size and age; `trash` moves the named ones to the Trash
+deploys disk large trash <path>... [--yes]   # files the list shows go to the Trash (not while open); `disk putback` brings them back
+deploys disk apps trash <app>... [--yes]     # the same for an app of the list (not while it runs)
 deploys disk large [--min-mb 200] [--limit 100] [--refresh] [--json]   # the biggest single files under the home folder: size, kind (video, image, archive, disk image, model, app data, other), last opened and modified, folder (Downloads, Movies, Documents, Desktop, other); without the Trash, .git, node_modules, app bundles, media libraries, Apple's containers and Docker/OrbStack disks; deletes nothing (cached a day, refreshed daily by the perf agent at the lowest priority)
 deploys disk apps [--refresh] [--json]   # every app in /Applications and ~/Applications: size, last used (Spotlight), unused for 90 days, installed twice (same bundle id), and its cache and old updater downloads outside the bundle; changes nothing, never edits an app bundle (cached a day)
 deploys disk clear sim-runtimes [--yes] [--json]   # simulator runtimes that are not the newest of their platform (a list without --yes; not while Xcode runs)
@@ -465,6 +468,7 @@ JSON is `{"kind":"deploys-export","schema":1,"journal":[...],"costs":{"rows":[..
 | `verify` | `0` healthy, `1` failed and rolled back, `2` failed and not rolled back, `3` nothing was checked |
 | `ci` | `0` green (or no checks), `1` red, `2` still pending or GitHub not reachable; with `--json` always `0`, unless `--exit-code` is given |
 | `self-update --check` | `0` up to date, `10` a newer release exists, `1` the release list could not be read (offline, proxy); it only checks and prints, it installs nothing |
+| `env-check` | `1` a name is missing in production; `3` none is, but not every file could be searched |
 | `certs` | `1` a certificate ends soon |
 | `creds` | `1` a key is not accepted |
 | `secrets` | `1` something that looks like a secret was found |
@@ -487,7 +491,7 @@ JSON is `{"kind":"deploys-export","schema":1,"journal":[...],"costs":{"rows":[..
 | `DEPLOYS_READONLY` | observer mode: any value but `0`, `false`, `no`, `off` turns it on |
 | `DEPLOYS_NO_GITHUB` | ask no git host (as `status --no-github`) |
 | `DEPLOYS_NO_SHIP` | `1`: a start writes no pull request list into the journal (`deploys shipped`) |
-| `DEPLOYS_MERGES_TTL`, `DEPLOYS_MERGES_PAUSE`, `DEPLOYS_MERGES_NO_CHECKOUTS` | `deploys merges`: seconds before today's count is asked again (900), seconds between two searches (2), `1` to leave the local checkouts out of the owners |
+| `DEPLOYS_MERGES_TTL`, `DEPLOYS_MERGES_PAUSE`, `DEPLOYS_MERGES_NO_CHECKOUTS` | `deploys merges`: seconds before today's count is asked again (900), seconds between two calls (2), `1` to leave the local checkouts out of the owners |
 | `DEPLOYS_JOURNAL` | the deploy journal file (default: the app's, on Linux in the config folder) |
 | `DEPLOYS_NOTIFY` | `0`: no macOS notifications from autofix and guard |
 | `DEPLOYS_TEAM_TTL` | seconds a shared `deploy-center.json` is cached (default 600) |

@@ -300,8 +300,19 @@ const SECRET_RULES = [
   // and the platforms the app deploys to (DigitalOcean, Netlify, Supabase, Hugging Face,
   // SendGrid, Resend, Sentry) plus Coolify's Sanctum tokens and Telegram bot tokens.
   [/\b(?:sk-[A-Za-z0-9_-]{8,}|(?:sk|rk|pk)_(?:live|test)_[A-Za-z0-9]{8,}|whsec_[A-Za-z0-9]{8,}|gh[pousr]_[A-Za-z0-9]{8,}|github_pat_[A-Za-z0-9_]{8,}|glpat-[A-Za-z0-9_-]{8,}|xox[abprs]-[A-Za-z0-9-]{8,}|(?:AKIA|ASIA)[A-Z0-9]{12,}|AIza[A-Za-z0-9_-]{20,}|npm_[A-Za-z0-9]{20,}|rnd_[A-Za-z0-9]{8,}|dop_v1_[A-Za-z0-9]{16,}|nfp_[A-Za-z0-9]{16,}|sbp_[A-Za-z0-9]{16,}|sb_secret_[A-Za-z0-9_-]{8,}|hf_[A-Za-z0-9]{20,}|SG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}|re_[A-Za-z0-9]{20,}|sntrys_[A-Za-z0-9+/=_-]{20,}|[0-9]{1,9}\|[A-Za-z0-9]{40}|[0-9]{8,10}:[A-Za-z0-9_-]{35}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_.-]+)/g, "[masked]"],
-  // Webhook URLs are secrets by themselves (Slack, Discord, Teams/Power Automate).
-  [/https:\/\/(?:hooks\.slack\.com\/services|(?:discord|discordapp)\.com\/api\/webhooks)\/[A-Za-z0-9_\/.-]+/g, "[masked webhook]"],
+  // The newer prefixes of af_mask.
+  [/\b(?:(?:vcp|vck|cfut|cfat|fo1)_[A-Za-z0-9_-]{8,}|HRKU-[A-Za-z0-9_-]{8,}|dp\.st\.[A-Za-z0-9._-]{8,}|lin_api_[A-Za-z0-9]{16,}|ya29\.[A-Za-z0-9_-]{20,}|GOCSPX-[A-Za-z0-9_-]{16,}|shp(?:at|ca|pa|ss)_[A-Za-z0-9]{16,}|pypi-[A-Za-z0-9_-]{16,}|dckr_pat_[A-Za-z0-9_-]{8,}|SK[0-9a-f]{32}|key-[0-9a-f]{32}|ops_eyJ[A-Za-z0-9+\/=_-]{10,}|nfp_[A-Za-z0-9]{8,}|dop_v1_[A-Fa-f0-9]{16,}|re_[A-Za-z0-9]{16,}|sntrys_[A-Za-z0-9+\/=_-]{16,})/g, "[masked]"],
+  // Webhook URLs are secrets by themselves: Slack (services, workflows, triggers), Discord, Teams, Google Chat,
+  // and a Telegram bot token in the path.
+  [/https?:\/\/hooks\.slack\.com\/(?:services|workflows|triggers)\/[A-Za-z0-9_\/.-]+/g, "[masked webhook]"],
+  [/https?:\/\/(?:[a-z]+\.)?discord(?:app)?\.com\/api\/(?:v\d+\/)?webhooks\/[A-Za-z0-9_\/.-]+/g, "[masked webhook]"],
+  [/https?:\/\/[a-z0-9.-]+\.(?:webhook|office)\.com\/(?:webhookb2|webhook)[A-Za-z0-9@.\/_-]*/g, "[masked webhook]"],
+  [/https?:\/\/chat\.googleapis\.com\/v1\/spaces\/[^\s"']+/g, "[masked webhook]"],
+  [/(api\.telegram\.org\/(?:file\/)?bot)[A-Za-z0-9:_-]+/g, "$1[masked]"],
+  // curl -u user:password, --user user:password, on a line that runs curl, wget or names a URL.
+  [/^(?=.*\b(?:curl|wget|http))(.*?\s(?:-u|--user)(?:=|\s+))[^\s:"']+:[^\s"']+/gi, "$1[masked]"],
+  // A password with spaces in it ("password: my secret phrase"): the rest of the line, unless it is quoted.
+  [/\b([A-Za-z0-9_.-]{0,40}?(?:passphrase|password|secret)\\?["']?\s*[:=]\s*)(?![\s"'\\]|\[masked\])(?!(?:bearer|basic|token|bot)\s)(?=\S*[ \t]+\S)[^\r\n]+/gi, "$1[masked]"],
   // NAME=value, NAME: value, "name": "value", Authorization: Bearer x, for names that say secret. Inside JSON text a
   // quoted value is escaped (API_KEY=\"abc\"): masked whole, not only its backslash.
   // The i flag on the whole rule: JS before Node 23 has no scoped (?i:…).
@@ -761,6 +772,7 @@ function listFilter(a, { failed = false } = {}) {
     if (a.platform !== undefined) out = out.filter((x) => x && x.platform === a.platform);
     if (a.query !== undefined) out = out.filter((x) => x && typeof x.name === "string" && x.name.toLowerCase().includes(a.query.toLowerCase()));
     if (failed && a.only_failed === true) out = out.filter((x) => x && (x.phase === "failed" || /fail|error/i.test(String(x.state ?? ""))));
+    if (a.repo !== undefined) out = out.filter((x) => x && typeof x.repo === "string" && x.repo.toLowerCase() === String(a.repo).toLowerCase());
     if (a.limit !== undefined) out = out.slice(0, a.limit);
     return out;
   };
@@ -1830,7 +1842,7 @@ const tools = [
   {
     name: "deploys_list",
     description: "Every project on every provider that is set up, with its platform, repo, branch and whether a push still deploys it (auto) (deploys list --json). Read-only, no GitHub calls. `platform`, `query` and `limit` narrow the list before it is cut.",
-    inputSchema: { type: "object", properties: { ...FILTER_PROPS }, additionalProperties: false },
+    inputSchema: { type: "object", properties: { ...FILTER_PROPS, repo: { type: "string", pattern: "^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)+$", description: "Only the projects that deploy from this repository (owner/name)." } }, additionalProperties: false },
     annotations: { title: "All projects", ...READ },
     json: true,
     run: (a) => jsonListOf(["list", "--json"], listFilter(a)),
@@ -1880,6 +1892,14 @@ const tools = [
     run: async () => JSON.stringify(await jsonOf(["window", "next", "--json"])),
   },
   {
+    name: "deploys_flaky",
+    description: "Projects whose builds fail and pass again within minutes, from the journal (deploys flaky --json). A hint that a retry helped, not a verdict. Read-only.",
+    inputSchema: { type: "object", properties: { days: { type: "integer", minimum: 1, maximum: 365, default: 30, description: "How many days to look back (default 30)." } }, additionalProperties: false },
+    annotations: { title: "Flaky builds", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["flaky", "--days", String(checkRange(a.days, "days", 30, 365)), "--json"])),
+  },
+  {
     name: "deploys_risk",
     description: "Green, yellow or red for what waits on one project: migrations, lockfiles, config, size (deploys risk --json). Read-only. Use it before suggesting a deploy.",
     inputSchema: { type: "object", properties: { project: projectProp }, required: ["project"], additionalProperties: false },
@@ -1899,12 +1919,12 @@ const tools = [
     description: "The last deploys of one project: when, state, commit, source (deploys history). Read-only. Read it before a rollback, to see what would be live again.",
     inputSchema: {
       type: "object",
-      properties: { project: projectProp, count: { type: "integer", minimum: 1, maximum: 100, default: 10, description: "How many deploys (default 10)." } },
+      properties: { project: projectProp, count: { type: "integer", minimum: 1, maximum: 100, default: 10, description: "How many deploys (default 10)." }, failed: { type: "boolean", description: "Only the failed deploys among them." } },
       required: ["project"],
       additionalProperties: false,
     },
     annotations: { title: "Deploy history", ...READ },
-    run: async (a) => untrusted("deploy history", await textOf(["history", checkProject(a.project), String(checkCount(a.count))], { mask: true })),
+    run: async (a) => untrusted("deploy history", await textOf(["history", checkProject(a.project), String(checkCount(a.count)), ...(a.failed === true ? ["--failed"] : [])], { mask: true })),
   },
   {
     name: "deploys_explain",
@@ -1933,6 +1953,7 @@ const tools = [
         lines: { type: "integer", minimum: 1, maximum: 2000, default: 80, description: "How many lines (default 80)." },
         id: { type: "string", pattern: ID_RE.source, description: "A deploy id from deploys_history, instead of the newest build." },
         runtime: { type: "boolean", description: "The running service's log instead of the build log." },
+        grep: { type: "string", minLength: 1, maxLength: 100, description: "Only the lines that contain this text (case does not matter), searched after masking." },
       },
       required: ["project"],
       additionalProperties: false,
@@ -1945,6 +1966,10 @@ const tools = [
       const args = ["logs", p, String(checkLines(a.lines))];
       if (a.id !== undefined) args.push("--id", checkId(a.id));
       if (a.runtime) args.push("--runtime");
+      if (a.grep !== undefined) {
+        if (typeof a.grep !== "string" || !a.grep || a.grep.length > 100 || HIDDEN_CHARS.test(a.grep) || /[\r\n]/.test(a.grep)) throw new ToolError("grep must be one line of 1 to 100 characters.");
+        args.push("--grep", a.grep);
+      }
       return untrusted(a.runtime ? "runtime log" : "build log", await textOf(args, { keep: "tail", mask: true }));
     },
   },

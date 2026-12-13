@@ -2,6 +2,18 @@
 
 Words used in the app, the CLI and these docs.
 
+## Speed mode
+`deploys speed`: runs the pull request rounds without the five-minute pause, in parallel. After a round that merged something it deploys the changed projects and lets Autofix work on failed builds, unless you switch those off. Off by default.
+
+## Performance guard
+`deploys perf`: watches memory, swap and CPU, and holds back heavy work (builds, scans, rounds) while the Mac is short of them. The app calls this the load brake.
+
+## PR upkeep
+`deploys prs`: keeps open pull requests free of merge conflicts and merges the green ones, once you turn it on.
+
+## Session
+One Claude Code run on this Mac. `deploys local-sessions` counts them and flags tasks that should have been bundled.
+
 ## Auto-deploy
 The platform builds and deploys on every push to the repo. Deploy Center turns it off, so builds happen only when you start them.
 

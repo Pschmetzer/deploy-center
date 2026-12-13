@@ -430,3 +430,47 @@ disk_ai_models_main() {
     [ -z "$l" ] || printf '%s\n' "$l" | sort -t$'\t' -k2,2nr | awk -F'\t' '{printf "  %7.1f GB  %s %s  – %s\n", $2/1048576, $3, $4, $5}'
   fi
 }
+
+# deploys disk backups [--json] | trash <name>... [--yes]: the folders Deploy Center copied before it removed something
+# (they hold the .env files and databases of retired worktrees and archived projects). Listed with size and age; `trash`
+# moves the named ones to the Trash, where `disk putback` still finds them.
+disk_backups_main() {
+  local yes=0 trash=0 a name d kb days dir="$DISK_DIR/backup" rows="" rc=0 st
+  local -a names=()
+  for a in "$@"; do
+    case "$a" in
+      --json) ;; --yes) yes=1 ;;
+      trash) trash=1 ;;
+      -*) die "Usage: deploys disk backups [--json] | trash <name>... [--yes]" ;;
+      *) [ "$trash" = 1 ] || die "Usage: deploys disk backups [--json] | trash <name>... [--yes]"; names[${#names[@]}]="$a" ;;
+    esac
+  done
+  if [ "$trash" = 0 ]; then
+    for d in "$dir"/* "$dir"/.[!.]*; do
+      [ -e "$d" ] || continue
+      kb="$(du -sk "$d" 2>/dev/null | cut -f1)"
+      days=$(( ($(date +%s) - $(stat -c %Y "$d" 2>/dev/null || stat -f %m "$d")) / 86400 ))
+      rows="$rows$(jq -nc --arg n "${d##*/}" --argjson k "${kb:-0}" --argjson a "$days" '{name:$n, kb:$k, days:$a}')"$'\n'
+    done
+    rows="$(printf '%s' "$rows" | jq -sc --arg d "$dir" '{folder:$d, totalKB:(map(.kb) | add // 0), backups:(sort_by(-.kb))}')"
+    if [ "${json:-0}" = 1 ]; then printf '%s\n' "$rows"; return 0; fi
+    jq -r 'if (.backups | length) == 0 then "No backups in \(.folder)." else
+        "Backups in \(.folder) (\(.totalKB / 1024 | round) MB):",
+        (.backups[] | "  \(.kb / 1024 | round) MB  \(.days) days old  \(.name)"),
+        "They may hold the only copy of .env files and databases. To the Trash: deploys disk backups trash <name> --yes" end' <<<"$rows"
+    return 0
+  fi
+  [ "${#names[@]}" -gt 0 ] || die "Usage: deploys disk backups trash <name>... [--yes]"
+  for name in "${names[@]}"; do
+    case "$name" in */*|.|..|"") die "Name a backup as deploys disk backups lists it (no path)" ;; esac
+    [ -e "$dir/$name" ] || die "No backup named $name (see: deploys disk backups)"
+  done
+  for name in "${names[@]}"; do
+    if [ "$yes" != 1 ]; then st="would go to the Trash"
+    elif disk_to_trash "$dir/$name"; then st="moved to the Trash"
+    else st="could not be moved"; rc=1; fi
+    echo "  $name: $st"
+  done
+  [ "$yes" = 1 ] || echo "Nothing was changed. Add --yes to move them."
+  return "$rc"
+}

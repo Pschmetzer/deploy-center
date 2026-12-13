@@ -37,7 +37,7 @@ deploys merges --days 1 --json       # nur heute, für die Kopfzeile der App
 deploys merges --owner my-org        # einen Owner mitzählen, den kein Projekt nennt
 ```
 
-Gezählt mit GitHubs Suche (`is:pr is:merged user:<owner> merged:<JJJJ-MM-TT>`, ihr `total_count`: genau, auch über die 1000 Treffer hinaus, die die Suche auflistet). Tage sind UTC. Owner und Repos kommen aus `vercel-repos.json`, `merges-repos.txt` (jedes Repo, aus dem ein Deploy kam), den lokalen Checkouts von `deploys repos`, `merges.json` (`{"owners":[…], "repos":["owner/repo"]}`) und `--owner`. Jeder Tag liegt in `merges-cache.json`; ein vergangener Tag ist fest, heute wird nach 15 Minuten neu gefragt. Die Suche erlaubt 30 Aufrufe pro Minute: zwischen den Aufrufen liegen zwei Sekunden, am Limit hört der Lauf auf und behält, was er gezählt hat.
+Gezählt mit GitHubs Suche (`is:pr is:merged user:<owner> merged:<JJJJ-MM-TT>`, ein GraphQL-Aufruf je Tag, ihr `issueCount`: genau, auch über die 1000 Treffer hinaus, die die Suche auflistet). Tage sind UTC. Owner und Repos kommen aus `vercel-repos.json`, `merges-repos.txt` (jedes Repo, aus dem ein Deploy kam), den lokalen Checkouts von `deploys repos`, `merges.json` (`{"owners":[…], "repos":["owner/repo"]}`) und `--owner`. Jeder Tag liegt in `merges-cache.json`; ein vergangener Tag ist fest, heute wird nach 15 Minuten neu gefragt. Die Suche erlaubt 30 Aufrufe pro Minute: zwischen den Aufrufen liegen zwei Sekunden, am Limit hört der Lauf auf und behält, was er gezählt hat.
 
 ## shipped: welche Pull Requests jeder Deploy live brachte
 

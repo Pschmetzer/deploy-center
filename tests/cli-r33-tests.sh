@@ -68,5 +68,21 @@ now=$(date -u +%s); iso() { date -u -r "$1" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || d
 expect "outages: both" "$(cli outages --json | jq .total)" 2
 expect "outages --open: only the one still going" "$(cli outages --open --json | jq -r '[.total, .outages[].name] | join(" ")')" "1 still"
 
+# --- --help of every extra command ---
+miss=""; for c in $(cli more --json | jq -r '.[].name'); do cli "$c" --help >/dev/null 2>&1 || miss="$miss $c"; done
+expect "every extra command has --help" "$miss" ""
+case "$(cli checklist --help)" in *"deploys checklist"*) ok "checklist --help names its usage" ;; *) fail "checklist --help names its usage" "$(cli checklist --help)" ;; esac
+
+# --- completion knows the new flags and `window next` ---
+comp="$(cli completion bash)"
+for w in -- "--failed --json" "--dashboard --repo --print" "--follow --grep" "--manual --repo" "--limit --open" "next test"; do
+  [ "$w" = -- ] && continue
+  case "$comp" in *"$w"*) ok "completion offers $w" ;; *) fail "completion offers $w" missing ;; esac
+done
+
+# --- a typo after window is a wrong call ---
+cli window nxt >/dev/null 2>&1; expect "window <typo>: exit 2" "$?" 2
+cli window >/dev/null 2>&1; expect "window alone still works" "$?" 0
+
 echo; [ "$fails" = 0 ] && echo "cli-r33: all passed" || echo "cli-r33: $fails failed"
 [ "$fails" = 0 ]

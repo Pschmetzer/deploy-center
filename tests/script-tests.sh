@@ -630,8 +630,8 @@ expect "risk: migrations are red" "$(risk_of '{"files":[{"filename":"prisma/migr
 expect "risk: lockfile, .env and config are yellow" \
   "$(risk_of '{"files":[{"filename":"pnpm-lock.yaml"},{"filename":"apps/web/.env.production"},{"filename":"vercel.json"}]}')" '["yellow",["lockfile","env","config"]]'
 expect "risk: .envrc-like names are not .env files" "$(risk_of '{"files":[{"filename":"docs/environment.md"}]}')" '["green",[]]'
-expect "risk: a large diff is yellow, a very large one red" \
-  "$(risk_of '{"files":[{"filename":"a","additions":600}]}'; risk_of "$(jq -nc '{files:[range(150) | {filename:"f\(.)", additions:1}]}')")" $'["yellow",["size"]]\n["red",["size"]]'
+expect "risk: a large diff is yellow, a very large one too (only migrations are red)" \
+  "$(risk_of '{"files":[{"filename":"a","additions":600}]}'; risk_of "$(jq -nc '{files:[range(150) | {filename:"f\(.)", additions:1}]}')")" $'["yellow",["size"]]\n["yellow",["size"]]'
 jq -n '{status:"ahead",ahead_by:1,behind_by:0,html_url:"x",commits:[{sha:"bbbb",commit:{message:"feat: new",committer:{date:"2026-01-02T00:00:00Z"}},author:{type:"User"}}],
         files:[{filename:"prisma/migrations/2/migration.sql",additions:10,deletions:0,patch:"x"},{filename:"package-lock.json",additions:5,deletions:5}]}' > "$e2e/risky.json"
 fresh
@@ -1428,15 +1428,18 @@ echo '{"runs":[],"checks":[{"id":"c0","repo":"me/web","at":'"$(date +%s)"',"stat
 expect "check start: one check of a repo at a time" "$( ( PATH="$ck/bin:$PATH"; check_start me/web main ) 2>&1 | grep -c 'a check of me/web is running already')" "1"
 expect "check start: a bad branch name is refused" "$( ( PATH="$ck/bin:$PATH"; check_start me/web 'a..b' ) 2>&1 | grep -c 'not a branch name')" "1"
 now_s="$(date +%s)"
+bash -c 'perl -e "sleep 60"; :' x "check run" & livepid=$!   # perl: sleep is a stub here
+for _ in $(seq 50); do case "$(ps -o command= -p "$livepid" 2>/dev/null)" in *"check run"*) break ;; esac; perl -e 'select(undef,undef,undef,0.1)'; done
 echo '{"runs":[],"checks":[{"id":"gone","repo":"me/a","at":'"$now_s"',"status":"running","pid":999999},
   {"id":"young","repo":"me/b","at":'"$now_s"',"status":"running"},
   {"id":"old","repo":"me/c","at":1,"status":"running"},
-  {"id":"live","repo":"me/d","at":1,"status":"running","pid":'"$$"'},
+  {"id":"live","repo":"me/d","at":1,"status":"running","pid":'"$livepid"'},
   {"id":"over","repo":"me/e","at":1,"status":"done"}]}' > "$SCAN_STATE"
 ck_reap
 expect "ck_reap: a check whose process is gone, or that never got one in 2 minutes, failed; the rest stay" \
   "$(jq -c '[.checks[] | "\(.id)=\(.status)"]' "$SCAN_STATE")" '["gone=failed","young=running","old=failed","live=running","over=done"]'
 expect "ck_reap: says why" "$(jq -r '.checks[0].error' "$SCAN_STATE")" "the check stopped"
+kill "$livepid" 2>/dev/null
 sc_reset; unset -f gh; unset DEPLOYS_SCAN_FOREGROUND
 
 # --- appcast.py: newest first, same version replaced, bad input refused ---

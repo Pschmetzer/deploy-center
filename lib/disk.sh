@@ -737,7 +737,10 @@ disk_main() {
     idle) shift; declare -F disk_idle_main >/dev/null || die "lib/diskidle.sh is missing next to deploys."
       case "${1:-} $* " in "apply "*" --yes "*) disk_locked disk_idle_main "$@" ;; *) disk_idle_main "$@" ;; esac; return ;;
     large|apps|large-scan) declare -F disk_large_main >/dev/null || die "lib/disklarge.sh is missing next to deploys."
+      if [ "${2:-}" = trash ]; then local k="$1"; shift 2
+        case " $* " in *" --yes "*) disk_locked disk_listed_trash "$k" "$@" ;; *) disk_listed_trash "$k" "$@" ;; esac; return; fi
       case "$1" in large) shift; disk_large_main "$@" ;; apps) shift; disk_apps_main "$@" ;; *) disk_large_scan ;; esac; return ;;
+    backups) shift; case " $* " in *" --yes "*) disk_locked disk_backups_main "$@" ;; *) disk_backups_main "$@" ;; esac; return ;;
     restore) shift; if [ -n "${1:-}" ] && [ "${1:-}" != --json ]; then disk_locked disk_restore_main "$@"; else disk_restore_main "$@"; fi; return ;;
     old-worktrees) local x sc=claude; for x in "${@:2}"; do case "$x" in --json) ;; --named) sc=named ;; *) die "Usage: deploys disk old-worktrees [--named] [--json]" ;; esac; done
       if [ "${json:-0}" = 1 ]; then disk_old_worktrees "$sc" | jq -Rsc 'split("\n") | map(select(length > 0) | split("\t") | {status:.[0], reason:.[1], path:.[2], repo:.[3]})'

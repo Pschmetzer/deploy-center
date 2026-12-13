@@ -37,7 +37,7 @@ deploys merges --days 1 --json       # today only, for the app's header
 deploys merges --owner my-org        # count an owner that no project names
 ```
 
-GitHub's search counts (`is:pr is:merged user:<owner> merged:<YYYY-MM-DD>`, its `total_count`: exact even past the 1000 items the search lists). Days are UTC. The owners and repos come from `vercel-repos.json`, `merges-repos.txt` (every repo a deploy came from), the local checkouts of `deploys repos`, `merges.json` (`{"owners":[…], "repos":["owner/repo"]}`) and `--owner`. A day is cached in `merges-cache.json`; a past day is final, today is asked again after 15 minutes. The search allows 30 calls a minute: calls are spaced two seconds apart, and on its limit the run stops and keeps what it counted.
+GitHub's search counts (`is:pr is:merged user:<owner> merged:<YYYY-MM-DD>`, asked as one GraphQL call a day with its `issueCount`: exact even past the 1000 items the search lists). Days are UTC. The owners and repos come from `vercel-repos.json`, `merges-repos.txt` (every repo a deploy came from), the local checkouts of `deploys repos`, `merges.json` (`{"owners":[…], "repos":["owner/repo"]}`) and `--owner`. A day is cached in `merges-cache.json`; a past day is final, today is asked again after 15 minutes. The search allows 30 calls a minute: calls are spaced two seconds apart, and on its limit the run stops and keeps what it counted.
 
 ## shipped: which pull requests each deploy took live
 

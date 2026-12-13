@@ -470,7 +470,7 @@ dsess_close() {
 # Deploy Center never touches the Claude app's files. `archive` only writes a queue (archive-queue.json in the config
 # folder); the archiving itself is done inside the Claude app by a session that calls its own tool
 # (mcp__ccd_session_mgmt__archive_session), which the app confirms. `archive --prompt` is that session's prompt.
-dsess_queue_file() { echo "${DEPLOYS_CONFIG:-$HOME/.config/deploys}/archive-queue.json"; }
+dsess_queue_file() { echo "${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}/archive-queue.json"; }
 dsess_queue_read() { local f; f="$(dsess_queue_file)"; if [ -f "$f" ]; then jq -c 'if type == "object" and (.queue | type) == "array" then .queue else [] end' "$f" 2>/dev/null || echo '[]'; else echo '[]'; fi; }
 dsess_queue_write() {  # stdin: the queue as a JSON array
   local f tmp; f="$(dsess_queue_file)"; mkdir -p "$(dirname "$f")"; tmp="$f.tmp.$$"
@@ -535,6 +535,9 @@ dsess_archive() {
     declare -F journal_add >/dev/null && journal_add cli desktop-sessions live "Queued session $id for archiving" 2>/dev/null || true
   done <<<"$want"
   printf '%s\n' "$q" | dsess_queue_write
+  # What is archived or gone leaves the queue: it would be looked up on every status for ever.
+  q="$(dsess_archive_status "$snap" | jq -c 'map(select(.state != "archived" and .state != "gone") | del(.state, .account_active))')" \
+    && printf '%s\n' "$q" | dsess_queue_write
   echo "Queued $added. The Claude app archives them when a session runs the prompt of: deploys desktop-sessions archive --prompt"
 }
 
