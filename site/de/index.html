@@ -483,7 +483,8 @@ shasum -a 256 ~/Downloads/DeployCenter-*-universal.zip</pre><button type="button
     <li><b>Was wartet</b>Commits und gemergte PRs, die noch nicht live sind, pro Projekt und insgesamt. <a href="/de/docs/numbers/">So wird gezählt</a></li>
     <li><b>Vorschau und Rollback</b>Bei den Hosts, die sie unterstützen, über das Zeilenmenü oder <span class="kbd">⌘K</span>.</li>
     <li><b>Gruppen in Reihenfolge</b>Erst das Backend, dann das Frontend; jedes wartet, bis das vorherige live ist.</li>
-    <li><b>Lesbare Build-Logs</b>Fehler in Rot, nur Fehler, Sprung zum ersten Fehler, ANSI-Codes entfernt.</li>
+    <li><b>Lesbare Build-Logs</b>Fehler in Rot, nur Fehler, Sprung zum ersten Fehler und was seit dem letzten Erfolg neu ist. <a href="/de/anleitungen/fehlgeschlagenes-build-log-schnell-lesen/">Die Anleitung</a></li>
+    <li><b>Suche mit Operatoren</b><code>is:failed</code>, <code>is:migration</code>, <code>pr:42</code>, <code>host:render</code> und gespeicherte Suchen. <a href="/de/anleitungen/viele-projekte-mit-operatoren-durchsuchen/">Die Anleitung</a></li>
     <li><b>Zurückstellen</b>Blende ein wartendes Projekt für 6 Stunden bis eine Woche aus (<code>deploys snooze</code>).</li>
     <li><b>Variablen verglichen</b><code>deploys env-check</code> und <code>env-diff</code>: Produktion neben Vorschau, bevor ein Deploy an einem fehlenden Key scheitert.</li>
     <li><b>Seiten-Checks</b>DNS, Suchmaschinen, Sicherheits-Header, Weiterleitungen, gemischte Inhalte, Cookies, Caching, Komprimierung, Head-Tags, TLS-Versionen, fehlende Seiten, security.txt, Bilder, die Sitemap und Barrierefreiheit der Produktionsseiten in einem Lauf (<code>deploys site-check</code>). <a href="/de/anleitungen/produktionsseiten-pruefen/">Die Anleitung</a></li>
