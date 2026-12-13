@@ -155,7 +155,7 @@ deploys render deploy my-service
 deploys deploy-changed --yes</code></pre>
 <p><code>changed</code> lists what is merged and not live. <code>render deploy</code> starts one Render service; <code>deploy-changed --yes</code> starts everything that has changes, and without <code>--yes</code> it only shows the list. Add <code>--no-cache</code> to a Render deploy when you need a build without the host's cache.</p>
 <h2 id="check">See which services are manual</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys list --platform render --manual
+<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">deploys list --platform render --manual
 deploys list --platform render --auto</code></pre>
 <p><code>--manual</code> shows services where a push does not build; <code>--auto</code> shows the ones that still build by themselves. Run the second after a change on the host, because a service made later starts with auto-deploy on.</p>
 <h2 id="cost">Render has no billing API</h2>

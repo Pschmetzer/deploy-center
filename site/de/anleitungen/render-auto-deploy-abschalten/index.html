@@ -207,23 +207,23 @@
 
 <h2 id="api">3. Mit der Render-API</h2>
 <p>Leg unter <b>Account Settings → API Keys</b> einen API-Schlüssel an. Liste deine Services und ihre aktuelle Einstellung:</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">curl -s "https://api.render.com/v1/services?limit=100" \
+<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">curl -s "https://api.render.com/v1/services?limit=100" \
   -H "Authorization: Bearer $RENDER_API_KEY" \
   | jq -r '.[].service | [.id, .name, (.autoDeployTrigger // .autoDeploy)] | @tsv'</code></pre>
 <p>Das liefert höchstens 100 Services. Bei mehr gib den <code>cursor</code> des letzten Eintrags als <code>&amp;cursor=…</code> mit, um die nächste Seite zu holen, sonst fehlen Services in der Liste.</p>
 <p>Für einen Service abschalten:</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">curl -s -X PATCH "https://api.render.com/v1/services/$SERVICE_ID" \
+<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">curl -s -X PATCH "https://api.render.com/v1/services/$SERVICE_ID" \
   -H "Authorization: Bearer $RENDER_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"autoDeployTrigger":"off"}'</code></pre>
 <p>Ältere Antworten tragen stattdessen <code>autoDeploy: "yes" | "no"</code>; die jq-Zeile oben gibt aus, was da ist. Den neuesten Commit von Hand deployen:</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">curl -s -X POST "https://api.render.com/v1/services/$SERVICE_ID/deploys" \
+<pre tabindex="0" role="region" aria-label="Codebeispiel 4"><code class="language-bash">curl -s -X POST "https://api.render.com/v1/services/$SERVICE_ID/deploys" \
   -H "Authorization: Bearer $RENDER_API_KEY" \
   -H "Content-Type: application/json" -d '{}'</code></pre>
 
 <h2 id="deploy-center">4. Alle Services auf einmal: Deploy Center</h2>
 <p><a href="/de/">Deploy Center</a> bewahrt den API-Schlüssel im macOS-Schlüsselbund auf, schaltet Auto-Deploy für jeden Service mit einem Klick ab und listet die Commits und PRs, um die jeder Service zurückliegt.</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys render set-key                 # den API-Schlüssel im Schlüsselbund speichern (liest stdin)
+<pre tabindex="0" role="region" aria-label="Codebeispiel 5"><code class="language-bash">deploys render set-key                 # den API-Schlüssel im Schlüsselbund speichern (liest stdin)
 deploys render autodeploy-off --all
 deploys changed
 deploys deploy-changed --yes</code></pre>
