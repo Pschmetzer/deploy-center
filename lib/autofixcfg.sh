@@ -40,7 +40,8 @@ af_cfg_schedule() {  # af_cfg_schedule on [<interval>] | off | status [--json]
       fi
       m="$(af_every_minutes)"
       job_on "$AUTOFIX_LABEL" "$((m * 60))" DeployCenter-autofix autofix
-      echo "Autofix runs every $(af_every_text "$m") (log: ~/Library/Logs/DeployCenter-autofix.log)." ;;
+      # Without launchd job_on only printed a cron line: nothing runs yet.
+      if command -v launchctl >/dev/null 2>&1; then echo "Autofix runs every $(af_every_text "$m") (log: ~/Library/Logs/DeployCenter-autofix.log)."; fi ;;
     off) job_off "$AUTOFIX_LABEL"; echo "Autofix no longer runs by itself." ;;
     status)
       if [ "${2:-}" = --json ] || [ "${json:-0}" = 1 ]; then

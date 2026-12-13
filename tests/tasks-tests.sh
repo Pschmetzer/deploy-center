@@ -15,6 +15,7 @@ expect() { [ "$2" = "$3" ] && ok "$1" || fail "$1" "expected [$3], got [$2]"; }
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 export DEPLOYS_CONFIG="$tmp/config" HOME="$tmp/home" NO_COLOR=1 DEPLOYS_JOURNAL="$tmp/j.jsonl" DEPLOYS_NOTIFY=0 LANG=C LC_ALL=
 export DEPLOYS_ROUTINE_API="http://routines.test" DEPLOYS_TASKS_TOKEN="sk-ant-oat01-SECRET" CALLS="$tmp/calls"
+export DEPLOYS_TASKS_LOGINS='{}' CLAUDE_PROFILES_DIR="$tmp/profiles"
 export DEPLOYS_TASKS_ACCOUNT="acct-one-0001" DEPLOYS_NOTIFY_CMD="cat >> '$tmp/notices'"
 unset DEPLOYS_TASKS_PER_DAY DEPLOYS_TASKS_PER_TASK DEPLOYS_TASKS_LATE
 mkdir -p "$HOME" "$DEPLOYS_CONFIG" "$tmp/bin" "$tmp/agents"
@@ -169,9 +170,15 @@ expect "fire: a routine id that is none goes nowhere" "$(tasks_fire '../../x' /d
 reset
 DEPLOYS_TASKS_ACCOUNT=nobody-0000 DEPLOYS_TASKS_CLOCK="2026-11-30 01:40 1" d tick --yes >/dev/null 2>&1
 DEPLOYS_TASKS_ACCOUNT=nobody-0000 DEPLOYS_TASKS_CLOCK="2026-11-30 01:50 1" d tick --yes >/dev/null 2>&1
-expect "tick: an account without routine sends nothing, one notice" "$(calls):$(grep -c 'Claude account' "$tmp/notices")" "0:1"
-DEPLOYS_TASKS_CLOCK="2026-11-30 02:00 1" d tick --yes >/dev/null 2>&1
-expect "tick: after signing in to a set-up account, the same slots go out" "$(calls):$(st '[.fires[].status] | unique | join(",")')" "2:fired"
+expect "tick: an account without routine takes a set-up account's routine" "$(calls):$(grep -sc 'Claude account' "$tmp/notices" || true):$(st '.fires[-1].account')" "2::acct-one-0001"
+reset
+rc=0; DEPLOYS_TASKS_TOKEN="" DEPLOYS_TASKS_ACCOUNT=nobody-0000 d run web --yes >/dev/null 2>&1 || rc=$?
+expect "run: a routine without token is needs-setup, not failed" "$rc:$(calls):$(st '.fires[-1].status')" "3:0:needs-setup"
+reset
+jq '.tasks |= map(if .id == "web" then .account = "nobody-0000" else . end)' "$DEPLOYS_CONFIG/tasks.json" > "$tmp/t" && cp "$tmp/t" "$DEPLOYS_CONFIG/tasks.json"
+rc=0; d run web --yes >/dev/null 2>&1 || rc=$?
+expect "run: a task with its own account never takes another's routine" "$rc:$(calls)" "3:0"
+jq '.tasks |= map(del(.account))' "$DEPLOYS_CONFIG/tasks.json" > "$tmp/t" && cp "$tmp/t" "$DEPLOYS_CONFIG/tasks.json"
 d disable web >/dev/null; d disable api >/dev/null; reset
 DEPLOYS_TASKS_CLOCK="2026-11-30 01:40 1" d tick --yes >/dev/null 2>&1
 expect "tick: tasks that are off are never sent" "$(calls)" "0"
