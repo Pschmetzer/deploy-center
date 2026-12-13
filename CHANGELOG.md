@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Providers: a deploy hook added with `--allow-private` keeps that and can be started; a broken `ghpages.json` or `coolify.json` is no longer overwritten; Coolify no longer stays pinned to an old commit when the deploy answer is not JSON; a failed Cloudflare switch puts the old setting back and frees the lock; request bodies of Netlify and Cloudflare are no longer command-line arguments; ids and account ids are checked before they go into an API path; `vercel map` writes under the lock and says when it could not save.
 - Mac app, speed mode: the capsule reads "21 open · 0 merged/h", names why nothing gets through and stays clickable; an unreadable status says so; the live window reads only new journal lines in the background, counts the whole day and moves on at midnight.
 - Mac app, settings: an unreadable schedule or job list says so with "Try again" instead of "Off" or endless loading; the switching job shows a spinner; Claude status says "checking" before it knows; autofix hand-overs show "10 of N" and the error.
 - Mac app, session control: notices due during a pause or quiet hours come afterwards; one key warning for "send to all", its text kept as a draft; ⌘↩ sends; one Notifications menu; filter reset on an empty list; feedback on top; "1 h 59 min" and days.

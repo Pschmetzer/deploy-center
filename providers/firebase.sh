@@ -282,7 +282,7 @@ firebase_rollback() {
 firebase_url() {
   local u p
   firebase_valid "$1" || die "Firebase: \"$1\" is not a site id"
-  if [ "${2:-}" = --dashboard ]; then echo "https://console.firebase.google.com/project/$(firebase_project)/hosting/sites/$1"; return 0; fi
+  if [ "${2:-}" = --dashboard ]; then local fp; fp="$(firebase_project)" || exit 1; echo "https://console.firebase.google.com/project/$fp/hosting/sites/$1"; return 0; fi
   # The one site (GET /projects/<p>/sites/<site>), not every page of the site list.
   p="$(firebase_project)" || die "Firebase: no project"
   u="$(firebase_call GET "/projects/$p/sites/$1")" || die "Firebase: could not read $1"

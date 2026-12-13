@@ -400,7 +400,8 @@ coolify_deploy_json() {
   # `|| rc=$?`, not `; rc=$?`: under set -e a failed POST would end the script before the unpin.
   rc=0; out="$(coolify_call POST "/deploy?uuid=$id$force" 2>&1)" || rc=$?
   did=""
-  [ "$rc" != 0 ] || did="$(echo "$out" | jq -r '[.deployments[]? | select(.deployment_uuid != null)][0].deployment_uuid // empty')"
+  # `|| did=""`: an answer that is not JSON must not end the script (set -e) before the unpin below.
+  [ "$rc" != 0 ] || did="$(echo "$out" | jq -r '[.deployments[]? | select(.deployment_uuid != null)][0].deployment_uuid // empty' 2>/dev/null)" || did=""
   # The worker reads the application's git_commit_sha when the job STARTS, not when it is queued:
   # unpinning right after the POST could build the newest commit. Keep the pin until the
   # deployment has left "queued" (COOLIFY_PIN_WAIT seconds at most; the pin is put back anyway).
@@ -532,7 +533,7 @@ coolify_logs() {
   shift
   while [ $# -gt 0 ]; do
     case "$1" in
-      --id) d="${2:-}"; shift 2 ;;
+      --id) [ $# -ge 2 ] || die "--id needs a deploy id"; d="$2"; shift 2 ;;
       --runtime) runtime=1; shift ;;
       # `deploys logs` calls <app> <lines> <deployId>, positional. A typo (--runtme) is an error,
       # not quietly the newest deploy's log.
@@ -592,8 +593,11 @@ coolify_set_url() {
   d="$(coolify_config_dir)"; f="$d/coolify.json"; mkdir -p "$d"
   [ -s "$f" ] || echo '{}' > "$f"
   # The allowance belongs to one address: a new one starts without it.
-  tmp="$(mktemp "$f.XXXXXX")"; jq --arg u "$u" --argjson a "$allow" \
-    '(if $a then .allowHttp = true elif ((.url // "") != $u) then del(.allowHttp) else . end) | .url = $u' "$f" > "$tmp" && mv "$tmp" "$f"
+  tmp="$(mktemp "$f.XXXXXX")"
+  jq --arg u "$u" --argjson a "$allow" \
+    '(if $a then .allowHttp = true elif ((.url // "") != $u) then del(.allowHttp) else . end) | .url = $u' "$f" > "$tmp" 2>/dev/null \
+    || { rm -f "$tmp"; die "$f is not valid JSON; nothing was saved. Fix or move it, then set the URL again."; }
+  mv "$tmp" "$f"
   if [ "$allow" = true ]; then echo "Coolify instance set to $u (plain http allowed)"; else echo "Coolify instance set to $u"; fi
 }
 # What `deploys providers enable coolify` says comes next while it is not set up.
