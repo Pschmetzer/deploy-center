@@ -53,7 +53,7 @@ expect "latest: none without deployments" "$(deno_latest delta)" "$(printf 'none
 # history: the deployments as a table
 : > "$CALLS"
 h="$(table() { cat; }; deno_history alpha 2)"
-expect "history: n asked as the limit" "$(grep -c 'deployments?limit=2$' "$CALLS")" 1
+expect "history: n asked as the limit" "$(grep -c 'deployments?limit=2&order=desc$' "$CALLS")" 1
 expect "history: rows, newest first" "$(echo "$h" | sed 1d | tr '\t\n' ' |')" "2026-03-02 10:00 success aaaa333 main|2026-03-01 10:00 success aaaa222 main|"
 expect "history: header" "$(echo "$h" | head -n 1)" "$(printf 'WHEN (UTC)\tSTATE\tCOMMIT\tBRANCH')"
 case "$h" in *"Add page"*) fail "history: no commit message" "$h" ;; *) ok "history: no commit message" ;; esac

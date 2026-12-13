@@ -24,12 +24,21 @@ enum PerfHistory {
 
     /// The points of the last <minutes> minutes (the file's tail is enough: one line a minute).
     static func load(minutes: Int = 60, file: URL? = nil, now: Date = Date()) -> [PerfHistoryPoint] {
-        let file = file ?? PerfHistory.file
-        guard let text = try? String(contentsOf: file, encoding: .utf8) else { return [] }
+        read(file ?? PerfHistory.file, minutes: minutes, now: now)
+    }
+
+    /// The same off the main thread; reads only the end of the file (a line is well under 512 bytes).
+    nonisolated static func read(_ file: URL, minutes: Int, now: Date = Date()) -> [PerfHistoryPoint] {
+        guard let h = try? FileHandle(forReadingFrom: file) else { return [] }
+        defer { try? h.close() }
+        let size = (try? h.seekToEnd()) ?? 0
+        try? h.seek(toOffset: size - min(size, UInt64(minutes * 2 * 512)))
+        guard let data = try? h.readToEnd() else { return [] }
         let cut = Int(now.timeIntervalSince1970) - minutes * 60
         let dec = JSONDecoder()
-        return text.split(separator: "\n").suffix(minutes * 2).compactMap { line in
-            try? dec.decode(PerfHistoryPoint.self, from: Data(line.utf8))
+        // A line cut off at the start does not decode and is dropped.
+        return data.split(separator: UInt8(ascii: "\n")).suffix(minutes * 2).compactMap { line in
+            try? dec.decode(PerfHistoryPoint.self, from: Data(line))
         }.filter { $0.t >= cut }
     }
 }
@@ -114,7 +123,10 @@ struct PerfHistoryCharts: View {
                 }
             }
         }
-        .task(id: s.time) { points = PerfHistory.load() }
+        .task(id: s.time) {
+            let file = PerfHistory.file
+            points = await Task.detached { PerfHistory.read(file, minutes: 60) }.value
+        }
     }
 
     private func mini(_ title: String, _ value: @escaping (PerfHistoryPoint) -> Double?, limit: Double?, _ color: Color) -> some View {

@@ -490,10 +490,14 @@ cloudflare_cancel() { die "Cloudflare Pages cannot cancel a deployment from here
 # {id, sha, createdAt (epoch s), wasLive, liveId}: the newest good production deployment before the live
 # one. `deploys rollback --dry-run` shows it; cloudflare_rollback picks the same one.
 cloudflare_rollback_target() {
-  local p="$1" live t
-  live="$(cf_call GET "$(cf_proj "$p")" | jq -r '.canonical_deployment.id // empty')" || exit 1
-  t="$(cf_call GET "$(cf_proj "$p")/deployments?env=production&per_page=25" | jq -c --arg live "$live" "$CF_PHASE"'
-    [.[] | select(.id != $live and cf_phase == "ready")] | .[0] // empty
+  local p="$1" live t info born
+  info="$(cf_call GET "$(cf_proj "$p")" | jq -c '.canonical_deployment // {}')" || exit 1
+  live="$(printf '%s' "$info" | jq -r '.id // empty')"; born="$(printf '%s' "$info" | jq -r '.created_on // empty')"
+  # Only older than the live one (newest first): after a rollback the broken, newer one is not a way back.
+  t="$(cf_call GET "$(cf_proj "$p")/deployments?env=production&per_page=25" | jq -c --arg live "$live" --arg born "$born" "$CF_PHASE"'
+    (map(.id) | index($live)) as $i
+    | (if $i != null then .[($i + 1):] elif $born != "" then map(select((.created_on // "") < $born)) else . end)
+    | [.[] | select(.id != $live and cf_phase == "ready")] | .[0] // empty
     | cf_dep | {id, sha, createdAt, wasLive:true, liveId:(if $live == "" then null else $live end)}')" || exit 1
   [ -n "$t" ] || die "Cloudflare: no earlier good production deployment of $p to go back to"
   printf '%s\n' "$t"
