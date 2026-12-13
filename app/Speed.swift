@@ -218,6 +218,24 @@ struct SpeedBadge: View {
     @ObservedObject var watch = SpeedWatch.shared
     @Environment(\.openWindow) private var openWindow
 
+    private var tooltip: String {
+        if let s = watch.status, s.active == true {
+            var out: String = SpeedText.why(s)
+            if let c = SpeedText.stall(s) { out += "\n" + c }
+            return out + L("\nClick: live view", "\nKlick: Live-Ansicht")
+        }
+        if watch.status == nil && watch.readError != nil {
+            return L("Speed status could not be read. Click: live view.", "Speed-Status nicht lesbar. Klick: Live-Ansicht.")
+        }
+        return L("Speed mode is off. Click: live view with its switch.", "Speed-Modus ist aus. Klick: Live-Ansicht mit Schalter.")
+    }
+
+    private var spoken: String {
+        guard let s = watch.status else { return L("unknown", "unbekannt") }
+        guard s.active == true else { return L("off", "aus") }
+        return SpeedText.badge(s) + " · " + SpeedText.line(s)
+    }
+
     var body: some View {
         let s = watch.status
         let active = s?.active == true
@@ -241,12 +259,9 @@ struct SpeedBadge: View {
         .buttonStyle(.plain)
         .fixedSize()
         .layoutPriority(2)
-        .help(active ? SpeedText.why(s ?? SpeedStatus.off) + (s.flatMap(SpeedText.stall).map { "\n" + $0 } ?? "") + L("\nClick: live view", "\nKlick: Live-Ansicht")
-              : s == nil && watch.readError != nil ? L("Speed status could not be read. Click: live view.", "Speed-Status nicht lesbar. Klick: Live-Ansicht.")
-              : L("Speed mode is off. Click: live view with its switch.", "Speed-Modus ist aus. Klick: Live-Ansicht mit Schalter."))
+        .help(tooltip)
         .accessibilityLabel(L("Speed mode", "Speed-Modus"))
-        .accessibilityValue(active ? (s.map { SpeedText.badge($0) + " · " + SpeedText.line($0) } ?? "")
-                            : s == nil ? L("unknown", "unbekannt") : L("off", "aus"))
+        .accessibilityValue(spoken)
         .task { watch.start() }
     }
 }
