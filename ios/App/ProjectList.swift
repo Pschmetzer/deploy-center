@@ -17,7 +17,9 @@ struct ProjectList: View {
     @Environment(\.openURL) private var openURL
     static let collapseAbove = 15, collapseTo = 10
     /// What the search covers besides the text (the scope bar under the search field).
-    enum Scope: Hashable { case all, failed, vercel, render }
+    enum Scope: Hashable { case all, waiting, building, failed, vercel, render }
+    /// Projects hidden until tomorrow on this iPhone (their keys and the end of the pause).
+    @State private var hidden = Snooze.active()
 
     var body: some View {
         // Also offline at the first start: nothing was ever read, and an empty list says nothing (IDEEN-12 C7).
@@ -36,9 +38,13 @@ struct ProjectList: View {
                             "Offline. Du kannst die Liste lesen; Deployen und Zurückrollen sind aus, bis die Verbindung wieder da ist."),
                           systemImage: "wifi.slash").font(.footnote).foregroundStyle(.secondary)
                 }
-                Summary(store: store)
+                Summary(store: store) { scope = $0 }
+                // A filter picked on a number is visible and undone here: the scope bar shows only while searching.
+                if scope != .all {
+                    Button { scope = .all } label: { Label(L("Show all projects", "Alle Projekte zeigen"), systemImage: "line.3.horizontal.decrease.circle.fill") }
+                }
                 PhoneHealthCard(store: store)
-                let ready = store.projects.filter { $0.group == .waiting && asks.canDeploy($0, store) }
+                let ready = store.projects.filter { $0.group == .waiting && hidden[$0.key] == nil && asks.canDeploy($0, store) }
                 if ready.count >= 2 {
                     Button { asks.deployAll = ready } label: {
                         Label(L("Deploy all \(ready.count) waiting …", "Alle \(ready.count) wartenden deployen …"), systemImage: "paperplane.fill")
@@ -47,8 +53,8 @@ struct ProjectList: View {
                 let auto = store.projects.filter(\.autoDeploy).count
                 if auto > 0 {
                     // The point of the app: these build on every push, and every build costs.
-                    Label(auto == 1 ? L("1 project builds on every push (auto-deploy on).", "1 Projekt baut bei jedem Push (Auto-Deploy an).")
-                                    : L("\(auto) projects build on every push (auto-deploy on).", "\(auto) Projekte bauen bei jedem Push (Auto-Deploy an)."),
+                    Label(auto == 1 ? L("1 project can build on every push (auto-deploy on or Git connected).", "1 Projekt kann bei jedem Push bauen (Auto-Deploy an oder Git verbunden).")
+                                    : L("\(auto) projects can build on every push (auto-deploy on or Git connected).", "\(auto) Projekte können bei jedem Push bauen (Auto-Deploy an oder Git verbunden)."),
                           systemImage: "bolt.fill")
                         .font(.footnote).foregroundStyle(Color.warningText)
                 }
@@ -75,7 +81,8 @@ struct ProjectList: View {
                 }
             }
             ForEach(PhoneProject.Group.allCases, id: \.self) { g in
-                let all = store.projects.filter { $0.group == g && matches($0) }
+                // A search shows hidden ones too.
+                let all = store.projects.filter { $0.group == g && matches($0) && !(g == .waiting && query.isEmpty && hidden[$0.key] != nil) }
                 // A long "Up to date" list is cut to its first rows until asked for (IDEEN-12 C52); a search shows everything it finds.
                 let cut = g == .live && all.count > Self.collapseAbove && !showAllLive && query.isEmpty
                 let rows = cut ? Array(all.prefix(Self.collapseTo)) : all
@@ -106,10 +113,17 @@ struct ProjectList: View {
                     } header: { Text(g.title) }
                 }
             }
+            let away = store.projects.filter { $0.group == .waiting && hidden[$0.key] != nil }.count
+            if away > 0 {
+                Button(L("Show \(away) hidden until tomorrow", "\(away) bis morgen ausgeblendete zeigen")) { Snooze.clear(); hidden = [:] }
+                    .font(.footnote)
+            }
         }
+        .onAppear { hidden = Snooze.active() }
         .searchable(text: $query, prompt: L("Projects", "Projekte"))
         .searchScopes($scope) {
             Text(L("All", "Alle")).tag(Scope.all)
+            Text(L("Waiting", "Wartend")).tag(Scope.waiting)
             Text(L("Failed", "Fehler")).tag(Scope.failed)
             Text("Vercel").tag(Scope.vercel)
             Text("Render").tag(Scope.render)
@@ -137,17 +151,22 @@ struct ProjectList: View {
         if let d = p.domain, let url = URL(string: "https://" + d) {
             Button { openURL(url) } label: { Label(L("Open domain", "Domain öffnen"), systemImage: "safari") }
         }
+        if p.group == .waiting {
+            Button { Snooze.hide(p.key); hidden = Snooze.active() } label: { Label(L("Hide until tomorrow", "Bis morgen ausblenden"), systemImage: "moon.zzz") }
+        }
         if let s = p.liveSha {
             Button { UIPasteboard.general.string = s } label: { Label(L("Copy live SHA", "Live-SHA kopieren"), systemImage: "doc.on.doc") }
         }
         if let url = p.dashboardURL {
-            Button { openURL(url) } label: { Label(L("Open in the Render dashboard", "Im Render-Dashboard öffnen"), systemImage: "arrow.up.forward.app") }
+            Button { openURL(url) } label: { Label(p.provider == .vercel ? L("Open in the Vercel dashboard", "Im Vercel-Dashboard öffnen") : L("Open in the Render dashboard", "Im Render-Dashboard öffnen"), systemImage: "arrow.up.forward.app") }
         }
     }
 
     private func matches(_ p: PhoneProject) -> Bool {
         switch scope {
         case .all: break
+        case .waiting: if p.group != .waiting { return false }
+        case .building: if !p.building { return false }
         case .failed: if !p.failed { return false }
         case .vercel: if p.provider != .vercel { return false }
         case .render: if p.provider != .render { return false }
