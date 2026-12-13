@@ -258,7 +258,8 @@ nightly_run() {
 # nightly_start: one run in the background (the app's "Run now"); it outlives the window.
 nightly_start() {
   ! job_locked "$CONFIG_DIR/locks/nightly" || die "a nightly run is in progress already"
-  mkdir -p "$SCAN_DIR/logs"; nohup "$SELF" nightly run > "$SCAN_DIR/logs/nightly-$(date +%s).out" 2>&1 &
+  mkdir -p "$SCAN_DIR/logs"; find "$SCAN_DIR/logs" -name 'nightly-*.out' -mtime +30 -exec rm -f {} + 2>/dev/null || true
+  nohup "$SELF" nightly run > "$SCAN_DIR/logs/nightly-$(date +%s).out" 2>&1 &
   echo "The nightly check runs in the background. You get a notification when something is new."
 }
 nightly_status() {

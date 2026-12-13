@@ -337,7 +337,7 @@ lock_clear_stale() {  # lock_clear_stale <path> <seconds>
   t="$f.stale.$$.$RANDOM"
   mv "$f" "$t" 2>/dev/null || return 0
   if [ "$(mtime "$t" 2>/dev/null)" = "$m" ]; then rm -rf "$t"; return 0; fi
-  if [ -d "$t" ]; then mkdir "$f" 2>/dev/null; rmdir "$t" 2>/dev/null || true
+  if [ -d "$t" ]; then mkdir "$f" 2>/dev/null || true; rmdir "$t" 2>/dev/null || true
   else ln "$t" "$f" 2>/dev/null; rm -f "$t"; fi
   return 0
 }
@@ -1979,9 +1979,8 @@ af_schedule_off() { job_off "$AUTOFIX_LABEL"; }
 
 af_lock() {
   local d="$CONFIG_DIR/locks/autofix"; mkdir -p "$CONFIG_DIR/locks"
-  # A run that died leaves the lock; after 30 minutes it is taken over.
-  lock_clear_stale "$d" 1800
-  mkdir "$d" 2>/dev/null || die "autofix is running already"
+  # A lock of a run that died is taken over at once; a living run keeps it, however long it takes (lib/x-joblock.sh).
+  job_lock "$d" || die "autofix is running already"
   echo "$d"
 }
 
@@ -2048,7 +2047,7 @@ autofix_run() {  # autofix_run [dry] [<platform> <project> [again]]  (the two: -
   log_rotate DeployCenter-autofix
   # Whatever ends the run (set -e, a signal), the lock goes with it: else every run for 30 minutes
   # says "running already".
-  AF_RUN_LOCK="$lock"; trap_fn exit_rmdir "$AF_RUN_LOCK" 
+  AF_RUN_LOCK="$lock"; trap_fn job_unlock "$AF_RUN_LOCK" 
   now="$(date +%s)"; trig="$(af_routine)"
   all="$(af_all)" || rc=1
   st="$(af_state)"
@@ -2066,7 +2065,7 @@ autofix_run() {  # autofix_run [dry] [<platform> <project> [again]]  (the two: -
       if [ "$rc" != 0 ]; then echo "autofix: $oplat could not be read; $oname is unknown for now." >&2; out=1
       else echo "autofix: no $oplat project named $oname." >&2; out="$AF_NOT_FAILED"; fi
     else echo "autofix: $oplat $oname has no failed build to fix."; out="$AF_NOT_FAILED"; fi
-    rmdir "$lock" 2>/dev/null || true; return "$out"
+    job_unlock "$lock"; return "$out"
   fi
   day_count="$(echo "$st" | jq --argjson t "$now" '[.fires[] | select(.status != "ratelimited" and .status != "unsupported" and .at > ($t - 86400))] | length')"
   local pat
@@ -2150,7 +2149,7 @@ autofix_run() {  # autofix_run [dry] [<platform> <project> [again]]  (the two: -
     break
   done <<< "$cands"
   [ -n "$dry" ] || echo "$st" | af_save
-  rmdir "$lock" 2>/dev/null || true
+  job_unlock "$lock"
   if [ -n "$oname" ] && [ "$out" != 0 ]; then return "$out"; fi
   return "$rc"
 }
@@ -2188,16 +2187,15 @@ sc_save() { atomic_write "$SCAN_STATE"; }
 sc_slug() { echo "$1" | tr '/' '-' | tr -cd 'A-Za-z0-9._-'; }
 # Every read-change-write of scan.json under one lock: the app reads status while scans write.
 sc_lock() {
-  local d="$CONFIG_DIR/locks/scan-state" i=0; mkdir -p "$CONFIG_DIR/locks"
-  while ! mkdir "$d" 2>/dev/null; do
-    i=$((i+1)); [ "$i" -lt 100 ] || { rmdir "$d" 2>/dev/null || true; i=0; }   # a lock older than ~10 s is stale
-    sleep 0.1
-  done
+  local d="$CONFIG_DIR/locks/scan-state"; mkdir -p "$CONFIG_DIR/locks"
+  while ! job_lock "$d"; do sleep 0.1; done   # only a holder that died loses it
 }
-sc_unlock() { rmdir "$CONFIG_DIR/locks/scan-state" 2>/dev/null || true; }
+sc_unlock() { job_unlock "$CONFIG_DIR/locks/scan-state"; }
 sc_edit() {  # sc_edit <jq filter> [jq args...]: change scan.json under the lock
   local f="$1" st; shift; sc_lock
-  st="$(sc_state | jq "$@" "$f")" && echo "$st" | sc_save; sc_unlock
+  # A jq that fails leaves the state as it was, and never the lock held.
+  { st="$(sc_state | jq "$@" "$f")" && echo "$st" | sc_save; } || true
+  sc_unlock
 }
 sc_update() { sc_edit '(.runs[] | select(.id == $i)) |= . + $o' --arg i "$1" --argjson o "$2"; }
 # Seams the tests replace.
@@ -2231,13 +2229,10 @@ sc_pr() { gh pr create --repo "$1" --head "$2" --base "$3" --title "$4" --body-f
 
 # One clone per repo is shared by scans and checks: fetch and worktree add/remove under a lock.
 sc_repo_lock() {
-  local d i=0; d="$CONFIG_DIR/locks/repo-$(sc_slug "$1")"; mkdir -p "$CONFIG_DIR/locks"
-  while ! mkdir "$d" 2>/dev/null; do
-    i=$((i+1)); [ "$i" -lt 3000 ] || { rmdir "$d" 2>/dev/null || true; i=0; }   # stale after ~5 minutes
-    sleep 0.1
-  done
+  local d; d="$CONFIG_DIR/locks/repo-$(sc_slug "$1")"; mkdir -p "$CONFIG_DIR/locks"
+  while ! job_lock "$d"; do sleep 0.1; done   # a big clone takes longer than any time limit: only a dead holder loses it
 }
-sc_repo_unlock() { rmdir "$CONFIG_DIR/locks/repo-$(sc_slug "$1")" 2>/dev/null || true; }
+sc_repo_unlock() { job_unlock "$CONFIG_DIR/locks/repo-$(sc_slug "$1")"; }
 # sc_checkout <owner/repo> <branch> <worktree> [<new branch>]: the commit on stdout, or an error
 # message on stderr and 1.
 sc_checkout() {
@@ -2245,7 +2240,8 @@ sc_checkout() {
   cache="$SCAN_DIR/repos/$(sc_slug "$repo")"; mkdir -p "$SCAN_DIR/repos" "$SCAN_DIR/work"
   sc_repo_lock "$repo"
   if [ -d "$cache/.git" ]; then git -C "$cache" fetch -q origin "$br" 2>/dev/null || { echo "git fetch failed" >&2; rc=1; }
-  else { gh repo clone "$repo" "$cache" -- -q && git -C "$cache" fetch -q origin "$br"; } >/dev/null 2>&1 || { echo "could not clone the repo" >&2; rc=1; }; fi
+  else rm -rf "$cache"   # what an ended clone left behind would make every later one fail
+    { { gh repo clone "$repo" "$cache" -- -q || { rm -rf "$cache"; false; }; } && git -C "$cache" fetch -q origin "$br"; } >/dev/null 2>&1 || { echo "could not clone the repo" >&2; rc=1; }; fi
   if [ "$rc" = 0 ]; then
     sha="$(git -C "$cache" rev-parse --verify -q "origin/$br^{commit}")" || { echo "no branch $br on GitHub" >&2; rc=1; }
   fi
@@ -2461,11 +2457,13 @@ check_start() {  # check_start <owner/repo> [branch]: in the background; prints 
   else mkdir -p "$SCAN_DIR/logs"; nohup "$SELF" check run "$id" "$repo" "$br" > "$SCAN_DIR/logs/$id.out" 2>&1 & fi
   echo "$id"
 }
+# A pid number that another program got since is not the check.
+ck_pid_is_check() { local c; c="$(ps -o command= -p "$1" 2>/dev/null || true)"; case "$c" in *"check run"*|*"check start"*|*"scan run"*|*"nightly run"*) return 0 ;; esac; return 1; }
 ck_reap() {
   local id pid dead=""
   while IFS=$'\t' read -r id pid; do
     [ -n "$id" ] || continue
-    { [ "$pid" = null ] || ! kill -0 "$pid" 2>/dev/null; } && dead="$dead $id"
+    { [ "$pid" = null ] || ! kill -0 "$pid" 2>/dev/null || ! ck_pid_is_check "$pid"; } && dead="$dead $id"
   done < <(sc_state | jq -r --argjson t "$(date +%s)" '(.checks // [])[] | select(.status == "running" and (.pid != null or .at < ($t - 120))) | [.id, (.pid // "null")] | @tsv')
   [ -n "$dead" ] || return 0
   sc_edit '.checks = ((.checks // []) | map(if (.status == "running" and (.id | IN($d[]))) then . + {status:"failed", error:"the check stopped"} else . end))' \
@@ -3468,7 +3466,7 @@ case "${1:-} ${2:-}" in
         r="$(team_repo_arg "$r")" || exit 1
         # Two adds at once would both read the old list, and one repo would be lost.
         tl=""; file_lock "$TEAM_REPOS" && tl=1
-        { cat "$TEAM_REPOS" 2>/dev/null; echo "$r"; } | sort -u > "$TEAM_REPOS.tmp" && mv "$TEAM_REPOS.tmp" "$TEAM_REPOS"
+        { cat "$TEAM_REPOS" 2>/dev/null || true; echo "$r"; } | sort -u | atomic_write "$TEAM_REPOS" || die "Could not write $TEAM_REPOS."
         [ -z "$tl" ] || file_unlock "$TEAM_REPOS"
         DEPLOYS_TEAM_REFRESH=1 team_sources "$r" | jq -r --arg r "$r" '.[] | select(.repo == $r)
           | if .found // .config then "\($r): \(.path) found" elif .error then "\($r): \(.error)" else "\($r): added; no deploy-center.json there (yet)" end' ;;
@@ -3476,7 +3474,11 @@ case "${1:-} ${2:-}" in
         r="${3:-}"; [ -n "$r" ] || die "Usage: deploys team remove <owner/repo>"
         r="$(team_repo_arg "$r")" || exit 1
         tl=""; file_lock "$TEAM_REPOS" && tl=1
-        grep -vxF "$r" "$TEAM_REPOS" > "$TEAM_REPOS.tmp" 2>/dev/null || true; mv "$TEAM_REPOS.tmp" "$TEAM_REPOS"
+        kept=""; grc=0
+        [ ! -f "$TEAM_REPOS" ] || kept="$(grep -vxF -- "$r" "$TEAM_REPOS")" || grc=$?
+        # 1 is "no line left"; anything else is a failed read, and the list stays.
+        [ "$grc" -le 1 ] || { [ -z "$tl" ] || file_unlock "$TEAM_REPOS"; die "Could not read $TEAM_REPOS; nothing was changed."; }
+        { [ -z "$kept" ] || printf '%s\n' "$kept"; } | atomic_write "$TEAM_REPOS" || die "Could not write $TEAM_REPOS."
         [ -z "$tl" ] || file_unlock "$TEAM_REPOS"
         rm -f "$TEAM_CACHE/$(printf '%s' "$r" | sed 's#/#__#').json"*; echo "$r removed" ;;
       list) if [ "$json" = 1 ]; then team_repo_list | jq -R -s -c 'split("\n") | map(select(. != ""))'; else team_repo_list; fi ;;
@@ -4536,7 +4538,7 @@ case "${1:-} ${2:-}" in
     # so a row never says "fixing" for a PR that was merged hours ago. A run in progress does it already.
     af_reload
     lock="$(af_lock 2>/dev/null)" || { echo "autofix: a run is in progress; it syncs too."; exit 0; }
-    trap_fn exit_rmdir "$lock"
+    trap_fn job_unlock "$lock"
     st="$(af_state)"; now="$(date +%s)"; dry=""; rc=0; all="[]"
     if [ -n "$(echo "$st" | jq -c --argjson t "$now" ".fires[] | select($AF_SYNC_SEL)")" ]; then
       all="$(af_all)" || rc=1

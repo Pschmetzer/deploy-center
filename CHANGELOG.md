@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- CLI: a living run keeps its lock however long it takes (autofix, scans, repo clones, `repos`); a failed journal backup stops `journal restore`; a half clone or a reused process number no longer blocks a scan or check.
 - Deploy menu → "Daily Tasks …" (⇧⌘T): the tasks as a grid, repo by prompt block. One click switches a block on or off for a repo; presets (a named set of blocks with a model and a time) go to several repos at once, staggered by 30 minutes. A banner says when nothing is sent because the signed-in Claude account has no routine.
 
 - CLI: faster reads: `secrets`, `risk`, watched repos, Claude accounts, CI in `health`, certificates in `domains` and the session files are asked together or only for the project; `prs` keeps the Claude account for a minute.

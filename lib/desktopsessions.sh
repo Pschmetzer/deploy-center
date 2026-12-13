@@ -535,6 +535,9 @@ dsess_archive() {
     declare -F journal_add >/dev/null && journal_add cli desktop-sessions live "Queued session $id for archiving" 2>/dev/null || true
   done <<<"$want"
   printf '%s\n' "$q" | dsess_queue_write
+  # What is archived or gone leaves the queue: it would be looked up on every status for ever.
+  q="$(dsess_archive_status "$snap" | jq -c 'map(select(.state != "archived" and .state != "gone") | del(.state, .account_active))')" \
+    && printf '%s\n' "$q" | dsess_queue_write
   echo "Queued $added. The Claude app archives them when a session runs the prompt of: deploys desktop-sessions archive --prompt"
 }
 
