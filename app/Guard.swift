@@ -173,8 +173,21 @@ struct GuardSettings: View {
 }
 
 /// When the guard last ran and what it did.
+extension GuardStatus {
+    /// Builds skipped on a project since the guard turned its auto-deploy off again: what the connection would have built.
+    static func wouldHaveBuilt(_ a: Action, ledger: LedgerReport?) -> Int? {
+        guard a.action == "off", let name = a.project,
+              let row = ledger?.projects.first(where: { $0.platform == a.platform && $0.name == name }) else { return nil }
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"; f.timeZone = TimeZone(identifier: "UTC")
+        let day = f.string(from: Date(timeIntervalSince1970: a.at))
+        let n = row.skippedPushes.filter { $0.day >= day }.count
+        return n > 0 ? n : nil
+    }
+}
+
 private struct GuardLastRun: View {
     let status: GuardStatus?
+    @ObservedObject private var savings = SavingsModel.shared
 
     var body: some View {
         if let s = status, let t = s.lastRun {
@@ -195,6 +208,11 @@ private struct GuardLastRun: View {
                     }
                     .font(.caption)
                     .help(a.error ?? "")
+                    if let n = GuardStatus.wouldHaveBuilt(a, ledger: savings.ledger) {
+                        Text(n == 1 ? L("Still connected, it would have started 1 build since.", "Noch verbunden, hätte es seither 1 Build ausgelöst.")
+                                    : L("Still connected, it would have started \(n) builds since.", "Noch verbunden, hätte es seither \(n) Builds ausgelöst."))
+                            .font(.caption2).foregroundStyle(.secondary)
+                    }
                 }
             }
         } else {
