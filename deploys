@@ -4619,6 +4619,12 @@ case "${1:-} ${2:-}" in
                  opened:([.fires[] | select(.pr // .prNumber)] | length),
                  merged:([.fires[] | select(.mergedSha or .prState == "merged")] | length),
                  redeployed:([.fires[] | select(.redeployedSha)] | length)},
+        # Whether hand-overs lead anywhere: the newest 8 sessions that had 90 minutes, and how many opened a fix PR.
+        # None of 5 or more: the routine starts sessions that do nothing (repo access, setup), so the app stops saying "working".
+        health:((now as $n | [.fires[] | select(.status == "fired" and .at < ($n - 5400))] | sort_by(-.at) | .[0:8]) as $a
+          | ([$a[] | select(.pr // .prNumber // .mergedSha)] | length) as $w
+          | {recent:($a | length), withPR:$w, lastPRAt:([.fires[] | select(.pr // .prNumber // .mergedSha) | .at] | max),
+             broken:(($a | length) >= 5 and $w == 0)}),
         fires:(.fires | sort_by(-.at) | .[0:20] | map({at, project, platform, status, sha:(.sha // null),
           session:(.session // null), error:(.error // .reason // null), redeployedSha:(.redeployedSha // null), mergedSha:(.mergedSha // null), pr:(.pr // .prNumber // null),
           prNumber:(.prNumber // .pr // null), prState:(.prState // (if .mergedSha then "merged" else null end)), prUrl:(.prUrl // null), done:(.done // false), class:(.class // null), reason:(.classReason // null), tries:(.tries // 1)}))}' ;;

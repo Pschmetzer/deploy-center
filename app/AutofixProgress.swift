@@ -13,6 +13,8 @@ extension AutofixReport.Fire {
         case working
         /// Long after the hand-over and still no PR.
         case noPR
+        /// The routine's newest sessions all ended without a PR: this one most likely does too.
+        case routineBroken
         case prOpen(Int)
         /// Closed without a merge, or skipped by the script: over to the person.
         case prClosed(Int?)
@@ -38,7 +40,8 @@ extension AutofixReport.Fire {
         case "skipped": return .prClosed(nil)
         case "unsupported": return .unsupported
         default:
-            return now.timeIntervalSince1970 - at > RowAutofix.stalledAfter ? .noPR : .working
+            if routineBroken { return .routineBroken }
+            return now.timeIntervalSince1970 - at > RowAutofix.quietAfter ? .noPR : .working
         }
     }
 
@@ -60,6 +63,10 @@ extension AutofixReport.Fire {
         case .unsupported: return L("Autofix: GitHub repos only", "Autofix: nur GitHub-Repos")
         case .working: return L("Claude is working on it for \(a) · no PR yet", "Claude arbeitet seit \(a) · noch kein PR")
         case .noPR: return L("No PR after \(a) · see the session", "Nach \(a) kein PR · Sitzung ansehen")
+        case .routineBroken:
+            let since = routineLastPRAt.map { uiDate(Date(timeIntervalSince1970: $0), date: .abbreviated, time: .omitted) }
+            return since.map { L("Autofix has opened no PR since \($0) · check the routine", "Autofix öffnet seit \($0) keine PRs · Routine prüfen") }
+                ?? L("Autofix sessions open no PRs · check the routine", "Autofix-Sitzungen öffnen keine PRs · Routine prüfen")
         case .prOpen(let n): return L("Fix PR #\(n) open · waiting for your merge", "Fix-PR #\(n) offen · wartet auf deinen Merge")
         case .prClosed(let n): return n.map { L("PR #\($0) closed without merge · over to you", "PR #\($0) ohne Merge geschlossen · an dich") }
                                      ?? L("Fix failed · over to you", "Fix fehlgeschlagen · an dich")
