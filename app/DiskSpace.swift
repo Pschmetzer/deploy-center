@@ -285,13 +285,13 @@ final class DiskModel: ObservableObject {
     }
     func setAutoAll(_ on: Bool) async {
         let old = autoAll
-        autoAll = on; error = nil
+        autoAll = on; error = nil; messageAtMap = false
         do { _ = try await Tool.run(["disk", "auto-all", on ? "on" : "off"], timeout: 30) } catch { autoAll = old; self.error = error.localizedDescription }
     }
 
     func setTranscriptDays(_ d: Int) async {
         let old = transcriptDays
-        transcriptDays = d; error = nil
+        transcriptDays = d; error = nil; messageAtMap = false
         do {
             _ = try await Tool.run(["disk", "transcript-days", String(d)], timeout: 30)
             UserDefaults.standard.set(d, forKey: "diskTranscriptDays")
@@ -303,6 +303,8 @@ final class DiskModel: ObservableObject {
     /// What went wrong with the last measurement; kept apart so a re-measure after an action does not hide its error.
     @Published var measureError: String?
     @Published var done: String?
+    /// The last action was started in "Where is the space?": its message shows there, not at the top.
+    @Published var messageAtMap = false
     /// When the plan was calculated; a plan older than DiskRules.planMaxAge is calculated again before it runs.
     private var planAt: Date?
     /// The last run's steps as text ("Copy as text").
@@ -387,7 +389,8 @@ final class DiskModel: ObservableObject {
     }
 
     /// The plan for the confirmation; true when there is one to show.
-    func prepare() async -> Bool {
+    func prepare(atMap: Bool = false) async -> Bool {
+        messageAtMap = atMap
         preparing = true; error = nil; done = nil; begin("prepare"); defer { preparing = false; end("prepare") }
         do {
             plan = try JSONDecoder().decode(DiskFreeResult.self, from: try await Tool.run(["disk", "free", "--json"], timeout: 600))
@@ -408,19 +411,28 @@ final class DiskModel: ObservableObject {
 
     private func runChecks() async {
         // Slow checks of their own: merged worktrees against GitHub, git packs against their objects.
-        for id in ["git-repack", "worktrees-merged", "worktrees-idle", "sim-runtimes", "docker-volumes", "dedupe", "compress", "archive-projects", "hf-old", "installers", "app-leftovers", "mail-downloads", "ios-leftovers", "xcode-archives", "ios-backups", "logs", "ai-models", "media-caches", "repo-copies", "app-copies"] {
+        for id in Self.slowChecks {
             if Task.isCancelled { break }
-            do {
-                let p = try JSONDecoder().decode(ClearPlan.self, from: try await Tool.run(["disk", "clear", id, "--json"], timeout: 900))
-                extras[id] = DiskReport.Category(id: id, kb: p.kb, action: "manual", timedOut: nil, stale: nil, freeableKB: nil, parts: nil)
-            } catch {
-                if !Task.isCancelled { checkErrors[id] = DiskRules.checkError(id, error.localizedDescription) }
-            }
+            await check(id)
+        }
+    }
+
+    static let slowChecks = ["git-repack", "worktrees-merged", "worktrees-idle", "sim-runtimes", "docker-volumes", "dedupe", "compress", "archive-projects", "hf-old", "installers", "app-leftovers", "mail-downloads", "ios-leftovers", "xcode-archives", "ios-backups", "logs", "ai-models", "media-caches", "repo-copies", "app-copies"]
+
+    /// One slow category, measured again.
+    func check(_ id: String) async {
+        do {
+            let p = try JSONDecoder().decode(ClearPlan.self, from: try await Tool.run(["disk", "clear", id, "--json"], timeout: 900))
+            extras[id] = DiskReport.Category(id: id, kb: p.kb, action: "manual", timedOut: nil, stale: nil, freeableKB: nil, parts: nil)
+            checkErrors[id] = nil
+        } catch {
+            if !Task.isCancelled { checkErrors[id] = DiskRules.checkError(id, error.localizedDescription) }
         }
     }
 
     /// One category on its own: `deploys disk clear <id> --yes`.
-    func clear(_ id: String) async {
+    func clear(_ id: String, atMap: Bool = false) async {
+        messageAtMap = atMap
         clearing = id; error = nil; done = nil; begin("clear-" + id)
         do {
             let r = try JSONDecoder().decode(DiskFreeResult.self, from: try await Tool.run(["disk", "clear", id, "--yes", "--json"], timeout: 3600))
@@ -432,7 +444,7 @@ final class DiskModel: ObservableObject {
         } catch { self.error = DiskText.name(id) + ": " + error.localizedDescription }
         clearing = nil; end("clear-" + id)
         poll()
-        if extras[id] != nil { extras[id] = nil; await loadMerged() }
+        if Self.slowChecks.contains(id) { extras[id] = nil; await check(id) }
         await load(refresh: false)
     }
 
@@ -440,7 +452,7 @@ final class DiskModel: ObservableObject {
     @discardableResult func free() async -> Bool {
         // An old plan may no longer match the disk: calculate it again and let the person look once more.
         if DiskRules.planStale(planAt) {
-            guard await prepare() else { return false }
+            guard await prepare(atMap: messageAtMap) else { return false }
             error = L("The plan was more than 2 minutes old and is recalculated. Check it and press again.", "Der Plan war über 2 Minuten alt und ist neu berechnet. Prüfe ihn und drücke noch einmal.")
             return true
         }
@@ -728,9 +740,9 @@ struct DiskSpaceSection: View {
             .padding(12)
             .background(RoundedRectangle(cornerRadius: 10).fill(Color.accentColor.opacity(0.10)))
 
-            if let e = disk.error { Text(e).foregroundStyle(Color.dangerText).font(.callout) }
+            if !disk.messageAtMap, let e = disk.error { Text(e).foregroundStyle(Color.dangerText).font(.callout) }
             if let e = disk.measureError { Text(e).foregroundStyle(Color.dangerText).font(.callout) }
-            if let d = disk.done {
+            if !disk.messageAtMap, let d = disk.done {
                 HStack {
                     Label(d, systemImage: "checkmark.circle.fill").foregroundStyle(.green)
                     if let log = disk.lastLog {
