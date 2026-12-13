@@ -597,7 +597,8 @@ struct ContentView: View {
             let job = retryJob; retryJob = nil
             if let i = confirmedItem { confirmedItem = nil; deployOne(i, sha: job?.sha, clearCache: job?.clearCache ?? false) }
         }) { i in DeployConfirmSheet(items: [i], platforms: false, marks: store.confirmMarks,
-                                     note: retryJob?.sha.map { L("Commit \($0.prefix(7)) goes live again.", "Commit \($0.prefix(7)) geht erneut live.") + "\n\n" } ?? "") { confirmedItem = i } }
+                                     note: retryJob?.sha.map { L("Commit \($0.prefix(7)) goes live again.", "Commit \($0.prefix(7)) geht erneut live.") + "\n\n" } ?? "",
+                                     onDeploy: { confirmedItem = i }, atHead: retryJob?.sha == nil, onLater: { store.deployLater($0) }) }
         .sheet(isPresented: $confirming, onDismiss: {
             if confirmedAll { confirmedAll = false; startDeploy() }
             else if previewAfterConfirm { previewAfterConfirm = false; previewScopes.forEach { store.deploySelected($0, preview: true) } }
@@ -609,7 +610,8 @@ struct ContentView: View {
                                onDeploy: { confirmedKeys = Set(selectedAll.map { Store.key($0) }); confirmedAll = true },
                                onPreview: previewScopes.isEmpty ? nil : { previewAfterConfirm = true },
                                canPreview: { previewScopes.contains($0.platform) },
-                               onRemoved: { gone in for i in gone where i.selected { store.toggle(i.platform, i.id) } })
+                               onRemoved: { gone in for i in gone where i.selected { store.toggle(i.platform, i.id) } },
+                               atHead: true, onLater: { store.deployLater($0) })
         }
         // Each on a view of its own: one long chain of alerts is too much for the type checker.
         .background {
@@ -1981,7 +1983,7 @@ struct ContentView: View {
             onCancel: { store.cancel(item) },
             onRetry: item.deployable && !store.observer ? { retryRow(item, ask: confirmSingle) } : nil,
             readOnly: store.observer,
-            usualMinutes: store.usualMinutes(item), queueText: store.queueText(item), waitWhy: store.waitReason(item), blocker: item.state == .queued ? store.blocker(item) : nil,
+            usualMinutes: store.usualMinutes(item), queueText: store.queueText(item), waitWhy: store.waitReason(item), waitFix: store.waitFix(item), blocker: item.state == .queued ? store.blocker(item) : nil,
             onShowBlocker: { if let b = store.blocker(item) { store.show(b) } }, earlierError: Row.earlierError(item), loadHover: item.repo != nil && item.hasNewCommits ? { await WaitingHover.load(item, budgetRemaining: store.githubBudget?.remaining) } : nil,
             onLinkRepo: !item.deployable && item.repo == nil && !store.observer ? { linkRepoText = ""; linkRepoError = nil; linkRepoItem = item } : nil, search: found,
             autofix: fix, autofixFire: fix == nil ? nil : store.autofixFire(item), allowedUntil: store.allowance(item)?.expiresAt,

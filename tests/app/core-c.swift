@@ -97,6 +97,9 @@ private func unwrapped(_ x: Any) -> Any {
     // Wait reasons, error patterns, token age, accounts
     expect("wait: approvals", WaitReason.text(.init(approvals: 2))?.contains("2") ?? false, true)
     expect("wait: opens at", WaitReason.text(.init(freezeClosed: true, opensAt: "16:00"))?.contains("16:00") ?? false, true)
+    expect("wait: speed", WaitReason.text(.init(speedDeploys: true)) != WaitReason.text(.init(speedDeploys: true, commitFailed: true)), true)
+    expect("wait: rule button", WaitReason.fix(.init(holdRule: "x")), WaitReason.Fix.rules)
+    expect("wait: freeze button beats rule", WaitReason.fix(.init(freezeClosed: true, holdRule: "x")), WaitReason.Fix.window)
     let fr = try? JSONDecoder().decode(FreezeReply.self, from: Data(#"{"rules":[{"from":"00:00","to":"23:59"}]}"#.utf8))
     expect("freeze: opens at the end of the rule", fr?.opensAt(now: Date(), calendar: .current), "23:59")
     expect("pattern: render no open port", ErrorPatterns.match("==> No open ports detected on 0.0.0.0")?.id, "render-port")

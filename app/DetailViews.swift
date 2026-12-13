@@ -802,6 +802,10 @@ struct ProjectDetail: View {
                             .contextMenu {
                                 Button(L("Copy SHA", "SHA kopieren")) { Pasteboard.copy(c.full ?? c.sha) }
                                 Button(L("Copy line", "Zeile kopieren")) { Pasteboard.copy("\(c.sha) \(scrub(c.msg))") }
+                                // Asks first, like the paper plane: nothing starts from the menu itself.
+                                if staleSince == nil, deployCommit != nil, item.deployable, let full = c.full, full != item.headSha {
+                                    Button(L("Deploy up to this commit …", "Bis zu diesem Commit deployen …")) { commitToDeploy = c }
+                                }
                             }
                         Spacer(minLength: 8)
                         Text([Demo.person(c.author), Row.ago(Date(timeIntervalSince1970: c.at))].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
