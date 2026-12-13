@@ -96,6 +96,8 @@ export function childEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEn
 }
 
 const MAX_OUTPUT = 32 * 1024 * 1024;
+/** After `deploys` exits, how long the last output may take before the pipes are let go (a helper may keep them open). */
+const EXIT_GRACE_MS = 1500;
 
 /** Ends the CLI and everything it started (vercel, gh, curl): it runs in its own process group. */
 function killGroup(child: ChildProcess, signal: NodeJS.Signals): void {
@@ -146,6 +148,18 @@ export function makeRunner(cli: string, env: NodeJS.ProcessEnv = childEnv()): Ru
       };
       child.on("error", (e) => { spawnError = e.message; finish(1); });
       child.on("close", (code) => finish(typeof code === "number" ? code : 1));
+      // `deploys` has exited, but a helper it left behind (of vercel or gh) may still hold the pipes open: "close"
+      // would wait for the timeout, and a finished deploy would read as "did not answer in time". After a short
+      // grace for the last output the pipes are let go (as the MCP server does); the helper is not killed.
+      child.on("exit", (code, signal) => {
+        const g = setTimeout(() => {
+          if (done) return;
+          child.stdout?.destroy();
+          child.stderr?.destroy();
+          finish(typeof code === "number" ? code : (signal ? 1 : 0));
+        }, EXIT_GRACE_MS);
+        g.unref?.();
+      });
     });
 }
 
