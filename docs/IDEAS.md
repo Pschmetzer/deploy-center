@@ -215,7 +215,7 @@ Nothing here adds caps, limits, gates or new questions; nothing may start a buil
 177. [ ] `tests/evening-tests.sh:66` — "today" is computed apart from the run: flaky at midnight (also morning, handover-people, morning-people). **S** · low
 178. [ ] `tests/cli12-unit.sh:206` — "doctor --fix writes nothing" compares `ls -lR`, which has minute resolution. **S** · low
 179. [ ] `tests/providers/coolify.sh:99` — "all 14 functions defined" prints ok after a loop of fails (also netlify, digitalocean, hook). **S** · low
-180. [ ] `tests/` — no test runs `ci --exit-code`, `scan start --findings`, `verify --max-time` and `--retry-connrefused`, `disk dupes --clone`, `prs check --install`, `deploys triggers`, or `nightly fix|review` through the CLI. **M** · med
+180. [x] `tests/` — no test runs `ci --exit-code`, `scan start --findings`, `verify --max-time` and `--retry-connrefused`, `disk dupes --clone`, `prs check --install`, `deploys triggers`, or `nightly fix|review` through the CLI. **M** · med (#1243)
 181. [ ] `scripts/check-public.sh:52` — `/home/<name>` without a trailing slash is not caught. **S** · med
 182. [ ] `scripts/check-public.sh:61` — `/Users/me/../<name>` passes the allow-list. **S** · low
 183. [ ] `scripts/check-public.sh:139` — a line with one allowed address (`demo@example.com`) hides a real one on the same line. **S** · high
@@ -224,8 +224,8 @@ Nothing here adds caps, limits, gates or new questions; nothing may start a buil
 186. [ ] `scripts/check-bash32.py:16` — misses `declare -g`, `${x:0:-1}` and `exec {FD}>` with capitals. **S** · med
 187. [ ] `scripts/check-bash32.py:47` — `\"` inside a string is not handled, so a later `# mapfile` comment is flagged. **S** · low
 188. [ ] `scripts/check-secrets.py:21` — misses a header on a continuation line, a header in a variable and `wget --header=`. **S** · med
-189. [ ] `scripts/check-strings.py:22` — interpolation with three levels of parentheses is not compared. **M** · low
-190. [ ] `scripts/check-strings.py:30` — 41 `L(` calls are never parsed, and nothing says so. **M** · low
+189. [x] `scripts/check-strings.py:22` — interpolation with three levels of parentheses is not compared. **M** · low (#1243)
+190. [x] `scripts/check-strings.py:30` — 41 `L(` calls are never parsed, and nothing says so. **M** · low (#1243)
 191. [ ] `scripts/check-docs.py:98` — an IndexError at 13 Settings tabs; tabs on a second `case` line are missed. **S** · low
 192. [ ] `scripts/check-docs.py:174` — a code fence that is never closed hides the rest of the file from the checks. **S** · low
 193. [ ] `scripts/check-links.py:34` — `srcset` is not checked (also check-site.py:55). **S** · med
