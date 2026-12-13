@@ -557,9 +557,15 @@ async function codexLast(a = {}) {
     text = JSON.stringify(short);
   }
   if (text.length <= MAX_OUTPUT) return text;
-  // Not even the repos fit: the counts alone, still JSON.
-  return JSON.stringify({ at: out.at, findings: out.findings, shown: 0, omitted: out.shown,
-    note: "Too long for one answer even without findings; ask for one repo or one severity (or raise DEPLOYS_MCP_MAX_OUTPUT)." });
+  // Not even the repos fit: the counts alone, still JSON, the longest form that fits.
+  const counts = { at: out.at, findings: out.findings, shown: 0, omitted: out.shown };
+  const forms = [
+    { ...counts, note: "Too long for one answer even without findings; ask for one repo or one severity (or raise DEPLOYS_MCP_MAX_OUTPUT)." },
+    { ...counts, note: "Too long; ask for one repo or one severity." },
+    counts,
+    { findings: out.findings, shown: 0, omitted: out.shown },
+  ].map((x) => JSON.stringify(x));
+  return forms.find((x) => x.length <= MAX_OUTPUT) ?? forms[forms.length - 1];
 }
 
 function fitJson(list, args, max = MAX_OUTPUT) {

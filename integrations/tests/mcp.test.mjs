@@ -1055,7 +1055,13 @@ s.stop();
 s = start({ DEPLOYS_MCP_MAX_OUTPUT: "250" });
 await s.init();
 r = await s.call("deploys_codex_last");
-check("codex_last: far too long: the counts alone, still JSON", !r.error && r.structured?.findings === 3 && r.structured?.shown === 0 && r.structured?.omitted === 3, r.text);
+check("codex_last: far too long: the counts alone, still JSON", !r.error && r.structured?.findings === 3 && r.structured?.shown === 0 && r.structured?.omitted === 3 &&
+  r.text.length <= 250, r.text);
+s.stop();
+s = start({ DEPLOYS_MCP_MAX_OUTPUT: "100" });
+await s.init();
+r = await s.call("deploys_codex_last");
+check("codex_last: even the counts answer stays within the limit", !r.error && r.structured?.findings === 3 && r.structured?.omitted === 3 && r.text.length <= 100, r.text);
 s.stop();
 
 // No Codex bug scan yet: an answer, not an error.
