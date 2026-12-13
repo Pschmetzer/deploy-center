@@ -37,7 +37,6 @@
 <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
 <link rel="manifest" href="/site.webmanifest">
 <script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
-<link rel="preload" as="image" type="image/webp" href="/img/app-dark-1800.webp" imagesrcset="/img/app-dark-900.webp 900w, /img/app-dark-1800.webp 1800w" imagesizes="(max-width: 960px) 100vw, 920px">
 <script type="application/ld+json">
 [{"@context": "https://schema.org", "@type": "WebSite", "@id": "https://deploycenter.app/de/#website", "name": "Deploy Center", "url": "https://deploycenter.app/de/", "inLanguage": "de", "publisher": {"@id": "https://deploycenter.app/#org"}}, {"@context": "https://schema.org", "@type": "Organization", "@id": "https://deploycenter.app/#org", "name": "Deploy Center", "url": "https://deploycenter.app/", "logo": "https://deploycenter.app/img/icon-512.png", "sameAs": ["https://github.com/Pschmetzer/deploy-center", "https://github.com/Pschmetzer/homebrew-tap"]}, {"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Deploy Center", "description": "Kostenlose Open-Source-Mac-App und CLI: schaltet Auto-Deploy bei Vercel, Render und weiteren Hosts ab, deployt, was sich geändert hat, wenn du es entscheidest, und übergibt fehlgeschlagene Builds an Claude für einen Fix-PR.", "operatingSystem": "macOS 15 oder neuer; CLI auf macOS, Linux und WSL", "softwareRequirements": "macOS 15 oder neuer, Apple Silicon oder Intel; das CLI braucht bash, curl und jq", "applicationCategory": "DeveloperApplication", "applicationSubCategory": "Deployment-Werkzeuge", "inLanguage": ["de", "en"], "isAccessibleForFree": true, "image": "https://deploycenter.app/img/og.png", "screenshot": "https://deploycenter.app/img/app-dark-1800.webp", "featureList": ["Auto-Deploy bei Vercel und Render mit einem Klick abschalten", "Optionale Hosts: Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean App Platform, Coolify, Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Koyeb, Northflank, Deno Deploy, jeder Deploy-Hook", "Commits und Pull Requests, die auf den Livegang warten, aus GitHub oder GitLab", "Deploy, Vorschau-Deploy und Rollback", "Autofix: Ein fehlgeschlagener Build geht an eine Claude-Code-Routine, die einen Fix-PR öffnet", "Claude in der App: einen Fehler erklären, Release Notes, ist das sicher zu deployen", "Claude Desktop und Claude Code verbinden; MCP-Server und Claude-Code-Plugin", "Nur bei grüner CI deployen (CLI), Seitencheck mit automatischem Rollback, Deploy-Fenster, Risiko-Score", "Auto-Deploy-Wächter", "Build-Kosten, Spar-Simulator und Ledger", "Mac-Widgets, Menüleiste und Befehlspalette", "Teammodus ohne Server: gemeinsame Konfiguration, Beobachter, Vier-Augen-Regel", "Pull-Request-Pflege: Konflikte gelöst, grüne PRs gemergt, Speed-Modus für einen Rückstau", "Fenster für Claude-Code-Sitzungen und Performance-Wächter für viele lokale Agenten", "Bug-Scan, Sicherheitscheck und Claude-Aufgaben", "Freeze-Kalender, Secrets-Check, Rollback-Probelauf", "bash-CLI für Linux, WSL und CI"], "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "license": "https://opensource.org/licenses/MIT", "url": "https://deploycenter.app/de/", "downloadUrl": "https://github.com/Pschmetzer/deploy-center/releases/latest", "releaseNotes": "https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md", "codeRepository": "https://github.com/Pschmetzer/deploy-center", "softwareHelp": {"@type": "CreativeWork", "name": "Deploy-Center-Doku (englisch)", "url": "https://deploycenter.app/docs/getting-started/"}, "sameAs": ["https://github.com/Pschmetzer/deploy-center"], "author": {"@type": "Person", "name": "Patrick Schmetzer", "url": "https://github.com/Pschmetzer"}}, {"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "deploys (das Deploy-Center-CLI)", "description": "Kommandozeilenwerkzeug für Linux, WSL, macOS und CI: schaltet Git-Auto-Deploy bei Vercel, Render und weiteren Hosts ab, zeigt, was wartet, und deployt es, wenn du es entscheidest.", "operatingSystem": "Linux, WSL, macOS", "softwareRequirements": "bash 3.2 oder neuer, curl und jq", "applicationCategory": "DeveloperApplication", "applicationSubCategory": "Deployment-Werkzeuge", "inLanguage": ["de", "en"], "isAccessibleForFree": true, "url": "https://deploycenter.app/docs/cli/", "license": "https://opensource.org/licenses/MIT", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}, {"@context": "https://schema.org", "@type": "HowTo", "name": "Auto-Deploy abschalten und mit Deploy Center von Hand deployen", "step": [{"@type": "HowToStep", "name": "Verbinden", "text": "Nutze deine vercel-CLI-Anmeldung, einen Render-API-Key im macOS-Schlüsselbund und gh oder glab für GitHub oder GitLab."}, {"@type": "HowToStep", "name": "Auto-Deploy abschalten", "text": "Ein Klick für alle Projekte. Der Simulator zeigt vorher die erwartete Ersparnis; der Wächter hält Auto-Deploy aus."}, {"@type": "HowToStep", "name": "Deployen, wann du willst", "text": "Alle geänderten auswählen, dann Deploy. Im CLI optional nur bei grüner CI, mit Seitencheck und automatischem Rollback."}]}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Ist es wirklich kostenlos?", "acceptedAnswer": {"@type": "Answer", "text": "Ja. MIT-Lizenz, keine Bezahlstufe, kein Konto. Der Code liegt auf GitHub."}}, {"@type": "Question", "name": "Gehen meine Daten irgendwohin?", "acceptedAnswer": {"@type": "Answer", "text": "Kein Server von uns und keine Telemetrie. Die App spricht mit deinen Hosts über deine eigenen Anmeldungen, mit GitHub über gh oder mit GitLab und einmal am Tag mit deploycenter.app/appcast.xml, um nach Updates zu suchen (abschaltbar). Nur wenn du Claude in der App einschaltest, sendet sie maskierten Text an api.anthropic.com, mit deinem eigenen Key."}}, {"@type": "Question", "name": "Mergt oder deployt Claude von allein?", "acceptedAnswer": {"@type": "Answer", "text": "Nein. Autofix öffnet einen Fix-Pull-Request und mergt ihn nie; Deployen bleibt ein Klick. Der MCP-Server ist nur lesend, solange du „Claude darf deployen“ nicht einschaltest, und dann fragt Claude vor jedem Deploy oder Rollback nach, ein Projekt nach dem anderen. Grüne Pull Requests nach Zeitplan zu mergen passiert nur, wenn du die Pull-Request-Pflege selbst einschaltest."}}, {"@type": "Question", "name": "Brauche ich einen Anthropic-API-Key?", "acceptedAnswer": {"@type": "Answer", "text": "Nur für Claude in der App (Fehler erklären, Release Notes, Ship-Check); das ist standardmäßig aus und hat ein monatliches Token-Limit. Autofix läuft als deine eigene Claude-Code-Routine. Alles andere funktioniert ohne Claude."}}, {"@type": "Question", "name": "Was verliere ich ohne Auto-Deploy?", "acceptedAnswer": {"@type": "Answer", "text": "Automatische Deploys und automatische Vorschau-Builds pro Pull Request. Du musst ans Deployen denken; die Zahl in der Menüleiste, die Widgets und eine optionale Tageszusammenfassung helfen dabei. Vorschau-Deploys kannst du weiterhin von Hand starten."}}, {"@type": "Question", "name": "Kann ich zurück?", "acceptedAnswer": {"@type": "Answer", "text": "Ja. deploys vercel autodeploy-on --all und deploys render autodeploy-on --all schalten es wieder ein, oder nutze die Dashboards. Deploy Center merkt sich jedes Vercel-Repo, bevor es die Verbindung trennt. Auto-Deploy aus und an · Deinstallieren"}}, {"@type": "Question", "name": "Welche Hosts werden unterstützt?", "acceptedAnswer": {"@type": "Answer", "text": "Vercel und Render sind standardmäßig an. Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean App Platform, Coolify, Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Koyeb, Northflank, Deno Deploy und ein allgemeiner Deploy-Hook sind optional: deploys providers enable netlify oder Einstellungen → Plattformen. Bei Cloudflare Pages spart es Build-Kontingent statt Geld. Wartende Commits kommen aus GitHub oder GitLab."}}, {"@type": "Question", "name": "Gibt es eine iPhone-App?", "acceptedAnswer": {"@type": "Answer", "text": "Sie ist gebaut und auf dem Weg in den App Store: was wartet, Deploy und Rollback mit Face ID und Widgets für den Home-Bildschirm. Die Mac-App und ihre Widgets gibt es jetzt. Beobachte das Repo, um zu erfahren, wann es so weit ist."}}, {"@type": "Question", "name": "Was ändert die Pull-Request-Pflege in meinen Repos?", "acceptedAnswer": {"@type": "Answer", "text": "Nur deine eigenen offenen Pull Requests. Sie mergt den Basis-Branch in einen PR mit Konflikt (mit Claude Code, wenn git es nicht schafft) und mergt, wenn du es erlaubst, grüne PRs. Beides ist standardmäßig aus; deploys prs run --dry-run zeigt, was ein Durchlauf täte, und Erlaubt- und Verboten-Listen wählen die Repos."}}, {"@type": "Question", "name": "Kann mein Team es nutzen?", "acceptedAnswer": {"@type": "Answer", "text": "Ja, ohne Server: eine gemeinsame deploy-center.json in jedem Repo, Beobachtermodus und eine optionale Vier-Augen-Regel für Produktions-Deploys."}}, {"@type": "Question", "name": "Windows oder Linux?", "acceptedAnswer": {"@type": "Answer", "text": "Die App gibt es nur für macOS. Das deploys-CLI ist bash und läuft auf Linux, WSL und in CI: curl -fsSL https://deploycenter.app/install.sh | sh."}}]}]
 </script>
@@ -90,8 +89,8 @@
 <main id="main">
 <header class="hero"><div class="wrap">
   <a class="pill" href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md"><b>●</b> Neu in 0.17: Speed-Modus für Pull Requests, gespeicherte Claude-Konten, ein Fenster für deine Claude-Code-Sitzungen →</a>
-  <h1>Zahl nicht für einen Build bei <s class="strike">jedem Push</s><span class="sr"> (durchgestrichen: nicht bei jedem Push)</span>.<br>Zahl für das, was du auslieferst.</h1>
-  <p class="lead">Schalte Auto-Deploy bei Vercel, Render und 14 weiteren Hosts mit einem Klick ab. Sieh, was wartet, deploye, wenn <em>du</em> es entscheidest, halte deine Pull Requests gemergt und lass <b>Claude einen Fix-PR öffnen</b>, wenn ein Build fehlschlägt.</p>
+  <h1>Deine Agenten pushen den ganzen Tag.<br><span class="grad">Du entscheidest, was live geht.</span></h1>
+  <p class="lead">Deploy Center schaltet Auto-Deploy bei Vercel, Render und 14 weiteren Hosts ab, damit ein Push keinen Build mehr kostet. Sieh, was wartet, schalte mit einem Klick live, halte Pull Requests gemergt und lass <b>Claude einen Fix-PR öffnen</b>, wenn ein Build fehlschlägt. Zahl für das, was du auslieferst.</p>
   <div class="cta">
     <a class="btn primary" id="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">
       <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.37 12.62c-.02-2.3 1.88-3.4 1.96-3.46-1.07-1.56-2.73-1.77-3.32-1.8-1.41-.14-2.76.83-3.47.83-.72 0-1.82-.81-3-.79-1.54.02-2.96.9-3.76 2.28-1.6 2.78-.41 6.9 1.15 9.16.76 1.1 1.67 2.34 2.86 2.3 1.15-.05 1.58-.74 2.97-.74 1.38 0 1.77.74 2.98.72 1.23-.02 2.01-1.12 2.76-2.23.87-1.28 1.23-2.52 1.25-2.58-.03-.01-2.39-.92-2.38-3.69zM14.1 5.86c.63-.77 1.06-1.83.94-2.89-.91.04-2.02.61-2.67 1.37-.58.67-1.09 1.76-.96 2.8 1.02.08 2.06-.52 2.69-1.28z"/></svg>
@@ -100,7 +99,7 @@
       <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.03 1.76 2.69 1.25 3.35.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.42-2.7 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5z"/></svg>
       Auf GitHub mit Stern markieren</a>
   </div>
-  <p class="small">Kostenlos · MIT · macOS 15+, Apple Silicon und Intel · signiert und notarisiert · kein Konto · keine Telemetrie</p>
+  <ul class="trust"><li>Kostenlos und Open Source (MIT)</li><li>macOS 15+, Apple Silicon und Intel</li><li>Signiert und notarisiert</li><li>Kein Konto, keine Telemetrie</li></ul>
 
   <div class="install">
     <div class="tabs" role="tablist" aria-label="Installation">
@@ -123,130 +122,329 @@ shasum -a 256 ~/Downloads/DeployCenter-*-universal.zip</pre><button type="button
   <p class="small">Neueste Version · <a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md">Was ist neu</a> · <a href="https://github.com/Pschmetzer/deploy-center/releases">Alle Releases</a> · <a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Zip herunterladen</a> · <a href="/de/docs/verify/">Release prüfen</a></p>
   <span class="sr" aria-live="polite" id="copied"></span>
 
-  <figure class="shot">
-    <picture>
-      <source type="image/webp" srcset="/img/app-dark-900.webp 900w, /img/app-dark-1800.webp 1800w" sizes="(max-width: 960px) 100vw, 920px">
-      <img src="/img/app-dark-1800.webp" width="1800" height="1144" alt="Das Deploy-Center-Fenster: 38 wartende PRs in 5 Projekten bei Vercel und Render, die Vercel-Build-Kosten der letzten 7 Tage und ein Deploy-Button" fetchpriority="high">
-    </picture>
-  </figure>
-  <p class="caption">Die echte App im Demo-Modus: Projektnamen sind Platzhalter.</p>
+  <div class="stage">
+    <figure class="mock hero-win" role="img" aria-label="Das Deploy-Center-Fenster (ausgedachte Projekte): 6 von 14 Projekten warten bei Vercel und Render, 31 wartende Pull Requests, 412 Dollar gespart, Speicher, Claude und Mac in der Statusleiste, drei Projekte angehakt und ein Button zum Live-Schalten">
+      <div class="win">
+        <div class="tb"><span class="lights"><i></i><i></i><i></i></span><span class="ttl">Deploy Center<small>6 Projekte warten · 1 fehlgeschlagen</small></span><span class="help">?</span></div>
+        <div class="toolbar">
+          <span class="seg"><span class="on">Alle 14 · 6 wartend</span><span>Vercel 9 · 4 wartend</span><span class="hide-s">Render 5 · 2 wartend</span></span>
+          <span class="chipm speed live">⚡ Speed</span>
+          <span class="field hide-s">Suchen – z. B. is:failed platform:render</span>
+          <span class="chipm out hide-s"><span class="radio on"></span>Nur mit Änderungen (6)</span>
+          <span class="btnm hide-s">Wartende zuerst ⌃</span>
+        </div>
+        <div class="status">
+          <span class="b">14 Projekte · 31 PRs wartend · <span class="gr">412 US$ gespart</span> ›</span><span class="sp"></span>
+          <span class="pillm disk hide-s">Speicher: 182 GB frei ↗</span>
+          <span class="hide-s"><span class="gr">✓</span> Claude: 4 fertig</span>
+          <span class="hide-s"><span class="dot"></span> Mac: ruhig</span>
+          <span class="muted">Builds, 7 Tage <b class="b">4,80 US$</b></span>
+        </div>
+        <div class="filters"><span class="chipm"><span class="re">⊗</span> Fehlgeschlagen <span class="n">1</span></span><span class="chipm"><span class="bl">⬆</span> Wartend <span class="n">6</span></span><span class="chipm">⟳ Läuft <span class="n">1</span></span><span class="chipm hide-s">▤ Plattform</span></div>
+        <div class="savings hide-s">› Ersparnis: Auto-Deploy hätte diese Woche <b>187-mal</b> gebaut, du hast <b>23</b> ausgeliefert.</div>
+        <div class="grp"><span>⌄ Shop · 3 Projekte · 27 Commits wartend</span><span class="sp"></span><span class="hide-s">3 wartende anhaken</span></div>
+        <div class="prow sel"><span class="radio on"></span><span class="av">A</span><span><span class="pname">atlas-web <small>main</small></span><span class="meta"><span class="dot"></span> Zuletzt deployt vor 2 Tagen <span class="bl">· 18 Commits · 7 PRs wartend</span><span class="hide-s">· Risiko gering · Vercel</span></span></span><span class="info">i</span></div>
+        <div class="prow sel"><span class="radio on"></span><span class="av g">N</span><span><span class="pname">nova-api <small>main</small></span><span class="meta"><span class="dot"></span> Zuletzt deployt vor 1 Tag <span class="bl">· 6 Commits · 3 PRs wartend</span><span class="hide-s">· Render</span></span></span><span class="info">i</span></div>
+        <div class="prow"><span class="radio"></span><span class="av o">P</span><span><span class="pname">pixel-shop <small>main</small></span><span class="meta"><span class="dot re"></span> Zuletzt deployt vor 3 Std. · Build fehlgeschlagen <span class="or">· Claude fixt gerade: PR #57 offen</span><span class="hide-s">· Vercel</span></span></span><span class="info">i</span></div>
+        <div class="grp"><span>⌄ Inhalte · 3 Projekte · 12 Commits wartend</span><span class="sp"></span><span class="hide-s">2 wartende anhaken</span></div>
+        <div class="prow sel"><span class="radio on"></span><span class="av p">C</span><span><span class="pname">cedar-docs</span><span class="meta"><span class="dot"></span> Zuletzt deployt vor 4 Tagen <span class="bl">· 9 Commits · 4 PRs wartend</span><span class="hide-s">· Vercel</span></span></span><span class="info">i</span></div>
+        <div class="prow"><span class="radio"></span><span class="av b">W</span><span><span class="pname">willow-blog</span><span class="meta"><span class="dot"></span> Zuletzt deployt vor 5 Tagen <span class="bl">· 3 Commits · 2 PRs wartend</span><span class="hide-s">· Vercel</span></span></span><span class="info">i</span></div>
+        <div class="prow hide-s"><span class="radio"></span><span class="av v">J</span><span><span class="pname">juno-worker</span><span class="meta"><span class="dot"></span> Live · aktuell · Render</span></span><span class="info">i</span></div>
+        <div class="foot"><span class="b">3 angehakt</span><span class="muted hide-s">Claude · Woche: 32 % verbraucht</span><span class="sp"></span><span class="btnm hide-s">Mehr ⌄</span><span class="go">➤ 3 live schalten</span></div>
+      </div>
+    </figure>
+  </div>
+  <p class="caption">Dem echten Fenster nachgezeichnet, mit ausgedachten Projekten.</p>
   <p class="platforms"><b>Vercel</b> und <b>Render</b> standardmäßig · optional: Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Koyeb, Northflank, Deno Deploy, jeder Deploy-Hook · GitHub und GitLab · <a href="#faq-hosts">Welche Hosts?</a></p>
 </div></header>
 
 <section id="overview"><div class="wrap">
+  <ul class="stats">
+    <li><b><span>1 Klick</span></b>Auto-Deploy bei allen Projekten aus, und ein Wächter, der es aus hält</li>
+    <li><b><span>16 Hosts</span></b>Vercel und Render standardmäßig, 14 weitere optional, GitHub und GitLab</li>
+    <li><b><span>5 Min.</span></b>Pull-Request-Pflege: Konflikte gelöst, grüne PRs gemergt, in jedem Repo</li>
+    <li><b><span>0 $</span></b>MIT-Lizenz, kein Konto, keine Telemetrie, kein Server von uns</li>
+  </ul>
   <span class="eyebrow">Was Deploy Center macht</span>
   <h2>Sechs Aufgaben, eine kostenlose App.</h2>
   <p class="sub">Jede funktioniert für sich. Schalte ein, was du brauchst; alles andere bleibt aus.</p>
   <ul class="list">
     <li><b><a href="#how">1 · Builds nur, wenn du auslieferst</a></b>Auto-Deploy bei allen Projekten mit einem Klick aus. Pushes warten; ein Deploy liefert sie aus.</li>
     <li><b><a href="#prs">2 · Pull Requests, die sich selbst mergen</a></b>Konflikte gelöst, grüne PRs gemergt, ein Speed-Modus für einen großen Rückstau. Aus, bis du es einschaltest.</li>
-    <li><b><a href="#ai">3 · Claude fixt, was kaputtgeht</a></b>Aus einem fehlgeschlagenen Build wird ein Fix-PR. Bug-Scan, Aufgaben und Release Notes obendrauf.</li>
+    <li><b><a href="#ai">3 · Claude fixt, was kaputtgeht</a></b>Aus einem fehlgeschlagenen Build wird ein Fix-PR. Bug-Scan, tägliche Aufgaben und Release Notes obendrauf.</li>
     <li><b><a href="#safe">4 · Deploys, die dich nicht überraschen</a></b>Nur bei grüner CI, Seitencheck mit Rollback, Freeze-Zeiten, Secrets-Check, Wächter.</li>
-    <li><b><a href="#mac">5 · Ein Mac, der nicht hängt</a></b>Viele Claude-Code-Sitzungen, eine Ansicht: Hängende werden markiert, schwere Builds warten, bis Platz ist.</li>
-    <li><b><a href="#savings">6 · Die Rechnung in Zahlen</a></b>Build-Kosten, ein Simulator vor dem Umschalten und ein Ledger dessen, was du gespart hast.</li>
+    <li><b><a href="#mac">5 · Ein Mac, der nicht hängt</a></b>Viele Claude-Code-Sitzungen, eine Ansicht: Hängende werden markiert, schwere Builds warten, Speicher wird frei.</li>
+    <li><b><a href="#savings">6 · Die Rechnung in Zahlen</a></b>Build-Kosten, ein Simulator vor dem Umschalten, ein Ledger und ein Wochenbericht.</li>
   </ul>
 </div></section>
 
-<section class="alt" id="why"><div class="wrap two wide">
-  <div>
-    <h2>Jeder Push baut jedes Projekt.</h2>
-    <p class="sub">Tippfehler, Abhängigkeits-Updates, ein KI-Agent, der nach jedem Schritt pusht: Jeder ist ein bezahlter Build. Live brauchtest du nur den letzten.</p>
-    <div class="pushes">
-      <div class="lane bad">
-        <h3>Auto-Deploy</h3>
-        <div class="meta">Jeder Push baut alle 3 Projekte.</div>
-        <div class="ticks" id="laneA" aria-hidden="true"></div>
-        <div class="bill" aria-hidden="true"><span id="billA">0</span> Builds<small id="costA">≈ 0,00 $ heute</small></div>
-        <p class="sr">Mit Auto-Deploy ergeben 14 Pushes in 3 Projekten 42 Builds, etwa 2,52 $ bei 6 Cent pro Build.</p>
-      </div>
-      <div class="lane good">
-        <h3>Deploy Center</h3>
-        <div class="meta">Pushes warten; ein Deploy liefert sie aus.</div>
-        <div class="ticks" id="laneB" aria-hidden="true"></div>
-        <div class="bill" aria-hidden="true"><span id="billB">0</span> Builds<small id="costB">≈ 0,00 $ heute</small></div>
-        <p class="sr">Mit Deploy Center ergibt ein Deploy des letzten Commits 3 Builds, etwa 0,18 $.</p>
-      </div>
+<section class="alt" id="why"><div class="wrap">
+  <h2>Jeder Push baut jedes Projekt.</h2>
+  <p class="sub">Tippfehler, Abhängigkeits-Updates, ein KI-Agent, der nach jedem Schritt pusht: Jeder ist ein bezahlter Build. Live brauchtest du nur den letzten.</p>
+  <div class="pushes">
+    <div class="lane bad">
+      <h3>Auto-Deploy</h3>
+      <div class="meta">Jeder Push baut alle 3 Projekte.</div>
+      <div class="ticks" id="laneA" aria-hidden="true"></div>
+      <div class="bill" aria-hidden="true"><span id="billA">0</span> Builds<small id="costA">≈ 0,00 $ heute</small></div>
+      <p class="sr">Mit Auto-Deploy ergeben 14 Pushes in 3 Projekten 42 Builds, etwa 2,52 $ bei 6 Cent pro Build.</p>
     </div>
-    <div class="simbar">
-      <span>Veranschaulichung: 14 Pushes, 3 Projekte, ≈ 6 ¢ pro Build.</span>
-      <button type="button" id="animctl" aria-pressed="false">Animation pausieren</button>
+    <div class="lane good">
+      <h3>Deploy Center</h3>
+      <div class="meta">Pushes warten; ein Deploy liefert sie aus.</div>
+      <div class="ticks" id="laneB" aria-hidden="true"></div>
+      <div class="bill" aria-hidden="true"><span id="billB">0</span> Builds<small id="costB">≈ 0,00 $ heute</small></div>
+      <p class="sr">Mit Deploy Center ergibt ein Deploy des letzten Commits 3 Builds, etwa 0,18 $.</p>
     </div>
   </div>
-  <div id="savings">
-    <span class="eyebrow">Ersparnis in Zahlen</span>
-    <ul class="list two one">
-      <li><b>Simulator</b>Deine Pushes der letzten 30 Tage: „Auto-Deploy ≈ X $ im Monat“ neben „einmal am Tag ≈ Y $“, bevor du umschaltest.</li>
-      <li><b>Ledger</b>„≈ X $ gespart seit …“ pro Projekt, in Dollar und Build-Minuten.</li>
-      <li><b>Build-Kosten</b>Vercel-Ausgaben der letzten 7 Tage, das Monatstempo, eine Budgetwarnung bei 80 %.</li>
-      <li><b>Ersparnis teilen</b>Ein Bild und ein Satz, ohne Projektnamen.</li>
+  <div class="simbar">
+    <span>Veranschaulichung: 14 Pushes, 3 Projekte, ≈ 6 ¢ pro Build.</span>
+    <button type="button" id="animctl" aria-pressed="false">Animation pausieren</button>
+  </div>
+</div></section>
+
+<section id="how"><div class="wrap feat">
+  <div class="copy">
+    <span class="eyebrow">Von Hand deployen</span>
+    <h2>Drei Schritte. Danach zwei Klicks am Tag.</h2>
+    <p class="sub">Deine eigenen Anmeldungen; nichts läuft über einen Server von uns. Pushes sammeln sich leise, und ein Deploy liefert sie alle aus.</p>
+    <ol class="steps compact">
+      <li><span><b>Verbinden</b><code>vercel</code>-CLI-Anmeldung, ein Render-Key im Schlüsselbund, <code>gh</code> oder <code>glab</code>.</span></li>
+      <li><span><b>Auto-Deploy abschalten</b>Ein Klick für alle Projekte. Der Wächter hält es aus.</span></li>
+      <li><span><b>Deployen, wann du willst</b>Alle geänderten auswählen (<span class="kbd">⌘A</span>), live schalten. Im CLI optional nur bei grüner CI (<code>--when-green</code>).</span></li>
+    </ol>
+    <p class="more">Oder null Klicks: ein <a href="/de/docs/ci/">täglicher Deploy aus der CI</a>, ein nächtlicher Zeitplan (<code>deploys schedule daily</code>) oder eine feste Uhrzeit (<code>deploys deploy-at</code>). Neu dabei? <a href="/de/docs/safe-start/">Probiere es gefahrlos aus</a>.</p>
+  </div>
+  <figure class="mock side" role="img" aria-label="Die Rückfrage vor einem Deploy (ausgedachte Projekte): 3 Projekte jetzt live schalten, mit Commits, einer Risiko-Ampel pro Projekt und etwa 4 Minuten für alle Builds">
+    <div class="win sheet">
+      <div class="tb"><span class="lights"><i></i><i></i><i></i></span><span class="ttl c">Deploy Center</span></div>
+      <div class="body">
+        <div class="q">Jetzt live schalten?</div>
+        <div class="muted">3 Projekte · 33 Commits · etwa 4 Min., wenn sie zusammen bauen</div>
+        <hr>
+        <div class="lrow"><span class="av">A</span><span><span class="b">atlas-web</span> <span class="tagm gr">Risiko gering</span><br><span class="muted">18 Commits · 7 PRs · Vercel · Produktion</span></span><span class="sp"></span><span class="muted">1 m 50 s</span></div>
+        <div class="lrow"><span class="av g">N</span><span><span class="b">nova-api</span> <span class="tagm or">Lockfile geändert</span><br><span class="muted">6 Commits · 3 PRs · Render · Produktion</span></span><span class="sp"></span><span class="muted">3 m 40 s</span></div>
+        <div class="lrow"><span class="av p">C</span><span><span class="b">cedar-docs</span> <span class="tagm gr">Risiko gering</span><br><span class="muted">9 Commits · 4 PRs · Vercel · Produktion</span></span><span class="sp"></span><span class="muted">48 s</span></div>
+        <hr>
+        <div class="row-flex"><span class="box on"></span><span class="muted">Seite nach dem Deploy prüfen, bei Fehler zurückrollen</span></div>
+        <div class="row-flex gap-row"><span class="sp"></span><span class="btnm">Abbrechen</span><span class="btnm blue">3 live schalten</span></div>
+      </div>
+    </div>
+  </figure>
+</div></section>
+
+<section class="alt" id="prs"><div class="wrap feat rev">
+  <div class="copy">
+    <span class="eyebrow">Pull Requests &amp; Speed-Modus <span class="tag new">neu</span></span>
+    <h2>Zehn Agenten, vierzig Pull Requests, null Konflikte.</h2>
+    <p class="sub">Wenn viele Claude-Code-Sitzungen an denselben Repos arbeiten, kollidieren ihre PRs und warten. Deploy Center hält jeden offenen PR von dir frei von Konflikten und mergt die grünen, in jedem Repo, alle 5 Minuten.</p>
+    <ul class="checks">
+      <li><b>Konflikte gelöst:</b> erst git, dann Claude Code, wenn git es nicht schafft; ein roter Check läuft erneut, bevor der PR schuld ist.</li>
+      <li><b>Speed-Modus</b> für einen großen Rückstau: mergt parallel, deployt, was sich geändert hat, und lässt danach Autofix nachziehen. Der Blitz in der Werkzeugleiste oder <code>deploys speed on</code>.</li>
+      <li><b>Lastwächter:</b> der Speed-Modus tritt zurück, solange der Mac ausgelastet ist.</li>
+      <li><b>Gespeicherte Claude-Konten:</b> Konfliktlösungen laufen auf dem Konto, das du wählst.</li>
+      <li><b>Liegengebliebene Arbeit</b> landet in einem Draft-PR, gemergte Worktrees werden jede Woche aufgeräumt.</li>
     </ul>
-    <p class="more"><a href="/de/vercel-build-kosten-rechner/">Build-Kosten-Rechner →</a> · <a href="/docs/savings/" lang="en" hreflang="en">So wird gezählt</a></p>
+    <p class="more">Beide Teile sind standardmäßig aus; <code>deploys prs run --dry-run</code> zeigt vorher, was ein Durchlauf täte. <a href="/de/docs/prs/">Pull-Request-Pflege</a> · <a href="/de/docs/repos/">Repo-Pflege</a></p>
   </div>
-</div></section>
-
-<section id="how"><div class="wrap">
-  <h2>Drei Schritte. Danach zwei Klicks am Tag.</h2>
-  <p class="sub">Deine eigenen Anmeldungen; nichts läuft über einen Server von uns.</p>
-  <ol class="steps">
-    <li><span><b>Verbinden</b><code>vercel</code>-CLI-Anmeldung, ein Render-Key im Schlüsselbund, <code>gh</code> oder <code>glab</code>.</span></li>
-    <li><span><b>Auto-Deploy abschalten</b>Ein Klick für alle Projekte. Der Wächter hält es aus.</span></li>
-    <li><span><b>Deployen, wann du willst</b>Alle geänderten auswählen (<span class="kbd">⌘A</span>), Deploy. Im CLI optional nur bei grüner CI (<code>--when-green</code>).</span></li>
-  </ol>
-  <p class="more">Oder null Klicks: ein <a href="/docs/ci/" lang="en" hreflang="en">täglicher Deploy aus der CI</a>, ein nächtlicher Zeitplan (<code>deploys schedule daily</code>) oder eine feste Uhrzeit (<code>deploys deploy-at</code>). Neu dabei? <a href="/de/docs/safe-start/">Probiere es gefahrlos aus</a>.</p>
-</div></section>
-
-<section class="alt" id="prs"><div class="wrap">
-  <span class="eyebrow">Pull-Request-Pflege <span class="tag new">neu</span></span>
-  <h2>Zehn Agenten, vierzig Pull Requests, null Konflikte.</h2>
-  <p class="sub">Wenn viele Claude-Code-Sitzungen an denselben Repos arbeiten, kollidieren ihre PRs und warten. Deploy Center hält jeden offenen PR von dir frei von Konflikten und mergt die grünen, in jedem Repo, alle 5 Minuten.</p>
-  <ol class="steps five">
-    <li><span><b>Findet deine PRs</b>eine Suche, alle Repos, nichts einzurichten</span></li>
-    <li><span><b>Löst Konflikte</b>erst git, dann Claude Code, wenn git es nicht schafft</span></li>
-    <li><span><b>Prüft zweimal</b>ein roter Check läuft erneut, bevor der PR schuld ist</span></li>
-    <li><span><b>Mergt grüne</b>mit einer Risiko-Ampel pro PR</span></li>
-    <li class="you"><span><b>Du schaltest es ein</b>beide Teile sind standardmäßig aus</span></li>
-  </ol>
-  <ul class="list gap-top">
-    <li><b>Speed-Modus</b>Für einen großen Rückstau: mergt parallel, deployt, was sich geändert hat, und lässt danach Autofix nachziehen. Ein Blitz-Schalter in der App, <code>deploys speed on</code> und <i>Jetzt starten</i>, wenn ein normaler Durchlauf die Sperre hält.</li>
-    <li><b>Lastwächter</b>Der Speed-Modus tritt zurück, solange der Mac ausgelastet ist (<code>deploys speed set loadguard on</code>).</li>
-    <li><b>Gespeicherte Claude-Konten</b>Konfliktlösungen laufen auf dem Claude-Konto, das du wählst; füge eins per Name oder E-Mail hinzu, melde dich erneut an oder entferne es über ein Menü.</li>
-    <li><b>Repos ohne CI</b>Funktionieren auch; ein Probelauf (<code>deploys prs run --dry-run</code>) zeigt vorher, was ein Durchlauf täte.</li>
-    <li><b>Liegengebliebene Arbeit gerettet</b>Nicht committete oder nicht gepushte Arbeit in einem vergessenen Ordner landet in einem Draft-PR (<code>deploys repos rescue</code>), auf Wunsch stündlich.</li>
-    <li><b>Aufgeräumte Worktrees</b>Ein wöchentliches Aufräumen entfernt gemergte Worktrees und Branches, nach einem Backup ignorierter Dateien.</li>
-  </ul>
-  <p class="more"><a href="/de/docs/prs/">Pull-Request-Pflege</a> · <a href="/de/docs/repos/">Repo-Pflege</a></p>
+  <figure class="mock side" role="img" aria-label="Speed-Modus live (ausgedachte Repos): Runde 3 mit 4 Workern, 14 gemergt, 5 Konflikte gelöst, 2 deployt, und ein Protokoll gemergter Pull Requests wie atlas-web 412">
+    <div class="win">
+      <div class="tb"><span class="lights"><i></i><i></i><i></i></span><span class="ttl c">Speed-Modus live</span></div>
+      <div class="body">
+        <div class="row-flex"><span class="chipm speed live">⚡ Speed</span><span class="b">Runde 3 · 4 Worker</span><span class="sp"></span><span class="tagm gr">Last: ruhig</span></div>
+        <div class="kpis">
+          <div class="kpi"><small>Gemergt</small><b class="gr">14</b><i>dieser Rückstau</i></div>
+          <div class="kpi"><small>Konflikte gelöst</small><b>5</b><i>2 von Claude</i></div>
+          <div class="kpi"><small>Deployt</small><b>2</b><i>nach Runde 2</i></div>
+          <div class="kpi"><small>Wartend</small><b class="bl">9</b><i>älteste zuerst</i></div>
+        </div>
+        <div class="log">
+          <div><span class="t">09:41:02</span><span class="gr">✓ merged</span><span>atlas-web#412 fix: cart total rounding</span></div>
+          <div><span class="t">09:41:09</span><span class="gr">✓ merged</span><span>nova-api#88 add rate limit headers</span></div>
+          <div><span class="t">09:41:15</span><span class="bl">⇄ conflict</span><span>pixel-shop#57 resolved by git</span></div>
+          <div><span class="t">09:41:31</span><span class="or">✦ claude</span><span>cedar-docs#203 merging main into branch</span></div>
+          <div><span class="t">09:41:48</span><span class="muted">↻ rerun</span><span>juno-worker#23 check flaked, running again</span></div>
+          <div><span class="t">09:42:05</span><span class="gr">✓ merged</span><span>willow-blog#19 new post layout</span></div>
+          <div><span class="t">09:42:11</span><span class="gr">▲ deployed</span><span>atlas-web, nova-api live in 2 m 10 s</span></div>
+          <div><span class="t">09:42:20</span><span class="muted">… next</span><span>atlas-web#415, cedar-docs#204</span></div>
+        </div>
+        <div class="row-flex gap-row"><span class="muted">Speed schaltet sich ab, wenn der Rückstau abgearbeitet ist.</span><span class="sp"></span><span class="btnm hide-s">Jetzt deployen</span><span class="btnm">Stopp</span></div>
+      </div>
+    </div>
+  </figure>
 </div></section>
 
 <section id="ai"><div class="wrap">
-  <span class="eyebrow">Claude &amp; KI-Agenten</span>
-  <h2>Lass den Agenten pushen. Lass Claude fixen. Du entscheidest, was live geht.</h2>
-  <p class="sub">Mit ausgeschaltetem Auto-Deploy kosten Agenten-Pushes nichts. Schlägt ein Build fehl, macht Claude den ersten Fix-Versuch.</p>
-  <ol class="steps five">
+  <div class="feat">
+    <div class="copy">
+      <span class="eyebrow">Claude &amp; Autofix</span>
+      <h2>Lass den Agenten pushen. Lass Claude fixen. Du entscheidest, was live geht.</h2>
+      <p class="sub">Mit ausgeschaltetem Auto-Deploy kosten Agenten-Pushes nichts. Schlägt ein Build fehl, macht Claude den ersten Fix-Versuch, und das Sitzungsfenster zeigt, was jeder Agent auf deinem Mac gerade tut.</p>
+      <ul class="checks">
+        <li><b>Autofix:</b> das maskierte Log geht an deine Claude-Code-Routine, die einen Fix-PR öffnet. Den eigenen Fix mergt sie nie.</li>
+        <li><b>Claude-Code-Sitzungen:</b> arbeitet, wartet, fragt oder hängt, mit CPU und Speicher. Sende eine Nachricht, beende einen hängenden Aufruf nach deinem OK.</li>
+        <li><b>Claude in der App:</b> einen Fehler erklären, Release Notes, „Ist das sicher zu deployen?“. Dein Key, ein Monatslimit.</li>
+      </ul>
+    </div>
+    <figure class="mock side" role="img" aria-label="Das Fenster Claude-Code-Sitzungen (ausgedachte Sitzungen): 3 arbeiten, 1 fragt und 1 hängt, jede mit ihrem aktuellen Befehl, Schritten, CPU und Speicher">
+      <div class="win">
+        <div class="tb"><span class="lights"><i></i><i></i><i></i></span><span class="ttl c">Claude-Code-Sitzungen</span><span class="help">?</span></div>
+        <div class="body">
+          <div class="row-flex"><span class="b">3 arbeiten · 1 fragt · 1 hängt</span><span class="muted hide-s">gerade aktualisiert</span><span class="sp"></span><span class="btnm hide-s">🔔 Mitteilungen ⌄</span><span class="btnm">Nach Ordner ⌃</span></div>
+          <div class="row-flex gap-row"><span class="field">Ordner, Name, Zustand oder Befehl suchen</span></div>
+          <div class="sess"><div class="row-flex"><span class="star">☆</span><span class="b">atlas-web</span><span class="gr">arbeitet</span><span class="tagm">Desktop</span><span class="muted hide-s">läuft 42 Min. · 61 Schritte</span><span class="sp"></span><span class="muted">CPU 38 % · 1,2 GB</span></div><div class="cmd">Bash 1 min: npm test -- --run src/cart · limit 20 min</div><div class="bar p30"><i></i></div></div>
+          <div class="sess"><div class="row-flex"><span class="star">☆</span><span class="b">nova-api</span><span class="or">fragt</span><span class="muted hide-s">wartet seit 6 Min. auf dich</span><span class="sp"></span><span class="btnm">Nachricht …</span></div><div class="cmd">Möchte ausführen: npx prisma migrate dev</div></div>
+          <div class="sess"><div class="row-flex"><span class="star">☆</span><span class="b">cedar-docs</span><span class="re">hängt</span><span class="muted hide-s">Bash-Aufruf seit 22 Min.</span><span class="sp"></span><span class="btnm">Aufruf beenden …</span></div><div class="cmd">Bash 22 min: npm run dev · keine Ausgabe seit 18 min</div></div>
+          <div class="note or">5 Sitzungen: CPU 84 % · 5,1 GB · schwere Checks warten, bis Platz ist</div>
+          <div class="note">Nachrichten sind reiner Text, den die Sitzung bei ihrem nächsten Schritt liest. Nichts hier gibt eine Berechtigungsfrage frei.</div>
+        </div>
+      </div>
+    </figure>
+  </div>
+  <ol class="steps five gap-top">
     <li><span><b>Build schlägt fehl</b>bei Vercel oder Render</span></li>
     <li><span><b>Log wird maskiert</b>Keys, Tokens, E-Mails raus</span></li>
     <li><span><b>Claude-Code-Routine</b>liest Log und Repo</span></li>
     <li><span><b>Fix-PR öffnet sich</b>„Claude fixt gerade“ in der Zeile</span></li>
     <li class="you"><span><b>Du mergst, deployst</b>Claude mergt nie</span></li>
   </ol>
-  <div class="two wide gap-top">
-    <ul class="list two">
-      <li><b>Claude in der App</b>Einen Fehler erklären (dann <i>Mit Claude fixen</i>), verständliche Release Notes auf Englisch oder Deutsch, „Ist das sicher zu deployen?“. Dein Key, ein Monatslimit. <a href="/de/docs/claude/" aria-label="Mehr zu Claude in der App">Mehr</a></li>
-      <li><b>Mit einem Klick verbinden</b>Einstellungen → Claude verbindet Claude Desktop und Claude Code. Claude deployt nur, wenn du es erlaubst, und fragt jedes Mal. <a href="/docs/integrations/mcp/" lang="en" hreflang="en">MCP-Server</a></li>
-      <li><b>Claude-Code-Plugin</b>Ein Skill und vier Befehle für Wartendes, Status, Ausliefern und Fixen, dazu eine Erinnerung nach jedem Push. <a href="/de/claude-code/" aria-label="Mehr zum Claude-Code-Plugin">Mehr</a></li>
-      <li><b>Agenten-Digest</b>Täglich: Commits von Agenten und Menschen getrennt, PRs, Risikohinweise, mit einem Freigabe-Button. <a href="/docs/integrations/digest/" lang="en" hreflang="en" aria-label="Mehr zum Agenten-Digest">Mehr</a></li>
-      <li><b>Bug-Scan <span class="tag new">neu</span></b>Claude Code liest ein Repo auf Fehler und öffnet einen Fix-PR; ein nächtlicher Sicherheitscheck (OSV-Scanner, gitleaks, Semgrep) kann ihn füttern. <a href="/de/docs/scan/" aria-label="Mehr zum Bug-Scan">Mehr</a></li>
-      <li><b>Aufgaben <span class="tag new">neu</span></b>Ein Zeitplaner für Claude: deine eigenen Prompt-Blöcke, als Routinen zu den Zeiten ausgeführt, die du setzt. Einstellungen → Aufgaben oder <code>deploys tasks</code>.</li>
-      <li><b>„Was das ausliefert“ an PRs</b>Eine Claude-Code-Action kommentiert betroffene Projekte und eine Risikostufe. <a href="https://github.com/Pschmetzer/deploy-center/blob/main/examples/claude-pr-ship-check.yml">Workflow</a></li>
-      <li><b>Für Claude kopieren</b>Das Build-Log kopiert den ersten Fehler samt Umfeld als Prompt, Secrets maskiert. <a href="/de/anleitungen/">Anleitungen</a></li>
+  <ul class="list gap-top">
+    <li><b>Mit einem Klick verbinden</b>Einstellungen → Claude verbindet Claude Desktop und Claude Code. Claude deployt nur, wenn du es erlaubst, und fragt jedes Mal. <a href="/de/docs/integrations/mcp/">MCP-Server</a></li>
+    <li><b>Claude-Code-Plugin</b>Ein Skill und vier Befehle für Wartendes, Status, Ausliefern und Fixen, dazu eine Erinnerung nach jedem Push. <a href="/de/claude-code/" aria-label="Mehr zum Claude-Code-Plugin">Mehr</a></li>
+    <li><b>Agenten-Digest</b>Täglich: Commits von Agenten und Menschen getrennt, PRs, Risikohinweise, mit einem Freigabe-Button. <a href="/de/docs/integrations/digest/" aria-label="Mehr zum Agenten-Digest">Mehr</a></li>
+    <li><b>Bug-Scan <span class="tag new">neu</span></b>Claude Code liest ein Repo auf Fehler und öffnet einen Fix-PR; ein nächtlicher Sicherheitscheck (OSV-Scanner, gitleaks, Semgrep) kann ihn füttern. <a href="/de/docs/scan/" aria-label="Mehr zum Bug-Scan">Mehr</a></li>
+    <li><b>„Was das ausliefert“ an PRs</b>Eine Claude-Code-Action kommentiert betroffene Projekte und eine Risikostufe. <a href="https://github.com/Pschmetzer/deploy-center/blob/main/examples/claude-pr-ship-check.yml">Workflow</a></li>
+    <li><b>Für Claude kopieren</b>Das Build-Log kopiert den ersten Fehler samt Umfeld als Prompt, Secrets maskiert. <a href="/de/anleitungen/">Anleitungen</a></li>
+  </ul>
+  <p class="more">Autofix mergt seinen eigenen Fix nie, öffnet keine doppelten PRs und sagt dir, wo jede Übergabe steht. <a href="/de/docs/autofix/">Autofix-Doku →</a> · <a href="/de/docs/claude/">Claude in der App</a></p>
+</div></section>
+
+<section class="alt" id="tasks"><div class="wrap feat rev">
+  <div class="copy">
+    <span class="eyebrow">Tägliche Aufgaben <span class="tag new">neu</span></span>
+    <h2>Eine To-do-Liste, die dein Claude jeden Tag abarbeitet.</h2>
+    <p class="sub">Hake an, welche Prompt-Blöcke in welchem Repo laufen. Jeder Lauf geht an deine Claude-Routine in der Cloud, die Pull Requests öffnet; deployt wird nichts.</p>
+    <ul class="checks">
+      <li><b>Fertige Vorlagen:</b> Wartung, Qualität, Release-Vorbereitung und Härtung, jede mit Uhrzeit und Modell.</li>
+      <li><b>Zehn Bausteine</b> auf Englisch und Deutsch: Abhängigkeits-Updates, wackelige Tests, Doku, die dem Code folgt, Barrierefreiheit, toter Code und mehr.</li>
+      <li><b>Sieh, was Claude bekommt:</b> jede Vorlage und jeder Baustein zeigt den vollen Prompt, bevor er läuft.</li>
     </ul>
-    <figure class="figure">
-      <picture>
-        <source media="(prefers-color-scheme: light)" srcset="/img/claude-settings-light.webp">
-        <img src="/img/claude-settings-dark.webp" width="1120" height="740" alt="Einstellungen, Claude: Claude Desktop und Claude Code verbunden, Autofix an und ein Schalter „Claude darf deployen (fragt vorher)“" loading="lazy" data-light="/img/claude-settings-light.webp" data-dark="/img/claude-settings-dark.webp">
-      </picture>
-    </figure>
+    <p class="more">Einstellungen → Aufgaben oder <code>deploys tasks presets</code> und <code>deploys tasks add</code>.</p>
   </div>
-  <p class="more">Autofix mergt seinen eigenen Fix nie, öffnet keine doppelten PRs und sagt dir, wo jede Übergabe steht. <a href="/de/docs/autofix/">Autofix-Doku →</a></p>
+  <figure class="mock side" role="img" aria-label="Das Fenster Tägliche Aufgaben (ausgedachte Repos): fertige Vorlagen als Spalten, pro Repo angehakt, mit der Uhrzeit, zu der jedes Repo läuft">
+    <div class="win">
+      <div class="tb"><span class="lights"><i></i><i></i><i></i></span><span class="ttl c">Tägliche Aufgaben</span></div>
+      <div class="body">
+        <div class="muted">Hake an, welche Prompt-Blöcke jeden Tag in welchem Repo laufen. Ein Klick speichert sofort.</div>
+        <div class="row-flex gap-row"><span class="box on"></span><span>Jeden Tag selbst senden</span><span class="sp"></span><span class="field hide-s">Repos filtern</span><span class="btnm">Fertige ⌄</span></div>
+        <div class="tgrid">
+          <span class="h">Repo</span><span class="h">Wartung</span><span class="h">Qualität</span><span class="h">Release vorbereiten</span><span class="h">Härten</span><span class="h">Läuft</span>
+          <span class="n">atlas-web</span><span class="c"><span class="box on"></span></span><span class="c"><span class="box on"></span></span><span class="c"><span class="box on"></span></span><span class="c"><span class="box"></span></span><span class="t">07:00</span>
+          <span class="n">nova-api</span><span class="c"><span class="box"></span></span><span class="c"><span class="box on"></span></span><span class="c"><span class="box"></span></span><span class="c"><span class="box on"></span></span><span class="t">07:30</span>
+          <span class="n">cedar-docs</span><span class="c"><span class="box"></span></span><span class="c"><span class="box"></span></span><span class="c"><span class="box"></span></span><span class="c"><span class="box on"></span></span><span class="t">08:00</span>
+          <span class="n">pixel-shop</span><span class="c"><span class="box on"></span></span><span class="c"><span class="box on"></span></span><span class="c"><span class="box on"></span></span><span class="c"><span class="box on"></span></span><span class="t">06:30</span>
+          <span class="n">juno-worker</span><span class="c"><span class="box"></span></span><span class="c"><span class="box on"></span></span><span class="c"><span class="box"></span></span><span class="c"><span class="box"></span></span><span class="t">09:00</span>
+          <span class="n">willow-blog</span><span class="c"><span class="box on"></span></span><span class="c"><span class="box"></span></span><span class="c"><span class="box on"></span></span><span class="c"><span class="box"></span></span><span class="t">—</span>
+        </div>
+        <hr>
+        <div class="row-flex"><span class="tagm pu">Vorlage: Qualität</span><span class="muted hide-s">6 Repos · 14 Blöcke · nächster Lauf 06:30</span><span class="sp"></span><span class="btnm">Einstellungen › Aufgaben …</span></div>
+      </div>
+    </div>
+  </figure>
+</div></section>
+
+<section id="mac"><div class="wrap feat">
+  <div class="copy">
+    <span class="eyebrow">Mac-Gesundheit für KI-Coding <span class="tag new">neu</span></span>
+    <h2>Lass ein Dutzend Claude-Code-Sitzungen laufen. Behalte einen Mac, der antwortet.</h2>
+    <p class="sub">Wenn jeder Agent gleichzeitig <code>tsc</code> oder <code>next build</code> startet, läuft der Speicher voll, macOS lagert aus und alles hängt. Deploy Center behält Last, Sitzungen und Festplatte für dich im Blick.</p>
+    <ul class="checks">
+      <li><b>Performance-Wächter:</b> ein grüner, gelber oder roter Punkt in der Menüleiste. Schwere Checks warten, bis Platz ist (<code>deploys perf gate</code>), hängende Prozessbäume werden gestoppt.</li>
+      <li><b>Speicher freigeben:</b> ruhende Ordner, doppelte Dateien, große Caches, jeweils mit Empfehlung. Grün ist sicher, gelb entscheidest du; Dateien kommen nur auf deinen Klick in den Papierkorb.</li>
+      <li><b>Erledigte Arbeit aufgeräumt:</b> Dev-Server und Docker-Stacks beendeter Sitzungen stoppen mit einem Klick und starten bei Bedarf wieder.</li>
+      <li><b>Desktop-Sitzungen und MCP-Server:</b> fertige, offene Sitzungen nach deinem Ja geschlossen; welche MCP-Server laufen und ungenutzt herumstehen.</li>
+    </ul>
+    <p class="more"><a href="/de/docs/perf/">Performance-Wächter</a> · <a href="/de/docs/local-sessions/">Sitzungszähler</a></p>
+  </div>
+  <figure class="mock side" id="perf-term" role="img" aria-label="Das Fenster Speicher freigeben (ausgedachte Ordner): doppelte Dateien ab 500 MB und ruhende Ordner, bei denen grüne Pläne 6,4 GB freigeben, jeder mit einer Empfehlung">
+    <div class="win">
+      <div class="tb"><span class="lights"><i></i><i></i><i></i></span><span class="ttl c">Speicher freigeben</span><span class="help">?</span></div>
+      <div class="body">
+        <div class="row-flex"><span class="sec">Wo ist der Platz?</span><span class="sp"></span><span class="btnm">Neu messen</span></div>
+        <div class="muted">Jeder Ordner ab 0,5 GB auf diesem Mac, mit dem, was er ist. Läuft im Hintergrund mit niedrigster Priorität.</div>
+        <hr>
+        <div class="row-flex"><span class="b">▣ Doppelte Dateien</span><span class="muted">ab 500 MB</span><span class="sp"></span><span class="btnm">Dubletten suchen</span></div>
+        <hr>
+        <div class="row-flex"><span class="sec">Ruhende Ordner</span><span class="sp"></span><span class="btnm hide-s">Neu bewerten</span></div>
+        <div class="row-flex"><span class="gr b">Grüne Pläne geben 6,4 GB frei</span><span class="muted">gelbe 3,1 GB mehr</span></div>
+        <div class="plan gap-row"><div class="row-flex"><span class="safe">✓ Sicher</span><span class="b mono">~/code/willow-blog</span><span class="sp"></span><span class="b">2,3 GB</span></div><div class="muted">Zuletzt geändert vor 3 Wochen · Caches und Build-Ausgabe: node_modules, .next</div><div class="row-flex gap-row"><span class="btnm">Empfehlung umsetzen (2,3 GB)</span><span class="btnm hide-s">Im Finder zeigen</span></div></div>
+        <div class="plan"><div class="row-flex"><span class="safe">✓ Sicher</span><span class="b mono">~/code/atlas-web-old</span><span class="sp"></span><span class="b">4,1 GB</span></div><div class="muted">Zuletzt geändert vor 2 Monaten · gemergter Worktree, vorher Backup ignorierter Dateien</div></div>
+        <div class="plan y"><div class="row-flex"><span class="safe y">Deine Wahl</span><span class="b mono">~/code/pixel-shop</span><span class="sp"></span><span class="b">3,1 GB</span></div><div class="muted">Zuletzt geändert vor 16 Tagen · Docker-Images und eine lokale Datenbank</div></div>
+      </div>
+    </div>
+  </figure>
+</div></section>
+
+<section class="alt" id="savings"><div class="wrap feat rev">
+  <div class="copy">
+    <span class="eyebrow">Ersparnis &amp; Berichte</span>
+    <h2>Sieh die Rechnung schrumpfen, Woche für Woche.</h2>
+    <p class="sub">Deploy Center zählt, was Auto-Deploy gebaut hätte und was du wirklich ausgeliefert hast, aus deinem eigenen Journal.</p>
+    <ul class="checks">
+      <li><b>Simulator:</b> deine Pushes der letzten 30 Tage, „Auto-Deploy ≈ X $ im Monat“ neben „einmal am Tag ≈ Y $“, bevor du umschaltest.</li>
+      <li><b>Ledger:</b> „≈ X $ gespart seit …“ pro Projekt, in Dollar und Build-Minuten.</li>
+      <li><b>Build-Kosten:</b> Vercel-Ausgaben der letzten 7 Tage, das Monatstempo, eine Budgetwarnung bei 80 %.</li>
+      <li><b>Wochenbericht:</b> Deploys, Fehler, Build-Minuten und die langsamsten Builds; Export als CSV, JSON oder PDF.</li>
+    </ul>
+    <p class="more"><a href="/de/vercel-build-kosten-rechner/">Build-Kosten-Rechner →</a> · <a href="/de/docs/savings/">So wird gezählt</a></p>
+  </div>
+  <figure class="mock side" role="img" aria-label="Der Wochenbericht (ausgedachte Zahlen): 23 Deploys, 1 Fehler, 38 Build-Minuten, 187 übersprungene Builds und die langsamsten Builds der Woche">
+    <div class="win">
+      <div class="tb"><span class="lights"><i></i><i></i><i></i></span><span class="ttl c">Bericht</span><span class="help">?</span></div>
+      <div class="body">
+        <div class="row-flex"><span class="seg grey"><span class="on">Woche</span><span>Monat</span><span>Quartal</span><span class="hide-s">Zeitraum</span></span><span class="sp"></span><span class="btnm hide-s">CSV exportieren …</span><span class="btnm">PDF exportieren …</span></div>
+        <hr>
+        <div class="sec">Wochenbericht</div>
+        <div class="muted">7. Dez. – 13. Dez.</div>
+        <div class="kpis">
+          <div class="kpi"><small>Deploys</small><b>23</b><i>+5 gegenüber vorher</i></div>
+          <div class="kpi"><small>Fehler</small><b>1</b><i>4 % der Deploys</i></div>
+          <div class="kpi"><small>Build-Minuten</small><b>38</b><i>−212 ggü. Auto-Deploy</i></div>
+          <div class="kpi"><small>Gespart</small><b class="gr">187</b><i>187 Builds übersprungen</i></div>
+        </div>
+        <div class="b">Langsamste Builds</div>
+        <div class="tbl">
+          <span class="muted">3m 40s</span><span><span class="b">nova-api</span> <span class="muted">Render</span></span><span class="r">12. Dez. um 17:04</span>
+          <span class="muted">1m 50s</span><span><span class="b">atlas-web</span> <span class="muted">Vercel</span></span><span class="r">12. Dez. um 17:03</span>
+          <span class="muted">1m 12s</span><span><span class="b">pixel-shop</span> <span class="muted">Vercel</span></span><span class="r">11. Dez. um 09:15</span>
+          <span class="muted">48s</span><span><span class="b">cedar-docs</span> <span class="muted">Vercel</span></span><span class="r">10. Dez. um 18:40</span>
+        </div>
+      </div>
+    </div>
+  </figure>
+</div></section>
+
+<section id="everywhere"><div class="wrap two">
+  <div>
+    <span class="eyebrow">Überall im Blick</span>
+    <h2>Was wartet, auf einen Blick.</h2>
+    <p class="sub">Du musst nicht ans Deployen denken: Die Zahl steht auf deinem Desktop und bald in deiner Tasche.</p>
+    <ul class="list two">
+      <li><b>Mac-Widgets</b>Klein: PRs wartend, im Bau, fehlgeschlagen. Mittel: Top-Projekte und die Ersparnis.</li>
+      <li><b><a href="/de/docs/iphone/">iPhone und iPad</a> <span class="tag soon">bald</span></b>Deployen und Zurückrollen mit Face ID, Live Activities auf dem Sperrbildschirm, Siri und Kurzbefehle, Widgets für den Home-Bildschirm, Offline-Ansicht. Wird per QR-Code mit deinem Mac gekoppelt.</li>
+      <li><b>Menüleiste und Dock</b>Wartende PRs, Fehler, Ausfälle von Anbietern, ein Hinweis, wenn ein Deploy endet, „In 1 Std. erinnern“.</li>
+      <li><b>Morgenübersicht</b><code>deploys morning</code>: was über Nacht passiert ist, in einer Datei und einer Benachrichtigung.</li>
+      <li><b>Befehlspalette <span class="kbd">⌘K</span></b>Jede Aktion per unscharfer Suche; optional global mit <span class="kbd">⌥⌘K</span>.</li>
+    </ul>
+  </div>
+  <div class="devices">
+    <img class="w-s" src="/img/widget-small.webp" width="388" height="388" alt="Kleines Widget: 5 PRs warten in 3 Projekten, 1 im Bau, 1 fehlgeschlagen (Demodaten)" loading="lazy">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="/img/widget-medium-dark.webp">
+      <img class="w-m" src="/img/widget-medium.webp" width="776" height="388" alt="Mittleres Widget: 5 PRs warten, etwa 83 Dollar im Monat gespart und drei Projekte (Demodaten)" loading="lazy" data-light="/img/widget-medium.webp" data-dark="/img/widget-medium-dark.webp">
+    </picture>
+    <img class="phone" src="/img/iphone-list.webp" width="660" height="1434" alt="iPhone: die Deploy-Center-Liste mit 5 wartenden PRs und Projekten, die bauen, fehlgeschlagen sind, warten und aktuell sind (Demodaten)" loading="lazy">
+  </div>
 </div></section>
 
 <section class="alt" id="safe"><div class="wrap">
@@ -278,66 +476,11 @@ shasum -a 256 ~/Downloads/DeployCenter-*-universal.zip</pre><button type="button
   <p class="more"><a href="/de/docs/safe-deploy/">Sichere Deploys</a> · <a href="/de/docs/guard/">Wächter</a> · <a href="/de/docs/team/">Teammodus</a></p>
 </div></section>
 
-<section id="mac"><div class="wrap two wide">
-  <div>
-    <span class="eyebrow">Mac-Gesundheit für KI-Coding <span class="tag new">neu</span></span>
-    <h2>Lass ein Dutzend Claude-Code-Sitzungen laufen. Behalte einen Mac, der antwortet.</h2>
-    <p class="sub">Wenn jeder Agent gleichzeitig <code>tsc</code> oder <code>next build</code> startet, läuft der Speicher voll, macOS lagert aus und alles hängt. Deploy Center behält Last und Sitzungen für dich im Blick.</p>
-    <ul class="list two">
-      <li><b>Fenster für Claude-Code-Sitzungen</b>Jede Sitzung auf diesem Mac: arbeitet, wartet, fragt oder hängt, mit CPU und Speicher. Sende eine Nachricht, beende einen hängenden Aufruf nach deinem OK oder bitte alle, anzuhalten.</li>
-      <li><b>Performance-Wächter</b>Ein grüner, gelber oder roter Punkt in der Menüleiste. Schwere Checks warten, bis Platz ist (<code>deploys perf gate</code>), hängende Prozessbäume werden gestoppt.</li>
-      <li><b>Erledigte Arbeit aufgeräumt</b>Dev-Server und Docker-Stacks beendeter Sitzungen stoppen mit einem Klick und starten bei Bedarf wieder.</li>
-      <li><b>Speicherplatz</b>Ungenutzte Ordner, doppelte <code>node_modules</code>, große Caches: <code>deploys disk free</code> zeigt sie, ein Backup kommt, bevor etwas verschwindet.</li>
-      <li><b>Desktop-Sitzungen</b>Fertige, aber noch offene Sitzungen aller Claude-Konten, nach deinem Ja geschlossen (<code>deploys desktop-sessions</code>).</li>
-      <li><b>MCP-Server</b>Welche laufen, was sie kosten und wo sie ungenutzt herumstehen (<code>deploys perf mcp</code>, nur lesend).</li>
-    </ul>
-    <p class="more"><a href="/de/docs/perf/">Performance-Wächter</a> · <a href="/de/docs/local-sessions/">Sitzungszähler</a></p>
-  </div>
-  <div id="perf-term">
-    <div class="term" role="img" aria-label="Terminal-Beispiel: deploys perf status und deploys control list">
-      <div class="bar"><i></i><i></i><i></i></div>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 5"><span class="p">$</span> deploys perf status
-<span class="y">● yellow</span>  <span class="c">swap 3.4 GB · load 1.2 per core</span>
-<span class="c">  heavy checks: 2 of 3 running</span>
-<span class="p">$</span> deploys control list
-<span class="g">working</span>  web-shop   <span class="c">41 steps · 12 % CPU</span>
-<span class="y">asking</span>   api        <span class="c">waits 6 min for you</span>
-<span class="r">stuck</span>    docs       <span class="c">bash call 22 min</span>
-<span class="p">$</span> deploys perf gate -- npm run verify
-<span class="c">waiting for room … started after 40 s</span></pre>
-    </div>
-    <p class="caption">Gekürzte Veranschaulichung.</p>
-  </div>
-</div></section>
-
-<section class="alt" id="everywhere"><div class="wrap two">
-  <div>
-    <span class="eyebrow">Überall im Blick</span>
-    <h2>Was wartet, auf einen Blick.</h2>
-    <p class="sub">Du musst nicht ans Deployen denken: Die Zahl steht auf deinem Desktop und bald in deiner Tasche.</p>
-    <ul class="list two">
-      <li><b>Mac-Widgets</b>Klein: PRs wartend, im Bau, fehlgeschlagen. Mittel: Top-Projekte und die Ersparnis.</li>
-      <li><b>iPhone und iPad <span class="tag soon">bald</span></b>Deployen und Zurückrollen mit Face ID, Live Activities auf dem Sperrbildschirm, Siri und Kurzbefehle, Widgets für den Home-Bildschirm, Offline-Ansicht. Wird per QR-Code mit deinem Mac gekoppelt.</li>
-      <li><b>Menüleiste und Dock</b>Wartende PRs, Fehler, Ausfälle von Anbietern, ein Hinweis, wenn ein Deploy endet, „In 1 Std. erinnern“.</li>
-      <li><b>Morgenübersicht</b><code>deploys morning</code>: was über Nacht passiert ist, in einer Datei und einer Benachrichtigung.</li>
-      <li><b>Befehlspalette <span class="kbd">⌘K</span></b>Jede Aktion per unscharfer Suche; optional global mit <span class="kbd">⌥⌘K</span>.</li>
-    </ul>
-  </div>
-  <div class="devices">
-    <img class="w-s" src="/img/widget-small.webp" width="388" height="388" alt="Kleines Widget: 5 PRs warten in 3 Projekten, 1 im Bau, 1 fehlgeschlagen (Demodaten)" loading="lazy">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="/img/widget-medium-dark.webp">
-      <img class="w-m" src="/img/widget-medium.webp" width="776" height="388" alt="Mittleres Widget: 5 PRs warten, etwa 83 Dollar im Monat gespart und drei Projekte (Demodaten)" loading="lazy" data-light="/img/widget-medium.webp" data-dark="/img/widget-medium-dark.webp">
-    </picture>
-    <img class="phone" src="/img/iphone-list.webp" width="660" height="1434" alt="iPhone: die Deploy-Center-Liste mit 5 wartenden PRs und Projekten, die bauen, fehlgeschlagen sind, warten und aktuell sind (Demodaten)" loading="lazy">
-  </div>
-</div></section>
-
 <section id="features"><div class="wrap">
   <h2>Alles rund um einen Deploy.</h2>
   <p class="sub">Für Leute mit vielen Projekten und wenig Geduld.</p>
   <ul class="list">
-    <li><b>Was wartet</b>Commits und gemergte PRs, die noch nicht live sind, pro Projekt und insgesamt. <a href="/docs/numbers/" lang="en" hreflang="en">So wird gezählt</a></li>
+    <li><b>Was wartet</b>Commits und gemergte PRs, die noch nicht live sind, pro Projekt und insgesamt. <a href="/de/docs/numbers/">So wird gezählt</a></li>
     <li><b>Vorschau und Rollback</b>Bei den Hosts, die sie unterstützen, über das Zeilenmenü oder <span class="kbd">⌘K</span>.</li>
     <li><b>Gruppen in Reihenfolge</b>Erst das Backend, dann das Frontend; jedes wartet, bis das vorherige live ist.</li>
     <li><b>Lesbare Build-Logs</b>Fehler in Rot, nur Fehler, Sprung zum ersten Fehler, ANSI-Codes entfernt.</li>
@@ -360,12 +503,13 @@ shasum -a 256 ~/Downloads/DeployCenter-*-universal.zip</pre><button type="button
     <p class="sub">Alles auf demselben <code>deploys</code>-Skript, das auf macOS, Linux, WSL und in CI läuft. Hänge <code>--json</code> an jeden Befehl.</p>
     <ul class="list two">
       <li><b><a href="/de/docs/integrations/vscode/">VS Code, Cursor, Windsurf</a></b>Zahl der Wartenden, Projektbaum, Deploy, „Für KI kopieren“.</li>
-      <li><b><a href="/docs/integrations/raycast/" hreflang="en">Raycast</a></b>Wartende Deploys, Status, alle geänderten deployen.</li>
+      <li><b><a href="/de/docs/integrations/raycast/">Raycast</a></b>Wartende Deploys, Status, alle geänderten deployen.</li>
       <li><b><a href="/de/docs/integrations/action/">GitHub Action</a></b>Job-Zusammenfassung, täglicher Deploy, Deploy bei einem Label.</li>
       <li><b><a href="/de/docs/integrations/notify/">Benachrichtigungen</a></b>Slack, Teams, Discord, Telegram, Signal, ntfy, Bark, Mattermost, E-Mail, PagerDuty, jeder Webhook.</li>
       <li><b><a href="/de/docs/integrations/mcp/">MCP-Server</a></b>Für Claude Desktop und Claude Code: was wartet, Risiko, Logs, Kosten, Sitzungen; Prompts für Ship-Check, Vorfall und Morgenbriefing.</li>
       <li><b><a href="/de/docs/integrations/alfred/">Alfred</a></b>Was baut, fehlschlug oder wartet, Kosten und eine Rollback-Vorschau in der Alfred-Leiste. Deployt nichts.</li>
       <li><b><a href="/de/docs/integrations/swiftbar/">SwiftBar und xbar</a></b>Wie viele Projekte fehlschlugen, bauen oder warten, in der Menüleiste, für die CLI ohne App. Deployt nichts.</li>
+      <li><b><a href="/de/docs/integrations/prompt/">Shell-Prompt und tmux</a></b>Dieselben Zahlen in Starship, zsh, fish oder der tmux-Statuszeile, aus einem Cache, damit der Prompt nie wartet.</li>
       <li><b><a href="/de/docs/integrations/statuspage/">Statusseite</a></b>„Was wann live ging“, mit Atom-Feed.</li>
       <li><b><a href="/de/docs/integrations/badge/">Badges</a>, <a href="/de/docs/integrations/hooks/">Pre-Push-Hook</a>, <a href="/de/docs/integrations/docker/">Docker</a></b>Für die README, vor einem Push, in jeder CI.</li>
     </ul>
@@ -427,13 +571,17 @@ shasum -a 256 ~/Downloads/DeployCenter-*-universal.zip</pre><button type="button
 </div></section>
 
 <section class="final"><div class="wrap">
-  <h2>Liefere aus, wenn du es entscheidest.</h2>
-  <p class="sub center">Gebaut von einem Indie-Entwickler, dessen Vercel-Rechnung in 7 Tagen auf 99 $ stieg. Kostenlos für macOS 15 und neuer.</p>
-  <div class="cta">
-    <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download für den Mac</a>
-    <a class="btn" href="https://github.com/Pschmetzer/deploy-center">Quellcode ansehen</a>
+  <div class="final-card">
+    <img src="/img/icon-192.png" width="72" height="72" alt="">
+    <h2>Liefere aus, wenn du es entscheidest.</h2>
+    <p class="sub center">Gebaut von einem Indie-Entwickler, dessen Vercel-Rechnung in 7 Tagen auf 99 $ stieg. Kostenlos für macOS 15 und neuer, Apple Silicon und Intel.</p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.37 12.62c-.02-2.3 1.88-3.4 1.96-3.46-1.07-1.56-2.73-1.77-3.32-1.8-1.41-.14-2.76.83-3.47.83-.72 0-1.82-.81-3-.79-1.54.02-2.96.9-3.76 2.28-1.6 2.78-.41 6.9 1.15 9.16.76 1.1 1.67 2.34 2.86 2.3 1.15-.05 1.58-.74 2.97-.74 1.38 0 1.77.74 2.98.72 1.23-.02 2.01-1.12 2.76-2.23.87-1.28 1.23-2.52 1.25-2.58-.03-.01-2.39-.92-2.38-3.69zM14.1 5.86c.63-.77 1.06-1.83.94-2.89-.91.04-2.02.61-2.67 1.37-.58.67-1.09 1.76-.96 2.8 1.02.08 2.06-.52 2.69-1.28z"/></svg>Download für den Mac</a>
+      <a class="btn" href="https://github.com/Pschmetzer/deploy-center">Quellcode ansehen</a>
+    </div>
+    <ul class="trust"><li>Signiert und notarisiert</li><li>Updates über Sparkle</li><li>Kein Konto</li><li>Keine Telemetrie</li></ul>
+    <p class="small gap-top-s">Kein Mac? <a href="/de/docs/install-cli/">Nutze das CLI</a>. Du nutzt Claude Code? <a href="/de/claude-code/">Füge das Plugin hinzu</a>. Ideen? <a href="https://github.com/Pschmetzer/deploy-center/issues">Eröffne ein Issue</a> · <a href="https://github.com/Pschmetzer/deploy-center/blob/main/docs/GOOD-FIRST-ISSUES.md">Gute erste Issues</a> · <a href="https://github.com/Pschmetzer/deploy-center/blob/main/README.de.md">README auf Deutsch</a></p>
   </div>
-  <p class="small gap-top-s">Kein Mac? <a href="/docs/install-cli/" lang="en" hreflang="en">Nutze das CLI</a>. Du nutzt Claude Code? <a href="/de/claude-code/">Füge das Plugin hinzu</a>. Ideen? <a href="https://github.com/Pschmetzer/deploy-center/issues">Eröffne ein Issue</a> · <a href="https://github.com/Pschmetzer/deploy-center/blob/main/docs/GOOD-FIRST-ISSUES.md">Gute erste Issues</a> · <a href="https://github.com/Pschmetzer/deploy-center/blob/main/README.de.md">README auf Deutsch</a></p>
 </div></section>
 </main>
 

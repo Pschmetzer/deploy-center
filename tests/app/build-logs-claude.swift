@@ -55,7 +55,8 @@ import AppKit
     let f2 = Details.Commit(sha: "b", full: nil, url: nil, msg: "fix: Login loop", author: nil, bot: false, at: 0, pr: nil)
     let f3 = Details.Commit(sha: "c", full: nil, url: nil, msg: "Tidy up", author: nil, bot: false, at: 0, pr: nil)
     expect("release notes grouped", LogTools.releaseNotes(name: "web", commits: [f3, f2, f1]),
-           "## web\n\n### Features\n- Dark mode (#3)\n\n### Fixes\n- Login loop\n\n### Other\n- Tidy up")
+           L("## web\n\n### Features\n- Dark mode (#3)\n\n### Fixes\n- Login loop\n\n### Other\n- Tidy up",
+             "## web\n\n### Neue Funktionen\n- Dark mode (#3)\n\n### Fehlerbehebungen\n- Login loop\n\n### Sonstiges\n- Tidy up"))
 
     // Round 12: log lines, release-note marks, budget keys, the owner check.
     expect("error-boundary file name is no error", LogTools.isErrorLine("  dist/error-boundary.js  1.2 kB"), false)
