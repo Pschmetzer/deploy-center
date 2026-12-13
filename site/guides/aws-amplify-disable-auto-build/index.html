@@ -12,6 +12,9 @@
 <meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
 <link rel="canonical" href="https://deploycenter.app/guides/aws-amplify-disable-auto-build/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/guides/aws-amplify-disable-auto-build/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/anleitungen/aws-amplify-auto-build-abschalten/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/guides/aws-amplify-disable-auto-build/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="en_US">
@@ -168,6 +171,7 @@
 <h1>How to disable AWS Amplify auto-build for a branch</h1>
 <p class="answer">Run <code>aws amplify update-branch --app-id &lt;id&gt; --branch-name main --no-enable-auto-build</code>. Pushes to that branch then no longer start a build. Start one yourself with <code>aws amplify start-job --job-type RELEASE</code>. Other branches keep their own setting.</p>
 <p class="meta">Last updated <time datetime="2026-12-13">13 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="langnote"><a href="/de/anleitungen/aws-amplify-auto-build-abschalten/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <p>Amplify Hosting bills build minutes. On a Git-connected branch with auto-build on, every push builds. Check the current price per build minute on the AWS Amplify pricing page; what matters is that a branch pushed twenty times a day builds twenty times.</p>
 <h2 id="off">1. Turn auto-build off for a branch</h2>
