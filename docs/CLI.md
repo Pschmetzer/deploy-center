@@ -50,7 +50,7 @@ deploys sessions add|remove <owner/name> | repos | set prefix|wait|idle|hours <v
 deploys prs [--json] | run --yes [--dry-run] | schedule on|off | set <key> <value>   # your open PRs in every repo: resolve conflicts, merge green ones (docs/PRS.md)
 deploys outages [--days 30] [--project <name>] [--limit 20] [--open] [--csv] [--json]   # every outage (first failure until the next deploy of that project) with start, end and length, longest first; an open one lasts until now; only a deploy ends an outage, a rollback does not --open: only those still going (from the journal; reads only)
 deploys heatmap [--weeks 12] [--project <name>] [--json]   # the last weeks as a calendar, one block per day, Monday on top: darker = more deploys, ! = a failure that day (UTC, from the journal; reads only)
-deploys merges [--days 14] [--owner <o>]... [--refresh] [--json]   # pull requests merged a day (UTC) per GitHub owner and per deployed repo, and how many went out in a deploy (GitHub's search: total_count of `is:pr is:merged user:<owner> merged:<day>`; owners from vercel-repos.json, merges-repos.txt, the local checkouts, merges.json and --owner; each day cached in merges-cache.json)
+deploys merges [--days 14] [--owner <o>]... [--refresh] [--json]   # pull requests merged a day (UTC) per GitHub owner and per deployed repo, and how many went out in a deploy (one GitHub GraphQL call a day of history: issueCount of `is:pr is:merged user:<owner> merged:<day>`; owners from vercel-repos.json, merges-repos.txt, the local checkouts, merges.json and --owner; each day cached in merges-cache.json)
 deploys shipped [<project>] [--days 7] [--json]   # the pull requests each deploy took live: `deploy` and `deploy-changed` write them (number and title, between the live commit and the commit built) into the journal line of the start; `changed --json` lists the waiting ones as pendingList (reads only)
 deploys trend [<project>] [--days 30] [--json]   # one sparkline per project (▁▂▃▄▅▆▇█): deploys a day, oldest first, ! under each day with a failure (UTC, from the journal; reads only)
 deploys shortcuts [<word>...] [--lang en|de] [--markdown] [--json]   # the keyboard shortcuts of the Mac app, per window, read from the list the app shows on ⌘/; words narrow it (needs the app's copy next to the script; reads only)
@@ -468,6 +468,7 @@ JSON is `{"kind":"deploys-export","schema":1,"journal":[...],"costs":{"rows":[..
 | `verify` | `0` healthy, `1` failed and rolled back, `2` failed and not rolled back, `3` nothing was checked |
 | `ci` | `0` green (or no checks), `1` red, `2` still pending or GitHub not reachable; with `--json` always `0`, unless `--exit-code` is given |
 | `self-update --check` | `0` up to date, `10` a newer release exists, `1` the release list could not be read (offline, proxy); it only checks and prints, it installs nothing |
+| `env-check` | `1` a name is missing in production; `3` none is, but not every file could be searched |
 | `certs` | `1` a certificate ends soon |
 | `creds` | `1` a key is not accepted |
 | `secrets` | `1` something that looks like a secret was found |
@@ -490,7 +491,7 @@ JSON is `{"kind":"deploys-export","schema":1,"journal":[...],"costs":{"rows":[..
 | `DEPLOYS_READONLY` | observer mode: any value but `0`, `false`, `no`, `off` turns it on |
 | `DEPLOYS_NO_GITHUB` | ask no git host (as `status --no-github`) |
 | `DEPLOYS_NO_SHIP` | `1`: a start writes no pull request list into the journal (`deploys shipped`) |
-| `DEPLOYS_MERGES_TTL`, `DEPLOYS_MERGES_PAUSE`, `DEPLOYS_MERGES_NO_CHECKOUTS` | `deploys merges`: seconds before today's count is asked again (900), seconds between two searches (2), `1` to leave the local checkouts out of the owners |
+| `DEPLOYS_MERGES_TTL`, `DEPLOYS_MERGES_PAUSE`, `DEPLOYS_MERGES_NO_CHECKOUTS` | `deploys merges`: seconds before today's count is asked again (900), seconds between two calls (2), `1` to leave the local checkouts out of the owners |
 | `DEPLOYS_JOURNAL` | the deploy journal file (default: the app's, on Linux in the config folder) |
 | `DEPLOYS_NOTIFY` | `0`: no macOS notifications from autofix and guard |
 | `DEPLOYS_TEAM_TTL` | seconds a shared `deploy-center.json` is cached (default 600) |
