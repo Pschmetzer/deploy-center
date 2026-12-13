@@ -212,12 +212,22 @@ struct CostsSheet: View {
     }
 
     /// The usual build time of the Vercel project of that name, from the builds this Mac has seen.
-    private static func usualMinutes(_ name: String) -> Double? {
+    private static func usualMinutes(_ name: String) -> Int? {
         guard let s = Store.current, let i = s.allItems.first(where: { $0.platform == .vercel && $0.name == name }) else { return nil }
         return s.usualMinutes(i)
     }
 
     private var shown: [Costs.Day] { Array(costs.days.suffix(span == 7 ? 7 : 14)) }
+
+    /// The month to its end at the pace of the last week, dashed.
+    @ChartContentBuilder private func forecastLine(today: String) -> some ChartContent {
+        if let pace = CostExtras.pace(costs.days, today: today) {
+            ForEach(CostExtras.rest(today: today, daysInMonth: Self.daysInMonth(today)), id: \.self) { (day: String) in
+                LineMark(x: .value(L("Day", "Tag"), day), y: .value(L("Forecast (USD)", "Prognose (USD)"), pace))
+                    .foregroundStyle(Color.secondary).lineStyle(StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
+            }
+        }
+    }
 
     private var chart: some View {
         let today = Self.today()
@@ -240,13 +250,7 @@ struct CostsSheet: View {
                         RuleMark(x: .value(L("Day", "Tag"), d.day)).foregroundStyle(Color.good).lineStyle(StrokeStyle(lineWidth: 1, dash: [3]))
                     }
                 }
-                // The month to its end at the pace of the last week, dashed.
-                if let pace = CostExtras.pace(costs.days, today: today) {
-                    ForEach(CostExtras.rest(today: today, daysInMonth: Self.daysInMonth(today)), id: \.self) { day in
-                        LineMark(x: .value(L("Day", "Tag"), day), y: .value(L("Forecast (USD)", "Prognose (USD)"), pace))
-                            .foregroundStyle(Color.secondary).lineStyle(StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
-                    }
-                }
+                forecastLine(today: today)
                 if daily > 0 {
                     RuleMark(y: .value(L("Daily budget (USD)", "Tagesbudget (USD)"), daily)).foregroundStyle(.red.opacity(0.7)).lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
                 }
