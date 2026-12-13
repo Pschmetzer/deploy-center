@@ -40,6 +40,7 @@ Anleitungen auf der Website, eine je Erweiterung:
 - vscode: [Aus VS Code, Cursor oder Windsurf deployen](https://deploycenter.app/de/anleitungen/aus-vs-code-cursor-oder-windsurf-deployen/)
 - neovim: [Deploy-Status und Deploys von Hand in Neovim](https://deploycenter.app/de/anleitungen/deploy-status-und-deploys-in-neovim/)
 - emacs: [Deploy-Status und Deploys von Hand in Emacs](https://deploycenter.app/de/anleitungen/deploy-status-und-deploys-in-emacs/)
+- ide: [Deploy-Status in JetBrains-IDEs und Zed](https://deploycenter.app/de/anleitungen/deploy-status-in-jetbrains-ides-und-zed/)
 - digest: [Agenten-Deploys einmal am Tag per Digest freigeben](https://deploycenter.app/de/anleitungen/agenten-deploys-einmal-am-tag-per-digest-freigeben/)
 - docker: [Deploy-Berichte mit Docker auf einem Server](https://deploycenter.app/de/anleitungen/deploy-berichte-mit-docker-auf-einem-server/)
 - vercel-shim: [Die Vercel-CLI nicht mehr ständig neu anmelden](https://deploycenter.app/de/anleitungen/vercel-cli-nicht-mehr-staendig-neu-anmelden/)
