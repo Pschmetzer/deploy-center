@@ -389,7 +389,7 @@ struct ClaudeAccountChip: View {
         VStack(alignment: .leading, spacing: 10) {
             Text(L("Claude account", "Claude-Konto")).font(.headline)
             if c.signedIn == true {
-                LabeledContent(L("E-mail", "E-Mail"), value: Demo.mask(c.email ?? ""))
+                LabeledContent(L("E-mail", "E-Mail")) { CopyableEmail(email: c.email ?? "") }
                 if !ClaudeLimitText.plan(c.plan).isEmpty { LabeledContent(L("Plan", "Tarif"), value: ClaudeLimitText.plan(c.plan)) }
                 LabeledContent(L("Status", "Status"), value: c.down == true ? L("At its limit: conflicts and fixes wait", "Im Limit: Konflikte und Reparaturen warten")
                                                                            : L("Available", "Verfügbar"))
@@ -577,8 +577,11 @@ struct ClaudeProfilesList: View {
                         .foregroundStyle(p.active == true ? Color.green : Color.secondary)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(p.name == "default" ? L("Standard (CLI login)", "Standard (CLI-Anmeldung)") : p.name).font(.callout)
-                        Text(p.loggedIn == true ? Demo.mask(p.email ?? "") : L("not signed in", "nicht angemeldet"))
-                            .font(.caption).foregroundStyle(p.loggedIn == true ? Color.secondary : Color.red)
+                        if p.loggedIn == true {
+                            CopyableEmail(email: p.email ?? "").font(.caption).foregroundStyle(Color.secondary)
+                        } else {
+                            Text(L("not signed in", "nicht angemeldet")).font(.caption).foregroundStyle(Color.red)
+                        }
                         if duplicate(p) {
                             Text(L("Same account as another entry: sign in again and pick the other account in the browser.",
                                    "Gleiches Konto wie ein anderer Eintrag: neu anmelden und im Browser das andere Konto wählen."))
@@ -682,5 +685,28 @@ struct ClaudeProfilesList: View {
             try? await Task.sleep(nanoseconds: 90_000_000_000)
             await load()
         }
+    }
+}
+
+
+/// An e-mail address that copies itself to the clipboard when clicked and briefly says so.
+struct CopyableEmail: View {
+    let email: String
+    @State private var copied = false
+
+    var body: some View {
+        Button {
+            guard !email.isEmpty else { return }
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(email, forType: .string)
+            copied = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { copied = false }
+        } label: {
+            Text(copied ? L("Copied", "Kopiert") : Demo.mask(email))
+                .foregroundStyle(copied ? AnyShapeStyle(Color.green) : AnyShapeStyle(HierarchicalShapeStyle.primary))
+        }
+        .buttonStyle(.plain)
+        .onHover { inside in if inside { NSCursor.pointingHand.push() } else { NSCursor.pop() } }
+        .help(L("Click to copy the e-mail address", "Klicken, um die E-Mail-Adresse zu kopieren"))
     }
 }
