@@ -60,8 +60,9 @@ morning_sessions() {
 # (the last `deploys repos stranded`; nothing is scanned here).
 morning_todo() {
   local st='{}' auto=false fix=logs
-  # With an autofix routine set up, a failed build is one command from its fix.
-  ! declare -F af_routine >/dev/null || [ -z "$(af_routine 2>/dev/null)" ] || fix=autofix
+  # With autofix able to run (this Mac, or a cloud routine), a failed build is one command from its fix.
+  if declare -F af_engine >/dev/null && [ "$(af_engine)" = local ]; then fix=autofix
+  elif declare -F af_routine >/dev/null && [ -n "$(af_routine 2>/dev/null)" ]; then fix=autofix; fi
   [ ! -s "$CONFIG_DIR/stranded-last.json" ] || st="$(jq -c 'objects' "$CONFIG_DIR/stranded-last.json" 2>/dev/null)" || st='{}'
   [ -n "$st" ] || st='{}'
   ! declare -F speed_conf >/dev/null || ! speed_conf 2>/dev/null | jq -e '.on == true and .deploy == true' >/dev/null 2>&1 || auto=true
@@ -69,7 +70,8 @@ morning_todo() {
     ([($st.items // [])[] | select(((.hasRemote == false) or ((.unpushed // 0) > 0)) and ((.idleHours // 0) >= 72)) | .name]) as $here
     | (.autofix.projects) as $fixing
     | . + {onlyHere: $here, todo: ([
-        (.failed[] | select(.name as $n | $fixing | index($n) | not) | {text: "\(.name) failed to build", command: "deploys \($fix) \(.name)"}),
+        (.failed[] | select(.name as $n | $fixing | index($n) | not) | {text: "\(.name) failed to build", command: ((.platform | ascii_downcase) as $pl
+          | if $fix == "autofix" and ($pl == "vercel" or $pl == "render") then "deploys autofix --only \($pl) \(.name)" else "deploys logs \(.name)" end)}),
         (if .sessions and .sessions.asking > 0 then {text: "\(.sessions.asking) Claude session(s) wait for a permission answer", command: "deploys control list"} else empty end),
         (if ($here | length) > 0 then {text: "work only on this Mac for 3 days or more: \($here[0:3] | join(", "))", command: "deploys repos stranded"} else empty end),
         (if ($auto | not) and ((.waiting // []) | length) > 0 then {text: "\(.waiting | length) project(s) wait to go live", command: "deploys deploy-changed"} else empty end)
@@ -129,7 +131,7 @@ morning_main() {
   [ "${1:-}" != schedule ] || { shift; morning_schedule "$@"; return; }
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --hours) case "${2:-}" in ''|*[!0-9]*|0|????*) die "--hours takes a number of hours, 1 to 999" ;; esac; hours="$2"; shift ;;
+      --hours) case "${2:-}" in ''|*[!0-9]*|0|????*) die_usage "--hours takes a number of hours, 1 to 999" ;; esac; hours="$2"; shift ;;
       --no-notify) notify=0 ;;
       --no-file) file=0 ;;
       --offline) offline=1 ;;

@@ -292,7 +292,7 @@ expect "changed --platform render --json keeps the filter" "$(run "$O" "$E" chan
 expect "changed --json --platform vercel too" "$(run "$O" "$E" changed --json --platform vercel; jq -c 'map(.name)' "$O")" $'0\n["web"]'
 expect "changed --min-age 10y leaves out what has not waited that long" "$(run "$O" "$E" changed --json --min-age 3650d; jq -c 'length' "$O")" $'0\n0'
 expect "changed --sort name keeps every project" "$(run "$O" "$E" changed --json --sort name; jq -c 'map(.name)' "$O")" $'0\n["api","web"]'
-expect "changed --sort bogus is refused" "$(run "$O" "$E" changed --sort bogus; head -c 30 "$E")" $'1\nError: --sort takes age, commi'
+expect "changed --sort bogus is refused" "$(run "$O" "$E" changed --sort bogus; head -c 30 "$E")" $'2\nError: --sort takes age, commi'
 
 # Everything live: `vercel json` must still answer (with nothing to compare, it used to fail).
 fresh; unset RENDER_API_KEY
@@ -429,7 +429,7 @@ fresh
 expect "when-green --json: one record per project" \
   "$(CI=red run "$O" "$E" deploy-changed --yes --when-green --json; jq -c 'map({name, action}) | sort_by(.name)' "$O")" \
   $'0\n[{"name":"api","action":"skipped"},{"name":"web","action":"skipped"}]'
-expect "when-green: a wrong --wait is refused" "$(run "$O" "$E" deploy-changed --yes --when-green --wait soon; grep -c 'takes a time' "$E")" $'1\n1'
+expect "when-green: a wrong --wait is refused" "$(run "$O" "$E" deploy-changed --yes --when-green --wait soon; grep -c 'takes a time' "$E")" $'2\n1'
 # A provider that cannot deploy a given commit (caps.sha false) is started without --sha, and says
 # so, instead of failing on the flag. Its own folder of providers (DEPLOYS_DIR), switched on.
 nd="$tmp/nosha"; mkdir -p "$nd/providers" "$nd/config"; cp providers/vercel.sh providers/render.sh "$nd/providers/"
@@ -546,7 +546,7 @@ expect "deploy --dry-run --json" "$(run "$O" "$E" deploy web --preview --dry-run
 expect "deploy --dry-run is allowed in observer mode" "$(DEPLOYS_READONLY=1 run "$O" "$E" deploy web -n)" "0"
 # An option's value is not a flag: "-n" after --timeout is no dry run, so observer mode must refuse the deploy.
 expect "deploy --timeout -n is refused in observer mode, nothing starts" "$(DEPLOYS_READONLY=1 run "$O" "$E" deploy web --timeout -n; started)" $'1\n0'
-expect "deploy --timeout -n: a time cannot start with -" "$(run "$O" "$E" deploy web --wait --timeout -n; grep -c 'takes a time like 30m, not' "$E"; started)" $'1\n1\n0'
+expect "deploy --timeout -n: a time cannot start with -" "$(run "$O" "$E" deploy web --wait --timeout -n; grep -c 'takes a time like 30m, not' "$E"; started)" $'2\n1\n0'
 expect "deploy --sha -n is refused in observer mode" "$(DEPLOYS_READONLY=1 run "$O" "$E" deploy web --sha -n; started)" $'1\n0'
 fresh
 expect "rollback <project>: the provider rolls it back" "$(run "$O" "$E" rollback web; rolled)" $'0\n1'
@@ -567,15 +567,15 @@ expect "certs --json: a list (the fake projects have no address: empty)" "$(run 
 expect "--json contract: idle, creds, certs and journal verify print one JSON value each" "$(for c in "idle --json" "creds --json" "certs --json" "journal verify --json"; do run "$O" "$E" $c >/dev/null; jq -e . "$O" >/dev/null 2>&1 && printf 'ok '; done)" "ok ok ok ok "
 expect "certs: a certificate past its date is marked and the exit code is 1" "$(ALIAS='["web.example.test"]' run "$O" "$E" certs --json; jq -c '[.[] | select(.name == "web") | [.expiring, .daysLeft < 0]]' "$O")" $'1\n[[true,true]]'
 expect "certs: one far in the future is fine" "$(ALIAS='["web.example.test"]' CERT_YEAR=2099 run "$O" "$E" certs --json; jq -c '[.[] | select(.name == "web") | .expiring]' "$O")" $'0\n[false]'
-expect "certs: a bad --days is refused" "$(run "$O" "$E" certs --days x)" "1"
+expect "certs: a bad --days is refused" "$(run "$O" "$E" certs --days x)" "2"
 expect "list --platform render: only Render" "$(run "$O" "$E" list --platform render; grep -c '^vercel ' "$O"; grep -c '^render ' "$O")" $'0\n0\n1'
 expect "list --auto and --manual together are the whole list" \
   "$(run "$O" "$E" list --json; tot="$(jq length "$O")"; run "$O" "$E" list --json --auto >/dev/null; au="$(jq length "$O")"; run "$O" "$E" list --json --manual >/dev/null; ma="$(jq length "$O")"; [ "$tot" = "$((au + ma))" ] && echo same)" $'0\nsame'
 fresh
 expect "list --format tsv: no header, one line per project" "$(run "$O" "$E" list --json >/dev/null; n="$(jq length "$O")"; run "$O" "$E" list --format tsv >/dev/null; echo "$n:$(wc -l < "$O" | tr -d ' '):$(grep -c PLATFORM "$O")")" "2:2:0"
-expect "list --format xml is refused" "$(run "$O" "$E" list --format xml)" "1"
+expect "list --format xml is refused" "$(run "$O" "$E" list --format xml)" "2"
 expect "idle --json: a list, sorted, nothing paused" "$(run "$O" "$E" idle --days 1 --json; jq -r 'type' "$O")" $'0\narray'
-expect "idle: a bad --days is refused" "$(run "$O" "$E" idle --days 0)" "1"
+expect "idle: a bad --days is refused" "$(run "$O" "$E" idle --days 0)" "2"
 expect "doctor --text: the settings folder is checked" "$(run "$O" "$E" doctor --text; grep -c 'ok   the settings folder is writable' "$O")" $'0\n1'
 expect "metrics: waiting commits per project, in Prometheus text" \
   "$(run "$O" "$E" metrics; grep -c '^deploycenter_waiting_commits{platform="vercel",project="web"} 1$' "$O"; grep -c '^# TYPE deploycenter_failed gauge$' "$O")" $'0\n1\n1'
@@ -860,6 +860,8 @@ rmdir "$DEPLOYS_CONFIG/locks/autofix"
 af_reset; mv "$DEPLOYS_CONFIG/autofix-routine" "$af/routine.off"
 out="$(env -u DEPLOYS_LIB PATH="$tmp/bin:/usr/bin:/bin" DEPLOYS_ROUTINE_TOKEN=sk-ant-x /bin/bash ./deploys autofix --only vercel web 2>&1 </dev/null)"; rc=$?
 expect "autofix --only: no routine is 5" "$rc:$(echo "$out" | grep -c 'No routine set')" "5:1"
+out="$(env -u DEPLOYS_LIB PATH="$tmp/bin:/usr/bin:/bin" DEPLOYS_AUTOFIX_ENGINE=local /bin/bash ./deploys autofix --only vercel nope 2>&1 </dev/null)"
+expect "autofix --only: the local engine needs no routine or token" "$(echo "$out" | grep -c 'No routine')" "0"
 mv "$af/routine.off" "$DEPLOYS_CONFIG/autofix-routine"
 out="$(env -u DEPLOYS_LIB PATH="$tmp/bin:/usr/bin:/bin" /bin/bash ./deploys autofix --only heroku web 2>&1 </dev/null)"; rc=$?
 expect "autofix --only: a wrong platform is a usage error" "$rc:$(echo "$out" | grep -c 'Usage: deploys autofix --only')" "2:1"
@@ -1554,7 +1556,7 @@ expect "CLI-032: deploy --help shows its lines" "$(run "$O" "$E" deploy --help; 
 expect "CLI-033: an unknown command is named" "$(run "$O" "$E" deplyo; grep -ci 'unknown command "deplyo"' "$E")" $'2\n1'
 expect "CLI-034: vercel map without arguments is a usage line" "$(run "$O" "$E" vercel map; grep -c 'Usage: deploys vercel map' "$E"; grep -c 'unbound' "$E")" $'2\n1\n0'
 fresh
-expect "CLI-048: changed --platform with a typo is refused, nothing read" "$(run "$O" "$E" changed --platform verzel; grep -c 'takes one of' "$E"; wc -l < "$e2e/calls.log" | tr -d ' ')" $'1\n1\n0'
+expect "CLI-048: changed --platform with a typo is refused, nothing read" "$(run "$O" "$E" changed --platform verzel; grep -c 'takes one of' "$E"; wc -l < "$e2e/calls.log" | tr -d ' ')" $'2\n1\n0'
 expect "CLI-050: status --watch --json is refused" "$(run "$O" "$E" status --watch --json; grep -c 'watch draws a table' "$E")" $'1\n1'
 
 # CLI-076: deploy-changed --when-green --strict says so when something was skipped.
@@ -1781,7 +1783,7 @@ expect "FEA-114: plan --json lists what deploy-changed would start, each with a 
   $'0\n["plan",true,'"$dc"',true,'"$(echo "$dc" | jq length)"']'$'\n0'
 expect "plan --since: a window that holds the old commit keeps the list, a short one empties it" \
   "$(run "$O" "$E" plan --json --since 100000d >/dev/null; jq '.projects | length' "$O"; run "$O" "$E" plan --json --since 1h >/dev/null; jq '.projects | length' "$O")" "$(jq length <<<"$dc")"$'\n0'
-expect "plan --since: a bad time is refused" "$(run "$O" "$E" plan --since soon)" "1"
+expect "plan --since: a bad time is refused" "$(run "$O" "$E" plan --since soon)" "2"
 expect "FEA-114: deploy-changed --json is unchanged (no price fields)" "$(run "$O" "$E" deploy-changed --json; jq -c '.[0] | keys' "$O")" $'0\n["action","commits","name","platform","risk","sha"]'
 expect "FEA-010: price set is read by plan (a rate, not billing)" \
   "$(run "$O" "$E" price set render 0.5; run "$O" "$E" price --json; jq -c '[.renderUsdPerMinute, .source.render]' "$O")" $'0\n0\n[0.5,"file"]'

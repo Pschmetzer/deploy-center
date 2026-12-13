@@ -45,7 +45,7 @@ expect "domains: kinds" "$(jq -c '[.domains[].kind]' <<<"$d")" '["platform","cus
 expect "domains: problems count" "$(jq .problems <<<"$d")" "2"
 expect "domains: a lower threshold" "$(domains_from 10 <<<"$tsv" | jq .problems)" "1"
 expect "domains: empty input" "$(domains_from 30 </dev/null | jq -c '{problems, n:(.domains|length)}')" '{"problems":0,"n":0}'
-expect "domains: bad --warn refused" "$(env -u DEPLOYS_LIB bash ./deploys domains --warn x >/dev/null 2>&1; echo $?)" "1"
+expect "domains: bad --warn refused" "$(env -u DEPLOYS_LIB bash ./deploys domains --warn x >/dev/null 2>&1; echo $?)" "2"
 
 # --- forecast_from ---
 fnow=1799841600   # 2027-01-13 12:00 UTC: day 13 of 31
@@ -192,8 +192,8 @@ near="$(fc 13 | sed -n 's/.*End of month: about \$\([0-9.]*\).*/\1/p')"
 printf '{"monthlyUsd":%s}\n' "$(awk -v p="$near" 'BEGIN { printf "%.2f", p + 1 }')" > "$BUDGET"
 expect "forecast cmd: near the budget warns, exit 0" "$(fc 13 --warn 1 | grep -c 'Warning: the forecast is close to the budget.'):$(fc 13 --warn 1 | tail -n 1)" "1:rc=0"
 expect "forecast cmd: --json" "$(json=1 fc 13 | sed '$d' | jq -c '[.spentUsd, (.daysInMonth >= 28), (.projects | type)]')" '[13,true,"array"]'
-expect "forecast cmd: --warn 0 is refused" "$(fc 13 --warn 0 | tail -n 1)" "rc=1"
-expect "forecast cmd: --warn without a number is refused" "$(fc 13 --warn | grep -c 'a percent of the budget'):$(fc 13 --warn | tail -n 1)" "1:rc=1"
+expect "forecast cmd: --warn 0 is refused" "$(fc 13 --warn 0 | tail -n 1)" "rc=2"
+expect "forecast cmd: --warn without a number is refused" "$(fc 13 --warn | grep -c 'a percent of the budget'):$(fc 13 --warn | tail -n 1)" "1:rc=2"
 expect "forecast cmd: an unknown option is refused" "$(fc 13 --soon | grep -c 'Unknown option --soon'):$(fc 13 --soon | tail -n 1)" "1:rc=2"
 printf 'not json\n' > "$BUDGET"
 expect "forecast cmd: an unreadable budget counts as none" "$(fc 13 | grep -c '(no budget set')" "1"

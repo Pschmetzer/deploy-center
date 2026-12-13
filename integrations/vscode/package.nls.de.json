@@ -29,6 +29,7 @@
   "command.rollbackPreview": "Rollback-Vorschau",
   "command.showFreeze": "Deploy-Freeze anzeigen",
   "command.costs": "Kosten des Monats anzeigen",
+  "command.isLive": "Ist dieser Commit schon live?",
   "view.pending": "Wartende Commits",
   "welcome.pending": "Es warten keine Commits, oder die Projekte werden noch geladen.",
   "config.showCosts.description": "Zeigt die Vercel-Kosten des Monats in der Statusleiste (aus `deploys costs`, höchstens alle 30 Minuten).",

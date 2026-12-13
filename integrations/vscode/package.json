@@ -149,6 +149,12 @@
         "title": "%command.costs%",
         "category": "Deploy Center",
         "icon": "$(credit-card)"
+      },
+      {
+        "command": "deployCenter.isLive",
+        "title": "%command.isLive%",
+        "category": "Deploy Center",
+        "icon": "$(pass)"
       }
     ],
     "views": {
