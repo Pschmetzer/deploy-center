@@ -30,6 +30,7 @@
 
 - [All guides](https://deploycenter.app/guides/)
 - [Disable Vercel auto-deploy](https://deploycenter.app/guides/disable-vercel-auto-deploy/): Three ways to stop Vercel deploying on every push, and how to undo each.
+- [Turn auto-deploy back on, for one project or all](https://deploycenter.app/guides/turn-auto-deploy-back-on/): Changed your mind, or need every push to deploy for a while? Put auto-deploy back on Vercel, Render, Cloudflare Pages, DigitalOcean, Coolify, Amplify or Netlify.
 - [Stop Vercel building every push](https://deploycenter.app/guides/stop-vercel-building-every-push/): Build less without turning Git off: previews, bots, monorepos, batching.
 - [Vercel Ignored Build Step](https://deploycenter.app/guides/vercel-ignored-build-step/): Script examples for the ignore command, and the pitfalls that make it build anyway.
 - [Turn off Render auto-deploy](https://deploycenter.app/guides/render-auto-deploy-off/): Dashboard, render.yaml autoDeployTrigger: off, and the Render API.
