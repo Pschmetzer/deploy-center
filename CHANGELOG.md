@@ -2,6 +2,7 @@
 
 ## Unreleased
 - VS Code: "Why Is It Not Live?" shows what holds a waiting or failed project back, with the command that clears each (`deploys why`).
+- `deploys repo-hygiene`: which of your repos lack a README, LICENSE, SECURITY.md, CODEOWNERS, a Dependabot or Renovate config or a .gitignore; also a card in Settings → Platforms.
 - `deploys bot-prs` in MCP (`deploys_bot_prs`, read-only) and in the guide to Node versions, security alerts and dependency drift.
 - `deploys image-check`: the images on your production home pages without alt text, broken, over 500 KB, without width and height, or big JPEG and PNG files; also the thirteenth check of `deploys site-check` and the app's "Site checks" card.
 - Website: a guide to `deploys pr-size`, do big pull requests fail more often, in English and German.
