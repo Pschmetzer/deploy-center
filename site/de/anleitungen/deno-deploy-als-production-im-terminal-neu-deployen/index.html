@@ -149,14 +149,14 @@
 <p>Du brauchst ein Organisations-Zugriffstoken aus dem Deno-Deploy-Dashboard, das Projekte und Deployments lesen und neu deployen darf, und die ID dieser Organisation (die UUID in der Dashboard-Adresse).</p><pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys providers enable deno
 pbpaste | deploys deno set-key</code></pre><p>Das Token wird zuerst bei der API geprüft und nur im Schlüsselbund (<code>deploy-center-deno</code>) gespeichert, wenn Deno Deploy es annimmt. <code>DENO_DEPLOY_TOKEN</code> in der Umgebung hat Vorrang vor dem Schlüsselbund. Das Token geht über stdin an curl, nie als Argument.</p>
 <h2 id="org">2. Organisation festlegen</h2>
-<p>Entweder in der Umgebung oder in <code>~/.config/deploys/deno.json</code> als <code>{&quot;org&quot;:&quot;&lt;id&gt;&quot;}</code>:</p><pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">export DENO_DEPLOY_ORG=&lt;organization id&gt;
+<p>Entweder in der Umgebung oder in <code>~/.config/deploys/deno.json</code> als <code>{&quot;org&quot;:&quot;&lt;id&gt;&quot;}</code>:</p><pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">export DENO_DEPLOY_ORG=&lt;organization id&gt;
 deploys deno list</code></pre><p>Die Liste zeigt die Projekte genau dieser Organisation mit ihrem neuesten Deployment. Die &quot;letzte Änderung&quot; eines Projekts ist die Erstellungszeit seines neuesten Deployments.</p>
 <h2 id="push">3. Push-Deploys bleiben, wie sie sind</h2>
 <p>Abschalten geht von hier aus nicht. Die Git-Integration änderst du im Dashboard; <code>deploys deno autodeploy-off</code> sagt das und sendet nichts.</p>
 <h2 id="deploy">4. Als Production neu deployen</h2>
-<p>Das deployt das neueste Deployment des Projekts als Production neu.</p><pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys deno deploy &lt;project&gt; --yes</code></pre>
+<p>Das deployt das neueste Deployment des Projekts als Production neu.</p><pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">deploys deno deploy &lt;project&gt; --yes</code></pre>
 <h2 id="follow">5. Das neue Deployment verfolgen</h2>
-<p>Die Deploy-ID ist das neue Deployment.</p><pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys deno status &lt;project&gt; &lt;deployment id&gt;
+<p>Die Deploy-ID ist das neue Deployment.</p><pre tabindex="0" role="region" aria-label="Codebeispiel 4"><code class="language-bash">deploys deno status &lt;project&gt; &lt;deployment id&gt;
 deploys deno latest &lt;project&gt;
 deploys deno url &lt;project&gt; --dashboard</code></pre><p><code>pending</code> gilt als im Bau, <code>success</code> als fertig, <code>failed</code> als fehlgeschlagen.</p>
 <h2 id="errors">Fehlerbilder</h2>
