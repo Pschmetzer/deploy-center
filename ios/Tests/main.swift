@@ -71,6 +71,7 @@ check(p.changed && !p.upToDate && p.group == .waiting, "a new head commit waits"
 check(GitHub.prNumber("Fix the header (#12)") == 12, "squash merge title gives the PR number")
 check(GitHub.prNumber("Merge pull request #7 from someone/branch") == 7, "merge commit gives the PR number")
 check(GitHub.prNumber("Plain commit") == nil, "a plain commit has no PR number")
+check(GitHub.prNumber("Fix the header\n\nCloses the issue (#4)") == nil, "a number in the body is not the PR number")
 
 var filled = PhoneProject(provider: .vercel, id: "other", name: "other")
 filled.headSha = "h"; filled.pendingCommits = 3; filled.pendingPRs = 2; filled.fetchError = nil
@@ -185,7 +186,7 @@ Stub.reset()
 let manyCommits = (1...12).map { #"{"sha":"s\#($0)","commit":{"message":"plain \#($0)","committer":{"date":"2026-01-02T03:04:05Z"}}}"# }.joined(separator: ",")
 Stub.routes["/repos/o/r/commits/main"] = (200, [:], #"{"sha":"new","commit":{"message":"x","committer":{"date":"2026-01-02T03:04:05Z"}}}"#)
 Stub.routes["/repos/o/r/compare/old...main"] = (200, [:], #"{"ahead_by":12,"status":"ahead","commits":["# + manyCommits + "]}")
-Stub.routes["/repos/o/r/pulls?state=open&per_page=100"] = (200, [:], "[]")
+Stub.routes["/repos/o/r/pulls?state=open&per_page=100&base=main"] = (200, [:], "[]")
 var many = PhoneProject(provider: .vercel, id: "prj_5", name: "theta"); many.repo = "o/r"; many.branch = "main"; many.liveSha = "old"
 await GitHub(token: "g", session: Stub.session).fill(&many)
 check(many.pendingPRs == 0 && many.pendingPRsAtLeast && many.prsAtLeast, "GitHub: commits whose PRs are not looked up make the PR count a minimum")
@@ -346,6 +347,20 @@ check(FollowedRuns.fresh(now: sNow).count == 1 && FollowedRuns.fresh(now: sNow).
 check(FollowedRuns.fresh(now: sNow.addingTimeInterval(21 * 60)).isEmpty, "followed runs: none after 20 minutes")
 FollowedRuns.remove("Vercel/a")
 check(FollowedRuns.fresh(now: sNow).isEmpty, "followed runs: removed at the end")
+// Widgets: what a failure widget may say, and which run is "next".
+var ws = DeploySnapshot.sample
+ws.failed = 2
+check(ws.failures(stale: true) == .failed(2), "widgets: a failure stays a failure when old")
+ws.failed = 0
+check(ws.failures(stale: true) == .unknown && ws.failures(stale: false) == .none, "widgets: an old snapshot cannot say nothing failed")
+ws.nextScheduled = .init(name: "web", platform: "Vercel", at: sNow)
+check(ws.upcomingRun(at: sNow.addingTimeInterval(-1))?.name == "web" && ws.upcomingRun(at: sNow) == nil, "widgets: a past run is not the next one")
+// Runs saved before rollbacks were kept still read.
+UserDefaults.standard.set(Data(#"[{"key":"Vercel/a","id":"d1","started":\#(sNow.timeIntervalSinceReferenceDate)}]"#.utf8), forKey: FollowedRuns.defaultsKey)
+check(FollowedRuns.fresh(now: sNow).first?.rollback == nil && FollowedRuns.fresh(now: sNow).first?.id == "d1", "followed runs: an older record still reads")
+FollowedRuns.add(key: "Vercel/a", id: "d3", rollback: true, byTarget: true, sha: "abc", now: sNow)
+check(FollowedRuns.fresh(now: sNow).first?.rollback == true && FollowedRuns.fresh(now: sNow).first?.byTarget == true, "followed runs: a rollback is kept")
+FollowedRuns.remove("Vercel/a")
 
 // The filtered widget picture
 let fSnap = DeploySnapshot(at: sNow, demo: false, waitingProjects: 2, waitingCommits: 3, waitingPRs: 2, building: 1, failed: 1,

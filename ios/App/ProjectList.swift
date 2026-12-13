@@ -47,8 +47,8 @@ struct ProjectList: View {
                 let auto = store.projects.filter(\.autoDeploy).count
                 if auto > 0 {
                     // The point of the app: these build on every push, and every build costs.
-                    Label(auto == 1 ? L("1 project builds on every push (auto-deploy on).", "1 Projekt baut bei jedem Push (Auto-Deploy an).")
-                                    : L("\(auto) projects build on every push (auto-deploy on).", "\(auto) Projekte bauen bei jedem Push (Auto-Deploy an)."),
+                    Label(auto == 1 ? L("1 project can build on every push (auto-deploy on or Git connected).", "1 Projekt kann bei jedem Push bauen (Auto-Deploy an oder Git verbunden).")
+                                    : L("\(auto) projects can build on every push (auto-deploy on or Git connected).", "\(auto) Projekte können bei jedem Push bauen (Auto-Deploy an oder Git verbunden)."),
                           systemImage: "bolt.fill")
                         .font(.footnote).foregroundStyle(Color.warningText)
                 }
