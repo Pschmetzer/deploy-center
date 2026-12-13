@@ -2,7 +2,7 @@ import { Action, ActionPanel, Alert, Color, Icon, List, Toast, confirmAlert, sho
 import { useCachedPromise } from "@raycast/utils";
 import { useState } from "react";
 import { ChangedProject, changed, deployChanged, planCost, platformLabel, plural } from "./lib/deploys";
-import { costText } from "./lib/text";
+import { costText, planDrift } from "./lib/text";
 import { changedItemProps, commitsText, sortByAge } from "./lib/changed";
 import { ErrorView, ProjectActions, WarningItem, errorMessage } from "./lib/ui";
 
@@ -27,7 +27,17 @@ async function deployAll(list: ChangedProject[], onEach: (key: string, o: Outcom
     }
     toast.style = failed.length ? Toast.Style.Failure : Toast.Style.Success;
     toast.title = failed.length ? `${ok} started, ${failed.length} did not start` : `${plural(ok, "deploy")} started`;
-    toast.message = failed.length ? `Not started: ${failed.join(", ")}` : "Follow them in Deploy Status.";
+    // The CLI plans again right before it starts: say where the run differs from the list that was confirmed.
+    const { extra, missing } = planDrift(list, data);
+    toast.message =
+      [
+        failed.length ? `Not started: ${failed.join(", ")}` : "",
+        extra.length ? `Also started, not on the list: ${extra.join(", ")}` : "",
+        missing.length ? `On the list, not in the run: ${missing.join(", ")}` : "",
+      ]
+        .filter(Boolean)
+        .join(". ") || "Follow them in Deploy Status.";
+    if (extra.length || missing.length) toast.style = Toast.Style.Failure;
   } catch (e) {
     toast.style = Toast.Style.Failure;
     toast.title = "Nothing was started";
