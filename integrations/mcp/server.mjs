@@ -1836,6 +1836,21 @@ const tools = [
     run: (a) => jsonListOf(["list", "--json"], listFilter(a)),
   },
   {
+    name: "deploys_waiting",
+    description: "Everything merged but not live as one Markdown report: commits, risk and pull requests per project (deploys waiting). Read-only.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { title: "Everything not live yet", ...READ },
+    run: async () => untrusted("commits and PRs", await textOf(["waiting"], { mask: true })),
+  },
+  {
+    name: "deploys_env_check",
+    description: "Which environment variables the waiting code of one project reads that production does not have (deploys env-check). Names only, never values. Read-only. Use it before suggesting a deploy.",
+    inputSchema: { type: "object", properties: { project: projectProp }, required: ["project"], additionalProperties: false },
+    annotations: { title: "Variables production lacks", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["env-check", checkProject(a.project), "--json"])),
+  },
+  {
     name: "deploys_risk",
     description: "Green, yellow or red for what waits on one project: migrations, lockfiles, config, size (deploys risk --json). Read-only. Use it before suggesting a deploy.",
     inputSchema: { type: "object", properties: { project: projectProp }, required: ["project"], additionalProperties: false },

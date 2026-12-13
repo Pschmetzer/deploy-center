@@ -48,12 +48,12 @@ deploys health [--days 30] [--project <name>] [--no-ci] [--json]   # 0-100 per p
 deploys sessions [--hours 6] [--repo <owner/name>] [--json]   # Claude Code cloud sessions on GitHub: merged (a slot is free), closed, open, waiting (pull request open for `wait` min), stuck (no change for `idle` min), pushed (branch without pull request); reads only
 deploys sessions add|remove <owner/name> | repos | set prefix|wait|idle|hours <value>   # the watched repos and settings, in sessions.json in the config folder (prefix claude/, wait 3, idle 20, hours 6)
 deploys prs [--json] | run --yes [--dry-run] | schedule on|off | set <key> <value>   # your open PRs in every repo: resolve conflicts, merge green ones (docs/PRS.md)
-deploys outages [--days 30] [--project <name>] [--limit 20] [--csv] [--json]   # every outage (first failure until the next deploy of that project) with start, end and length, longest first; an open one lasts until now; only a deploy ends an outage, a rollback does not (from the journal; reads only)
+deploys outages [--days 30] [--project <name>] [--limit 20] [--open] [--csv] [--json]   # every outage (first failure until the next deploy of that project) with start, end and length, longest first; an open one lasts until now; only a deploy ends an outage, a rollback does not --open: only those still going (from the journal; reads only)
 deploys heatmap [--weeks 12] [--project <name>] [--json]   # the last weeks as a calendar, one block per day, Monday on top: darker = more deploys, ! = a failure that day (UTC, from the journal; reads only)
 deploys merges [--days 14] [--owner <o>]... [--refresh] [--json]   # pull requests merged a day (UTC) per GitHub owner and per deployed repo, and how many went out in a deploy (GitHub's search: total_count of `is:pr is:merged user:<owner> merged:<day>`; owners from vercel-repos.json, merges-repos.txt, the local checkouts, merges.json and --owner; each day cached in merges-cache.json)
 deploys shipped [<project>] [--days 7] [--json]   # the pull requests each deploy took live: `deploy` and `deploy-changed` write them (number and title, between the live commit and the commit built) into the journal line of the start; `changed --json` lists the waiting ones as pendingList (reads only)
 deploys trend [<project>] [--days 30] [--json]   # one sparkline per project (▁▂▃▄▅▆▇█): deploys a day, oldest first, ! under each day with a failure (UTC, from the journal; reads only)
-deploys shortcuts [<word>...] [--lang en|de] [--json]   # the keyboard shortcuts of the Mac app, per window, read from the list the app shows on ⌘/; words narrow it (needs the app's copy next to the script; reads only)
+deploys shortcuts [<word>...] [--lang en|de] [--markdown] [--json]   # the keyboard shortcuts of the Mac app, per window, read from the list the app shows on ⌘/; words narrow it (needs the app's copy next to the script; reads only)
 deploys handover [--hours 24] [--json]   # for the next person on duty: projects whose newest start or failure is a failure, the notes of the period, the counts, and the deploy window (closed now? when does it close or open next?); the projects held back now (locked, snoozed, closed by their limit); with a budget set, a line when the month's forecast is near or over it (one read of Vercel's billing; --no-budget leaves it out, and then it asks no platform)
 deploys flaky [--days 30] [--within 30m] [--min 2] [--json]   # projects whose build fails and a start soon after works (a retry helped, no new commit in between): a flaky test, a slow registry (from the journal; reads only)
 deploys besttime [--days 90] [--min 5] [--next] [--json]   # the weekday and hour (UTC) when your deploys went best and worst; --next: the next good slot that the deploy window (window.json) leaves open (from the journal; reads only)
@@ -96,7 +96,7 @@ deploys disk clear ai-models [--json]   # local AI models (Ollama, LM Studio, to
 deploys disk clear media-caches [--yes] [--json]   # Render Files and Proxy Media in Final Cut Pro libraries, Previews and Smart Previews next to Lightroom catalogs, of those unchanged for 30 days (DEPLOYS_MEDIA_DAYS); never while the app runs; the app makes them again
 deploys worktree-deps <worktree> | --hook [--json]   # a linked worktree gets the main checkout's node_modules as an APFS clone (cp -c -R) when its lockfiles are byte-identical (macOS; docs/CLAUDE-CODE.md has the hook)
 deploys disk clear docker-volumes [--yes] [--json]   # docker volume prune -f: volumes no container uses, with their data (a plan without --yes; never automatic)
-deploys disk clear repo-copies [--yes] [--json]   # extra clones of a repository under the clean roots (same origin as another checkout; the newest-touched copy stays), untouched for 14 days, without changes, stash or worktrees; commits on no remote branch go into a verified git bundle in <config>/disk/backups/ first, .env into the backup folder; `deploys disk restore <name>` clones it back with the bundle (also in the daily run with auto-all)
+deploys disk clear repo-copies [--yes] [--json]   # extra clones of a repository under the clean roots (same origin as another checkout; the newest-touched copy stays), untouched for 14 days, without changes, stash or worktrees; commits on no remote branch go into a verified git bundle in <config>/disk/backup/ first (notes and reflog-only commits too), .env into the backup folder; `deploys disk restore <name>` clones it back with the bundle (also in the daily run with auto-all)
 deploys disk clear app-copies [--yes] [--json]   # folders under the clean roots that hold only .app bundles (old app versions kept as a backup), untouched for 14 days, none running, never /Applications or ~/Applications; moved to the Trash (also in the daily run with auto-all)
 deploys disk schedule on|off|status [--min-free 100] [--yes]   # the perf agent runs `disk free --yes` when less than <GB> are free (docs/PERF.md)
 deploys disk history [--json]   # the free space the perf agent records once an hour (90 days kept), GB/day over the last 7 days and the days until full (null while space grows)
@@ -110,6 +110,7 @@ deploys note <project> "text"           # one line in the journal (result `note`
 deploys when [--days 90] [--by weekday|hour] [--json]   # on which weekday or hour of the day your deploys failed more often (UTC); a slot needs 5 tries to count
 deploys list --format tsv               # platform, project, auto or manual, last state: tabs, no header, for scripts without jq
 deploys list --platform render --manual   # narrow it: one platform; --auto (a push builds by itself) or --manual
+deploys list --repo acme/shop            # only the projects that deploy from that repository
 deploys idle [--days 90] [--json]       # projects with no deploy for N days: candidates to pause (read only)
 deploys changed [--min-age 1d] [--sort age|commits|name]   # what is merged on GitHub and not live: commits and PRs per project; --min-age keeps what has waited that long, --sort age puts the longest wait first
 deploys deploy-changed                  # the daily deploy: shows the list; add --yes to start it
@@ -126,7 +127,9 @@ deploys watch my-project [--timeout 30m] [--interval 6s] [--quiet] [--json]  # f
 deploys watch a --and b --and c            # several at once (six at a time); Ctrl-C stops them all
 deploys logs my-project                 # the end of the newest build log, keys and tokens always masked
 deploys logs my-project 200 --id <deploy>   # the log of that deploy instead of the newest, 200 lines
+deploys logs my-project 500 --grep error    # only the lines with that text (case does not count; searched after masking); exit 1: none
 deploys open my-project [--dashboard] [--print]   # the site, or its page at the platform; --print only writes the address
+deploys open my-project --repo          # the repository it deploys from (GitHub or GitLab)
 deploys ignore my-project               # leave it out of changed / deploy-changed
 deploys snooze my-project 2d            # leave it out of changed / deploy-changed for 30m, 6h, 2d (at most 30 days); back by itself (--undo, --list, --json)
 deploys snooze my-project --until 2026-12-14T07:30   # the same until a fixed local time (a day alone: 00:00)
@@ -247,17 +250,20 @@ deploys control list                   # also CPU and memory per session (cpu, m
 deploys control clean --days 1         # records of sessions that ended over a day ago; deploys nightly run does this too; each leaves a line for history
 deploys control alert --waiting-min 30 # also once per finished turn that waits for you over 30 min ("shop: done, waits for you for 31 min"); off unless set
 deploys control alert --asking-min 10  # also once per permission question open over 10 min (the default): "shop: a permission question is open for 12 min (answer it in the session)"; Deploy Center never answers it
+deploys control history --days 7 [--summary] [--csv]   # only what ended in the last 7 days; --csv: a table for a spreadsheet; --summary ends with a total
 deploys control history [--last N] [--folder shop]   # the sessions that ended and were cleaned: folder, start, how long, tool calls and prompts (read only)
 deploys control history --summary --last 200   # per folder: sessions, time, tool calls and failed ones, the most time first
 deploys control show <session>         # everything about one session: folder, state, steps, Bash calls with pid and age, its limit, unread messages, the last handover (read only)
 deploys control log <session> [--last N]   # what Deploy Center handed that session, when and at which step (read only)
 deploys control unsend <session>       # withdraw the messages that session has not read yet (list shows how long one waits: pendingS)
 deploys control list --stuck [--folder shop]   # only stuck sessions (exit 1 while one hangs, for scripts), or only those of one folder
+deploys control list --failed [--folder shop]   # only live sessions with at least one failed tool call
 deploys control list --waiting         # only sessions that wait for you: their turn ended, or a permission question is open (exit 1 while one does)
 deploys control limit xcodebuild 60     # a Bash call whose command contains the word counts as stuck after 60 min; no arguments: the rules (built in: xcodebuild 45, docker build 30 ...; when several words match, the largest limit counts); <word> --unset
 deploys control count [--json]         # only the numbers: "2 live · 1 stuck · 1 waiting" for a status bar or tmux; --json: live, working, waiting, asking, stuck, pending
 deploys notes my-project                # the same as release notes (Markdown)
 deploys history my-project [n]          # the last n deploys
+deploys history my-project 30 --failed  # only the failed ones among the last 30
 deploys logs my-project [lines] [--follow]  # the end of the newest build log; --follow reads it again (DEPLOYS_FOLLOW_EVERY) until the build ends
 deploys rollback my-project [<id>]      # production back to the deploy before, on whichever platform it is on (asks first; --yes in scripts)
 deploys rollback my-project --dry-run   # which deploy that would be (id, commit, age, whether it was live) and what is live now; rolls nothing back, allowed in observer mode (--json)

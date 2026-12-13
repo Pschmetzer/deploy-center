@@ -46,6 +46,10 @@ deploys status                          # was gerade baut und was zuletzt fehlsc
 deploys watch mein-projekt [--timeout 30m]  # dem neuesten Deploy folgen, bis es live oder fehlgeschlagen ist
 deploys logs mein-projekt               # das Ende des neuesten Build-Logs, Schlüssel und Tokens immer maskiert
 deploys logs mein-projekt 200 --id <deploy>   # das Log dieses Deploys statt des neuesten, 200 Zeilen
+deploys outages --open                      # nur die Ausfälle, die noch dauern
+deploys list --repo acme/shop             # nur die Projekte, die aus diesem Repository deployen
+deploys open mein-projekt --repo            # das Repository, aus dem es deployt (GitHub oder GitLab)
+deploys logs mein-projekt 500 --grep error  # nur die Zeilen mit diesem Text (Groß/klein egal; nach dem Maskieren gesucht); Exit 1: keine
 deploys open mein-projekt [--dashboard] [--print]   # die Seite oder ihre Seite bei der Plattform; --print schreibt nur die Adresse
 deploys ignore mein-projekt             # aus changed / deploy-changed herauslassen
 deploys snooze mein-projekt 2d          # für 30m, 6h, 2d (höchstens 30 Tage) aus changed / deploy-changed herauslassen; kommt allein zurück (--undo, --list, --json)
@@ -126,6 +130,7 @@ deploys lock api "Migration läuft"      # ein Projekt für Starts sperren, bis 
 deploys compare shop-staging shop-prod   # zwei Projekte nebeneinander: Branch, Live-Commit, Status, Alter; Unterschiede markiert (nur lesend, --json)
 deploys notes mein-projekt              # dasselbe als Release-Notes (Markdown)
 deploys history mein-projekt [n]        # die letzten n Deploys
+deploys history mein-projekt 30 --failed   # nur die fehlgeschlagenen unter den letzten 30
 deploys costs [tage]                    # Vercel-Kosten pro Tag (nur Vercel)
 deploys simulate [--days 30]            # Schätzung: Auto-Deploy einen Monat vs. einmal am Tag (siehe ERSPARNIS.md)
 deploys ledger                          # Schätzung: gesparte Builds und Geld seit Auto-Deploy aus ist

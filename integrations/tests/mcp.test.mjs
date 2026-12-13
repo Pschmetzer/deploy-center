@@ -75,7 +75,7 @@ function start(env = {}, { elicit = null } = {}) {
   return s;
 }
 
-const READ = ["deploys_agenda", "deploys_allowed", "deploys_certs", "deploys_changed", "deploys_ci", "deploys_compare", "deploys_control_history", "deploys_control_list", "deploys_control_log", "deploys_cost", "deploys_costs", "deploys_creds", "deploys_desktop_sessions", "deploys_diff", "deploys_digest", "deploys_doctor", "deploys_domains", "deploys_env_diff", "deploys_explain", "deploys_forecast", "deploys_freeze", "deploys_guard_status", "deploys_handover", "deploys_health", "deploys_history", "deploys_idle", "deploys_insight", "deploys_journal_check", "deploys_journal_report", "deploys_journal_search", "deploys_journal_verify", "deploys_ledger", "deploys_limits", "deploys_list", "deploys_local_sessions", "deploys_locks", "deploys_logs", "deploys_merges", "deploys_morning", "deploys_notes", "deploys_oncall", "deploys_owners", "deploys_perf", "deploys_plan", "deploys_preview", "deploys_providers", "deploys_prs", "deploys_recovery", "deploys_report", "deploys_repos", "deploys_risk", "deploys_rollback_preview", "deploys_rules_check", "deploys_schedule", "deploys_secrets", "deploys_sessions", "deploys_shipped", "deploys_simulate", "deploys_status", "deploys_streak", "deploys_team_budgets", "deploys_timeline", "deploys_tips", "deploys_weeks", "deploys_when", "deploys_window_test", "deploys_zones"];
+const READ = ["deploys_agenda", "deploys_allowed", "deploys_certs", "deploys_changed", "deploys_ci", "deploys_compare", "deploys_control_history", "deploys_control_list", "deploys_control_log", "deploys_cost", "deploys_costs", "deploys_creds", "deploys_desktop_sessions", "deploys_diff", "deploys_digest", "deploys_doctor", "deploys_domains", "deploys_env_check", "deploys_env_diff", "deploys_explain", "deploys_forecast", "deploys_freeze", "deploys_guard_status", "deploys_handover", "deploys_health", "deploys_history", "deploys_idle", "deploys_insight", "deploys_journal_check", "deploys_journal_report", "deploys_journal_search", "deploys_journal_verify", "deploys_ledger", "deploys_limits", "deploys_list", "deploys_local_sessions", "deploys_locks", "deploys_logs", "deploys_merges", "deploys_morning", "deploys_notes", "deploys_oncall", "deploys_owners", "deploys_perf", "deploys_plan", "deploys_preview", "deploys_providers", "deploys_prs", "deploys_recovery", "deploys_report", "deploys_repos", "deploys_risk", "deploys_rollback_preview", "deploys_rules_check", "deploys_schedule", "deploys_secrets", "deploys_sessions", "deploys_shipped", "deploys_simulate", "deploys_status", "deploys_streak", "deploys_team_budgets", "deploys_timeline", "deploys_tips", "deploys_waiting", "deploys_weeks", "deploys_when", "deploys_window_test", "deploys_zones"];
 
 // --- read-only by default ---
 let s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "" });
@@ -372,6 +372,18 @@ check("journal report passes the month", !r.error && /2026-03/.test(r.text) && c
   check("timeline: bad days and a project that looks like an option are refused", (await s.call("deploys_timeline", { days: 400 })).error === true && (await s.call("deploys_timeline", { project: "--all" })).error === true);
   const rc = await s.call("deploys_recovery", { days: 60 });
   check("recovery: days go to the CLI, as JSON", !rc.error && /recovery --days 60 --json/.test(callLog()) && rc.structured?.open === 1, rc.text);
+  writeFileSync(calls, "");
+  {
+    const t = await s.call("deploys_waiting", {});
+    check("waiting: asks the CLI, read only", !t.error && callLog().trim() === "waiting" && /untrusted-data/.test(t.text), t.text + callLog());
+  }
+  writeFileSync(calls, "");
+  writeFileSync(calls, "");
+  {
+    const t = await s.call("deploys_env_check", { project: "app-web" });
+    check("env_check: asks the CLI, read only", !t.error && callLog().trim() === "env-check app-web --json" && JSON.parse(t.text).missing.length === 1, t.text + callLog());
+  }
+  writeFileSync(calls, "");
   const fz = await s.call("deploys_freeze");
   check("freeze: status through the CLI, nothing added", !fz.error && /freeze status --json/.test(callLog()) && fz.structured?.closedNow === false && !/freeze add|freeze clear/.test(callLog()), fz.text);
   const mo = await s.call("deploys_morning", { hours: 12 });

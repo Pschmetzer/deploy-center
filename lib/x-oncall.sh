@@ -30,6 +30,12 @@ oncall_now_name() {
   oncall_load | jq -r --arg t "$t" --argjson s "$(oncall_swaps)" '$s[$t] // ([.[] | select(.from <= $t)] | last | .name) // empty'
 }
 
+# A damaged file reads as empty: writing over it would lose the whole rota, so nothing is written.
+oncall_check() {
+  [ ! -s "$(oncall_file)" ] || jq -e 'type == "object" and ((.oncall // []) | type) == "array" and ((.swaps // {}) | type) == "object"' "$(oncall_file)" >/dev/null 2>&1 ||
+    die "$(oncall_file) is damaged: nothing was changed. Fix it first (deploys lint)."
+}
+
 oncall_write() {  # stdin: the new list; [swaps JSON] (default: the swaps kept as they are)
   jq -c --argjson s "${1:-$(oncall_swaps)}" '{oncall: (sort_by(.from) | group_by(.from) | map(last))} + (if $s == {} then {} else {swaps: $s} end)' \
     | atomic_write "$(oncall_file)" || die "Could not write $(oncall_file)"
@@ -65,6 +71,7 @@ x_oncall_main() {
       oncall_name_ok "$name" || die_usage "Usage: deploys oncall set <name> [--from YYYY-MM-DD] (a name of 60 characters at most, no comma)"
       [ -n "$from" ] || from="$t"
       oncall_date_ok "$from" || die_usage "--from takes a date like 2026-12-14"
+      oncall_check
       oncall_load | jq -c --arg f "$from" --arg n "$name" '[.[] | select(.from != $f)] + [{from:$f, name:$n}]' | oncall_write
       echo "On call from $from: $name" ;;
     rota)
@@ -85,6 +92,7 @@ x_oncall_main() {
       [ -n "$from" ] || from="$(jq -nr --arg t "$t" '($t + "T12:00:00Z") | fromdateiso8601 | . - ((strftime("%u") | tonumber) - 1) * 86400 | strftime("%Y-%m-%d")')"
       oncall_date_ok "$from" || die_usage "--from takes a date like 2026-12-14"
       start="$from"
+      oncall_check
       oncall_load | jq -c --arg s "$start" --arg names "$names" --argjson w "$weeks" '
         ($names | split(",")) as $n | (($s + "T12:00:00Z") | fromdateiso8601) as $e
         | [.[] | select(.from < $s)] + [range(0; $w) | {from:(($e + . * 7 * 86400) | strftime("%Y-%m-%d")), name:$n[. % ($n | length)]}]' | oncall_write
@@ -93,6 +101,7 @@ x_oncall_main() {
       local day="${1:-}" who="${2:-}"
       [ "$#" = 2 ] || die_usage "Usage: deploys oncall swap <YYYY-MM-DD> <name> | swap <YYYY-MM-DD> --undo"
       oncall_date_ok "$day" || die_usage "swap takes a date like 2026-12-24"
+      oncall_check
       if [ "$who" = --undo ]; then
         oncall_swaps | jq -e --arg d "$day" 'has($d)' >/dev/null || die "No swap on $day (deploys oncall list)"
         oncall_load | oncall_write "$(oncall_swaps | jq -c --arg d "$day" 'del(.[$d])')"
@@ -103,7 +112,10 @@ x_oncall_main() {
       # past swaps are dropped when a new one is written: the file stays short
       oncall_load | oncall_write "$(oncall_swaps | jq -c --arg d "$day" --arg n "$who" --arg t "$t" 'with_entries(select(.key >= $t)) + {($d): $n}')"
       echo "On call on $day: $who (that day only; deploys oncall swap $day --undo)" ;;
-    clear) rm -f "$(oncall_file)"; echo "Nobody is on call any more." ;;
+    clear)
+      [ "$#" = 0 ] || die_usage "Usage: deploys oncall clear (it takes no arguments)"
+      [ ! -s "$(oncall_file)" ] || cp "$(oncall_file)" "$(oncall_file).bak" || die "Could not keep a copy of $(oncall_file); nothing was changed."
+      rm -f "$(oncall_file)"; echo "Nobody is on call any more. The old rota is in oncall.json.bak." ;;
     *) die_usage "Usage: deploys oncall [now|list] [--json] | set <name> [--from YYYY-MM-DD] | rota <a,b,c> [--from YYYY-MM-DD] [--weeks 8] | swap <YYYY-MM-DD> <name> | clear" ;;
   esac
 }
