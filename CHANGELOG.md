@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Website: a guide to `deploys jobs`, every background job with its switch, in English and German.
 - Website: a guide to `deploys pin`, remembering a known-good commit and going back to it, in English and German.
 - Website: a guide to the deploy journal: `journal verify`, `journal-check`, export, monthly report, backup and restore, in English and German. The deploy report guide mentions View > Report in the Mac app.
 - Website: a guide to `deploys report` and `deploys by-platform`, a weekly or monthly deploy report as text, JSON or CSV and the numbers per host, in English and German.
