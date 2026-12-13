@@ -30,8 +30,10 @@ struct ProjectDetail: View {
                     }
                 }
                 LabeledContent(L("Platform", "Plattform"), value: p.provider.rawValue)
-                LabeledContent(L("Auto-deploy", "Auto-Deploy")) {
-                    Text(p.autoDeploy ? L("on: every push builds", "an: jeder Push baut") : L("off", "aus"))
+                // Vercel: only the Git link is read here (vercel.json or an ignore step can still skip a build).
+                LabeledContent(p.provider == .vercel ? "Git" : L("Auto-deploy", "Auto-Deploy")) {
+                    Text(p.provider == .vercel ? (p.autoDeploy ? L("connected: pushes can build", "verbunden: Pushes können bauen") : L("not connected", "nicht verbunden"))
+                         : p.autoDeploy ? L("on: every push builds", "an: jeder Push baut") : L("off", "aus"))
                         .foregroundStyle(p.autoDeploy ? Color.warningText : .secondary)
                 }
                 if let r = p.repo { LabeledContent(L("Repository", "Repository"), value: r + (p.branch.map { " · \($0)" } ?? "")) }
@@ -50,7 +52,7 @@ struct ProjectDetail: View {
                         Text(L("To turn it off for Vercel use the Mac app or `deploys vercel off`: it disconnects Git and remembers the repository.",
                                "Bei Vercel schaltest du es in der Mac-App oder mit `deploys vercel off` ab: Das trennt Git und merkt sich das Repository."))
                     }
-                    if p.autoDeploy {
+                    if p.autoDeploy && p.provider == .render {
                         Text(L("Every push to \(p.branch ?? "the branch") builds and goes live, and each build can cost build minutes.",
                                "Jeder Push auf \(p.branch ?? "den Branch") baut und geht live, und jeder Build kann Build-Minuten kosten."))
                     }

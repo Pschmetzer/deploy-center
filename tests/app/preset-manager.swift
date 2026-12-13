@@ -42,4 +42,14 @@ import AppKit
     expect("rows: tasks first, then known, no twins", PresetRules.rows(tasks: base, known: ["acme/zoo", "ACME/shop", "acme/app"], query: ""),
            ["acme/shop", "acme/blog", "acme/app", "acme/zoo"])
     expect("rows filter", PresetRules.rows(tasks: base, known: [], query: "blo"), ["acme/blog"])
+
+    let tb = [TaskBlock(id: "ideas", name: "Ideas", text: "Find ideas."), TaskBlock(id: "bugs", name: "Bugs", text: "Fix bugs.")]
+    expect("prompt text: blocks in order, as the CLI sends them", PresetRules.promptText(["bugs", "ideas", "gone"], blocks: tb),
+           "## Bugs\nFix bugs.\n\n## Ideas\nFind ideas.\n")
+    let pre = [TaskPreset(id: "a", name: "A", blocks: ["bugs", "ideas"], model: "sonnet", at: "01:00")]
+    expect("matching preset ignores block order", PresetRules.matching(pre, task: base[1])?.id ?? "nil", "a")
+    expect("no match for other blocks", PresetRules.matching(pre, task: base[0]) == nil, true)
+    expect("no match for a switched-off task", PresetRules.matching(pre, task: task("b", "acme/blog", ["ideas", "bugs"], on: false)) == nil, true)
+    expect("domain from the main list, case ignored", PresetRules.domain(for: "Acme/Shop", in: [("acme/shop", nil), ("acme/shop", "shop.example")]) ?? "nil", "shop.example")
+    expect("no domain for an unknown repo", PresetRules.domain(for: "acme/x", in: [("acme/shop", "shop.example")]) == nil, true)
 }

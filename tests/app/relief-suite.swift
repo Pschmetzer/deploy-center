@@ -165,7 +165,7 @@ final class FakeReliefSignals: ReliefSignals {
     expect("relief: lock held: nothing is paused", shared.pause(target: "80", kind: .background, name: "h", mb: 1, pids: [80], now: t0) == nil && fake.sent.isEmpty, true)
     try? FileManager.default.removeItem(at: lock)
     expect("relief: lock free: paused", shared.pause(target: "80", kind: .background, name: "h", mb: 1, pids: [80], now: t0) != nil, true)
-    expect("relief: written before the signal", PauseLedger.read(file).map(\.target), ["80"])
+    expect("relief: written before the signal", (PauseLedger.read(file) ?? []).map(\.target), ["80"])
     // `deploys perf resume` must not get between the write and the stop: the lock is held through every SIGSTOP.
     fake.starts[90] = 9; fake.starts[91] = 10
     fake.lock = lock
@@ -186,6 +186,21 @@ final class FakeReliefSignals: ReliefSignals {
     expect("relief: a fresh lock is never taken over", ReliefLock.abandoned(lock, now: old.addingTimeInterval(10)), false)
     try? fm.removeItem(at: lock)
     shared.resumeAll(now: t0)
+    // An entry of a kind this version does not know stays in the file (the script resumes it); a broken file is not touched.
+    try? Data(#"[{"target":"55","kind":"future","name":"x","mb":1,"at":1,"deadline":2,"procs":[]}]"#.utf8).write(to: file)
+    fake.starts[95] = 11
+    var mixed = PauseLedger(file: file, sig: fake)
+    expect("relief: an unknown entry is not read", mixed.entries.count, 0)
+    mixed.pause(target: "95", kind: .background, name: "k", mb: 1, pids: [95], now: t0)
+    expect("relief: an unknown entry is written back", (try? String(contentsOf: file, encoding: .utf8))?.contains(#""future""#) ?? false, true)
+    mixed.resumeAll(now: t0)
+    expect("relief: and stays when the rest is resumed", FileManager.default.fileExists(atPath: file.path), true)
+    try? Data("{broken".utf8).write(to: file)
+    fake.starts[96] = 12; fake.sent = []
+    var broken = PauseLedger(file: file, sig: fake)
+    expect("relief: a broken file: nothing is paused", broken.pause(target: "96", kind: .background, name: "l", mb: 1, pids: [96], now: t0) == nil && fake.sent.isEmpty, true)
+    expect("relief: and the file is left as it was", (try? String(contentsOf: file, encoding: .utf8)) ?? "nil", "{broken")
+    try? FileManager.default.removeItem(at: file)
 
     // --- the step: past the deadline always, when calm one at a time, oldest first ---
     fake.starts = [10: 1, 20: 2, 30: 3]
@@ -222,7 +237,7 @@ final class FakeReliefSignals: ReliefSignals {
     let rec = ReliefRecord(at: 1000, action: .quitApp, kind: .app, name: "Example Chat", mb: 900, loadBefore: 6.2, freeBefore: 8)
     let pts = [PerfHistoryPoint(t: 1100, lvl: "red", lpc: 6.0, swap: nil, free: 9, checks: nil, disk: nil),
                PerfHistoryPoint(t: 1200, lvl: "yellow", lpc: 3.1, swap: nil, free: 21, checks: nil, disk: nil)]
-    expect("relief: effect from the sample 3 min later", rec.effect(pts, now: Date(timeIntervalSince1970: 2000)).contains("3.1") && rec.effect(pts, now: Date(timeIntervalSince1970: 2000)).contains("3 min"), true)
+    expect("relief: effect from the sample 3 min later", (rec.effect(pts, now: Date(timeIntervalSince1970: 2000)).contains("3.1") || rec.effect(pts, now: Date(timeIntervalSince1970: 2000)).contains("3,1")) && rec.effect(pts, now: Date(timeIntervalSince1970: 2000)).contains("3 min"), true)
     expect("relief: effect shows free memory", rec.effect(pts, now: Date(timeIntervalSince1970: 2000)).contains("21 %"), true)
     expect("relief: measuring before the sample", rec.effect([], now: Date(timeIntervalSince1970: 1100)) == L("measuring …", "wird gemessen …"), true)
     let attrs = try? FileManager.default.attributesOfItem(atPath: hfile.path)
