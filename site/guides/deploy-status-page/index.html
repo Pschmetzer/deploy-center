@@ -218,7 +218,7 @@
 }</code></pre>
 <p><code>projects</code> is an allowlist: only these are shown, in this order, and without it the script stops and writes nothing. <code>hideMessages: true</code> shows "Updated" instead of commit messages, in the page, the feed and <code>status.json</code>.</p>
 <h2 id="run">3. Generate the page</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">cp integrations/statuspage/statuspage.example.json statuspage.json   # then edit it
+<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">cp integrations/statuspage/statuspage.example.json statuspage.json   # then edit it
 integrations/statuspage/statuspage.sh                  # reads ./statuspage.json, writes ./public/</code></pre>
 <p>Open <code>public/index.html</code> locally first. Then upload <code>public/</code> to any static host: S3, Cloudflare Pages, a web server with <code>rsync -a public/ host:/var/www/status/</code>, or drag the folder onto Netlify Drop. Nothing runs on the server.</p>
 <h2 id="public">4. Before anyone outside sees it</h2>

@@ -101,6 +101,17 @@ digest_markdown() {
     (if .savings != null then "", "Savings (estimate): \(.savings.skippedBuilds) builds skipped\(if .savings.usd != null then ", about $\(.savings.usd)" else "" end)." else empty end)'
 }
 
+# digest_highlights <now> <days>: stdin is the journal; per project the first three pull request titles that went
+# live in that time (the projects with the most first, five at most).
+digest_highlights() {
+  jq -cRs --argjson now "$1" --argjson days "$2" '
+    [ split("\n")[] | fromjson? | objects | select((.prs | type) == "array" and .result != "failed" and .result != "cancelled" and .result != "skipped")
+      | select(((.at // "" | try fromdateiso8601 catch 0)) >= $now - $days * 86400) ]
+    | group_by(.name) | map({name: (.[0].name // "" | tostring), t: ([.[].prs[] | {n, title: ((.title // "") | tostring | gsub("[\\x00-\\x1f\\x7f]"; " ") | .[0:80])}] | unique_by(.n))})
+    | map(select(.t | length > 0)) | sort_by(-(.t | length)) | .[0:5]
+    | map({name, titles: [.t | sort_by(-.n) | .[0:3][].title], more: ((.t | length) - 3 | if . < 0 then 0 else . end)})'
+}
+
 digest_main() {
   local days=7 savings=1 jf now out sv="null" fmt="" byowner=0
   while [ "$#" -gt 0 ]; do
@@ -133,8 +144,17 @@ digest_main() {
   out="$(jq -c --argjson s "${sv:-null}" --argjson a "$([ "$savings" = 1 ] && echo true || echo false)" '. + {savings:$s, savingsAsked:$a}' <<<"$out")"
   # Who is on call now (lib/x-oncall.sh), when someone is.
   if declare -F oncall_now_name >/dev/null; then out="$(jq -c --arg o "$(oncall_now_name 2>/dev/null)" '. + {onCall:(if $o == "" then null else $o end)}' <<<"$out")"; fi
+  local hl='[]'
+  [ ! -s "$jf" ] || hl="$(digest_highlights "$now" "$days" < "$jf" 2>/dev/null)" || hl='[]'
+  [ -n "$hl" ] || hl='[]'
+  out="$(jq -c --argjson h "$hl" '. + {highlights:$h}' <<<"$out")"
   [ "$fmt" != json ] || json=1
   if [ "${json:-0}" = 1 ]; then jq . <<<"$out"
-  elif [ "$fmt" = markdown ]; then digest_markdown <<<"$out"
-  else digest_print <<<"$out"; fi
+  elif [ "$fmt" = markdown ]; then
+    digest_markdown <<<"$out"
+    jq -r 'if (.highlights | length) > 0 then "", "What changed:", "", (.highlights[] | "- \(.name): \(.titles | join("; "))\(if .more > 0 then " (+\(.more))" else "" end)") else empty end' <<<"$out"
+  else
+    digest_print <<<"$out"
+    jq -r 'if (.highlights | length) > 0 then "  What changed:", (.highlights[] | "    \(.name): \(.titles | join("; "))\(if .more > 0 then " (+\(.more))" else "" end)") else empty end' <<<"$out"
+  fi
 }

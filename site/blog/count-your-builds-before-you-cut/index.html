@@ -158,7 +158,7 @@
 <pre tabindex="0" role="region" aria-label="Code example"><code class="language-text">builds per day = pushes x projects connected to the repository</code></pre>
 <p>The numbers below are made up to show the arithmetic, not measurements. If a repository with 3 connected projects gets 10 pushes a day, that is 30 builds. Two of those 10 pushes come from a bot, and it is still 6 of the 30 builds. If only one project changed in each push, 2 of the 3 builds were for nothing.</p>
 <h2 id="measure">Find where yours come from</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys history web 20     # the last 20 deploys of one project
+<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">deploys history web 20     # the last 20 deploys of one project
 deploys costs 14           # Vercel: charges per day for 14 days
 deploys triggers           # builds nobody started from here, last 24 hours
 deploys simulate --days 30 # an estimate against one deploy a day</code></pre>

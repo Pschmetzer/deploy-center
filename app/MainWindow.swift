@@ -533,6 +533,7 @@ struct ContentView: View {
                     .font(.caption).foregroundStyle(.secondary)
                 TextField(L("owner/name", "owner/name"), text: $linkRepoText).textFieldStyle(.roundedBorder)
                     .accessibilityLabel(L("Repo address", "Repo-Adresse"))
+                RepoSuggestions(item: i) { linkRepoText = $0; linkRepoError = nil }   // deploys repo-match: repos with a similar name
                 if let e = linkRepoError { ErrorText(e) }
                 HStack {
                     Spacer()
