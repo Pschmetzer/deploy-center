@@ -85,6 +85,7 @@
 #   deploys lock <p> "why" | lock [list] [--json]   close one project for starts until it is unlocked (no time window)
 #   deploys limit <p> 3/h|10/d|off | limit [--json] at most n production starts per hour or day; over it a start needs --force
 #   deploys unlock <p>                        open a locked project again
+#   deploys since [--peek] [--hours N] [--json]   what happened since you last looked: deploys, failures, rollbacks, notes, what fails now (journal; the mark moves unless --peek)
 #   deploys morning [--hours 24] [--json] [--no-notify] [--offline] | schedule on [HH:MM]|off|status   overnight: deployed, failed, merged, waiting, on call, claims (a file and a notification)
 #   deploys evening [--hours N] [--json] [--offline] | last | schedule on [HH:MM]|off|status   the day: PRs merged per owner, live, failed, fixed by autofix, still open (a file and a notification)
 #   deploys autoship on|off|status | run [--dry-run] [--yes]   deploy by itself only when every waiting commit matches your patterns (off until turned on)
