@@ -287,9 +287,11 @@ x_speed_main() {
       speed_conf | jq --argjson now "$(speed_now)" '.on = true | .since = $now' | speed_save
       speed_job_sync
       speed_kick >/dev/null 2>&1 || true
+      speed_jlog info "speed mode switched on"
       echo "Speed mode is on: pull requests are merged in parallel rounds without a pause ($(speed_workers) workers)$(speed_conf | jq -r 'if .deploy then ", then deploy-changed --yes --skip-failed" else "" end + if .autofix then ", then autofix without caps" else "" end'). Off: deploys speed off"
       prs_conf | jq -e '.autoMerge or .autoResolve' >/dev/null || echo "Note: resolving and merging are off in deploys prs, so a round does nothing yet (deploys prs set autoMerge on)." ;;
     off)
+      speed_jlog info "speed mode switched off"
       speed_conf | jq '.on = false | .since = null' | speed_save
       speed_job_sync
       speed_put '.active = false | .since = null | .reason = "off"'
