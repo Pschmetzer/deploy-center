@@ -98,12 +98,12 @@ q="$(printf '%q' "$self")"
 b="$(printf '%q' "$bin")"
 header="$(say "enter: print  ctrl-l: log  ctrl-o: open  ctrl-r: reload  ctrl-d: deploy (asks)" \
               "Enter: ausgeben  Strg-L: Log  Strg-O: öffnen  Strg-R: neu lesen  Strg-D: deployen (fragt)")"
-# shellcheck disable=SC2086  # DEPLOYS_FZF_OPTS is a list of options
+extra=(); read -r -a extra <<<"${DEPLOYS_FZF_OPTS:-}"   # a list of options, split at spaces
 picked="$(printf '%s\n' "$lines" | fzf --delimiter "$(printf '\t')" --with-nth 2.. --no-multi --ansi \
   --header "$header" --preview "$b why {1}" --preview-window 'right,55%,wrap' \
   --bind "ctrl-l:execute($q --logs {1})" \
   --bind "ctrl-o:execute-silent($b open {1})" \
   --bind "ctrl-r:reload($q --list)" \
   --bind "ctrl-d:execute($q --deploy {1})+reload($q --list)" \
-  ${DEPLOYS_FZF_OPTS:-})" || exit $?
+  ${extra[@]+"${extra[@]}"})" || exit $?
 printf '%s\n' "${picked%%$(printf '\t')*}"

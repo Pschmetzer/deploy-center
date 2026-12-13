@@ -9,6 +9,8 @@ A mistyped command gets one line with the nearest ones (`Unknown command "chaged
 A project is named the same way everywhere: by its name, or as `<platform>:<name>` when two
 platforms have one of that name (`render:api`). Names that would change an API path (`/ ? # & %`)
 are refused before anything is asked; only Amplify ids have one `/` (`amplify:<appId>/<branch>`).
+To pick one from a list instead of typing it, the [fzf picker](../integrations/fzf/README.md) prints
+`<platform>:<name>`: `deploys logs "$(deploys-fzf.sh)"`.
 
 ## Everyday commands
 
