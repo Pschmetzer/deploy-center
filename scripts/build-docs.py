@@ -474,6 +474,10 @@ def page_list():
     return pages
 
 
+# German twins that do not follow the <NAME>.de.md rule: the German original of NUMBERS.md and the German SAVINGS.md.
+DE_TWIN = {"docs/NUMBERS.md": "docs/ZAHLEN.md", "docs/SAVINGS.md": "docs/ERSPARNIS.md"}
+
+
 def german_pages(pages):
     """A German twin for every docs page that has a <NAME>.de.md next to it (docs/, integrations/, examples/, and the two
     READMEs at the root):
@@ -483,7 +487,7 @@ def german_pages(pages):
         if not (p.source.startswith(("docs/", "integrations/", "examples/")) or p.source in ("README.md", "README-CLI.md")) \
                 or not p.source.endswith(".md") or p.source.endswith(".de.md"):
             continue
-        de = p.source[:-3] + ".de.md"
+        de = DE_TWIN.get(p.source, p.source[:-3] + ".de.md")
         if not os.path.isfile(os.path.join(ROOT, de)):
             continue
         q = Page(p.slug, p.label, GROUPS_DE.get(p.group, p.group), de, "")
@@ -495,6 +499,7 @@ def german_pages(pages):
 
 # Hand-written descriptions of the German pages (what a search result shows); a page not listed here takes its first paragraph.
 DESC_DE = {
+    "savings": "Mit deploys simulate die Kosten von Auto-Deploy schätzen und mit deploys ledger anzeigen, was bisher gespart wurde.",
     "integrations/hooks": "Ein git-pre-push-Hook, der warnt, wie viele Builds ein Push bei Projekten starten würde, die noch bei jedem Push deployen.",
     "integrations/vercel-shim": "Ein kleines vercel vor der echten CLI, das das Token aus dem Schlüsselbund weitergibt: Eine abgelaufene Anmeldung öffnet keinen Browser mehr.",
     "integrations/badge": "SVG-Status-Badges je Projekt (deployt vor 3 Tagen, 4 Commits warten) und Badges für Fehlerquote, Ersparnis und letzten Deploy. Ohne Server.",
@@ -544,11 +549,11 @@ GROUPS_DE = {"Start": "Start", "Using it": "Benutzen", "Hosts": "Hosts", "Refere
 # The words around a page, per language.
 UI = {
     "en": {"skip": "Skip to content", "docs": "Docs", "guides": "Guides", "guides_url": "/guides/", "menu": "Docs menu",
-           "home": "Docs home", "home_crumb": "Home", "toc": "On this page", "updated": "Last updated",
+           "home": "Docs home", "home_crumb": "Home", "home_url": "/", "integrations": "Integrations", "toc": "On this page", "updated": "Last updated",
            "edit": "Edit on GitHub", "search": "Search the docs", "search_ph": "Search docs", "theme": "Switch to light mode",
            "download": "Download", "docs_url": "/docs/", "locale": "en_US"},
     "de": {"skip": "Zum Inhalt springen", "docs": "Doku", "guides": "Anleitungen", "guides_url": "/de/anleitungen/",
-           "menu": "Doku-Menü", "home": "Doku-Start", "home_crumb": "Start", "toc": "Auf dieser Seite",
+           "menu": "Doku-Menü", "home": "Doku-Start", "home_crumb": "Start", "home_url": "/de/", "integrations": "Integrationen", "toc": "Auf dieser Seite",
            "updated": "Zuletzt geändert", "edit": "Auf GitHub bearbeiten", "search": "Die Doku durchsuchen", "search_ph": "Doku durchsuchen",
            "theme": "Zum hellen Modus wechseln", "download": "Herunterladen", "docs_url": "/de/docs/", "locale": "de_DE"},
 }
@@ -721,7 +726,7 @@ def build_pages(pages):
         if not p.description:
             paras = [re.sub(r"<[^>]+>", "", html.unescape(x)) for x in re.findall(r"<p>(.*?)</p>", p.body, re.S)]
             if p.lang == "de":  # the first paragraph is the note that this is the German version
-                paras = [x for x in paras if not x.startswith("Die deutsche Fassung") and not x.startswith("Eine kurze deutsche")] or paras
+                paras = [x for x in paras if not x.startswith("Die deutsche Fassung") and not x.startswith("Deutsche Fassung") and not x.startswith("Eine kurze deutsche")] or paras
             p.description = DESC_DE.get(p.slug) or (paras[0] if paras else p.title)
             if p.lang == "de" and len(p.description) > 160:
                 p.description = p.description[:157].rsplit(" ", 1)[0].rstrip(" ,;:.") + "…"
@@ -796,11 +801,12 @@ def jsonld(page, crumbs):
 
 def render(page, pages, assets):
     ui = UI[page.lang]
-    crumbs = [(ui["home_crumb"], "/"), (ui["docs"], ui["docs_url"])]
+    crumbs = [(ui["home_crumb"], ui["home_url"]), (ui["docs"], ui["docs_url"])]
     if page.slug:
-        if page.group == "Integrations" and page.slug != "integrations":
-            crumbs.append(("Integrations", "/docs/integrations/"))
-        crumbs.append((page.label if page.slug != "integrations" else "Integrations", page.url))
+        integ = ui["integrations"]
+        if page.slug.startswith("integrations/"):
+            crumbs.append((integ, ui["docs_url"] + "integrations/"))
+        crumbs.append((page.label if page.slug != "integrations" else integ, page.url))
     crumb_html = " ".join(
         (f'<li><a href="{h}">{esc(n)}</a></li>' if k < len(crumbs) - 1 else f'<li aria-current="page">{esc(n)}</li>')
         for k, (n, h) in enumerate(crumbs))
@@ -865,7 +871,7 @@ def render(page, pages, assets):
 <body>
 <a class="skip" href="#content">{ui["skip"]}</a>
 <header class="top"><div class="bar">
-  <a class="brand" href="/"><img src="/img/icon-64.png" alt="" width="26" height="26">Deploy Center</a>
+  <a class="brand" href="{ui["home_url"]}"><img src="/img/icon-64.png" alt="" width="26" height="26">Deploy Center</a>
   <a class="section" href="{ui["docs_url"]}">{ui["docs"]}</a>
   {search}
   <a class="nav" href="{ui["guides_url"]}">{ui["guides"]}</a>
@@ -893,7 +899,7 @@ def render(page, pages, assets):
 </div>
 <footer><div class="bar">
   <span>Deploy Center · MIT · <a href="/">deploycenter.app</a></span>
-  <span><a href="{REPO}/blob/{BRANCH}/CHANGELOG.md" rel="noopener">Changelog</a> · <a href="{REPO}/issues" rel="noopener">Issues</a> · <a href="/impressum.html">Impressum</a> · {'<a href="/privacy.html">Privacy</a>' if page.lang == "en" else '<a href="/datenschutz.html">Datenschutz</a>'} </span>
+  <span><a href="/docs/changelog/">Changelog</a> · <a href="{REPO}/issues" rel="noopener">Issues</a> · <a href="/impressum.html">Impressum</a> · {'<a href="/privacy.html">Privacy</a>' if page.lang == "en" else '<a href="/datenschutz.html">Datenschutz</a>'} </span>
   <span class="fine">{esc(TRADEMARKS)}</span>
 </div></footer>
 <script src="/docs/assets/docs.js?v={assets["docs.js"]}" defer></script>
