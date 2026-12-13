@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+- `deploys ci-minutes`: how many minutes GitHub Actions ran for your projects' repos, per repo and workflow, the most first (optionally in dollars with `--price`); the Mac app checks it in the Costs sheet.
 - Website: a guide to `deploys is-live`, "Is my commit live yet?", in English and German.
 - Website: a guide to the DORA metrics from your deploys with `deploys dora`, in English and German.
 
