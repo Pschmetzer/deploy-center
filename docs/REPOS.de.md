@@ -71,7 +71,10 @@ lesend); `refresh: true` lässt vorher `deploys repos status` laufen.
 auf keinem Remote sind, zuerst die aus archivierten Sitzungen. `deploys repos rescue <ordner> --yes` schiebt sie auf
 einen neuen Branch `rescue/<ordner>-<zeit>` und öffnet eine Entwurfs-PR; der Ordner selbst bleibt unverändert.
 Abgelehnt wird bei Geheimnissen (`.env`, Schlüssel, Tokens), Dateien über 5 MB, mehr als 300 Dateien oder einem
-verschachtelten Repo. In der Menüleiste: „Liegengebliebene Arbeit“, ein Klick fragt vorher.
+verschachtelten Repo. Bei einem öffentlichen Repo sagt er das, denn ein Push veröffentlicht die Arbeit; dieselben Änderungen
+werden nur einmal gerettet, und jede Rettung steht im Journal. In der Menüleiste: „Liegengebliebene Arbeit“ (stündlich
+geprüft), ein Klick zeigt, was gepusht würde, und fragt vorher. Ein neuer Ordner aus einer archivierten Sitzung meldet
+sich per Mitteilung; der erste Scan bleibt still.
 
 Automatisch: `deploys repos rescue schedule on` schaltet es ein (stündlich, ein LaunchAgent), `deploys repos rescue --auto`
 zeigt vorher, was passieren würde. Gerettet werden ohne Rückfrage nur Ordner aus archivierten Sitzungen oder solche, die
@@ -87,4 +90,6 @@ Grenzwerte per Umgebungsvariable: `DEPLOYS_STRANDED_MAX_FILES` (300), `DEPLOYS_S
 `deploys repos clean schedule on` jeden Sonntag um 04:00. Zuerst läuft die automatische Rettung (wenn sie an ist). Dann
 gehen Worktrees (auch unter `.claude/worktrees`), deren Branch in `origin/main` gemergt oder auf origin gelöscht ist, ohne
 Änderungen, ohne ungepushte Commits, ohne laufende oder offene Sitzung und einen Tag unberührt; gemergte lokale Branches,
-die kein Worktree nutzt, werden gelöscht; am Ende `git worktree prune`. Alles steht im Journal.
+die kein Worktree nutzt, werden gelöscht; am Ende `git worktree prune`. Ein Ordner mit Änderungen wird nie entfernt,
+ob gerettet oder nicht. Alles steht im Journal; Namen und Commits gelöschter Branches stehen in
+`repos-clean-branches.log` (`git branch <name> <commit>` holt einen zurück), das Ergebnis in `repos-clean-last.json`.

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Docs: the German repo upkeep page says that a public repo is named before a rescue, that a folder with changes is never cleaned away, and how to get a deleted branch back from `repos-clean-branches.log`.
 - Docs: the pull request page lists `deploys prs-usage`, which shows the Claude runs and tokens of the conflict fixes per repo (English and German).
 - Website: a guide to using deploys in scripts (exit codes per command, `--json` with jq, checks that fail on purpose), in English and German.
 - Website: a guide to exporting the deploy journal and Vercel costs to a spreadsheet with `deploys export` (CSV or JSON, fixed columns, masked secrets), in English and German.
