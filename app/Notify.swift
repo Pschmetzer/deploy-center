@@ -84,9 +84,21 @@ enum Notify {
         let neutral = d.bool(forKey: "neutralNotifications")
         let (title, body) = neutralText(title, body, failed: failed, neutral: neutral)
         let category = autoOn && key != nil ? NotifyRouter.autoOnCategory
-            : failed && key != nil ? (rollBack ? NotifyRouter.brokenCategory : NotifyRouter.failedCategory) : nil
-        // A failure keeps one note per project (a newer one replaces it); anything else stacks.
-        add(title, body, id: failed && key != nil ? failNotePrefix + key! : UUID().uuidString, category: category, project: project, key: key, silent: silent)
+            : failed && key != nil ? (rollBack ? NotifyRouter.brokenCategory : NotifyRouter.failedCategory)
+            : key != nil ? NotifyRouter.liveCategory : nil
+        // A failure keeps one note per project (a newer one replaces it). Successes that follow each other (a queue,
+        // a speed round) become one note that lists them; anything else stacks.
+        if !failed, !autoOn, key != nil {
+            batch = adding(title, to: batch)
+            if batch.count > 1 {
+                let n = batchNote(batch.map(\.title))
+                add(n.title, n.body, id: batchId, silent: silent)
+                return
+            }
+            add(title, body, id: batchId, category: category, project: project, key: key, silent: silent)
+        } else {
+            add(title, body, id: failed && key != nil ? failNotePrefix + key! : UUID().uuidString, category: category, project: project, key: key, silent: silent)
+        }
         // A failure nobody looked at comes back once, 30 minutes later (Settings), unless the app was opened.
         if failed, let key, d.bool(forKey: "remindFailures") {
             // The repeat does not wake anyone in quiet hours: it waits for them to end.
@@ -97,6 +109,17 @@ enum Notify {
             add(again, body, id: escalationPrefix + key,
                 category: category, project: project, key: key, after: wait)
         }
+    }
+    static let batchId = "live-batch"
+    /// The successes of the last ten minutes, newest last (see `post`).
+    private static var batch: [(at: Date, title: String)] = []
+    nonisolated static func adding(_ title: String, to held: [(at: Date, title: String)], now: Date = Date()) -> [(at: Date, title: String)] {
+        Array((held.filter { now.timeIntervalSince($0.at) < 600 } + [(now, title)]).suffix(50))
+    }
+    nonisolated static func batchNote(_ titles: [String], shown: Int = 6) -> (title: String, body: String) {
+        var lines = Array(titles.reversed().prefix(shown))
+        if titles.count > shown { lines.append(L("and \(titles.count - shown) more", "und \(titles.count - shown) weitere")) }
+        return (L("\(titles.count) updates", "\(titles.count) Meldungen"), lines.joined(separator: "\n"))
     }
     /// The person is looking at the app: active and a visible, key window (not just the app being frontmost in the menu bar).
     static var windowInFront: Bool {
@@ -157,9 +180,10 @@ enum Notify {
     /// Notification Center are cleared. Failures, countdowns and reminders stay until the person dismisses them.
     static func clearDeliveredSuccesses() {
         guard available else { return }
+        batch = []
         let center = UNUserNotificationCenter.current()
         center.getDeliveredNotifications { list in
-            let ids = list.map(\.request.identifier).filter { UUID(uuidString: $0) != nil }
+            let ids = list.map(\.request.identifier).filter { UUID(uuidString: $0) != nil || $0 == "live-batch" }
             if !ids.isEmpty { center.removeDeliveredNotifications(withIdentifiers: ids) }
         }
     }
@@ -241,6 +265,12 @@ final class NotifyRouter: NSObject, UNUserNotificationCenterDelegate, @unchecked
     static let autoOffAction = "auto-off"
     /// "Remind me in 1 h" of a failure: handled here, the app is not opened.
     static let snoozeAction = "snooze"
+    static let liveCategory = "deploy-live"
+    static let openSiteAction = "open-site"
+    /// "Retry …" (asks like the row's Deploy) and "Fix with Claude" of a failure.
+    static let retryAction = "retry-deploy"
+    static let fixAction = "fix-claude"
+    static let digestAction = "open-messages"
     /// "Show log" / "Roll back …" of a failure, with the project's key: the window opens there.
     var onAction: (@MainActor (_ action: String, _ key: String) -> Void)? { didSet { replay() } }
     /// Gets the notification's id when Cancel is clicked.
@@ -273,9 +303,14 @@ final class NotifyRouter: NSObject, UNUserNotificationCenterDelegate, @unchecked
         let back = UNNotificationAction(identifier: Self.rollbackAction, title: L("Roll back …", "Zurückrollen …"), options: [.foreground])
         let off = UNNotificationAction(identifier: Self.autoOffAction, title: L("Turn off", "Ausschalten"), options: [])
         let later = UNNotificationAction(identifier: Self.snoozeAction, title: L("Remind me in 1 h", "In 1 h erinnern"), options: [])
-        center.setNotificationCategories([UNNotificationCategory(identifier: Self.rollbackCategory, actions: [cancel],
+        let site = UNNotificationAction(identifier: Self.openSiteAction, title: L("Open site", "Seite öffnen"), options: [.foreground])
+        let retry = UNNotificationAction(identifier: Self.retryAction, title: L("Retry …", "Nochmal …"), options: [.foreground])
+        let fix = UNNotificationAction(identifier: Self.fixAction, title: L("Fix with Claude", "Mit Claude beheben"), options: [.foreground])
+        center.setNotificationCategories([UNNotificationCategory(identifier: Self.liveCategory, actions: [site],
                                                                  intentIdentifiers: [], options: []),
-                                          UNNotificationCategory(identifier: Self.failedCategory, actions: [log, later],
+                                          UNNotificationCategory(identifier: Self.rollbackCategory, actions: [cancel],
+                                                                 intentIdentifiers: [], options: []),
+                                          UNNotificationCategory(identifier: Self.failedCategory, actions: [log, retry, fix, later],
                                                                  intentIdentifiers: [], options: []),
                                           UNNotificationCategory(identifier: Self.brokenCategory, actions: [log, back, later],
                                                                  intentIdentifiers: [], options: []),
@@ -299,7 +334,11 @@ final class NotifyRouter: NSObject, UNUserNotificationCenterDelegate, @unchecked
             center.add(UNNotificationRequest(identifier: Notify.escalationPrefix + key, content: response.notification.request.content,
                                              trigger: UNTimeIntervalNotificationTrigger(timeInterval: wait, repeats: false)), withCompletionHandler: nil)
         }
-        else if [Self.logAction, Self.rollbackAction, Self.autoOffAction].contains(response.actionIdentifier), let key = info["key"] as? String {
+        else if id == QuietDigest.id && response.actionIdentifier == UNNotificationDefaultActionIdentifier {
+            // The bundle after the quiet hours: the list of the messages, each with its project.
+            Task { @MainActor in self.route(.action(Self.digestAction, "")) }
+        }
+        else if [Self.logAction, Self.rollbackAction, Self.autoOffAction, Self.openSiteAction, Self.retryAction, Self.fixAction].contains(response.actionIdentifier), let key = info["key"] as? String {
             let a = response.actionIdentifier
             Task { @MainActor in self.route(.action(a, key)) }
         }

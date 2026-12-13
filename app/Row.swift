@@ -109,7 +109,7 @@ struct Row: View {
                     // Only red is shown in the row; yellow and the reasons are in the details.
                     if item.hasNewCommits, let r = item.risk, r.isRed {
                         // A shape and a word: a bare red dot looks like a colour tag and explains nothing.
-                        Label(L("risky", "riskant"), systemImage: "exclamationmark.triangle.fill")
+                        Label(Self.riskWord(r), systemImage: "exclamationmark.triangle.fill")
                             .font(.caption2).foregroundStyle(Color.dangerText)
                             .help(L("Risky to ship: ", "Riskant zum Ausliefern: ") + r.reasons.filter { $0.level == "red" }.map(r.text).joined(separator: "; "))
                             .accessibilityHidden(true)   // said in `spoken`
@@ -308,6 +308,7 @@ struct Row: View {
                 // A backlog of a week or more should not look like this morning's merge.
                 if let days = Self.waitingDays(item) {
                     Text(L("for \(days) days", "seit \(days) Tagen")).font(.caption).foregroundStyle(Color.warningText)
+                        .help(Self.waitingSince(item))
                 }
                 if let copy = Self.waitingCopy(item) {
                     CopyButton(title: L("Copy the waiting commits", "Wartende Commits kopieren"), systemImage: "doc.on.doc") { copy }
@@ -329,6 +330,29 @@ struct Row: View {
     }
 
     /// Whole days the oldest waiting commit has waited, from a week on; else nil.
+    /// The strongest red reason as the chip's word.
+    static func riskWord(_ r: Risk) -> String {
+        let order = ["migrations", "env", "runtime", "size", "lockfile", "config"]
+        let top = r.reasons.filter { $0.level == "red" }.min { (order.firstIndex(of: $0.kind) ?? order.count) < (order.firstIndex(of: $1.kind) ?? order.count) }
+        switch top?.kind {
+        case "migrations": return L("migration", "Migration")
+        case "env": return L("env files", "Env-Dateien")
+        case "runtime": return L("runtime", "Laufzeit")
+        case "size": return L("large diff", "großer Diff")
+        case "lockfile": return L("dependencies", "Abhängigkeiten")
+        case "config": return L("config", "Konfiguration")
+        default: return L("risky", "riskant")
+        }
+    }
+
+    /// What "for 91 days" counts from: the oldest waiting commit, and when the last deploy was.
+    static func waitingSince(_ i: Item) -> String {
+        var lines: [String] = []
+        if let d = i.oldestPendingAt { lines.append(L("Oldest waiting commit: ", "Ältester wartender Commit: ") + uiTime(d)) }
+        lines.append(i.lastAt.map { L("Last deploy: ", "Letzter Deploy: ") + uiTime($0) } ?? L("Never deployed", "Nie deployt"))
+        return lines.joined(separator: "\n")
+    }
+
     static func waitingDays(_ i: Item, now: Date = Date()) -> Int? {
         guard i.hasNewCommits, let since = i.oldestPendingAt else { return nil }
         let days = now.timeIntervalSince(since) / 86400

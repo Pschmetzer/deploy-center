@@ -191,8 +191,8 @@ deploys forecast --json</code></pre>
   Spent so far: $12
   End of month: about $36 of the $50 budget
   Per project (deploys this month, share of the spend by deploys):
-    vercel/example-web: 31 deploys, about $24.19
-    vercel/example-api: 9 deploys, about $7.02</code></pre>
+    vercel/example-web: 31 deploys, about $27.9
+    vercel/example-api: 9 deploys, about $8.1</code></pre>
 <p>A warning appears from 80 percent of the budget by default (<code>--warn</code> changes that), and the command exits with 1 when the projection is over the budget, so a scheduled job or a CI step can fail on it.</p>
 <h2 id="read">3. Read it for what it is</h2>
 <p>The spend comes from Vercel's billing; the split per project comes from the deploy journal on your Mac, so only deploys made through Deploy Center count there. Render has no billing API, so its projects only show deploy counts. Early in a month the projection is rough, and a single large build moves it a lot.</p>

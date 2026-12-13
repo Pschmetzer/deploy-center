@@ -47,7 +47,7 @@ x_eta_main() {
     esac
     shift
   done
-  [ "${#days}" -le 5 ] && [ "$days" -le 3650 ] || die "--days: 3650 at most"
+  [ "${#days}" -le 5 ] && [ "$days" -le 3650 ] || die_usage "--days: 3650 at most"
   if [ "${#names[@]}" -gt 0 ]; then
     want="$(printf '%s\n' "${names[@]}" | jq -Rnc '[inputs | select(length > 0) | if test("^[a-z0-9-]+:") then {platform:(split(":")[0]), name:(split(":")[1:] | join(":"))} else {platform:null, name:.} end]')"
   else

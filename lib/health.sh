@@ -108,7 +108,7 @@ health_main() {
     esac
     shift
   done
-  [ "$days" -le 3650 ] || die "--days: 3650 at most"
+  [ "$days" -le 3650 ] || die_usage "--days: 3650 at most"
   jf="$(journal_file)"; now="$(date +%s)"
   cij='[]'; [ "$ci" = 0 ] || cij="$(health_ci_json)"
   if [ -s "$jf" ]; then out="$(health_from "$now" "$days" "$project" "$cij" < "$jf")"; else out="$(health_from "$now" "$days" "$project" "$cij" < /dev/null)"; fi
@@ -191,7 +191,7 @@ weeks_main() {
     esac
     shift
   done
-  [ "$days" -le 1825 ] || die "--days: 1825 at most"
+  [ "$days" -le 1825 ] || die_usage "--days: 1825 at most"
   [ "$byproj" = 0 ] || [ -z "$project" ] || die "--by-project and --project do not go together"
   jf="$(journal_file)"; now="$(date +%s)"
   if [ "$byproj" = 1 ]; then

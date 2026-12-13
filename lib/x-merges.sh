@@ -135,7 +135,7 @@ x_merges_main() {
     esac
     shift
   done
-  [ "$days" -le 90 ] || die "--days: 90 at most (one GitHub call a day of history)"
+  [ "$days" -le 90 ] || die_usage "--days: 90 at most (one GitHub call a day of history)"
   command -v gh >/dev/null 2>&1 || die "merges counts with GitHub's search and needs gh (brew install gh; gh auth login)."
   MERGES_CACHE="$CONFIG_DIR/merges-cache.json"
   mkdir -p "$CONFIG_DIR"; [ -s "$MERGES_CACHE" ] && jq -e 'type == "object"' "$MERGES_CACHE" >/dev/null 2>&1 || echo '{}' | atomic_write "$MERGES_CACHE"

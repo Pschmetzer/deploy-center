@@ -498,6 +498,7 @@ struct ProjectDetail: View {
                 Button(L("Close", "Schließen")) { dismiss() }.keyboardShortcut(.cancelAction)
             }
             .padding(16)
+            ProjectSessionHint(item: item)
             Divider()
             ShippedSection(item: item)   // which PRs the next deploy takes live, and which the last ones did
             WhyNotLiveSection(item: item)   // what holds it back (deploys why --offline): lock, snooze, window, failure ...
