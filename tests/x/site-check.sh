@@ -10,25 +10,31 @@ case "$1" in
   seo-check) echo '{"sites":[{"name":"docs","state":"hidden","hidden":["noindex meta tag"]},{"name":"shop","state":"ok","hidden":[]}],"hidden":1}' ;;
   headers-check) echo '{"sites":[{"name":"shop","grade":"A","state":"ok"},{"name":"docs","grade":"E","state":"ok"}],"weak":0}' ;;
   redirect-check) [ -n "$SC_FAIL" ] && exit 1; echo '{"domains":[{"host":"example.com","state":"ok"}],"problems":0}' ;;
+  cache-check) echo '{"sites":[{"project":"vercel:shop","problems":1}],"problems":1}' ;;
+  cookie-check) echo '{"sites":[{"project":"vercel:shop","weak":0,"cookies":[]}],"cookies":2,"weak":0}' ;;
+  mixed-content) echo '{"sites":[{"project":"vercel:shop","blocked":[{"kind":"script","url":"http://x"}],"warned":[]}],"blocked":1,"warned":0}' ;;
 esac
 S
 chmod +x "$tmp/self"
 export SELF_LOG="$tmp/self.log"
 run() { DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; set +e; SELF="$1"; shift; json="$1"; shift; x_site_check_main "$@"' _ "$tmp/self" "$@"; }
 j="$(run 1)"; rc=$?
-expect "each check's JSON" "$(jq -c '[.dns.problems, .seo.hidden, .headers.weak, .redirects.problems]' <<<"$j")" '[1,1,0,0]'
-expect "problems add up" "$(jq .problems <<<"$j")" "2"
+expect "each check's JSON" "$(jq -c '[.dns.problems, .seo.hidden, .headers.weak, .redirects.problems, .mixed.blocked, .cookies.weak, .cache.problems]' <<<"$j")" '[1,1,0,0,1,0,1]'
+expect "problems add up" "$(jq .problems <<<"$j")" "4"
 expect "nothing failed" "$(jq -c .failed <<<"$j")" "[]"
 expect "exit 1 with a problem" "$rc" "1"
 expect "--exit-zero" "$(run 1 --exit-zero >/dev/null; echo $?)" "0"
 : > "$SELF_LOG"; run 1 shop --exit-zero >/dev/null
-expect "the projects go to the three that take them" "$(sort "$SELF_LOG" | tr '\n' '|')" "dns-check --json --exit-zero|headers-check shop --json --exit-zero|redirect-check shop --json --exit-zero|seo-check shop --json --exit-zero|"
+expect "the projects go to the three that take them" "$(sort "$SELF_LOG" | tr '\n' '|')" "cache-check shop --json --exit-zero|cookie-check shop --json --exit-zero|dns-check --json --exit-zero|headers-check shop --json --exit-zero|mixed-content shop --json --exit-zero|redirect-check shop --json --exit-zero|seo-check shop --json --exit-zero|"
 expect "a check that cannot run is null" "$(SC_FAIL=1 run 1 --exit-zero | jq -c '[.redirects, .failed]')" '[null,["redirect-check"]]'
 o="$(run 0 --exit-zero)"
 has "text: dns" "$o" "DNS             2 domains, 1 not pointing at their host: moved.example.com"
 has "text: seo" "$o" "Search engines  2 sites, 1 HIDDEN: docs (noindex meta tag)"
 has "text: headers" "$o" "Headers         shop A, docs E"
 has "text: redirects" "$o" "Redirects       1 domains, each leads to one https address"
+has "text: cache" "$o" "Caching         1 cache too long: vercel:shop"
+has "text: cookies" "$o" "Cookies         2 cookies, none weak"
+has "text: mixed" "$o" "Mixed content   1 blocked, 0 warned: vercel:shop"
 has "text: failed" "$(SC_FAIL=1 run 0 --exit-zero)" "could not run (deploys redirect-check)"
 run 1 --nope >/dev/null 2>&1; expect "an unknown option" "$?" "2"
 exit "$fails"
