@@ -65,7 +65,7 @@ func paletteOrder(query: String, entries: [(id: String, texts: [String])], recen
 enum PaletteAction: String, CaseIterable {
     case deployChanged, reload, stopAll, journal, settings, costs, logSearch
     case selectChanged, clearSelection, toggleFilter, showAll, demoMode, failedOnly
-case connectPlatform, shortcuts, firstStart, sampleProjects, previewLinks
+case connectPlatform, shortcuts, firstStart, sampleProjects, previewLinks, reviewQueue
 }
 enum PaletteVerb: String, CaseIterable {
     case deploy, log, open, dashboard, rollback, notes, preview, pin, hide, show
@@ -143,6 +143,7 @@ enum PaletteCommands {
             out.append(PaletteCommand(id: "search." + q, title: L("Search: ", "Suche: ") + q, detail: nil, symbol: "bookmark", texts: [q, "search", "suche"], kind: .search(q)))
         }
         add(.previewLinks, "Copy preview links (Markdown)", "Vorschau-Links kopieren (Markdown)", "link")
+        add(.reviewQueue, "Copy the review queue (Markdown)", "Review-Liste kopieren (Markdown)", "checklist")
         add(.connectPlatform, "Connect a platform …", "Plattform verbinden …", "link.badge.plus")
         add(.shortcuts, "Keyboard shortcuts", "Tastenkürzel", "keyboard")
         add(.firstStart, "Show the first-start guide", "Erststart-Anleitung zeigen", "sparkles")
@@ -641,6 +642,7 @@ struct CommandPaletteHost: ViewModifier {
             case .firstStart: PaletteCenter.shared.ask("firstStart")
             case .sampleProjects: PaletteCenter.shared.ask("sample")
             case .previewLinks: Task { await PreviewLinks.copy(store) }
+            case .reviewQueue: Task { await ReviewQueue.copy(store) }
             case .demoMode:
                 let d = UserDefaults.standard
                 d.set(!d.bool(forKey: "demoMode"), forKey: "demoMode")
