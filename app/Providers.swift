@@ -327,8 +327,9 @@ func waitingSummary(_ w: Store.Waiting, saved: Double?, elsewhere: Int = 0, here
     } else {
         let p = L("\(w.projects) \(w.projects == 1 ? "project" : "projects")", "\(w.projects) \(w.projects == 1 ? "Projekt" : "Projekte")")
         if let total, total >= w.projects {
-            let of = L("\(w.projects) of \(total) \(total == 1 ? "project" : "projects") waiting",
-                       "\(w.projects) von \(total) \(total == 1 ? "Projekt wartet" : "Projekten \(w.projects == 1 ? "wartet" : "warten")")")
+            let of = w.projects == 1
+                ? L("\(w.projects) of \(total) projects waiting", "\(w.projects) von \(total) Projekten wartet")
+                : L("\(w.projects) of \(total) projects waiting", "\(w.projects) von \(total) Projekten warten")
             waiting = w.prs > 0
                 ? of + " · " + L("\(w.prs) merged \(w.prs == 1 ? "PR" : "PRs") not live", "\(w.prs) \(w.prs == 1 ? "gemergter PR" : "gemergte PRs") nicht live")
                 : of
