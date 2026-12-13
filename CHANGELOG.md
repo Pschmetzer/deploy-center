@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Website: a guide to `deploys ci-health`, flaky and red GitHub Actions workflows across repos, in English and German.
+- Website: a guide to `deploys site-check` (DNS, search engines, security headers, redirects of the production sites), in English and German. MCP: `deploys_site_check`.
 
 - `deploys link-check`: broken links on the production sites (the home page's links and the sitemap), most broken first; the command palette copies them as Markdown.
 - `deploys page-weight`: how many bytes each production home page ships (HTML, JS, CSS) and how much it grew since the last run, with the live commit; the command palette measures it.
