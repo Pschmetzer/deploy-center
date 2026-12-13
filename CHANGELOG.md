@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Mac app: "Build again" in the log of a failed preview builds the preview again, with its commit and cache choice, instead of going live; removing a project in the deploy question no longer moves Return onto "Go live"; questions that switch on speed mode, automatic deploys or merging, clear the Mac or remove an account have Cancel as the Return default; one unknown entry no longer empties the list of paused processes or the relief history; an API key pasted with a space can be saved.
 - Mac app: outdated performance figures show grey; the performance panel scrolls on small screens; its history, cooling and relief lists are read in the background; a Docker stack in use says "Stop anyway"; the guard's last run says "3 matches".
 - Mac app, speed mode: the capsule reads "21 open · 0 merged/h", names why nothing gets through and stays clickable; an unreadable status says so; the live window reads only new journal lines in the background, counts the whole day and moves on at midnight.
 - Mac app, settings: an unreadable schedule or job list says so with "Try again" instead of "Off" or endless loading; the switching job shows a spinner; Claude status says "checking" before it knows; autofix hand-overs show "10 of N" and the error.

@@ -174,9 +174,10 @@ enum SpeedText {
                               "Pull Requests werden in parallelen Runden ohne Pause gemergt, so weit deploys prs es erlaubt (autoMerge, autoResolve), ohne Grenzen. ")
             + ((status?.deploy ?? true) ? L("After each round everything changed is deployed to production. ", "Nach jeder Runde wird alles Geänderte in Produktion deployt. ") : "")
             + ((status?.autofix ?? true) ? L("Failed builds go to autofix without caps.", "Kaputte Builds gehen ohne Grenzen an Autofix.") : "")
-        a.addButton(withTitle: L("Switch on", "Einschalten")); a.addButton(withTitle: L("Cancel", "Abbrechen"))
+        // The safe answer is the default (Return): switching on is the second button.
+        a.addButton(withTitle: L("Cancel", "Abbrechen")); a.addButton(withTitle: L("Switch on", "Einschalten"))
         NSApp.activate(ignoringOtherApps: true)
-        return a.runModal() == .alertFirstButtonReturn
+        return a.runModal() == .alertSecondButtonReturn
     }
 
     /// "Clear the Mac for the speed mode": quits Claude and every Claude Code session until the backlog is worked off.
@@ -187,9 +188,10 @@ enum SpeedText {
             a.messageText = L("Clear the Mac for the speed mode?", "Mac für den Speed-Modus freiräumen?")
             a.informativeText = L("Deploy Center quits the Claude app and ends every Claude Code session on this Mac, running ones too (busy ones get up to 3 minutes to finish their turn; transcripts and files stay). The speed mode then merges and deploys without the load brake. When the backlog is worked off, Claude starts again by itself.",
                                   "Deploy Center beendet die Claude-App und alle Claude-Code-Sessions auf diesem Mac, auch laufende (beschäftigte bekommen bis zu 3 Minuten für ihren Zug; Verläufe und Dateien bleiben). Der Speed-Modus mergt und deployt dann ohne Lastbremse. Ist der Rückstau abgearbeitet, startet Claude von selbst wieder.")
-            a.addButton(withTitle: L("Clear the Mac", "Freiräumen")); a.addButton(withTitle: L("Cancel", "Abbrechen"))
+            // The safe answer is the default (Return): quitting every session is the second button.
+            a.addButton(withTitle: L("Cancel", "Abbrechen")); a.addButton(withTitle: L("Clear the Mac", "Freiräumen")).hasDestructiveAction = true
             NSApp.activate(ignoringOtherApps: true)
-            guard a.runModal() == .alertFirstButtonReturn else { return }
+            guard a.runModal() == .alertSecondButtonReturn else { return }
         }
         busy = true; defer { busy = false }
         do {
