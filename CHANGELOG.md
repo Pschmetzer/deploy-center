@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Mac app: pull request, nightly leak, guard and left-behind-work notifications held back by quiet hours or a Focus now arrive later instead of getting lost; one failing repository no longer silences the others; a failed poll, scan or Claude account action says so; "Relieve the Mac" in Shortcuts counts only what worked.
 - Mac app: a `perf.json` with a typo is no longer overwritten; "Pick these" adds only the apps shown; picked apps that are not running show their name and can be removed; an API key typed for one host no longer stays in the form of another; Return saves an account; the routine token field keeps its text when saving fails.
 - Website (German): 13 more guides in German (Vercel build costs and queue, Autofix, deploy hooks, GitHub Actions, Cloudflare, Coolify, DigitalOcean, Amplify, build bill forecast, bot previews), with hreflang links and sitemap entries.
 - Speed mode: a repo's first clone runs in the background, so a very large repo no longer holds up the whole round (other repos merge meanwhile; small repos are cloned at once as before). `speed status` and the app's live window show what each job does right now (pull request, step, how long), mark steps over 20 minutes as "stuck?" and list background clones.
