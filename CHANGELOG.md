@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Website: a guide to `deploys actions-audit` and `deploys branch-protection`, risky workflows and unprotected branches, in English and German.
 - MCP: `deploys_actions_audit` and `deploys_branch_protection`, read-only; a `repo` must be one of the projects' repos.
 - Website: a guide to `deploys wrapped`, your year in deploys from the journal, in English and German.
 - Raycast and VS Code: the site checks also list a check a newer CLI adds, with its problem count, instead of leaving it out.
