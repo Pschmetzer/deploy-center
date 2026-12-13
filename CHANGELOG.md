@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.17.1 - 2026-12-13
+
+- Speed mode: when a normal pull request pass holds the lock, status shows it and `deploys speed kick` (or Start now in the live window) ends that pass and starts the speed job; `speed on` does this by itself. Switching on and off is noted in the journal.
+- Mac app, speed window: "Loading …" until the status arrives and "Speed mode is starting …" with a spinner after a start; the status follows right after a button press.
+- Mac app, Claude accounts: a name or an e-mail adds an account; each saved account has Sign in again and Remove; an entry signed in to the same account as another gets a hint.
+
 - Website: the deploy queue guide names `deploys waiting`, the check-before-deploy guide names `deploys preview`, both in English and German; the sitemap no longer lists 12 German pages twice.
 - Docs: saved Claude accounts for pull request upkeep (`deploys prs claude accounts|add|use|login|remove`) are described in English and German.
 - Website: the guide to comparing production and preview variables explains `deploys env-check` and is now also in German (`/de/anleitungen/variablen-produktion-vorschau-vergleichen/`).
