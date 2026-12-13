@@ -125,6 +125,8 @@
   <url><loc>https://deploycenter.app/de/anleitungen/woechentlicher-deploy-bericht/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/guides/tls-certificate-expiry-check/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/tls-zertifikat-ablauf-pruefen/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/domain-registration-expiry-check/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/domain-registrierung-ablauf-pruefen/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/guides/find-projects-nobody-deploys/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/projekte-ohne-deploy-finden/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/guides/prometheus-metrics-for-deploys/</loc><lastmod>2026-12-13</lastmod></url>
