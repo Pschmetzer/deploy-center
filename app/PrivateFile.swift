@@ -3,6 +3,9 @@
 import Foundation
 
 enum PrivateFile {
+    /// One queue, in order, for writes that follow each other (the Store's cache files): an older answer
+    /// can never land after a newer one, as it could with a detached task each.
+    static let ordered = DispatchQueue(label: "app.deploycenter.private-file", qos: .utility)
     /// Writes `data` to `url` in one step with mode 0600: a temporary file is created with that mode,
     /// then moved over the target, so the file is never readable by others, not even briefly.
     static func write(_ data: Data, to url: URL) throws {
