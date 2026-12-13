@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Website: a guide to uninstalling Deploy Center completely (auto-deploy first, background jobs, add-ons, app and CLI, keys and config), in English and German.
 - Website: a guide to a "What this ships" comment on every pull request with Claude Code in GitHub Actions (`examples/claude-pr-ship-check.yml`), in English and German.
 - Docs: the search page names the buttons as the app shows them ("Tick N waiting", the German log search and failed-only labels).
 - Website: a guide to searching many projects with operators (`is:failed`, `is:migration`, `pr:42` …), saved searches, repo groups and the log search, in English and German.
