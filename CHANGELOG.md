@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Website: a guide to `deploys flaky`, deploy builds that fail and pass on a retry, in English and German.
 - Website: a guide to `deploys calendar`, deploy freezes and planned deploys in your team calendar, in English and German.
 - Website: a guide to `deploys changelog`, release notes from commit titles before a deploy, in English and German.
 - Website: a guide to `deploys domains-expiry`, domains whose registration runs out soon, in English and German.
