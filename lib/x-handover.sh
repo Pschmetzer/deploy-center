@@ -154,7 +154,7 @@ x_handover_main() {
     esac
     shift
   done
-  [ "${#hours}" -le 4 ] && [ "$hours" -le 2160 ] || die "--hours: 2160 at most"
+  [ "${#hours}" -le 4 ] && [ "$hours" -le 2160 ] || die_usage "--hours: 2160 at most"
   jf="$(journal_file)"; now="$(date +%s)"; [ -s "$jf" ] || jf=/dev/null
   win="$(window_json 2>/dev/null)"; jq -e 'type == "object"' >/dev/null 2>&1 <<<"$win" || win='{}'
   if [ "$(jq -r '.configured // false' <<<"$win")" = true ]; then
