@@ -48,16 +48,20 @@ lsess_mtime() { stat -c %Y "$1" 2>/dev/null || stat -f %m "$1" 2>/dev/null; }
 
 # The session files as one JSON array (a broken or foreign file is skipped).
 lsess_files() {
-  local d f; d="$(lsess_dir)"
-  for f in "$d"/*.json; do
-    [ -f "$f" ] || continue
-    jq -c 'def str($k): (.[$k] | type) as $t | $t == "string" or $t == "null";
+  local d f rows found=(); d="$(lsess_dir)"
+  local q='def str($k): (.[$k] | type) as $t | $t == "string" or $t == "null";
       select(type == "object" and (.pid | type) == "number" and .pid > 0 and (.sessionId | type) == "string"
         and str("cwd") and str("name") and str("kind") and str("entrypoint") and str("status")
         and ((.startedAt | type) as $t | $t == "number" or $t == "null"))
       | {pid, sessionId, cwd: (.cwd // ""), title: (.name // ""), kind: (.kind // ""), entrypoint: (.entrypoint // ""),
-         state: (.status // ""), startedAt: ((.startedAt // 0) / 1000 | floor)}' "$f" 2>/dev/null
-  done | jq -sc '.'
+         state: (.status // ""), startedAt: ((.startedAt // 0) / 1000 | floor)}'
+  for f in "$d"/*.json; do [ ! -f "$f" ] || found+=("$f"); done
+  # One jq for all of them; file by file only when one of them does not parse.
+  if [ "${#found[@]}" = 0 ]; then rows=""
+  elif ! rows="$(jq -c "$q" "${found[@]}" 2>/dev/null)"; then
+    rows="$(for f in "${found[@]}"; do jq -c "$q" "$f" 2>/dev/null; done)"
+  fi
+  printf '%s' "$rows" | jq -sc '.'
 }
 
 # The live processes of those pids: JSON {pid: {start, claude, cpu, mb}} — start from etime, cpu and mb summed over
@@ -163,7 +167,7 @@ lsess_snapshot() {
 lsess_changed() {
   local base
   { GIT_OPTIONAL_LOCKS=0 git -C "$1" -c core.quotePath=false status --porcelain -z --no-renames --untracked-files=all 2>/dev/null | tr '\0' '\n' | cut -c4-
-    base="$(git -C "$1" merge-base HEAD origin/HEAD 2>/dev/null || git -C "$1" merge-base HEAD origin/main 2>/dev/null)"
+    base="$(git -C "$1" merge-base HEAD origin/HEAD 2>/dev/null || git -C "$1" merge-base HEAD origin/main 2>/dev/null || git -C "$1" merge-base HEAD origin/master 2>/dev/null)"
     [ -z "$base" ] || git -C "$1" -c core.quotePath=false diff --name-only --no-renames "$base" HEAD 2>/dev/null
   } | sort -u
 }

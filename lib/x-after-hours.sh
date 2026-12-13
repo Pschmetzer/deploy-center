@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# lib/x-after-hours.sh — `deploys after-hours [--days 30] [--hours 08-18] [--tz <zone>] [--json]`: deploys outside working
+# lib/x-after-hours.sh — `deploys after-hours [--days 30] [--hours 08-18] [--tz <zone>] [--project <p>] [--json]`: deploys outside working
 # hours (before --hours begins, from its end on, and all of Saturday and Sunday) in local time, per project, and how
 # often deploys failed inside working hours against outside them.
 #
@@ -7,7 +7,7 @@
 # counts in the hour it happened. The clock is this machine's (TZ), or --tz. `deploys when` counts failures per hour in
 # UTC without working hours; this answers "how much happens after hours, and does it go worse then?". Read-only.
 # Sourced by deploys; uses journal_file, INSIGHTS_JQ (lib/insights.sh), die and die_usage.
-# x-command: after-hours | deploys outside working hours and at weekends (local time), per project, and the failure rate inside against outside | deploys after-hours [--days 30] [--hours 08-18] [--tz <zone>] [--json]
+# x-command: after-hours | deploys outside working hours and at weekends (local time), per project, and the failure rate inside against outside | deploys after-hours [--days 30] [--hours 08-18] [--tz <zone>] [--project <p>] [--json]
 
 # after_hours_from <now> <days> <from hour> <to hour>: stdin is the journal; local time is the TZ of the process.
 after_hours_from() {
@@ -42,7 +42,7 @@ after_hours_print() {
 }
 
 x_after_hours_main() {
-  local days=30 from=8 to=18 tz="" jf now out h1 h2
+  local days=30 from=8 to=18 tz="" jf now out h1 h2 project=""
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --days) case "${2:-}" in ''|*[!0-9]*|0) die "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
@@ -51,17 +51,24 @@ x_after_hours_main() {
         h1="${2%-*}"; h2="${2#*-}"; from=$((10#$h1)); to=$((10#$h2))
         [ "$from" -lt "$to" ] && [ "$to" -le 24 ] || die "--hours: the first hour must come before the second, 24 at most (08-18)"
         shift ;;
+      --project) [ -n "${2:-}" ] || die "--project takes a project name"; project="$2"; shift ;;
       --tz)
         case "${2:-}" in ''|/*|*..*|*[!A-Za-z0-9_+/-]*) die "--tz takes a time zone like Europe/Berlin" ;; esac
         if [ -d /usr/share/zoneinfo ] && [ ! -f "/usr/share/zoneinfo/$2" ]; then die "--tz: the time zone \"$2\" is not known on this machine"; fi
         tz="$2"; shift ;;
-      *) die_usage "Unknown option $1. Usage: deploys after-hours [--days 30] [--hours 08-18] [--tz <zone>] [--json]" ;;
+      *) die_usage "Unknown option $1. Usage: deploys after-hours [--days 30] [--hours 08-18] [--tz <zone>] [--project <p>] [--json]" ;;
     esac
     shift
   done
   [ "${#days}" -le 5 ] && [ "$days" -le 3650 ] || die "--days: 3650 at most"
   jf="$(journal_file)"; now="$(date +%s)"; [ -s "$jf" ] || jf=/dev/null
+  if [ -n "$project" ]; then
+    local one; one="$(mktemp)" || die "Could not make a temporary file"
+    jq -cR --arg p "$project" 'fromjson? | select(type == "object" and ((.name // "") | tostring) == $p)' < "$jf" > "$one" || true
+    jf="$one"
+  fi
   if [ -n "$tz" ]; then out="$(TZ="$tz" after_hours_from "$now" "$days" "$from" "$to" < "$jf")" || die "Could not read the journal"
   else out="$(after_hours_from "$now" "$days" "$from" "$to" < "$jf")" || die "Could not read the journal"; fi
+  [ -z "$project" ] || rm -f "$jf"
   if [ "${json:-0}" = 1 ]; then jq . <<<"$out"; else after_hours_print <<<"$out"; fi
 }

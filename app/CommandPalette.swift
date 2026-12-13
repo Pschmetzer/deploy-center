@@ -256,7 +256,11 @@ struct CommandPalette: View {
         commands = PaletteCommands.all(store)
         reorder()
     }
-    private func reorder() { ordered = Self.order(commands, query: query, recent: PaletteCommands.recent) }
+    @discardableResult private func reorder() -> Int {
+        let o = Self.order(commands, query: query, recent: PaletteCommands.recent)
+        ordered = o
+        return o.total
+    }
 
     var body: some View {
         let o = ordered
@@ -306,6 +310,8 @@ struct CommandPalette: View {
                             if n == 0 && recent > 0 { header(L("Recent", "Zuletzt")) }
                             if n == recent && recent > 0 { header(L("All", "Alle")) }
                             row(cmd, selected: cmd.id == current?.id).id(cmd.id)
+                                // Return runs what the pointer is on.
+                                .onHover { if $0 { selection = cmd.id } }
                         }
                         if more > 0 {
                             Text(L("\(more) more – type to narrow down", "\(more) weitere – tippen, um einzugrenzen"))
@@ -343,10 +349,9 @@ struct CommandPalette: View {
         }
         .onDisappear { if let monitor { NSEvent.removeMonitor(monitor) }; monitor = nil }
         .onChange(of: query) { _, q in
-            reorder(); selection = results.first?.id
+            let n = reorder(); selection = results.first?.id
             // Said aloud: the list changes under the field, where VoiceOver would not notice.
             if !q.trimmingCharacters(in: .whitespaces).isEmpty {
-                let n = Self.order(commands, query: q, recent: PaletteCommands.recent).total
                 NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested,
                                      userInfo: [.announcement: n == 0 ? L("No results", "Keine Treffer") : L("\(n) results", "\(n) Treffer"),
                                                 .priority: NSAccessibilityPriorityLevel.low.rawValue])
@@ -575,12 +580,12 @@ struct CommandPaletteHost: ViewModifier {
                 showing = true
             }
             // From a failure's notification: the log, or the rollback question (never the rollback itself).
-            .onChange(of: store.pendingLog) { _, k in
+            .onChange(of: store.pendingLog, initial: true) { _, k in
                 guard let k else { return }
                 store.pendingLog = nil
                 if let i = store.itemNamed(key: k) { DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { sheet = .log(i) } }
             }
-            .onChange(of: store.pendingRollback) { _, k in
+            .onChange(of: store.pendingRollback, initial: true) { _, k in
                 guard let k else { return }
                 store.pendingRollback = nil
                 if let i = store.itemNamed(key: k), i.deployable, !i.state.isActive, !store.observer {
@@ -698,7 +703,7 @@ private struct PaletteQuestions: ViewModifier {
             // The window's own question, checkbox included; the window deploys once the sheet is gone.
             .sheet(item: $deployItem, onDismiss: {
                 if let i = confirmed { confirmed = nil; store.pendingDeploy = i }
-            }) { i in DeployConfirmSheet(items: [i], platforms: false, marks: store.confirmMarks([i])) { confirmed = i } }
+            }) { i in DeployConfirmSheet(items: [i], platforms: false, marks: store.confirmMarks) { confirmed = i } }
             .alert(L("Nothing new to deploy", "Nichts Neues zu deployen"), isPresented: binding($unchangedItem)) {
                 Button(L("Cancel", "Abbrechen"), role: .cancel) { unchangedItem = nil }
                 Button(L("Build anyway", "Trotzdem bauen")) { if let i = unchangedItem { store.pendingDeploy = i }; unchangedItem = nil }

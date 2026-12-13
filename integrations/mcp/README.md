@@ -162,6 +162,8 @@ a different one needs `DEPLOYS_BIN`.
 | `deploys_logs(project, lines, id?, runtime?)` | `deploys logs <p> <lines> [--id <d>] [--runtime]` | The end of the newest build log, of one deploy (`id`, from `deploys_history`), or of the running service (`runtime: true`; platforms with runtime logs). `lines` 1–2000, default 80. |
 | `deploys_timeline(days?, project?, limit?)` | `deploys timeline --json` | What happened, newest day first: deploys, failures, rollbacks, forced starts, notes. Read-only. |
 | `deploys_recovery(days?, project?)` | `deploys recovery --json` | How long failures lasted until the next deploy, and which are still open. Read-only. |
+| `deploys_flaky(days?)` | `deploys flaky --json` | Projects where a retry helped. Read-only. |
+| `deploys_window()` | `deploys window next --json` | Open or closed now, and the next change. Read-only. |
 | `deploys_outages(days?, project?, open?)` | `deploys outages --json` | Outages with start, end and length; `open` for those still going. Read-only. |
 | `deploys_failing(unacked?)` | `deploys failing --json` | What fails right now, from the journal, offline. Read-only. |
 | `deploys_env_check(project)` | `deploys env-check <project> --json` | Variables the waiting code reads that production lacks. Names, never values. Read-only. |

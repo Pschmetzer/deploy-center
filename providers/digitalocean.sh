@@ -104,6 +104,12 @@ digitalocean_call() {
   # The doctor asks for the headers (rate limit) with DIGITALOCEAN_HEADERS=<file>.
   [ -z "${DIGITALOCEAN_HEADERS:-}" ] || args+=(-D "$DIGITALOCEAN_HEADERS")
   err="$(mktemp)"
+  # Ctrl-C or kill: the body file (a spec can hold plain env values) goes, then the signal's exit status.
+  local old_int old_term; old_int="$(trap -p INT)"; old_term="$(trap -p TERM)"
+  # shellcheck disable=SC2064  # the file names are fixed now on purpose
+  trap "rm -f '$err' '$bodyf'; exit 130" INT
+  # shellcheck disable=SC2064
+  trap "rm -f '$err' '$bodyf'; exit 143" TERM
   for try in 1 2 3; do
     out="$(printf 'header = "Authorization: Bearer %s"\n' "$key" | curl "${args[@]}" -w '\n%{http_code}' "$DIGITALOCEAN_API$path" 2>"$err")" || out=$'\n000'
     code="${out##*$'\n'}"; out="${out%$'\n'*}"
@@ -116,6 +122,7 @@ digitalocean_call() {
   done
   [ "$code" != 000 ] || out="$(tail -n 1 "$err")"
   rm -f "$err" ${bodyf:+"$bodyf"}
+  trap - INT TERM; [ -z "$old_int" ] || eval "$old_int"; [ -z "$old_term" ] || eval "$old_term"
   if [[ "$code" != 2* ]]; then
     local hint="" fix="deploys digitalocean set-key" msg
     [ -n "${DIGITALOCEAN_TOKEN:-}" ] && fix="check DIGITALOCEAN_TOKEN in the environment"
