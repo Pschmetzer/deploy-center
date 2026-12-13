@@ -117,6 +117,7 @@ deploys list --format tsv               # platform, project, auto or manual, las
 deploys list --platform render --manual   # narrow it: one platform; --auto (a push builds by itself) or --manual
 deploys list --repo acme/shop            # only the projects that deploy from that repository
 deploys idle [--days 90] [--json]       # projects with no deploy for N days: candidates to pause (read only)
+deploys sessions --summary              # today's cloud sessions: started, with a pull request, merged, live
 deploys changed [--min-age 1d] [--sort age|commits|name]   # what is merged on GitHub and not live: commits and PRs per project; --min-age keeps what has waited that long, --sort age puts the longest wait first
 deploys deploy-changed                  # the daily deploy: shows the list; add --yes to start it
 deploys deploy-changed --when-green --yes  # only commits whose CI passed, or that have no checks after DEPLOYS_CI_GRACE (waits for running checks)

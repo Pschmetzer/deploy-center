@@ -107,6 +107,7 @@ desktop-sessions:--json --idle-hours --yes --finished --status --prompt
 failing:--unacked --json
 flaky:--days --within --min --json
 pairs:--days --within --json
+sessions:--hours --repo --summary --json
 clean:--root --days --worktrees --docker --min-free --yes --json
 zones:--zones --days --at --date --json
 agenda:--zones --json
