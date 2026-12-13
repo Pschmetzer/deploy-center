@@ -358,7 +358,7 @@ savings_main() {  # savings_main simulate|ledger [--days N] [--project NAME] [--
       --days) days="${2:-}"; gotdays=1; shift ;;
       --project) SV_ONLY_PROJECT="${2:-}"; [ -n "$SV_ONLY_PROJECT" ] || die_usage "--project needs a project name"; shift ;;
       --platform) SV_ONLY_PLATFORM="${2:-}"; [ -n "$SV_ONLY_PLATFORM" ] || die_usage "--platform needs a platform, e.g. vercel"; shift ;;
-      --format) fmt="${2:-}"; shift; case "$fmt" in markdown|text|json) ;; *) die "--format is markdown, text or json" ;; esac ;;
+      --format) fmt="${2:-}"; shift; case "$fmt" in markdown|text|json) ;; *) die_usage "--format is markdown, text or json" ;; esac ;;
       *) die "Unknown option $1. Usage: deploys simulate [--days N] [--project NAME] [--platform P] [--json | --format markdown] | deploys ledger [--project NAME] [--platform P] [--json | --format markdown]" ;;
     esac
     shift

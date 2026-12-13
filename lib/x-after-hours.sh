@@ -54,13 +54,13 @@ x_after_hours_main() {
       --project) [ -n "${2:-}" ] || die_usage "--project takes a project name"; project="$2"; shift ;;
       --tz)
         case "${2:-}" in ''|/*|*..*|*[!A-Za-z0-9_+/-]*) die_usage "--tz takes a time zone like Europe/Berlin" ;; esac
-        if [ -d /usr/share/zoneinfo ] && [ ! -f "/usr/share/zoneinfo/$2" ]; then die "--tz: the time zone \"$2\" is not known on this machine"; fi
+        if [ -d /usr/share/zoneinfo ] && [ ! -f "/usr/share/zoneinfo/$2" ]; then die_usage "--tz: the time zone \"$2\" is not known on this machine"; fi
         tz="$2"; shift ;;
       *) die_usage "Unknown option $1. Usage: deploys after-hours [--days 30] [--hours 08-18] [--tz <zone>] [--project <p>] [--json]" ;;
     esac
     shift
   done
-  [ "${#days}" -le 5 ] && [ "$days" -le 3650 ] || die "--days: 3650 at most"
+  [ "${#days}" -le 5 ] && [ "$days" -le 3650 ] || die_usage "--days: 3650 at most"
   jf="$(journal_file)"; now="$(date +%s)"; [ -s "$jf" ] || jf=/dev/null
   if [ -n "$project" ]; then
     local one; one="$(mktemp)" || die "Could not make a temporary file"
