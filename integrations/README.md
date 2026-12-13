@@ -23,6 +23,20 @@ stays off: nothing here deploys unless a person asks for it.
 | [vercel-shim/](vercel-shim/) | A small `vercel` in front of the real Vercel CLI that hands it the token Deploy Center keeps in the keychain, so a plain `vercel` no longer asks to log in again. It never starts a build of its own. |
 | [VERIFY.md](VERIFY.md) | How to check a release: SHA-256, `codesign`, `spctl`. |
 
+Walk-throughs on the website, one per add-on:
+
+- action: [Deploy to Vercel from GitHub Actions](https://deploycenter.app/guides/deploy-to-vercel-from-github-actions/)
+- hooks: [See how many builds a git push starts](https://deploycenter.app/guides/see-how-many-builds-a-push-starts-before-you-push/)
+- badge: [A deploy status badge in your README](https://deploycenter.app/guides/deploy-status-badge-in-your-readme/)
+- statuspage: [Set up a status page for your deploys](https://deploycenter.app/guides/deploy-status-page/)
+- notify: [Send each deploy to Slack, Discord, Teams or ntfy](https://deploycenter.app/guides/send-each-deploy-to-slack-discord-teams-or-ntfy/)
+- claude-code: [The Claude Code plugin](https://deploycenter.app/guides/claude-code-plugin-deploy-only-after-your-yes/)
+- raycast, alfred, swiftbar, prompt: [Deploys in Raycast, Alfred, SwiftBar and your prompt](https://deploycenter.app/guides/deploys-in-raycast-alfred-swiftbar-and-your-prompt/)
+- vscode: [Deploy from VS Code, Cursor or Windsurf](https://deploycenter.app/guides/see-and-deploy-from-vs-code-cursor-or-windsurf/)
+- digest: [Approve agent deploys once a day from a digest](https://deploycenter.app/guides/approve-agent-deploys-once-a-day-from-a-digest/)
+- docker: [Read-only deploy reports on a server with Docker](https://deploycenter.app/guides/read-only-deploy-reports-on-a-server-with-docker/)
+- vercel-shim: [Stop the Vercel CLI asking you to log in again](https://deploycenter.app/guides/stop-the-vercel-cli-asking-you-to-log-in-again/)
+
 Tests: `integrations/tests/run.sh`. They use a stand-in `deploys`, `curl` and `gh`, so they need no
 network and no accounts. The MCP tests also need `node` and `npm ci` in `mcp/`, the Action and
 approve-workflow tests need `ruby`, and the VS Code tests `npm ci` in `vscode/`; each part says
