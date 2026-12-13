@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Docs: a guide to the iPhone app (`docs/IPHONE.md`, also in German): connecting it to the Mac, deploying and rolling back with Face ID, notifications, widgets and Siri. The app's Settings link to it ("Help for this app").
 - Status page: the README shows how Home Assistant (a REST sensor) and Uptime Kuma (a JSON query monitor) read its `status.json`.
 - Integrations: a menu-bar plugin for SwiftBar and xbar (`integrations/swiftbar/`): how many projects failed, build or wait, with links into Deploy Center, for people who use the CLI without the app. It deploys nothing.
 - `deploys domains-expiry`: when the registration of each custom domain runs out (RDAP), soonest first, exit 1 within 30 days; in the Mac app under Settings → Platforms, "Domain registrations".

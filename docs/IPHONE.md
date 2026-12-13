@@ -1,0 +1,66 @@
+# The iPhone app
+
+Deploy Center for iPhone and iPad shows what waits, builds and failed on Vercel and Render, and deploys or rolls
+back one project after Face ID. It talks to the hosts and GitHub directly with your keys: no account and no server
+of ours. How it is built, and why, is in [WIDGETS-IOS.md](WIDGETS-IOS.md).
+
+## Connect it to the Mac
+
+The Mac app hands its keys to the phone. Two ways:
+
+- **iCloud Keychain.** On the Mac: Settings → iPhone → "Connect the iPhone app (iCloud Keychain)". The keys reach
+  your devices with the same Apple Account, end-to-end encrypted. The iPhone app then says "Connected to the Mac
+  (iCloud Keychain)". Turning the switch off on the Mac removes them everywhere.
+- **QR code.** On the Mac: Settings → iPhone → "Show a QR code for the iPhone …". On the phone: "Connect to the
+  Mac …" → "Scan the code …", check what it holds, then "Connect". The code is shown for 60 seconds, holds the keys
+  unencrypted and is refused by the app after five minutes. Show it to no one, and not in a shared screen.
+
+Without a Mac, "Try the demo" shows made-up projects; nothing in demo mode reaches a host.
+
+## What the list shows
+
+Every project of the connected accounts: what has commits merged but not live, what builds, what failed. A project
+opens its detail: the live commit, what waits, the last 15 production deploys, and for a failed build the build log
+from shortly before the first error, with keys masked. "Open the troubleshooting guide" opens the matching section of
+[TROUBLESHOOTING.md](TROUBLESHOOTING.md). "Recent deploys" (the clock at the top) is the timeline of all projects.
+
+## Deploy and roll back
+
+Nothing starts without Face ID (or the device code):
+
+- **Deploy …** on a waiting project deploys its newest commit; "Deploy all … waiting …" names every waiting project
+  and deploys them all after one confirmation and one Face ID question.
+- **Make live again …** on a built deploy in the history is a rollback to it; **Roll back …** goes back to the
+  deploy before.
+- **Render:** "Pause the service …", "Resume the service …" and "Restart the service …", each with Face ID.
+
+A deploy or rollback started here shows on the lock screen and in the Dynamic Island while the app runs.
+
+## Notifications, widgets and Siri
+
+- **Notifications.** A background refresh says when something new waits or a build failed, per project ("Notifications
+  for this project"). The note has "Mute for today" and, for a waiting project, "Deploy with Face ID", which opens the
+  app and asks for Face ID there.
+- **Widgets.** "Deploy Center" (what waits) and "Failed deploys" on the home screen; on iOS 18 a control for Control Center, the
+  lock screen and the Action button. Widgets only show; they hold no keys.
+- **Siri and Shortcuts.** "What waits in Deploy Center" and "Failed deploys in Deploy Center" answer from the last
+  saved state, with its age. There is no deploy by voice.
+
+## Keys and privacy
+
+The keys stay in the iPhone's keychain. A key typed on the phone wins over the Mac's: the settings suggest a
+fine-grained GitHub token with read-only access when the Mac's gh token can write. "Remove all keys from this iPhone …"
+deletes them on the phone; the Mac keeps its own. The app collects no data ([privacy policy](https://deploycenter.app/privacy.html)).
+"Report a problem …" in Settings opens a GitHub issue with the version, the system and what is connected, never a key or
+a project name.
+
+## When something does not work
+
+| What you see | Usual cause | Fix |
+|---|---|---|
+| Nothing arrives from the Mac | iCloud Keychain (Passwords) is off, or the Mac and the iPhone use different Apple Accounts | turn on Passwords in iCloud on both, or use the QR code |
+| "The key from the Mac was refused" | the Mac's Vercel token for the phone was deleted or expired | make a new one in the Mac app (Settings → iPhone) |
+| The QR code is refused | it was made more than five minutes ago | show a new one on the Mac |
+| No notifications | they are off for Deploy Center | the app says "Notifications are off for Deploy Center. Open Settings …" |
+
+More in [TROUBLESHOOTING.md](TROUBLESHOOTING.md) and the [FAQ](FAQ.md).
