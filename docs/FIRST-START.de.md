@@ -33,6 +33,10 @@ Zurücknehmen: [AUTO-DEPLOY.md](AUTO-DEPLOY.md#back-to-auto-deploy).
 - Fehlt eine Verbindung oder erscheint ein Fehler, such ihn wörtlich in [TROUBLESHOOTING.de.md](TROUBLESHOOTING.de.md).
 - Alle Einstellungen mit je einem Beispiel: [SETTINGS.md](SETTINGS.md).
 
+## Wo du stehst: die Einrichtungs-Checkliste
+
+**Einstellungen → Hilfe → Einrichtung** (oder `deploys setup` im Terminal) listet sieben Schritte und ob jeder erledigt ist: die Werkzeuge, eine Plattform, Auto-Deploy aus, der Wächter, ein Deploy von Hand und zwei, die dir überlassen sind, ein Deploy-Fenster und ein täglicher Deploy. Ein offener Schritt zeigt den einen Befehl dafür, mit Kopier-Knopf. Es liest nur.
+
 ## Wenn dir der Rundgang nicht reicht
 
 Jedes davon ist eine Datei in deinem Konfigurationsordner (`~/.config/deploys`, `deploys where` zeigt ihn) und startet nichts von allein. Fertige Dateien zum Kopieren liegen in [examples/config/](../examples/config/); `sh examples/config/validate.sh` prüft sie ohne Konto.
