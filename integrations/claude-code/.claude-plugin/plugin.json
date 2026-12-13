@@ -35,7 +35,7 @@
     "deploy_gate": {
       "type": "boolean",
       "title": "Ask before a deploy",
-      "description": "When Claude is about to run a deploy or a rollback through deploys, ask first and show the risk and the deploy window (read-only). It never allows anything by itself.",
+      "description": "When Claude is about to run a deploy, a rollback or another deploys command that changes something, ask first; for a deploy with the risk and the deploy window (read-only). It never allows anything by itself.",
       "default": true
     },
     "failure_hint": {
