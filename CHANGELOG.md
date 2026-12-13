@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+- Docs: Troubleshooting has a section for the editor, launcher and menu bar add-ons (VS Code, Raycast, SwiftBar, the prompt segment, the pre-push hook, the vercel shim), and the German page no longer has two English headings.
 - Website: the new integration guides are listed under Related in their neighbouring guides, in English and German.
 - Docs: the integrations overview links a walk-through on the website for each add-on, in English and German.
 - Website: a guide to the Claude Code plugin (what waits after a push, check, diagnose and ship commands, a question before every deploy), in English and German.
