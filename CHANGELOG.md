@@ -3,6 +3,8 @@
 ## Unreleased
 
 - Contributors: `scripts/precheck.sh` also runs the workflow, script-flag, build and missing-text checks; the personal-data check finds a home folder at the end of a path and an address next to an allowed one; the bash 3.2 and secrets checks see `declare -g`, `${x:0:-1}`, headers on continuation lines or in variables and `wget --header`; the site checks follow `srcset`; several tests no longer depend on the hour, the day or a real `launchctl`.
+- Docs: German pages for the Claude Code plugin and the MCP server (`/de/docs/integrations/claude-code/`, `/de/docs/integrations/mcp/`). The MCP tool table lists `deploys_desktop_archive` once instead of twice.
+- Daily Tasks presets: four ready-made ones (maintenance, quality, release prep, hardening), each a few templates with a time and a model. `deploys tasks presets` lists them, `deploys tasks add <repo> --preset <id>` makes a task from one; the Daily Tasks window has a "Ready-made" menu next to "New preset …".
 - CLI: `deploys now` shows what waits, fails, speed mode and disk at one look; `changed --why` says why each project waits and how to move it on; `plan` names the command for what it leaves out.
 - CLI: `--only-green-risk` on `deploy-changed` and `plan`; `deploy <p> --ref <branch>`; `watch --notify` and `--then <command>`; `notes --format slack|markdown|html` grouped by kind; more than one daily deploy with `schedule daily --name`.
 - Hooks get `DEPLOYS_TARGET` (production or preview); `deploys deploy <Tab>` offers waiting projects first (zsh, fish).

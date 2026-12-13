@@ -30,4 +30,24 @@ cli tasks template add >/dev/null 2>&1; expect "no id: usage" "$?" "2"
 cli tasks template >/dev/null 2>&1; expect "template without add: usage" "$?" "2"
 DEPLOYS_READONLY=1 bash ./deploys tasks template add deps >/dev/null 2>&1; expect "observer mode refuses adding" "$?" "1"
 expect "a template block can be used in a task" "$(cli tasks add me/app --blocks deps,flaky --at 03:00 >/dev/null 2>&1; jq -c '.tasks[0].blocks' "$f")" '["deps","flaky"]'
+# ready-made presets: tasks add --preset
+rm -f "$f"
+p="$(cli tasks presets --json)"
+expect "four presets" "$(jq length <<<"$p")" "4"
+expect "each preset's templates come along" "$(jq -c '[.[] | (.templates | length) == (.blocks | length)] | unique' <<<"$p")" "[true]"
+expect "every preset names real templates" "$(jq -c --argjson t "$(cli tasks templates --json | jq -c 'map(.id)')" '[.[].blocks[] | select(. as $b | $t | index($b) | not)]' <<<"$p")" "[]"
+expect "German preset names" "$(cli tasks presets --lang de --json | jq -r '.[0].name')" "Wartung (montags)"
+case "$(cli tasks presets)" in *maintenance*"add <owner/repo> --preset"*) ok "presets: text" ;; *) fail "presets: text" "no list" ;; esac
+o="$(cli tasks add me/app --preset maintenance)"; case "$o" in *"Task app added (me/app, weekly"*) ok "add --preset" ;; *) fail "add --preset" "$o" ;; esac
+expect "the preset's templates became blocks" "$(jq -c '[.blocks[].id] | .[4:]' "$f")" '["deps","dead-code","docs-drift"]'
+expect "the task: blocks, schedule, model, name" "$(jq -c '.tasks[0] | [.blocks, .schedule.kind, .schedule.at, .schedule.days, .model, .name]' "$f")" \
+  '[["deps","dead-code","docs-drift"],"weekly","03:00",[1],"sonnet","app · Maintenance (Mondays)"]'
+cli tasks add me/web --preset hardening --at 05:15 --model sonnet >/dev/null
+expect "options beat the preset" "$(jq -c '.tasks[1] | [.schedule.at, .model, .schedule.days, .blocks]' "$f")" '["05:15","sonnet",[3],["security","perf","a11y"]]'
+cli tasks add me/docs --preset release-prep >/dev/null
+expect "a template that is there already is reused" "$(jq -c '[.blocks[] | select(.id | startswith("docs-drift"))] | length' "$f")" "1"
+expect "and the task points at it" "$(jq -c '.tasks[2].blocks' "$f")" '["changelog","docs-drift","i18n"]'
+cli tasks add me/x --preset nosuch >/dev/null 2>&1; expect "an unknown preset is refused" "$?" "1"
+cli tasks add me/x --preset quality --blocks deps >/dev/null 2>&1; expect "--preset and --blocks together are refused" "$?" "1"
+expect "nothing half written" "$(jq '.tasks | length' "$f")" "3"
 exit "$fails"
