@@ -2,6 +2,8 @@
 
 Die deutsche Fassung von [SECURITY-MODEL.md](SECURITY-MODEL.md). Verlinkte Seiten ohne eigene deutsche Fassung sind englisch.
 
+Kürzer und mit Beispielen: [Was Deploy Center liest, speichert und sendet, und wo deine Schlüssel liegen](https://deploycenter.app/de/anleitungen/was-deploy-center-liest-speichert-und-sendet/).
+
 Deploy Center ist eine Mac-App und ein Bash-Skript, die als du laufen, mit deinen eigenen Logins. Es gibt keinen Server, kein Konto und keine Telemetrie. Diese Seite ist die Kurzfassung; [SECURITY.md](../SECURITY.md) im Hauptverzeichnis hat das ganze Bedrohungsmodell, jeden Host, mit dem es spricht, und wie man ein Problem meldet.
 
 ## Was es liest

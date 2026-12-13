@@ -329,7 +329,7 @@ deploys notes my-project --format slack   # slack, markdown or html, grouped by 
 deploys history my-project [n]          # the last n deploys
 deploys history my-project 30 --failed  # only the failed ones among the last 30
 deploys logs my-project [lines] [--follow]  # the end of the newest build log; --follow reads it again (DEPLOYS_FOLLOW_EVERY) until the build ends
-deploys rollback my-project [<id>]      # production back to the deploy before, on whichever platform it is on (asks first; --yes in scripts)
+deploys rollback my-project [<id>]      # production back to the deploy before, on whichever platform it is on (starts at once: the command is the yes; run --dry-run first)
 deploys rollback my-project --dry-run   # which deploy that would be (id, commit, age, whether it was live) and what is live now; rolls nothing back, allowed in observer mode (--json)
 deploys pin my-project --live ["before the refactor"]   # remember the commit of the newest production deploy that worked as known good (or `pin my-project <sha>`); `rollback --dry-run` and the app's rollback question name it; `pin` lists them, `pin my-project --remove` forgets one (pins.json)
 deploys pin restore my-project [--yes]   # back to the pin: a rollback to its deploy when the journal knows the deploy id, else a new build of that commit (deploy --sha); without --yes it only says what it would do
@@ -521,6 +521,8 @@ refused (`--retry-connrefused`); with several checks they run at the same time, 
 
 A part without data (no deploy in the window, no deploy ever, CI unknown or `--no-ci`) is left out and the others are scaled to 100; with no part at all the score is `null`. 80 or more is `good`, 50 or more `watch`, below `poor`. Projects without a deploy or failure in the last 365 days are not listed. The score is a hint from your own history, not a verdict.
 
+A walk-through: [Deploys and Vercel costs in a spreadsheet](https://deploycenter.app/guides/deploys-and-costs-in-a-spreadsheet/).
+
 `deploys export` writes these columns, always in this order (new columns are only added at the end):
 
 - `journal`: `at`, `platform`, `name`, `result`, `detail` (UTC; keys and tokens in `detail` are masked like a log; a cell that starts with `=`, `+`, `-` or `@` gets a `'` in front in CSV).
@@ -529,6 +531,8 @@ A part without data (no deploy in the window, no deploy ever, CI unknown or `--n
 JSON is `{"kind":"deploys-export","schema":1,"journal":[...],"costs":{"rows":[...],"reason":null}}`. With `--out` the file is written with mode 0600; `--what all --format csv` writes `journal.csv` and `costs.csv` into the folder given.
 
 ## Exit codes
+
+Examples for scripts: [Use deploys in scripts: exit codes and JSON](https://deploycenter.app/guides/use-deploys-in-scripts-exit-codes-and-json/).
 
 | Command | Codes |
 |---|---|

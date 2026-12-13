@@ -263,6 +263,11 @@ deploys deploy-changed --yes           # den neuesten Commit von jedem ausliefer
   <li><b>Ignored Build Step:</b> die Einstellung zurück auf <b>Automatic</b> stellen oder <code>ignoreCommand</code> entfernen.</li>
 </ul>
 
+<p>Nur für eine Weile? Mit eingeschaltetem Wächter schaltet <code>deploys autodeploy allow</code> Auto-Deploy für eine Anzahl Stunden ein, und der Wächter schaltet es wieder ab, wenn die Zeit um ist:</p>
+<pre tabindex="0" role="region" aria-label="Codebeispiel 6"><code class="language-bash">deploys autodeploy allow vercel shop-web 4   # 4 Stunden an, dann schaltet der Wächter es ab
+deploys autodeploy allowed                  # die laufenden Freigaben
+deploys autodeploy revoke vercel shop-web   # sofort zurückziehen</code></pre>
+
 <h2 id="fragen">Fragen</h2>
   <details><summary>Löscht das Trennen von Git meine Vercel-Deployments?</summary><p>Nein. Bestehende Deployments, Domains und Umgebungsvariablen bleiben. Nur neue Builds durch Git-Pushes hören auf.</p></details>
   <details><summary>Kann ich Vorschau-Deployments behalten und nur Produktion stoppen?</summary><p>Ja. Setze <code>"deploymentEnabled": {"main": false}</code> in vercel.json, oder nimm einen Ignored Build Step, der abbricht, wenn <code>VERCEL_ENV</code> <code>production</code> ist.</p></details>
@@ -319,6 +324,7 @@ deploys deploy-changed --yes           # den neuesten Commit von jedem ausliefer
     </ul></div>
     <div><h2>Deploy Center</h2><ul>
       <li><a href="/de/">Startseite</a></li>
+      <li><a href="/de/blog/">Blog</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download für den Mac</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md" lang="en">Changelog</a></li>

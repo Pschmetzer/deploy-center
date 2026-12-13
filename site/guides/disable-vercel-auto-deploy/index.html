@@ -263,6 +263,11 @@ deploys deploy-changed --yes           # ship the newest commit of each</code></
   <li><b>Ignored Build Step:</b> set the setting back to <b>Automatic</b>, or remove <code>ignoreCommand</code>.</li>
 </ul>
 
+<p>Only for a while? With the guard on, <code>deploys autodeploy allow</code> turns auto-deploy on for a number of hours, and the guard turns it off again when the time is up:</p>
+<pre tabindex="0" role="region" aria-label="Code example 6"><code class="language-bash">deploys autodeploy allow vercel shop-web 4   # on for 4 hours, then the guard turns it off
+deploys autodeploy allowed                  # the running allowances
+deploys autodeploy revoke vercel shop-web   # withdraw now</code></pre>
+
 <h2 id="faq">Questions</h2>
   <details><summary>Does disconnecting Git delete my Vercel deployments?</summary><p>No. Existing deployments, domains and environment variables stay. Only new builds from Git pushes stop.</p></details>
   <details><summary>Can I keep preview deployments and only stop production?</summary><p>Yes. Set <code>"deploymentEnabled": {"main": false}</code> in vercel.json, or use an Ignored Build Step that cancels when <code>VERCEL_ENV</code> is <code>production</code>.</p></details>
@@ -321,9 +326,11 @@ deploys deploy-changed --yes           # ship the newest commit of each</code></
       <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
       <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
       <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+      <li><a href="/guides/">All guides</a></li>
     </ul></div>
     <div><h2>Deploy Center</h2><ul>
       <li><a href="/">Home</a></li>
+      <li><a href="/blog/">Blog</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
       <li><a href="/docs/changelog/">Changelog</a></li>

@@ -205,7 +205,7 @@ deploys besttime --help          # jeder Befehl antwortet auf --help</code></pre
 deploys whatsnew --since 1.40.0  # alles, was ein Update gebracht hat
 deploys shortcuts deploy         # die Tastenkürzel der Mac-App mit diesem Wort
 deploys shortcuts --lang de --markdown</code></pre>
-<p><code>whatsnew</code> liest das Changelog neben dem Skript oder das dieser Version auf GitHub. <code>shortcuts</code> liest dieselbe Liste, die die App auf ⌘/ zeigt, beide stimmen also immer überein.</p>
+<p><code>whatsnew</code> liest das Changelog neben dem Skript oder das dieser Version auf GitHub. <code>shortcuts</code> liest dieselbe Liste, die die App auf ⌘/ zeigt, beide stimmen also immer überein. <code>deploys self-update --check</code> sagt, ob eine neuere Version da ist, nennt den Befehl zum Aktualisieren und was sich seit deiner geändert hat; es installiert nichts.</p>
 <h2 id="complete">4. Tab-Vervollständigung</h2>
 <pre tabindex="0" role="region" aria-label="Codebeispiel 5"><code class="language-bash">eval "$(deploys completion zsh)"     # in ~/.zshrc; auch bash, und: deploys completion fish | source</code></pre>
 <p>Projektnamen werden aus der zuletzt gelesenen Liste vervollständigt. Die vollständige Befehlsliste ist die <a href="/de/docs/cli/">CLI-Referenz</a>; die Installation: <a href="/de/docs/install-cli/">die CLI installieren</a>.</p>
@@ -259,6 +259,7 @@ deploys shortcuts --lang de --markdown</code></pre>
     </ul></div>
     <div><h2>Deploy Center</h2><ul>
       <li><a href="/de/">Startseite</a></li>
+      <li><a href="/de/blog/">Blog</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download für den Mac</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md" lang="en">Changelog</a></li>

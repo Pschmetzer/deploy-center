@@ -162,9 +162,9 @@ deploys history web 20  # die letzten 20 Deploys eines Projekts
 deploys triggers        # Builds der letzten 24 Stunden, die niemand von hier gestartet hat</code></pre>
 <h2 id="cut">2. Streiche Builds, die größten zuerst</h2>
 <ol>
-  <li><b>Bots und Agenten.</b> Dependabot, Renovate und Coding-Agenten pushen auf eigene Branches. Lass deren Previews aus: <a href="/guides/skip-vercel-previews-for-bots-and-agents/">Vercel</a> (englisch), <a href="/de/anleitungen/preview-builds-fuer-bots-vermeiden/">Netlify, Cloudflare Pages und Render</a>.</li>
+  <li><b>Bots und Agenten.</b> Dependabot, Renovate und Coding-Agenten pushen auf eigene Branches. Lass deren Previews aus: <a href="/de/anleitungen/vercel-vorschauen-fuer-bots-und-agenten-ueberspringen/">Vercel</a>, <a href="/de/anleitungen/preview-builds-fuer-bots-vermeiden/">Netlify, Cloudflare Pages und Render</a>.</li>
   <li><b>Projekte, die ein Commit nicht berührt hat.</b> In einem Monorepo baut ein Push jedes Projekt. Siehe <a href="/de/anleitungen/monorepo-unveraenderte-builds-ueberspringen/">Ignore-Regeln für Monorepos</a>.</li>
-  <li><b>Production nach deinem Zeitplan.</b> Schalte Auto-Deploy ab und deploye einmal, wenn die Arbeit fertig ist: <a href="/guides/disable-vercel-auto-deploy/">Vercel</a>, <a href="/guides/render-auto-deploy-off/">Render</a>, <a href="/guides/netlify-stop-builds/">Netlify</a>, <a href="/guides/cloudflare-pages-stop-builds/">Cloudflare Pages</a> (alle englisch).</li>
+  <li><b>Production nach deinem Zeitplan.</b> Schalte Auto-Deploy ab und deploye einmal, wenn die Arbeit fertig ist: <a href="/de/anleitungen/vercel-auto-deploy-abschalten/">Vercel</a>, <a href="/de/anleitungen/render-auto-deploy-abschalten/">Render</a>, <a href="/de/anleitungen/netlify-builds-stoppen/">Netlify</a>, <a href="/de/anleitungen/cloudflare-pages-builds-stoppen/">Cloudflare Pages</a>.</li>
   <li><b>Commits, die keinen Build brauchen.</b> Eine Änderung an der README oder an einem Kommentar braucht keinen Deploy. Render hat Build-Filter und <code>[skip render]</code> in der Commit-Nachricht; bei Vercel kann ein Ignored Build Step die Commit-Nachricht lesen.</li>
 </ol>
 <h2 id="shorten">3. Danach die verbleibenden Builds verkürzen</h2>
@@ -201,10 +201,11 @@ deploys price set vercel 0.008   # dein Preis pro Build-Minute, wo keine Abrechn
 
 <div class="related"><h2>Verwandt</h2><ul>
   <li><a href="/de/anleitungen/deploy-warteschlange/">Deine Deploy-Warteschlange: gemergt, aber nicht live</a></li>
-  <li><a href="/guides/vercel-build-minutes-and-build-queue/" lang="en">Vercel build minutes and the build queue</a></li>
-  <li><a href="/guides/reduce-vercel-costs/" lang="en">Reduce Vercel costs</a></li>
-  <li><a href="/guides/stop-vercel-building-every-push/" lang="en">Stop Vercel building every push</a></li>
+  <li><a href="/de/anleitungen/vercel-build-minuten-und-build-warteschlange/">Vercel-Build-Minuten und Build-Warteschlange</a></li>
+  <li><a href="/de/anleitungen/vercel-kosten-senken/">Vercel-Kosten senken: Checkliste</a></li>
+  <li><a href="/de/anleitungen/vercel-bei-jedem-push-nicht-bauen/">Vercel nicht bei jedem Push bauen</a></li>
   <li><a href="/de/vercel-build-kosten-rechner/">Vercel-Build-Kosten-Rechner</a></li>
+  <li><a href="/de/blog/so-rechnet-der-build-kostenrechner/">So rechnet der Build-Kostenrechner, Zeile für Zeile</a></li>
 </ul></div>
 </article></main>
 
@@ -235,6 +236,7 @@ deploys price set vercel 0.008   # dein Preis pro Build-Minute, wo keine Abrechn
     </ul></div>
     <div><h2>Deploy Center</h2><ul>
       <li><a href="/de/">Startseite</a></li>
+      <li><a href="/de/blog/">Blog</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download für den Mac</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md" lang="en">Changelog</a></li>

@@ -486,7 +486,8 @@ shasum -a 256 ~/Downloads/DeployCenter-*-universal.zip</pre><button type="button
     <li><b>What is waiting</b>Commits and merged PRs not live yet, per project and in total. <a href="/docs/numbers/">How it counts</a></li>
     <li><b>Preview and rollback</b>On the hosts that support them, from the row menu or <span class="kbd">⌘K</span>.</li>
     <li><b>Groups in order</b>Backend first, then frontend; each waits until the one before is live.</li>
-    <li><b>Readable build logs</b>Errors in red, errors only, jump to the first error, ANSI codes removed.</li>
+    <li><b>Readable build logs</b>Errors in red, errors only, jump to the first error, and what is new since the last good build. <a href="/guides/read-a-failed-build-log-quickly/">The guide</a></li>
+    <li><b>Search with operators</b><code>is:failed</code>, <code>is:migration</code>, <code>pr:42</code>, <code>host:render</code>, and saved searches. <a href="/guides/search-many-projects-with-operators/">The guide</a></li>
     <li><b>Snooze</b>Hide a waiting project for 6 hours up to a week (<code>deploys snooze</code>).</li>
     <li><b>Variables compared</b><code>deploys env-check</code> and <code>env-diff</code>: production next to preview, before a deploy fails on a missing key.</li>
     <li><b>Site checks</b>DNS, search engines, security headers, redirects, mixed content, cookies, caching, compression, head tags, TLS versions, missing pages, security.txt, images, the sitemap and accessibility of the production sites in one run (<code>deploys site-check</code>). <a href="/guides/check-your-production-sites/">The guide</a></li>
@@ -508,8 +509,8 @@ shasum -a 256 ~/Downloads/DeployCenter-*-universal.zip</pre><button type="button
     <h2>Where you already work.</h2>
     <p class="sub">All on the same <code>deploys</code> script, which runs on macOS, Linux, WSL and CI. Add <code>--json</code> to anything.</p>
     <ul class="list two">
-      <li><b><a href="/docs/integrations/vscode/">VS Code, Cursor, Windsurf</a></b>Waiting count, project tree, deploy, “Copy for AI”.</li>
-      <li><b><a href="/docs/integrations/raycast/">Raycast</a></b>Waiting deploys, status, deploy all changed.</li>
+      <li><b><a href="/docs/integrations/vscode/">VS Code, Cursor, Windsurf</a></b>Waiting count, project tree, deploy, “Copy for AI”, site and repo checks.</li>
+      <li><b><a href="/docs/integrations/raycast/">Raycast</a></b>Waiting deploys, status, site and repo checks, deploy all changed.</li>
       <li><b><a href="/docs/integrations/action/">GitHub Action</a></b>Job summary, daily deploy, deploy on a label.</li>
       <li><b><a href="/docs/integrations/notify/">Notifications</a></b>Slack, Teams, Discord, Telegram, Signal, ntfy, Bark, Mattermost, e-mail, PagerDuty, any webhook.</li>
       <li><b><a href="/docs/integrations/mcp/">MCP server</a></b>For Claude Desktop and Claude Code: what waits, risk, logs, costs, sessions; prompts for ship check, incident and morning briefing.</li>
@@ -602,6 +603,9 @@ shasum -a 256 ~/Downloads/DeployCenter-*-universal.zip</pre><button type="button
       <li><a href="#everywhere">Widgets &amp; iPhone</a></li>
       <li><a href="#team">Team mode</a></li>
       <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
+      <li><a href="/compare/">Compare</a></li>
+      <li><a href="/blog/">Blog</a></li>
+      <li><a href="/press/">Press</a></li>
     </ul></div>
     <div><p class="h">Docs</p><ul>
       <li><a href="/docs/getting-started/">Getting started</a></li>
@@ -632,6 +636,7 @@ shasum -a 256 ~/Downloads/DeployCenter-*-universal.zip</pre><button type="button
       <li><a href="/guides/deploy-hooks/">Deploy hooks for any host</a></li>
       <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
       <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+      <li><a href="/guides/">All guides</a></li>
     </ul></div>
     <div><p class="h">Project</p><ul>
       <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>

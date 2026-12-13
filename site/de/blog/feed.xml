@@ -7,6 +7,30 @@
   <updated>2026-12-13T00:00:00Z</updated>
   <author><name>Deploy Center</name></author>
   <entry>
+    <title>Was Coding-Agenten auf der Platte lassen</title>
+    <link href="https://deploycenter.app/de/blog/was-coding-agenten-auf-der-platte-lassen/"/>
+    <id>https://deploycenter.app/de/blog/was-coding-agenten-auf-der-platte-lassen/</id>
+    <published>2026-12-13T00:00:00Z</published>
+    <updated>2026-12-13T00:00:00Z</updated>
+    <summary>Jede Agenten-Sitzung bekommt einen Worktree, installiert Pakete und baut. Der Mac ist nach einer Woche voll. Was wächst, was von selbst wiederkommt und was Daten hält.</summary>
+  </entry>
+  <entry>
+    <title>Nichts startet ohne ein Ja</title>
+    <link href="https://deploycenter.app/de/blog/nichts-startet-ohne-ein-ja/"/>
+    <id>https://deploycenter.app/de/blog/nichts-startet-ohne-ein-ja/</id>
+    <published>2026-12-13T00:00:00Z</published>
+    <updated>2026-12-13T00:00:00Z</updated>
+    <summary>Deploy Center schaltet Builds bei jedem Push ab, darf also nie selbst zu dem werden, was von allein baut. Wo das Ja steckt: --yes, ein Klick, Face ID, ein Zeitplan.</summary>
+  </entry>
+  <entry>
+    <title>Zehn Agenten, ein main-Branch</title>
+    <link href="https://deploycenter.app/de/blog/zehn-agenten-ein-main-branch/"/>
+    <id>https://deploycenter.app/de/blog/zehn-agenten-ein-main-branch/</id>
+    <published>2026-12-13T00:00:00Z</published>
+    <updated>2026-12-13T00:00:00Z</updated>
+    <summary>Wenn viele Claude-Code-Sessions in ein Repo mergen, kollidieren Pull Requests, Checkouts fallen zurück und Arbeit bleibt in Worktrees liegen. Vier Gewohnheiten dagegen.</summary>
+  </entry>
+  <entry>
     <title>Ein grüner Deploy ist noch keine funktionierende Seite</title>
     <link href="https://deploycenter.app/de/blog/gruener-deploy-ist-keine-funktionierende-seite/"/>
     <id>https://deploycenter.app/de/blog/gruener-deploy-ist-keine-funktionierende-seite/</id>

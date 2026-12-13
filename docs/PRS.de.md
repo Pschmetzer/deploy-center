@@ -6,6 +6,8 @@ Merge-Konflikten: Bei einem Konflikt merged es die Basis in den Branch (mit Clau
 schafft), lässt GitHub zurückliegende Branches aktualisieren und merged die grünen. Beide automatischen Teile sind aus,
 bis du sie einschaltest. Die englische Seite [PRS.md](PRS.md) ist maßgeblich, wenn sich beide unterscheiden.
 
+Kürzer und mit Beispielen: [Viele Pull Requests konfliktfrei halten und die grünen mergen](https://deploycenter.app/de/anleitungen/pull-requests-konfliktfrei-halten-und-mergen/).
+
 ## Im Terminal
 
 ```bash
@@ -21,6 +23,7 @@ deploys prs allow acme/web           # nur diese Repos (leer: alle)
 deploys prs deny acme/legacy         # diese nie
 deploys prs set perRun 2             # Grenzen: Lösungen je Durchlauf, je Tag (perDay), Merges je Durchlauf (mergesPerRun); 0 = keine Grenze
 deploys prs set cloudResolve on      # was hier scheitert, geht an eine Claude-Routine (Standard: aus; siehe unten)
+deploys prs-usage [--days 7] [--json] # Claude-Läufe und Tokens der Konfliktlösungen je Repo (JSON: auch die Kosten, die die CLI nennt)
 ```
 
 Eine GraphQL-Suche, `is:pr is:open author:@me`, deckt jedes Repo ab; vorher muss nichts eingerichtet werden. Sie liest
@@ -105,6 +108,8 @@ sich der Head nach 90 Minuten nicht bewegt, geht er wieder hinaus, so oft es nö
 `cloudResolve` an und `autoResolve` aus gehen Konflikte direkt an die Routine, und auf diesem Mac läuft nichts.
 
 ## Speed-Modus (ein Rückstau)
+
+Kürzer erklärt: [Rückstau von Hunderten Pull Requests abarbeiten](https://deploycenter.app/de/anleitungen/rueckstau-von-hunderten-pull-requests-abarbeiten/).
 
 `deploys speed on` (oder der Blitz im Kopf des Hauptfensters) ist für einen Rückstau von Hunderten Pull Requests.
 Standardmäßig ist er aus. Solange er an ist, lässt launchd Runden ohne Pause laufen statt eines Durchlaufs alle

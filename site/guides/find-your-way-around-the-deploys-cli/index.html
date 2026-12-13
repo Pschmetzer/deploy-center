@@ -205,7 +205,7 @@ deploys besttime --help          # every command answers --help</code></pre>
 deploys whatsnew --since 1.40.0  # everything an update brought
 deploys shortcuts deploy         # the Mac app's keyboard shortcuts with that word
 deploys shortcuts --lang de --markdown</code></pre>
-<p><code>whatsnew</code> reads the changelog next to the script, or the one of this version on GitHub. <code>shortcuts</code> reads the same list the app shows on ⌘/, so the two always agree.</p>
+<p><code>whatsnew</code> reads the changelog next to the script, or the one of this version on GitHub. <code>shortcuts</code> reads the same list the app shows on ⌘/, so the two always agree. <code>deploys self-update --check</code> says whether a newer release is out, prints the command to update and what changed since yours; it installs nothing.</p>
 <h2 id="complete">4. Tab completion</h2>
 <pre tabindex="0" role="region" aria-label="Code example 5"><code class="language-bash">eval "$(deploys completion zsh)"     # in ~/.zshrc; also bash, and: deploys completion fish | source</code></pre>
 <p>Project names complete from the last list read. The full list of commands is the <a href="/docs/cli/">CLI reference</a>; installing it: <a href="/docs/install-cli/">install the CLI</a>.</p>
@@ -255,9 +255,11 @@ deploys shortcuts --lang de --markdown</code></pre>
       <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
       <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
       <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+      <li><a href="/guides/">All guides</a></li>
     </ul></div>
     <div><h2>Deploy Center</h2><ul>
       <li><a href="/">Home</a></li>
+      <li><a href="/blog/">Blog</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
       <li><a href="/docs/changelog/">Changelog</a></li>

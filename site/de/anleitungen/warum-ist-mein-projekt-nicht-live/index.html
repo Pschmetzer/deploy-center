@@ -101,6 +101,14 @@
      "@type": "Answer",
      "text": "deploys explain sagt, warum ein Projekt als geändert gilt: welche Commits und Dateien nicht live sind. deploys why sagt, was zwischen diesen Änderungen und der Produktion steht."
     }
+   },
+   {
+    "@type": "Question",
+    "name": "Warum zeigt ein Projekt nie wartende Commits?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Vielleicht hat es beim Host keine Git-Quelle, dann weiß Deploy Center nicht, welche Commits warten. deploys repo-match <Projekt> nennt die drei GitHub-Repos, aus denen es am wahrscheinlichsten deployt, nach Namen, und den Befehl, der eines verknüpft (deploys vercel map oder „Repo verknüpfen“ in der App). Es verknüpft nichts von selbst."
+    }
    }
   ]
  },
@@ -213,6 +221,7 @@ deploys why shop-web --json</code></pre>
   <details><summary>Ändert deploys why etwas?</summary><p>Nein. Es liest und zeigt an. Nichts startet einen Build, einen Deploy oder einen Rollback ohne Klick oder einen Befehl mit <code>--yes</code>.</p></details>
   <details><summary>Warum sagt es, nichts hält, und das Projekt ist trotzdem nicht live?</summary><p>Dann hat noch niemand einen Deploy gestartet. Deploy Center deployt nur, wenn du klickst oder einen Befehl ausführst; von selbst deployt nichts, außer du hast einen Zeitplan eingeschaltet.</p></details>
   <details><summary>Was ist der Unterschied zu deploys explain?</summary><p><code>deploys explain</code> sagt, warum ein Projekt als geändert gilt: welche Commits und Dateien nicht live sind. <code>deploys why</code> sagt, was zwischen diesen Änderungen und der Produktion steht.</p></details>
+  <details><summary>Warum zeigt ein Projekt nie wartende Commits?</summary><p>Vielleicht hat es beim Host keine Git-Quelle, dann weiß Deploy Center nicht, welche Commits warten. <code>deploys repo-match &lt;Projekt&gt;</code> nennt die drei GitHub-Repos, aus denen es am wahrscheinlichsten deployt, nach Namen, und den Befehl, der eines verknüpft (<code>deploys vercel map</code> oder „Repo verknüpfen“ in der App). Es verknüpft nichts von selbst.</p></details>
 
 <div class="ctabox">
   <h2>Du nutzt Vercel oder Render?</h2>
@@ -259,6 +268,7 @@ deploys why shop-web --json</code></pre>
     </ul></div>
     <div><h2>Deploy Center</h2><ul>
       <li><a href="/de/">Startseite</a></li>
+      <li><a href="/de/blog/">Blog</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download für den Mac</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md" lang="en">Changelog</a></li>

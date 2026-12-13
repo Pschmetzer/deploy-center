@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deploy-Widgets auf dem Mac und dem iPhone · Deploy Center</title>
+<meta name="description" content="Was wartet, fehlgeschlagene Builds, offene Ausfälle und der nächste geplante Deploy auf einen Blick, auf Mac und iPhone. Widgets zeigen nur und halten keine Schlüssel.">
+<meta name="author" content="Deploy Center">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://deploycenter.app/de/anleitungen/deploy-widgets-auf-mac-und-iphone/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/guides/deploy-status-widgets-on-mac-and-iphone/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/anleitungen/deploy-widgets-auf-mac-und-iphone/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/guides/deploy-status-widgets-on-mac-and-iphone/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Deploy Center">
+<meta property="og:locale" content="de_DE">
+<meta property="article:author" content="https://deploycenter.app/">
+<meta property="article:modified_time" content="2026-12-13">
+<meta property="article:published_time" content="2026-12-13">
+<meta property="og:title" content="Deploy-Widgets auf dem Mac und dem iPhone · Deploy Center">
+<meta property="og:description" content="Was wartet, fehlgeschlagene Builds, offene Ausfälle und der nächste geplante Deploy auf einen Blick, auf Mac und iPhone. Widgets zeigen nur und halten keine Schlüssel.">
+<meta property="og:url" content="https://deploycenter.app/de/anleitungen/deploy-widgets-auf-mac-und-iphone/">
+<meta property="og:image" content="https://deploycenter.app/img/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Deploy Center: nicht mehr bei jedem Push für einen Build zahlen. Kostenlose Mac-App für Vercel und Render.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Deploy-Widgets auf dem Mac und dem iPhone · Deploy Center">
+<meta name="twitter:description" content="Was wartet, fehlgeschlagene Builds, offene Ausfälle und der nächste geplante Deploy auf einen Blick, auf Mac und iPhone. Widgets zeigen nur und halten keine Schlüssel.">
+<meta name="twitter:image" content="https://deploycenter.app/img/og.png">
+<meta name="twitter:image:alt" content="Deploy Center: nicht mehr bei jedem Push für einen Build zahlen. Kostenlose Mac-App für Vercel und Render.">
+<link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/site.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Deploy-Widgets auf dem Mac und dem iPhone",
+  "description": "Was wartet, fehlgeschlagene Builds, offene Ausfälle und der nächste geplante Deploy auf einen Blick, auf Mac und iPhone. Widgets zeigen nur und halten keine Schlüssel.",
+  "url": "https://deploycenter.app/de/anleitungen/deploy-widgets-auf-mac-und-iphone/",
+  "mainEntityOfPage": "https://deploycenter.app/de/anleitungen/deploy-widgets-auf-mac-und-iphone/",
+  "datePublished": "2026-12-13",
+  "dateModified": "2026-12-13",
+  "inLanguage": "de",
+  "image": "https://deploycenter.app/img/og.png",
+  "author": {
+   "@type": "Person",
+   "name": "Patrick Schmetzer",
+   "url": "https://github.com/Pschmetzer/deploy-center"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/",
+   "logo": {
+    "@type": "ImageObject",
+    "url": "https://deploycenter.app/img/icon-512.png"
+   }
+  },
+  "about": {
+   "@type": "SoftwareApplication",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/"
+  }
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "Kann ein Widget einen Deploy starten?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Nein. Auf dem iPhone öffnet sein Deploy-Knopf die Frage der App, und der Deploy braucht dort einen Tipp und Face ID. Auf dem Mac öffnet ein Widget nur die App."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Warum zeigt ein Widget keine Projekte?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Es zeigt, was die App zuletzt gelesen hat. Öffne die App einmal, damit sie deine Projekte liest; auf dem iPhone verbinde sie zuerst mit dem Mac."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Welche Hosts zeigen die iPhone-Widgets?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Vercel und Render. Die anderen Hosts gibt es in der Mac-App und der CLI."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "Startseite",
+    "item": "https://deploycenter.app/de/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "Anleitungen",
+    "item": "https://deploycenter.app/de/anleitungen/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 3,
+    "name": "Widgets",
+    "item": "https://deploycenter.app/de/anleitungen/deploy-widgets-auf-mac-und-iphone/"
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "HowTo",
+  "name": "Deploy-Widgets auf dem Mac und dem iPhone",
+  "description": "Was wartet, fehlgeschlagene Builds, offene Ausfälle und der nächste geplante Deploy auf einen Blick, auf Mac und iPhone. Widgets zeigen nur und halten keine Schlüssel.",
+  "step": [
+   {
+    "@type": "HowToStep",
+    "position": 1,
+    "name": "Auf dem Mac",
+    "url": "https://deploycenter.app/de/anleitungen/deploy-widgets-auf-mac-und-iphone/#mac"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 2,
+    "name": "Auf dem iPhone",
+    "url": "https://deploycenter.app/de/anleitungen/deploy-widgets-auf-mac-und-iphone/#iphone"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 3,
+    "name": "Was ein Widget kann",
+    "url": "https://deploycenter.app/de/anleitungen/deploy-widgets-auf-mac-und-iphone/#safe"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 4,
+    "name": "Sprache und Aktualität",
+    "url": "https://deploycenter.app/de/anleitungen/deploy-widgets-auf-mac-und-iphone/#lang"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Zum Inhalt springen</a>
+<nav class="top" aria-label="Hauptmenü"><div class="wrap">
+  <a class="brand" href="/de/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <div class="links"><a href="/de/docs/">Doku</a><a href="/de/anleitungen/">Anleitungen</a><a href="/de/vercel-build-kosten-rechner/">Rechner</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
+</div></nav>
+
+<main id="main" class="wrap narrow"><article>
+<p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
+<h1>Deploy-Widgets auf dem Mac-Schreibtisch und dem iPhone-Home-Bildschirm</h1>
+<p class="answer">Deploy Center hat Widgets für den Mac-Schreibtisch und die Mitteilungszentrale und für den Home- und Sperrbildschirm des iPhones: was wartet, fehlgeschlagene Deploys, offene Ausfälle, den nächsten geplanten Deploy und auf dem Mac die Arbeit des Tages, die Last des Macs und den Rückstau an Pull Requests. Widgets zeigen nur und halten keine Schlüssel; ein Tipp öffnet die App.</p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-13">13. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
+<p class="langnote"><a href="/guides/deploy-status-widgets-on-mac-and-iphone/" hreflang="en" lang="en">English version</a></p>
+
+<h2 id="mac">1. Auf dem Mac</h2>
+<p>Rechtsklick auf den Schreibtisch → Widgets bearbeiten → Deploy Center:</p>
+<ul>
+  <li><b>Deploy Center</b>: wartende Pull Requests, Builds, Fehlschläge und die Ersparnis.</li>
+  <li><b>Heute</b>: Sessions, Deploys, Pull Requests und die Last des Macs heute.</li>
+  <li><b>Fehlgeschlagene Deploys</b> und <b>Offene Ausfälle</b> (fehlgeschlagen und ohne guten Deploy danach, mit Dauer).</li>
+  <li><b>Nächster geplanter Deploy</b>: welches Projekt ein Zeitplan als Nächstes deployt, und wann.</li>
+  <li><b>Mac-Last</b>: freier Speicher und Platte, Wärme, die Lastbremse und „Platte voll in N Tagen“.</li>
+  <li><b>Rückstau</b>: offene Pull Requests, heute gemergt, der Trend und der Speed-Modus.</li>
+</ul>
+<p>Ab macOS 26 zeigt ein Steuerelement im Kontrollzentrum, ob der Speed-Modus an ist.</p>
+<h2 id="iphone">2. Auf dem iPhone</h2>
+<ul>
+  <li><b>Deploy Center</b> (was wartet) und <b>Deploy Center, gefiltert</b> (eine Plattform oder nur fehlgeschlagene Deploys).</li>
+  <li><b>Fehlgeschlagene Deploys</b> und <b>Offene Ausfälle</b>.</li>
+  <li>Ab iOS 18 Steuerelemente für das Kontrollzentrum, den Sperrbildschirm und die Aktionstaste: was wartet, fehlgeschlagene Deploys, der Stand eines Projekts deiner Wahl und jetzt aktualisieren.</li>
+</ul>
+<p>Die iPhone-App und ihre Widgets zeigen Vercel- und Render-Projekte. Verbinde die App zuerst mit dem Mac; siehe <a href="/de/anleitungen/vom-iphone-deployen-und-zurueckrollen/">vom iPhone deployen</a>.</p>
+<h2 id="safe">3. Was ein Widget kann</h2>
+<p>Ein Widget liest einen kleinen Schnappschuss dessen, was wartet, und hält keine Schlüssel. Ein Tipp öffnet die App. Ein wartendes Projekt im iPhone-Widget hat einen Deploy-Knopf, der aber nur die Frage der App öffnet; der Deploy startet nach einem Tipp dort und Face ID. <b>Projektnamen verbergen</b> in der iPhone-App setzt auch in den Widgets Platzhalter.</p>
+<h2 id="lang">4. Sprache und Aktualität</h2>
+<p>Die Widgets folgen der Sprache der App (Einstellungen → Allgemein → Sprache, nach einem Neustart). Der Schnappschuss ist so frisch wie das letzte Lesen der App; ein Widget sagt, wenn seine Daten alt oder unvollständig sind, statt sie als aktuell zu zeigen.</p>
+
+<h2 id="faq">Fragen</h2>
+  <details><summary>Kann ein Widget einen Deploy starten?</summary><p>Nein. Auf dem iPhone öffnet sein Deploy-Knopf die Frage der App, und der Deploy braucht dort einen Tipp und Face ID. Auf dem Mac öffnet ein Widget nur die App.</p></details>
+  <details><summary>Warum zeigt ein Widget keine Projekte?</summary><p>Es zeigt, was die App zuletzt gelesen hat. Öffne die App einmal, damit sie deine Projekte liest; auf dem iPhone verbinde sie zuerst mit dem Mac.</p></details>
+  <details><summary>Welche Hosts zeigen die iPhone-Widgets?</summary><p>Vercel und Render. Die anderen Hosts gibt es in der Mac-App und der CLI.</p></details>
+
+<div class="ctabox">
+  <h2>Du nutzt Vercel oder Render?</h2>
+  <p>Deploy Center schaltet Auto-Deploy bei Vercel und Render mit einem Klick ab, Netlify und andere Hosts sind optional, und es deployt, was sich geändert hat, wenn du es entscheidest. Kostenlos und Open Source für macOS.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Deploy Center für Mac laden</a>
+    <a class="btn" href="https://github.com/Pschmetzer/deploy-center">Quellcode ansehen</a>
+  </div>
+</div>
+
+<p class="reference"><b>Nachschlagen:</b> <a href="/docs/cli/" lang="en">CLI reference</a> · <a href="/de/docs/troubleshooting/">Fehlerbehebung</a></p>
+
+<div class="related"><h2>Verwandt</h2><ul>
+  <li><a href="/de/anleitungen/vom-iphone-deployen-und-zurueckrollen/">Vom iPhone deployen und zurückrollen</a></li>
+  <li><a href="/de/anleitungen/pull-requests-konfliktfrei-halten-und-mergen/">Pull Requests konfliktfrei halten</a></li>
+  <li><a href="/de/anleitungen/geplante-deploys-und-zeitzonen/">Geplante Deploys und Zeitzonen</a></li>
+</ul></div>
+</article></main>
+
+<footer class="site"><div class="wrap">
+  <div class="cols">
+    <div><h2>Anleitungen</h2><ul>
+      <li><a href="/de/anleitungen/vercel-auto-deploy-abschalten/">Vercel-Auto-Deploy abschalten</a></li>
+      <li><a href="/de/anleitungen/vercel-bei-jedem-push-nicht-bauen/">Vercel nicht bei jedem Push bauen</a></li>
+      <li><a href="/de/anleitungen/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+      <li><a href="/de/anleitungen/render-auto-deploy-abschalten/">Render-Auto-Deploy abschalten</a></li>
+      <li><a href="/de/anleitungen/netlify-builds-stoppen/">Netlify-Builds stoppen</a></li>
+      <li><a href="/de/anleitungen/vercel-build-minuten-und-build-warteschlange/">Vercel-Build-Minuten und Build-Warteschlange</a></li>
+      <li><a href="/de/anleitungen/vercel-aus-github-actions-deployen/">Aus GitHub Actions auf Vercel deployen</a></li>
+      <li><a href="/de/anleitungen/vercel-vorschauen-fuer-bots-und-agenten-ueberspringen/">Vercel-Vorschauen für Bots überspringen</a></li>
+      <li><a href="/de/anleitungen/ignored-build-step-oder-auto-deploy-aus/">Ignored Build Step oder Auto-Deploy aus</a></li>
+      <li><a href="/de/anleitungen/cloudflare-pages-builds-stoppen/">Cloudflare-Pages-Builds stoppen</a></li>
+      <li><a href="/de/anleitungen/aws-amplify-auto-build-abschalten/">AWS Amplify Auto-Build abschalten</a></li>
+      <li><a href="/de/anleitungen/digitalocean-app-platform-builds-stoppen/">DigitalOcean-App-Platform-Builds stoppen</a></li>
+      <li><a href="/de/anleitungen/coolify-auto-deploy-aus/">Coolify: Auto Deploy aus</a></li>
+      <li><a href="/de/anleitungen/deploy-zurueckrollen-vercel-render/">Deploy bei Vercel oder Render zurückrollen</a></li>
+      <li><a href="/de/anleitungen/vercel-kosten-senken/">Vercel-Kosten senken</a></li>
+      <li><a href="/de/anleitungen/fehlgeschlagene-builds-mit-claude-autofix/">Fehlgeschlagene Builds mit Claude fixen</a></li>
+      <li><a href="/de/anleitungen/deploy-hooks-fuer-jeden-hoster/">Deploy-Hooks für jeden Hoster</a></li>
+      <li><a href="/de/claude-code/">Deploy Center + Claude Code</a></li>
+      <li><a href="/de/vercel-build-kosten-rechner/">Build-Kosten-Rechner</a></li>
+      <li><a href="/de/blog/ki-agenten-und-die-build-rechnung/">KI-Agenten und die Build-Rechnung</a></li>
+      <li><a href="/de/anleitungen/">Alle Anleitungen</a></li>
+    </ul></div>
+    <div><h2>Deploy Center</h2><ul>
+      <li><a href="/de/">Startseite</a></li>
+      <li><a href="/de/blog/">Blog</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download für den Mac</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md" lang="en">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+    <div><h2>Rechtliches</h2><ul>
+      <li><a href="/impressum.html">Impressum</a></li>
+      <li><a href="/datenschutz.html">Datenschutz</a></li>
+    </ul></div>
+  </div>
+  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
+</div></footer>
+<script src="/js/site.js" defer></script>
+</body>
+</html>

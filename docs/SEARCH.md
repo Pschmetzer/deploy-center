@@ -2,6 +2,8 @@
 
 The search field above the list filters projects as you type. It looks at names, repos, notes, branch and commit text. While you search, the field shows how many rows match ("3/41").
 
+A shorter walk-through with examples: [Search many projects with operators](https://deploycenter.app/guides/search-many-projects-with-operators/).
+
 ## Operators
 
 Put operators next to ordinary words. Everything that is not an operator is searched as text.
@@ -38,7 +40,7 @@ The bookmark button next to the field keeps the current search, such as `is:fail
 
 ## Repo groups
 
-Projects that share a repo sit under one repo header. Click a header to fold it (the state is remembered). A header counts its failed projects and offers **Tick failed N** next to **Tick all** when only some failed. **More → Collapse all repo groups** and **Expand all repo groups** do all headers at once.
+Projects that share a repo sit under one repo header. Click a header to fold it (the state is remembered). A header counts its failed projects and offers **Tick failed N** next to **Tick N waiting** when only some failed. **More → Collapse all repo groups** and **Expand all repo groups** do all headers at once.
 
 ## In the command palette
 

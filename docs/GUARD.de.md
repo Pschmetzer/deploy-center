@@ -34,6 +34,8 @@ In der App hat **Einstellungen → Deploy → Auto-Deploy-Wächter** dasselbe: d
 - `autodeploy-on`, Render: `PATCH /services/<id>` mit `{"autoDeployTrigger":"commit"}`.
 - `autodeploy allow` schreibt zuerst die Freigabe und schaltet dann Auto-Deploy ein. Ein Lauf des Wächters dazwischen sieht sie schon. Schlägt das Einschalten für ein einzelnes Projekt fehl, wird die Freigabe wieder zurückgenommen. Mit `--all` bleiben Vercel-Projekte, deren Repo unbekannt ist, manuell (in der Ausgabe gezählt).
 - Der Wächter liest jedes Projekt jedes Hosts, den er ansieht (unten). Wo Auto-Deploy an ist und keine laufende Freigabe es deckt, schaltet er es aus: bei Vercel wird vorher das Repo gemerkt (wie bei `autodeploy-off`), bei Render geht der Trigger auf `off`, bei den anderen Hosts läuft ihr eigener Schalter, und der Stand wird nachgelesen. Dann sendet er eine Mitteilung (macOS; unter Linux `DEPLOYS_NOTIFY_CMD` setzen, siehe [CLI.de.md](CLI.de.md)).
+  Die Mitteilung sagt, warum: `turned auto-deploy off for vercel web (its allowance ended), render api (auto-deploy was on and no allowance covers it)`.
+  Ein Fehler nennt auch den ersten Fehlertext (kurz, Wörter, die wie Token aussehen, maskiert), und gemeldet wird er nur, wenn sich die Menge der fehlschlagenden Projekte ändert.
 - Vor jedem Umschalten nimmt der Wächter eine Sperre, die er mit `allow` und `revoke` teilt, und liest die Freigaben noch einmal. Eine Freigabe von eben gewinnt.
 - Abgelaufene Freigaben werden zu Beginn jedes Laufs entfernt (nicht im Probelauf).
 - Eine Plattform, die sich nicht lesen lässt, ist ein Fehler (Exit 1, Mitteilung), nie „nichts ist an“. Die andere Plattform wird trotzdem geprüft. Ein Projekt, das sich nicht umschalten lässt, stoppt den Rest nicht.
@@ -56,7 +58,7 @@ Plattformen, die der Wächter ansieht: Vercel, wenn die `vercel`-CLI da ist (ode
 
 ## JSON für die App
 
-`deploys autodeploy allowed --json` und `deploys guard status --json` haben die Form, die [GUARD.md](GUARD.md#json-for-the-app) zeigt. `action` ist `off` (ausgeschaltet), `wouldOff` (Probelauf), `failed` (ließ sich nicht umschalten; `error` sagt warum) oder `error` (die Plattform ließ sich nicht lesen; `project` ist null). `lastRun` ist vor dem ersten Lauf null.
+`deploys autodeploy allowed --json` und `deploys guard status --json` haben die Form, die [GUARD.md](GUARD.md#json-for-the-app) zeigt. `action` ist `off` (ausgeschaltet), `wouldOff` (Probelauf), `failed` (ließ sich nicht umschalten; `error` sagt warum) oder `error` (die Plattform ließ sich nicht lesen; `project` ist null). `reason` (bei `off` und `wouldOff`, sonst null): `its allowance ended` (die Freigabe ist abgelaufen) oder `auto-deploy was on and no allowance covers it` (Auto-Deploy war an, und keine Freigabe deckt es). `platform` ist eine Host-ID (`vercel`, `render`, `netlify` …) oder `all`, `project` ein Name oder `*`; `allowed --json` ist nach `expiresAt` sortiert. `lastRun` ist vor dem ersten Lauf null.
 
 ## Exit-Codes
 
