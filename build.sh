@@ -124,7 +124,7 @@ intents() {
   local module="$1" out="$2" bundle="$3" a key cache; shift 3
   if [ "$fast" != 1 ]; then scripts/intents-metadata.sh "$module" "$out" "$bundle" "$MIN_OS" "$@"; return; fi
   key="$( { echo "$module $bundle $MIN_OS $*"; swiftc -version 2>/dev/null; cat scripts/intents-metadata.sh
-    for a in "$@"; do case "$a" in *.swift) cat "$a" ;; esac; done; } | shasum -a 256 | cut -d' ' -f1)"
+    for a in "$@"; do case "$a" in (*.swift) cat "$a" ;; esac; done; } | shasum -a 256 | cut -d' ' -f1)"
   cache="build/intents-cache/$module-$key"
   if [ -d "$cache/Metadata.appintents" ]; then mkdir -p "$out"; cp -R "$cache/Metadata.appintents" "$out/"; return 0; fi
   scripts/intents-metadata.sh "$module" "$out" "$bundle" "$MIN_OS" "$@"

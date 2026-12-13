@@ -25,3 +25,26 @@ import Foundation
     let many = StrandedText.note(["a", "b", "c", "d", "e"].map(item))?.body ?? ""
     expect("33 stranded: three names and how many more", many.hasPrefix("a, b, c ") && many.contains(" 2 "), true)
 }
+
+@MainActor func suite_extras33_perf() {
+    let s = try! JSONDecoder().decode(PerfStatus.self, from: Data(#"{"time":1000,"level":"green"}"#.utf8))
+    expect("33 perf: fresh figures", PerfMonitor.outdated(s, now: Date(timeIntervalSince1970: 1100)), false)
+    expect("33 perf: old figures", PerfMonitor.outdated(s, now: Date(timeIntervalSince1970: 1200)), true)
+    let f = FileManager.default.temporaryDirectory.appendingPathComponent("extras33-\(UUID().uuidString).jsonl")
+    defer { try? FileManager.default.removeItem(at: f) }
+    let old = String(repeating: "{\"t\":1}\n", count: 20000)
+    try? Data((old + "{\"t\":5000}\n{\"t\":5060}\n").utf8).write(to: f)
+    expect("33 perf history: the tail of a long file", PerfHistory.read(f, minutes: 60, now: Date(timeIntervalSince1970: 5100)).map(\.t), [5000, 5060])
+}
+
+@MainActor func suite_extras33_settings() {
+    expect("33 window: one-digit hour", [DeployWindowConfig.validTime("9:00"), DeployWindowConfig.validTime("9:5")], [true, false])
+    var w = DeployWindowConfig(deny: [.init(days: ["fri"], from: "9:00", to: "15:00")]); w = w.normalized
+    expect("33 window: written with two digits", w.deny[0].from ?? "", "09:00")
+    var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(secondsFromGMT: 0)!
+    expect("33 window: date key", DeployWindowSettings.dateKey(Date(timeIntervalSince1970: 0), calendar: cal), "1970-01-01")
+    var r = RulesConfig(); r.rules = [.init(name: "a"), .init(name: "b")]
+    r.move(r.rules[0].id, by: 1); r.move(r.rules[0].id, by: -1)
+    expect("33 rules: order", r.rules.map(\.name), ["b", "a"])
+    expect("33 repo care: unknown stamp stays", RepoCareView.ranText("soon"), "soon")
+}
