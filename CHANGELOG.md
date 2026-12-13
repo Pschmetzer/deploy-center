@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Website: a guide to the DORA metrics from your deploys with `deploys dora`, in English and German.
 - MCP server: `deploys_is_live`, `deploys_review_queue`, `deploys_preview_links`, `deploys_stale_previews`, `deploys_domains_expiry` and `deploys_env_age`, all read-only.
 - MCP server: `deploys_dora`, `deploys_pr_lead` and `deploys_cost_per_pr` give agents the DORA metrics, a pull request's way to live and the build cost per pull request. All read-only.
 
