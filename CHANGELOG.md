@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Integrations: a menu-bar plugin for SwiftBar and xbar (`integrations/swiftbar/`): how many projects failed, build or wait, with links into Deploy Center, for people who use the CLI without the app. It deploys nothing.
 - `deploys domains-expiry`: when the registration of each custom domain runs out (RDAP), soonest first, exit 1 within 30 days; in the Mac app under Settings → Platforms, "Domain registrations".
 - `deploys env-age`: environment variable names (never values) not changed for 180 days, per project, as a reminder to rotate keys (Vercel); in the Mac app under Settings → Platforms, "Keys to rotate".
 - iPhone app: "Open the troubleshooting guide" on a failed build opens the troubleshooting page on the website (in German when the app is German) instead of the Markdown file on GitHub; "Website and help" opens the German site when the app is German.
