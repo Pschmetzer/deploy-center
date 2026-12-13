@@ -143,7 +143,7 @@ speed_kick() {
     if [ -n "${DEPLOYS_TESTING:-}" ]; then echo "speed: would end the normal pass $pid"
     else
       # Up to two minutes for the merge, push or deploy under way to finish.
-      for i in $(seq 1 120); do speed_in_step "$pid" || break; sleep 1; done
+      for _ in $(seq 1 120); do speed_in_step "$pid" || break; sleep 1; done
       pkill -TERM -P "$pid" 2>/dev/null || true; kill -TERM "$pid" 2>/dev/null || true
       for _ in 1 2 3 4 5 6 7 8 9 10; do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
       echo "speed: ended the normal pass of deploys prs that held the lock (pid $pid)."
