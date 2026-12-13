@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+
+- `logs --grep --force` (or `--json`, `--debug`) searches for that text instead of reading it as an option; `cost-per-pr` sorts by minutes while a platform has no price; `speed auto on` refuses unknown options and takes `--threshold 08`.
+- Docs: the iPhone guide covers jumping to and sharing the error, "Today at a glance", "Live today" and "Lock after".
 - Docs: AUTOFIX explains where the fix runs (this Mac or the cloud), `deploys autofix engine` and `DEPLOYS_AUTOFIX_ENGINE`.
 - Integrations: a segment for the shell prompt and the tmux status line (`integrations/prompt/`): `✗1 ⚙1 ⏳3` from a cache that refreshes in the background, so the prompt never waits. It deploys nothing.
 
@@ -26,6 +29,7 @@
 - Website: the Changelog links in the footers go to the changelog page on the site instead of GitHub.
 - Website: every German blog post names the German feed (one did not), and its title says it is the German one.
 
+- Providers: Firebase rolls forward only to a version that was live before, never a preview channel's; Deno Deploy redeploys only the production branch (`branches` in `deno.json`); Fly.io apps and Railway services with nothing to restart are not deployable; Vercel and Render say `none` for a project without deploys; a broken `cloudflare.json` is kept as `.bak`; `--debug` traces every host; doctors count a `<KEY>_CMD`; `amplify off --all` without an app is a usage error.
 - Tasks: every Claude account saved in Deploy Center is used; one routine with its token serves all of them, whoever is signed in. A routine without token waits and is tried again instead of failing, Settings › Tasks offers “Get the token …” for it, accounts show their saved names, and “Set up this account …” opens the form in a sheet.
 - Autofix runs on this Mac by default (`deploys autofix engine local|cloud`). The script checks out the repo, lets the local `claude` fix the build (restricted, payload on stdin), and pushes and opens the PR itself on `claude/autofix-<project>-<sha7>`. The run is detached and records its step and end; the app shows "Claude on this Mac for X · step" only while its process lives, and "Ended without a PR · <cause>" after. A cloud hand-over that opened no PR is taken over at once. It waits while memory or swap is tight.
 

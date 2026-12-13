@@ -33,7 +33,8 @@ cpp_from() {
     | ($parts | group_by(.key) | map({repo: .[0].repo, number: .[0].n, title: (map(.title) | map(select(. != "")) | .[0] // ""),
         builds: length, failedBuilds: (map(select(.failed)) | length), projects: (map(.project) | unique),
         minutes: (map(.minutes) | add | r2), usd: (if any(.usd == null) then null else (map(.usd) | add | r2) end)})
-        | sort_by([-(.usd // 0), -.minutes])) as $prs
+        # a price for only some platforms would put every priced one on top: then by minutes
+        | if any(.[]; .usd == null) then sort_by(-.minutes) else sort_by([-.usd, -.minutes]) end) as $prs
     | [$builds[] | select((.prs | length) == 0 or .repo == null)] as $loose
     | {days: $days, project: (if $p == "" then null else $p end), priced: (($rate | length) > 0),
        pullRequests: ($prs | length),
