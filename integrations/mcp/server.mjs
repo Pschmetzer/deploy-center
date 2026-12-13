@@ -565,7 +565,9 @@ async function codexLast(a = {}) {
     counts,
     { findings: out.findings, shown: 0, omitted: out.shown },
   ].map((x) => JSON.stringify(x));
-  return forms.find((x) => x.length <= MAX_OUTPUT) ?? forms[forms.length - 1];
+  const fits = forms.find((x) => x.length <= MAX_OUTPUT);
+  if (fits === undefined) throw new ToolError(`DEPLOYS_MCP_MAX_OUTPUT (${MAX_OUTPUT}) is too small even for the counts of this Codex scan; raise it.`);
+  return fits;
 }
 
 function fitJson(list, args, max = MAX_OUTPUT) {

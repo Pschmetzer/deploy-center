@@ -1073,6 +1073,11 @@ await s.init();
 r = await s.call("deploys_codex_last");
 check("codex_last: even the counts answer stays within the limit", !r.error && r.structured?.findings === 3 && r.structured?.omitted === 3 && r.text.length <= 100, r.text);
 s.stop();
+s = start({ DEPLOYS_MCP_MAX_OUTPUT: "30" });
+await s.init();
+r = await s.call("deploys_codex_last");
+check("codex_last: a limit too small even for the counts is an error that says so", r.error && /DEPLOYS_MCP_MAX_OUTPUT/.test(r.text), r.text);
+s.stop();
 
 // No Codex bug scan yet: an answer, not an error.
 s = start({ FAKE_NO_CODEX: "1" });
