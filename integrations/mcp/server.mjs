@@ -1008,6 +1008,28 @@ const tools = [
     run: async (a) => JSON.stringify(await jsonOf(["seo-check", ...(a.project !== undefined && a.project !== null ? [checkProject(a.project)] : []), "--exit-zero", "--json"])),
   },
   {
+    name: "deploys_redirect_check",
+    description:
+      "Do http:// and the www/apex twin of each custom domain lead to one https address? (deploys redirect-check --exit-zero --json). curl follows http and https of the domain and of its twin " +
+      "(www.example.com for example.com, and back). Problems: no https redirect, or a split (the twin lands somewhere else). A twin that does not resolve is fine. Problems first. " +
+      "Read-only: nothing is changed. Returns {domains: [{platform, name, host, twin, canonical, twinAnswers, problems: [...], state: problem|down|ok}], problems}.",
+    inputSchema: { type: "object", properties: { project: { ...projectProp, description: "Only this project." } }, additionalProperties: false },
+    annotations: { title: "Redirects of the custom domains", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["redirect-check", ...(a.project !== undefined && a.project !== null ? [checkProject(a.project)] : []), "--exit-zero", "--json"])),
+  },
+  {
+    name: "deploys_headers_check",
+    description:
+      "The security headers of each production site, with a grade (deploys headers-check --exit-zero --json): Strict-Transport-Security (max-age of 180 days or more), Content-Security-Policy, " +
+      "X-Content-Type-Options nosniff, frame protection, Referrer-Policy and Permissions-Policy; A (all six) to F. A Server or X-Powered-By header naming a version is a leak. " +
+      "weak means neither HSTS nor frame protection. Worst first. Read-only. Returns {sites: [{platform, name, url, grade, score, hstsMaxAge, missing: [...], leaks: [...], state: weak|ok|down}], weak}.",
+    inputSchema: { type: "object", properties: { project: { ...projectProp, description: "Only this project." } }, additionalProperties: false },
+    annotations: { title: "Security headers", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["headers-check", ...(a.project !== undefined && a.project !== null ? [checkProject(a.project)] : []), "--exit-zero", "--json"])),
+  },
+  {
     name: "deploys_dns_check",
     description:
       "Does each custom domain's DNS point at the host its project runs on? (deploys dns-check --exit-zero --json). The CNAME, else the A records, from the Mac's own resolver. " +
