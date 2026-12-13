@@ -62,7 +62,7 @@ struct PerfGauges: View {
             out.append((L("Memory", "Speicher"), (100 - free) / 100, "\(Int(100 - free)) %", p >= 4 ? .red : (p >= 2 || (s.memoryTight ?? false) ? .yellow : .green)))
         }
         let maxL = lim?.maxLoadPerCore ?? 1, redL = lim?.redLoadPerCore ?? 4
-        out.append((L("Load/core", "Last/Kern"), min(1, s.load.perCore / redL), String(format: "%.1f", s.load.perCore),
+        out.append((L("Load/core", "Last/Kern"), min(1, s.load.perCore / redL), decimal(s.load.perCore),
                     s.load.perCore >= redL ? .red : (s.load.perCore >= maxL ? .yellow : .green)))
         let total = Double(s.swap.totalMB ?? max(1, s.swap.usedMB + (s.swap.freeMB ?? 0)))
         let maxS = Double(lim?.maxSwapUsedMB ?? 3072)
@@ -76,7 +76,7 @@ struct PerfGauges: View {
         }
         if let d = s.disk?.freeGB {
             let minD = Double(lim?.minFreeDiskGB ?? 100)
-            out.append((L("Disk free", "Platte frei"), min(1, d / max(1, minD * 3)), String(format: "%.0f GB", d),
+            out.append((L("Disk free", "Platte frei"), min(1, d / max(1, minD * 3)), decimal(d, 0) + " GB",
                         d < minD / 2 ? .red : (d < minD ? .yellow : .green)))
         }
         return out

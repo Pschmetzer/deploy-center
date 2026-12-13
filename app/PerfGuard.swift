@@ -91,7 +91,7 @@ enum PerfLevel: String {
 }
 
 enum PerfText {
-    static func gb(_ mb: Int) -> String { mb >= 1024 ? String(format: "%.1f GB", Double(mb) / 1024) : "\(mb) MB" }
+    static func gb(_ mb: Int) -> String { mb >= 1024 ? decimal(Double(mb) / 1024) + " GB" : "\(mb) MB" }
     /// "Claude Code sessions 5.8 GB" for the three biggest groups that are not "Other".
     static func top(_ s: PerfStatus, _ n: Int = 3) -> [String] {
         s.groups.filter { $0.key != "other" }.prefix(n).map { "\($0.label) (\($0.count)) – \(gb($0.mb))" }
@@ -402,8 +402,8 @@ struct PerfPanel: View {
                 }
                 if !s.reasons.isEmpty { Text(s.reasons.joined(separator: " · ")).font(.callout).foregroundStyle(.secondary) }
                 PerfGauges(s: s)
-                Text(L("Load \(String(format: "%.1f", s.load.one)) on \(s.load.cores) cores · swap \(PerfText.gb(s.swap.usedMB)) · \(s.claudeSessions) Claude Code sessions · \(s.checks.running) heavy checks (cap \(s.checks.cap))",
-                       "Last \(String(format: "%.1f", s.load.one)) auf \(s.load.cores) Kernen · Swap \(PerfText.gb(s.swap.usedMB)) · \(s.claudeSessions) Claude-Code-Sitzungen · \(s.checks.running) schwere Checks (Grenze \(s.checks.cap))"))
+                Text(L("Load \(decimal(s.load.one)) on \(s.load.cores) cores · swap \(PerfText.gb(s.swap.usedMB)) · \(s.claudeSessions) Claude Code sessions · \(s.checks.running) heavy checks (cap \(s.checks.cap))",
+                       "Last \(decimal(s.load.one)) auf \(s.load.cores) Kernen · Swap \(PerfText.gb(s.swap.usedMB)) · \(s.claudeSessions) Claude-Code-Sitzungen · \(s.checks.running) schwere Checks (Grenze \(s.checks.cap))"))
                     .font(.caption).foregroundStyle(.secondary)
                 Text(PerfText.admit(s)).font(.caption)
                 ReliefSection()

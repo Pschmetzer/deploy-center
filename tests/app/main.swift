@@ -212,6 +212,7 @@ suite_ideen33_tasks()
     suite_period_report()
     suite_panel_help()
     suite_sample_tour()
+    suite_ui_c33_disk()
     suite_disk_map(); suite_disk_idle_result(); suite_disk_map_sizes(); suite_disk_sizes(); suite_disk_lists()
     insightsAppTests(expect); insightsAppTests2(expect)
 }
