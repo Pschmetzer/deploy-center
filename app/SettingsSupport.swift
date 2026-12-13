@@ -156,11 +156,11 @@ enum SettingsText {
     /// Under the budget: when the warning comes, and where the pace is now.
     static func budgetHint(budget: Double, pace: Double?) -> String {
         guard budget > 0 else { return L("No warning while the budget is 0.", "Keine Warnung, solange das Budget 0 ist.") }
-        let at = (budget * 0.8).formatted(.currency(code: "USD"))
+        let at = uiMoney(budget * 0.8)
         let warn = L("A warning comes once the pace of the last 7 days passes 80 %, that is \(at) a month.",
                      "Eine Warnung kommt, sobald das Tempo der letzten 7 Tage 80 % übersteigt, also \(at) im Monat.")
         guard let pace else { return warn }
-        return warn + " " + L("Now ≈ \(pace.formatted(.currency(code: "USD"))) a month.", "Jetzt ≈ \(pace.formatted(.currency(code: "USD"))) im Monat.")
+        return warn + " " + L("Now ≈ \(uiMoney(pace)) a month.", "Jetzt ≈ \(uiMoney(pace)) im Monat.")
     }
 
     /// What Settings → Platforms says next to a platform: is it connected? Nil when the app cannot tell.

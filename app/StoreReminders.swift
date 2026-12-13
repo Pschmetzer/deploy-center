@@ -46,7 +46,7 @@ extension Store {
             // Held while the journal is read off the main thread, so a second call does not send twice.
             summaryBlockedUntil = now.addingTimeInterval(60)
             Task {
-                let today = await Task.detached { Journal.load(limit: .max) }.value.filter { cal.isDate($0.at, inSameDayAs: now) }
+                let today = await Task.detached { Journal.load(limit: 500) }.value.filter { cal.isDate($0.at, inSameDayAs: now) }
                 summaryBlockedUntil = .distantPast
                 if let line = JournalStats.summaryLine(today) {
                     Notify.remind(L("Today", "Heute"), line, id: "day-summary") { [weak self] sent in
@@ -71,7 +71,7 @@ extension Store {
             let day = localDay()
             summaryBlockedUntil = now.addingTimeInterval(60)
             Task {
-                let all = await Task.detached { Journal.load(limit: .max) }.value, start = cal.startOfDay(for: now)
+                let all = await Task.detached { Journal.load(limit: 500) }.value, start = cal.startOfDay(for: now)
                 summaryBlockedUntil = .distantPast
                 let week = JournalStats.periods(all, days: 7, now: start).recent
                 if var line = JournalStats.summaryLine(week) {

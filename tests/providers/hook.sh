@@ -69,10 +69,11 @@ leaks() { grep -c 's3cr3t' <<< "$1"; }
 # --- contract shape ---
 expect "meta names the provider" "$(hook_meta | jq -r .name)" "hook"
 expect "every cap is false" "$(hook_meta | jq -c '.caps | [.off, .sha, .cancel, .rollback, .logs, .preview] | unique')" "[false]"
+missing=0
 for f in meta ready json has off deploy_json status latest cancel rollback logs url set_key doctor; do
-  declare -F "hook_$f" >/dev/null || fail "contract function hook_$f" "missing"
+  declare -F "hook_$f" >/dev/null || { fail "contract function hook_$f" "missing"; missing=1; }
 done
-ok "all contract functions are defined"
+[ "$missing" = 0 ] && ok "all contract functions are defined"
 hook_ready; expect "not ready without hooks (opt-in)" "$?" "1"
 expect "an empty list without hooks" "$(DEPLOYS_NO_GITHUB=1 hook_json | jq -c .)" "[]"
 

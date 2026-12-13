@@ -220,7 +220,7 @@
     "@type": "ListItem",
     "position": 1,
     "name": "Startseite",
-    "item": "https://deploycenter.app/"
+    "item": "https://deploycenter.app/de/"
    },
    {
     "@type": "ListItem",
@@ -236,15 +236,20 @@
 <body>
 <a class="skip" href="#main">Zum Inhalt springen</a>
 <nav class="top" aria-label="Hauptmenü"><div class="wrap">
-  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <a class="brand" href="/de/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
   <div class="links"><a href="/de/docs/">Doku</a><a href="/de/anleitungen/">Anleitungen</a><a href="/de/vercel-build-kosten-rechner/">Rechner</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
 </div></nav>
 
 <main id="main" class="wrap narrow"><article>
-<p class="crumbs"><a href="/">Startseite</a></p>
+<p class="crumbs"><a href="/de/">Startseite</a></p>
 <h1>Anleitungen: Build-Kosten senken und sicher deployen</h1>
-<p class="answer">Anleitungen zu dem, was Entwickler am häufigsten suchen: Build-Minuten und Kosten senken, Deploys planen und prüfen, bei Problemen zurückrollen und eine Statusseite veröffentlichen. Einige Anleitungen gibt es nur auf Englisch; sie stehen in der <a href="/guides/" hreflang="en" lang="en">englischen Übersicht</a>.</p>
+<p class="answer">Anleitungen zu dem, was Entwickler am häufigsten suchen: Build-Minuten und Kosten senken, Deploys planen und prüfen, bei Problemen zurückrollen und eine Statusseite veröffentlichen. Jede Anleitung gibt es auch auf Englisch, in der <a href="/guides/" hreflang="en" lang="en">englischen Übersicht</a>.</p>
 <p class="langnote"><a href="/guides/" hreflang="en" lang="en">English version</a></p>
+<div class="site-search" role="search" hidden>
+<label class="sr" for="site-q">Anleitungen, Blog und Doku durchsuchen</label>
+<input id="site-q" type="search" data-site-search placeholder="Anleitungen, Blog und Doku durchsuchen" autocomplete="off" aria-controls="site-results">
+<ul id="site-results" hidden></ul>
+</div>
 
 <div class="cards">
   <a href="/de/anleitungen/variablen-produktion-vorschau-vergleichen/"><b>Variablen von Produktion und Vorschau vergleichen</b><span>Finde Umgebungsvariablen, die nur in Produktion oder nur in der Vorschau existieren, und solche, die der wartende Code liest: deploys env-diff und env-check, nur Namen, nie Werte.</span></a>

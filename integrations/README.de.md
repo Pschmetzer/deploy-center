@@ -17,6 +17,7 @@ bleibt aus: Nichts hier deployt, ohne dass ein Mensch darum bittet.
 | [mcp/](mcp/) | Ein MCP-Server für KI-Coding-Agenten (Claude Code, Claude Desktop, Cursor, VS Code). Werkzeuge, die nur lesen: was wartet, was baut, Release Notes, Logs, das Journal (Suche, Prüfung der Kette) und eine Vorschau auf den Rollback; Deploy und Rollback eines Projekts nur mit `DEPLOYS_MCP_ALLOW_DEPLOY=1`. |
 | [raycast/](raycast/) | Eine Raycast-Erweiterung mit 15 Befehlen: Waiting Deploys, Deploy Status, Search Projects, Timeline, Idle Projects, Certificates, Deploy Costs, Costs, Rollback Preview, Search Journal, Guard Status, Deploy All Changed, Deploy Project und zwei Einträge in der Menüleiste (die Zahl der wartenden Projekte und die Kosten). Sie deployt erst nach einer Bestätigung. Noch nicht im Raycast Store ([PUBLISHING.md](raycast/PUBLISHING.md)). |
 | [alfred/](alfred/) | Alfred-Script-Filter: Projekte, die bauen, fehlgeschlagen sind oder warten (↵ zeigt eines in Deploy Center, ⌘↵ öffnet seine Website), die Kosten des nächsten Deploys und eine Vorschau auf den Rollback. Nur lesend. |
+| [swiftbar/](swiftbar/) | Ein Menüleisten-Plugin für SwiftBar und xbar: `✗1 ⚙1 ⏳3` (fehlgeschlagen, baut, wartet) für alle, die die CLI ohne die Mac-App nutzen; ein Klick zeigt ein Projekt in Deploy Center, sein Untermenü öffnet das Build-Log oder die Website. Nur lesend. |
 | [vscode/](vscode/) | Eine VS-Code-Erweiterung, auch für Cursor und Windsurf (Open VSX): `⏳ 3 waiting` in der Statusleiste für das Repo dieses Ordners, ein Projektbaum, Deploy mit Bestätigung, das Build-Log und „Copy for AI“. Deployt erst nach einem Klick und einer Bestätigung. |
 | [digest/](digest/) | Ein täglicher Überblick über das, was wartet, Commits von Agenten und von Menschen getrennt, als Markdown, als Issue und als Webhook-Nachricht. Ein Mensch gibt mit einem Knopf oder dem Label `deploy-approved` frei; ein Beispiel-Workflow deployt dann nur die freigegebenen Projekte. |
 | [docker/](docker/) | Ein Linux-Image mit `deploys` und seinen Werkzeugen, für CI. |
@@ -41,6 +42,8 @@ und des Freigabe-Workflows `ruby` und die VS-Code-Tests `npm ci` in `vscode/`; j
 | VS-Code-Erweiterung | der CLI-Aufruf, das Modell, das Maskieren, die Eingrenzung; der Controller gegen ein Ersatz-`vscode` (Bestätigung, doppelter Start, ein Repo deployen, Fehler, Copy for AI) | in einem echten Editor (kein Lauf mit `@vscode/test-electron`) |
 | Raycast-Erweiterung | Typprüfung, Lint; die Log-Regeln sind dieselben wie bei VS Code | die Befehle in Raycast |
 | Alfred-Filter | die JSON-Einträge, die Sortierung, die Suche, eine CLI, die fehlschlägt, die Prüfung der Namen | in Alfred |
+| SwiftBar-Plugin | der Titel und die Menüzeilen, die Links, deutsche Texte, eine CLI, die fehlschlägt, kein Deploy-Punkt | in SwiftBar oder xbar |
+| vercel-Shim | welches `vercel` es startet (auch über einen Symlink und mit zwei Kopien im PATH), wann es das Token aus dem Schlüsselbund liest, kein Token für `build` und `dev`, keine Schleife, wenn es sich selbst aufrufen würde | auf einem Mac mit echtem Schlüsselbund und der echten Vercel-CLI |
 | Docker-Image | baut und führt `doctor` aus (von Hand) | ein Lauf gegen echte Konten |
 
 ## Jedes Projekt lesen

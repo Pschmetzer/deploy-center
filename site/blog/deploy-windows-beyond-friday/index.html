@@ -157,11 +157,11 @@
 }</code></pre>
 <p>This is <code>window.json</code> in <code>~/.config/deploys/</code>. <code>days</code> are <code>mon</code> to <code>sun</code>, <code>dates</code> are <code>YYYY-MM-DD</code>, times are local. If <code>from</code> is later than <code>to</code>, the rule runs over midnight. A rule without <code>days</code> applies every day.</p>
 <h2 id="ask">Ask it from a script</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys window
+<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">deploys window
 deploys freeze status</code></pre>
 <p><code>deploys window</code> exits 0 when the window is open, 1 when it is closed and 2 when the file cannot be read. <code>freeze status</code> says whether deploys are closed now and which times are set. Inside a closed window, production deploys are refused unless you pass <code>--force</code> with a reason; previews, rollbacks and verify still run.</p>
 <h2 id="allowed">The opposite: only inside a time</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys deploy-changed --between 03:00-05:00 --yes</code></pre>
+<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">deploys deploy-changed --between 03:00-05:00 --yes</code></pre>
 <p>With <code>--between</code> the command starts nothing outside the given local times and ends with exit 0, so a job that runs every hour deploys only at night. Combine it with <code>--when-green</code> so the night deploy takes only what passed CI.</p>
 <h2 id="side">Close the side doors</h2>
 <p>The window guards deploys started with Deploy Center. A host that still builds on push ignores it, so turn auto-deploy off as well. See <a href="/blog/friday-freeze-is-a-setting/">A Friday freeze should be a setting</a> for the reasoning.</p>
@@ -217,7 +217,7 @@ deploys freeze status</code></pre>
       <li><a href="/">Home</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
-      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
       <li><a href="/llms.txt">llms.txt</a></li>
     </ul></div>
     <div><h2>Legal</h2><ul>

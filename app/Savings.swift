@@ -85,6 +85,9 @@ struct LedgerReport: Decodable {
     struct SkippedPush: Decodable { let day: String; let sha: String
         init(from decoder: Decoder) throws { let l = Lax(decoder); day = l.str("day") ?? ""; sha = l.str("sha") ?? "" }
     }
+    struct DayCount: Decodable { let day: String; let n: Int
+        init(from decoder: Decoder) throws { let l = Lax(decoder); day = l.str("day") ?? ""; n = Int(max(0, min(l.num("n") ?? 0, 1e9))) }
+    }
     struct Row: Decodable, Identifiable {
         let platform: String, name: String, unit: String, offDay: String?
         let basis: String?, problem: String?
@@ -92,6 +95,8 @@ struct LedgerReport: Decodable {
         let avgBuildMinutes: Double?, usdPerBuild: Double?, priceSource: String?
         let savedMinutes: Double?, savedUsd: Double?
         let skippedPushes: [SkippedPush]
+        /// All skipped pushes by day; empty from an older script (`skippedPushes` holds 20 at most).
+        let skippedDays: [DayCount]
         var id: String { platform + "/" + name }
 
         init(from decoder: Decoder) throws {
@@ -107,6 +112,7 @@ struct LedgerReport: Decodable {
             avgBuildMinutes = l.num("avgBuildMinutes"); usdPerBuild = l.num("usdPerBuild"); priceSource = l.str("priceSource")
             savedMinutes = l.num("savedMinutes"); savedUsd = l.num("savedUsd")
             skippedPushes = l.list("skippedPushes")
+            skippedDays = l.list("skippedDays")
         }
     }
     let since: String?, days: Double, method: String
@@ -330,11 +336,11 @@ final class SavingsModel: ObservableObject {
 enum SavingsFormat {
     static func usd(_ v: Double?) -> String {
         guard let v else { return "–" }
-        return "≈ " + v.formatted(.currency(code: "USD"))
+        return "≈ " + uiMoney(v)
     }
     static func usdShort(_ v: Double?) -> String {
         guard let v else { return "–" }
-        return "≈ " + v.formatted(.currency(code: "USD").precision(.fractionLength(v >= 100 ? 0 : 2)))
+        return "≈ " + uiMoney(v, digits: v >= 100 ? 0 : 2)
     }
     static func minutes(_ v: Double?) -> String {
         guard let v else { return "–" }
@@ -378,6 +384,7 @@ enum SavingsFormat {
         guard let d = dayParser.date(from: s) else { return s }
         var style = Date.FormatStyle(date: .abbreviated, time: .omitted)
         style.timeZone = TimeZone(identifier: "UTC")!
+        style.locale = uiLocale
         return d.formatted(style)
     }
     static func name(_ n: String) -> String { Demo.mask(n) }
@@ -440,11 +447,20 @@ struct SavingsEntry: View {
 
     private func ledgerLine(_ l: LedgerReport) -> some View {
         // No green bar while nothing is saved (or its size is not known yet).
-        bar(icon: "leaf", text: l.bannerText, button: L("Ledger …", "Bilanz …"), neutral: l.savedAmount == nil, figures: figures(l)) { sheet = .ledger }
+        // The ledger is read weekly: an older one says how old it is.
+        let age = model.ledgerAt.flatMap { Self.age($0) }
+        return bar(icon: "leaf", text: l.bannerText + (age.map { " · " + $0 } ?? ""), button: L("Ledger …", "Bilanz …"), neutral: l.savedAmount == nil, figures: figures(l, age: age)) { sheet = .ledger }
     }
 
     /// "≈ $4.20 saved since 3 Nov · 12 builds skipped" with both figures opening a popover; nil while no amount is known.
-    private func figures(_ l: LedgerReport) -> AnyView? {
+    /// "as of 5 days ago"; nil for a reading of today.
+    nonisolated static func age(_ at: Date, now: Date = Date()) -> String? {
+        let days = Int(now.timeIntervalSince(at) / 86400)
+        guard days >= 1 else { return nil }
+        return L("as of \(plural(days, "day", "days")) ago", "Stand vor \(plural(days, "Tag", "Tagen"))")
+    }
+
+    private func figures(_ l: LedgerReport, age: String?) -> AnyView? {
         guard let a = l.savedAmount else { return nil }
         let since = SavingsFormat.day(l.since), n = SavingsFormat.count(l.skipped)
         return AnyView(HStack(spacing: 4) {
@@ -453,6 +469,7 @@ struct SavingsEntry: View {
             FigureButton(title: L(counted(n, "build", "builds"), counted(n, "Build", "Builds")),
                          lines: SavingsDetail.skippedLines(l, mask: { Demo.mask($0) }))
             Text(L("skipped", "übersprungen")).font(.callout)
+            if let age { Text("· " + age).font(.callout).foregroundStyle(.secondary) }
         }.accessibilityElement(children: .contain))
     }
 
@@ -556,7 +573,7 @@ private struct EstimateFooter: View {
             .font(.caption)
             HStack {
                 if let at {
-                    Text(L("Estimated ", "Geschätzt ") + at.formatted(.relative(presentation: .named)))
+                    Text(L("Estimated ", "Geschätzt ") + at.formatted(Date.RelativeFormatStyle(presentation: .named, locale: uiLocale)))
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()

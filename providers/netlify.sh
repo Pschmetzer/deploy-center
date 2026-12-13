@@ -344,6 +344,7 @@ netlify_json() {
          domain:(.custom_domain // ((.ssl_url // .url // "") | sub("^https?://";"") | if . == "" then null else . end)),
          url:(.ssl_url // .url // null), dashboardUrl:(.admin_url // null),
          lastAt:(($new.published_at // $new.created_at) | t), lastState:($new.state // null),
+         liveAt:(($live.published_at // $live.created_at) | t),
          lastSha:($live.commit_ref // null),
          lastMsg:(($live.title // null) | if . then split("\n")[0] else null end),
          fetchError:(._d.fetchError // null), phase:($new.state // null | phase),

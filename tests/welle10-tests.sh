@@ -234,7 +234,7 @@ EOF2
 fk() { FLAKY_COUNTER="$tmp/fk-count" FLAKY_ALL_SH="$tmp/fake-all.sh" bash scripts/flaky-check.sh "$@"; }
 fo="$(fk --history "$tmp/fk-hist")"; frc=$?
 expect "flaky-check --history: a flaky run still exits 1" "$frc" "1"
-expect "flaky-check --history: one line per run, the test named once" "$(cut -f2- "$tmp/fk-hist")" "$(printf '1\t3\twobbly Nms')"
+expect "flaky-check --history: one line per run, the test named once" "$(cut -f2- "$tmp/fk-hist")" "$(printf '1\t3\t[tests/a.sh] wobbly Nms')"
 expect "flaky-check --history: a table in Markdown" "$(echo "$fo" | grep -c '^| Date | Flaky | Compared | Tests |$')" "1"
 fo="$(FLAKY_STABLE=1 fk --history "$tmp/fk-hist" --weeks 1)"
 expect "flaky-check --history: a calm run is recorded as 0" "$(tail -1 "$tmp/fk-hist" | cut -f2,4)" "$(printf '0\t-')"
@@ -242,13 +242,21 @@ expect "flaky-check --weeks 1: one row" "$(echo "$fo" | grep -c '^| [0-9]')" "1"
 for i in $(seq 1 60); do printf '2026-01-01\t0\t3\t-\n'; done >> "$tmp/fk-hist"
 FLAKY_STABLE=1 fk --history "$tmp/fk-hist" >/dev/null
 expect "flaky-check --history: keeps the last 52 runs" "$(wc -l < "$tmp/fk-hist" | tr -d ' ')" "52"
+# The same test name in two suites: a flip is blamed on the suite it happened in.
+cat > "$tmp/fake-all2.sh" <<'EOF2'
+n=$(($(cat "$FLAKY_COUNTER" 2>/dev/null || echo 0) + 1)); echo "$n" > "$FLAKY_COUNTER"
+echo "=== tests/a.sh"; if [ $((n % 2)) = 1 ]; then echo "ok   same name"; else echo "FAIL same name: x"; fi
+echo "=== tests/b.sh"; echo "FAIL same name: x"
+EOF2
+FLAKY_COUNTER="$tmp/fk-count2" FLAKY_ALL_SH="$tmp/fake-all2.sh" bash scripts/flaky-check.sh --history "$tmp/fk-hist2" >/dev/null
+expect "flaky-check: a flip is blamed on its own suite" "$(cut -f2,4 "$tmp/fk-hist2")" "$(printf '1\t[tests/a.sh] same name')"
 expect "flaky-check --weeks 0 is a wrong call" "$(fk --weeks 0 >/dev/null 2>&1; echo $?)" "2"
 expect "ci.yml: the weekly flaky job keeps its history in the cache" "$(sed -n '/^  flaky:/,/^  [a-z]/p' .github/workflows/ci.yml | grep -c -e 'actions/cache@' -e '--history')" "2"
 expect "CODEOWNERS: lib/ and site/install.sh" "$(grep -c '^/lib/ \|^/site/install.sh ' .github/CODEOWNERS)" "2"
 expect "examples pin the current release" "$(grep -h 'DEPLOYS_VERSION: "' examples/*.yml | grep -vc "\"$(cat VERSION)\"")" "0"
 
 # check-strings.py: a short German docs page has to link the English one near the top
-cs="$tmp/strings-root"; mkdir -p "$cs/scripts" "$cs/docs"; cp scripts/check-strings.py "$cs/scripts/"
+cs="$tmp/strings-root"; mkdir -p "$cs/scripts" "$cs/docs"; cp scripts/check-strings.py scripts/swiftstrings.py "$cs/scripts/"
 awk 'BEGIN { for (i = 0; i < 100; i++) print "a long English line" }' > "$cs/docs/X.md"
 printf '# X\n\nkurz\n' > "$cs/docs/X.de.md"
 python3 -I "$cs/scripts/check-strings.py" >/dev/null 2>&1; expect "strings: a short German page without the link fails" "$?" 1

@@ -20,7 +20,7 @@ deploys heatmap                      # 12 Wochen, Montag oben: · keine, ░ wen
 deploys heatmap --weeks 26 --project web --json
 ```
 
-Gezählt wie bei [`deploys digest`](CLI.md), in UTC. Gelesen wird nur das Journal.
+Gezählt wie bei [`deploys digest`](CLI.de.md), in UTC. Gelesen wird nur das Journal.
 ## trend: eine Sparkline je Projekt
 
 ```bash
@@ -28,7 +28,7 @@ deploys trend                        # je Projekt eine Sparkline: Deploys pro Ta
 deploys trend web --days 14 --json
 ```
 
-Gezählt wie bei [`deploys digest`](CLI.md), in UTC. Gelesen wird nur das Journal; höchstens 20 Projekte, die geschäftigsten zuerst.
+Gezählt wie bei [`deploys digest`](CLI.de.md), in UTC. Gelesen wird nur das Journal; höchstens 20 Projekte, die geschäftigsten zuerst.
 ## merges: gemergte Pull Requests pro Tag, und wie viele live gingen
 
 ```bash
@@ -129,7 +129,7 @@ deploys by-platform                  # je Plattform: Projekte, Deploys, Fehlschl
 deploys by-platform --days 90 --json
 ```
 
-Gezählt wie bei [`deploys digest`](CLI.md). Die eigenen Zeilen des CLI (Notizen, Ablehnungen) bleiben außen vor.
+Gezählt wie bei [`deploys digest`](CLI.de.md). Die eigenen Zeilen des CLI (Notizen, Ablehnungen) bleiben außen vor.
 
 ## bursts: Deploy-Stürme
 
@@ -138,7 +138,7 @@ deploys bursts                       # Tage mit dem Dreifachen der üblichen Dep
 deploys bursts --days 30 --factor 4 --json
 ```
 
-Der übliche Tag ist der Median der Tage, an denen deployt wurde. [`deploys heatmap`](CLI.md) zeigt jeden Tag; das hier nennt die Ausreißer.
+Der übliche Tag ist der Median der Tage, an denen deployt wurde. [`deploys heatmap`](CLI.de.md) zeigt jeden Tag; das hier nennt die Ausreißer.
 
 ## pairs: was zusammen rausgeht
 
@@ -148,7 +148,7 @@ deploys pairs --within 1h --min 2 --json
 ```
 
 „Zusammen" ist der Anteil der Runden des selteneren Projekts, in denen auch das andere dabei war. Ein Paar, das immer zusammen
-rausgeht, ist ein Kandidat für [`deploys group`](TEAM.md), das in fester Reihenfolge deployt und beim ersten Fehlschlag anhält.
+rausgeht, ist ein Kandidat für [`deploys group`](TEAM.de.md), das in fester Reihenfolge deployt und beim ersten Fehlschlag anhält.
 
 ## failing: was gerade scheitert
 

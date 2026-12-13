@@ -25,6 +25,18 @@ enum Spoken {
         return failed.isEmpty ? L("Nothing failed.", "Nichts ist fehlgeschlagen.")
             : L("Failed: \(names).", "Fehlgeschlagen: \(names).")
     }
+    /// The projects whose live version went live today, newest first.
+    static func liveToday(_ projects: [PhoneProject], now: Date = Date(), calendar: Calendar = .current, hideNames: Bool = false) -> String {
+        let live = projects.filter { p in p.liveAt.map { calendar.isDate($0, inSameDayAs: now) } ?? false }
+            .sorted { ($0.liveAt ?? .distantPast) > ($1.liveAt ?? .distantPast) }
+        if live.isEmpty { return L("Nothing went live today.", "Heute ging nichts live.") }
+        if hideNames {
+            return L("\(plural(live.count, ("project", "Projekt"), ("projects", "Projekte"))) live today.",
+                     "\(plural(live.count, ("project", "Projekt"), ("projects", "Projekte"))) heute live.")
+        }
+        let names = live.prefix(5).map(\.name).joined(separator: ", ") + (live.count > 5 ? L(" and \(live.count - 5) more", " und \(live.count - 5) weitere") : "")
+        return L("Live today: \(names).", "Heute live: \(names).")
+    }
     /// A state older than this gets its age said; a fresh one is just the answer (IDEEN-12 C30).
     static let ageSaidAfter: TimeInterval = 15 * 60
     static func age(_ at: Date?, now: Date = Date()) -> String {

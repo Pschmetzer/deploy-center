@@ -112,7 +112,7 @@
     "@type": "ListItem",
     "position": 1,
     "name": "Startseite",
-    "item": "https://deploycenter.app/"
+    "item": "https://deploycenter.app/de/"
    },
    {
     "@type": "ListItem",
@@ -134,12 +134,12 @@
 <body>
 <a class="skip" href="#main">Zum Inhalt springen</a>
 <nav class="top" aria-label="Hauptmenü"><div class="wrap">
-  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <a class="brand" href="/de/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
   <div class="links"><a href="/de/docs/">Doku</a><a href="/de/anleitungen/">Anleitungen</a><a href="/de/vercel-build-kosten-rechner/">Rechner</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
 </div></nav>
 
 <main id="main" class="wrap narrow"><article>
-<p class="crumbs"><a href="/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
+<p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
 <h1>Koyeb-Service im Terminal neu deployen</h1>
 <p class="answer">Deploy Center deployt einen Koyeb-Service mit seiner aktuellen Definition neu. Es baut nie einen anderen Commit und lädt nie Code hoch. Der Provider wurde nach der API-Referenz geschrieben und mit Fixtures getestet, nicht an einem echten Konto geprüft.</p>
 <p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-11">11. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
@@ -149,15 +149,15 @@
 <p>Du brauchst ein Koyeb-API-Token (Organisationseinstellungen, API), das Services und Deployments lesen und einen Service neu deployen darf.</p><pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys providers enable koyeb
 pbpaste | deploys koyeb set-key</code></pre><p>Das Token wird zuerst bei der API geprüft und nur im Schlüsselbund (<code>deploy-center-koyeb</code>) gespeichert, wenn Koyeb es annimmt. <code>KOYEB_TOKEN</code> in der Umgebung hat Vorrang vor dem Schlüsselbund. Das Token geht über stdin an curl, nie als Argument.</p>
 <h2 id="list">2. Services auflisten</h2>
-<p>Jeder Service erscheint mit dem Zustand seines neuesten Deployments. Die Liste liest 100 Services auf einmal, bis zu 2000.</p><pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys koyeb list
+<p>Jeder Service erscheint mit dem Zustand seines neuesten Deployments. Die Liste liest 100 Services auf einmal, bis zu 2000.</p><pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">deploys koyeb list
 deploys koyeb latest &lt;service id&gt;
 deploys koyeb url &lt;service id&gt;</code></pre>
 <h2 id="push">3. Push-Deploys bleiben, wie sie sind</h2>
 <p>Abschalten geht von hier aus nicht. Die Git-Integration änderst du in der Koyeb-Konsole; <code>deploys koyeb autodeploy-off</code> sagt das und sendet nichts.</p>
 <h2 id="deploy">4. Von Hand neu deployen</h2>
-<p>Der Service wird zuerst gelesen und dann mit seiner aktuellen Definition neu deployt.</p><pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys koyeb deploy &lt;service&gt; --yes</code></pre>
+<p>Der Service wird zuerst gelesen und dann mit seiner aktuellen Definition neu deployt.</p><pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">deploys koyeb deploy &lt;service&gt; --yes</code></pre>
 <h2 id="follow">5. Das neue Deployment verfolgen</h2>
-<p>Die Deploy-ID ist das neue Deployment.</p><pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys koyeb status &lt;service id&gt; &lt;deployment id&gt;</code></pre><p><code>PENDING</code>, <code>STARTING</code> und Ähnliches gelten als im Bau, <code>HEALTHY</code> als fertig, <code>ERROR</code> als fehlgeschlagen.</p>
+<p>Die Deploy-ID ist das neue Deployment.</p><pre tabindex="0" role="region" aria-label="Codebeispiel 4"><code class="language-bash">deploys koyeb status &lt;service id&gt; &lt;deployment id&gt;</code></pre><p><code>PENDING</code>, <code>STARTING</code> und Ähnliches gelten als im Bau, <code>HEALTHY</code> als fertig, <code>ERROR</code> als fehlgeschlagen.</p>
 <h2 id="errors">Fehlerbilder</h2>
 <div class="tablewrap" role="region" aria-label="Tabelle" tabindex="0"><table>
   <thead><tr><th scope="col">Symptom</th><th scope="col">Ursache</th><th scope="col">Was tun</th></tr></thead>

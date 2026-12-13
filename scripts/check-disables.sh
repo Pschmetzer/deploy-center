@@ -5,6 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 max=95   # 82 at round 12 part B; 91: the glob column of tests/suites-map.txt; 95: disables with a reason in newer lib/ and test code (merged before this ceiling was checked)
-n="$(grep -rhE '#[[:space:]]*shellcheck[[:space:]]+disable=' deploys lib providers scripts release.sh build.sh tests integrations 2>/dev/null | grep -v 'check-disables' | wc -l | tr -d ' ')"
+# Tracked files only: node_modules after `npm ci` (and other untracked files) would count on one Mac and not on another.
+n="$(git grep -hE '#[[:space:]]*shellcheck[[:space:]]+disable=' -- deploys lib providers scripts release.sh build.sh tests integrations 2>/dev/null | grep -v 'check-disables' | wc -l | tr -d ' ')"
 if [ "$n" -gt "$max" ]; then echo "check-disables: $n 'shellcheck disable' lines (limit $max)" >&2; exit 1; fi
 echo "check-disables: ok ($n of $max)"

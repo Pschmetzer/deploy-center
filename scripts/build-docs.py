@@ -65,6 +65,8 @@ PAGES = [
      "deploys tasks sends prompts of your own to a Claude Code routine for the repos you pick, once, hourly, daily or weekly; it opens pull requests and never deploys."),
     ("scan", "Bug scan and security check", "Using it", "docs/SCAN.md",
      "deploys scan lets Claude Code look through a repo for bugs and open one fix pull request; deploys check runs OSV-Scanner, gitleaks and Semgrep locally."),
+    ("iphone", "The iPhone app", "Using it", "docs/IPHONE.md",
+     "The iPhone and iPad app: connect it to the Mac, what it shows, deploy and roll back with Face ID, notifications, widgets and Siri."),
     ("widgets-ios", "Widgets and iPhone app", "Using it", "docs/WIDGETS-IOS.md",
      "The Mac widgets and the iPhone and iPad app: where they get their data, what they show and how to build them."),
     ("safe-deploy", "Safe deploys", "Using it", "docs/SAFE-DEPLOY.md",
@@ -169,10 +171,11 @@ INTEGRATIONS = {
     "raycast": ("Raycast extension", "See which projects have commits waiting and deploy them by hand, from Raycast."),
     "vscode": ("VS Code extension", "What is merged but not live, and a deploy by hand, inside VS Code, Cursor and Windsurf."),
     "alfred": ("Alfred workflow", "An Alfred Script Filter: type a keyword and see which projects are building, failed or waiting. It deploys nothing."),
+    "swiftbar": ("SwiftBar and xbar", "A menu-bar plugin for SwiftBar and xbar: how many projects failed, build or wait, from the deploys CLI. It deploys nothing."),
     "vercel-shim": ("vercel shim", "A small vercel in front of the real CLI that passes on Deploy Center's keychain token, so an expired login stops opening the browser."),
 }
 INTEGRATION_ORDER = ["action", "badge", "statuspage", "notify", "hooks", "mcp", "claude-code", "digest",
-                     "raycast", "vscode", "alfred", "vercel-shim", "docker"]
+                     "raycast", "vscode", "alfred", "swiftbar", "vercel-shim", "docker"]
 GROUPS = ["Start", "Using it", "Hosts", "Reference", "Integrations"]
 # CLI help lines without a description of their own.
 MISSING = {
@@ -258,8 +261,9 @@ FENCE_RE = re.compile(r"^( *)(```+|~~~+)\s*([\w+-]*)")
 class Converter:
     """One Markdown file -> HTML. link(url) rewrites link targets; headings are collected."""
 
-    def __init__(self, link):
+    def __init__(self, link, lang="en"):
         self.link = link
+        self.lang = lang        # the words of the landmark names (Table, Code example)
         self.headings = []      # (level, id, text)
         self.seen = set()
         self.h1 = None
@@ -377,6 +381,8 @@ class Converter:
     def region_name(self, kind):
         """A landmark name of its own: the kind, the section it stands in, and a number when repeated."""
         section = getattr(self, "section", None) or self.h1
+        if self.lang == "de":
+            kind = {"Table": "Tabelle", "Code example": "Codebeispiel"}.get(kind, kind)
         name = f"{kind}: {section}" if section else kind
         names = self.__dict__.setdefault("region_names", {})
         names[name] = names.get(name, 0) + 1
@@ -393,7 +399,8 @@ class Converter:
         head, body = cells(rows[0]), [cells(r) for r in rows[1:]]
         head = [c.replace("\\|", "|") for c in head]
         body = [[c.replace("\\|", "|") for c in r] for r in body]
-        h = "".join(f'<th scope="col">{self.inline(c)}</th>' for c in head)
+        # an empty header cell is no header (a <th> must name its column): it stays an empty <td>
+        h = "".join(f'<th scope="col">{self.inline(c)}</th>' if c else "<td></td>" for c in head)
         # | | | has no header to show: then the first cell of a row is its header (WCAG 1.3.1)
         rowth = not any(head)
         b = "".join("<tr>" + "".join(
@@ -470,6 +477,10 @@ def page_list():
     return pages
 
 
+# German twins that do not follow the <NAME>.de.md rule: the German original of NUMBERS.md and the German SAVINGS.md.
+DE_TWIN = {"docs/NUMBERS.md": "docs/ZAHLEN.md", "docs/SAVINGS.md": "docs/ERSPARNIS.md"}
+
+
 def german_pages(pages):
     """A German twin for every docs page that has a <NAME>.de.md next to it (docs/, integrations/, examples/, and the two
     READMEs at the root):
@@ -479,7 +490,7 @@ def german_pages(pages):
         if not (p.source.startswith(("docs/", "integrations/", "examples/")) or p.source in ("README.md", "README-CLI.md")) \
                 or not p.source.endswith(".md") or p.source.endswith(".de.md"):
             continue
-        de = p.source[:-3] + ".de.md"
+        de = DE_TWIN.get(p.source, p.source[:-3] + ".de.md")
         if not os.path.isfile(os.path.join(ROOT, de)):
             continue
         q = Page(p.slug, p.label, GROUPS_DE.get(p.group, p.group), de, "")
@@ -491,10 +502,12 @@ def german_pages(pages):
 
 # Hand-written descriptions of the German pages (what a search result shows); a page not listed here takes its first paragraph.
 DESC_DE = {
+    "savings": "Mit deploys simulate die Kosten von Auto-Deploy schätzen und mit deploys ledger anzeigen, was bisher gespart wurde.",
     "integrations/hooks": "Ein git-pre-push-Hook, der warnt, wie viele Builds ein Push bei Projekten starten würde, die noch bei jedem Push deployen.",
     "integrations/vercel-shim": "Ein kleines vercel vor der echten CLI, das das Token aus dem Schlüsselbund weitergibt: Eine abgelaufene Anmeldung öffnet keinen Browser mehr.",
     "integrations/badge": "SVG-Status-Badges je Projekt (deployt vor 3 Tagen, 4 Commits warten) und Badges für Fehlerquote, Ersparnis und letzten Deploy. Ohne Server.",
     "integrations/alfred": "Alfred-Script-Filter: Projekte, die bauen, fehlgeschlagen sind oder warten, dazu Kosten, Rollback-Vorschau, Journal und Wächter. Nur lesend.",
+    "integrations/swiftbar": "Ein Menüleisten-Plugin für SwiftBar und xbar: wie viele Projekte fehlschlugen, bauen oder warten, aus der CLI deploys. Deployt nichts.",
     "integrations/action": "Eine GitHub Action, die mit deploys changed --json auflistet, was sich geändert hat, und nur mit deploy: true die Projekte dieses Repos deployt.",
     "integrations/vscode": "Was gemergt, aber nicht live ist, und ein Deploy von Hand, in VS Code, Cursor und Windsurf. Auf Englisch und Deutsch.",
     "integrations/notify": "Eine tägliche Zusammenfassung (heute live, wartet) an Slack, Discord, Teams, ntfy, Telegram oder per E-Mail, und jeder Deploy, sobald er endet.",
@@ -534,18 +547,19 @@ DESC_DE = {
     "team": "Team-Modus ohne Server: gemeinsame Konfiguration im Repo, Beobachter-Modus und eine Zwei-Personen-Regel für Production.",
     "troubleshooting": "Fehlermeldungen von Deploy Center und der deploys-CLI und was dagegen hilft (Kurzfassung, Deutsch).",
     "uninstall": "Deinstallieren: was bleibt, wo Keys und Einstellungen liegen, wie du Auto-Deploy zurückholst und Zugänge widerrufst.",
+    "iphone": "Die iPhone- und iPad-App: mit dem Mac verbinden, was sie zeigt, mit Face ID deployen und zurückrollen, Mitteilungen, Widgets und Siri.",
     "widgets-ios": "Mac-Widgets und iPhone-App: was sie zeigen, wie sie Daten bekommen und welche Entscheidungen dahinterstehen.",
 }
 GROUPS_DE = {"Start": "Start", "Using it": "Benutzen", "Hosts": "Hosts", "Reference": "Nachschlagen", "Integrations": "Integrationen"}
 # The words around a page, per language.
 UI = {
     "en": {"skip": "Skip to content", "docs": "Docs", "guides": "Guides", "guides_url": "/guides/", "menu": "Docs menu",
-           "home": "Docs home", "home_crumb": "Home", "toc": "On this page", "updated": "Last updated",
+           "home": "Docs home", "home_crumb": "Home", "home_url": "/", "integrations": "Integrations", "toc": "On this page", "updated": "Last updated",
            "edit": "Edit on GitHub", "search": "Search the docs", "search_ph": "Search docs", "theme": "Switch to light mode",
            "download": "Download", "docs_url": "/docs/", "locale": "en_US"},
     "de": {"skip": "Zum Inhalt springen", "docs": "Doku", "guides": "Anleitungen", "guides_url": "/de/anleitungen/",
-           "menu": "Doku-Menü", "home": "Doku-Start", "home_crumb": "Start", "toc": "Auf dieser Seite",
-           "updated": "Zuletzt geändert", "edit": "Auf GitHub bearbeiten", "search": "", "search_ph": "",
+           "menu": "Doku-Menü", "home": "Doku-Start", "home_crumb": "Start", "home_url": "/de/", "integrations": "Integrationen", "toc": "Auf dieser Seite",
+           "updated": "Zuletzt geändert", "edit": "Auf GitHub bearbeiten", "search": "Die Doku durchsuchen", "search_ph": "Doku durchsuchen",
            "theme": "Zum hellen Modus wechseln", "download": "Herunterladen", "docs_url": "/de/docs/", "locale": "de_DE"},
 }
 MONTHS_DE = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober",
@@ -708,7 +722,7 @@ def build_pages(pages):
             p.dates_from = [p.source, "deploys"]
         else:
             md = text
-        conv = Converter(link_rewriter(src_for_links, by_source, anchors))
+        conv = Converter(link_rewriter(src_for_links, by_source, anchors), p.lang)
         p.body = conv.convert(md)
         p.headings = conv.headings
         p.title = conv.h1 or p.label
@@ -717,7 +731,7 @@ def build_pages(pages):
         if not p.description:
             paras = [re.sub(r"<[^>]+>", "", html.unescape(x)) for x in re.findall(r"<p>(.*?)</p>", p.body, re.S)]
             if p.lang == "de":  # the first paragraph is the note that this is the German version
-                paras = [x for x in paras if not x.startswith("Die deutsche Fassung") and not x.startswith("Eine kurze deutsche")] or paras
+                paras = [x for x in paras if not x.startswith("Die deutsche Fassung") and not x.startswith("Deutsche Fassung") and not x.startswith("Eine kurze deutsche")] or paras
             p.description = DESC_DE.get(p.slug) or (paras[0] if paras else p.title)
             if p.lang == "de" and len(p.description) > 160:
                 p.description = p.description[:157].rsplit(" ", 1)[0].rstrip(" ,;:.") + "…"
@@ -792,11 +806,12 @@ def jsonld(page, crumbs):
 
 def render(page, pages, assets):
     ui = UI[page.lang]
-    crumbs = [(ui["home_crumb"], "/"), (ui["docs"], ui["docs_url"])]
+    crumbs = [(ui["home_crumb"], ui["home_url"]), (ui["docs"], ui["docs_url"])]
     if page.slug:
-        if page.group == "Integrations" and page.slug != "integrations":
-            crumbs.append(("Integrations", "/docs/integrations/"))
-        crumbs.append((page.label if page.slug != "integrations" else "Integrations", page.url))
+        integ = ui["integrations"]
+        if page.slug.startswith("integrations/"):
+            crumbs.append((integ, ui["docs_url"] + "integrations/"))
+        crumbs.append((page.label if page.slug != "integrations" else integ, page.url))
     crumb_html = " ".join(
         (f'<li><a href="{h}">{esc(n)}</a></li>' if k < len(crumbs) - 1 else f'<li aria-current="page">{esc(n)}</li>')
         for k, (n, h) in enumerate(crumbs))
@@ -817,7 +832,7 @@ def render(page, pages, assets):
     <div class="sr" id="rstatus" role="status" aria-live="polite"></div>
     <kbd>/</kbd>
     <ul id="results" hidden></ul>
-  </div>''' if page.lang == "en" else "")
+  </div>''')
     toc_html = toc(page)
     return f"""<!doctype html>
 <html lang="{page.lang}">
@@ -861,7 +876,7 @@ def render(page, pages, assets):
 <body>
 <a class="skip" href="#content">{ui["skip"]}</a>
 <header class="top"><div class="bar">
-  <a class="brand" href="/"><img src="/img/icon-64.png" alt="" width="26" height="26">Deploy Center</a>
+  <a class="brand" href="{ui["home_url"]}"><img src="/img/icon-64.png" alt="" width="26" height="26">Deploy Center</a>
   <a class="section" href="{ui["docs_url"]}">{ui["docs"]}</a>
   {search}
   <a class="nav" href="{ui["guides_url"]}">{ui["guides"]}</a>
@@ -889,7 +904,7 @@ def render(page, pages, assets):
 </div>
 <footer><div class="bar">
   <span>Deploy Center · MIT · <a href="/">deploycenter.app</a></span>
-  <span><a href="{REPO}/blob/{BRANCH}/CHANGELOG.md" rel="noopener">Changelog</a> · <a href="{REPO}/issues" rel="noopener">Issues</a> · <a href="/impressum.html">Impressum</a> · {'<a href="/privacy.html">Privacy</a>' if page.lang == "en" else '<a href="/datenschutz.html">Datenschutz</a>'} </span>
+  <span><a href="/docs/changelog/">Changelog</a> · <a href="{REPO}/issues" rel="noopener">Issues</a> · <a href="/impressum.html">Impressum</a> · {'<a href="/privacy.html">Privacy</a>' if page.lang == "en" else '<a href="/datenschutz.html">Datenschutz</a>'} </span>
   <span class="fine">{esc(TRADEMARKS)}</span>
 </div></footer>
 <script src="/docs/assets/docs.js?v={assets["docs.js"]}" defer></script>
@@ -1300,7 +1315,7 @@ def main():
         with open(os.path.join(d, "index.html"), "w", encoding="utf-8") as f:
             f.write(render(p, de_pages, assets))
     with open(os.path.join(OUT, "search-index.json"), "w", encoding="utf-8") as f:
-        json.dump(search_index(pages), f, ensure_ascii=False, separators=(",", ":"))
+        json.dump(search_index(pages + de_pages), f, ensure_ascii=False, separators=(",", ":"))
     with open(os.path.join(OUT, "llms-full.txt"), "w", encoding="utf-8") as f:
         f.write(llms_full(pages, version))
     update_sitemap([(x.url, x.updated) for x in [index, index_de] + pages + de_pages])

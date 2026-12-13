@@ -5,7 +5,9 @@
   an interpolation, such as n == 1 ? "commit" : "commits", may differ: they are translated too)
 - a text of more than three words is not the same in both languages (a German text left out)
 
-    python3 -I scripts/check-strings.py [file.swift …]    default: app/ shared/ widgets/ ios/App/
+    python3 -I scripts/check-strings.py [--unparsed] [file.swift …]    default: app/ shared/ widgets/ ios/App/
+A call whose arguments are not two one-line literals (plural(…), a variable) is counted and not checked; --unparsed
+lists those calls.
 Without file arguments it also checks the German docs pages: a docs/X.de.md under half the size of docs/X.md is a
 short version and has to link X.md in its first ten lines, so a reader knows there is more.
 Exits 1 and lists each problem. Standard library only.
@@ -16,25 +18,44 @@ import re
 import sys
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-# A one-line Swift string literal; an interpolation may hold parentheses and literals of its own.
-LIT = r'"((?:[^"\\\n]|\\\((?:[^()"]|"(?:[^"\\]|\\.)*"|\((?:[^()"]|"(?:[^"\\]|\\.)*")*\))*\)|\\.)*)"'
-PAIR = re.compile(r"\bL\(\s*" + LIT + r"\s*,\s*" + LIT + r"\s*\)")
-INTERP = re.compile(r'\\\(((?:[^()"]|"(?:[^"\\]|\\.)*"|\((?:[^()"]|"(?:[^"\\]|\\.)*")*\))*)\)')
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # -I leaves the script folder out
+from swiftstrings import pairs, skip_expr  # noqa: E402
+def interpolations(text):
+    """The expressions of every \\( … ) in a literal's text."""
+    out, i = [], 0
+    while True:
+        i = text.find("\\(", i)
+        if i < 0:
+            return out
+        if (i - len(text[:i].rstrip("\\"))) % 2:  # an escaped backslash before it: not an interpolation
+            i += 1
+            continue
+        e = skip_expr(text, i + 2)
+        if e is None:
+            return out
+        out.append(text[i + 2:e - 1])
+        i = e
 
 
 def values(text):
-    """The interpolated expressions, with the string literals inside them blanked out."""
-    return sorted(re.sub(r'"(?:[^"\\]|\\.)*"', '""', e).replace(" ", "") for e in INTERP.findall(text))
+    """The interpolated expressions, with the string literals inside them blanked out. One that only picks between
+    two literals (n == 1 ? "wartet" : "warten", a German verb form) is a choice of words, not a value."""
+    blanked = (re.sub(r'"(?:[^"\\]|\\.)*"', '""', e).replace(" ", "") for e in interpolations(text))
+    return sorted(e for e in blanked if not re.fullmatch(r'[^?"]*\?"":""', e))
 
 
-def check(path, problems):
+def check(path, problems, unparsed):
     src = open(path, encoding="utf-8").read()
     rel = os.path.relpath(path, ROOT)
     count = 0
-    for m in PAIR.finditer(src):
+    for pos, _end, pair in pairs(src):
+        line = src.count("\n", 0, pos) + 1
+        if pair is None:
+            # An expression, not two literals (L(en, de) passed on, plural(…)): there is nothing to compare.
+            unparsed.append(f"{rel}:{line}: {src[pos:pos + 80].splitlines()[0]}")
+            continue
         count += 1
-        en, de = m.group(1), m.group(2)
-        line = src.count("\n", 0, m.start()) + 1
+        en, de = pair
         if not en.strip() or not de.strip():
             problems.append(f"{rel}:{line}: an empty text in L(…)")
         elif values(en) != values(de):
@@ -76,13 +97,21 @@ def check_short_docs(problems):
             problems.append(f"{os.path.relpath(path, ROOT)}: under half the size of {name}: link {name} in the first 10 lines")
 
 
-files = sys.argv[1:] or sorted(sum((glob.glob(os.path.join(ROOT, d, "*.swift")) for d in ("app", "shared", "widgets", "ios/App")), []))
-problems = []
-pairs = sum(check(f, problems) for f in files)
-if not sys.argv[1:]:
+args = sys.argv[1:]
+show_unparsed = "--unparsed" in args
+args = [a for a in args if a != "--unparsed"]
+files = args or sorted(sum((glob.glob(os.path.join(ROOT, d, "*.swift")) for d in ("app", "shared", "widgets", "ios/App")), []))
+problems, unparsed = [], []
+pairs_n = sum(check(f, problems, unparsed) for f in files)
+if not args:
     check_intents(problems)
     check_short_docs(problems)
 for p in problems:
     print(p)
-print(f"{pairs} L(en, de) pairs in {len(files)} files, {len(problems)} problems")
+if show_unparsed:
+    for u in unparsed:
+        print("not checked: " + u)
+print(f"{pairs_n} L(en, de) pairs in {len(files)} files, {len(problems)} problems; "
+      f"{len(unparsed)} L(…) calls take expressions, not two literals, and are not checked"
+      + ("" if show_unparsed else " (--unparsed lists them)"))
 sys.exit(1 if problems else 0)

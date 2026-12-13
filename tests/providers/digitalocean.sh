@@ -96,10 +96,11 @@ last_body() { local f; f="$(grep -o 'BODY\[body-[0-9]*\.json\]' "$CALLS" | tail 
 . ./providers/digitalocean.sh
 
 # --- contract ---
+missing=0
 for f in meta ready json has off deploy_json status latest cancel rollback logs url set_key doctor; do
-  declare -F "digitalocean_$f" >/dev/null || fail "contract: digitalocean_$f" "not defined"
+  declare -F "digitalocean_$f" >/dev/null || { fail "contract: digitalocean_$f" "not defined"; missing=1; }
 done
-ok "contract: all 14 functions defined"
+[ "$missing" = 0 ] && ok "contract: all 14 functions defined"
 meta="$(digitalocean_meta)"
 expect "meta: shape" "$(echo "$meta" | jq -c '[.id, .label, .keyEnv, .keychain, (.caps | keys)]')" \
   '["digitalocean","DigitalOcean App Platform",["DIGITALOCEAN_TOKEN"],"deploy-center-digitalocean",["cancel","logs","off","preview","rollback","sha"]]'
@@ -141,7 +142,7 @@ out="$(digitalocean_json)"; rc=$?
 expect "json: exit 0" "$rc" 0
 expect "json: both pages, sorted" "$(echo "$out" | jq -c 'map(.name)')" '["blog","image","Pinned","shop"]'
 expect "json: every contract field on every app" "$(echo "$out" | jq -c 'map(keys) | unique')" \
-  '[["auto","dashboardUrl","deployable","domain","fetchError","id","lastAt","lastMsg","lastSha","lastState","latestId","latestSha","name","paused","phase","ref","repo","url"]]'
+  '[["auto","dashboardUrl","deployable","domain","fetchError","id","lastAt","lastMsg","lastSha","lastState","latestId","latestSha","liveAt","name","paused","phase","ref","repo","url"]]'
 expect "json: phases are contract phases" "$(echo "$out" | jq '[.[].phase] - ["queued","building","ready","failed","canceled",null] | length')" 0
 shop="$(echo "$out" | jq -c '.[] | select(.name=="shop")')"
 expect "json: shop auto, deployable" "$(echo "$shop" | jq -c '[.auto, .deployable, .paused]')" '[true,true,false]'

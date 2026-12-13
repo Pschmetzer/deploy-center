@@ -129,7 +129,7 @@ in dem Ordner arbeitet).
 
 Ein fehlgeschlagener Build wird auf zwei Wegen behoben, und sie konkurrieren nicht:
 
-| | In deiner Sitzung (dieses Plugin) | Autofix ([AUTOFIX.md](AUTOFIX.md)) |
+| | In deiner Sitzung (dieses Plugin) | Autofix ([AUTOFIX.de.md](AUTOFIX.de.md)) |
 |---|---|---|
 | Start | wenn du `/deploy-center:deploys-fix <project>` ausführst oder Claude fragst | von selbst, `deploys autofix` alle 10 Minuten auf deinem Mac |
 | Läuft | in der Claude-Code-Sitzung, in der du bist, in deinem Checkout | in einer Claude-Code-Routine in der Cloud |

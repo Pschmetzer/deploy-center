@@ -162,20 +162,20 @@
 
 <h2>Examples</h2>
 <h3>Only build production</h3>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">bash -c '[ "$VERCEL_ENV" = production ] &amp;&amp; exit 1 || exit 0'</code></pre>
+<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">bash -c '[ "$VERCEL_ENV" = production ] &amp;&amp; exit 1 || exit 0'</code></pre>
 <h3>Only build when this folder changed</h3>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">git diff --quiet HEAD^ HEAD -- .</code></pre>
+<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">git diff --quiet HEAD^ HEAD -- .</code></pre>
 <p><code>git diff --quiet</code> exits 0 when nothing changed (skip) and 1 when something did (build), which is exactly what Vercel expects. Add shared folders after the dot, for example <code>-- . ../../packages/ui</code>.</p>
 <h3>Skip bot branches</h3>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">bash -c 'case "$VERCEL_GIT_COMMIT_REF" in dependabot/*|renovate/*) exit 0;; *) exit 1;; esac'</code></pre>
+<pre tabindex="0" role="region" aria-label="Code example 4"><code class="language-bash">bash -c 'case "$VERCEL_GIT_COMMIT_REF" in dependabot/*|renovate/*) exit 0;; *) exit 1;; esac'</code></pre>
 <h3>Skip when the commit message says so</h3>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">bash -c 'echo "$VERCEL_GIT_COMMIT_MESSAGE" | grep -qiF "[skip deploy]" &amp;&amp; exit 0 || exit 1'</code></pre>
+<pre tabindex="0" role="region" aria-label="Code example 5"><code class="language-bash">bash -c 'echo "$VERCEL_GIT_COMMIT_MESSAGE" | grep -qiF "[skip deploy]" &amp;&amp; exit 0 || exit 1'</code></pre>
 <p>Only the newest commit of a push is checked.</p>
 <h3>Turborepo</h3>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">npx turbo-ignore</code></pre>
+<pre tabindex="0" role="region" aria-label="Code example 6"><code class="language-bash">npx turbo-ignore</code></pre>
 <h3>A script that compares with the last deployment</h3>
 <p><code>HEAD^</code> only looks at the newest commit. If you push five commits, a change in the third is missed. This script compares with the commit of the last successful deployment instead, and builds whenever it cannot tell:</p>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash"><span class="c">#!/usr/bin/env bash</span>
+<pre tabindex="0" role="region" aria-label="Code example 7"><code class="language-bash"><span class="c">#!/usr/bin/env bash</span>
 <span class="c"># scripts/vercel-ignore.sh  ·  exit 0 = skip the build, exit 1 = build</span>
 set -u
 paths=(. ../../packages)            # what this project depends on
@@ -263,7 +263,7 @@ git diff --quiet "$prev" HEAD -- "${paths[@]}"   # 0 = no change = skip</code></
       <li><a href="/">Home</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
-      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
       <li><a href="/llms.txt">llms.txt</a></li>
     </ul></div>
     <div><h2>Legal</h2><ul>

@@ -199,14 +199,14 @@ deploys notes web               # the same as release notes (Markdown)
 deploys waiting --out waiting.md   # everything merged but not live as one Markdown report, riskiest first</code></pre>
 <p><code>deploys waiting</code> writes one report to paste into a chat or a ticket: per project the commits, the risk and the pull requests. Without <code>--out</code> it prints it.</p>
 <p><code>deploys plan</code> prints the same list with an estimate per build and the sum. It starts nothing:</p>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys plan --when-green --since 1d</code></pre>
+<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">deploys plan --when-green --since 1d</code></pre>
 <h2 id="start">3. Start it on purpose</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys deploy-changed              # shows the list, starts nothing
+<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">deploys deploy-changed              # shows the list, starts nothing
 deploys deploy-changed --yes        # starts one deploy per project with changes
 deploys deploy-changed --when-green --yes   # only commits whose CI passed</code></pre>
 <p>Several projects do not all start at once. The setting <b>Builds at the same time</b> defaults to 2: deploying ten projects starts two builds, then the next two. The setting is in Settings, see <a href="/docs/settings/">the settings reference</a>.</p>
 <h2 id="watch">4. Watch and cancel</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys status                  # what is building now, and what failed last
+<pre tabindex="0" role="region" aria-label="Code example 4"><code class="language-bash">deploys status                  # what is building now, and what failed last
 deploys watch web --timeout 30m # follow the newest deploy until live or failed
 deploys cancel web              # stop a build that is running, on whichever host</code></pre>
 <p>In the app, stopping a deploy that is still queued lets the next one start and counts it as cancelled in the summary of the run.</p>
@@ -266,7 +266,7 @@ deploys cancel web              # stop a build that is running, on whichever hos
       <li><a href="/">Home</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
-      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
       <li><a href="/llms.txt">llms.txt</a></li>
     </ul></div>
     <div><h2>Legal</h2><ul>

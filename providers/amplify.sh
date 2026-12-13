@@ -236,7 +236,7 @@ amp_project() {
        ref:(if $b == "" then null else $b end),
        domain:$dom, url:(if $dom then "https://\($dom)" else null end),
        dashboardUrl:(if $b == "" then "https://\(amp_region).console.aws.amazon.com/amplify/apps/\(.appId)/overview" else amp_dash($b) end),
-       lastAt:(($new // {}) | (.startTime // .commitTime) | amp_t), lastState:(($new // {}).status // null),
+       lastAt:(($new // {}) | (.startTime // .commitTime) | amp_t), liveAt:($live | (.endTime // .startTime // .commitTime) | amp_t), lastState:(($new // {}).status // null),
        lastSha:($live.commitId // null), lastMsg:($live.commitMessage | amp_msg),
        fetchError:(if $err == "" then null else $err end),
        fetchWarn:(if $warn == "" then null else $warn end),

@@ -2,6 +2,7 @@
 # deploys handover names who is on call now and next, and the open claims (lib/x-handover.sh handover_people, IDEEN-23-cli-b #2).
 . "$(dirname "$0")/lib.sh"
 unset DEPLOYS_NOW
+away_from_midnight 60
 h() { cli handover --no-budget "$@" 2>/dev/null; }
 expect "no rota: no line" "$(h | grep -c 'On call')" "0"
 expect "--json: null and []" "$(h --json | jq -c '[.onCall, .claims]')" '[null,[]]'

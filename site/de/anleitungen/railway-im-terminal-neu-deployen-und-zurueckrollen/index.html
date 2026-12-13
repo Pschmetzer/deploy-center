@@ -112,7 +112,7 @@
     "@type": "ListItem",
     "position": 1,
     "name": "Startseite",
-    "item": "https://deploycenter.app/"
+    "item": "https://deploycenter.app/de/"
    },
    {
     "@type": "ListItem",
@@ -134,12 +134,12 @@
 <body>
 <a class="skip" href="#main">Zum Inhalt springen</a>
 <nav class="top" aria-label="Hauptmenü"><div class="wrap">
-  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <a class="brand" href="/de/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
   <div class="links"><a href="/de/docs/">Doku</a><a href="/de/anleitungen/">Anleitungen</a><a href="/de/vercel-build-kosten-rechner/">Rechner</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
 </div></nav>
 
 <main id="main" class="wrap narrow"><article>
-<p class="crumbs"><a href="/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
+<p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
 <h1>Railway-Service im Terminal neu deployen und zurückrollen</h1>
 <p class="answer">Railway deployt einen Service, wenn sein verbundener Branch einen Push bekommt. Deploy Center deployt einen Service neu, bricht ein laufendes Deployment ab, geht zu einem früheren zurück und liest ein Build-Log. Es kann den Push-Auslöser nicht abschalten und nimmt nie einen Commit.</p>
 <p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-11">11. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
@@ -153,7 +153,7 @@ pbpaste | deploys railway set-key</code></pre><p>Der Token wird zuerst probiert 
 <h2 id="push">3. Push-Deploys in Railway stoppen</h2>
 <p>Das geht von hier aus nicht: <code>deploys railway autodeploy-off</code> wird ohne Aufruf abgelehnt. Trenne in Railway den Branch in den Service-Einstellungen.</p>
 <h2 id="deploy">4. Einen Service neu deployen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys railway deploy my-service --yes</code></pre><p>Das ist Railways Redeploy des neuesten Deployments des Services: dieselbe Quelle, noch einmal gebaut. Das neue Deployment wird mehrmals gesucht (<code>DEPLOYS_RAILWAY_POLLS</code>, Standard 5, im Abstand von 2 s). Ist es noch nicht gelistet, hat die Antwort keine ID und sagt das; <code>deploys railway latest my-service</code> zeigt es später.</p>
+<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">deploys railway deploy my-service --yes</code></pre><p>Das ist Railways Redeploy des neuesten Deployments des Services: dieselbe Quelle, noch einmal gebaut. Das neue Deployment wird mehrmals gesucht (<code>DEPLOYS_RAILWAY_POLLS</code>, Standard 5, im Abstand von 2 s). Ist es noch nicht gelistet, hat die Antwort keine ID und sagt das; <code>deploys railway latest my-service</code> zeigt es später.</p>
 <h2 id="more">5. Abbrechen, zurückrollen, Log lesen</h2>
 <ul><li><code>deploys railway cancel my-service &lt;deployment id&gt;</code> bricht ein Deployment ab, das wartet oder baut.</li><li><code>deploys railway rollback my-service</code> geht zum neuesten Deployment nach dem laufenden zurück, das Railway noch erlaubt (<code>canRollback</code>).</li><li><code>deploys railway logs my-service 100 [deployment id]</code> gibt das Ende des Build-Logs aus.</li><li><code>deploys railway status my-service &lt;deployment id&gt;</code> verfolgt ein Deployment.</li></ul>
 <h2 id="errors">Fehlerbilder</h2>

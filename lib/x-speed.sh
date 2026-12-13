@@ -7,6 +7,7 @@
 #   deploys speed set deploy|autofix on|off        what follows each round (both on by default while speed is on)
 #   deploys speed set threshold <n>                the auto mode's threshold (50 by default)
 #   deploys speed set workers <n>                  parallel workers (0 = one per CPU core, the default)
+#   deploys speed deploy-now [--yes]               ship what is merged and not live now (without --yes only the list)
 #   deploys speed kick                             start now: ends a normal pass that holds the lock, then a tick at once
 #   deploys speed set shards <n>                   up to n workers per repo for its conflicts (1 = off, the default)
 #   deploys speed set loadguard on|off             step back while deploys perf says RED: a quarter of the workers,
@@ -243,7 +244,7 @@ speed_round() {
   speed_put --arg b "$brake" '.brake = (if $b == "" then null else $b end) | .outcome = (if $b == "" then .outcome else "brake" end)'
   if [ -n "$brake" ]; then speed_say "waiting, the Mac is busy ($brake)"; return 1; fi
   repos="$(jq -r '[.prs[]? | select(.state == "ready" or .state == "behind" or .state == "conflict" or .state == "queued" or .state == "draft") | .repo] | unique | .[]' <<<"$report")"
-  if [ -z "$repos" ]; then speed_put '.outcome = "nothing"'; speed_say "nothing to merge or bring up to date"; return 1; fi
+  if [ -z "$repos" ]; then speed_put '.outcome = "nothing"'; speed_summary "the backlog is empty" "$backlog"; speed_say "nothing to merge or bring up to date"; return 1; fi
   d="$(mktemp -d)"; printf '%s' "$report" > "$d/report.json"
   trap_fn speed_abandon "$d"
   w="$(speed_workers)"
@@ -252,7 +253,8 @@ speed_round() {
   # shard 0 also merges. Not while the load guard has stepped back.
   local sh jobs; sh="$(speed_conf | jq -r .shards)"; [ -z "$off" ] || sh=1
   jobs="$(jq -r --argjson n "$sh" '[.prs[]? | select(.state == "ready" or .state == "behind" or .state == "conflict" or .state == "queued" or .state == "draft")]
-      | group_by(.repo)[] | ([map(select(.state == "conflict")) | length, $n] | min) as $k
+      | [group_by(.repo)[] | {age: (map(.createdAt // .updatedAt // "9999") | min), prs: .}] | sort_by(.age)[] | .prs
+      | ([map(select(.state == "conflict")) | length, $n] | min) as $k
       | if $k <= 1 then .[0].repo else range(0; $k) as $i | "\(.[0].repo)@\($i)/\($k)" end' <<<"$report")"
   speed_say "$backlog pull requests in $(printf '%s\n' "$repos" | wc -l | tr -d ' ') repos, $(printf '%s\n' "$jobs" | wc -l | tr -d ' ') jobs, $w workers ($reason)"
   speed_put --arg d "$d" --argjson now "$now" --arg j "$jobs" '.live = {dir: $d, at: $now, jobs: ($j | split("\n") | map(select(. != "")))}'
@@ -266,8 +268,22 @@ speed_round() {
     | .outcome = (if $m + $r > 0 then "worked" else "nothing" end)
     | .merges = (((.merges // []) + [range(0; $m) | $now]) | map(select(. >= $now - 3600)))'
   speed_say "round done in $((SECONDS - t0)) s: $merged merged, $resolved brought up to date, $failed failed"
+  speed_put --argjson m "$merged" '.tally.merged = ((.tally.merged // 0) + $m)'
   [ "$merged" -gt 0 ] && speed_after "$now"
   [ $((merged + resolved)) -gt 0 ]
+}
+
+# speed_summary <why> <left>: one notification with what speed mode did since the last one (merged, deploys started,
+# still open), when the backlog is worked off or the mode is switched off. Nothing merged and nothing started: silent.
+speed_summary() {
+  local m d msg
+  m="$(speed_state | jq -r '.tally.merged // 0')"; d="$(speed_state | jq -r '.tally.deploys // 0')"
+  [ $(( ${m:-0} + ${d:-0} )) -gt 0 ] || return 0
+  if declare -F disk_de >/dev/null && disk_de; then msg="Speed: $m gemergt, $d Deploys gestartet, $2 noch offen."
+  else msg="Speed mode, $1: $m merged, $d deploys started, $2 still open."; fi
+  speed_put '.tally = null'
+  speed_jlog info "$msg"
+  af_notify "$msg" >/dev/null 2>&1 || true
 }
 
 # speed_after <now>: what follows a round that merged something: live (deploy) and autofix, each when its setting is on.
@@ -278,7 +294,7 @@ speed_after() {
     out="$(bash "$SELF" deploy-changed --yes --skip-failed 2>&1)"; printf '%s\n' "$out" | sed 's/^/[deploy] /'
     printf '%s\n' "$out" | grep -v '^[[:space:]]*$' | tail -n 20 | while IFS= read -r l; do speed_jlog deploy "$l"; done
     n="$(printf '%s\n' "$out" | sed -n 's/^\([0-9][0-9]*\) started.*/\1/p' | tail -n 1)"
-    speed_put --argjson now "$1" --argjson n "${n:-0}" '.deploying = null | .deploys = (((.deploys // []) + [range(0; $n) | $now]) | map(select(. >= $now - 3600)))'
+    speed_put --argjson now "$1" --argjson n "${n:-0}" '.tally.deploys = ((.tally.deploys // 0) + $n) | .deploying = null | .deploys = (((.deploys // []) + [range(0; $n) | $now]) | map(select(. >= $now - 3600)))'
   fi
   if jq -e .autofix <<<"$c" >/dev/null && [ -n "$(af_routine 2>/dev/null)" ]; then
     DEPLOYS_AUTOFIX_PER_DAY=0 DEPLOYS_AUTOFIX_PER_PROJECT=0 bash "$SELF" autofix 2>&1 | while IFS= read -r l; do echo "[autofix] $l"; case "$l" in *[![:space:]]*) speed_jlog autofix "$l" ;; esac; done
@@ -345,6 +361,7 @@ x_speed_main() {
       speed_jlog info "speed mode switched off (by $(ps -o comm= -p $PPID 2>/dev/null | sed "s|.*/||" || echo "?"))"
       speed_conf | jq '.on = false | .since = null' | speed_save
       speed_job_sync
+      speed_summary "switched off" "$(speed_state | jq -r '.backlog // 0')"
       speed_put '.active = false | .since = null | .reason = "off"'
       ! sf_wanted || sf_restore "speed mode turned off"
       echo "Speed mode is off$(speed_conf | jq -r 'if .auto.enabled then " (auto mode stays on: it turns on again at \(.auto.threshold) pull requests)" else "" end'). Nothing is deployed by it any more." ;;
@@ -384,6 +401,13 @@ x_speed_main() {
           echo "speed: $(speed_workers) workers." ;;
         *) die_usage "deploys speed set deploy|autofix|loadguard on|off | set threshold <n> | set workers <n> | set shards <n>" ;;
       esac ;;
+    deploy-now)
+      # What is merged and not live goes out now, without waiting for a round that merges something.
+      case "${2:-}" in
+        --yes) bash "$SELF" deploy-changed --yes --skip-failed ;;
+        "") bash "$SELF" deploy-changed --skip-failed; echo "Nothing was started. To start: deploys speed deploy-now --yes" ;;
+        *) die_usage "deploys speed deploy-now [--yes]" ;;
+      esac ;;
     log) shift; speed_log "$@" ;;
     kick|start) speed_kick ;;
     tick) shift; speed_tick "$@" ;;
@@ -408,6 +432,6 @@ x_speed_main() {
         (if .now.at != null then "  now: round running for \(ago(.now.at))" else empty end),
         (.now.jobs[]? | "    \(.repo)\(if .shard then " " + .shard else "" end): \(if .pr then "#\(.pr) \(.step // "starting") (\(ago(.stepAt)))\(if .stepAt != null and ($t - .stepAt) > 1200 then "  STUCK?" else "" end)" elif .started then "between pull requests or done" else "waiting for a worker" end)"),
         (.now.clones[]? | "    background clone: \(.repo) (\(ago(.since)))")' ;;
-    *) die_usage "Usage: deploys speed on|off|status [--json] | auto on [--threshold N]|auto off | set deploy|autofix on|off | set threshold <n> | set workers <n> | focus on [--yes]|off|status [--json]|apps <A,B>" ;;
+    *) die_usage "Usage: deploys speed on|off|status [--json] | deploy-now [--yes] | auto on [--threshold N]|auto off | set deploy|autofix on|off | set threshold <n> | set workers <n> | focus on [--yes]|off|status [--json]|apps <A,B>" ;;
   esac
 }

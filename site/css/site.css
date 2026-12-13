@@ -139,7 +139,7 @@ ol.flowline li+li::before{content:"→";content:"→" / "";color:var(--muted)}
 .legal ul{margin:6px 0 10px;padding-left:20px}
 
 /* links inside running text are underlined, not only coloured (WCAG 1.4.1) */
-article p a,article li a,.answer a,.note a{text-decoration:underline;text-underline-offset:2px}
+article p a,article li a,.answer a,.note a,p.lead a,figcaption a{text-decoration:underline;text-underline-offset:2px}
 @media print{
   nav.top,.skip,footer .links,.theme,.copy{display:none!important}
   body{background:#fff;color:#000;font-size:11pt}

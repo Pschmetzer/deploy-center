@@ -128,7 +128,7 @@
     "@type": "ListItem",
     "position": 1,
     "name": "Startseite",
-    "item": "https://deploycenter.app/"
+    "item": "https://deploycenter.app/de/"
    },
    {
     "@type": "ListItem",
@@ -182,12 +182,12 @@
 <body>
 <a class="skip" href="#main">Zum Inhalt springen</a>
 <nav class="top" aria-label="Hauptmenü"><div class="wrap">
-  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <a class="brand" href="/de/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
   <div class="links"><a href="/de/docs/">Doku</a><a href="/de/anleitungen/">Anleitungen</a><a href="/de/vercel-build-kosten-rechner/">Rechner</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
 </div></nav>
 
 <main id="main" class="wrap narrow"><article>
-<p class="crumbs"><a href="/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
+<p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
 <h1>Vercel Auto-Deploy abschalten: drei Wege</h1>
 <p class="answer">Damit Vercel nicht bei jedem Push deployt, trennst du das Git-Repo unter Project → Settings → Git, setzt <code>git.deploymentEnabled</code> in <code>vercel.json</code> auf <code>false</code> oder legst einen Ignored Build Step an, der die unerwünschten Builds abbricht. Trennen stoppt jeden Git-Build; die anderen beiden lassen das Repo verbunden und überspringen Builds nach Regel.</p>
 <p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-12">12. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
@@ -221,13 +221,13 @@ vercel deploy --prebuilt --prod</code></pre>
 <h2 id="deployment-enabled">2. <code>git.deploymentEnabled</code> in vercel.json</h2>
 <p>Das Repo bleibt verbunden, aber Vercel überspringt Git-Deployments für die Branches, die du abschaltest. Leg <code>vercel.json</code> in das Wurzelverzeichnis des Projekts.</p>
 <p>Aus für jeden Branch:</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-json">{
+<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-json">{
   "git": {
     "deploymentEnabled": false
   }
 }</code></pre>
 <p>Nur Produktion aus, Vorschauen laufen weiter:</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-json">{
+<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-json">{
   "git": {
     "deploymentEnabled": {
       "main": false
@@ -239,7 +239,7 @@ vercel deploy --prebuilt --prod</code></pre>
 
 <h2 id="ignored-build-step">3. Ignored Build Step</h2>
 <p>Vercel führt vor jedem Git-Build einen Befehl aus. Exit-Code <b>0 bricht</b> den Build ab, Exit-Code <b>1 lässt ihn laufen</b>. Du setzt ihn unter <b>Settings → Git → Ignored Build Step</b> (wähle <b>Custom</b>) oder in <code>vercel.json</code>:</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-json">{
+<pre tabindex="0" role="region" aria-label="Codebeispiel 4"><code class="language-json">{
   "ignoreCommand": "git diff --quiet HEAD^ HEAD -- ."
 }</code></pre>
 <p>Dieses Beispiel baut nur, wenn der letzte Commit etwas im Ordner des Projekts geändert hat. Um jeden Git-Build abzubrechen, lautet der Befehl einfach <code>exit 0</code>.</p>
@@ -251,7 +251,7 @@ vercel deploy --prebuilt --prod</code></pre>
   <li>Installiere die App und verbinde sie über deinen Login der <code>vercel</code>-CLI.</li>
   <li>Klicke im Banner auf <b>Auto-Deploy ausschalten</b>. Oder im Terminal:</li>
 </ol>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys vercel autodeploy-off --all   # Git trennen, Repo und Branch merken
+<pre tabindex="0" role="region" aria-label="Codebeispiel 5"><code class="language-bash">deploys vercel autodeploy-off --all   # Git trennen, Repo und Branch merken
 deploys changed                        # was darauf wartet, live zu gehen
 deploys deploy-changed --yes           # den neuesten Commit von jedem ausliefern</code></pre>
 <p>Die Repos stehen in <code>~/.config/deploys/vercel-repos.json</code>, so kannst du jedes Projekt später wieder verbinden.</p>

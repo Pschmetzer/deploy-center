@@ -1,0 +1,68 @@
+# Die iPhone-App
+
+Deploy Center für iPhone und iPad zeigt, was bei Vercel und Render wartet, baut und fehlschlug, und deployt oder rollt
+ein Projekt nach Face ID zurück. Die App spricht mit deinen Schlüsseln direkt mit den Hosts und GitHub: kein Konto und
+kein Server von uns. Wie sie gebaut ist und warum, steht in [WIDGETS-IOS.de.md](WIDGETS-IOS.de.md).
+
+## Mit dem Mac verbinden
+
+Die Mac-App gibt ihre Schlüssel ans Telefon weiter. Zwei Wege:
+
+- **iCloud-Schlüsselbund.** Am Mac: Einstellungen → iPhone → „Mit der iPhone-App verbinden (iCloud-Schlüsselbund)“.
+  Die Schlüssel kommen Ende-zu-Ende-verschlüsselt auf deine Geräte mit demselben Apple Account. Die iPhone-App zeigt
+  dann „Mit dem Mac verbunden (iCloud-Schlüsselbund)“. Schaltest du den Schalter am Mac aus, sind sie überall weg.
+- **QR-Code.** Am Mac: Einstellungen → iPhone → „QR-Code fürs iPhone zeigen …“. Am iPhone: „Mit dem Mac verbinden …“
+  → „Code scannen …“, prüfen, was er enthält, dann „Verbinden“. Der Code steht 60 Sekunden da, enthält die Schlüssel
+  unverschlüsselt und wird von der App nach fünf Minuten abgelehnt. Zeig ihn niemandem, auch nicht in einer
+  geteilten Bildschirmansicht.
+
+Ohne Mac zeigt „Demo ausprobieren“ erfundene Projekte; im Demo-Modus erreicht nichts einen Host.
+
+## Was die Liste zeigt
+
+Jedes Projekt der verbundenen Konten: was gemergte Commits hat, die nicht live sind, was baut, was fehlschlug. Ein
+Projekt öffnet seine Details: den Live-Commit, was wartet, die letzten 15 Produktions-Deploys und bei einem
+fehlgeschlagenen Build das Build-Log ab kurz vor dem ersten Fehler, mit maskierten Schlüsseln. „Fehlerhilfe öffnen“
+öffnet den passenden Abschnitt von [TROUBLESHOOTING.de.md](TROUBLESHOOTING.de.md). „Letzte Deploys“ (die Uhr oben) ist
+die Zeitleiste aller Projekte.
+
+## Deployen und zurückrollen
+
+Nichts startet ohne Face ID (oder den Gerätecode):
+
+- **Deployen …** bei einem wartenden Projekt deployt seinen neuesten Commit; „Alle … wartenden deployen …“ nennt jedes
+  wartende Projekt und deployt alle nach einer Bestätigung und einer Face-ID-Frage.
+- **Wieder live schalten …** bei einem gebauten Deploy im Verlauf ist ein Rollback dorthin; **Zurückrollen …** geht
+  zum Deploy davor zurück.
+- **Render:** „Dienst pausieren …“, „Dienst fortsetzen …“ und „Dienst neu starten …“, jeweils mit Face ID.
+
+Ein hier gestarteter Deploy oder Rollback steht auf dem Sperrbildschirm und in der Dynamic Island, solange die App läuft.
+
+## Mitteilungen, Widgets und Siri
+
+- **Mitteilungen.** Eine Aktualisierung im Hintergrund sagt, wenn etwas Neues wartet oder ein Build fehlschlug, je
+  Projekt („Mitteilungen für dieses Projekt“). Die Mitteilung hat „Heute stumm“ und bei einem wartenden Projekt „Mit
+  Face ID deployen“, das die App öffnet und dort nach Face ID fragt.
+- **Widgets.** „Deploy Center“ (was wartet) und „Fehlgeschlagene Deploys“ auf dem Home-Bildschirm; ab iOS 18 ein Steuerelement
+  für das Kontrollzentrum, den Sperrbildschirm und die Aktionstaste. Widgets zeigen nur; sie halten keine Schlüssel.
+- **Siri und Kurzbefehle.** „Was wartet in Deploy Center“ und „Fehlgeschlagene Deploys in Deploy Center“ antworten aus
+  dem zuletzt gespeicherten Stand, mit seinem Alter. Deployen per Sprache gibt es nicht.
+
+## Schlüssel und Datenschutz
+
+Die Schlüssel bleiben im Schlüsselbund des iPhones. Ein am Telefon eingetragener Schlüssel geht vor dem vom Mac: Die
+Einstellungen schlagen ein feingranulares GitHub-Token mit Nur-Lese-Rechten vor, wenn das gh-Token des Macs schreiben
+darf. „Alle Schlüssel von diesem iPhone entfernen …“ löscht sie am Telefon; der Mac behält seine. Die App sammelt keine
+Daten ([Datenschutz](https://deploycenter.app/datenschutz.html)). „Fehler melden …“ in den Einstellungen öffnet ein
+GitHub-Issue mit Version, System und dem, was verbunden ist, nie einem Schlüssel oder Projektnamen.
+
+## Wenn etwas nicht geht
+
+| Was du siehst | Übliche Ursache | Lösung |
+|---|---|---|
+| Vom Mac kommt nichts an | iCloud-Schlüsselbund (Passwörter) ist aus, oder Mac und iPhone nutzen verschiedene Apple Accounts | Passwörter in iCloud auf beiden einschalten, oder den QR-Code nehmen |
+| „Der Schlüssel vom Mac wurde abgelehnt“ | das Vercel-Token des Macs fürs Telefon wurde gelöscht oder ist abgelaufen | in der Mac-App ein neues machen (Einstellungen → iPhone) |
+| Der QR-Code wird abgelehnt | er ist älter als fünf Minuten | am Mac einen neuen zeigen |
+| Keine Mitteilungen | sie sind für Deploy Center aus | die App sagt „Mitteilungen sind für Deploy Center aus. Einstellungen öffnen …“ |
+
+Mehr in [TROUBLESHOOTING.de.md](TROUBLESHOOTING.de.md) und den [FAQ](FAQ.de.md).

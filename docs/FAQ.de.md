@@ -7,10 +7,10 @@ Nichts. Deploy Center ist kostenlos und Open Source (MIT). Du zahlst deinen Host
 `deploys simulate` schätzt, was Auto-Deploy dich im Monat kostet, `deploys ledger`, was das Abschalten gespart hat: [ERSPARNIS.md](ERSPARNIS.md).
 
 ## Deployt es von allein etwas?
-Nein, nicht solange du keine Automatik einschaltest. Es deployt, wenn du **Deploy** drückst oder einen `deploys`-Befehl ausführst. Drei Dinge deployen von selbst, jedes ist aus, bis du es einschaltest: geplante Deploys (`deploys schedule`, `deploys deploy-at`, oder [`scripts/daily-deploy.plist.example`](../scripts/daily-deploy.plist.example) auf dem Mac bzw. [examples/](../examples/) für CI), der Speed-Modus (er deployt die Änderungen nach jeder Runde, [PRS.md](PRS.md)) und Autoship (`deploys autoship`, für Projekte und Commit-Muster, die du einstellst). Die tägliche Erinnerung in den Einstellungen ist nur eine Mitteilung, und nur wenn etwas wartet. Die Liste aller Hintergrundjobs steht in [SECURITY.md](../SECURITY.md#what-starts-a-build-and-what-runs-on-its-own).
+Nein, nicht solange du keine Automatik einschaltest. Es deployt, wenn du **Deploy** drückst oder einen `deploys`-Befehl ausführst. Drei Dinge deployen von selbst, jedes ist aus, bis du es einschaltest: geplante Deploys (`deploys schedule`, `deploys deploy-at`, oder [`scripts/daily-deploy.plist.example`](../scripts/daily-deploy.plist.example) auf dem Mac bzw. [examples/](../examples/) für CI), der Speed-Modus (er deployt die Änderungen nach jeder Runde, [PRS.de.md](PRS.de.md)) und Autoship (`deploys autoship`, für Projekte und Commit-Muster, die du einstellst). Die tägliche Erinnerung in den Einstellungen ist nur eine Mitteilung, und nur wenn etwas wartet. Die Liste aller Hintergrundjobs steht in [SECURITY.md](../SECURITY.md#what-starts-a-build-and-what-runs-on-its-own).
 
 ## Was passiert, wenn ich Auto-Deploy abschalte?
-Siehe [AUTO-DEPLOY.md](AUTO-DEPLOY.md) (englisch). Kurz: Vercel verliert die Git-Verbindung (das Repo wird gemerkt), bei Render wird Auto-Deploy auf *Off* gestellt, und ein Push baut nichts.
+Siehe [AUTO-DEPLOY.de.md](AUTO-DEPLOY.de.md). Kurz: Vercel verliert die Git-Verbindung (das Repo wird gemerkt), bei Render wird Auto-Deploy auf *Off* gestellt, und ein Push baut nichts.
 
 ## Kann ich zurück?
 Ja: `deploys vercel autodeploy-on <projekt>` verbindet Git wieder aus dem gemerkten Repo, `deploys render autodeploy-on <service>` stellt Auto-Deploy auf *On Commit* (beide mit `--all`; mit `--dry-run` siehst du vorher, was sich ändern würde). Die Dashboards gehen auch. Siehe [AUTO-DEPLOY.md](AUTO-DEPLOY.md#back-to-auto-deploy).
@@ -25,7 +25,7 @@ Keine Telemetrie, kein Konto, kein Server von uns. Sie spricht mit Vercel und Re
 Zum Deployen nein. Um zu sehen, was wartet (wartende Commits und PRs, **Alle mit Änderungen anhaken**, `deploys changed` und `deploy-changed`), ja: Das liest GitHub über `gh`.
 
 ## GitLab oder Bitbucket?
-GitLab ja: Für ein Projekt, dessen Repo auf gitlab.com oder deinem eigenen GitLab liegt, wird das Wartende (Commits, gemergte und offene Merge Requests) über `glab` oder `GITLAB_TOKEN` von GitLab gelesen. Siehe [GITLAB.md](GITLAB.md) (englisch). Bitbucket und andere Hosts noch nicht: Bei diesen Projekten ist der Branch-Stand unbekannt.
+GitLab ja: Für ein Projekt, dessen Repo auf gitlab.com oder deinem eigenen GitLab liegt, wird das Wartende (Commits, gemergte und offene Merge Requests) über `glab` oder `GITLAB_TOKEN` von GitLab gelesen. Siehe [GITLAB.de.md](GITLAB.de.md). Bitbucket und andere Hosts noch nicht: Bei diesen Projekten ist der Branch-Stand unbekannt.
 
 ## Wie stelle ich die App auf Englisch oder Deutsch?
 Einstellungen → Allgemein → **Sprache**: English, Deutsch oder die Sprache des Macs (Standard). Es gilt nach einem Neustart (**Jetzt neu starten** steht gleich dabei); die Widgets folgen. Meldungen der `deploys`-CLI bleiben englisch.
@@ -43,7 +43,7 @@ Sag ihm, woher das Projekt deployt: `deploys vercel map mein-projekt ich/mein-re
 `deploys vercel team <id>` wählt eins. Die Fehlermeldung nennt die IDs.
 
 ## Ein Monorepo baut bei jedem Deploy jedes Projekt.
-Nimm Vercels Ignored Build Step, siehe [GLOSSARY.md](GLOSSARY.md#ignored-build-step) (englisch).
+Nimm Vercels Ignored Build Step, siehe [GLOSSARY.de.md](GLOSSARY.de.md#ignored-build-step).
 
 ## Ein Build lief, obwohl Auto-Deploy aus ist.
 Führe `deploys triggers` aus. Es listet Builds der letzten 24 Stunden, die niemand von hier gestartet hat, GitHub-Workflows, die deployen, und Render-Blueprints mit Auto-Sync.
@@ -58,22 +58,22 @@ Das Deploy-Journal auf deinem Mac listet jeden Deploy. `deploys journal export` 
 Tippe `is:failed host:render` ins Suchfeld und speichere es mit dem Lesezeichen-Knopf. Siehe [SEARCH.de.md](SEARCH.de.md).
 
 ## Etwas funktioniert nicht.
-Siehe [TROUBLESHOOTING.md](TROUBLESHOOTING.md) (englisch).
+Siehe [TROUBLESHOOTING.de.md](TROUBLESHOOTING.de.md).
 
 ## Gibt es Vorschau-Deploys?
-Wo der Host sie hat: `deploys deploy <projekt> --preview` (Vercel, Cloudflare Pages, AWS Amplify; siehe [die Host-Tabelle](providers/README.md)). Render, Netlify, DigitalOcean und Coolify haben hier keinen Vorschau-Deploy.
+Wo der Host sie hat: `deploys deploy <projekt> --preview` (Vercel, Cloudflare Pages, AWS Amplify; siehe [die Host-Tabelle](providers/README.de.md)). Render, Netlify, DigitalOcean und Coolify haben hier keinen Vorschau-Deploy.
 
 ## Kann ich zurückrollen?
-Ja, bei jedem Host außer einem reinen Deploy-Hook: der Rollback-Knopf in der App oder `deploys <host> rollback <projekt>`. `deploys verify` rollt von allein zurück, wenn die Seite nach einem Deploy mit 5xx antwortet, außer du gibst `--no-rollback` an. Siehe [SAFE-DEPLOY.md](SAFE-DEPLOY.md) (englisch).
+Ja, bei jedem Host außer einem reinen Deploy-Hook: der Rollback-Knopf in der App oder `deploys <host> rollback <projekt>`. `deploys verify` rollt von allein zurück, wenn die Seite nach einem Deploy mit 5xx antwortet, außer du gibst `--no-rollback` an. Siehe [SAFE-DEPLOY.de.md](SAFE-DEPLOY.de.md).
 
 ## Gibt es eine iPhone-App?
-Sie ist für den App Store gebaut: was wartet, Deploy und Rollback mit Face ID und Widgets, nur für Vercel und Render. Wie sie funktioniert: [WIDGETS-IOS.md](WIDGETS-IOS.md) (englisch).
+Sie ist für den App Store gebaut: was wartet, Deploy und Rollback mit Face ID und Widgets, nur für Vercel und Render. Wie sie funktioniert: [WIDGETS-IOS.de.md](WIDGETS-IOS.de.md).
 
 ## Kann mein Team es nutzen?
-Ja, ohne Server: eine gemeinsame `deploy-center.json` je Repo, Beobachter-Modus und eine optionale Zwei-Personen-Regel. Siehe [TEAM.md](TEAM.md) (englisch).
+Ja, ohne Server: eine gemeinsame `deploy-center.json` je Repo, Beobachter-Modus und eine optionale Zwei-Personen-Regel. Siehe [TEAM.de.md](TEAM.de.md).
 
 ## Brauche ich einen Anthropic-Schlüssel?
-Nur für Claude in der App (Fehler erklären, Release-Notes, Ship-Check). Autofix nutzt stattdessen eine Claude-Code-Routine. Siehe [CLAUDE-IN-APP.md](CLAUDE-IN-APP.md) (englisch).
+Nur für Claude in der App (Fehler erklären, Release-Notes, Ship-Check). Autofix nutzt stattdessen eine Claude-Code-Routine. Siehe [CLAUDE-IN-APP.de.md](CLAUDE-IN-APP.de.md).
 
 ## Wo finde ich die Schritt-für-Schritt-Anleitungen?
 Auf der Website: [alle Anleitungen auf Englisch](https://deploycenter.app/guides/), die [deutschen Anleitungen](https://deploycenter.app/de/anleitungen/) (Build-Minuten, Deploy-Warteschlange, automatischer Rollback, Monorepo-Regeln, Deploy-Freeze, Statusseite, täglicher Deploy, Risiko-Prüfung), die [Vergleiche](https://deploycenter.app/de/vergleich/) und der [Blog](https://deploycenter.app/de/blog/).
@@ -109,7 +109,7 @@ Mit einer Regel in `rules.json`: `when` die geänderten Pfade nur `docs/**` sind
 Die erste aktive Regel, die auf ein Projekt passt, entscheidet. Alle Bedingungen innerhalb einer Regel müssen zutreffen (UND). Für „fünf Commits oder drei Tage“ schreibst du zwei Regeln, wie in [examples/config/rules-collect-then-ship.json](../examples/config/rules-collect-then-ship.json). Eine `deploy`-Regel ohne jede Bedingung wird ignoriert, weil sie alles deployen würde.
 
 ## Wie nehme ich ein Projekt aus der Liste?
-`deploys ignore mein-projekt` lässt es aus `changed` und `deploy-changed` heraus; `deploys ignore mein-projekt --undo` zählt es wieder mit, und `deploys ignore --list` zeigt, was ignoriert wird. Ein Team kann ein Projekt für alle mit `ignored` in `deploy-center.json` ignorieren; ein Mac kann es für sich wieder mitzählen ([TEAM.md](TEAM.md), englisch).
+`deploys ignore mein-projekt` lässt es aus `changed` und `deploy-changed` heraus; `deploys ignore mein-projekt --undo` zählt es wieder mit, und `deploys ignore --list` zeigt, was ignoriert wird. Ein Team kann ein Projekt für alle mit `ignored` in `deploy-center.json` ignorieren; ein Mac kann es für sich wieder mitzählen ([TEAM.de.md](TEAM.de.md)).
 
 ## Woher kommt eine Einstellung, und wo liegt mein Konfigurationsordner?
 `deploys config` zeigt jede wirksame Einstellung und woher sie kommt (eine gemeinsame Datei im Repo oder dieser Mac); `--json` gibt dasselbe für Skripte aus. `deploys where` nennt den Konfigurationsordner (`~/.config/deploys` oder `DEPLOYS_CONFIG`), die Version und woher die Schlüssel kommen.
@@ -118,13 +118,13 @@ Die erste aktive Regel, die auf ein Projekt passt, entscheidet. Alle Bedingungen
 Ja: Beobachter-Modus. Setze `DEPLOYS_READONLY=1`, lege die Datei `~/.config/deploys/readonly` an (`deploys readonly on`) oder trage ein GitHub-Login unter `observers` in `deploy-center.json` ein. Alle Befehle, die nur lesen, laufen weiter; Befehle, die etwas starten, stoppen oder umschalten, lehnen ab, bevor sie etwas aufrufen. `freeze` bleibt erlaubt, da es nur Zeiten sperrt ([TEAM.md](TEAM.md#2-observer-mode), englisch).
 
 ## Hält die Zwei-Personen-Regel jemanden mit Vercel-Login auf?
-Nein. Der Team-Modus hält ein Team einheitlich, erzwingt aber nichts: Wer ein Vercel- oder Render-Login hat, kann weiter im Dashboard deployen. Erzwingen geht mit den Rollen der Plattformen und dem Branch-Schutz von GitHub. Deploy Center macht den vereinbarten Weg zum einfachen und schreibt jede Ausnahme auf ([TEAM.md](TEAM.md), englisch).
+Nein. Der Team-Modus hält ein Team einheitlich, erzwingt aber nichts: Wer ein Vercel- oder Render-Login hat, kann weiter im Dashboard deployen. Erzwingen geht mit den Rollen der Plattformen und dem Branch-Schutz von GitHub. Deploy Center macht den vereinbarten Weg zum einfachen und schreibt jede Ausnahme auf ([TEAM.de.md](TEAM.de.md)).
 
 ## Mein geplanter GitHub-Workflow hat ohne Fehler aufgehört.
 GitHub schaltet einen `schedule:`-Workflow ab, wenn das Repo 60 Tage lang keine Aktivität hatte, und ein privates Repo, das nur das tägliche Deploy enthält, ist genau das. Schau ab und zu in den Actions-Tab und lass den Workflow melden, wenn ein Lauf fehlschlägt ([examples/README.md](../examples/README.md), englisch).
 
 ## Wie deploye ich nur, was CI bestanden hat?
-`deploys deploy-changed --when-green --yes` deployt den Commit, dessen Checks bestanden haben. Auf ausstehende Checks wird gewartet (bis `--wait`, Standard 30 Minuten), rote werden übersprungen und die fehlgeschlagenen Checks genannt, und ein Commit ganz ohne Checks geht durch. In der App zeigt ein rotes CI „CI is red“, hält einen Deploy aber nicht zurück. Siehe [SAFE-DEPLOY.md](SAFE-DEPLOY.md).
+`deploys deploy-changed --when-green --yes` deployt den Commit, dessen Checks bestanden haben. Auf ausstehende Checks wird gewartet (bis `--wait`, Standard 30 Minuten), rote werden übersprungen und die fehlgeschlagenen Checks genannt, und ein Commit ganz ohne Checks geht durch. In der App zeigt ein rotes CI „CI is red“, hält einen Deploy aber nicht zurück. Siehe [SAFE-DEPLOY.de.md](SAFE-DEPLOY.de.md).
 
 ## Wie sehe ich, was Auto-Deploy kosten würde, bevor ich es abschalte?
 `deploys simulate` schätzt einen Monat Auto-Deploy neben einem Deploy pro Tag, aus den Pushes auf GitHub und dem durchschnittlichen Build jedes Projekts; `deploys ledger` zeigt, was das Abschalten bisher gespart hat. Jede Zahl ist eine Schätzung und sagt das. Siehe [ERSPARNIS.md](ERSPARNIS.md).
@@ -133,16 +133,16 @@ GitHub schaltet einen `schedule:`-Workflow ab, wenn das Repo 60 Tage lang keine 
 Nur wenn du es erlaubst. Der MCP-Server liest standardmäßig nur; die Werkzeuge für Deploy und Rollback gibt es nur, wenn er mit `DEPLOYS_MCP_ALLOW_DEPLOY=1` gestartet wird, und selbst dann fragt er dich vor jedem. Deny-Regeln in den Einstellungen von Claude Code können sie ganz verbieten. Siehe [CLAUDE-CODE.de.md](CLAUDE-CODE.de.md).
 
 ## Stoppt das Abschalten von Auto-Deploy auch Preview-Builds?
-Nicht immer, und es hängt vom Anbieter ab. Bei Netlify und Cloudflare Pages stoppt der Schalter auch Previews, wenn du sie nicht mit einer Regel behältst; bei Render sind Pull-Request-Previews eine eigene Einstellung; bei Vercel entscheidet ein Ignored Build Step pro Branch. Siehe [die Anbieter-Tabelle](providers/README.md).
+Nicht immer, und es hängt vom Anbieter ab. Bei Netlify und Cloudflare Pages stoppt der Schalter auch Previews, wenn du sie nicht mit einer Regel behältst; bei Render sind Pull-Request-Previews eine eigene Einstellung; bei Vercel entscheidet ein Ignored Build Step pro Branch. Siehe [die Anbieter-Tabelle](providers/README.de.md).
 
 ## Mergt Deploy Center Pull Requests?
-Nur, wenn du es einschaltest. `deploys prs` hält deine offenen Pull Requests frei von Merge-Konflikten: Es führt die Basis-Branch in einen konfliktierenden Branch, mit Claude Code, wenn git es allein nicht schafft, und lässt GitHub Branches, die zurückliegen, auf den neuesten Stand bringen. Grüne Pull Requests zu mergen ist ein eigener Schalter (`deploys prs set autoMerge on`). Beides ist aus, bis du es einschaltest. [PRS.md](PRS.md)
+Nur, wenn du es einschaltest. `deploys prs` hält deine offenen Pull Requests frei von Merge-Konflikten: Es führt die Basis-Branch in einen konfliktierenden Branch, mit Claude Code, wenn git es allein nicht schafft, und lässt GitHub Branches, die zurückliegen, auf den neuesten Stand bringen. Grüne Pull Requests zu mergen ist ein eigener Schalter (`deploys prs set autoMerge on`). Beides ist aus, bis du es einschaltest. [PRS.de.md](PRS.de.md)
 
 ## Was ist der Speed-Modus?
-`deploys speed on` oder der Blitz im Hauptfenster ist für einen Rückstau vieler Pull Requests gedacht: Er läuft die PR-Runden ohne die fünfminütige Pause, parallel. Nach einer Runde, die etwas gemergt hat, deployt er die geänderten Projekte und lässt Autofix fehlgeschlagene Builds bearbeiten; `deploys speed set deploy off` und `deploys speed set autofix off` schalten diese Teile aus. Standardmäßig ist er aus. [PRS.md](PRS.md)
+`deploys speed on` oder der Blitz im Hauptfenster ist für einen Rückstau vieler Pull Requests gedacht: Er läuft die PR-Runden ohne die fünfminütige Pause, parallel. Nach einer Runde, die etwas gemergt hat, deployt er die geänderten Projekte und lässt Autofix fehlgeschlagene Builds bearbeiten; `deploys speed set deploy off` und `deploys speed set autofix off` schalten diese Teile aus. Standardmäßig ist er aus. [PRS.de.md](PRS.de.md)
 
 ## Wo liegen meine Claude-Konten?
 Jedes Konto, das du für diese Funktionen hinzufügst, ist ein eigener Ordner unter `claude-profiles/` im Einstellungsordner von Deploy Center, Rechte 700. `deploys prs claude remove <name>` meldet es ab und löscht den Ordner. [SECURITY.md](../SECURITY.md#keys-and-secrets)
 
 ## Was zeigt der Sitzungszähler?
-`deploys local-sessions` zählt die Claude-Code-Sitzungen auf diesem Mac, markiert Aufgaben, die auf einem Repo hätten gebündelt werden sollen, Zwillinge und untätige Sitzungen, und listet die überzähligen, die du schließen kannst. [Sitzungen](LOCAL-SESSIONS.md)
+`deploys local-sessions` zählt die Claude-Code-Sitzungen auf diesem Mac, markiert Aufgaben, die auf einem Repo hätten gebündelt werden sollen, Zwillinge und untätige Sitzungen, und listet die überzähligen, die du schließen kannst. [Sitzungen](LOCAL-SESSIONS.de.md)

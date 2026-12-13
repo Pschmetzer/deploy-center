@@ -162,6 +162,8 @@ jobs:
         run: bash tests/cli33-tests.sh
       - name: CLI ideas, second group (secrets, locks, completion, certs, Anthropic retries)
         run: bash tests/ideas-cli2-tests.sh
+      - name: CLI coverage (scan start --findings, nightly fix and review, prs check --install)
+        run: bash tests/cli-coverage-tests.sh
       - name: CLI round 15 tests (locale, team window, exit codes, masking)
         run: bash tests/cli-r15-tests.sh
       - name: Insights tests (timeline, recovery, when)
@@ -433,6 +435,8 @@ jobs:
         run: bash tests/cli-r15-tests.sh
       - name: CLI ideas, second group
         run: bash tests/ideas-cli2-tests.sh
+      - name: CLI coverage
+        run: bash tests/cli-coverage-tests.sh
       - name: Insights tests
         run: bash tests/insights-tests.sh
       - name: Nightly check tests

@@ -112,7 +112,7 @@
     "@type": "ListItem",
     "position": 1,
     "name": "Startseite",
-    "item": "https://deploycenter.app/"
+    "item": "https://deploycenter.app/de/"
    },
    {
     "@type": "ListItem",
@@ -134,12 +134,12 @@
 <body>
 <a class="skip" href="#main">Zum Inhalt springen</a>
 <nav class="top" aria-label="Hauptmenü"><div class="wrap">
-  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <a class="brand" href="/de/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
   <div class="links"><a href="/de/docs/">Doku</a><a href="/de/anleitungen/">Anleitungen</a><a href="/de/vercel-build-kosten-rechner/">Rechner</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
 </div></nav>
 
 <main id="main" class="wrap narrow"><article>
-<p class="crumbs"><a href="/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
+<p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
 <h1>Firebase Hosting im Terminal zurück- und vorwärtsrollen</h1>
 <p class="answer">Firebase Hosting hat keinen Build-Dienst: firebase deploy oder dein CI lädt Dateien hoch und schaltet eine Version live. Deploy Center schaltet eine fertige Version live, vorwärts auf die neueste oder zurück auf die vorherige. Es lädt nie Dateien hoch und baut nichts.</p>
 <p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-11">11. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
@@ -149,15 +149,15 @@
 <p>Du brauchst einen Google-OAuth-Access-Token, der die Hosting API nutzen darf, und die Projekt-ID. Tokens gelten eine Stunde, nimm also lieber einen Befehl, der einen frischen ausgibt:</p><pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">export FIREBASE_PROJECT=my-project-id
 export FIREBASE_ACCESS_TOKEN_CMD=&#x27;gcloud auth print-access-token&#x27;</code></pre><p><code>FIREBASE_ACCESS_TOKEN</code> oder <code>GOOGLE_OAUTH_ACCESS_TOKEN</code> halten einen Token direkt. Das Projekt kann auch <code>{"project":"my-project-id"}</code> in <code>~/.config/deploys/firebase.json</code> sein. Das Konto braucht die Rolle Firebase Hosting Admin (oder <code>firebasehosting.sites.*</code> und <code>firebasehosting.versions.*</code>).</p>
 <h2 id="turn-on">2. Anbieter einschalten</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys providers enable firebase</code></pre><p>Optional speicherst du einen Token mit <code>gcloud auth print-access-token | deploys firebase set-key</code>. Das ist für einen Token, der binnen einer Stunde weg ist; der Befehl oben ist besser. Der Token wird zuerst probiert und im Schlüsselbund (<code>deploy-center-firebase</code>) nur gespeichert, wenn Google ihn annimmt. Er geht über stdin an curl, nie als Argument.</p>
+<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">deploys providers enable firebase</code></pre><p>Optional speicherst du einen Token mit <code>gcloud auth print-access-token | deploys firebase set-key</code>. Das ist für einen Token, der binnen einer Stunde weg ist; der Befehl oben ist besser. Der Token wird zuerst probiert und im Schlüsselbund (<code>deploy-center-firebase</code>) nur gespeichert, wenn Google ihn annimmt. Er geht über stdin an curl, nie als Argument.</p>
 <h2 id="look">3. Sites auflisten</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys firebase list
+<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">deploys firebase list
 deploys firebase latest my-site
 deploys firebase doctor</code></pre><p>Aufgelistet werden nur die Sites eines Projekts (bis zu 100). Firebase Hosting deployt nicht bei Push, deshalb sagt <code>deploys firebase autodeploy-off</code> das und sendet nichts.</p>
 <h2 id="deploy">4. Vorwärts rollen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys firebase deploy my-site --yes</code></pre><p>Das schaltet die neueste fertige Version der Site live, die <strong>neuer ist als die laufende</strong> (nach einem Rollback die Version, von der du kamst). Gibt es nichts Neueres, lehnt es ab und sendet nichts. Die Deploy-ID ist die Release-ID; <code>deploys firebase status my-site &lt;release id&gt;</code> verfolgt sie.</p>
+<pre tabindex="0" role="region" aria-label="Codebeispiel 4"><code class="language-bash">deploys firebase deploy my-site --yes</code></pre><p>Das schaltet die neueste fertige Version der Site live, die <strong>neuer ist als die laufende</strong> (nach einem Rollback die Version, von der du kamst). Gibt es nichts Neueres, lehnt es ab und sendet nichts. Die Deploy-ID ist die Release-ID; <code>deploys firebase status my-site &lt;release id&gt;</code> verfolgt sie.</p>
 <h2 id="rollback">5. Zurückrollen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys firebase rollback my-site --yes</code></pre><p>Das schaltet die Version live, die vor der aktuellen live war. Zweimal zurückrollen wechselt zwischen zwei Versionen hin und her.</p>
+<pre tabindex="0" role="region" aria-label="Codebeispiel 5"><code class="language-bash">deploys firebase rollback my-site --yes</code></pre><p>Das schaltet die Version live, die vor der aktuellen live war. Zweimal zurückrollen wechselt zwischen zwei Versionen hin und her.</p>
 <h2 id="errors">Fehlerbilder</h2>
 <div class="tablewrap" role="region" aria-label="Tabelle" tabindex="0"><table>
   <thead><tr><th scope="col">Symptom</th><th scope="col">Ursache</th><th scope="col">Was tun</th></tr></thead>
