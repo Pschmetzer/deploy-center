@@ -8,6 +8,8 @@ Made for AI coding. When Claude Code or Cursor merges a few PRs, the status bar 
 `⏳ 7 commits waiting`. When a build fails, **Copy for AI** puts the first error block on the clipboard,
 ready to paste back into the agent.
 
+A walk-through: [Deploy from VS Code, Cursor or Windsurf](https://deploycenter.app/guides/see-and-deploy-from-vs-code-cursor-or-windsurf/).
+
 ## What it shows
 
 - **Status bar:** `⏳ 7 commits waiting` (`⏳ 3 waiting`, counting projects, when a commit count is not known for all) for the projects whose repo matches this folder's git remote
