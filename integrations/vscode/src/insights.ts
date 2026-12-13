@@ -133,7 +133,7 @@ export function outageStatusText(list: OpenOutage[] | null): string | null {
 
 export function outageTooltip(list: OpenOutage[]): string {
   const lines = [t("A failed deploy with no deploy after it:")];
-  for (const o of list.slice(0, 10)) lines.push(`${o.name}${o.since ? ` · ${o.since.replace("T", " ").slice(0, 16)}` : ""}`);
+  for (const o of list.slice(0, 10)) lines.push(`${o.name}${o.since ? ` · ${timelineWhen(o.since)}` : ""}`);
   if (list.length > 10) lines.push(t("… and {0} more", list.length - 10));
   return lines.join("\n");
 }
@@ -316,8 +316,14 @@ export function timelineIcon(kind: string): string {
   return "$(circle-small)";
 }
 
-/** "2026-11-19 10:30 UTC" from the journal's ISO time. */
+/** "2026-11-19 10:30" in this computer's time zone; "" for no time. */
+export function localTime(ms: number): string {
+  if (!Number.isFinite(ms)) return "";
+  const d = new Date(ms), two = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`;
+}
+
+/** The journal's ISO time in local time. */
 export function timelineWhen(at: string): string {
-  const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/.exec(at);
-  return m ? `${m[1]} ${m[2]} UTC` : at;
+  return (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(at) && localTime(Date.parse(at))) || at;
 }

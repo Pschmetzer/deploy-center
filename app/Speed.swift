@@ -40,6 +40,16 @@ struct SpeedStatus: Decodable, Equatable {
     /// A normal pass of `deploys prs` that holds the lock, so the speed job waits (`speed kick` ends it).
     struct Blocked: Decodable, Equatable { let by: String?; let pid: Int?; let since: Double? }
     var blocked: Blocked? = nil
+    /// What the running round does right now (`speed_now_json`): per job the pull request and step, and background clones.
+    struct Now: Decodable, Equatable {
+        struct Job: Decodable, Equatable, Identifiable {
+            let repo: String; let shard: String?; let started: Bool?; let pr: Int?; let since: Double?; let step: String?; let stepAt: Double?
+            var id: String { repo + "@" + (shard ?? "") }
+        }
+        struct Clone: Decodable, Equatable, Identifiable { let repo: String; let since: Double?; var id: String { repo } }
+        let at: Double?; let jobs: [Job]?; let clones: [Clone]?
+    }
+    var now: Now? = nil
 }
 
 /// Pure: the short line next to the switch, e.g. "1.4 merges/min · 3 deploys/h · load 62 %".

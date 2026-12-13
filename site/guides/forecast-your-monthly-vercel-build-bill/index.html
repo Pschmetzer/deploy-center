@@ -12,6 +12,9 @@
 <meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
 <link rel="canonical" href="https://deploycenter.app/guides/forecast-your-monthly-vercel-build-bill/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/guides/forecast-your-monthly-vercel-build-bill/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/anleitungen/vercel-build-rechnung-im-monat-vorhersagen/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/guides/forecast-your-monthly-vercel-build-bill/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="en_US">
@@ -173,6 +176,7 @@
 <h1>Forecast this month&#x27;s Vercel build bill</h1>
 <p class="answer">Run <code>deploys forecast</code>. It reads what Vercel billed so far this month, divides by the days gone, projects to the end of the month, splits the spend by how often each project deployed, and warns when the projection nears the budget you set with <code>deploys budget set</code>.</p>
 <p class="meta">Last updated <time datetime="2026-12-13">13 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="langnote"><a href="/de/anleitungen/vercel-build-rechnung-im-monat-vorhersagen/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <p>A build bill is a surprise because it arrives after the month. The projection is simple: if the first ten days of a 30-day month cost $12, the month ends near $36. <code>deploys forecast</code> does that sum for you and shows which projects drive it. It is an estimate, and says so.</p>
 <h2 id="set-budget">1. Set a budget</h2>

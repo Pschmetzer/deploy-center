@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lastbremse für Claude-Code-Agenten · Deploy Center</title>
+<meta name="description" content="Warum viele Claude-Code-Sitzungen mit tsc, vitest oder next build den Mac einfrieren und wie eine Lastbremse schwere Befehle warten lässt.">
+<meta name="author" content="Deploy Center">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://deploycenter.app/de/anleitungen/mac-haengt-wenn-agenten-zusammen-bauen/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/guides/mac-hangs-when-agents-build-together/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/anleitungen/mac-haengt-wenn-agenten-zusammen-bauen/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/guides/mac-hangs-when-agents-build-together/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Deploy Center">
+<meta property="og:locale" content="de_DE">
+<meta property="article:author" content="https://deploycenter.app/">
+<meta property="article:modified_time" content="2026-12-13">
+<meta property="article:published_time" content="2026-11-26">
+<meta property="og:title" content="Lastbremse für Claude-Code-Agenten · Deploy Center">
+<meta property="og:description" content="Warum viele Claude-Code-Sitzungen mit tsc, vitest oder next build den Mac einfrieren und wie eine Lastbremse schwere Befehle warten lässt.">
+<meta property="og:url" content="https://deploycenter.app/de/anleitungen/mac-haengt-wenn-agenten-zusammen-bauen/">
+<meta property="og:image" content="https://deploycenter.app/img/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Deploy Center: nicht mehr bei jedem Push für einen Build zahlen. Kostenlose Mac-App für Vercel und Render.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Lastbremse für Claude-Code-Agenten · Deploy Center">
+<meta name="twitter:description" content="Warum viele Claude-Code-Sitzungen mit tsc, vitest oder next build den Mac einfrieren und wie eine Lastbremse schwere Befehle warten lässt.">
+<meta name="twitter:image" content="https://deploycenter.app/img/og.png">
+<meta name="twitter:image:alt" content="Deploy Center: nicht mehr bei jedem Push für einen Build zahlen. Kostenlose Mac-App für Vercel und Render.">
+<link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/site.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Eine Lastbremse, wenn Claude-Code-Agenten deinen Mac lahmlegen",
+  "description": "Warum viele Claude-Code-Sitzungen mit tsc, vitest oder next build den Mac einfrieren und wie eine Lastbremse schwere Befehle warten lässt.",
+  "url": "https://deploycenter.app/de/anleitungen/mac-haengt-wenn-agenten-zusammen-bauen/",
+  "mainEntityOfPage": "https://deploycenter.app/de/anleitungen/mac-haengt-wenn-agenten-zusammen-bauen/",
+  "datePublished": "2026-11-26",
+  "dateModified": "2026-12-13",
+  "inLanguage": "de",
+  "image": "https://deploycenter.app/img/og.png",
+  "author": {
+   "@type": "Person",
+   "name": "Patrick Schmetzer",
+   "url": "https://github.com/Pschmetzer/deploy-center"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/",
+   "logo": {
+    "@type": "ImageObject",
+    "url": "https://deploycenter.app/img/icon-512.png"
+   }
+  },
+  "about": {
+   "@type": "SoftwareApplication",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/"
+  }
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "Hält die Bremse meine Agenten an?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Nein. Sie hält einen schweren Befehl zurück, bis Platz ist, und startet ihn dann. Eine laufende Sitzung beendet sie nie."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Was ist ein schwerer Befehl?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Ein Test, eine Typprüfung, ein Lint, ein Build oder ein Docker-Build wie tsc, vitest, eslint, next build, npm run verify oder docker build, als eigener Befehl ausgeführt. grep tsc ist nicht schwer."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Was, wenn der Mac überlastet bleibt?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Nach der Wartezeit startet ein gelber Mac den Befehl trotzdem. Ein roter nicht: Der Befehl endet mit Code 75, außer du gibst --fail-open an."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Braucht das einen Server oder ein Konto?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Nein. Sie liest Speicherdruck, Swap und Last des Kernels auf deinem eigenen Mac."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "Startseite",
+    "item": "https://deploycenter.app/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "Anleitungen",
+    "item": "https://deploycenter.app/de/anleitungen/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 3,
+    "name": "Lastbremse für Agenten",
+    "item": "https://deploycenter.app/de/anleitungen/mac-haengt-wenn-agenten-zusammen-bauen/"
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "HowTo",
+  "name": "Eine Lastbremse, wenn Claude-Code-Agenten deinen Mac lahmlegen",
+  "description": "Warum viele Claude-Code-Sitzungen mit tsc, vitest oder next build den Mac einfrieren und wie eine Lastbremse schwere Befehle warten lässt.",
+  "step": [
+   {
+    "@type": "HowToStep",
+    "position": 1,
+    "name": "Sehen, wie voll der Mac ist",
+    "url": "https://deploycenter.app/de/anleitungen/mac-haengt-wenn-agenten-zusammen-bauen/#status"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 2,
+    "name": "Schwere Befehle warten lassen",
+    "url": "https://deploycenter.app/de/anleitungen/mac-haengt-wenn-agenten-zusammen-bauen/#gate"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 3,
+    "name": "Claude Code die Bremse nutzen lassen",
+    "url": "https://deploycenter.app/de/anleitungen/mac-haengt-wenn-agenten-zusammen-bauen/#hook"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Zum Inhalt springen</a>
+<nav class="top" aria-label="Hauptmenü"><div class="wrap">
+  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <div class="links"><a href="/de/docs/">Doku</a><a href="/de/anleitungen/">Anleitungen</a><a href="/de/vercel-build-kosten-rechner/">Rechner</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
+</div></nav>
+
+<main id="main" class="wrap narrow"><article>
+<p class="crumbs"><a href="/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
+<h1>Eine Lastbremse, wenn Claude-Code-Agenten deinen Mac lahmlegen</h1>
+<p class="answer">Setze eine Bremse vor schwere Befehle. <code>deploys perf gate -- npm run verify</code> startet den Befehl erst, wenn Speicherdruck, Swappen und Last Platz lassen, und ein Claude-Code-Hook macht dasselbe für jeden Befehl eines Agenten. Nichts wird beendet; Befehle warten.</p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-13">13. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
+<p class="langnote"><a href="/guides/mac-hangs-when-agents-build-together/" hreflang="en" lang="en">English version</a></p>
+
+<p>Viele Claude-Code-Sitzungen auf einem Mac gehen gut, bis ein Dutzend davon im selben Moment <code>tsc</code>, <code>vitest</code> oder <code>next build</code> startet. Der Speicher läuft voll, macOS fängt an zu swappen, und der ganze Mac hängt, auch die Sitzungen, die du gerade beobachtest. Die Ursache ist nicht ein Build, sondern alle gleichzeitig.</p>
+<h2 id="status">1. Sieh, wie voll der Mac ist</h2>
+<p><code>deploys perf status</code> gibt eine Stufe aus, die Gründe und die größten Prozessgruppen (Claude-Code-Sitzungen, MCP-Server, Checks und Builds, Dev-Server, Xcode, Chrome, Docker). Der Befehl liest nur.</p>
+<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys perf status
+deploys perf status --json   # dasselbe für Skripte</code></pre>
+<p>Grün heißt: Speicherdruck normal, nichts swappt, Last unter einem Prozess pro Kern. Gelb heißt ausgelastet. Rot heißt überlastet: kritischer Speicherdruck, Swap fast voll und weiter wachsend oder sehr hohe Last.</p>
+<h2 id="gate">2. Schwere Befehle warten lassen</h2>
+<p>Die Bremse hält einen Befehl zurück, bis Platz ist, und startet ihn dann:</p>
+<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys perf gate --max-wait 10m -- npm run verify</code></pre>
+<p>Ein Befehl startet, wenn der Speicherdruck normal ist (oder auf „warn“ mit wenig Swappen), die Last unter 1 pro Kern liegt (jetzt oder über fünf Minuten), weniger schwere Checks laufen als erlaubt und der letzte Start durch die Bremse mindestens 20 Sekunden zurückliegt. So ist der neue Prozess sichtbar, bevor der nächste startet. Nach <code>--max-wait</code> startet ein gelber Mac den Befehl trotzdem, ein roter nicht (Exit-Code 75), außer du gibst <code>--fail-open</code> an. Versagt die Bremse selbst, läuft der Befehl.</p>
+<h2 id="hook">3. Claude Code die Bremse nutzen lassen</h2>
+<p>Ein <code>PreToolUse</code>-Hook für das Bash-Werkzeug erkennt schwere Befehle wie <code>tsc</code>, <code>vitest</code>, <code>eslint</code>, <code>next build</code>, <code>npm run verify</code> oder <code>docker build</code> und lässt leichte sofort durch. Ein schwerer wartet auf Platz. Bleibt der Mac rot, startet der Befehl nicht, und Claude bekommt den Hinweis, zu warten oder eine Cloud-Sitzung zu nutzen.</p>
+<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys perf hook    # gibt den Eintrag für ~/.claude/settings.json aus; geändert wird nichts</code></pre>
+<p>Kopiere <code>perf-gate.sh</code> aus dem Ordner <code>hooks</code> des Plugins nach <code>~/.claude/hooks/</code> und trage den ausgegebenen Eintrag unter <code>hooks.PreToolUse</code> ein. <code>DEPLOYS_PERF_GATE=0</code> schaltet den Hook für eine Sitzung aus.</p>
+<div class="note"><p><b>Abwägungen.</b> Die Bremse macht den zweiten und dritten Build absichtlich langsamer. Sie beendet nie eine laufende Sitzung und macht keinen einzelnen Build schneller. Ist ein Mac den ganzen Tag rot, lass weniger Sitzungen laufen oder verlege einige in die Cloud.</p></div>
+<h2 id="mac-app">In der Mac-App</h2>
+<p><a href="/de/">Deploy Center</a> zeigt dieselbe Stufe als grünen, gelben oder roten Punkt in der Menüleiste und neben den Build-Kosten. Ein Klick öffnet den Grund und die größten Verbraucher.</p>
+
+<h2 id="fragen">Fragen</h2>
+  <details><summary>Hält die Bremse meine Agenten an?</summary><p>Nein. Sie hält einen schweren Befehl zurück, bis Platz ist, und startet ihn dann. Eine laufende Sitzung beendet sie nie.</p></details>
+  <details><summary>Was ist ein schwerer Befehl?</summary><p>Ein Test, eine Typprüfung, ein Lint, ein Build oder ein Docker-Build wie tsc, vitest, eslint, next build, npm run verify oder docker build, als eigener Befehl ausgeführt. grep tsc ist nicht schwer.</p></details>
+  <details><summary>Was, wenn der Mac überlastet bleibt?</summary><p>Nach der Wartezeit startet ein gelber Mac den Befehl trotzdem. Ein roter nicht: Der Befehl endet mit Code 75, außer du gibst --fail-open an.</p></details>
+  <details><summary>Braucht das einen Server oder ein Konto?</summary><p>Nein. Sie liest Speicherdruck, Swap und Last des Kernels auf deinem eigenen Mac.</p></details>
+
+<div class="ctabox">
+  <h2>Nutzt du auch Vercel oder Render?</h2>
+  <p>Deploy Center schaltet Auto-Deploy bei Vercel und Render mit einem Klick ab, bei Netlify und anderen Anbietern auf Wunsch, und deployt, was sich geändert hat, wenn du es entscheidest. Kostenlos und Open Source für macOS.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Deploy Center für Mac laden</a>
+    <a class="btn" href="https://github.com/Pschmetzer/deploy-center">Quellcode ansehen</a>
+  </div>
+</div>
+
+<p class="reference"><b>Nachschlagen:</b> <a href="/de/docs/perf/">Leistungswächter</a> · <a href="/de/docs/cli/">Kommandozeile</a> · <a href="/de/docs/troubleshooting/">Fehlerbehebung</a></p>
+
+<div class="related"><h2>Verwandt</h2><ul>
+  <li><a href="/guides/vercel-build-minutes-and-build-queue/" hreflang="en" lang="en">Vercel build minutes and the build queue</a></li>
+  <li><a href="/claude-code/" hreflang="en" lang="en">Deploy Center + Claude Code</a></li>
+  <li><a href="/de/anleitungen/build-minuten-sparen/">Build-Minuten sparen, bei jedem Hosting-Anbieter</a></li>
+  <li><a href="/blog/ai-coding-agents-build-bill/" hreflang="en" lang="en">AI coding agents and your build bill</a></li>
+</ul></div>
+</article></main>
+
+<footer class="site" lang="en"><div class="wrap">
+  <div class="cols">
+    <div><h2>Guides</h2><ul>
+      <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
+      <li><a href="/guides/stop-vercel-building-every-push/">Stop Vercel building every push</a></li>
+      <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+      <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
+      <li><a href="/guides/netlify-stop-builds/">Stop Netlify builds</a></li>
+      <li><a href="/guides/vercel-build-minutes-and-build-queue/">Vercel build minutes and the build queue</a></li>
+      <li><a href="/guides/deploy-to-vercel-from-github-actions/">Deploy to Vercel from GitHub Actions</a></li>
+      <li><a href="/guides/skip-vercel-previews-for-bots-and-agents/">Skip Vercel previews for bots and agents</a></li>
+      <li><a href="/guides/ignored-build-step-or-auto-deploy-off/">Ignored Build Step or auto-deploy off</a></li>
+      <li><a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a></li>
+      <li><a href="/guides/aws-amplify-disable-auto-build/">Disable AWS Amplify auto-build</a></li>
+      <li><a href="/guides/digitalocean-app-platform-deploy-on-push/">Stop DigitalOcean App Platform builds</a></li>
+      <li><a href="/guides/coolify-auto-deploy-off/">Coolify: Auto Deploy off</a></li>
+      <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deploy</a></li>
+      <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
+      <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
+      <li><a href="/guides/deploy-hooks/">Deploy hooks for any host</a></li>
+      <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
+      <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
+      <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+    </ul></div>
+    <div><h2>Deploy Center</h2><ul>
+      <li><a href="/">Home</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+    <div><h2>Legal</h2><ul>
+      <li><a href="/impressum.html" lang="de">Impressum</a></li>
+      <li><a href="/datenschutz.html" lang="de">Datenschutz</a></li>
+    </ul></div>
+  </div>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+</div></footer>
+<script src="/js/site.js" defer></script>
+</body>
+</html>

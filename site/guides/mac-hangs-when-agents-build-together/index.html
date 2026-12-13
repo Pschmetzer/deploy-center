@@ -12,6 +12,9 @@
 <meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
 <link rel="canonical" href="https://deploycenter.app/guides/mac-hangs-when-agents-build-together/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/guides/mac-hangs-when-agents-build-together/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/anleitungen/mac-haengt-wenn-agenten-zusammen-bauen/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/guides/mac-hangs-when-agents-build-together/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="en_US">
@@ -173,6 +176,7 @@
 <h1>A build gate for Claude Code agents that hang your Mac</h1>
 <p class="answer">Put a gate in front of heavy commands. <code>deploys perf gate -- npm run verify</code> starts the command only when memory pressure, swapping and load leave room, and a Claude Code hook can do the same for every command an agent runs. Nothing is stopped; commands wait.</p>
 <p class="meta">Last updated <time datetime="2026-12-13">13 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="langnote"><a href="/de/anleitungen/mac-haengt-wenn-agenten-zusammen-bauen/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <p>Running many Claude Code sessions on one Mac works until a dozen of them start <code>tsc</code>, <code>vitest</code> or <code>next build</code> at the same moment. Memory fills up, macOS starts swapping, and the whole Mac hangs, the sessions you are watching included. The cause is not one build but all of them at once.</p>
 <h2 id="status">1. See how full the Mac is</h2>
