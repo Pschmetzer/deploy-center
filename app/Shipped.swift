@@ -45,6 +45,12 @@ enum Shipped {
         }.prefix(limit))
     }
 
+    /// The pull request's page; nil without a plain "owner/name".
+    static func prURL(repo: String?, n: Int) -> URL? {
+        guard let r = repo, n > 0, r.split(separator: "/").count == 2, r.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || "-_./".contains($0)) }) else { return nil }
+        return URL(string: "https://github.com/\(r)/pull/\(n)")
+    }
+
     /// Whether the deploy of an entry is known to be live: the app saw it go live, or the project
     /// now serves the commit the start built (the CLI only starts; it does not wait).
     static func isLive(_ e: JournalEntry, item: Item?) -> Bool {
@@ -85,14 +91,14 @@ struct ShippedSection: View {
                     if !waiting.isEmpty {
                         Text(L("These PRs go live with the next deploy", "Diese PRs gehen beim nächsten Deploy live"))
                             .font(.caption.weight(.semibold))
-                        prList(waiting, more: (item.pendingPRs ?? waiting.count) - waiting.count)
+                        prList(waiting, repo: item.repo, more: (item.pendingPRs ?? waiting.count) - waiting.count)
                     }
                     ForEach(entries, id: \.id) { e in
                         let live = Shipped.isLive(e, item: item)
                         Text(live ? L("Live with deploy \(label(e)) · \(uiTime(e.at))", "Mit Deploy \(label(e)) live gegangen · \(uiTime(e.at))")
                                   : L("Started with deploy \(label(e)) · \(uiTime(e.at)), not live yet", "Mit Deploy \(label(e)) gestartet · \(uiTime(e.at)), noch nicht live"))
                             .font(.caption.weight(.semibold)).foregroundStyle(live ? Color.primary : Color.secondary)
-                        prList(e.prs ?? [], more: 0)
+                        prList(e.prs ?? [], repo: e.repo, more: 0)
                     }
                 }
                 .padding(.top, 4)
@@ -123,10 +129,15 @@ struct ShippedSection: View {
         return e.sha.map { String($0.prefix(7)) } ?? "?"
     }
 
-    @ViewBuilder private func prList(_ prs: [ShippedPR], more: Int) -> some View {
+    @ViewBuilder private func prList(_ prs: [ShippedPR], repo: String?, more: Int) -> some View {
         ForEach(prs.prefix(30)) { p in
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text("#\(p.n)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                if !Demo.on, let url = Shipped.prURL(repo: repo, n: p.n) {
+                    Link("#\(p.n)", destination: url).font(.caption.monospacedDigit())
+                        .accessibilityLabel(L("Open pull request \(p.n) on GitHub", "Pull Request \(p.n) auf GitHub öffnen"))
+                } else {
+                    Text("#\(p.n)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                }
                 Text(Demo.on ? L("Pull request", "Pull Request") : p.title).font(.caption).lineLimit(1).textSelection(.enabled)
             }
         }
@@ -166,7 +177,7 @@ struct MergesHeadline: View {
 
     private func countLive() async {
         let items = store.allItems
-        let n = await Task.detached(priority: .utility) { Shipped.liveToday(Journal.load(limit: .max), items: items) }.value
+        let n = await Task.detached(priority: .utility) { Shipped.liveToday(Journal.load(limit: 500), items: items) }.value
         live = n
     }
 }

@@ -164,6 +164,8 @@ jobs:
         run: bash tests/ideas-cli2-tests.sh
       - name: CLI coverage (scan start --findings, nightly fix and review, prs check --install)
         run: bash tests/cli-coverage-tests.sh
+      - name: CLI smoke (every command bare and with --json, no bash or jq error)
+        run: bash tests/cli-smoke-tests.sh
       - name: CLI round 15 tests (locale, team window, exit codes, masking)
         run: bash tests/cli-r15-tests.sh
       - name: Insights tests (timeline, recovery, when)
@@ -437,6 +439,8 @@ jobs:
         run: bash tests/ideas-cli2-tests.sh
       - name: CLI coverage
         run: bash tests/cli-coverage-tests.sh
+      - name: CLI smoke
+        run: bash tests/cli-smoke-tests.sh
       - name: Insights tests
         run: bash tests/insights-tests.sh
       - name: Nightly check tests

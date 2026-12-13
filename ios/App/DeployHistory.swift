@@ -113,6 +113,7 @@ struct BuildLogView: View {
                     }
                 } else {
                     let view = shown(log)
+                    ScrollViewReader { scroller in
                     ScrollView {
                         if !find.isEmpty && !view.lines.contains(where: { $0.localizedCaseInsensitiveContains(find) }) {
                             ContentUnavailableView.search(text: find)
@@ -129,6 +130,7 @@ struct BuildLogView: View {
                                         // Colour is no information for VoiceOver: the first error line says so (IDEEN-12 C45).
                                         .accessibilityLabel(i == view.errorAt ? L("Error: ", "Fehler: ") + l : l)
                                         .accessibilityAddTraits(i == view.errorAt ? .isHeader : [])
+                                        .id(i)
                                 }
                             }
                         }
@@ -140,6 +142,19 @@ struct BuildLogView: View {
                     .searchable(text: $find, prompt: L("Find in the log", "Im Log suchen"))
                     .safeAreaInset(edge: .bottom) {
                         VStack(spacing: 4) {
+                        if let at = view.errorAt {
+                            HStack(spacing: 16) {
+                                Button(L("Jump to the error", "Zum Fehler springen")) {
+                                    find = ""
+                                    withAnimation { scroller.scrollTo(at, anchor: .center) }
+                                }
+                                ShareLink(item: FailureHint.shareText(project: project.name, platform: project.provider.rawValue,
+                                                                      lines: log.lines, errorAt: log.errorAt, german: appIsGerman)) {
+                                    Text(L("Share the error", "Fehler teilen"))
+                                }
+                            }
+                            .font(.footnote)
+                        }
                         if log.full.count > log.lines.joined(separator: "\n").count {
                             Toggle(L("Whole log", "Ganzes Log"), isOn: $showAll).toggleStyle(.button).font(.footnote)
                         }
@@ -152,6 +167,7 @@ struct BuildLogView: View {
                             .font(.footnote).foregroundStyle(.secondary)
                         }
                         .padding(8).frame(maxWidth: .infinity).background(.bar)
+                    }
                     }
                 }
             } else { ProgressView().accessibilityLabel(L("Loading log", "Log wird geladen")) }

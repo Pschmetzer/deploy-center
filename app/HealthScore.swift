@@ -91,6 +91,34 @@ struct HealthScoreRow: View {
     }
 }
 
+/// The four parts of one score.
+struct HealthPartsView: View {
+    let row: HealthScore.Result
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(Demo.mask(row.name)).font(.callout.weight(.semibold))
+            ForEach(["failures", "recovery", "freshness", "ci"], id: \.self) { key in
+                if let p = row.parts[key] {
+                    HStack(spacing: 16) {
+                        Text(Self.title(key)); Spacer()
+                        Text(p.points.map { "\(decimal($0)) / \(Int(p.max))" } ?? L("no data", "keine Daten")).monospacedDigit()
+                    }
+                    .font(.callout).accessibilityElement(children: .combine)
+                }
+            }
+        }
+        .padding(12).frame(minWidth: 220)
+    }
+    static func title(_ key: String) -> String {
+        switch key {
+        case "failures": return L("Failures", "Fehler")
+        case "recovery": return L("Recovery", "Wiederherstellung")
+        case "freshness": return L("Freshness", "Aktualität")
+        default: return "CI"
+        }
+    }
+}
+
 /// The score's course over the last weeks; the weeks without a score are skipped.
 struct ScoreSparkline: View {
     let values: [Double?]
@@ -121,6 +149,9 @@ struct HealthScoreCard: View {
     @ObservedObject var store: Store
     /// Counts the journal's new lines, so a deploy that ended is scored without a new red pull request.
     @State private var appended = 0
+    @State private var showAll = false
+    /// The row whose points are shown.
+    @State private var detail: String?
 
     var body: some View {
         Section(L("Health score (30 days)", "Gesundheitswert (30 Tage)")) {
@@ -128,8 +159,20 @@ struct HealthScoreCard: View {
                 if let a = r.average {
                     Text(L("Average \(a) of 100", "Durchschnitt \(a) von 100")).font(.callout.weight(.semibold))
                 }
-                ForEach(Array(r.rows.prefix(5))) { row in
-                    HStack { HealthScoreRow(row: row); ScoreSparkline(values: course[row.id] ?? []) }
+                ForEach(showAll ? r.rows : Array(r.rows.prefix(5))) { row in
+                    HStack {
+                        HealthScoreRow(row: row); ScoreSparkline(values: course[row.id] ?? [])
+                        Button { detail = row.id } label: { Image(systemName: "info.circle") }
+                            .buttonStyle(.borderless).help(L("Where the points come from", "Woher die Punkte kommen"))
+                            .accessibilityLabel(L("Points of \(Demo.mask(row.name))", "Punkte von \(Demo.mask(row.name))"))
+                            .popover(isPresented: Binding(get: { detail == row.id }, set: { if !$0 && detail == row.id { detail = nil } })) {
+                                HealthPartsView(row: row)
+                            }
+                    }
+                }
+                if r.rows.count > 5 {
+                    Button(showAll ? L("Show the 5 weakest", "Die 5 schwächsten zeigen") : L("Show all \(r.rows.count)", "Alle \(r.rows.count) zeigen")) { showAll.toggle() }
+                        .buttonStyle(.link)
                 }
                 Text(L("Failures 40, recovery 25, freshness 20, CI 15 points; CI counts when a pull request of the repo is red. Same formula as `deploys health`.",
                        "Fehler 40, Wiederherstellung 25, Aktualität 20, CI 15 Punkte; CI zählt, wenn ein Pull Request des Repos rot ist. Dieselbe Formel wie `deploys health`."))
@@ -139,15 +182,21 @@ struct HealthScoreCard: View {
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: Journal.didAppend)) { _ in appended += 1 }
-        .task(id: "\(prs.report?.summary?.red ?? -1)/\(appended)") {
-            let entries = Journal.load(limit: .max)
+        .task(id: "\(prs.report?.summary?.red ?? -1)/\(appended)/\(showAll)") {
             let red = Set((prs.report?.conflicts ?? []).filter { $0.state == "red" }.map { $0.repo.lowercased() })
             let ci = HealthScore.ciStates(items: store.items.values.flatMap { $0 }.map { ($0.platform.cli, $0.name, $0.repo) }, redRepos: red)
-            let r = HealthScore.all(entries, ci: ci)
-            result = r
-            var c: [String: [Double?]] = [:]
-            for row in r.rows.prefix(5) { c[row.id] = HealthScore.history(platform: row.platform, name: row.name, entries: entries, ci: ci[row.platform.lowercased() + "/" + row.name]) }
-            course = c
+            let everything = showAll
+            let (r, c) = await Task.detached(priority: .userInitiated) {
+                let entries = Journal.load(limit: .max)
+                let r = HealthScore.all(entries, ci: ci)
+                var c: [String: [Double?]] = [:]
+                for row in everything ? r.rows : Array(r.rows.prefix(5)) {
+                    c[row.id] = HealthScore.history(platform: row.platform, name: row.name, entries: entries, ci: ci[row.platform.lowercased() + "/" + row.name])
+                }
+                return (r, c)
+            }.value
+            guard !Task.isCancelled else { return }
+            result = r; course = c
         }
     }
 }
