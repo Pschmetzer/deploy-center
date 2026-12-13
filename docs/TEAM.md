@@ -4,6 +4,8 @@ The same deploy rules on every teammate's Mac, with no server. Deploy Center sti
 the shared settings are a file in your repo, approvals are GitHub reviews or labels, and each Mac
 reads both with its own `gh` login.
 
+A shorter walk-through with examples: [The same deploy rules for the whole team](https://deploycenter.app/guides/same-deploy-rules-for-the-whole-team/).
+
 Three parts:
 
 1. **Shared config**: `deploy-center.json` at the root of a repo.
