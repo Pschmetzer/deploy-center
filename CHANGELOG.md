@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Website: a new guide, Pick and deploy a project with fzf: the list with why in the preview, the keys, and the picker in other commands and a tmux popup (EN and DE).
 - Website: the Linux desktop guide covers the Xfce panel (`--genmon`) and names Executor and Command Output for GNOME and KDE.
 - Integrations: `deploys-prompt.sh --genmon` puts the counts in the Xfce panel (Generic Monitor), red when a deploy failed, with an optional click command such as the rofi menu.
 - Website: the JetBrains and Zed guide has a fourth step for the Sublime Text build system (EN and DE).
