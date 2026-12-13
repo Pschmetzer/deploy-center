@@ -102,6 +102,9 @@ a different one needs `DEPLOYS_BIN`.
 | `deploys_plan` | `deploys deploy-changed --json` (no `--yes`) | What a daily deploy would start: project, commit, commits waiting, risk. Starts nothing. No cost estimate (see `deploys_simulate`). |
 | `deploys_cost` | `deploys plan --json` | Estimate: what the next deploy would start, a price per project and the sum; window and budget. Starts nothing. |
 | `deploys_costs` | `deploys costs N` | Vercel's billed charges per day, per month and per project (`days` 1–90, default 7); a day that could not be read counts in `missingDays`, not as $0. Vercel only. Read-only. |
+| `deploys_why(platform?, query?, limit?)` | `deploys changed --why --json` | Why each waiting project waits, with the command that moves it on. |
+| `deploys_speed_status()` | `deploys speed status --json` | Speed mode: backlog, merges, deploys, what each job does. Switches nothing. |
+| `deploys_disk()` | `deploys disk history --json`, `disk free --dry-run --top 5 --json` | Free space, trend, days until full and the biggest things that would come back. Deletes nothing. |
 | `deploys_idle(days?)` | `deploys idle --days <n> --json` | Projects with no deploy for N days (default 90): candidates to pause. Nothing is paused. |
 | `deploys_digest(days?)` | `deploys digest --days <n> --json` | The last N days (default 7) from the journal: deploys, failures and their rate, rollbacks, forced starts, busiest day, estimated saving. Read-only. |
 | `deploys_freeze()` | `deploys freeze status --json` | Are deploys closed now by the closed times of `window.json`, and which times are set. Read-only: no time is added or removed. |
