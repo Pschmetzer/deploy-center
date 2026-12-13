@@ -9,6 +9,7 @@ expect() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: expected
 # run <provider> <definitions> <function> <args...>: the field .id of what it prints
 run() {
   local p="$1" defs="$2"; shift 2
+  # shellcheck source=/dev/null
   ( die() { echo "Error: $*" >&2; exit 1; }
     . "providers/$p.sh"; eval "$defs"; "$@" | jq -r .id ) 2>&1
 }
