@@ -395,16 +395,11 @@ with_timeout() {  # with_timeout <seconds> <command...>
   else command "$@"; fi
 }
 par_fn limit_run with_timeout
-# Today in UTC (YYYY-MM-DD). DEPLOYS_TEST_TODAY stands in for tests, and only with DEPLOYS_TESTING=1, so the budget
-# tests also run on the 1st of a month.
-utc_today() {
-  if [ -n "${DEPLOYS_TEST_TODAY:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then echo "$DEPLOYS_TEST_TODAY"; else date -u +%Y-%m-%d; fi
-}
+# Today in UTC; DEPLOYS_TEST_TODAY stands in for tests (only with DEPLOYS_TESTING=1), so the budget tests run on the 1st too.
+test_today() { [ "${DEPLOYS_TESTING:-}" = 1 ] && [ -n "${DEPLOYS_TEST_TODAY:-}" ]; }
+utc_today() { if test_today; then echo "$DEPLOYS_TEST_TODAY"; else date -u +%Y-%m-%d; fi; }
 days_ago() {
-  if [ -n "${DEPLOYS_TEST_TODAY:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then
-    date -u -j -f %Y-%m-%d -v-"$1"d "$DEPLOYS_TEST_TODAY" +%Y-%m-%d 2>/dev/null || date -u -d "$DEPLOYS_TEST_TODAY - $1 days" +%Y-%m-%d
-    return
-  fi
+  if test_today; then date -u -j -f %Y-%m-%d -v-"$1"d "$DEPLOYS_TEST_TODAY" +%Y-%m-%d 2>/dev/null || date -u -d "$DEPLOYS_TEST_TODAY - $1 days" +%Y-%m-%d; return; fi
   date -u -v-"$1"d +%Y-%m-%d 2>/dev/null || date -u -d "$1 days ago" +%Y-%m-%d
 }
 b64d() { base64 -D 2>/dev/null || base64 -d; }
@@ -1592,7 +1587,7 @@ cost_day() {
           | map({name:(.[0].Tags.ProjectName // "?"), build:(map(.BilledCost)|add)}))}' \
     > "$out/$from.json" 2>/dev/null || true
 }
-par_fn cost_day days_ago
+par_fn cost_day days_ago test_today
 
 # ---------- Other things that start builds ----------
 
@@ -4657,10 +4652,15 @@ case "${1:-} ${2:-}" in
       | (printf 'WHEN\tPROJECT\tSTATUS\tCOMMIT\tSESSION\tREDEPLOY\n'; cat) | table ;;
   "scan start")
     # scan start <owner/repo> [branch] [--findings <check id>]
-    for a in "${@:3}"; do case "$a" in --findings) ;; -*) die "Unknown option $a. Usage: deploys scan start <owner/repo> [branch] [--findings <check id>]" ;; esac; done
-    if [ "${5:-}" = --findings ]; then scan_start "${3:-}" "${4:-main}" "${6:-}"
-    elif [ "${4:-}" = --findings ]; then scan_start "${3:-}" main "${5:-}"
-    else scan_start "${3:-}" "${4:-main}"; fi ;;
+    # --findings without an id is a wrong call: a scan without the findings it was meant for would run otherwise.
+    srepo="${3:-}"; sbr=main; sfid=""; set -- "${@:4}"
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        --findings) case "${2:-}" in ""|-*) die_usage "deploys scan start <owner/repo> [branch] --findings <check id>" ;; esac; sfid="$2"; shift ;;
+        -*) die_usage "Unknown option $1. Usage: deploys scan start <owner/repo> [branch] [--findings <check id>]" ;;
+        *) sbr="$1" ;;
+      esac; shift
+    done; scan_start "$srepo" "$sbr" "$sfid" ;;
   "scan run")
     # Internal: the detached half of `scan start`.
     scan_run "$3" "$4" "$5" "${6:-}" ;;
