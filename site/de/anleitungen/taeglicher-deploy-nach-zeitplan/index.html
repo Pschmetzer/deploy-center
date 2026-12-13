@@ -164,7 +164,7 @@ deploys schedule off                        # entfernen</code></pre>
 <p>Der Job führt <code>deploys deploy-changed --yes</code> mit den Optionen aus, die du angegeben hast, über launchd, oder gibt die Cron-Zeile aus. Es gelten dieselben Regeln wie bei einem Deploy von Hand: Das <a href="/de/anleitungen/deploy-freeze-freitag/">Deploy-Fenster</a> kann ihn ablehnen, deine <code>pre-deploy</code>- und <code>post-deploy</code>-Hooks laufen darum herum, und ein Budget aus <code>deploys budget set</code> hält ihn an, bevor er darüber geht.</p>
 <p>Der Job lebt auf diesem Mac. Für einen Zeitplan, der nicht von einem Rechner abhängt, nimm einen Workflow.</p>
 <h2 id="actions">3. Aus GitHub Actions</h2>
-<p>Die Datei <code>examples/daily-deploy.yml</code> im Repository läuft jeden Werktag und deployt alles mit Commits, die nicht live sind. Von Hand gestartet zeigt sie nur die Liste. Sie braucht <code>gh</code>, angemeldet über <code>GH_TOKEN</code>, das Token deines Anbieters (zum Beispiel <code>VERCEL_TOKEN</code> oder <code>RENDER_API_KEY</code>) und das CLI-Release-Tarball. Führe sie einmal von Hand aus und lies das Log, bevor du ihr vertraust. Siehe <a href="/docs/ci/">Deploy from CI</a> und <a href="/guides/deploy-to-vercel-from-github-actions/">die GitHub-Actions-Anleitung</a> (beide englisch).</p>
+<p>Die Datei <code>examples/daily-deploy.yml</code> im Repository läuft jeden Werktag und deployt alles mit Commits, die nicht live sind. Von Hand gestartet zeigt sie nur die Liste. Sie braucht <code>gh</code>, angemeldet über <code>GH_TOKEN</code>, das Token deines Anbieters (zum Beispiel <code>VERCEL_TOKEN</code> oder <code>RENDER_API_KEY</code>) und das CLI-Release-Tarball. Führe sie einmal von Hand aus und lies das Log, bevor du ihr vertraust. Siehe <a href="/de/docs/ci/">Deploy aus CI</a> und <a href="/guides/deploy-to-vercel-from-github-actions/">die GitHub-Actions-Anleitung</a> (beide englisch).</p>
 <div class="note"><p><b>Geplante Workflows stoppen nach 60 Tagen.</b> GitHub schaltet einen <code>schedule:</code>-Workflow ab, wenn im Repository 60 Tage lang nichts passiert ist. Ein Repository, in das niemand pusht, ist genau das; der Workflow meldet sich, wenn er fehlschlägt, und du solltest ihn ab und zu prüfen.</p></div>
 <h2 id="safe">4. Halte einen täglichen Deploy sicher</h2>
 <ol>
@@ -188,7 +188,7 @@ deploys schedule off                        # entfernen</code></pre>
   </div>
 </div>
 
-<p class="reference"><b>Nachschlagen:</b> <a href="/docs/ci/" lang="en">Deploy from CI</a> · <a href="/docs/cli/" lang="en">CLI reference</a></p>
+<p class="reference"><b>Nachschlagen:</b> <a href="/de/docs/ci/">Deploy aus CI</a> · <a href="/docs/cli/" lang="en">CLI reference</a></p>
 
 <div class="related"><h2>Verwandt</h2><ul>
   <li><a href="/de/anleitungen/nur-bei-gruenem-ci-deployen/">Nur bei grünem CI deployen</a></li>

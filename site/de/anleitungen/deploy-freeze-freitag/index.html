@@ -176,7 +176,7 @@ deploys window --json   # {"denied":true,"reason":"fri 15:00-24:00",...}</code><
 <h2 id="blocked">3. Was es sperrt und was nicht</h2>
 <p>In einem geschlossenen Fenster starten diese keine Production-Deploys: <code>deploys deploy</code>, <code>deploys deploy-changed --yes</code>, <code>deploys vercel deploy</code>, <code>deploys render deploy</code> und der Deploy-Befehl, den die App nutzt.</p>
 <p>Diese laufen weiter, weil sie Fixes oder harmlos sind: Previews (<code>--preview</code>), Rollbacks und <code>verify</code>.</p>
-<div class="note"><p><b>Was es nicht stoppen kann.</b> Das Fenster schützt Deploys, die mit Deploy Center gestartet werden. Einen Push, den dein Anbieter von selbst deployt, hält es nicht auf. Schalte Auto-Deploy ab und lass den <a href="/docs/guard/">Guard</a> (englisch) es wieder abschalten, falls es zurückkommt, damit jeder Production-Deploy durch das Fenster geht.</p></div>
+<div class="note"><p><b>Was es nicht stoppen kann.</b> Das Fenster schützt Deploys, die mit Deploy Center gestartet werden. Einen Push, den dein Anbieter von selbst deployt, hält es nicht auf. Schalte Auto-Deploy ab und lass den <a href="/de/docs/guard/">Guard</a> es wieder abschalten, falls es zurückkommt, damit jeder Production-Deploy durch das Fenster geht.</p></div>
 <h2 id="force">4. Lass einen Hotfix durch</h2>
 <pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">deploys deploy-changed --yes --force "Hotfix für die Login-Seite"</code></pre>
 <p>Jedes so gestartete Projekt bekommt einen <code>forced</code>-Eintrag im Deploy-Verlauf, mit dem Fenster und deinem Grund. In der App fragt die Bestätigung zuerst nach, wenn das Fenster geschlossen ist; <b>Trotzdem deployen …</b> nimmt den Grund auf. <b>Einstellungen → Deploy → Deploy-Fenster</b> bearbeitet dieselbe Datei.</p>
@@ -202,13 +202,13 @@ deploys window --json   # {"denied":true,"reason":"fri 15:00-24:00",...}</code><
   </div>
 </div>
 
-<p class="reference"><b>Nachschlagen:</b> <a href="/docs/safe-deploy/" lang="en">Safe deploys</a> · <a href="/docs/cli/" lang="en">CLI reference</a></p>
+<p class="reference"><b>Nachschlagen:</b> <a href="/de/docs/safe-deploy/">Sicher deployen</a> · <a href="/docs/cli/" lang="en">CLI reference</a></p>
 
 <div class="related"><h2>Verwandt</h2><ul>
   <li><a href="/de/anleitungen/automatischer-rollback-nach-deploy/">Automatisch zurückrollen, wenn ein Deploy die Seite kaputt macht</a></li>
   <li><a href="/de/anleitungen/taeglicher-deploy-nach-zeitplan/">Einmal am Tag nach Zeitplan deployen</a></li>
   <li><a href="/de/anleitungen/nur-bei-gruenem-ci-deployen/">Nur bei grünem CI deployen</a></li>
-  <li><a href="/docs/guard/" lang="en">Auto-deploy guard</a></li>
+  <li><a href="/de/docs/guard/">Der Auto-Deploy-Wächter</a></li>
   <li><a href="/de/blog/freitags-freeze-ist-eine-einstellung/">Ein Freitags-Freeze sollte eine Einstellung sein, keine Regel</a></li>
 </ul></div>
 </article></main>

@@ -209,7 +209,7 @@ vercel deploy --prebuilt --prod --token "$VERCEL_TOKEN"</code></pre>
 <p>Der Beispiel-Workflow von Deploy Center installiert die <code>deploys</code>-CLI aus dem Release-Tarball, prüft sie gegen die <code>checksums.txt</code> des Releases und führt <code>deploys deploy-changed --yes</code> nach Zeitplan aus, mit einem Probelauf für den ersten Versuch. Er braucht <code>VERCEL_TOKEN</code>, einen GitHub-Token, der deine App-Repos lesen darf, und die Datei <code>vercel-repos.json</code>. Sie sagt, woher jedes getrennte Projekt deployt. Der Workflow steht in <a href="https://github.com/Pschmetzer/deploy-center/blob/main/examples/daily-deploy.yml">examples/daily-deploy.yml</a>.</p>
 <div class="note"><p><b>Was du dafür in Kauf nimmst.</b> Einen geplanten Workflow in einem öffentlichen Repository kann GitHub nach einer Zeit ohne Aktivität abschalten, und die Cron-Zeit ist UTC. Beobachte die ersten Läufe und ergänze einen Schritt, der dir Bescheid gibt, wenn er scheitert.</p></div>
 <h2 id="deploy-center">In Deploy Center</h2>
-<p><a href="/de/">Deploy Center</a> bringt eine <a href="https://github.com/Pschmetzer/deploy-center/tree/main/integrations/action">GitHub Action</a> mit, die auflistet, was wartet, und nur mit <code>deploy: true</code> deployt. Binde sie an ein Release-Tag oder einen Commit, nie an <code>main</code>, denn der Workflow hält deine Deploy-Token. Die Variablen für CI stehen unter <a href="/docs/install-cli/" hreflang="en">CLI installieren</a> (englisch).</p>
+<p><a href="/de/">Deploy Center</a> bringt eine <a href="https://github.com/Pschmetzer/deploy-center/tree/main/integrations/action">GitHub Action</a> mit, die auflistet, was wartet, und nur mit <code>deploy: true</code> deployt. Binde sie an ein Release-Tag oder einen Commit, nie an <code>main</code>, denn der Workflow hält deine Deploy-Token. Die Variablen für CI stehen unter <a href="/de/docs/install-cli/">CLI installieren</a>.</p>
 
 <h2 id="fragen">Fragen</h2>
   <details><summary>Wie deploye ich nur, wenn ich es will?</summary><p>Schalte den Git-Auto-Deploy ab. Rufe dann aus einem Workflow einen Deploy-Hook auf, wenn ein Pull Request mit Label gemergt wird, oder lass einen geplanten Job nur das Geänderte deployen.</p></details>
@@ -226,7 +226,7 @@ vercel deploy --prebuilt --prod --token "$VERCEL_TOKEN"</code></pre>
   </div>
 </div>
 
-<p class="reference"><b>Nachschlagen:</b> <a href="/docs/ci/" hreflang="en">Deploy aus CI</a> · <a href="/docs/cli/#on-a-server-or-in-ci" hreflang="en">CLI: auf einem Server oder in CI</a> · <a href="/docs/cli/#environment-variables" hreflang="en">CLI: Umgebungsvariablen</a> (englisch)</p>
+<p class="reference"><b>Nachschlagen:</b> <a href="/de/docs/ci/">Deploy aus CI</a> · <a href="/docs/cli/#on-a-server-or-in-ci" hreflang="en">CLI: auf einem Server oder in CI</a> · <a href="/docs/cli/#environment-variables" hreflang="en">CLI: Umgebungsvariablen</a> (englisch)</p>
 
 <div class="related"><h2>Verwandt</h2><ul>
   <li><a href="/de/anleitungen/vercel-auto-deploy-abschalten/">Vercel Auto-Deploy abschalten</a></li>

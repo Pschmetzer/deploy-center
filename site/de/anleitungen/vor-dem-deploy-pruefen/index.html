@@ -176,7 +176,7 @@ deploys notes web       # dasselbe als Release Notes (Markdown)</code></pre>
 <pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">deploys secrets web &amp;&amp; deploys deploy web     # ein Gate in einem Skript
 git diff A..B | deploys secrets --stdin             # ein Diff, den du hineinleitest</code></pre>
 <p>Es sieht nur die Zeilen an, die in dem, was live gehen soll, hinzugefügt wurden, mit denselben Mustern, die Logs maskieren (Schlüssel, Tokens, private Schlüssel). Es gibt Dateinamen und die maskierte Zeile aus, nie das Secret, und endet mit Exit 1, wenn es eines findet. Es braucht <code>perl</code>.</p>
-<div class="note"><p><b>Kein vollständiger Scanner.</b> <code>deploys secrets</code> ist ein schnelles Gate. Für gitleaks, OSV-Scanner und Semgrep auf einer frischen Kopie des Repositorys nimm <code>deploys check start owner/repo</code>, siehe <a href="/docs/scan/">die Scan-Docs</a> (englisch).</p></div>
+<div class="note"><p><b>Kein vollständiger Scanner.</b> <code>deploys secrets</code> ist ein schnelles Gate. Für gitleaks, OSV-Scanner und Semgrep auf einer frischen Kopie des Repositorys nimm <code>deploys check start owner/repo</code>, siehe <a href="/de/docs/scan/">die Scan-Docs</a>.</p></div>
 <h2 id="plan">4. Stelle die Prüfungen vor den Deploy</h2>
 <p><code>deploys preview web</code> zeigt alles auf einer Seite für ein Projekt: die Commits und Dateien, das Risiko, die passende Regel, das Deploy-Fenster, das Budget, die Punkte deiner Checkliste und ein Urteil. Es startet nichts.</p>
 <pre tabindex="0" role="region" aria-label="Codebeispiel 4"><code class="language-bash">deploys preview web              # alles, was ein Produktions-Deploy von web täte, auf einen Blick
@@ -199,7 +199,7 @@ deploys risk web &amp;&amp; deploys secrets web &amp;&amp; deploys deploy web</c
   </div>
 </div>
 
-<p class="reference"><b>Nachschlagen:</b> <a href="/docs/safe-deploy/" lang="en">Safe deploys</a> · <a href="/docs/scan/" lang="en">Bug scan and security check</a></p>
+<p class="reference"><b>Nachschlagen:</b> <a href="/de/docs/safe-deploy/">Sicher deployen</a> · <a href="/de/docs/scan/">Bug-Scan und Sicherheitsprüfung</a></p>
 
 <div class="related"><h2>Verwandt</h2><ul>
   <li><a href="/de/anleitungen/nur-bei-gruenem-ci-deployen/">Nur bei grünem CI deployen</a></li>
