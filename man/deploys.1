@@ -185,7 +185,8 @@ No key is ever printed.
   deploys readonly [on|off]                 observer mode: commands that change something are refused
                                             (a guard against slips, not access control: docs/TEAM.md)
 
-  deploys autofix [\-\-dry\-run] [\-\-only <platform> <p> [\-\-again]]   a failed build goes to a Claude Code routine, which opens a fix PR (never deploys)
+  deploys autofix [\-\-dry\-run] [\-\-only <platform> <p> [\-\-again]]   a failed build goes to Claude on this Mac (or a cloud routine), which opens a fix PR (never deploys)
+  deploys autofix engine [local|cloud]   where the fix runs: local (default, the claude CLI) or cloud (needs routine and set\-token)
   deploys autofix \-\-preview \-\-only <platform> <p> [\-\-json]   what a fire would send (masked log, prompt, routine id); sends nothing
   deploys autofix set\-token | routine <id> | list | forget\-token | prompt | status | sync | schedule on [10m|1h]|off | limits [perProject|perDay <n>] | persist on|off
   deploys scan start <owner/repo> [branch] [\-\-findings <check id>]   Claude Code on this Mac looks for bugs and opens one fix PR (never merges)
@@ -241,7 +242,7 @@ Per command (docs/CLI.md has the table):
   idle, doctor (without \-\-strict)   always 0
   window           0 open, 1 closed, 2 window.json could not be read
   deploy\-changed   with \-\-strict also 2 when something was skipped (red or pending CI)
-  autofix \-\-only   2 not failed, 3 handed over already or busy, 4 a cap, 5 no routine, 6 locked
+  autofix \-\-only   2 not failed, 3 handed over already or busy, 4 a cap, 5 no routine (cloud engine only), 6 locked
   deploy           with \-\-wait or a group, 3 started but its deploy id is unknown (not followed)
   env\-check        1 a name is missing, 3 none is but not every file could be searched
 .fi
