@@ -71,4 +71,18 @@ rm -f "$C/names.json"
 expect "preview: unreadable commits are unknown, not ok" \
   "$(DEPLOYS_LIB=1 bash -c '. ./deploys; preview_from "{\"name\":\"w\",\"platform\":\"vercel\"}" "{\"commits\":[]}" "{\"level\":\"unknown\"}" "[]" "{}" null | jq -r .verdict')" "unknown"
 
+# --- PR pipeline and repos ---
+printf '{"repos":["%s"]}' "$tmp/r1" > "$C/repos.json"; git init -q "$tmp/r1"
+expect "repos: only \"repos\" in repos.json works on bash 3.2" "$(DEPLOYS_LIB=1 /bin/bash -c '. ./deploys; repos_list' 2>&1)" "$tmp/r1"
+rm -f "$C/repos.json"
+row='{"data":{"search":{"nodes":[{"number":1,"repository":{"nameWithOwner":"Acme/Shop"},"mergeable":"MERGEABLE","mergeStateStatus":"CLEAN","commits":{"nodes":[]},"files":{"totalCount":150,"nodes":[{"path":"a","additions":1,"deletions":0}]}}]}},"conf":{"allow":[],"deny":["acme/shop"]}}'
+pr() { jq -c "$(DEPLOYS_LIB=1 bash -c '. ./deploys; printf "%s\n%s" "$RISK_DEF" "$(prs_rows_jq)"')" <<<"$1"; }
+expect "prs: deny works whatever the case" "$(pr "$row" | jq length)" "0"
+expect "prs: more files than were read is said" "$(pr "$(jq -c '.conf.deny=[]' <<<"$row")" | jq -c '.[0].risk | [.partial, .level]')" '[true,"yellow"]'
+g="$tmp/bin-repo"; git init -q "$g"; gc() { git -C "$g" -c user.name=t -c user.email=t@example.test "$@"; }
+printf 'a\0a' > "$g/pic"; echo x > "$g/txt"; gc add -A; gc commit -qm a; gc branch other
+printf 'b\0b' > "$g/pic"; echo y > "$g/txt"; gc commit -qam b; gc checkout -q other; printf 'c\0c' > "$g/pic"; echo z > "$g/txt"; gc commit -qam c
+gc merge -q - >/dev/null 2>&1
+expect "prs: a binary conflict is named, a text one is not" "$(DEPLOYS_LIB=1 bash -c '. ./deploys; prs_binary_conflicts "$1" "$(printf "pic\ntxt")"' x "$g")" "pic"
+
 if [ "$fails" = 0 ]; then echo "all tests passed"; else echo "$fails failed"; exit 1; fi
