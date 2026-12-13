@@ -193,6 +193,8 @@ struct ProjectDetail: View {
         if let d = p.domain, let u = URL(string: "https://" + d) { out.append((d, u)) }
         if let u = p.dashboardURL { out.append((p.provider == .vercel ? L("Open in the Vercel dashboard", "Im Vercel-Dashboard öffnen") : L("Open in the Render dashboard", "Im Render-Dashboard öffnen"), u)) }
         if let r = p.repo, let u = URL(string: "https://github.com/" + r) {
+            // An idea on the go: GitHub's own form, nothing is sent from here.
+            if !p.foreignRepo, let n = URL(string: u.absoluteString + "/issues/new") { out.append((L("Note an idea as a GitHub issue", "Idee als GitHub-Issue notieren"), n)) }
             if let s = p.headSha, let c = URL(string: u.absoluteString + "/commit/" + s) { out.append((L("Newest commit on GitHub", "Neuester Commit auf GitHub"), c)) }
             if let l = p.liveSha, let h = p.headSha, l != h, let c = URL(string: u.absoluteString + "/compare/\(l)...\(h)") {
                 out.append((L("What waits, on GitHub", "Was wartet, auf GitHub"), c))

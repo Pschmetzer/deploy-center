@@ -51,7 +51,8 @@ struct WeekDigest {
     }
 
     nonisolated static func weekdayName(_ w: Int, calendar: Calendar = .current) -> String {
-        let s = calendar.weekdaySymbols
+        var cal = calendar; cal.locale = uiLocale
+        let s = cal.weekdaySymbols
         return s.indices.contains(w - 1) ? s[w - 1] : ""
     }
 

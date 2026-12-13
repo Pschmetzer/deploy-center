@@ -1,0 +1,15 @@
+// Deploy Center for iPhone — How long the app may be away before "Unlock on open" asks again. Pure: ios/test.sh checks it.
+
+import Foundation
+
+enum LockGrace {
+    static let key = "lockGraceMinutes"
+    static let choices = [0, 1, 5]
+    /// A value that is not one of the choices counts as "immediately".
+    static var minutes: Int { let m = UserDefaults.standard.integer(forKey: key); return choices.contains(m) ? m : 0 }
+    /// A clock set back (negative time away) locks too.
+    static func expired(since: Date, now: Date, minutes: Int) -> Bool {
+        let away = now.timeIntervalSince(since)
+        return away < 0 || away >= Double(minutes * 60)
+    }
+}

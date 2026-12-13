@@ -94,8 +94,9 @@ enum TodaySummary {
         }
 
         var prRow: DeploySnapshot.Today.PRs?
-        if let p = prs, let s = p.summary, (p.errors ?? []).isEmpty {
-            prRow = .init(mergedToday: s.mergedToday ?? 0, conflicts: s.conflicts ?? (p.conflicts?.count ?? 0))
+        if let p = prs, let s = p.summary {
+            prRow = .init(mergedToday: s.mergedToday ?? 0, conflicts: s.conflicts ?? (p.conflicts?.count ?? 0),
+                          partial: (p.errors ?? []).isEmpty ? nil : true)
             for r in p.conflicts ?? [] {
                 items.append(Item(kind: .conflict, title: "\(mask(r.repo))#\(r.pr)",
                                   detail: demo ? L("merge conflict", "Merge-Konflikt") : (r.title ?? L("merge conflict", "Merge-Konflikt"))))

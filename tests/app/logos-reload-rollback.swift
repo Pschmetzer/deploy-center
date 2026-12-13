@@ -63,7 +63,7 @@ import AppKit
     let c1 = Details.Commit(sha: "a", full: nil, url: nil, msg: "Fix login", author: "ann", bot: false, at: 0, pr: 12)
     let c2 = Details.Commit(sha: "b", full: nil, url: nil, msg: "Bump x", author: "dependabot", bot: true, at: 0, pr: nil)
     expect("release notes list humans first", LogTools.releaseNotes(name: "web", commits: [c2, c1]),
-           "## web\n- Fix login (#12) – ann\n\nDependency updates:\n- Bump x – dependabot")
+           "## web\n- Fix login (#12) – ann\n\n" + L("Dependency updates", "Abhängigkeits-Updates") + ":\n- Bump x – dependabot")
 
     // Hide with a way back.
     MainActor.assumeIsolated {
