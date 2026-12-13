@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Website: a guide to `deploys sitemap-check`, checking your sitemap after each deploy, in English and German.
+- Website: a guide to `deploys image-check`, alt text, broken and oversized images, in English and German.
 - Website: a guide to `deploys access-check`, accessibility basics of your home pages, in English and German.
 - Website: a guide to `deploys security-txt`, checking expiry and contact of security.txt on every site, in English and German.
 - `deploys access-check` in MCP (`deploys_access_check`), Raycast and VS Code (an Accessibility row in the site checks), the site-check guide and the home page.
