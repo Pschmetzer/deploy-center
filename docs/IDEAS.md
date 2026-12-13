@@ -274,6 +274,15 @@ Built end to end (CLI command, Mac app, tests, docs), one pull request each. `[x
 - [x] `deploys pr-lead <repo>#<n>`: one pull request's way from opened to merged to live on each project, with the waits in between, for a retro on why something took long. **S** (#1289)
 - [x] `deploys cost-per-pr`: build minutes and cost behind each pull request from the journal (seconds split over the PRs a build took along); top five in the Costs sheet. **M** (#1293)
 - [x] `deploys quiet-projects [--days 60]`: projects nobody deployed or changed for that long, with their monthly cost where the host says, as candidates to pause or delete (reads only). **S** (already there: `deploys idle`)
+- [x] `deploys site-check`: the four site checks in one run, one line each (the terminal twin of the "Site checks" card). **S**
+- [x] `deploys redirect-check`: http→https and the www/apex twin of each custom domain lead to one address; the app's "Site checks" card runs it with dns, seo and headers. **S**
+- [x] `deploys headers-check`: security headers of each production site graded A to F, version-leaking Server headers noted; in Settings → Platforms. **S**
+- [x] `deploys seo-check`: production sites hidden from search engines by accident (noindex, robots.txt disallowing all); in Settings → Platforms. **S**
+- [x] `deploys dns-check`: each custom domain's CNAME or A record against its host (elsewhere, none, unknown); in Settings → Platforms. **M**
+- [x] `deploys unreleased`: commits since the last release or tag per repo, with the pull requests among them; the palette copies it. **S**
+- [x] `deploys ci-health`: workflows on the default branches, red now first, pass rate, flaky re-runs; the palette copies it. **M**
+- [x] `deploys actions-secrets`: GitHub Actions secrets unchanged for a year, names and dates only, per repo; in Settings → Platforms. **S**
+- [x] `deploys stale-branches`: merged or long untouched branches in the repos, without the default, protected and open-PR ones; the palette copies them. **M**
 - [x] `deploys ci-minutes`: GitHub Actions minutes per repo and workflow, the most first, an estimate with `--price`; in the Costs sheet. **M**
 - [x] `deploys deps-drift`: npm packages the repos use at different major versions, widest spread first; the palette copies it. **M**
 - [x] `deploys vulns`: the open Dependabot alerts of each project's repo, worst first, with fix versions; Settings → Platforms checks them. **M**

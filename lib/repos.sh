@@ -320,8 +320,8 @@ repos_main() {
       --yes) yes=1 ;; --no-fetch) fetch=0 ;; --json) json=1 ;;
       --only) only="${2:-}"; shift
         case "$only" in current|updated|switched|behind|merged|unmerged|diverged|detached|needs-hand|error|no-remote) ;;
-          *) die "--only takes a state: needs-hand, behind, merged, unmerged, current, updated, switched, diverged, detached, no-remote or error" ;; esac ;;
-      --name) want="${2:-}"; shift; [ -n "$want" ] || die "--name needs the folder name of a repo" ;;
+          *) die_usage "--only takes a state: needs-hand, behind, merged, unmerged, current, updated, switched, diverged, detached, no-remote or error" ;; esac ;;
+      --name) want="${2:-}"; shift; [ -n "$want" ] || die_usage "--name needs the folder name of a repo" ;;
       *) die "Unknown option $1 for deploys repos $cmd" ;;
     esac; shift
   done

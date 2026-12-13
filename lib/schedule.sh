@@ -100,10 +100,10 @@ sched_every() {
     a="$1"
     case "$a" in
       --when-green|--by-rules|--strict|--skip-failed|--only-green-risk) extra+=("$a") ;;
-      --between) between_valid "${2:-}" || die "--between takes two local times like 03:00-05:00"; extra+=("$a" "$2"); shift ;;
+      --between) between_valid "${2:-}" || die_usage "--between takes two local times like 03:00-05:00"; extra+=("$a" "$2"); shift ;;
       --only|--exclude) [ -n "${2:-}" ] || die "$a takes a project name"; safe_name "$2"; extra+=("$a" "$2"); shift ;;
-      --platform) [ -n "${2:-}" ] || die "--platform takes a platform"; is_provider "$2" || die "--platform: \"$2\" is not a platform here"; extra+=("$a" "$2"); shift ;;
-      --max) case "${2:-}" in ''|*[!0-9]*|0) die "--max takes a number of projects, 1 or more" ;; esac; extra+=("$a" "$2"); shift ;;
+      --platform) [ -n "${2:-}" ] || die_usage "--platform takes a platform"; is_provider "$2" || die "--platform: \"$2\" is not a platform here"; extra+=("$a" "$2"); shift ;;
+      --max) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--max takes a number of projects, 1 or more" ;; esac; extra+=("$a" "$2"); shift ;;
       --wait|--wait-for-window) duration_s "${2:-}" >/dev/null 2>&1 || die "$a takes a time like 30m, 90s or 3h"; extra+=("$a" "$2"); shift ;;
       *) die "$u" ;;
     esac
@@ -172,13 +172,13 @@ schedule_main() {
         case "$a" in
           [0-2][0-9]:[0-5][0-9]) [ "$((10#${a%%:*}))" -le 23 ] || die "The time is HH:MM, 00:00 to 23:59."; at="$a" ;;
           --weekdays) wkd=1 ;;
-          --name) [[ "${2:-}" =~ ^[a-z0-9][a-z0-9-]{0,30}$ ]] || die "--name takes a short name: small letters, digits and -"; sname="$2"; shift ;;
+          --name) [[ "${2:-}" =~ ^[a-z0-9][a-z0-9-]{0,30}$ ]] || die_usage "--name takes a short name: small letters, digits and -"; sname="$2"; shift ;;
           --when-green|--by-rules|--strict|--skip-failed) extra+=("$a") ;;
-          --between) between_valid "${2:-}" || die "--between takes two local times like 03:00-05:00"; extra+=("$a" "$2"); shift ;;
+          --between) between_valid "${2:-}" || die_usage "--between takes two local times like 03:00-05:00"; extra+=("$a" "$2"); shift ;;
           # The options of deploy-changed that take a value, checked the way it checks them.
           --only|--exclude) [ -n "${2:-}" ] || die "$a takes a project name"; safe_name "$2"; extra+=("$a" "$2"); shift ;;
-          --platform) [ -n "${2:-}" ] || die "--platform takes a platform"; is_provider "$2" || die "--platform: \"$2\" is not a platform here"; extra+=("$a" "$2"); shift ;;
-          --max) case "${2:-}" in ''|*[!0-9]*|0) die "--max takes a number of projects, 1 or more" ;; esac; extra+=("$a" "$2"); shift ;;
+          --platform) [ -n "${2:-}" ] || die_usage "--platform takes a platform"; is_provider "$2" || die "--platform: \"$2\" is not a platform here"; extra+=("$a" "$2"); shift ;;
+          --max) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--max takes a number of projects, 1 or more" ;; esac; extra+=("$a" "$2"); shift ;;
           --wait|--wait-for-window) duration_s "${2:-}" >/dev/null 2>&1 || die "$a takes a time like 30m, 90s or 3h"; extra+=("$a" "$2"); shift ;;
           *) die "$sd_usage" ;;
         esac
@@ -204,8 +204,8 @@ schedule_main() {
     skip-next)
       # skip-next [--days N]: the next N runs (1 by default) start nothing; the job stays.
       local n=1 dates
-      case "${3:-}" in "") ;; --days) case "${4:-}" in ''|*[!0-9]*|0) die "--days takes a number of runs, 1 to 31" ;; esac; n="$4" ;; *) die "Usage: deploys schedule skip-next [--days N] | skip-clear" ;; esac
-      [ "$n" -le 31 ] || die "--days takes a number of runs, 1 to 31"
+      case "${3:-}" in "") ;; --days) case "${4:-}" in ''|*[!0-9]*|0) die_usage "--days takes a number of runs, 1 to 31" ;; esac; n="$4" ;; *) die "Usage: deploys schedule skip-next [--days N] | skip-clear" ;; esac
+      [ "$n" -le 31 ] || die_usage "--days takes a number of runs, 1 to 31"
       [ -f "$sf" ] || die "The daily deploy is off: there is nothing to skip (deploys schedule daily)"
       dates="$(sched_run_dates "$sf" "$n")" || die "$sf could not be read"
       require_write "schedule skip-next"

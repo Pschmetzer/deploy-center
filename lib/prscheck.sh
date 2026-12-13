@@ -40,7 +40,7 @@ prscheck_set() {  # prscheck_set <owner/name> <command|off> [--install <cmd>] [-
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --install) [ $# -ge 2 ] || die_usage "deploys prs check <owner/name> \"<command>\" --install \"<command>\""; install="$2"; shift ;;
-      --batch) [ $# -ge 2 ] || die_usage "--batch takes 1 to 200"; [[ "${2:-}" =~ ^[1-9][0-9]{0,2}$ ]] && [ "$2" -le 200 ] || die "--batch takes 1 to 200 (default $PRSCHECK_BATCH)"; batch="$2"; shift ;;
+      --batch) [ $# -ge 2 ] || die_usage "--batch takes 1 to 200"; [[ "${2:-}" =~ ^[1-9][0-9]{0,2}$ ]] && [ "$2" -le 200 ] || die_usage "--batch takes 1 to 200 (default $PRSCHECK_BATCH)"; batch="$2"; shift ;;
       *) die_usage "deploys prs check <owner/name> \"<command>\" [--install \"<command>\"] [--batch <1-200>]" ;;
     esac
     shift

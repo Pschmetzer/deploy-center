@@ -71,10 +71,6 @@ No key is ever printed.
   deploys certs [\-\-days 14] [\-\-json]        TLS certificate of every project's address (also the platform's own domain); exit 1 when one runs out soon
   deploys domains [\-\-warn 30] [\-\-json]      custom domains and platform addresses with the days their TLS certificate has left; exit 1 inside \-\-warn
   deploys domains\-expiry [\-\-warn 30] [\-\-exit\-zero] [\-\-json]   when the registration of each custom domain runs out (RDAP); exit 1 within \-\-warn
-  deploys runtimes [\-\-warn 90] [\-\-refresh] [\-\-exit\-zero] [\-\-json]   the Node and Python version each repo pins and when its support ends; exit 1 within \-\-warn
-  deploys vulns [\-\-min low|medium|high|critical] [\-\-exit\-zero] [\-\-json]   the open Dependabot security alerts of each project's repo, worst first; exit 1 when one is open
-  deploys deps\-drift [\-\-package <name>] [\-\-dev] [\-\-refresh] [\-\-markdown] [\-\-json]   npm packages your repos use at different major versions
-  deploys ci\-minutes [\-\-days 30] [\-\-repo <owner/repo>]... [\-\-price <usd per minute>] [\-\-json]   GitHub Actions minutes per repo and workflow
   deploys forecast [\-\-warn 80] [\-\-json]     the month's build cost so far and where it ends (estimate), against `budget`; exit 1 when over
   deploys cost\-per\-pr [\-\-days 30] [\-\-project <p>] [\-\-top 10] [\-\-json]   build minutes and cost behind each pull request, the dearest first
   deploys env\-diff <p> [\-\-json] [\-\-cached] | warn on|off   variable NAMES in production but not in preview and the other way (never values); exit 1 when they differ; warn on: preview and plan name such projects
@@ -189,7 +185,8 @@ No key is ever printed.
   deploys readonly [on|off]                 observer mode: commands that change something are refused
                                             (a guard against slips, not access control: docs/TEAM.md)
 
-  deploys autofix [\-\-dry\-run] [\-\-only <platform> <p> [\-\-again]]   a failed build goes to a Claude Code routine, which opens a fix PR (never deploys)
+  deploys autofix [\-\-dry\-run] [\-\-only <platform> <p> [\-\-again]]   a failed build goes to Claude on this Mac (or a cloud routine), which opens a fix PR (never deploys)
+  deploys autofix engine [local|cloud]   where the fix runs: local (default, the claude CLI) or cloud (needs routine and set\-token)
   deploys autofix \-\-preview \-\-only <platform> <p> [\-\-json]   what a fire would send (masked log, prompt, routine id); sends nothing
   deploys autofix set\-token | routine <id> | list | forget\-token | prompt | status | sync | schedule on [10m|1h]|off | limits [perProject|perDay <n>] | persist on|off
   deploys scan start <owner/repo> [branch] [\-\-findings <check id>]   Claude Code on this Mac looks for bugs and opens one fix PR (never merges)
@@ -245,7 +242,7 @@ Per command (docs/CLI.md has the table):
   idle, doctor (without \-\-strict)   always 0
   window           0 open, 1 closed, 2 window.json could not be read
   deploy\-changed   with \-\-strict also 2 when something was skipped (red or pending CI)
-  autofix \-\-only   2 not failed, 3 handed over already or busy, 4 a cap, 5 no routine, 6 locked
+  autofix \-\-only   2 not failed, 3 handed over already or busy, 4 a cap, 5 no routine (cloud engine only), 6 locked
   deploy           with \-\-wait or a group, 3 started but its deploy id is unknown (not followed)
   env\-check        1 a name is missing, 3 none is but not every file could be searched
 .fi

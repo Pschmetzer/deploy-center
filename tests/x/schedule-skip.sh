@@ -13,7 +13,7 @@ expect "status --json" "$(cli schedule status --json | jq -c .skipped)" '["2026-
 echo '{"daily":{"at":"18:00","args":[],"weekdays":true}}' > "$DEPLOYS_CONFIG/schedule.json"
 cli schedule skip-clear >/dev/null
 has "18:00 is still to come: today, then Monday and Tuesday (weekdays)" "$(cli schedule skip-next --days 3)" "skips 2026-12-11, 2026-12-14, 2026-12-15."
-cli schedule skip-next --days 0 >/dev/null 2>&1; expect "--days 0: exit 1" "$?" "1"
+cli schedule skip-next --days 0 >/dev/null 2>&1; expect "--days 0: exit 1" "$?" "2"
 cp "$DEPLOYS_CONFIG/schedule.json" "$tmp/sched.keep"
 echo '{"named":{"night":{"at":"03:00","args":[]},"noon":{"at":"12:00","args":[]}}}' > "$DEPLOYS_CONFIG/schedule.json"; cli schedule skip-clear >/dev/null
 has "named daily deploys only: the next day any of them runs" "$(cli schedule skip-next)" "skips 2026-12-11."

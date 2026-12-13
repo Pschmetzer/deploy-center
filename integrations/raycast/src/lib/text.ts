@@ -454,3 +454,63 @@ export function planDrift(
 export function compareURL(diff: string | null | undefined): string | null {
   return /https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/compare\/[\w./~^-]+/.exec(diff ?? "")?.[0] ?? null;
 }
+
+// ---- is it live yet (`deploys is-live <ref> --exit-zero --json`) ----
+
+export type LiveState = "live" | "waiting" | "unknown";
+export interface LiveRow {
+  project: string;
+  platform: string;
+  state: LiveState;
+  liveSince: string | null;
+}
+export interface LiveAnswer {
+  commit: string | null;
+  pr: string | null;
+  merged: boolean;
+  projects: LiveRow[];
+}
+
+// A commit (7 to 40 hex digits) or a pull request (#42 or 42), as `deploys is-live` takes it; null for anything else.
+export function isLiveRef(s: string): string | null {
+  const x = s.trim();
+  if (/^[0-9]{1,7}$/.test(x)) return `#${x}`;
+  return /^([0-9a-f]{7,40}|#[0-9]{1,7})$/i.test(x) ? x : null;
+}
+
+// The answer, live first, then waiting, then unknown; malformed rows are left out.
+export function parseIsLive(v: unknown): LiveAnswer | null {
+  if (!v || typeof v !== "object" || !Array.isArray((v as { projects?: unknown }).projects)) return null;
+  const o = v as { commit?: unknown; pr?: unknown; merged?: unknown; projects: unknown[] };
+  const order: LiveState[] = ["live", "waiting", "unknown"];
+  const projects: LiveRow[] = [];
+  for (const p of o.projects) {
+    if (!p || typeof p !== "object") continue;
+    const r = p as Record<string, unknown>;
+    if (typeof r.project !== "string" || !r.project) continue;
+    const state: LiveState = r.state === "live" || r.state === "waiting" ? r.state : "unknown";
+    projects.push({
+      project: r.project,
+      platform: typeof r.platform === "string" ? r.platform : "",
+      state,
+      liveSince: typeof r.liveSince === "string" && r.liveSince ? r.liveSince : null,
+    });
+  }
+  projects.sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state) || a.project.localeCompare(b.project));
+  return {
+    commit: typeof o.commit === "string" && o.commit ? o.commit : null,
+    pr: typeof o.pr === "string" && o.pr ? o.pr : null,
+    merged: o.merged !== false,
+    projects,
+  };
+}
+
+// One line for the navigation title and the copied summary.
+export function isLiveSummary(a: LiveAnswer, asked: string): string {
+  if (!a.merged) return `${asked} is not merged: nothing of it can be live`;
+  if (!a.projects.length) return `No project's repo holds ${asked}`;
+  const live = a.projects.filter((p) => p.state === "live").length;
+  return live === a.projects.length
+    ? `${asked} is live on every project (${live})`
+    : `${asked} is live on ${live} of ${a.projects.length} projects`;
+}

@@ -435,7 +435,7 @@ disk_idle_main() {
   [ "${1:-}" != apply ] || { apply=1; shift; }
   while [ $# -gt 0 ]; do
     case "$1" in
-      --days) [[ "${2:-}" =~ ^[0-9]+$ ]] && [ "$2" -ge 1 ] || die "--days needs a number of days (1 or more)"; days="$2"; shift 2 ;;
+      --days) [[ "${2:-}" =~ ^[0-9]+$ ]] && [ "$2" -ge 1 ] || die_usage "--days needs a number of days (1 or more)"; days="$2"; shift 2 ;;
       --refresh) rf=1; shift ;;
       --yes) yes=1; shift ;;
       --include-yellow) yellow=1; shift ;;

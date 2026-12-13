@@ -26,6 +26,20 @@ FIX=0; fire 2; cp "$tmp/pay" "$(af_local_dir)/d1.payload"; ( af_local_run d1 ) >
 expect "no change: ended with the cause, no PR" "$(jq -c '.fires[0] | [.prState, .step, .error, .fixBranch]' "$AUTOFIX_STATE")" \
   '[null,"done","No code change: a typo in a.js","claude/autofix-web-abcdef1-r2"]'
 
+# a leftover branch: the same name again (tries back at 1) checks out, and an unpushed commit stays on a branch
+cache="$SCAN_DIR/repos/$(sc_slug me/web)"; b=claude/autofix-web-abcdef1
+g() { git -C "$cache" -c user.name=t -c user.email=t@t "$@"; }
+only="$(g commit-tree -p "$b" -m unpushed "$b^{tree}")"; g update-ref "refs/heads/$b" "$only"
+fire; cp "$tmp/pay" "$(af_local_dir)/d1.payload"; ( af_local_run d1 ) >/dev/null 2>&1
+expect "leftover branch: the run still checks out" "$(jq -r '.fires[0].error' "$AUTOFIX_STATE")" "No code change: a typo in a.js"
+expect "leftover branch: its own commit is kept" "$(g for-each-ref --contains "$only" --format=x | wc -l | tr -d ' ')" "1"
+
+# the sync finds a retry's PR by the stored branch
+st='{"fires":[{"deployId":"r","project":"web","platform":"vercel","repo":"me/web","sha":"abcdef1234","status":"fired","at":1,"fixBranch":"claude/autofix-web-abcdef1-r2"}]}'
+af_prs() { [ "$3" = open ] && echo '[{"number":7,"ref":"claude/autofix-web-abcdef1-r2","url":"u","merged_at":null,"closed_at":null}]' || echo '[]'; }
+now=100; all='[]'; dry=""; rc=0; af_sync_fires >/dev/null
+expect "sync: the retry branch's PR is tracked" "$(echo "$st" | jq -c '.fires[0] | [.prNumber, .prState]')" '[7,"open"]'
+
 sc_claude() { echo 'x=3' > "$1/a.js"; echo 'k' > "$1/server.pem"; printf 'Cause: a typo\nFix: x=3\n'; }
 : > "$CALLS"; fire 3; cp "$tmp/pay" "$(af_local_dir)/d1.payload"; ( af_local_run d1 ) >/dev/null 2>&1
 has "a secret file in the fix is not pushed" "$(jq -r '.fires[0].error' "$AUTOFIX_STATE")" "Not pushed: secret-like file: server.pem"
