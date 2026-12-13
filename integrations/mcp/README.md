@@ -117,6 +117,15 @@ a different one needs `DEPLOYS_BIN`.
 | `deploys_ci_minutes(days?, repo?, price?)` | `deploys ci-minutes --json` | GitHub Actions minutes per repo and workflow, the most first; with `price` the cost. An estimate, not the bill. |
 | `deploys_desktop_today()` | `deploys desktop-sessions today --json` | The Claude desktop sessions that finished today: time, title, project, summary, pull requests. |
 | `deploys_site_check(project?)` | `deploys site-check --exit-zero --json` | DNS, search engines, security headers and redirects of the production sites in one run, as the Mac app's "Site checks" card. |
+| `deploys_link_check(project?, max?, external?)` | `deploys link-check --exit-zero --json` | Broken links on the production sites: the home page's links and the sitemap. |
+| `deploys_mixed_content(project?)` | `deploys mixed-content --exit-zero --json` | http:// scripts, styles, images and frames on the https production sites. |
+| `deploys_page_weight(project?)` | `deploys page-weight --no-save --json` | How many bytes each production home page ships (HTML, JS, CSS) and how much it grew. Never saves. |
+| `deploys_runtimes(warn?)` | `deploys runtimes --exit-zero --json` | The Node and Python version each repo pins and when its support ends. |
+| `deploys_vulns(min?)` | `deploys vulns --exit-zero --json` | Open Dependabot security alerts per repo, worst first. Nothing is dismissed. |
+| `deploys_deps_drift(package?, dev?)` | `deploys deps-drift --json` | npm packages used at different major versions across the repos, the widest spread first. |
+| `deploys_eta(project?, days?)` | `deploys eta --json` | How long the waiting deploys would take, one after the other and all at once. |
+| `deploys_wrapped(year?)` | `deploys wrapped --json` | The year in deploys: how many, the busiest day, the fastest build, the longest run without a failure. |
+| `deploys_since(hours?)` | `deploys since --peek --json` | What happened since the human last looked; the mark stays where it is. |
 | `deploys_seo_check(project?)` | `deploys seo-check --exit-zero --json` | Production sites hidden from search engines by accident: noindex, or a robots.txt that disallows all. |
 | `deploys_dns_check()` | `deploys dns-check --exit-zero --json` | Whether each custom domain's DNS points at the host its project runs on. |
 | `deploys_redirect_check(project?)` | `deploys redirect-check --exit-zero --json` | Whether http:// and the www/apex twin of each custom domain lead to one https address. |
