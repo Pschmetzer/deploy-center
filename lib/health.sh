@@ -22,12 +22,18 @@ health_ci_json() {
   local all out
   all="$( (all_json) 2>/dev/null )" || all=""
   [ -n "$all" ] || { echo '[]'; return 0; }
-  out="[]"
-  while IFS=$'\t' read -r plat name repo sha; do
+  local t i=0; t="$(mktemp -d)"
+  while IFS=$'\037' read -r plat name repo sha; do
     [ -n "$repo" ] && [ -n "$sha" ] || continue
-    out="$(jq -c --arg p "$plat" --arg n "$name" --arg s "$(ci_of "$repo" "$sha" </dev/null 2>/dev/null | jq -r '.state // "unknown"' 2>/dev/null || echo unknown)" '. + [{platform:$p, name:$n, state:$s}]' <<<"$out")"
-  done < <(jq -r '.[]? | [.platform, .name, (.repo // ""), (.headSha // "")] | @tsv' <<<"$all" 2>/dev/null)
-  echo "$out"
+    i=$((i + 1))
+    while [ "$(jobs -r | wc -l)" -ge 6 ]; do sleep 0.1; done
+    jq -nc --arg p "$plat" --arg n "$name" --arg s "$(ci_of "$repo" "$sha" </dev/null 2>/dev/null | jq -r '.state // "unknown"' 2>/dev/null || echo unknown)" \
+      '{platform:$p, name:$n, state:$s}' > "$t/$(printf '%05d' "$i")" &
+  done < <(jq -r '.[]? | [.platform, .name, (.repo // ""), (.headSha // "")] | join("\u001f")' <<<"$all" 2>/dev/null)
+  wait
+  out="$(cat "$t"/* 2>/dev/null | jq -sc '.')" || out='[]'
+  rm -rf "${t:?}"
+  echo "${out:-[]}"
 }
 
 # health_from <now> <days> <project> <ci json>: stdin is the journal; one JSON object.
@@ -38,9 +44,10 @@ health_from() {
   names="$(jq -cRs --argjson now "$now" --arg project "$project" "$INSIGHTS_JQ"'
     lines($now; 365) | map(select(started or .result == "failed") | select($project == "" or ((.name // "") | tostring) == $project)
       | {platform:((.platform // "") | clean), name:((.name // "") | clean)}) | unique' <<<"$jr")"
+  # Once for every project: the journal can be long.
+  rec="$(recovery_from "$now" "$days" "" <<<"$jr")"
   while IFS= read -r n; do
     [ -n "$n" ] || continue
-    rec="$(recovery_from "$now" "$days" "$(jq -r .name <<<"$n")" <<<"$jr")"
     all="$(jq -c --argjson n "$n" --argjson r "$rec" '. + [$n + {recovery:($r.projects | map(select(.platform == $n.platform and .name == $n.name)) | .[0] // null)}]' <<<"$all")"
   done < <(jq -c '.[]' <<<"$names")
   jq -cn --argjson now "$now" --argjson days "$days" --arg project "$project" --argjson ci "$ci" --argjson rows "$all" --rawfile j <(printf '%s' "$jr") "$INSIGHTS_JQ"'

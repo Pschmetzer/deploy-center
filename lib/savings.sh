@@ -172,7 +172,7 @@ sv_facts() {  # sv_facts <mode> <days>
   [ ! -d "$SV_CACHE" ] || find "$SV_CACHE" -type f -mmin +1440 -exec rm -f {} + 2>/dev/null || true
   # The list on a descriptor of its own: gh or a host's client in a job must not eat it from stdin.
   while IFS= read -r p <&3; do
-    [ $((i % SV_MAX_JOBS)) = 0 ] && [ "$i" -gt 0 ] && wait
+    while [ "$(jobs -r | wc -l)" -ge "$SV_MAX_JOBS" ]; do sleep 0.1; done
     (
       # A separator that is not white space: an empty repo must stay an empty field.
       IFS=$'\x1f' read -r plat name id repo ref off sel < <(echo "$p" \

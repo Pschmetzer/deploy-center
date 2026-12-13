@@ -152,15 +152,20 @@ dsess_alive() {  # dsess_alive <pid>
 
 # The live processes with a pid that is still there: [{pid, host, sessionId, status}].
 dsess_live() {
-  local d f line pid; d="$(dsess_live_dir)"
-  for f in "$d"/*.json; do
-    [ -f "$f" ] || continue
-    line="$(jq -c 'select(type == "object" and (.pid | type) == "number" and .pid > 0)
-      | {pid, host: (.hostSessionId // "" | tostring), sessionId: (.sessionId // "" | tostring), status: (.status // "" | tostring)}' "$f" 2>/dev/null)"
+  local d f line pid rows found=(); d="$(dsess_live_dir)"
+  local q='select(type == "object" and (.pid | type) == "number" and .pid > 0)
+    | {pid, host: (.hostSessionId // "" | tostring), sessionId: (.sessionId // "" | tostring), status: (.status // "" | tostring)}'
+  for f in "$d"/*.json; do [ ! -f "$f" ] || found+=("$f"); done
+  # One jq for all of them; file by file only when one of them does not parse.
+  if [ "${#found[@]}" = 0 ]; then rows=""
+  elif ! rows="$(jq -c "$q" "${found[@]}" 2>/dev/null)"; then
+    rows="$(for f in "${found[@]}"; do jq -c "$q" "$f" 2>/dev/null; done)"
+  fi
+  while IFS= read -r line; do
     [ -n "$line" ] || continue
-    pid="$(jq -r .pid <<<"$line")"
+    pid="${line#\{\"pid\":}"; pid="${pid%%,*}"
     dsess_alive "$pid" && echo "$line"
-  done | jq -sc '.'
+  done <<<"$rows" | jq -sc '.'
 }
 
 # `claude` and its answers. In the app the PATH is short, so the usual install places are tried too.
@@ -386,8 +391,12 @@ dsess_snapshot() {
   now="$(dsess_now)"
   files="$(dsess_files)"; [ -n "$files" ] || files='[]'
   live="$(dsess_live)"; [ -n "$live" ] || live='[]'
+  # Both ask the CLI, up to 10 s each: asked at the same time.
+  local ot op; ot="$(mktemp "${TMPDIR:-/tmp}/dsess.XXXXXX")" || return 1
+  dsess_active_org > "$ot" & op=$!
   agents="$(dsess_agents)"; [ -n "$agents" ] || agents='[]'
-  org="$(dsess_active_org)"
+  wait "$op" 2>/dev/null || true
+  org="$(cat "$ot")"; rm -f "${ot:?}"
   tails="$(jq -r '.[] | select((.prs | length) == 0 or (.prs | any(.state == "OPEN"))) | .cli[]' <<<"$files" | dsess_tails)"
   [ -n "$tails" ] || tails='{}'
   dsess_accounts "$(dsess_judge "$files" "$live" "$agents" "$org" "$(dsess_conf)" "$now" "$tails" "$(dsess_active_account)")"
