@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
-import { domainCerts, plural } from "./lib/deploys";
+import { domainCerts, plural, deployCenterURL } from "./lib/deploys";
 import { CertState, DomainCert, certDaysText } from "./lib/text";
 import { ErrorView, WarningItem, platformTag } from "./lib/ui";
 
@@ -86,6 +86,7 @@ function CertItem(props: { d: DomainCert; onRefresh: () => void }) {
           {/^[a-z0-9.-]+$/i.test(d.host) ? (
             <Action.OpenInBrowser title="Open Address" url={`https://${d.host}`} />
           ) : null}
+          <Action.OpenInBrowser title="Show in Deploy Center" url={deployCenterURL(d.name)} />
           <Action.CopyToClipboard title="Copy Address" content={d.host} />
           <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={props.onRefresh} />
         </ActionPanel>

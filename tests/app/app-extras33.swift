@@ -15,3 +15,24 @@ import Foundation
     expect("33 perf.json keeps other keys", (try? String(contentsOf: f, encoding: .utf8))?.contains("\"shed\":true") ?? false, true)
     expect("33 helper plural", QuitApps.helpersStopped(1).contains("(s)") || QuitApps.helpersStopped(1) == QuitApps.helpersStopped(2), false)
 }
+
+@MainActor func suite_extras33_news() {
+    func item(_ n: String) -> StrandedReport.Item {
+        StrandedReport.Item(path: "/tmp/\(n)", name: n, repoName: "shop", branch: "b", changed: 1, unpushed: 0, idleHours: 5, session: "", title: "", class: "archived")
+    }
+    expect("33 stranded: nothing new, no note", StrandedText.note([]) == nil, true)
+    expect("33 stranded: one folder by name", StrandedText.note([item("alpha")])?.body.hasPrefix("alpha:") ?? false, true)
+    let many = StrandedText.note(["a", "b", "c", "d", "e"].map(item))?.body ?? ""
+    expect("33 stranded: three names and how many more", many.hasPrefix("a, b, c ") && many.contains(" 2 "), true)
+}
+
+@MainActor func suite_extras33_perf() {
+    let s = try! JSONDecoder().decode(PerfStatus.self, from: Data(#"{"time":1000,"level":"green"}"#.utf8))
+    expect("33 perf: fresh figures", PerfMonitor.outdated(s, now: Date(timeIntervalSince1970: 1100)), false)
+    expect("33 perf: old figures", PerfMonitor.outdated(s, now: Date(timeIntervalSince1970: 1200)), true)
+    let f = FileManager.default.temporaryDirectory.appendingPathComponent("extras33-\(UUID().uuidString).jsonl")
+    defer { try? FileManager.default.removeItem(at: f) }
+    let old = String(repeating: "{\"t\":1}\n", count: 20000)
+    try? Data((old + "{\"t\":5000}\n{\"t\":5060}\n").utf8).write(to: f)
+    expect("33 perf history: the tail of a long file", PerfHistory.read(f, minutes: 60, now: Date(timeIntervalSince1970: 5100)).map(\.t), [5000, 5060])
+}
