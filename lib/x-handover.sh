@@ -36,6 +36,24 @@ handover_next() {
     | .[0] // null' "$1" 2>/dev/null || echo null
 }
 
+# window_next_main [--json]: `deploys window next`, when the window closes or opens next (window.json only, as
+# `handover` reads it), within 8 days. Exit 0; 2 when window.json could not be read.
+window_next_main() {
+  local w nx=null
+  [ "$#" = 0 ] || die_usage "Usage: deploys window next [--json]"
+  w="$(window_json)" || return 2
+  if [ "$(jq -r .configured <<<"$w")" = true ]; then
+    nx="$(handover_next "$WINDOW" "$(now_parts "$(jq -r '.tz // empty' "$WINDOW")")")"
+  fi
+  w="$(jq -c --argjson nx "$nx" '{configured: (.configured != false), closed: .denied, reason: (.reason // null), next: $nx}' <<<"$w")"
+  if [ "${json:-0}" = 1 ]; then jq . <<<"$w"; return 0; fi
+  jq -r 'if (.configured | not) then "No deploy window set: deploys are allowed at any time."
+    else (if .closed then "Closed now\(if .reason then " (\(.reason))" else "" end)" else "Open now" end)
+      + (if .next == null then "; no change within the next 8 days."
+         elif .next.closes then "; closes \(.next.at)\(if .next.reason then " (\(.next.reason))" else "" end)."
+         else "; opens \(.next.at)." end) end' <<<"$w"
+}
+
 # handover_from <now> <hours> <window json>: stdin is the journal.
 handover_from() {
   jq -cRs --argjson now "$1" --argjson hours "$2" --argjson win "$3" "$INSIGHTS_JQ"'

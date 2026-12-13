@@ -34,6 +34,12 @@ tbudget_rows() {
                     warning:(if $p > .monthlyUsd then "over" elif $p >= .monthlyUsd * $warn / 100 then "near" else null end)} end))'
 }
 
+# A damaged team-budgets.json reads as empty: writing over it would drop every other team.
+tbudget_check() {
+  [ ! -s "$(tbudget_file)" ] || jq -e 'type == "object" and ((.teams // {}) | type) == "object"' "$(tbudget_file)" >/dev/null 2>&1 ||
+    die "$(tbudget_file) is damaged: nothing was changed. Fix it first (deploys lint)."
+}
+
 tbudget_status() {
   local warn=80 conf rows t n l s
   while [ "$#" -gt 0 ]; do
@@ -76,10 +82,12 @@ x_team_budget_main() {
       [[ "$t" =~ ^[A-Za-z0-9_-]+$ ]] || die_usage "Usage: deploys team-budget set <team id> <usd a month> [--name <n>] (the team id: letters, digits, _ and -; deploys vercel team shows it)"
       [[ "$usd" =~ ^[0-9]+(\.[0-9]+)?$ ]] && [[ "$usd" =~ [1-9] ]] || die_usage "The limit is dollars a month, more than 0 (to remove it: deploys team-budget off $t)"
       [ "${#name}" -le 60 ] || die_usage "--name: 60 characters at most"
+      tbudget_check
       tbudget_load | jq --arg t "$t" --argjson v "$usd" --arg n "$name" '.teams[$t] = ({monthlyUsd:$v} + (if $n == "" then {} else {name:$n} end))' | atomic_write "$f" || die "Could not write $f"
       echo "Team budget: \$$usd a month for ${name:-$t}. See it: deploys team-budget" ;;
     off)
       t="${1:-}"; [ -n "$t" ] || die_usage "Usage: deploys team-budget off <team id>"
+      tbudget_check
       tbudget_load | jq -e --arg t "$t" '.teams | has($t)' >/dev/null || die "No team budget for \"$t\" (deploys team-budget)"
       tbudget_load | jq --arg t "$t" 'del(.teams[$t])' | atomic_write "$f" || die "Could not write $f"
       echo "No team budget for $t any more." ;;

@@ -19,12 +19,15 @@ struct DeployConfirmSheet: View {
     let onDeploy: () -> Void
     /// "Preview instead": set where the platforms can build a preview; the sheet then closes and the caller builds one.
     var onPreview: (() -> Void)? = nil
+    /// Which of the projects can be previewed: the others are left out by "Preview instead".
+    var canPreview: (Item) -> Bool = { _ in true }
     /// Called with the projects taken off the list just before Deploy / Preview (the window unticks them).
     var onRemoved: ([Item]) -> Void = { _ in }
     @Environment(\.dismiss) private var dismiss
     /// Projects taken off this one deploy; the ticks themselves stay as they are.
     @State private var removed: Set<String> = []
     private var kept: [Item] { items.filter { !removed.contains(Store.key($0)) } }
+    private var previewCount: Int { kept.filter(canPreview).count }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -61,7 +64,7 @@ struct DeployConfirmSheet: View {
                 .help(L("Copies the projects of this deploy as text", "Kopiert die Projekte dieses Deploys als Text"))
                 Spacer()
                 if let onPreview {
-                    Button(L("Preview instead", "Stattdessen Vorschau")) { onRemoved(items.filter { removed.contains(Store.key($0)) }); onPreview(); dismiss() }
+                    Button(previewCount < kept.count ? L("Preview \(previewCount) of \(kept.count) instead", "Stattdessen Vorschau für \(previewCount) von \(kept.count)") : L("Preview instead", "Stattdessen Vorschau")) { onRemoved(items.filter { removed.contains(Store.key($0)) }); onPreview(); dismiss() }
                         .help(L("Builds a preview that is not live", "Baut eine Vorschau, die nicht live ist"))
                 }
                 // Many projects or a red risk: Return must not be the way to go live; Cancel is the default then.

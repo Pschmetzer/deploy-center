@@ -548,7 +548,7 @@ final class Store: ObservableObject {
     }
     /// The button: the last deploy failed and no session or fix PR is on it already.
     func canFixWithClaude(_ i: Item) -> Bool {
-        guard i.lastFailed, i.repo != nil, !i.state.isActive else { return false }
+        guard !observer, i.lastFailed, i.repo != nil, !i.state.isActive else { return false }
         // .noPR too: the script does not hand the same failed build over twice.
         switch autofixState(i) {
         // A session or a PR is on it, or autofix cannot work on this repo.
@@ -1116,7 +1116,7 @@ final class Store: ObservableObject {
                 n.selected = o.selected && n.deployable
                 if Self.keepsState(old: o, fresh: n) {
                     // A deploy being followed keeps what cancelling, the timer and promoting need.
-                    n.state = o.state; n.deployId = o.deployId; n.startedAt = o.startedAt; n.previewId = o.previewId
+                    n.state = o.state; n.deployId = o.deployId; n.startedAt = o.startedAt; n.previewId = o.previewId; n.rolledBack = o.rolledBack
                 }
             }
             return n
@@ -1290,6 +1290,9 @@ final class Store: ObservableObject {
     }
 
     func turnOffAutoDeploy(_ p: Platform) async {
+        guard !turningOff.contains(p) else { return }
+        turningOff.insert(p)
+        defer { turningOff.remove(p) }
         busyMessage = L("Turning off auto-deploy …", "Schalte Auto-Deploy aus …")
         defer { busyMessage = nil }
         let before = autoOn(p).count
@@ -1354,14 +1357,15 @@ final class Store: ObservableObject {
     private var rowNames: [String: String] = [:]
     /// Started inside a closed deploy window, with the reason given: journaled as "forced".
     private var forcedReasons: [String: String] = [:]
-    private func set(_ p: Platform, _ id: String, _ s: RunState, countsAsLive: Bool = true, cancelled byPerson: Bool = false, deployedSha: String? = nil) {
+    private func set(_ p: Platform, _ id: String, _ s: RunState, countsAsLive: Bool = true, preview: Bool = false, cancelled byPerson: Bool = false, deployedSha: String? = nil) {
         guard let i = items[p]?.firstIndex(where: { $0.id == id }) else {
             // The row is gone (project deleted, platform switched off, list reloaded): the result of a
             // deploy that just ended still goes into the journal and the messages.
             if let name = rowNames["\(p.cli)/\(id)"] {
                 switch s {
-                case .done: Journal.append(JournalEntry(platform: p.rawValue, name: name, result: countsAsLive ? "live" : "rollback", seconds: nil, detail: nil))
-                           say(L("\(name) is live", "\(name) ist live"), p.rawValue, ok: true)
+                case .done: Journal.append(JournalEntry(platform: p.rawValue, name: name, result: countsAsLive ? "live" : preview ? "preview" : "rollback", seconds: nil, detail: nil))
+                           say(countsAsLive ? L("\(name) is live", "\(name) ist live") : preview ? L("\(name): preview is ready", "\(name): Vorschau ist fertig")
+                               : L("\(name) rolled back", "\(name) zurückgerollt"), p.rawValue, ok: true)
                 case .failed(let m):
                     Journal.append(JournalEntry(platform: p.rawValue, name: name, result: byPerson ? "cancelled" : "failed", seconds: nil, detail: m))
                     say(byPerson ? L("\(name) cancelled", "\(name) abgebrochen") : L("\(name) failed", "\(name) fehlgeschlagen"), m, ok: byPerson)
@@ -1376,6 +1380,7 @@ final class Store: ObservableObject {
         rowNames["\(p.cli)/\(id)"] = row.name
         let was = row.state
         row.state = s
+        if case .done = s { row.rolledBack = !countsAsLive && !preview } else { row.rolledBack = false }
         let runKey = "\(p.cli)/\(id)"
         if byPerson { endedByCancel.insert(runKey) } else if !s.isActive || s == .queued { endedByCancel.remove(runKey) }
         if !s.isActive { cancelWhenStarted.remove(runKey) }
@@ -1685,15 +1690,32 @@ final class Store: ObservableObject {
         /// Why it goes out inside a closed deploy window; the script writes it to the journal.
         var force: String? = nil
     }
+    /// What was last started for a row, so "try again" repeats that and not something else.
+    enum Attempt { case deploy(Job), rollback }
+    private(set) var lastAttempts: [String: Attempt] = [:]
+    /// The last attempt of a row that failed in this run; nil for a failure read from the platform.
+    func failedAttempt(_ i: Item) -> Attempt? {
+        guard case .failed = itemNow(i)?.state else { return nil }
+        return lastAttempts[Self.key(i)]
+    }
     private(set) var queue: [Job] = [] { didSet { queueTextCache = [:] } }
     private var running = 0
     private var cancelled: Set<String> = []
+    @Published private(set) var turningOff: Set<Platform> = []
     var maxParallel: Int { let n = UserDefaults.standard.integer(forKey: "maxParallel"); return n >= 1 ? n : 3 }
 
     func deploySelected(_ p: Platform, preview: Bool = false, force: String? = nil) {
-        let chosen = selected(p).filter { !isHidden($0) }   // a hidden project never goes out with the others
+        deploySelected([p], preview: preview, force: force)
+    }
+    /// Migrations and critical names are asked for the whole run before anything is queued, so "Cancel"
+    /// cannot leave one platform deploying.
+    func deploySelected(_ platforms: [Platform], preview: Bool = false, force: String? = nil) {
+        let ticked = { (p: Platform) in self.selected(p).filter { !self.isHidden($0) } }   // a hidden project never goes out with the others
         // A refusal keeps the ticks: nothing went out.
-        guard namesTyped(chosen, preview: preview) else { return }
+        guard namesTyped(platforms.flatMap(ticked), preview: preview) else { return }
+        for p in platforms { queueTicked(p, ticked(p), preview: preview, force: force) }
+    }
+    private func queueTicked(_ p: Platform, _ chosen: [Item], preview: Bool, force: String?) {
         let queued = enqueue(chosen.map { Job(item: $0, preview: preview, force: force) })
         // A refused start (observer mode, "may be building already") keeps its tick, so nothing is lost.
         // Rows already under way untick too: they are running, nothing is lost.
@@ -1725,9 +1747,9 @@ final class Store: ObservableObject {
             let window = await deployWindow()
             busyMessage = nil
             if let w = window, w.denied {
-                say(L("Deploy window closed", "Deploy-Fenster geschlossen"),
-                    (w.reason.map { $0 + " – " } ?? "") + L("To deploy anyway, tick the row and use Deploy below; it asks for a reason.",
-                                                          "Um trotzdem zu deployen: Zeile anhaken und unten auf Deploy; dort mit Begründung."), ok: false)
+                // Asked right here: ticking the row instead would deploy the newest commit, not the chosen one.
+                guard let why = ForceReason.confirm(w.reason ?? ""), namesTyped([item], preview: preview, sha: sha) else { return }
+                enqueue([Job(item: item, sha: sha, clearCache: clearCache, force: why)])
                 return
             }
             // The cheap check came first: nobody types a name and then hears the window is closed.
@@ -1786,6 +1808,7 @@ final class Store: ObservableObject {
             set(j.item.platform, j.item.id, .queued)
             var j = j; j.readyAt = Date().addingTimeInterval(Double(undoSeconds))   // each job counts from its own click
             queue.append(j); batch.append((j.item.platform, j.item.id)); added += 1
+            lastAttempts[Self.key(j.item)] = .deploy(j)
             queuedKeys.insert(Self.key(j.item))
         }
         if added > 0, undoSeconds > 0 {
@@ -1830,16 +1853,20 @@ final class Store: ObservableObject {
                 if case .failed = i.state, !endedByCancel.contains("\(p.cli)/\(id)") { return i } else { return nil }
             }
         }
+        // Taken now: by the click of "try again" another attempt may have replaced them.
+        let jobs = failedNow.compactMap { i -> Job? in if case .deploy(let j)? = lastAttempts[Self.key(i)] { return j } else { return nil } }
         if failedNow.isEmpty {
             say(r.title, L("Deploy run finished", "Deploy-Lauf beendet"), ok: r.ok)
         } else {
             let names = failedNow.map(\.name).sorted().joined(separator: ", ")
             say(r.title, L("Failed: ", "Fehlgeschlagen: ") + names, ok: r.ok,
                 undoLabel: observer ? nil : L("Try the failed again", "Fehlgeschlagene nochmal"),
-                undo: observer ? nil : { [weak self] in
-                    for i in failedNow { self?.deployOne(i, preview: false) }
-                })
+                undo: observer ? nil : { [weak self] in self?.retry(jobs) })
         }
+    }
+    /// The same runs again: a preview stays a preview; commit, cache and reason are kept.
+    func retry(_ jobs: [Job]) {
+        for j in jobs { deployOne(j.item, preview: j.preview, sha: j.sha, clearCache: j.clearCache, force: j.force) }
     }
     /// "5 live, 1 failed, 3 skipped": every way a row of the run ended, so none is left out of the sum.
     nonisolated static func summary(_ states: [(RunState, cancelled: Bool)]) -> (title: String, ok: Bool) {
@@ -1911,6 +1938,11 @@ final class Store: ObservableObject {
         if let k = queue.firstIndex(where: { Self.key($0.item) == Self.key(item) }) {
             queue.remove(at: k); set(item.platform, item.id, .idle, cancelled: true); pump(); return
         }
+        // `vercel rollback` moves production at once: there is no deploy that could be cancelled.
+        if vercelRollbacks.contains(Self.key(item)) {
+            show(Toast(text: L("A Vercel rollback of \(item.name) cannot be cancelled", "Ein Vercel-Rollback von \(item.name) lässt sich nicht abbrechen"), ok: false))
+            return
+        }
         guard let id = itemNow(item)?.deployId else {
             // No id to cancel yet: remembered, and done as soon as the start answers.
             if itemNow(item)?.state == .starting {
@@ -1939,6 +1971,8 @@ final class Store: ObservableObject {
         }
     }
 
+    /// Vercel rollbacks under way (they cannot be cancelled).
+    private var vercelRollbacks: Set<String> = []
     /// Rows (`Store.key`) to cancel once their start has answered.
     private var cancelWhenStarted: Set<String> = []
     private func cancelIfAsked(_ item: Item) {
@@ -2017,7 +2051,10 @@ final class Store: ObservableObject {
         let p = item.platform
         set(p, item.id, .starting)
         cancelWhenStarted.remove(Self.key(item))
+        lastAttempts[Self.key(item)] = .rollback
+        if p == .vercel { vercelRollbacks.insert(Self.key(item)) }
         Task {
+            defer { vercelRollbacks.remove(Self.key(item)) }
             do {
                 let r = try await Tool.json([p.cli, "rollback", item.id], as: Started.self, timeout: 300)
                 unsureStarts[Self.key(item)] = nil
@@ -2184,7 +2221,7 @@ final class Store: ObservableObject {
         case (.vercel, "ready"), (.render, "live"):
             if preview {
                 if let k = items[p]?.firstIndex(where: { $0.id == item.id }) { items[p]![k].previewId = deployId }
-                set(p, item.id, .done(s.url ?? url), countsAsLive: false)
+                set(p, item.id, .done(s.url ?? url), countsAsLive: false, preview: true)
             } else {
                 if rolledBack {
                     set(p, item.id, .done(item.link), countsAsLive: false); markBehind(p, item.id)

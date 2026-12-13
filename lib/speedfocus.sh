@@ -85,8 +85,10 @@ sf_close() {
   conf="$(sf_conf)"; grace="${DEPLOYS_SPEED_FOCUS_GRACE:-$(jq -r .graceSeconds <<<"$conf")}"
   sf_put --argjson now "$(speed_now)" '.phase = "closing" | .closingSince = $now'
   while :; do
-    busy="$(lsess_snapshot 2>/dev/null | jq '[.sessions[]? | select(.state == "busy")] | length' 2>/dev/null)"
-    [ "${busy:-0}" -gt 0 ] && [ $((SECONDS - t0)) -lt "$grace" ] || break
+    # Without the session list every session would look idle: nothing is closed, the next round tries again.
+    busy="$(lsess_snapshot 2>/dev/null | jq -e '[.sessions[]? | select(.state == "busy")] | length' 2>/dev/null)" ||
+      { speed_fsay "the Claude Code sessions could not be read; nothing is closed for now."; return 0; }
+    [ "$busy" -gt 0 ] && [ $((SECONDS - t0)) -lt "$grace" ] || break
     sf_put --argjson b "$busy" '.waitingFor = $b'
     sf_wanted || return 0   # focus off meanwhile
     sleep 15
@@ -184,6 +186,7 @@ speed_focus_main() {
       if [ "${2:-}" != --yes ]; then
         jq -r '"Would close: " + ([.apps[] | select(.running == true) | .name] | if length == 0 then "no running app of focus.apps" else join(", ") end)
           + ", ending \(.sessions.desktop + (if .cli then .sessions.other else 0 end)) Claude Code sessions (\(.sessions.busy) busy: up to \(.graceSeconds) s to finish their turn), this one too if it runs in Claude."' <<<"$plan"
+        lsess_snapshot 2>/dev/null | jq -r --argjson cli "$(jq .cli <<<"$plan")" '.sessions[]? | select($cli or .entrypoint == "claude-desktop") | "  - \(.title // .cwd // .sessionId // "session") (\(.state))"' 2>/dev/null || true
         echo "Once the speed mode has worked off the backlog, all of it starts again. Add --yes."
         return 0
       fi

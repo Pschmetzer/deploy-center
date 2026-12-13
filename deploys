@@ -40,15 +40,16 @@
 #   deploys watch <p> [<id>] [--preview] [--timeout 30m]   follow a deploy until it is live or failed
 #     [--and <p2>]...                         several at once, each line starting with its project
 #   deploys logs <project> [lines] [--id <d>] the end of the newest build log (or of deploy <d>), keys masked
+#     [--grep <text>]                       only the lines with that text (case does not count); exit 1: none
 #     [--runtime]                             the running service's log instead (providers with runtimeLogs)
 #     [--follow]                              read it again every few seconds, print what is new, until the build ends
-#   deploys history <project> [n] [--json]    the last n deploys (default 10): when, state, commit, source
+#   deploys history <p> [n] [--failed] [--json]   the last n deploys (default 10); --failed: only the failed ones among them
 #   deploys explain <project>                 why a project is (not) counted as changed
 #   deploys diff <project>                    commits and files between what is live and the branch, and the GitHub compare link
 #   deploys compare <A> <B> [--json]          two projects side by side: branch, live commit, state, age (read only)
 #   deploys waiting [--out <file>]            all that is merged but not live as one Markdown report (riskiest first)
 #   deploys notes <project> [--json]          the same as release notes (Markdown; --json: author as a field)
-#   deploys open <project> [--dashboard] [--print]   the site, or its page at the platform (--print: only the address)
+#   deploys open <p> [--dashboard|--repo] [--print]   the site, its page at the platform or its repository (--print: the address)
 #   deploys ignore <p> [--undo] | --list      leave a project out of changed and deploy-changed
 #   deploys snooze <p> <2d|6h|30m> | --undo   the same for a while; it comes back by itself (--list)
 #   deploys certs [--days 14] [--json]        TLS certificate of every project's address (also the platform's own domain); exit 1 when one runs out soon
@@ -61,7 +62,7 @@
 #   deploys prepare on [HH:MM] [--when-green] [--no-freeze] [--yes] | off | status | show | run   a morning job that gets a deploy ready; it starts only with --yes stored
 #   deploys creds [--max-age 90] [--json]     where each platform's key comes from, if it works, how old a keychain key is
 #   deploys idle [--days 90] [--json]         projects with no deploy for N days (candidates to pause)
-#   deploys list [--platform <p>] [--auto|--manual] [--format tsv] [--json]   every project on every provider that is on, with its platform
+#   deploys list [--platform <p>] [--auto|--manual] [--repo <o/r>] [--format tsv] [--json]   every project of every platform that is on
 #
 #   deploys verify <p> [--path /health]       after a deploy: ask the site 3 times; on 5xx or no answer
 #     [--rollback-after 10] [--no-rollback] [--watch-timeout 30m]   count down, then roll back (Ctrl-C stops it)
@@ -72,6 +73,7 @@
 #   deploys ci <owner/repo> [<ref>] [--wait 30m] [--exit-code]  the CI verdict of a commit: green, pending, red, none
 #   deploys window [--json]                   is the deploy window (window.json) open now?
 #   deploys zones [--zones <a,b>] [--days 7] the closed times of the window in several time zones side by side
+#   deploys window next [--json]              when it closes or opens next (within 8 days)
 #   deploys window test "fri 16:00" [--json]  would it be open then, and which rule closes it
 #   deploys freeze [status] [--json]          the closed times of window.json and whether deploys are closed now
 #   deploys freeze add <days|date> <from> [<to>] [--reason "why"] | remove <n> | clear   e.g. freeze add fri 15:00
@@ -85,7 +87,7 @@
 #   deploys oncall [now|list] | set <name> [--from <date>] | rota <a,b,c>   who is on call (the digest names it)
 #   deploys timeline [--days 3] [--project <p>] [--limit 50] [--result failed] [--grep text] [--platform <p>] [--tz <zone>] [--cost]   what happened, newest day first (from the journal)
 #   deploys recovery [--days 30] [--project <p>]   how long a failure lasted until the next deploy
-#   deploys outages [--days 30] [--project <p>] [--limit 20] [--csv]   every outage with start, end and length, longest first
+#   deploys outages [--days 30] [--project <p>] [--limit 20] [--open] [--csv]   every outage, longest first (--open: still going)
 #   deploys claim <p> "note" [--for 4h] | --done <p> | [list]   "I am on it" for a failure; outages show it
 #   deploys streak [--days 90] [--project <p>]   deploys in a row without a failure, per project
 #   deploys note <project> "text"             one line in the journal (shows in timeline); a text that looks like a secret is refused
@@ -102,6 +104,7 @@
 #   deploys after-hours [--hours 08-18] [--tz <z>]   deploys outside working hours and at weekends; failure rate inside/outside
 #   deploys heatmap [--weeks 12] [--project <p>]   the last weeks as a calendar, one block per day (! = a failure)
 #   deploys trend [<p>] [--days 30]           deploys a day as a sparkline per project, failure days marked below
+#   deploys shortcuts [<word>] [--lang en|de]   the Mac app's keyboard shortcuts per window, from the app's own list
 #   deploys merges [--days 14] [--owner <o>] pull requests merged a day per GitHub owner and repo, and how many went live
 #   deploys shipped [<p>] [--days 7]          the pull requests each deploy took live (written to the journal by deploy and deploy-changed)
 #   deploys handover [--hours 24] [--no-budget]   for the next person on duty: still failing, notes, counts, when the window closes, a budget near its end
@@ -248,7 +251,7 @@ USER="${USER:-$(id -un)}"
 # config that cannot be written (a container, a CI cache) still lets reading commands run.
 if [ ! -d "$CONFIG_DIR" ]; then mkdir -p "$CONFIG_DIR" 2>/dev/null && chmod 700 "$CONFIG_DIR" 2>/dev/null || true
 elif [ -z "${DEPLOYS_CONFIG:-}" ]; then chmod 700 "$CONFIG_DIR" 2>/dev/null || true; fi
-[ -f "$REPOS" ] || { echo '{}' > "$REPOS"; } 2>/dev/null || true
+[ -f "$REPOS" ] || { echo '{}' > "$REPOS.$$" && mv "$REPOS.$$" "$REPOS"; } 2>/dev/null || true
 
 # BSD (macOS) and GNU (Linux) spell file times, date maths and base64 differently.
 # GNU first: GNU `stat -f` is the file system's status, and answers something that is no time.
@@ -405,6 +408,12 @@ atomic_write() {
   local t; mkdir -p "$(dirname "$1")" 2>/dev/null; t="$(mktemp "$1.XXXXXX")" || return 1
   if cat > "$t" && mv "$t" "$1"; then return 0; fi
   rm -f "$t"; return 1
+}
+# json_keep <file> [jq test]: asked before a file is rewritten. One that is there but cannot be read ends the command, so it
+# is never replaced by the defaults plus the one new value.
+json_keep() {
+  [ -s "$1" ] || return 0
+  jq -e "${2:-type == \"object\"}" "$1" >/dev/null 2>&1 || die "$1 could not be read (damaged JSON): fix it or move it away; nothing was changed."
 }
 # The files a glob names, or nothing when it names none: a bare `cat dir/*.json` fails then, and
 # under pipefail that ended a whole `vercel json` that simply had nothing to compare.
@@ -1126,6 +1135,10 @@ changed_json() {
   [ -n "$(active_providers)" ] || die "No platform is on and set up, so nothing was read. See: deploys providers"
   all="$(all_json)" || rc=1
   local ign="$CONFIG_DIR/ignored.json" ignl=""; [ -f "$ign" ] || echo '[]' 2>/dev/null > "$ign" || true
+  # Which projects are left out is unknown: none is listed, so no ignored project is deployed.
+  if [ -s "$ign" ] && ! jq -e 'type == "array"' "$ign" >/dev/null 2>&1; then
+    echo "Error: $ign is damaged (no JSON list): fix it or move it away (deploys ignore --list)." >&2; echo '[]'; return 1
+  fi
   # With team mode: what the shared files leave out too, unless this Mac counts it again.
   if team_on; then ignl="$(team_ignored 2>/dev/null)" || ignl=""; fi
   [ -n "$ignl" ] || ignl="$(jq -c . "$ign" 2>/dev/null || echo '[]')"; ! declare -F snooze_names >/dev/null || ignl="$(snooze_names "$ignl")"  # + deploys snooze
@@ -2464,7 +2477,13 @@ GUARD_LABEL="app.deploycenter.guard"
 allow_read() {
   if [ -s "$ALLOW_FILE" ] && jq -e 'type == "object"' "$ALLOW_FILE" >/dev/null 2>&1; then cat "$ALLOW_FILE"; else echo '{}'; fi
 }
-allow_write() { atomic_write "$ALLOW_FILE"; }
+# A damaged allow file reads as "nothing is allowed" (the guard switches off), but it is never written over.
+allow_write() {
+  if [ -s "$ALLOW_FILE" ] && ! jq -e 'type == "object"' "$ALLOW_FILE" >/dev/null 2>&1; then
+    cat >/dev/null; echo "Error: $ALLOW_FILE is damaged (no JSON object): fix it or move it away; it was not changed." >&2; return 1
+  fi
+  atomic_write "$ALLOW_FILE"
+}
 # allow_covers <platform> <name> [now]: an allowance for the project, its platform, or everything is still running.
 allow_covers() {
   allow_read | jq -e --arg k "$1:$2" --arg pk "$1:*" --argjson t "${3:-$(date +%s)}" \
@@ -2546,7 +2565,7 @@ guard_run() {
   GUARD_EXPIRED="$(allow_read | jq -r --argjson t "$now" '[to_entries[] | select(.value <= $t and .value > ($t - 86400)) | .key] | join(" ")')"
   # Expired allowances go first, under the lock.
   if [ -z "$dry" ] && ad_lock; then
-    allow_read | jq --argjson t "$now" 'with_entries(select(.value > $t))' | allow_write; ad_unlock
+    allow_read | jq --argjson t "$now" 'with_entries(select(.value > $t))' | allow_write || true; ad_unlock
   fi
   for plat in $(ad_platforms); do
     [ "$sp" = all ] || [ "$sp" = "$plat" ] || continue
@@ -2688,7 +2707,8 @@ revoke_main() {
   scope="$(ad_scope "$1" "${2:-}")" || exit 1
   IFS=$'\t' read -r key plat name <<< "$scope"
   ad_lock || die "Could not take the auto-deploy lock; nothing changed"
-  if [ "$key" = "*" ]; then allow_read | jq '{}' | allow_write
+  # "disallow all" starts the file anew, a damaged one too.
+  if [ "$key" = "*" ]; then echo '{}' | atomic_write "$ALLOW_FILE"
   elif [ "$name" = "*" ]; then allow_read | jq --arg p "$plat:" 'with_entries(select(.key | startswith($p) | not))' | allow_write
   else allow_read | jq --arg k "$key" 'del(.[$k])' | allow_write; fi
   ad_unlock
@@ -2996,11 +3016,11 @@ usage_if_short() {  # `deploy --force web`: the word after --force is the reason
 case "${1:-} ${2:-}" in
   "watch "*)       usage_if_short $# 2 "watch <project>" ;;
   "logs "*)        usage_if_short $# 2 "logs <project> [lines] [--id <deploy>] [--follow]" ;;
-  "open "*)        usage_if_short $# 2 "open <project> [--dashboard] [--print]" ;;
+  "open "*)        usage_if_short $# 2 "open <project> [--dashboard|--repo] [--print]" ;;
   "explain "*)     usage_if_short $# 2 "explain <project>" ;;
   "diff "*)        usage_if_short $# 2 "diff <project>" ;;
   "notes "*)       usage_if_short $# 2 "notes <project>" ;;
-  "history "*)     usage_if_short $# 2 "history <project> [n]" ;;
+  "history "*)     usage_if_short $# 2 "history <project> [n] [--failed]" ;;
   "ai explain"|"ai notes"|"ai ship"|"ai risk"|"ai slow") usage_if_short $# 3 "ai ${2} <project> [--json]" ;;
   "ai ask") usage_if_short $# 3 "ai ask <project> --question \"…\" [--json]" ;;
   "verify "*)      usage_if_short $# 2 "verify <project> [--path /health] [--expect 200|2xx] [--follow] [--tries 3] [--every 5] [--need 1] [--watch-timeout 30m] [--rollback-after 10] [--no-rollback]" ;;
@@ -3493,21 +3513,22 @@ case "${1:-} ${2:-}" in
 
   "history "*)
     # The last n deploys of one project: when, how it ended, which commit, what started it.
-    p="$2"; n="${3:-10}"
+    p="$2"; n=10; hfail=""
+    for a in "${@:3}"; do case "$a" in --failed) hfail=1 ;; *) n="$a" ;; esac; done
     case "$n" in ''|*[!0-9]*) die "n must be a number";; esac
     # The platforms give at most 100 per page.
     [ "$n" -ge 1 ] && [ "$n" -le 100 ] || die "n must be from 1 to 100"
     resolve "$p"
     declare -F "${PLAT}_history" >/dev/null || die "$(meta_str "$PLAT" label) keeps no deploy history here"
-    if [ "$json" = 1 ]; then
+    if [ "$json" = 1 ] || [ -n "$hfail" ]; then
       # Each provider draws its table with `column`; without it the rows stay TSV under their
       # header, so every provider's history reads as data: [{when, at, state, commit, ...}], "-" = null.
       column() { cat; }
-      "${PLAT}_history" "$PID" "$n" | jq -R -s -c --arg pl "$PLAT" 'split("\n") | map(select(length > 0) | split("\t"))
+      h="$("${PLAT}_history" "$PID" "$n" | jq -R -s -c --arg pl "$PLAT" 'split("\n") | map(select(length > 0) | split("\t"))
         | (.[0] | map(ascii_downcase | sub(" *\\(utc\\)$"; "") | gsub("[^a-z0-9]+"; "_"))) as $h
         | .[1:] | map([$h, .] | transpose | map({(.[0]): (if .[1] == "-" then null else .[1] end)}) | add
-          | . + {platform:$pl, at:(try ((.when | sub(" "; "T")) + ":00Z" | fromdateiso8601) catch null)})'
-      unset -f column; exit 0
+          | . + {platform:$pl, at:(try ((.when | sub(" "; "T")) + ":00Z" | fromdateiso8601) catch null)})')"
+      unset -f column; history_show "$hfail" <<<"$h"; exit 0
     fi
     "${PLAT}_history" "$PID" "$n" ;;
 
@@ -3631,10 +3652,11 @@ case "${1:-} ${2:-}" in
     # Always masked (keys, tokens, passwords, email addresses), like everything that leaves through
     # autofix and ai: the log goes to terminals, the app, the MCP server and from there to models.
     # --masked is still taken (it is what callers of older versions ask for).
-    p="${2:?project}"; n=80; did=""; rt=""; follow=""; shift 2
-    while [ $# -gt 0 ]; do case "$1" in --id) did="${2:?Usage: deploys logs <project> [lines] [--id <deploy>] [--runtime] [--follow]}"; shift;; --runtime) rt=1;; -f|--follow) follow=1;; --masked) ;; ''|*[!0-9]*) die "Unknown option $1";; *) n="$1";; esac; shift; done
+    p="${2:?project}"; n=80; did=""; rt=""; follow=""; lgrep=""; shift 2
+    while [ $# -gt 0 ]; do case "$1" in --id) did="${2:?Usage: deploys logs <project> [lines] [--id <deploy>] [--runtime] [--follow]}"; shift;; --runtime) rt=1;; -f|--follow) follow=1;; --grep) lgrep="${2:-}"; [ -n "$lgrep" ] || die "--grep takes a text"; shift;; --masked) ;; ''|*[!0-9]*) die "Unknown option $1";; *) n="$1";; esac; shift; done
     # 0 lines is no log at all, not the whole one (jq's .[-0:] is the whole array).
     [ "$n" -ge 1 ] || die "lines must be 1 or more"
+    [ -z "$lgrep" ] || [ -z "$follow" ] || die "--grep searches what is there now, not with --follow"
     resolve "$p"; need_cap "$PLAT" logs "read build logs"
     if [ -n "$rt" ]; then
       [ -z "$did" ] || die "--runtime is the running service's log; --id is for a build log"
@@ -3666,14 +3688,21 @@ case "${1:-} ${2:-}" in
     # The exit code of the read, not of the mask: a log that could not be read stays an error.
     lt="$(mktemp)"; lrc=0; ( "${PLAT}_logs" "$PID" "$n" "$did" ) > "$lt" || lrc=$?
     trap_fn exit_rm "$lt"
-    log_clean "$lt"; af_mask < "$lt"; rm -f "$lt"; exit "$lrc" ;;
+    log_clean "$lt"
+    if [ -z "$lgrep" ]; then af_mask < "$lt"; rm -f "$lt"; exit "$lrc"; fi
+    # Searched after masking, so a search cannot tell what a hidden key says. Exit 1: no line matched.
+    found="$(af_mask < "$lt" | grep -iF -e "$lgrep")" || found=""; rm -f "$lt"
+    [ -n "$found" ] || { echo "No line with \"$lgrep\"." >&2; exit 1; }
+    printf '%s\n' "$found"; exit "$lrc" ;;
 
   "open "*)
     # The site, or with --dashboard the project's page at its platform.
-    p="${2:?project}"; odash=""; oprint=""
-    for a in "${@:3}"; do case "$a" in --dashboard) odash=--dashboard;; --print) oprint=1;; *) die "Unknown option $a. Usage: deploys open <project> [--dashboard] [--print]";; esac; done
+    p="${2:?project}"; odash=""; oprint=""; orepo=""
+    for a in "${@:3}"; do case "$a" in --dashboard) odash=--dashboard;; --print) oprint=1;; --repo) orepo=1;; *) die "Unknown option $a. Usage: deploys open <project> [--dashboard|--repo] [--print]";; esac; done
+    [ -z "$orepo" ] || [ -z "$odash" ] || die "Give --dashboard or --repo, not both"
     resolve "$p"
-    url="$("${PLAT}_url" "$PID" ${odash:+"$odash"})"
+    if [ -n "$orepo" ]; then url="$(project_repo_url "$PLAT" "$PID" "$PNAME")" || exit 1
+    else url="$("${PLAT}_url" "$PID" ${odash:+"$odash"})"; fi
     [ -n "$url" ] || die "No address known for $p"
     # The address comes from a platform's answer: only a web address is opened, never file:// or
     # an app's own scheme (open would start whatever handles it).
@@ -3973,6 +4002,7 @@ case "${1:-} ${2:-}" in
     # Whether the deploy window is open now (window.json); exit 0 open, 1 closed (--json: always 0),
     # 2 window.json could not be read (it said why): never mistaken for "closed".
     if [ "${2:-}" = test ]; then declare -F window_test_main >/dev/null || die "window test needs lib/freeze.sh next to deploys."; window_test_main "${@:3}"; exit $?; fi
+    if [ "${2:-}" = next ]; then declare -F window_next_main >/dev/null || die "window next needs lib/x-handover.sh next to deploys."; window_next_main "${@:3}"; exit $?; fi
     w="$(window_json)" || exit 2
     [ ! -f "$WINDOW" ] || jq -r "$WINDOW_LINT" "$WINDOW" 2>/dev/null | sed "s|^|Warning: $WINDOW: |" >&2 || true
     if [ "$json" = 1 ]; then echo "$w" | jq '. + {file:$f}' --arg f "$WINDOW"; exit 0
@@ -4583,19 +4613,20 @@ case "${1:-} ${2:-}" in
   "list "*)
     # Every project on every provider that is on and set up, each with its platform.
     # --platform <p>, --auto (a push builds by itself) or --manual narrow it.
-    lplat=""; lauto=""; lfmt=table; shift
+    lplat=""; lauto=""; lrepo=""; lfmt=table; shift
     while [ $# -gt 0 ]; do
       case "$1" in
         --platform) is_provider "${2:-}" || die "--platform: \"${2:-}\" is not a platform here (deploys providers)"; lplat="$2"; shift ;;
+        --repo) lrepo="${2:-}"; case "$lrepo" in */*) ;; *) die "--repo takes owner/name" ;; esac; shift ;;
         --auto) lauto=auto ;;
         --manual) lauto=manual ;;
         --format) case "${2:-}" in tsv|table) lfmt="$2" ;; json) json=1 ;; *) die "--format takes tsv, table or json" ;; esac; shift ;;
-        *) die "Unknown option $1. Usage: deploys list [--platform <p>] [--auto|--manual] [--format tsv|table|json] [--json]" ;;
+        *) die "Unknown option $1. Usage: deploys list [--platform <p>] [--auto|--manual] [--repo <owner/repo>] [--format tsv|table|json] [--json]" ;;
       esac
       shift
     done
     rc=0; all="$(all_json)" || rc=$?
-    all="$(echo "$all" | jq -c --arg p "$lplat" --arg a "$lauto" 'map(select(($p == "" or .platform == $p) and ($a == "" or (($a == "auto") == (.auto == true)))))')"
+    all="$(echo "$all" | jq -c --arg p "$lplat" --arg a "$lauto" --arg r "$lrepo" 'map(select(($p == "" or .platform == $p) and ($a == "" or (($a == "auto") == (.auto == true))) and ($r == "" or ((.repo // "") | ascii_downcase) == ($r | ascii_downcase))))')"
     if [ "$json" = 1 ]; then echo "$all"; exit "$rc"; fi
     if [ "$lfmt" = tsv ]; then   # for scripts without jq: no header, tabs, one project per line
       echo "$all" | jq -r '.[] | [.platform, .name, (if .auto then "auto" else "manual" end), (.lastState // "-")] | @tsv'; exit "$rc"

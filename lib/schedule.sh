@@ -56,6 +56,9 @@ sched_skip_now() {
   [ -n "$yes" ] || return 0
   case "${XPC_SERVICE_NAME:-}" in app.deploycenter.daily) ;; app.deploycenter.*) return 0 ;; *) [ -n "${DEPLOYS_LOG_ROTATE:-}" ] || return 0 ;; esac
   today="$(now_parts)"; today="${today##* }"
+  # Unreadable days are not "no days": the run starts nothing, as with a half written rules.json.
+  [ ! -s "$(sched_skip_file)" ] || jq -e 'type == "object"' "$(sched_skip_file)" >/dev/null 2>&1 \
+    || die "$(sched_skip_file) could not be read, so today may be a day to skip. Nothing was started (deploys schedule skip-clear)."
   sched_skip_load | jq -e --arg t "$today" 'index($t)' >/dev/null || return 0
   echo "The daily deploy skips today ($today): deploys schedule skip-next. Nothing was started."
   journal_add cli deploy-changed skipped "The daily deploy skipped $today (schedule skip-next)" 2>/dev/null || true
@@ -140,7 +143,7 @@ schedule_main() {
       # One automatic deploy at a time: the daily one replaces the interval one.
       if [ -f "$(sched_every_file)" ]; then job_off "$EVERY_LABEL" >/dev/null; rm -f "$(sched_every_file)"; echo "The interval deploy is off; the daily one replaces it."; fi
       JOB_WEEKDAYS="$wkd" job_on "$DAILY_LABEL" "@$at" DeployCenter-daily deploy-changed --yes ${extra[@]+"${extra[@]}"}
-      jq -n --arg at "$at" --argjson wd "$([ -n "$wkd" ] && echo true || echo false)" --args '{daily:({at:$at, args:$ARGS.positional} + (if $wd then {weekdays:true} else {} end))}' -- ${extra[@]+"${extra[@]}"} > "$sf"
+      jq -n --arg at "$at" --argjson wd "$([ -n "$wkd" ] && echo true || echo false)" --args '{daily:({at:$at, args:$ARGS.positional} + (if $wd then {weekdays:true} else {} end))}' -- ${extra[@]+"${extra[@]}"} | atomic_write "$sf" || die "Could not write $sf"
       command -v launchctl >/dev/null 2>&1 && echo "deploy-changed --yes${extra[*]:+ ${extra[*]}} runs every $([ -n "$wkd" ] && echo "weekday (Monday to Friday)" || echo day) at $at (log: ~/Library/Logs/DeployCenter-daily.log)." ;;
     every) sched_every "${@:3}" ;;
     off)
@@ -156,6 +159,7 @@ schedule_main() {
       [ -f "$sf" ] || die "The daily deploy is off: there is nothing to skip (deploys schedule daily)"
       dates="$(sched_run_dates "$sf" "$n")" || die "$sf could not be read"
       require_write "schedule skip-next"
+      json_keep "$(sched_skip_file)"
       jq -n --argjson old "$(sched_skip_load)" --arg new "$dates" '{dates:(($old + ($new | split("\n") | map(select(. != "")))) | unique)}' | atomic_write "$(sched_skip_file)" || die "Could not write $(sched_skip_file)"
       echo "The daily deploy skips $(printf '%s' "$dates" | paste -sd ',' - | sed 's/,/, /g'). The job stays on; undo: deploys schedule skip-clear" ;;
     skip)
@@ -169,6 +173,7 @@ schedule_main() {
           elif $d < $t then "\($d) is over" else empty end' | head -n 1)"
       [ -z "$bad" ] || die "$bad"
       require_write "schedule skip"
+      json_keep "$(sched_skip_file)"
       if [ -n "$undo" ]; then
         jq -n --argjson old "$(sched_skip_load)" --arg w "$want" '{dates:($old - ($w | split("\n") | map(select(. != ""))))}' | atomic_write "$(sched_skip_file)" || die "Could not write $(sched_skip_file)"
         echo "Not skipped any more: $(printf '%s' "$want" | paste -sd ',' - | sed 's/,/, /g')."
