@@ -305,6 +305,13 @@ struct CommandPalette: View {
                                     }
                                     .buttonStyle(.link).padding(.horizontal, 12).padding(.vertical, 4)
                                 }
+                                if IsLiveReport.isPullRequest(q) {
+                                    Button(L("Copy the way of “\(q)” (opened, merged, live)", "Den Weg von „\(q)“ kopieren (geöffnet, gemergt, live)")) {
+                                        Task { await IsLiveReport.copyWay(store, q) }
+                                        dismiss()
+                                    }
+                                    .buttonStyle(.link).padding(.horizontal, 12).padding(.vertical, 4)
+                                }
                             }
                             let hidden = PaletteCommands.hiddenMatches(store, query)
                             if hidden > 0 {
