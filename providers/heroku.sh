@@ -307,8 +307,14 @@ heroku_rollback_target() {
 # (a new version number).
 heroku_rollback() {
   local app="$1" target id v out
-  target="$(heroku_rollback_target "$app")" || exit 1
-  id="$(printf '%s' "$target" | jq -r .id)"; v="$(printf '%s' "$target" | jq -r '.version // "?"')"
+  if [ -n "${2:-}" ]; then
+    heroku_valid "$app" || die "Heroku: \"$app\" is not an app name"
+    case "$2" in *[!A-Za-z0-9-]*) die "Not a release id or version: $2" ;; esac
+    id="${2#v}"; v="$id"
+  else
+    target="$(heroku_rollback_target "$app")" || exit 1
+    id="$(printf '%s' "$target" | jq -r .id)"; v="$(printf '%s' "$target" | jq -r '.version // "?"')"
+  fi
   out="$(heroku_call POST "/apps/$app/releases" "$(jq -nc --arg r "$id" '{release:$r}')")" || die "Heroku: could not roll $app back"
   printf '%s' "$out" | jq -c --arg a "$app" --arg v "$v" "$HEROKU_JQ"'{id, state:(.status // "pending"), phase:((.status // "pending") | phase), version:.version,
     message:"Heroku: \($a) is going back to v\($v) (a new release)"}' 2>/dev/null || die "Heroku answered without a release for the rollback"

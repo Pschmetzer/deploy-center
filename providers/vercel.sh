@@ -523,10 +523,15 @@ vercel_rollback_target() {
 
 vercel_rollback() {
   local p="${1:?project}" t prev pid err
-  t="$(vercel_rollback_target "$p")" || exit 1
-  prev="$(jq -r .id <<<"$t")"
-  # The project's id, not its name: Vercel answers 404 to a name on these endpoints.
-  pid="$(jq -r '.projectId // empty' <<<"$t")"
+  if [ -n "${2:-}" ]; then
+    case "$2" in *[!A-Za-z0-9_-]*) die "Not a deployment id: $2" ;; esac
+    prev="$2"; pid="$(vercel_call "/v9/projects/$p" | jq -r '.id // empty')" || die "Could not read the Vercel project $p"
+  else
+    t="$(vercel_rollback_target "$p")" || exit 1
+    prev="$(jq -r .id <<<"$t")"
+    # The project's id, not its name: Vercel answers 404 to a name on these endpoints.
+    pid="$(jq -r '.projectId // empty' <<<"$t")"
+  fi
   err="$(vercel_call "/v1/projects/${pid:-$p}/rollback/$prev" --method POST 2>&1 >/dev/null)" || die "Vercel: rollback of $p failed${err:+ ($err)}"
   echo "{\"id\":\"$prev\",\"state\":\"READY\"}"
 }

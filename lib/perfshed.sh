@@ -82,7 +82,7 @@ perf_shed_list() {
         np = split(ports, PP, " "); for (i = 1; i <= np; i++) if (index(est, " " PP[i] " ")) busy = 1
         if (!busy && (p in OS) && OS[p] - start < 6 && start - OS[p] < 6) last = OL[p]
         printf "%s\t%d\t%d\n", p, start, last > seenf
-        why = ""; isidle = (np > 0 && now - last >= idle * 60); key = dir " " a
+        why = ""; isidle = (np > 0 && now - last >= idle * 60); key = dir " " substr(a, 1, 200)
         if (index("\034" back, "\034" key "\034")) continue
         # the most specific session folder that holds it decides
         best = ""; for (i = 1; i <= ns; i++) if (S[i] != "") { split(S[i], sv, "\t")
@@ -130,6 +130,8 @@ perf_shed_main() {
       done
       n=$((n + 1)); freed=$((freed + mb))
       mkdir -p "$PERF_DIR" 2>/dev/null; printf '%s\t%s %s\n' "$(perf_now)" "$dir" "$args" >> "$PERF_DIR/shed-stopped.tsv" 2>/dev/null || true
+      # Only the last day is ever read: older entries go.
+      awk -F'\t' -v t="$(( $(perf_now) - 86400 ))" '$1 >= t' "$PERF_DIR/shed-stopped.tsv" > "$PERF_DIR/shed-stopped.tsv.$$" 2>/dev/null && mv -f "$PERF_DIR/shed-stopped.tsv.$$" "$PERF_DIR/shed-stopped.tsv"
       perf_log "shed: stopped $pid dev server ($why, level $lvl), $mb MB, $(echo "$pids" | tr ',' '\n' | grep -c .) processes, in ${dir:-?}: $args"
       perf_shed_journal "${dir##*/}" "Stopped a dev server under memory pressure ($lvl): $why, about $mb MB"
       [ "$quiet" = 1 ] || echo "stopped  $pid  rule S  $why  $mb MB  $args"
