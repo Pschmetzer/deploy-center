@@ -427,3 +427,11 @@ diff_link() {
   sh="$(jq -r '.lastSha // empty' <<<"$2")"; rf="$(jq -r '.ref // empty' <<<"$2")"
   [ -z "$sh" ] || [ -z "$rf" ] || [ "$(githost_of "$1")" != github ] || echo "In the browser: https://github.com/$1/compare/$sh...$rf"
 }
+
+# project_repo_url <platform> <id> <name>: the web address of the repository a project deploys from (`open --repo`).
+project_repo_url() {
+  local r
+  r="$(DEPLOYS_ONLY="$3" DEPLOYS_ONLY_ID="$2" "$SELF" "$1" json | jq -r --arg p "$3" --arg id "$2" '[.[] | select(.id == $id or .name == $p)][0].repo // empty')"
+  [ -n "$r" ] || die "$3 has no known repo"
+  case "$(githost_of "$r")" in github) echo "https://github.com/$r" ;; *) echo "https://$r" ;; esac
+}

@@ -357,7 +357,7 @@ struct Row: View {
         case .queued: parts.append(queueText ?? L("queued", "in der Schlange"))
         case .starting: parts.append(L("starting", "startet"))
         case .running(let s): parts.append(s)
-        case .done: parts.append(item.previewId != nil ? L("preview ready", "Vorschau fertig") : L("live", "live"))
+        case .done: parts.append(item.previewId != nil ? L("preview ready", "Vorschau fertig") : item.rolledBack ? L("rolled back", "zurückgerollt") : L("live", "live"))
         case .failed(let m): parts.append(L("failed: ", "fehlgeschlagen: ") + Demo.scrub(m, items: [item]))
         case .skipped: parts.append(L("skipped", "übersprungen"))
         case .idle: break
@@ -537,6 +537,8 @@ struct Row: View {
                 // A preview is not live: it says so, in blue.
                 if item.previewId != nil {
                     Label(L("Preview ready", "Vorschau fertig"), systemImage: "eye.circle.fill").foregroundStyle(Color.infoText).font(.caption.weight(.semibold))
+                } else if item.rolledBack {
+                    Label(L("Rolled back", "Zurückgerollt"), systemImage: "arrow.uturn.backward.circle.fill").foregroundStyle(Color.infoText).font(.caption.weight(.semibold))
                 } else {
                     Label(L("Live", "Live"), systemImage: "checkmark.circle.fill").foregroundStyle(Color.good).font(.caption.weight(.semibold))
                 }

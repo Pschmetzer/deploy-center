@@ -60,6 +60,12 @@ owners_list() {
   rm -f "$CONFIG_DIR/.owners.$$"
 }
 
+# A damaged owners.json reads as empty: writing over it would leave only the new entry.
+owners_check() {
+  [ ! -s "$(owners_file)" ] || jq -e 'type == "object" and ((.owners // {}) | type) == "object"' "$(owners_file)" >/dev/null 2>&1 ||
+    die "$(owners_file) is damaged: nothing was changed. Fix it first (deploys lint)."
+}
+
 x_owners_main() {
   local sub="${1:-list}" f; f="$(owners_file)"
   [ "$#" -eq 0 ] || shift
@@ -69,10 +75,12 @@ x_owners_main() {
       [ "$#" = 2 ] || die_usage "Usage: deploys owners set <project> <owner> (an owner with spaces goes in quotes)"
       [[ "$1" =~ ^[A-Za-z0-9._-]+(:[A-Za-z0-9._-]+)?\*?$ ]] || die_usage "\"$1\" is no project name (a name, platform:name, or a prefix with *)"
       [ "${#2}" -le 80 ] && [[ "$2" =~ ^[^[:cntrl:]]+$ ]] || die_usage "The owner is a line of text, 80 characters at most"
+      owners_check
       jq -n --argjson o "$(owners_load)" --arg p "$1" --arg w "$2" '{owners:($o + {($p): $w})}' | atomic_write "$f" || die "Could not write $f"
       echo "$1: $2" ;;
     remove)
       [ "$#" = 1 ] || die_usage "Usage: deploys owners remove <project>"
+      owners_check
       owners_load | jq -e --arg p "$1" 'has($p)' >/dev/null || die "No owner set for \"$1\" (deploys owners)"
       jq -n --argjson o "$(owners_load)" --arg p "$1" '{owners:($o | del(.[$p]))}' | atomic_write "$f" || die "Could not write $f"
       echo "$1 has no owner any more." ;;

@@ -32,6 +32,7 @@ groups_main() {
   case "$cmd" in
     list) groups_read | { if [ "${json:-0}" = 1 ]; then jq .; else groups_print; fi; } ;;
     add)
+      json_keep "$GROUPS_FILE"
       name="${1:-}"; [ "$#" -ge 3 ] || die_usage "Usage: deploys group add <name> <project> <project>..."
       [[ "$name" =~ ^[A-Za-z0-9._-]+$ ]] || die "A group name is letters, digits, . _ - only."
       shift
@@ -39,6 +40,7 @@ groups_main() {
       groups_add_json "$(groups_read)" "$name" "$@" | atomic_write "$GROUPS_FILE" || die "Could not write $GROUPS_FILE."
       m="$*"; echo "Group $name: ${m// / -> }" ;;
     remove)
+      json_keep "$GROUPS_FILE"
       name="${1:-}"; [ -n "$name" ] || die_usage "Usage: deploys group remove <name>"
       g="$(groups_read)"; jq -e --arg n "$name" 'has($n)' <<<"$g" >/dev/null || die "No group named \"$name\"."
       groups_remove_json "$g" "$name" | atomic_write "$GROUPS_FILE" || die "Could not write $GROUPS_FILE."
@@ -69,6 +71,14 @@ groups_run() {
     if [ "$(window_json | jq -r .denied)" = true ]; then
       [ "${forced:-0}" = 1 ] || die "No deploys now: the deploy window says \"$(window_json | jq -r .reason)\". Nothing was started. To deploy anyway: --force \"why\""
     fi
+    # Locks too: a locked member must not stop the group halfway.
+    if [ "${forced:-0}" != 1 ] && declare -F lock_denied >/dev/null; then
+      local locked
+      for m in $members; do
+        locked="$(lock_denied "$m")"
+        [ -z "$locked" ] || die "$locked. Nothing was started. To deploy anyway: --force \"why\""
+      done
+    fi
   fi
   if [ -z "$yes" ]; then
     if [ -t 0 ] && [ -t 1 ]; then
@@ -82,10 +92,11 @@ groups_run() {
   fi
   require_write "group run"
   i=0
+  local fa=(); [ "${forced:-0}" != 1 ] || fa=(--force "${force_reason:-}")
   for m in $members; do
     i=$((i + 1))
     echo "[$i/$n] $m"
-    if ! "$SELF" deploy "$m" --wait ${pv:+--preview}; then
+    if ! "$SELF" deploy "$m" --wait ${pv:+--preview} ${fa[@]+"${fa[@]}"}; then
       echo "$m did not go live; the rest of the group was not started." >&2
       return 1
     fi

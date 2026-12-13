@@ -266,8 +266,13 @@ firebase_rollback_target() {
 # Back to the version that was live before (firebase_rollback_target).
 firebase_rollback() {
   local site="$1" target ver out
-  target="$(firebase_rollback_target "$site")" || exit 1
-  ver="$(printf '%s' "$target" | jq -r .version)"
+  if [ -n "${2:-}" ]; then
+    case "$2" in *[!A-Za-z0-9_-]*) die "Not a version id: $2" ;; esac
+    ver="sites/$site/versions/$2"
+  else
+    target="$(firebase_rollback_target "$site")" || exit 1
+    ver="$(printf '%s' "$target" | jq -r .version)"
+  fi
   out="$(firebase_release "$site" "$ver")" || die "Firebase did not roll $site back"
   printf '%s' "$out" | jq -ce --arg t "${ver##*/}" "$FIREBASE_JQ"'select(type == "object" and (.name // "") != "")
     | {id:rid, state:(.version.status // "CLONING"), phase:((.version.status // "CLONING") | phase), message:"Firebase: going back to version \($t)"}' \
