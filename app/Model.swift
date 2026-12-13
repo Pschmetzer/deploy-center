@@ -551,10 +551,29 @@ struct AutofixReport: Decodable {
             sha = s(.sha); error = s(.error) ?? s(.reason)
             done = ((try? c.decodeIfPresent(Bool.self, forKey: .done)) ?? nil) ?? false
             tries = n(.tries) ?? 1
+            engine = s(.engine) ?? "cloud"; step = s(.step)
+            stepAt = (try? c.decodeIfPresent(Double.self, forKey: .stepAt)) ?? nil
+            localEnd = (try? c.decodeIfPresent(Double.self, forKey: .localEnd)) ?? nil
+            alive = (try? c.decodeIfPresent(Bool.self, forKey: .alive)) ?? nil
         }
+        /// "local": Claude runs on this Mac (its process can be watched); "cloud": the routine (newer scripts).
+        var engine = "cloud"
+        /// Local runs: clone, claude, pr, done, and when the step began.
+        var step: String? = nil
+        var stepAt: Double? = nil
+        /// Local runs: when the run ended (with or without a PR), and whether its process still lives.
+        var localEnd: Double? = nil
+        var alive: Bool? = nil
+        var isLocal: Bool { engine == "local" }
+        /// A local run whose process is gone: nothing works on it any more.
+        var localEnded: Bool { isLocal && (localEnd != nil || alive != true) }
         /// How often this build was handed over (persist and --again count up; newer scripts).
         var tries = 1
-        private enum K: String, CodingKey { case at, project, platform, status, session, prNumber, pr, prState, prUrl, mergedSha, redeployedSha, sha, error, reason, done, tries }
+        /// Not decoded: set by the store from the report's health. The routine's newest sessions opened no PR at all,
+        /// so this one is not shown as "working"; `routineLastPRAt` is when one last did.
+        var routineBroken = false
+        var routineLastPRAt: Double? = nil
+        private enum K: String, CodingKey { case at, project, platform, status, session, prNumber, pr, prState, prUrl, mergedSha, redeployedSha, sha, error, reason, done, tries, engine, step, stepAt, localEnd, alive }
     }
     let routine: String?
     let token: Bool
@@ -573,8 +592,15 @@ struct AutofixReport: Decodable {
     var limits: Limits? = nil
     /// Persist: a build without a fix PR after 90 minutes is handed over again by itself (newer scripts; off by default).
     var persist = false
+    /// Whether hand-overs lead to PRs: the newest sessions that had 90 minutes, and how many opened one (newer scripts).
+    struct Health: Decodable { let recent: Int?; let withPR: Int?; let lastPRAt: Double?; let broken: Bool? }
+    var health: Health? = nil
+    /// "local" (Claude on this Mac, the default) or "cloud" (the routine; newer scripts).
+    var engine: String? = nil
+    /// The routine starts sessions that open no PR (none of the newest 5+): "working" would be a lie.
+    var routineBroken: Bool { health?.broken == true }
     /// A routine and its token are set: `deploys autofix --only` can hand a build over.
-    var ready: Bool { routine != nil && token }
+    var ready: Bool { engine == "local" || (routine != nil && token) }
     init(routine: String?, token: Bool, fires: [Fire], scheduled: Bool = false, pathMissing: [String] = []) {
         self.routine = routine; self.token = token; self.fires = fires; self.scheduled = scheduled; self.pathMissing = pathMissing
     }
@@ -589,8 +615,10 @@ struct AutofixReport: Decodable {
         everyMinutes = (try? c.decodeIfPresent(Int.self, forKey: .everyMinutes)) ?? nil
         limits = (try? c.decodeIfPresent(Limits.self, forKey: .limits)) ?? nil
         persist = ((try? c.decodeIfPresent(Bool.self, forKey: .persist)) ?? nil) ?? false
+        health = (try? c.decodeIfPresent(Health.self, forKey: .health)) ?? nil
+        engine = (try? c.decodeIfPresent(String.self, forKey: .engine)) ?? nil
     }
-    private enum K: String, CodingKey { case routine, token, fires, scheduled, pathMissing, summary, everyMinutes, limits, persist }
+    private enum K: String, CodingKey { case routine, token, fires, scheduled, pathMissing, summary, everyMinutes, limits, persist, health, engine }
 
     /// The newest hand-over of this row. Fires name the project (a Render service by its name, not its id).
     func newest(for i: Item) -> Fire? {
@@ -634,6 +662,10 @@ enum RowAutofix: Equatable {
     /// After this long without a PR a hand-over no longer counts as "fixing".
     static let stalledAfter: TimeInterval = 90 * 60
 
+    /// A cloud session cannot be watched: after this long without a PR the row no longer says "working"
+    /// but "no PR yet · see the session" (the script still waits the full 90 minutes before handing it over again).
+    static let quietAfter: TimeInterval = 30 * 60
+
     /// A `done` fire (green again) with a PR still open shows that PR this long, then nothing:
     /// the script no longer syncs it, so "open" may be stale.
     static let doneOpenFor: TimeInterval = 24 * 3600
@@ -668,8 +700,10 @@ enum RowAutofix: Equatable {
         if f.prState == "closed" || f.prState == "merged" { return .handedBack(.fixFailed) }
         switch f.status {
         case "fired":
+            // On this Mac the process is watched: working while it lives, else ended without a PR.
+            if f.isLocal { return f.localEnded ? .noPR(session: nil) : .fixing(session: nil) }
             let session = f.session.flatMap(URL.init(string:))
-            if f.prState == nil, now.timeIntervalSince1970 - f.at > stalledAfter { return .noPR(session: session) }
+            if f.prState == nil, now.timeIntervalSince1970 - f.at > quietAfter { return .noPR(session: session) }
             return .fixing(session: session)
         case "ratelimited": return .waiting(.rateLimit)
         case "pending": return .waiting(now.timeIntervalSince1970 - f.at > unclearAfter ? .unclear : .starting)
