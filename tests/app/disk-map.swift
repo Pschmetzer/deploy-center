@@ -42,7 +42,7 @@ func suite_disk_lists() {
     expect("tree: roots", t.roots.map(\.path), ["/a", "/ab"])
     expect("tree: nearest listed parent, biggest first", (t.children["/a"] ?? []).map(\.path), ["/a/x/deep", "/a/b"])
     expect("tree: grandchild", (t.children["/a/b"] ?? []).map(\.path), ["/a/b/c"])
-    expect("du: several lines", DiskRules.duSizes("12\t/t/a\n3\t/t/b c\n"), ["/t/a": 12, "/t/b c": 3])
+    expect("du: several lines", DiskRules.duSizes("12\t/t/a\n3\t/t/b c\n") == ["/t/a": 12, "/t/b c": 3], true)
     let g = try! JSONDecoder().decode(DiskDupes.self, from: Data(#"{"minMB":500,"groups":[{"hash":"h","kb":10,"paths":["/a","/b","/c"]}]}"#.utf8)).groups
     var now = g; now[0].paths = ["/a", "/c"]
     expect("undo: copy back in its group", DupeRules.restoring(["/b"], from: g, into: now)[0].paths, ["/a", "/b", "/c"])
