@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- CLI: a missing or wrong option value (`--only` without a name, `--days x`, a `--platform` typo) is a wrong call and exits 2, as documented; state errors still exit 1.
 
 - `deploys unreleased`: the commits on each repo's default branch since its last release or tag, with the pull requests among them, most first; the command palette copies it as Markdown.
 - Website: a guide to `deploys ci-minutes`, GitHub Actions minutes per repo and workflow, in English and German. The MCP tool `deploys_ci_minutes` takes up to 400 days, as the CLI does.

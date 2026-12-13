@@ -91,7 +91,7 @@ x_shipped_main() {
   local days=7 project="" jf now
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --days) case "${2:-}" in ''|*[!0-9]*|0) die "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
+      --days) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
       -*) die "Unknown option $1. Usage: deploys shipped [<project>] [--days 7] [--json]" ;;
       *) [ -z "$project" ] || die "Usage: deploys shipped [<project>] [--days 7] [--json]"; project="$1" ;;
     esac

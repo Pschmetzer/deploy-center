@@ -36,15 +36,15 @@ x_pairs_main() {
   local days=90 within=600 min=3 jf now out n
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --days) case "${2:-}" in ''|*[!0-9]*|0) die "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
-      --min) case "${2:-}" in ''|*[!0-9]*|0|1) die "--min takes a number, 2 or more" ;; esac; min="$2"; shift ;;
+      --days) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
+      --min) case "${2:-}" in ''|*[!0-9]*|0|1) die_usage "--min takes a number, 2 or more" ;; esac; min="$2"; shift ;;
       --within)
         case "${2:-}" in
           *m) n="${2%m}"; case "$n" in ''|*[!0-9]*|????*) n="" ;; esac ;;
           *h) n="${2%h}"; case "$n" in ''|*[!0-9]*|???*) n="" ;; *) n=$((n * 60)) ;; esac ;;
           *) n="" ;;
         esac
-        case "$n" in ''|0) die "--within takes minutes or hours: 10m, 1h" ;; esac
+        case "$n" in ''|0) die_usage "--within takes minutes or hours: 10m, 1h" ;; esac
         within=$((n * 60)); shift ;;
       *) die_usage "Unknown option $1. Usage: deploys pairs [--days 90] [--within 10m] [--min 3] [--json]" ;;
     esac
