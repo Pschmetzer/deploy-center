@@ -163,7 +163,7 @@
   <li>Sonst vergleichst du die Ordner selbst:</li>
 </ul>
 <pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">git diff --quiet HEAD^ HEAD -- . ../../packages/ui</code></pre>
-<p>Exit 0 heißt: nichts hat sich geändert, Vercel überspringt den Build. <code>HEAD^</code> sieht nur den neuesten Commit eines Pushes; die <a href="/guides/vercel-ignored-build-step/">Anleitung zum Ignored Build Step</a> (englisch) hat ein Skript, das stattdessen mit dem letzten Deployment vergleicht.</p>
+<p>Exit 0 heißt: nichts hat sich geändert, Vercel überspringt den Build. <code>HEAD^</code> sieht nur den neuesten Commit eines Pushes; die <a href="/de/anleitungen/vercel-ignored-build-step/">Anleitung zum Ignored Build Step</a> hat ein Skript, das stattdessen mit dem letzten Deployment vergleicht.</p>
 <h2 id="netlify">3. Netlify</h2>
 <p>Netlify setzt <code>CACHED_COMMIT_REF</code> (der Commit des letzten Builds) und <code>COMMIT_REF</code> (der Commit, der gebaut wird). Vergleiche die Ordner dazwischen:</p>
 <pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-toml"><span class="c"># netlify.toml, im Ordner der Site</span>
@@ -186,7 +186,7 @@ git diff --quiet "$CACHED_COMMIT_REF" "$COMMIT_REF" -- . ../../packages/ui</code
   <li><b>Ein übersprungener Build ist kein Deploy.</b> Der Anbieter bricht ihn ab, Production bleibt auf dem letzten Build. Prüfe, dass eine echte Änderung weiter baut.</li>
   <li><b>Teste die Regel.</b> Führe sie lokal aus und gib den Exit-Code aus, bevor du dich darauf verlässt.</li>
 </ul>
-<div class="note"><p><b>Wenn Regeln zu viel sind.</b> Soll Production einfach live gehen, wenn du es entscheidest, ist <a href="/guides/ignored-build-step-or-auto-deploy-off/">Auto-Deploy abzuschalten</a> (englisch) ein Schalter pro Projekt statt einer Regel pro Projekt.</p></div>
+<div class="note"><p><b>Wenn Regeln zu viel sind.</b> Soll Production einfach live gehen, wenn du es entscheidest, ist <a href="/de/anleitungen/ignored-build-step-oder-auto-deploy-aus/">Auto-Deploy abzuschalten</a> ein Schalter pro Projekt statt einer Regel pro Projekt.</p></div>
 <h2 id="dc">7. Was Deploy Center ergänzt</h2>
 <p><code>deploys changed</code> zählt die wartenden Commits je Projekt aus der Historie des Repositorys, und <code>deploys explain &lt;project&gt;</code> sagt, warum ein Projekt als geändert zählt oder nicht. Sie zeigen, was auf einen Deploy wartet; die Pfadregeln deines Anbieters wenden sie nicht an, ein reiner Docs-Push kann also trotzdem mehrere Projekte auflisten. Eine Regel prüfst du in der Build-Liste des Anbieters nach einem Push: Projekte, die sie überspringen soll, zeigen einen abgebrochenen oder übersprungenen Build.</p>
 
@@ -210,9 +210,9 @@ git diff --quiet "$CACHED_COMMIT_REF" "$COMMIT_REF" -- . ../../packages/ui</code
 <div class="related"><h2>Verwandt</h2><ul>
   <li><a href="/de/anleitungen/build-minuten-sparen/">Build-Minuten sparen, bei jedem Hosting-Anbieter</a></li>
   <li><a href="/de/anleitungen/preview-builds-fuer-bots-vermeiden/">Preview-Builds für Bots bei Netlify, Cloudflare und Render vermeiden</a></li>
-  <li><a href="/guides/vercel-ignored-build-step/" lang="en">Vercel Ignored Build Step</a></li>
+  <li><a href="/de/anleitungen/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
   <li><a href="/guides/stop-vercel-building-every-push/" lang="en">Stop Vercel building every push</a></li>
-  <li><a href="/guides/ignored-build-step-or-auto-deploy-off/" lang="en">Ignored Build Step or auto-deploy off</a></li>
+  <li><a href="/de/anleitungen/ignored-build-step-oder-auto-deploy-aus/">Ignored Build Step oder Auto-Deploy aus</a></li>
 </ul></div>
 </article></main>
 
