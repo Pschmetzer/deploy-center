@@ -54,10 +54,10 @@ sched_skip_now() {
   local a yes="" today
   for a in "$@"; do [ "$a" != --yes ] || yes=1; done
   [ -n "$yes" ] || return 0
-  case "${XPC_SERVICE_NAME:-}" in app.deploycenter.daily) ;; app.deploycenter.*) return 0 ;; *) [ -n "${DEPLOYS_LOG_ROTATE:-}" ] || return 0 ;; esac
+  case "${XPC_SERVICE_NAME:-}" in app.deploycenter.daily|app.deploycenter.every) ;; app.deploycenter.*) return 0 ;; *) [ -n "${DEPLOYS_LOG_ROTATE:-}" ] || return 0 ;; esac
   today="$(now_parts)"; today="${today##* }"
   sched_skip_load | jq -e --arg t "$today" 'index($t)' >/dev/null || return 0
-  echo "The daily deploy skips today ($today): deploys schedule skip-next. Nothing was started."
+  echo "The scheduled deploy skips today ($today): deploys schedule skip. Nothing was started."
   journal_add cli deploy-changed skipped "The daily deploy skipped $today (schedule skip-next)" 2>/dev/null || true
   exit 0
 }
@@ -105,8 +105,8 @@ sched_every() {
   done
   require_write "schedule every"
   # One automatic deploy at a time: the interval one replaces the daily one (its skipped days go with it).
-  if [ -f "$CONFIG_DIR/schedule.json" ]; then job_off "app.deploycenter.daily" >/dev/null; rm -f "$CONFIG_DIR/schedule.json" "$(sched_skip_file)"; echo "The daily deploy is off; the interval one replaces it."; fi
   job_on "$EVERY_LABEL" "$s" DeployCenter-every deploy-changed --yes ${extra[@]+"${extra[@]}"}
+  if [ -f "$CONFIG_DIR/schedule.json" ]; then job_off "app.deploycenter.daily" >/dev/null; rm -f "$CONFIG_DIR/schedule.json"; echo "The daily deploy is off; the interval one replaces it."; fi
   jq -n --argjson m "$((s / 60))" --args '{minutes:$m, args:$ARGS.positional}' -- ${extra[@]+"${extra[@]}"} | atomic_write "$(sched_every_file)" || die "Could not write $(sched_every_file)"
   command -v launchctl >/dev/null 2>&1 && echo "deploy-changed --yes${extra[*]:+ ${extra[*]}} runs every $([ $((s % 3600)) = 0 ] && echo "$((s / 3600)) h" || echo "$((s / 60)) min") (log: ~/Library/Logs/DeployCenter-every.log). Off: deploys schedule every off"
   return 0
@@ -138,8 +138,8 @@ schedule_main() {
       done
       require_write "schedule daily"
       # One automatic deploy at a time: the daily one replaces the interval one.
-      if [ -f "$(sched_every_file)" ]; then job_off "$EVERY_LABEL" >/dev/null; rm -f "$(sched_every_file)"; echo "The interval deploy is off; the daily one replaces it."; fi
       JOB_WEEKDAYS="$wkd" job_on "$DAILY_LABEL" "@$at" DeployCenter-daily deploy-changed --yes ${extra[@]+"${extra[@]}"}
+      if [ -f "$(sched_every_file)" ]; then job_off "$EVERY_LABEL" >/dev/null; rm -f "$(sched_every_file)"; echo "The interval deploy is off; the daily one replaces it."; fi
       jq -n --arg at "$at" --argjson wd "$([ -n "$wkd" ] && echo true || echo false)" --args '{daily:({at:$at, args:$ARGS.positional} + (if $wd then {weekdays:true} else {} end))}' -- ${extra[@]+"${extra[@]}"} > "$sf"
       command -v launchctl >/dev/null 2>&1 && echo "deploy-changed --yes${extra[*]:+ ${extra[*]}} runs every $([ -n "$wkd" ] && echo "weekday (Monday to Friday)" || echo day) at $at (log: ~/Library/Logs/DeployCenter-daily.log)." ;;
     every) sched_every "${@:3}" ;;

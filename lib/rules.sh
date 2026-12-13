@@ -60,9 +60,9 @@ rules_facts() {  # rules_facts <changed list JSON> <rules list JSON>
     (
       IFS=$'\x1f' read -r _ _ repo last ref sha < <(echo "$list" | jq -r ".[$i] | [.platform, .name, (.repo // \"\"), (.lastSha // \"\"), (.ref // \"\"), (.headSha // \"\")] | join(\"\u001f\")")
       files=null ci=null labels=null
-      if [ "$nf" = true ] && [ -n "$repo" ] && [ -n "$last" ] && [ -n "$ref" ] && [ "$(githost_of "$repo" 2>/dev/null || echo github)" != gitlab ]; then
+      if [ "$nf" = true ] && [ -n "$repo" ] && [ -n "$last" ] && [ -n "$sha" ] && [ "$(githost_of "$repo" 2>/dev/null || echo github)" != gitlab ]; then
         # GitHub lists 300 files at most: past that the list is not the whole change (null).
-        files="$(gh api --cache 5m "repos/$repo/compare/$last...$ref" 2>/dev/null </dev/null \
+        files="$(gh api --cache 5m "repos/$repo/compare/$last...$sha" 2>/dev/null </dev/null \
           | jq -c '(.files // null) | if . == null or length >= 300 then null else map(.filename) end' 2>/dev/null)" || files=null
         [ -n "$files" ] || files=null
       fi
