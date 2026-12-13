@@ -367,8 +367,11 @@ x_speed_main() {
       echo "Speed mode is off$(speed_conf | jq -r 'if .auto.enabled then " (auto mode stays on: it turns on again at \(.auto.threshold) pull requests)" else "" end'). Nothing is deployed by it any more." ;;
     auto)
       case "${2:-}" in
-        on) local th=""; [ "${3:-}" != --threshold ] || th="${4:-}"
-            [ -z "$th" ] || [[ "$th" =~ ^[0-9]{1,5}$ && "$th" -ge 1 ]] || die_usage "deploys speed auto on [--threshold <pull requests, 1 or more>]"
+        on) local th="" u="deploys speed auto on [--threshold <pull requests, 1 or more>]"
+            if [ $# -gt 2 ]; then
+              [ $# = 4 ] && [ "$3" = --threshold ] && [[ "$4" =~ ^[0-9]{1,5}$ ]] && [ "$((10#$4))" -ge 1 ] || die_usage "$u"
+              th="$((10#$4))"
+            fi
             require_write "speed auto"
             speed_conf | jq --arg t "$th" '.auto.enabled = true | (if $t != "" then .auto.threshold = ($t | tonumber) else . end)' | speed_save
             speed_job_sync

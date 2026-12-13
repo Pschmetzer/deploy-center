@@ -182,7 +182,8 @@ heroku_json() {
   # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
   wait ${pids[@]+"${pids[@]}"}
   rows="$(cat "$tmpd"/* 2>/dev/null)"; rm -rf "$tmpd"
-  jq -n --argjson apps "$apps" --slurpfile rows <(printf '%s' "$rows") "$HEROKU_JQ"'
+  # The app list through a file, not --argjson: a large account would pass the argument size limit.
+  jq -n --slurpfile appsf <(printf '%s' "$apps") --slurpfile rows <(printf '%s' "$rows") "$HEROKU_JQ"'($appsf[0] // []) as $apps |
     ($rows | map({(.name): .}) | add // {}) as $by
     | [$apps[] | . as $a | ($by[$a.name] // {rel:[]}) as $x | ($x.rel[0] // {}) as $new
       | ([$x.rel[] | select(.status == "succeeded")][0] // {}) as $live
@@ -375,6 +376,8 @@ heroku_set_key() {
 heroku_doctor() {
   local src="missing" ok=false err="" n=null e h rl=null
   if [ -n "${HEROKU_API_KEY:-}" ]; then src="env"
+  # A command that prints the key (<VAR>_CMD) is a source too: key_of asks it after the variable.
+  elif [ -n "${HEROKU_API_KEY_CMD:-}" ]; then src="command"
   elif security find-generic-password -a "${USER:-$(id -un)}" -s "$HEROKU_KEYCHAIN" >/dev/null 2>&1; then src="keychain"; fi
   if [ "$src" != missing ]; then
     e="$(mktemp)"; h="$(mktemp)"

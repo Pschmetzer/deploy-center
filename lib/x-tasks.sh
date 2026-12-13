@@ -10,6 +10,8 @@
 #   deploys tasks add <owner/repo> --blocks <id,id> | --preset <id> [--every daily|hourly|weekly|once] [--at HH:MM] [--minute MM]
 #                     [--date YYYY-MM-DD] [--days 1,...,7] [--model sonnet|haiku|opus] [--account <uuid>] [--name "…"] [--on]
 #   deploys tasks remove <task> | enable <task> | disable <task>
+#   deploys tasks export <task> [--with-repo] [--out <file>] | --blocks [<id>...]   share a task and its blocks (lib/taskshare.sh)
+#   deploys tasks import <file>|- [--repo <owner/repo>] [--on] [--dry-run]   take in a shared task; it comes in off
 #   deploys tasks run <task> --yes | --dry-run    send one task now (--dry-run prints what would go out)
 #   deploys tasks tick --yes [--dry-run]          send every task that is due (the launchd job runs this)
 #   deploys tasks schedule on | off | status [--json]
@@ -32,12 +34,14 @@
 # the app's button; `schedule on` is that consent for the tasks switched on.
 # Sourced by deploys; uses AUTOFIX_API, af_notify, journal_add, job_on, job_off, job_plist, atomic_write, trap_fn,
 # exit_rm, require_write, dsess_active_account, table, die and json from there.
-# x-command: tasks | prompts of your own sent to a Claude routine for chosen repos on a schedule | deploys tasks [list|blocks|templates|template add|presets|add|remove|enable|disable|run|tick|schedule|save|routine|set-token|accounts|repos|prompt|status] [--json]
+# x-command: tasks | prompts of your own sent to a Claude routine for chosen repos on a schedule | deploys tasks [list|blocks|templates|template add|presets|add|export|import|remove|enable|disable|run|tick|schedule|save|routine|set-token|accounts|repos|prompt|status] [--json]
 
 # shellcheck source=lib/x-joblock.sh
 declare -F job_lock >/dev/null || . "${BASH_SOURCE[0]%/*}/x-joblock.sh"
 # shellcheck source=lib/tasktemplates.sh
 declare -F tasktpl_all >/dev/null || ! [ -f "${BASH_SOURCE[0]%/*}/tasktemplates.sh" ] || . "${BASH_SOURCE[0]%/*}/tasktemplates.sh"
+# shellcheck source=lib/taskshare.sh
+declare -F taskshare_export >/dev/null || ! [ -f "${BASH_SOURCE[0]%/*}/taskshare.sh" ] || . "${BASH_SOURCE[0]%/*}/taskshare.sh"
 TASKS_FILE="$CONFIG_DIR/tasks.json"
 TASKS_STATE="$CONFIG_DIR/tasks-state.json"
 TASKS_ROUTINES="$CONFIG_DIR/tasks-routines"
@@ -539,7 +543,7 @@ tasks_token_cmd() {  # set|forget --routine <id>
 
 x_tasks_main() {
   local cmd="${1:-list}"; [ "$#" -eq 0 ] || shift
-  case "$cmd" in add|remove|enable|disable|save|routine) tasks_locked ;; esac
+  case "$cmd" in add|remove|enable|disable|save|routine|import) tasks_locked ;; esac
   case "$cmd" in
     list) [ "$#" -eq 0 ] || die "Usage: deploys tasks list [--json]"; tasks_list ;;
     status) tasks_status_json ;;
@@ -549,6 +553,8 @@ x_tasks_main() {
     template) declare -F tasktpl_add >/dev/null || die "tasks template needs lib/tasktemplates.sh next to deploys."
               [ "${1:-}" = add ] || die "Usage: deploys tasks template add <id>... | --all"; shift; tasktpl_add "$@" ;;
     add) tasks_add "$@" ;;
+    export) declare -F taskshare_export_cmd >/dev/null || die "tasks export needs lib/taskshare.sh next to deploys."; taskshare_export_cmd "$@" ;;
+    import) declare -F taskshare_import_cmd >/dev/null || die "tasks import needs lib/taskshare.sh next to deploys."; taskshare_import_cmd "$@" ;;
     remove) tasks_set_task "${1:-}" ".tasks |= map(select(.id != \$id))" "Task ${1:-} removed." ;;
     enable) tasks_set_task "${1:-}" "(.tasks[] | select(.id == \$id)).on = true" "Task ${1:-} is on (it goes out by itself once deploys tasks schedule on)." ;;
     disable) tasks_set_task "${1:-}" "(.tasks[] | select(.id == \$id)).on = false" "Task ${1:-} is off." ;;
@@ -579,6 +585,6 @@ x_tasks_main() {
     forget-token) tasks_token_cmd forget "$@" ;;
     repos) if [ "${json:-0}" = 1 ]; then tasks_repos; else tasks_repos | jq -r '.[]'; fi ;;
     prompt) tasks_prompt ;;
-    *) die "Usage: deploys tasks [list|blocks|templates|template add|presets|add|remove|enable|disable|run|tick|schedule|save|routine|set-token|forget-token|accounts|repos|prompt|status] (deploys more tasks)" ;;
+    *) die "Usage: deploys tasks [list|blocks|templates|template add|presets|add|export|import|remove|enable|disable|run|tick|schedule|save|routine|set-token|forget-token|accounts|repos|prompt|status] (deploys more tasks)" ;;
   esac
 }
