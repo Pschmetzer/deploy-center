@@ -5,6 +5,7 @@
 #
 #   deploys tasks [list] [--json]                 the tasks, their schedule and how the last send went
 #   deploys tasks blocks [--json]                 the prompt blocks (four come with it; change them as you like)
+#   deploys tasks templates [--json] | template add <id>... [--all]   ready-made blocks (lib/tasktemplates.sh) to copy in
 #   deploys tasks add <owner/repo> --blocks <id,id> [--every daily|hourly|weekly|once] [--at HH:MM] [--minute MM]
 #                     [--date YYYY-MM-DD] [--days 1,...,7] [--model sonnet|haiku|opus] [--account <uuid>] [--name "…"] [--on]
 #   deploys tasks remove <task> | enable <task> | disable <task>
@@ -30,10 +31,12 @@
 # the app's button; `schedule on` is that consent for the tasks switched on.
 # Sourced by deploys; uses AUTOFIX_API, af_notify, journal_add, job_on, job_off, job_plist, atomic_write, trap_fn,
 # exit_rm, require_write, dsess_active_account, table, die and json from there.
-# x-command: tasks | prompts of your own sent to a Claude routine for chosen repos on a schedule | deploys tasks [list|blocks|add|remove|enable|disable|run|tick|schedule|save|routine|set-token|accounts|repos|prompt|status] [--json]
+# x-command: tasks | prompts of your own sent to a Claude routine for chosen repos on a schedule | deploys tasks [list|blocks|templates|template add|add|remove|enable|disable|run|tick|schedule|save|routine|set-token|accounts|repos|prompt|status] [--json]
 
 # shellcheck source=lib/x-joblock.sh
 declare -F job_lock >/dev/null || . "${BASH_SOURCE[0]%/*}/x-joblock.sh"
+# shellcheck source=lib/tasktemplates.sh
+declare -F tasktpl_all >/dev/null || ! [ -f "${BASH_SOURCE[0]%/*}/tasktemplates.sh" ] || . "${BASH_SOURCE[0]%/*}/tasktemplates.sh"
 TASKS_FILE="$CONFIG_DIR/tasks.json"
 TASKS_STATE="$CONFIG_DIR/tasks-state.json"
 TASKS_ROUTINES="$CONFIG_DIR/tasks-routines"
@@ -524,6 +527,9 @@ x_tasks_main() {
     list) [ "$#" -eq 0 ] || die "Usage: deploys tasks list [--json]"; tasks_list ;;
     status) tasks_status_json ;;
     blocks) if [ "${json:-0}" = 1 ]; then tasks_conf | jq .blocks; else tasks_conf | jq -r '.blocks[] | "\(.id)\t\(.name)\t\(.text | .[0:70])…"' | table; fi ;;
+    templates) declare -F tasktpl_list >/dev/null || die "tasks templates needs lib/tasktemplates.sh next to deploys."; tasktpl_list "$@" ;;
+    template) declare -F tasktpl_add >/dev/null || die "tasks template needs lib/tasktemplates.sh next to deploys."
+              [ "${1:-}" = add ] || die "Usage: deploys tasks template add <id>... | --all"; shift; tasktpl_add "$@" ;;
     add) tasks_add "$@" ;;
     remove) tasks_set_task "${1:-}" ".tasks |= map(select(.id != \$id))" "Task ${1:-} removed." ;;
     enable) tasks_set_task "${1:-}" "(.tasks[] | select(.id == \$id)).on = true" "Task ${1:-} is on (it goes out by itself once deploys tasks schedule on)." ;;
@@ -555,6 +561,6 @@ x_tasks_main() {
     forget-token) tasks_token_cmd forget "$@" ;;
     repos) if [ "${json:-0}" = 1 ]; then tasks_repos; else tasks_repos | jq -r '.[]'; fi ;;
     prompt) tasks_prompt ;;
-    *) die "Usage: deploys tasks [list|blocks|add|remove|enable|disable|run|tick|schedule|save|routine|set-token|forget-token|accounts|repos|prompt|status] (deploys more tasks)" ;;
+    *) die "Usage: deploys tasks [list|blocks|templates|template add|add|remove|enable|disable|run|tick|schedule|save|routine|set-token|forget-token|accounts|repos|prompt|status] (deploys more tasks)" ;;
   esac
 }

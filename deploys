@@ -12,24 +12,26 @@
 #
 # Commands:
 #   deploys doctor [--text [--strict]]        check tools and access (JSON; --text: one line each, with the fix, and the settings files as lint does; --strict: exit 1 on a FIX)
-#   deploys changed [--min-age 1d] [--sort age|commits|name] [--json]                  what has commits on GitHub that are not live
+#   deploys setup [--offline] [--json]        a first-run checklist: tools, a platform, auto-deploy off, the guard, a deploy by hand, a window, a daily deploy; the command for each next step (reads only)
+#   deploys changed [--why] [--min-age 1d] [--sort age|commits|name] [--json]          what has commits on GitHub that are not live
 #   deploys deploy-changed [--yes]            deploy all of those (shows the list without --yes; --dry-run says so too)
 #     [--only <p>]... [--exclude <p>]... [--platform <p>] [--max <n>]   narrow what it looks at
 #     [--by-rules]                            only what a "deploy" rule matches; "hold" rules always count
 #     [--when-green [--wait 30m] [--strict]] [--wait-for-window 3h]  only commits whose CI passed; waits for running checks, or for a closed window
 #     [--skip-failed]                         leave out what failed at the commit that would go out (a newer commit still goes)
 #     [--between 03:00-05:00]                 --yes starts nothing outside these local times (a late launchd run after sleep)
-#   deploys plan [--when-green] [--skip-failed] [--since 1d] [--only <p>] [--exclude <p>] [--platform <p>] [--max <n>] [--json]   what deploy-changed --yes would start, and an estimate of its cost
-#   deploys schedule daily [HH:MM] [--weekdays] [--when-green] [--skip-failed] [--between 03:00-05:00] [--by-rules] [--strict] [--only <p>] [--exclude <p>] [--platform <p>] [--max <n>] | every <15m|30m|1h> [--skip-failed] | every off | off | status [--json] | skip-next [--days N] | skip <date>… | skip-clear
+#   deploys plan [--when-green] [--skip-failed] [--only-green-risk] [--since 1d] [--only <p>] [--exclude <p>] [--platform <p>] [--max <n>] [--json]   what deploy-changed --yes would start, and an estimate of its cost
+#   deploys schedule daily [HH:MM] [--name <n>] [--weekdays] [--when-green] [--skip-failed] [--between 03:00-05:00] [--by-rules] [--strict] [--only <p>] [--exclude <p>] [--platform <p>] [--max <n>] | every <15m|30m|1h> [--skip-failed] | every off | off [--name <n>] | status [--json] | skip-next [--days N] | skip <date>… | skip-clear
 #                                             deploy-changed --yes once a day or every 15 min to 24 h (launchd; else the cron line; off by default)
 #   deploys agenda [--days 7] [--json]        everything planned for the next days, marked where the deploy window would refuse it
 #   deploys deploy-at <p> <18:00> [--yes]    one deploy later, agreed to now for the commit seen now (list, cancel <p>)
 #   deploys rules check [--json]              which rule of rules.json matches which waiting project, and why not
 #   deploys preview <p> [--json]              what a production deploy of <p> would do (commits, files, risk, rule, window, budget); starts nothing
-#   deploys deploy <p>|<group> [--preview] [--sha <c>] [--wait [--timeout 30m]] [--dry-run] [--force "reason"]
+#   deploys deploy <p>|<group> [--preview] [--sha <c> | --ref <branch>] [--wait [--timeout 30m]] [--dry-run] [--force "reason"]
 #                                             deploy one project, or a group in its order (docs/TEAM.md);
 #                                             --dry-run says what would start and starts nothing
 #   deploys rollback <p> [<id>] [--dry-run]   production back to the deploy before, on whichever platform it is on (--dry-run: which one, starts nothing)
+#   deploys pin <p> <sha>|--live ["note"] | <p> --remove | restore <p> [--yes] | [list]   a known-good commit per project; rollback --dry-run names it; restore goes back to it (only with --yes)
 #   deploys cancel <p> [<id>]                 stop a build that is running, on whichever platform it is on
 #   deploys journal verify [--json]           check the chain of the journal (each line holds the hash of the one before)
 #   deploys journal export [--since D] [--project <p>]   the journal as CSV
@@ -37,18 +39,20 @@
 #   deploys journal backup [--keep 30] | restore <file|latest> [--yes]   a checked copy in config/backups (a broken chain: exit 1); back in place
 #   deploys metrics [--out <file>]            waiting commits, their age, failures: Prometheus text (a textfile for Grafana)
 #   deploys status [--watch] [--interval 10] [--no-github]    what is building or failed (--no-github: no GitHub calls)
-#   deploys watch <p> [<id>] [--preview] [--timeout 30m]   follow a deploy until it is live or failed
+#   deploys watch <p> [<id>] [--preview] [--timeout 30m] [--notify] [--then <cmd>]   follow a deploy until it is live or failed
 #     [--and <p2>]...                         several at once, each line starting with its project
 #   deploys logs <project> [lines] [--id <d>] the end of the newest build log (or of deploy <d>), keys masked
 #     [--grep <text>]                       only the lines with that text (case does not count); exit 1: none
 #     [--runtime]                             the running service's log instead (providers with runtimeLogs)
 #     [--follow]                              read it again every few seconds, print what is new, until the build ends
 #   deploys history <p> [n] [--failed] [--json]   the last n deploys (default 10); --failed: only the failed ones among them
+#   deploys why <project> [--offline] [--json]   why it is not live: observer, ignore, snooze, lock, window, a failure, nothing new, a hold rule; with the command that clears each (reads only)
 #   deploys explain <project>                 why a project is (not) counted as changed
 #   deploys diff <project>                    commits and files between what is live and the branch, and the GitHub compare link
 #   deploys compare <A> <B> [--json]          two projects side by side: branch, live commit, state, age (read only)
+#   deploys now [--json]                      what waits, what fails, speed mode and the disk at one look
 #   deploys waiting [--out <file>]            all that is merged but not live as one Markdown report (riskiest first)
-#   deploys notes <project> [--json]          the same as release notes (Markdown; --json: author as a field)
+#   deploys notes <project> [--format slack|markdown|html] [--json]   the same as release notes (Markdown; --json: author as a field)
 #   deploys open <p> [--dashboard|--repo] [--print]   the site, its page at the platform or its repository (--print: the address)
 #   deploys ignore <p> [--undo] | --list      leave a project out of changed and deploy-changed
 #   deploys snooze <p> <2d|6h|30m> | --undo   the same for a while; it comes back by itself (--list)
@@ -388,7 +392,18 @@ with_timeout() {  # with_timeout <seconds> <command...>
   else command "$@"; fi
 }
 par_fn limit_run with_timeout
-days_ago() { date -u -v-"$1"d +%Y-%m-%d 2>/dev/null || date -u -d "$1 days ago" +%Y-%m-%d; }
+# Today in UTC (YYYY-MM-DD). DEPLOYS_TEST_TODAY stands in for tests, and only with DEPLOYS_TESTING=1, so the budget
+# tests also run on the 1st of a month.
+utc_today() {
+  if [ -n "${DEPLOYS_TEST_TODAY:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then echo "$DEPLOYS_TEST_TODAY"; else date -u +%Y-%m-%d; fi
+}
+days_ago() {
+  if [ -n "${DEPLOYS_TEST_TODAY:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then
+    date -u -j -f %Y-%m-%d -v-"$1"d "$DEPLOYS_TEST_TODAY" +%Y-%m-%d 2>/dev/null || date -u -d "$DEPLOYS_TEST_TODAY - $1 days" +%Y-%m-%d
+    return
+  fi
+  date -u -v-"$1"d +%Y-%m-%d 2>/dev/null || date -u -d "$1 days ago" +%Y-%m-%d
+}
 b64d() { base64 -D 2>/dev/null || base64 -d; }
 
 # A wrong call ("Usage: …", an unknown option or command) exits 2 and an error 1, as docs/CLI.md says.
@@ -1160,7 +1175,8 @@ changed_json() {
   if [ -n "$unknown" ]; then
     rc=1; echo "Error: state unknown, left out:" >&2; echo "$unknown" | sed 's/^/  /' >&2
   fi
-  echo "$all" | jq 'map(select(.changed))'
+  all="$(echo "$all" | jq 'map(select(.changed))')"; echo "$all"
+  ! declare -F waiting_remember >/dev/null || waiting_remember <<<"$all"
   return "$rc"
 }
 
@@ -3039,7 +3055,7 @@ args_has() {  # args_has "<flag> <flag>…" <args…>
   for a in "$@"; do
     if [ -n "$skip" ]; then skip=""; continue; fi
     # The value of an option is not a flag: `deploy web --timeout -n` waits "-n", it is no dry run.
-    case "$a" in --question|--force|--path|--expect|--note|--reason|--timeout|--sha) skip=1; continue ;; esac
+    case "$a" in --question|--force|--path|--expect|--note|--reason|--timeout|--sha|--ref) skip=1; continue ;; esac
     case "$want" in *" $a "*) return 0 ;; esac
   done
   return 1
@@ -3228,20 +3244,21 @@ case "${1:-} ${2:-}" in
     # deploy <project>|<group> [--preview] [--sha <commit>] [--wait] [--force "reason"]
     # One project on whichever platform it is on, or a group from deploy-center.json in its order:
     # each member waits until the one before it is live, and a failure stops the rest.
-    name="$2"; shift 2; pv=""; sha=""; wait_=""; force=""; dry=""; wto=""
+    name="$2"; shift 2; pv=""; sha=""; wait_=""; force=""; dry=""; wto=""; ref=""
     # --force "reason" was already taken out of the arguments at the top (it also opens a closed
     # window) and checked there: it is never among the arguments here.
     [ "$forced" = 1 ] && force="$(printf '%s' "$force_reason" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
     while [ $# -gt 0 ]; do
       case "$1" in
         --preview) pv=1;; --wait) wait_=1;; --dry-run|-n) dry=1;;
+        --ref) [ -n "${2:-}" ] || die "--ref takes a branch name"; safe_ref "$2"; ref="$2"; shift ;;
         --timeout) [ $# -ge 2 ] || die "--timeout takes a time like 30m: deploys deploy <project> --wait --timeout 30m"
           case "$2" in -*) die "--timeout takes a time like 30m, not \"$2\": deploys deploy <project> --wait --timeout 30m";; esac
           wto="$2"; shift ;;
         --sha) [ -n "${2:-}" ] || die "Usage: deploys deploy <project> --sha <commit>"; sha="$2"; shift
           case "$sha" in *[!0-9a-fA-F]*|"") die "--sha takes a commit id (7 to 40 hex digits), not \"$sha\"";; esac
           [ "${#sha}" -ge 7 ] && [ "${#sha}" -le 40 ] || die "--sha takes a commit id (7 to 40 hex digits), not \"$sha\"";;
-        *) die "Unknown option $1. Usage: deploys deploy <project>|<group> [--preview] [--sha <commit>] [--wait [--timeout 30m]] [--dry-run] [--force \"reason\"]";;
+        *) die "Unknown option $1. Usage: deploys deploy <project>|<group> [--preview] [--sha <commit> | --ref <branch>] [--wait [--timeout 30m]] [--dry-run] [--force \"reason\"]";;
       esac; shift
     done
     # Checked before anything starts: a wrong time used to fail in watch, after the build was paid for.
@@ -3278,6 +3295,14 @@ case "${1:-} ${2:-}" in
       r="$(lookup "$p")" || group_stop "$p" "$count"
       plat="${r%%$'\t'*}"; pid="${r#*$'\t'}"; label="$(meta_str "$plat" label)"
       [ -z "$pv" ] || need_cap "$plat" preview "deploy a preview ($p)"
+      if [ -n "$ref" ]; then
+        [ "$count" = 1 ] || die "--ref is for one project, not a group"
+        need_cap "$plat" sha "deploy a branch ($p)"
+        sha="$(ref_sha "$plat" "${p#*:}" "$pid" "$ref")" || exit 1
+        export DEPLOYS_REF="$ref"
+      fi
+      # shellcheck disable=SC2034  # read by hook_run (lib/risk.sh)
+      DEPLOY_TARGET="$([ -n "$pv" ] && echo preview || echo production)"
       # --dry-run: what would start, nothing is started (an observer is not stopped by it either).
       if [ -n "$dry" ]; then
         dj="$(jq -nc --arg p "$plat" --arg n "${p#*:}" --arg s "$sha" --argjson pv "$([ -n "$pv" ] && echo true || echo false)" --argjson cl "$({ [ -z "$pv" ] && declare -F checklist_points >/dev/null && checklist_points "${p#*:}"; } || echo '[]')" \
@@ -3712,6 +3737,7 @@ case "${1:-} ${2:-}" in
     exit "$rc" ;;
 
   "watch "*)
+    case " $* " in *" --notify "*|*" --then "*) watch_then "${@:2}"; exit $? ;; esac
     declare -F watch_main >/dev/null || die "lib/verify.sh is not next to deploys."
     watch_main "$@" ;;
 
@@ -3855,7 +3881,11 @@ case "${1:-} ${2:-}" in
 
   "diff "*|"notes "*)
     # What is merged but not live for one project, from the same data the window shows.
-    p="${2:?project}"; resolve "$p"; p="$PNAME"
+    p="${2:?project}"; nfmt=""
+    if [ "$1" = notes ] && [ "${3:-}" = --format ]; then
+      case "${4:-}" in slack|markdown|html) nfmt="$4" ;; *) die "--format takes slack, markdown or html" ;; esac
+    fi
+    resolve "$p"; p="$PNAME"
     j="$(DEPLOYS_ONLY="$p" DEPLOYS_ONLY_ID="$PID" "$SELF" "$PLAT" json | jq -c --arg p "$p" --arg id "$PID" '[.[] | select(.id == $id or .name == $p)][0] // empty')"
     [ -n "$j" ] || die "$p not found"
     repo="$(echo "$j" | jq -r '.repo // empty')"; [ -n "$repo" ] || die "$p has no known repo"
@@ -3865,6 +3895,7 @@ case "${1:-} ${2:-}" in
     if [ "${1:-}" = "notes" ] && [ "$json" = 1 ]; then
       # The author as its own field: a line "- msg – author" cannot be split safely (a message may hold " – ").
       echo "$d" | jq --arg p "$p" '{project:$p, compareError:(.compareError // null), commits:(.commits | map({sha:(.sha // null), message:.msg, pr:(.pr // null), author:(.author // null), bot:(.bot // false)}))}'
+    elif [ -n "$nfmt" ]; then notes_format "$nfmt" "$p" <<<"$d"   # lib/notes.sh
     elif [ "${1:-}" = "notes" ]; then
       echo "$d" | jq -r --arg p "$p" '"## \($p)", (.commits | map(select(.bot | not)) | .[] | "- \(.msg)\(if .pr then " (#\(.pr))" else "" end) – \(.author // "?")"),
         (if (.commits | map(select(.bot)) | length) > 0 then "", "Dependency updates:", (.commits | map(select(.bot)) | .[] | "- \(.msg) – \(.author // "?")") else empty end)'
@@ -4043,25 +4074,28 @@ case "${1:-} ${2:-}" in
   "changed "*)
     # Everything with commits on GitHub that are not live, and how many of them.
     # changed [--json] [--platform <p>] [--min-age 1d] [--sort age|commits|name]. Checked before anything is read: a typo must not read as "nothing to deploy".
-    only=""; minage=0; csort=""; shift
+    only=""; minage=0; csort=""; why=""; shift
     while [ $# -gt 0 ]; do
       case "$1" in
         --platform) is_provider "${2:-}" || die "--platform takes one of: ${PROVIDERS[*]}"; only="$2"; shift
           is_enabled "$only" || die "$(meta_str "$only" label) is off. Turn it on: deploys providers enable $only" ;;
         --min-age) minage="$(duration_s "${2:-}")" || die "--min-age takes a time like 90m, 6h or 1d"; shift ;;
         --sort) csort="${2:-}"; case "$csort" in age|commits|name) ;; *) die "--sort takes age, commits or name" ;; esac; shift ;;
-        *) die "Unknown option $1. Usage: deploys changed [--platform <provider>] [--min-age 1d] [--sort age|commits|name] [--json]" ;;
+        --why) why=1 ;;
+        *) die "Unknown option $1. Usage: deploys changed [--why] [--platform <provider>] [--min-age 1d] [--sort age|commits|name] [--json]" ;;
       esac; shift
     done
     [ "$forced" = 0 ] || die "--force is for starting a deploy; changed only looks"
     rc=0; list="$(changed_json)" || rc=$?
     nonblank "$list" || list="[]"   # a read that printed nothing: jq on empty input prints nothing too, and every check below would misfire
     [ -z "$only" ] || list="$(echo "$list" | jq --arg p "$only" 'map(select(.platform == $p))')"; list="$(changed_filter "$minage" "$csort" <<<"$list")"   # lib/insights.sh
+    [ -z "$why" ] || list="$(changed_why <<<"$list")"   # lib/x-now.sh
     if [ "$json" = 1 ]; then echo "$list"; exit "$rc"; fi
     if [ "$(echo "$list" | jq length)" = "0" ]; then
       [ "$rc" = 0 ] || die "Could not tell what has changes (see above). Nothing is known to be up to date."
       echo "Nothing to deploy: every project is on its newest commit."; exit 0
     fi
+    if [ -n "$why" ]; then changed_why_print <<<"$list"; exit "$rc"; fi
     echo "$list" | jq -r '.[] | [.platform, .name, "\(.pendingCommits // "?") commit\(if .pendingCommits == 1 then "" else "s" end)", "\(.pendingPRs // "?") PR\(if .pendingPRs == 1 then "" else "s" end)", (.headMsg // "" | .[0:60])] | @tsv' \
       | (printf 'PLATFORM\tPROJECT\tWAITING\tPRS\tNEWEST COMMIT\n'; cat) | table
     echo "$list" | jq -r '"\(length) projects, \(map(.pendingCommits // 0) | add) commits, \(map(.pendingPRs // 0) | add) pull requests waiting."'
@@ -4239,17 +4273,18 @@ case "${1:-} ${2:-}" in
   "plan "*)
     # What deploy-changed would do, and what it would cost: its preview with a price per build.
     # --when-green asks CI as deploy-changed --when-green does. Starts nothing.
-    green=""; since=""; skipf=""; only=(); excl=(); platf=""; maxn=0; shift
+    green=""; since=""; skipf=""; greenrisk=""; only=(); excl=(); platf=""; maxn=0; shift
     while [ $# -gt 0 ]; do
       case "$1" in
         --when-green) green=1 ;;
         --skip-failed) skipf=1 ;;
+        --only-green-risk) greenrisk=1 ;;
         --since) since="$(duration_s "${2:-}")" || die "--since takes a time like 1d, 12h or 30m"; [ "$since" -gt 0 ] || die "--since takes a time like 1d, 12h or 30m"; shift ;;
         --only) [ -n "${2:-}" ] || die "--only takes a project name"; safe_name "$2"; only+=("$2"); shift ;;
         --exclude) [ -n "${2:-}" ] || die "--exclude takes a project name"; safe_name "$2"; excl+=("$2"); shift ;;
         --platform) [ -n "${2:-}" ] || die "--platform takes a platform"; is_provider "$2" || die "--platform: \"$2\" is not a platform here"; platf="$2"; shift ;;
         --max) case "${2:-}" in ''|*[!0-9]*|0) die "--max takes a number of projects, 1 or more" ;; esac; maxn="$2"; shift ;;
-        *) die "Unknown option $1. Usage: deploys plan [--when-green] [--skip-failed] [--since 1d] [--only <p>]... [--exclude <p>]... [--platform <p>] [--max <n>] [--json]" ;;
+        *) die "Unknown option $1. Usage: deploys plan [--when-green] [--skip-failed] [--only-green-risk] [--since 1d] [--only <p>]... [--exclude <p>]... [--platform <p>] [--max <n>] [--json]" ;;
       esac
       shift
     done
@@ -4259,6 +4294,7 @@ case "${1:-} ${2:-}" in
     [ "$rc" = 0 ] || [ "$(echo "$list" | jq length)" != 0 ] || die "Could not tell what has changes (see above)."
     apply_rules ""
     failskip="[]"; [ -z "$skipf" ] || skip_failed
+    [ -z "$greenrisk" ] || only_green
     # --since: only what changed in that time (the newest commit on the branch is not older)
     [ -z "$since" ] || list="$(echo "$list" | jq -c --argjson cut "$(( $(date +%s) - since ))" 'map(select((.headAt // 0) >= $cut))')"
     if [ "${#only[@]}" -gt 0 ] || [ "${#excl[@]}" -gt 0 ] || [ -n "$platf" ] || [ "$maxn" != 0 ]; then
@@ -4282,8 +4318,8 @@ case "${1:-} ${2:-}" in
     # The daily deploy: everything with changes. Without --yes it only shows what it would do.
     # Only what is known to have changes is started; what could not be read is named and left out.
     # --when-green: only commits whose CI passed; pending checks are waited for (--wait, default 30m).
-    log_rotate "DeployCenter-$([ "${XPC_SERVICE_NAME:-}" = app.deploycenter.every ] && echo every || echo daily)"; ! declare -F sched_skip_now >/dev/null || sched_skip_now "$@"   # the job's log rotates; a day of schedule skip-next ends here
-    yes=""; green=""; maxw=1800; strict=""; byrules=""; dryc=""; only=(); excl=(); platf=""; maxn=0; wfw=""; skipf=""; betw=""
+    log_rotate "$(sched_log_name 2>/dev/null || echo DeployCenter-daily)"; ! declare -F sched_skip_now >/dev/null || sched_skip_now "$@"   # the job's log rotates; a day of schedule skip-next ends here
+    yes=""; green=""; maxw=1800; strict=""; byrules=""; dryc=""; only=(); excl=(); platf=""; maxn=0; wfw=""; skipf=""; betw=""; greenrisk=""
     shift
     while [ $# -gt 0 ]; do
       case "$1" in
@@ -4292,6 +4328,7 @@ case "${1:-} ${2:-}" in
         --strict) strict=1 ;;   # exit 2 when anything was skipped (cron and CI see it)
         --by-rules) byrules=1 ;;  # only what a "deploy" rule in rules.json matches
         --dry-run|-n) dryc=1 ;;   # what --yes would start; the same as leaving --yes out
+        --only-green-risk) greenrisk=1 ;;  # only what compares as green (a selection, not a rule)
         --skip-failed) skipf=1 ;;  # leave out what failed at the commit that would go out (nothing new since)
         --between) between_valid "${2:-}" || die "--between takes two local times like 03:00-05:00"; betw="$2"; shift ;;
         --only) [ -n "${2:-}" ] || die "--only takes a project name"; safe_name "$2"; only+=("$2"); shift ;;
@@ -4300,7 +4337,7 @@ case "${1:-} ${2:-}" in
         --max) case "${2:-}" in ''|*[!0-9]*|0) die "--max takes a number of projects, 1 or more" ;; esac; maxn="$2"; shift ;;
         --wait-for-window) wfw="$(duration_s "${2:-}")" || die "--wait-for-window takes a time like 3h, 90m or 30m"; shift ;;
         --wait) maxw="$(duration_s "${2:-}")" || die "--wait takes a time like 30m, 90s or 1h"; shift ;;
-        *) die "Unknown option $1. Usage: deploys deploy-changed [--yes | --dry-run] [--when-green [--wait 30m] [--strict]] [--by-rules] [--only <p>]... [--exclude <p>]... [--platform <p>] [--max <n>] [--skip-failed] [--between 03:00-05:00] [--wait-for-window 3h] [--force \"why\"] [--json]" ;;
+        *) die "Unknown option $1. Usage: deploys deploy-changed [--yes | --dry-run] [--when-green [--wait 30m] [--strict]] [--by-rules] [--only <p>]... [--exclude <p>]... [--platform <p>] [--max <n>] [--skip-failed] [--only-green-risk] [--between 03:00-05:00] [--wait-for-window 3h] [--force \"why\"] [--json]" ;;
       esac
       shift
     done
@@ -4324,6 +4361,7 @@ case "${1:-} ${2:-}" in
       list="$(narrow_list "$list")"
     fi
     failskip="[]"; [ -z "$skipf" ] || skip_failed
+    [ -z "$greenrisk" ] || only_green
     n="$(echo "$list" | jq length)"
     if [ "$held" != "[]" ] && [ "$json" != 1 ]; then
       echo "$held" | jq -r '.[] | "  \(.platform)  \(.name)  held by the rule \"\(.rule.name)\""'

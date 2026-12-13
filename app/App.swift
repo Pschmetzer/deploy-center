@@ -139,7 +139,7 @@ struct SettingsView: View {
             page(.tasks) { _ in TasksSettings() }
             page(.iphone) { _ in PhoneLinkSettings() }
             page(.team) { _ in TeamSettings(store: store) }
-            page(.help) { _ in helpSection; shortcutsSection }
+            page(.help) { _ in SetupChecklistSection(); helpSection; shortcutsSection }
         }
         .frame(minWidth: 560, minHeight: SettingsTab.resolve(tabRaw).height)
         // The window keeps its place (it covered the main window's banners when it always opened on top of it).
