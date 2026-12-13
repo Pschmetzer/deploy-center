@@ -30,6 +30,11 @@ nothing itself.
 "Recent deploys" (the clock at the top) is the timeline of all projects. It starts with "Today at a glance": how many
 deploys went live and failed today, and which projects wait.
 
+Under the summary, a card shows the health score of the projects already read ("Health 86 of 100 (good)") and the
+open outages: projects whose newest deploy failed, and since when. A tap opens the project. For each host with an
+outage there is a link to its status page ("Status page of Vercel"), to see at once whether it is the host. The card
+uses only the histories already loaded; open a project to read its history.
+
 With the Mac connected through iCloud Keychain, an "Autopilot" card on the list shows what the Mac last reported:
 open pull requests, merged today, live today, speed mode on or off, conflicts, when the Mac's disk will be full and
 whether Claude is at its limit (and until when), with the age of that state. It shows only, starts nothing, and is
@@ -70,6 +75,10 @@ a project name.
 
 "Unlock on open" asks for Face ID when the app comes back to the front. "Lock after" sets how long it may be away
 before it asks again: immediately, 1 or 5 minutes. A longer wait protects less, so changing to it asks for Face ID too.
+
+"Hide project names", for showing the phone to others, puts stand-ins in place of the names everywhere: in the list,
+in widgets, notifications, the lock screen, Siri answers, quick actions and Spotlight (which then holds nothing). With
+"Unlock on open" on, the names outside the app are hidden too. Showing the names again asks for Face ID.
 
 ## When something does not work
 

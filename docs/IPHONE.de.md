@@ -31,6 +31,11 @@ GitHub-Issue notieren“, das GitHubs eigenes Formular ist: Die App selbst sende
 „Letzte Deploys“ (die Uhr oben) ist die Zeitleiste aller Projekte. Sie beginnt mit „Heute im Überblick“: wie viele
 Deploys heute live gingen und fehlschlugen und welche Projekte warten.
 
+Unter der Übersicht zeigt eine Karte den Zustand der schon gelesenen Projekte („Zustand 86 von 100 (gut)“) und die
+offenen Ausfälle: Projekte, deren neuester Deploy fehlschlug, und seit wann. Ein Tipp öffnet das Projekt. Für jeden
+Host mit einem Ausfall gibt es einen Link zu seiner Statusseite („Statusseite von Vercel“), um gleich zu sehen, ob es
+am Host liegt. Die Karte nutzt nur die schon geladenen Verläufe; öffne ein Projekt, um seinen Verlauf zu lesen.
+
 Ist der Mac über den iCloud-Schlüsselbund verbunden, zeigt eine Karte „Autopilot“ in der Liste, was der Mac zuletzt
 gemeldet hat: offene Pull Requests, heute gemergt, heute live, Speed-Modus an oder aus, Konflikte, wann die Platte des
 Macs voll ist und ob Claude am Limit ist (und bis wann), mit dem Alter dieses Stands. Sie zeigt nur, startet nichts und
@@ -72,6 +77,11 @@ GitHub-Issue mit Version, System und dem, was verbunden ist, nie einem Schlüsse
 „Beim Öffnen entsperren“ fragt nach Face ID, wenn die App wieder nach vorn kommt. „Sperren nach“ legt fest, wie lange sie
 weg sein darf, bevor sie wieder fragt: sofort, nach 1 oder 5 Minuten. Eine längere Wartezeit schützt weniger, darum fragt
 auch das Umstellen darauf nach Face ID.
+
+„Projektnamen verbergen“, um das Telefon anderen zu zeigen, setzt überall Platzhalter statt der Namen: in der Liste,
+in Widgets, Mitteilungen, auf dem Sperrbildschirm, in Siri-Antworten, Schnellaktionen und Spotlight (das dann nichts
+enthält). Ist „Beim Öffnen entsperren“ an, sind die Namen außerhalb der App ebenfalls verborgen. Die Namen wieder
+zeigen fragt nach Face ID.
 
 ## Wenn etwas nicht geht
 
