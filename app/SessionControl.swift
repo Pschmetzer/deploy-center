@@ -70,9 +70,32 @@ struct ControlSession: Decodable, Equatable, Identifiable {
     /// Since its turn ended (the Stop hook) and for how long: an idle reminder (Notification) does not move it.
     let waitingSince: Double?
     let waitingS: Double?
+    /// `folder` of `list --json` (IDEEN-23 control 10); an older CLI has none, then the path's last part.
+    let cliFolder: String?
+    /// Tool calls that failed, counted by the hook; nil or 0: none.
+    let failures: Double?
+    enum CodingKeys: String, CodingKey {
+        case session, cwd, pid, state, lastAt, lastEvent, lastTool, bash, alive, calls, idleS, bashS, pending, reason, stuck
+        case asking, askingS, pendingS, stuckAfterMin, cpu, mb, startedAt, tools, entrypoint, transcript, waitingSince, waitingS
+        case cliFolder = "folder", failures
+    }
     var id: String { session }
-    var folder: String { URL(fileURLWithPath: cwd).lastPathComponent.isEmpty ? cwd : URL(fileURLWithPath: cwd).lastPathComponent }
+    var folder: String {
+        if let f = cliFolder, !f.isEmpty { return f }
+        let last = URL(fileURLWithPath: cwd).lastPathComponent
+        return last.isEmpty ? cwd : last
+    }
     var live: Bool { state != "ended" && state != "gone" }
+}
+
+/// One folder of `deploys control history --summary --json`: the ended sessions, the most time first.
+struct ControlHistoryRow: Decodable, Equatable, Identifiable {
+    let folder: String
+    let sessions: Int
+    let runS: Double
+    let tools: Double
+    let failures: Double
+    var id: String { folder }
 }
 
 /// What Deploy Center handed one session (`deploys control log <id> --json`), oldest first (IDEEN-20 3).
@@ -86,6 +109,50 @@ enum SessionControlText {
     /// Live sessions, the stuck ones first, then by folder.
     static func live(_ all: [ControlSession]) -> [ControlSession] {
         all.filter(\.live).sorted { ($0.stuck ? 0 : 1, $0.folder.lowercased(), $0.session) < ($1.stuck ? 0 : 1, $1.folder.lowercased(), $1.session) }
+    }
+
+    /// "6 failed" (IDEEN-23 control 10); nil with no failed tool call.
+    static func failedText(_ s: ControlSession) -> String? {
+        guard let n = s.failures.map({ Int($0) }), n > 0 else { return nil }
+        return L("\(n) failed", "\(n) fehlgeschlagen")
+    }
+
+    /// The numbers of `deploys control count --json` over the live sessions (a permission question counts as asking,
+    /// not as waiting), for the Mac widget (IDEEN-23 control 9).
+    static func widgetCounts(_ all: [ControlSession]) -> (stuck: Int, asking: Int, waiting: Int) {
+        let l = all.filter(\.live)
+        func question(_ s: ControlSession) -> Bool { s.askingS != nil && s.asking?.kind == "permission" }
+        return (l.filter(\.stuck).count, l.filter(question).count, l.filter { $0.waitingS != nil && !question($0) }.count)
+    }
+
+    /// "3 sessions · 2 h · 40 steps · 1 failed" for one folder of the history (IDEEN-23 control 11).
+    static func historyText(_ r: ControlHistoryRow) -> String {
+        var t = (r.sessions == 1 ? L("1 session", "1 Sitzung") : L("\(r.sessions) sessions", "\(r.sessions) Sitzungen"))
+            + " · " + span(Int(r.runS))
+            + " · " + (r.tools == 1 ? L("1 step", "1 Schritt") : L("\(Int(r.tools)) steps", "\(Int(r.tools)) Schritte"))
+        if r.failures > 0 { t += " · " + L("\(Int(r.failures)) failed", "\(Int(r.failures)) fehlgeschlagen") }
+        return t
+    }
+
+    static let quietFromKey = "sessionControlQuietFrom", quietToKey = "sessionControlQuietTo"
+    /// "22-7" as `DEPLOYS_CONTROL_QUIET` writes it; anything else is no quiet time.
+    static func parseQuiet(_ s: String?) -> (from: Int, to: Int)? {
+        let p = (s ?? "").split(separator: "-", omittingEmptySubsequences: false)
+        guard p.count == 2, let a = Int(p[0]), let b = Int(p[1]), (0...23).contains(a), (0...23).contains(b), a != b else { return nil }
+        return (a, b)
+    }
+    /// The quiet hours of the session notifications (IDEEN-23 control 12): the settings, and before they were ever
+    /// touched `DEPLOYS_CONTROL_QUIET`. They come on top of the app's own quiet hours.
+    static func quietHours(_ d: UserDefaults = .standard, env: [String: String] = ProcessInfo.processInfo.environment) -> (from: Int, to: Int) {
+        if d.object(forKey: quietFromKey) == nil && d.object(forKey: quietToKey) == nil {
+            return parseQuiet(env["DEPLOYS_CONTROL_QUIET"]) ?? (0, 0)
+        }
+        return (d.integer(forKey: quietFromKey), d.integer(forKey: quietToKey))
+    }
+    static func isQuiet(_ d: UserDefaults = .standard, now: Date = Date(), calendar: Calendar = .current,
+                        env: [String: String] = ProcessInfo.processInfo.environment) -> Bool {
+        let q = quietHours(d, env: env)
+        return Notify.quiet(hour: calendar.component(.hour, from: now), from: q.from, to: q.to)
     }
 
     /// "5 min", "40 s", "2 h"
@@ -1257,6 +1324,7 @@ final class SessionControlStore: ObservableObject {
     private func tell(_ s: [ControlSession]) {
         let d = UserDefaults.standard
         let first = d.object(forKey: seenKey) == nil
+        if !first && SessionControlText.isQuiet(d) { return }   // a hang that lasts is told after them
         let r = SessionControlText.newlyStuck(s, seen: Set(d.stringArray(forKey: seenKey) ?? []))
         d.set(Array(r.keep), forKey: seenKey)
         guard !first, d.object(forKey: "sessionNotifications") as? Bool ?? true, d.object(forKey: Self.notifyKey) as? Bool ?? true,
@@ -1276,6 +1344,7 @@ final class SessionControlStore: ObservableObject {
     private func tellAsking(_ s: [ControlSession]) {
         let d = UserDefaults.standard, key = "sessionControlAskingSeen"
         let first = d.object(forKey: key) == nil
+        if !first && SessionControlText.isQuiet(d) { return }
         let r = SessionControlText.newlyAsking(s, seen: Set(d.stringArray(forKey: key) ?? []))
         d.set(Array(r.keep), forKey: key)
         guard !first, d.object(forKey: "sessionNotifications") as? Bool ?? true, d.object(forKey: Self.notifyKey) as? Bool ?? true,
@@ -1295,7 +1364,7 @@ final class SessionControlStore: ObservableObject {
         let r = SessionControlText.newlyLongWaiting(s, seen: waitSeen, muted: muted)
         waitSeen = r.keep
         let d = UserDefaults.standard
-        guard d.bool(forKey: SessionControlText.longWaitNotifyKey), d.object(forKey: "sessionNotifications") as? Bool ?? true,
+        guard !SessionControlText.isQuiet(d), d.bool(forKey: SessionControlText.longWaitNotifyKey), d.object(forKey: "sessionNotifications") as? Bool ?? true,
               !SessionControlText.isPaused(until: d.double(forKey: SessionControlText.pauseKey), now: Date()) else { return }
         for x in r.announce {
             Notify.remind(L("A Claude Code session waits for you", "Eine Claude-Code-Sitzung wartet auf dich"),
@@ -1311,7 +1380,7 @@ final class SessionControlStore: ObservableObject {
         let r = SessionControlText.memoryCrossed(was: memoryWasHeavy, now: SessionControlText.memoryHeavy(live))
         memoryWasHeavy = r.heavy
         let d = UserDefaults.standard
-        guard r.announce, d.bool(forKey: SessionControlText.memoryNotifyKey), d.object(forKey: "sessionNotifications") as? Bool ?? true,
+        guard !SessionControlText.isQuiet(d), r.announce, d.bool(forKey: SessionControlText.memoryNotifyKey), d.object(forKey: "sessionNotifications") as? Bool ?? true,
               !SessionControlText.isPaused(until: d.double(forKey: SessionControlText.pauseKey), now: Date()) else { return }
         Notify.remind(L("Claude Code sessions use a lot of memory", "Claude-Code-Sitzungen brauchen viel Speicher"),
                       L("Together over 8 GB. A session you no longer need frees memory.",
@@ -1326,7 +1395,7 @@ final class SessionControlStore: ObservableObject {
         let r = SessionControlText.newlyEnded(s, seen: liveSeen, muted: muted)
         liveSeen = r.keep
         let d = UserDefaults.standard
-        guard d.bool(forKey: SessionControlText.endedNotifyKey), d.object(forKey: "sessionNotifications") as? Bool ?? true,
+        guard !SessionControlText.isQuiet(d), d.bool(forKey: SessionControlText.endedNotifyKey), d.object(forKey: "sessionNotifications") as? Bool ?? true,
               !SessionControlText.isPaused(until: d.double(forKey: SessionControlText.pauseKey), now: Date()) else { return }
         for x in r.announce {
             Notify.remind(L("A Claude Code session has ended", "Eine Claude-Code-Sitzung ist beendet"),
@@ -1412,6 +1481,12 @@ final class SessionControlStore: ObservableObject {
         catch { return .failure(error) }
     }
 
+    /// The ended sessions per folder (IDEEN-23 control 11); only reads.
+    func history() async -> Result<[ControlHistoryRow], Error> {
+        do { return .success(try await Tool.json(["control", "history", "--summary", "--json"], as: [ControlHistoryRow].self, timeout: 30)) }
+        catch { return .failure(error) }
+    }
+
     /// What was handed to the session, the last 20 (IDEEN-20 3); only reads.
     func log(_ s: ControlSession) async -> Result<ControlLog, Error> {
         do { return .success(try await Tool.json(["control", "log", s.session, "--last", "20", "--json"], as: ControlLog.self, timeout: 30)) }
@@ -1472,6 +1547,10 @@ struct SessionControlView: View {
     @State private var labelText = ""
     /// The limits popover (IDEEN-20 7): its lines once read, or the error.
     @State private var showLimits = false
+    /// The history per folder (IDEEN-23 control 11): the sheet, its rows once read, or the error.
+    @State private var showHistory = false
+    @State private var historyRows: [ControlHistoryRow]?
+    @State private var historyError: String?
     @State private var limitLines: [String]?
     @State private var limitsError: String?
     /// The sheet for one message to all waiting sessions (IDEEN-21 4).
@@ -1544,6 +1623,10 @@ struct SessionControlView: View {
                                 "Die laufenden Befehle aller Sitzungen kopieren, je Zeile mit dem Ordner (maskiert)"))
                         .accessibilityLabel(L("Copy the running commands", "Laufende Befehle kopieren"))
                 }
+                Button(L("History", "Verlauf")) { historyRows = nil; historyError = nil; showHistory = true }
+                    .controlSize(.small)
+                    .help(L("Ended sessions per folder: time, steps, failures", "Beendete Sitzungen je Ordner: Zeit, Schritte, Fehlschläge"))
+                    .sheet(isPresented: $showHistory) { historySheet }
                 Button { limitLines = nil; limitsError = nil; showLimits = true } label: { Image(systemName: "timer") }
                     .buttonStyle(.borderless)
                     .help(L("How long a Bash call may run before the session counts as stuck", "Wie lange ein Bash-Aufruf laufen darf, bevor die Sitzung als hängend gilt"))
@@ -1997,6 +2080,42 @@ struct SessionControlView: View {
 
     private func confirmSecret() -> Bool { SessionControlStore.confirmSecret() }
 
+    private var historySheet: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(L("Ended sessions per folder", "Beendete Sitzungen je Ordner")).font(.headline)
+            if let e = historyError {
+                Text(e).foregroundStyle(.secondary)
+            } else if let rows = historyRows {
+                if rows.isEmpty {
+                    Text(L("No ended session in the history yet.", "Noch keine beendete Sitzung im Verlauf.")).foregroundStyle(.secondary)
+                }
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 6) {
+                        ForEach(rows) { r in
+                            HStack(alignment: .firstTextBaseline) {
+                                Text(Demo.mask(r.folder)).lineLimit(1).truncationMode(.middle)
+                                Spacer(minLength: 12)
+                                Text(SessionControlText.historyText(r)).font(.caption).foregroundStyle(.secondary)
+                            }
+                            .accessibilityElement(children: .combine)
+                        }
+                    }
+                }
+            } else {
+                ProgressView().controlSize(.small)
+            }
+            Spacer(minLength: 0)
+            HStack { Spacer(); Button(L("Close", "Schließen")) { showHistory = false }.keyboardShortcut(.cancelAction) }
+        }
+        .padding(20).frame(width: 460, height: 360)
+        .task {
+            switch await store.history() {
+            case .success(let r): historyRows = r
+            case .failure(let e): historyError = LogTools.maskSecrets(e.localizedDescription)
+            }
+        }
+    }
+
     private func row(_ s: ControlSession) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
@@ -2013,6 +2132,10 @@ struct SessionControlView: View {
                 }
                 Text(SessionControlText.state(s)).font(.caption).foregroundStyle(.secondary)
                     .help(SessionControlText.eventText(s.lastEvent) ?? "")
+                if let f = SessionControlText.failedText(s) {
+                    Text(f).font(.caption).foregroundStyle(.orange)
+                        .help(L("Tool calls of this session that failed", "Fehlgeschlagene Werkzeugaufrufe dieser Sitzung"))
+                }
                 if let o = SessionControlText.origin(s) {
                     Text(o).font(.caption2).padding(.horizontal, 4).padding(.vertical, 1)
                         .background(Capsule().fill(Color.secondary.opacity(0.15)))
