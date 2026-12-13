@@ -25,5 +25,24 @@ expect "window next --json" "$(DEPLOYS_NOW="thu 12:00 2026-12-10" cli window nex
 cli window next extra >/dev/null 2>&1; expect "window next: extra word is a wrong call" "$?" 2
 rm "$DEPLOYS_CONFIG/window.json"
 
+# A copy of the program with one made-up platform, so nothing real is asked.
+app="$tmp/app"; mkdir -p "$app"; cp -R deploys lib providers "$app/"
+cat > "$app/providers/zfake.sh" <<'FAKE'
+zfake_meta() { printf '%s\n' '{"id":"zfake","label":"Fake","noun":"project","defaultOn":false,"keyEnv":[],"keychain":"","caps":{"logs":true}}'; }
+zfake_ready() { return 0; }
+zfake_json() { echo '[{"id":"p1","name":"shop","repo":"acme/shop","ref":"main","lastSha":"abc","auto":false},{"id":"p2","name":"blog","repo":"gitlab.com/acme/blog","ref":"main","auto":true},{"id":"p3","name":"bare","auto":false}]'; }
+zfake_has() { case "$1" in shop) echo p1;; blog) echo p2;; bare) echo p3;; *) return 1;; esac; }
+zfake_url() { echo "https://shop.example"; }
+zfake_history() { printf 'WHEN (UTC)\tSTATE\tCOMMIT\tTRIGGER\tTOOK\n2026-12-10 10:00\tERROR\tabc1234\tcli\t-\n2026-12-09 10:00\tREADY\tdef5678\tgit\t40s\n2026-12-08 10:00\tbuild_failed\t9999999\tcli\t-\n'; }
+zfake_logs() { printf 'installing\nError: module not found\nwarning: old\ntoken=abcdefghijklmnopqrstuvwxyz123456\n'; }
+FAKE
+fake() { bash "$app/deploys" "$@"; }
+printf '{"enabled":["zfake"]}' > "$DEPLOYS_CONFIG/providers.json"
+
+# --- history --failed ---
+expect "history --failed keeps only failures" "$(fake history shop --failed --json | jq -r '[.[].commit] | join(" ")')" "abc1234 9999999"
+expect "history --failed table" "$(fake history shop --failed | grep -c -e READY -e 40s)" 0
+expect "history --failed table has both" "$(fake history shop 3 --failed | grep -c -i -e error -e failed)" 2
+
 echo; [ "$fails" = 0 ] && echo "cli-r33: all passed" || echo "cli-r33: $fails failed"
 [ "$fails" = 0 ]
