@@ -3,6 +3,10 @@
 ## Unreleased
 
 - Providers: Firebase rolls forward only to a version that was live before, never a preview channel's; Deno Deploy redeploys only the production branch (`branches` in `deno.json`); Fly.io apps and Railway services with nothing to restart are not deployable; Vercel and Render say `none` for a project without deploys; a broken `cloudflare.json` is kept as `.bak`; `--debug` traces every host; doctors count a `<KEY>_CMD`; `amplify off --all` without an app is a usage error.
+- Widgets: lock screen widgets mark old data and no longer cut off a sentence; no "nothing failed" from old or partial data; readable colours, VoiceOver words for the counts, the next deploy as an inline widget, German widget settings.
+- iPhone app: rollbacks are followed after the app was closed; a held-back app reads the state before giving up; newest commits past 250; PRs counted per branch; deploy links wait for the project or say it was not found; Vercel shows "Git connected".
+- Daily Tasks: every preset, prompt block and repo now shows its full prompts (magnifier button, click on a column head, "What Claude gets" in the preset editor, copy all); a badge shows which preset a repo follows; repos carry their site logo or a coloured letter.
+
 - Integrations: Claude Code rollback questions name the target; the Docker scheduler no longer repeats daily jobs after a restart; German digest and badges; removed projects lose their badges; accessible status page history; fixes in the push reminder, perf gate, watch, action comment and Alfred.
 - Tests run with their own HOME, without this shell's tokens and with harmless stand-ins for `vercel`, `gh`, `security` and `launchctl`, also when a suite is started alone; fewer fixed waits.
 - Disk: `disk history reset` starts the free-space history (and its forecast) again; `disk free` takes `--dry-run` and `--top <n>`; the notification of the automatic run names the biggest things it freed, in German too.
