@@ -269,4 +269,4 @@ Built end to end (CLI command, Mac app, tests, docs), one pull request each. `[x
 - [x] `deploys env-age [--days 180]`: environment variables (names only, never a value) not changed for that long, per project, from the hosts that say when a variable was last changed; a reminder to rotate keys. **M** (#1279)
 - [x] `deploys domains-expiry`: when each custom domain of your projects runs out (from the hosts that say, else RDAP), soonest first, with a warning 30 days ahead; the app checks it in Settings → Platforms. **M** (#1281)
 - [ ] `deploys bundle-size <project>`: the size of what each production deploy shipped (from the hosts that list the files of a deploy), as a trend, and which deploy made it jump. **M**
-- [x] `deploys is-live <commit>|'#42'`: is a commit or pull request live yet, on which projects, since when (GitHub's compare with the live commit, the journal for "since"); the palette asks it for a typed commit. **M** (this PR)
+- [x] `deploys is-live <commit>|'#42'`: is a commit or pull request live yet, on which projects, since when (GitHub's compare with the live commit, the journal for "since"); the palette asks it for a typed commit. **M** (#1284)
