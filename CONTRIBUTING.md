@@ -200,8 +200,8 @@ never commit it.
 
 `./release.sh --publish-only` publishes the zip already in `dist/` after a failed upload.
 
-If the run stopped after the GitHub release was made but before the appcast was written: run
-`./release.sh --publish-only` again. It checks the zip and `checksums.txt` against the published release, then
-signs the zip and adds it to `site/appcast.xml`. If the signing step itself failed, sign by hand with
-`sign_update` from the same Sparkle folder and do the appcast step as `release.sh` prints it. Then open the
-appcast pull request (step 7) for the rest.
+If the run stopped after the GitHub release was published but before the appcast was written, run
+`./release.sh --publish-only --force-republish`. Without `--force-republish` the run stops, because a published
+release is not replaced by default. With it, the files of the release are replaced by the same notarized zip and
+`checksums.txt` (the script checks them against the local build first) and the run goes on to the Sparkle step
+(signing and `site/appcast.xml`). Then open the appcast pull request (step 7).

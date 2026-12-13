@@ -7,7 +7,7 @@ Das Deinstallieren schaltet Auto-Deploy nicht wieder ein. Deine Projekte bleiben
 ## 1. Stoppen, was von selbst läuft
 
 - Schalte in der App **Einstellungen → Allgemein → Beim Anmelden öffnen** aus (oder entferne Deploy Center unter Systemeinstellungen → Allgemein → Anmeldeobjekte).
-- Alle Jobs auf einmal, zuerst die, die du kennst: `deploys jobs` zeigt jeden Hintergrundjob und ob er an ist. Schalte dann jeden mit dem Befehl aus, den er zeigt. Ohne `deploys` listest du sie mit `launchctl list | grep deploycenter`; für jedes Label führst du `launchctl bootout gui/$(id -u)/<label>` aus und löschst seine Datei in `~/Library/LaunchAgents/` (`app.deploycenter.*.plist` und `com.deploycenter.*.plist`).
+- Alle Jobs auf einmal, zuerst die, die du kennst: `deploys jobs` zeigt jeden Hintergrundjob und ob er an ist. Schalte dann jeden mit dem Befehl aus, den er zeigt. `deploys jobs` führt `deploy-at` nicht auf: Pläne bricht du mit `deploys deploy-at list` und `deploys deploy-at cancel <projekt>` ab. Ohne `deploys` listest du sie mit `launchctl list | grep deploycenter`; für jedes Label führst du `launchctl bootout gui/$(id -u)/<label>` aus und löschst seine Datei in `~/Library/LaunchAgents/` (`app.deploycenter.*.plist` und `com.deploycenter.*.plist`).
 - PR-Pflege, falls du ihren Zeitplan eingeschaltet hast (launchd-Job `app.deploycenter.prs`):
   ```bash
   deploys prs schedule off

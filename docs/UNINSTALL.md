@@ -6,7 +6,8 @@ Uninstalling does not turn auto-deploy back on. Your projects stay manual until 
 
 - In the app, turn off **Settings → General → Open at login** (or remove Deploy Center under System Settings → General → Login Items).
 - Every job at once, first the ones you know: `deploys jobs` lists each background job and whether it is on.
-  Then switch off each one with the command it shows. Without `deploys`, list them with
+  Then switch off each one with the command it shows. `deploys jobs` does not list `deploy-at`: cancel its plans with
+  `deploys deploy-at list` and `deploys deploy-at cancel <project>`. Without `deploys`, list them with
   `launchctl list | grep deploycenter`, and for each label run `launchctl bootout gui/$(id -u)/<label>`
   and delete its file in `~/Library/LaunchAgents/` (`app.deploycenter.*.plist` and `com.deploycenter.*.plist`).
 - Pull request upkeep, if you turned on its schedule (launchd job `app.deploycenter.prs`):
