@@ -247,7 +247,7 @@ digitalocean_app() { digitalocean_call GET "/v2/apps/$1"; }
 # doctor). Contract fields: id, label, noun, defaultOn, keyEnv (an array), keychain, caps
 # (docs/PROVIDERS.md). Off by default.
 digitalocean_meta() {
-  printf '{"id":"digitalocean","label":"DigitalOcean App Platform","noun":"app","defaultOn":false,"keyEnv":["DIGITALOCEAN_TOKEN"],"keychain":"%s","caps":{"off":true,"sha":false,"cancel":true,"rollback":true,"logs":true,"preview":false}}\n' "$DIGITALOCEAN_KEYCHAIN"
+  printf '{"id":"digitalocean","label":"DigitalOcean App Platform","noun":"app","defaultOn":false,"keyEnv":["DIGITALOCEAN_TOKEN"],"keychain":"%s","onDryRun":true,"caps":{"off":true,"sha":false,"cancel":true,"rollback":true,"logs":true,"preview":false}}\n' "$DIGITALOCEAN_KEYCHAIN"
 }
 
 # Usable without asking anyone: tools there and a token found (not checked against DigitalOcean).
@@ -360,7 +360,10 @@ digitalocean_off_one() {
 
 # digitalocean_on <app>: the deploy_on_push flags from the saved spec put back on the current
 # spec. Only the flags: other changes made since `off` (env, sizes, domains) are kept.
-digitalocean_on() {
+# shellcheck source=../lib/onmany.sh
+declare -F on_many >/dev/null || . "$(dirname "${BASH_SOURCE[0]}")/../lib/onmany.sh"
+digitalocean_on() { on_many digitalocean "DigitalOcean" digitalocean_on_one "$(for f in "$(digitalocean_specs_dir)"/*.json; do [ ! -e "$f" ] || basename "$f" .json; done)" "$@"; }
+digitalocean_on_one() {
   local app="$1" id info spec back new
   id="$(digitalocean_id_of "$app")" || die "DigitalOcean app $app not found"
   back="$(digitalocean_specs_dir)/$id.json"

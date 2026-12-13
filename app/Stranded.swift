@@ -52,6 +52,20 @@ enum StrandedText {
         return p.joined(separator: ", ")
     }
 
+    /// What to tell about folders of archived sessions: one note; with several, the first three names and how many more.
+    static func note(_ fresh: [StrandedReport.Item]) -> (title: String, body: String)? {
+        guard let f = fresh.first else { return nil }
+        if fresh.count == 1 {
+            return (L("Work left in an archived session", "Arbeit in einer archivierten Sitzung liegen geblieben"),
+                    L("\(Demo.mask(f.name)): \(what(f)). Rescue it as a draft pull request from the menu.",
+                      "\(Demo.mask(f.name)): \(what(f)). Im Menü als Entwurfs-PR retten."))
+        }
+        var names = fresh.prefix(3).map { Demo.mask($0.name) }.joined(separator: ", ")
+        if fresh.count > 3 { names += L(" and \(fresh.count - 3) more", " und \(fresh.count - 3) weitere") }
+        return (L("Work left in \(fresh.count) archived sessions", "Arbeit in \(fresh.count) archivierten Sitzungen liegen geblieben"),
+                L("\(names). Rescue them as draft pull requests from the menu.", "\(names). Im Menü als Entwurfs-PR retten."))
+    }
+
     static func line(_ i: StrandedReport.Item) -> String {
         let tag = i.class == "archived" ? L("archived", "archiviert") : (i.class == "no-session" ? L("no session", "keine Sitzung") : L("idle", "untätig"))
         return "\(Demo.mask(i.name)) (\(Demo.mask(i.repoName))) – \(what(i)) – \(tag), \(LocalSessionsText.age(i.idleHours * 60))"
@@ -64,8 +78,10 @@ final class StrandedMonitor: ObservableObject {
     @Published private(set) var report: StrandedReport?
     @Published private(set) var message: String?
     @Published private(set) var scanning = false
+    @Published private(set) var scanError: String?
     private var task: Task<Void, Never>?
-    private let seenKey = "strandedSeen"
+    /// Archived folders already told about (not every folder: an idle one that gets archived later is news).
+    private let seenKey = "strandedToldArchived"
 
     /// The last result at once (no git), then a full scan every hour.
     func start() {
@@ -82,7 +98,14 @@ final class StrandedMonitor: ObservableObject {
     func scan() async {
         guard !scanning else { return }
         scanning = true; defer { scanning = false }
-        guard let r = try? await Tool.json(["repos", "stranded", "--json"], as: StrandedReport.self, timeout: 900) else { return }
+        let r: StrandedReport
+        do { r = try await Tool.json(["repos", "stranded", "--json"], as: StrandedReport.self, timeout: 900) }
+        catch {
+            scanError = L("Could not check for left-behind work: ", "Liegengebliebene Arbeit ließ sich nicht prüfen: ")
+                + LogTools.maskSecrets((error as? ToolError)?.message ?? error.localizedDescription)
+            return
+        }
+        scanError = nil
         if r != report { report = r }
         if r.skipped == nil { tell(r) }
     }
@@ -91,17 +114,21 @@ final class StrandedMonitor: ObservableObject {
     private func tell(_ r: StrandedReport) {
         let d = UserDefaults.standard
         let first = d.object(forKey: seenKey) == nil
-        let seen = Set(d.stringArray(forKey: seenKey) ?? [])
-        let fresh = r.items.filter { $0.class == "archived" && !seen.contains($0.path) }
-        if !first && d.object(forKey: "sessionNotifications") as? Bool ?? true {
-            for i in fresh.prefix(3) {
-                Notify.remind(L("Work left in an archived session", "Arbeit in einer archivierten Sitzung liegen geblieben"),
-                              L("\(Demo.mask(i.name)): \(StrandedText.what(i)). Rescue it as a draft pull request from the menu.",
-                                "\(Demo.mask(i.name)): \(StrandedText.what(i)). Im Menü als Entwurfs-PR retten."),
-                              id: "stranded-" + i.path)
-            }
+        let archived = r.items.filter { $0.class == "archived" }
+        let listed = Set(archived.map(\.path))
+        let told = (d.stringArray(forKey: seenKey) ?? []).filter(listed.contains)
+        let fresh = archived.filter { !told.contains($0.path) }
+        let key = seenKey
+        guard !first, d.object(forKey: "sessionNotifications") as? Bool ?? true, let note = StrandedText.note(fresh) else {
+            d.set(Array(listed), forKey: key)
+            return
         }
-        d.set(r.items.map(\.path), forKey: seenKey)
+        d.set(told, forKey: key)
+        // Remembered only once delivered: what quiet hours or a Focus hold back comes with a later scan.
+        let paths = fresh.map(\.path)
+        Notify.remind(note.title, note.body, id: "stranded-" + (paths.count == 1 ? paths[0] : "group")) { sent in
+            if sent { d.set((d.stringArray(forKey: key) ?? []) + paths, forKey: key) }
+        }
     }
 
     /// Rescue one folder: first what would happen, then the person says yes.
@@ -161,5 +188,6 @@ struct StrandedMenuSection: View {
             }
             if let m = mon.message { Text(Demo.mask(m)).font(.caption).foregroundStyle(.secondary) }
         }
+        if let e = mon.scanError { Text(Demo.mask(e)).font(.caption).foregroundStyle(.secondary) }
     }
 }
