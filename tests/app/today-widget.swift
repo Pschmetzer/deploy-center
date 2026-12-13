@@ -76,7 +76,7 @@ func suite_today() {
     expect("today: an empty journal is zero deploys", "\(none.deploys?.live ?? -1)/\(none.deploys?.failed ?? -1)", "0/0")
     let broken = try! dec.decode(PRsReport.self, from: Data(#"{"summary":{"mergedToday":3},"errors":[{"error":"gh"}]}"#.utf8))
     expect("today: a PR report with errors is shown as partial", TodaySummary.make(now: noon, calendar: cal, desktop: nil, cloud: nil, prs: broken, level: nil,
-                                                                         memory: nil, journal: [], failed: [], demo: false).prs?.partial, true)
+                                                                         memory: nil, journal: [], failed: [], demo: false).prs?.partial ?? false, true)
 
     // Demo mode: account labels and PR titles do not leave.
     let demo = TodaySummary.make(now: noon, calendar: cal, desktop: desktop, cloud: nil, prs: prs, level: "green", memory: nil,
