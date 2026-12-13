@@ -97,7 +97,7 @@ deno_projects() {
 
 deno_deployments() {  # deno_deployments <project id> [n]: newest first (20 unless n is given)
   local out
-  out="$(deno_call GET "/projects/$1/deployments?limit=${2:-20}")" || return 1
+  out="$(deno_call GET "/projects/$1/deployments?limit=${2:-20}&order=desc")" || return 1
   printf '%s' "$out" | jq -e 'type == "array"' >/dev/null 2>&1 || { echo "Deno Deploy answered without a deployment list for $1" >&2; return 1; }
   printf '%s' "$out" | jq -c 'sort_by(.createdAt // "") | reverse'
 }
