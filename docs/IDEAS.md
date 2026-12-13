@@ -274,6 +274,7 @@ Built end to end (CLI command, Mac app, tests, docs), one pull request each. `[x
 - [x] `deploys pr-lead <repo>#<n>`: one pull request's way from opened to merged to live on each project, with the waits in between, for a retro on why something took long. **S** (#1289)
 - [x] `deploys cost-per-pr`: build minutes and cost behind each pull request from the journal (seconds split over the PRs a build took along); top five in the Costs sheet. **M** (#1293)
 - [x] `deploys quiet-projects [--days 60]`: projects nobody deployed or changed for that long, with their monthly cost where the host says, as candidates to pause or delete (reads only). **S** (already there: `deploys idle`)
+- [x] `deploys security-txt`: /.well-known/security.txt without Contact or Expires, or expired; a twelfth site check. **S**
 - [x] `deploys notfound-check`: a made-up path answering 200 (soft 404) or 5xx, a redirect instead of a 404, a 404 page with no way back; an eleventh site check. **S**
 - [x] `deploys tls-check`: TLS 1.0/1.1 still accepted, no TLS 1.3, HTTP/1.1 only, HTTP/3 offered; a tenth site check. **S**
 - [x] `deploys actions-audit`: write-all, pwn requests, script injection and unpinned actions in the workflows of each repo; in Settings → Platforms. **M**
