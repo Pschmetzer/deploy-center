@@ -813,6 +813,7 @@ final class Store: ObservableObject {
                 await self.autoRefresh()
             }
         }
+        SinceDigest.install(self)   // after a long break: one toast with what happened meanwhile (deploys since)
         // After sleep the lists can be hours old, and the daily reminder may be overdue.
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in self?.woke(always: true) }
@@ -1644,7 +1645,8 @@ final class Store: ObservableObject {
         let id = key[key.index(after: slash)...]
         return items[p]?.first { $0.id == id }
     }
-    func isPinned(_ i: Item) -> Bool { pinned.contains(Self.key(i)) }
+    /// Pinned here, or starred with `deploys star` (Stars.swift): the two are the same favourite.
+    func isPinned(_ i: Item) -> Bool { pinned.contains(Self.key(i)) || Stars.has(i) }
     func isHidden(_ i: Item) -> Bool { hidden.contains(Self.key(i)) }
     func note(_ i: Item) -> String? { notes[Self.key(i)] }
     /// What the person marked on these projects, as lines for the deploy question: "shop: critical",
@@ -1667,8 +1669,10 @@ final class Store: ObservableObject {
         UserDefaults.standard.set(projectColors, forKey: "projectColors")
     }
     func togglePin(_ i: Item) {
-        if pinned.remove(Self.key(i)) == nil { pinned.insert(Self.key(i)) }
+        let on = !isPinned(i)
+        if on { pinned.insert(Self.key(i)) } else { pinned.remove(Self.key(i)) }
         UserDefaults.standard.set(pinned.sorted(), forKey: "pinned")
+        Stars.set(i, on: on)
     }
     func toggleHidden(_ i: Item) {
         if hidden.remove(Self.key(i)) == nil { hidden.insert(Self.key(i)); items[i.platform]?.indices.forEach { j in

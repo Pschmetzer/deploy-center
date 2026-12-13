@@ -1,0 +1,52 @@
+// Deploy Center — Preview links (`deploys preview-links`, lib/x-preview-links.sh): the newest ready preview address of
+// every project in one Markdown list on the clipboard, from the command palette (⌘K, "Copy preview links"). Reads
+// only; the app runs `deploys preview-links --json` and never starts a preview.
+
+import AppKit
+
+struct PreviewLink: Decodable, Equatable {
+    let project: String
+    let platform: String
+    let pr: String?
+    let branch: String?
+    let url: String
+    let phase: String?
+}
+
+enum PreviewLinks {
+    /// The list `deploys preview-links --json` prints; empty for anything else. Pure.
+    static func parse(_ data: Data?) -> [PreviewLink] {
+        guard let data else { return [] }
+        return (try? JSONDecoder().decode([PreviewLink].self, from: data)) ?? []
+    }
+
+    /// The Markdown list the CLI prints with --markdown, without its heading. Pure.
+    static func markdown(_ links: [PreviewLink]) -> String {
+        links.map { l in
+            var s = "- **\(l.project)** (\(l.platform)): \(l.url)"
+            if let pr = l.pr { s += " — PR #\(pr)" } else if let b = l.branch { s += " — `\(b)`" }
+            if let p = l.phase, p != "ready" { s += " (\(p))" }
+            return s
+        }.joined(separator: "\n")
+    }
+
+    /// The toast after copying. Pure.
+    static func toast(_ n: Int) -> String {
+        switch n {
+        case 0: return L("No ready preview to copy", "Keine fertige Vorschau zum Kopieren")
+        case 1: return L("1 preview link copied", "1 Vorschau-Link kopiert")
+        default: return L("\(n) preview links copied", "\(n) Vorschau-Links kopiert")
+        }
+    }
+
+    /// Asks every host, copies the list and says how many. Off the main thread while the hosts answer.
+    @MainActor static func copy(_ store: Store) async {
+        let data = try? await Tool.run(["preview-links", "--json"], timeout: 120)
+        let links = parse(data)
+        if !links.isEmpty {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(markdown(links), forType: .string)
+        }
+        store.show(Store.Toast(text: toast(links.count), ok: !links.isEmpty))
+    }
+}

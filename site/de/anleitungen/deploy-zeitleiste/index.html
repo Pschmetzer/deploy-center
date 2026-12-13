@@ -120,7 +120,7 @@
     "@type": "ListItem",
     "position": 1,
     "name": "Startseite",
-    "item": "https://deploycenter.app/"
+    "item": "https://deploycenter.app/de/"
    },
    {
     "@type": "ListItem",
@@ -174,12 +174,12 @@
 <body>
 <a class="skip" href="#main">Zum Inhalt springen</a>
 <nav class="top" aria-label="Hauptmenü"><div class="wrap">
-  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <a class="brand" href="/de/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
   <div class="links"><a href="/de/docs/">Doku</a><a href="/de/anleitungen/">Anleitungen</a><a href="/de/vercel-build-kosten-rechner/">Rechner</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
 </div></nav>
 
 <main id="main" class="wrap narrow"><article>
-<p class="crumbs"><a href="/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
+<p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
 <h1>Eine Deploy-Zeitleiste: was wann geschah</h1>
 <p class="answer"><code>deploys timeline</code> gibt aus, was mit deinen Deploys passiert ist, neuester Tag zuerst: Deploys, Fehlschläge, Rollbacks und erzwungene Starts, je mit Uhrzeit, Projekt und Anbieter. Es liest nur das lokale Journal, braucht kein Netz und startet nichts.</p>
 <p class="meta">Zuletzt aktualisiert am <time datetime="2026-11-23">23. November 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
@@ -191,7 +191,7 @@
 deploys timeline --days 7 --project web --limit 20
 deploys timeline --json</code></pre>
 <p>Ein ausgedachtes Beispiel (Zeiten in UTC; die Ausgabe der CLI ist englisch):</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-text">Timeline of the last 3 days (UTC)
+<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-text">Timeline of the last 3 days (UTC)
   2026-11-23
     05:04  forced   web (Vercel): Deployed in the window "Friday": hotfix
     04:04  rollback web (Vercel): back
@@ -208,7 +208,7 @@ deploys timeline --json</code></pre>
 <p>Im Journal steht nur, was Deploy Center gestartet oder aufgezeichnet hat. Ein Push, den dein Anbieter selbst gebaut hat, erscheint nicht. Das ist ein Grund, Auto-Deploy abzuschalten.</p>
 <h2 id="note">3. Eine eigene Zeile hinzufügen</h2>
 <p>Eine Notiz kommt ins Journal und erscheint in der Zeitleiste. Das hilft, wenn du einen Monat später hineinschaust:</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys note web "Bild-CDN gewechselt"</code></pre>
+<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">deploys note web "Bild-CDN gewechselt"</code></pre>
 <p>Eine Notiz hat höchstens 200 Zeichen. Ein Text, der wie ein Schlüssel oder Token aussieht, wird abgelehnt. Der Befehl berührt keinen Anbieter.</p>
 <h2 id="use">4. Wofür es gut ist</h2>
 <ul>

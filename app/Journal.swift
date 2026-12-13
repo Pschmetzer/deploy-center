@@ -550,6 +550,9 @@ struct JournalView: View {
                 Menu(L("Markdown", "Markdown")) {
                     Button(L("Copy the list as a table", "Liste als Tabelle kopieren")) { copy(JournalStats.markdown(shown, mask: Demo.mask, scrub: scrub)) }
                     Button(L("Copy this month's report", "Bericht dieses Monats kopieren")) { copy(JournalStats.monthReport(entries, mask: Demo.mask)) }
+                    Button(L("Copy the year in deploys", "Das Jahr in Deploys kopieren")) {
+                        copy(Wrapped.markdown(Wrapped.compute(entries, year: Calendar.current.component(.year, from: Date())), mask: Demo.mask))
+                    }
                 }.fixedSize().disabled(entries.isEmpty)
                 Toggle(L("Figures", "Zahlen"), isOn: Binding(get: { stats }, set: { stats = $0; if $0 { week = false } }))
                     .toggleStyle(.button).disabled(entries.isEmpty)
