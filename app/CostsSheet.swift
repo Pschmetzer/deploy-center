@@ -108,7 +108,7 @@ struct CostsSheet: View {
                 Text(L("Costs", "Kosten")).font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
                 Spacer()
                 if currency == "EUR" {
-                    Text(L("1 USD = \(decimal(rate, 2)) EUR (eurPerUsd in prices.json)", "1 USD = \(decimal(rate, 2)) EUR (eurPerUsd in prices.json)"))
+                    Text("1 USD = \(decimal(rate, 2)) EUR (" + L("eurPerUsd in prices.json", "eurPerUsd aus prices.json") + ")")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Picker(L("Currency", "Währung"), selection: $currency) { Text("USD").tag("USD"); Text("EUR").tag("EUR") }
