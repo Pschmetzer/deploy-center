@@ -79,7 +79,7 @@ expect "evening last: none yet is exit 1" "$rc" "1"
 rc=0; env -u DEPLOYS_LIB bash ./deploys evening --nope >/dev/null 2>&1 || rc=$?
 expect "evening: an unknown option is a wrong call" "$rc" "2"
 rc=0; env -u DEPLOYS_LIB bash ./deploys evening --hours 0 >/dev/null 2>&1 || rc=$?
-expect "evening: --hours 0 is refused" "$rc" "1"
+expect "evening: --hours 0 is refused" "$rc" "2"
 # The day starts at local midnight (a fixed clock: 2027-01-15 08:00 UTC).
 expect "evening: the day starts at local midnight (UTC)" "$(TZ=UTC DEPLOYS_NOW=1800000000 env -u DEPLOYS_LIB bash ./deploys evening --offline --no-file --json 2>/dev/null | jq -r .since)" "2027-01-15T00:00:00Z"
 expect "evening: the day starts at local midnight (Berlin)" "$(TZ=Europe/Berlin DEPLOYS_NOW=1800000000 env -u DEPLOYS_LIB bash ./deploys evening --offline --no-file --json 2>/dev/null | jq -r .since)" "2027-01-14T23:00:00Z"

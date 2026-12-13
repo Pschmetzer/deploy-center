@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { costStatusText, costTooltip, deployPreviewLines, parseTimeline, projectOf, timelineFor, timelineIcon, localTime, timelineWhen, freezeStatusText, freezeTooltip, parseFreeze, outageStatusText, outageTooltip, parseHistory, parseOutages, parseMonthCost, pendingDetails, pendingLabel, pendingRows, pendingSummary, plain, rollbackPreview, rollbackPreviewText, ruleText } from "../src/insights";
+import { isLiveRef, isLiveText, parseIsLive, costStatusText, costTooltip, deployPreviewLines, parseTimeline, projectOf, timelineFor, timelineIcon, localTime, timelineWhen, freezeStatusText, freezeTooltip, parseFreeze, outageStatusText, outageTooltip, parseHistory, parseOutages, parseMonthCost, pendingDetails, pendingLabel, pendingRows, pendingSummary, plain, rollbackPreview, rollbackPreviewText, ruleText } from "../src/insights";
 import { mergeProjects } from "../src/model";
 
 const NOW = new Date("2026-11-20T10:00:00Z");
@@ -124,4 +124,25 @@ test("timeline: parsed, filtered to the shown projects, the right twin, icons an
   assert.equal(timelineWhen("2026-11-19T10:30:00Z"), localTime(Date.parse("2026-11-19T10:30:00Z")));
   assert.match(timelineWhen("2026-11-19T10:30:00Z"), /^2026-11-(18|19|20) \d\d:\d\d$/);
   assert.equal(parseTimeline("[]"), null);
+});
+
+test("isLiveRef: a commit or #42, nothing else", () => {
+  assert.equal(isLiveRef(" abc1234 "), "abc1234");
+  assert.equal(isLiveRef("#42"), "#42");
+  for (const bad of ["", "main", "abc12", "#", "#x", "--all", "abc1234 --json", "g".repeat(7)]) assert.equal(isLiveRef(bad), null, bad);
+});
+
+test("parseIsLive and isLiveText: live, waiting, unknown, not merged", () => {
+  const r = parseIsLive(JSON.stringify({ commit: "abc1234def", pr: "42", projects: [
+    { project: "shop-web", platform: "vercel", state: "live", liveSince: "2026-12-12 14:03 UTC" },
+    { project: "shop-api", platform: "render", state: "waiting", liveSince: null },
+    { project: "odd\u001b[2J", platform: "x", state: "weird" }, { platform: "x" }] }))!;
+  assert.equal(r.projects.length, 3);
+  const tx = isLiveText(r, "#42");
+  assert.equal(tx.message, "#42 is live on 1 of 3 projects.");
+  assert.equal(tx.detail, "shop-web (vercel): live since 2026-12-12 14:03 UTC\nshop-api (render): not live yet\nodd [2J (x): unknown (no live commit known, or GitHub did not answer)");
+  assert.equal(isLiveText({ ...r, projects: [r.projects[0]] }, "#42").message, "#42 is live on every project (1).");
+  assert.equal(isLiveText(parseIsLive(JSON.stringify({ commit: null, pr: "7", merged: false, projects: [] }))!, "#7").message, "#7 is not merged: nothing of it can be live.");
+  assert.equal(isLiveText(parseIsLive('{"commit":"abc1234","projects":[]}')!, "abc1234").message, "No project's repo holds abc1234.");
+  for (const bad of ["", "[]", "{}", "nope"]) assert.equal(parseIsLive(bad), null, bad);
 });

@@ -44,6 +44,7 @@ zurückzugeben.
 | Deploy Center: Rollback-Vorschau | Wo die Plattform zurückrollen kann: worauf ein Rollback zurückginge, aus `deploys rollback <p> --dry-run --json` (Vercel und Render nennen genau den Deploy), mit einer älteren CLI eine Vermutung aus dem Deploy-Verlauf. Ändert nichts; sein Knopf „Zurückrollen …“ öffnet nur die Bestätigung von Produktion zurückrollen |
 | Deploy Center: Letzte Deploys zeigen | Die letzten 7 Tage aus dem Journal (`deploys timeline --json`, eine lokale Datei): Deploys, Fehlschläge, Rollbacks, Abbrüche, das Neueste zuerst, nur die Projekte dieses Repos, wenn der Ordner zu einem passt. Wähl einen Eintrag für die Aktionen seines Projekts. Auch der Verlaufs-Knopf in der Titelleiste des Baums |
 | Deploy Center: Deploy-Freeze anzeigen / Kosten des Monats anzeigen | Die Sperrzeiten und die Kosten des Monats, jetzt gelesen |
+| Deploy Center: Ist dieser Commit schon live? | Der hier ausgecheckte Commit (oder `#42`), je Projekt: live seit wann oder noch nicht (`deploys is-live`). Liest nur |
 | Deploy Center: Produktion zurückrollen | Wo die Plattform zurückrollen kann: die Produktion zurück auf den Deploy davor, nach einer Bestätigung |
 | Deploy Center: Laufenden Build abbrechen | Ein Projekt, das baut, wo die Plattform abbrechen kann: stoppt diesen Build nach einer Bestätigung; die Produktion bleibt. Auch der Knopf ⏹ an einem bauenden Projekt im Baum |
 

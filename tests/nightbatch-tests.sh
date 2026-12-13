@@ -49,7 +49,7 @@ if [ "$(date +%H%M)" != 0000 ]; then
   expect "deploy-changed --between outside: nothing started, exit 0" "$rc:$(grep -c 'nothing was started' <<<"$out")" "0:1"
 fi
 rc=0; env -u DEPLOYS_LIB bash ./deploys deploy-changed --between 3-5 >/dev/null 2>&1 || rc=$?
-expect "deploy-changed --between with a bad time: refused" "$rc" "1"
+expect "deploy-changed --between with a bad time: refused" "$rc" "2"
 
 # --- schedule daily: the new options go into the job ---
 mkdir -p "$tmp/lc" "$tmp/agents"
@@ -59,7 +59,7 @@ plist="$tmp/agents/app.deploycenter.daily.plist"
 expect "schedule daily: --skip-failed and --between are in the job" \
   "$(grep -c '<string>deploy-changed</string><string>--yes</string><string>--when-green</string><string>--skip-failed</string><string>--between</string><string>03:00-05:00</string>' "$plist" 2>/dev/null)" "1"
 rc=0; PATH="$tmp/lc:$PATH" DEPLOYS_LAUNCH_DIR="$tmp/agents" env -u DEPLOYS_LIB bash ./deploys schedule daily 03:00 --between 5-3 >/dev/null 2>&1 || rc=$?
-expect "schedule daily: a bad --between is refused" "$rc" "1"
+expect "schedule daily: a bad --between is refused" "$rc" "2"
 
 echo
 [ "$fails" = 0 ] && echo "all nightbatch tests passed" || { echo "$fails nightbatch test(s) failed"; exit 1; }

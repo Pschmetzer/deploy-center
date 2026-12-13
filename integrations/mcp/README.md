@@ -114,6 +114,8 @@ a different one needs `DEPLOYS_BIN`.
 | `deploys_stale_previews(days?)` | `deploys stale-previews --json` | Previews whose pull request is merged or closed, or untouched for days. Deletes nothing. |
 | `deploys_domains_expiry(warn?)` | `deploys domains-expiry --exit-zero --json` | When each custom domain's registration runs out (RDAP; only the domain name is sent). |
 | `deploys_env_age(project?, days?, all?)` | `deploys env-age --json` | Variable names not changed for 180 days, a reminder to rotate keys. Never a value. |
+| `deploys_ci_minutes(days?, repo?, price?)` | `deploys ci-minutes --json` | GitHub Actions minutes per repo and workflow, the most first; with `price` the cost. An estimate, not the bill. |
+| `deploys_desktop_today()` | `deploys desktop-sessions today --json` | The Claude desktop sessions that finished today: time, title, project, summary, pull requests. |
 | `deploys_idle(days?)` | `deploys idle --days <n> --json` | Projects with no deploy for N days (default 90): candidates to pause. Nothing is paused. |
 | `deploys_digest(days?)` | `deploys digest --days <n> --json` | The last N days (default 7) from the journal: deploys, failures and their rate, rollbacks, forced starts, busiest day, estimated saving. Read-only. |
 | `deploys_freeze()` | `deploys freeze status --json` | Are deploys closed now by the closed times of `window.json`, and which times are set. Read-only: no time is added or removed. |

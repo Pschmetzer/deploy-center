@@ -147,6 +147,7 @@ case "\$*" in
     [ -n "\${FAKE_INSIGHT_TEXT:-}" ] && { echo "Error: journal unreadable near token ghp_abcdefghijklmnop1234"; exit 2; }
     printf '{"args":"%s","note":"%s"}\n' "\$*" 'pushed by someone\u001b[2J'; [ -n "\${FAKE_FOUND:-}" ] && exit 1; exit 0 ;;
   # deploys_dora, deploys_pr_lead, deploys_cost_per_pr: the arguments back as JSON.
+  "ci-minutes "*|"desktop-sessions today --json") printf '{"args":"%s","note":"ghp_abcdefghijklmnop1234"}\n' "\$*" ;;
   "is-live "*|"domains-expiry "*|"env-age"*) printf '{"args":"%s"}\n' "\$*" ;;
   "review-queue"*|"preview-links"*|"stale-previews"*) printf '[{"args":"%s","title":"token ghp_abcdefghijklmnop1234"}]\n' "\$*" ;;
   "dora --days "*|"pr-lead "*|"cost-per-pr --days "*) printf '{"args":"%s"}\n' "\$*" ;;

@@ -11,7 +11,7 @@ expect "the ids are unique" "$(jq '[.[].id] | unique | length' <<<"$l")" "10"
 expect "German texts with a German system" "$(LANG=de_DE.UTF-8 bash ./deploys tasks templates --json | jq -r '.[] | select(.id == "deps") | .name')" "Abhängigkeiten aktualisieren"
 expect "--lang de" "$(cli tasks templates --lang de --json | jq -r '.[0].name')" "Abhängigkeiten aktualisieren"
 expect "--lang en beats a German system" "$(LANG=de_DE.UTF-8 bash ./deploys tasks templates --lang en --json | jq -r '.[0].name')" "Update dependencies"
-cli tasks templates --lang fr >/dev/null 2>&1; expect "--lang fr is refused" "$?" "1"
+cli tasks templates --lang fr >/dev/null 2>&1; expect "--lang fr is refused" "$?" "2"
 o="$(cli tasks templates)"; case "$o" in *deps*"Update dependencies"*"template add"*) ok "templates: the list in text" ;; *) fail "templates: text" "$o" ;; esac
 o="$(cli tasks template add deps flaky)"
 case "$o" in *"Added as blocks: deps, flaky"*) ok "add two" ;; *) fail "add two" "$o" ;; esac

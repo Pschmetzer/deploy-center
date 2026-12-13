@@ -179,7 +179,7 @@ freeze_main() {
       while [ "$#" -gt 0 ]; do
         case "$1" in
           --all-day) allday=1 ;;
-          --reason) [ "$#" -ge 2 ] || die "--reason needs the reason"; reason="$2"; shift ;;
+          --reason) [ "$#" -ge 2 ] || die_usage "--reason needs the reason"; reason="$2"; shift ;;
           --reason=*) reason="${1#--reason=}" ;;
           *) die "Unknown option $1. $usage" ;;
         esac

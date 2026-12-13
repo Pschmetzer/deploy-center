@@ -75,7 +75,7 @@ function start(env = {}, { elicit = null } = {}) {
   return s;
 }
 
-const READ = ["deploys_agenda", "deploys_allowed", "deploys_certs", "deploys_changed", "deploys_ci", "deploys_codex_last", "deploys_compare", "deploys_control_history", "deploys_control_list", "deploys_control_log", "deploys_cost", "deploys_cost_per_pr", "deploys_costs", "deploys_creds", "deploys_desktop_sessions", "deploys_diff", "deploys_digest", "deploys_disk", "deploys_doctor", "deploys_domains", "deploys_domains_expiry", "deploys_dora", "deploys_env_age", "deploys_env_check", "deploys_env_diff", "deploys_explain", "deploys_failing", "deploys_flaky", "deploys_forecast", "deploys_freeze", "deploys_guard_status", "deploys_handover", "deploys_health", "deploys_history", "deploys_idle", "deploys_insight", "deploys_is_live", "deploys_journal_check", "deploys_journal_report", "deploys_journal_search", "deploys_journal_verify", "deploys_ledger", "deploys_limits", "deploys_list", "deploys_local_sessions", "deploys_locks", "deploys_logs", "deploys_merges", "deploys_morning", "deploys_notes", "deploys_oncall", "deploys_outages", "deploys_owners", "deploys_perf", "deploys_plan", "deploys_pr_lead", "deploys_preview", "deploys_preview_links", "deploys_providers", "deploys_prs", "deploys_recovery", "deploys_report", "deploys_repos", "deploys_review_queue", "deploys_risk", "deploys_rollback_preview", "deploys_rules_check", "deploys_schedule", "deploys_secrets", "deploys_sessions", "deploys_shipped", "deploys_simulate", "deploys_speed_status", "deploys_stale_previews", "deploys_status", "deploys_streak", "deploys_team_budgets", "deploys_timeline", "deploys_tips", "deploys_waiting", "deploys_weeks", "deploys_when", "deploys_why", "deploys_window", "deploys_window_test", "deploys_zones"];
+const READ = ["deploys_agenda", "deploys_allowed", "deploys_certs", "deploys_changed", "deploys_ci", "deploys_ci_minutes", "deploys_codex_last", "deploys_compare", "deploys_control_history", "deploys_control_list", "deploys_control_log", "deploys_cost", "deploys_cost_per_pr", "deploys_costs", "deploys_creds", "deploys_desktop_sessions", "deploys_desktop_today", "deploys_diff", "deploys_digest", "deploys_disk", "deploys_doctor", "deploys_domains", "deploys_domains_expiry", "deploys_dora", "deploys_env_age", "deploys_env_check", "deploys_env_diff", "deploys_explain", "deploys_failing", "deploys_flaky", "deploys_forecast", "deploys_freeze", "deploys_guard_status", "deploys_handover", "deploys_health", "deploys_history", "deploys_idle", "deploys_insight", "deploys_is_live", "deploys_journal_check", "deploys_journal_report", "deploys_journal_search", "deploys_journal_verify", "deploys_ledger", "deploys_limits", "deploys_list", "deploys_local_sessions", "deploys_locks", "deploys_logs", "deploys_merges", "deploys_morning", "deploys_notes", "deploys_oncall", "deploys_outages", "deploys_owners", "deploys_perf", "deploys_plan", "deploys_pr_lead", "deploys_preview", "deploys_preview_links", "deploys_providers", "deploys_prs", "deploys_recovery", "deploys_report", "deploys_repos", "deploys_review_queue", "deploys_risk", "deploys_rollback_preview", "deploys_rules_check", "deploys_schedule", "deploys_secrets", "deploys_sessions", "deploys_shipped", "deploys_simulate", "deploys_speed_status", "deploys_stale_previews", "deploys_status", "deploys_streak", "deploys_team_budgets", "deploys_timeline", "deploys_tips", "deploys_waiting", "deploys_weeks", "deploys_when", "deploys_why", "deploys_window", "deploys_window_test", "deploys_zones"];
 
 // --- read-only by default ---
 let s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "" });
@@ -402,6 +402,17 @@ check("journal report passes the month", !r.error && /2026-03/.test(r.text) && c
     check("window: asks the CLI, read only", !t.error && callLog().trim() === "window next --json" && JSON.parse(t.text).next.closes === true, t.text + callLog());
   }
   writeFileSync(calls, "");
+  writeFileSync(calls, "");
+  {
+    const cm = await s.call("deploys_ci_minutes");
+    check("ci_minutes: 30 days by default, scrubbed", !cm.error && JSON.parse(cm.text).args === "ci-minutes --days 30 --json" && !/ghp_abcdefghijklmnop1234/.test(cm.text), cm.text);
+    const cm2 = await s.call("deploys_ci_minutes", { days: 7, repo: "acme/shop", price: 0.008 });
+    check("ci_minutes: days, repo and price reach the CLI", !cm2.error && JSON.parse(cm2.text).args === "ci-minutes --days 7 --repo acme/shop --price 0.008 --json", cm2.text);
+    const cm3 = await s.call("deploys_ci_minutes", { repo: "--all" });
+    check("ci_minutes: a repo that is no owner/name is refused", cm3.error, cm3.text);
+    const dt = await s.call("deploys_desktop_today");
+    check("desktop_today: reads today's sessions", !dt.error && JSON.parse(dt.text).args === "desktop-sessions today --json", dt.text);
+  }
   writeFileSync(calls, "");
   {
     const j = (t) => JSON.parse(t.text);
@@ -739,7 +750,8 @@ r = await s.call("deploys_cancel", { project: "app-web", id: "dpl_1" });
 check("cancel without the flag says deploying is off", r.error && r.text.includes("DEPLOYS_MCP_ALLOW_DEPLOY") && !/^cancel /m.test(callLog()), r.text);
 
 writeFileSync(calls, "");
-for (const bad of ["a b", "x;rm -rf /", "$(id)", "--all", "-x", "", "a/b", "../etc", "ä", "x".repeat(101)]) {
+// One "/" is a name (Railway project/service, Northflank ids, #1327); two, or one at either end, are not.
+for (const bad of ["a b", "x;rm -rf /", "$(id)", "--all", "-x", "", "a/b/c", "/a", "a/", "../etc", "ä", "x".repeat(101)]) {
   r = await s.call("deploys_explain", { project: bad });
   check(`rejects the name ${JSON.stringify(bad.slice(0, 12))}`, r.error && /project/.test(r.text), r.text);
 }

@@ -128,8 +128,8 @@ x_merges_main() {
   merges_limited=0; merges_failed=0; merges_calls=0; MERGES_REFRESH=""
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --days) case "${2:-}" in ''|*[!0-9]*|0) die "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
-      --owner) case "${2:-}" in ''|*[!A-Za-z0-9_.-]*) die "--owner takes a GitHub user or organisation" ;; esac; extra="$extra$2"$'\n'; shift ;;
+      --days) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
+      --owner) case "${2:-}" in ''|*[!A-Za-z0-9_.-]*) die_usage "--owner takes a GitHub user or organisation" ;; esac; extra="$extra$2"$'\n'; shift ;;
       --refresh) MERGES_REFRESH=1 ;;
       *) die "Unknown option $1. $MERGES_USAGE" ;;
     esac
