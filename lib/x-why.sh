@@ -1,0 +1,110 @@
+# shellcheck shell=bash
+# lib/x-why.sh — `deploys why <project>`: one answer to "why is this not live?".
+#
+#   deploys why <project> [--offline] [--json]
+#
+# Asks everything this Mac already knows, one check each, and says for each that holds the project back how to clear it:
+# observer mode, `ignore`, `snooze`, `lock` and `limit`, the deploy window (window.json and the shared window), the newest
+# deploy failing (the journal), a deploy planned with `deploy-at`, a claim on it. Without --offline it also asks the
+# platform and GitHub (as `explain` does) whether there is anything new to deploy at all. Reads only: nothing starts,
+# nothing is written. Exit 0 whatever the answer. Sourced by deploys; uses the helpers of locks.sh, insights.sh, freeze,
+# x-snooze.sh, x-failing.sh, x-deploy-at.sh and x-claim.sh where they are there (each check is skipped without its file),
+# SELF, json, die_usage.
+# x-command: why | why a project is not live: ignore, snooze, lock, window, failure, rules, nothing new; with the command that clears each | deploys why <project> [--offline] [--json]
+
+why_now() { if [ -n "${DEPLOYS_NOW:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then echo "$DEPLOYS_NOW"; else date +%s; fi; }
+
+# why_row <check> <holds: true|false> <says> [<clear>]: one check as a JSON line.
+why_row() { jq -nc --arg c "$1" --argjson h "$2" --arg s "$3" --arg f "${4:-}" '{check:$c, holds:$h, says:$s, clear:(if $f == "" then null else $f end)}'; }
+
+# why_checks <project>: the offline checks, one JSON line each.
+why_checks() {
+  local p="$1" bare="${1#*:}" now t w jf f r
+  now="$(why_now)"
+  t="$(readonly_from 2>/dev/null)" || t=""
+  if [ -n "$t" ]; then why_row observer true "this Mac only watches (observer mode: $t)" "deploys readonly off"
+  else why_row observer false "this Mac may deploy"; fi
+  if declare -F ignored_list >/dev/null; then
+    if jq -e --arg p "$p" --arg b "$bare" 'index($p) != null or index($b) != null' <<<"$(ignored_list)" >/dev/null 2>&1; then
+      why_row ignore true "left out of changed and deploy-changed for good (deploys ignore)" "deploys ignore $bare --undo"
+    else why_row ignore false "not ignored"; fi
+  fi
+  if declare -F snooze_live >/dev/null; then
+    t="$(snooze_live | jq -r --arg p "$p" --arg b "$bare" '.[$p] // .[$b] // empty')"
+    if [ -n "$t" ]; then why_row snooze true "snoozed until $(snooze_when "$t")" "deploys snooze $bare --undo"
+    else why_row snooze false "not snoozed"; fi
+  fi
+  if declare -F lock_denied >/dev/null; then
+    t="$(lock_denied "$p")"
+    if [ -n "$t" ]; then
+      case "$t" in *"deploys unlock"*) f="deploys unlock $bare" ;; *) f="deploys limit (or --force \"why\" once)" ;; esac
+      why_row lock true "$t" "$f"
+    else why_row lock false "not locked, under its limit"; fi
+  fi
+  w="$(window_json 2>/dev/null)" || w='{"denied":false}'
+  if [ "$(jq -r '.denied // false' <<<"$w")" = true ]; then
+    why_row window true "the deploy window is closed: $(jq -r '.reason // "no reason"' <<<"$w")" "deploys window next (or --force \"why\" once)"
+  else why_row window false "the deploy window is open$(jq -r 'if .configured == false then " (none is set)" else "" end' <<<"$w")"; fi
+  if declare -F team_window_denied >/dev/null; then
+    t="$(team_window_denied "$bare" 2>/dev/null)" || t=""
+    [ -z "$t" ] || why_row team-window true "the shared window of deploy-center.json: $t" "deploys config (or --force \"why\" once)"
+  fi
+  if declare -F failing_from >/dev/null; then
+    jf="$(journal_file)"; [ -s "$jf" ] || jf=/dev/null
+    r="$(failing_from "$now" < "$jf" 2>/dev/null | jq -c --arg p "$p" --arg b "$bare" '[.projects[] | select(.name == $b or .project == $p or ((.platform | ascii_downcase) + ":" + .name) == $p)][0] // empty')" || r=""
+    if [ -n "$r" ]; then
+      why_row failed true "$(jq -r '"the newest deploy failed \(.sinceHours) h ago\(if .detail != "" then " (\(.detail))" else "" end)\(if .ack then "; acknowledged: \(.ack.text)" else "" end)"' <<<"$r")" "deploys logs $bare"
+    else why_row failed false "its newest deploy did not fail"; fi
+  fi
+  if declare -F deployat_load >/dev/null; then
+    t="$(deployat_load | jq -r --arg b "$bare" '[.[] | select(.name == $b)][0].at // empty')"
+    [ -z "$t" ] || why_row deploy-at false "a deploy is planned for $(deployat_fmt "$t") (deploys deploy-at list)"
+  fi
+  if declare -F claim_live >/dev/null; then
+    t="$(claim_live | jq -r --arg p "$p" --arg b "$bare" '(.[$p] // .[$b]) | select(. != null) | .note // ""')"
+    [ -z "$t" ] || why_row claim false "someone is on it: $t"
+  fi
+}
+
+# why_online <project>: is there anything new to deploy (the answer of `explain`), and the rules' word, as JSON lines.
+why_online() {
+  local p="$1" e r
+  e="$("$SELF" explain "$p" 2>&1 | tail -n 1)" || e=""
+  case "$e" in
+    yes:*) why_row changed false "there is something new to deploy (${e#yes: })" ;;
+    no:*) why_row changed true "nothing to deploy: ${e#no: }" ;;
+    unknown:*) why_row changed true "not known whether there is anything new: ${e#unknown: }" "deploys doctor" ;;
+    *) why_row changed true "the platform could not be asked: ${e:-no answer}" "deploys doctor" ;;
+  esac
+  if [ -s "$CONFIG_DIR/rules.json" ]; then
+    r="$("$SELF" rules check --json 2>/dev/null | jq -c --arg b "${p#*:}" '[.[]? | select((.name == $b or .project == $b) and .matched == true and .action == "hold")][0] // empty' 2>/dev/null)" || r=""
+    [ -z "$r" ] || why_row rule true "a hold rule matches: $(jq -r '.rule // "rule \(.index)"' <<<"$r")" "deploys rules check"
+  fi
+}
+
+x_why_main() {
+  local p="" offline=0 rows held
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --offline) offline=1 ;;
+      -*) die_usage "Unknown option $1. Usage: deploys why <project> [--offline] [--json]" ;;
+      *) [ -z "$p" ] || die_usage "Usage: deploys why <project> [--offline] [--json]"; p="$1" ;;
+    esac
+    shift
+  done
+  [ -n "$p" ] || die_usage "Usage: deploys why <project> [--offline] [--json]"
+  case "$p" in *[!A-Za-z0-9._:/@-]*) die "A project name has letters, digits and . _ : / @ - only" ;; esac
+  rows="$(why_checks "$p"; [ "$offline" = 1 ] || why_online "$p")"
+  rows="$(printf '%s\n' "$rows" | jq -sc '.')"
+  held="$(jq '[.[] | select(.holds)] | length' <<<"$rows")"
+  if [ "${json:-0}" = 1 ]; then
+    jq -c --arg p "$p" --argjson off "$offline" '{project:$p, offline:($off == 1), held:([.[] | select(.holds)] | length), checks:.}' <<<"$rows"
+    return 0
+  fi
+  echo "Why $p is not live:"
+  jq -r '.[] | (if .holds then "  ✗ " else "  ✓ " end) + .says + (if .holds and .clear then "  → \(.clear)" else "" end)' <<<"$rows"
+  if [ "$held" = 0 ]; then
+    if [ "$offline" = 1 ]; then echo "Nothing on this Mac holds it back. Is there anything new? deploys why $p (without --offline)"
+    else echo "Nothing holds it back: deploy it with deploys deploy $p (or tick it in the app)."; fi
+  else echo "$held thing(s) hold it back."; fi
+}

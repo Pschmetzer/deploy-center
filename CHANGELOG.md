@@ -3,6 +3,8 @@
 ## Unreleased
 
 - Website: the German guides, blog posts and comparisons have a German footer that links the German guides first; `check-site.py` flags a German page with the English footer.
+- Website: page titles and descriptions that search results would cut are shorter; the Alfred and vercel shim docs pages get a proper title and summary.
+- `deploys why <project>`: one answer to "why is this not live?": observer mode, ignore, snooze, lock and limit, the deploy window, a failed newest deploy, nothing new, a hold rule, each with the command that clears it. The Mac app's details show what holds a project back, with a copy button for each command.
 - `deploys pin`: remember a known-good commit per project (`pin <p> --live` or `pin <p> <sha>`); `rollback --dry-run` and the Mac app's rollback question name it, the row menu has "Remember the live commit as known good", and `pin restore <p> --yes` goes back to it (a rollback to its deploy, or a build of that commit).
 - Koyeb: a service that never had a deployment is no longer offered for a deploy, since a redeploy needs one.
 - Website: German versions of the Ignored Build Step guide, "Ignored Build Step or auto-deploy off", the agents build bill post and the Claude Code page; German pages link them, and the German guides overview lists the 15 German guides it was missing.
