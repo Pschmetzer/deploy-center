@@ -288,6 +288,16 @@
           "group": "1_deploy@4"
         },
         {
+          "command": "deployCenter.openSite",
+          "when": "view == deployCenter.pending && viewItem =~ /project/",
+          "group": "2_open@1"
+        },
+        {
+          "command": "deployCenter.showLog",
+          "when": "view == deployCenter.pending && viewItem =~ /project/",
+          "group": "3_log@1"
+        },
+        {
           "command": "deployCenter.deployProject",
           "when": "view == deployCenter.pending && viewItem =~ /project/",
           "group": "1_deploy"
