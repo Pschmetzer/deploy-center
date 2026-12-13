@@ -39,7 +39,7 @@ struct ProjectDetail: View {
                 }
                 if let r = p.repo { LabeledContent(L("Repository", "Repository"), value: r + (p.branch.map { " · \($0)" } ?? "")) }
                 if let h = p.otherHost { LabeledContent(L("Repository", "Repository"), value: L("on \(h) (only GitHub is read)", "auf \(h) (gelesen wird nur GitHub)")) }
-                if let d = p.domain { LabeledContent(L("Domain", "Domain"), value: d) }
+                if let d = p.shownDomain { LabeledContent(L("Domain", "Domain"), value: d) }
                 if let n = p.openPRs { LabeledContent(L("Open pull requests", "Offene Pull Requests"), value: "\(n)" + (p.openPRsCapped ? "+" : "")) }
                 if let d = p.oldestPendingAt, p.changed {
                     TimelineView(.periodic(from: .now, by: 30)) { _ in
@@ -86,7 +86,7 @@ struct ProjectDetail: View {
                         Text(L("Goes live with the next deploy", "Geht mit dem nächsten Deploy live"))
                         Spacer()
                         // The waiting commits as release notes, newest first.
-                        ShareLink(item: p.name + "\n" + titles.map { "- " + $0 }.joined(separator: "\n")) { Image(systemName: "square.and.arrow.up") }
+                        ShareLink(item: p.shownName + "\n" + titles.map { "- " + $0 }.joined(separator: "\n")) { Image(systemName: "square.and.arrow.up") }
                             .accessibilityLabel(L("Share the release notes", "Release-Notes teilen"))
                     }
                 } footer: {
@@ -151,11 +151,11 @@ struct ProjectDetail: View {
                        "Jeder Deploy, jeder Abbruch und jedes Zurückrollen fragt nach \(how). Es geht direkt von diesem Gerät an \(p.provider.rawValue)."))
             }
         }
-        .navigationTitle(p.name)
+        .navigationTitle(p.shownName)
         .refreshable { await store.refreshByHand() }
         // With the app lock on, the project's name does not leave for other devices through Handoff.
-        .userActivity(Spotlight.activity, isActive: !store.demo && !PhoneStore.lockOnOpen) { a in
-            a.title = p.name; a.userInfo = ["project": p.key]
+        .userActivity(Spotlight.activity, isActive: !store.demo && !PhoneStore.hideNames) { a in
+            a.title = p.shownName; a.userInfo = ["project": p.key]
             a.isEligibleForHandoff = true; a.isEligibleForSearch = false
             // A Mac continues with the project's dashboard in its browser (IDEEN-12 C35); nothing is started by it.
             a.webpageURL = p.dashboardURL
@@ -171,8 +171,8 @@ struct ProjectDetail: View {
                  : renderAction == .restart ? L("The live deploy starts again; nothing is built.", "Der Live-Deploy startet neu; gebaut wird nichts.")
                  : L("The service starts again with its last deploy.", "Der Dienst startet wieder mit seinem letzten Deploy."))
         }
-        .confirmationDialog(p.autoDeploy ? L("Turn off auto-deploy of \(p.name)?", "Auto-Deploy von \(p.name) abschalten?")
-                                         : L("Turn on auto-deploy of \(p.name)?", "Auto-Deploy von \(p.name) einschalten?"),
+        .confirmationDialog(p.autoDeploy ? L("Turn off auto-deploy of \(p.shownName)?", "Auto-Deploy von \(p.shownName) abschalten?")
+                                         : L("Turn on auto-deploy of \(p.shownName)?", "Auto-Deploy von \(p.shownName) einschalten?"),
                             isPresented: $confirmAuto, titleVisibility: .visible) {
             Button(p.autoDeploy ? L("Turn off", "Abschalten") : L("Turn on", "Einschalten")) { Task { await store.setAutoDeploy(p, on: !p.autoDeploy) } }
             Button(L("Cancel", "Abbrechen"), role: .cancel) {}
@@ -180,7 +180,7 @@ struct ProjectDetail: View {
             Text(p.autoDeploy ? L("Pushes no longer build; you deploy by hand. This is the setting that saves build minutes.", "Pushes bauen nicht mehr; du deployst von Hand. Diese Einstellung spart Build-Minuten.")
                  : L("Every push builds and goes live again (On Commit).", "Jeder Push baut wieder und geht live (On Commit)."))
         }
-        .confirmationDialog(L("Cancel the build of \(p.name)?", "Build von \(p.name) abbrechen?"), isPresented: $confirmCancel, titleVisibility: .visible) {
+        .confirmationDialog(L("Cancel the build of \(p.shownName)?", "Build von \(p.shownName) abbrechen?"), isPresented: $confirmCancel, titleVisibility: .visible) {
             Button(L("Cancel the build", "Build abbrechen"), role: .destructive) { Task { await store.cancelBuild(p) } }
             Button(L("Keep building", "Weiterbauen"), role: .cancel) {}
         } message: {
@@ -190,7 +190,7 @@ struct ProjectDetail: View {
 
     private func links(_ p: PhoneProject) -> [(String, URL)]? {
         var out: [(String, URL)] = []
-        if let d = p.domain, let u = URL(string: "https://" + d) { out.append((d, u)) }
+        if let d = p.shownDomain, let u = URL(string: "https://" + d) { out.append((d, u)) }
         if let u = p.dashboardURL { out.append((p.provider == .vercel ? L("Open in the Vercel dashboard", "Im Vercel-Dashboard öffnen") : L("Open in the Render dashboard", "Im Render-Dashboard öffnen"), u)) }
         if let r = p.repo, let u = URL(string: "https://github.com/" + r) {
             // An idea on the go: GitHub's own form, nothing is sent from here.

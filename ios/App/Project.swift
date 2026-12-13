@@ -148,6 +148,26 @@ let appLocale: Locale = {
     return Locale(components: c)
 }()
 
+/// Settings → "Hide names": the screen can be shown to others. Every project gets a stable stand-in
+/// ("Project K7Q") on every screen, in notifications, Siri answers and widgets; the real names stay on the phone.
+enum NameMask {
+    static var on: Bool { UserDefaults.standard.bool(forKey: "maskNames") }
+    /// The same key always gives the same stand-in (FNV-1a, three base-36 letters), so rows stay apart.
+    static func alias(_ key: String) -> String {
+        var h: UInt64 = 0xcbf29ce484222325
+        for b in key.utf8 { h = (h ^ UInt64(b)) &* 0x100000001b3 }
+        let code = String(String(h % 46656, radix: 36).uppercased().reversed()).padding(toLength: 3, withPad: "0", startingAt: 0)
+        return L("Project ", "Projekt ") + code
+    }
+}
+
+extension PhoneProject {
+    /// The name to show: the real one, or the stand-in while "Hide names" is on.
+    var shownName: String { NameMask.on ? NameMask.alias(key) : name }
+    /// The domain names the project too: hidden while "Hide names" is on.
+    var shownDomain: String? { NameMask.on ? nil : domain }
+}
+
 func L(_ en: String, _ de: String) -> String { DeploySnapshot.localized(appLanguage, en, de) }
 var appIsGerman: Bool { appLanguage == "de" }
 
