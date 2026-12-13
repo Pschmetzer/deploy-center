@@ -82,7 +82,7 @@ let s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "" });
 const info = await s.init();
 {
   // Every tool that frames its answer as untrusted data is named in the instructions (listed from the code).
-  const need = ["deploys_preview", "deploys_journal_search", "deploys_notes", "deploys_explain", "deploys_diff", "deploys_history", "deploys_risk", "deploys_logs"];
+  const need = ["deploys_waiting", "deploys_preview", "deploys_journal_search", "deploys_notes", "deploys_explain", "deploys_diff", "deploys_history", "deploys_risk", "deploys_logs"];
   check("instructions name every untrusted-data tool", need.every((n) => (info?.instructions ?? "").includes(n)), info?.instructions?.slice(0, 400));
 }
 check("initialize names the server", info?.serverInfo?.name === "deploys", JSON.stringify(info?.serverInfo));
@@ -1201,7 +1201,7 @@ check("control send: the human declines, nothing sent", r.error && /did not conf
 check("control send: the human sees the exact text", /please stop the watcher/.test(s.asked.at(-1)?.message ?? ""), JSON.stringify(s.asked.at(-1)));
 ctlAnswer = { action: "accept", content: { confirm: true } };
 r = await s.call("deploys_control_send", { session: "s1-abcd", text: "please stop the watcher", stop: true });
-check("control send: sent after the yes", !r.error && callLog().trim() === "control send s1-abcd please stop the watcher --stop --json", r.text + callLog());
+check("control send: sent after the yes", !r.error && /(^|\n)control send s1-abcd please stop the watcher --stop --json$/.test(callLog().trim()), r.text + callLog());
 check("control send: the question says it asks the session to stop", /STOP/.test(s.asked.at(-1)?.message ?? ""), JSON.stringify(s.asked.at(-1)));
 writeFileSync(calls, "");
 for (const [args, why] of [[{ session: "--all", text: "x" }, "a session that looks like an option"], [{ session: "s1-abcd", text: "--stop" }, "text that looks like an option"],

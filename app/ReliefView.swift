@@ -107,7 +107,9 @@ final class ReliefCenter: ObservableObject {
     }
 
     /// One click on a suggestion's button (or one line of "Relieve now").
-    func perform(_ s: ReliefSuggestion, _ action: ReliefAction) async {
+    /// True when it was done (asked to quit, paused, stopped).
+    @discardableResult
+    func perform(_ s: ReliefSuggestion, _ action: ReliefAction) async -> Bool {
         let before = load
         var ok = false
         switch action {
@@ -118,7 +120,7 @@ final class ReliefCenter: ObservableObject {
                              : L("\(Demo.mask(s.name)) is in front or already gone", "\(Demo.mask(s.name)) ist vorne oder schon beendet")
             }
         case .pause:
-            guard let pid = Int32(s.target) else { return }
+            guard let pid = Int32(s.target) else { return false }
             // A fresh look right before the signal: still there, still without a terminal.
             let text = await Self.psText()
             let now = ReliefPlanner.parsePS(text)
@@ -150,7 +152,7 @@ final class ReliefCenter: ObservableObject {
                 ok = await LocalSessionsMonitor.shared.close(c)
             }
         case .hint:
-            return
+            return false
         }
         if ok, let b = before {
             history.add(ReliefRecord(at: Date().timeIntervalSince1970, action: action, kind: s.kind, name: s.name, mb: s.mb,
@@ -158,6 +160,7 @@ final class ReliefCenter: ObservableObject {
             records = history.records
         }
         ticked.remove(s.id)
+        return ok
     }
 
     func resume(_ e: PausedEntry) {
