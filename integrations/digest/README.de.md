@@ -102,7 +102,9 @@ Es liest `deploys changed --json` (also gilt `deploys ignore`), dann je Projekt 
 Titel, Labels und Autor jedes Pull Requests. Bei einem GitLab-Repo (`gitlab.com/group/name`) fragt es stattdessen `glab api` nach
 jedem Merge Request, also braucht glab dort eine Anmeldung (`glab auth login` oder `GITLAB_TOKEN`). „Check before shipping“ nennt die
 Dateien, die `deploys details` als riskant markiert, einen fehlgeschlagenen CI-Lauf auf dem Branch-Kopf und, wenn die CLI es hat, was
-`deploys risk <project> --json` sagt. `DEPLOYS_DIGEST_WORKFLOW` nennt eine andere Workflow-Datei. „Heute“ ist der UTC-Tag, oder der
+`deploys risk <project> --json` sagt. `DEPLOYS_DIGEST_WORKFLOW` nennt eine andere Workflow-Datei. `DEPLOYS_LANG=de` schreibt den Digest auf Deutsch; der
+Issue-Titel bleibt englisch, weil ältere Digests daran gefunden werden. Eine Liste, die länger ist, als ein Issue fassen kann,
+wird gekürzt, der Freigabe-Teil bleibt immer. „Heute“ ist der UTC-Tag, oder der
 Tag in `DEPLOYS_TZ` (zum Beispiel `Europe/Berlin`).
 
 Ohne `gh` (oder `glab` bei GitLab) stehen Commit-Nachrichten für die PR-Titel, und Labels werden nicht gelesen.
