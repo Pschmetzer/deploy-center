@@ -4,7 +4,7 @@ Eine kurze deutsche Übersicht der wichtigsten Befehle. Vollständig und maßgeb
 
 Die App ist ein Fenster über einem bash-Skript, `deploys`. Du kannst es auch allein benutzen. Es steckt in der App unter `Deploy Center.app/Contents/Resources/deploys`; wie du nur die CLI installierst, steht in [README-CLI.md](../README-CLI.md).
 
-Ein Projekt heißt überall gleich: mit seinem Namen, oder als `<plattform>:<name>`, wenn zwei Plattformen eines dieses Namens haben (`render:api`). Namen, die einen API-Pfad ändern würden (`/ ? # & %`), werden abgelehnt, bevor etwas gefragt wird.
+Ein Projekt heißt überall gleich: mit seinem Namen, oder als `<plattform>:<name>`, wenn zwei Plattformen eines dieses Namens haben (`render:api`). Namen, die einen API-Pfad ändern würden (`/ ? # & %`), werden abgelehnt, bevor etwas gefragt wird. Wer lieber aus einer Liste wählt, statt zu tippen: Die [fzf-Auswahl](../integrations/fzf/README.de.md) gibt `<plattform>:<name>` aus, etwa `deploys logs "$(deploys-fzf.sh)"`.
 
 `deploy-changed` zeigt ohne `--yes` nur die Liste und startet nichts.
 
