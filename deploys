@@ -102,6 +102,7 @@
 #   deploys after-hours [--hours 08-18] [--tz <z>]   deploys outside working hours and at weekends; failure rate inside/outside
 #   deploys heatmap [--weeks 12] [--project <p>]   the last weeks as a calendar, one block per day (! = a failure)
 #   deploys trend [<p>] [--days 30]           deploys a day as a sparkline per project, failure days marked below
+#   deploys shortcuts [<word>] [--lang en|de]   the Mac app's keyboard shortcuts per window, from the app's own list
 #   deploys merges [--days 14] [--owner <o>] pull requests merged a day per GitHub owner and repo, and how many went live
 #   deploys shipped [<p>] [--days 7]          the pull requests each deploy took live (written to the journal by deploy and deploy-changed)
 #   deploys handover [--hours 24] [--no-budget]   for the next person on duty: still failing, notes, counts, when the window closes, a budget near its end
