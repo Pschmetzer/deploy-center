@@ -198,6 +198,9 @@ struct DiskIdleSection: View {
                 Spacer()
                 Text(DiskIdleText.size(f.kb)).monospacedDigit()
             }
+            if let owner = LocalCheckout.belongs(folder: f.path, projects: (Store.current?.allItems ?? []).map { ($0.name, $0.repo, $0.domain ?? $0.link) }, mask: Demo.mask) {
+                Label(owner, systemImage: "globe").font(.caption).foregroundStyle(Color.warningText)
+            }
             Text(L("Last change ", "Zuletzt geändert ") + Date(timeIntervalSince1970: TimeInterval(f.newest)).formatted(Date.FormatStyle(date: .abbreviated, time: .omitted).locale(uiLocale)))
                 .font(.caption).foregroundStyle(.secondary)
             ForEach(f.reasons, id: \.self) { r in

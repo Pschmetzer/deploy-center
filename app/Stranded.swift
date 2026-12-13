@@ -86,10 +86,13 @@ final class StrandedMonitor: ObservableObject {
     /// The last result at once (no git), then a full scan every hour.
     func start() {
         guard task == nil else { return }
+        // The row menu's "Local folder" needs the checkouts before the menu opens.
+        Task { await LocalCheckouts.shared.loadIfOld() }
         task = Task { [weak self] in
             if let r = try? await Tool.json(["repos", "stranded", "--cached", "--json"], as: StrandedReport.self, timeout: 30) { self?.report = r }
             while !Task.isCancelled {
                 await self?.scan()
+                await LocalCheckouts.shared.loadIfOld()
                 try? await Task.sleep(nanoseconds: 3_600_000_000_000)
             }
         }
@@ -177,7 +180,12 @@ struct StrandedMenuSection: View {
                        "Nicht committete Änderungen oder Commits auf keinem Remote, je Gruppe die ältesten zuerst."))
                 Divider()
                 ForEach(r.items.prefix(20)) { i in
-                    Button(L("Rescue: ", "Retten: ") + StrandedText.line(i) + " …") { Task { await mon.rescue(i) } }
+                    Menu(StrandedText.line(i)) {
+                        Button(L("Rescue as a draft pull request …", "Als Entwurfs-PR retten …")) { Task { await mon.rescue(i) } }
+                        Button(L("Let Claude finish it", "Von Claude fertigstellen lassen")) { ClaudeLink.open(prompt: ClaudeLink.finishPrompt(i)) }
+                        Button(L("Open in Terminal", "Im Terminal öffnen")) { ClaudeLink.openInTerminal(i.path) }
+                        Button(L("Show in Finder", "Im Finder zeigen")) { ClaudeLink.showInFinder(i.path) }
+                    }
                 }
                 if r.items.count > 20 {
                     Text(L("\(r.items.count - 20) more: deploys repos stranded", "\(r.items.count - 20) weitere: deploys repos stranded")).font(.caption)

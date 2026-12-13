@@ -88,3 +88,34 @@ tasktpl_add() {
   jq -r '(if (.added | length) > 0 then "Added as blocks: \(.added | join(", ")). Use them in a task: deploys tasks add <owner/repo> --blocks \(.added | join(","))" else empty end),
     (if (.skipped | length) > 0 then "Already there: \(.skipped | join(", "))" else empty end)' <<<"$r"
 }
+
+# Ready-made presets: a set of templates with a schedule and a model, for `deploys tasks add <repo> --preset <id>` and the
+# app's Daily Tasks window (which runs presets daily, so it takes the title without the days). days: 1 (Monday) to 7.
+tasktpl_presets_all() {
+  local de=0; ! tasktpl_de || de=1
+  jq -nc --argjson de "$de" '[
+    {id:"maintenance", title:(if $de == 1 then "Wartung" else "Maintenance" end), name:(if $de == 1 then "Wartung (montags)" else "Maintenance (Mondays)" end), blocks:["deps","dead-code","docs-drift"], model:"sonnet", every:"weekly", at:"03:00", days:[1]},
+    {id:"quality", title:(if $de == 1 then "Qualität" else "Quality" end), name:(if $de == 1 then "Qualität (täglich)" else "Quality (daily)" end), blocks:["flaky","ci"], model:"sonnet", every:"daily", at:"02:00", days:[1,2,3,4,5,6,7]},
+    {id:"release-prep", title:(if $de == 1 then "Release vorbereiten" else "Release prep" end), name:(if $de == 1 then "Release vorbereiten (freitags)" else "Release prep (Fridays)" end), blocks:["changelog","docs-drift","i18n"], model:"haiku", every:"weekly", at:"01:00", days:[5]},
+    {id:"hardening", title:(if $de == 1 then "Härten" else "Hardening" end), name:(if $de == 1 then "Härten (mittwochs)" else "Hardening (Wednesdays)" end), blocks:["security","perf","a11y"], model:"opus", every:"weekly", at:"02:30", days:[3]}]'
+}
+
+# tasktpl_preset_get <id>: one preset, or nothing.
+tasktpl_preset_get() { tasktpl_presets_all | jq -c --arg id "$1" '.[] | select(.id == $id)'; }
+
+tasktpl_presets_list() {
+  local p
+  while [ "$#" -gt 0 ]; do case "$1" in --lang) tasktpl_lang "${2:-}"; shift ;; *) die "Usage: deploys tasks presets [--lang en|de] [--json]" ;; esac; shift; done
+  # With the templates' texts, so the app needs one call.
+  p="$(tasktpl_presets_all | jq -c --argjson t "$(tasktpl_all)" 'map(. as $p | . + {templates:[$p.blocks[] as $b | $t[] | select(.id == $b)]})')"
+  if [ "${json:-0}" = 1 ]; then printf '%s\n' "$p"; return 0; fi
+  jq -r '.[] | "\(.id)\t\(.name)\t\(.blocks | join(","))\t\(.model)\t\(.every) \(.at)"' <<<"$p" | table
+  echo "Add one to a repo: deploys tasks add <owner/repo> --preset <id> (its templates become blocks of your own)"
+}
+
+# tasktpl_ids_in <tasks.json> <template ids JSON>: the ids of the blocks that hold those templates (same name and text),
+# comma-separated, in the order given.
+tasktpl_ids_in() {
+  jq -r --argjson want "$2" --argjson t "$(tasktpl_all)" '. as $c | [$want[] as $w | ($t[] | select(.id == $w)) as $tpl
+    | ([$c.blocks[] | select(.name == $tpl.name and .text == $tpl.text)][0].id // empty)] | join(",")' <<<"$1"
+}

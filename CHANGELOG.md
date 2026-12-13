@@ -3,6 +3,18 @@
 ## Unreleased
 
 - Mac app: a time line above each day of the history and the pull requests of each deploy; the week as a picture "PRs live"; builds and their usual minutes per project in the costs, what bundling saved, a dashed month forecast; the guard's last run says what a re-connected project would have built; the report filtered by GitHub owner and saved as PDF each week or month into a folder (off until switched on).
+- Mac app: idle folders say when they are the sources of a project.
+- Mac app: search field over all settings; the project menu opens the local folder, Terminal or Claude there (Repo Upkeep too); left-behind work can be handed to Claude; "What's new" has "Try it"; a fourth first-start step sets up the autopilot; background jobs show their last output and error; a one-time note when the app's language differs from the Mac's.
+- `deploys since`: what happened since you last looked (deploys, failures, rollbacks, notes, what fails now), offline from the journal; `--peek` looks without moving the mark. The Mac app says it once as a toast when you come back after 8 hours.
+- Website: German docs pages for getting started, installing the CLI and deploying from CI (`/de/docs/getting-started/`, `/de/docs/install-cli/`, `/de/docs/ci/`), from `README.de.md` and the new `README-CLI.de.md` and `examples/README.de.md`.
+- `deploys eta`: how long the waiting deploys take, one after the other and all at once, from each project's median build time in the journal. The Mac app's "Put this live now?" question says it too ("about 4 min when they build at once").
+- Docs: German pages for the Claude Code plugin and the MCP server (`/de/docs/integrations/claude-code/`, `/de/docs/integrations/mcp/`). The MCP tool table lists `deploys_desktop_archive` once instead of twice.
+- Daily Tasks presets: four ready-made ones (maintenance, quality, release prep, hardening), each a few templates with a time and a model. `deploys tasks presets` lists them, `deploys tasks add <repo> --preset <id>` makes a task from one; the Daily Tasks window has a "Ready-made" menu next to "New preset …".
+- CLI: `deploys now` shows what waits, fails, speed mode and disk at one look; `changed --why` says why each project waits and how to move it on; `plan` names the command for what it leaves out.
+- CLI: `--only-green-risk` on `deploy-changed` and `plan`; `deploy <p> --ref <branch>`; `watch --notify` and `--then <command>`; `notes --format slack|markdown|html` grouped by kind; more than one daily deploy with `schedule daily --name`.
+- Hooks get `DEPLOYS_TARGET` (production or preview); `deploys deploy <Tab>` offers waiting projects first (zsh, fish).
+- Docs: German pages for the daily summary (notify), the status page and the agent digest.
+- `deploys setup`: a first-run checklist in seven steps (tools, a platform, auto-deploy off, the guard, a deploy by hand, a deploy window, a daily deploy), each open step with its command. The Mac app shows it under Settings → Help → Setting up.
 - Docs: German pages for the GitHub Action and the VS Code extension (`/de/docs/integrations/action/`, `/de/docs/integrations/vscode/`).
 - Daily Tasks templates: ten ready-made prompt blocks (dependency updates, flaky tests, docs that follow the code, changelog, security, speed, accessibility, dead code, translations, CI) in English and German. `deploys tasks templates` lists them, `deploys tasks template add <id>… | --all` copies them in; in the app, Settings → Tasks → Prompt blocks has "Add from a template".
 - Docs: German pages for the pre-push hook, the vercel shim, status badges, Alfred and the Docker image (`/de/docs/integrations/…`); folder links on German docs pages go to the German page when there is one.
