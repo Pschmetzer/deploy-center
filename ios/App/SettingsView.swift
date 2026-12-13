@@ -14,6 +14,7 @@ struct SettingsView: View {
     @State private var saved: [Key: String] = [:]
     @AppStorage("notify") private var notify = false
     @AppStorage("lockOnOpen") private var lockOnOpen = false
+    @AppStorage("maskNames") private var maskNames = false
     @AppStorage(LockGrace.key) private var lockGrace = 0
     @AppStorage("biometricsOnly") private var biometricsOnly = false
     @AppStorage("noSpotlight") private var noSpotlight = false
@@ -83,6 +84,12 @@ struct SettingsView: View {
                            "Hier eingetragene Schlüssel bleiben im Schlüsselbund dieses Geräts, nie synchronisiert. Gesendet nur an api.vercel.com, api.render.com und api.github.com. Nimm den kleinsten Bereich und eine kurze Laufzeit: ein Vercel-Token für ein Team, das abläuft, ein Nur-Lese-GitHub-Token."))
                 }
                 Section {
+                    // For showing the phone to others: stand-ins everywhere. Showing the names again asks first.
+                    Toggle(L("Hide project names", "Projektnamen verbergen"), isOn: guarded($maskNames, L("Show the project names", "Projektnamen zeigen")))
+                        .onChange(of: maskNames) { _, _ in
+                            store.projects = store.projects    // every row and title reads the name again
+                            store.writeSnapshot()               // widgets, quick actions, Spotlight
+                        }
                     Toggle(L("Unlock on open", "Beim Öffnen entsperren"), isOn: guarded($lockOnOpen, L("Turn off the lock", "Sperre ausschalten")))
                         .onChange(of: lockOnOpen) { _, _ in
                             Spotlight.index(store.projects, demo: store.demo); QuickActions.update(store.projects)
