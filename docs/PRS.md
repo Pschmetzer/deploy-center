@@ -26,7 +26,7 @@ deploys prs set cloudResolve on      # what fails here goes to a Claude routine 
 One GraphQL search, `is:pr is:open author:@me`, covers every repository, so nothing has to be set up first. It reads
 every page; past GitHub's 1000 search results it splits the search by creation time until each part fits, so every
 open pull request is seen. Each
-one gets the risk light of a deploy (migrations red; lockfiles, env files, build config and size yellow or red), from the
+one gets the risk light of a deploy (migrations red; lockfiles, env files, build config and size yellow), from the
 files it changes alone: `risk` in `--json`, shown in the list when not green. The
 settings are in `~/.config/deploys/prs.json`, what the passes did in `prs-state.json` next to it and in the journal.
 
@@ -56,7 +56,7 @@ Rules that always hold:
 - When `deploys perf` says memory or swap is tight, the pass is skipped and the next one tries again.
 - Claude runs with the CLI's own login (`claude login`), not an API key, with `--restricted`: the repo's own Claude
   settings and MCP servers are ignored, and the environment variables of this Mac that are not needed are removed.
-- Merging is all it does. Auto-deploy stays as it is; a host that deploys on every merge to main will do so.
+- In a normal pass, merging is all it does. Auto-deploy stays as it is, and so does a host that deploys on every merge to main. The speed mode below also deploys after each round unless you switch that off.
 
 ## Several Claude accounts
 

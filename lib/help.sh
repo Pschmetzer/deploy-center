@@ -9,6 +9,7 @@ Usage: deploys <command> [...]   the most used ones:
   Safety    doctor | verify <project> | freeze | risk <project>
   Costs     cost | simulate
   Sessions  sessions | local-sessions
+  PRs/Repos prs | repos status
 All commands: deploys --help   one command: deploys <command> --help
 OVERVIEW
 }

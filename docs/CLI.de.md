@@ -105,6 +105,14 @@ deploys journal backup [--keep 30]      # eine geprüfte Kopie des Journals in c
 deploys journal restore latest [--yes]  # eine Kopie zurück an ihren Platz: ohne --yes nur, was sich ändern würde; mit --yes wird das Journal vorher gesichert
 ```
 
+Speed-Modus (`deploys speed`), für einen Rückstau vieler PRs. Er ist aus, bis du ihn einschaltest; siehe [PRS.de.md](PRS.de.md):
+
+```bash
+deploys speed on|off|status [--json]    # PR-Runden ohne Pause, parallel; aus, bis du ihn einschaltest
+deploys speed set deploy on|off         # nach einer Runde, die etwas gemergt hat: die geänderten Projekte deployen (Standard: an, während der Modus läuft)
+deploys speed set autofix on|off        # fehlgeschlagene Builds danach an Autofix geben (Standard: an, während der Modus läuft)
+```
+
 Im Beobachter-Modus bleiben alle lesenden Befehle erlaubt (`changed`, `status`, `diff`, `waiting`, `preview`, `rollback --dry-run` …); was bei Vercel, Render oder GitHub etwas ändert (`deploy`, `deploy-changed --yes`, `rollback`, `cancel`, `verify` ohne `--no-rollback`, Autofix, Scan …), wird vor dem Start mit einer Meldung abgelehnt. Die eigenen Einstellungen dieses Macs (`ignore`, Schlüssel, Team-Repos, `readonly`) bleiben erlaubt, ebenso `freeze add`, weil es nur Zeiten sperrt; `freeze clear`, `unlock` und `limit <p> off` öffnen etwas und werden abgelehnt.
 
 ## Mehr

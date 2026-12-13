@@ -57,7 +57,7 @@ expect "risk: every risky file is named by some reason (the two lists agree)" \
   "$(echo "$files" | jq -c "$RISK_DEF"' . as $d | ([risk.reasons[].files[]] | sort) == (risky_files | sort)')" "true"
 # 300 files is what GitHub lists at most: the answer is a floor, said so.
 many="$(jq -nc '{files:[range(0;300) | {filename:"f\(.).txt", additions:1, deletions:0}]}')"
-expect "risk: 300 files is partial" "$(echo "$many" | jq -c "$RISK_DEF"' risk | [.partial, .level]')" '[true,"red"]'
+expect "risk: 300 files is partial" "$(echo "$many" | jq -c "$RISK_DEF"' risk | [.partial, .level]')" '[true,"yellow"]'
 expect "risk: 20 files is not partial" "$(echo '{"files":[{"filename":"a"}]}' | jq -c "$RISK_DEF"' risk | .partial')" "false"
 cmp300="$(jq -nc '{files:[range(0;300) | {filename:"f\(.).txt", additions:1, deletions:0, patch:"@@ -0,0 +1 @@\n+hello"}]}')"
 expect "secret scan: 300 files is partial, not clean" "$(echo "$cmp300" | jq -c "$SECRETS_JQ"' | [.secrets, .secretsPartial]')" '[[],true]'

@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- iPhone app: version 1.1, so new builds reach TestFlight again (App Store Connect takes no new builds for the approved 1.0).
+- Docs: SECURITY lists the DigitalOcean spec folder, deploy-at, autoship and prepare with their switches, and a section on what can change code or branches; the release guide says how to resume a published release (`--publish-only --force-republish`); the man page shows the flags of clean, disk idle, desktop-sessions, control history and perf install.
+- MCP server: `deploys_list` takes `repo` to find the projects that deploy from a repository.
+- Docs (German): local session thresholds, figures, stopped sessions and the auto-archive warning; the performance gate, hook, Docker, settings and test-browser parts; the automatic rescue limits. The German pages are summaries where marked and point to the English page for the rest.
+- MCP server: `deploys_logs` takes `grep` to show only the matching lines.
+- Docs: CONTRIBUTING and AGENTS name `scripts/ci-local.sh` as the gate (GitHub Actions is off); the Sparkle key export and the appcast resume steps are written; the speed mode, troubleshooting, glossary, auto-deploy and calendar import (`deploys freeze import`) pages match the code.
+- Docs: SECURITY, the security model, FAQ, README and UNINSTALL now list every launchd job with its off command, the PR upkeep and speed-mode deploys, Claude accounts (`claude-profiles/`), the status-page and hook status requests, and how to remove the perf hook by hand; `scripts/bump.sh` rewrites the manual page.
+- MCP server: `deploys_history` takes `failed` to show only the failed deploys.
+- Website: the privacy notice, the home page FAQ (JSON-LD too), llms.txt, the press text and the Claude Code page now say what Claude sees in PR upkeep, speed mode, bug scans and tasks, which hosts are opt-in, and where Claude accounts are stored; missing guides, comparisons and posts listed; table headers and German meta descriptions fixed.
+- `deploys window <typo>` is a wrong call (exit 2) instead of silently showing the state of now.
+- CLI: tab completion knows the missing subcommands and flags, the short overview names `prs` and `repos`, and only database migrations make a diff red (a very large one is yellow).
+- Fewer things stopped or lost by mistake: check runs are judged by the CPU of the whole process tree, visible test browsers, `xcodebuild`, long-command servers you restarted, reused branch names and sessions that cannot be read are respected, a red state from before a gap is forgotten, Docker calls time out and skip missing containers, port ranges count; `deploy-at` asks for `platform:name` when ambiguous and tells you when nothing started; `speed on` waits for a merge or deploy under way; `tasks` edits take the same lock as sends.
+- Tab completion offers the new flags (`history --failed`, `logs --grep`, `open --repo`, `list --repo`, `outages --open`), `window next` and `window test`, and no longer `history --days --limit`, which never existed.
 - Security: the MCP server, VS Code, Raycast and iPhone log maskers catch more webhook URLs and passphrases (iPhone also more token formats), and editor logs are masked before lines are cut; the vercel shim hands no token to `vercel build` and `vercel dev`; a group-readable session inbox file is ignored; with "Unlock on open" the Live Activity shows no domain.
 - Disk: `disk backups` lists the copies made before a removal (size, age) and moves named ones to the Trash; `disk large trash` and `disk apps trash` move listed files and apps there (`--yes`, never while in use; `disk putback` brings them back).
 
