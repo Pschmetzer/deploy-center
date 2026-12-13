@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Website: a guide to reading a failed build log quickly (errors only, New since last good, Copy for Claude, `deploys logs --grep`), in English and German.
 - Website: a guide to projects that deploy from GitLab: glab or a read_api token, what is read and what differs from GitHub, in English and German.
 - Website: the guide to turning off Vercel auto-deploy covers `deploys autodeploy allow`, auto-deploy on for a few hours, in English and German.
 - Website: a guide to `deploys ai`, asking Claude why a build failed or whether a release is safe with your own API key, in English and German.
