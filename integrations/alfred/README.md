@@ -34,9 +34,9 @@ it: before 0.17.0 the CLI passed it on to the real rollback. ↵ shows the proje
 It rolls nothing back: a rollback is done in Deploy Center, Raycast or the CLI, which ask first.
 Set it up like the first filter, with its own keyword.
 
-## Costs, journal and guard
+## Costs, journal, guard and site checks
 
-Four more Script Filters, each read-only (they start, roll back and run nothing):
+Five more Script Filters, each read-only (they start, roll back and run nothing):
 
 | Script | Keyword | What it shows |
 |---|---|---|
@@ -44,6 +44,7 @@ Four more Script Filters, each read-only (they start, roll back and run nothing)
 | `deploys-timeline.sh` | `dct` | What happened in the last 7 days, newest first (`deploys timeline --json`): deploys, failures, rollbacks, forced starts. Every word of the query must match. ↵ shows the project in Deploy Center. |
 | `deploys-journal.sh` | `dcj` | Search the journal of the last 90 days (`deploys journal export`): every word of the query must be in the project, platform, result or text. Newest first, 40 at most. ↵ shows the project, ⌘C copies the line. |
 | `deploys-guard.sh` | `dcg` | Is the guard on, when it ran last, what it did, the running allowances, and whether deploys are closed now (`deploys freeze`). It never runs the guard. |
+| `deploys-sites.sh` | `dcs` | The fifteen site checks of the production sites (`deploys site-check`): the sum first, then each check, those with problems first, with the sites that need a look. ↵ opens the guide for that check, ⌘C copies its command (`deploys tls-check` …). Alfred keeps the answer for 10 minutes. |
 
 Set each up like the first filter (Script Filter, `/bin/bash`, "with input as argv", the script with `"$1"`),
 with its own keyword and an **Open URL** action with `{query}` for ↵ (the costs and journal items).

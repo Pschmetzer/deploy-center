@@ -58,6 +58,12 @@ Type `is:failed host:render` in the search field and save it with the bookmark b
 ## How do I read a failed build log quickly?
 Open the project and its build log. **Errors only** keeps the lines around errors; **Jump to the first error**, **Previous error** and **Next error** move between them; **Load more** shows up to 2000 lines instead of the last 200. **New since last good** compares with the last build that went live and shows only the warnings and errors that build did not have, which is usually what broke. **Copy for Claude** copies a prompt with the error and the log around it. A known message has a link to the troubleshooting page. Reading the log changes nothing.
 
+## How do I check my production sites after a deploy?
+`deploys site-check` runs fifteen checks of each production site in one go: DNS, search engines, security headers, redirects, mixed content, cookies, cache, compression, head tags, TLS, missing pages, security.txt, images, sitemap and accessibility. It prints one line per check, and with a problem it exits 1, so it fits a script after a deploy. In the Mac app the "Site checks" card in Settings → Platforms runs the same. The [guides](https://deploycenter.app/guides/#sites) have one page per check, with the fixes. It only reads.
+
+## How do I check my GitHub repos for security gaps?
+`deploys repo-check` checks the repos of your projects in one run: open security alerts, secret and code scanning, branch protection, Actions permissions and pinning, runtimes, hygiene and bot pull requests. `--markdown` prints a list to paste into an issue. It changes nothing on GitHub; the [guide](https://deploycenter.app/guides/github-repo-security-workflows-and-branch-protection/) shows where each setting is.
+
 ## Something does not work.
 See [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
 
