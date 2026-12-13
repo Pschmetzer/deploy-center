@@ -13,6 +13,10 @@ lock_name() { local n="$1"; if [ "${n#*:}" != "$n" ] && is_provider "${n%%:*}"; 
 # lock_denied <project>: the lock's text when that project is locked, nothing otherwise. A project over its own limit of
 # starts (deploys limit, lib/x-limit.sh) is closed the same way, so every path that asks for a lock asks for the limit too.
 lock_denied() {
+  # A damaged file must not open every locked project: it closes, as a half written rules.json does.
+  if [ -s "$LOCKS_FILE" ] && ! jq -e 'type == "object"' "$LOCKS_FILE" >/dev/null 2>&1; then
+    echo "$LOCKS_FILE is damaged, so which projects are locked is unknown. Fix it or move it away"; return 0
+  fi
   if [ ! -s "$LOCKS_FILE" ]; then ! declare -F limit_denied >/dev/null || limit_denied "$1"; return 0; fi
   jq -r --arg n "$(lock_name "$1")" 'if type == "object" and (.[$n] | type) == "object" then "\($n) is locked: \(.[$n].reason // "no reason")" + (if .[$n].at then " (since \(.[$n].at[0:10]))" else "" end) + ". Open it with: deploys unlock \($n)" else empty end' "$LOCKS_FILE" 2>/dev/null | grep . || { ! declare -F limit_denied >/dev/null || limit_denied "$1"; }
   return 0
@@ -21,7 +25,8 @@ lock_denied() {
 locks_main() {  # locks_main lock|unlock [args...]
   local cmd="$1"; shift
   local cur='{}' n reason by
-  [ ! -s "$LOCKS_FILE" ] || cur="$(jq -c 'if type == "object" then . else {} end' "$LOCKS_FILE" 2>/dev/null)" || cur='{}'
+  json_keep "$LOCKS_FILE"
+  [ ! -s "$LOCKS_FILE" ] || cur="$(jq -c . "$LOCKS_FILE")"
   if [ "$cmd" = lock ] && { [ "$#" = 0 ] || [ "$1" = list ] || [ "$1" = --json ]; }; then
     if [ "${json:-0}" = 1 ] || [ "${1:-}" = --json ]; then echo "$cur"; exit 0; fi
     if [ "$cur" = '{}' ]; then echo "No project is locked."; exit 0; fi
@@ -32,6 +37,9 @@ locks_main() {  # locks_main lock|unlock [args...]
   n="${1:-}"; shift || true
   [[ "$n" =~ ^[A-Za-z0-9._:-]{1,100}$ ]] || die "Usage: deploys lock <project> \"why\" | deploys unlock <project> | deploys lock [list] [--json]"
   n="$(lock_name "$n")"
+  # Read again under a lock: two lock or unlock calls at once must not lose one of them.
+  local held=""; file_lock "$LOCKS_FILE" && held=1
+  cur='{}'; [ ! -s "$LOCKS_FILE" ] || cur="$(jq -c . "$LOCKS_FILE")"
   case "$cmd" in
     lock)
       reason="$*"
@@ -39,11 +47,13 @@ locks_main() {  # locks_main lock|unlock [args...]
       by="${USER:-$(id -un 2>/dev/null || echo unknown)}"
       printf '%s' "$cur" | jq --arg n "$n" --arg r "$reason" --arg by "$by" '. + {($n): {reason:$r, at:(now | floor | todate), by:$by}}' | atomic_write "$LOCKS_FILE" \
         || die "Could not write $LOCKS_FILE."
+      [ -z "$held" ] || file_unlock "$LOCKS_FILE"
       journal_add local "$n" locked "Locked: $reason" || true
       echo "$n is locked: $reason. Starts are refused until: deploys unlock $n" ;;
     unlock)
-      [ "$(printf '%s' "$cur" | jq --arg n "$n" 'has($n)')" = true ] || { echo "$n was not locked."; exit 0; }
+      [ "$(printf '%s' "$cur" | jq --arg n "$n" 'has($n)')" = true ] || { [ -z "$held" ] || file_unlock "$LOCKS_FILE"; echo "$n was not locked."; exit 0; }
       printf '%s' "$cur" | jq --arg n "$n" 'del(.[$n])' | atomic_write "$LOCKS_FILE" || die "Could not write $LOCKS_FILE."
+      [ -z "$held" ] || file_unlock "$LOCKS_FILE"
       journal_add local "$n" unlocked "Unlocked" || true
       echo "$n is open again." ;;
   esac
