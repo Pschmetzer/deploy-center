@@ -3,6 +3,8 @@
 ## Unreleased
 
 - Docs: the German security model lists the same exceptions as the English one (PR conflicts, rescue, tasks, scheduled deploys, autoship, speed mode, auto-merge); German pages for uninstall, autofix, troubleshooting, sessions, disk clearing and the nightly check catch up; German pages link German twins; `ZAHLEN.md` and `ERSPARNIS.md` are on the German website; the guard docs name every host it covers.
+- Daily Tasks: every preset, prompt block and repo now shows its full prompts (magnifier button, click on a column head, "What Claude gets" in the preset editor, copy all); a badge shows which preset a repo follows; repos carry their site logo or a coloured letter.
+
 - Integrations: Claude Code rollback questions name the target; the Docker scheduler no longer repeats daily jobs after a restart; German digest and badges; removed projects lose their badges; accessible status page history; fixes in the push reminder, perf gate, watch, action comment and Alfred.
 - Tests run with their own HOME, without this shell's tokens and with harmless stand-ins for `vercel`, `gh`, `security` and `launchctl`, also when a suite is started alone; fewer fixed waits.
 - Disk: `disk history reset` starts the free-space history (and its forecast) again; `disk free` takes `--dry-run` and `--top <n>`; the notification of the automatic run names the biggest things it freed, in German too.
