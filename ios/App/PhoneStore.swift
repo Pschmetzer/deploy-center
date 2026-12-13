@@ -91,6 +91,8 @@ final class PhoneStore: ObservableObject {
 
     /// The keys the Mac app handed over through iCloud Keychain (shared/PhoneLink.swift), if any.
     @Published var linked: LinkedKeys?
+    /// What the Mac's autopilot did last (speed mode, backlog, disk, Claude limit); nil without the iPhone link.
+    @Published var autopilot: PhoneLink.AutopilotState?
 
     var hasAccount: Bool { token(.vercel) != nil || token(.render) != nil }
     /// A key typed (or scanned) on this phone wins; otherwise the one from the Mac.
@@ -133,6 +135,8 @@ final class PhoneStore: ObservableObject {
     func refreshLink() async {
         let l = await Task.detached { PhoneLink.read() }.value
         if l != linked { linked = l }
+        let a = l == nil ? nil : await Task.detached { PhoneLink.readAutopilot() }.value
+        if a != autopilot { autopilot = a }
         booted = true
     }
     /// "Check again" in the connect sheet: the person wants the Mac link back.
@@ -627,6 +631,15 @@ final class PhoneStore: ObservableObject {
     /// Keys of followed deploys the person canceled in the app: their "canceled" end is not a failure.
     private var userCanceled: Set<String> = []
 
+    /// "Cancel" on the Live Activity; after a cold start the list may still be on its way.
+    func cancelFromActivity(_ key: String) async {
+        if !projects.contains(where: { $0.key == key }) { await reload() }
+        guard let p = projects.first(where: { $0.key == key }), buildId(p) != nil else {
+            say(L("No running build to cancel.", "Kein laufender Build zum Abbrechen.")); return
+        }
+        await cancelBuild(p)
+    }
+
     func cancelBuild(_ p: PhoneProject) async {
         guard let id = buildId(p) else { return }
         if demo { say(L("Build of \(p.shownName) canceled (demo).", "Build von \(p.shownName) abgebrochen (Demo).")); return }
@@ -939,7 +952,8 @@ final class PhoneStore: ObservableObject {
                               waitingCommits: waiting.reduce(0) { $0 + ($1.pendingCommits ?? 0) }, waitingPRs: waitingPRs,
                               building: rows.filter { $0.status == .building }.count,
                               failed: rows.filter { $0.status == .failed }.count, byPlatform: DeploySnapshot.platformCounts(rows), saving: saving, projects: Array(sorted.prefix(10)),
-                              language: appLanguage, connected: demo || hasAccount)
+                              language: appLanguage, connected: demo || hasAccount,
+                              catalog: Self.hideNames ? nil : projects.map { .init(key: $0.key, name: $0.name, platform: $0.provider.rawValue) })
     }
 
     /// The widget is reloaded only when what it shows changed, or its time is 15 minutes old:

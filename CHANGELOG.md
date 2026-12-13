@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- iPhone and iPad: an "Autopilot" card with what the Mac reports (open pull requests, merged today, speed mode, disk, Claude limit), "Cancel" on the Live Activity (with Face ID), a deploy button in the widgets that opens the confirmation, and controls for failed deploys and for one chosen project.
 
 - `deploys redirect-check`: whether http:// and the www/apex twin of each custom domain lead to one https address. In the Mac app, Settings → Platforms has one "Site checks" card that runs the DNS, search-engine, security-header and redirect checks together.
 - `deploys headers-check`: the security headers of each production site (HSTS, CSP, nosniff, frame protection, Referrer- and Permissions-Policy), graded A to F; the Mac app checks them in Settings → Platforms.

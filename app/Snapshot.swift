@@ -29,6 +29,7 @@ extension Store {
         }
         watchToday()
         let snap = makeSnapshot()
+        AutopilotPhone.push(snap.autopilot)
         if let last = Self.lastSnapshot, last.sameContent(as: snap) { return }
         // Only the "Today" part changed (a session, the free memory): reload only that widget.
         let onlyToday = Self.lastSnapshot.map { var a = $0; a.today = snap.today; a.autopilot = snap.autopilot; return a.sameContent(as: snap) } ?? false
