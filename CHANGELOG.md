@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Docs: the iPhone guide covers jumping to and sharing the error, "Today at a glance", "Live today" and "Lock after".
 - Docs: AUTOFIX explains where the fix runs (this Mac or the cloud), `deploys autofix engine` and `DEPLOYS_AUTOFIX_ENGINE`.
 - Integrations: a segment for the shell prompt and the tmux status line (`integrations/prompt/`): `✗1 ⚙1 ⏳3` from a cache that refreshes in the background, so the prompt never waits. It deploys nothing.
 
