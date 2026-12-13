@@ -11,6 +11,12 @@ extension View {
 /// The language the app shows, as a Locale: dates and times follow it, not only the Mac's region.
 var uiLocale: Locale { Locale(identifier: isGerman ? "de_DE" : "en_US") }
 /// "9:12 AM" / "09:12", in the app's language.
+/// Money as the app's language writes it, not the Mac's region.
+func uiMoney(_ v: Double, code: String = "USD", digits: Int? = nil) -> String {
+    let style = FloatingPointFormatStyle<Double>.Currency(code: code).locale(uiLocale)
+    return v.formatted(digits.map { style.precision(.fractionLength($0)) } ?? style)
+}
+
 func uiTime(_ d: Date) -> String { d.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(uiLocale)) }
 /// A date (and optionally a time) in the app's language.
 func uiDate(_ d: Date, date: Date.FormatStyle.DateStyle = .abbreviated, time: Date.FormatStyle.TimeStyle = .omitted) -> String {
