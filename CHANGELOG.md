@@ -2,6 +2,7 @@
 
 ## Unreleased
 - Website: the top menu stays on one line on mid-size windows.
+- Website: every German blog post names the German feed (one did not), and its title says it is the German one.
 
 - `deploys stale-previews`: previews whose pull request is merged or closed, or untouched for 14 days, as candidates to tidy up (deletes nothing); in the Mac app under Settings → Platforms. `deploys preview-links` no longer shifts its columns for a preview without a pull request.
 - Website: on German pages the logo and the first breadcrumb go to the German home page (`/de/`) instead of the English one, and German integration pages have a breadcrumb to the German integrations overview.
