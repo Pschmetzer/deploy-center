@@ -32,6 +32,13 @@ struct PhoneHealthCard: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel(L("Outage: ", "Ausfall: ") + o.name + (o.since.map { L(", since ", ", seit ") + relative($0) } ?? ""))
                 }
+                // Is it the host? Its status page, once per host with an outage.
+                ForEach(PhoneHealth.statusPages(outages), id: \.0) { kind, url in
+                    Link(destination: url) {
+                        Label(L("Status page of \(kind.rawValue)", "Statusseite von \(kind.rawValue)"), systemImage: "antenna.radiowaves.left.and.right")
+                            .font(.footnote)
+                    }
+                }
                 Text(L("From the histories already loaded; open a project to read its history.", "Aus den schon geladenen Verläufen; ein Projekt öffnen, um seinen Verlauf zu lesen."))
                     .font(.caption).foregroundStyle(.secondary)
             }

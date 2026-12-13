@@ -138,7 +138,7 @@ disk_du() {
 
 # "1.2GB" / "512.3MB" / "0B" (docker system df) -> kb
 disk_unit_kb() {
-  echo "$1" | awk '{ v=$1; sub(/ .*/, "", v); n=v+0; u=v; gsub(/[0-9.]/, "", u); u=toupper(u)
+  echo "$1" | LC_ALL=C awk '{ v=$1; sub(/ .*/, "", v); n=v+0; u=v; gsub(/[0-9.]/, "", u); u=toupper(u)
     m=1/1024; if (u=="KB") m=1; else if (u=="MB") m=1024; else if (u=="GB") m=1048576; else if (u=="TB") m=1073741824
     printf "%d\n", n*m }'
 }

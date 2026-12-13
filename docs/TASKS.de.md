@@ -91,6 +91,9 @@ deploys tasks presets [--lang en|de] [--json]     # fertige Presets: Wartung (mo
 deploys tasks add owner/repo --preset maintenance [--at 04:00] [--model opus]   # eine Aufgabe aus einem Preset: seine Vorlagen werden zu Bausteinen, wo sie fehlen; Optionen gehen vor Zeit, Tagen und Modell des Presets
 deploys tasks add <owner/repo> --blocks <id,id> [--every daily|hourly|weekly|once] [--at HH:MM] [--minute MM] [--date YYYY-MM-DD] [--days 1,...,7] [--model sonnet|haiku|opus] [--account <id>] [--name "…"] [--on]
 deploys tasks remove|enable|disable <aufgabe>
+deploys tasks export <aufgabe> [--with-repo] [--out datei.json]   # eine Aufgabe weitergeben: ihre Bausteine, Zeitplan und Modell; nie ein Konto, eine Routine, ein Schlüssel oder der Ein-Schalter, das Repo nur mit --with-repo. Ein Baustein, der nach Geheimnis aussieht, bleibt draußen
+deploys tasks export --blocks [<id>...]       # nur Bausteine (ohne IDs alle)
+deploys tasks import datei.json | - [--repo besitzer/repo] [--on] [--dry-run]   # eine übernehmen: sie kommt ausgeschaltet an; ein Baustein mit gleicher ID und anderem Text bekommt eine neue ID; eine ganze tasks.json (der App-Export) geht auch
 deploys tasks run <aufgabe> --yes | --dry-run # eine jetzt senden, oder ausgeben, was rausgehen würde
 deploys tasks tick --yes [--dry-run]          # senden, was fällig ist (das macht der launchd-Job)
 deploys tasks schedule on | off | status [--json]

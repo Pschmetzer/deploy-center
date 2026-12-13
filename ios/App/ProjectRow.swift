@@ -104,7 +104,7 @@ struct Row: View {
                 Image(systemName: p.icon).foregroundStyle(p.tint).font(.title3).frame(width: iconWidth).accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text(p.name).font(.body.weight(.semibold))
+                Text(p.shownName).font(.body.weight(.semibold))
                 Text(line).font(.caption).foregroundStyle(.secondary)
             }
         }

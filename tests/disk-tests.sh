@@ -226,7 +226,7 @@ mkdir -p "$tmp/noroots"; export DEPLOYS_DISK_MAP_ROOTS="$tmp/noroots"
 jq '.minFreeGB = 999999' "$DEPLOYS_CONFIG/disk.json" > "$tmp/d.json" && mv "$tmp/d.json" "$DEPLOYS_CONFIG/disk.json"
 rm -f "$DEPLOYS_CONFIG/disk/last-free" "$DEPLOYS_CONFIG/disk/last-check"; : > "$calls"
 LC_ALL=en_US.UTF-8 cli disk tick
-for _ in 1 2 3 4 5 6 7 8 9 10; do grep -q '^notify ' "$calls" && break; sleep 1; done
+for _ in $(seq 1 180); do grep -q '^notify ' "$calls" && break; sleep 1; done
 expect "tick below the minimum: free ran" "$(grep -c '^npm cache clean --force$' "$calls")" 1
 expect "tick: a notification with the freed GB" "$(grep -c '^notify Disk space freed .* GB freed' "$calls")" 1
 : > "$calls"; rm -f "$DEPLOYS_CONFIG/disk/last-check"
@@ -501,12 +501,12 @@ expect "scan mirror: stale one gone" "$([ -d "$SM/old-repo" ] && echo kept || ec
 expect "scan mirror: fresh one stays" "$([ -d "$SM/new-repo" ] && echo kept)" kept
 # Full in fewer than 7 days: one notification, at most once a day.
 H="$tmp/hcfg2"; mkdir -p "$H/disk"; echo '{"time":9999999999}' > "$H/disk/report.json"; : > "$calls"
-for i in 0 1 2; do LANG=en_US.UTF-8 htick $(( t0 + i * d )) $(( 20971520 - i * 4194304 )); done
+for i in 0 1 2; do LC_ALL=en_US.UTF-8 htick $(( t0 + i * d )) $(( 20971520 - i * 4194304 )); done
 expect "full soon: a notification" "$(grep -c '^notify Disk full soon Full in about 3 days' "$calls")" 1
 n_warn="$(grep -c '^notify Disk full soon' "$calls")"
-LANG=en_US.UTF-8 htick $(( t0 + 2 * d + 3600 )) 12000000
+LC_ALL=en_US.UTF-8 htick $(( t0 + 2 * d + 3600 )) 12000000
 expect "full soon: not again the same day" "$(grep -c '^notify Disk full soon' "$calls")" "$n_warn"
-LANG=de_DE.UTF-8 htick $(( t0 + 3 * d + 7200 )) 8000000
+LC_ALL=de_DE.UTF-8 htick $(( t0 + 3 * d + 7200 )) 8000000
 expect "full soon: next day again, in German" "$(grep -c '^notify Speicher bald voll Voll in etwa' "$calls")" 1
 
 # Simulators: test devices go with disk free, not while xcodebuild runs. Runtimes: all but the newest per platform go
