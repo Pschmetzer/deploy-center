@@ -14,8 +14,7 @@
 
 TASKSHARE_KIND="deploy-center-tasks"
 # The tasks in a file: the one task of a share file, or every task of a whole tasks.json (the app's "Export tasks").
-# shellcheck disable=SC2016  # jq, not bash
-TASKSHARE_JQ='def taskshare_tasks($f): (if ($f.task // null) != null then [$f.task] else [] end) + (if ($f.kind // "") == "" then ($f.tasks // []) else [] end);'
+TASKSHARE_JQ="def taskshare_tasks(\$f): (if (\$f.task // null) != null then [\$f.task] else [] end) + (if (\$f.kind // \"\") == \"\" then (\$f.tasks // []) else [] end);"
 
 # taskshare_secret <text>: true when the text looks like it holds a secret.
 taskshare_secret() {
