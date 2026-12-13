@@ -53,7 +53,7 @@ prs_conf() {  # the settings with their defaults; a number that is not one falls
        localCheck: ($f.localCheck | if type == "object" then with_entries(select(.value | type == "object" and (.run | type == "string"))) else {} end)}' 2>/dev/null \
     || echo '{"autoResolve":false,"autoMerge":false,"mergeWithoutChecks":false,"perRun":2,"perDay":8,"mergesPerRun":10,"allow":[],"deny":[],"localCheck":{}}'
 }
-prs_save() { jq . | atomic_write "$PRS_FILE"; }
+prs_save() { json_keep "$PRS_FILE"; jq . | atomic_write "$PRS_FILE"; }
 prs_state() { { [ -s "$PRS_STATE" ] && jq -c 'if type == "object" then . else {} end' "$PRS_STATE" 2>/dev/null; } || echo '{}'; }
 prs_state_save() { jq . | atomic_write "$PRS_STATE"; }
 prs_now() { echo "${DEPLOYS_NOW:-$(date +%s)}"; }
