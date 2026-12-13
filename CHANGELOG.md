@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Raycast: "Why Is It Not Live?" (⌘⇧Y) in Waiting Deploys and Search Projects shows what holds a project back, with the command that clears each (`deploys why`).
 - VS Code: "Why Is It Not Live?" shows what holds a waiting or failed project back, with the command that clears each (`deploys why`).
 - `deploys repo-hygiene`: which of your repos lack a README, LICENSE, SECURITY.md, CODEOWNERS, a Dependabot or Renovate config or a .gitignore; also a card in Settings → Platforms.
 - `deploys bot-prs` in MCP (`deploys_bot_prs`, read-only) and in the guide to Node versions, security alerts and dependency drift.

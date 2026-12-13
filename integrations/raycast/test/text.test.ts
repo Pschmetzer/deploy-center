@@ -14,6 +14,9 @@ import {
   parseSiteCheck,
   siteCheckMarkdown,
   siteCheckSummary,
+  parseWhy,
+  whyCommands,
+  whyMarkdown,
 } from "../src/lib/text";
 import {
   compareURL,
@@ -558,4 +561,27 @@ test("parseSiteCheck: what needs a look per check; a check that did not run; sum
     ],
   );
   for (const bad of [null, [], {}, "x", { dns: {} }]) assert.equal(parseSiteCheck(bad), null);
+});
+
+test("parseWhy, whyMarkdown and whyCommands: what holds first, with what clears it", () => {
+  const w = parseWhy({
+    project: "vercel:shop-web",
+    offline: false,
+    checks: [
+      { check: "observer", holds: false, says: "this Mac may deploy", clear: null },
+      { check: "snooze", holds: true, says: "snoozed until Tue 18:00", clear: "deploys snooze shop-web --undo" },
+      { check: "window", holds: true, says: "the deploy window is closed: Friday", clear: "deploys window next" },
+      { check: "odd", holds: false },
+    ],
+  })!;
+  assert.equal(w.checks.length, 3);
+  const md = whyMarkdown("shop-web", w);
+  assert.match(md, /^## shop-web · 2 things hold it back\n/);
+  assert.match(md, /\n- ✗ snoozed until Tue 18:00\n {2}- `deploys snooze shop-web --undo`\n/);
+  assert.match(md, /\n- ✓ this Mac may deploy$/);
+  assert.equal(whyCommands(w), "deploys snooze shop-web --undo\ndeploys window next");
+  const none = parseWhy({ project: "x", offline: true, checks: [{ check: "observer", holds: false, says: "ok" }] })!;
+  assert.match(whyMarkdown("x", none), /nothing holds it back[\s\S]*Nothing on this Mac holds it back\.$/);
+  assert.equal(whyCommands(none), "");
+  for (const bad of [null, [], {}, "x"]) assert.equal(parseWhy(bad), null);
 });

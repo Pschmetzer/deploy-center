@@ -2,6 +2,7 @@ import { Action, ActionPanel, Color, Icon, Image, List } from "@raycast/api";
 import { useCachedPromise, usePromise } from "@raycast/utils";
 import { ChangedProject, StatusProject, isFailedState, overview, plural, providerCaps } from "./lib/deploys";
 import { ChangesView } from "./lib/changes-view";
+import { WhyView } from "./lib/why-view";
 import { LogView } from "./lib/log-view";
 import { Preview } from "./lib/rollback-view";
 import { commitsText, prsText, waitingSentence } from "./lib/text";
@@ -122,6 +123,14 @@ export default function Projects() {
                         ) : null}
                         {r.waiting ? (
                           <SnoozeAction name={r.name} projectRef={r.projectRef} onDone={revalidate} />
+                        ) : null}
+                        {r.waiting || failed ? (
+                          <Action.Push
+                            title="Why Is It Not Live?"
+                            icon={Icon.QuestionMarkCircle}
+                            shortcut={{ modifiers: ["cmd", "shift"], key: "y" }}
+                            target={<WhyView name={r.name} projectRef={r.projectRef} />}
+                          />
                         ) : null}
                         <Action.Push
                           title="Show Log"
