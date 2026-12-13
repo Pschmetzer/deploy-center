@@ -103,7 +103,7 @@ Jeder dieser Befehle zeigt ohne `--yes` nur seinen Plan (`--json` listet die Ein
 | `deploys disk clear xcode-archives` | Archive in `~/Library/Developer/Xcode/Archives`, älter als 90 Tage. **In den Papierkorb.** |
 | `deploys disk clear ios-backups` | Listet die iPhone-Backups mit Gerät, Modell und Datum. `--yes` allein wird abgelehnt: `--yes --only <folder>` legt eines in den Papierkorb, nicht während ein Backup läuft. |
 | `deploys disk clear logs` | Dateien in `~/Library/Logs` (auch DiagnosticReports), älter als 14 Tage. |
-| `deploys disk clear media-caches` | Render- und Proxy-Dateien von Final-Cut-Pro-Mediatheken und Vorschauen von Lightroom-Katalogen, an denen 30 Tage (`DEPLOYS_MEDIA_DAYS`) nichts geändert wurde; nicht, solange die App läuft. Die App erzeugt sie beim Öffnen neu. |
+| `deploys disk clear media-caches` | Render- und Proxy-Dateien von Final-Cut-Pro-Mediatheken und Vorschauen von Lightroom-Katalogen, an denen 30 Tage (`DEPLOYS_MEDIA_DAYS`) nichts geändert wurde; nicht, solange die App läuft. Die App erzeugt sie beim Öffnen neu; Proxys und Smart-Vorschauen nur, solange die Originalmedien erreichbar sind (nicht bei einer getrennten Platte). |
 | `deploys disk clear ai-models` | Nur angezeigt: Ollama-, LM-Studio-, Torch-, Whisper- und Hugging-Face-Modelle, jeweils mit dem Befehl ihres eigenen Werkzeugs. `--yes` wird abgelehnt. |
 
 Was in den Papierkorb geht, macht erst Platz, wenn er geleert wird (`deploys disk clear trash --yes`); das Ergebnis sagt,

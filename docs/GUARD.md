@@ -63,7 +63,9 @@ Platforms the guard looks at: Vercel when the `vercel` CLI is there (or projects
 Render when a key is set, and every other host you switched on (`deploys providers`) that is set up and can
 switch auto-deploy off: Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean and Coolify. Hosts without such a
 switch (Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Koyeb, Northflank, Deno Deploy, deploy hooks) are
-not looked at. `deploys list --json` shows each project's `auto` flag.
+not looked at. `deploys list --json` shows each project's `auto` flag. For Netlify the ignore rule in
+`netlify.toml` is checked until it is found once; if someone takes the line out later, the site still counts as
+off and the guard does not see it, so look at `netlify.toml` yourself after changes to it.
 
 ## Files
 
