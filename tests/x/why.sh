@@ -41,5 +41,8 @@ printf '#!/bin/bash\ncase "$1" in explain) echo "yes: live abc1234, branch def56
 out="$(DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; set +e; SELF="$1"; json=0; x_why_main web' _ "$tmp/self" 2>&1)"
 has "online: something new" "$out" "✓ there is something new to deploy (live abc1234, branch def5678, 3 commits, 1 PRs waiting)"
 has "online: nothing holds it" "$out" "Nothing holds it back: deploy it with deploys deploy web"
+echo '["vercel:shop"]' > "$DEPLOYS_CONFIG/ignored.json"
+expect "a platform:name ignore counts for the bare name" "$(cli why shop --offline --json | jq -c '[.checks[] | select(.check == "ignore") | .holds]')" '[true]'
+rm -f "$DEPLOYS_CONFIG/ignored.json"
 has "more lists it" "$(cli more)" "why"
 exit "$fails"

@@ -25,7 +25,7 @@ why_checks() {
   if [ -n "$t" ]; then why_row observer true "this Mac only watches (observer mode: $t)" "deploys readonly off"
   else why_row observer false "this Mac may deploy"; fi
   if declare -F ignored_list >/dev/null; then
-    if jq -e --arg p "$p" --arg b "$bare" 'index($p) != null or index($b) != null' <<<"$(ignored_list)" >/dev/null 2>&1; then
+    if jq -e --arg p "$p" --arg b "$bare" 'index($p) != null or index($b) != null or (($p | contains(":") | not) and any(.[]; tostring | sub("^[a-z0-9-]+:"; "") == $b))' <<<"$(ignored_list)" >/dev/null 2>&1; then
       why_row ignore true "left out of changed and deploy-changed for good (deploys ignore)" "deploys ignore $bare --undo"
     else why_row ignore false "not ignored"; fi
   fi
