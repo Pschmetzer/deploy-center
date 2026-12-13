@@ -112,7 +112,7 @@ zones:--zones --days --at --date --json
 agenda:--zones --json
 control:--waiting-min --json
 digest:--by-owner --days --json
-disk:--include-yellow --min-free --refresh --yes --json
+disk:--dry-run --top --include-yellow --min-free --refresh --yes --json
 perf:--stop-finished --clean --docker --shed --yes --json"
     verbs_of() {
       local v="list deploy rollback status cancel autodeploy-off json" x

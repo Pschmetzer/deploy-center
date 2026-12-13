@@ -117,6 +117,10 @@ jobs:
       - name: Script tests
         timeout-minutes: 20
         run: bash tests/script-tests.sh
+      - name: Savings tests
+        run: bash tests/savings-tests.sh
+      - name: Library unit tests
+        run: bash tests/cli12-unit.sh
       - name: Team mode tests
         run: bash tests/team-tests.sh
       - name: Install tests (install.sh, release tarball, Homebrew formula)
@@ -391,6 +395,10 @@ jobs:
       - name: Script tests
         timeout-minutes: 15
         run: bash tests/script-tests.sh
+      - name: Savings tests
+        run: bash tests/savings-tests.sh
+      - name: Library unit tests
+        run: bash tests/cli12-unit.sh
       - name: Team mode tests
         run: bash tests/team-tests.sh
       - name: Release tests
