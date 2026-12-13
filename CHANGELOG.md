@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- MCP server: the archive and message questions name the sessions; `deploys_status` with a project applies its other filters; the rollback preview counts Render's deactivated deploys as earlier live ones; a broken archive queue no longer breaks the session list; the README describes `deploys_desktop_archive`.
 - Raycast: a second trigger no longer starts a second deploy, rollback or stop; the started build is followed until live or failed; the deploy question names the commit; Deploy All reports what differs from the confirmed list; the menu bar counts running builds and opens the clicked project; rollback preview for failed projects, Open Compare, Show in Deploy Center for idle projects and certificates; guard status keeps showing the deploy freeze; timeline in local time.
 - Netlify has `autodeploy-on`; Netlify, Coolify, DigitalOcean, Amplify and Cloudflare take `autodeploy-on --all` (only what Deploy Center switched off) and `--dry-run`; `doctor` checks the Render key and gives every host `keySource`, `keyOk` and `error`.
 - Mac app: pull request, nightly leak, guard and left-behind-work notifications held back by quiet hours or a Focus now arrive later instead of getting lost; one failing repository no longer silences the others; a failed poll, scan or Claude account action says so; "Relieve the Mac" in Shortcuts counts only what worked.

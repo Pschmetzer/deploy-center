@@ -47,10 +47,7 @@ const secrets: [RegExp, string][] = [
   [/\bsntrys_[A-Za-z0-9+/=_-]{20,}/g, "[SENTRY TOKEN]"],
   [/\b[0-9]{1,9}\|[A-Za-z0-9]{40}\b/g, "[COOLIFY TOKEN]"],
   [/\b[0-9]{8,10}:[A-Za-z0-9_-]{35}\b/g, "[TELEGRAM TOKEN]"],
-  [
-    /\b(?:(?:vcp|vck|cfut|cfat|fo1)_[A-Za-z0-9_-]{8,}|HRKU-[A-Za-z0-9_-]{8,}|dp\.st\.[A-Za-z0-9._-]{8,}|lin_api_[A-Za-z0-9]{16,}|ya29\.[A-Za-z0-9_-]{20,}|GOCSPX-[A-Za-z0-9_-]{16,}|shp(?:at|ca|pa|ss)_[A-Za-z0-9]{16,}|pypi-[A-Za-z0-9_-]{16,}|dckr_pat_[A-Za-z0-9_-]{8,}|SK[0-9a-f]{32}|key-[0-9a-f]{32}|ops_eyJ[A-Za-z0-9+\/=_-]{10,}|nfp_[A-Za-z0-9]{8,}|dop_v1_[A-Fa-f0-9]{16,}|re_[A-Za-z0-9]{16,}|sntrys_[A-Za-z0-9+\/=_-]{16,})/g,
-    "[API KEY]",
-  ],
+  [/\b(?:(?:vcp|vck|cfut|cfat|fo1)_[A-Za-z0-9_-]{8,}|HRKU-[A-Za-z0-9_-]{8,}|dp\.st\.[A-Za-z0-9._-]{8,}|lin_api_[A-Za-z0-9]{16,}|ya29\.[A-Za-z0-9_-]{20,}|GOCSPX-[A-Za-z0-9_-]{16,}|shp(?:at|ca|pa|ss)_[A-Za-z0-9]{16,}|pypi-[A-Za-z0-9_-]{16,}|dckr_pat_[A-Za-z0-9_-]{8,}|SK[0-9a-f]{32}|key-[0-9a-f]{32}|ops_eyJ[A-Za-z0-9+\/=_-]{10,}|nfp_[A-Za-z0-9]{8,}|dop_v1_[A-Fa-f0-9]{16,}|re_[A-Za-z0-9]{16,}|sntrys_[A-Za-z0-9+\/=_-]{16,})/g, "[API KEY]"],
   // Webhook URLs: Slack (services, workflows, triggers), Discord, Teams, Google Chat, and a Telegram bot token in the path.
   [/https?:\/\/hooks\.slack\.com\/(?:services|workflows|triggers)\/[A-Za-z0-9_/.-]+/g, "[WEBHOOK URL]"],
   [/https?:\/\/(?:[a-z]+\.)?discord(?:app)?\.com\/api\/(?:v\d+\/)?webhooks\/[A-Za-z0-9_/.-]+/g, "[WEBHOOK URL]"],
@@ -60,10 +57,7 @@ const secrets: [RegExp, string][] = [
   // curl -u user:password, --user user:password, on a line that runs curl, wget or names a URL.
   [/^(?=.*\b(?:curl|wget|http))(.*?\s(?:-u|--user)(?:=|\s+))[^\s:"']+:[^\s"']+/gi, "$1[HIDDEN]"],
   // A password with spaces in it ("password: my secret phrase"): the rest of the line, unless it is quoted.
-  [
-    /\b([A-Za-z0-9_.-]{0,40}?(?:passphrase|password|secret)["']?\s*[:=]\s*)(?![\s"']|\[HIDDEN\])(?!(?:bearer|basic|token|bot)\s)(?=\S*[ \t]+\S)[^\r\n]+/gi,
-    "$1[HIDDEN]",
-  ],
+  [/\b([A-Za-z0-9_.-]{0,40}?(?:passphrase|password|secret)["']?\s*[:=]\s*)(?![\s"']|\[HIDDEN\])(?!(?:bearer|basic|token|bot)\s)(?=\S*[ \t]+\S)[^\r\n]+/gi, "$1[HIDDEN]"],
   [/\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_.-]+/g, "[JWT]"],
   // NAME=value, NAME: value, "name": "value", Authorization: Bearer x, for names that say secret.
   [
@@ -147,13 +141,7 @@ export function firstErrorBlock(log: string): { text: string; found: boolean } {
   const i = lines.findIndex(isErrorLine);
   const from = Math.max(0, (i >= 0 ? i : lines.length - 40) - (i >= 0 ? 10 : 0));
   const masked = maskSecrets(full.slice(from, Math.min(from + 80, lines.length)).join("\n"));
-  return {
-    text: masked
-      .split("\n")
-      .map((l) => clean(l))
-      .join("\n"),
-    found: i >= 0,
-  };
+  return { text: masked.split("\n").map((l) => clean(l)).join("\n"), found: i >= 0 };
 }
 
 /** A ready prompt for Claude Code, Cursor or any chat: what failed and the first error block. */
