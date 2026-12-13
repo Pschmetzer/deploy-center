@@ -115,6 +115,19 @@ deploys journal backup [--keep 30]      # eine geprüfte Kopie des Journals in c
 deploys journal restore latest [--yes]  # eine Kopie zurück an ihren Platz: ohne --yes nur, was sich ändern würde; mit --yes wird das Journal vorher gesichert
 ```
 
+PR-Pflege (`deploys prs`): deine offenen Pull Requests in jedem Repo, Konflikte lösen und grüne mergen. Beide Teile sind aus, bis du sie einschaltest; siehe [PRS.de.md](PRS.de.md):
+
+```bash
+deploys prs [--json]                     # deine offenen Pull Requests und was jeden aufhält
+deploys prs run --dry-run                # was ein Durchgang täte, ohne etwas anzufassen
+deploys prs set autoResolve on|off       # Konflikte lösen (standardmäßig aus)
+deploys prs set autoMerge on|off         # grüne Pull Requests mergen (standardmäßig aus)
+deploys prs run --yes                    # ein Durchgang jetzt
+deploys prs schedule on|off              # ein Durchgang alle 5 Minuten (launchd); der erste meldet nur, was er täte
+deploys prs allow|deny <owner/repo>      # nur diese Repos bzw. nie diese
+deploys prs claude accounts|add|use|login|remove <name>   # gespeicherte Claude-Konten für die Konfliktlösung
+```
+
 Speed-Modus (`deploys speed`), für einen Rückstau vieler PRs. Er ist aus, bis du ihn einschaltest; siehe [PRS.de.md](PRS.de.md):
 
 ```bash
