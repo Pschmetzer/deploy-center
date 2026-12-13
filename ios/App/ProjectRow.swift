@@ -7,13 +7,15 @@ import UserNotifications
 
 struct Summary: View {
     @ObservedObject var store: PhoneStore
+    /// A tap on a number filters the list to it.
+    var onPick: (ProjectList.Scope) -> Void = { _ in }
     @Environment(\.dynamicTypeSize) private var size
     var body: some View {
         let n = store.waitingPRs, w = store.waiting.count
-        let prs = Stat(value: n, label: n == 1 ? L("PR waiting", "PR wartet") : L("PRs waiting", "PRs warten"), tint: .accentColor)
-        let projects = Stat(value: w, label: w == 1 ? L("project", "Projekt") : L("projects", "Projekte"), tint: .primary)
-        let building = Stat(value: store.projects.filter(\.building).count, label: L("building", "bauen"), tint: .blue)
-        let failed = Stat(value: store.projects.filter(\.failed).count, label: L("failed", "Fehler"), tint: .red)
+        let prs = pick(.waiting, Stat(value: n, label: n == 1 ? L("PR waiting", "PR wartet") : L("PRs waiting", "PRs warten"), tint: .accentColor))
+        let projects = pick(.waiting, Stat(value: w, label: w == 1 ? L("project", "Projekt") : L("projects", "Projekte"), tint: .primary))
+        let building = pick(.building, Stat(value: store.projects.filter(\.building).count, label: L("building", "bauen"), tint: .blue))
+        let failed = pick(.failed, Stat(value: store.projects.filter(\.failed).count, label: L("failed", "Fehler"), tint: .red))
         Group {
             // The steps are AdaptiveLayout.summary's (checked in ios/Tests).
             switch AdaptiveLayout.summary(AdaptiveLayout.TextScale(size)) {
@@ -27,10 +29,13 @@ struct Summary: View {
             }
         }
         .padding(.vertical, 4)
-        // One sentence instead of the numbers and words read as separate pieces.
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(L("\(plural(n, ("PR", "PR"), ("PRs", "PRs"))) waiting in \(plural(w, ("project", "Projekt"), ("projects", "Projekten"))), \(store.projects.filter(\.building).count) building, \(store.projects.filter(\.failed).count) failed",
-                              "\(plural(n, ("PR", "PR"), ("PRs", "PRs"))) \(n == 1 ? "wartet" : "warten") in \(plural(w, ("project", "Projekt"), ("projects", "Projekten"))), \(store.projects.filter(\.building).count) im Bau, \(store.projects.filter(\.failed).count) fehlgeschlagen"))
+    }
+
+    private func pick(_ scope: ProjectList.Scope, _ stat: Stat) -> some View {
+        // Each number is a button of its own; VoiceOver reads it with its word.
+        Button { onPick(scope) } label: { stat.accessibilityElement(children: .combine) }
+            .buttonStyle(.plain)
+            .accessibilityHint(L("Filters the list", "Filtert die Liste"))
     }
 }
 
