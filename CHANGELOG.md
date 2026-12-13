@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- MCP: `deploys_cookie_check`; `deploys_site_check` describes all six checks. The site-checks guide covers mixed content and cookies.
 
 - `deploys cache-check`: Cache-Control of the production pages and their scripts and style sheets, so a deploy reaches browsers at once; also the seventh check of `deploys site-check` and the app's "Site checks" card.
 - Website: a guide to `deploys page-weight`, how many bytes each production home page ships and when it grew, in English and German.
