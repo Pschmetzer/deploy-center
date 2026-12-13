@@ -34,9 +34,9 @@ nennt: Vor 0.17.0 gab die CLI es an den echten Rollback weiter. ↵ zeigt das Pr
 Ein Rollback geschieht in Deploy Center, Raycast oder der CLI, die vorher fragen. Richte ihn wie den ersten Filter ein, mit
 eigenem Schlüsselwort.
 
-## Kosten, Journal und Wächter
+## Kosten, Journal, Wächter und Seiten-Checks
 
-Vier weitere Script Filter, jeder nur lesend (sie starten, rollen und führen nichts aus):
+Fünf weitere Script Filter, jeder nur lesend (sie starten, rollen und führen nichts aus):
 
 | Skript | Schlüsselwort | Was es zeigt |
 |---|---|---|
@@ -44,6 +44,7 @@ Vier weitere Script Filter, jeder nur lesend (sie starten, rollen und führen ni
 | `deploys-timeline.sh` | `dct` | Was in den letzten 7 Tagen geschah, das Neueste zuerst (`deploys timeline --json`): Deploys, Fehlschläge, Rollbacks, erzwungene Starts. Jedes Wort der Suche muss passen. ↵ zeigt das Projekt in Deploy Center. |
 | `deploys-journal.sh` | `dcj` | Das Journal der letzten 90 Tage durchsuchen (`deploys journal export`): Jedes Wort der Suche muss in Projekt, Plattform, Ergebnis oder Text stehen. Das Neueste zuerst, höchstens 40. ↵ zeigt das Projekt, ⌘C kopiert die Zeile. |
 | `deploys-guard.sh` | `dcg` | Ob der Wächter an ist, wann er zuletzt lief, was er tat, die laufenden Freigaben und ob Deploys gerade gesperrt sind (`deploys freeze`). Er führt den Wächter nie aus. |
+| `deploys-sites.sh` | `dcs` | Die fünfzehn Seiten-Checks der Produktionsseiten (`deploys site-check`): zuerst die Summe, dann jeder Check, die mit Problemen zuerst, mit den Seiten, die einen Blick brauchen. ↵ öffnet die Anleitung zu dem Check, ⌘C kopiert seinen Befehl (`deploys tls-check` …). Alfred behält die Antwort 10 Minuten. |
 
 Richte jeden wie den ersten Filter ein (Script Filter, `/bin/bash`, „with input as argv“, das Skript mit `"$1"`), mit eigenem
 Schlüsselwort und einer Aktion **Open URL** mit `{query}` für ↵ (die Einträge von Kosten und Journal).

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Alfred: a Script Filter for the fifteen site checks (`deploys-sites.sh`, keyword `dcs`); ↵ opens the guide for a check.
 - Website: the Claude Code page lists every command of the plugin, in English and German.
 - Claude Code plugin: `/deploy-center:deploys-sites [project]` runs the fifteen site checks and `/deploy-center:deploys-repos` the repo checks, read-only, and name what to fix first.
 - Docs: the iPhone guide covers the health and outage card with its status page links, and "Hide project names", in English and German.
