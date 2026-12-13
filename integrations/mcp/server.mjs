@@ -1851,6 +1851,14 @@ const tools = [
     run: async (a) => JSON.stringify(await jsonOf(["env-check", checkProject(a.project), "--json"])),
   },
   {
+    name: "deploys_failing",
+    description: "The projects that fail right now, from the journal, without any network call (deploys failing --json). Read-only. `unacked` leaves out the failures somebody acknowledged.",
+    inputSchema: { type: "object", properties: { unacked: { type: "boolean", description: "Leave out acknowledged failures." } }, additionalProperties: false },
+    annotations: { title: "Failing now", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["failing", ...(a.unacked === true ? ["--unacked"] : []), "--json"])),
+  },
+  {
     name: "deploys_risk",
     description: "Green, yellow or red for what waits on one project: migrations, lockfiles, config, size (deploys risk --json). Read-only. Use it before suggesting a deploy.",
     inputSchema: { type: "object", properties: { project: projectProp }, required: ["project"], additionalProperties: false },
