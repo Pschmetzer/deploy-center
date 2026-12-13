@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Website: a comparison of the macOS Storage settings, cleanup commands by hand and `deploys disk` for freeing disk space on a developer Mac, in English and German.
 - Docs: troubleshooting explains a refused rescue, a checkout that `repos status` marks `needs-hand`, and a file `settings import` does not take (English and German).
 - Website: the German home page's structured data points its help link at the German docs.
 - Website: German guides, blog posts and comparisons link the German version of a guide where one exists (63 links that went to the English page), and drop the "(englisch)" notes that no longer apply.
