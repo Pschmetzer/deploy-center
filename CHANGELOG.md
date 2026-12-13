@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Website: a guide to the Raycast extension, the Alfred workflow, the SwiftBar plugin and the shell prompt segment, in English and German.
 - Website: a guide to the VS Code, Cursor and Windsurf extension (what waits in the status bar, deploy after a confirmation, the build error for your agent), in English and German.
 - Website: a guide to deploy status badges in a README with `integrations/badge` (per project, plus failure rate, saving and last deploy), in English and German.
 - Website: a guide to sending a daily summary and each finished deploy to Slack, Discord, Teams, ntfy or e-mail with `integrations/notify` (routes, quiet hours, the URL kept secret), in English and German.
