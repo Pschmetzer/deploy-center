@@ -169,6 +169,13 @@ struct HealthScoreCard: View {
                                 HealthPartsView(row: row)
                             }
                     }
+                    if let s = row.score, s < 80, let tip = HealthScore.tip(row) {
+                        HStack {
+                            Text(tip).font(.caption).foregroundStyle(.secondary)
+                            Button(L("Show project", "Projekt zeigen")) { store.pendingShow = .init(name: row.name, key: nil); NotifyRouter.shared.onOpen?(nil) }
+                                .buttonStyle(.link).font(.caption)
+                        }
+                    }
                 }
                 if r.rows.count > 5 {
                     Button(showAll ? L("Show the 5 weakest", "Die 5 schwächsten zeigen") : L("Show all \(r.rows.count)", "Alle \(r.rows.count) zeigen")) { showAll.toggle() }
@@ -197,6 +204,22 @@ struct HealthScoreCard: View {
             }.value
             guard !Task.isCancelled else { return }
             result = r; course = c
+        }
+    }
+}
+
+extension HealthScore {
+    /// "How the score goes up": the one largest deduction, in words.
+    static func tip(_ r: Result) -> String? {
+        let lost = r.parts.compactMap { k, p in p.points.map { (k, p.max - $0) } }.filter { $0.1 >= 1 }
+        guard let top = lost.max(by: { $0.1 < $1.1 || ($0.1 == $1.1 && $0.0 > $1.0) }) else { return nil }
+        let n = Int(top.1.rounded())
+        switch top.0 {
+        case "failures": return L("Up to +\(n): fewer failed builds", "Bis zu +\(n): weniger fehlgeschlagene Builds")
+        case "recovery": return L("Up to +\(n): fix a failed build sooner", "Bis zu +\(n): fehlgeschlagene Builds schneller beheben")
+        case "freshness": return L("Up to +\(n): deploy what waits", "Bis zu +\(n): Wartendes ausliefern")
+        case "ci": return L("Up to +\(n): get the red pull request checks green", "Bis zu +\(n): rote Pull-Request-Prüfungen grün bekommen")
+        default: return nil
         }
     }
 }

@@ -39,14 +39,16 @@ sched_skip_load() {
 # sched_run_dates <schedule.json> <n>: the dates of the next n runs of the daily deploy (local time): today when its time
 # is still to come, else from tomorrow; with weekdays only Monday to Friday.
 sched_run_dates() {
-  local f="$1" n="$2" now at wd
-  at="$(jq -r '.daily.at // empty' "$f" 2>/dev/null)"; [ -n "$at" ] || return 1
-  wd="$(jq -r '.daily.weekdays // false' "$f" 2>/dev/null)"
+  local f="$1" n="$2" now jobs
+  # The unnamed daily deploy and every named one: a skipped day holds them all.
+  jobs="$(jq -c '[.daily, ((.named // {}) | .[])] | map(select(type == "object" and (.at // "") != "") | {at, weekdays: (.weekdays // false)})' "$f" 2>/dev/null)" || return 1
+  [ -n "$jobs" ] && [ "$jobs" != "[]" ] || return 1
   now="$(now_parts)"
-  jq -nr --arg date "${now##* }" --arg time "$(echo "$now" | cut -d' ' -f2)" --arg at "$at" --argjson wd "$wd" --argjson n "$n" '
+  jq -nr --arg date "${now##* }" --arg time "$(echo "$now" | cut -d' ' -f2)" --argjson jobs "$jobs" --argjson n "$n" '
     (($date + "T12:00:00Z") | fromdateiso8601) as $noon
-    | [range(0; 3 * $n + 7) | ($noon + . * 86400) | {d: strftime("%Y-%m-%d"), w: strftime("%u")}]
-    | map(select(.d != $date or $time < $at)) | map(select(($wd | not) or (.w | tonumber) <= 5)) | .[0:$n][] | .d'
+    | [range(0; 3 * $n + 7) | ($noon + . * 86400) | {d: strftime("%Y-%m-%d"), w: strftime("%u")}] as $days
+    | [$jobs[] as $j | $days | map(select(.d != $date or $time < $j.at)) | map(select(($j.weekdays | not) or (.w | tonumber) <= 5)) | .[0:$n][] | .d]
+    | unique | .[0:$n][]'
 }
 # sched_skip_now <the words of deploy-changed>: in a run the daily job started (launchd names it, the cron line sets
 # DEPLOYS_LOG_ROTATE), with --yes, on a skipped day: says so, journals it, and ends the run without an error.

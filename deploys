@@ -2198,7 +2198,7 @@ autofix_run() {  # autofix_run [dry] [<platform> <project> [again]]  (the two: -
         '.prev as $v | del(.prev) | .fires += [{deployId:$d, project:$p, platform:$pl, repo:$r, sha:$s, branch:$br, engine:$eng, at:$t, status:"pending", class:$k, classReason:(if $why == "" then null else $why end), tries:$v.tries, firstAt:$v.firstAt}]')"
     echo "$st" | af_save
     # Local: every failed project in this run, not one per run (the memory brake above is checked before each).
-    if [ "$eng" = local ]; then st="$(af_local_fire "$st" "$did" "$text" "$p" "$now")"; rm -f "$text"; continue; fi
+    if [ "$eng" = local ]; then st="$(af_local_fire "$st" "$did" "$text" "$p" "$now")"; rm -f "$text"; day_count=$((day_count + 1)); continue; fi
     resp="$(af_fire "$trig" "$text")"; rm -f "$text"; code="${resp%%$'\t'*}"; resp="${resp#*$'\t'}"
     case "$code" in
       2*) local url; url="$(echo "$resp" | jq -r '.claude_code_session_url // empty' 2>/dev/null)"
@@ -3048,7 +3048,11 @@ safe_name() {  # safe_name <name> [<platform>]
 }
 check_args() {  # check_args [--platform <p>] <args...>: every value that is not an option
   local a p=""; [ "${1:-}" != --platform ] || { p="$2"; shift 2; }
-  for a in "$@"; do case "$a" in --*) ;; *) safe_name "$a" "$p";; esac; done
+  local skip=0   # --grep and --then take any text: a path, a question mark, a script
+  for a in "$@"; do
+    [ "$skip" = 0 ] || { skip=0; continue; }
+    case "$a" in --grep|--then) skip=1 ;; --*) ;; *) safe_name "$a" "$p";; esac
+  done
 }
 
 if [ "${DEPLOYS_LIB:-}" = 1 ]; then return 0 2>/dev/null || exit 0; fi
@@ -3202,7 +3206,7 @@ case "${1:-} ${2:-}" in
   "deploy "*|"verify "*|"risk "*|"rollback "*|"cancel "*) safe_name "$2" ;;
   "ai explain"|"ai notes"|"ai ship") safe_name "$3" ;;
   "autofix "*) _i=2; while [ "$_i" -lt "$#" ]; do
-                 if [ "${!_i}" = --only ]; then _j=$((_i + 2)); [ "$_j" -gt "$#" ] || safe_name "${!_j}"; fi; _i=$((_i + 1)); done ;;
+                 if [ "${!_i}" = --only ]; then _j=$((_i + 2)); [ "$_j" -gt "$#" ] || { _o="${!_j}"; safe_name "${_o//\//_}"; }; fi; _i=$((_i + 1)); done ;;
   "vercel deploy"|"vercel deploy-json"|"vercel rollback"|"vercel cancel"|"vercel status" \
   |"render deploy"|"render deploy-json"|"render rollback"|"render cancel"|"render status") check_args "${@:3}" ;;
   "vercel map") safe_arg "$3"; [ -z "${4:-}" ] || safe_repo "$4"; [ -z "${5:-}" ] || safe_ref "$5" ;;

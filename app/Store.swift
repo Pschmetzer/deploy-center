@@ -76,24 +76,6 @@ final class Store: ObservableObject {
         }
         let r = RulesConfig.load(); rulesCache = (Date(), r); return r
     }
-    /// Why a waiting row still waits, if something known says so (see WaitReason).
-    func waitReason(_ i: Item) -> String? { waitContext(i).flatMap(WaitReason.text) }
-    /// The button that goes with the reason, if one helps.
-    func waitFix(_ i: Item) -> (title: String, run: () -> Void)? {
-        guard let fix = waitContext(i).flatMap(WaitReason.fix) else { return nil }
-        return (fix.title, { [weak self] in self?.openSettings(fix.tab) })
-    }
-    private func waitContext(_ i: Item) -> WaitReason.Context? {
-        guard i.hasNewCommits, i.state == .idle else { return nil }
-        // The same rule as canLoad: Vercel needs its API too, not only the login.
-        let keyOK: Bool? = doctor.map { i.platform == .vercel ? ($0.vercelLoggedIn && $0.vercelApi) : $0.renderKey }
-        let f = freezeReply, speed = SpeedWatch.shared.status
-        return .init(keyMissing: keyOK == false, observer: observer, freezeClosed: f?.closed == true, freezeReason: f?.reason,
-                     queue: queueText(i), holdRule: WaitReason.holdRule(project: i.id, name: i.name, platform: i.platform, in: rulesConfig),
-                     approvals: teamApprovals[i.name] ?? teamApprovals[i.id], opensAt: f?.closed == true ? f?.opensAt() : nil,
-                     speedDeploys: speed?.on == true && speed?.deploy == true,
-                     commitFailed: i.anyFailure && (i.latestSha == nil || i.latestSha == i.headSha))
-    }
     /// An observer by a shared list (deploy-center.json), as Settings > Team last read it.
     @Published var teamObserver = false
     /// Projects that need others' approval (deploy-center.json), by name: set where Settings → Team reads the config.
@@ -238,7 +220,7 @@ final class Store: ObservableObject {
         let n = old.count
         say(L("\(plural(n, "project waits", "projects wait")) for more than \(days) days",
               "\(plural(n, "Projekt wartet", "Projekte warten")) schon über \(days) Tage"),
-            oldest.prefix(5).map(\.name).joined(separator: ", "), ok: false)
+            Self.staleBody(oldest), ok: false, project: Self.staleClick)
     }
 
     /// "Place 2 of 5" for a queued row (only queued ones count, not the builds already running),
@@ -791,12 +773,15 @@ final class Store: ObservableObject {
         Journal.migrate()
         // The Cancel of the rollback countdown (see countDownToRollback).
         NotifyRouter.shared.install()
+        AwayWatch.shared.start(self)
         NotifyRouter.shared.onCancel = { [weak self] id in self?.cancelRollback(String(id.dropFirst(Store.rollbackPrefix.count))) }
         // A click on "X is live" / "X failed" brings the window up on that project.
         NotifyRouter.shared.onOpen = { [weak self] project in
             guard let self else { return }
             NSApp.activate(ignoringOtherApps: true)
-            if let project { self.pendingShow = ShowRequest(name: project, key: nil) }
+            if let project, project.hasPrefix("search:") {
+                PaletteCenter.shared.searchRequest = (PaletteCenter.shared.searchRequest.n + 1, String(project.dropFirst(7)))
+            } else if let project { self.pendingShow = ShowRequest(name: project, key: nil) }
             // An open window comes to the front; only without one is a new one asked for.
             if let w = NSApp.windows.first(where: { $0.identifier?.rawValue.hasPrefix("main") == true && $0.canBecomeMain }) {
                 w.makeKeyAndOrderFront(nil)
@@ -813,8 +798,17 @@ final class Store: ObservableObject {
             guard let self else { return }
             // "Turn off" works in the background; it needs no window.
             if action == NotifyRouter.autoOffAction { self.turnOffAutoDeploy(key: key); return }
+            if action == NotifyRouter.openSiteAction {
+                if let u = self.item(key: key)?.link.flatMap(URL.init(string:)) { SafeLink.open(u) }
+                return
+            }
             NotifyRouter.shared.onOpen?(nil)
-            if action == NotifyRouter.logAction { self.pendingLog = key } else if !self.observer { self.pendingRollback = key }
+            if action == NotifyRouter.logAction { self.pendingLog = key }
+            else if action == NotifyRouter.digestAction { PaletteCenter.shared.ask("messages") }
+            else if self.observer { return }
+            else if action == NotifyRouter.retryAction { self.pendingAskDeploy = self.item(key: key) }
+            else if action == NotifyRouter.fixAction { if let i = self.item(key: key) { Task { await self.fixWithClaude(i) } } }
+            else if action == NotifyRouter.rollbackAction { self.pendingRollback = key }
         }
         // Back in the app: the failures were seen, their second reminders go.
         // The window comes to the front: lists older than a couple of minutes are read at once, not at the next round.
@@ -1001,7 +995,7 @@ final class Store: ObservableObject {
             items[p]![k].state = .running(L("followed again after a restart", "nach dem Neustart weiter verfolgt"))
             let item = items[p]![k]
             rowNames[key] = item.name   // so the result is journaled even when the row leaves the list
-            if p == .render { queueBatch.insert(item.id) }
+            queueBatch.insert(item.id)
             // It takes a slot like any deploy, so no more than `maxParallel` build at once.
             running += 1
             Task {
@@ -1827,6 +1821,8 @@ final class Store: ObservableObject {
     private var checkingDeploy: Set<String> = []
     /// Set by the palette: one project to deploy; the window asks about the deploy window like for a row.
     @Published var pendingDeploy: Item?
+    /// A notification's "Retry …": the window asks first, like the row's Deploy.
+    @Published var pendingAskDeploy: Item?
 
     /// Seconds between the click and the first build; in this time "cancel" in the row still costs nothing.
     var undoSeconds: Int { UserDefaults.standard.object(forKey: "undoSeconds") as? Int ?? 8 }
@@ -1993,7 +1989,14 @@ final class Store: ObservableObject {
 
     /// The Render service of the same repo that a Vercel frontend waits for (QueueBlock).
     private func waitsFor(_ job: Job) -> Item? {
-        QueueBlock.backend(for: job.item, preview: job.preview, renders: items[.render] ?? [], queued: Set(queue.map { Self.key($0.item) }), batch: queueBatch)
+        QueueBlock.backend(for: job.item, preview: job.preview, renders: items[.render] ?? [], queued: Set(queue.map { Self.key($0.item) }), batch: queueBatch,
+                           first: QueueFirst.item(for: job.item, in: allItems))
+    }
+    /// "Deploy this one first": to the head of the line. Only queued rows move; nothing new starts.
+    func bringForward(_ i: Item) {
+        guard let k = queue.firstIndex(where: { Self.key($0.item) == Self.key(i) }), k > 0 else { return }
+        queue.insert(queue.remove(at: k), at: 0)
+        objectWillChange.send()
     }
     /// The backend a queued row waits for, for its "Show … first" link.
     func blocker(_ i: Item) -> Item? { queue.first { Self.key($0.item) == Self.key(i) }.flatMap(waitsFor) }
@@ -2055,6 +2058,13 @@ final class Store: ObservableObject {
     private var durations: [String: [Double]] {
         get { durationsCache }
         set { durationsCache = newValue; queueTextCache = [:]; UserDefaults.standard.set(newValue, forKey: "durations") }
+    }
+    /// How much longer (percent) the newest build took than the usual one before it; nil below 40 % or a minute.
+    func buildSlowdown(_ i: Item) -> Int? { Self.slowdown(durations[Self.key(i)] ?? []) }
+    static func slowdown(_ d: [Double]) -> Int? {
+        guard d.count >= 3, let last = d.last, let usual = median(Array(d.dropLast())), usual > 0,
+              last > usual * 1.4, last - usual >= 60 else { return nil }
+        return Int(((last / usual - 1) * 100).rounded())
     }
     func usualMinutes(_ i: Item) -> Int? {
         guard let d = durations[Self.key(i)], !d.isEmpty else { return nil }
@@ -2147,7 +2157,7 @@ final class Store: ObservableObject {
     private func deploy(_ job: Job) async {
         let item = job.item, p = item.platform
         guard Self.safeArg(item.id) else { set(p, item.id, .failed(L("Not started: the name starts with \"-\"", "Nicht gestartet: der Name beginnt mit \"-\""))); return }
-        if p == .render { queueBatch.insert(item.id) }
+        queueBatch.insert(item.id)
         set(p, item.id, .starting)
         cancelled.remove(Self.key(item)); cancelWhenStarted.remove(Self.key(item))
         clearPreview(item)   // an older preview must not be promoted over what this deploy brings

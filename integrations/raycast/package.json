@@ -94,7 +94,7 @@
       "name": "site-checks",
       "title": "Site Checks",
       "subtitle": "Deploy Center",
-      "description": "DNS, search engines, security headers, redirects, mixed content, cookies and caching of the production sites in one run. Only reads.",
+      "description": "DNS, search engines, security headers, redirects, mixed content, cookies, caching, compression and head tags of the production sites in one run. Only reads.",
       "mode": "view"
     },
     {
