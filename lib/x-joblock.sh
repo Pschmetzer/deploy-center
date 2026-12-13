@@ -33,7 +33,9 @@ job_lock() {  # job_lock <dir>
     fi
     rm -rf "$old"; mkdir "$d" 2>/dev/null || return 1
   fi
-  echo "$$" > "$d/pid"
+  # The pid file is made with O_EXCL (noclobber): Rust coreutils can answer two mkdirs at once with success,
+  # and then only one of them gets the file.
+  ( set -C; echo "$$" > "$d/pid" ) 2>/dev/null || return 1
 }
 job_unlock() {  # job_unlock <dir>
   [ "$(cat "$1/pid" 2>/dev/null || true)" = "$$" ] || return 0

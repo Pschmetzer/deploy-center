@@ -153,7 +153,7 @@ disk_old_worktrees() {  # disk_old_worktrees [named]: named = worktrees next to 
         if clean_recent "$wt" "$days"; then k recent; continue; fi
         if [ -n "$(git -C "$wt" ls-files -u 2>/dev/null | head -n 1)" ]; then k unfinished-merge; continue; fi
         if [ -z "$(git -C "$wt" status --porcelain 2>/dev/null | head -n 1)" ]; then
-          ign="$(cd "$wt" && git ls-files --others --ignored --exclude-standard --directory 2>/dev/null | sed 's#/$##' | disk_ignored_keep | head -n 1 || true)"
+          ign="$(cd "$wt" && git -c core.quotePath=false ls-files --others --ignored --exclude-standard --directory 2>/dev/null | sed 's#/$##' | disk_ignored_keep | head -n 1 || true)"
           [ -n "$ign" ] && { printf 'go-dirty\tignored-files\t%s\t%s\n' "$wt" "$repo"; continue; }
           printf 'go-clean\tclean\t%s\t%s\n' "$wt" "$repo"; continue
         fi

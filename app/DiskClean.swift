@@ -60,6 +60,20 @@ enum CleanBackup {
     }
 }
 
+/// The report by repository, biggest first, each with its folders.
+struct CleanRepo: Identifiable {
+    let repo: String
+    let items: [CleanReport.Item]
+    var id: String { repo }
+    var name: String { (repo as NSString).lastPathComponent }
+    var kb: Int { items.reduce(0) { $0 + $1.kb } }
+    static func group(_ items: [CleanReport.Item]) -> [CleanRepo] {
+        Dictionary(grouping: items, by: \.repo)
+            .map { CleanRepo(repo: $0.key, items: $0.value.sorted { $0.kb > $1.kb }) }
+            .sorted { $0.kb != $1.kb ? $0.kb > $1.kb : $0.repo < $1.repo }
+    }
+}
+
 /// Window "Free Disk Space": a report first; nothing is deleted before the click and the confirmation.
 struct DiskCleanView: View {
     @State private var report: CleanReport?
@@ -72,15 +86,11 @@ struct DiskCleanView: View {
 
     private static func gb(_ kb: Int) -> String { DiskText.gb(kb) }
 
-    private var byRepo: [(repo: String, kb: Int, n: Int)] {
-        guard let r = report else { return [] }
-        var d: [String: (Int, Int)] = [:]
-        for i in r.items { let o = d[i.repo] ?? (0, 0); d[i.repo] = (o.0 + i.kb, o.1 + 1) }
-        return d.map { (repo: ($0.key as NSString).lastPathComponent, kb: $0.value.0, n: $0.value.1) }.sorted { $0.kb > $1.kb }
-    }
+    private var byRepo: [CleanRepo] { CleanRepo.group(report?.items ?? []) }
 
     var body: some View {
-        ScrollView { VStack(alignment: .leading, spacing: 12) {
+        // Lazy: a section starts its scan when it comes into view, not all of them when the window opens.
+        ScrollView { LazyVStack(alignment: .leading, spacing: 12) {
             DiskSpaceSection()
             Divider()
             DiskMapSection()
@@ -90,6 +100,7 @@ struct DiskCleanView: View {
             DiskLargeSection()
             Divider()
             Text(L("Old worktrees", "Alte Worktrees")).font(.title3.bold())
+                .onAppear { if report == nil && !busy { Task { await load() } } }
             Text(L("Build output (node_modules, .next, dist …) in git worktrees unchanged for 2 days, and worktrees whose work is merged into main and that have no changes. Code with changes is never touched; branches stay.",
                    "Build-Reste (node_modules, .next, dist …) in Git-Worktrees, die 2 Tage nicht geändert wurden, und Worktrees, deren Arbeit in main ist und die keine Änderungen haben. Code mit Änderungen bleibt immer, Branches bleiben."))
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -109,10 +120,22 @@ struct DiskCleanView: View {
                            "Keine alten Worktrees zum Aufräumen. Schalte „Auch gemergte Worktrees entfernen“ ein, um gemergte einzuschließen, oder sieh dir die Caches oben an."))
                         .foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 80)
                 } else {
-                    List(byRepo, id: \.repo) { row in
-                        HStack { Text(row.repo); Spacer(); Text("\(row.n)").foregroundStyle(.secondary); Text(Self.gb(row.kb)).monospacedDigit().frame(width: 80, alignment: .trailing) }
+                    ForEach(byRepo) { row in
+                        DisclosureGroup {
+                            ForEach(Array(row.items.enumerated()), id: \.offset) { _, i in
+                                HStack {
+                                    Text(DiskMapText.short(i.path)).font(.callout).lineLimit(1).truncationMode(.middle).help(i.what)
+                                    Spacer()
+                                    Text(Self.gb(i.kb)).monospacedDigit()
+                                    Button { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: i.path)]) } label: { Image(systemName: "magnifyingglass") }
+                                        .buttonStyle(.borderless).help(L("Show in Finder", "Im Finder zeigen"))
+                                        .accessibilityLabel(L("Show \((i.path as NSString).lastPathComponent) in Finder", "\((i.path as NSString).lastPathComponent) im Finder zeigen"))
+                                }
+                            }
+                        } label: {
+                            HStack { Text(row.name); Spacer(); Text("\(row.items.count)").foregroundStyle(.secondary); Text(Self.gb(row.kb)).monospacedDigit().frame(width: 80, alignment: .trailing) }
+                        }
                     }
-                    .frame(minHeight: 200)
                 }
                 if let k = r.keptRecent, k > 0 {
                     Text(L("\(k) worktrees changed recently and are left alone.", "\(k) Worktrees wurden kürzlich geändert und bleiben.")).font(.caption).foregroundStyle(.secondary)
@@ -130,7 +153,6 @@ struct DiskCleanView: View {
         }
         .padding(20) }
         .frame(minWidth: 520, minHeight: 640)
-        .task { await load() }
         .alert(L("Delete for good?", "Endgültig löschen?"), isPresented: $confirming) {
             Button(L("Delete", "Löschen"), role: .destructive) { Task { await clean() } }
             Button(L("Cancel", "Abbrechen"), role: .cancel) {}
