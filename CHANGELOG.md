@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Website: a guide to `deploys compare`, staging and production side by side, in English and German.
 - Website: the guide to forecasting the monthly Vercel build bill covers `deploys team-budget`, one limit per Vercel team, in English and German.
 - Website: a guide to `deploys now` and `deploys eta`, what waits to go live and how long it will take, in English and German.
 - Website: a guide to `deploys morning` and `deploys evening`, a morning and an evening deploy report on your Mac, in English and German.
