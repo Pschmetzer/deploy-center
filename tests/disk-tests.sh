@@ -159,7 +159,8 @@ printf '#!/bin/bash\necho "lsof ok"\n' > "$tmp/bin/lsof"
 printf '#!/bin/bash\necho "npm $*" >> "%s"\nsleep 3\n' "$calls" > "$tmp/bin/npm"; : > "$calls"
 env DEPLOYS_JOURNAL="$tmp/journal.jsonl" bash ./deploys disk free --yes --json > /dev/null 2>&1 &
 p=$!
-for _ in $(seq 1 50); do grep -q '^npm cache clean' "$calls" && break; sleep 0.1; done
+for _ in $(seq 1 600); do grep -q '^npm cache clean' "$calls" && break; sleep 0.1; done
+expect "SIGTERM: the run reached the step (within 60 s)" "$(grep -c '^npm cache clean' "$calls")" 1
 kill -TERM "$p"; wait "$p" 2>/dev/null
 expect "SIGTERM: lock released" "$([ -d "$DEPLOYS_CONFIG/disk/lock" ] || echo free)" free
 expect "SIGTERM: later steps do not run" "$(grep -c '^brew' "$calls")" 0
@@ -224,7 +225,7 @@ mkdir -p "$tmp/noroots"; export DEPLOYS_DISK_MAP_ROOTS="$tmp/noroots"
 # The disk of this machine has less than a huge minimum free: the tick must run free (in the background).
 jq '.minFreeGB = 999999' "$DEPLOYS_CONFIG/disk.json" > "$tmp/d.json" && mv "$tmp/d.json" "$DEPLOYS_CONFIG/disk.json"
 rm -f "$DEPLOYS_CONFIG/disk/last-free" "$DEPLOYS_CONFIG/disk/last-check"; : > "$calls"
-cli disk tick
+LC_ALL=en_US.UTF-8 cli disk tick
 for _ in 1 2 3 4 5 6 7 8 9 10; do grep -q '^notify ' "$calls" && break; sleep 1; done
 expect "tick below the minimum: free ran" "$(grep -c '^npm cache clean --force$' "$calls")" 1
 expect "tick: a notification with the freed GB" "$(grep -c '^notify Disk space freed .* GB freed' "$calls")" 1
@@ -467,6 +468,12 @@ expect "history: more free than a week ago: no forecast, the trend stays" "$(jso
 htick $(( t0 + 100 * d )) 50000000
 expect "history: 90 days kept" "$(jq -s "map(select(.time < $(( t0 + 10 * d )))) | length" "$H/disk/history.jsonl")" 0
 expect "history: too little data, no trend" "$(json=1 hist $(( t0 + 100 * d )) --json | jq -c '[.gbPerDay, .daysUntilFull, .freeKB]')" '[null,null,50000000]'
+expect "history: reset" "$(hist $(( t0 + 100 * d )) reset | cut -c1-21)" "History started again"
+expect "history: reset keeps the old points, starts empty" "$([ -s "$H/disk/history.jsonl.bak" ] && [ ! -e "$H/disk/history.jsonl" ] && echo yes)" yes
+expect "history: reset twice is fine" "$(hist 1 reset | cut -c1-15)" "No history yet,"
+out="$(json=1 cli disk free --dry-run --yes --top 1 --json)"
+expect "free --dry-run wins over --yes; --top 1" "$(echo "$out" | jq -c '[.deleted, (.steps | length), (.estimateKB >= .steps[0].kb)]')" "[false,1,true]"
+expect "free --top with --yes refused" "$(cli disk free --yes --top 3 >/dev/null 2>&1 && echo ran || echo refused)" refused
 # A cleanup in between (+20 GB) does not hide that the disk fills by 1 GB a day.
 J="$tmp/jump"; mkdir -p "$J/disk"; : > "$J/disk/history.jsonl"
 for i in 0 1 2 3 4 5 6; do kb=$(( (50 - i) * 1048576 )); [ "$i" -lt 5 ] || kb=$(( kb + 20 * 1048576 )); printf '{"time":%s,"freeKB":%s}\n' $(( 2000000 + i * 86400 )) "$kb" >> "$J/disk/history.jsonl"; done
