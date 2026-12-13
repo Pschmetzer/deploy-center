@@ -178,6 +178,17 @@ remember_repo() {
   [ -z "$lk" ] || file_unlock "$REPOS"
 }
 
+# vercel_repos_edit <jq args and filter...>: the repo map rewritten under the same lock as remember_repo. A jq
+# that fails (a broken file) leaves no temp file behind and returns 1: the caller says that nothing was saved.
+vercel_repos_edit() {
+  local tmp lk="" rc=0
+  tmp="$(mktemp "$REPOS.XXXXXX")" || return 1
+  if type file_lock >/dev/null 2>&1 && file_lock "$REPOS"; then lk=1; fi
+  jq "$@" "$REPOS" > "$tmp" && mv "$tmp" "$REPOS" || { rm -f "$tmp"; rc=1; }
+  [ -z "$lk" ] || file_unlock "$REPOS"
+  return "$rc"
+}
+
 vercel_off_one() {
   local p="$1" info
   info="$(vercel_call "/v9/projects/$p")" || die "Vercel project $p not found"
@@ -213,16 +224,6 @@ vercel_off() {
 }
 
 # Auto-deploy back on: Git connected again from the remembered repo. Every push builds (and costs) again.
-# vercel_repos_edit <jq args…>: rewrite the repo file, one writer at a time.
-vercel_repos_edit() {
-  local tmp lk="" rc=0
-  tmp="$(mktemp "$REPOS.XXXXXX")" || return 1
-  if type file_lock >/dev/null 2>&1 && file_lock "$REPOS"; then lk=1; fi
-  jq "$@" "$REPOS" > "$tmp" && mv "$tmp" "$REPOS" || { rm -f "$tmp"; rc=1; }
-  [ -z "$lk" ] || file_unlock "$REPOS"
-  return "$rc"
-}
-
 vercel_on_one() {
   local p="$1" r t=github body err e u
   # A GitLab link is connected again in Vercel's dashboard: the body for it is not known here.
