@@ -109,6 +109,9 @@ Die Beschreibungen, die der Agent sieht, sind englisch. Diese Tabelle sagt auf D
 | `deploys_why(platform?, query?, limit?)` | `deploys changed --why --json` | Warum jedes wartende Projekt wartet, mit dem Befehl, der es weiterbringt. |
 | `deploys_speed_status()` | `deploys speed status --json` | Speed-Modus: Rückstand, Merges, Deploys, was jeder Job tut. Schaltet nichts um. |
 | `deploys_disk()` | `deploys disk history --json`, `disk free --dry-run --top 5 --json` | Freier Platz, Verlauf, Tage bis voll und die größten Dinge, die sich zurückholen ließen. Löscht nichts. |
+| `deploys_dora(days?, project?, offline?)` | `deploys dora --json` | Die vier DORA-Kennzahlen mit ihrer Stufe: Deploys pro Tag, Vorlaufzeit, Änderungsfehlerrate, Zeit bis zur Wiederherstellung. `offline` lässt GitHub weg. |
+| `deploys_pr_lead(pr)` | `deploys pr-lead <pr> --json` | Der Weg eines Pull Requests: geöffnet, gemergt, live auf jedem Projekt, mit den Wartezeiten dazwischen. `pr` ist `owner/name#42` oder `#42`. |
+| `deploys_cost_per_pr(days?, project?, top?)` | `deploys cost-per-pr --json` | Build-Minuten und Kosten hinter jedem Pull Request, die teuersten zuerst, aus dem Journal. |
 | `deploys_idle(days?)` | `deploys idle --days <n> --json` | Projekte ohne Deploy seit N Tagen (Standard 90): Kandidaten zum Pausieren. Nichts wird pausiert. |
 | `deploys_digest(days?)` | `deploys digest --days <n> --json` | Die letzten N Tage (Standard 7) aus dem Journal: Deploys, Fehlschläge und ihre Quote, Rollbacks, erzwungene Starts, der vollste Tag, geschätzte Ersparnis. Nur lesend. |
 | `deploys_freeze()` | `deploys freeze status --json` | Sind Deploys gerade durch die Sperrzeiten aus `window.json` zu, und welche Zeiten sind gesetzt. Nur lesend: keine Zeit wird hinzugefügt oder entfernt. |
