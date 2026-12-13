@@ -40,11 +40,6 @@ enum SpeedJournal {
         return lines.compactMap { try? dec.decode(SpeedJournalEntry.self, from: Data($0)) }.reversed()
     }
 
-    static func load(day: Date) -> [SpeedJournalEntry] {
-        guard let d = try? Data(contentsOf: file(for: day)) else { return [] }
-        return parse(d)
-    }
-
     static func icon(_ e: SpeedJournalEntry) -> (String, Color) {
         switch (e.kind ?? "", e.result ?? "") {
         case ("merge", "merged"): return ("checkmark.circle.fill", .green)
@@ -63,17 +58,95 @@ enum SpeedJournal {
     }
 }
 
+/// One day's journal, read bit by bit: only what was added since the last look. The counts cover the whole file,
+/// the list keeps the newest `limit` lines.
+struct SpeedJournalTail {
+    private(set) var url: URL?
+    private(set) var offset: UInt64 = 0
+    /// Newest first.
+    private(set) var entries: [SpeedJournalEntry] = []
+    private(set) var merged = 0
+    private(set) var failed = 0
+    var limit = 1500
+
+    /// True when something changed.
+    mutating func read(_ file: URL) -> Bool {
+        var changed = false
+        let size = (try? FileManager.default.attributesOfItem(atPath: file.path)[.size] as? UInt64) ?? nil
+        if url != file || (size ?? 0) < offset {
+            changed = url != file || offset > 0
+            url = file; offset = 0; entries = []; merged = 0; failed = 0
+        }
+        guard let size, size > offset, let h = try? FileHandle(forReadingFrom: file) else { return changed }
+        defer { try? h.close() }
+        guard (try? h.seek(toOffset: offset)) != nil, let data = try? h.readToEnd(),
+              let end = data.lastIndex(of: UInt8(ascii: "\n")) else { return changed }   // a half line waits for its end
+        let whole = data[data.startIndex...end]
+        offset += UInt64(whole.count)
+        let new = SpeedJournal.parse(Data(whole), limit: .max)
+        guard !new.isEmpty else { return changed }
+        merged += new.filter { $0.kind == "merge" && $0.result == "merged" }.count
+        failed += new.filter { $0.result == "failed" }.count
+        entries = Array((new + entries).prefix(limit))
+        return true
+    }
+}
+
+/// Reads off the main thread.
+actor SpeedJournalReader {
+    private var tail = SpeedJournalTail()
+    func read(_ file: URL) -> (tail: SpeedJournalTail, changed: Bool, days: [Date]) {
+        let changed = tail.read(file)
+        return (tail, changed, SpeedJournal.days())
+    }
+}
+
+/// Pure: how the "right now" lines read.
+enum SpeedNow {
+    static func ago(_ at: Double, _ now: Double) -> String {
+        let s = max(0, Int(now - at))
+        return s < 60 ? "\(s) s" : s < 3600 ? "\(s / 60) min" : "\(s / 3600) h \(s % 3600 / 60) min"
+    }
+    /// A step running longer than 20 minutes: only shown, nothing is stopped.
+    static func stuck(_ j: SpeedStatus.Now.Job, _ now: Double) -> Bool {
+        guard j.pr != nil, let at = j.stepAt else { return false }
+        return now - at > 1200
+    }
+    static func step(_ s: String?) -> String {
+        guard let s, !s.isEmpty else { return L("starting", "startet") }
+        switch s {
+        case "fetching": return L("fetching", "holt Stand")
+        case "merging": return L("merging", "merged")
+        default:
+            if s.hasPrefix("Claude resolves "), let n = s.split(separator: " ").dropFirst(2).first {
+                return L(s, "Claude löst \(n) Dateien")
+            }
+            return s
+        }
+    }
+}
+
 @MainActor final class SpeedLiveModel: ObservableObject {
-    @Published var day = Calendar.current.startOfDay(for: Date())
+    @Published var day = Calendar.current.startOfDay(for: Date()) {
+        // "Today" keeps meaning today after midnight; an older day stays what was picked.
+        didSet { followsToday = Calendar.current.isDateInToday(day); if day != oldValue { entries = []; merged = 0; failed = 0; shown = nil } }
+    }
+    private var followsToday = true
     @Published private(set) var entries: [SpeedJournalEntry] = []
+    @Published private(set) var merged = 0
+    @Published private(set) var failed = 0
     @Published private(set) var days: [Date] = []
     private var timer: Timer?
+    private let reader = SpeedJournalReader()
+    /// The file whose lines are on screen.
+    private var shown: URL?
+    private var reading = false
 
     func start() {
         reload()
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { _ in
-            Task { @MainActor in SpeedLiveModel.current?.reload() }
+            Task { @MainActor in SpeedLiveModel.current?.tick() }
         }
         SpeedLiveModel.current = self
         Task { await SpeedWatch.shared.refresh() }
@@ -82,12 +155,25 @@ enum SpeedJournal {
     static weak var current: SpeedLiveModel?
     private var ticks = 0
 
-    func reload() {
-        let e = SpeedJournal.load(day: day)
-        if e != entries { entries = e }
-        days = SpeedJournal.days()
+    private func tick() {
+        reload()
         ticks += 1
         if ticks % 5 == 0 || SpeedWatch.shared.starting { Task { await SpeedWatch.shared.refresh() } }   // the status every 10 s
+    }
+
+    func reload() {
+        if followsToday && !Calendar.current.isDateInToday(day) { day = Calendar.current.startOfDay(for: Date()) }
+        guard !reading else { return }
+        reading = true
+        let file = SpeedJournal.file(for: day)
+        Task {
+            let r = await reader.read(file)
+            reading = false
+            if days != r.days { days = r.days }
+            // Another day was picked meanwhile: read that one.
+            guard file == SpeedJournal.file(for: day) else { reload(); return }
+            if r.changed || shown != file { entries = r.tail.entries; merged = r.tail.merged; failed = r.tail.failed; shown = file }
+        }
     }
 
     var isToday: Bool { Calendar.current.isDateInToday(day) }
@@ -101,6 +187,10 @@ struct SpeedLiveView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             header.padding(12)
+            if let n = watch.status?.now, n.at != nil || !(n.clones ?? []).isEmpty {
+                Divider()
+                nowSection(n).padding(.horizontal, 12).padding(.vertical, 8)
+            }
             Divider()
             HStack {
                 Picker(L("Day", "Tag"), selection: Binding(get: { model.day }, set: { model.day = $0; model.reload() })) {
@@ -112,9 +202,7 @@ struct SpeedLiveView: View {
                 .frame(maxWidth: 200)
                 Toggle(L("Pull requests only", "Nur Pull Requests"), isOn: $onlyPRs).toggleStyle(.checkbox)
                 Spacer()
-                let merged = model.entries.filter { $0.kind == "merge" && $0.result == "merged" }.count
-                let failed = model.entries.filter { $0.result == "failed" }.count
-                Text(L("\(merged) merged · \(failed) failed", "\(merged) gemergt · \(failed) fehlgeschlagen")).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                Text(L("\(model.merged) merged · \(model.failed) failed", "\(model.merged) gemergt · \(model.failed) fehlgeschlagen")).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                 Button { NSWorkspace.shared.open(SpeedJournal.dir) } label: { Image(systemName: "folder") }
                     .buttonStyle(.borderless).help(L("Show the journal files", "Journal-Dateien zeigen"))
             }
@@ -148,7 +236,11 @@ struct SpeedLiveView: View {
                 .font(.title).foregroundStyle(active ? Color.orange : Color.secondary)
                 .symbolEffect(.pulse, isActive: active)
             VStack(alignment: .leading, spacing: 3) {
-                if s == nil {
+                if s == nil, let e = watch.readError {
+                    Text(L("Speed status unknown", "Speed-Status unbekannt")).font(.headline).foregroundStyle(Color.dangerText)
+                    Text(e).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                    Button(L("Try again", "Erneut versuchen")) { Task { await watch.refresh() } }.controlSize(.small)
+                } else if s == nil {
                     HStack(spacing: 6) { ProgressView().controlSize(.small); Text(L("Loading …", "Lädt …")).font(.headline) }
                 } else if watch.starting && !active {
                     HStack(spacing: 6) {
@@ -185,7 +277,8 @@ struct SpeedLiveView: View {
                     Text(L("\(s.mergedLastHour ?? 0) merged in the last hour · \(s.backlog ?? 0) waiting · \(SpeedText.line(s))",
                            "\(s.mergedLastHour ?? 0) gemergt in der letzten Stunde · \(s.backlog ?? 0) warten · \(SpeedText.line(s))"))
                         .font(.callout.monospacedDigit())
-                    if let b = s.brake { Text(L("Waiting: \(b)", "Wartet: \(b)")).font(.caption).foregroundStyle(.orange) }
+                    if let c = SpeedText.stall(s) { Text(c).font(.caption).foregroundStyle(.orange) }
+                    else if let b = s.brake { Text(L("Waiting: \(b)", "Wartet: \(b)")).font(.caption).foregroundStyle(.orange) }
                     if s.loadGuard?.throttled == true {
                         Text(L("Stepped back (\((s.loadGuard?.reasons ?? []).joined(separator: "; "))), fewer workers",
                                "Zurückgeschaltet (\((s.loadGuard?.reasons ?? []).joined(separator: "; "))), weniger Worker"))
@@ -203,7 +296,51 @@ struct SpeedLiveView: View {
             Spacer()
             Toggle(L("Speed mode", "Speed-Modus"), isOn: Binding(
                 get: { s?.on ?? false }, set: { on in Task { await watch.run([on ? "on" : "off"]) } }))
-                .toggleStyle(.switch).disabled(watch.busy)
+                .toggleStyle(.switch).disabled(watch.busy || s == nil)
+        }
+    }
+
+    /// "Right now": the running round and each job's pull request and step; a step running over 20 minutes is marked.
+    @ViewBuilder private func nowSection(_ n: SpeedStatus.Now) -> some View {
+        TimelineView(.periodic(from: .now, by: 1)) { ctx in
+            let t = ctx.date.timeIntervalSince1970
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    Image(systemName: "dot.radiowaves.left.and.right").foregroundStyle(.orange)
+                    Text(L("Right now", "Jetzt gerade")).font(.headline)
+                    if let at = n.at {
+                        Text(L("round running for \(SpeedNow.ago(at, t))", "Runde läuft seit \(SpeedNow.ago(at, t))"))
+                            .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    }
+                }
+                ForEach(n.jobs ?? []) { j in
+                    let stuck = SpeedNow.stuck(j, t)
+                    HStack(spacing: 6) {
+                        Image(systemName: j.pr != nil ? (stuck ? "exclamationmark.triangle.fill" : "gearshape.2.fill")
+                                                     : (j.started == true ? "checkmark.circle" : "hourglass"))
+                            .foregroundStyle(j.pr != nil ? (stuck ? Color.orange : Color.blue) : Color.secondary).frame(width: 16)
+                        Text(j.repo + (j.shard.map { " " + $0 } ?? "")).font(.callout.monospaced())
+                        if let pr = j.pr {
+                            if let url = URL(string: "https://github.com/\(j.repo)/pull/\(pr)") { Link("#\(pr)", destination: url) }
+                            Text(SpeedNow.step(j.step)).foregroundStyle(.secondary)
+                            if let at = j.stepAt { Text(SpeedNow.ago(at, t)).font(.caption.monospacedDigit()).foregroundStyle(stuck ? .orange : .secondary) }
+                            if stuck { Text(L("stuck?", "hängt?")).font(.caption.bold()).foregroundStyle(.orange) }
+                        } else {
+                            Text(j.started == true ? L("between pull requests or done", "zwischen zwei PRs oder fertig")
+                                                   : L("waiting for a free worker", "wartet auf freien Worker"))
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 0)
+                    }.font(.callout)
+                }
+                ForEach(n.clones ?? []) { c in
+                    HStack(spacing: 6) {
+                        Image(systemName: "arrow.down.circle").foregroundStyle(.purple).frame(width: 16)
+                        Text(L("Preparing local copy of \(c.repo) in the background", "Lokale Kopie von \(c.repo) wird im Hintergrund vorbereitet"))
+                        if let s = c.since { Text(SpeedNow.ago(s, t)).font(.caption.monospacedDigit()).foregroundStyle(.secondary) }
+                    }.font(.callout)
+                }
+            }
         }
     }
 

@@ -157,6 +157,14 @@ ist zu“. Klicke auf **Trotzdem deployen …**, und nenne dann den Grund, der i
 **Einstellungen → Deploy → Deploy-Fenster** bearbeitet dieselbe `window.json`: eine Zeit hinzufügen (Tage, von, bis,
 auch über Mitternacht), **Speichern**. Schlüssel, die der Editor nicht kennt, bleiben erhalten.
 
+### Kalender-Import
+
+`deploys freeze import <kalender.ics> [--dry-run]` macht aus den geschlossenen Terminen einer Kalenderdatei Sperrtage.
+Ganztägige Termine sperren ihre Tage (das Ende ist ausgeschlossen); ein zeitlicher Termin an einem Tag sperrt diese
+Stunden; ein längerer oder einer in UTC sperrt ganze Tage, weil die Zeitzone des Kalenders nicht die des Fensters sein
+muss. Termine, die vor heute endeten, fallen weg; wiederholte Termine (RRULE) fallen ebenfalls weg, mit einer Zählung;
+trage diese Tage mit `deploys freeze add` ein. `--dry-run` zeigt die Regeln, ohne sie zu speichern.
+
 ## 4. Risiko-Ampel
 
 ```bash

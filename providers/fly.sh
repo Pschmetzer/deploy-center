@@ -24,7 +24,7 @@ fly_config_dir() { echo "${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}
 
 fly_key() {
   local k=""
-  if declare -F key_of >/dev/null; then k="$(key_of fly 2>/dev/null)" || k=""
+  if declare -F key_of >/dev/null; then k="$(key_of fly)" || k=""
   elif [ -n "${FLY_API_TOKEN:-}" ]; then k="$FLY_API_TOKEN"
   else k="$(security find-generic-password -a "${USER:-$(id -un)}" -s "$FLY_KEYCHAIN" -w 2>/dev/null)" || k=""
   fi
@@ -72,6 +72,10 @@ FLY_JQ='
     elif test("^(created|starting|replacing|updating|stopping|migrating|launching)") then "building"
     elif test("^destroy") then "canceled"
     else "ready" end;
+  # A stopped machine is normal (autostop) unless its last exit was a crash nobody asked for.
+  def crashed: (.state == "stopped") and ([(.events // [])[] | select(.type == "exit")] | max_by(.timestamp // 0)
+      | (.request.exit_event // empty) | (.requested_stop != true) and ((.exit_code // 0) != 0 or .oom_killed == true)) // false;
+  def mphase: if crashed then "failed" else (.state | phase) end;
   def live: map(select((.state // "") | test("^destroy") | not));
 '
 
@@ -98,9 +102,9 @@ fly_machines() {  # fly_machines <app>: the machines as a JSON array
 
 fly_has() {
   fly_valid "$1" || return 1
-  local id
-  id="$(fly_apps 2>/dev/null | jq -r --arg n "$1" '.apps[] | select(.name == $n) | .name' | head -n 1)"
-  [ -n "$id" ] && printf '%s\n' "$id"
+  local o
+  o="$(has_call fly_call GET "/apps/$1")" || return $?
+  printf '%s' "$o" | jq -er '.name // empty' || return 1
 }
 
 fly_json() {
@@ -127,7 +131,7 @@ fly_json() {
   printf '%s' "$rows" | jq -s "$FLY_JQ"'
     map(. as $a | ($a.ms | live) as $m
       | ($m | sort_by(.updated_at // "") | last // {}) as $new
-      | ([$m[].state | phase] ) as $ph
+      | ([$m[] | mphase]) as $ph
       | {name:$a.name, id:$a.name, auto:false, deployable:true,
          paused:(($m | length) > 0 and ([$m[] | select(.state == "started")] | length) == 0),
          repo:null, ref:null, domain:($a.name + ".fly.dev"), url:("https://" + $a.name + ".fly.dev"),
@@ -175,13 +179,19 @@ fly_deploy_json() {
       rm -f "$lock"; die "Fly.io: restarting machine $id of $app failed${done_:+ (restarted before: $done_)}: $out"
     fi
     done_="${done_:+$done_ }$id"; n=$((n + 1))
+    # The next one only when this one runs again: restarting all at once could leave nothing serving.
+    if ! out="$(fly_call GET "/apps/$app/machines/$id/wait?state=started&timeout=60" 2>&1)"; then
+      rm -f "$lock"; die "Fly.io: machine $id of $app did not start again (restarted: $done_); the others were left running: $out"
+    fi
   done <<< "$ids"
+  local cfg="${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}"
+  { mkdir -p "$cfg" && printf '%s\n' "$done_" > "$cfg/fly-restart-$app"; } 2>/dev/null || true
   jq -nc --arg id "$first" --arg u "https://$app.fly.dev" --argjson n "$n" \
     '{id:$id, url:$u, state:"restarting", phase:"building", machines:$n}'
 }
 
 # One TSV line from a machine: <id> <phase> <state>.
-fly_tsv() { jq -r "$FLY_JQ"'if . == null then "none\t\tnone" else "\(.id)\t\(.state | phase)\t\(.state)" end'; }
+fly_tsv() { jq -r "$FLY_JQ"'if . == null then "none\t\tnone" else "\(.id)\t\(mphase)\t\(.state)" end'; }
 
 fly_status() {
   local app="$1" d="${2:-}" m
@@ -189,7 +199,22 @@ fly_status() {
   case "$d" in *[!A-Za-z0-9]*) die "Fly.io: odd machine id \"$d\"" ;; esac
   m="$(fly_call GET "/apps/$app/machines/$d")" || die "Fly.io: could not read machine $d"
   printf '%s' "$m" | jq -e 'type == "object" and has("id") and has("state")' >/dev/null 2>&1 || die "Fly.io answered without a machine for $d"
-  printf '%s\n' "$m" | fly_tsv
+  # The id of a restart stands for every machine it restarted: ready only when all of them are.
+  local rest o line worst
+  rest="$(cat "${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}/fly-restart-$app" 2>/dev/null)" || rest=""
+  worst="$(printf '%s\n' "$m" | fly_tsv)"
+  case "$rest " in "$d "*)
+    for o in ${rest#"$d"}; do
+      case "$o" in *[!A-Za-z0-9]*) continue ;; esac
+      case "$(printf '%s' "$worst" | cut -f2)" in failed) break ;; esac
+      line="$(fly_call GET "/apps/$app/machines/$o" | fly_tsv)" || die "Fly.io: could not read machine $o"
+      case "$(printf '%s' "$line" | cut -f2)" in
+        failed) worst="$d$(printf '\t%s\t%s' failed "$(printf '%s' "$line" | cut -f3)")" ;;
+        building) worst="$d$(printf '\t%s\t%s' building "$(printf '%s' "$line" | cut -f3)")" ;;
+      esac
+    done ;;
+  esac
+  printf '%s\n' "$worst"
 }
 fly_cli_status() {
   fly_valid "${1:-}" && [ -n "${2:-}" ] || die "Usage: status <app> <machine id>"

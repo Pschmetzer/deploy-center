@@ -240,6 +240,28 @@ prs_dups_new() {
   prs_dups "$wt" "$files" | sort -u | comm -23 - "$before/had"
   rm -rf "$before"
 }
+# prs_step <text>: what the running conflict does now, for the live status (deploys speed status, the app's live window).
+prs_step() { prs_put --arg s "$1" --argjson now "$(prs_now)" 'if .running != null then .running.step = $s | .running.stepAt = $now else . end'; }
+# prs_clone_bg <owner/name> <cache>: starts the bare clone detached (its own session, so launchd ending the job does not
+# end it) into a temporary folder that is moved into place when done; a clone that is already running is left alone.
+# Prints since when it runs (HH:MM).
+# prs_cloning <cache>: a background clone for it is running.
+prs_cloning() { local pid _at; [ -f "$1.cloning" ] && read -r pid _at < "$1.cloning" 2>/dev/null && kill -0 "$pid" 2>/dev/null; }
+prs_clone_bg() {
+  local repo="$1" cache="$2" mark="$2.cloning" pid at
+  if [ -f "$mark" ]; then
+    read -r pid at < "$mark" 2>/dev/null || true
+    if [ -n "${pid:-}" ] && kill -0 "$pid" 2>/dev/null; then date -r "${at:-0}" +%H:%M 2>/dev/null || date -d "@${at:-0}" +%H:%M; return; fi
+    rm -f "$mark"
+  fi
+  rm -rf "$cache.tmp"
+  perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' /bin/bash -c '
+    git -c credential.helper= -c "credential.helper=!gh auth git-credential" -c core.hooksPath=/dev/null clone -q --bare "$1" "$2.tmp" \
+      && mv "$2.tmp" "$2" || rm -rf "$2.tmp"
+    rm -f "$2.cloning"' _ "$(prs_remote_url "$repo")" "$cache" </dev/null >/dev/null 2>&1 &
+  echo "$! $(date +%s)" > "$mark"
+  date +%H:%M
+}
 prs_cache_lock() { declare -F sc_repo_lock >/dev/null && sc_repo_lock "prscache-$1" || true; }
 prs_cache_unlock() { declare -F sc_repo_unlock >/dev/null && sc_repo_unlock "prscache-$1" || true; }
 prs_resolve() {  # prs_resolve <row json>
@@ -253,9 +275,20 @@ prs_resolve() {  # prs_resolve <row json>
   # longer on a branch ("not our ref"), so the merge failed. Old partial clones are replaced.
   if [ -d "$cache" ] && [ "$(git -C "$cache" config --get remote.origin.promisor 2>/dev/null)" = true ]; then rm -rf "$cache"; fi
   if [ ! -d "$cache" ]; then
-    prs_git clone -q --bare "$(prs_remote_url "$repo")" "$cache" </dev/null >/dev/null 2>&1 \
-      || { rm -rf "$cache"; prs_cache_unlock "$repo"; PRS_R=moved; PRS_D="could not clone $repo"; return; }
+    # The first clone runs on its own in the background: a big repo takes hours, and a worker waiting for it held up
+    # the whole round (xargs waits for every job), so no other repo was merged meanwhile. The pull request waits for
+    # the next pass; every other repo goes on.
+    # A small repo is there within seconds and the pass goes on as before (DEPLOYS_PRS_CLONE_WAIT seconds, 120).
+    local since i=0 wait="${DEPLOYS_PRS_CLONE_WAIT:-120}"; prs_step "cloning"; since="$(prs_clone_bg "$repo" "$cache")"
+    while [ ! -d "$cache" ] && prs_cloning "$cache" && [ "$i" -lt "$wait" ]; do sleep 1; i=$((i + 1)); done
+    if [ ! -d "$cache" ]; then
+      prs_cache_unlock "$repo"; PRS_R=moved
+      if prs_cloning "$cache"; then PRS_D="local copy of $repo is being prepared in the background (since $since); this pull request follows once it is there"
+      else PRS_D="could not clone $repo"; fi
+      return
+    fi
   fi
+  prs_step "fetching"
   prs_git -C "$cache" fetch -q --no-tags origin "+refs/heads/$base:refs/remotes/origin/$base" "+refs/heads/$head:refs/remotes/origin/$head" </dev/null >/dev/null 2>&1 \
     || { prs_cache_unlock "$repo"; PRS_R=moved; PRS_D="could not fetch $base and $head"; return; }
   if [ "$(git -C "$cache" rev-parse "refs/remotes/origin/$head" 2>/dev/null)" != "$oid" ]; then prs_cache_unlock "$repo"; PRS_R=moved; PRS_D="the branch moved since GitHub was read"; return; fi
@@ -274,6 +307,7 @@ prs_resolve() {  # prs_resolve <row json>
   if declare -F prscheck_claude >/dev/null; then
     cfg="$(prs_conf | jq -c --arg r "$repo" '.localCheck[$r] // empty')"; [ -z "$cfg" ] || run="$(jq -r .run <<<"$cfg")"
   fi
+  prs_step "merging"
   if ! out="$(prs_git ${ident[@]+"${ident[@]}"} -C "$wt" merge -q --no-ff --no-edit -m "Merge $base into $head (deploys prs)" "refs/remotes/origin/$base" </dev/null 2>&1)"; then
     files="$(git -C "$wt" diff --name-only --diff-filter=U 2>/dev/null)"
     if [ -z "$files" ] && grep -qE 'not our ref|promisor|unable to read|missing (blob|tree)' <<<"$out"; then
@@ -284,6 +318,7 @@ prs_resolve() {  # prs_resolve <row json>
     elif [ -z "$(sc_claude_bin)" ]; then PRS_D="conflicts in $(echo "$files" | wc -l | tr -d ' ') files and the Claude Code CLI is not installed"
     else
       prs_put --argjson n "$(wc -l <<<"$files" | tr -d ' ')" 'if .running != null then .running.files = $n else . end'
+      prs_step "Claude resolves $(wc -l <<<"$files" | tr -d ' ') files"
       if [ -n "$cfg" ]; then
         prscheck_deps "$PRSCHECK_DIR/$slug" "$wt"
       fi

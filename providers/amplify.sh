@@ -56,7 +56,7 @@ amp_profile() {
   fi
   [ -z "${AWS_PROFILE:-}" ] || return 0   # the CLI reads AWS_PROFILE itself
   local p=""
-  if declare -F key_of >/dev/null; then p="$(key_of amplify 2>/dev/null)" || p=""; fi
+  if declare -F key_of >/dev/null; then p="$(key_of amplify)" || p=""; fi
   [ -n "$p" ] || p="$(security find-generic-password -a "$USER" -s "$AMPLIFY_KEYCHAIN" -w 2>/dev/null)" || p=""
   [ "$p" = default ] || printf '%s' "$p"
 }
@@ -164,7 +164,7 @@ amp_jobs() { amp_aws amplify list-jobs --app-id "$1" --branch-name "$2" --max-it
 # keyEnv is empty: DEPLOYS_AMPLIFY_PROFILE names an aws CLI profile, not a key (profileEnv).
 # printf, not jq: deploys reads it without jq (doctor, meta_str, key_of).
 amplify_meta() {
-  printf '%s\n' '{"id":"amplify","name":"amplify","label":"AWS Amplify Hosting","noun":"app","defaultOn":false,"default":false,"caps":{"off":true,"sha":true,"cancel":true,"rollback":true,"logs":true,"preview":true},"keyEnv":[],"profileEnv":"DEPLOYS_AMPLIFY_PROFILE","keychain":"deploy-center-amplify","needs":"aws CLI","billing":"build minutes ($0.01 per minute on the standard build instance)"}'
+  printf '%s\n' '{"id":"amplify","name":"amplify","label":"AWS Amplify Hosting","noun":"app","defaultOn":false,"default":false,"onDryRun":true,"caps":{"off":true,"sha":true,"cancel":true,"rollback":true,"logs":true,"preview":true},"keyEnv":[],"profileEnv":"DEPLOYS_AMPLIFY_PROFILE","keychain":"deploy-center-amplify","needs":"aws CLI","billing":"build minutes ($0.01 per minute on the standard build instance)"}'
 }
 
 # Ready when the aws CLI is there and Amplify was chosen: a profile in DEPLOYS_AMPLIFY_PROFILE or
@@ -181,8 +181,15 @@ amplify_setup_hint() {
 }
 
 amplify_has() {
-  ( amp_resolve "$1" && amp_branches "$AMP_APP" | jq -e --arg b "$AMP_BRANCH" 'any(.[]; .branchName == $b)' >/dev/null \
-      && printf '%s/%s\n' "$AMP_APP" "$AMP_BRANCH" ) 2>/dev/null
+  local e rc=0; e="$(mktemp)" || return 2
+  ( amp_resolve "$1" && { amp_branches "$AMP_APP" | jq -e --arg b "$AMP_BRANCH" 'any(.[]; .branchName == $b)' >/dev/null || exit 3; } \
+      && printf '%s/%s\n' "$AMP_APP" "$AMP_BRANCH" ) 2>"$e" || rc=$?
+  # 3: the branch is not there; "no app", "several apps" and "no production branch" are answers too.
+  if [ "$rc" != 0 ]; then
+    if [ "$rc" = 3 ] || grep -qE 'no app|several apps|no production branch|NotFoundException' "$e"; then rc=1
+    else cat "$e" >&2; rc=2; fi
+  fi
+  rm -f "$e"; return "$rc"
 }
 
 # One app to one project. A failed read of its branches or jobs becomes fetchError, not a stop.
@@ -302,12 +309,17 @@ amplify_off() {
 # The branches and the new-branch setting `off --all` turned off, per app id: amplify-off.json.
 AMP_OFF_FILE="$CONFIG_DIR/amplify-off.json"
 amp_off_edit() {
-  local tmp; mkdir -p "$CONFIG_DIR"; [ -s "$AMP_OFF_FILE" ] || echo '{}' > "$AMP_OFF_FILE"
-  tmp="$(mktemp)"
-  jq "$@" "$AMP_OFF_FILE" > "$tmp" && mv "$tmp" "$AMP_OFF_FILE" || { rm -f "$tmp"; die "Could not write $AMP_OFF_FILE"; }
+  local tmp lk=""; mkdir -p "$CONFIG_DIR"; [ -s "$AMP_OFF_FILE" ] || echo '{}' > "$AMP_OFF_FILE"
+  tmp="$(mktemp "$AMP_OFF_FILE.XXXXXX")"
+  if declare -F file_lock >/dev/null && file_lock "$AMP_OFF_FILE" 60; then lk=1; fi
+  if jq "$@" "$AMP_OFF_FILE" > "$tmp" && mv "$tmp" "$AMP_OFF_FILE"; then [ -z "$lk" ] || file_unlock "$AMP_OFF_FILE"
+  else rm -f "$tmp"; [ -z "$lk" ] || file_unlock "$AMP_OFF_FILE"; die "Could not write $AMP_OFF_FILE"; fi
 }
 
-amplify_on() {
+# shellcheck source=../lib/onmany.sh
+declare -F on_many >/dev/null || . "$(dirname "${BASH_SOURCE[0]}")/../lib/onmany.sh"
+amplify_on() { on_many amplify "Amplify" amplify_on_one "$(jq -r 'keys[]' "$AMP_OFF_FILE" 2>/dev/null)" "$@"; }
+amplify_on_one() {
   local got prev b
   amp_resolve "$1"
   got="$(amp_set_auto "$AMP_APP" "$AMP_BRANCH" --enable-auto-build)" || exit 1
@@ -430,7 +442,10 @@ amplify_cancel() {
 # The build a rollback without a target goes back to: the newest good build of another commit than the
 # live one, with the live one under .live. amplify_rollback_target and amplify_rollback share it.
 AMP_RB_PICK='[.[] | select(.status == "SUCCEED" and (.commitId // "") != "")] as $ok
-  | ($ok[0] // {}) as $live | [$ok[] | select(.commitId != $live.commitId)][0] // empty | . + {live:$live}'
+  | ($ok[0] // {}) as $live
+  # behind the first build of the live commit: a rollback rebuild must not lead back to the commit it left
+  | ([$ok | to_entries[] | select(.value.commitId == $live.commitId) | .key] | last // 0) as $o
+  | [$ok[$o:][] | select(.commitId != $live.commitId)][0] // empty | . + {live:$live}'
 
 # amplify_rollback_target <project>: the build a rollback rebuilds (reads only), as
 # {id (job id), sha, createdAt (epoch s), wasLive, liveId}. `deploys rollback --dry-run` shows it;

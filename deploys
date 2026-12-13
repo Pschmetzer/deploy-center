@@ -57,7 +57,7 @@
 #   deploys forecast [--warn 80] [--json]     the month's build cost so far and where it ends (estimate), against `budget`; exit 1 when over
 #   deploys env-diff <p> [--json] [--cached] | warn on|off   variable NAMES in production but not in preview and the other way (never values); exit 1 when they differ; warn on: preview and plan name such projects
 #   deploys env-check <p> [--json]            variables the waiting code reads that production lacks (names only; exit 1, 3 incomplete)
-#   deploys perf status|gate|brake|clean|shed|finished|mcp|consumers|stop|wake  how full the Mac is, hold heavy commands, Docker stop/wake (docs/PERF.md)
+#   deploys perf status|gate|brake|clean|shed|finished|mcp|consumers|stop|wake|install [--stop-finished]  how full the Mac is, hold heavy commands, Docker stop/wake (docs/PERF.md)
 #   deploys group list|add <name> <p>...|remove <name>|run <name> [--yes]   your own ordered groups; run waits for each member, stops at the first failure, starts only with --yes or "y"
 #   deploys prepare on [HH:MM] [--when-green] [--no-freeze] [--yes] | off | status | show | run   a morning job that gets a deploy ready; it starts only with --yes stored
 #   deploys creds [--max-age 90] [--json]     where each platform's key comes from, if it works, how old a keychain key is
@@ -91,8 +91,8 @@
 #   deploys claim <p> "note" [--for 4h] | --done <p> | [list]   "I am on it" for a failure; outages show it
 #   deploys streak [--days 90] [--project <p>]   deploys in a row without a failure, per project
 #   deploys note <project> "text"             one line in the journal (shows in timeline); a text that looks like a secret is refused
-#   deploys clean [--root <dir>] [--worktrees] [--yes] | clean schedule on|off   free disk space in old worktrees (a report without --yes)
-#   deploys disk [--refresh] | disk free [--yes] | disk schedule on|off|status | disk large | disk apps | disk backups | disk idle   where the disk space goes; free caches that come back (a report without --yes); the biggest files and the apps; idle folders with a delete recommendation
+#   deploys clean [--root <dir>] [--worktrees] [--min-free <GB>] [--yes] | clean schedule on|off [--min-free 60]   free disk space in old worktrees (a report without --yes)
+#   deploys disk [--refresh] | disk free [--yes] | disk schedule on|off|status | disk large | disk apps | disk backups | disk idle [apply <folder> --include-yellow]   where the disk space goes; free caches that come back (a report without --yes); the biggest files and the apps; idle folders with a delete recommendation
 #   deploys repos status|sync [--yes]|last|unpushed|schedule on|off|stranded|rescue <dir>|rescue --auto|clean [--yes]   checkouts on top of origin/main; rescue left-behind work (docs/REPOS.md)
 #   deploys quiet-days [--days 30] [--project <p>]   days (UTC) without a deploy and without a failure
 #   deploys journal-check [--limit 50]        the journal line by line: broken, future, unknown result, out of order, doubles
@@ -117,7 +117,7 @@
 #   deploys when [--days 90] [--by weekday|hour]   on which weekday or hour deploys fail more often (UTC)
 #   deploys health [--days 30] [--project <p>] [--no-ci]   0-100 per project from failures, recovery, age of the last deploy, CI
 #   deploys local-sessions [--json] | stop <pid> --yes | set <key> <n>   Claude Code sessions on this Mac; tasks started together, twins (docs/LOCAL-SESSIONS.md)
-#   deploys desktop-sessions [--json|close|nudge on|off|warn on|off|wake on|off|run]  Claude desktop sessions of every account: done but still open; close ends idle ones with --yes; nudge switch; warn: notify once when auto-archive is off in an account; wake on: a "weiter" for stopped sessions once the limit reset (docs/LOCAL-SESSIONS.md)
+#   deploys desktop-sessions [--json|close|nudge on|off|warn on|off|wake on|off|run] [--idle-hours N]  Claude desktop sessions of every account: done but still open; close ends idle ones with --yes; nudge switch; warn: notify once when auto-archive is off in an account; wake on: a "weiter" for stopped sessions once the limit reset (docs/LOCAL-SESSIONS.md)
 #   deploys sessions [--hours 6] [--json] | add <owner/repo>   Claude cloud sessions on GitHub: merged, waiting, stuck
 #   deploys prs [--json] | run --yes | schedule on|off   your open PRs in every repo: resolve conflicts, merge (opt-in)
 #   deploys weeks [--days 7] [--project <p>|--by-project] the last days against the same number before: deploys, failure rate, recovery
@@ -189,9 +189,8 @@
 #   deploys owners [list] | set <p> <owner> | remove <p>   who looks after which project (owners.json)
 #   deploys tips [--all] [--json]             one hint per call on a command this Mac has never used
 #   deploys worktree-deps <worktree>|--hook   a worktree gets the main checkout's node_modules as an APFS clone (same lockfile, macOS)
-#   deploys control list|send|abort|clean   Claude Code sessions on this Mac: stuck ones, a message, end a hung test
+#   deploys control list|send|abort|clean|history [--days 7] [--summary]   Claude Code sessions on this Mac: stuck ones, a message, end a hung test
 #   deploys slowbuilds [--days 30] [--threshold 40]   projects whose newest builds are much slower than usual (journal)
-#   deploys report [--week|--month] [--json|--csv]   the week or the month: deploys, failures, build minutes, savings (journal)
 #   deploys settings export|import|list|backup|backups|diff   this Mac's settings in one file, without keys; dated backups
 #   deploys where                             config folder, version, key source, logins
 #   deploys self-update --check [--json]      is a newer release out? only checks and prints (exit 10: yes)
@@ -318,7 +317,9 @@ tmp_sweep() {
   local stamp="$CONFIG_DIR/.tmp-swept"
   [ -n "${CONFIG_DIR:-}" ] && [ -d "$CONFIG_DIR" ] || return 0
   [ ! -e "$stamp" ] || [ -n "$(find "$stamp" -mtime +0 2>/dev/null)" ] || return 0
-  find "${TMPDIR:-/tmp}" -maxdepth 1 -name 'deploys.????????' -user "$(id -un)" -mtime +0 -exec rm -rf {} + 2>/dev/null || true
+  # Also the rescue's git index (a copy of your code) and the session lists a crashed run left behind.
+  find "${TMPDIR:-/tmp}" -maxdepth 1 \( -name 'deploys.????????' -o -name 'stranded-idx.??????' -o -name 'dsess.??????' \) \
+    -user "$(id -un)" -mtime +0 -exec rm -rf {} + 2>/dev/null || true
   : > "$stamp" 2>/dev/null || true
 }
 trap_pop() {
@@ -649,7 +650,7 @@ while [ $# -gt 0 ]; do
   if [ $# = 1 ] && [ "${#args[@]}" = 2 ] && [ "${args[1]}" != list ]; then case "${args[0]}" in note|ack|lock) args+=("$1"); break ;; esac; fi   # `note web "--json"`: the text
   case "$1" in
     # "--" ends the options: what follows is taken as it is (a name from an API, for one).
-    --) shift; args+=("$@"); break ;;
+    --) shift; args+=("$@"); endopts=1; break ;;
     --json) json=1 ;;
     --question|--path|--expect|--note|--reason|--timeout|--sha) args+=("$1"); [ $# -lt 2 ] || { shift; args+=("$1"); } ;;   # their value is never a flag
     --color=always|--color=never|--color=auto|--no-color) ;;   # read above, before the colours are set
@@ -1111,7 +1112,7 @@ provider_json() {
 # A provider that is set up here but cannot be read is named on stderr and makes this return 1:
 # an empty list must never stand for "all up to date".
 all_json() {
-  local t rc=0 p; t="$(mktemp -d)"
+  local t rc=0 p why; t="$(mktemp -d)"
   trap_fn exit_rmrf "$t"
   for p in $(active_providers); do
     # Its key sits in a keychain that cannot be read (locked under launchd or SSH): say that, not
@@ -1404,12 +1405,13 @@ journal_add() {  # journal_add <platform> <name> <result> <detail> [<extra JSON 
   local locked=""; if file_lock "$f" 30; then locked=1; else echo "Warning: the history is locked by another run; written anyway (check: deploys journal verify)" >&2; fi
   # FEA-041: prevHash is the SHA-256 of the line before (as written), so a changed or removed
   # line shows; null for the first line or without shasum/sha256sum.
+  # A last line cut off by a crash or a full disk has no newline: end it first, or this entry would be glued to it
+  # (and before the hash: `journal verify` hashes each line with its newline).
+  if [ -s "$f" ] && [ -n "$(tail -c 1 "$f" 2>/dev/null | tr -d '\n')" ]; then printf '\n' >> "$f" 2>/dev/null || true; fi
   local prev=""
   if [ -s "$f" ]; then
     prev="$(tail -n 1 "$f" | { sha256sum 2>/dev/null || shasum -a 256 2>/dev/null; } | cut -d' ' -f1)" || prev=""
   fi
-  # A last line cut off by a crash or a full disk has no newline: end it first, or this entry would be glued to it.
-  if [ -s "$f" ] && [ -n "$(tail -c 1 "$f" 2>/dev/null | tr -d '\n')" ]; then printf '\n' >> "$f" 2>/dev/null || true; fi
   # A hand-typed reason ("--force ...") may hold a secret: masked when written, not only when read.
   local det="$4" name="$2" ex="${5:-}"; printf '%s' "$ex" | jq -e 'type == "object"' >/dev/null 2>&1 || ex='{}'
   if declare -F af_mask >/dev/null; then   # the name too: a token given as a project name stays out of the journal
@@ -1858,7 +1860,13 @@ job_on() {
       @*) m="${every#@}"; when="$((10#${m#*:})) $((10#${m%%:*})) * * ${JOB_WEEKDAYS:+1-5}"; [ -n "${JOB_WEEKDAYS:-}" ] || when="${when}*"
           echo "No launchd here, so nothing was installed. To run it ${JOB_WEEKDAYS:+Monday to Friday, }every day at ${every#@}, add this line with crontab -e:" ;;
       *) m=$(( every / 60 )); [ "$m" -ge 1 ] || m=1; when="*/$m * * * *"
-         echo "No launchd here, so nothing was installed. To run it every $m minutes, add this line with crontab -e:" ;;
+         # cron counts minutes within the hour: past 59 minutes it is whole hours (*/120 is no cron line).
+         if [ "$m" -ge 60 ]; then
+           when="0 */$(( (m + 30) / 60 )) * * *"; [ "$(( (m + 30) / 60 ))" -lt 24 ] || when="0 0 * * *"
+           echo "No launchd here, so nothing was installed. To run it about every $(( (m + 30) / 60 )) hours, add this line with crontab -e:"
+         else
+           echo "No launchd here, so nothing was installed. To run it every $m minutes, add this line with crontab -e:"
+         fi ;;
     esac
     local envc="" ev
     for ev in DEPLOYS_CONFIG DEPLOYS_NOTIFY_CMD; do
@@ -2869,7 +2877,7 @@ ai_run() {  # ai_run <explain|notes|ship> <project> [--json] [--lang en|de|fr|�
   local what="${1:-}" p="${2:-}" lang=en sys usr q="" lg=""
   [ -n "$p" ] || die "Usage: deploys ai $what <project> [--json]"
   shift 2
-  while [ $# -gt 0 ]; do case "$1" in --json) export AI_JSON=1;; --question) [ $# -ge 2 ] || die "--question needs the question: deploys ai ask <project> --question \"…\""; q="$2"; shift;; --lang) [ $# -ge 2 ] || die "--lang needs en or de: deploys ai notes <project> --lang de"; lang="$2"; shift;; *) die "Unknown option $1";; esac; shift; done
+  while [ $# -gt 0 ]; do case "$1" in --json) export AI_JSON=1;; --question) [ $# -ge 2 ] || die "--question needs the question: deploys ai ask <project> --question \"…\""; q="$2"; shift;; --lang) [ $# -ge 2 ] || die "--lang needs a language code (en, de, fr …): deploys ai notes <project> --lang de"; lang="$2"; shift;; *) die "Unknown option $1";; esac; shift; done
   sys="$(mktemp)"; usr="$(mktemp)"
   # shellcheck disable=SC2064  # the two paths are fixed now, on purpose
   trap_fn exit_rm "$sys" "$usr"
@@ -3220,6 +3228,9 @@ case "${1:-} ${2:-}" in
         *) die "Unknown option $1. Usage: deploys deploy <project>|<group> [--preview] [--sha <commit>] [--wait [--timeout 30m]] [--dry-run] [--force \"reason\"]";;
       esac; shift
     done
+    # Checked before anything starts: a wrong time used to fail in watch, after the build was paid for.
+    [ -z "$wto" ] || duration_s "$wto" >/dev/null || die "--timeout takes a time: 90s, 30m or 2h, not \"$wto\". Nothing was started."
+    [ -z "$wto" ] || [ -n "$wait_" ] || echo "Note: --timeout only counts with --wait; ignored." >&2
     # "group:<name>" is always the group. A bare name that is a group and a project as well is
     # refused: the group used to win, and the project could not be deployed alone any more.
     gname="$name"; isgroup=""; case "$name" in group:*) gname="${name#group:}"; isgroup=1 ;; esac
@@ -3584,7 +3595,12 @@ case "${1:-} ${2:-}" in
       # A provider whose answer is not valid JSON must not make the whole doctor unreadable.
       # (Only checked with jq: without it every answer would look broken, and the missing jq is the news.)
       [ "$(has jq)" = false ] || printf '%s' "$o" | jq -e . >/dev/null 2>&1 || o="{\"provider\":\"$p\",\"error\":\"doctor answered something that is not JSON\"}"
-      pn="$pn,\"$p\":$o"
+      # One shape for every provider under "providers": {keySource, keyOk, error} next to its own fields.
+      local_o="$o"
+      [ "$(has jq)" = false ] || local_o="$(printf '%s' "$o" | jq -c 'def first_of: map(select(. != null)) | .[0];
+        . + {keySource: ([.keySource, .tokenSource, .renderKeySource, (.key | strings)] | first_of),
+             keyOk: ([.keyOk, .tokenOk, .tokenValid, .credentialsValid, .renderKeyOk] | first_of), error: (.error // null)}' 2>/dev/null)" || local_o="$o"
+      pn="$pn,\"$p\":${local_o:-$o}"
       # Objects with plain keys (provider, key, tokenOk, error: Netlify, Coolify and others) also go
       # under the provider's name at the top: side by side, the last one would win. Vercel, Render
       # and hook keep their prefixed keys at the top, where the app reads them.
@@ -3875,8 +3891,9 @@ case "${1:-} ${2:-}" in
       | jq -s 'if length == 0 then null else [.[] | (.check_runs // [])[]] as $r
                | {total:(.[0].total_count // ($r | length)),
                   failed:([$r[] | select(.status == "completed" and (((.conclusion // "") | IN("success", "neutral", "skipped")) | not))] | length),
-                  running:([$r[] | select(.status!="completed")] | length)} end' 2>/dev/null || echo null)"
-    [ -n "$checks" ] || checks=null
+                  running:([$r[] | select(.status!="completed")] | length)} end' 2>/dev/null || true)"
+    # A failing gh (pipefail) after jq already printed must not leave two values: one JSON value or null.
+    { [ -n "$checks" ] && jq -e 'type == "object" or . == null' >/dev/null 2>&1 <<<"$checks"; } || checks=null
     open="$(gh pr list -R "$repo" --state open --limit 50 --json number,title,author,isDraft,updatedAt,url,statusCheckRollup 2>"$dt/open.err" \
       | jq '[.[] | {number, title, author:.author.login, bot:(.author.is_bot // (.author.login | test("\\[bot\\]|dependabot|renovate"))),
                     draft:.isDraft, updatedAt, url,
@@ -4057,7 +4074,8 @@ case "${1:-} ${2:-}" in
     # Whether the deploy window is open now (window.json); exit 0 open, 1 closed (--json: always 0),
     # 2 window.json could not be read (it said why): never mistaken for "closed".
     if [ "${2:-}" = test ]; then declare -F window_test_main >/dev/null || die "window test needs lib/freeze.sh next to deploys."; window_test_main "${@:3}"; exit $?; fi
-    case "${2:-}" in ""|next|test) ;; *) die_usage "Unknown option $2. Usage: deploys window [next | test \"<when>\"] [--json]" ;; esac
+    # After -- (endopts) the words are values, not options or typos: `window -- --json` shows the window.
+    [ "${endopts:-}" = 1 ] || case "${2:-}" in ""|next|test) ;; *) die_usage "Unknown option $2. Usage: deploys window [next | test \"<when>\"] [--json]" ;; esac
     if [ "${2:-}" = next ]; then declare -F window_next_main >/dev/null || die "window next needs lib/x-handover.sh next to deploys."; window_next_main "${@:3}"; exit $?; fi
     w="$(window_json)" || exit 2
     [ ! -f "$WINDOW" ] || jq -r "$WINDOW_LINT" "$WINDOW" 2>/dev/null | sed "s|^|Warning: $WINDOW: |" >&2 || true
@@ -4520,7 +4538,8 @@ case "${1:-} ${2:-}" in
     # A key copied with a CR (Windows) or spaces around it: trimmed; spaces, quotes or a backslash inside are refused.
     key="$(printf "%s" "$key" | tr -d "\r" | sed "s/^[[:space:]]*//; s/[[:space:]]*\$//")"
     [ -n "$key" ] || die "Pipe the token in: pbpaste | deploys autofix set-token"
-    case "$key" in *\'*|*\"*|*\\*|*[[:space:]]*) die "That does not look like a routine token (sk-ant-...)";; sk-ant-*) ;; *) die "That does not look like a routine token (sk-ant-...)";; esac
+    # The same characters the fire step takes (letters, digits, . _ -): refused now, not at the first fire.
+    case "$key" in *[!A-Za-z0-9._-]*) die "That does not look like a routine token (sk-ant-...)";; sk-ant-*) ;; *) die "That does not look like a routine token (sk-ant-...)";; esac
     printf 'add-generic-password -U -a %s -s %s -w %s\n' "$USER" "$AUTOFIX_KEYCHAIN" "$key" | security -i >/dev/null \
       || die "Could not save the token in the keychain"
     echo "Routine token saved." ;;

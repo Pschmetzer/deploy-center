@@ -95,7 +95,12 @@ final class PhoneLinkModel: ObservableObject {
     }
 
     func turnOff() {
-        PhoneLink.remove(); lastPush = nil; problem = nil
+        let s = PhoneLink.remove()
+        lastPush = nil; problem = nil
+        // Nothing there (or no keychain group in this build) is fine; anything else leaves the keys in iCloud.
+        guard s != errSecSuccess, s != errSecItemNotFound, s != errSecMissingEntitlement else { return }
+        problem = L("The keys could not be removed from iCloud Keychain (error \(s)).", "Die Schlüssel konnten nicht aus dem iCloud-Schlüsselbund gelöscht werden (Fehler \(s)).")
+        Log.write("phone link: keychain delete \(s)")
     }
 
     /// The keys as the phone needs them. Vercel: the token made for the phone (the vercel CLI's own
@@ -166,6 +171,8 @@ struct PhoneLinkSettings: View {
     @AppStorage("phoneLink") private var on = false
     @State private var vercel = ""
     @State private var hasVercel = MacSecret.get(PhoneLinkModel.vercelPhoneKey) != nil
+    /// The token just removed, so the click can be taken back while this pane is open.
+    @State private var removedVercel: String?
     @State private var qr = false
     @AppStorage(PhoneLinkModel.githubKey) private var shareGitHub = false
     @State private var github = ""
@@ -212,6 +219,13 @@ struct PhoneLinkSettings: View {
                     Task { await link.pushIfOn() }
                 }.disabled(vercel.isEmpty)
                     .accessibilityLabel(L("Save Vercel token", "Vercel-Token sichern"))
+                if hasVercel {
+                    Button(L("Remove", "Entfernen")) { setVercel("", undo: MacSecret.get(PhoneLinkModel.vercelPhoneKey)) }
+                        .accessibilityLabel(L("Remove Vercel token", "Vercel-Token entfernen"))
+                } else if let old = removedVercel {
+                    Button(L("Undo", "Rückgängig")) { setVercel(old, undo: nil) }
+                        .accessibilityLabel(L("Restore the removed Vercel token", "Entferntes Vercel-Token wiederherstellen"))
+                }
             }
             Link(L("Create a Vercel token (vercel.com → Account → Tokens)", "Vercel-Token erstellen (vercel.com → Account → Tokens)"),
                  destination: URL(string: "https://vercel.com/account/tokens")!)
@@ -277,6 +291,13 @@ struct PhoneLinkSettings: View {
         }
         .sheet(isPresented: $qr) { PhoneQRSheet() }
     }
+
+    private func setVercel(_ token: String, undo: String?) {
+        keychainFailed = !MacSecret.set(PhoneLinkModel.vercelPhoneKey, token)
+        hasVercel = MacSecret.get(PhoneLinkModel.vercelPhoneKey) != nil
+        if !keychainFailed { removedVercel = undo }
+        Task { await link.pushIfOn() }
+    }
 }
 
 /// The keys as a QR code, for one minute. The phone scans it in the app (Settings → Connect to the Mac).
@@ -331,7 +352,7 @@ struct PhoneQRSheet: View {
                        "Noch keine Schlüssel zum Übergeben: zuerst ein Vercel-Token fürs iPhone sichern oder Render einrichten."))
                     .frame(width: 300)
             } else if tooLong {
-                Text(L("The keys do not fit into one QR code. Use \"Copy code\" in Settings or hand them over with iCloud Keychain.",
+                Text(L("The keys do not fit into one QR code. Hand them over with iCloud Keychain in Settings instead.",
                        "Die Schlüssel passen nicht in einen QR-Code. Nimm in den Einstellungen den iCloud-Schlüsselbund."))
                     .frame(width: 300)
             } else { ProgressView() }

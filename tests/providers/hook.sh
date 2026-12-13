@@ -126,6 +126,7 @@ hook_resolve() { echo 93.184.216.34; }
 expect "a name with a public address is pinned" "$(hook_pin https://hooks.example.com/x)" 'resolve = "hooks.example.com:443:93.184.216.34"'
 ( HOOK_ALLOW_PRIVATE=1 hook_check_url https://10.0.0.5/h ) >/dev/null 2>&1; expect "private https with HOOK_ALLOW_PRIVATE" "$?" "0"
 hook_cli add priv "https://10.0.0.5/deploy/x" --allow-private >/dev/null 2>&1; expect "add --allow-private stores a private hook" "$?" "0"
+expect "add --allow-private is kept in hooks.json" "$(hook_entry priv | jq -r '.allowPrivate')" "true"
 unset HOOK_ALLOW_PRIVATE; hook_cli remove priv >/dev/null 2>&1
 out="$(hook_cli add priv2 "https://169.254.169.254/x" 2>&1)"; expect "add without the flag refuses metadata" "$?:$(grep -c 'private or local' <<< "$out")" "1:1"
 expect "a body over several lines stays one config value" "$(hook_cq "$(printf '{\n  "ref": "main"\n}')")" '"{\n  \"ref\": \"main\"\n}"'

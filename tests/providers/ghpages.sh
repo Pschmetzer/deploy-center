@@ -51,7 +51,7 @@ expect "json: phases" "$(echo "$j" | jq -cS 'map({(.name): .phase}) | add')" '{"
 expect "json: sha and message of the newest successful run, repo and ref" "$(echo "$j" | jq -c '.[] | select(.name == "alpha") | [.lastSha[0:7], .lastMsg, .repo, .ref, .id, .lastState, .url, .domain]')" '["1a2b3c4","feat: new header","example/alpha","main","example/alpha","success","https://example.github.io/alpha/","example.github.io"]'
 expect "json: no successful run, no live sha" "$(echo "$j" | jq -c '.[] | select(.name == "gamma") | .lastSha')" "null"
 expect "json: Pages not readable is a warning, not an error" "$(echo "$j" | jq -c '.[] | select(.name == "delta") | [.fetchError, (.fetchWarn | length > 0), .url]')" "[null,true,null]"
-expect "json: nothing is auto (a workflow's push trigger is not read)" "$(echo "$j" | jq -c 'map(.auto) | unique')" "[false]"
+expect "json: nothing is auto (a workflow's push trigger is not read)" "$(echo "$j" | jq -c 'map(.auto) | unique')" "[null]"
 expect "json: the workflow page is the dashboard" "$(echo "$j" | jq -r '.[] | select(.name == "beta") | .dashboardUrl')" "https://github.com/example/beta/actions/workflows/deploy.yml"
 expect "has: name and owner/repo, no call" "$(: > "$CALLS"; ghpages_has alpha):$(ghpages_has example/beta):$(ghpages_has nope >/dev/null; echo $?):$(grep -c '^curl' "$CALLS")" "example/alpha:example/beta:1:0"
 
@@ -105,6 +105,9 @@ expect "add" "$(ghpages_cli_add example/zeta deploy.yml release | head -n 1)" "G
 expect "add: kept in the file, defaults for the rest" "$(ghpages_cli_add example/eta >/dev/null; jq -c 'map([.repo, .workflow, .ref])' "$tmp/config/ghpages.json")" '[["example/zeta","deploy.yml","release"],["example/eta","pages.yml","main"]]'
 expect "add: the same repo again replaces it" "$(ghpages_cli_add example/zeta other.yml >/dev/null; jq -c 'map(.workflow)' "$tmp/config/ghpages.json")" '["pages.yml","other.yml"]'
 expect "add: a bad name is refused" "$( (ghpages_cli_add 'a b') 2>&1 | grep -c 'is not owner/name'):$( (ghpages_cli_add example/x 'x;y.yml') 2>&1 | grep -c 'not a workflow file'):$( (ghpages_cli_add example/x pages.yml '--x') 2>&1 | grep -c 'not a branch')" "1:1:1"
+cp "$tmp/config/ghpages.json" "$tmp/gp.keep"; printf '{not json' > "$tmp/config/ghpages.json"
+expect "add: a broken file is refused, not replaced" "$( (ghpages_cli_add example/theta) >/dev/null 2>&1; echo "$?:$(cat "$tmp/config/ghpages.json")")" "1:{not json"
+cp "$tmp/gp.keep" "$tmp/config/ghpages.json"
 expect "the file is private" "$(stat -c %a "$tmp/config/ghpages.json" 2>/dev/null || stat -f %Lp "$tmp/config/ghpages.json")" "600"
 expect "remove" "$(ghpages_cli_remove example/eta; ghpages_sites | jq -c 'map(.repo)')" 'GitHub Pages: example/eta removed.
 ["example/zeta"]'

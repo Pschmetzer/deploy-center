@@ -12,6 +12,9 @@
 <meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
 <link rel="canonical" href="https://deploycenter.app/guides/deploy-hooks/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/guides/deploy-hooks/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/anleitungen/deploy-hooks-fuer-jeden-hoster/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/guides/deploy-hooks/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="en_US">
@@ -149,6 +152,7 @@
 <h1>Deploy hooks: deploy any host with one URL</h1>
 <p class="answer">A deploy hook is a secret URL from your host: one request to it starts a build of a branch you picked. Create it in the host's settings, call it with <code>curl</code> when you want to deploy, and turn off the host's build on every push, so the hook is the only thing that builds.</p>
 <p class="meta">Last updated <time datetime="2026-12-13">13 December 2026</time></p>
+<p class="langnote"><a href="/de/anleitungen/deploy-hooks-fuer-jeden-hoster/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <div class="tablewrap" role="region" aria-label="Table" tabindex="0"><table>
   <thead><tr><th scope="col">Host</th><th scope="col">Where the hook is</th><th scope="col">Stop builds on push</th></tr></thead>

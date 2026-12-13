@@ -40,6 +40,16 @@ struct SpeedStatus: Decodable, Equatable {
     /// A normal pass of `deploys prs` that holds the lock, so the speed job waits (`speed kick` ends it).
     struct Blocked: Decodable, Equatable { let by: String?; let pid: Int?; let since: Double? }
     var blocked: Blocked? = nil
+    /// What the running round does right now (`speed_now_json`): per job the pull request and step, and background clones.
+    struct Now: Decodable, Equatable {
+        struct Job: Decodable, Equatable, Identifiable {
+            let repo: String; let shard: String?; let started: Bool?; let pr: Int?; let since: Double?; let step: String?; let stepAt: Double?
+            var id: String { repo + "@" + (shard ?? "") }
+        }
+        struct Clone: Decodable, Equatable, Identifiable { let repo: String; let since: Double?; var id: String { repo } }
+        let at: Double?; let jobs: [Job]?; let clones: [Clone]?
+    }
+    var now: Now? = nil
 }
 
 /// Pure: the short line next to the switch, e.g. "1.4 merges/min · 3 deploys/h · load 62 %".
@@ -47,11 +57,31 @@ enum SpeedText {
     static func line(_ s: SpeedStatus) -> String {
         var parts: [String] = []
         let m = s.mergesPerMinute ?? 0
-        parts.append(L("\(String(format: "%.1f", m)) merges/min", "\(String(format: "%.1f", m)) Merges/Min."))
+        let per = DiskText.number(m)
+        parts.append(L("\(per) merges/min", "\(per) Merges/Min."))
         if s.deploying == true { parts.append(L("deploying", "deployt")) }
         else { parts.append(L("\(s.deploysLastHour ?? 0) deploys/h", "\(s.deploysLastHour ?? 0) Deploys/Std.")) }
         if let p = s.load?.percent { parts.append(L("load \(p) %", "Last \(p) %")) }
         return parts.joined(separator: " · ")
+    }
+
+    /// The capsule: what waits and what got through, in words.
+    static func badge(_ s: SpeedStatus) -> String {
+        L("\(s.backlog ?? 0) open · \(s.mergedLastHour ?? 0) merged/h", "\(s.backlog ?? 0) offen · \(s.mergedLastHour ?? 0) gemergt/Std.")
+    }
+
+    /// With pull requests waiting and none merged for an hour: the likely cause, from what the status reports. Else nil.
+    static func stall(_ s: SpeedStatus) -> String? {
+        guard s.active == true, (s.mergedLastHour ?? 0) == 0, (s.backlog ?? 0) > 0 else { return nil }
+        let head = L("Nothing merged in the last hour: ", "In der letzten Stunde nichts gemergt: ")
+        if let b = s.brake { return head + b }
+        if s.blocked != nil { return head + L("a normal pull request pass holds the lock", "ein normaler PR-Durchlauf hält die Sperre") }
+        if let c = s.now?.clones?.first { return head + L("the local copy of \(c.repo) is still being made", "die lokale Kopie von \(c.repo) entsteht noch") }
+        if let j = s.now?.jobs?.first(where: { $0.pr != nil }), let pr = j.pr {
+            return head + L("still working on \(j.repo)#\(pr)", "arbeitet noch an \(j.repo)#\(pr)")
+        }
+        if let f = s.lastRound?.failed, f > 0 { return head + L("\(f) failed in the last round", "\(f) in der letzten Runde fehlgeschlagen") }
+        return head + L("no cause reported; see the live view", "keine Ursache gemeldet; siehe Live-Ansicht")
     }
 
     /// Why it is on (or waits), for the tooltip.
@@ -96,6 +126,8 @@ enum SpeedText {
     @Published private(set) var status: SpeedStatus?
     @Published private(set) var busy = false
     @Published private(set) var message: String?
+    /// Why the last `speed status` could not be read; nil after a good answer.
+    @Published private(set) var readError: String?
     /// Set when a start was pressed (start now, switch on) and cleared once the status says it runs or after 90 s,
     /// so the window shows "starting …" instead of an unchanged header while the job comes up.
     @Published private(set) var startingSince: Date?
@@ -123,10 +155,11 @@ enum SpeedText {
         inFlight = true; defer { inFlight = false }
         repeat {
             again = false
-            if let s = try? await Tool.json(["speed", "status", "--json"], as: SpeedStatus.self, timeout: 20) {
-                status = s
+            do {
+                let s = try await Tool.json(["speed", "status", "--json"], as: SpeedStatus.self, timeout: 20)
+                status = s; readError = nil
                 if s.active == true || s.on != true || !starting { startingSince = nil }
-            }
+            } catch { readError = LogTools.maskSecrets((error as? ToolError)?.message ?? error.localizedDescription) }
         } while again
     }
 
@@ -186,6 +219,24 @@ struct SpeedBadge: View {
     @ObservedObject var watch = SpeedWatch.shared
     @Environment(\.openWindow) private var openWindow
 
+    private var tooltip: String {
+        if let s = watch.status, s.active == true {
+            var out: String = SpeedText.why(s)
+            if let c = SpeedText.stall(s) { out += "\n" + c }
+            return out + L("\nClick: live view", "\nKlick: Live-Ansicht")
+        }
+        if watch.status == nil && watch.readError != nil {
+            return L("Speed status could not be read. Click: live view.", "Speed-Status nicht lesbar. Klick: Live-Ansicht.")
+        }
+        return L("Speed mode is off. Click: live view with its switch.", "Speed-Modus ist aus. Klick: Live-Ansicht mit Schalter.")
+    }
+
+    private var spoken: String {
+        guard let s = watch.status else { return L("unknown", "unbekannt") }
+        guard s.active == true else { return L("off", "aus") }
+        return SpeedText.badge(s) + " · " + SpeedText.line(s)
+    }
+
     var body: some View {
         let s = watch.status
         let active = s?.active == true
@@ -197,7 +248,7 @@ struct SpeedBadge: View {
                 Image(systemName: active ? "bolt.fill" : "bolt").accessibilityHidden(true)
                 if s?.focus?.active == true { Image(systemName: "moon.zzz.fill").accessibilityHidden(true) }
                 Text(L("Speed", "Speed")).font(.caption.weight(.semibold))
-                if active, let s { Text("\(s.mergedLastHour ?? 0)/h · \(s.backlog ?? 0)").font(.caption.monospacedDigit()) }
+                if active, let s { Text(SpeedText.badge(s)).font(.caption.monospacedDigit()) }
             }
             .lineLimit(1)
             .fixedSize()
@@ -207,13 +258,11 @@ struct SpeedBadge: View {
             .overlay(Capsule().stroke(active ? Color.clear : Color.secondary.opacity(0.4)))
         }
         .buttonStyle(.plain)
-        .disabled(watch.busy)
         .fixedSize()
         .layoutPriority(2)
-        .help(active ? SpeedText.why(s ?? SpeedStatus.off) + L("\nMerged in the last hour · waiting. Click: live view", "\nGemergt in der letzten Stunde · wartend. Klick: Live-Ansicht")
-                     : L("Speed mode is off. Click: live view with its switch.", "Speed-Modus ist aus. Klick: Live-Ansicht mit Schalter."))
+        .help(tooltip)
         .accessibilityLabel(L("Speed mode", "Speed-Modus"))
-        .accessibilityValue(active ? (s.map(SpeedText.line) ?? "") : L("off", "aus"))
+        .accessibilityValue(spoken)
         .task { watch.start() }
     }
 }
@@ -248,6 +297,14 @@ struct SpeedSettings: View {
             Text(L("Off by default. For a backlog of pull requests: merged in parallel rounds without a pause (one worker per CPU core, a lock per repo), then everything changed goes live and failed builds go to autofix. It waits only while memory or swap is tight; CPU load never stops it.",
                    "Standardmäßig aus. Für einen Rückstau an Pull Requests: in parallelen Runden ohne Pause gemergt (ein Worker pro CPU-Kern, eine Sperre pro Repo), danach geht alles Geänderte live und kaputte Builds gehen an Autofix. Er wartet nur, solange RAM oder Swap knapp sind; CPU-Last hält ihn nie an."))
                 .font(.caption).foregroundStyle(.secondary)
+            if let e = watch.readError {
+                HStack {
+                    Text((s == nil ? L("Status unknown, the switches below do not show it: ", "Status unbekannt, die Schalter unten zeigen ihn nicht: ")
+                                   : L("Could not read the status; shown is the last one: ", "Status nicht lesbar; gezeigt ist der letzte: ")) + e)
+                        .font(.caption).foregroundStyle(Color.dangerText).textSelection(.enabled)
+                    Button(L("Try again", "Erneut versuchen")) { Task { await watch.refresh() } }
+                }
+            }
             Toggle(L("Speed mode", "Speed-Modus"), isOn: Binding(get: { s?.on ?? false }, set: { on in Task { await watch.run([on ? "on" : "off"]) } }))
             Toggle(L("Switch on by itself at a backlog", "Bei Rückstau selbst einschalten"), isOn: Binding(
                 get: { s?.auto?.enabled ?? false },

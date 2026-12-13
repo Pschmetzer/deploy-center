@@ -30,12 +30,27 @@ enum SessionsNews {
     static func kept(seen: Set<String>, live: Set<String>, complete: Bool) -> Set<String> {
         complete ? seen.intersection(live) : seen
     }
+    /// "2 warten", "1 hängt": the count words, singular and plural.
+    static func waitingText(_ n: Int) -> String {
+        n == 1 ? L("\(n) waiting", "\(n) wartet") : L("\(n) waiting", "\(n) warten")
+    }
+    static func stuckText(_ n: Int) -> String {
+        n == 1 ? L("\(n) stuck", "\(n) hängt") : L("\(n) stuck", "\(n) hängen")
+    }
+    /// Whether a row is in the filter a header chip stands for (nil = all); "open" counts pushed too, like the summary.
+    static func shown(_ r: SessionsReport.Row, filter: String?) -> Bool {
+        switch filter {
+        case nil: return true
+        case "open": return r.state == "open" || r.state == "pushed"
+        default: return r.state == filter
+        }
+    }
     /// The notifications for the news: finished ones as one note ("3 sessions done"), the others one each.
     static func notes(_ news: [SessionsReport.Row], hold: Int) -> [(id: String, title: String, body: String)] {
         var out: [(id: String, title: String, body: String)] = []
         let done = news.filter { $0.state == "merged" || $0.state == "closed" }
         if !done.isEmpty {
-            let names = done.prefix(4).map { $0.title ?? $0.branch }.joined(separator: " · ")
+            let names = done.prefix(4).map { Demo.mask($0.title ?? $0.branch) }.joined(separator: " · ")
             let n = done.count
             out.append(("sessions-done-\(Int(Date().timeIntervalSince1970))",
                         n == 1 ? L("Cloud session done: room for a new one", "Cloud-Session fertig: Platz für eine neue")
@@ -43,11 +58,11 @@ enum SessionsNews {
                         names))
         }
         for r in news where r.state == "waiting" {
-            out.append(("sessions-" + key(r), L("Pull request waits: #\(r.pr ?? 0)", "Pull Request wartet: #\(r.pr ?? 0)"), r.title ?? r.branch))
+            out.append(("sessions-" + key(r), L("Pull request waits: #\(r.pr ?? 0)", "Pull Request wartet: #\(r.pr ?? 0)"), Demo.mask(r.title ?? r.branch)))
         }
         for r in news where r.state == "stuck" {
             out.append(("sessions-" + key(r), L("Session seems stuck for \(r.idleMinutes ?? hold) min", "Session hängt seit \(r.idleMinutes ?? hold) Min."),
-                        (r.pr.map { "#\($0) " } ?? "") + (r.title ?? r.branch)))
+                        (r.pr.map { "#\($0) " } ?? "") + Demo.mask(r.title ?? r.branch)))
         }
         return out
     }
@@ -69,8 +84,8 @@ enum SessionsNews {
         guard let s = report?.summary else { return L("Cloud Sessions …", "Cloud-Sessions …") }
         var parts: [String] = []
         if s.mergedLastHour > 0 { parts.append(L("\(s.mergedLastHour) done", "\(s.mergedLastHour) fertig")) }
-        if s.waiting > 0 { parts.append(L("\(s.waiting) waiting", "\(s.waiting) wartet")) }
-        if s.stuck > 0 { parts.append(L("\(s.stuck) stuck", "\(s.stuck) hängt")) }
+        if s.waiting > 0 { parts.append(SessionsNews.waitingText(s.waiting)) }
+        if s.stuck > 0 { parts.append(SessionsNews.stuckText(s.stuck)) }
         return parts.isEmpty ? L("Cloud Sessions …", "Cloud-Sessions …") : L("Cloud sessions: ", "Cloud-Sessions: ") + parts.joined(separator: ", ")
     }
 
@@ -117,11 +132,12 @@ enum SessionsNews {
     }
 
     /// `deploys sessions add|remove <owner/name>`, then a fresh look.
-    func change(_ verb: String, _ repo: String) async {
+    @discardableResult func change(_ verb: String, _ repo: String) async -> Bool {
         do { _ = try await Tool.run(["sessions", verb, repo], timeout: 15) } catch {
-            self.error = (error as? ToolError)?.message ?? error.localizedDescription; return
+            self.error = (error as? ToolError)?.message ?? error.localizedDescription; return false
         }
         await refresh()
+        return true
     }
 }
 
@@ -129,6 +145,8 @@ struct SessionsView: View {
     @ObservedObject var watch = SessionsWatch.shared
     @State private var newRepo = ""
     @AppStorage("sessionNotifications") private var notify = true
+    @State private var filter: String?
+    @State private var removed: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -143,7 +161,15 @@ struct SessionsView: View {
                                          : L("No session branch or pull request in the last \(r.settings.hours) h.", "Kein Session-Branch und kein Pull Request in den letzten \(r.settings.hours) Std."))
                         .foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 80)
                 } else {
-                    List(r.sessions) { SessionRow(row: $0, multiRepo: r.repos.count > 1) }.listStyle(.inset(alternatesRowBackgrounds: true))
+                    let rows = r.sessions.filter { SessionsNews.shown($0, filter: filter) }
+                    if rows.isEmpty {
+                        VStack(spacing: 6) {
+                            Text(L("Nothing matches this filter.", "Kein Treffer mit diesem Filter.")).foregroundStyle(.secondary)
+                            Button(L("Show all", "Alle zeigen")) { filter = nil }
+                        }.frame(maxWidth: .infinity, minHeight: 80)
+                    } else {
+                        List(rows) { SessionRow(row: $0, multiRepo: r.repos.count > 1) }.listStyle(.inset(alternatesRowBackgrounds: true))
+                    }
                 }
                 footer(r)
             } else if watch.loading {
@@ -159,9 +185,9 @@ struct SessionsView: View {
         HStack(alignment: .firstTextBaseline) {
             if let s = watch.report?.summary {
                 Text(L("\(s.mergedLastHour) done in the last hour", "\(s.mergedLastHour) fertig in der letzten Stunde")).font(.headline)
-                badge(s.waiting, L("waiting", "wartet"), .orange)
-                badge(s.stuck, L("stuck", "hängt"), .red)
-                badge(s.open, L("open", "offen"), .blue)
+                badge("waiting", s.waiting, SessionsNews.waitingText(s.waiting), .orange)
+                badge("stuck", s.stuck, SessionsNews.stuckText(s.stuck), .red)
+                badge("open", s.open, L("\(s.open) open", "\(s.open) offen"), .blue)
             } else { Text(L("Cloud sessions", "Cloud-Sessions")).font(.headline) }
             Spacer()
             if let at = watch.checkedAt { Text(L("As of ", "Stand ") + uiTime(at)).foregroundStyle(.secondary).font(.caption) }
@@ -170,21 +196,42 @@ struct SessionsView: View {
         }
     }
 
-    private func badge(_ n: Int, _ label: String, _ color: Color) -> some View {
-        Text("\(n) \(label)").font(.callout).padding(.horizontal, 7).padding(.vertical, 2)
-            .background(Capsule().fill(color.opacity(n > 0 ? 0.18 : 0.06))).foregroundStyle(n > 0 ? color : .secondary)
+    private func badge(_ state: String, _ n: Int, _ text: String, _ color: Color) -> some View {
+        let on = filter == state
+        return Button { filter = on ? nil : state } label: {
+            Text(text).font(.callout).padding(.horizontal, 7).padding(.vertical, 2)
+                .background(Capsule().fill(color.opacity(on ? 0.4 : (n > 0 ? 0.18 : 0.06)))).foregroundStyle(n > 0 ? color : .secondary)
+        }
+        .buttonStyle(.plain)
+        .help(on ? L("Show all", "Alle zeigen") : L("Show only these", "Nur diese zeigen"))
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 
     private func footer(_ r: SessionsReport) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 ForEach(r.repos, id: \.self) { repo in
-                    Text(repo).font(.caption).padding(.horizontal, 6).padding(.vertical, 2).background(Capsule().fill(.quaternary))
-                        .contextMenu { Button(L("Stop watching", "Nicht mehr beobachten")) { Task { await watch.change("remove", repo) } } }
+                    HStack(spacing: 4) {
+                        Text(Demo.mask(repo))
+                        Button { stopWatching(repo) } label: { Image(systemName: "xmark") }
+                            .buttonStyle(.plain).help(L("Stop watching", "Nicht mehr beobachten"))
+                            .accessibilityLabel(L("Stop watching \(Demo.mask(repo))", "\(Demo.mask(repo)) nicht mehr beobachten"))
+                    }
+                    .font(.caption).padding(.horizontal, 6).padding(.vertical, 2).background(Capsule().fill(.quaternary))
+                    .contextMenu { Button(L("Stop watching", "Nicht mehr beobachten")) { stopWatching(repo) } }
                 }
                 TextField(L("owner/name", "owner/name"), text: $newRepo).textFieldStyle(.roundedBorder).frame(maxWidth: 200)
                     .onSubmit(add)
                 Button(L("Watch", "Beobachten"), action: add).disabled(!valid)
+            }
+            if let repo = removed {
+                HStack {
+                    Text(L("Stopped watching \(Demo.mask(repo)).", "\(Demo.mask(repo)) wird nicht mehr beobachtet.")).font(.caption)
+                    Button(L("Undo", "Rückgängig")) {
+                        removed = nil
+                        Task { await watch.change("add", repo) }
+                    }.buttonStyle(.link).font(.caption)
+                }
             }
             HStack {
                 Toggle(L("Notify me", "Mitteilungen"), isOn: $notify)
@@ -202,6 +249,9 @@ struct SessionsView: View {
     }
 
     private var valid: Bool { newRepo.range(of: "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$", options: .regularExpression) != nil }
+    private func stopWatching(_ repo: String) {
+        Task { if await watch.change("remove", repo) { removed = repo } }
+    }
     private func add() {
         guard valid else { return }
         let r = newRepo; newRepo = ""
