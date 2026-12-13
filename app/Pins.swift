@@ -14,7 +14,7 @@ struct KnownGoodPin: Equatable {
 }
 
 enum Pins {
-    static var url: URL { QuitAppsConfig.configDir.appendingPathComponent("pins.json") }
+    static var url: URL { QuitApps.configDir.appendingPathComponent("pins.json") }
 
     /// Every pin by the name it was set with ("web", "vercel:web"); empty without a file or with a damaged one. Pure.
     static func parse(_ data: Data?) -> [String: KnownGoodPin] {
