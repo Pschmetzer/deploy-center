@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+- Settings > Tasks: the task editor is laid out again in sections (repo, blocks, schedule, Claude); no more cut-off labels, minute picker or weekdays. Fixed the app build (pins and stars read the config folder from the right place).
 - German website: guides, blog posts and comparison pages link the German docs pages where there is one (94 links), with German link texts; the German numbers and savings pages are in the sitemap.
 - `deploys cost-per-pr`: the build minutes (and cost, with a price set) behind each pull request, the dearest first; the Mac app shows the top five in the Costs sheet.
 - Docs: the Raycast extension's README in German (`integrations/raycast/README.de.md`), also on the German website.
