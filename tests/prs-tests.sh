@@ -353,6 +353,9 @@ cli speed auto off >/dev/null
 expect "auto off: the job is gone" "$([ -f "$tmp/launch/app.deploycenter.speed.plist" ] && echo there || echo gone)" gone
 cli speed auto on --threshold 0 >/dev/null 2>&1; expect "auto: threshold 0 is refused" "$?" 2
 cli speed set workers 3 >/dev/null; expect "set workers" "$(cli speed status --json | jq .workers)" 3
+# --- kick: start now; a normal pass holding the lock is named in the status ---
+cli speed on >/dev/null; expect "kick while on: starts the job" "$(cli speed kick | grep -c 'would start the speed job now')" 1
+expect "status: not blocked" "$(cli speed status --json | jq -c .blocked)" null
 # --- shards: up to n workers per repo for its conflicts (speed set shards), off (1) by default ---
 expect "shards: 1 by default" "$(cli speed status --json | jq -c '.shards // 1')" 1
 cli speed set shards 0 >/dev/null 2>&1; expect "shards: 0 is refused" "$?" 2

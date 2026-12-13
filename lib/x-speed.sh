@@ -7,6 +7,7 @@
 #   deploys speed set deploy|autofix on|off        what follows each round (both on by default while speed is on)
 #   deploys speed set threshold <n>                the auto mode's threshold (50 by default)
 #   deploys speed set workers <n>                  parallel workers (0 = one per CPU core, the default)
+#   deploys speed kick                             start now: ends a normal pass that holds the lock, then a tick at once
 #   deploys speed set shards <n>                   up to n workers per repo for its conflicts (1 = off, the default)
 #   deploys speed set loadguard on|off             step back while deploys perf says RED: a quarter of the workers,
 #                                                  heavy work to the cloud or paused; full power again with room (lib/loadguard.sh)
@@ -109,6 +110,37 @@ speed_job_sync() {
   if speed_conf | jq -e '.on or .auto.enabled' >/dev/null; then
     JOB_RUN_AT_LOAD=1 job_on "$SPEED_LABEL" 300 DeployCenter-speed speed tick
   else job_off "$SPEED_LABEL" >/dev/null; fi
+}
+
+# speed_blocker: {by, pid, since} when the global lock is held by something other than the speed job (a normal pass of
+# deploys prs), else nothing. That pass would make the speed job wait until it ends, possibly hours.
+speed_blocker() {
+  local l="$CONFIG_DIR/locks/prs" pid cmd since
+  declare -F job_locked >/dev/null && job_locked "$l" || return 0
+  pid="$(cat "$l/pid" 2>/dev/null)"; [[ "$pid" =~ ^[0-9]+$ ]] || return 0
+  cmd="$(ps -o command= -p "$pid" 2>/dev/null)"
+  case "$cmd" in *"speed tick"*|"") return 0 ;; esac
+  since="$(stat -f %B "$l/pid" 2>/dev/null || stat -c %W "$l/pid" 2>/dev/null || echo 0)"
+  jq -nc --argjson p "$pid" --argjson s "${since:-0}" '{by: "prs", pid: $p, since: $s}'
+}
+# speed_kick: start the speed job now: a normal pass that holds the lock is ended (its work is kept: what it merged is
+# merged), then launchd starts a tick at once. Called by `speed on` and the app's "Start now".
+speed_kick() {
+  local b pid i
+  b="$(speed_blocker)"
+  if [ -n "$b" ]; then
+    pid="$(jq -r .pid <<<"$b")"
+    if [ -n "${DEPLOYS_TESTING:-}" ]; then echo "speed: would end the normal pass $pid"
+    else
+      pkill -TERM -P "$pid" 2>/dev/null || true; kill -TERM "$pid" 2>/dev/null || true
+      for i in 1 2 3 4 5 6 7 8 9 10; do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
+      echo "speed: ended the normal pass of deploys prs that held the lock (pid $pid)."
+    fi
+  fi
+  speed_conf | jq -e '.on or .auto.enabled' >/dev/null || { echo "speed: off, nothing to start (deploys speed on)"; return 0; }
+  if [ -n "${DEPLOYS_TESTING:-}" ]; then echo "speed: would start the speed job now"; return 0; fi
+  launchctl kickstart -k "gui/$(id -u)/$SPEED_LABEL" >/dev/null 2>&1 && echo "speed: the speed job starts now." \
+    || echo "speed: could not start the job now; launchd starts it within 5 minutes."
 }
 
 # speed_worker <owner/name>: one repo's pass, with its own state file seeded with the attempts so far.
@@ -233,9 +265,10 @@ speed_tick() {
 speed_status_json() {
   local now sch=false; now="$(speed_now)"
   [ -f "$(job_plist "$SPEED_LABEL")" ] && sch=true
-  jq -n --argjson c "$(speed_conf)" --argjson s "$(speed_state)" --argjson now "$now" --argjson sch "$sch" --argjson w "$(speed_workers)" \
+  local blk; blk="$(speed_blocker)"; [ -n "$blk" ] || blk=null
+  jq -n --argjson blk "$blk" --argjson c "$(speed_conf)" --argjson s "$(speed_state)" --argjson now "$now" --argjson sch "$sch" --argjson w "$(speed_workers)" \
     --argjson lg "$(declare -F lg_status_json >/dev/null && lg_status_json || echo '{"on":false,"throttled":false}')" '
-    $c + {loadGuard: $lg, scheduled: $sch, workers: $w, active: ($s.active == true), reason: ($s.reason // (if $c.on then "on by hand" else "off" end)),
+    $c + {blocked: $blk, loadGuard: $lg, scheduled: $sch, workers: $w, active: ($s.active == true), reason: ($s.reason // (if $c.on then "on by hand" else "off" end)),
       activeSince: ($s.since // null), backlog: ($s.backlog // null), brake: ($s.brake // null), load: ($s.load // null),
       mergesPerMinute: ((([$s.merges[]? | select(. >= $now - 600)] | length) / 10 * 10 | floor) / 10),
       mergedLastHour: ([$s.merges[]? | select(. >= $now - 3600)] | length),
@@ -253,6 +286,7 @@ x_speed_main() {
       require_write "speed on"
       speed_conf | jq --argjson now "$(speed_now)" '.on = true | .since = $now' | speed_save
       speed_job_sync
+      speed_kick >/dev/null 2>&1 || true
       echo "Speed mode is on: pull requests are merged in parallel rounds without a pause ($(speed_workers) workers)$(speed_conf | jq -r 'if .deploy then ", then deploy-changed --yes --skip-failed" else "" end + if .autofix then ", then autofix without caps" else "" end'). Off: deploys speed off"
       prs_conf | jq -e '.autoMerge or .autoResolve' >/dev/null || echo "Note: resolving and merging are off in deploys prs, so a round does nothing yet (deploys prs set autoMerge on)." ;;
     off)
@@ -298,6 +332,7 @@ x_speed_main() {
         *) die_usage "deploys speed set deploy|autofix|loadguard on|off | set threshold <n> | set workers <n> | set shards <n>" ;;
       esac ;;
     log) shift; speed_log "$@" ;;
+    kick|start) speed_kick ;;
     tick) shift; speed_tick "$@" ;;
     focus) shift; speed_focus_main "$@" ;;
     focus-step) speed_focus_step ;;      # the job's steps alone (tests/x/speed-focus.sh)
@@ -313,6 +348,7 @@ x_speed_main() {
         "  throughput: \(.mergesPerMinute) merges/min, \(.mergedLastHour) merged and \(.deploysLastHour) deploys started in the last hour\(if .deploying then ", deploying now" else "" end)",
         (if .load then "  load: \(.load.percent) % of \(.load.cpus) cores" else empty end),
         (if .brake then "  waiting: \(.brake)" else empty end),
+        (if .blocked then "  BLOCKED: a normal pass of deploys prs holds the lock (pid \(.blocked.pid)); deploys speed kick starts the speed job now" else empty end),
         (if .loadGuard.on then "  load guard: \(if .loadGuard.throttled then "STEPPED BACK (\(.loadGuard.reasons | join("; ")))" else "on, full power" end)" else empty end),
         (if .focus.active then "  focus: Claude closed until the backlog is worked off (\(.focus.phase // "pending"))" else empty end)' ;;
     *) die_usage "Usage: deploys speed on|off|status [--json] | auto on [--threshold N]|auto off | set deploy|autofix on|off | set threshold <n> | set workers <n> | focus on [--yes]|off|status [--json]|apps <A,B>" ;;

@@ -37,6 +37,9 @@ struct SpeedStatus: Decodable, Equatable {
     var loadGuard: LoadGuard? = nil
     /// Up to this many workers per repo for its conflicts (`speed set shards`); 1 = one worker per repo.
     var shards: Int? = nil
+    /// A normal pass of `deploys prs` that holds the lock, so the speed job waits (`speed kick` ends it).
+    struct Blocked: Decodable, Equatable { let by: String?; let pid: Int?; let since: Double? }
+    var blocked: Blocked? = nil
 }
 
 /// Pure: the short line next to the switch, e.g. "1.4 merges/min · 3 deploys/h · load 62 %".
