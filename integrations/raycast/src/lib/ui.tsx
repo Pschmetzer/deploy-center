@@ -16,7 +16,7 @@ import {
   showToast,
 } from "@raycast/api";
 import { aiPrompt } from "./log";
-import { deployPreviewLines, snoozeUntil } from "./text";
+import { deployPreviewLines, followStep, snoozeUntil } from "./text";
 import {
   DeploysError,
   DeploysErrorKind,
@@ -26,7 +26,9 @@ import {
   deployCenterURL,
   deployPreview,
   openProject,
+  pinsCommit,
   platformLabel,
+  projectStates,
   releaseNotes,
   rollback,
   snooze,
@@ -174,6 +176,58 @@ export async function copyBuildError(p: {
   }
 }
 
+// Projects with a deploy, rollback or stop under way in this command: a second trigger does not start another.
+const busy = new Set<string>();
+async function once(p: { name: string; platform: string }, action: () => Promise<void>): Promise<void> {
+  const key = `${p.platform}/${p.name}`;
+  if (busy.has(key)) {
+    await showToast({
+      style: Toast.Style.Failure,
+      title: `${p.name}: already running`,
+      message: "Nothing else was started.",
+    });
+    return;
+  }
+  busy.add(key);
+  try {
+    await action();
+  } finally {
+    busy.delete(key);
+  }
+}
+
+// After a start: look every 15 s (at most 15 minutes, while the command stays loaded) and say how the build ended.
+async function followBuild(p: { name: string; platform: string }, toast: Toast, onDone?: () => void) {
+  let seen = false;
+  for (let looks = 1; looks <= 60; looks++) {
+    await new Promise((resolve) => setTimeout(resolve, 15_000));
+    let now;
+    try {
+      now = (await projectStates()).find((x) => x.platform === p.platform && x.name === p.name);
+    } catch {
+      continue;
+    }
+    if (now?.building) seen = true;
+    const step = followStep(now, seen, looks);
+    if (step === "wait") continue;
+    if (step === "gone") break;
+    toast.style = step === "live" ? Toast.Style.Success : Toast.Style.Failure;
+    toast.title =
+      step === "live"
+        ? `${p.name} is live`
+        : step === "failed"
+          ? `${p.name}: build failed`
+          : `${p.name}: build canceled`;
+    await toast.show();
+    onDone?.();
+    return;
+  }
+  toast.style = Toast.Style.Failure;
+  toast.title = `${p.name}: result not known`;
+  toast.message = "Check its state in Deploy Status.";
+  await toast.show();
+}
+
 // One project, after the person confirmed. Shows a toast with what deploy-json answered.
 export async function deployOne(
   p: { name: string; platform: string; headSha?: string | null; projectRef?: string },
@@ -196,6 +250,7 @@ export async function deployOne(
       title: "Show in Deploy Center",
       onAction: () => open(deployCenterURL(p.projectRef ?? p.name)),
     };
+    void followBuild(p, toast, onDone);
   } catch (e) {
     toast.style = Toast.Style.Failure;
     toast.title = `${p.name}: deploy did not start`;
@@ -205,11 +260,21 @@ export async function deployOne(
   }
 }
 
-export async function confirmAndDeploy(
+export function confirmAndDeploy(
   p: { name: string; platform: string; headSha?: string | null; projectRef?: string },
   detail: string,
   onDone?: () => void,
 ) {
+  return once(p, () => askAndDeploy(p, detail, onDone));
+}
+
+async function askAndDeploy(
+  p: { name: string; platform: string; headSha?: string | null; projectRef?: string },
+  detail: string,
+  onDone?: () => void,
+) {
+  // The commit that is pinned (where the platform takes one), so the question names what goes live.
+  const sha = p.headSha && (await pinsCommit(p.platform).catch(() => false)) ? p.headSha.slice(0, 7) : null;
   // What the CLI knows about this deploy (risk, window, rule, budget, checklist), read first; it starts nothing.
   let extra: string[] = [];
   if (getPreferenceValues<{ previewBeforeDeploy?: boolean }>().previewBeforeDeploy !== false) {
@@ -220,7 +285,7 @@ export async function confirmAndDeploy(
   const ok = await confirmAlert({
     title: `Deploy ${p.name}?`,
     message:
-      `${platformLabel(p.platform)} builds the newest commit to production.` +
+      `${platformLabel(p.platform)} builds ${sha ? `commit ${sha}` : "the newest commit"} to production.` +
       [detail, ...extra]
         .filter(Boolean)
         .map((l) => `\n\n${l}`)
@@ -233,7 +298,15 @@ export async function confirmAndDeploy(
 
 // Production back to the deploy before the live one, after a destructive confirmation. `what` names the target
 // when it is known ("aaaa111 from 16.11."), so the person sees what goes live.
-export async function confirmAndRollback(
+export function confirmAndRollback(
+  p: { name: string; platform: string; projectRef?: string },
+  what: string,
+  onDone?: () => void,
+) {
+  return once(p, () => askAndRollback(p, what, onDone));
+}
+
+async function askAndRollback(
   p: { name: string; platform: string; projectRef?: string },
   what: string,
   onDone?: () => void,
@@ -267,7 +340,11 @@ export async function confirmAndRollback(
 }
 
 // Stops the build that is running, after a confirmation. Production stays on the deploy it has.
-export async function confirmAndCancel(p: { name: string; platform: string }, onDone?: () => void) {
+export function confirmAndCancel(p: { name: string; platform: string }, onDone?: () => void) {
+  return once(p, () => askAndCancel(p, onDone));
+}
+
+async function askAndCancel(p: { name: string; platform: string }, onDone?: () => void) {
   const ok = await confirmAlert({
     title: `Stop the build of ${p.name}?`,
     message: `The build that is running on ${platformLabel(p.platform)} is canceled. Production stays on the deploy it has.`,

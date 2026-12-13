@@ -418,8 +418,10 @@ hook_remote_phase() {  # hook_remote_phase <statusUrl>
   v="$(printf '%s' "$body" | jq -r '(.phase // .status // .state // .deployment.status // "") | tostring | ascii_downcase' 2>/dev/null)" || return 0
   case "$v" in
     ready|success|succeeded|live|deployed|completed|passed|ok) echo ready ;;
-    building|in_progress|running|queued|pending|deploying|started|initializing) echo building ;;
-    failed|failure|error|errored|canceled|cancelled) echo failed ;;
+    building|in_progress|running|deploying|started|initializing) echo building ;;
+    queued|pending) echo queued ;;
+    failed|failure|error|errored) echo failed ;;
+    canceled|cancelled) echo canceled ;;
   esac
 }
 hook_status() {

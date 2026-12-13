@@ -284,16 +284,24 @@ final class DiskModel: ObservableObject {
         if let d = try? await Tool.run(["disk", "auto-all"], timeout: 30) { autoAll = String(decoding: d, as: UTF8.self).hasPrefix("on") }
     }
     func setAutoAll(_ on: Bool) async {
-        autoAll = on
-        do { _ = try await Tool.run(["disk", "auto-all", on ? "on" : "off"], timeout: 30) } catch { self.error = error.localizedDescription }
+        let old = autoAll
+        autoAll = on; error = nil
+        do { _ = try await Tool.run(["disk", "auto-all", on ? "on" : "off"], timeout: 30) } catch { autoAll = old; self.error = error.localizedDescription }
     }
 
     func setTranscriptDays(_ d: Int) async {
-        transcriptDays = d; UserDefaults.standard.set(d, forKey: "diskTranscriptDays")
-        do { _ = try await Tool.run(["disk", "transcript-days", String(d)], timeout: 30) } catch { self.error = error.localizedDescription }
+        let old = transcriptDays
+        transcriptDays = d; error = nil
+        do {
+            _ = try await Tool.run(["disk", "transcript-days", String(d)], timeout: 30)
+            UserDefaults.standard.set(d, forKey: "diskTranscriptDays")
+        } catch { transcriptDays = old; self.error = error.localizedDescription }
         await load(refresh: false)
     }
+    /// What went wrong with the last action (delete, free, setting). A measurement does not clear it.
     @Published var error: String?
+    /// What went wrong with the last measurement; kept apart so a re-measure after an action does not hide its error.
+    @Published var measureError: String?
     @Published var done: String?
     /// When the plan was calculated; a plan older than DiskRules.planMaxAge is calculated again before it runs.
     private var planAt: Date?
@@ -369,12 +377,12 @@ final class DiskModel: ObservableObject {
     }
 
     func load(refresh: Bool) async {
-        measuring = true; error = nil; begin("measure"); defer { measuring = false; end("measure") }
+        measuring = true; measureError = nil; begin("measure"); defer { measuring = false; end("measure") }
         do {
             report = try JSONDecoder().decode(DiskReport.self, from: try await Tool.run(["disk", "--json"] + (refresh ? ["--refresh"] : []), timeout: 600))
             if let report { DiskWeekly.record(report) }
         }
-        catch { self.error = "\(error.localizedDescription)" }
+        catch { measureError = "\(error.localizedDescription)" }
         poll()
     }
 
@@ -428,12 +436,13 @@ final class DiskModel: ObservableObject {
         await load(refresh: false)
     }
 
-    func free() async {
+    /// True when the plan was too old and has been calculated again: the person looks at it once more.
+    @discardableResult func free() async -> Bool {
         // An old plan may no longer match the disk: calculate it again and let the person look once more.
         if DiskRules.planStale(planAt) {
-            guard await prepare() else { return }
+            guard await prepare() else { return false }
             error = L("The plan was more than 2 minutes old and is recalculated. Check it and press again.", "Der Plan war über 2 Minuten alt und ist neu berechnet. Prüfe ihn und drücke noch einmal.")
-            return
+            return true
         }
         freeing = true; error = nil; done = nil; begin("free")
         do {
@@ -448,6 +457,7 @@ final class DiskModel: ObservableObject {
         freeing = false; end("free")
         poll()
         await load(refresh: false)
+        return false
     }
 }
 
@@ -475,7 +485,7 @@ struct DiskDetailSheet: View {
                     if t.recent.isEmpty { Text(L("None", "Keine")).foregroundStyle(.secondary) }
                     ForEach(t.recent, id: \.name) { i in HStack { Text(i.name).lineLimit(1); Spacer(); Text(i.modified.formatted(date: .abbreviated, time: .omitted)).foregroundStyle(.secondary) } }
                     Text(L("Empty the Trash in Finder.", "Leere den Papierkorb im Finder.")).font(.caption).foregroundStyle(.secondary)
-                } else { ProgressView() }
+                } else if error == nil { ProgressView() }
             case .volumes:
                 if let v = volumes {
                     if v.isEmpty { Text(L("No unused volumes.", "Keine ungenutzten Volumes.")).foregroundStyle(.secondary) }
@@ -496,7 +506,7 @@ struct DiskDetailSheet: View {
                                 .disabled(!DiskRules.typedConfirmOK(typed, expected: n))
                         }
                     }
-                } else if let e = error { Text(e) } else { ProgressView() }
+                } else if error == nil { ProgressView() }
             }
             HStack { Spacer(); Button(L("Close", "Schließen")) { dismiss() }.keyboardShortcut(.cancelAction) }
         }
@@ -508,7 +518,15 @@ struct DiskDetailSheet: View {
         switch kind {
         case .trash:
             let dir = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".Trash")
-            let names = (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []
+            let names: [String]
+            do { names = try FileManager.default.contentsOfDirectory(atPath: dir.path) }
+            catch CocoaError.fileReadNoSuchFile { names = [] }
+            catch {
+                self.error = L("Cannot read the Trash. Give Deploy Center Full Disk Access (System Settings → Privacy & Security) and open this again.",
+                               "Der Papierkorb lässt sich nicht lesen. Gib Deploy Center den Festplattenvollzugriff (Systemeinstellungen → Datenschutz & Sicherheit) und öffne dies erneut.")
+                    + "\n" + error.localizedDescription
+                return
+            }
             var items: [DiskRules.TrashItem] = []
             for n in names where n != ".DS_Store" {
                 let u = dir.appendingPathComponent(n)
@@ -575,6 +593,7 @@ struct DiskFreeConfirm: View {
             Text(L("What comes back on the next install or build, plus Claude Code transcripts older than \(disk.transcriptDays) days (those sessions can no longer be resumed). The Trash, Docker volumes, Claude memory and your code stay.",
                    "Was beim nächsten Installieren oder Bauen wiederkommt, dazu Claude-Code-Verläufe älter als \(disk.transcriptDays) Tage (diese Sessions lassen sich nicht mehr fortsetzen). Papierkorb, Docker-Volumes, Claude-Memory und dein Code bleiben."))
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            if let e = disk.error { Text(e).font(.callout).foregroundStyle(Color.dangerText).fixedSize(horizontal: false, vertical: true) }
             ForEach(disk.plan?.steps ?? []) { s in
                 HStack { Text(DiskText.name(s.id)); Text(s.what ?? "").font(.caption).foregroundStyle(.secondary).lineLimit(1); Spacer(); Text(DiskText.gb(s.kb ?? 0)).monospacedDigit() }
             }
@@ -583,7 +602,7 @@ struct DiskFreeConfirm: View {
             HStack {
                 Spacer()
                 Button(L("Cancel", "Abbrechen"), role: .cancel) { shown = false }.keyboardShortcut(.cancelAction)
-                Button(L("Free space", "Platz freigeben"), role: .destructive) { shown = false; Task { await disk.free() } }
+                Button(L("Free space", "Platz freigeben"), role: .destructive) { shown = false; Task { if await disk.free() { shown = true } } }
                     .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
             }
         }
@@ -596,6 +615,7 @@ struct DiskPill: View {
     @ObservedObject var disk = DiskModel.shared
     @Environment(\.openWindow) private var openWindow
     @State private var confirming = false
+    @State private var showingError = false
 
     var body: some View {
         HStack(spacing: 8) {
@@ -630,7 +650,16 @@ struct DiskPill: View {
                 .disabled(disk.preparing)
                 if disk.preparing { DiskElapsed(op: "prepare", short: true) }
             }
+            if let e = disk.error {
+                Button { showingError.toggle() } label: { Image(systemName: "exclamationmark.circle.fill").foregroundStyle(Color.dangerText) }
+                    .buttonStyle(.borderless).help(e)
+                    .accessibilityLabel(L("Disk space error", "Fehler beim Speicher"))
+                    .popover(isPresented: $showingError) {
+                        Text(e).font(.callout).textSelection(.enabled).fixedSize(horizontal: false, vertical: true).frame(width: 300).padding(12)
+                    }
+            }
         }
+        .onChange(of: disk.error) { _, e in if e != nil && !confirming { showingError = true } }
         .font(.callout)
         .padding(.trailing, 8)
         .task { disk.start() }
@@ -700,6 +729,7 @@ struct DiskSpaceSection: View {
             .background(RoundedRectangle(cornerRadius: 10).fill(Color.accentColor.opacity(0.10)))
 
             if let e = disk.error { Text(e).foregroundStyle(Color.dangerText).font(.callout) }
+            if let e = disk.measureError { Text(e).foregroundStyle(Color.dangerText).font(.callout) }
             if let d = disk.done {
                 HStack {
                     Label(d, systemImage: "checkmark.circle.fill").foregroundStyle(.green)
