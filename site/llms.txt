@@ -8,7 +8,7 @@
 - Savings: a simulator before you switch and a ledger afterwards, all marked as estimates.
 - Everywhere: window, menu bar, Dock badge, Mac widgets, command palette (Cmd-K); an iPhone and iPad app with Face ID is on its way to the App Store.
 - Teams: a shared deploy-center.json per repo, observer mode, and an optional two-person rule, without a server.
-- Integrations: VS Code/Cursor/Windsurf extension, Neovim plugin, Raycast, Alfred, SwiftBar and xbar, shell prompt and tmux segment, MCP server, Claude Code plugin, GitHub Action, badges, daily summary to Slack/Discord/Telegram/ntfy, agent digest, status page, pre-push hook, vercel shim, Docker image.
+- Integrations: VS Code/Cursor/Windsurf extension, Neovim plugin, Emacs package, Raycast, Alfred, SwiftBar and xbar, shell prompt and tmux segment, MCP server, Claude Code plugin, GitHub Action, badges, daily summary to Slack/Discord/Telegram/ntfy, agent digest, status page, pre-push hook, vercel shim, Docker image.
 - Requirements: macOS 15 or later (app, universal); the `deploys` CLI is bash and installs on macOS, Linux, WSL and CI (`curl -fsSL https://deploycenter.app/install.sh | sh`).
 - Privacy: no account, no telemetry, no server of its own. Your own logins and keys in the macOS keychain. Claude features are opt-in: Claude in the app uses your own Anthropic key; Autofix, bug scans, daily tasks and pull request conflict fixes use your Claude account and send masked text or code to Anthropic.
 - Not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.
@@ -268,6 +268,7 @@
 - [Raycast extension](https://deploycenter.app/docs/integrations/raycast/): See which projects have commits waiting and deploy them by hand, from Raycast.
 - [VS Code extension](https://deploycenter.app/docs/integrations/vscode/): What is merged but not live, and a deploy by hand, inside VS Code, Cursor and Windsurf.
 - [Neovim plugin](https://deploycenter.app/docs/integrations/neovim/): What failed, builds and waits, why it is not live and the build log, inside Neovim; a deploy only after you confirm.
+- [Emacs package](https://deploycenter.app/docs/integrations/emacs/): What failed, builds and waits, why it is not live and the build log, inside Emacs; a deploy only after you type yes.
 - [Alfred workflow](https://deploycenter.app/docs/integrations/alfred/): An Alfred Script Filter: type a keyword and see which projects are building, failed or waiting. It deploys nothing.
 - [Shell prompt and tmux](https://deploycenter.app/docs/integrations/prompt/): A segment for the shell prompt and the tmux status line: how many projects failed, build or wait, from a cache, never slowing the prompt.
 - [SwiftBar and xbar](https://deploycenter.app/docs/integrations/swiftbar/): A menu-bar plugin for SwiftBar and xbar: how many projects failed, build or wait, from the deploys CLI. It deploys nothing.

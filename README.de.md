@@ -99,7 +99,7 @@ Viele Pushes auf einmal (KI-Agenten)? [Sichere Deploys](docs/SAFE-DEPLOY.de.md):
 - Repo-Pflege: hält Checkouts auf dem neuesten `origin/main` und rettet liegengebliebene Arbeit in Draft-PRs. [Repos](docs/REPOS.de.md)
 - Sitzungszähler: listet die Claude-Code-Sitzungen auf diesem Mac und markiert Aufgaben, die hätten gebündelt werden sollen, und untätige Sitzungen. [Sitzungen](docs/LOCAL-SESSIONS.de.md)
 - Eine Bash-CLI, `deploys`, die all das ohne die App kann, auch unter Linux und in CI. [CLI-Referenz](docs/CLI.de.md)
-- Erweiterungen: eine GitHub Action, Badges, eine tägliche Zusammenfassung an einen Webhook, ein Pre-Push-Hook, ein Docker-Image, ein MCP-Server, ein Claude-Code-Plugin, Erweiterungen für VS Code und Raycast, ein Neovim-Plugin, ein Alfred-Workflow, ein SwiftBar-Plugin, ein Segment für den Shell-Prompt, eine Statusseite, ein Agent-Digest, ein `vercel`-Shim. [Integrationen](integrations/README.de.md)
+- Erweiterungen: eine GitHub Action, Badges, eine tägliche Zusammenfassung an einen Webhook, ein Pre-Push-Hook, ein Docker-Image, ein MCP-Server, ein Claude-Code-Plugin, Erweiterungen für VS Code und Raycast, ein Neovim-Plugin, ein Emacs-Paket, ein Alfred-Workflow, ein SwiftBar-Plugin, ein Segment für den Shell-Prompt, eine Statusseite, ein Agent-Digest, ein `vercel`-Shim. [Integrationen](integrations/README.de.md)
 - Autofix: Ein fehlgeschlagener Build geht an eine Claude-Code-Routine, die einen Fix-PR öffnet. [Autofix](docs/AUTOFIX.de.md)
 - Claude fragen, mit deinem eigenen Anthropic-Key: warum ein Build scheiterte, Release-Notes, ist das sicher zu deployen. [Claude in der App](docs/CLAUDE-IN-APP.de.md)
 - Sichere Deploys (CLI: nur bei grüner CI mit `--when-green`, Health-Check mit Rollback, Deploy-Fenster), ein Wächter, der Auto-Deploy wieder abschaltet, und ein Team-Modus ohne Server. [Sichere Deploys](docs/SAFE-DEPLOY.de.md) · [Wächter](docs/GUARD.de.md) · [Team](docs/TEAM.de.md)
@@ -159,7 +159,7 @@ Einstellungen: [docs/CLI.de.md](docs/CLI.de.md), die vollständige englische Ref
 - [x] Allgemeiner Deploy-Hook (jede Plattform mit einer Deploy-URL)
 - [x] GitLab als Quelle neben GitHub
 - [x] MCP-Server für KI-Agenten, Claude-Code-Plugin, Agent-Digest, VS-Code-Erweiterung
-- [x] Raycast-Erweiterung, Neovim-Plugin
+- [x] Raycast-Erweiterung, Neovim-Plugin, Emacs-Paket
 - [x] Linux-Pakete für die CLI (`install.sh`, Homebrew-Formel)
 - [x] Team-Modus (eine gemeinsame `deploy-center.json`, kein Server)
 - [x] Mac-Widgets, Befehlspalette, Claude in der App
