@@ -642,7 +642,7 @@ export async function isLive(ref: string): Promise<LiveAnswer> {
   return v;
 }
 
-// The seven checks of the production sites in one run (`deploys site-check --exit-zero --json`). Reads only:
+// The checks of the production sites in one run (`deploys site-check --exit-zero --json`). Reads only:
 // DNS answers and ordinary requests to the sites.
 export async function siteChecks(): Promise<SiteChecks> {
   const args = ["site-check", "--exit-zero", "--json"];

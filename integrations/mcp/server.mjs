@@ -1088,6 +1088,27 @@ const tools = [
     run: async (a) => JSON.stringify(await jsonOf(["cache-check", ...(a.project !== undefined && a.project !== null ? [checkProject(a.project)] : []), "--exit-zero", "--json"])),
   },
   {
+    name: "deploys_compress_check",
+    description:
+      "Are the production pages, scripts and style sheets sent compressed? (deploys compress-check --exit-zero --json). The home page and up to six same-site assets are fetched asking for brotli or gzip. " +
+      "A problem: a text file over 1 KB sent uncompressed. A note: gzip where brotli would be smaller. Most problems first. Read-only. Returns {sites: [{project, url, files, problems}], problems}.",
+    inputSchema: { type: "object", properties: { project: { ...projectProp, description: "Only this project." } }, additionalProperties: false },
+    annotations: { title: "Compression", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["compress-check", ...(a.project !== undefined && a.project !== null ? [checkProject(a.project)] : []), "--exit-zero", "--json"])),
+  },
+  {
+    name: "deploys_meta_check",
+    description:
+      "The head tags of the production home pages (deploys meta-check --exit-zero --json): title, viewport, lang, description, canonical link and the Open Graph tags link previews use. " +
+      "A problem: no title, no viewport, a canonical link to another host (often staging or the platform's address), or an og:image that does not load. Notes: no description, lang, og:title or og:image. " +
+      "Most problems first. Read-only. Returns {sites: [{project, url, meta, problems: [...], notes: [...]}], problems, notes}; titles and descriptions were written on the sites.",
+    inputSchema: { type: "object", properties: { project: { ...projectProp, description: "Only this project." } }, additionalProperties: false },
+    annotations: { title: "Head tags", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["meta-check", ...(a.project !== undefined && a.project !== null ? [checkProject(a.project)] : []), "--exit-zero", "--json"])),
+  },
+  {
     name: "deploys_cookie_check",
     description:
       "Secure, HttpOnly and SameSite of the cookies the production sites set on their home page (deploys cookie-check --exit-zero --json). Weak: a cookie without Secure on an https site, " +
@@ -1226,9 +1247,10 @@ const tools = [
   {
     name: "deploys_site_check",
     description:
-      "The seven checks of the production sites in one run (deploys site-check --exit-zero --json): DNS (deploys_dns_check), search engines (deploys_seo_check), security headers (deploys_headers_check), " +
-      "redirects (deploys_redirect_check), mixed content (deploys_mixed_content), cookies (deploys_cookie_check) and caching (deploys_cache_check), side by side. What the Mac app's \"Site checks\" card shows. Read-only: nothing is changed. " +
-      "Returns {dns, seo, headers, redirects, mixed, cookies, cache, problems, failed}: each the check's own JSON, null for one that could not run (named in failed); problems added up.",
+      "The checks of the production sites in one run (deploys site-check --exit-zero --json): DNS (deploys_dns_check), search engines (deploys_seo_check), security headers (deploys_headers_check), " +
+      "redirects (deploys_redirect_check), mixed content (deploys_mixed_content), cookies (deploys_cookie_check), caching (deploys_cache_check), compression (deploys_compress_check) " +
+      "and head tags (deploys_meta_check), side by side; a newer CLI may add more. What the Mac app's \"Site checks\" card shows. Read-only: nothing is changed. " +
+      "Returns {dns, seo, headers, redirects, mixed, cookies, cache, compression, meta, problems, failed}: each the check's own JSON, null for one that could not run (named in failed); problems added up.",
     inputSchema: { type: "object", properties: { project: { ...projectProp, description: "Only this project (DNS always covers every custom domain)." } }, additionalProperties: false },
     annotations: { title: "Site checks", ...READ },
     json: true,

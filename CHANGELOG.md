@@ -1,14 +1,15 @@
 # Changelog
 
 ## Unreleased
+- MCP: `deploys_compress_check` and `deploys_meta_check`; `deploys_site_check`, Raycast's Site Checks, VS Code's Check the Production Sites, the site-checks guide and the home page cover compression and head tags.
 - Docs: the FAQ lists every widget on the Mac and the iPhone, including the new Backlog widget and the speed mode control (English and German).
 - Docs: the iPhone page covers the Autopilot card, "Cancel the build …" on the Live Activity, the deploy button in the widget and the "Failed deploys" and "Project state" controls (English and German).
 - Website: the home page lists the site checks and the repo checks (CI health, stale branches, unreleased commits, old secrets, runtimes), in English and German.
 
 - `deploys meta-check`: title, viewport, canonical link and link-preview tags of the production home pages, a canonical to another host and a broken og:image flagged; also the ninth check of `deploys site-check` and the app's "Site checks" card.
 - `deploys compress-check`: brotli or gzip on the production pages, scripts and style sheets; also the eighth check of `deploys site-check` and the app's "Site checks" card.
-- VS Code: **Check the Production Sites**, the seven site checks in one run with what needs a look (`deploys site-check`, read-only).
-- Raycast: **Site Checks**, the seven checks of the production sites in one list, with what needs a look (`deploys site-check`, read-only).
+- VS Code: **Check the Production Sites**, every site check in one run with what needs a look (`deploys site-check`, read-only).
+- Raycast: **Site Checks**, every check of the production sites in one list, with what needs a look (`deploys site-check`, read-only).
 - `deploys morning`: the to-do block works again for a failed build whose platform is unknown.
 - CLI: an option value out of range or not one of the choices (`--days 99999`, `--format xml`, `--platform` typo, `--tz` unknown) is a wrong call too and exits 2.
 - MCP: `deploys_cache_check`; `deploys_site_check` describes all seven checks. The site-checks guide covers caching.

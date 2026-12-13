@@ -441,6 +441,20 @@ export function parseSiteCheck(stdout: string): SiteChecks | null {
       rows: bad.map((s) => ({ title: s0(s.project), detail: count(n0(s.problems), "{0} file cached too long", "{0} files cached too long") })),
     };
   });
+  add("compression", t("Compression"), "compress-check", (x) => {
+    const bad = recs(x.sites).filter((s) => n0(s.problems) > 0);
+    return {
+      summary: n0(x.problems) ? count(n0(x.problems), "{0} file sent uncompressed", "{0} files sent uncompressed") : t("Text files are sent compressed"),
+      rows: bad.map((s) => ({ title: s0(s.project), detail: count(n0(s.problems), "{0} file sent uncompressed", "{0} files sent uncompressed") })),
+    };
+  });
+  add("meta", t("Head tags"), "meta-check", (x) => {
+    const bad = recs(x.sites).filter((s) => strs(s.problems).length > 0);
+    return {
+      summary: n0(x.problems) ? count(n0(x.problems), "{0} tag to fix", "{0} tags to fix") : t("Title, viewport, canonical and preview image in order"),
+      rows: bad.map((s) => ({ title: s0(s.project), detail: strs(s.problems).join("; ") })),
+    };
+  });
   return { checks, problems: n0(o.problems) };
 }
 

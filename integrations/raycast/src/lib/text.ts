@@ -541,7 +541,7 @@ const scStr = (v: unknown): string => (typeof v === "string" ? v : "");
 const scNum = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
 const scStrs = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
 
-// The seven checks, each with what needs a look; a check that could not run says so. Null for anything else.
+// The checks, each with what needs a look; a check that could not run says so. Null for anything else.
 export function parseSiteCheck(v: unknown): SiteChecks | null {
   const o = scObj(v);
   if (!o || !("dns" in o) || !("seo" in o)) return null;
@@ -647,6 +647,27 @@ export function parseSiteCheck(v: unknown): SiteChecks | null {
         title: scStr(s.project),
         detail: `${plural(scNum(s.problems), "problem")}: deploys cache-check ${scStr(s.project)}`,
       })),
+    };
+  });
+  add("compression", "Compression", "compress-check", (x) => {
+    const bad = scList(x.sites).filter((s) => scNum(s.problems) > 0);
+    return {
+      summary: scNum(x.problems)
+        ? `${plural(scNum(x.problems), "file")} sent uncompressed`
+        : "Text files are sent compressed",
+      rows: bad.map((s) => ({
+        title: scStr(s.project),
+        detail: `${plural(scNum(s.problems), "file")} sent uncompressed`,
+      })),
+    };
+  });
+  add("meta", "Head tags", "meta-check", (x) => {
+    const bad = scList(x.sites).filter((s) => scStrs(s.problems).length > 0);
+    return {
+      summary: scNum(x.problems)
+        ? `${plural(scNum(x.problems), "tag")} to fix`
+        : "Title, viewport, canonical and preview image in order",
+      rows: bad.map((s) => ({ title: scStr(s.project), detail: scStrs(s.problems).join("; ") })),
     };
   });
   return { checks, problems: scNum(o.problems) };
