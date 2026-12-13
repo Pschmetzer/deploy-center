@@ -196,8 +196,48 @@ Nothing here adds caps, limits, gates or new questions; nothing may start a buil
 
 159. [ ] `scripts/check-size.sh:8` — `app/MainWindow.swift` (2458 lines) and `app/Store.swift` (2439) are over the 2400-line limit on `main`, so precheck fails for everyone. Move a part of each into its own file. **M** · med
 160. [ ] `lib/prsfix.sh:282` — `DEPLOYS_PRS_CLONE_WAIT` is named in no docs page, so precheck fails on `main`. Add it to docs/CLI.md. **S** · med
-
-(more from the full test run follow)
+161. [ ] `tests/cli/watch-hooks-tokens.sh:75` — `deploys window -- --json` dies with "Unknown option": the strict word check of `window` does not let `--` through. **S** · med
+162. [ ] `tests/suites.txt` — `disk-archive-safety`, `disk-trash` and `disk-worktree` are in no list (suites.txt, suites-map.txt, ci.yml), so `tests/all.sh` never runs them; `welle10-tests.sh` fails on it. **S** · high
+163. [ ] `lib/disklarge.sh:272` — `ps -axo args= | grep -qF "<app>/Contents/"` finds its own grep, so every app counts as in use and `disk apps trash` never moves one. **S** · high
+164. [ ] `tests/perf-shed-tests.sh:81` — killed stand-in processes become zombies where PID 1 does not reap them (containers), and `kill -0` still says alive (also perf-finished, perf-guard, cli-misc). Check for state `Z`. **S** · med
+165. [ ] `tests/x/speed-focus.sh:14` — the plutil stand-in runs `/usr/bin/plutil -lint`, which Linux does not have. **S** · low
+166. [ ] `tests/install-tests.sh:140` — "install without jq" links whatever `command -v rm` returns, which can be a shell wrapper that does not work in the reduced PATH. Take the tools from /bin and /usr/bin. **S** · low
+167. [ ] `tests/install-tests.sh:350` — the "dead proxy" test sets only `HTTPS_PROXY`; curl prefers `https_proxy`, so the request can really go out. **S** · med
+168. [ ] `tests/install-tests.sh:325` — compares `md5sum` outputs, and macOS has no `md5sum`: both sides are empty and the test can never fail there. **S** · med
+169. [ ] `tests/cli-misc-tests.sh:75` — `kill -0 "$(cat kid)"` passes when the file was never written. **S** · low
+170. [ ] `tests/cli-misc-tests.sh:143` — "observer: freeze add is allowed" also passes when the command dies with a usage error (same for `limit`). **S** · low
+171. [ ] `tests/cli-misc-tests.sh:153` — the list of commands for the observer read/write sort takes only the first label of a case line, so `unlock`, `domains`, `perf`, `disk`, `repos` and more are never checked. **S** · med
+172. [ ] `tests/repos-cleanup-tests.sh:107` — both `--scheduled` tests are skipped on Sundays; there is no weekday seam. **M** · low
+173. [ ] `tests/script-tests.sh:1790` — the three budget-brake tests are skipped without a word on the 1st of each month. **S** · low
+174. [ ] `tests/repos-tests.sh:134` — passes when `repos schedule on` writes no job file at all. **S** · med
+175. [ ] `tests/repos-tests.sh:132` — the schedule tests run only with a real `launchctl` (also repos-cleanup, stranded); nightly-tests shows how to use a stand-in on Linux. **S** · med
+176. [ ] `tests/control-tests.sh:100` — the quiet window is built from `date +%H` before the call: flaky at the full hour. **S** · low
+177. [ ] `tests/evening-tests.sh:66` — "today" is computed apart from the run: flaky at midnight (also morning, handover-people, morning-people). **S** · low
+178. [ ] `tests/cli12-unit.sh:206` — "doctor --fix writes nothing" compares `ls -lR`, which has minute resolution. **S** · low
+179. [ ] `tests/providers/coolify.sh:99` — "all 14 functions defined" prints ok after a loop of fails (also netlify, digitalocean, hook). **S** · low
+180. [ ] `tests/` — no test runs `ci --exit-code`, `scan start --findings`, `verify --max-time` and `--retry-connrefused`, `disk dupes --clone`, `prs check --install`, `deploys triggers`, or `nightly fix|review` through the CLI. **M** · med
+181. [ ] `scripts/check-public.sh:52` — `/home/<name>` without a trailing slash is not caught. **S** · med
+182. [ ] `scripts/check-public.sh:61` — `/Users/me/../<name>` passes the allow-list. **S** · low
+183. [ ] `scripts/check-public.sh:139` — a line with one allowed address (`demo@example.com`) hides a real one on the same line. **S** · high
+184. [ ] `scripts/check-public.sh:163` — `--commits` also counts the diff's context lines as added. **S** · low
+185. [ ] `scripts/check-bash32.py:72` — a comment like `# cat <<END` switches the check off until a line `END` (also check-secrets.py:44). **S** · med
+186. [ ] `scripts/check-bash32.py:16` — misses `declare -g`, `${x:0:-1}` and `exec {FD}>` with capitals. **S** · med
+187. [ ] `scripts/check-bash32.py:47` — `\"` inside a string is not handled, so a later `# mapfile` comment is flagged. **S** · low
+188. [ ] `scripts/check-secrets.py:21` — misses a header on a continuation line, a header in a variable and `wget --header=`. **S** · med
+189. [ ] `scripts/check-strings.py:22` — interpolation with three levels of parentheses is not compared. **M** · low
+190. [ ] `scripts/check-strings.py:30` — 41 `L(` calls are never parsed, and nothing says so. **M** · low
+191. [ ] `scripts/check-docs.py:98` — an IndexError at 13 Settings tabs; tabs on a second `case` line are missed. **S** · low
+192. [ ] `scripts/check-docs.py:174` — a code fence that is never closed hides the rest of the file from the checks. **S** · low
+193. [ ] `scripts/check-links.py:34` — `srcset` is not checked (also check-site.py:55). **S** · med
+194. [ ] `scripts/coverage.py` — a missing trace folder ends in a traceback; an empty one says 0.0 % with exit 0. **S** · low
+195. [ ] `scripts/coverage.sh:20` — with the Mac's bash 3.2 (no `BASH_XTRACEFD`) the trace goes into the captured stderr. **S** · low
+196. [ ] `scripts/precheck.sh` — `check-workflows.py`, `check-script-flags.py`, `check-build.py` and `export-strings.py --check` run only in the switched-off CI. Add them (seconds). **S** · med
+197. [ ] `scripts/check-size.sh:5` — the comment says "raised to 4650", the limit is 4900. **S** · low
+198. [ ] `scripts/check-disables.sh:8` — counts `node_modules` after `npm ci`, so the ceiling differs between machines. **S** · low
+199. [ ] `scripts/new-provider.sh:79` — the generated test does not source `tests/isolate.sh`. **S** · low
+200. [ ] `scripts/flaky-check.sh:31` — lines are sorted without their suite, so a flip can be blamed on the wrong test. **S** · low
+201. [ ] `examples/config/validate.sh:60` — only one of the three example configs is checked against the schema. **S** · low
+202. [ ] `examples/config/hooks.d/pre-deploy-backup:6` — backs up `journal.jsonl` in the config folder and ignores `DEPLOYS_JOURNAL`. **S** · low
 
 ## Feature ideas
 
