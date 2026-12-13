@@ -198,4 +198,17 @@ if command -v launchctl >/dev/null 2>&1 && command -v plutil >/dev/null 2>&1; th
 else ok "schedule: skipped (no launchd here)"; fi
 
 echo
+for v in 'apiKey: "'"$a40"'"' "client_secret = '$a40'" '"token": "'"$a40"'"'; do
+  hit "$v" && ok "secret pattern: ${v%%$a20*}" || fail "secret pattern" "missed $v"
+done
+hit 'const apiKey: string = loadTheKeyFromTheEnvironment' && fail "secret pattern" "a variable name alone" || ok "no hit on code that only names one"
+
+# Stashes, other branches and repos without a remote are listed.
+git init -q "$root/localonly" && git -C "$root/localonly" -c user.email=t@t -c user.name=t commit -q --allow-empty -m x
+repo stashed; echo s >> "$root/stashed/a.txt"; git -C "$root/stashed" -c user.email=t@t -c user.name=t stash push -q >/dev/null 2>&1; old "$root/stashed"
+old "$root/localonly"
+GIT_COMMITTER_DATE="2020-01-01T00:00:00Z" git -C "$root/localonly" -c user.email=t@t -c user.name=t commit -q --amend --no-edit --allow-empty --date=2020-01-01T00:00:00Z
+j="$(D repos stranded --json)"
+expect "only local commits are listed" "$(jq -r '.items[] | select(.name == "localonly") | "\(.unpushed) \(.hasRemote)"' <<<"$j")" "1 false"
+
 if [ "$fails" = 0 ]; then echo "all stranded tests passed"; else echo "$fails failed"; exit 1; fi
