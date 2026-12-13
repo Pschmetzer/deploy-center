@@ -178,6 +178,17 @@ remember_repo() {
   [ -z "$lk" ] || file_unlock "$REPOS"
 }
 
+# vercel_repos_edit <jq args and filter...>: the repo map rewritten under the same lock as remember_repo; a jq
+# that fails (a broken file) leaves no temp file behind and is said, instead of "deploys from" for nothing saved.
+vercel_repos_edit() {
+  local tmp lk="" rc=0
+  tmp="$(mktemp "$REPOS.XXXXXX")"
+  if type file_lock >/dev/null 2>&1 && file_lock "$REPOS"; then lk=1; fi
+  jq "$@" "$REPOS" > "$tmp" 2>/dev/null && mv "$tmp" "$REPOS" || { rc=1; rm -f "$tmp"; }
+  [ -z "$lk" ] || file_unlock "$REPOS"
+  [ "$rc" = 0 ] || die "$REPOS could not be read or written (broken JSON?); nothing was saved"
+}
+
 vercel_off_one() {
   local p="$1" info
   info="$(vercel_call "/v9/projects/$p")" || die "Vercel project $p not found"
@@ -684,7 +695,7 @@ vercel_cli_map() {
   local chk=1 a rest=()
   for a in "$@"; do case "$a" in --no-check) chk="" ;; *) rest+=("$a") ;; esac; done
   set -- ${rest[@]+"${rest[@]}"}
-  local p="${1:?project}" r="${2:?owner/repo}" ref="${3:-main}" rid="" tmp
+  local p="${1:?project}" r="${2:?owner/repo}" ref="${3:-main}" rid=""
   if [ -n "$chk" ]; then vercel_call "/v9/projects/$p" >/dev/null 2>&1 || die "Vercel has no project $p in this team (or could not be asked). Check the name (deploys vercel list), or keep it unchecked: deploys vercel map $p $r $ref --no-check"; fi
   case "$r" in */*) ;; *) die "Give the repo as owner/name";; esac
   if [ "$(githost_of "$r")" = gitlab ]; then
@@ -692,16 +703,14 @@ vercel_cli_map() {
     local glh glp pid
     read -r glh glp < <(githost_split "$r"); r="$glh/$glp"
     pid="$(gitlab_project_id "$r" || true)"; [ -n "$pid" ] || die "GitLab project $r not found (is glab logged in, or GITLAB_TOKEN set?)"
-    tmp="$(mktemp "$REPOS.XXXXXX")"
-    jq --arg p "$p" --arg r "$r" --arg ref "$ref" --argjson pid "$pid" \
-      '.[$p] = ({type:"gitlab", repo:$r, projectId:$pid, ref:$ref} + (if .[$p].offAt then {offAt:.[$p].offAt} else {} end))' "$REPOS" > "$tmp" && mv "$tmp" "$REPOS"
+    vercel_repos_edit --arg p "$p" --arg r "$r" --arg ref "$ref" --argjson pid "$pid" \
+      '.[$p] = ({type:"gitlab", repo:$r, projectId:$pid, ref:$ref} + (if .[$p].offAt then {offAt:.[$p].offAt} else {} end))'
     echo "Vercel: $p deploys from $r ($ref)"; return 0
   fi
   type -P gh >/dev/null 2>&1 && rid="$(gh api "repos/$r" --jq .id 2>/dev/null || true)"
-  tmp="$(mktemp "$REPOS.XXXXXX")"
   # The whole entry is replaced: an old repoId would win over the new repo name.
-  jq --arg p "$p" --arg o "${r%%/*}" --arg n "${r#*/}" --arg ref "$ref" --arg rid "$rid" \
+  vercel_repos_edit --arg p "$p" --arg o "${r%%/*}" --arg n "${r#*/}" --arg ref "$ref" --arg rid "$rid" \
     '.[$p] = ({org:$o, repo:$n, ref:$ref} + (if .[$p].offAt then {offAt:.[$p].offAt} else {} end)
-              + (if $rid != "" then {repoId:($rid|tonumber)} else {} end))' "$REPOS" > "$tmp" && mv "$tmp" "$REPOS"
+              + (if $rid != "" then {repoId:($rid|tonumber)} else {} end))'
   echo "Vercel: $p deploys from $r ($ref)"
 }
