@@ -51,6 +51,7 @@ enum SiteShot {
             let window = NSWindow(contentRect: NSRect(x: -30_000, y: -30_000, width: 1280, height: 800), styleMask: .borderless,
                                   backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false
+            window.isExcludedFromWindowsMenu = true
             window.contentView = web
             window.orderBack(nil)
             defer { window.orderOut(nil) }

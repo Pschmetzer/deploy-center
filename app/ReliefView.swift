@@ -338,10 +338,10 @@ struct ReliefSection: View {
             }
             Spacer()
             if let alt = s.alternative {
-                Button(alt.title) { Task { await r.perform(s, alt) } }.controlSize(.small).disabled(r.busy)
+                Button(alt.title) { Task { await r.measured { await r.perform(s, alt) } } }.controlSize(.small).disabled(r.busy)
             }
             if s.action != .hint {
-                Button(s.action.title) { Task { await r.perform(s, s.action) } }.controlSize(.small).disabled(r.busy)
+                Button(s.action.title) { Task { await r.measured { await r.perform(s, s.action) } } }.controlSize(.small).disabled(r.busy)
             }
         }
     }
