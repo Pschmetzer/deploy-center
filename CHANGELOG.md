@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Docs: the Claude Code page lists the plugin's thirteen commands and two agents instead of "four commands", in English and German.
+
 - Docs: the integrations overview counts Raycast's 18 commands (Is It Live?, Site Checks, Repo Checks) and every Alfred filter, in English and German.
 - Website: a guide to reading a failed build log quickly (errors only, New since last good, Copy for Claude, `deploys logs --grep`), in English and German.
 - Website: a guide to projects that deploy from GitLab: glab or a read_api token, what is read and what differs from GitHub, in English and German.
