@@ -92,11 +92,11 @@ x_slo_main() {
   esac
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --days) case "${2:-}" in ''|*[!0-9]*|0) die "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
-      --goal) goal="$(slo_percent "${2:-}")" || die "--goal takes a percent, more than 0 and up to 100 (95, 99.5)"; shift ;;
-      --project) [ -n "${2:-}" ] || die "--project takes a project name"; project="$2"; shift ;;
+      --days) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
+      --goal) goal="$(slo_percent "${2:-}")" || die_usage "--goal takes a percent, more than 0 and up to 100 (95, 99.5)"; shift ;;
+      --project) [ -n "${2:-}" ] || die_usage "--project takes a project name"; project="$2"; shift ;;
       --by-month) [ "$months" != 0 ] || months=6 ;;
-      --months) case "${2:-}" in ''|*[!0-9]*|0|???*) die "--months takes a number of months, 1 to 24" ;; esac
+      --months) case "${2:-}" in ''|*[!0-9]*|0|???*) die_usage "--months takes a number of months, 1 to 24" ;; esac
         [ "$2" -le 24 ] || die "--months: 24 at most"; months="$2"; shift ;;
       *) die_usage "Unknown option $1. $SLO_USAGE" ;;
     esac

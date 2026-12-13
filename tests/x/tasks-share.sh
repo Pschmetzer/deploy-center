@@ -65,7 +65,7 @@ cli tasks import "$tmp/o.json" >/dev/null 2>&1; expect "not JSON is refused" "$?
 cli tasks import "$tmp/nope.json" >/dev/null 2>&1; expect "a missing file" "$?" "1"
 echo '{"kind":"deploy-center-tasks","version":1,"blocks":[{"id":"Bad Id","name":"X","text":"y"}]}' > "$tmp/o.json"
 cli tasks import "$tmp/o.json" >/dev/null 2>&1; expect "a bad block id is refused by the check" "$?" "1"
-cli tasks import "$tmp/share.json" --repo nope >/dev/null 2>&1; expect "a bad --repo" "$?" "1"
+cli tasks import "$tmp/share.json" --repo nope >/dev/null 2>&1; expect "a bad --repo" "$?" "2"
 cli tasks import >/dev/null 2>&1; expect "no file: usage" "$?" "2"
 DEPLOYS_READONLY=1 bash ./deploys tasks import "$tmp/b.json" >/dev/null 2>&1; expect "observer mode refuses import" "$?" "1"
 expect "nothing changed by the refusals" "$(jq -c . "$f")" "$n"

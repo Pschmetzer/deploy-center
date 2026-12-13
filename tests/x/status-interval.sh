@@ -3,7 +3,7 @@
 . "$(dirname "$0")/lib.sh"
 for v in 0 00 x ""; do
   out="$(cli status --watch --interval "$v" 2>&1)"; rc=$?
-  expect "--interval '$v': refused" "$rc:$(grep -c -- '--interval takes seconds' <<<"$out")" "1:1"
+  expect "--interval '$v': refused" "$rc:$(grep -c -- '--interval takes seconds' <<<"$out")" "2:1"
 done
 has "the usage names --interval" "$(cli status --nope 2>&1)" "--interval <s>"
 out="$(DEPLOYS_READONLY=1 cli autofix --only vercel web -n 2>&1)"
