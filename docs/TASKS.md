@@ -85,6 +85,8 @@ and the rules. If there is no payload (a scheduled or manual run), do nothing an
 ```bash
 deploys tasks [list] [--json]                 # the tasks, their schedule and how the last send went
 deploys tasks blocks [--json]                 # the prompt blocks
+deploys tasks templates [--lang en|de] [--json]   # ready-made blocks: dependency updates, flaky tests, docs that follow the code, changelog, security, speed, accessibility, dead code, translations, CI
+deploys tasks template add deps flaky | --all     # copy templates into tasks.json as blocks of your own (one that is there already is left out); sends nothing
 deploys tasks add <owner/repo> --blocks <id,id> [--every daily|hourly|weekly|once] [--at HH:MM] [--minute MM] [--date YYYY-MM-DD] [--days 1,...,7] [--model sonnet|haiku|opus] [--account <id>] [--name "…"] [--on]
 deploys tasks remove|enable|disable <task>
 deploys tasks run <task> --yes | --dry-run    # send one now, or print what would go out
