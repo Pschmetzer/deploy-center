@@ -1797,7 +1797,8 @@ af_preview() {  # af_preview <platform> <project>
   text="$(af_payload "$c")" || die "the log could not be masked; nothing is shown"
   cls="$(printf '%s\n' "$text" | sed -n '/^```$/,/^```$/p' | af_classify)"
   if [ "$json" != 1 ]; then printf '%s\n' "$text"; return 0; fi
-  jq -n --argjson c "$c" --arg t "$text" --arg pr "$(af_prompt)" --arg r "$(af_routine)" \
+  local tf; tf="$(umask 077; mktemp)"; trap_fn exit_rm "$tf"; printf '%s' "$text" > "$tf"   # up to 60000 bytes of log: a file, not an argument `ps` shows
+  jq -n --argjson c "$c" --rawfile t "$tf" --arg pr "$(af_prompt)" --arg r "$(af_routine)" \
     --arg k "${cls%%$'\t'*}" --arg why "${cls#*$'\t'}" \
     '{project:$c.name, platform:$c.platform, repo:$c.repo, deployId:$c.latestId, sha:($c.latestSha // null),
       routine:(if $r == "" then null else $r end), prompt:$pr, payload:$t,

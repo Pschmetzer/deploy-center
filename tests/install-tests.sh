@@ -44,6 +44,8 @@ fi
 if [ -d lib ]; then
   want+="deploys-cli-$version/lib/ "
   while IFS= read -r f; do want+="deploys-cli-$version/$f "; done < <(find lib -type f | LC_ALL=C sort)
+  # The shortcut list `deploys shortcuts` reads.
+  if [ -f app/ShortcutSheet.swift ]; then want+="deploys-cli-$version/app/ deploys-cli-$version/app/ShortcutSheet.swift "; fi
   want="$(printf '%s' "$want" | tr ' ' '\n' | LC_ALL=C sort | tr '\n' ' ')"
 fi
 expect "package: contents" "$listing" "$want"

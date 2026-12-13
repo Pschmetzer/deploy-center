@@ -518,7 +518,7 @@ repos_clean() {
   local rescued=0 rj
   if [ "$yes" = 1 ] && declare -F stranded_auto >/dev/null && [ "$(stranded_cfg .auto 2>/dev/null)" = true ]; then
     local rerr; rerr="$(mktemp)"
-    rj="$( (json=1 stranded_auto --yes) 2>"$rerr" | tail -n 1)"
+    rj="$( ([ -z "$(readonly_from 2>/dev/null)" ] || { echo '{}'; exit 0; }; json=1 stranded_auto --yes) 2>"$rerr" | tail -n 1)"
     if ! rescued="$(jq -er '.summary.rescued // 0' <<<"$rj" 2>/dev/null)"; then
       rescued=0; echo "The automatic rescue before the cleanup failed: $(tail -n 1 "$rerr")" >&2
     fi
