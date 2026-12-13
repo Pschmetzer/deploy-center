@@ -675,7 +675,7 @@ git -C "$sc/acme-git" init -q && git -C "$sc/acme-git" -c user.email=t@t -c user
 touch "$sc/acme-git/dirty"
 find "$sc"/acme-old "$sc"/acme-busy "$sc"/acme-pg "$sc"/acme-git -exec touch -h -t 202001010000 {} + 2>/dev/null
 touch -h -t 202001010000 "$sc/acme-link"
-scr() { (CONFIG_DIR="$DEPLOYS_CONFIG"; export DEPLOYS_DISK_PS="node $sc/acme-busy/run.js" DEPLOYS_DISK_LSOF=""; . lib/disk.sh; disk_transcript_days() { echo 3; }; disk_scratch_list 2>/dev/null) | sed "s#^$(cd "$HOME" && pwd -P)/##" | sort | tr '\n' ' '; }
+scr() { (CONFIG_DIR="$DEPLOYS_CONFIG"; export DEPLOYS_DISK_PS="node $sc/acme-busy/run.js" DEPLOYS_DISK_LSOF=""; . lib/disk.sh; . lib/diskworktrees.sh; disk_transcript_days() { echo 3; }; disk_scratch_list 2>/dev/null) | sed "s#^$(cd "$HOME" && pwd -P)/##" | sort | tr '\n' ' '; }
 echo '{}' > "$DEPLOYS_CONFIG/disk.json"
 expect "scratch: nothing without scratchDirs" "$(scr)" ""
 echo '{"scratchDirs":["~/.cache/acme-*","'"$tmp"'/outside/*"]}' > "$DEPLOYS_CONFIG/disk.json"

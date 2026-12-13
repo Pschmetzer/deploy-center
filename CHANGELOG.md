@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Disk cleanup looks again before it deletes (projects and worktrees with a running process, caches of running apps, compress only still-idle projects, wt-deps), reports failures with exit 1, removes its temp files and jobs on Ctrl-C, takes over a stale lock, survives a broken report cache, lists what `clean` would delete, measures free space on a root that exists and rejects unknown `clean schedule on` arguments.
+
 - Mac app: session search `failed>N`; history by 7 or 30 days with a total and Copy as Markdown; a note while notifications are quiet; Copy in ⌘/.
 - Mac app, sessions: the window has a History button (ended sessions per folder) and shows failed tool calls; quiet hours for session notifications in Settings; the "Mac load" widget names stuck, asking and waiting sessions.
 - Mac app, sessions: the window has a History button (ended sessions per folder) and shows failed tool calls; quiet hours for session notifications in Settings; the "Mac load" widget names stuck, asking and waiting sessions.

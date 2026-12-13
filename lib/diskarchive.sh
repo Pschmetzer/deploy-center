@@ -195,7 +195,7 @@ disk_archive_main() {
     jq -nc --argjson ok "$([ "$rc" = 0 ] && echo true || echo false)" --argjson f "$freed" --argjson a "${after:-0}" --argjson c "$nd" --argjson n "${n:-0}" \
       '{deleted:true, id:"archive-projects", ok:$ok, freedKB:$f, freeKB:$a, count:$c, failed:($n - $c), steps:[]}'
   else echo "archive-projects: $nd of $n projects archived, $(disk_gb "$freed") GB freed, $(disk_gb "$after") GB free now.$([ "$rc" = 0 ] || echo " Some stayed (log: $DISK_DIR/free.log).")"; fi
-  return 0
+  return "$rc"
 }
 
 # `deploys disk restore [<name>]`: without a name the archived projects; with one, clone it back to its folder, check
