@@ -47,11 +47,14 @@ disk_cfg_set() {  # disk_cfg_set <jq args>...
   return "$rc"
 }
 
+declare -F job_lock >/dev/null || . "${BASH_SOURCE[0]%/*}/x-joblock.sh"
+
 # Every disk command that deletes or moves holds the lock `disk free` holds, so two runs never work on the same folders.
 disk_locked() (  # disk_locked <function> <args>...
   mkdir -p "$DISK_DIR"
-  mkdir "$DISK_DIR/lock" 2>/dev/null || { echo "Another disk command runs already (remove $DISK_DIR/lock if it does not)." >&2; exit 1; }
-  trap 'rmdir "$DISK_DIR/lock" 2>/dev/null' EXIT
+  # With the holder's pid: a lock left behind by kill -9 or a restart is taken over.
+  job_lock "$DISK_DIR/lock" || { echo "Another disk command runs already (remove $DISK_DIR/lock if it does not)." >&2; exit 1; }
+  trap 'job_unlock "$DISK_DIR/lock"' EXIT
   trap 'exit 130' INT TERM HUP
   ( "$@" )  # its own shell: a die or a trap inside never keeps the lock
 )

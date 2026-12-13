@@ -40,7 +40,7 @@ deploys oncall swap 2026-12-24 sam       # one day with someone else, the rota s
 deploys oncall at 2026-12-24 [--json]    # who is on call that day, past or to come (a swap counted)
 deploys digest --by-owner [--days 7] [--json]   # the same per owner of owners.json: deploys, failures and projects of each, "no owner" last
 deploys owners set shop team-web        # who looks after a project (free text; a name, platform:name, or a prefix like shop-*); `deploys owners` lists every project seen with its owner, `owners remove <p>`
-deploys preview <project> [--json]       # what a production deploy would do: commits, files, risk, rule, deploy window, budget, your checklist points, verdict. Starts nothing
+deploys preview <project> [--json]       # what a production deploy would do: commits, files, risk, rule, deploy window, budget, your checklist points, verdict (`unknown` when the commits or rules could not be read). Starts nothing
 deploys timeline [--days 3] [--project <name>] [--limit 50] [--platform <p>] [--tz <zone>] [--json]   # what happened, newest day first: deploys, failures, rollbacks, forced starts (from the journal; UTC, or --tz for the text; reads only)
 deploys timeline --cost                 # with an estimated cost per deploy: a build with its length in the journal at your price of a minute (deploys price), else this month's Vercel spend shared by its deploys (the share of `forecast`); a sum at the end
 deploys recovery [--days 30] [--project <name>] [--json]   # how long a failure lasted until the next deploy of that project; an outage without a later deploy is "open"
@@ -84,6 +84,8 @@ deploys clean schedule on|off|status [--min-free 60]   # daily at 04:30, build o
 deploys disk [--refresh] [--json]   # where the disk space goes: worktree build folders, Docker, package caches, Xcode, ~/Library/Caches, Trash, Claude folders (measured in parallel with a time limit, cached 6 hours)
 deploys disk free [--yes] [--json]   # free only what comes back (clean --docker, npm/pnpm/yarn/brew caches, old DerivedData, unavailable simulators and Xcode's test devices); a report without --yes
 deploys disk dupes [--min-mb 500] [--refresh] [--json]   # big files under the home folder that are there more than once (same size, then same SHA-256), with the GB in extra copies; deletes nothing (APFS clones share blocks, so the real gain can be smaller)
+deploys disk dupes --clone [--yes]   # every extra copy becomes an APFS clone of the first one (compared byte by byte); every path stays, without --yes only the plan
+deploys disk putback [<name>] [--json]   # what Deploy Center moved to the Trash and is still there; with a name or path it goes back
 deploys disk idle [--days 14] [--refresh] [--json]   # project folders under the clean roots unchanged for --days days, each rated red "keep" (marker file, git changes/stash/unpushed commits, named by an active folder, unique trained weights), green "safe" (intermediate checkpoints next to a final file, weights identical elsewhere or in the Hugging Face cache, caches, venvs, node_modules, build output, data of a benchmark with a written result) or yellow "your call" (media in out/, measurement data, the rest), with reasons and a plan (what goes, what stays, GB); cached 6 hours, refreshed daily by the perf agent; deletes nothing
 deploys disk idle apply <folder> [--yes] [--include-yellow] [--json]   # rate the folder again and move exactly its plan to the Trash (never rm): red refused, yellow only with --include-yellow, refused when the plan changed since the list; without --yes only the plan
 deploys disk large [--min-mb 200] [--limit 100] [--refresh] [--json]   # the biggest single files under the home folder: size, kind (video, image, archive, disk image, model, app data, other), last opened and modified, folder (Downloads, Movies, Documents, Desktop, other); without the Trash, .git, node_modules, app bundles, media libraries, Apple's containers and Docker/OrbStack disks; deletes nothing (cached a day, refreshed daily by the perf agent at the lowest priority)
@@ -120,7 +122,7 @@ deploys render deploy my-service --no-cache  # build without the host's cache (R
 deploys deploy my-group                 # a group from deploy-center.json, in its order (TEAM.md)
 deploys deploy-changed --skip-failed      # leave out a project whose newest build failed at the commit that would go out; a newer commit (a fix) still goes
 deploys deploy-changed --between 03:00-05:00 --yes  # outside these local times --yes starts nothing and ends with exit 0
-deploys plan [--when-green] [--skip-failed] [--since 1d]  # the same list with an estimate per build and the sum (starts nothing); --since: only what changed in that time
+deploys plan [--when-green] [--skip-failed] [--since 1d] [--only <p>] [--exclude <p>] [--platform <p>] [--max <n>]  # the same list with an estimate per build and the sum (starts nothing); --since: only what changed in that time
 deploys status                          # what is building now, and what failed last
 deploys status --watch [--interval 10]  # redraw every 10 s (or --interval, or DEPLOYS_WATCH_EVERY); Ctrl-C ends it
 deploys watch my-project [--timeout 30m] [--interval 6s] [--quiet] [--json]  # follow the newest deploy until live or failed
@@ -507,7 +509,7 @@ JSON is `{"kind":"deploys-export","schema":1,"journal":[...],"costs":{"rows":[..
 | `DEPLOYS_COPIES_DAYS` | days an extra clone or a folder of app copies must be untouched before `repo-copies` or `app-copies` offers it (default 14) |
 | `DEPLOYS_TRASH_DIR` | the Trash folder that `deploys disk idle apply` and `deploys disk clear app-copies` move folders to (default `~/.Trash`; tests point it at a made-up folder) |
 | `DEPLOYS_COMPRESS_DAYS` | days a project must be untouched before `deploys disk clear compress` compresses its files (default 30) |
-| `DEPLOYS_CONTROL_QUIET` | hours in which `deploys control alert` (and `watch --notify`) tells nothing, e.g. `22-7` (22:00 to 6:59) or `12-13`; a hang that lasts is told once they are over |
+| `DEPLOYS_CONTROL_QUIET` | hours in which `deploys control alert` (and `watch --notify`) tells nothing, e.g. `22-7` (22:00 to 6:59) or `12-13`; a hang that lasts is told once they are over. The Mac app has its own hours for session notifications (Settings) and starts with this value when it is set |
 | `DEPLOYS_CONTROL_WAITING_MIN` | minutes after which `deploys control alert` (and `watch --notify`) tells once that a session finished its turn and waits for you; off when not set (`alert --waiting-min N` sets it for one run) |
 | `DEPLOYS_CONTROL_STUCK_MIN` | minutes after which `deploys control list` calls a session stuck (default 20; a command with its own rule in `deploys control limit` gets that) |
 | `DEPLOYS_PRSCHECK_MERGE_RETRY` | `deploys prs check`: seconds a pull request GitHub refused to merge (a required review, a rule, a merge queue) waits before it is built again, unless a new push comes (default 21600) |
@@ -588,6 +590,7 @@ JSON is `{"kind":"deploys-export","schema":1,"journal":[...],"costs":{"rows":[..
 | `DEPLOYS_LIB` | `1`: `source deploys` only loads the functions and runs nothing (what `providers/hook.sh` and the tests do) |
 | `DEPLOYS_HOOK_TIMEOUT` | seconds one `hooks.d` script may run (default 300; `0` no limit; see "Hooks" below) |
 | `DEPLOYS_LOG_ROTATE` | `1`: rotate the job log of this run (the jobs from `schedule`, `guard schedule` and `autofix schedule` set it; `DEPLOYS_LOG_MAX_BYTES` is the size) |
+| `DEPLOYS_NET_PROBE` | address `verify` asks before a rollback when a site name was not found: no answer there means this Mac is offline and nothing is rolled back (default `http://captive.apple.com`) |
 | `DEPLOYS_FOLLOW_EVERY` | seconds between two reads of `logs --follow` (default 5) |
 | `DEPLOYS_STRIP_ESC` | `1`: cut colors and control characters out of build logs also on a pipe or into a file (for text that goes into a ticket) |
 | `DEPLOYS_ROUTINE_API` | where autofix hand-overs go (default Anthropic's routines API; https only, it receives your token) |
@@ -667,7 +670,7 @@ an override never adds a condition. `skip` lists rule names that do not apply to
 - `deploys triggers --json`: build entries carry `minutes` and `usd` (minutes × your price per minute
   from `deploys price`; `null` when either is unknown).
 - `deploys team add` takes `https://github.com/owner/repo(.git)` and `git@github.com:owner/repo.git` too.
-- `deploys verify <p> --json` when nothing was checked (exit 3, after the newest deploy was looked for): `{project, checked:false, reason}` with `reason` `watch-timeout`, `unreachable`, `not-live` or `no-address`.
+- `deploys verify <p> --json` when nothing was checked (exit 3, after the newest deploy was looked for): `{project, checked:false, reason}` with `reason` `watch-timeout`, `unreachable`, `not-live`, `no-address` or `network` (this Mac is offline).
 - `deploys verify <p> --json`: `checks` `[{url, codes, healthy}]`, one per check asked. `url` and
   `codes` stay those of the first failing check (else the first).
 

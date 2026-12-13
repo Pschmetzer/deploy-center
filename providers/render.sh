@@ -365,7 +365,10 @@ render_rollback_target() {
 render_rollback() {
   local id prev
   id="$(render_id_of "${1:?service}")" || exit 1
-  prev="$(render_rollback_target "$1" | jq -r .id)" || exit 1
+  if [ -n "${2:-}" ]; then
+    case "$2" in *[!A-Za-z0-9_-]*) die "Not a deploy id: $2" ;; esac
+    prev="$2"
+  else prev="$(render_rollback_target "$1" | jq -r .id)" || exit 1; fi
   [ -n "$prev" ] || die "No earlier live deploy to roll back to"
   render_call POST "/services/$id/rollback" "{\"deployId\":\"$prev\"}" | jq --arg s "$id" '{id, serviceId:$s, state:.status}'
 }

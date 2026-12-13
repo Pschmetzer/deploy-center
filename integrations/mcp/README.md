@@ -162,6 +162,9 @@ a different one needs `DEPLOYS_BIN`.
 | `deploys_logs(project, lines, id?, runtime?)` | `deploys logs <p> <lines> [--id <d>] [--runtime]` | The end of the newest build log, of one deploy (`id`, from `deploys_history`), or of the running service (`runtime: true`; platforms with runtime logs). `lines` 1–2000, default 80. |
 | `deploys_timeline(days?, project?, limit?)` | `deploys timeline --json` | What happened, newest day first: deploys, failures, rollbacks, forced starts, notes. Read-only. |
 | `deploys_recovery(days?, project?)` | `deploys recovery --json` | How long failures lasted until the next deploy, and which are still open. Read-only. |
+| `deploys_outages(days?, project?, open?)` | `deploys outages --json` | Outages with start, end and length; `open` for those still going. Read-only. |
+| `deploys_failing(unacked?)` | `deploys failing --json` | What fails right now, from the journal, offline. Read-only. |
+| `deploys_env_check(project)` | `deploys env-check <project> --json` | Variables the waiting code reads that production lacks. Names, never values. Read-only. |
 | `deploys_waiting()` | `deploys waiting` | All that is merged but not live, riskiest first. Commit texts, framed as data. Read-only. |
 | `deploys_guard_status()` | `deploys guard status --json` | Is the auto-deploy guard on, when did it last run, what did it turn off. Read-only. |
 | `deploys_allowed()` | `deploys autodeploy allowed --json` | Projects with a time-limited auto-deploy allowance right now. Read-only; revoking is not offered. |

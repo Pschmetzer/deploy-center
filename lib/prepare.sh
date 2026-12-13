@@ -37,7 +37,7 @@ prepare_main() {
     show)
       [ -f "$PREPARED_FILE" ] || { echo "Nothing prepared yet."; return 0; }
       if [ "${json:-0}" = 1 ]; then jq . "$PREPARED_FILE"
-      else jq -r '"Last run \(.at): \(.state)", (.rows[]? | "  \(.platform)/\(.name)  \(.commits // "?") commits"), (if .state == "prepared" then "To start it: \(.command)" else empty end)' "$PREPARED_FILE"; fi ;;
+      else jq -r '"Last run \(.at): \(.state)", (if .error then "  \(.error)" else empty end), (.rows[]? | "  \(.platform)/\(.name)  \(.commits // "?") commits"), (if .state == "prepared" then "To start it: \(.command)" else empty end)' "$PREPARED_FILE"; fi ;;
     status)
       if [ ! -f "$PREPARE_FILE" ]; then if [ "${json:-0}" = 1 ]; then echo '{"scheduled":false}'; else echo "No prepared deploy is scheduled (deploys prepare on 08:30 --when-green --no-freeze)."; fi; return 0; fi
       if [ "${json:-0}" = 1 ]; then jq '. + {scheduled:true}' "$PREPARE_FILE"
@@ -74,10 +74,22 @@ prepare_run() {
   entry="$(cat "$PREPARE_FILE")"
   while IFS= read -r line; do [ -z "$line" ] || args+=("$line"); done < <(prepare_args "$entry")
   [ "$(window_json | jq -r .denied)" != true ] || frozen=true
-  rows="$("$SELF" deploy-changed --json ${args[@]+"${args[@]}"} 2>/dev/null | jq -c 'if type == "array" then . else [] end' 2>/dev/null)" || rows='[]'
-  [ -n "$rows" ] || rows='[]'
+  local raw rc=0 errf why
+  errf="$(mktemp)"
+  raw="$("$SELF" deploy-changed --json ${args[@]+"${args[@]}"} 2>"$errf")" || rc=$?
+  why="$(grep -v '^[[:space:]]*$' "$errf" | tail -n 1 | sed 's/^Error: //' | cut -c1-300 || true)"; rm -f "$errf"
+  # A look that failed is not "nothing waits": the error is kept, and the rows of the last good look with it.
+  if ! rows="$(jq -ce 'if type == "array" then . else error("no list") end' 2>/dev/null <<<"$raw")" \
+      || { [ "$rc" != 0 ] && [ "$(jq length <<<"$rows")" = 0 ]; }; then
+    local old; old="$(jq -c '{rows:(.rows // []), command:(.command // null)}' "$PREPARED_FILE" 2>/dev/null)" || old='{"rows":[],"command":null}'
+    jq -nc --argjson o "${old:-null}" --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg e "${why:-deploy-changed gave no list}" \
+      '($o // {rows:[]}) + {state:"error", at:$at, error:$e}' | atomic_write "$PREPARED_FILE" || true
+    echo "Could not look at what waits: ${why:-deploy-changed gave no list}. Nothing was started." >&2
+    return 1
+  fi
   dec="$(prepare_decide "$entry" "$frozen" "$rows")"; state="$(jq -r .state <<<"$dec")"
-  cmd="deploys deploy-changed --yes ${args[*]-}"
+  local a; cmd="deploys deploy-changed --yes"
+  for a in ${args[@]+"${args[@]}"}; do cmd="$cmd $(printf '%q' "$a")"; done
   jq -nc --argjson d "$dec" --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg c "$cmd" '$d + {at:$at, command:$c}' | atomic_write "$PREPARED_FILE" || true
   case "$state" in
     frozen) echo "The deploy window is closed: nothing was prepared or started." ;;

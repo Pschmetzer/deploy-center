@@ -54,6 +54,16 @@ disk_dedupe_stat() {
     }'
 }
 
+# Adds the SHA-256 to the stat lines on stdin, with one shasum for many files: "<bytes>\t<dev>\t<hash>\t<private>\t<path>".
+disk_dedupe_hash() {
+  local list; list="$(mktemp "${TMPDIR:-/tmp}/dc-dedupe.XXXXXX")" || return 1
+  cat > "$list"
+  awk -F'\t' '{ print $6 }' "$list" | tr '\n' '\0' | xargs -0 nice -n 19 shasum -a 256 2>/dev/null |
+    awk -F'\t' 'FILENAME != "-" { b[$6] = $1; d[$6] = $2; p[$6] = $4; next }
+      { h = substr($0, 1, 64); f = substr($0, 67); if (f in b) printf "%s\t%s\t%s\t%s\t%s\n", b[f], d[f], h, p[f], f }' "$list" -
+  rm -f -- "$list"
+}
+
 # The plan: "<keeper>\t<file>\t<kb>" per file to clone, <kb> what it frees.
 disk_dedupe_plan() {
   local d hashed
@@ -62,9 +72,7 @@ disk_dedupe_plan() {
     done | disk_dedupe_stat |
     # Only sizes on one volume that more than one file has; a file listed twice (a node_modules inside a worktree) once.
     awk -F'\t' '!seen[$2 ":" $3]++ { k = $1 "\t" $2; n[k]++; line[NR] = $0; key[NR] = k } END { for (i = 1; i <= NR; i++) if (line[i] != "" && n[key[i]] > 1) print line[i] }' |
-    while IFS=$'\t' read -r b dev _ priv _ f; do
-      printf '%s\t%s\t%s\t%s\t%s\n' "$b" "$dev" "$(nice -n 19 shasum -a 256 < "$f" 2>/dev/null | cut -d' ' -f1)" "$priv" "$f"
-    done)"
+    disk_dedupe_hash)"
   [ -n "$hashed" ] || return 0
   # Per group (size, volume, hash): the keeper is the file that shares most (smallest private size), then the first
   # path. Every other file whose blocks are all its own is cloned; one that shares blocks already is left alone.
@@ -91,15 +99,16 @@ disk_dedupe_cached() {  # disk_dedupe_cached <refresh 0|1>
 disk_file_sig() { perl -MTime::HiRes -e 'my @s = Time::HiRes::lstat($ARGV[0]) or exit 1; print "@s[1,7,9]"' "$1"; }
 
 # One file: clone the keeper next to it, give the clone the file's mode and mtime, swap. Never when they differ.
-disk_dedupe_one() {  # disk_dedupe_one <keeper> <file> <mode>
+disk_dedupe_one() (  # disk_dedupe_one <keeper> <file> <mode>; its own shell, so a stop removes the temp file
   local k="$1" f="$2" tmp sig
   [ -f "$k" ] && [ -f "$f" ] && [ ! -L "$f" ] || return 1
   sig="$(disk_file_sig "$f")" || return 1
   cmp -s -- "$k" "$f" || { echo "changed since the plan, left alone: $f"; return 1; }
   tmp="$(dirname "$f")/.dc-dedupe.$$.$(basename "$f")"
+  trap 'rm -f -- "$tmp"' EXIT; trap 'exit 130' INT TERM HUP
   if cp -c -- "$k" "$tmp" && chmod "$3" "$tmp" && touch -r "$f" "$tmp" && cmp -s -- "$tmp" "$f" && [ "$(disk_file_sig "$f")" = "$sig" ] && mv -f -- "$tmp" "$f"; then return 0; fi
   rm -f -- "$tmp"; echo "could not clone, left alone: $f"; return 1
-}
+)
 
 disk_dedupe_main() {
   local yes=0 rf=0 a l n kb before after freed rc=0 nd=0 k f mode
@@ -133,5 +142,5 @@ disk_dedupe_main() {
     jq -nc --argjson ok "$([ "$rc" = 0 ] && echo true || echo false)" --argjson f "$freed" --argjson a "${after:-0}" --argjson c "$nd" --argjson n "${n:-0}" \
       '{deleted:true, id:"dedupe", ok:$ok, freedKB:$f, freeKB:$a, count:$c, failed:($n - $c), steps:[]}'
   else echo "dedupe: $nd of $n files now share their blocks, $(disk_gb "$freed") GB freed, $(disk_gb "$after") GB free now.$([ "$rc" = 0 ] || echo " Some were left alone (log: $DISK_DIR/free.log).")"; fi
-  return 0
+  return "$rc"
 }
