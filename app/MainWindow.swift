@@ -1315,8 +1315,7 @@ struct ContentView: View {
         let elsewhere = showsAll ? 0 : store.waiting.projects - w.projects
         let costs = scopes.contains(.vercel) && !nothingConnected ? store.costs : nil
         let saved = costs?.saved(today: CostsSheet.today())
-        let shownCount = scopes.flatMap { store.items[$0] ?? [] }.filter { !store.isHidden($0) }.count
-        let line = waitingSummary(w, saved: saved, elsewhere: elsewhere, here: platform?.rawValue, total: shownCount)
+        let line = waitingSummary(w, saved: saved, elsewhere: elsewhere, here: platform?.rawValue, total: scopes.flatMap { store.items[$0] ?? [] }.filter { !store.isHidden($0) }.count)
         if w.projects > 0 || elsewhere > 0 || w.openPRs > 0 || costs != nil || (sessionsOn && (sessionsMon.snapshot?.totals.done ?? 0) > 0) {
             HStack(spacing: 8) {
                 if w.projects > 0 || elsewhere > 0 {

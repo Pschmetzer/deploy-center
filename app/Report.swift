@@ -153,7 +153,7 @@ struct ReportView: View {
     @State private var error: String?
     /// Made once per change, in the background: it reads the whole history.
     @State private var report: PeriodReport?
-    private var inputs: String { "\(days)|\(entries.count)|\(entries.last?.id ?? "")|\(savings.ledgerAt?.timeIntervalSince1970 ?? 0)|\(savings.ledger != nil)" }
+    private var inputs: String { "\(days)|\(entries.count)|\(entries.last?.id ?? "")|\(savings.ledgerAt?.timeIntervalSince1970 ?? 0)|\(savings.ledger != nil)|\(loaded)" }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -195,7 +195,6 @@ struct ReportView: View {
         Task {
             entries = await Task.detached(priority: .userInitiated) { Journal.load(limit: .max) }.value
             loaded = true
-            report = PeriodReport.make(entries, days: days, ledger: savings.ledger)
         }
     }
 

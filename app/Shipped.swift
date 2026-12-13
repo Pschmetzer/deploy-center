@@ -114,7 +114,7 @@ struct ShippedSection: View {
     private func load() {
         let it = item
         Task.detached(priority: .utility) {
-            let list = Shipped.entries(it, in: Journal.load(limit: .max))
+            let list = Shipped.entries(it, in: Journal.load(limit: 500))
             await MainActor.run { entries = list }
         }
     }
@@ -172,7 +172,7 @@ struct MergesHeadline: View {
 
     private func countLive() async {
         let items = store.allItems
-        let n = await Task.detached(priority: .utility) { Shipped.liveToday(Journal.load(limit: .max), items: items) }.value
+        let n = await Task.detached(priority: .utility) { Shipped.liveToday(Journal.load(limit: 500), items: items) }.value
         live = n
     }
 }
