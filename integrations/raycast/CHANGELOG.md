@@ -8,6 +8,7 @@
 - **Deploy Costs**: what the next deploy would start and what it would cost per project, as an estimate. Only reads.
 - **Is It Live?**: a commit or pull request (`#42`), per project: live since when, or not yet. Copies the summary or the deploy command; only reads.
 - **Site Checks**: DNS, search engines, security headers, redirects, mixed content, cookies, caching, compression, head tags, TLS versions, missing pages, security.txt, images and the sitemap of the production sites in one run, with what needs a look. Copies it as Markdown; only reads.
+- **Repo Checks**: security alerts, secret and code scanning, branch protection, risky workflows, runtimes, repo hygiene and bot pull requests of the projects' repos in one run (`deploys repo-check`). Copies it as Markdown; only reads.
 - **Rollback Preview**: pick a project on a host that can roll back and see the live deploy and the one production would go back to (named by Vercel and Render themselves, a guess from the history elsewhere; previews and failed builds are skipped). **Roll Back Production** asks first, naming that deploy.
 - **Deploy All Changed**: shows every project with waiting commits, and deploys exactly those after a confirmation, in one `deploys deploy-changed` run. If the CLI would start a different set by then, nothing starts. After a run the list is read again and "Deploy All" stays off.
 - Every platform `deploys` knows, not only Vercel and Render; a name on two platforms is passed as `platform:name` to notes and open.

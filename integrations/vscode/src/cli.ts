@@ -255,6 +255,13 @@ export async function loadIsLive(run: Runner, ref: string, timeoutMs: number): P
   return r.code === 0 ? parseIsLive(r.stdout) : null;
 }
 
+/** `deploys repo-check --markdown --exit-zero`: the seven checks of the projects' GitHub repos as a Markdown list.
+ *  Null when it fails (a CLI too old for it, or gh missing). Reads GitHub only. */
+export async function loadRepoChecks(run: Runner, timeoutMs: number): Promise<string | null> {
+  const r = await run(["repo-check", "--markdown", "--exit-zero"], timeoutMs);
+  return r.code === 0 && r.stdout.trim() ? r.stdout.trim() : null;
+}
+
 /** `deploys why <project> --json`: what holds a project back, each with the command that clears it. Reads only; null when the CLI is too old. */
 export async function loadWhy(run: Runner, p: { ref: string }, timeoutMs: number): Promise<Why | null> {
   const r = await run(["why", p.ref, "--json"], timeoutMs);
