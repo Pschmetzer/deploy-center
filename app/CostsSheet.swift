@@ -188,7 +188,15 @@ struct CostsSheet: View {
         let top = costs.projects.filter { $0.build > 0 }.sorted { $0.build > $1.build }.prefix(8)
         if !top.isEmpty {
             VStack(alignment: .leading, spacing: 3) {
-                Text(L("By project, 7 days", "Nach Projekt, 7 Tage")).font(.caption).foregroundStyle(.secondary)
+                HStack {
+                    Text(L("By project, 7 days", "Nach Projekt, 7 Tage")).font(.caption).foregroundStyle(.secondary)
+                    Spacer()
+                    Button(L("Why more expensive?", "Warum teurer?")) {
+                        ClaudeLink.open(prompt: CostExtras.whyPrompt(top.prefix(3).map { (name: Demo.mask($0.name), build: $0.build, builds: $0.builds) }))
+                    }
+                    .buttonStyle(.link).font(.caption)
+                    .help(L("Opens Claude with the three dearest projects; you send it there.", "Öffnet Claude mit den drei teuersten Projekten; du schickst es dort ab."))
+                }
                 ForEach(Array(top), id: \.rowID) { p in
                     HStack {
                         if let b = budgets[BudgetKey.key(platform: "vercel", name: p.name)], let l = CostInsights.light(week: p.build, budget: b) {
