@@ -1779,7 +1779,7 @@ struct ContentView: View {
         guard let i = ListKeys.item(cursor, in: visible), ListKeys.canDeploy(i, observer: store.observer) else { keyHint(); return }
         askDeployItem = i
     }
-    /// ⌥⌘R: build a failed row again, after the same question.
+    /// ⌥⌘R: build a failed row again, after the same question (a failed preview starts again at once, as from its row).
     private func keyRetry() {
         guard let i = ListKeys.item(cursor, in: visible), ListKeys.canRetry(i, observer: store.observer) else { keyHint(); return }
         retryRow(i, ask: true)
