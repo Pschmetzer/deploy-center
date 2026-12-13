@@ -209,7 +209,15 @@ struct CostsSheet: View {
         let top = costs.projects.filter { $0.build > 0 }.sorted { $0.build > $1.build }.prefix(8)
         if !top.isEmpty {
             VStack(alignment: .leading, spacing: 3) {
-                Text(L("By project, 7 days", "Nach Projekt, 7 Tage")).font(.caption).foregroundStyle(.secondary)
+                HStack {
+                    Text(L("By project, 7 days", "Nach Projekt, 7 Tage")).font(.caption).foregroundStyle(.secondary)
+                    Spacer()
+                    Button(L("Why more expensive?", "Warum teurer?")) {
+                        ClaudeOpen.open(prompt: CostExtras.whyPrompt(top.prefix(3).map { (name: Demo.mask($0.name), build: $0.build, builds: $0.builds) }))
+                    }
+                    .buttonStyle(.link).font(.caption)
+                    .help(L("Opens Claude with the three dearest projects; you send it there.", "Öffnet Claude mit den drei teuersten Projekten; du schickst es dort ab."))
+                }
                 ForEach(Array(top), id: \.rowID) { p in
                     HStack {
                         HStack {
@@ -223,7 +231,7 @@ struct CostsSheet: View {
                             }
                             Text(Demo.mask(p.name)).lineLimit(1)
                             Spacer()
-                            if let n = p.builds { Text(L("\(plural(n, "build", "builds"))", "\(plural(n, "Build", "Builds"))")).foregroundStyle(.secondary) }
+                            if let why = CostExtras.why(builds: p.builds, minutes: Self.usualMinutes(p.name)) { Text(why).foregroundStyle(.secondary) }
                             Text(money(p.build)).monospacedDigit()
                         }
                         .accessibilityElement(children: .combine)
@@ -241,7 +249,23 @@ struct CostsSheet: View {
         }
     }
 
+    /// The usual build time of the Vercel project of that name, from the builds this Mac has seen.
+    private static func usualMinutes(_ name: String) -> Int? {
+        guard let s = Store.current, let i = s.allItems.first(where: { $0.platform == .vercel && $0.name == name }) else { return nil }
+        return s.usualMinutes(i)
+    }
+
     private var shown: [Costs.Day] { Array(costs.days.suffix(span == 7 ? 7 : 14)) }
+
+    /// The month to its end at the pace of the last week, dashed.
+    @ChartContentBuilder private func forecastLine(today: String) -> some ChartContent {
+        if let pace = CostExtras.pace(costs.days, today: today) {
+            ForEach(CostExtras.rest(today: today, daysInMonth: Self.daysInMonth(today)), id: \.self) { (day: String) in
+                LineMark(x: .value(L("Day", "Tag"), day), y: .value(L("Forecast", "Prognose") + " (\(currency))", pace * rate))
+                    .foregroundStyle(Color.secondary).lineStyle(StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
+            }
+        }
+    }
 
     private var chart: some View {
         let today = Self.today()
@@ -264,6 +288,7 @@ struct CostsSheet: View {
                         RuleMark(x: .value(L("Day", "Tag"), d.day)).foregroundStyle(Color.good).lineStyle(StrokeStyle(lineWidth: 1, dash: [3]))
                     }
                 }
+                forecastLine(today: today)
                 if daily > 0 {
                     RuleMark(y: .value(L("Daily budget", "Tagesbudget") + " (\(currency))", daily * rate)).foregroundStyle(.red.opacity(0.7)).lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
                 }
