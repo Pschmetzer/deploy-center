@@ -224,7 +224,7 @@ mkdir -p "$tmp/noroots"; export DEPLOYS_DISK_MAP_ROOTS="$tmp/noroots"
 # The disk of this machine has less than a huge minimum free: the tick must run free (in the background).
 jq '.minFreeGB = 999999' "$DEPLOYS_CONFIG/disk.json" > "$tmp/d.json" && mv "$tmp/d.json" "$DEPLOYS_CONFIG/disk.json"
 rm -f "$DEPLOYS_CONFIG/disk/last-free" "$DEPLOYS_CONFIG/disk/last-check"; : > "$calls"
-cli disk tick
+LC_ALL=en_US.UTF-8 cli disk tick
 for _ in 1 2 3 4 5 6 7 8 9 10; do grep -q '^notify ' "$calls" && break; sleep 1; done
 expect "tick below the minimum: free ran" "$(grep -c '^npm cache clean --force$' "$calls")" 1
 expect "tick: a notification with the freed GB" "$(grep -c '^notify Disk space freed .* GB freed' "$calls")" 1

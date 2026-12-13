@@ -41,7 +41,7 @@ disk_schedule() {
 disk_freed_notify() {  # disk_freed_notify <freed KB> <free KB> <steps tsv> <results "id ok|failed" lines>
   local top l
   top="$(printf '%s\n' "$3" | awk 'NF' | sort -t $'\t' -k2,2nr | while IFS=$'\t' read -r id kb _; do
-      printf '%s\n' "$4" | grep -qx "$id ok" && [ "${kb:-0}" -gt 0 ] && echo "$id $(disk_gb "$kb") GB"; done | awk 'NR<=3' | paste -sd ',' - | sed 's/,/, /g')"
+      if printf '%s\n' "$4" | grep -qx "$id ok" && [ "${kb:-0}" -gt 0 ]; then echo "$id $(disk_gb "$kb") GB"; fi; done | awk 'NR<=3' | paste -sd ',' - | sed 's/,/, /g')" || top=""
   if declare -F disk_de >/dev/null && disk_de; then
     l="$(disk_gb "$1") GB frei geworden, jetzt $(disk_gb "$2") GB frei.${top:+ Am meisten: $top.}"; perf_notify "Speicher freigeräumt" "$l"
   else
