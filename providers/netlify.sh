@@ -65,7 +65,7 @@ netlify_hooks_file() {
 netlify_hooks_edit() {
   local f tmp rc=0; f="$(netlify_hooks_file)"
   file_lock "$f" 60 || { echo "Netlify: $f is locked by another run" >&2; return 1; }
-  tmp="$(umask 077; mktemp)"
+  tmp="$(umask 077; mktemp "$f.XXXXXX")"
   if jq "$@" "$f" > "$tmp"; then mv "$tmp" "$f" && chmod 600 "$f" || rc=1; else rm -f "$tmp"; rc=1; fi
   file_unlock "$f"
   return "$rc"

@@ -39,8 +39,12 @@ coolify_off_file() {
   echo "$f"
 }
 coolify_off_edit() {
-  local f tmp; f="$(coolify_off_file)"; tmp="$(umask 077; mktemp)"
-  jq "$@" "$f" > "$tmp" && mv "$tmp" "$f" && chmod 600 "$f"
+  local f tmp lk="" rc=0; f="$(coolify_off_file)"; tmp="$(umask 077; mktemp "$f.XXXXXX")"
+  # One writer at a time: the guard and a manual `off` must not lose each other's change.
+  if declare -F file_lock >/dev/null && file_lock "$f" 60; then lk=1; fi
+  jq "$@" "$f" > "$tmp" && mv "$tmp" "$f" && chmod 600 "$f" || { rm -f "$tmp"; rc=1; }
+  [ -z "$lk" ] || file_unlock "$f"
+  return "$rc"
 }
 
 # The instance, without a trailing slash or /api/v1 (both are accepted as input).
