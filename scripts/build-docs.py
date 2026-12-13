@@ -176,7 +176,7 @@ INTEGRATIONS = {
     "fzf": ("fzf picker", "Pick a project with fzf: failed, building, waiting and live in one list, why it is not live in the preview, the log, and a deploy that asks."),
     "rofi": ("rofi, wofi and dmenu", "Your projects in a Linux launcher menu: why it is not live, the site, the build log, and a deploy behind a second menu that starts on No."),
     "alfred": ("Alfred workflow", "An Alfred Script Filter: type a keyword and see which projects are building, failed or waiting. It deploys nothing."),
-    "prompt": ("Shell prompt and tmux", "A segment for the shell prompt, tmux, SketchyBar and Waybar: how many projects failed, build or wait, from a cache, never slowing the prompt."),
+    "prompt": ("Shell prompt and tmux", "A segment for the shell prompt, tmux, WezTerm, SketchyBar, Hammerspoon, Waybar and the Xfce panel: how many projects failed, build or wait, from a cache, never slowing the prompt."),
     "swiftbar": ("SwiftBar and xbar", "A menu-bar plugin for SwiftBar and xbar: how many projects failed, build or wait, from the deploys CLI. It deploys nothing."),
     "vercel-shim": ("vercel shim", "A small vercel in front of the real CLI that passes on Deploy Center's keychain token, so an expired login stops opening the browser."),
 }
@@ -514,7 +514,7 @@ DESC_DE = {
     "integrations/badge": "SVG-Status-Badges je Projekt (deployt vor 3 Tagen, 4 Commits warten) und Badges für Fehlerquote, Ersparnis und letzten Deploy. Ohne Server.",
     "integrations/alfred": "Alfred-Script-Filter: Projekte, die bauen, fehlgeschlagen sind oder warten, dazu Kosten, Rollback-Vorschau, Journal und Wächter. Nur lesend.",
     "integrations/raycast": "Eine Raycast-Erweiterung: was wartet, baut und fehlschlug, Kosten, Journal und Zertifikate, und Deploys von Hand, die vorher fragen.",
-    "integrations/prompt": "Ein Baustein für Shell-Prompt, tmux, SketchyBar und Waybar: wie viele Projekte fehlschlugen, bauen oder warten, aus einem Cache, ohne den Prompt zu bremsen.",
+    "integrations/prompt": "Ein Baustein für Shell-Prompt, tmux, WezTerm, SketchyBar, Hammerspoon, Waybar und das Xfce-Panel: wie viele Projekte fehlschlugen, bauen oder warten, aus einem Cache, ohne den Prompt zu bremsen.",
     "integrations/swiftbar": "Ein Menüleisten-Plugin für SwiftBar und xbar: wie viele Projekte fehlschlugen, bauen oder warten, aus der CLI deploys. Deployt nichts.",
     "integrations/action": "Eine GitHub Action, die mit deploys changed --json auflistet, was sich geändert hat, und nur mit deploy: true die Projekte dieses Repos deployt.",
     "integrations/emacs": "Was fehlschlägt, baut und wartet, warum es nicht live ist und das Build-Log, in Emacs; ein Deploy erst, wenn du yes tippst.",
