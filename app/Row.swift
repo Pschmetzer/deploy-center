@@ -331,7 +331,7 @@ struct Row: View {
 
     /// Whole days the oldest waiting commit has waited, from a week on; else nil.
     /// The strongest red reason as the chip's word.
-    static func riskWord(_ r: Item.Risk) -> String {
+    static func riskWord(_ r: Risk) -> String {
         let order = ["migrations", "env", "runtime", "size", "lockfile", "config"]
         let top = r.reasons.filter { $0.level == "red" }.min { (order.firstIndex(of: $0.kind) ?? order.count) < (order.firstIndex(of: $1.kind) ?? order.count) }
         switch top?.kind {
