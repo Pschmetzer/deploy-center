@@ -18,21 +18,21 @@ No key is ever printed.
 .SH COMMANDS
 .nf
   deploys doctor [\-\-text [\-\-strict]]        check tools and access (JSON; \-\-text: one line each, with the fix, and the settings files as lint does; \-\-strict: exit 1 on a FIX)
-  deploys changed [\-\-min\-age 1d] [\-\-sort age|commits|name] [\-\-json]                  what has commits on GitHub that are not live
+  deploys changed [\-\-why] [\-\-min\-age 1d] [\-\-sort age|commits|name] [\-\-json]          what has commits on GitHub that are not live
   deploys deploy\-changed [\-\-yes]            deploy all of those (shows the list without \-\-yes; \-\-dry\-run says so too)
     [\-\-only <p>]... [\-\-exclude <p>]... [\-\-platform <p>] [\-\-max <n>]   narrow what it looks at
     [\-\-by\-rules]                            only what a "deploy" rule matches; "hold" rules always count
     [\-\-when\-green [\-\-wait 30m] [\-\-strict]] [\-\-wait\-for\-window 3h]  only commits whose CI passed; waits for running checks, or for a closed window
     [\-\-skip\-failed]                         leave out what failed at the commit that would go out (a newer commit still goes)
     [\-\-between 03:00\-05:00]                 \-\-yes starts nothing outside these local times (a late launchd run after sleep)
-  deploys plan [\-\-when\-green] [\-\-skip\-failed] [\-\-since 1d] [\-\-only <p>] [\-\-exclude <p>] [\-\-platform <p>] [\-\-max <n>] [\-\-json]   what deploy\-changed \-\-yes would start, and an estimate of its cost
-  deploys schedule daily [HH:MM] [\-\-weekdays] [\-\-when\-green] [\-\-skip\-failed] [\-\-between 03:00\-05:00] [\-\-by\-rules] [\-\-strict] [\-\-only <p>] [\-\-exclude <p>] [\-\-platform <p>] [\-\-max <n>] | every <15m|30m|1h> [\-\-skip\-failed] | every off | off | status [\-\-json] | skip\-next [\-\-days N] | skip <date>… | skip\-clear
+  deploys plan [\-\-when\-green] [\-\-skip\-failed] [\-\-only\-green\-risk] [\-\-since 1d] [\-\-only <p>] [\-\-exclude <p>] [\-\-platform <p>] [\-\-max <n>] [\-\-json]   what deploy\-changed \-\-yes would start, and an estimate of its cost
+  deploys schedule daily [HH:MM] [\-\-name <n>] [\-\-weekdays] [\-\-when\-green] [\-\-skip\-failed] [\-\-between 03:00\-05:00] [\-\-by\-rules] [\-\-strict] [\-\-only <p>] [\-\-exclude <p>] [\-\-platform <p>] [\-\-max <n>] | every <15m|30m|1h> [\-\-skip\-failed] | every off | off [\-\-name <n>] | status [\-\-json] | skip\-next [\-\-days N] | skip <date>… | skip\-clear
                                             deploy\-changed \-\-yes once a day or every 15 min to 24 h (launchd; else the cron line; off by default)
   deploys agenda [\-\-days 7] [\-\-json]        everything planned for the next days, marked where the deploy window would refuse it
   deploys deploy\-at <p> <18:00> [\-\-yes]    one deploy later, agreed to now for the commit seen now (list, cancel <p>)
   deploys rules check [\-\-json]              which rule of rules.json matches which waiting project, and why not
   deploys preview <p> [\-\-json]              what a production deploy of <p> would do (commits, files, risk, rule, window, budget); starts nothing
-  deploys deploy <p>|<group> [\-\-preview] [\-\-sha <c>] [\-\-wait [\-\-timeout 30m]] [\-\-dry\-run] [\-\-force "reason"]
+  deploys deploy <p>|<group> [\-\-preview] [\-\-sha <c> | \-\-ref <branch>] [\-\-wait [\-\-timeout 30m]] [\-\-dry\-run] [\-\-force "reason"]
                                             deploy one project, or a group in its order (docs/TEAM.md);
                                             \-\-dry\-run says what would start and starts nothing
   deploys rollback <p> [<id>] [\-\-dry\-run]   production back to the deploy before, on whichever platform it is on (\-\-dry\-run: which one, starts nothing)
@@ -43,7 +43,7 @@ No key is ever printed.
   deploys journal backup [\-\-keep 30] | restore <file|latest> [\-\-yes]   a checked copy in config/backups (a broken chain: exit 1); back in place
   deploys metrics [\-\-out <file>]            waiting commits, their age, failures: Prometheus text (a textfile for Grafana)
   deploys status [\-\-watch] [\-\-interval 10] [\-\-no\-github]    what is building or failed (\-\-no\-github: no GitHub calls)
-  deploys watch <p> [<id>] [\-\-preview] [\-\-timeout 30m]   follow a deploy until it is live or failed
+  deploys watch <p> [<id>] [\-\-preview] [\-\-timeout 30m] [\-\-notify] [\-\-then <cmd>]   follow a deploy until it is live or failed
     [\-\-and <p2>]...                         several at once, each line starting with its project
   deploys logs <project> [lines] [\-\-id <d>] the end of the newest build log (or of deploy <d>), keys masked
     [\-\-grep <text>]                       only the lines with that text (case does not count); exit 1: none
@@ -53,8 +53,9 @@ No key is ever printed.
   deploys explain <project>                 why a project is (not) counted as changed
   deploys diff <project>                    commits and files between what is live and the branch, and the GitHub compare link
   deploys compare <A> <B> [\-\-json]          two projects side by side: branch, live commit, state, age (read only)
+  deploys now [\-\-json]                      what waits, what fails, speed mode and the disk at one look
   deploys waiting [\-\-out <file>]            all that is merged but not live as one Markdown report (riskiest first)
-  deploys notes <project> [\-\-json]          the same as release notes (Markdown; \-\-json: author as a field)
+  deploys notes <project> [\-\-format slack|markdown|html] [\-\-json]   the same as release notes (Markdown; \-\-json: author as a field)
   deploys open <p> [\-\-dashboard|\-\-repo] [\-\-print]   the site, its page at the platform or its repository (\-\-print: the address)
   deploys ignore <p> [\-\-undo] | \-\-list      leave a project out of changed and deploy\-changed
   deploys snooze <p> <2d|6h|30m> | \-\-undo   the same for a while; it comes back by itself (\-\-list)

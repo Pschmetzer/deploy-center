@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- CLI: `deploys now` shows what waits, fails, speed mode and disk at one look; `changed --why` says why each project waits and how to move it on; `plan` names the command for what it leaves out.
+- CLI: `--only-green-risk` on `deploy-changed` and `plan`; `deploy <p> --ref <branch>`; `watch --notify` and `--then <command>`; `notes --format slack|markdown|html` grouped by kind; more than one daily deploy with `schedule daily --name`.
+- Hooks get `DEPLOYS_TARGET` (production or preview); `deploys deploy <Tab>` offers waiting projects first (zsh, fish).
 - Website (German): 13 more guides in German (Vercel build costs and queue, Autofix, deploy hooks, GitHub Actions, Cloudflare, Coolify, DigitalOcean, Amplify, build bill forecast, bot previews), with hreflang links and sitemap entries.
 - Speed mode: a repo's first clone runs in the background, so a very large repo no longer holds up the whole round (other repos merge meanwhile; small repos are cloned at once as before). `speed status` and the app's live window show what each job does right now (pull request, step, how long), mark steps over 20 minutes as "stuck?" and list background clones.
 - iPhone app: Render cron jobs no longer show as waiting (with thousands of commits); they run the newest commit on their next schedule, as on the Mac.
