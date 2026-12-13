@@ -67,6 +67,9 @@ Yes, on every host except a plain deploy hook: the Rollback button in the app, o
 ## Is there an iPhone app?
 It is built for the App Store: what waits, deploy and rollback with Face ID, and widgets. It shows Vercel and Render projects only (the other hosts are not in the iPhone app or the widgets). The guide: [IPHONE.md](IPHONE.md); how it is built: [WIDGETS-IOS.md](WIDGETS-IOS.md).
 
+## Which widgets are there?
+On the Mac (right-click the desktop → Edit Widgets → Deploy Center): **Deploy Center** (waiting pull requests, builds, failures and the saving), **Today** (sessions, deploys, pull requests and the Mac's load today), **Failed deploys**, **Open outages** (failed and not followed by a good deploy, with how long), **Next scheduled deploy**, **Mac load** (free memory and disk, heat, the load brake, "disk full in N days") and **Backlog** (open pull requests, merged today, the trend and speed mode). On macOS 26 a Control Center control shows whether speed mode is on. On the iPhone: "Deploy Center", "Deploy Center, filtered" (one platform, or only failed deploys), "Failed deploys" and "Open outages", and on iOS 18 controls ([IPHONE.md](IPHONE.md)). Widgets only show and hold no keys; a tap opens the app.
+
 ## Can my team use it?
 Yes, without a server: a shared `deploy-center.json` per repo, observer mode and an optional two-person rule. See [TEAM.md](TEAM.md).
 
