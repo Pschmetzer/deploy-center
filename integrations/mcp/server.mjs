@@ -772,6 +772,7 @@ function listFilter(a, { failed = false } = {}) {
     if (a.platform !== undefined) out = out.filter((x) => x && x.platform === a.platform);
     if (a.query !== undefined) out = out.filter((x) => x && typeof x.name === "string" && x.name.toLowerCase().includes(a.query.toLowerCase()));
     if (failed && a.only_failed === true) out = out.filter((x) => x && (x.phase === "failed" || /fail|error/i.test(String(x.state ?? ""))));
+    if (a.repo !== undefined) out = out.filter((x) => x && typeof x.repo === "string" && x.repo.toLowerCase() === String(a.repo).toLowerCase());
     if (a.limit !== undefined) out = out.slice(0, a.limit);
     return out;
   };
@@ -1841,7 +1842,7 @@ const tools = [
   {
     name: "deploys_list",
     description: "Every project on every provider that is set up, with its platform, repo, branch and whether a push still deploys it (auto) (deploys list --json). Read-only, no GitHub calls. `platform`, `query` and `limit` narrow the list before it is cut.",
-    inputSchema: { type: "object", properties: { ...FILTER_PROPS }, additionalProperties: false },
+    inputSchema: { type: "object", properties: { ...FILTER_PROPS, repo: { type: "string", pattern: "^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)+$", description: "Only the projects that deploy from this repository (owner/name)." } }, additionalProperties: false },
     annotations: { title: "All projects", ...READ },
     json: true,
     run: (a) => jsonListOf(["list", "--json"], listFilter(a)),
