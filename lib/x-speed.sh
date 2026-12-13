@@ -192,7 +192,32 @@ speed_collect() {  # speed_collect <dir of the workers' state files>
   SPEED_MERGED=$merged SPEED_RESOLVED=$resolved SPEED_FAILED=$failed
 }
 # A round that is cut off still keeps what its workers did (the attempt counts) and removes its folder.
-speed_abandon() { [ ! -d "$1" ] || { speed_collect "$1"; rm -rf "$1"; }; }
+speed_abandon() { speed_put '.live = null'; [ ! -d "$1" ] || { speed_collect "$1"; rm -rf "$1"; }; }
+
+# speed_now_json: what the running round does right now, for the app's live window and `speed status`: when it started,
+# and per job (repo, shard) the pull request and step it is on, read from the workers' state files. Clones that run in
+# the background are listed too. null while no round runs.
+speed_now_json() {
+  local live dir f job st rows="[]" clones="[]" m pid at
+  live="$(speed_state | jq -c '.live // empty')"
+  for m in "${PRS_CACHE:-$CONFIG_DIR/prs-cache}"/*.git.cloning; do
+    [ -f "$m" ] || continue; read -r pid at < "$m" 2>/dev/null || continue
+    kill -0 "$pid" 2>/dev/null || continue
+    clones="$(jq -c --arg r "$(basename "$m" .git.cloning)" --argjson at "${at:-0}" '. + [{repo: $r, since: $at}]' <<<"$clones")"
+  done
+  if [ -z "$live" ]; then [ "$clones" = "[]" ] && echo null || jq -nc --argjson c "$clones" '{at: null, jobs: [], clones: $c}'; return; fi
+  dir="$(jq -r .dir <<<"$live")"
+  while IFS= read -r job; do
+    [ -n "$job" ] || continue
+    local repo="${job%@*}" shard=""; [ "$job" = "$repo" ] || shard="${job##*@}"
+    f="$dir/${repo//\//__}${shard:+.s${shard%/*}}.json"
+    st="$( { [ -f "$f" ] && jq -c '.running // null' "$f" 2>/dev/null; } || echo null)"
+    rows="$(jq -c --arg r "$repo" --arg s "$shard" --argjson run "${st:-null}" --argjson started "$([ -f "$f" ] && echo true || echo false)" \
+      '. + [{repo: $r, shard: (if $s == "" then null else $s end), started: $started,
+             pr: ($run.pr // null), since: ($run.at // null), step: ($run.step // null), stepAt: ($run.stepAt // $run.at // null)}]' <<<"$rows")"
+  done < <(jq -r '.jobs[]' <<<"$live")
+  jq -nc --argjson l "$live" --argjson j "$rows" --argjson c "$clones" '{at: $l.at, jobs: $j, clones: $c}'
+}
 
 # speed_round: one round. Prints a summary line; returns 0 when it did something, 1 when there was nothing to do or it waited.
 speed_round() {
@@ -229,8 +254,10 @@ speed_round() {
       | group_by(.repo)[] | ([map(select(.state == "conflict")) | length, $n] | min) as $k
       | if $k <= 1 then .[0].repo else range(0; $k) as $i | "\(.[0].repo)@\($i)/\($k)" end' <<<"$report")"
   speed_say "$backlog pull requests in $(printf '%s\n' "$repos" | wc -l | tr -d ' ') repos, $(printf '%s\n' "$jobs" | wc -l | tr -d ' ') jobs, $w workers ($reason)"
+  speed_put --arg d "$d" --argjson now "$now" --arg j "$jobs" '.live = {dir: $d, at: $now, jobs: ($j | split("\n") | map(select(. != "")))}'
   printf '%s\n' "$jobs" | DEPLOYS_SPEED_DIR="$d" DEPLOYS_PRS_REPORT="$d/report.json" DEPLOYS_PRS_OFFLOAD="$off" xargs -P "$w" -n 1 bash "$SELF" speed worker
   speed_collect "$d"
+  speed_put '.live = null'
   merged="$SPEED_MERGED" resolved="$SPEED_RESOLVED" failed="$SPEED_FAILED"
   rm -rf "$d"
   speed_put --argjson now "$now" --argjson m "$merged" --argjson r "$resolved" --argjson fl "$failed" --argjson s "$((SECONDS - t0))" --argjson w "$w" '
@@ -289,14 +316,14 @@ speed_status_json() {
   local now sch=false; now="$(speed_now)"
   [ -f "$(job_plist "$SPEED_LABEL")" ] && sch=true
   local blk; blk="$(speed_blocker)"; [ -n "$blk" ] || blk=null
-  jq -n --argjson blk "$blk" --argjson c "$(speed_conf)" --argjson s "$(speed_state)" --argjson now "$now" --argjson sch "$sch" --argjson w "$(speed_workers)" \
+  jq -n --argjson nowr "$(speed_now_json)" --argjson blk "$blk" --argjson c "$(speed_conf)" --argjson s "$(speed_state)" --argjson now "$now" --argjson sch "$sch" --argjson w "$(speed_workers)" \
     --argjson lg "$(declare -F lg_status_json >/dev/null && lg_status_json || echo '{"on":false,"throttled":false}')" '
     $c + {blocked: $blk, loadGuard: $lg, scheduled: $sch, workers: $w, active: ($s.active == true), reason: ($s.reason // (if $c.on then "on by hand" else "off" end)),
       activeSince: ($s.since // null), backlog: ($s.backlog // null), brake: ($s.brake // null), load: ($s.load // null),
       mergesPerMinute: ((([$s.merges[]? | select(. >= $now - 600)] | length) / 10 * 10 | floor) / 10),
       mergedLastHour: ([$s.merges[]? | select(. >= $now - 3600)] | length),
       deploysLastHour: ([$s.deploys[]? | select(. >= $now - 3600)] | length),
-      deploying: ($s.deploying != null), lastRound: ($s.round // null), error: ($s.error // null),
+      deploying: ($s.deploying != null), lastRound: ($s.round // null), error: ($s.error // null), now: $nowr,
       focus: ($s.focus // {} | {active: (.wanted == true), phase: (.phase // null), since: (.since // null), waitingFor: (.waitingFor // null),
               closed: [.closed[]? | if .kind == "app" then .name else "session \(.pid)" end], endedSessions: (.endedSessions // null),
               last: (.last // null)})}'
@@ -375,7 +402,11 @@ x_speed_main() {
         (if .brake then "  waiting: \(.brake)" else empty end),
         (if .blocked then "  BLOCKED: a normal pass of deploys prs holds the lock (pid \(.blocked.pid)); deploys speed kick starts the speed job now" else empty end),
         (if .loadGuard.on then "  load guard: \(if .loadGuard.throttled then "STEPPED BACK (\(.loadGuard.reasons | join("; ")))" else "on, full power" end)" else empty end),
-        (if .focus.active then "  focus: Claude closed until the backlog is worked off (\(.focus.phase // "pending"))" else empty end)' ;;
+        (if .focus.active then "  focus: Claude closed until the backlog is worked off (\(.focus.phase // "pending"))" else empty end),
+        (now | floor) as $t | def ago($x): if $x == null then "?" else "\((($t - $x) / 60) | floor) min" end;
+        (if .now.at != null then "  now: round running for \(ago(.now.at))" else empty end),
+        (.now.jobs[]? | "    \(.repo)\(if .shard then " " + .shard else "" end): \(if .pr then "#\(.pr) \(.step // "starting") (\(ago(.stepAt)))\(if .stepAt != null and ($t - .stepAt) > 1200 then "  STUCK?" else "" end)" elif .started then "between pull requests or done" else "waiting for a worker" end)"),
+        (.now.clones[]? | "    background clone: \(.repo) (\(ago(.since)))")' ;;
     *) die_usage "Usage: deploys speed on|off|status [--json] | auto on [--threshold N]|auto off | set deploy|autofix on|off | set threshold <n> | set workers <n> | focus on [--yes]|off|status [--json]|apps <A,B>" ;;
   esac
 }
