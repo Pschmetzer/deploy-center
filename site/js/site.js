@@ -174,6 +174,8 @@
   }
   var asked = words(location.pathname);
   if (!asked.length) return;
+  // a German address (/de/…): a German page wins a tie, and the question is German
+  var de = location.pathname.indexOf('/de/') === 0;
   fetch('/sitemap.xml').then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); }).then(function (xml) {
     var best = null, top = 0;
     (xml.match(/<loc>[^<]+<\/loc>/g) || []).forEach(function (loc) {
@@ -181,13 +183,14 @@
       var there = words(path);
       var same = there.filter(function (w) { return asked.indexOf(w) >= 0; }).length;
       // shared words against all words of both, so a short exact page wins over a long one
-      var score = same / (asked.length + there.length - same);
+      var score = same / (asked.length + there.length - same) + ((path.indexOf('/de/') === 0) === de ? 0.01 : 0);
       if (score > top) { top = score; best = path; }
     });
     if (!best || top < 0.34) return;
     var a = box.querySelector('a');
     a.href = best;
     a.textContent = best;
+    if (de) { box.lang = 'de'; box.firstChild.nodeValue = 'Meintest du '; }
     box.hidden = false;
   }).catch(function () { /* offline: the page works without the suggestion */ });
 })();
