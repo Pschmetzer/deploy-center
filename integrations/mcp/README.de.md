@@ -126,6 +126,7 @@ Die Beschreibungen, die der Agent sieht, sind englisch. Diese Tabelle sagt auf D
 | `deploys_compress_check(project?)` | `deploys compress-check --exit-zero --json` | brotli oder gzip auf den Produktionsseiten, Skripten und Stylesheets. |
 | `deploys_meta_check(project?)` | `deploys meta-check --exit-zero --json` | Titel, Viewport, Canonical-Link und Link-Vorschau-Tags der Produktions-Startseiten. |
 | `deploys_tls_check(project?)` | `deploys tls-check --exit-zero --json` | TLS 1.3, altes TLS 1.0/1.1, HTTP/2 und HTTP/3 auf den Produktionsseiten. |
+| `deploys_pr_size(days?, project?, top?)` | `deploys pr-size --days 30 --json` | Größen der Pull Requests hinter den Deploys (S/M/L/XL) und wie oft die Builds jeder Größe fehlschlugen. |
 | `deploys_notfound_check(project?)` | `deploys notfound-check --exit-zero --json` | Ob eine fehlende Seite mit 404 antwortet, oder mit 200 (ein Soft-404) oder einem Serverfehler. |
 | `deploys_security_txt(project?)` | `deploys security-txt --exit-zero --json` | /.well-known/security.txt auf den Produktionsseiten: Contact, Expires, nicht abgelaufen. |
 | `deploys_why_not_live(project, offline?)` | `deploys why <project> --json` | Warum ein Projekt nicht live ist: jeder Check, der es aufhält, mit dem Befehl, der ihn löst. |
