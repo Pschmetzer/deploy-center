@@ -67,9 +67,12 @@ struct PhoneProject: Identifiable, Equatable, Codable {
 
     var key: String { provider.rawValue + "/" + id }
 
-    /// The service's page on Render. Vercel's address needs the team's slug, which the list does not carry.
+    /// Vercel: the project's page, taken from a deploy's inspector address (the list does not carry the team's slug).
+    var vercelDashboard: String? = nil
+
+    /// The project's page at its provider; nil when it is not known.
     var dashboardURL: URL? {
-        guard provider == .render else { return nil }
+        if provider == .vercel { return vercelDashboard.flatMap { URL(string: $0) } }
         let section = ["static_site": "static", "cron_job": "cron", "background_worker": "worker"][kind ?? ""] ?? "web"
         return URL(string: "https://dashboard.render.com/\(section)/\(id)")
     }
@@ -91,6 +94,11 @@ struct PhoneProject: Identifiable, Equatable, Codable {
     var neverDeployed: Bool {
         DeployRule.neverDeployed(deployable: deployable, paused: paused, building: building, readError: fetchError != nil,
                                  liveSha: liveSha, liveAt: liveAt, liveState: liveState, headSha: headSha, headAt: headAt)
+    }
+    /// "https://vercel.com/team/project/abc123" (a deploy's inspector page) → the project's page; anything else → nil.
+    static func vercelProjectPage(inspector: String?) -> String? {
+        guard let s = inspector, let u = URL(string: s), u.scheme == "https", u.host == "vercel.com", u.pathComponents.count == 4 else { return nil }
+        return u.deletingLastPathComponent().absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
     }
     /// "Deploy" would build what is already live: nothing new, failed or unknown.
     var upToDate: Bool { !changed && !neverDeployed && !failed && !building && !unknown && liveSha != nil && liveSha == headSha }

@@ -82,7 +82,7 @@ sched_every_text() {  # <the JSON of sched_every_status>
 }
 # sched_every <15m|30m|1h|...> [deploy-changed options] | off | status [--json]
 sched_every() {
-  local u="Usage: deploys schedule every <15m|30m|1h|2h|...> [--skip-failed] [--when-green] [--by-rules] [--strict] [--only <p>]... [--exclude <p>]... [--platform <p>] [--max <n>] [--between 03:00-05:00] | every off | every status [--json]"
+  local u="Usage: deploys schedule every <15m|30m|1h|2h|...> [--skip-failed] [--when-green] [--by-rules] [--strict] [--only <p>]... [--exclude <p>]... [--platform <p>] [--max <n>] [--between 03:00-05:00] [--wait 30m] [--wait-for-window 3h] | every off | every status [--json]"
   local s extra=() a
   case "${1:-status}" in
     off) job_off "$EVERY_LABEL"; rm -f "$(sched_every_file)"; echo "The interval deploy no longer runs by itself."; return 0 ;;
@@ -102,6 +102,7 @@ sched_every() {
       --only|--exclude) [ -n "${2:-}" ] || die "$a takes a project name"; safe_name "$2"; extra+=("$a" "$2"); shift ;;
       --platform) [ -n "${2:-}" ] || die "--platform takes a platform"; is_provider "$2" || die "--platform: \"$2\" is not a platform here"; extra+=("$a" "$2"); shift ;;
       --max) case "${2:-}" in ''|*[!0-9]*|0) die "--max takes a number of projects, 1 or more" ;; esac; extra+=("$a" "$2"); shift ;;
+      --wait|--wait-for-window) duration_s "${2:-}" >/dev/null 2>&1 || die "$a takes a time like 30m, 90s or 3h"; extra+=("$a" "$2"); shift ;;
       *) die "$u" ;;
     esac
     shift

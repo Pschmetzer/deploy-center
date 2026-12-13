@@ -378,6 +378,13 @@ struct Vercel {
         return (teams.count == 1 ? teams[0].str("id") : nil, teams.count)
     }
 
+    /// The name of the team this client was made for; throws when the id is no team of the token.
+    func teamName() async throws -> String {
+        let id = team ?? ""
+        let r = try await http.get("/v2/teams/\(id.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(CharacterSet(charactersIn: "_-"))) ?? id)") as? JSON
+        return r?.str("name") ?? r?.str("slug") ?? id
+    }
+
     /// For "Test": who the token belongs to, and how many projects it sees.
     func whoami() async throws -> String {
         let u = try await http.get("/v2/user") as? JSON
@@ -429,6 +436,7 @@ struct Vercel {
             x.liveAt = prod?.int("createdAt").map { Date(timeIntervalSince1970: Double($0) / 1000) }
             x.liveState = prod?.str("readyState")
             x.domain = (prod?["alias"] as? [String])?.first { !$0.hasSuffix(".vercel.app") }
+            x.vercelDashboard = PhoneProject.vercelProjectPage(inspector: latest[name]?.str("inspectorUrl"))
             if let l = latest[name] {
                 x.latestState = l.str("state"); x.latestId = l.str("uid")
                 x.latestAt = l.int("created").map { Date(timeIntervalSince1970: Double($0) / 1000) }
@@ -759,7 +767,8 @@ struct GitHub {
             return
         } catch { RateGate.note(error); p.fetchError = explain(error); return }
         if let known { p.openPRs = known.0; p.openPRsCapped = known.1 }
-        else if let open = try? await http.get("/repos/\(repo)/pulls?state=open&per_page=100") as? [JSON] {
+        // Only the ones against this branch: pull requests into other branches do not wait for this deploy.
+        else if let open = try? await http.get("/repos/\(repo)/pulls?state=open&per_page=100&base=\(Self.queryValue(branch))") as? [JSON] {
             p.openPRs = open.count; p.openPRsCapped = open.count == 100
         }
         guard let live = p.liveSha, let head = p.headSha else { return }
@@ -772,7 +781,20 @@ struct GitHub {
             // The compare lists at most 250 commits: PRs among older ones are not seen.
             p.pendingCapped = commits.count >= 250
             p.oldestPendingAt = isoDate(commits.first?.str("commit.committer.date"))
-            p.pendingTitles = commits.suffix(20).reversed().compactMap { firstLine($0.str("commit.message")) }
+            // The oldest come first and one answer holds 250 at most: the newest are on the last page then.
+            var newest = commits
+            if let total = c?.int("total_commits"), total > commits.count, !commits.isEmpty {
+                let last = (total + 99) / 100
+                func page(_ n: Int) async -> [JSON] {
+                    ((try? await http.get("/repos/\(repo)/compare/\(live)...\(ref)?per_page=100&page=\(n)")) as? JSON)?["commits"] as? [JSON] ?? []
+                }
+                var tail = await page(last)
+                if !tail.isEmpty {
+                    if tail.count < 20 && last > 1 { tail = await page(last - 1) + tail }
+                    newest = tail
+                }
+            }
+            p.pendingTitles = newest.suffix(20).reversed().compactMap { firstLine($0.str("commit.message")) }
             var numbers = Set<Int>(), without: [String] = []
             for m in commits {
                 if let n = Self.prNumber(m.str("commit.message") ?? "") { numbers.insert(n) } else if let s = m.str("sha") { without.append(s) }
@@ -807,8 +829,15 @@ struct GitHub {
         }
     }
 
-    /// "(#12)" from a squash merge, else "Merge pull request #12".
-    static func prNumber(_ message: String) -> Int? {
+    static func queryValue(_ s: String) -> String {
+        var allowed = CharacterSet.urlQueryAllowed
+        allowed.remove(charactersIn: "&=+#?")
+        return s.addingPercentEncoding(withAllowedCharacters: allowed) ?? s
+    }
+
+    /// "(#12)" from a squash merge, else "Merge pull request #12". The subject line only: the body names issues too.
+    static func prNumber(_ full: String) -> Int? {
+        let message = firstLine(full) ?? ""
         for pattern in [#"\(#(\d+)\)"#, #"Merge pull request #(\d+)"#] {
             if let r = message.range(of: pattern, options: .regularExpression) {
                 let digits = message[r].filter(\.isNumber)

@@ -20,6 +20,13 @@ cmd="$(jq -r '.tool_input.command // empty' <<<"$input" 2>/dev/null)"
 case "$cmd" in *deploys*) ;; *) exit 0 ;; esac
 # shellcheck source=deploys-call.sh
 . "$(dirname "$0")/deploys-call.sh"
+# The text of a here-document is data (a script written to python, cat or a file), not a command: left out, except
+# where a shell reads it. Only for this note; the gate before a deploy keeps reading everything.
+cmd="$(printf '%s\n' "$cmd" | awk '
+  end != "" { t = $0; sub(/^[ \t]+/, "", t); if (t == end) end = ""; next }
+  { print }
+  match($0, /(^|[^<])<<-?[ \t]*["\047\\]?[A-Za-z_][A-Za-z0-9_]*/) && $0 !~ /(^|[;&|( \/])(ba|z|da)?sh([ \t<]|$)/ {
+    end = substr($0, RSTART, RLENGTH); sub(/^.*<<-?[ \t]*["\047\\]?/, "", end) }')"
 deploys_call "$cmd"
 [ -n "$DC_SUB" ] && [ "$DC_DRY" = 0 ] || exit 0
 

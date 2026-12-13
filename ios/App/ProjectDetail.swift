@@ -10,6 +10,7 @@ struct ProjectDetail: View {
     @ObservedObject var asks: Asks
     let project: PhoneProject
     @State private var confirmCancel = false
+    @State private var mutedNotes = UserDefaults.standard.stringArray(forKey: NoteChoice.mutedKey) ?? []
     @State private var renderAction: RenderAction?
     @State private var confirmAuto = false
 
@@ -30,8 +31,10 @@ struct ProjectDetail: View {
                     }
                 }
                 LabeledContent(L("Platform", "Plattform"), value: p.provider.rawValue)
-                LabeledContent(L("Auto-deploy", "Auto-Deploy")) {
-                    Text(p.autoDeploy ? L("on: every push builds", "an: jeder Push baut") : L("off", "aus"))
+                // Vercel: only the Git link is read here (vercel.json or an ignore step can still skip a build).
+                LabeledContent(p.provider == .vercel ? "Git" : L("Auto-deploy", "Auto-Deploy")) {
+                    Text(p.provider == .vercel ? (p.autoDeploy ? L("connected: pushes can build", "verbunden: Pushes können bauen") : L("not connected", "nicht verbunden"))
+                         : p.autoDeploy ? L("on: every push builds", "an: jeder Push baut") : L("off", "aus"))
                         .foregroundStyle(p.autoDeploy ? Color.warningText : .secondary)
                 }
                 if let r = p.repo { LabeledContent(L("Repository", "Repository"), value: r + (p.branch.map { " · \($0)" } ?? "")) }
@@ -43,6 +46,13 @@ struct ProjectDetail: View {
                         LabeledContent(L("Waiting since", "Wartet seit"), value: relative(d))
                     }
                 }
+                if UserDefaults.standard.bool(forKey: "notify") {
+                    Toggle(L("Notifications for this project", "Mitteilungen für dieses Projekt"), isOn: Binding(get: { !mutedNotes.contains(p.key) }, set: { on in
+                        mutedNotes.removeAll { $0 == p.key }
+                        if !on { mutedNotes.append(p.key) }
+                        UserDefaults.standard.set(mutedNotes, forKey: NoteChoice.mutedKey)
+                    }))
+                }
                 if let e = p.fetchError { Text(e).font(.footnote).foregroundStyle(Color.errorText) }
             } footer: {
                 VStack(alignment: .leading, spacing: 4) {
@@ -50,7 +60,7 @@ struct ProjectDetail: View {
                         Text(L("To turn it off for Vercel use the Mac app or `deploys vercel off`: it disconnects Git and remembers the repository.",
                                "Bei Vercel schaltest du es in der Mac-App oder mit `deploys vercel off` ab: Das trennt Git und merkt sich das Repository."))
                     }
-                    if p.autoDeploy {
+                    if p.autoDeploy && p.provider == .render {
                         Text(L("Every push to \(p.branch ?? "the branch") builds and goes live, and each build can cost build minutes.",
                                "Jeder Push auf \(p.branch ?? "den Branch") baut und geht live, und jeder Build kann Build-Minuten kosten."))
                     }
@@ -71,7 +81,15 @@ struct ProjectDetail: View {
             if p.changed, let titles = p.pendingTitles, !titles.isEmpty {
                 Section {
                     ForEach(Array(titles.enumerated()), id: \.offset) { Text($0.element).font(.callout) }
-                } header: { Text(L("Goes live with the next deploy", "Geht mit dem nächsten Deploy live")) } footer: {
+                } header: {
+                    HStack {
+                        Text(L("Goes live with the next deploy", "Geht mit dem nächsten Deploy live"))
+                        Spacer()
+                        // The waiting commits as release notes, newest first.
+                        ShareLink(item: p.name + "\n" + titles.map { "- " + $0 }.joined(separator: "\n")) { Image(systemName: "square.and.arrow.up") }
+                            .accessibilityLabel(L("Share the release notes", "Release-Notes teilen"))
+                    }
+                } footer: {
                     if let n = p.pendingCommits, n > titles.count {
                         Text(L("Newest first; \(n - titles.count) older not shown.", "Neueste zuerst; \(n - titles.count) ältere nicht gezeigt."))
                     }
@@ -173,6 +191,7 @@ struct ProjectDetail: View {
     private func links(_ p: PhoneProject) -> [(String, URL)]? {
         var out: [(String, URL)] = []
         if let d = p.domain, let u = URL(string: "https://" + d) { out.append((d, u)) }
+        if let u = p.dashboardURL { out.append((p.provider == .vercel ? L("Open in the Vercel dashboard", "Im Vercel-Dashboard öffnen") : L("Open in the Render dashboard", "Im Render-Dashboard öffnen"), u)) }
         if let r = p.repo, let u = URL(string: "https://github.com/" + r) {
             if let s = p.headSha, let c = URL(string: u.absoluteString + "/commit/" + s) { out.append((L("Newest commit on GitHub", "Neuester Commit auf GitHub"), c)) }
             if let l = p.liveSha, let h = p.headSha, l != h, let c = URL(string: u.absoluteString + "/compare/\(l)...\(h)") {

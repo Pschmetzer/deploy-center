@@ -339,7 +339,7 @@ jq -r --arg css "$(cat "$here/page.css")" --argjson L "$L" '
     "<li class=\"card\"><div class=\"row\"><h3>\(.name | h)</h3><span class=\"pill \($b[0])\">\($b[1] | h)</span></div>",
     (if .history then .history as $hi | ($L.historyOf | sub("\\{n\\}"; "\($hi.days)")) as $lab |
        "<ol class=\"days\" aria-label=\"\($lab | h)\">"
-       + ($hi.bars | map("<li class=\"\(if .failed > 0 then "bad" elif .live > 0 then "ok" else "none" end)\" title=\"\(.day): "
+       + ($hi.bars | map("<li aria-hidden=\"true\" class=\"\(if .failed > 0 then "bad" elif .live > 0 then "ok" else "none" end)\" title=\"\(.day): "
           + (if .live + .failed == 0 then $L.dayNone else "\(.live) \($L.dayDeploys)\(if .failed > 0 then ", \(.failed) \($L.dayFailed)" else "" end)" end | h) + "\"></li>") | join(""))
        + "</ol><p class=\"days-note muted\">\(if $hi.failedDays > 0 then ($L.historyFailed | sub("\\{k\\}"; "\($hi.failedDays)") | sub("\\{n\\}"; "\($hi.days)")) else ($L.historyClean | sub("\\{n\\}"; "\($hi.days)")) end | h)</p>"
      else empty end),
