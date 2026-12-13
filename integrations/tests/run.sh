@@ -698,6 +698,45 @@ expect "sketchybar: a failed build shows the counts in red" "$(NAME=dc SKETCHYBA
 expect "sketchybar: only waiting uses the waiting colour" "$(FAKE_NOTHING= DEPLOYS_PROMPT_DIR="$pd" prompt/deploys-prompt.sh --refresh >/dev/null; NAME=dc SKETCHYBAR="$tmp/sketchybar" DEPLOYS_SKETCHYBAR_COLOR_WAITING=0xff00ff00 DEPLOYS_PROMPT_DIR="$pd" prompt/sketchybar-deploys.sh)" "--set|dc|drawing=on|label=⏳2|label.color=0xff00ff00|"
 expect "sketchybar: before the first read the item stays hidden" "$(SKETCHYBAR="$tmp/sketchybar" DEPLOYS=/usr/bin/false DEPLOYS_PROMPT_DIR="$tmp/sketchy-none" prompt/sketchybar-deploys.sh)" "--set|deploys|drawing=off|"
 
+# --- IDE wrapper (JetBrains External Tools, Zed tasks): finds the folder's project from its remotes ---
+ide="$tmp/ide"; mkdir -p "$ide/repo"
+cat > "$ide/deploys" <<'SH'
+#!/bin/bash
+case "$*" in
+  "status --json --no-github") echo '[{"platform":"vercel","name":"shop-web","repo":"example-org/shop"},{"platform":"render","name":"shop-api","repo":"example-org/shop-api"},{"platform":"vercel","name":"docs-web","repo":"gitlab.com/example-org/docs"}]' ;;
+  *) echo "ran: $*" ;;
+esac
+SH
+chmod +x "$ide/deploys"
+( cd "$ide/repo" && git init -q && git -c user.email=t@example.invalid -c user.name=t commit -q --allow-empty -m x && git remote add origin git@github.com:Example-Org/shop.git )
+idec() { ( cd "$ide/repo" && DEPLOYS="$ide/deploys" "$here/ide/deploys-ide.sh" "$@" 2>&1; echo "rc=$?" ); }
+expect "ide: why without a name takes the repo's one project" "$(idec why)" "ran: why vercel:shop-web
+rc=0"
+expect "ide: a name given is used as it is" "$(idec logs docs-web)" "ran: logs docs-web
+rc=0"
+contains "ide: is-live without a commit takes HEAD" "$(idec is-live)" "ran: is-live $(git -C "$ide/repo" rev-parse HEAD)"
+expect "ide: is-live takes #42" "$(idec is-live '#42')" "ran: is-live #42
+rc=0"
+expect "ide: is-live refuses what is no commit" "$(idec is-live 'x;y')" "A commit (7 to 40 hex characters) or #42.
+rc=2"
+git -C "$ide/repo" remote set-url origin https://gitlab.com/example-org/docs.git
+expect "ide: a GitLab remote matches the host-first repo" "$(idec why)" "ran: why vercel:docs-web
+rc=0"
+git -C "$ide/repo" remote set-url origin git@github.com:example-org/shop.git; git -C "$ide/repo" remote add second ssh://git@github.com/example-org/shop-api
+expect "ide: several projects are listed, in German too" "$(DEPLOYS_LANG=de idec why)" "Mehrere Projekte deployen aus diesem Repo; nenne eins:
+  vercel:shop-web
+  render:shop-api
+rc=2"
+git -C "$ide/repo" remote remove second; git -C "$ide/repo" remote rename origin upstream
+expect "ide: an upstream remote is not this folder's repo" "$(idec why)" "No project deploys from this folder's repo; name one (deploys list shows them).
+rc=2"
+expect "ide: status reads both lists" "$(idec status)" "ran: status --no-github
+
+ran: changed
+rc=0"
+expect "ide: no CLI says how to get one" "$( cd "$ide/repo" && DEPLOYS="$ide/none" "$here/ide/deploys-ide.sh" status 2>&1; echo "rc=$?")" "The deploys CLI was not found. Install Deploy Center, or set DEPLOYS to the CLI.
+rc=127"
+
 # --- SwiftBar / xbar plugin ---
 sb="$(LANG=en_US.UTF-8 swiftbar/deploys.5m.sh)"
 expect "swiftbar: the title counts what waits" "$(head -1 <<<"$sb")" "⏳2"

@@ -170,4 +170,4 @@ Yes. Every command ends with 0 when done, 2 on a wrong call and 1 on an error; `
 `deploys repos stranded` lists folders with changes nobody committed or pushed, and `deploys repos rescue <folder> --yes` pushes them to a new branch with a draft pull request without touching the folder. [Repos](REPOS.md)
 
 ## Which editors and launchers can show it?
-VS Code, Cursor and Windsurf (an extension), Neovim (a plugin), Emacs (a package), Raycast and Alfred, SwiftBar or xbar in the menu bar, and your shell prompt or tmux. Each one calls the same `deploys` CLI, holds no keys, and deploys only after you confirm; Alfred, SwiftBar and the prompt only read. [Integrations](../integrations/README.md)
+VS Code, Cursor and Windsurf (an extension), Neovim (a plugin), Emacs (a package), JetBrains IDEs and Zed (External Tools and tasks), Raycast and Alfred, SwiftBar or xbar in the menu bar, and your shell prompt or tmux. Each one calls the same `deploys` CLI, holds no keys, and deploys only after you confirm; JetBrains, Zed, Alfred, SwiftBar and the prompt only read. [Integrations](../integrations/README.md)

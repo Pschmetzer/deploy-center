@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Integrations: `integrations/ide/` brings Deploy Center to JetBrains IDEs (an External Tools set) and Zed (tasks): status, why a project is not live, its build log and whether HEAD is live, for the project of the open folder. It only reads.
 - Integrations: a SketchyBar plugin (`integrations/prompt/sketchybar-deploys.sh`) shows the failed, building and waiting counts in the macOS bar, coloured, and hides while everything is live. It only reads.
 - Website: the press kit's fact table lists the add-ons (MCP server, Claude Code plugin, editor and launcher extensions, status bars, Action, badges, status page, notifications, Docker), in English and German.
 - Website: every code block on the guides, comparisons, blog and home page has a name of its own for screen readers ("Code example: Run it", the install tab's name), instead of "Code example 2", in English and German.
