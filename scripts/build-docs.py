@@ -1081,6 +1081,10 @@ FOOTER_GUIDES_DE = {
     "/guides/auto-fix-failed-vercel-builds-with-claude/": ("/de/anleitungen/fehlgeschlagene-builds-mit-claude-autofix/", "Fehlgeschlagene Builds mit Claude fixen"),
     "/guides/deploy-hooks/": ("/de/anleitungen/deploy-hooks-fuer-jeden-hoster/", "Deploy-Hooks für jeden Hoster"),
     "/vercel-build-cost-calculator/": ("/de/vercel-build-kosten-rechner/", "Build-Kosten-Rechner"),
+    "/guides/vercel-ignored-build-step/": ("/de/anleitungen/vercel-ignored-build-step/", "Vercel Ignored Build Step"),
+    "/guides/ignored-build-step-or-auto-deploy-off/": ("/de/anleitungen/ignored-build-step-oder-auto-deploy-aus/", "Ignored Build Step oder Auto-Deploy aus"),
+    "/claude-code/": ("/de/claude-code/", "Deploy Center + Claude Code"),
+    "/blog/ai-coding-agents-build-bill/": ("/de/blog/ki-agenten-und-die-build-rechnung/", "KI-Agenten und die Build-Rechnung"),
 }
 FOOTER_DE_RE = re.compile(r'<footer class="site"(?: lang="en")?><div class="wrap">\n  <div class="cols">\n    <div><h2>(?:Guides|Anleitungen)</h2>.*?</div></footer>', re.S)
 
