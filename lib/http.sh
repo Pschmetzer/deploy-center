@@ -187,3 +187,13 @@ http_call() {
   [ -z "$xt" ] || set -x  # secrets-ok: restores a trace the caller had on
   printf '%s' "$out"
 }
+
+# has_call <command…>: for a <p>_has that asks for one thing: its output on success; 1 when the answer was
+# "not found" (HTTP 404), 2 with the reason on stderr when the platform could not be asked (network, login).
+has_call() {
+  local e rc=0; e="$(mktemp)" || return 2
+  "$@" 2>"$e" || rc=$?
+  if [ "$rc" = 0 ]; then rm -f "$e"; return 0; fi
+  if grep -qE 'HTTP 404' "$e"; then rm -f "$e"; return 1; fi
+  cat "$e" >&2; rm -f "$e"; return 2
+}

@@ -39,8 +39,12 @@ coolify_off_file() {
   echo "$f"
 }
 coolify_off_edit() {
-  local f tmp; f="$(coolify_off_file)"; tmp="$(umask 077; mktemp)"
-  jq "$@" "$f" > "$tmp" && mv "$tmp" "$f" && chmod 600 "$f"
+  local f tmp lk="" rc=0; f="$(coolify_off_file)"; tmp="$(umask 077; mktemp "$f.XXXXXX")"
+  # One writer at a time: the guard and a manual `off` must not lose each other's change.
+  if declare -F file_lock >/dev/null && file_lock "$f" 60; then lk=1; fi
+  jq "$@" "$f" > "$tmp" && mv "$tmp" "$f" && chmod 600 "$f" || { rm -f "$tmp"; rc=1; }
+  [ -z "$lk" ] || file_unlock "$f"
+  return "$rc"
 }
 
 # The instance, without a trailing slash or /api/v1 (both are accepted as input).
@@ -73,7 +77,7 @@ coolify_key() {
   local k=""
   # Read once per list (coolify_json): its parallel reads must not each ask the keychain.
   if [ -n "${_COOLIFY_KEY:-}" ]; then printf '%s' "$_COOLIFY_KEY"; return 0; fi
-  if declare -F key_of >/dev/null; then k="$(key_of coolify 2>/dev/null)" || k=""
+  if declare -F key_of >/dev/null; then k="$(key_of coolify)" || k=""
   elif [ -n "${COOLIFY_TOKEN:-}" ]; then k="$COOLIFY_TOKEN"
   else k="$(security find-generic-password -a "${USER:-$(id -un)}" -s "$COOLIFY_KEYCHAIN" -w 2>/dev/null)" || k=""
   fi
@@ -167,7 +171,7 @@ coolify_apps() { coolify_call GET /applications; }
 # An application by uuid or name. Names are not unique in Coolify (one per project/environment).
 coolify_id_of() {
   local n="$1" ids
-  ids="$(coolify_apps | jq -r --arg n "$n" '.[] | select(.uuid==$n or .name==$n) | .uuid')" || return 1
+  ids="$(coolify_apps | jq -r --arg n "$n" '.[] | select(.uuid==$n or .name==$n) | .uuid')" || return 2
   [ -n "$ids" ] || { echo "No Coolify application named \"$n\". See: deploys coolify list" >&2; return 1; }
   [ "$(printf '%s\n' "$ids" | wc -l | tr -d ' ')" = 1 ] \
     || { echo "Several Coolify applications are named \"$n\"; use the uuid: $(printf '%s' "$ids" | tr '\n' ' ')" >&2; return 1; }
