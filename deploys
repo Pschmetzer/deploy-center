@@ -903,7 +903,7 @@ json_esc() { local _jv; json_esc_v _jv "$1"; printf '%s' "$_jv"; }; par_fn json_
 json_esc_v() { case "$2" in *[\"\\[:cntrl:]]*) local _je; _je="$(printf '%s' "$2" | jq -Rj '@json | .[1:-1]')"; printf -v "$1" '%s' "$_je" ;; *) printf -v "$1" '%s' "$2" ;; esac; }
 # What each wrapper ({"k", "a": the raw answer}) becomes; a record already made (an error, GitLab) stays.
 HEAD_JQ='{key:.k, value:{at:(.a.commit.committer.date|fromdateiso8601), msg:(.a.commit.message|split("\n")[0]), sha:.a.sha}}'
-OPENS_JQ='{key:.k, value:{error:.e, all:(if .e then null else (.a|length) end), partial:((.a|length) >= 100), drafts:(.a|map(select(.draft))|length), bots:(.a|map(select(.user.type=="Bot"))|length)}}'
+OPENS_JQ='{key:.k, value:{all:(.a|length), partial:((.a|length) >= 100), drafts:(.a|map(select(.draft))|length), bots:(.a|map(select(.user.type=="Bot"))|length)} + (if .e then {error:.e, all:null} else {} end)}'
 git_merge() {  # git_merge <dir> <jq for a wrapper>: {key: value} from every *.json in the folder, with one jq
   local f r e="if has(\"a\") then (try ($2) catch empty) else . end"
   if r="$(jq -n "[inputs | $e] | from_entries" "$1"/*.json 2>/dev/null)"; then printf '%s\n' "$r"; return 0; fi
