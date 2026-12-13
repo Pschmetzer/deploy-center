@@ -218,7 +218,7 @@ netlify deploy --prod</code></pre>
   ignore = '[ "$CONTEXT" = production ] &amp;&amp; [ -z "$INCOMING_HOOK_TITLE" ]'</code></pre>
 
 <h2 id="deploy-center">Netlify in Deploy Center</h2>
-<p><a href="/de/">Deploy Center</a> unterstützt Netlify als zuschaltbaren Host, aufgebaut auf dem Build-Hook-Weg oben. Schalte ihn mit <code>deploys providers enable netlify</code> ein, speichere ein Personal Access Token mit <code>deploys netlify set-key</code> und führe dann <code>deploys netlify autodeploy-off &lt;site&gt;</code> aus: Es legt einen Build-Hook namens <code>deploy-center</code> an und gibt die <code>ignore</code>-Zeile für <code>netlify.toml</code> aus. Deploy Center akzeptiert die Regel <code>ignore = "[ -z \"$INCOMING_HOOK_TITLE\" ]"</code>, die jeden Build überspringt, den kein Build-Hook gestartet hat. Einrichtung, Grenzen und was es nicht kann: <a href="/de/docs/netlify/">die Doku zum Netlify-Provider</a>.</p>
+<p><a href="/de/">Deploy Center</a> unterstützt Netlify als zuschaltbaren Host, aufgebaut auf dem Build-Hook-Weg oben. Schalte ihn mit <code>deploys providers enable netlify</code> ein, speichere ein Personal Access Token mit <code>deploys netlify set-key</code> und führe dann <code>deploys netlify autodeploy-off &lt;site&gt;</code> aus: Es legt einen Build-Hook namens <code>deploy-center</code> an und gibt die <code>ignore</code>-Zeile für <code>netlify.toml</code> aus. Deploy Center akzeptiert die Regel <code>ignore = "[ -z \"$INCOMING_HOOK_TITLE\" ]"</code>, die jeden Build überspringt, den kein Build-Hook gestartet hat. Einrichtung, Grenzen und was es nicht kann: <a href="/docs/netlify/">die Doku zum Netlify-Provider</a>.</p>
 
 <h2 id="fragen">Fragen</h2>
   <details><summary>Was ist der Unterschied zwischen Stop builds und dem ignore-Befehl?</summary><p>Stop builds stoppt jeden Build, Build-Hooks eingeschlossen; du deployst, indem du einen Build mit der CLI hochlädst. Der ignore-Befehl bricht die Builds ab, die er ablehnt, so kannst du Builds aus Build-Hooks weiter durchlassen.</p></details>
@@ -235,7 +235,7 @@ netlify deploy --prod</code></pre>
   </div>
 </div>
 
-<p class="reference"><b>Nachschlagen:</b> <a href="/de/docs/netlify/">Netlify in Deploy Center</a> · <a href="/de/docs/auto-deploy/">Auto-Deploy aus und wieder an</a> · <a href="/de/docs/cli/">Kommandozeile</a></p>
+<p class="reference"><b>Nachschlagen:</b> <a href="/docs/netlify/">Netlify in Deploy Center</a> · <a href="/de/docs/auto-deploy/">Auto-Deploy aus und wieder an</a> · <a href="/de/docs/cli/">Kommandozeile</a></p>
 
 <div class="related"><h2>Verwandt</h2><ul>
   <li><a href="/de/anleitungen/vercel-auto-deploy-abschalten/">Vercel Auto-Deploy abschalten: drei Wege</a></li>

@@ -138,7 +138,7 @@ h3.mid{font-size:17px;margin:28px 0 10px}
 .term .bar{display:flex;gap:6px;padding:9px 12px;background:#141821;border-bottom:1px solid #232838}
 .term .bar i{width:10px;height:10px;border-radius:50%;background:#ff5f57}.term .bar i:nth-child(2){background:#febc2e}.term .bar i:nth-child(3){background:#28c840}
 .term pre{margin:0;padding:14px 16px;overflow-x:auto;white-space:pre}
-.term .p{color:#7c8db5}.term .c{color:#8a92a5}.term .g{color:#34c759}.term .y{color:#febc2e}.term .b{color:#7aa2ff}
+.term .p{color:#7c8db5}.term .c{color:#8a92a5}.term .g{color:#34c759}.term .y{color:#febc2e}.term .b{color:#7aa2ff}.term .r{color:#ff6b6b}
 .kbd{font:12px ui-monospace,Menlo,monospace;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px;background:var(--card);color:var(--text);white-space:nowrap}
 /* compare */
 table{width:100%;border-collapse:collapse;font-size:14px}
@@ -210,3 +210,4 @@ p.sub.center{margin:0 auto 20px}
   section{break-inside:auto}
   h1,h2,h3{break-after:avoid}
 }
+.list.gap-top{margin-top:28px}

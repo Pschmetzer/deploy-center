@@ -151,7 +151,6 @@
   <url><loc>https://deploycenter.app/docs/search/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://deploycenter.app/docs/auto-deploy/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://deploycenter.app/docs/autofix/</loc><lastmod>2026-12-12</lastmod></url>
-  <url><loc>https://deploycenter.app/docs/tasks/</loc><lastmod>2026-12-12</lastmod></url>
   <url><loc>https://deploycenter.app/docs/scan/</loc><lastmod>2026-12-12</lastmod></url>
   <url><loc>https://deploycenter.app/docs/widgets-ios/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://deploycenter.app/docs/safe-deploy/</loc><lastmod>2026-12-12</lastmod></url>
@@ -190,7 +189,6 @@
   <url><loc>https://deploycenter.app/docs/settings/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://deploycenter.app/docs/numbers/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://deploycenter.app/docs/glossary/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://deploycenter.app/docs/changelog/</loc><lastmod>2026-12-12</lastmod></url>
   <url><loc>https://deploycenter.app/docs/faq/</loc><lastmod>2026-12-12</lastmod></url>
   <url><loc>https://deploycenter.app/docs/troubleshooting/</loc><lastmod>2026-12-12</lastmod></url>
   <url><loc>https://deploycenter.app/docs/providers/</loc><lastmod>2026-12-12</lastmod></url>
@@ -209,7 +207,6 @@
   <url><loc>https://deploycenter.app/docs/integrations/vscode/</loc><lastmod>2026-12-12</lastmod></url>
   <url><loc>https://deploycenter.app/docs/integrations/docker/</loc><lastmod>2026-12-12</lastmod></url>
   <url><loc>https://deploycenter.app/docs/integrations/alfred/</loc><lastmod>2026-12-12</lastmod></url>
-  <url><loc>https://deploycenter.app/docs/integrations/vercel-shim/</loc><lastmod>2026-12-12</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/safe-start/</loc><lastmod>2026-12-12</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/first-start/</loc><lastmod>2026-12-12</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/cli/</loc><lastmod>2026-12-12</lastmod></url>
@@ -218,7 +215,6 @@
   <url><loc>https://deploycenter.app/de/docs/search/</loc><lastmod>2026-12-12</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/auto-deploy/</loc><lastmod>2026-12-12</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/autofix/</loc><lastmod>2026-12-12</lastmod></url>
-  <url><loc>https://deploycenter.app/de/docs/tasks/</loc><lastmod>2026-12-12</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/scan/</loc><lastmod>2026-12-12</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/widgets-ios/</loc><lastmod>2026-12-12</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/safe-deploy/</loc><lastmod>2026-12-12</lastmod></url>
@@ -232,23 +228,6 @@
   <url><loc>https://deploycenter.app/de/docs/claude/</loc><lastmod>2026-12-12</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/claude-code/</loc><lastmod>2026-12-12</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/gitlab/</loc><lastmod>2026-12-12</lastmod></url>
-  <url><loc>https://deploycenter.app/de/docs/deploy-hooks/</loc><lastmod>2026-12-12</lastmod></url>
-  <url><loc>https://deploycenter.app/de/docs/vercel/</loc><lastmod>2026-12-12</lastmod></url>
-  <url><loc>https://deploycenter.app/de/docs/render/</loc><lastmod>2026-12-12</lastmod></url>
-  <url><loc>https://deploycenter.app/de/docs/netlify/</loc><lastmod>2026-12-12</lastmod></url>
-  <url><loc>https://deploycenter.app/de/docs/cloudflare-pages/</loc><lastmod>2026-12-12</lastmod></url>
-  <url><loc>https://deploycenter.app/de/docs/aws-amplify/</loc><lastmod>2026-12-12</lastmod></url>
-  <url><loc>https://deploycenter.app/de/docs/digitalocean/</loc><lastmod>2026-12-12</lastmod></url>
-  <url><loc>https://deploycenter.app/de/docs/coolify/</loc><lastmod>2026-12-12</lastmod></url>
-  <url><loc>https://deploycenter.app/de/docs/hosts/</loc><lastmod>2026-12-12</lastmod></url>
-  <url><loc>https://deploycenter.app/de/docs/fly-io/</loc><lastmod>2026-12-12</lastmod></url>
-  <url><loc>https://deploycenter.app/de/docs/railway/</loc><lastmod>2026-12-12</lastmod></url>
-  <url><loc>https://deploycenter.app/de/docs/heroku/</loc><lastmod>2026-12-12</lastmod></url>
-  <url><loc>https://deploycenter.app/de/docs/firebase-hosting/</loc><lastmod>2026-12-12</lastmod></url>
-  <url><loc>https://deploycenter.app/de/docs/github-pages/</loc><lastmod>2026-12-12</lastmod></url>
-  <url><loc>https://deploycenter.app/de/docs/koyeb/</loc><lastmod>2026-12-12</lastmod></url>
-  <url><loc>https://deploycenter.app/de/docs/northflank/</loc><lastmod>2026-12-12</lastmod></url>
-  <url><loc>https://deploycenter.app/de/docs/deno-deploy/</loc><lastmod>2026-12-12</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/uninstall/</loc><lastmod>2026-12-12</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/migrating/</loc><lastmod>2026-12-12</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/security-model/</loc><lastmod>2026-12-12</lastmod></url>
@@ -258,7 +237,5 @@
   <url><loc>https://deploycenter.app/de/docs/troubleshooting/</loc><lastmod>2026-12-12</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/providers/</loc><lastmod>2026-12-12</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/git-hosts/</loc><lastmod>2026-12-12</lastmod></url>
-  <url><loc>https://deploycenter.app/de/docs/verify/</loc><lastmod>2026-12-12</lastmod></url>
-  <url><loc>https://deploycenter.app/de/docs/integrations/</loc><lastmod>2026-12-12</lastmod></url>
   <!-- /docs -->
 </urlset>
