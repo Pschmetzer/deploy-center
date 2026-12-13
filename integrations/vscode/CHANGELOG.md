@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Is This Commit Live Yet?**: the commit checked out in this folder, or a pull request like `#42`, per project: live since when, or not yet (`deploys is-live`). Reads GitHub and the journal; starts nothing.
 - **Snooze a Waiting Project**: 6 hours to a week out of "waiting" (`deploys snooze`), from the project menu, the tree's context menu or the command palette; the message offers Undo. Deploys nothing.
 - **Show Waiting Changes**: for a waiting project, why it counts as changed and the commits and files that are not live yet, in a read-only document (project menu, tree context menu, command palette). Reads only.
 - **Show Recent Deploys**: the last 7 days from the journal (deploys, failures, rollbacks, stops), only this repo's projects when the folder matches; pick one for its actions. In the status bar menu and the tree's title bar.

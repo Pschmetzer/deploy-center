@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- VS Code extension: "Is This Commit Live Yet?" asks `deploys is-live` for the commit checked out in the folder, or a pull request like `#42`.
 - CLI: a missing or wrong option value (`--only` without a name, `--days x`, a `--platform` typo) is a wrong call and exits 2, as documented; state errors still exit 1.
 
 - `deploys unreleased`: the commits on each repo's default branch since its last release or tag, with the pull requests among them, most first; the command palette copies it as Markdown.
