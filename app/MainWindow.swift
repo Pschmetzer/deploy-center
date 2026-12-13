@@ -591,6 +591,7 @@ struct ContentView: View {
             store.pendingAskDeploy = nil
             askDeployItem = i
         }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in SeenHeads.mark(store.allItems) }
         .onChange(of: store.pendingDeploy?.id, initial: true) { _, _ in
             guard let i = store.pendingDeploy else { return }
             store.pendingDeploy = nil
@@ -912,6 +913,8 @@ struct ContentView: View {
     @State private var forceSetup: Platform?
     /// A line for a key that does nothing here (instead of a beep); clears itself.
     @State private var keyHintText: String?
+    /// "i" on a row: a short look at it.
+    @State private var peekItem: Item?
     @State private var previewAfterConfirm = false
     @FocusState private var listFocused: Bool
     /// The "GitHub CLI is not logged in" hint closed for this session (the budget warning stays).
@@ -1235,6 +1238,8 @@ struct ContentView: View {
                     .buttonStyle(.plain)
                     .help(summaryHelp(w))
                     .accessibilityHint(L("Shows the projects with changes", "Zeigt die Projekte mit Änderungen"))
+                    WaitingTrend(history: store.history)
+                    NextUpButton(items: store.allItems.filter { !store.isHidden($0) })
                 } else {
                     Text(line).font(.callout.weight(.medium)).foregroundStyle(.secondary)
                         .help(summaryHelp(w))
@@ -1603,6 +1608,11 @@ struct ContentView: View {
             .focused($listFocused)
             .onKeyPress(.space) { keyTick() }
             .onKeyPress(.return) { keyOpen() }
+            .onKeyPress(characters: CharacterSet(charactersIn: "i")) { press in
+                guard press.modifiers.isEmpty, let i = ListKeys.item(cursor, in: visible) else { return .ignored }
+                peekItem = i; return .handled
+            }
+            .sheet(item: $peekItem) { PeekSheet(item: $0) }
             .onKeyPress(.escape) {
                 guard EscapeClear.applies(search: search, onlyChanged: onlyChanged) else { return .ignored }
                 // The search first; a second Esc turns "Changed only" off.
@@ -1972,6 +1982,9 @@ struct ContentView: View {
                 Button(L("Open the repo on \(GitHost(first).name)", "Repo auf \(GitHost(first).name) öffnen")) { SafeLink.open(u) }
             }
             Button(collapsed ? L("Expand", "Aufklappen") : L("Collapse", "Zuklappen")) { toggleCollapsed(repo) }
+            if !store.observer {
+                Button(L("Save as deploy group …", "Als Deploy-Gruppe speichern …")) { DeployGroupSave.ask(repo: repo, items: items, store: store) }
+            }
         }
     }
 
@@ -2013,7 +2026,8 @@ struct ContentView: View {
                 confirming = true
             } : nil,
             onDismissAutofix: AgentChips.dismissable(fix) ? { store.dismissAutofix(item) } : nil,
-            colorTag: store.projectColor(item)) { tick(item) }
+            colorTag: store.projectColor(item), unread: SeenHeads.isNew(item), symbol: ProjectSymbol.of(item),
+            slower: store.buildSlowdown(item)) { tick(item) }
             // A merged fix waits for a click: the row stands out until it is live.
             .listRowBackground(isMerged(fix) ? ground(Color.good, 0.12) : nil)
             .contextMenu { rowMenu(item) }
@@ -2128,6 +2142,17 @@ struct ContentView: View {
             }
             Divider()
             Button(store.isPinned(item) ? L("Unpin", "Nicht mehr anheften") : L("Pin to the top", "Oben anheften")) { store.togglePin(item) }
+            if item.state == .queued {
+                Button(L("Deploy this one first", "Diesen zuerst deployen")) { store.bringForward(item) }
+            }
+            if item.repo != nil {
+                Toggle(L("Always first of its repo", "Immer als Erstes dieses Repos"),
+                       isOn: Binding(get: { QueueFirst.isFirst(item) }, set: { _ in QueueFirst.toggle(item) }))
+            }
+            Picker(L("Symbol", "Symbol"), selection: Binding(get: { ProjectSymbol.of(item) ?? "" }, set: { ProjectSymbol.set(item, $0); store.objectWillChange.send() })) {
+                Text(L("Site logo", "Logo der Seite")).tag("")
+                ForEach(ProjectSymbol.choices, id: \.self) { Text($0).tag($0) }
+            }
             Picker(L("Colour", "Farbe"), selection: Binding(get: { store.projectColor(item) ?? "" }, set: { store.setProjectColor(item, $0.isEmpty ? nil : $0) })) {
                 Text(L("None", "Keine")).tag("")
                 ForEach(Store.projectColorNames, id: \.self) { Text(Row.tagName($0)).tag($0) }

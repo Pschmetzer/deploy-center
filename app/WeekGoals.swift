@@ -47,6 +47,12 @@ enum WeekGoals {
         return count > goal ? .over : (count >= goal ? .last : .ok)
     }
 
+    /// Of the projects that wait, how many started waiting less than 7 days ago.
+    @MainActor static func fresh(_ items: [Item], now: Date = Date()) -> (fresh: Int, total: Int) {
+        let waiting = items.filter(\.hasNewCommits)
+        return (waiting.filter { ($0.oldestPendingAt.map { now.timeIntervalSince($0) } ?? 0) <= 7 * 86400 }.count, waiting.count)
+    }
+
     /// Projects whose last deploy is older than `days`, oldest first, as "platform/name".
     nonisolated static func idle(_ list: [JournalEntry], days: Int = 90, now: Date = Date()) -> [(project: String, last: Date)] {
         var last: [String: Date] = [:]
@@ -64,6 +70,10 @@ struct GoalFigures {
 }
 
 struct GoalsSection: View {
+    @ObservedObject var store: Store
+    /// The goal the other way round: nothing older than 7 days waits. Display only.
+    @AppStorage("freshGoal") private var freshGoal = false
+    @State private var allIdle = false
     @AppStorage("weeklyGoal") private var goal = 0
     /// 0 = off. "At most this many failed deploys a week".
     @AppStorage("weeklyFailGoal") private var failGoal = 0
@@ -96,6 +106,17 @@ struct GoalsSection: View {
                      + (streak > 0 ? L(" · \(streak) weeks in a row within the goal", " · \(streak) Wochen in Folge im Ziel") : ""))
                     .foregroundStyle(s == .over ? Color.warningText : Color.secondary)
             }
+            Toggle(L("Goal: nothing waits longer than 7 days", "Ziel: nichts wartet länger als 7 Tage"), isOn: $freshGoal)
+            if freshGoal {
+                let p = WeekGoals.fresh(store.allItems.filter { !store.isHidden($0) })
+                if p.total == p.fresh {
+                    Text(L("Reached: nothing is older than 7 days.", "Erreicht: nichts ist älter als 7 Tage.")).foregroundStyle(.secondary)
+                } else {
+                    ProgressView(value: Double(p.fresh), total: Double(max(1, p.total))) {
+                        Text(L("\(p.fresh) of \(p.total) waiting projects are younger than 7 days", "\(p.fresh) von \(p.total) wartenden Projekten sind jünger als 7 Tage"))
+                    }
+                }
+            }
             // The week in review: the last 7 days, and the 7 before them for comparison.
             if let line = figures.line {
                 Text(L("Last 7 days: ", "Letzte 7 Tage: ") + line)
@@ -106,13 +127,17 @@ struct GoalsSection: View {
             let idle = figures.idle
             if !idle.isEmpty {
                 Text(L("No deploy for 90 days (consider pausing):", "Seit 90 Tagen kein Deploy (Pausieren erwägen):")).font(.caption)
-                ForEach(idle.prefix(8), id: \.project) { i in
+                ForEach(idle.prefix(allIdle ? idle.count : 8), id: \.project) { i in
                     // "platform/name": only the name is a project's, so only it is masked in demo mode.
                     let parts = i.project.split(separator: "/", maxSplits: 1).map(String.init)
-                    Text((parts.count == 2 ? parts[0] + "/" + Demo.mask(parts[1]) : Demo.mask(i.project)) + " · " + uiDate(i.last)).font(.caption).foregroundStyle(.secondary)
+                    Button((parts.count == 2 ? parts[0] + "/" + Demo.mask(parts[1]) : Demo.mask(i.project)) + " · " + uiDate(i.last)) {
+                        store.pendingShow = .init(name: parts.last ?? i.project, key: nil); NotifyRouter.shared.onOpen?(nil)
+                    }
+                    .buttonStyle(.link).font(.caption).help(L("Show the project in the list", "Projekt in der Liste zeigen"))
                 }
                 if idle.count > 8 {
-                    Text(L("+\(idle.count - 8) more", "+\(idle.count - 8) weitere")).font(.caption).foregroundStyle(.secondary)
+                    Button(allIdle ? L("Show fewer", "Weniger anzeigen") : L("Show all \(idle.count)", "Alle \(idle.count) zeigen")) { allIdle.toggle() }
+                        .buttonStyle(.link).font(.caption)
                 }
             }
         }

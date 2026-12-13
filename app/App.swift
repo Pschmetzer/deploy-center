@@ -571,7 +571,7 @@ struct SettingsView: View {
                 .font(.caption).foregroundStyle(.secondary)
             if let s = store.staleNote("costs") { Text(s).font(.caption).foregroundStyle(Color.warningText) }
         }
-        GoalsSection()
+        GoalsSection(store: store)
         Section(L("Savings", "Ersparnis")) { SavingsLink() }
     }
 

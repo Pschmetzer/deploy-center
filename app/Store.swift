@@ -238,7 +238,19 @@ final class Store: ObservableObject {
         let n = old.count
         say(L("\(plural(n, "project waits", "projects wait")) for more than \(days) days",
               "\(plural(n, "Projekt wartet", "Projekte warten")) schon über \(days) Tage"),
-            oldest.prefix(5).map(\.name).joined(separator: ", "), ok: false)
+            Self.staleBody(oldest), ok: false, project: Self.staleClick)
+    }
+
+    /// The `project` of the reminder's notification: a click shows exactly this list.
+    nonisolated static let staleClick = "search:is:stale"
+    /// "Build failed: a · only not deployed: b, c"
+    static func staleBody(_ old: [Item]) -> String {
+        let names = { (l: [Item]) in l.prefix(5).map(\.name).joined(separator: ", ") + (l.count > 5 ? " …" : "") }
+        let red = old.filter(\.anyFailure), rest = old.filter { !$0.anyFailure }
+        var parts: [String] = []
+        if !red.isEmpty { parts.append(L("Build failed: ", "Build fehlgeschlagen: ") + names(red)) }
+        if !rest.isEmpty { parts.append(L("Only not deployed: ", "Nur nicht ausgeliefert: ") + names(rest)) }
+        return parts.joined(separator: " · ")
     }
 
     /// "Place 2 of 5" for a queued row (only queued ones count, not the builds already running),
@@ -797,7 +809,9 @@ final class Store: ObservableObject {
         NotifyRouter.shared.onOpen = { [weak self] project in
             guard let self else { return }
             NSApp.activate(ignoringOtherApps: true)
-            if let project { self.pendingShow = ShowRequest(name: project, key: nil) }
+            if let project, project.hasPrefix("search:") {
+                PaletteCenter.shared.searchRequest = (PaletteCenter.shared.searchRequest.n + 1, String(project.dropFirst(7)))
+            } else if let project { self.pendingShow = ShowRequest(name: project, key: nil) }
             // An open window comes to the front; only without one is a new one asked for.
             if let w = NSApp.windows.first(where: { $0.identifier?.rawValue.hasPrefix("main") == true && $0.canBecomeMain }) {
                 w.makeKeyAndOrderFront(nil)
@@ -1011,7 +1025,7 @@ final class Store: ObservableObject {
             items[p]![k].state = .running(L("followed again after a restart", "nach dem Neustart weiter verfolgt"))
             let item = items[p]![k]
             rowNames[key] = item.name   // so the result is journaled even when the row leaves the list
-            if p == .render { queueBatch.insert(item.id) }
+            queueBatch.insert(item.id)
             // It takes a slot like any deploy, so no more than `maxParallel` build at once.
             running += 1
             Task {
@@ -2005,7 +2019,14 @@ final class Store: ObservableObject {
 
     /// The Render service of the same repo that a Vercel frontend waits for (QueueBlock).
     private func waitsFor(_ job: Job) -> Item? {
-        QueueBlock.backend(for: job.item, preview: job.preview, renders: items[.render] ?? [], queued: Set(queue.map { Self.key($0.item) }), batch: queueBatch)
+        QueueBlock.backend(for: job.item, preview: job.preview, renders: items[.render] ?? [], queued: Set(queue.map { Self.key($0.item) }), batch: queueBatch,
+                           first: QueueFirst.item(for: job.item, in: allItems))
+    }
+    /// "Deploy this one first": to the head of the line. Only queued rows move; nothing new starts.
+    func bringForward(_ i: Item) {
+        guard let k = queue.firstIndex(where: { Self.key($0.item) == Self.key(i) }), k > 0 else { return }
+        queue.insert(queue.remove(at: k), at: 0)
+        objectWillChange.send()
     }
     /// The backend a queued row waits for, for its "Show … first" link.
     func blocker(_ i: Item) -> Item? { queue.first { Self.key($0.item) == Self.key(i) }.flatMap(waitsFor) }
@@ -2067,6 +2088,13 @@ final class Store: ObservableObject {
     private var durations: [String: [Double]] {
         get { durationsCache }
         set { durationsCache = newValue; queueTextCache = [:]; UserDefaults.standard.set(newValue, forKey: "durations") }
+    }
+    /// How much longer (percent) the newest build took than the usual one before it; nil below 40 % or a minute.
+    func buildSlowdown(_ i: Item) -> Int? { Self.slowdown(durations[Self.key(i)] ?? []) }
+    static func slowdown(_ d: [Double]) -> Int? {
+        guard d.count >= 3, let last = d.last, let usual = median(Array(d.dropLast())), usual > 0,
+              last > usual * 1.4, last - usual >= 60 else { return nil }
+        return Int(((last / usual - 1) * 100).rounded())
     }
     func usualMinutes(_ i: Item) -> Int? {
         guard let d = durations[Self.key(i)], !d.isEmpty else { return nil }
@@ -2159,7 +2187,7 @@ final class Store: ObservableObject {
     private func deploy(_ job: Job) async {
         let item = job.item, p = item.platform
         guard Self.safeArg(item.id) else { set(p, item.id, .failed(L("Not started: the name starts with \"-\"", "Nicht gestartet: der Name beginnt mit \"-\""))); return }
-        if p == .render { queueBatch.insert(item.id) }
+        queueBatch.insert(item.id)
         set(p, item.id, .starting)
         cancelled.remove(Self.key(item)); cancelWhenStarted.remove(Self.key(item))
         clearPreview(item)   // an older preview must not be promoted over what this deploy brings
