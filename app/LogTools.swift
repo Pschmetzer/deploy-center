@@ -161,6 +161,12 @@ enum Demo {
     /// The same input always gives the same stand-in.
     static func mask(_ s: String) -> String {
         guard on, !s.isEmpty else { return s }
+        return standIn(s)
+    }
+
+    /// The stand-in itself, whether demo mode is on or not (for helpers that take `demo:`).
+    static func standIn(_ s: String) -> String {
+        guard !s.isEmpty else { return s }
         var h: UInt64 = 1469598103934665603
         for b in s.utf8 { h = (h ^ UInt64(b)) &* 1099511628211 }
         // 40 words × 900 numbers: two of 40 projects share a stand-in in about 2 % of cases (was 35 %).
