@@ -3,6 +3,7 @@
 # space at most once an hour, and `deploys disk history [--json]` shows it with the trend and the days until full.
 # Sourced by deploys right after lib/disk.sh (uses DISK_DIR, disk_now, disk_free_kb, disk_gb).
 #
+#   deploys disk history reset   starts again (the old file stays as history.jsonl.bak)
 #   <config>/disk/history.jsonl   one {"time":<epoch>,"freeKB":<n>} per line, at most one an hour, 90 days kept
 
 disk_history_file() { printf '%s' "$DISK_DIR/history.jsonl"; }
@@ -39,9 +40,22 @@ disk_history_json() {
      daysUntilFull: (if $slope != null and $slope < 0 and $w[-1].freeKB <= $w[0].freeKB then ($w[-1].freeKB / (-$slope) | floor) else null end)}'
 }
 
+# Starts the history again (a wrong forecast): the old points are kept as history.jsonl.bak.
+disk_history_reset() {
+  local f; f="$(disk_history_file)"
+  [ -s "$f" ] || { echo "No history yet, nothing to reset."; return 0; }
+  mv -f "$f" "$f.bak" || die "Could not move $f"
+  rm -f "$DISK_DIR/last-full-warn"
+  echo "History started again. The old points are in $f.bak."
+}
+
 disk_history_main() {
   local a
-  for a in "$@"; do case "$a" in --json) ;; *) die "Usage: deploys disk history [--json]" ;; esac; done
+  if [ "${1:-}" = reset ]; then
+    for a in "${@:2}"; do case "$a" in --json) ;; *) die "Usage: deploys disk history reset" ;; esac; done
+    disk_history_reset; return
+  fi
+  for a in "$@"; do case "$a" in --json) ;; *) die "Usage: deploys disk history [--json] | disk history reset" ;; esac; done
   if [ "${json:-0}" = 1 ]; then disk_history_json; return 0; fi
   disk_history_json | jq -r '
     def gb: . / 1048576 * 10 | round / 10 | tostring | if test("\\.") then . else . + ".0" end;
