@@ -96,10 +96,10 @@
    },
    {
     "@type": "Question",
-    "name": "Does it work on GNOME or KDE?",
+    "name": "Does it work on Xfce, GNOME or KDE?",
     "acceptedAnswer": {
      "@type": "Answer",
-     "text": "The menu runs anywhere rofi or another dmenu-style menu runs, X11 or Wayland. For the panel, a script extension such as Argos or Executor (GNOME) or a command output widget (KDE) can show the plain segment."
+     "text": "The menu runs anywhere rofi or another dmenu-style menu runs, X11 or Wayland. In the Xfce panel, a Generic Monitor runs deploys-prompt.sh --genmon. On GNOME an extension such as Executor, and on KDE the Command Output widget, can show the plain segment."
     }
    }
   ]
@@ -173,7 +173,7 @@
 <main id="main" class="wrap narrow"><article>
 <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
 <h1>Deploy status on a Linux desktop: a count in Waybar, projects in rofi, and tmux</h1>
-<p class="answer">The Deploy Center app is for macOS, but the <code>deploys</code> CLI is bash and runs on Linux. Three small scripts from the repo bring it to a Linux desktop: a count in Waybar, Polybar or i3blocks that turns red when a deploy failed, every project in a rofi, wofi, fuzzel or dmenu menu, and the same count in the tmux status line or your shell prompt. The bar and the prompt only read; the menu deploys only after a second "yes".</p>
+<p class="answer">The Deploy Center app is for macOS, but the <code>deploys</code> CLI is bash and runs on Linux. Three small scripts from the repo bring it to a Linux desktop: a count in Waybar, Polybar, i3blocks or the Xfce panel that turns red when a deploy failed, every project in a rofi, wofi, fuzzel or dmenu menu, and the same count in the tmux status line or your shell prompt. The bar and the prompt only read; the menu deploys only after a second "yes".</p>
 <p class="meta">Last updated <time datetime="2026-12-13">13 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
 <p class="langnote"><a href="/de/anleitungen/deploy-status-auf-dem-linux-desktop-waybar-rofi-und-tmux/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
@@ -187,7 +187,7 @@ deploys doctor</code></pre>
   "return-type": "json",
   "interval": 60
 }</code></pre>
-<p>Copy <code>integrations/prompt/deploys-prompt.sh</code> to <code>~/.local/bin/</code> and make it executable. The module shows <code>✗1 ⚙1 ⏳3</code> (failed, building, commits waiting), a tooltip in words and a class to colour it: <code>#custom-deploys.failed { color: #e5534b; }</code>. It hides itself while everything is live. It prints from a small cache and refreshes it in the background when it is older than 5 minutes, so the bar never waits. Polybar (<code>type = custom/script</code>) and i3blocks take the plain segment without <code>--waybar</code>.</p>
+<p>Copy <code>integrations/prompt/deploys-prompt.sh</code> to <code>~/.local/bin/</code> and make it executable. The module shows <code>✗1 ⚙1 ⏳3</code> (failed, building, commits waiting), a tooltip in words and a class to colour it: <code>#custom-deploys.failed { color: #e5534b; }</code>. It hides itself while everything is live. It prints from a small cache and refreshes it in the background when it is older than 5 minutes, so the bar never waits. Polybar (<code>type = custom/script</code>) and i3blocks take the plain segment without <code>--waybar</code>; the Xfce panel's Generic Monitor takes <code>--genmon</code>, red when something failed, and <code>DEPLOYS_GENMON_CLICK</code> can open the menu below on a click.</p>
 <h2 id="menu">3. Every project in rofi, wofi or dmenu</h2>
 <pre tabindex="0" role="region" aria-label="Copy the menu and bind a key"><code class="language-bash">cp integrations/rofi/deploys-rofi.sh integrations/fzf/deploys-fzf.sh ~/.local/bin/
 # ~/.config/sway/config or ~/.config/i3/config
@@ -206,7 +206,7 @@ PS1='$(~/.local/bin/deploys-prompt.sh) '"$PS1"</code></pre>
 <h2 id="faq">Questions</h2>
   <details><summary>Is there a Deploy Center app for Linux?</summary><p>No, the app is macOS only. The deploys CLI, the bar module, the menu and the editor add-ons run on Linux and WSL.</p></details>
   <details><summary>Does the bar or the prompt deploy anything?</summary><p>No. They only read deploys status and deploys changed. The rofi menu deploys, and only after a second menu where No comes first.</p></details>
-  <details><summary>Does it work on GNOME or KDE?</summary><p>The menu runs anywhere rofi or another dmenu-style menu runs, X11 or Wayland. For the panel, a script extension such as Argos or Executor (GNOME) or a command output widget (KDE) can show the plain segment.</p></details>
+  <details><summary>Does it work on Xfce, GNOME or KDE?</summary><p>The menu runs anywhere rofi or another dmenu-style menu runs, X11 or Wayland. In the Xfce panel, a Generic Monitor runs deploys-prompt.sh --genmon. On GNOME an extension such as Executor, and on KDE the Command Output widget, can show the plain segment.</p></details>
 
 <div class="ctabox">
   <h2>Use Vercel or Render too?</h2>

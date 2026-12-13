@@ -96,10 +96,10 @@
    },
    {
     "@type": "Question",
-    "name": "Geht es unter GNOME oder KDE?",
+    "name": "Geht es unter Xfce, GNOME oder KDE?",
     "acceptedAnswer": {
      "@type": "Answer",
-     "text": "Das Menü läuft überall, wo rofi oder ein anderes Menü im dmenu-Stil läuft, unter X11 oder Wayland. Für das Panel kann eine Skript-Erweiterung wie Argos oder Executor (GNOME) oder ein Widget für Befehlsausgaben (KDE) das einfache Segment zeigen."
+     "text": "Das Menü läuft überall, wo rofi oder ein anderes Menü im dmenu-Stil läuft, unter X11 oder Wayland. Im Xfce-Panel ruft ein Generic Monitor deploys-prompt.sh --genmon auf. Unter GNOME kann eine Erweiterung wie Executor und unter KDE das Widget Command Output das einfache Segment zeigen."
     }
    }
   ]
@@ -173,7 +173,7 @@
 <main id="main" class="wrap narrow"><article>
 <p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
 <h1>Deploy-Status auf dem Linux-Desktop: eine Zahl in Waybar, Projekte in rofi, und tmux</h1>
-<p class="answer">Die Deploy-Center-App gibt es für macOS, aber die <code>deploys</code>-CLI ist bash und läuft auf Linux. Drei kleine Skripte aus dem Repo bringen sie auf den Linux-Desktop: eine Zahl in Waybar, Polybar oder i3blocks, die rot wird, wenn ein Deploy fehlschlug, alle Projekte in einem Menü mit rofi, wofi, fuzzel oder dmenu, und dieselbe Zahl in der Statuszeile von tmux oder im Shell-Prompt. Leiste und Prompt lesen nur; das Menü deployt erst nach einem zweiten „Ja“.</p>
+<p class="answer">Die Deploy-Center-App gibt es für macOS, aber die <code>deploys</code>-CLI ist bash und läuft auf Linux. Drei kleine Skripte aus dem Repo bringen sie auf den Linux-Desktop: eine Zahl in Waybar, Polybar, i3blocks oder im Xfce-Panel, die rot wird, wenn ein Deploy fehlschlug, alle Projekte in einem Menü mit rofi, wofi, fuzzel oder dmenu, und dieselbe Zahl in der Statuszeile von tmux oder im Shell-Prompt. Leiste und Prompt lesen nur; das Menü deployt erst nach einem zweiten „Ja“.</p>
 <p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-13">13. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
 <p class="langnote"><a href="/guides/deploy-status-on-a-linux-desktop-waybar-rofi-and-tmux/" hreflang="en" lang="en">English version</a></p>
 
@@ -187,7 +187,7 @@ deploys doctor</code></pre>
   "return-type": "json",
   "interval": 60
 }</code></pre>
-<p>Kopiere <code>integrations/prompt/deploys-prompt.sh</code> nach <code>~/.local/bin/</code> und mach es ausführbar. Das Modul zeigt <code>✗1 ⚙1 ⏳3</code> (fehlgeschlagen, baut, wartende Commits), einen Tooltip in Worten und eine Klasse zum Einfärben: <code>#custom-deploys.failed { color: #e5534b; }</code>. Solange alles live ist, blendet es sich aus. Es gibt aus einem kleinen Cache aus und frischt ihn im Hintergrund auf, wenn er älter als 5 Minuten ist, die Leiste wartet also nie. Polybar (<code>type = custom/script</code>) und i3blocks nehmen das einfache Segment ohne <code>--waybar</code>; <code>DEPLOYS_LANG=de</code> gibt den Tooltip auf Deutsch.</p>
+<p>Kopiere <code>integrations/prompt/deploys-prompt.sh</code> nach <code>~/.local/bin/</code> und mach es ausführbar. Das Modul zeigt <code>✗1 ⚙1 ⏳3</code> (fehlgeschlagen, baut, wartende Commits), einen Tooltip in Worten und eine Klasse zum Einfärben: <code>#custom-deploys.failed { color: #e5534b; }</code>. Solange alles live ist, blendet es sich aus. Es gibt aus einem kleinen Cache aus und frischt ihn im Hintergrund auf, wenn er älter als 5 Minuten ist, die Leiste wartet also nie. Polybar (<code>type = custom/script</code>) und i3blocks nehmen das einfache Segment ohne <code>--waybar</code>, der Generic Monitor im Xfce-Panel nimmt <code>--genmon</code>, rot, wenn etwas fehlschlug, und <code>DEPLOYS_GENMON_CLICK</code> öffnet bei einem Klick das Menü unten; <code>DEPLOYS_LANG=de</code> gibt den Tooltip auf Deutsch.</p>
 <h2 id="menu">3. Alle Projekte in rofi, wofi oder dmenu</h2>
 <pre tabindex="0" role="region" aria-label="Das Menü kopieren und eine Taste belegen"><code class="language-bash">cp integrations/rofi/deploys-rofi.sh integrations/fzf/deploys-fzf.sh ~/.local/bin/
 # ~/.config/sway/config oder ~/.config/i3/config
@@ -206,7 +206,7 @@ PS1='$(~/.local/bin/deploys-prompt.sh) '"$PS1"</code></pre>
 <h2 id="faq">Fragen</h2>
   <details><summary>Gibt es eine Deploy-Center-App für Linux?</summary><p>Nein, die App gibt es nur für macOS. Die deploys-CLI, das Leisten-Modul, das Menü und die Editor-Erweiterungen laufen auf Linux und WSL.</p></details>
   <details><summary>Deployt die Leiste oder der Prompt etwas?</summary><p>Nein. Sie lesen nur deploys status und deploys changed. Das rofi-Menü deployt, und nur nach einem zweiten Menü, in dem Nein zuerst steht.</p></details>
-  <details><summary>Geht es unter GNOME oder KDE?</summary><p>Das Menü läuft überall, wo rofi oder ein anderes Menü im dmenu-Stil läuft, unter X11 oder Wayland. Für das Panel kann eine Skript-Erweiterung wie Argos oder Executor (GNOME) oder ein Widget für Befehlsausgaben (KDE) das einfache Segment zeigen.</p></details>
+  <details><summary>Geht es unter Xfce, GNOME oder KDE?</summary><p>Das Menü läuft überall, wo rofi oder ein anderes Menü im dmenu-Stil läuft, unter X11 oder Wayland. Im Xfce-Panel ruft ein Generic Monitor deploys-prompt.sh --genmon auf. Unter GNOME kann eine Erweiterung wie Executor und unter KDE das Widget Command Output das einfache Segment zeigen.</p></details>
 
 <div class="ctabox">
   <h2>Du nutzt Vercel oder Render?</h2>
