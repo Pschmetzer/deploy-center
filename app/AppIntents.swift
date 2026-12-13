@@ -244,6 +244,36 @@ struct DeployProjectIntent: AppIntent {
     }
 }
 
+// MARK: - Speed mode
+
+struct SpeedStatusIntent: AppIntent {
+    static let title: LocalizedStringResource = "Speed mode status"
+    static let description = IntentDescription("Whether the speed mode runs, the pull requests left and what was merged in the last hour. Gives the number left.")
+
+    @MainActor func perform() async throws -> some IntentResult & ReturnsValue<Int> & ProvidesDialog {
+        await SpeedWatch.shared.refresh()
+        guard let s = SpeedWatch.shared.status else { throw IntentMessage(text: L("The speed status could not be read.", "Der Speed-Status ließ sich nicht lesen.")) }
+        return .result(value: s.backlog ?? 0, dialog: IntentDialog(stringLiteral: IntentText.speed(s)))
+    }
+}
+
+/// Off runs at once. On goes the app's way: the owner check and its question, so nothing merges or deploys unattended.
+struct SpeedSwitchIntent: AppIntent {
+    static let title: LocalizedStringResource = "Switch the speed mode"
+    static let description = IntentDescription("Turns the speed mode on or off. Turning it on asks first in Deploy Center.")
+    static let openAppWhenRun = true
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
+    @Parameter(title: "On") var on: Bool
+    static var parameterSummary: some ParameterSummary { Summary("Speed mode on: \(\.$on)") }
+
+    @MainActor func perform() async throws -> some IntentResult & ProvidesDialog {
+        await SpeedWatch.shared.refresh()
+        await SpeedWatch.shared.run([on ? "on" : "off"])
+        let s = SpeedWatch.shared.status
+        return .result(dialog: IntentDialog(stringLiteral: s.map(IntentText.speed) ?? L("The speed status could not be read.", "Der Speed-Status ließ sich nicht lesen.")))
+    }
+}
+
 // MARK: - Shortcuts and Spotlight
 
 struct DeployCenterShortcuts: AppShortcutsProvider {
