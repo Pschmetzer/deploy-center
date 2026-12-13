@@ -1,5 +1,5 @@
 // Deploy Center — what the speed journal says over time: merges per hour, how long the backlog still takes,
-// pull requests that never get through, and the one note when a speed run ends. Pure, plus the views for them.
+// and pull requests that never get through. Pure, plus the views for them.
 
 import SwiftUI
 import AppKit
@@ -50,30 +50,6 @@ enum SpeedStats {
             return Stuck(repo: repo, pr: pr, url: e.url ?? "https://github.com/\(repo)/pull/\(pr)", tries: n, reason: e.text ?? "")
         }
         .sorted { $0.tries != $1.tries ? $0.tries > $1.tries : $0.id < $1.id }
-    }
-
-    /// What got through since `since`: merges, and the deploys the rounds started ("3 started, …", as speed_after reads it).
-    static func sum(_ entries: [SpeedJournalEntry], since: Double) -> (merged: Int, deploys: Int) {
-        var merged = 0, deploys = 0
-        for e in entries where e.at >= since {
-            if e.kind == "merge" && e.result == "merged" { merged += 1 }
-            if e.kind == "deploy", let t = e.text {
-                let digits = t.prefix { $0.isASCII && $0.isNumber }
-                if t.dropFirst(digits.count).hasPrefix(" started") { deploys += Int(digits) ?? 0 }
-            }
-        }
-        return (merged, deploys)
-    }
-
-    /// A speed run is over: it stopped, or its backlog just ran empty.
-    static func ended(wasActive: Bool, oldBacklog: Int, active: Bool, backlog: Int) -> Bool {
-        wasActive && (!active || (backlog == 0 && oldBacklog > 0))
-    }
-
-    static func note(merged: Int, deploys: Int, waiting: Int) -> (title: String, body: String) {
-        (waiting == 0 ? L("Speed mode: backlog done", "Speed-Modus: Rückstau abgearbeitet") : L("Speed mode stopped", "Speed-Modus beendet"),
-         L("\(merged) merged, \(deploys) deploys started, \(waiting) left",
-           "\(merged) gemergt, \(deploys) Deploys gestartet, \(waiting) übrig"))
     }
 
     /// The journal lines from `from` to today, newest first (at most the 14 days the script keeps).

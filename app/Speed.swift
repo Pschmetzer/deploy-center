@@ -19,7 +19,6 @@ struct SpeedStatus: Decodable, Equatable {
     let reason: String?
     let backlog: Int?
     let brake: String?
-    var activeSince: Double? = nil
     let load: Load?
     let mergesPerMinute: Double?
     let mergedLastHour: Int?
@@ -155,24 +154,6 @@ enum SpeedText {
     }
 
     private var again = false
-    /// Where the run's note counts from; set while it is active, moved on after a note.
-    private var runSince: Double?
-
-    private func noteEnd(old: SpeedStatus?, new s: SpeedStatus) async {
-        if s.active == true && runSince == nil { runSince = s.activeSince ?? Date().timeIntervalSince1970 }
-        guard let old, let since = runSince,
-              SpeedStats.ended(wasActive: old.active == true, oldBacklog: old.backlog ?? 0, active: s.active == true, backlog: s.backlog ?? 0)
-        else { return }
-        let now = Date().timeIntervalSince1970
-        runSince = s.active == true ? now : nil
-        let done = await Task.detached {
-            SpeedStats.sum(SpeedStats.entries(from: Date(timeIntervalSince1970: since)), since: since)
-        }.value
-        guard done.merged + done.deploys > 0 else { return }
-        let n = SpeedStats.note(merged: done.merged, deploys: done.deploys, waiting: s.backlog ?? 0)
-        Notify.post(n.title, n.body)
-    }
-
     func refresh() async {
         // A refresh asked for while one runs is not dropped: it runs again once that one ends, so a button press
         // (start, switch) never leaves the header on the status read before it.
@@ -182,9 +163,7 @@ enum SpeedText {
             again = false
             do {
                 let s = try await Tool.json(["speed", "status", "--json"], as: SpeedStatus.self, timeout: 20)
-                let old = status
                 status = s; readError = nil
-                await noteEnd(old: old, new: s)
                 if s.active == true || s.on != true || !starting { startingSince = nil }
             } catch { readError = LogTools.maskSecrets((error as? ToolError)?.message ?? error.localizedDescription) }
         } while again

@@ -21,14 +21,6 @@ import Foundation
     expect("only the repeated, unmerged one hangs", stuck.map(\.pr), [1])
     expect("the newest reason, a link", stuck.first.map { $0.reason + " " + ($0.url ?? "") }, "new https://github.com/a/b/pull/1")
 
-    let sum = SpeedStats.sum([e(20, "merge", "merged"), e(21, "deploy", nil, text: "3 started, 1 skipped"), e(22, "deploy", nil, text: "started nothing"), e(1, "merge", "merged")], since: 10)
-    expect("merged and started since", [sum.merged, sum.deploys], [1, 3])
-
-    expect("stopped run is over", SpeedStats.ended(wasActive: true, oldBacklog: 4, active: false, backlog: 4), true)
-    expect("emptied backlog is over", SpeedStats.ended(wasActive: true, oldBacklog: 1, active: true, backlog: 0), true)
-    expect("still empty is not again", SpeedStats.ended(wasActive: true, oldBacklog: 0, active: true, backlog: 0), false)
-    expect("off stays quiet", SpeedStats.ended(wasActive: false, oldBacklog: 0, active: false, backlog: 0), false)
-
-    expect("waiting link", DeepLink.panel(URL(string: "deploycenter://waiting")!), .waiting)
-    expect("speed link only looks", DeepLink.panel(URL(string: "deploycenter://speed?on=1")!), .speed)
+    expect("waiting link", DeepLink.panel(URL(string: "deploycenter://waiting")!) == .waiting, true)
+    expect("speed link only looks", DeepLink.panel(URL(string: "deploycenter://speed?on=1")!) == .speed, true)
 }

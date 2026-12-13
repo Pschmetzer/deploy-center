@@ -28,6 +28,6 @@ import Foundation
     expect("the person's own demo mode stays", d.bool(forKey: "demoMode"), true)
     d.removePersistentDomain(forName: "r33-focus")
 
-    expect("tip for a failed deploy", Tips.entry(failed: 1, backlog: 0, speedOn: false).action, .search("is:failed"))
+    expect("tip for a failed deploy", Tips.entry(failed: 1, backlog: 0, speedOn: false).action == .search("is:failed"), true)
     expect("tip for a backlog", Tips.entry(failed: 0, backlog: 40, speedOn: false).text.contains("40"), true)
 }

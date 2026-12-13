@@ -444,6 +444,7 @@ struct ClaudeAccountChip: View {
             } else {
                 Text(L("Not signed in: conflicts and fixes wait.", "Nicht angemeldet: Konflikte und Reparaturen warten.")).foregroundStyle(.red)
             }
+            PrsUsageList()
             Divider()
             ClaudeProfilesList()
             Divider()
@@ -713,5 +714,43 @@ struct ClaudeProfilesList: View {
             try? await Task.sleep(nanoseconds: 90_000_000_000)
             await load()
         }
+    }
+}
+
+/// `deploys prs-usage --json`: Claude runs and tokens of the conflict fixes per repo, last 7 days.
+struct PrsUsage: Decodable, Equatable {
+    struct Repo: Decodable, Equatable, Identifiable {
+        let repo: String; let runs: Int; let inTokens: Double?; let outTokens: Double?; let usd: Double?
+        var id: String { repo }
+    }
+    let days: Int?; let repos: [Repo]
+
+    static func tokens(_ n: Double) -> String {
+        n >= 1_000_000 ? DiskText.number(n / 1_000_000) + " M" : n >= 1000 ? "\(Int((n / 1000).rounded())) k" : "\(Int(n))"
+    }
+}
+
+struct PrsUsageList: View {
+    @State private var usage: PrsUsage?
+
+    var body: some View {
+        Group {
+            if let u = usage, !u.repos.isEmpty {
+                VStack(alignment: .leading, spacing: 3) {
+                    Divider()
+                    Text(L("Conflict fixes, last \(u.days ?? 7) days", "Konfliktlösung, letzte \(u.days ?? 7) Tage")).font(.subheadline.bold())
+                    ForEach(u.repos.prefix(8)) { r in
+                        HStack {
+                            Text(Demo.mask(r.repo)).lineLimit(1).truncationMode(.middle)
+                            Spacer(minLength: 8)
+                            let t = PrsUsage.tokens((r.inTokens ?? 0) + (r.outTokens ?? 0))
+                            Text(L("\(r.runs) runs · \(t) tokens", "\(r.runs) Läufe · \(t) Tokens")).foregroundStyle(.secondary).monospacedDigit()
+                        }
+                        .font(.caption)
+                    }
+                }
+            }
+        }
+        .task { usage = try? await Tool.json(["prs-usage", "--json"], as: PrsUsage.self, timeout: 30) }
     }
 }
