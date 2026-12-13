@@ -25,7 +25,7 @@ No key is ever printed.
     [\-\-when\-green [\-\-wait 30m] [\-\-strict]] [\-\-wait\-for\-window 3h]  only commits whose CI passed; waits for running checks, or for a closed window
     [\-\-skip\-failed]                         leave out what failed at the commit that would go out (a newer commit still goes)
     [\-\-between 03:00\-05:00]                 \-\-yes starts nothing outside these local times (a late launchd run after sleep)
-  deploys plan [\-\-when\-green] [\-\-skip\-failed] [\-\-since 1d] [\-\-json]      what deploy\-changed \-\-yes would start, and an estimate of its cost
+  deploys plan [\-\-when\-green] [\-\-skip\-failed] [\-\-since 1d] [\-\-only <p>] [\-\-exclude <p>] [\-\-platform <p>] [\-\-max <n>] [\-\-json]   what deploy\-changed \-\-yes would start, and an estimate of its cost
   deploys schedule daily [HH:MM] [\-\-weekdays] [\-\-when\-green] [\-\-skip\-failed] [\-\-between 03:00\-05:00] [\-\-by\-rules] [\-\-strict] [\-\-only <p>] [\-\-exclude <p>] [\-\-platform <p>] [\-\-max <n>] | every <15m|30m|1h> [\-\-skip\-failed] | every off | off | status [\-\-json] | skip\-next [\-\-days N] | skip <date>… | skip\-clear
                                             deploy\-changed \-\-yes once a day or every 15 min to 24 h (launchd; else the cron line; off by default)
   deploys agenda [\-\-days 7] [\-\-json]        everything planned for the next days, marked where the deploy window would refuse it
@@ -582,6 +582,9 @@ seconds one hooks.d script may run (default 300; 0 no limit; see "Hooks" below)
 .TP
 .B DEPLOYS_LOG_ROTATE
 1: rotate the job log of this run (the jobs from schedule, guard schedule and autofix schedule set it; DEPLOYS_LOG_MAX_BYTES is the size)
+.TP
+.B DEPLOYS_NET_PROBE
+address verify asks before a rollback when a site name was not found: no answer there means this Mac is offline and nothing is rolled back (default http://captive.apple.com)
 .TP
 .B DEPLOYS_FOLLOW_EVERY
 seconds between two reads of logs \-\-follow (default 5)

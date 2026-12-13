@@ -269,8 +269,13 @@ railway_rollback_target() {
 
 railway_rollback() {
   local t target
-  t="$(railway_rollback_target "$1")" || exit 1
-  target="$(printf '%s' "$t" | jq -r .id)"
+  if [ -n "${2:-}" ]; then
+    case "$2" in *[!A-Za-z0-9-]*) die "Not a deployment id: $2" ;; esac
+    target="$2"
+  else
+    t="$(railway_rollback_target "$1")" || exit 1
+    target="$(printf '%s' "$t" | jq -r .id)"
+  fi
   # shellcheck disable=SC2016
   railway_gql 'mutation($d: String!) { deploymentRollback(id: $d) }' "$(jq -nc --arg d "$target" '{d:$d}')" \
     | jq -e '.deploymentRollback == true' >/dev/null 2>&1 || die "Railway did not roll $1 back"

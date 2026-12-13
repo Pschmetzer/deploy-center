@@ -4,6 +4,10 @@
 
 - CLI: project `.mcp.json` servers in `perf mcp`, `--days` checked there and in `agenda`, load-guard notifications in one language, `waiting --out` atomic, `shipped` takes the last PR number and `platform:name`, cut-off speed rounds keep their attempts, `control unsend` cannot swallow a new message, the evening report starts at real midnight.
 
+- CLI: `prs` honors a reported conflict FAIL and binary conflicts, works through a partial list, matches deny whatever the case and pushes nothing while `claude agents` is silent; `repos` counts a merge only into the default branch.
+- CLI: `preview` says "unknown" when commits or rules cannot be read; a mistyped `--only`/`--exclude` is refused; `rollback <p> <id>` goes to that deploy; group runs check locks first and pass `--force` on.
+- CLI: `verify` rolls nothing back while this Mac is offline; `schedule skip` counts for `every` too; `plan` takes the deploy-changed filters.
+- MCP server: `deploys_outages` gives agents `deploys outages` (read-only).
 - Left-behind work: stashes, other branches and repos without a remote are listed; the rescue also refuses `*.env`, service-account and keystore files and quoted `apiKey:`-style values, shows why a push failed, warns on unknown visibility and treats `perRun`/`perDay` 0 as no limit. Folders are scanned in parallel.
 
 - Disk: the free-space trend no longer warns after a cleanup; installers count from arrival and never inside git repos, app leftovers stay when Spotlight fails, unreadable Mail downloads are reported; the map lists the biggest files and marks timeouts; dupes cache hashes and can become APFS clones (`dupes --clone`); date suffixes are no checkpoints and hard links no duplicates; `disk putback` restores what went to the Trash.
