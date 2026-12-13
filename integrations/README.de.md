@@ -3,7 +3,7 @@
 Die deutsche Fassung von [README.md](README.md).
 
 Kleine Erweiterungen, die die `deploys`-CLI aufrufen. Jede liest nur. Ausnahmen sind die GitHub Action, wenn ein
-Workflow `deploy: true` setzt (auch der Freigabe-Workflow des Digests, nachdem ein Mensch freigegeben hat), der MCP-Server, wenn er mit `DEPLOYS_MCP_ALLOW_DEPLOY=1` gestartet wird, und die Raycast-Erweiterung, die VS-Code-Erweiterung und das Neovim-Plugin, nachdem du einen Deploy bestätigt hast. Auto-Deploy
+Workflow `deploy: true` setzt (auch der Freigabe-Workflow des Digests, nachdem ein Mensch freigegeben hat), der MCP-Server, wenn er mit `DEPLOYS_MCP_ALLOW_DEPLOY=1` gestartet wird, und die Raycast-Erweiterung, die VS-Code-Erweiterung, das Neovim-Plugin und das Emacs-Paket, nachdem du einen Deploy bestätigt hast. Auto-Deploy
 bleibt aus: Nichts hier deployt, ohne dass ein Mensch darum bittet.
 
 | Ordner | Was er tut |
@@ -21,6 +21,7 @@ bleibt aus: Nichts hier deployt, ohne dass ein Mensch darum bittet.
 | [prompt/](prompt/) | Ein Baustein für den Shell-Prompt (Starship, zsh, bash, fish) und die tmux-Statuszeile: `✗1 ⚙1 ⏳3`, aus einem Cache, der sich im Hintergrund aktualisiert, sodass der Prompt nie wartet. Nur lesend. |
 | [vscode/](vscode/) | Eine VS-Code-Erweiterung, auch für Cursor und Windsurf (Open VSX): `⏳ 3 waiting` in der Statusleiste für das Repo dieses Ordners, ein Projektbaum, Deploy mit Bestätigung, das Build-Log und „Copy for AI“, „Is This Commit Live Yet?“, „Why Is It Not Live?“, die Seiten- und Repo-Checks, die Kosten und eine Rollback-Vorschau. Deployt, macht einen Rollback oder stoppt einen Build erst nach einem Klick und einer Bestätigung. |
 | [neovim/](neovim/) | Ein Neovim-Plugin: `:Deploys` listet fehlgeschlagene, bauende und wartende Projekte, mit „Warum ist es nicht live?“, dem Build-Log, „Ist dieser Commit schon live?“ und `✗1 ⚙1 ⏳3` für die Statuszeile. `:DeploysDeploy` deployt erst nach deiner Bestätigung. |
+| [emacs/](emacs/) | Ein Emacs-Paket: `M-x deploy-center` listet fehlgeschlagene, bauende und wartende Projekte, mit „Warum ist es nicht live?“, dem Build-Log, „Ist dieser Commit schon live?“ und `✗1 ⚙1 ⏳3` in der Modeline. `deploy-center-deploy` deployt erst, wenn du yes tippst. |
 | [digest/](digest/) | Ein täglicher Überblick über das, was wartet, Commits von Agenten und von Menschen getrennt, als Markdown, als Issue und als Webhook-Nachricht. Ein Mensch gibt mit einem Knopf oder dem Label `deploy-approved` frei; ein Beispiel-Workflow deployt dann nur die freigegebenen Projekte. |
 | [docker/](docker/) | Ein Linux-Image mit `deploys` und seinen Werkzeugen, für CI. |
 | [vercel-shim/](vercel-shim/) | Ein kleines `vercel` vor der echten Vercel-CLI, das ihr den Token aus dem Schlüsselbund übergibt, den Deploy Center dort hält, damit ein einfaches `vercel` nicht erneut zum Anmelden auffordert. Es startet nie selbst einen Build. |
@@ -58,6 +59,7 @@ und des Freigabe-Workflows `ruby` und die VS-Code-Tests `npm ci` in `vscode/`; j
 | pre-push-Hook | welche Pushes Builds starten, die Zeitlimits | — |
 | VS-Code-Erweiterung | der CLI-Aufruf, das Modell, das Maskieren, die Eingrenzung; der Controller gegen ein Ersatz-`vscode` (Bestätigung, doppelter Start, ein Repo deployen, Fehler, Copy for AI) | in einem echten Editor (kein Lauf mit `@vscode/test-electron`) |
 | Neovim-Plugin | die Liste und ihre Reihenfolge, ein Name auf zwei Hosts, why, is-live, Abbrechen startet nichts, Deployen startet nur den Deploy des Anbieters, deutsche Texte, eine CLI, die fehlschlägt oder fehlt (Neovim ohne Oberfläche) | in deiner eigenen Neovim-Einrichtung |
+| Emacs-Paket | der Listen-Buffer und seine Reihenfolge, ein Name auf zwei Hosts, why, log, is-live, „nein“ startet nichts, „ja“ startet nur den Deploy des Anbieters, deutsche Texte, eine CLI, die fehlschlägt oder fehlt, der Modeline-Modus, das Kompilieren (Emacs im Batch-Modus, ERT) | in deiner eigenen Emacs-Einrichtung |
 | Raycast-Erweiterung | Typprüfung, Lint; die Log-Regeln sind dieselben wie bei VS Code | die Befehle in Raycast |
 | Alfred-Filter | die JSON-Einträge, die Sortierung, die Suche, eine CLI, die fehlschlägt, die Prüfung der Namen | in Alfred |
 | Prompt-Baustein | die Zahlen, die tmux-Farben, die Aktualisierung im Hintergrund und ihre Sperre, ein frischer Cache, der nichts startet, eine CLI, die fehlschlägt | in einer echten Shell oder tmux |

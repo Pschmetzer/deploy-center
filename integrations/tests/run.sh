@@ -1595,6 +1595,11 @@ if ! command -v nvim >/dev/null 2>&1; then skip "neovim: nvim is not installed"
 elif nv_out="$(tests/neovim.sh 2>&1)"; then ok "neovim: $(grep -c '^ok' <<<"$nv_out") checks (list, why, is-live, deploy asks first)"
 else fail "neovim: list, why, is-live, deploy" "$(grep '^FAIL' <<<"$nv_out" | head -8)"; fi
 
+# --- Emacs package: the list, why, is-live, a deploy that asks first, byte-compile (tests/emacs.sh) ---
+if ! command -v emacs >/dev/null 2>&1; then skip "emacs: emacs is not installed"
+elif em_out="$(tests/emacs.sh 2>&1)"; then ok "emacs: $(grep -c '^ok' <<<"$em_out") checks (list, why, is-live, deploy asks first, byte-compile)"
+else fail "emacs: list, why, is-live, deploy" "$(grep '^FAIL' <<<"$em_out" | head -8)"; fi
+
 # --- the Alfred scripts for costs, journal and guard (alfred/test.sh) ---
 if al_out="$(alfred/test.sh 2>&1)"; then ok "alfred scripts: $(grep -c '^ok' <<<"$al_out") checks (costs, journal, guard, site checks)"
 else fail "alfred scripts: costs, journal, guard" "$(grep '^FAIL' <<<"$al_out" | head -8)"; fi
