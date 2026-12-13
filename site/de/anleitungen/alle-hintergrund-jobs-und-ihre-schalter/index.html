@@ -178,12 +178,12 @@
 <p class="langnote"><a href="/guides/every-background-job-and-its-switch/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="list">1. Alle sehen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys jobs                     # jeder Job: an oder aus, was er kann, letzter Lauf, was er tut
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Alle sehen"><code class="language-bash">deploys jobs                     # jeder Job: an oder aus, was er kann, letzter Lauf, was er tut
 deploys jobs morning on          # dasselbe wie deploys morning schedule on
 deploys jobs prs off
 deploys jobs --json</code></pre>
 <p>Die Antwort (gekürzt; die Ausgabe ist englisch):</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">JOB            STATE  CAN      LAST    WHAT
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Alle sehen (2)"><code class="language-bash">JOB            STATE  CAN      LAST    WHAT
 deploy-every   off                     deploy-changed --yes every 15 min to 24 h (deploys schedule every)
 deploy-daily   on     deploys  14 h    deploy-changed --yes once a day (deploys schedule daily)
 prs            on     merges   3 min   resolves conflicts and merges your pull requests every 5 minutes (as prs.json allows)

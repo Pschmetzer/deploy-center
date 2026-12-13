@@ -150,7 +150,7 @@
 <p>A month of build time is projects × pushes × the length of an average build. A repository with three connected projects builds three times per push. A push to a feature branch builds a preview, so previews count as well. A coding agent that pushes after every step multiplies the middle number without anyone deciding to.</p>
 <p>The <a href="/vercel-build-cost-calculator/">calculator</a> uses the same formula with your numbers. It is worth running once, because the answer decides where cutting pays off.</p>
 <h2 id="measure">Measure before you change anything</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys simulate --days 30
+<pre tabindex="0" role="region" aria-label="Code example: Measure before you change anything"><code class="language-bash">deploys simulate --days 30
 deploys costs 7
 deploys forecast</code></pre>
 <p><code>simulate</code> counts the pushes to each project's deploy branch on GitHub and multiplies them by the average of its last 20 finished builds. It shows what auto-deploy would cost a month next to deploying once a day. <code>costs</code> lists Vercel's charges per day and <code>forecast</code> projects this month's build cost to the month's end. All three only read, and every number is an estimate.</p>

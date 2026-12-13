@@ -178,22 +178,22 @@
 <p class="langnote"><a href="/de/anleitungen/projekt-sperren-oder-deploys-begrenzen/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="lock">1. Lock a project</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys lock shop-api "migration running"   # closed until someone opens it again
+<pre tabindex="0" role="region" aria-label="Code example: Lock a project"><code class="language-bash">deploys lock shop-api "migration running"   # closed until someone opens it again
 deploys lock                                 # every locked project, since when, by whom, why
 deploys unlock shop-api</code></pre>
 <p>A start of a locked project answers:</p>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">shop-api is locked: migration running. Starts are refused until: deploys unlock shop-api</code></pre>
+<pre tabindex="0" role="region" aria-label="Code example: Lock a project (2)"><code class="language-bash">shop-api is locked: migration running. Starts are refused until: deploys unlock shop-api</code></pre>
 <p>The locks are in <code>project-locks.json</code> in the config folder, with the reason, when and by whom. A damaged file closes every project rather than opening them.</p>
 <h2 id="limit">2. Limit the starts</h2>
-<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">deploys limit shop-web 3/h      # at most 3 production starts an hour
+<pre tabindex="0" role="region" aria-label="Code example: Limit the starts"><code class="language-bash">deploys limit shop-web 3/h      # at most 3 production starts an hour
 deploys limit '*' 20/d          # at most 20 a day, all projects together
 deploys limit                   # every limit with the starts counted now
 deploys limit shop-web off</code></pre>
-<pre tabindex="0" role="region" aria-label="Code example 4"><code class="language-bash">  shop-web                     3/h, 3 now  (closed until older starts drop out)
+<pre tabindex="0" role="region" aria-label="Code example: Limit the starts (2)"><code class="language-bash">  shop-web                     3/h, 3 now  (closed until older starts drop out)
   * (all projects)             20/d, 11 now</code></pre>
 <p>The starts are counted from the journal: each production start from the terminal (<code>deploy</code>, <code>deploy-changed</code>, autoship, <code>deploy-at</code>). Previews and rollbacks do not count, and neither do pushes your host builds by itself. With <code>'*'</code> a start is refused when either its own limit or the one for all is used up.</p>
 <h2 id="force">3. Deploy anyway</h2>
-<pre tabindex="0" role="region" aria-label="Code example 5"><code class="language-bash">deploys deploy shop-api --yes --force "hotfix for the checkout"</code></pre>
+<pre tabindex="0" role="region" aria-label="Code example: Deploy anyway"><code class="language-bash">deploys deploy shop-api --yes --force "hotfix for the checkout"</code></pre>
 <p>A forced start goes to the journal with its reason, so the team sees later why the lock or the limit was passed. <code>deploys group run</code> asks every member's lock before the first one starts, so a group never stops halfway.</p>
 <h2 id="more">4. For every project at once</h2>
 <p>To close all projects at set times, use the deploy window: <a href="/guides/deploy-freeze-friday/">a deploy freeze for Friday afternoon</a>, or <a href="/guides/deploy-freezes-in-your-calendar/">freezes in your calendar</a>. A lock is for one project and has no end time.</p>

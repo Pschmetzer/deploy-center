@@ -172,16 +172,16 @@
 <p class="langnote"><a href="/guides/deploys-and-costs-in-a-spreadsheet/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="csv">1. Eine CSV für die Tabelle</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys export --out ~/Desktop/deploys.csv                     # das Journal, letzte 30 Tage
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Eine CSV für die Tabelle"><code class="language-bash">deploys export --out ~/Desktop/deploys.csv                     # das Journal, letzte 30 Tage
 deploys export --days 90 --project shop-web --out shop-web.csv  # ein Projekt, länger
 deploys export --what costs --days 60 --out costs.csv          # Vercel-Kosten je Tag</code></pre>
 <p><code>--days</code> nimmt 1 bis 3650 Tage, <code>--project</code> ein Projekt. Öffne die Datei in Numbers oder Excel; Zeiten sind UTC.</p>
 <h2 id="all">2. Journal und Kosten zusammen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">deploys export --what all --out ~/Desktop/deploys-2026-12      # journal.csv und costs.csv in diesem Ordner
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Journal und Kosten zusammen"><code class="language-bash">deploys export --what all --out ~/Desktop/deploys-2026-12      # journal.csv und costs.csv in diesem Ordner
 deploys export --what all --format json | jq '.journal | length'   # ein JSON-Dokument</code></pre>
 <p>Als CSV sind es bei <code>--what all</code> zwei Dateien, also nennt <code>--out</code> einen Ordner. Die Kosten kommen aus der Vercel-Abrechnung und reichen höchstens 90 Tage zurück. Ohne Vercel bleiben die Kostenzeilen leer, und das JSON sagt in <code>costs.reason</code>, warum.</p>
 <h2 id="columns">3. Was in den Spalten steht</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-text">at,platform,name,result,detail
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Was in den Spalten steht"><code class="language-text">at,platform,name,result,detail
 2026-12-01T09:14:02Z,vercel,shop-web,live,dpl_abc123
 2026-12-01T11:40:57Z,render,shop-api,failed,build exited 1</code></pre>
 <p>Eine Zelle, die mit <code>=</code>, <code>+</code>, <code>-</code> oder <code>@</code> beginnt, bekommt ein <code>'</code> davor, damit eine Tabelle sie nie als Formel ausführt. Schlüssel und Tokens in <code>detail</code> werden maskiert wie in einem Log. Fehlt perl, wird nichts exportiert, statt Geheimnisse stehen zu lassen. Das ganze Schema steht in der <a href="/de/docs/cli/">CLI-Referenz</a>.</p>

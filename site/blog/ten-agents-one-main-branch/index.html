@@ -155,19 +155,19 @@
 </ul>
 <p>And at the end of the day there are thirty merges and, with auto-deploy on, thirty builds.</p>
 <h2 id="conflicts">1. Let a pass keep pull requests mergeable</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys prs                       # every open pull request of yours and what blocks it
+<pre tabindex="0" role="region" aria-label="Code example: Let a pass keep pull requests mergeable"><code class="language-bash">deploys prs                       # every open pull request of yours and what blocks it
 deploys prs run --dry-run         # what one pass would do
 deploys prs set autoResolve on    # resolve conflicts (off by default)
 deploys prs schedule on           # a pass every 5 minutes</code></pre>
 <p>A pass merges the base branch into each conflicting pull request in a temporary worktree. When git cannot do it alone, a headless Claude resolves the conflict and runs the repo's checks; it pushes only when no marker is left and the checks pass. With <code>autoMerge</code> on, it merges the green ones. Both are off until you switch them on. Details: <a href="/guides/keep-pull-requests-free-of-conflicts-and-merged/">keep many pull requests free of conflicts</a>.</p>
 <h2 id="checkouts">2. Keep checkouts on origin, and rescue what was left</h2>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">deploys repos status              # what each checkout is and what a sync would do
+<pre tabindex="0" role="region" aria-label="Code example: Keep checkouts on origin, and rescue what was left"><code class="language-bash">deploys repos status              # what each checkout is and what a sync would do
 deploys repos sync --yes          # back on top of origin, only where nothing is lost
 deploys repos stranded            # folders with work nobody committed or pushed
 deploys repos rescue shop-web-wt --yes   # a new branch and a draft pull request</code></pre>
 <p><code>repos sync</code> moves a checkout only when that cannot lose anything; everything else is named and left for you. <code>rescue</code> never touches the folder: it builds the commit in a temporary index and pushes it as a new branch with a draft pull request, and refuses when the changes hold something that looks like a secret. Details: <a href="/guides/keep-checkouts-on-origin-main-and-rescue-left-behind-work/">keep local checkouts on origin/main</a>.</p>
 <h2 id="deploy">3. Deploy once, not per merge</h2>
-<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">deploys sessions --summary        # today's cloud sessions: started, with a PR, merged, live
+<pre tabindex="0" role="region" aria-label="Code example: Deploy once, not per merge"><code class="language-bash">deploys sessions --summary        # today's cloud sessions: started, with a PR, merged, live
 deploys deploy-changed            # what is merged and not live; starts nothing
 deploys deploy-changed --when-green --yes   # one deploy per project, CI green</code></pre>
 <p>With auto-deploy off, merges cost nothing. One <code>deploy-changed</code> turns the day's merges into one build per project, and <code>--when-green</code> takes only commits whose CI passed. Nothing starts without <code>--yes</code> or a click.</p>

@@ -186,12 +186,12 @@
 <p class="langnote"><a href="/guides/page-weight-after-each-deploy/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="run">1. Aufrufen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys page-weight                  # jede Produktionsseite, der Lauf wird behalten
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Aufrufen"><code class="language-bash">deploys page-weight                  # jede Produktionsseite, der Lauf wird behalten
 deploys page-weight shop-web
 deploys page-weight --no-save        # ansehen, ohne zur Verlaufsliste hinzuzufügen
 deploys page-weight --json</code></pre>
 <p>Die Antwort sieht so aus (erfundene Projekte; die Ausgabe ist englisch):</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">What the home pages ship, biggest first:
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Aufrufen (2)"><code class="language-bash">What the home pages ship, biggest first:
   shop-web  1.4 MB  (HTML 38.2 KB, JS 1.2 MB in 9 files, CSS 96.4 KB in 2)  +212.6 KB since the last run, +480.1 KB since the first
   docs-web  310.5 KB  (HTML 22.1 KB, JS 251.3 KB in 4 files, CSS 37.1 KB in 1)  unchanged since the last run
   blog-web  88.0 KB  (HTML 61.7 KB, JS 0 KB in 0 files, CSS 26.3 KB in 1)</code></pre>

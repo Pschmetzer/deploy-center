@@ -172,12 +172,12 @@
 <p class="langnote"><a href="/guides/stop-the-vercel-cli-asking-you-to-log-in-again/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="install">1. Ein Token speichern und den Shim installieren</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">pbpaste | deploys vercel set-key        # ein Vercel-Token im Schlüsselbund (von stdin gelesen)
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Ein Token speichern und den Shim installieren"><code class="language-bash">pbpaste | deploys vercel set-key        # ein Vercel-Token im Schlüsselbund (von stdin gelesen)
 install -m 755 integrations/vercel-shim/vercel ~/.local/bin/vercel
 command -v vercel                       # ~/.local/bin/vercel: der Shim kommt zuerst</code></pre>
 <p>Leg in den Kontoeinstellungen von Vercel ein Token an, am besten für ein Team und mit Ablaufdatum, und leite es per Pipe hinein, damit es nie auf einer Kommandozeile oder in deinem Shell-Verlauf steht. <code>~/.local/bin</code> muss in deinem <code>PATH</code> vor der echten CLI stehen.</p>
 <h2 id="use">2. vercel wie gewohnt benutzen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">vercel ls                               # startet die echte CLI mit dem Token aus dem Schlüsselbund
+<pre tabindex="0" role="region" aria-label="Codebeispiel: vercel wie gewohnt benutzen"><code class="language-bash">vercel ls                               # startet die echte CLI mit dem Token aus dem Schlüsselbund
 VERCEL_TOKEN=… vercel ls                # ein ausdrückliches Token gewinnt; der Schlüsselbund wird nicht gelesen
 VERCEL_REAL_BIN=/opt/homebrew/bin/vercel vercel ls   # wenn die Suche die falsche CLI findet</code></pre>
 <p>Der Shim sucht das nächste <code>vercel</code> im <code>PATH</code>, das nicht er selbst ist, und startet es unverändert mit deinen Argumenten. Das Token geht als <code>VERCEL_TOKEN</code> hinein, <code>ps</code> zeigt es also nicht. <code>vercel login</code>, <code>logout</code>, <code>help</code> und <code>--version</code> gehen durch, ohne den Schlüsselbund zu lesen. Ohne Eintrag im Schlüsselbund oder unter Linux läuft die CLI, wie sie ist.</p>

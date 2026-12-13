@@ -186,11 +186,11 @@
 <p class="langnote"><a href="/guides/how-long-do-failed-deploys-last/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="run">1. Aufrufen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys recovery                      # letzte 30 Tage
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Aufrufen"><code class="language-bash">deploys recovery                      # letzte 30 Tage
 deploys recovery --days 90 --project web
 deploys recovery --json</code></pre>
 <p>Ein ausgedachtes Beispiel (die Ausgabe der CLI ist englisch):</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-text">Recovery over the last 30 days (time from a failure to the next deploy)
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Aufrufen (2)"><code class="language-text">Recovery over the last 30 days (time from a failure to the next deploy)
   2 outages, 1 recovered, 1 still open, typical recovery 3h 0m
     api (Render): 0 recovered, OPEN since 2026-11-22 02:04
     web (Vercel): 1 recovered, typical 3h 0m, longest 3h 0m</code></pre>
@@ -212,11 +212,11 @@ deploys recovery --json</code></pre>
 
 <h2 id="outages">4. Jeder Ausfall einzeln</h2>
 <p><code>deploys recovery</code> liefert die typische Zeit. <code>deploys outages</code> listet jeden Ausfall mit Beginn, Ende und Dauer, den längsten zuerst; ein offener dauert bis jetzt und zeigt einen Claim, wenn jemand ihn übernommen hat (die Ausgabe ist englisch).</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">deploys outages                  # jeder Ausfall der letzten 30 Tage, der längste zuerst
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Jeder Ausfall einzeln"><code class="language-bash">deploys outages                  # jeder Ausfall der letzten 30 Tage, der längste zuerst
 deploys outages --open           # nur die noch offenen
 deploys outages --csv &gt; ausfaelle.csv
 deploys quiet-days               # Tage ohne Deploy und ohne Fehlschlag</code></pre>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 4"><code class="language-text">Outages of the last 30 days, longest first (UTC)
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Jeder Ausfall einzeln (2)"><code class="language-text">Outages of the last 30 days, longest first (UTC)
   shop-api (Render): 3h 20m, 2026-12-09 14:02 to 2026-12-09 17:22
   docs-web (Vercel): 12m, 2026-12-11 09:40 to 2026-12-11 09:52
   shop-web (Vercel): 45m, OPEN since 2026-12-14 08:15 — claimed: kim looks at the lockfile</code></pre>

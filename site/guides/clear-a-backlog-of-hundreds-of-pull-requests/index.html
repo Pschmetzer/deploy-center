@@ -172,19 +172,19 @@
 <p class="langnote"><a href="/de/anleitungen/rueckstau-von-hunderten-pull-requests-abarbeiten/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="start">1. Start it</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys prs                          # how many are open and what blocks them
+<pre tabindex="0" role="region" aria-label="Code example: Start it"><code class="language-bash">deploys prs                          # how many are open and what blocks them
 deploys speed set deploy off         # optional: going live stays your call
 deploys speed on                     # rounds without a pause, one worker per CPU core
 deploys speed status                 # merges per minute, deploys, the load</code></pre>
 <p>Workers take no caps and may merge several pull requests into the same base; a merge that fails is tried again in the next round. Autofix also hands failed builds over without caps; <code>speed set autofix off</code> leaves that out.</p>
 <h2 id="mac">2. Keep the Mac usable</h2>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">deploys speed set workers 4          # fewer parallel workers (0 = one per core)
+<pre tabindex="0" role="region" aria-label="Code example: Keep the Mac usable"><code class="language-bash">deploys speed set workers 4          # fewer parallel workers (0 = one per core)
 deploys speed set loadguard on       # a quarter of the workers while the Mac is overloaded
 deploys speed focus on --yes         # quit Claude and terminal sessions until the backlog is done
 deploys speed focus off              # open them again now</code></pre>
 <p>A round waits while memory or swap is tight or the load is above 90 % of the cores. With the load guard on, conflicts leave this Mac (to the Claude routine if it is set up, else they wait) until <code>deploys perf</code> says green again. <code>focus</code> gives busy sessions up to 3 minutes to finish their turn; transcripts and files stay, and <code>claude --resume</code> continues them.</p>
 <h2 id="stop">3. Let it switch itself on and off</h2>
-<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">deploys speed auto on --threshold 50 # on by itself from 50 mergeable pull requests
+<pre tabindex="0" role="region" aria-label="Code example: Let it switch itself on and off"><code class="language-bash">deploys speed auto on --threshold 50 # on by itself from 50 mergeable pull requests
 deploys speed log --follow           # what each round does
 deploys speed off                    # back to one pass every 5 minutes</code></pre>
 <p>The auto mode turns speed off again below half the threshold. <code>speed status --json</code> carries the state, and the Mac app shows it as the bolt. Focus opens the apps again once the backlog is 0. More detail is in the <a href="/docs/prs/">pull request docs</a>.</p>

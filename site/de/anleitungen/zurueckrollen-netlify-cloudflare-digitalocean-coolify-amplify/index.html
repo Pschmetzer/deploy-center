@@ -178,7 +178,7 @@
 <p class="langnote"><a href="/guides/roll-back-netlify-cloudflare-digitalocean-coolify-amplify/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="preview">1. Sehen, wohin es geht</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys rollback shop-web --dry-run         # zu welchem Deploy es zurückgeht, und was jetzt live ist
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Sehen, wohin es geht"><code class="language-bash">deploys rollback shop-web --dry-run         # zu welchem Deploy es zurückgeht, und was jetzt live ist
 deploys rollback shop-web                   # rollt jetzt zurück: ihn zu tippen ist das Ja
 deploys rollback shop-web <deploy-id>       # stattdessen zu diesem</code></pre>
 <p>Der Probelauf zeigt ID, Commit und Alter des Ziels und was jetzt live ist. Er ist im Beobachtermodus erlaubt. Der Befehl ohne <code>--dry-run</code> rollt sofort zurück, mach also erst den Probelauf. In der Mac-App fragt <b>Live zurückrollen …</b>, bevor es startet.</p>

@@ -178,16 +178,16 @@
 <p class="langnote"><a href="/de/anleitungen/deploy-journal-pruefen-exportieren-sichern/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="check">1. Check it</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys journal verify           # is the hash chain intact? exit 1 when not
+<pre tabindex="0" role="region" aria-label="Code example: Check it"><code class="language-bash">deploys journal verify           # is the hash chain intact? exit 1 when not
 deploys journal-check            # every line checked on itself, with its line number</code></pre>
 <p>The first line is not checked by <code>verify</code>, because the app shortens the file from the front. <code>journal-check</code> finds lines that are no JSON, lack a time, project or result, lie in the future, are out of order or were written twice; it changes nothing and exits with 1 when there is a problem.</p>
 <h2 id="export">2. Export it</h2>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">deploys journal export > journal.csv
+<pre tabindex="0" role="region" aria-label="Code example: Export it"><code class="language-bash">deploys journal export > journal.csv
 deploys journal export --since 2026-11-01 --project shop-web > shop-web.csv
 deploys journal report --month 2026-11     # Markdown: results and projects of a month</code></pre>
 <p>The CSV has the columns <code>at,platform,name,result,detail</code>. Text that a spreadsheet could read as a formula gets a <code>'</code> in front, so opening the file never runs anything.</p>
 <h2 id="backup">3. Back it up and restore</h2>
-<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">deploys journal backup                     # a copy in backups/, the 30 newest are kept
+<pre tabindex="0" role="region" aria-label="Code example: Back it up and restore"><code class="language-bash">deploys journal backup                     # a copy in backups/, the 30 newest are kept
 deploys journal backup --keep 90 --dir /Volumes/Backup/deploys
 deploys journal restore latest             # says what would change, changes nothing
 deploys journal restore latest --yes       # backs up the journal now, then puts the copy back</code></pre>

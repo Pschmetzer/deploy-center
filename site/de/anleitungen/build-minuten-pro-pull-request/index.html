@@ -186,12 +186,12 @@
 <p class="langnote"><a href="/guides/build-minutes-per-pull-request/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="run">1. Aufrufen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys cost-per-pr                  # die letzten 30 Tage, die zehn teuersten
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Aufrufen"><code class="language-bash">deploys cost-per-pr                  # die letzten 30 Tage, die zehn teuersten
 deploys cost-per-pr --days 90 --top 0  # jeder Pull Request
 deploys cost-per-pr --project shop-web
 deploys cost-per-pr --json</code></pre>
 <p>Die Antwort sieht so aus (erfundene Pull Requests; die Ausgabe ist englisch):</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">Builds behind 12 pull requests, last 30 days: 84 min · $0.67
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Aufrufen (2)"><code class="language-bash">Builds behind 12 pull requests, last 30 days: 84 min · $0.67
   per pull request: 7 min · $0.06
   builds that name no pull request: 3, 11 min
 
@@ -207,7 +207,7 @@ deploys cost-per-pr --json</code></pre>
 </ul>
 <h2 id="price">3. Einen Preis setzen</h2>
 <p>Aus Minuten wird Geld mit deinem Preis einer Build-Minute. Setz ihn einmal je Host:</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">deploys price set vercel 0.008
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Einen Preis setzen"><code class="language-bash">deploys price set vercel 0.008
 deploys price set render 0.01</code></pre>
 <p>Die Umgebungsvariable <code>DEPLOYS_VERCEL_USD_PER_MIN</code> tut dasselbe für einen Aufruf. Vercel und Render können einen Preis haben. Lief ein Build auf einem Host ohne Preis, ist die Liste stattdessen nach Minuten sortiert, und die Antwort sagt, wie du einen setzt.</p>
 <h2 id="act">4. Bei den teuersten ansetzen</h2>

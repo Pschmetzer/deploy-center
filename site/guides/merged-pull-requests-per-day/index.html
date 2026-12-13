@@ -178,11 +178,11 @@
 <p class="langnote"><a href="/de/anleitungen/gemergte-pull-requests-pro-tag/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="run">1. Run it</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys merges                       # the last 14 days
+<pre tabindex="0" role="region" aria-label="Code example: Run it"><code class="language-bash">deploys merges                       # the last 14 days
 deploys merges --owner example-org   # count an owner no project names
 deploys merges --days 1 --json       # today only</code></pre>
 <p>The answer (made-up names):</p>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">Pull requests merged a day (UTC, newest first); live: in a deploy that started
+<pre tabindex="0" role="region" aria-label="Code example: Run it (2)"><code class="language-bash">Pull requests merged a day (UTC, newest first); live: in a deploy that started
   2026-12-13     7 merged     5 live   example-org 6 · kim-dev 1
   2026-12-12    11 merged    11 live   example-org 10 · kim-dev 1
   2026-12-11     4 merged     3 live   example-org 4 · kim-dev 0
@@ -192,7 +192,7 @@ Today per repo (merged / live):
 <p>It needs the GitHub CLI, signed in (<code>gh auth login</code>). <code>--days</code> goes up to 90, one search a day of history.</p>
 <h2 id="who">2. Which owners and repos</h2>
 <p>The owners and repos come from your projects and checkouts: <code>vercel-repos.json</code>, every repo a deploy came from (<code>merges-repos.txt</code>), the local checkouts of <code>deploys repos</code>, and <code>--owner</code>. Add more in <code>merges.json</code>:</p>
-<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-json">{"owners": ["example-org"], "repos": ["example-org/docs-web"]}</code></pre>
+<pre tabindex="0" role="region" aria-label="Code example: Which owners and repos"><code class="language-json">{"owners": ["example-org"], "repos": ["example-org/docs-web"]}</code></pre>
 <h2 id="cache">3. Cache and rate limit</h2>
 <p>Each day is kept in <code>merges-cache.json</code>: a day that ended is final, today is asked again after 15 minutes (<code>--refresh</code> asks now). GitHub's search allows 30 calls a minute, so the calls are spaced; on the limit the run stops, keeps what it counted and says so. A count it could not read shows as <code>?</code>.</p>
 <h2 id="next">4. When merged work waits</h2>

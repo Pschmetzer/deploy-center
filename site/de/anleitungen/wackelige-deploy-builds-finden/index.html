@@ -178,11 +178,11 @@
 <p class="langnote"><a href="/guides/find-flaky-deploy-builds/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="run">1. Aufrufen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys flaky
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Aufrufen"><code class="language-bash">deploys flaky
 deploys flaky --days 90 --within 1h
 deploys flaky --min 1 --json</code></pre>
 <p>Die Antwort sieht so aus (erfundene Projekte; die Ausgabe ist englisch):</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">Quick retries, the last 30 days: a failure and a start of the same project within 30 minutes (at least 2)
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Aufrufen (2)"><code class="language-bash">Quick retries, the last 30 days: a failure and a start of the same project within 30 minutes (at least 2)
   shop-web  5 quick retries of 7 failures (4 at the same commit)
   docs-web  2 quick retries of 2 failures
   A hint that a retry helped (a flaky test, a slow registry), not a verdict. A new commit in between is no retry.</code></pre>

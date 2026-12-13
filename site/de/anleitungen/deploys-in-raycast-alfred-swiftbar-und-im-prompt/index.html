@@ -172,13 +172,13 @@
 <p class="langnote"><a href="/guides/deploys-in-raycast-alfred-swiftbar-and-your-prompt/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="raycast">1. Raycast</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">cd deploy-center/integrations/raycast
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Raycast"><code class="language-bash">cd deploy-center/integrations/raycast
 npm ci &amp;&amp; npm run dev              # lädt sie in Raycast</code></pre>
 <p><b>Waiting Deploys</b> listet die Projekte mit Commits oder Pull Requests, die noch nicht live sind, mit dem Alter des ältesten; Deploy fragt vorher. <b>Deploy All Changed</b> startet nichts, bevor du ↵ drückst und eine Liste bestätigst, die jedes Projekt nennt. <b>Deploy Center Menu Bar</b> zeigt, wie viele Projekte warten, rot, wenn ein neuester Build fehlschlug. Weitere Befehle lesen nur: Timeline, Is It Live?, Site Checks, Repo Checks, Costs, Search Journal und Rollback Preview, dessen eigener Rollback vorher fragt.</p>
 <h2 id="alfred">2. Alfred</h2>
 <p>Leg einen Script Filter mit dem Schlüsselwort <code>dc</code> an, der <code>integrations/alfred/deploys-filter.sh</code> ausführt (die README nennt jeden Schritt). Bauende Projekte kommen zuerst, dann fehlgeschlagene, dann wartende mit ihrem Alter. ↵ zeigt das Projekt in Deploy Center, ⌘↵ öffnet seine Seite, ⌥↵ kopiert den ersten Fehler eines fehlgeschlagenen Builds als Prompt für Claude Code oder Cursor, ⌃↵ kopiert die Release Notes eines wartenden Projekts. Weitere Filter zeigen, was der nächste Deploy kostet (<code>dcp</code>) und wohin ein Rollback zurückginge (<code>dcr</code>). Alfred deployt nichts.</p>
 <h2 id="bar">3. Die Menüleiste und der Prompt</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">cp integrations/swiftbar/deploys.5m.sh ~/SwiftBar/ &amp;&amp; chmod +x ~/SwiftBar/deploys.5m.sh
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Die Menüleiste und der Prompt"><code class="language-bash">cp integrations/swiftbar/deploys.5m.sh ~/SwiftBar/ &amp;&amp; chmod +x ~/SwiftBar/deploys.5m.sh
 cp integrations/prompt/deploys-prompt.sh ~/.local/bin/ &amp;&amp; chmod +x ~/.local/bin/deploys-prompt.sh
 # zsh, in ~/.zshrc
 setopt PROMPT_SUBST

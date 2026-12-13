@@ -154,7 +154,7 @@
 <h2 id="trap">Die Falle mit geteilten Paketen</h2>
 <p>Eine Änderung in <code>packages/ui</code> muss jede App bauen, die es importiert. Eine Regel, die nur den eigenen Ordner der App nennt, übersieht sie, und die App geht veraltet live. Nimm geteilte Ordner in jede Regel auf und entscheide, ob ein Lockfile oder eine Root-Konfiguration zählt.</p>
 <h2 id="see">Sieh, was wartet</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys changed
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Sieh, was wartet"><code class="language-bash">deploys changed
 deploys explain web</code></pre>
 <p><code>changed</code> zählt die wartenden Commits je Projekt aus der Historie des Repositorys, <code>explain</code> sagt, warum ein Projekt gezählt wird oder nicht. Sie wenden die Pfadregeln deines Anbieters nicht an, ein reiner Doku-Push kann also trotzdem mehrere Projekte listen. Ein Repository mit mehreren Projekten wird im Banner und in der Menüleiste einmal gezählt.</p>
 

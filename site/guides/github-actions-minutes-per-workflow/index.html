@@ -186,13 +186,13 @@
 <p class="langnote"><a href="/de/anleitungen/github-actions-minuten-pro-workflow/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="run">1. Run it</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys ci-minutes
+<pre tabindex="0" role="region" aria-label="Code example: Run it"><code class="language-bash">deploys ci-minutes
 deploys ci-minutes --days 7
 deploys ci-minutes --repo acme/shop
 deploys ci-minutes --price 0.008     # GitHub's Linux runner, USD a minute
 deploys ci-minutes --json</code></pre>
 <p>The answer looks like this (made-up repos and workflows):</p>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">GitHub Actions, last 30 days: 1284 min in 312 runs  $10.27
+<pre tabindex="0" role="region" aria-label="Code example: Run it (2)"><code class="language-bash">GitHub Actions, last 30 days: 1284 min in 312 runs  $10.27
   acme/shop  1102 min, 268 runs, 14 failed  $8.82
     Tests  744 min, 186 runs, 4 min each, 9 failed  $5.95
     E2E  298 min, 41 runs, 7.3 min each, 5 failed  $2.38
@@ -205,7 +205,7 @@ Minutes from start to end of each run, rounded up: an estimate; public repos and
 <p>It is an estimate, not the bill: public repos and the free minutes of a plan are not charged, and larger runners cost more than the Linux price. A repo whose runs cannot be read (Actions off, or no access) is listed as not readable.</p>
 <h2 id="cut">3. Cut the dearest workflow</h2>
 <p>Two settings in the workflow file often save the most. Cancel a run when a newer push to the same branch starts one, and skip runs for changes that do not need them:</p>
-<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-yaml">concurrency:
+<pre tabindex="0" role="region" aria-label="Code example: Cut the dearest workflow"><code class="language-yaml">concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 

@@ -149,7 +149,7 @@
 <h2 id="pile">Let the pushes pile up</h2>
 <p>The code is safe on GitHub after every push. Nothing needs to be live. What waits is a list per project, and <code>deploys changed</code> shows it: commits and pull requests merged and not yet live, with <code>--min-age 1d</code> to keep only what has waited a day.</p>
 <h2 id="once">Turn the pile into one deploy</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys plan
+<pre tabindex="0" role="region" aria-label="Code example: Turn the pile into one deploy"><code class="language-bash">deploys plan
 deploys deploy-changed --yes</code></pre>
 <p><code>plan</code> shows the same list with an estimate per build and the sum, and starts nothing. <code>deploy-changed</code> without <code>--yes</code> only shows what it would do. With <code>--yes</code> it starts one deploy per project with changes, however many commits are in it.</p>
 <h2 id="checks">Four checks around that deploy</h2>

@@ -186,15 +186,15 @@
 <p class="langnote"><a href="/guides/schedule-claude-code-to-work-on-your-repos/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="routine">1. Eine Routine anlegen, einmal je Konto</h2>
-<p>Auf claude.ai/code: Routines → New. Häng jedes Repo an, in dem eine Aufgabe arbeiten soll, wähl Sonnet und eine Cloud-Umgebung, die deine Paket-Registries erreicht, und füg den Prompt ein, den <code>deploys tasks prompt</code> ausgibt. Dann einen API-Trigger hinzufügen und sein Token erzeugen.</p><pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys tasks routine trig_XXXXXXXX --label "Work"
+<p>Auf claude.ai/code: Routines → New. Häng jedes Repo an, in dem eine Aufgabe arbeiten soll, wähl Sonnet und eine Cloud-Umgebung, die deine Paket-Registries erreicht, und füg den Prompt ein, den <code>deploys tasks prompt</code> ausgibt. Dann einen API-Trigger hinzufügen und sein Token erzeugen.</p><pre tabindex="0" role="region" aria-label="Codebeispiel: Eine Routine anlegen, einmal je Konto"><code class="language-bash">deploys tasks routine trig_XXXXXXXX --label "Work"
 pbpaste | deploys tasks set-token --routine trig_XXXXXXXX   # das Token, von stdin gelesen</code></pre>
 <p>Das Token kommt in den Schlüsselbund und geht über stdin an curl, nie auf eine Befehlszeile. In der Mac-App steht all das unter Einstellungen → Aufgaben.</p>
 <h2 id="task">2. Eine Aufgabe anlegen</h2>
-<p>Ein Baustein ist ein Prompt mit Namen: Vier sind dabei (Ideen und Verbesserungen, Bugs fixen, UI/UX fixen, Tests und Doku), und <code>deploys tasks templates</code> hat mehr, etwa Abhängigkeiten, wackelige Tests oder Barrierefreiheit. Ein Preset sind ein paar Vorlagen mit Zeit und Modell.</p><pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">deploys tasks add example-org/shop-web --preset maintenance --at 04:00
+<p>Ein Baustein ist ein Prompt mit Namen: Vier sind dabei (Ideen und Verbesserungen, Bugs fixen, UI/UX fixen, Tests und Doku), und <code>deploys tasks templates</code> hat mehr, etwa Abhängigkeiten, wackelige Tests oder Barrierefreiheit. Ein Preset sind ein paar Vorlagen mit Zeit und Modell.</p><pre tabindex="0" role="region" aria-label="Codebeispiel: Eine Aufgabe anlegen"><code class="language-bash">deploys tasks add example-org/shop-web --preset maintenance --at 04:00
 deploys tasks add example-org/shop-api --blocks bugs --every daily --at 02:00
 deploys tasks run shop-web --dry-run        # was rausginge; sendet nichts</code></pre>
 <h2 id="schedule">3. Einschalten</h2>
-<p>Eine Aufgabe ist aus, bis du sie einschaltest, und nichts wird gesendet, bevor der Zeitplan an ist.</p><pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">deploys tasks enable shop-web
+<p>Eine Aufgabe ist aus, bis du sie einschaltest, und nichts wird gesendet, bevor der Zeitplan an ist.</p><pre tabindex="0" role="region" aria-label="Codebeispiel: Einschalten"><code class="language-bash">deploys tasks enable shop-web
 deploys tasks schedule on                  # alle 10 Minuten: senden, was fällig ist
 deploys tasks                              # die Aufgaben und wie der letzte Versand lief</code></pre>
 <p>Jeder Termin geht einmal raus. Ein Mac, der geschlafen hat, sendet ihn beim Aufwachen, bis zu 6 Stunden später am selben Tag; danach wird der Termin übersprungen. Jeder Versand trägt feste Regeln: nur in diesem Repo arbeiten, zuerst die offenen Pull Requests lesen, nie deployen, nie force-pushen, keine Secrets.</p>

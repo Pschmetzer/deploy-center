@@ -186,15 +186,15 @@
 <p class="langnote"><a href="/de/anleitungen/claude-code-nach-zeitplan-an-repos-arbeiten-lassen/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="routine">1. Make a routine, once per account</h2>
-<p>At claude.ai/code: Routines → New. Attach every repo a task should work in, pick Sonnet and a cloud environment that reaches your package registries, and paste the prompt that <code>deploys tasks prompt</code> prints. Then add an API trigger and generate its token.</p><pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys tasks routine trig_XXXXXXXX --label "Work"
+<p>At claude.ai/code: Routines → New. Attach every repo a task should work in, pick Sonnet and a cloud environment that reaches your package registries, and paste the prompt that <code>deploys tasks prompt</code> prints. Then add an API trigger and generate its token.</p><pre tabindex="0" role="region" aria-label="Code example: Make a routine, once per account"><code class="language-bash">deploys tasks routine trig_XXXXXXXX --label "Work"
 pbpaste | deploys tasks set-token --routine trig_XXXXXXXX   # the token, read from stdin</code></pre>
 <p>The token goes into the keychain and to curl on stdin, never onto a command line. In the Mac app all of this is in Settings → Tasks.</p>
 <h2 id="task">2. Add a task</h2>
-<p>A block is a prompt with a name: four come with it (ideas and improvements, fix bugs, fix UI/UX, tests and docs), and <code>deploys tasks templates</code> has more, such as dependency updates, flaky tests or accessibility. A preset is a few templates with a time and a model.</p><pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">deploys tasks add example-org/shop-web --preset maintenance --at 04:00
+<p>A block is a prompt with a name: four come with it (ideas and improvements, fix bugs, fix UI/UX, tests and docs), and <code>deploys tasks templates</code> has more, such as dependency updates, flaky tests or accessibility. A preset is a few templates with a time and a model.</p><pre tabindex="0" role="region" aria-label="Code example: Add a task"><code class="language-bash">deploys tasks add example-org/shop-web --preset maintenance --at 04:00
 deploys tasks add example-org/shop-api --blocks bugs --every daily --at 02:00
 deploys tasks run shop-web --dry-run        # what would go out; sends nothing</code></pre>
 <h2 id="schedule">3. Turn it on</h2>
-<p>A task is off until you enable it, and nothing is sent until the schedule is on.</p><pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">deploys tasks enable shop-web
+<p>A task is off until you enable it, and nothing is sent until the schedule is on.</p><pre tabindex="0" role="region" aria-label="Code example: Turn it on"><code class="language-bash">deploys tasks enable shop-web
 deploys tasks schedule on                  # every 10 minutes: send what is due
 deploys tasks                              # the tasks and how the last send went</code></pre>
 <p>Each slot goes out once. A Mac that slept sends it when it wakes, up to 6 hours late on the same day; after that the slot is skipped. Every send carries fixed rules: work only in that repo, read the open pull requests first, never deploy, never force-push, no secrets.</p>

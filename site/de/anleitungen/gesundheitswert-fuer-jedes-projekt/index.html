@@ -178,11 +178,11 @@
 <p class="langnote"><a href="/guides/health-score-for-each-project/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="run">1. Aufrufen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys health                   # jedes Projekt, die letzten 30 Tage, das schlechteste zuerst
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Aufrufen"><code class="language-bash">deploys health                   # jedes Projekt, die letzten 30 Tage, das schlechteste zuerst
 deploys health --no-ci           # offline, ohne den CI-Teil
 deploys health --project shop-api --json</code></pre>
 <p>Die Antwort (erfundene Namen; die Ausgabe ist englisch):</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">Health of your projects, last 30 days (0-100, worst first)
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Aufrufen (2)"><code class="language-bash">Health of your projects, last 30 days (0-100, worst first)
    41  shop-api (Render)  poor: 9 deploys, 4 failed, a failure is still open, last deploy 2 d ago, CI failure
    78  docs-web (Vercel)  watch: 6 deploys, 1 failed, last deploy 9 d ago, CI success
    97  shop-web (Vercel)  good: 22 deploys, 0 failed, last deploy 0 d ago, CI success
@@ -200,7 +200,7 @@ deploys health --project shop-api --json</code></pre>
 </table>
 <p>Ein Teil ohne Daten, etwa kein Deploy im Zeitraum oder CI, das sich nicht lesen lässt, wird weggelassen und die übrigen auf 100 hochgerechnet, sodass eine fehlende Angabe nie als gut oder schlecht zählt.</p>
 <h2 id="weeks">3. Diese Woche gegen die letzte</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">deploys weeks                    # die letzten 7 Tage gegen die 7 davor
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Diese Woche gegen die letzte"><code class="language-bash">deploys weeks                    # die letzten 7 Tage gegen die 7 davor
 deploys weeks --days 30 --by-project</code></pre>
 <p>Deploys, Fehlerquote, typische Erholung und offene Fehlschläge, jeweils gegen dieselbe Anzahl Tage davor.</p>
 <h2 id="act">4. Einen niedrigen Wert heben</h2>

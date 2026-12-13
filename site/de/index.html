@@ -108,14 +108,14 @@
       <button type="button" role="tab" id="t-claude" aria-controls="p-claude" aria-selected="false" tabindex="-1">Claude-Code-Plugin</button>
       <button type="button" role="tab" id="t-zip" aria-controls="p-zip" aria-selected="false" tabindex="-1">Download (zip)</button>
     </div>
-    <div class="code" role="tabpanel" id="p-app" aria-labelledby="t-app"><pre tabindex="0" role="region" aria-label="Codebeispiel">brew tap pschmetzer/tap &amp;&amp; brew trust pschmetzer/tap
+    <div class="code" role="tabpanel" id="p-app" aria-labelledby="t-app"><pre tabindex="0" role="region" aria-label="Installieren: Mac-App (Homebrew)">brew tap pschmetzer/tap &amp;&amp; brew trust pschmetzer/tap
 brew install --cask deploy-center</pre><button type="button" data-copy="brew tap pschmetzer/tap &amp;&amp; brew trust pschmetzer/tap &amp;&amp; brew install --cask deploy-center" aria-label="Homebrew-Befehl kopieren">Kopieren</button></div>
-    <div class="code" role="tabpanel" id="p-cli" aria-labelledby="t-cli" hidden><pre tabindex="0" role="region" aria-label="Codebeispiel 2"># lies erst das Skript: curl -fsSL https://deploycenter.app/install.sh | less
+    <div class="code" role="tabpanel" id="p-cli" aria-labelledby="t-cli" hidden><pre tabindex="0" role="region" aria-label="Installieren: CLI (Linux, WSL, CI)"># lies erst das Skript: curl -fsSL https://deploycenter.app/install.sh | less
 curl -fsSL https://deploycenter.app/install.sh | sh</pre><button type="button" data-copy="curl -fsSL https://deploycenter.app/install.sh | sh" aria-label="CLI-Installationsbefehl kopieren">Kopieren</button></div>
-    <div class="code" role="tabpanel" id="p-claude" aria-labelledby="t-claude" hidden><pre tabindex="0" role="region" aria-label="Codebeispiel 3">/plugin marketplace add Pschmetzer/deploy-center
+    <div class="code" role="tabpanel" id="p-claude" aria-labelledby="t-claude" hidden><pre tabindex="0" role="region" aria-label="Installieren: Claude-Code-Plugin">/plugin marketplace add Pschmetzer/deploy-center
 /plugin install deploy-center@deploy-center</pre><button type="button" data-copy="/plugin marketplace add Pschmetzer/deploy-center
 /plugin install deploy-center@deploy-center" aria-label="Befehle für das Claude-Code-Plugin kopieren">Kopieren</button></div>
-    <div class="code" role="tabpanel" id="p-zip" aria-labelledby="t-zip" hidden><pre tabindex="0" role="region" aria-label="Codebeispiel 4"># die zip-Datei von den GitHub-Releases laden, entpacken, in Programme ziehen
+    <div class="code" role="tabpanel" id="p-zip" aria-labelledby="t-zip" hidden><pre tabindex="0" role="region" aria-label="Installieren: Download (zip)"># die zip-Datei von den GitHub-Releases laden, entpacken, in Programme ziehen
 # dann mit der SHA-256 aus den Release Notes vergleichen:
 shasum -a 256 ~/Downloads/DeployCenter-*-universal.zip</pre><button type="button" data-copy="shasum -a 256 ~/Downloads/DeployCenter-*-universal.zip" aria-label="Prüfsummen-Befehl kopieren">Kopieren</button></div>
   </div>
@@ -524,7 +524,7 @@ shasum -a 256 ~/Downloads/DeployCenter-*-universal.zip</pre><button type="button
   <div id="cli">
     <div class="term" role="img" aria-label="Terminal-Beispiel: deploys changed, risk, deploy-changed und ai notes">
       <div class="bar"><i></i><i></i><i></i></div>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 6"><span class="p">$</span> deploys changed
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Dort, wo du schon arbeitest."><span class="p">$</span> deploys changed
 <span class="b">web-shop</span>  <span class="y">12 commits · 9 PRs waiting</span>
 <span class="b">api</span>       <span class="y"> 3 commits · 3 PRs waiting</span>
 <span class="p">$</span> deploys risk web-shop

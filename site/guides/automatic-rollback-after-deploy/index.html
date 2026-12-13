@@ -186,7 +186,7 @@
 <p class="langnote"><a href="/de/anleitungen/automatischer-rollback-nach-deploy/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="run">1. Run the check after a deploy</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys deploy web &amp;&amp; deploys verify web --path /api/health</code></pre>
+<pre tabindex="0" role="region" aria-label="Code example: Run the check after a deploy"><code class="language-bash">deploys deploy web &amp;&amp; deploys verify web --path /api/health</code></pre>
 <p><code>verify</code> first waits until the newest production deploy is live. If that deploy failed, there is nothing to check. Then it requests the site, plus <code>--path</code> if you give one, three times, five seconds apart. Redirects are followed.</p>
 <h2 id="fail">2. What counts as broken</h2>
 <ul>

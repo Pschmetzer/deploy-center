@@ -178,7 +178,7 @@
 <p class="langnote"><a href="/de/anleitungen/bereitschaft-und-uebergabe-fuer-deploys/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="rota">1. Set the rota</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys oncall rota alex,sam,kim          # one week each, from this Monday (8 weeks)
+<pre tabindex="0" role="region" aria-label="Code example: Set the rota"><code class="language-bash">deploys oncall rota alex,sam,kim          # one week each, from this Monday (8 weeks)
 deploys oncall set kim --from 2027-01-04  # or by hand, from a day
 deploys oncall swap 2026-12-24 sam        # one day with someone else; the rota stays
 deploys oncall                            # who is on call today
@@ -186,7 +186,7 @@ deploys oncall list
 deploys oncall at 2026-12-31</code></pre>
 <p>Names are plain text of up to 60 characters, no commas: a person, a team, a channel. A swap shows as "that day only" with whom it replaces, and <code>swap 2026-12-24 --undo</code> takes it back.</p>
 <h2 id="failing">2. When something fails</h2>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">deploys failing                         # what fails now, its owner, who is on call
+<pre tabindex="0" role="region" aria-label="Code example: When something fails"><code class="language-bash">deploys failing                         # what fails now, its owner, who is on call
 deploys claim shop-web "looking at the build" --for 2h
 deploys ack shop-web "lockfile, fix in review"
 deploys failing --unacked                # what fails and nobody has taken (exit 1)

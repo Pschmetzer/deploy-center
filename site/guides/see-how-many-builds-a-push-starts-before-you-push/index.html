@@ -172,16 +172,16 @@
 <p class="langnote"><a href="/de/anleitungen/vor-dem-push-sehen-wie-viele-builds-er-startet/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="install">1. Install the hook</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">integrations/hooks/install.sh ~/code/shop-web              # or run it inside the repo
+<pre tabindex="0" role="region" aria-label="Code example: Install the hook"><code class="language-bash">integrations/hooks/install.sh ~/code/shop-web              # or run it inside the repo
 integrations/hooks/install.sh ~/code/shop-web --uninstall  # take it out, put the old hook back</code></pre>
 <p>A <code>pre-push</code> hook the repo already has is kept as <code>pre-push.local</code> and runs first, with the same refs; when it says no, the push stops as before. A repo that runs its hooks from <code>core.hooksPath</code> (husky, lefthook, a shared folder) is left as it is, and the script prints the one line to add to that tool's <code>pre-push</code> hook.</p>
 <h2 id="read">2. What it says</h2>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-text">deploys: this push starts 2 build(s), auto-deploy is still on for:
+<pre tabindex="0" role="region" aria-label="Code example: What it says"><code class="language-text">deploys: this push starts 2 build(s), auto-deploy is still on for:
   vercel  shop-web  (production, branch main)
   render  shop-api  (production, branch main)</code></pre>
 <p>A project counts when its repo is the remote you push to and auto-deploy is still on for it. The check reads both platforms without calling GitHub, so it takes a few seconds; after <code>DEPLOYS_PREPUSH_TIMEOUT</code> seconds (20) it gives up and lets the push go. If <code>deploys</code> or <code>jq</code> is missing, the remote is not on GitHub or something fails, the push goes ahead without a word.</p>
 <h2 id="block">3. Warn, or stop the push</h2>
-<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">git config deploys.prepush.block true   # stop the push when it would start builds
+<pre tabindex="0" role="region" aria-label="Code example: Warn, or stop the push"><code class="language-bash">git config deploys.prepush.block true   # stop the push when it would start builds
 git push --no-verify                     # push anyway, this once
 git config deploys.prepush.skip true    # do not check in this repo</code></pre>
 <p>Warning is the default. With <code>deploys.prepush.block</code> the push stops when it would start builds, and <code>--no-verify</code> pushes anyway. <code>DEPLOYS_PREPUSH=off</code> in the environment skips the check for one push. The lasting fix is to turn auto-deploy off for those projects, so a push no longer builds at all.</p>

@@ -149,7 +149,7 @@
 <h2 id="table">Was jeder Zustand bewirkt</h2>
 <ul><li><b>Grün</b> (bestanden, übersprungen oder neutral): deployt, genau bei diesem Commit.</li><li><b>Gar keine Checks:</b> deployt, da es nichts abzuwarten gibt.</li><li><b>Ausstehend:</b> erneut gefragt nach 10 s, 20 s, 40 s, höchstens 2 Minuten auseinander, bis <code>--wait</code> (Standard 30 Minuten).</li><li><b>Rot</b> (Fehler, Timeout, Abbruch, Aktion nötig): übersprungen, mit den fehlgeschlagenen Checks.</li><li><b>GitHub nicht erreichbar:</b> wie Ausstehend behandelt.</li></ul>
 <h2 id="run">Ausführen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys deploy-changed --when-green --wait 45m --yes
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Ausführen"><code class="language-bash">deploys deploy-changed --when-green --wait 45m --yes
 deploys ci owner/repo main</code></pre>
 <p>Der zweite Befehl prüft einen Commit oder Branch und endet mit Exit 0 bei Grün oder ohne Checks, 1 bei Rot und 2 bei Ausstehend oder nicht erreichbar. Mit <code>--json</code> ist der Exit-Code immer 0 und das Urteil steht in der Antwort.</p>
 <h2 id="grace">Ein junger Commit hat noch keine Checks</h2>

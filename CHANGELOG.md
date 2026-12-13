@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Website: every code block on the guides, comparisons, blog and home page has a name of its own for screen readers ("Code example: Run it", the install tab's name), instead of "Code example 2", in English and German.
 - Website: the Raycast, Alfred, SwiftBar and prompt guide mentions `--waybar` and Polybar and i3blocks for Linux, in English and German.
 - Integrations: the prompt segment has `--waybar` for a Waybar custom module on Linux (the counts, a tooltip in words, a class to colour it), and its README shows Polybar and i3blocks.
 - Docs: the FAQ says which editors and launchers can show Deploy Center (VS Code, Cursor, Windsurf, Neovim, Emacs, Raycast, Alfred, SwiftBar, the prompt), in English and German.

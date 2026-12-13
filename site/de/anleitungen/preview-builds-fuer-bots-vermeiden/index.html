@@ -157,10 +157,10 @@
 <p>Bots und Agenten nutzen vorhersehbare Branch-Präfixe: <code>dependabot/…</code> bei Dependabot, <code>renovate/…</code> bei Renovate und bei Coding-Agenten das Präfix, das das Werkzeug verwendet, etwa <code>claude/…</code> oder <code>cursor/…</code>. Sieh dir die Branches in deinem eigenen Repository an und nimm diese Präfixe für die Regeln unten. Für Vercel siehe <a href="/de/anleitungen/vercel-vorschauen-fuer-bots-und-agenten-ueberspringen/">die Vercel-Anleitung</a>.</p>
 <h2 id="netlify">2. Netlify: ein Ignore-Skript</h2>
 <p>Netlify führt den <code>ignore</code>-Befehl vor jedem Build aus: Exit 0 bricht den Build ab, Exit 1 baut. Es setzt <code>BRANCH</code> auf den Branch, der gebaut wird.</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-toml"><span class="c"># netlify.toml</span>
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Netlify: ein Ignore-Skript"><code class="language-toml"><span class="c"># netlify.toml</span>
 [build]
   ignore = "bash scripts/netlify-ignore.sh"</code></pre>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash"><span class="c">#!/usr/bin/env bash</span>
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Netlify: ein Ignore-Skript (2)"><code class="language-bash"><span class="c">#!/usr/bin/env bash</span>
 <span class="c"># scripts/netlify-ignore.sh  -  Exit 0 = Build überspringen, Exit 1 = bauen</span>
 case "$BRANCH" in
   dependabot/*|renovate/*|claude/*|cursor/*) exit 0 ;;

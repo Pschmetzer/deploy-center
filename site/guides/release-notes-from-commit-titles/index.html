@@ -178,12 +178,12 @@
 <p class="langnote"><a href="/de/anleitungen/release-notes-aus-commit-titeln/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="run">1. Run it</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys changelog shop-web
+<pre tabindex="0" role="region" aria-label="Code example: Run it"><code class="language-bash">deploys changelog shop-web
 deploys changelog shop-web --format text
 deploys changelog shop-web --authors
 deploys changelog shop-web --json</code></pre>
 <p>The answer looks like this (a made-up project):</p>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-markdown"># shop-web
+<pre tabindex="0" role="region" aria-label="Code example: Run it (2)"><code class="language-markdown"># shop-web
 
 ## Breaking changes
 - drop the old /api/v1 routes (api)
@@ -203,7 +203,7 @@ deploys changelog shop-web --json</code></pre>
 <p><code>--format text</code> drops the Markdown headings, <code>--authors</code> adds who wrote each change (left out by default), <code>--json</code> gives the groups.</p>
 <h2 id="titles">2. Titles it understands</h2>
 <p>The conventional commit style: a type, an optional scope in brackets, an optional <code>!</code>, a colon and the text.</p>
-<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-text">feat: gift cards at checkout
+<pre tabindex="0" role="region" aria-label="Code example: Titles it understands"><code class="language-text">feat: gift cards at checkout
 fix(cart): total rounds to two decimals
 feat(api)!: drop the old /api/v1 routes
 docs: how to run the shop locally</code></pre>

@@ -178,20 +178,20 @@
 <p class="langnote"><a href="/guides/star-snooze-and-ignore-projects/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="star">1. Die wichtigen markieren</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys star shop-web shop-api           # zuerst in changed, plan und deploy-changed
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Die wichtigen markieren"><code class="language-bash">deploys star shop-web shop-api           # zuerst in changed, plan und deploy-changed
 deploys star vercel:docs-web            # nur bei einer Plattform
 deploys changed --starred               # nur die markierten
 deploys star shop-api --off
 deploys star                            # alle Markierungen</code></pre>
 <p>Markierte Projekte stehen vorn, in der Reihenfolge, die sie sonst hätten, und <code>--json</code> kennzeichnet sie mit <code>"starred": true</code>. <code>--starred</code> bei <code>changed</code>, <code>plan</code> und <code>deploy-changed</code> sieht nur sie an. Wer in der Mac-App ein Projekt anheftet, markiert es auch.</p>
 <h2 id="snooze">2. Eines eine Weile pausieren</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">deploys snooze old-landing 2d           # zwei Tage aus changed heraus, danach von selbst zurück
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Eines eine Weile pausieren"><code class="language-bash">deploys snooze old-landing 2d           # zwei Tage aus changed heraus, danach von selbst zurück
 deploys snooze old-landing --until 2026-12-21
 deploys snooze --list
 deploys snooze old-landing --undo</code></pre>
 <p>Eine Pause dauert 30 Minuten bis 30 Tage. Ein Name, den die Liste nie gezeigt hat, wird abgelehnt, damit kein Tippfehler still pausiert wird.</p>
 <h2 id="ignore">3. Eines für immer ausblenden</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">deploys ignore playground               # für immer aus changed und deploy-changed heraus
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Eines für immer ausblenden"><code class="language-bash">deploys ignore playground               # für immer aus changed und deploy-changed heraus
 deploys ignore playground --undo
 deploys why playground                  # nennt das Ausblenden, die Pause oder die Sperre</code></pre>
 <p>Ein ausgeblendetes Projekt fehlt auch in <code>deploys failing</code>, außer <code>--all</code> fragt danach. <code>deploys why</code> nennt den Grund, warum ein Projekt nicht auftaucht, und den Befehl, der es rückgängig macht.</p>

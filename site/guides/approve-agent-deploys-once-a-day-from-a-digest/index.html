@@ -172,14 +172,14 @@
 <p class="langnote"><a href="/de/anleitungen/agenten-deploys-einmal-am-tag-per-digest-freigeben/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="setup">1. Two workflows in an ops repo</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash"># in your ops repo, on the default branch
+<pre tabindex="0" role="region" aria-label="Code example: Two workflows in an ops repo"><code class="language-bash"># in your ops repo, on the default branch
 .github/workflows/approve-deploy.yml   # from integrations/digest/examples/
 .github/workflows/daily-digest.yml     # from integrations/digest/examples/
 # secrets: VERCEL_TOKEN, RENDER_API_KEY, DEPLOYS_NOTIFY_URL
 # variables: DEPLOYS_REPOS_JSON, DEPLOYS_VERCEL_TEAM, DEPLOYS_APPROVERS=dev-one,dev-two</code></pre>
 <p>Copy both example workflows to a repo of yours, for example a private <code>ops</code> repo, on its default branch; GitHub shows Run workflow only for workflows there. Pin their <code>uses:</code> lines to a release tag or commit. Without <code>DEPLOYS_APPROVERS</code> nothing deploys, and a login whose token an agent uses does not belong on that list. If the project repos are private, give the digest step a token that can read them.</p>
 <h2 id="agents">2. Who counts as an agent</h2>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">DEPLOYS_DIGEST_REPO=example-org/ops integrations/digest/digest.sh --issue --post --dry-run
+<pre tabindex="0" role="region" aria-label="Code example: Who counts as an agent"><code class="language-bash">DEPLOYS_DIGEST_REPO=example-org/ops integrations/digest/digest.sh --issue --post --dry-run
 DEPLOYS_AGENT_LABELS="ai-generated agent" integrations/digest/digest.sh   # your own labels</code></pre>
 <p>A commit counts as an agent's when GitHub marks its author as a bot, the author or a <code>Co-Authored-By:</code> trailer matches <code>DEPLOYS_AGENT_AUTHORS</code>, its pull request has a label in <code>DEPLOYS_AGENT_LABELS</code> or was opened by such a login, or the branch starts with <code>claude/</code>, <code>cursor/</code>, <code>codex/</code>, <code>copilot/</code> or <code>devin/</code>. Everything else is human. <code>--dry-run</code> prints the issue and the message instead of sending them.</p>
 <h2 id="approve">3. Approve, and what happens then</h2>

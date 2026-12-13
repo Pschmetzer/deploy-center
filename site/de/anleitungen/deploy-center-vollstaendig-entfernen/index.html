@@ -184,21 +184,21 @@
 <p class="langnote"><a href="/guides/uninstall-deploy-center-completely/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="auto">1. Zuerst über Auto-Deploy entscheiden</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys vercel autodeploy-on --all     # nur, wenn jeder Push wieder deployen soll
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Zuerst über Auto-Deploy entscheiden"><code class="language-bash">deploys vercel autodeploy-on --all     # nur, wenn jeder Push wieder deployen soll
 deploys render autodeploy-on --all</code></pre>
 <p>Lass das weg, um weiter von Hand zu deployen. Die gemerkten Repos sind der einzige Eintrag, wovon ein getrenntes Vercel-Projekt deployt hat, also tu es, bevor du den Konfig-Ordner löschst.</p>
 <h2 id="jobs">2. Stoppen, was von selbst läuft</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">deploys jobs                           # jeder Hintergrund-Job und ob er an ist
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Stoppen, was von selbst läuft"><code class="language-bash">deploys jobs                           # jeder Hintergrund-Job und ob er an ist
 deploys guard schedule off             # zum Beispiel; jede Zeile nennt ihren Aus-Befehl</code></pre>
 <p>Schalt Einstellungen → Allgemein → Beim Anmelden öffnen ab, sag geplante Einzel-Deploys ab (<code>deploys deploy-at list</code>), entfern den Pre-Push-Hook, wo du ihn installiert hast (<code>deploys hooks uninstall &lt;ordner&gt;</code>), und schalt Einstellungen → iPhone ab, das die Schlüssel auf jedem Gerät aus deinem iCloud-Schlüsselbund entfernt.</p>
 <h2 id="addons">3. Claude und die Erweiterungen trennen</h2>
 <p>Trenn Claude Desktop und Claude Code unter Einstellungen → Claude, oder führ <code>claude mcp remove deploy-center --scope user</code> aus. Deinstallier das Claude-Code-Plugin, die VS-Code- und Raycast-Erweiterungen und die Widgets, wo du sie hinzugefügt hast.</p>
 <h2 id="app">4. App und CLI entfernen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">brew uninstall --zap --cask deploy-center   # die App, ihre Einstellungen und ihr Fehlerlog
+<pre tabindex="0" role="region" aria-label="Codebeispiel: App und CLI entfernen"><code class="language-bash">brew uninstall --zap --cask deploy-center   # die App, ihre Einstellungen und ihr Fehlerlog
 curl -fsSL https://deploycenter.app/install.sh | sh -s -- --uninstall   # die CLI, wenn mit dem Skript installiert</code></pre>
 <p>Von Hand installiert: Zieh Deploy Center in den Papierkorb. Die CLI aus Homebrew: <code>brew uninstall deploys</code>.</p>
 <h2 id="data">5. Schlüssel und Daten entfernen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 4"><code class="language-bash">deploys ai forget-key                  # jeden gespeicherten Schlüssel, bevor die CLI weg ist
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Schlüssel und Daten entfernen"><code class="language-bash">deploys ai forget-key                  # jeden gespeicherten Schlüssel, bevor die CLI weg ist
 security delete-generic-password -a "$USER" -s deploy-center-render
 rm -rf ~/.config/deploys               # gemerkte Repos, Journal, Zustand</code></pre>
 <p>Jeder Schlüsselbund-Eintrag beginnt mit <code>deploy-center-</code>; die <a href="/de/docs/uninstall/">Seite zum Entfernen</a> listet jeden mit seinem Befehl, dazu Caches und Einstellungen in <code>~/Library</code>. Um auch den Zugriff zu widerrufen, lösch die Tokens, die du bei jedem Host angelegt hast.</p>

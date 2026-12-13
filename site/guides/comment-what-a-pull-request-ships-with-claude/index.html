@@ -178,12 +178,12 @@
 <p class="langnote"><a href="/de/anleitungen/mit-claude-kommentieren-was-ein-pull-request-ausliefert/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="copy">1. Add the workflow</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">mkdir -p .github/workflows
+<pre tabindex="0" role="region" aria-label="Code example: Add the workflow"><code class="language-bash">mkdir -p .github/workflows
 curl -fsSL https://raw.githubusercontent.com/Pschmetzer/deploy-center/main/examples/claude-pr-ship-check.yml \
   -o .github/workflows/claude-pr-ship-check.yml</code></pre>
 <p>Or copy it by hand from <a href="https://github.com/Pschmetzer/deploy-center/blob/main/examples/claude-pr-ship-check.yml" rel="noopener">examples/claude-pr-ship-check.yml</a>. It pins its actions to a release tag or a commit.</p>
 <h2 id="secrets">2. Add the secrets</h2>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-text">ANTHROPIC_API_KEY   your own Anthropic API key
+<pre tabindex="0" role="region" aria-label="Code example: Add the secrets"><code class="language-text">ANTHROPIC_API_KEY   your own Anthropic API key
 VERCEL_TOKEN        a Vercel access token (leave out with Render only)
 RENDER_API_KEY      a Render API key (leave out with Vercel only)</code></pre>
 <p>In the repo: Settings → Secrets and variables → Actions. If you turned off a Vercel project's Git connection, also set the variable <code>DEPLOYS_REPOS_JSON</code> to the content of <code>~/.config/deploys/vercel-repos.json</code>, so the workflow still knows that project's repo.</p>

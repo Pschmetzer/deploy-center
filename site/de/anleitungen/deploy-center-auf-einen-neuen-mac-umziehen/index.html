@@ -178,18 +178,18 @@
 <p class="langnote"><a href="/guides/move-deploy-center-to-a-new-mac/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="export">1. Auf dem alten Mac</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys settings export --out ~/Desktop/deploys-settings.json   # Einstellungen, ohne Schlüssel, ohne Journal
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Auf dem alten Mac"><code class="language-bash">deploys settings export --out ~/Desktop/deploys-settings.json   # Einstellungen, ohne Schlüssel, ohne Journal
 deploys config export ~/Desktop/deploys-repos.json               # auch die gemerkten Vercel-Repos
 deploys journal backup --dir /Volumes/Backup/deploys             # eine geprüfte Kopie des Journals</code></pre>
 <p>Der Export enthält keine Schlüssel, die Datei lässt sich also gefahrlos kopieren. <code>deploys settings list</code> nennt die Dateien, die mitreisen. Die gemerkten Vercel-Repos sind nicht darunter, also nimmt <code>config export</code> sie mit.</p>
 <h2 id="import">2. Auf dem neuen Mac</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">deploys settings diff ~/Desktop/deploys-settings.json          # Feld für Feld, was sich ändern würde
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Auf dem neuen Mac"><code class="language-bash">deploys settings diff ~/Desktop/deploys-settings.json          # Feld für Feld, was sich ändern würde
 deploys settings import ~/Desktop/deploys-settings.json --yes   # schreiben (die alten Dateien bleiben als .bak)
 deploys config import ~/Desktop/deploys-repos.json --yes        # die Vercel-Repos
 deploys journal restore /Volumes/Backup/deploys/<file>          # was sich ändern würde; --yes setzt sie ein</code></pre>
 <p>Eine Datei, in der etwas wie ein Schlüssel oder Token aussieht, wird ausgelassen oder abgelehnt. Bei einer Journal-Kopie wird die Kette geprüft; das vorhandene Journal wird gesichert, bevor es ersetzt wird.</p>
 <h2 id="keys">3. Neu anmelden</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">deploys where              # Konfig-Ordner, Version, wer wo angemeldet ist
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Neu anmelden"><code class="language-bash">deploys where              # Konfig-Ordner, Version, wer wo angemeldet ist
 deploys doctor --text      # was fehlt, mit der Lösung für jedes
 pbpaste | deploys vercel set-key   # ein Schlüssel in den Schlüsselbund, von stdin gelesen</code></pre>
 <p>Schlüssel bleiben im Schlüsselbund jedes Macs, also meld dich bei den Host-CLIs neu an (<code>vercel login</code>, <code>gh auth login</code>) oder speichere jeden Schlüssel mit seinem <code>set-key</code>-Befehl. In der Mac-App macht Einstellungen → Plattformen dasselbe. Schlüssel kommen nie auf eine Befehlszeile.</p>

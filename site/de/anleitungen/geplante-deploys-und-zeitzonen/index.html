@@ -178,24 +178,24 @@
 <p class="langnote"><a href="/guides/planned-deploys-and-time-zones/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="agenda">1. Alles Geplante</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys agenda                   # die nächsten 7 Tage
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Alles Geplante"><code class="language-bash">deploys agenda                   # die nächsten 7 Tage
 deploys agenda --days 14 --zones America/New_York</code></pre>
 <p>Die Antwort (erfundene Namen; die Ausgabe ist englisch):</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">Planned for the next 7 day(s):
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Alles Geplante (2)"><code class="language-bash">Planned for the next 7 day(s):
   Mon 2026-12-14 03:00  nightly    security check of every repo
   Mon 2026-12-14 20:00  evening    evening report
   Fri 2026-12-18 16:00  deploy-at  vercel:shop-web   CLOSED: Friday afternoon (it would be refused)</code></pre>
 <p>Die Zeiten sind die dieses Rechners. Nur Läufe, die deployen können, werden gegen das Fenster geprüft; der nächtliche Check und der Abendbericht deployen nicht.</p>
 <h2 id="zones">2. Das Fenster in jeder Zone</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">deploys zones --zones Europe/Berlin,America/New_York,Asia/Tokyo
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Das Fenster in jeder Zone"><code class="language-bash">deploys zones --zones Europe/Berlin,America/New_York,Asia/Tokyo
 deploys zones --at 18:00         # 18:00 hier: wie spät bei den anderen, Fenster offen?</code></pre>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 4"><code class="language-bash">Closed times of the deploy window, next 7 days (window.json read in Europe/Berlin):
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Das Fenster in jeder Zone (2)"><code class="language-bash">Closed times of the deploy window, next 7 days (window.json read in Europe/Berlin):
   Europe/Berlin            America/New_York         Asia/Tokyo               reason
   Fri 12-18 15:00 - 24:00  Fri 12-18 09:00 - 18:00  Fri 12-18 23:00 - Sat 12-19 08:00  Friday afternoon</code></pre>
 <p>Das Fenster wird in seiner eigenen <code>tz</code> gelesen, sonst in der Zone dieses Rechners, so wie <code>deploys window</code> es liest; eine Regel über Mitternacht gehört zu dem Tag, an dem sie beginnt.</p>
 <h2 id="save">3. Die Zonen des Teams speichern</h2>
 <p>Ohne <code>--zones</code> kommt die Liste aus <code>zones.json</code> im Konfigurationsordner, höchstens sechs Zonen, sonst die Zone dieses Rechners und UTC:</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 5"><code class="language-json">{"zones": ["Europe/Berlin", "America/New_York", "Asia/Tokyo"]}</code></pre>
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Die Zonen des Teams speichern"><code class="language-json">{"zones": ["Europe/Berlin", "America/New_York", "Asia/Tokyo"]}</code></pre>
 <p><code>deploys agenda --zones</code> ohne Namen zeigt dann jede Zeit auch in diesen Zonen.</p>
 <h2 id="next">4. Das Geplante einrichten</h2>
 <p>Ein täglicher Deploy: <a href="/de/anleitungen/taeglicher-deploy-nach-zeitplan/">einmal am Tag nach Plan deployen</a>. Die Sperrzeiten: <a href="/de/anleitungen/deploy-freeze-freitag/">ein Deploy-Freeze für Freitagnachmittag</a> und <a href="/de/anleitungen/deploy-freezes-im-kalender/">Freezes im Kalender</a>. Eine Zeit, die früher gut lief: <a href="/de/anleitungen/beste-zeit-zum-deployen/">die beste Zeit zum Deployen</a>.</p>

@@ -178,12 +178,12 @@
 <p class="langnote"><a href="/guides/weekly-or-monthly-deploy-report-csv/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="report">1. Der Bericht</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys report                   # die letzten 7 Tage
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Der Bericht"><code class="language-bash">deploys report                   # die letzten 7 Tage
 deploys report --month           # die letzten 30 Tage
 deploys report --month --csv > dezember.csv
 deploys report --no-savings      # offline, ohne die Ersparnis-Schätzung</code></pre>
 <p>Die Antwort (erfundene Namen und Zahlen; die Ausgabe ist englisch):</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">Report of the last week (2026-12-07 to 2026-12-14)
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Der Bericht (2)"><code class="language-bash">Report of the last week (2026-12-07 to 2026-12-14)
   Deploys: 41 (+6 against the 7 days before)
   Failures: 3 (7%) (-2 against the 7 days before)
   Build minutes: 96 (88 before)
@@ -195,14 +195,14 @@ deploys report --no-savings      # offline, ohne die Ersparnis-Schätzung</code>
     shop-api (render): 9 deploys, 2 failed, 38 build minutes</code></pre>
 <p>Die Build-Minuten kommen aus der Build-Zeit, die die Mac-App schreibt, wenn ein Deploy live geht. Ohne <code>--no-savings</code> nennt der Bericht die Builds, die Auto-Deploy aus gespart hat, aus <code>deploys ledger</code>, das das Netz braucht.</p>
 <h2 id="csv">2. CSV für eine Tabelle</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-text">project,platform,deploys,failures,build_minutes
+<pre tabindex="0" role="region" aria-label="Codebeispiel: CSV für eine Tabelle"><code class="language-text">project,platform,deploys,failures,build_minutes
 "shop-web","vercel",22,1,51
 "shop-api","render",9,2,38</code></pre>
 <p>Jede Zelle steht in Anführungszeichen, und ein Name, der mit <code>=</code>, <code>+</code>, <code>-</code> oder <code>@</code> beginnt, wird entschärft, damit eine Tabellenkalkulation ihn nicht als Formel liest. <code>--json</code> liefert alles, auch den Zeitraum davor. In der Mac-App ist derselbe Bericht <b>Darstellung → Bericht …</b> (⌥⌘R), als CSV oder PDF exportiert.</p>
 <h2 id="hosts">3. Je Host</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 4"><code class="language-bash">deploys by-platform              # die letzten 30 Tage
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Je Host"><code class="language-bash">deploys by-platform              # die letzten 30 Tage
 deploys by-platform --days 90 --json</code></pre>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 5"><code class="language-bash">Deploys per platform, the last 30 days (from the journal)
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Je Host (2)"><code class="language-bash">Deploys per platform, the last 30 days (from the journal)
   platform  projects  deploys  failures  failed  median build
   vercel    6         142      5         4%      2.1 min
   render    2         31       4         13%     4.4 min</code></pre>

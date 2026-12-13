@@ -147,7 +147,7 @@
 <p class="langnote"><a href="/blog/how-the-build-cost-calculator-works/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="formula">Die Formel</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code>Auto-Deploy  = Projekte × Pushes × Kosten pro Build × Arbeitstage
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Die Formel"><code>Auto-Deploy  = Projekte × Pushes × Kosten pro Build × Arbeitstage
 von Hand     = Projekte × min(Deploys, Pushes) × Kosten pro Build × Arbeitstage
 Ersparnis    = Auto-Deploy − von Hand</code></pre>
 <p>Das <code>min</code> zählt: Du kannst nicht öfter von Hand deployen, als du pushst, die Zeile für Deploys von Hand wächst also nicht über die andere hinaus, wenn du Deploys höher als Pushes setzt.</p>

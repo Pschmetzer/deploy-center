@@ -186,13 +186,13 @@
 <p class="langnote"><a href="/guides/find-broken-links-on-your-sites/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="run">1. Aufrufen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys link-check
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Aufrufen"><code class="language-bash">deploys link-check
 deploys link-check shop-web --max 300
 deploys link-check --external          # auch Links auf andere Seiten
 deploys link-check --markdown          # eine Liste für ein Issue
 deploys link-check --json</code></pre>
 <p>Die Antwort sieht so aus (erfundene Projekte und Seiten; die Ausgabe ist englisch):</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">Links on the production sites, most broken first:
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Aufrufen (2)"><code class="language-bash">Links on the production sites, most broken first:
   shop-web  60 of 148 links checked, 2 broken, 1 behind a login or a limit
     404  https://shop.example/help/returns-2024  (https://shop.example/sitemap.xml)
     no answer  https://shop.example/old-landing  (https://shop.example/)

@@ -172,12 +172,12 @@
 <p class="langnote"><a href="/de/anleitungen/vercel-cli-nicht-mehr-staendig-neu-anmelden/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="install">1. Store a token and install the shim</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">pbpaste | deploys vercel set-key        # a Vercel token in the keychain (read from stdin)
+<pre tabindex="0" role="region" aria-label="Code example: Store a token and install the shim"><code class="language-bash">pbpaste | deploys vercel set-key        # a Vercel token in the keychain (read from stdin)
 install -m 755 integrations/vercel-shim/vercel ~/.local/bin/vercel
 command -v vercel                       # ~/.local/bin/vercel: the shim comes first</code></pre>
 <p>Make a token in Vercel's account settings, ideally for one team and with an end date, and pipe it in, so it never stands on a command line or in your shell history. <code>~/.local/bin</code> must come before the real CLI in your <code>PATH</code>.</p>
 <h2 id="use">2. Use vercel as before</h2>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">vercel ls                               # runs the real CLI with the token from the keychain
+<pre tabindex="0" role="region" aria-label="Code example: Use vercel as before"><code class="language-bash">vercel ls                               # runs the real CLI with the token from the keychain
 VERCEL_TOKEN=… vercel ls                # an explicit token wins; the keychain is not read
 VERCEL_REAL_BIN=/opt/homebrew/bin/vercel vercel ls   # when the search finds the wrong CLI</code></pre>
 <p>The shim finds the next <code>vercel</code> in <code>PATH</code> that is not itself and runs it with your arguments, unchanged. The token goes in as <code>VERCEL_TOKEN</code>, so <code>ps</code> does not show it. <code>vercel login</code>, <code>logout</code>, <code>help</code> and <code>--version</code> pass through without reading the keychain. Without a keychain entry, or on Linux, the CLI runs as it is.</p>

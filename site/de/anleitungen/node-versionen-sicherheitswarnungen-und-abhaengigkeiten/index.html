@@ -186,22 +186,22 @@
 <p class="langnote"><a href="/guides/node-versions-security-alerts-and-dependency-drift/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="run">1. Aufrufen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys runtimes                 # Node- und Python-Versionen und ihr Support-Ende
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Aufrufen"><code class="language-bash">deploys runtimes                 # Node- und Python-Versionen und ihr Support-Ende
 deploys vulns --min high         # offene Dependabot-Warnungen, high und critical
 deploys deps-drift               # npm-Pakete in verschiedenen Hauptversionen
 deploys deps-drift --package react</code></pre>
 <p>Die Antworten sehen so aus (erfundene Repos und Warnungen; die Ausgabe ist englisch):</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">Runtimes, ended first:
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Aufrufen (2)"><code class="language-bash">Runtimes, ended first:
   vercel:shop-web  Node 18 (.nvmrc: 18)  SUPPORT ENDED 2025-04-30, 227 days ago
   render:shop-api  Node 22 (package.json: &gt;=22)  until 2027-04-30
   netlify:docs-web  no version pinned in acme/docs</code></pre>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">Open security alerts, worst first:
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Aufrufen (3)"><code class="language-bash">Open security alerts, worst first:
   acme/shop  1 high, 2 medium, oldest 34 days
     projects: vercel:shop-web, render:shop-api
     high  undici → 6.21.1  Unbounded memory use on large responses
     medium  cookie → 0.7.0  Out-of-bounds characters in cookie name
 Merge the Dependabot pull requests or update the packages; nothing was changed here.</code></pre>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 4"><code class="language-bash">Packages on more than one major version, the widest spread first:
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Aufrufen (4)"><code class="language-bash">Packages on more than one major version, the widest spread first:
   react  newest 19
     19  acme/shop  (^19.0.0)
     18  acme/docs, acme/admin  (^18.2.0, 18.3.1)</code></pre>

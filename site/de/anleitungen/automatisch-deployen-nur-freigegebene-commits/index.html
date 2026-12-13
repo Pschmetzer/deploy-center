@@ -179,7 +179,7 @@
 
 <h2 id="config">1. Projekte und Muster wählen</h2>
 <p>Die Mac-App schreibt die Datei unter Einstellungen &gt; Deploy; von Hand ist es <code>autoship.json</code> im Konfigurationsordner:</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-json">{
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Projekte und Muster wählen"><code class="language-json">{
   "projects": ["vercel/docs-web"],
   "patterns": ["^docs:", "Approved-by: release-bot"],
   "intervalMinutes": 15,
@@ -190,7 +190,7 @@
 }</code></pre>
 <p>Muster sind reguläre Ausdrücke auf die ganze Commit-Nachricht; <code>^</code> ist ihr Anfang. Ein leeres Muster wird verworfen, weil es auf jeden Commit passen würde.</p>
 <h2 id="run">2. Prüfen, dann einschalten</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">deploys autoship run --dry-run       # eine Prüfung jetzt, deployt nichts
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Prüfen, dann einschalten"><code class="language-bash">deploys autoship run --dry-run       # eine Prüfung jetzt, deployt nichts
 deploys autoship run --yes           # eine Prüfung jetzt, deployt, was besteht
 deploys autoship on                  # alle intervalMinutes prüfen (launchd)
 deploys autoship status

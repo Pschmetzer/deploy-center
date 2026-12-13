@@ -186,12 +186,12 @@
 <p class="langnote"><a href="/guides/rotate-old-keys-actions-secrets-and-env-vars/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="run">1. Aufrufen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys actions-secrets                  # GitHub-Actions-Secrets, 365 Tage
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Aufrufen"><code class="language-bash">deploys actions-secrets                  # GitHub-Actions-Secrets, 365 Tage
 deploys actions-secrets --days 180 --all
 deploys env-age                          # die Variablen der Hosts, 180 Tage
 deploys env-age shop-web --all</code></pre>
 <p>Die Antworten sehen so aus (erfundene Repos, Projekte und Schlüssel; die Ausgabe ist englisch):</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">Actions secrets unchanged for 365 days or more: 3
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Aufrufen (2)"><code class="language-bash">Actions secrets unchanged for 365 days or more: 3
   acme/shop
     NPM_TOKEN  812 days (2024-09-22)
     SENTRY_AUTH_TOKEN  431 days (2025-10-08)
@@ -200,7 +200,7 @@ deploys env-age shop-web --all</code></pre>
     DEPLOY_KEY  377 days (2025-12-01)
     https://github.com/acme/docs/settings/secrets/actions
 Names and dates only. Rotate the key where it was made, then set the secret again; nothing was changed here.</code></pre>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">Environment variables (names only) unchanged for 180 days or more:
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Aufrufen (3)"><code class="language-bash">Environment variables (names only) unchanged for 180 days or more:
   shop-web (vercel): 2 of 14
     STRIPE_SECRET_KEY  540 days  production
     MAIL_API_KEY  233 days  production, preview

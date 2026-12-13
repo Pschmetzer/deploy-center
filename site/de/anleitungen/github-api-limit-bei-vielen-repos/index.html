@@ -172,16 +172,16 @@
 <p class="langnote"><a href="/guides/github-api-rate-limit-with-many-repos/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="check">1. Sehen, was übrig ist</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-text">deploys github-budget
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Sehen, was übrig ist"><code class="language-text">deploys github-budget
 {"remaining":4210,"limit":5000,"reset":1765623600}</code></pre>
 <p><code>reset</code> ist die Unix-Zeit, zu der die Stunde neu beginnt. Ist das Budget fast aufgebraucht, sagt die App das, und die Zahlen wartender Commits kommen nach dem Reset zurück; was über „hat Änderungen“ entscheidet (der Branch-Kopf), wird weiter gelesen.</p>
 <h2 id="less">2. Weniger verbrauchen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">deploys status --no-github             # was baut und fehlschlug: nur Plattformen, kein GitHub-Aufruf
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Weniger verbrauchen"><code class="language-bash">deploys status --no-github             # was baut und fehlschlug: nur Plattformen, kein GitHub-Aufruf
 DEPLOYS_NO_GITHUB=1 deploys list        # dasselbe für jeden Befehl
 DEPLOYS_PARALLEL=4 deploys changed      # weniger Abfragen gleichzeitig (Standard 8)</code></pre>
 <p>Solange niemand pusht, kostet ein Neuladen fast nichts: Die Köpfe antworten mit 304. Aufrufe kosten der Vergleich des Live-Commits mit dem Branch und die offenen Pull Requests jedes Repos; genau das fällt weg, wenn das Budget knapp wird.</p>
 <h2 id="who">3. Wissen, wessen Budget es ist</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">gh auth status                          # auf welches Login die Aufrufe zählen
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Wissen, wessen Budget es ist"><code class="language-bash">gh auth status                          # auf welches Login die Aufrufe zählen
 deploys details example-org/shop-web    # ein Repo im Detail, wenn die Übersicht nicht reicht</code></pre>
 <p>Die Aufrufe laufen über das Login der GitHub-CLI, sie teilen sich die Stunde also mit allem anderen, das es nutzt, etwa Skripten, anderen Werkzeugen oder einer fleißigen Claude-Code-Session mit <code>gh</code>. GitLab begrenzt stattdessen pro Minute; nur GitHubs Budget schaltet ein Neuladen auf Branch-Köpfe um, auch für GitLab-Repos.</p>
 
