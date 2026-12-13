@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+- Daily Tasks: presets get their own weekdays, minutes between repos and a symbol; applying shows each repo with its start time and what it had before; ticked repos can be switched on or off, given another model or sent at once; filter All / With task / Without / No preset; a click on a preset badge ticks every repo that follows it; presets export and import as JSON.
 - Raycast extension: "Is It Live?" asks `deploys is-live` for a commit or a pull request like `#42`, per project.
 - VS Code extension: "Is This Commit Live Yet?" asks `deploys is-live` for the commit checked out in the folder, or a pull request like `#42`.
 - CLI: a missing or wrong option value (`--only` without a name, `--days x`, a `--platform` typo) is a wrong call and exits 2, as documented; state errors still exit 1.
