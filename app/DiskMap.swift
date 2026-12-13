@@ -47,6 +47,21 @@ struct DiskMap: Decodable {
         } + removed
     }
 
+    /// Roots and each folder's direct children (the nearest listed folder above), biggest first.
+    struct Tree { var roots: [Node] = []; var children: [String: [Node]] = [:] }
+    static func tree(_ nodes: [Node]) -> Tree {
+        let listed = Set(nodes.map(\.path))
+        var t = Tree()
+        for n in nodes {
+            var p = (n.path as NSString).deletingLastPathComponent
+            while p.count > 1 && !listed.contains(p) { p = (p as NSString).deletingLastPathComponent }
+            if p != n.path && listed.contains(p) { t.children[p, default: []].append(n) } else { t.roots.append(n) }
+        }
+        t.roots.sort { $0.kb > $1.kb }
+        t.children = t.children.mapValues { $0.sorted { $0.kb > $1.kb } }
+        return t
+    }
+
     /// Growth worth showing: 0.1 GB and more.
     static let grewKB = 104_858
 
@@ -58,6 +73,51 @@ struct DiskMap: Decodable {
         }
         .sorted { ($0.deltaKB ?? 0) > ($1.deltaKB ?? 0) }
         .prefix(10).map { $0 }
+    }
+}
+
+/// One thing that went to the Trash: where it was and where it is now.
+struct TrashedItem { let original: URL; let trashed: URL }
+
+/// "Undo" for every disk list that moves to the Trash.
+enum TrashUndo {
+    /// Moves what it can back; `problem` names what did not go.
+    static func putBack(_ items: [TrashedItem]) -> (restored: [TrashedItem], problem: String?) {
+        var restored: [TrashedItem] = [], problems: [String] = []
+        for i in items {
+            do { try FileManager.default.moveItem(at: i.trashed, to: i.original); restored.append(i) }
+            catch { problems.append(DiskMapText.short(i.original.path) + ": " + error.localizedDescription) }
+        }
+        return (restored, problems.isEmpty ? nil : L("Could not put it back (it may be gone from the Trash): ", "Ließ sich nicht zurücklegen (evtl. nicht mehr im Papierkorb): ") + problems.joined(separator: "\n"))
+    }
+
+    static func text(_ items: [TrashedItem]) -> String {
+        L("Moved to the Trash: ", "In den Papierkorb gelegt: ")
+            + (items.count == 1 ? DiskMapText.short(items[0].original.path) : L("\(items.count) items", "\(items.count) Objekte"))
+    }
+}
+
+struct TrashUndoBar: View {
+    let items: [TrashedItem]
+    let undo: () -> Void
+    let close: () -> Void
+    var body: some View {
+        HStack {
+            Label(TrashUndo.text(items), systemImage: "trash").lineLimit(2)
+            Button(L("Undo", "Rückgängig"), action: undo)
+            Button(action: close) { Image(systemName: "xmark") }.buttonStyle(.borderless)
+                .accessibilityLabel(L("Close", "Schließen"))
+        }
+        .font(.callout).padding(8).background(RoundedRectangle(cornerRadius: 8).fill(Color.secondary.opacity(0.12)))
+    }
+}
+
+/// A scan can take half an hour: say when it is done (Notify posts nothing while the window is in front).
+enum DiskScanNotice {
+    static let worthKnowing: TimeInterval = 30
+    @MainActor static func finished(_ what: String, since: Date?) {
+        guard let since, Date().timeIntervalSince(since) >= worthKnowing else { return }
+        Notify.post(L("Scan finished", "Scan fertig"), what)
     }
 }
 
@@ -135,7 +195,13 @@ enum DiskMapText {
 @MainActor
 final class DiskMapModel: ObservableObject {
     static let shared = DiskMapModel()
-    @Published var map: DiskMap?
+    @Published var map: DiskMap? {
+        didSet { tree = DiskMap.tree(map?.nodes ?? []); grown = map?.grown ?? [] }
+    }
+    private(set) var tree = DiskMap.Tree()
+    private(set) var grown: [DiskMap.Node] = []
+    private var scan: Task<Data, Error>?
+    func cancel() { scan?.cancel() }
     @Published var scanning = false
     @Published var error: String?
 
@@ -175,9 +241,15 @@ final class DiskMapModel: ObservableObject {
         guard !scanning else { return }
         scanning = true; error = nil
         DiskModel.shared.started["map"] = Date()
-        do { map = try JSONDecoder().decode(DiskMap.self, from: try await Tool.run(["disk", "map", "--json"] + (refresh ? ["--refresh"] : []), timeout: 3600)) }
-        catch { self.error = error.localizedDescription }
-        if let t = DiskModel.shared.started.removeValue(forKey: "map") { UserDefaults.standard.set(Date().timeIntervalSince(t), forKey: "diskDuration.map") }
+        let task = Task { try await Tool.run(["disk", "map", "--json"] + (refresh ? ["--refresh"] : []), timeout: 3600) }
+        scan = task
+        var ok = false
+        do { map = try JSONDecoder().decode(DiskMap.self, from: try await task.value); ok = true }
+        catch { if !task.isCancelled { self.error = error.localizedDescription } }
+        if let t = DiskModel.shared.started.removeValue(forKey: "map"), ok {
+            UserDefaults.standard.set(Date().timeIntervalSince(t), forKey: "diskDuration.map")
+            DiskScanNotice.finished(L("Where is the space?", "Wo ist der Platz?"), since: t)
+        }
         scanning = false
     }
 }
@@ -191,20 +263,15 @@ struct DiskMapSection: View {
     @State private var expanded: Set<String> = []
     @State private var showAll = false
 
-    private func children(of path: String, in nodes: [DiskMap.Node]) -> [DiskMap.Node] {
-        nodes.filter { n in
-            guard n.path.hasPrefix(path + "/") else { return false }
-            // Direct child among the listed nodes: no other listed node lies between.
-            return !nodes.contains { m in m.path != path && m.path != n.path && n.path.hasPrefix(m.path + "/") && m.path.hasPrefix(path + "/") }
-        }.sorted { $0.kb > $1.kb }
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text(L("Where is the space?", "Wo ist der Platz?")).font(.title2.bold())
                 Spacer()
-                if model.scanning { ProgressView().controlSize(.small); DiskElapsed(op: "map") }
+                if model.scanning {
+                    ProgressView().controlSize(.small); DiskElapsed(op: "map")
+                    Button(L("Cancel", "Abbrechen")) { model.cancel() }.controlSize(.small)
+                }
                 Button(model.map == nil ? L("Search the Mac", "Mac durchsuchen") : L("Search again", "Neu durchsuchen")) { Task { await model.load(refresh: true) } }
                     .disabled(model.scanning)
             }
@@ -216,18 +283,12 @@ struct DiskMapSection: View {
             if disk.messageAtMap, let d = disk.done { Label(d, systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
             if let d = model.done { Label(d, systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
             if let u = model.undo {
-                HStack {
-                    Label(L("Moved to the Trash: ", "In den Papierkorb gelegt: ") + DiskMapText.short(u.original.path), systemImage: "trash")
-                    Button(L("Undo", "Rückgängig")) { model.undoRecycle() }
-                    Button { model.undo = nil } label: { Image(systemName: "xmark") }.buttonStyle(.borderless)
-                        .accessibilityLabel(L("Close", "Schließen"))
-                }
-                .font(.callout).padding(8).background(RoundedRectangle(cornerRadius: 8).fill(Color.secondary.opacity(0.12)))
+                TrashUndoBar(items: [TrashedItem(original: u.original, trashed: u.trashed)], undo: { model.undoRecycle() }, close: { model.undo = nil })
             }
             if let m = model.map { content(m) }
             DiskDupesView()
         }
-        .task { if model.map == nil { await model.load(refresh: false) } }
+        .onAppear { if model.map == nil { Task { await model.load(refresh: false) } } }
         .sheet(isPresented: $confirmingPlan) { DiskFreeConfirm(shown: $confirmingPlan) }
         .alert(toClear.map(DiskText.clearTitle) ?? "",
                isPresented: Binding(get: { toClear != nil }, set: { if !$0 { toClear = nil } }), presenting: toClear) { id in
@@ -272,18 +333,17 @@ struct DiskMapSection: View {
         .background(RoundedRectangle(cornerRadius: 8).fill(Color.secondary.opacity(0.06)))
 
         // The tree: the roots, then each folder's biggest children on a click.
-        let roots = m.nodes.filter { n in !m.nodes.contains { o in o.path != n.path && n.path.hasPrefix(o.path + "/") } }.sorted { $0.kb > $1.kb }
         let top = m.nodes.first?.kb ?? 1
         VStack(alignment: .leading, spacing: 2) {
-            ForEach(roots) { n in tree(n, m.nodes, top, 0) }
+            ForEach(model.tree.roots) { n in tree(n, top, 0) }
         }
 
-        if let pt = m.prevTime, !m.grown.isEmpty {
+        if let pt = m.prevTime, !model.grown.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
                 Label(L("Grew since the last scan", "Gewachsen seit dem letzten Scan"), systemImage: "arrow.up.right").font(.headline)
                 Text(L("Compared with the scan of ", "Verglichen mit dem Scan von ") + Date(timeIntervalSince1970: TimeInterval(pt)).formatted(date: .abbreviated, time: .shortened))
                     .font(.caption).foregroundStyle(.secondary).padding(.leading, 24)
-                ForEach(m.grown) { n in
+                ForEach(model.grown) { n in
                     HStack {
                         Text(DiskMapText.short(n.path)).lineLimit(1).truncationMode(.middle)
                         Spacer()
@@ -364,8 +424,8 @@ struct DiskMapSection: View {
         }
     }
 
-    private func tree(_ n: DiskMap.Node, _ nodes: [DiskMap.Node], _ top: Int, _ depth: Int) -> AnyView {
-        let kids = children(of: n.path, in: nodes)
+    private func tree(_ n: DiskMap.Node, _ top: Int, _ depth: Int) -> AnyView {
+        let kids = model.tree.children[n.path] ?? []
         let open = expanded.contains(n.path)
         let info = DiskMapText.kind(n.kind)
         return AnyView(VStack(alignment: .leading, spacing: 2) {
@@ -403,7 +463,7 @@ struct DiskMapSection: View {
                 actionButton(n)
             }
             .padding(.leading, CGFloat(depth) * 18)
-            if open { ForEach(kids) { k in tree(k, nodes, top, depth + 1) } }
+            if open { ForEach(kids) { k in tree(k, top, depth + 1) } }
         })
     }
 }
