@@ -62,7 +62,7 @@
 #   deploys prepare on [HH:MM] [--when-green] [--no-freeze] [--yes] | off | status | show | run   a morning job that gets a deploy ready; it starts only with --yes stored
 #   deploys creds [--max-age 90] [--json]     where each platform's key comes from, if it works, how old a keychain key is
 #   deploys idle [--days 90] [--json]         projects with no deploy for N days (candidates to pause)
-#   deploys list [--platform <p>] [--auto|--manual] [--format tsv] [--json]   every project on every provider that is on, with its platform
+#   deploys list [--platform <p>] [--auto|--manual] [--repo <o/r>] [--format tsv] [--json]   every project of every platform that is on
 #
 #   deploys verify <p> [--path /health]       after a deploy: ask the site 3 times; on 5xx or no answer
 #     [--rollback-after 10] [--no-rollback] [--watch-timeout 30m]   count down, then roll back (Ctrl-C stops it)
@@ -87,7 +87,7 @@
 #   deploys oncall [now|list] | set <name> [--from <date>] | rota <a,b,c>   who is on call (the digest names it)
 #   deploys timeline [--days 3] [--project <p>] [--limit 50] [--result failed] [--grep text] [--platform <p>] [--tz <zone>] [--cost]   what happened, newest day first (from the journal)
 #   deploys recovery [--days 30] [--project <p>]   how long a failure lasted until the next deploy
-#   deploys outages [--days 30] [--project <p>] [--limit 20] [--csv]   every outage with start, end and length, longest first
+#   deploys outages [--days 30] [--project <p>] [--limit 20] [--open] [--csv]   every outage, longest first (--open: still going)
 #   deploys claim <p> "note" [--for 4h] | --done <p> | [list]   "I am on it" for a failure; outages show it
 #   deploys streak [--days 90] [--project <p>]   deploys in a row without a failure, per project
 #   deploys note <project> "text"             one line in the journal (shows in timeline); a text that looks like a secret is refused
@@ -4596,19 +4596,20 @@ case "${1:-} ${2:-}" in
   "list "*)
     # Every project on every provider that is on and set up, each with its platform.
     # --platform <p>, --auto (a push builds by itself) or --manual narrow it.
-    lplat=""; lauto=""; lfmt=table; shift
+    lplat=""; lauto=""; lrepo=""; lfmt=table; shift
     while [ $# -gt 0 ]; do
       case "$1" in
         --platform) is_provider "${2:-}" || die "--platform: \"${2:-}\" is not a platform here (deploys providers)"; lplat="$2"; shift ;;
+        --repo) lrepo="${2:-}"; case "$lrepo" in */*) ;; *) die "--repo takes owner/name" ;; esac; shift ;;
         --auto) lauto=auto ;;
         --manual) lauto=manual ;;
         --format) case "${2:-}" in tsv|table) lfmt="$2" ;; json) json=1 ;; *) die "--format takes tsv, table or json" ;; esac; shift ;;
-        *) die "Unknown option $1. Usage: deploys list [--platform <p>] [--auto|--manual] [--format tsv|table|json] [--json]" ;;
+        *) die "Unknown option $1. Usage: deploys list [--platform <p>] [--auto|--manual] [--repo <owner/repo>] [--format tsv|table|json] [--json]" ;;
       esac
       shift
     done
     rc=0; all="$(all_json)" || rc=$?
-    all="$(echo "$all" | jq -c --arg p "$lplat" --arg a "$lauto" 'map(select(($p == "" or .platform == $p) and ($a == "" or (($a == "auto") == (.auto == true)))))')"
+    all="$(echo "$all" | jq -c --arg p "$lplat" --arg a "$lauto" --arg r "$lrepo" 'map(select(($p == "" or .platform == $p) and ($a == "" or (($a == "auto") == (.auto == true))) and ($r == "" or ((.repo // "") | ascii_downcase) == ($r | ascii_downcase))))')"
     if [ "$json" = 1 ]; then echo "$all"; exit "$rc"; fi
     if [ "$lfmt" = tsv ]; then   # for scripts without jq: no header, tabs, one project per line
       echo "$all" | jq -r '.[] | [.platform, .name, (if .auto then "auto" else "manual" end), (.lastState // "-")] | @tsv'; exit "$rc"

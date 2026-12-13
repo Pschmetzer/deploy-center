@@ -392,6 +392,8 @@ perfclean_main() {
       declare -F job_on >/dev/null || { echo "perf install runs through deploys (deploys perf install --yes)." >&2; return 1; }
       mkdir -p "$(dirname "$PERF_CONF")"
       [ -f "$PERF_CONF" ] || echo '{}' > "$PERF_CONF"
+      # Installing again without any of these keeps what was switched on before.
+      [ $((clean + dock + reap + shed + fin)) -gt 0 ] || read -r clean dock reap shed fin <<<"$(jq -r '[.clean == true, .docker.autoStop == true, .reap.enabled == true, .shed.enabled == true, .stopFinished.enabled == true] | map(if . then 1 else 0 end) | join(" ")' "$PERF_CONF" 2>/dev/null || echo "0 0 0 0 0")"
       jq -c --argjson c "$clean" --argjson d "$dock" --argjson r "$reap" --argjson s "$shed" --argjson f "$fin" '.clean = ($c == 1) | .docker = ((.docker // {}) + {autoStop:($d == 1)}) | .reap = ((.reap // {}) + {enabled:($r == 1)}) | .shed = ((.shed // {}) + {enabled:($s == 1)}) | .stopFinished = ((.stopFinished // {}) + {enabled:($f == 1)})' "$PERF_CONF" > "$PERF_CONF.new" && mv -f "$PERF_CONF.new" "$PERF_CONF"
       job_on "$PERF_LABEL" 60 deploys-perf perf tick
       echo "Installed $PERF_LABEL: every minute status and samples, a notification when red for a while, cleanup every 10 min ($( [ "$clean" = 1 ] && echo "stops orphans" || echo "report only" )), Docker idle stop $( [ "$dock" = 1 ] && echo on || echo off ), hung check runs stopped every 5 min $( [ "$reap" = 1 ] && echo on || echo off ), shedding under memory pressure $( [ "$shed" = 1 ] && echo on || echo off ), dev servers of finished work stopped $( [ "$fin" = 1 ] && echo on || echo off ). Log: $PERF_DIR/clean.log" ;;

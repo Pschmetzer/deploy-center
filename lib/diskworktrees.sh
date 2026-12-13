@@ -101,7 +101,27 @@ disk_git_bloated() {
 # git stash apply refs/deploy-center/backup/<name>), and ignored files outside build output (.env, local
 # databases) are copied to <config>/disk/backup/<name>/. A worktree whose untracked files exceed 200 MB, or whose
 # ignored files to keep exceed 50 MB, stays. Prints "<go-clean|go-dirty|keep>\t<reason>\t<path>\t<repo>".
-DISK_REBUILD_RE='(^|/)(node_modules|\.next|\.turbo|dist|build|\.build|target|\.vercel|coverage|__pycache__|\.venv|venv|\.cache|\.parcel-cache|out)(/|$)'
+# Ignored files that come back by themselves. The names on the first line always do; dist, build, target, coverage
+# and out only next to a file that builds them (else they may hold the only copy of someone's data).
+DISK_REBUILD_RE='(^|/)(node_modules|\.next|\.turbo|\.build|\.vercel|__pycache__|\.venv|venv|\.cache|\.parcel-cache)(/|$)'
+disk_has_manifest() {  # disk_has_manifest <folder>
+  local f
+  for f in package.json Cargo.toml pom.xml build.gradle build.gradle.kts settings.gradle Package.swift pyproject.toml setup.py CMakeLists.txt Makefile go.mod composer.json pubspec.yaml build.sh; do
+    [ ! -f "$1/$f" ] || return 0
+  done
+  return 1
+}
+# The ignored paths on stdin (relative to the current folder) that would not come back.
+disk_ignored_keep() {
+  local all d built=$'\n'
+  all="$(grep -Ev "$DISK_REBUILD_RE" || true)"
+  [ -n "$all" ] || return 0
+  # The folders that hold a dist, build, target, coverage or out and also a manifest.
+  while IFS= read -r d; do
+    [ -z "$d" ] || ! disk_has_manifest "$d" || built="$built$d"$'\n'
+  done < <(printf '%s\n' "$all" | awk -F/ '{ p = "."; for (i = 1; i <= NF; i++) { if ($i ~ /^(dist|build|target|coverage|out)$/) print p; p = p "/" $i } }' | sort -u)
+  printf '%s\n' "$all" | DISK_B="$built" awk -F/ 'BEGIN { b = ENVIRON["DISK_B"] } { p = "."; for (i = 1; i <= NF; i++) { if ($i ~ /^(dist|build|target|coverage|out)$/ && index(b, "\n" p "\n")) next; p = p "/" $i } print }'
+}
 disk_old_worktrees() {  # disk_old_worktrees [named]: named = worktrees next to the projects (by click only)
   local scope="${1:-claude}"
   declare -F clean_cfg >/dev/null || return 0
@@ -133,7 +153,7 @@ disk_old_worktrees() {  # disk_old_worktrees [named]: named = worktrees next to 
         if clean_recent "$wt" "$days"; then k recent; continue; fi
         if [ -n "$(git -C "$wt" ls-files -u 2>/dev/null | head -n 1)" ]; then k unfinished-merge; continue; fi
         if [ -z "$(git -C "$wt" status --porcelain 2>/dev/null | head -n 1)" ]; then
-          ign="$(cd "$wt" && git ls-files --others --ignored --exclude-standard --directory 2>/dev/null | grep -Ev "$DISK_REBUILD_RE" | head -n 1 || true)"
+          ign="$(cd "$wt" && git ls-files --others --ignored --exclude-standard --directory 2>/dev/null | sed 's#/$##' | disk_ignored_keep | head -n 1 || true)"
           [ -n "$ign" ] && { printf 'go-dirty\tignored-files\t%s\t%s\n' "$wt" "$repo"; continue; }
           printf 'go-clean\tclean\t%s\t%s\n' "$wt" "$repo"; continue
         fi
@@ -165,7 +185,7 @@ disk_retire_worktree() {  # disk_retire_worktree <worktree> <repo>
   dest="$DISK_DIR/backup/$name"
   # Looked at before the copy: a file that appears during it is not stashed away, git keeps the worktree for it.
   local dirty; dirty="$(git -C "$wt" status --porcelain 2>/dev/null | head -n 1)"
-  ign="$(cd "$wt" && git -c core.quotePath=false ls-files --others --ignored --exclude-standard 2>/dev/null | grep -Ev "$DISK_REBUILD_RE" || true)"
+  ign="$(cd "$wt" && git -c core.quotePath=false ls-files --others --ignored --exclude-standard 2>/dev/null | disk_ignored_keep || true)"
   if [ -n "$ign" ]; then
     kb="$(cd "$wt" && printf '%s\n' "$ign" | tr '\n' '\0' | disk_du0_kb)"
     [ "${kb:-0}" -le 51200 ] || { rmdir "$dest" 2>/dev/null; return 1; }

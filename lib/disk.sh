@@ -330,7 +330,19 @@ disk_own_list() {
 # Your own scratch folders (disk.json "scratchDirs": ["~/.cache/myproj-*", ...]; nothing without it): matching folders
 # under the home folder untouched for transcriptDays days and not in use. Kept, and only shown in the log: a link, a
 # path outside the home folder or in ~/Library, a folder a running process names or has a file open in, a live
-# Postgres (postmaster.pid), a git work tree with changes or unpushed commits. Prints one path per line.
+# Postgres (postmaster.pid), a git work tree anywhere
+# in it with changes, a stash or unpushed commits, a .env file. Prints one path per line.
+disk_scratch_hold() {  # disk_scratch_hold <folder>: why it must stay, or nothing
+  local g r e
+  while IFS= read -r g; do
+    [ -n "$g" ] || continue
+    r="${g%/.git}"
+    e="$(git -C "$r" status --porcelain 2>/dev/null)" || { echo "a git folder that cannot be read"; return; }
+    [ -z "$e" ] || { echo "git changes not pushed"; return; }
+    [ -z "$(git -C "$r" rev-list -n 1 --all --not --remotes 2>/dev/null)" ] || { echo "git changes not pushed"; return; }
+  done < <(find "$1" -name node_modules -prune -o -name .git -print 2>/dev/null)
+  [ -z "$(find "$1" -name node_modules -prune -o \( -name .env -o -name '.env.*' -o -name '*.env' \) ! -name '*.example' ! -name '*.sample' ! -name '*.template' -print 2>/dev/null | head -n 1)" ] || echo "a .env file"
+}
 disk_scratch_list() {
   local pats days hreal pat d real ps_out open_out pid
   pats="$(disk_cfg '.scratchDirs[]?')"; [ -n "$pats" ] || return 0
@@ -341,7 +353,11 @@ disk_scratch_list() {
     [ -n "$pat" ] || continue
     # shellcheck disable=SC2088  # a literal ~/ in disk.json, expanded here
     case "$pat" in "~/"*) pat="$HOME/${pat#\~/}" ;; esac
-    for d in $pat; do
+    # Only globbing, no word splitting: a pattern with spaces names one folder, never its parts.
+    local matches oifs="$IFS"; IFS=''
+    # shellcheck disable=SC2206
+    matches=($pat); IFS="$oifs"
+    for d in "${matches[@]}"; do
       [ -d "$d" ] && [ ! -L "$d" ] || continue
       real="$(cd "$d" 2>/dev/null && pwd -P)" || continue
       disk_one_line "$real" || continue
@@ -356,11 +372,8 @@ disk_scratch_list() {
         if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then live=1; fi
       done
       if [ "$live" = 1 ]; then echo "scratch: Postgres runs, kept: $d" >&2; continue; fi
-      if [ -e "$real/.git" ]; then
-        if [ -n "$(git -C "$real" status --porcelain 2>/dev/null | head -1)" ] || [ -n "$(git -C "$real" log --branches --not --remotes --oneline 2>/dev/null | head -1)" ]; then
-          echo "scratch: git changes not pushed, kept: $d" >&2; continue
-        fi
-      fi
+      local hold; hold="$(disk_scratch_hold "$real")"
+      [ -z "$hold" ] || { echo "scratch: $hold, kept: $d" >&2; continue; }
       printf '%s\n' "$real"
     done
   done <<<"$pats"
@@ -643,7 +656,7 @@ disk_clear_what() {
     pip) echo "pip cache purge" ;; bun) echo "bun pm cache rm" ;;
     trash) echo "everything in the Trash, for good" ;;
     worktrees-idle) echo "worktree folders next to your projects unused for the set days and not held by an open session; changes and .env are backed up first, branches stay" ;;
-    git-repack) echo "packs the same git objects only once (git repack -a -d) in repositories whose packs repeat them; history and branches stay. Packs that APFS shares as copies count fully here, so the real gain can be smaller" ;;
+    git-repack) echo "packs the same git objects only once (git repack -A -d) in repositories whose packs repeat them; history and branches stay. Packs that APFS shares as copies count fully here, so the real gain can be smaller" ;;
     worktrees-merged) echo "worktree folders next to your projects whose PR is merged on GitHub, without changes and not in use; branches stay" ;;
   esac
 }
@@ -680,7 +693,7 @@ disk_clear_run() {
     git-repack)
       local l repo rc=0; l="$(disk_git_bloated)"
       if [ -n "$l" ]; then while IFS=$'\t' read -r repo _ _; do
-        nice -n 19 git -C "$repo" repack -a -d -q || rc=1
+        nice -n 19 git -C "$repo" repack -A -d -q || rc=1   # -A: unreachable objects stay loose, to rescue from
         git -C "$repo" prune-packed 2>/dev/null || true
       done <<<"$l"; fi
       return "$rc" ;;
