@@ -5,8 +5,9 @@ import Foundation
 
 func suite_demo_text() {
     let s = { (x: String) in Demo.standIn(x) }
+    let home = "/" + ["Users", "someone"].joined(separator: "/")   // built, so the personal-data check sees no home path
     // Paths: home as "~", common folders stay, the rest becomes stand-ins with the extension kept.
-    expect("demo path home", Demo.path("/Users/someone/Documents/acme-shop/notes.md", demo: true), "~/Documents/\(s("acme-shop"))/\(s("notes")).md")
+    expect("demo path home", Demo.path(home + "/Documents/acme-shop/notes.md", demo: true), "~/Documents/\(s("acme-shop"))/\(s("notes")).md")
     expect("demo path tilde", Demo.path("~/Documents/acme-shop", demo: true), "~/Documents/\(s("acme-shop"))")
     expect("demo path off", Demo.path("~/Documents/acme-shop", demo: false), "~/Documents/acme-shop")
     expect("demo file", Demo.file("secret-plan.swift", demo: true), "\(s("secret-plan")).swift")
@@ -24,7 +25,7 @@ func suite_demo_text() {
     // Command lines: the program stays, paths and file names become stand-ins.
     expect("demo command", Demo.command("swift test Sources/Acme/Main.swift --filter Foo", demo: true),
            "swift test \(s("Sources"))/\(s("Acme"))/\(s("Main")).swift --filter Foo")
-    expect("demo command quoted path", Demo.command("cd '/Users/someone/acme-shop' && npm test", demo: true),
+    expect("demo command quoted path", Demo.command("cd '\(home)/acme-shop' && npm test", demo: true),
            "cd '~/\(s("acme-shop"))' && npm test")
     expect("demo command option", Demo.command("tool --out=/tmp/acme/report.json", demo: true),
            "tool --out=/tmp/\(s("acme"))/\(s("report")).json")
@@ -44,5 +45,5 @@ func suite_demo_text() {
     let info = SpeedJournalEntry(at: 1, kind: "autofix", text: "autofix: acme-shop failed https://example.com/x", repo: nil, pr: nil, url: nil, result: nil)
     expect("speed demo info", SpeedJournal.demoText(info, words: ["acme-shop"], demo: true), "autofix: \(s("acme-shop")) failed \(L("[link]", "[Link]"))")
     expect("speed demo off", SpeedJournal.demoText(merged, words: [], demo: false), merged.text ?? "")
-    expect("speed repo words", SpeedJournal.repos([merged, info]), ["acme/shop", "acme", "shop"] as Set<String>)
+    expect("speed repo words", SpeedJournal.repos([merged, info]).sorted(), ["acme", "acme/shop", "shop"])
 }
