@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Docs: the German CLI page lists `deploys prs` (pull request upkeep: run, schedule, allow and deny, Claude accounts), which it was missing.
 - Website: 33 guides (in English and German) link the docs page or section they build on, such as Search, Tasks, Widgets or the extras command they use, instead of only the CLI reference and Troubleshooting.
 - Website: a guide to team mode (deploy-center.json in the repo, observers that never deploy, a second person before production), in English and German.
 - Website: the footer of every page names all the hosts Deploy Center is not affiliated with (Fly.io, Railway, Heroku, Google, Koyeb, Northflank and Deno were missing), and "Turning auto-deploy off" counts its three switches right.
