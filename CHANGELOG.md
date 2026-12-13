@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Website: a guide to preview links for a pull request, the review queue and stale previews, in English and German.
+- Website: a guide to `deploys cost-per-pr`, "What each pull request costs in build minutes", in English and German.
 
 - `deploys stale-branches`: branches in your projects' repos that are merged or untouched for 90 days, per repo (nothing is deleted); the command palette copies the list as Markdown.
 - `deploys ci-minutes`: how many minutes GitHub Actions ran for your projects' repos, per repo and workflow, the most first (optionally in dollars with `--price`); the Mac app checks it in the Costs sheet.

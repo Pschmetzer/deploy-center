@@ -1127,7 +1127,6 @@ with_heads() {
   rm -rf "$tmp"
 }
 
-
 declare -F remember_names >/dev/null || remember_names() { cat >/dev/null; }   # without lib/names.sh: no names kept
 declare -F resolve_service >/dev/null || resolve_service() { SVC_ID="$3"; }   # without lib/names.sh: ids only
 # `deploys <p> json`: the provider's list, with the branch heads and the rule above.
