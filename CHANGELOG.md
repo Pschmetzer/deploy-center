@@ -3,6 +3,8 @@
 ## Unreleased
 
 - `deploys mixed-content`: http:// scripts, styles, images and frames on the https production sites; also the fifth check of `deploys site-check` and the app's "Site checks" card.
+- Website: a guide to `deploys unreleased`, the commits since each repo's last release or tag, in English and German.
+- Website: a guide to `deploys stale-branches`, merged and old branches to delete across repos, in English and German.
 - Website: a guide to `deploys ci-health`, flaky and red GitHub Actions workflows across repos, in English and German.
 - Website: a guide to `deploys site-check` (DNS, search engines, security headers, redirects of the production sites), in English and German. MCP: `deploys_site_check`.
 
