@@ -12,6 +12,9 @@
 <meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
 <link rel="canonical" href="https://deploycenter.app/guides/stop-vercel-building-every-push/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/guides/stop-vercel-building-every-push/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/anleitungen/vercel-bei-jedem-push-nicht-bauen/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/guides/stop-vercel-building-every-push/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="en_US">
@@ -148,6 +151,7 @@
 <h1>How to stop Vercel building on every push</h1>
 <p class="answer">Vercel builds every connected project for every commit you push, on every branch: production on the production branch, a preview everywhere else. To build less, skip previews nobody looks at, skip projects a commit did not touch, and let one deploy cover many commits instead of one build per push.</p>
 <p class="meta">Last updated <time datetime="2026-12-13">13 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="langnote"><a href="/de/anleitungen/vercel-bei-jedem-push-nicht-bauen/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2>1. See what is building</h2>
 <p>Open the project's <b>Deployments</b> tab and filter by <b>Preview</b>. Look for the patterns that cost the most: bot branches (Dependabot, Renovate), agent branches, and several projects building from one push to the same repository.</p>

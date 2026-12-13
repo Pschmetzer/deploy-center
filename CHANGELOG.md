@@ -3,6 +3,10 @@
 ## Unreleased
 
 - Mac app, disk space: an error from deleting or freeing no longer vanishes with the next measurement and shows at the disk button too (an outdated plan opens the confirmation again); a failed auto-clean switch or days choice goes back; an unreadable Trash says so; partly moved idle folders and duplicates are reported.
+- Mac app: a `perf.json` with a typo is no longer overwritten; "Pick these" adds only the apps shown; picked apps that are not running show their name and can be removed; an API key typed for one host no longer stays in the form of another; Return saves an account; the routine token field keeps its text when saving fails.
+- Website (German): 13 more guides in German (Vercel build costs and queue, Autofix, deploy hooks, GitHub Actions, Cloudflare, Coolify, DigitalOcean, Amplify, build bill forecast, bot previews), with hreflang links and sitemap entries.
+- Speed mode: a repo's first clone runs in the background, so a very large repo no longer holds up the whole round (other repos merge meanwhile; small repos are cloned at once as before). `speed status` and the app's live window show what each job does right now (pull request, step, how long), mark steps over 20 minutes as "stuck?" and list background clones.
+- iPhone app: Render cron jobs no longer show as waiting (with thousands of commits); they run the newest commit on their next schedule, as on the Mac.
 - Mac app, security: error messages from the script are masked before they show; demo mode also covers Claude account names, repo upkeep, pull request dialog and notifications, watched repos and session titles; turning iPhone linking off reports a failed iCloud Keychain delete.
 - iPhone app: version 1.1, so new builds reach TestFlight again (App Store Connect takes no new builds for the approved 1.0).
 - Docs: SECURITY lists the DigitalOcean spec folder, deploy-at, autoship and prepare with their switches, and a section on what can change code or branches; the release guide says how to resume a published release (`--publish-only --force-republish`); the man page shows the flags of clean, disk idle, desktop-sessions, control history and perf install.
