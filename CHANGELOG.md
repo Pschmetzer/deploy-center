@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Integrations: `deploys-prompt.sh --genmon` puts the counts in the Xfce panel (Generic Monitor), red when a deploy failed, with an optional click command such as the rofi menu.
 - Website: the JetBrains and Zed guide has a fourth step for the Sublime Text build system (EN and DE).
 - Integrations: a Sublime Text build system for Deploy Center (status, why it is not live, build log, is HEAD live), next to the JetBrains tools and the Zed tasks.
 - Website: a new guide, Deploy status on Linux: a count in Waybar, Polybar or i3blocks, every project in rofi, wofi or dmenu, and the count in tmux and the prompt (EN and DE).

@@ -688,6 +688,10 @@ expect "prompt: --waybar gives one JSON line with a class" "$(FAKE_FAILED=app-we
 expect "prompt: --waybar in German" "$(DEPLOYS_LANG=de DEPLOYS_PROMPT_DIR="$pd" prompt/deploys-prompt.sh --waybar)" '{"text":"✗1 ⏳1","tooltip":"Deploy Center: 1 fehlgeschlagen, 1 warten","class":"failed"}'
 expect "prompt: --waybar while everything is live hides the module" "$(FAKE_NOTHING=1 DEPLOYS_PROMPT_DIR="$pd" prompt/deploys-prompt.sh --refresh --waybar)" '{"text":"","tooltip":"Deploy Center: everything is live","class":"live"}'
 expect "prompt: --waybar before the first read" "$(DEPLOYS=/usr/bin/false DEPLOYS_PROMPT_DIR="$tmp/prompt-none" prompt/deploys-prompt.sh --waybar)" '{"text":"","tooltip":"Deploy Center: not read yet","class":"unknown"}'
+expect "prompt: --genmon gives red counts and a tooltip" "$(FAKE_FAILED=app-web DEPLOYS_PROMPT_DIR="$pd" prompt/deploys-prompt.sh --refresh --genmon)" '<txt><span foreground="#e5534b">✗1 ⏳1</span></txt><tool>Deploy Center: 1 failed, 1 waiting</tool>'
+expect "prompt: --genmon in German, with a click command" "$(DEPLOYS_LANG=de DEPLOYS_GENMON_CLICK='deploys-rofi.sh --menu' DEPLOYS_PROMPT_DIR="$pd" prompt/deploys-prompt.sh --genmon)" '<txt><span foreground="#e5534b">✗1 ⏳1</span></txt><tool>Deploy Center: 1 fehlgeschlagen, 1 warten</tool><txtclick>deploys-rofi.sh --menu</txtclick>'
+expect "prompt: --genmon while everything is live leaves the text empty" "$(FAKE_NOTHING=1 DEPLOYS_PROMPT_DIR="$pd" prompt/deploys-prompt.sh --refresh --genmon)" '<txt></txt><tool>Deploy Center: everything is live</tool>'
+expect "prompt: --genmon before the first read" "$(DEPLOYS=/usr/bin/false DEPLOYS_PROMPT_DIR="$tmp/prompt-none" prompt/deploys-prompt.sh --genmon)" '<txt></txt><tool>Deploy Center: not read yet</tool>'
 expect "prompt: an unknown option" "$(prompt/deploys-prompt.sh --x 2>&1; echo "rc=$?")" "deploys-prompt: unknown option --x
 rc=2"
 # --- SketchyBar plugin (a stand-in sketchybar prints its arguments) ---

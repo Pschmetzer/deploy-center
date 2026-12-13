@@ -83,6 +83,15 @@ Polybar (`type = custom/script`, `exec = ~/.local/bin/deploys-prompt.sh`, `inter
 (`command=~/.local/bin/deploys-prompt.sh`, `interval=60`) nehmen den einfachen Baustein. Mit `DEPLOYS_LANG=de` ist der
 Tooltip in Waybar deutsch.
 
+## Panels von Xfce, KDE und GNOME (Linux)
+
+Füge dem Xfce-Panel ein Element **Generic Monitor** mit dem Befehl `~/.local/bin/deploys-prompt.sh --genmon` und einem
+Intervall von 60 Sekunden hinzu. `--genmon` gibt die Zahlen in `<txt>` aus (rot, wenn etwas fehlschlug), denselben
+Tooltip wie Waybar in `<tool>` und nichts, solange alles live ist. Soll ein Klick das [rofi-Menü](../rofi/README.de.md)
+öffnen, setze `DEPLOYS_GENMON_CLICK` im Befehl: `env DEPLOYS_GENMON_CLICK="$HOME/.local/bin/deploys-rofi.sh --menu"
+~/.local/bin/deploys-prompt.sh --genmon`. Das Widget **Command Output** von KDE und GNOME-Erweiterungen wie Executor
+nehmen das einfache Segment.
+
 ## SketchyBar (macOS)
 
 `sketchybar-deploys.sh` ist ein Plugin für [SketchyBar](https://felixkratz.github.io/SketchyBar/) auf demselben Cache:
@@ -106,7 +115,8 @@ Die Farben kannst du selbst setzen, siehe Einstellungen unten.
 | `DEPLOYS` | Die CLI, die läuft. Standard: die in Deploy Center.app, dann `deploys` im PATH. |
 | `DEPLOYS_PROMPT_TTL` | Sekunden, nach denen der Cache als alt gilt und eine Aktualisierung startet. Standard 300. |
 | `DEPLOYS_PROMPT_DIR` | Wo der Cache (`prompt.json`) liegt. Standard `${XDG_CACHE_HOME:-~/.cache}/deploy-center`. |
-| `DEPLOYS_LANG` | `de`: der Tooltip von `--waybar` auf Deutsch. |
+| `DEPLOYS_LANG` | `de`: der Tooltip von `--waybar` und `--genmon` auf Deutsch. |
+| `DEPLOYS_GENMON_CLICK` | Ein Befehl, den `--genmon` bei einem Klick auf das Panel-Element startet, zum Beispiel `deploys-rofi.sh --menu`. |
 | `DEPLOYS_SKETCHYBAR_COLOR_FAILED`, `DEPLOYS_SKETCHYBAR_COLOR_BUILDING`, `DEPLOYS_SKETCHYBAR_COLOR_WAITING` | Die Farben der SketchyBar-Beschriftung als `0xAARRGGBB`. Standard: rot, gelb und blau. |
 | `DEPLOYS_PROMPT_SCRIPT` | Das `deploys-prompt.sh`, das das SketchyBar-Plugin aufruft. Standard: das daneben, dann das im PATH. |
 
