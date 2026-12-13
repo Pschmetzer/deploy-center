@@ -2,6 +2,7 @@
 
 ## Unreleased
 - Website: the top menu stays on one line on mid-size windows.
+- Website: every German blog post names the German feed (one did not), and its title says it is the German one.
 
 - Website: on German pages the logo and the first breadcrumb go to the German home page (`/de/`) instead of the English one, and German integration pages have a breadcrumb to the German integrations overview.
 - Reports: `morning` starts with up to three things for you (failed builds, permission questions, work only on this Mac, waiting projects), `digest` lists what changed per project, `sessions --summary` counts today's cloud sessions up to live, and `desktop-sessions close` notes in the history what each session brought.
