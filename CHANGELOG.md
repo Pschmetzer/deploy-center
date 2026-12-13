@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Integrations: a Neovim plugin (`integrations/neovim`): `:Deploys` lists failed, building and waiting projects, with why it is not live, the build log, "is this commit live yet?" and a statusline segment; `:DeploysDeploy` asks before it starts anything. In English and German.
 - Docs: the German CLI page lists `deploys prs` (pull request upkeep: run, schedule, allow and deny, Claude accounts), which it was missing.
 - Website: 33 guides (in English and German) link the docs page or section they build on, such as Search, Tasks, Widgets or the extras command they use, instead of only the CLI reference and Troubleshooting.
 - Website: a guide to team mode (deploy-center.json in the repo, observers that never deploy, a second person before production), in English and German.

@@ -1590,6 +1590,11 @@ else fail "notify watch: routes, quiet hours, bursts" "$(grep '^FAIL' <<<"$nw_ou
 if vs_out="$(tests/vercel-shim.sh 2>&1)"; then ok "vercel shim: $(grep -c '^ok' <<<"$vs_out") checks (real CLI, keychain token, no loop)"
 else fail "vercel shim: real CLI, keychain token, no loop" "$(grep '^FAIL' <<<"$vs_out" | head -8)"; fi
 
+# --- Neovim plugin: the list, why, is-live, a deploy that asks first (tests/neovim.sh) ---
+if ! command -v nvim >/dev/null 2>&1; then skip "neovim: nvim is not installed"
+elif nv_out="$(tests/neovim.sh 2>&1)"; then ok "neovim: $(grep -c '^ok' <<<"$nv_out") checks (list, why, is-live, deploy asks first)"
+else fail "neovim: list, why, is-live, deploy" "$(grep '^FAIL' <<<"$nv_out" | head -8)"; fi
+
 # --- the Alfred scripts for costs, journal and guard (alfred/test.sh) ---
 if al_out="$(alfred/test.sh 2>&1)"; then ok "alfred scripts: $(grep -c '^ok' <<<"$al_out") checks (costs, journal, guard, site checks)"
 else fail "alfred scripts: costs, journal, guard" "$(grep '^FAIL' <<<"$al_out" | head -8)"; fi

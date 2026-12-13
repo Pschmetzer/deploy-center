@@ -266,6 +266,7 @@
 - [Agent digest](https://deploycenter.app/docs/integrations/digest/): Once a day, what coding agents pushed per project, with a one-click approval through a GitHub workflow.
 - [Raycast extension](https://deploycenter.app/docs/integrations/raycast/): See which projects have commits waiting and deploy them by hand, from Raycast.
 - [VS Code extension](https://deploycenter.app/docs/integrations/vscode/): What is merged but not live, and a deploy by hand, inside VS Code, Cursor and Windsurf.
+- [Neovim plugin](https://deploycenter.app/docs/integrations/neovim/): What failed, builds and waits, why it is not live and the build log, inside Neovim; a deploy only after you confirm.
 - [Alfred workflow](https://deploycenter.app/docs/integrations/alfred/): An Alfred Script Filter: type a keyword and see which projects are building, failed or waiting. It deploys nothing.
 - [Shell prompt and tmux](https://deploycenter.app/docs/integrations/prompt/): A segment for the shell prompt and the tmux status line: how many projects failed, build or wait, from a cache, never slowing the prompt.
 - [SwiftBar and xbar](https://deploycenter.app/docs/integrations/swiftbar/): A menu-bar plugin for SwiftBar and xbar: how many projects failed, build or wait, from the deploys CLI. It deploys nothing.
