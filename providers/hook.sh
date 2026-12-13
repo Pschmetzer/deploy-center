@@ -172,11 +172,11 @@ hook_pin() {  # hook_pin <url>
   # and curl would look it up again on its own. Refused unless private targets are allowed.
   if [ -z "$addrs" ]; then
     [ -z "${HOOK_ALLOW_PRIVATE:-}" ] || return 0
-    die "The hook address $h could not be looked up, so it cannot be checked for private addresses. Try again, or use --allow-private (or HOOK_ALLOW_PRIVATE=1)."
+    die "The hook address $h could not be looked up, so it cannot be checked for private addresses. Try again, or allow it: deploys hook add <name> - --allow-private (or HOOK_ALLOW_PRIVATE=1)."
   fi
   for ip in $addrs; do
     if [ -z "${HOOK_ALLOW_PRIVATE:-}" ] && hook_private_host "$ip"; then
-      die "The hook address $h points at a private or local address ($ip). Use --allow-private (or HOOK_ALLOW_PRIVATE=1) if that is meant."
+      die "The hook address $h points at a private or local address ($ip). If that is meant: deploys hook add <name> - --allow-private (or HOOK_ALLOW_PRIVATE=1)."
     fi
     case "$ip" in *:*) [ -n "$pick" ] || pick="[$ip]" ;; *) case "$pick" in ""|"["*) pick="$ip" ;; esac ;; esac
   done
@@ -198,7 +198,7 @@ hook_check_url() {
         *) die "Use the https:// address of the hook: over http the secret URL travels in the clear (only localhost may use http)";; esac ;;
     *) die "That is not a hook URL (it should start with https://)";; esac
   case "$u" in https://*) if [ -z "${HOOK_ALLOW_PRIVATE:-}" ] && hook_private_host "$h"; then
-    die "The hook URL points at a private or local address ($h). Use --allow-private (or HOOK_ALLOW_PRIVATE=1) if that is meant."
+    die "The hook URL points at a private or local address ($h). If that is meant: deploys hook add <name> - --allow-private (or HOOK_ALLOW_PRIVATE=1)."
   fi ;; esac
   case "$u" in *[[:space:]\"\'\\]*) die "The hook URL contains spaces, quotes or backslashes";; esac
   [ "${#u}" -le 2048 ] || die "The hook URL is longer than 2048 characters"
@@ -344,6 +344,8 @@ hook_deploy_json() {
     *" --sha "*) die "Deploy hook cannot deploy a given commit: the hook builds what the host is set to build.";;
   esac
   e="$(hook_entry "$n")"
+  # A hook added with --allow-private keeps that: its private address is checked as allowed at every start.
+  [ "$(echo "$e" | jq -r '.allowPrivate // false' 2>/dev/null)" != true ] || local HOOK_ALLOW_PRIVATE=1
   u="$(hook_url_get "$n")" || u=""
   [ -n "$u" ] || die "The URL of hook $n is not stored here. Store it: pbpaste | deploys hook set-key $n"
   method="$(echo "$e" | jq -r '.method // "POST"')"
@@ -427,6 +429,7 @@ hook_remote_phase() {  # hook_remote_phase <statusUrl>
 hook_status() {
   local n="${1:-}" su ph; hook_known "$n" || die "No hook named \"$n\""
   su="$(hook_entry "$n" | jq -r '.statusUrl // empty')"
+  [ "$(hook_entry "$n" | jq -r '.allowPrivate // false')" != true ] || local HOOK_ALLOW_PRIVATE=1
   if [ -n "$su" ] && ph="$(hook_remote_phase "$su")" && [ -n "$ph" ]; then
     hook_state | jq -r --arg n "$n" --arg p "$ph" '(.[$n] // null) as $s | ["\($n)@\($s.at // 0)", $p, "reported by the status address"] | @tsv'
     return 0
@@ -525,7 +528,8 @@ hook_add() {
   local old existed=0 kept
   old="$(hook_entry "$n")"; [ -n "$old" ] && existed=1; [ -n "$old" ] || old='{}'
   hook_url_save "$n" "$u"
-  hook_list_raw | jq --arg n "$n" --arg m "$method" --argjson h "$headers" --arg b "$body" --arg r "$repo" --arg f "$ref" --arg s "$site" --arg su "$status_url" --argjson o "$old" '
+  local ap=""; [ -z "${HOOK_ALLOW_PRIVATE:-}" ] || ap=1
+  hook_list_raw | jq --arg n "$n" --arg m "$method" --argjson h "$headers" --arg b "$body" --arg r "$repo" --arg f "$ref" --arg s "$site" --arg su "$status_url" --arg ap "$ap" --argjson o "$old" '
       (($o.headers // {}) + $h) as $hs
       | map(select(.name != $n)) + [{name:$n, method:(if $m != "" then $m else ($o.method // "POST") end)}
         + (if ($hs | length) > 0 then {headers:$hs} else {} end)
@@ -534,7 +538,8 @@ hook_add() {
            elif $o.repo then {repo:$o.repo, ref:(if $f != "" then $f else ($o.ref // "main") end)}
            elif $f != "" then {ref:$f} elif $o.ref then {ref:$o.ref} else {} end)
         + (if $s != "" then {site:$s} elif $o.site then {site:$o.site} else {} end)
-        + (if $su != "" then {statusUrl:$su} elif $o.statusUrl then {statusUrl:$o.statusUrl} else {} end)]
+        + (if $su != "" then {statusUrl:$su} elif $o.statusUrl then {statusUrl:$o.statusUrl} else {} end)
+        + (if $ap != "" or $o.allowPrivate == true then {allowPrivate:true} else {} end)]
       | sort_by(.name)' | hook_write "$(hook_config)"
   if [ "$existed" = 1 ]; then
     kept="$(echo "$old" | jq -r --arg m "$method" --argjson h "$headers" --arg b "$body" --arg r "$repo" --arg f "$ref" --arg s "$site" --arg su "$status_url" '
@@ -556,7 +561,10 @@ hook_remove() {
   local n="${1:-}"; [ -n "$n" ] || die "Usage: deploys hook remove <name>"
   hook_known "$n" || die "No hook named \"$n\""
   hook_list_raw | jq --arg n "$n" 'map(select(.name != $n))' | hook_write "$(hook_config)"
-  hook_state | jq --arg n "$n" 'del(.[$n])' | hook_write "$(hook_state_file)"
+  # Under the lock hook_record takes: a trigger at this moment must not bring the removed entry back.
+  local sf lk=""; sf="$(hook_state_file)"; if file_lock "$sf" 60; then lk=1; fi
+  hook_state | jq --arg n "$n" 'del(.[$n])' | hook_write "$sf"
+  [ -z "$lk" ] || file_unlock "$sf"
   hook_url_forget "$n"
   echo "Hook $n removed. The URL still works at the host until you delete or rotate it there."
 }
