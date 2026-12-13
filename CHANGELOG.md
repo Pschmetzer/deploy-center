@@ -5,6 +5,11 @@
 - `repos sync` and `repos clean` copy ignored files such as `.env` or a local database to the backup folder before they remove a worktree; a worktree whose files cannot be copied stays.
 - Autofix on this Mac does not push a fix that holds a key or a secret file; a local check fix waits while `claude agents` gives no answer; a set daily autofix number counts local runs too.
 - `logs --grep` and `watch --then` take any text; `--only` and `--exclude` take `project/service`; `schedule skip-next` works with named daily deploys; `digitalocean on` sets the saved spec aside after restoring it; the approval message names the 12 characters that count.
+- Website: a guide to `deploys runtimes`, `deploys vulns` and `deploys deps-drift`, Node versions, security alerts and dependency drift across repos, in English and German.
+- Website: a guide to `deploys link-check`, broken links on the production sites, in English and German.
+- MCP: `deploys_cookie_check`; `deploys_site_check` describes all six checks. The site-checks guide covers mixed content and cookies.
+
+- `deploys cache-check`: Cache-Control of the production pages and their scripts and style sheets, so a deploy reaches browsers at once; also the seventh check of `deploys site-check` and the app's "Site checks" card.
 - Website: a guide to `deploys page-weight`, how many bytes each production home page ships and when it grew, in English and German.
 - MCP: `deploys_link_check`, `deploys_mixed_content`, `deploys_page_weight` (never saves), `deploys_runtimes`, `deploys_vulns`, `deploys_deps_drift`, `deploys_eta`, `deploys_wrapped` and `deploys_since` (always peeks, so your mark stays), all read-only.
 - Website: a guide to rotating old keys with `deploys actions-secrets` and `deploys env-age`, in English and German.
