@@ -137,6 +137,8 @@ a different one needs `DEPLOYS_BIN`.
 | `deploys_unreleased(repo?, min?)` | `deploys unreleased --json` | Commits on each repo's default branch since its last release or tag, most first. Nothing is tagged. |
 | `deploys_ci_health(repo?, days?)` | `deploys ci-health --exit-zero --json` | GitHub Actions workflows on the default branches: red now, pass rate, flaky re-runs. |
 | `deploys_actions_secrets(repo?, days?, all?)` | `deploys actions-secrets --json` | Actions secrets not changed for 365 days, a reminder to rotate. Names and dates only. |
+| `deploys_actions_audit(repo?)` | `deploys actions-audit --exit-zero --json` | Risky patterns in the GitHub Actions workflows: write-all, pwn requests, untrusted text in `run:`, unpinned actions. |
+| `deploys_branch_protection(repo?)` | `deploys branch-protection --exit-zero --json` | Whether the default branch of each repo is protected (pull request, checks, force push). |
 | `deploys_stale_branches(repo?, days?)` | `deploys stale-branches --json` | Merged or stale branches to clean up. Nothing is deleted. |
 | `deploys_idle(days?)` | `deploys idle --days <n> --json` | Projects with no deploy for N days (default 90): candidates to pause. Nothing is paused. |
 | `deploys_digest(days?)` | `deploys digest --days <n> --json` | The last N days (default 7) from the journal: deploys, failures and their rate, rollbacks, forced starts, busiest day, estimated saving. Read-only. |
