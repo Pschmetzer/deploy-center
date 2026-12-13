@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys setup`: a first-run checklist in seven steps (tools, a platform, auto-deploy off, the guard, a deploy by hand, a deploy window, a daily deploy), each open step with its command. The Mac app shows it under Settings → Help → Setting up.
 - Daily Tasks templates: ten ready-made prompt blocks (dependency updates, flaky tests, docs that follow the code, changelog, security, speed, accessibility, dead code, translations, CI) in English and German. `deploys tasks templates` lists them, `deploys tasks template add <id>… | --all` copies them in; in the app, Settings → Tasks → Prompt blocks has "Add from a template".
 - Docs: German pages for the pre-push hook, the vercel shim, status badges, Alfred and the Docker image (`/de/docs/integrations/…`); folder links on German docs pages go to the German page when there is one.
 - Website: page titles and descriptions that search results would cut are shorter; the Alfred and vercel shim docs pages get a proper title and summary.
