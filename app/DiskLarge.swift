@@ -73,7 +73,7 @@ enum DiskLargeText {
         kb >= 1_048_576 ? DiskText.gb(kb) : String(format: "%.0f MB", Double(kb) / 1024)
     }
     static func date(_ d: Date?) -> String {
-        guard let d else { return L("never opened", "nie geöffnet") }
+        guard let d else { return L("unknown", "unbekannt") }
         let f = RelativeDateTimeFormatter(); f.locale = uiLocale; f.unitsStyle = .short
         return f.localizedString(for: d, relativeTo: Date())
     }
@@ -88,8 +88,10 @@ final class DiskLargeModel: ObservableObject {
     @Published var apps: DiskApps?
     @Published var loadingFiles = false
     @Published var loadingApps = false
-    @Published var error: String?
-    @Published var done: String?
+    @Published var filesError: String?
+    @Published var filesDone: String?
+    @Published var appsError: String?
+    @Published var appsDone: String?
 
     /// Everything moved to the Trash in this run of the app: a search that started before a move and ends after it
     /// must not bring the row back.
@@ -98,41 +100,38 @@ final class DiskLargeModel: ObservableObject {
 
     func loadFiles(refresh: Bool) async {
         guard !loadingFiles else { return }
-        loadingFiles = true; error = nil; defer { loadingFiles = false }
+        loadingFiles = true; filesError = nil; defer { loadingFiles = false }
         do {
             var l = try JSONDecoder().decode(DiskLarge.self, from: try await Tool.run(["disk", "large", "--json"] + (refresh ? ["--refresh"] : []), timeout: 3600))
             l.files.removeAll { isTrashed($0.path) }
             large = l
-        } catch { self.error = error.localizedDescription }
+        } catch { filesError = error.localizedDescription }
     }
 
     func loadApps(refresh: Bool) async {
         guard !loadingApps else { return }
-        loadingApps = true; error = nil; defer { loadingApps = false }
+        loadingApps = true; appsError = nil; defer { loadingApps = false }
         do {
             apps = try JSONDecoder().decode(DiskApps.self, from: try await Tool.run(["disk", "apps", "--json"] + (refresh ? ["--refresh"] : []), timeout: 1800))
             reconcile()
-        } catch { self.error = error.localizedDescription }
+        } catch { appsError = error.localizedDescription }
     }
 
     /// Moves to the Trash, never deletes: until the Trash is emptied it can be put back. Returns the paths that moved,
-    /// also when others failed (then `error` says so).
-    private func recycle(_ paths: [String]) async -> Set<String> {
-        error = nil; done = nil
+    /// also when others failed (then `problem` says so).
+    private func recycle(_ paths: [String]) async -> (moved: Set<String>, problem: String?) {
         let (moved, err): (Set<String>, Error?) = await withCheckedContinuation { c in
             NSWorkspace.shared.recycle(paths.map { URL(fileURLWithPath: $0) }) { urls, err in
                 c.resume(returning: (Set(urls.keys.map { $0.path }), err))
             }
         }
-        if let err {
-            self.error = L("Could not move it to the Trash: ", "Ließ sich nicht in den Papierkorb legen: ") + err.localizedDescription
-        }
+        let problem = err.map { L("Could not move it to the Trash: ", "Ließ sich nicht in den Papierkorb legen: ") + $0.localizedDescription }
         trashed.formUnion(moved)
         if !moved.isEmpty {
             reconcile()
             DiskModel.shared.poll()
         }
-        return moved
+        return (moved, problem)
     }
 
     /// Takes what is in the Trash off both lists: files, files inside moved folders, apps and their extras; an app
@@ -154,20 +153,29 @@ final class DiskLargeModel: ObservableObject {
     }
 
     func trash(_ f: DiskLarge.File) async {
-        guard await recycle([f.path]).contains(f.path) else { return }
-        done = L("Moved to the Trash: ", "In den Papierkorb gelegt: ") + f.name
+        filesError = nil; filesDone = nil
+        let r = await recycle([f.path])
+        filesError = r.problem
+        guard r.moved.contains(f.path) else { return }
+        filesDone = L("Moved to the Trash: ", "In den Papierkorb gelegt: ") + f.name
     }
 
     /// The whole app bundle goes to the Trash as it is (nothing inside it is changed).
     func trash(_ a: DiskApps.App) async {
-        guard await recycle([a.path]).contains(a.path) else { return }
-        done = L("Moved to the Trash: ", "In den Papierkorb gelegt: ") + a.name
+        appsError = nil; appsDone = nil
+        let r = await recycle([a.path])
+        appsError = r.problem
+        guard r.moved.contains(a.path) else { return }
+        appsDone = L("Moved to the Trash: ", "In den Papierkorb gelegt: ") + a.name
     }
 
     /// Only what lies outside the bundle: its cache and old updater downloads.
     func trashExtras(_ a: DiskApps.App) async {
-        guard !(await recycle(a.extras.map(\.path))).isEmpty, error == nil else { return }
-        done = L("Caches of \(a.name) moved to the Trash", "Caches von \(a.name) in den Papierkorb gelegt")
+        appsError = nil; appsDone = nil
+        let r = await recycle(a.extras.map(\.path))
+        appsError = r.problem
+        guard !r.moved.isEmpty, r.problem == nil else { return }
+        appsDone = L("Caches of \(a.name) moved to the Trash", "Caches von \(a.name) in den Papierkorb gelegt")
     }
 }
 
@@ -247,8 +255,8 @@ struct DiskLargeSection: View {
                 Text(L("Apps", "Apps")).tag(Tab.apps)
             }
             .pickerStyle(.segmented).labelsHidden().frame(maxWidth: 320)
-            if let e = model.error { Text(e).foregroundStyle(Color.dangerText).font(.callout) }
-            if let d = model.done { Label(d, systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
+            if let e = tab == .files ? model.filesError : model.appsError { Text(e).foregroundStyle(Color.dangerText).font(.callout) }
+            if let d = tab == .files ? model.filesDone : model.appsDone { Label(d, systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
             switch tab {
             case .files: filesTab
             case .apps: appsTab
