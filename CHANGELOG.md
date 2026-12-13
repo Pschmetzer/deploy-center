@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- `deploys notfound-check`: does a page that does not exist answer 404, or 200 (a soft 404) or a server error? Also the eleventh check of `deploys site-check` and the app's "Site checks" card.
 - `deploys tls-check`: whether the production sites still accept TLS 1.0 or 1.1, speak TLS 1.3, HTTP/2 and offer HTTP/3; also the tenth check of `deploys site-check` and the app's "Site checks" card.
 - MCP: `deploys_actions_audit` and `deploys_branch_protection`, read-only; a `repo` must be one of the projects' repos.
 - Website: a guide to `deploys wrapped`, your year in deploys from the journal, in English and German.
