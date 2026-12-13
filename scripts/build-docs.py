@@ -183,6 +183,9 @@ MISSING = {
 # The first one must exist; the others are taken when they are there.
 README_SECTIONS = ["Install", "How it works", "What it changes, and how to undo it",
                    "Requirements", "Connect your accounts", "Good to know"]
+# The same sections in README.de.md, for /de/docs/getting-started/
+README_SECTIONS_DE = ["Installieren", "So funktioniert's", "Was es ändert, und wie du es rückgängig machst"]
+README_SOURCES = ("README.md", "README.de.md")
 
 
 class BuildError(Exception):
@@ -472,11 +475,13 @@ DE_TWIN = {"docs/NUMBERS.md": "docs/ZAHLEN.md", "docs/SAVINGS.md": "docs/ERSPARN
 
 
 def german_pages(pages):
-    """A German twin for every docs page that has a <NAME>.de.md next to it (docs/, and integrations/ for VERIFY.md):
+    """A German twin for every docs page that has a <NAME>.de.md next to it (docs/, integrations/, examples/, and the two
+    READMEs at the root):
     /de/docs/<slug>/. Pages without one stay English only."""
     out = []
     for p in pages:
-        if not p.source.startswith(("docs/", "integrations/")) or not p.source.endswith(".md") or p.source.endswith(".de.md"):
+        if not (p.source.startswith(("docs/", "integrations/", "examples/")) or p.source in ("README.md", "README-CLI.md")) \
+                or not p.source.endswith(".md") or p.source.endswith(".de.md"):
             continue
         de = DE_TWIN.get(p.source, p.source[:-3] + ".de.md")
         if not os.path.isfile(os.path.join(ROOT, de)):
@@ -501,6 +506,9 @@ DESC_DE = {
     "integrations/digest": "Einmal am Tag, was Coding-Agenten je Projekt gepusht haben, mit einer Freigabe per Klick über einen GitHub-Workflow.",
     "integrations/claude-code": "Das Claude-Code-Plugin: sagt nach einem Push, was wartet, liest fehlgeschlagene Build-Logs und deployt erst nach deinem Ja.",
     "integrations/mcp": "Ein MCP-Server für Claude Code, Cursor und VS Code: was wartet, Release Notes und Build-Logs, Deploys nur, wenn du sie einschaltest.",
+    "getting-started": "Deploy Center installieren, mit Homebrew oder von Hand, was es braucht und wie du Vercel, Render und GitHub verbindest.",
+    "install-cli": "Die CLI deploys allein installieren, auf macOS, Linux, WSL oder in CI: Skript, Homebrew, Docker und die Variablen für CI.",
+    "ci": "Deployen ohne Mac: GitHub-Workflows für den täglichen Deploy, fertige Konfigurationsdateien und Vorlagen für vier Arbeitsweisen.",
     "integrations/docker": "Ein Linux-Image mit der CLI deploys, jq, curl, git und gh, für CI, und eine Cron-Variante, die nur lesende Jobs ausführt.",
     "netlify": "Netlify in Deploy Center: einschalten, Token, Builds bei jedem Push stoppen, von Hand deployen und zurückrollen.",
     "coolify": "Coolify in Deploy Center: einschalten, Instanz und Token, Auto Deploy aus, von Hand deployen und zurückrollen.",
@@ -575,9 +583,9 @@ def link_rewriter(source, by_source, anchors_of):
             return url
         path, _, frag = url.partition("#")
         if not path:
-            if source == "README.md" and frag and frag not in anchors_of("README.md"):
-                return f"{REPO}/blob/{BRANCH}/README.md#{frag}"
-            if frag and source != "README.md" and source.endswith(".md") and os.path.isfile(os.path.join(ROOT, source)) \
+            if source in README_SOURCES and frag and frag not in anchors_of(source):
+                return f"{REPO}/blob/{BRANCH}/{source}#{frag}"
+            if frag and source not in README_SOURCES and source.endswith(".md") and os.path.isfile(os.path.join(ROOT, source)) \
                     and frag not in md_anchors(source):
                 raise BuildError(f"{source}: link #{frag} has no heading with that id in the same file")
             return "#" + frag
@@ -594,7 +602,7 @@ def link_rewriter(source, by_source, anchors_of):
         if is_dir and source.endswith(".de.md") and (key[:-3] + ".de.md") in by_source:
             key = key[:-3] + ".de.md"
         page = by_source.get(key)
-        if page and (page.source != "README.md" or not frag or frag in anchors_of("README.md")):
+        if page and (page.source not in README_SOURCES or not frag or frag in anchors_of(page.source)):
             return page.url + (f"#{frag}" if frag else "")
         kind = "tree" if is_dir else "blob"
         return f"{REPO}/{kind}/{BRANCH}/{target}" + (f"#{frag}" if frag else "")
@@ -602,8 +610,10 @@ def link_rewriter(source, by_source, anchors_of):
     return link
 
 
-def readme_part(text):
-    """Getting started: the README's pitch and its install / setup sections."""
+def readme_part(text, de=False):
+    """Getting started: the README's pitch and its install / setup sections (de: the same from README.de.md)."""
+    wanted = README_SECTIONS_DE if de else README_SECTIONS
+    name = "README.de.md" if de else "README.md"
     parts, cur = {}, None
     for line in text.split("\n"):
         m = re.match(r"^## (.*)$", line)
@@ -616,18 +626,23 @@ def readme_part(text):
                 continue
             line = re.sub(r"^\s*<summary>(.*?)</summary>\s*$", r"### \1", line)
             parts[cur].append(line)
-    sections = [s for s in README_SECTIONS if s in parts]
-    if README_SECTIONS[0] not in parts:
-        raise BuildError(f"README.md: no '## {README_SECTIONS[0]}' section for Getting started "
-                         f"(update README_SECTIONS in scripts/build-docs.py)")
+    sections = [s for s in wanted if s in parts]
+    if wanted[0] not in parts:
+        raise BuildError(f"{name}: no '## {wanted[0]}' section for Getting started "
+                         f"(update README_SECTIONS{'_DE' if de else ''} in scripts/build-docs.py)")
     pitch = re.search(r"<p[^>]*>\s*<b>([^<]*)</b>\s*<br>(.*?)</p>", text, re.S)
     lead = ""
     if pitch:
         rest = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", pitch.group(2))).strip()
         lead = f"**{pitch.group(1).strip()}** {rest}\n\n"
-    md = "# Getting started\n\n" + lead
+    md = ("# Erste Schritte\n\n" if de else "# Getting started\n\n") + lead
     for s in sections:
         md += f"## {s}\n" + "\n".join(parts[s]) + "\n"
+    if de:
+        md += ("## Wie es weitergeht\n\n- [Sicher ausprobieren](docs/SAFE-START.de.md): erst ansehen, dann ein Projekt, dann alle\n"
+               "- [CLI auf Deutsch](docs/CLI.de.md): die wichtigsten `deploys`-Befehle\n"
+               "- [Fehlerbehebung](docs/TROUBLESHOOTING.de.md), wenn eine Meldung unklar ist\n")
+        return md, ["Wie es weitergeht"] + sections
     md += ("## Next steps\n\n- [Try it safely](docs/SAFE-START.md): look first, then one project, then all\n"
            "- [CLI reference](docs/CLI.md): every `deploys` command\n"
            "- [Troubleshooting](docs/TROUBLESHOOTING.md) when a message is unclear\n")
@@ -684,14 +699,14 @@ def build_pages(pages):
     by_source = {p.source: p for p in pages}
     PAGE_LABELS.update({p.url: p.label for p in pages})
     # Getting started has only some README sections; links to the others go to GitHub.
-    gs_ids = set()
-    anchors = lambda src: gs_ids if src == "README.md" else None
+    gs_ids = {src: set() for src in README_SOURCES}
+    anchors = lambda src: gs_ids.get(src)
     for p in pages:
         src_for_links = p.source
         text = open(os.path.join(ROOT, p.source), encoding="utf-8").read()
-        if p.source == "README.md":
-            md, kept = readme_part(text)
-            gs_ids.update(slugify(plain(k), set()) for k in kept)
+        if p.source in README_SOURCES:
+            md, kept = readme_part(text, de=p.source == "README.de.md")
+            gs_ids[p.source].update(slugify(plain(k), set()) for k in kept)
         elif p.slug == "cli":
             md = text.rstrip("\n") + "\n\n" + help_commands() + "\n"
             p.dates_from = [p.source, "deploys"]
