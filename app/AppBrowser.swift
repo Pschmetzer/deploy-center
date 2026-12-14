@@ -371,7 +371,7 @@ struct BrowserToolbar: View {
                 .textFieldStyle(.roundedBorder).focused($typing)
                 .onSubmit { typing = false; browser.go(address) }
             if cleaner.accounts.count > 1 {
-                Picker(L("Claude account", "Claude-Konto"), selection: Binding(get: { browser.account ?? tab.account ?? "" }, set: { browser.account = $0; browser.show(AppBrowser.claudeCode) })) {
+                Picker(L("Claude account", "Claude-Konto"), selection: Binding(get: { browser.account ?? tab.account ?? cleaner.accounts.first(where: { cleaner.signedIn($0.id) })?.id ?? cleaner.accounts.first?.id ?? "" }, set: { browser.account = $0; browser.show(AppBrowser.claudeCode) })) {
                     ForEach(cleaner.accounts) { a in Text(Demo.mask(a.label)).tag(a.id) }
                 }
                 .labelsHidden().frame(maxWidth: 180)
@@ -423,7 +423,7 @@ struct ChatGPTThreadList: View {
                         }
                     }
                 }
-                .frame(maxHeight: 360)
+                .frame(height: min(CGFloat(browser.threads.count) * 40, 360))   // a popover gives a scroll view no height
             }
         }
         .padding(12)
