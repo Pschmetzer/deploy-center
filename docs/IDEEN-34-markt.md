@@ -21,7 +21,7 @@ Aus einem Vergleich mit den Dashboards der Hoster, Status-Apps und Self-Hosting-
 - [x] 14 Vorlage „Datenbank sichern vor dem Deploy“
 
 ## Später
-- [ ] 15 Fehlgeschlagene CI-Jobs neu starten
+- [x] 15 Fehlgeschlagene CI-Jobs neu starten
 - [ ] 16 Vercel Attack Mode befristet einschalten
 - [ ] 17 Wandanzeige (Vollbild)
 - [ ] 18 Besucherzahlen nach dem Deploy
