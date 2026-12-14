@@ -3,7 +3,7 @@
 Aus einem Vergleich mit den Dashboards der Hoster, Status-Apps und Self-Hosting-Werkzeugen. Vor dem Bauen mit `git grep` prüfen.
 
 ## Zuerst (Status sonst falsch oder billig)
-- [ ] 1 Vercel: Build fertig, aber nicht promotet erkennen und promoten (Mac, CLI)
+- [x] 1 Vercel: Build fertig, aber nicht promotet erkennen und promoten (Mac, CLI)
 - [x] 2 Netlify: gesperrtes Publishing beim Deploy melden (Umschalten offen)
 - [ ] 3 Hinweis „Env-Variablen seit dem Live-Deploy geändert“ (`env-age`)
 - [ ] 4 Vercel: pausiertes Projekt erkennen und fortsetzen

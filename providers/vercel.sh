@@ -437,11 +437,12 @@ vercel_json() {
       page=$((page + 1))
     done
     recent="$(printf '%s' "$all" | jq "$VERCEL_META"'group_by(.name)
-      | map({key:.[0].name, value:(max_by(.created) | {state, created, id:.uid, sha:(.meta | vsha)})}) | from_entries' 2>/dev/null)" || recent=""
+      | map({key:.[0].name, value:(max_by(.created) | {state, created, id:.uid, sha:(.meta | vsha), sub:(.readySubstate // null)})}) | from_entries' 2>/dev/null)" || recent=""
   fi
   if [ -z "$recent" ] || ! printf '%s' "$recent" | jq -e 'type == "object"' >/dev/null 2>&1; then recent='{}'; partial=true; fi
   [ "$partial" = false ] || echo "vercel: the newest builds could not be read; the list shows the live deploys only" >&2
-  printf '%s' "$projects" | jq --slurpfile r <(repos_json) --argjson recent "$recent" --argjson partial "$partial" "$VERCEL_PHASE$VERCEL_META"'[.[] |
+  local rows
+  rows="$(printf '%s' "$projects" | jq --slurpfile r <(repos_json) --argjson recent "$recent" --argjson partial "$partial" "$VERCEL_PHASE$VERCEL_META"'[.[] |
     ((.link // null) | if . then {repo:'"$GITHOST_VERCEL_LINK_JQ"', ref:(.productionBranch // "main"),
       } else null end) as $live |
     ($r[0][.name] // null) as $known |
@@ -467,10 +468,69 @@ vercel_json() {
      latestSha:($recent[.name].sha // (.targets.production.meta // {} | vsha)),
      fetchError:null}
     + (if $partial then {partial:true} else {} end)
+    # A finished production build that does not serve yet (readySubstate STAGED). "?": the newest build is not the
+    # live one and the list did not say which of the two cases it is (asked below).
+    + ((.targets.production.id // null) as $l | ($recent[.name] // {}) as $n
+       | if ($partial | not) and $n.state == "READY" and ($n.sub == "STAGED" or ($n.sub == null and $l != null and $n.id != $l))
+         then {staged:(if $n.sub == "STAGED" then $n.id else "?" end)} else {} end)
     # A build under way in either the newest attempt or the production target counts.
     | ([.latestState, .lastState] | map(vphase)) as $ph
     | . + {phase:(if ($ph | index("building")) then "building" elif ($ph | index("queued")) then "queued"
-                  else ((.latestState // .lastState) | vphase) end)}] | sort_by((.name // "") | ascii_downcase)'
+                  else ((.latestState // .lastState) | vphase) end)}] | sort_by((.name // "") | ascii_downcase)')" || return 1
+  # Only after a rollback or with the domains' auto-assignment off; so usually no call at all.
+  local n d
+  while IFS= read -r n; do
+    [ -n "$n" ] || continue
+    d="$(vercel_staged_of "$n" 2>/dev/null)" || d=""
+    rows="$(jq --arg n "$n" --arg d "$d" 'map(if .name != $n then . elif $d == "" then del(.staged) else .staged = $d end)' <<<"$rows")"
+  done < <(jq -r '.[] | select(.staged == "?") | .name' <<<"$rows")
+  printf '%s\n' "$rows"
+}
+
+# vercel_staged_of <project>: the id of its newest ready production deployment when production does not serve it
+# (readySubstate STAGED, /v7/deployments), else nothing.
+vercel_staged_of() {
+  vercel_call "/v7/deployments?projectId=$(vuri "$1")&target=production&state=READY&limit=1" \
+    | jq -r '(.deployments // [])[0] // {} | select(.readySubstate == "STAGED") | .uid // empty'
+}
+
+# `deploys vercel promote <project> [<deployment>]`: a finished production build goes live without a rebuild
+# (POST /v10/projects/{id}/promote/{deploymentId}). After an Instant Rollback this also turns the automatic domain
+# assignment back on. Asks first; without a terminal it needs --yes.
+vercel_cli_promote() {
+  local p="${1:?project}" d="" yes="" dry="" a pid ans err
+  local usage="Usage: deploys vercel promote <project> [<deployment>] [--yes] [--dry-run]"
+  shift
+  for a in "$@"; do
+    case "$a" in --yes) yes=1 ;; --dry-run) dry=1 ;; "") ;; -*) die "Unknown option $a. $usage" ;; *) d="$a" ;; esac
+  done
+  if [ -z "$d" ]; then
+    d="$(vercel_staged_of "$p")" || die "Vercel: could not read the deployments of $p"
+    [ -n "$d" ] || die "No finished production build of $p is waiting to be promoted"
+  fi
+  case "$d" in *[!A-Za-z0-9_-]*) die "Vercel: \"$d\" is not a deployment id" ;; esac
+  pid="$(vercel_call "/v9/projects/$p" | jq -r '.id // empty')" || pid=""
+  [ -n "$pid" ] || die "Could not read the Vercel project $p"
+  if [ -n "$dry" ]; then echo "Would promote $d to production of $p. Nothing was changed."; return 0; fi
+  if team_on; then
+    local repos sha
+    repos="$(repos_json)"
+    sha="$(vercel_call "/v13/deployments/$d" | jq -r "$VERCEL_META"'.gitSource.sha // (.meta // {} | vsha) // empty')" || sha=""
+    local ok
+    ok="$(team_gate vercel "$p" "$(jq -r --arg p "$p" '.[$p] // {} | if .type == "gitlab" or (.org | not) then "" else "\(.org)/\(.repo)" end' <<<"$repos")" \
+      "$(jq -r --arg p "$p" '.[$p].ref // "main"' <<<"$repos")" "$sha")" || exit 1
+    # Approvals asked for, but the build's commit is unknown: the gate would have checked the branch head instead.
+    [ -n "$sha" ] || [ -z "$ok" ] || die "Vercel: could not read the commit of $d, so its approvals cannot be checked; nothing was promoted"
+  fi
+  if [ -z "$yes" ]; then
+    [ -t 0 ] && [ -t 1 ] || die "Nothing was promoted. To promote: deploys vercel promote $p $d --yes"
+    printf 'Put %s live as %s? [y/N] ' "$d" "$p"
+    read -r ans || ans=""
+    case "$ans" in y|Y|yes|YES) ;; *) echo "Nothing was promoted."; return 1 ;; esac
+  fi
+  err="$(vercel_call "/v10/projects/$pid/promote/$d" --method POST 2>&1 >/dev/null)" || die "Vercel: promote of $p failed${err:+ ($err)}"
+  journal_cli vercel "$p" live "Promoted $d from the terminal"
+  echo "Asked Vercel to put $d live as $p; production moves over in a moment."
 }
 
 # Exit 1: no such project. Exit 2: Vercel could not be asked (the reason on stderr), which is not

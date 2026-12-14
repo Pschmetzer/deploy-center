@@ -156,6 +156,7 @@ No key is ever printed.
                                             (docs/PROVIDERS.md); a name may be written <p>:<name>
   deploys vercel list                       projects and whether a push still deploys them
   deploys vercel autodeploy\-off <p>|\-\-all   disconnect Git (remembers the repo first)
+  deploys vercel promote <p> [<deploy>] [\-\-yes] [\-\-dry\-run]   put a finished, not yet live build live (asks first)
   deploys vercel autodeploy\-on <p>|\-\-all    connect Git again from the remembered repo (pushes build again)
   deploys vercel deploy <p> [\-\-preview] [\-\-sha <c>] [\-\-wait]   \-\-wait follows it until live or failed
   deploys vercel rollback <p>               production back to the previous deployment
@@ -278,7 +279,7 @@ In the config folder (DEPLOYS_CONFIG, default ~/.config/deploys):
   northflank   list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
   railway      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
   render       list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on forget\-key
-  vercel       list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on map previews team
+  vercel       list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on map previews promote team
 .fi
 .SH ENVIRONMENT
 .TP

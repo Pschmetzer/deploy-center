@@ -45,6 +45,8 @@ struct Row: View {
     var autofixBusy = false
     var onAutofix: (() -> Void)? = nil
     var onDeployMerged: (() -> Void)? = nil
+    var onPromote: (() -> Void)? = nil
+    @State private var confirmingPromote = false
     var onDismissAutofix: (() -> Void)? = nil
     var colorTag: String? = nil
     /// Commits came in since the app was last left (`SeenHeads`).
@@ -151,6 +153,23 @@ struct Row: View {
                     keyFigure
                     AgentChips(autofix: autofix, allowedUntil: allowedUntil, fire: autofixFire, busy: autofixBusy, onFix: onAutofix, onDeployMerged: onDeployMerged,
                                onDismiss: onDismissAutofix)
+                    if item.staged != nil {
+                        Label(L("Build not promoted", "Build nicht live geschaltet"), systemImage: "pause.circle")
+                            .font(.caption.weight(.semibold)).foregroundStyle(Color.warningText).lineLimit(1)
+                            .help(L("Vercel finished a production build but did not put it live (automatic domain assignment is off, for example after a rollback).",
+                                    "Vercel hat einen Produktions-Build fertig, aber nicht live geschaltet (die automatische Domain-Zuweisung ist aus, z. B. nach einem Rollback)."))
+                        if onPromote != nil {
+                            Button(L("Promote …", "Live schalten …")) { confirmingPromote = true }
+                                .buttonStyle(.link).font(.caption)
+                                .alert(L("Put the finished build live?", "Den fertigen Build live schalten?"), isPresented: $confirmingPromote) {
+                                    Button(L("Cancel", "Abbrechen"), role: .cancel) {}
+                                    Button(L("Promote", "Live schalten")) { onPromote?() }
+                                } message: {
+                                    Text(L("\(Demo.mask(item.name)) serves the newest finished build at once, without a rebuild.",
+                                           "\(Demo.mask(item.name)) liefert sofort den neuesten fertigen Build aus, ohne neu zu bauen."))
+                                }
+                        }
+                    }
                     // A list read only in part: a quiet mark, the reason in its tooltip.
                     let gaps = Self.gapTexts(item)
                     if !gaps.isEmpty {
