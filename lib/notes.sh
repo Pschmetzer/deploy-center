@@ -22,7 +22,10 @@ streak_from() {
             if $e.result == "failed" then .cur = 0 | .failures += 1 | .lastFail = $e.t
             else .cur += 1 | .deploys += 1 | .best = ([.best, .cur] | max) end)) as $r
         | {name:($s[0].name // "" | clean), platform:($s[0].platform // "" | clean), deploys:$r.deploys, failures:$r.failures,
-           current:$r.cur, longest:$r.best, lastFailure:(if $r.lastFail == null then null else ($r.lastFail | todate) end)})
+           current:$r.cur, longest:$r.best,
+           # The last round number the current streak passed (10, 25, 50, 100 …), for a word of praise.
+           milestone:([[10, 25, 50, 100, 250, 500, 1000][] | select(. <= $r.cur)] | last),
+           lastFailure:(if $r.lastFail == null then null else ($r.lastFail | todate) end)})
     | sort_by(-.current, .name) as $p
     | {days:$days, project:(if $project == "" then null else $project end), projects:$p[0:50],
        bestCurrent:($p[0] // null)}'
@@ -32,7 +35,7 @@ streak_print() {  # stdin is streak JSON
   jq -r '
     "Deploys in a row without a failure, last \(.days) day\(if .days == 1 then "" else "s" end)\(if .project then " for " + .project else "" end)",
     (if (.projects | length) == 0 then "  No deploys in the journal for this time."
-     else .projects[] | "  \(.name) (\(.platform)): \(.current) now, longest \(.longest) (\(.deploys) deploy\(if .deploys == 1 then "" else "s" end), \(.failures) failed\(if .lastFailure then ", last failure " + .lastFailure[0:10] else "" end))" end)'
+     else .projects[] | "  \(.name) (\(.platform)): \(.current) now, longest \(.longest) (\(.deploys) deploy\(if .deploys == 1 then "" else "s" end), \(.failures) failed\(if .lastFailure then ", last failure " + .lastFailure[0:10] else "" end))" + (if .milestone and .current == .milestone then "  \(.milestone) in a row!" else "" end) end)'
 }
 
 streak_main() {

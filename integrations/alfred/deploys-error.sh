@@ -10,13 +10,9 @@ set -uo pipefail
 export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
 arg="${1:-}"; ref="${arg#error }"
 [[ "$arg" == "error "* && "$ref" =~ ^[A-Za-z0-9._:-]+$ ]] || { echo "Not a project: $arg" >&2; exit 1; }
-bin="${DEPLOYS:-}"
-if [ -z "$bin" ]; then
-  for c in "/Applications/Deploy Center.app/Contents/Resources/deploys" "$HOME/Applications/Deploy Center.app/Contents/Resources/deploys"; do
-    [ -x "$c" ] && { bin="$c"; break; }
-  done
-  [ -n "$bin" ] || bin="deploys"
-fi
+# shellcheck source=find-cli.sh
+. "$(dirname "$0")/find-cli.sh"
+bin="$(alfred_cli)"; [ -n "$bin" ] || bin="deploys"
 log="$("$bin" logs "$ref" 300 </dev/null 2>/dev/null)" || { echo "Could not read the build log of $ref (deploys logs $ref)" >&2; exit 1; }
 [ -n "$log" ] || { echo "The build log of $ref is empty" >&2; exit 1; }
 # Colour codes out; the same excerpt as the CLI's ai_excerpt.

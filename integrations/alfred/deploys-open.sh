@@ -5,13 +5,9 @@ set -euo pipefail
 export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
 arg="${1:-}"; name="${arg#open }"
 [[ "$arg" == "open "* && "$name" =~ ^[A-Za-z0-9._:-]+$ ]] || { echo "Not a project: $arg" >&2; exit 1; }
-bin="${DEPLOYS:-}"
-if [ -z "$bin" ]; then
-  for c in "/Applications/Deploy Center.app/Contents/Resources/deploys" "$HOME/Applications/Deploy Center.app/Contents/Resources/deploys"; do
-    [ -x "$c" ] && { bin="$c"; break; }
-  done
-  [ -n "$bin" ] || bin="deploys"
-fi
+# shellcheck source=find-cli.sh
+. "$(dirname "$0")/find-cli.sh"
+bin="$(alfred_cli)"; [ -n "$bin" ] || bin="deploys"
 # Without the CLI, ⌘↵ would do nothing at all: a notification says what is missing (fixed text, nothing from the input).
 if ! command -v "$bin" >/dev/null 2>&1; then
   case "${LANG:-}${LC_ALL:-}$(defaults read -g AppleLocale 2>/dev/null || true)" in

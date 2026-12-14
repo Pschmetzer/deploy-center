@@ -712,7 +712,7 @@ Stand: origin/main aa128e9. Bereits bekannte Ideen (IDEEN 1–5, CHANGELOG) sind
 
 462. ✅ [UX] **Tastaturkürzel auf dem iPad.** ⌘R neu laden, ⌘, Einstellungen, ⌘D deployen der Auswahl, Pfeiltasten in der Liste. (ios/App/Views.swift:14–34)
 463. ✅ [UX] **Leere Detailspalte beim Start.** Auf breiten Displays das erste Projekt der Gruppe „Achtung“ oder „Wartet“ vorwählen. (ios/App/Views.swift:29–31)
-464. ◐ [UX] **Kontextmenü auf Zeilen.** Langes Drücken/Rechtsklick: Deployen, Domain öffnen, SHA kopieren, im Dashboard öffnen. (ios/App/Views.swift:96)
+464. ✅ [UX] **Kontextmenü auf Zeilen.** Langes Drücken/Rechtsklick: Deployen, Domain öffnen, SHA kopieren, im Dashboard öffnen. (ios/App/Views.swift:96)
 465. ✅ [UX] **Mehrere Fenster nebeneinander.** Mit Stage Manager je Fenster eine eigene Auswahl (`@SceneStorage`) statt `@State`. (ios/App/Views.swift:9)
 
 
@@ -741,9 +741,9 @@ Stand: origin/main aa128e9. Bereits bekannte Ideen (IDEEN 1–5, CHANGELOG) sind
 
 ### Code und Teilung über shared/
 
-485. ◐ [Code] **Die „Wartet“-Regel in shared/ legen.** `changed`/`building`/`failed` sind ein Port von `CHANGED_RULE`; als gemeinsame, getestete Swift-Datei verhindert das Abweichungen zwischen Mac und iPhone. (ios/App/Project.swift:38–57)
-486. ◐ [Code] **Kein Testziel im iOS-Projekt.** Unit-Tests für `prNumber`, `changed`, `merging`, Render-/Vercel-Rollback-Ziel mit aufgezeichneten JSON-Antworten. (ios/DeployCenter.xcodeproj/project.pbxproj)
-487. ◐ [Code] **`L()` doppelt.** Einmal in Project.swift, einmal privat im Widget mit anderer Logik; eine Funktion mit Sprachparameter in shared/. (ios/App/Project.swift:75, widgets/DeployWidget.swift:26)
+485. ✅ [Code] **Die „Wartet“-Regel in shared/ legen.** `changed`/`building`/`failed` sind ein Port von `CHANGED_RULE`; als gemeinsame, getestete Swift-Datei verhindert das Abweichungen zwischen Mac und iPhone. (ios/App/Project.swift:38–57)
+486. ✅ [Code] **Kein Testziel im iOS-Projekt.** Unit-Tests für `prNumber`, `changed`, `merging`, Render-/Vercel-Rollback-Ziel mit aufgezeichneten JSON-Antworten. (ios/DeployCenter.xcodeproj/project.pbxproj)
+487. ✅ [Code] **`L()` doppelt.** Einmal in Project.swift, einmal privat im Widget mit anderer Logik; eine Funktion mit Sprachparameter in shared/. (ios/App/Project.swift:75, widgets/DeployWidget.swift:26)
 488. [Code] **Codable statt `[String: Any]`.** Kleine Decodable-Typen für Vercel/Render/GitHub machen Pfadfehler (`"targets.production.id"`) zu Compile-Fehlern. (ios/App/Clients.swift:6, 54–62) — (Welle 4: großer Umbau von Clients.swift, eigener PR)
 489. ✅ [Code] **HTTP injizierbar machen.** `URLSession` als Parameter, damit Tests ohne Netz laufen und der Hintergrund eine eigene Session nutzen kann. (ios/App/Clients.swift:15–35)
 490. ✅ [Code] **Feld-Zuordnung viermal von Hand.** `TokenKey` ↔ `LinkedKeys` steht in `adopt`, `linkedToken`, `save`, `onAppear`; ein KeyPath-Mapping. (ios/App/PhoneStore.swift:33–51, Views.swift:299–311)
@@ -764,29 +764,29 @@ Stand: origin/main aa128e9. Bereits bekannte Ideen (IDEEN 1–5, CHANGELOG) sind
 
 ### Features
 
-500. [Feature] **Sperrbildschirm-Widgets.** `accessoryCircular` (Zahl PRs), `accessoryRectangular` (Top-Projekt), `accessoryInline`; Daten sind schon im Snapshot. (widgets/DeployWidget.swift:152)
-501. [Feature] **Großes Widget.** `systemLarge` mit bis zu zehn Projekten, die der Snapshot ohnehin enthält. (widgets/DeployWidget.swift:152)
-502. [Feature] **Getönte Home-Screen-Darstellung.** `widgetAccentable()` und `widgetRenderingMode` für iOS-18-„Getönt“, sonst wird die große Zahl flach grau. (widgets/DeployWidget.swift:38)
-503. [Feature] **Widget-Zeilen als Deep Link.** Jede Zeile im mittleren Widget per `Link` direkt zum Projekt; dafür URL-Schema registrieren und `onOpenURL` im iOS-Root (heute ist `deploycenter://` auf iOS nicht registriert). (widgets/DeployWidget.swift:142, ios/Config/Info.plist)
-504. [Feature] **Interaktiver Neu-laden-Knopf im Widget.** `Button(intent:)` (iOS 17+) holt frische Daten, ohne die App zu öffnen. (widgets/DeployWidget.swift:146–154)
-505. [Feature] **Steuerelement im Kontrollzentrum.** iOS-18-`ControlWidget` „Deploy Center öffnen“ mit Zahl wartender PRs. (widgets/DeployWidget.swift:156–159)
-506. [Feature] **Mitteilung mit Aktion „Deployen“.** `UNNotificationAction` mit `.authenticationRequired` öffnet direkt den bestätigten Deploy des Projekts. (ios/App/PhoneStore.swift:240–242)
-507. [Feature] **Tippen auf Mitteilung öffnet das Projekt.** `userInfo` mit Projekt-Schlüssel und Auswahl in `RootView`. (ios/App/PhoneStore.swift:240)
-508. [Feature] **Mitteilung, wenn der eigene Deploy fertig ist.** Ist die App beim Ende von `follow` nicht aktiv, eine lokale Mitteilung „live“/„fehlgeschlagen“. (ios/App/PhoneStore.swift:184–189)
-509. [Feature] **App-Badge mit wartenden PRs.** `setBadgeCount` nach jedem Laden; die Erlaubnis `.badge` wird schon angefragt, aber nie genutzt. (ios/App/DeployCenterApp.swift:46)
-510. [Feature] **Wartende Commits und PRs in der Detailansicht.** Die `compare`-Antwort enthält die Liste schon; Titel, Autor, Link zu GitHub anzeigen statt nur der Zahl. (ios/App/Clients.swift:259–273)
-511. [Feature] **Links: Domain, Dashboard, GitHub-Vergleich.** In der Detailansicht Domain öffnen, Projekt bei Vercel/Render öffnen, `compare/live...head` auf GitHub. (ios/App/Views.swift:191–193)
-512. [Feature] **Build-Log bei Fehlern.** Letzte Zeilen über die Vercel-Events- bzw. Render-Logs-API, wie im Mac-Detailfenster. (ios/App/Views.swift:176–222)
-513. [Feature] **Laufenden Deploy abbrechen (Gleichstand, Mac kann es).** Vercel `PATCH /v12/deployments/{id}/cancel`, Render `POST /deploys/{id}/cancel`; nach Face ID. (ios/App/PhoneStore.swift:170)
-514. [Feature] **Mehrere auf einmal deployen.** Auswahlmodus „Alle wartenden“ wie das Anhaken auf dem Mac, eine Face-ID-Abfrage für alle. (ios/App/Views.swift:81)
-515. [Feature] **Suche und Filter.** `.searchable` über Namen/Repo und Filter nach Plattform. (ios/App/Views.swift:81–103)
+500. ✅ [Feature] **Sperrbildschirm-Widgets.** `accessoryCircular` (Zahl PRs), `accessoryRectangular` (Top-Projekt), `accessoryInline`; Daten sind schon im Snapshot. (widgets/DeployWidget.swift:152)
+501. ✅ [Feature] **Großes Widget.** `systemLarge` mit bis zu zehn Projekten, die der Snapshot ohnehin enthält. (widgets/DeployWidget.swift:152)
+502. ✅ [Feature] **Getönte Home-Screen-Darstellung.** `widgetAccentable()` und `widgetRenderingMode` für iOS-18-„Getönt“, sonst wird die große Zahl flach grau. (widgets/DeployWidget.swift:38)
+503. ✅ [Feature] **Widget-Zeilen als Deep Link.** Jede Zeile im mittleren Widget per `Link` direkt zum Projekt; dafür URL-Schema registrieren und `onOpenURL` im iOS-Root (heute ist `deploycenter://` auf iOS nicht registriert). (widgets/DeployWidget.swift:142, ios/Config/Info.plist)
+504. ◐ (teilweise: No Button[intent:] refresh in widget; "Check now" Link and RefreshControl open app via deploycenter://reload) [Feature] **Interaktiver Neu-laden-Knopf im Widget.** `Button(intent:)` (iOS 17+) holt frische Daten, ohne die App zu öffnen. (widgets/DeployWidget.swift:146–154)
+505. ✅ [Feature] **Steuerelement im Kontrollzentrum.** iOS-18-`ControlWidget` „Deploy Center öffnen“ mit Zahl wartender PRs. (widgets/DeployWidget.swift:156–159)
+506. ✅ [Feature] **Mitteilung mit Aktion „Deployen“.** `UNNotificationAction` mit `.authenticationRequired` öffnet direkt den bestätigten Deploy des Projekts. (ios/App/PhoneStore.swift:240–242)
+507. ✅ [Feature] **Tippen auf Mitteilung öffnet das Projekt.** `userInfo` mit Projekt-Schlüssel und Auswahl in `RootView`. (ios/App/PhoneStore.swift:240)
+508. ✅ [Feature] **Mitteilung, wenn der eigene Deploy fertig ist.** Ist die App beim Ende von `follow` nicht aktiv, eine lokale Mitteilung „live“/„fehlgeschlagen“. (ios/App/PhoneStore.swift:184–189)
+509. ✅ [Feature] **App-Badge mit wartenden PRs.** `setBadgeCount` nach jedem Laden; die Erlaubnis `.badge` wird schon angefragt, aber nie genutzt. (ios/App/DeployCenterApp.swift:46)
+510. ✅ [Feature] **Wartende Commits und PRs in der Detailansicht.** Die `compare`-Antwort enthält die Liste schon; Titel, Autor, Link zu GitHub anzeigen statt nur der Zahl. (ios/App/Clients.swift:259–273)
+511. ✅ [Feature] **Links: Domain, Dashboard, GitHub-Vergleich.** In der Detailansicht Domain öffnen, Projekt bei Vercel/Render öffnen, `compare/live...head` auf GitHub. (ios/App/Views.swift:191–193)
+512. ✅ [Feature] **Build-Log bei Fehlern.** Letzte Zeilen über die Vercel-Events- bzw. Render-Logs-API, wie im Mac-Detailfenster. (ios/App/Views.swift:176–222)
+513. ✅ [Feature] **Laufenden Deploy abbrechen (Gleichstand, Mac kann es).** Vercel `PATCH /v12/deployments/{id}/cancel`, Render `POST /deploys/{id}/cancel`; nach Face ID. (ios/App/PhoneStore.swift:170)
+514. ✅ [Feature] **Mehrere auf einmal deployen.** Auswahlmodus „Alle wartenden“ wie das Anhaken auf dem Mac, eine Face-ID-Abfrage für alle. (ios/App/Views.swift:81)
+515. ✅ [Feature] **Suche und Filter.** `.searchable` über Namen/Repo und Filter nach Plattform. (ios/App/Views.swift:81–103)
 516. [Feature] **Ausblenden und Anheften vom Mac übernehmen.** `hidden`/`pinned` der Mac-App über die bestehende Verknüpfung oder iCloud-KVS mitgeben. (shared/PhoneLink.swift:12–20)
-517. [Feature] **Swipe-Aktionen.** Nach links „Deployen“, nach rechts „Domain öffnen“. (ios/App/Views.swift:96)
+517. ◐ (teilweise: Trailing swipe "Deployen" exists [ProjectList.swift:95]; no leading swipe "Domain öffnen") [Feature] **Swipe-Aktionen.** Nach links „Deployen“, nach rechts „Domain öffnen“. (ios/App/Views.swift:96)
 518. [Feature] **Render-Deploy mit Cache leeren.** Option `clearCache: "clear"` im Bestätigungsdialog für hängende Builds. (ios/App/Clients.swift:213–217)
-519. [Feature] **Handoff Mac ↔ iPhone.** `NSUserActivity` für das ausgewählte Projekt, damit man auf dem anderen Gerät dort weitermacht. (ios/App/Views.swift:27–28)
+519. ✅ [Feature] **Handoff Mac ↔ iPhone.** `NSUserActivity` für das ausgewählte Projekt, damit man auf dem anderen Gerät dort weitermacht. (ios/App/Views.swift:27–28)
 520. [Feature] **Apple-Watch-Komplikation.** Ein watchOS-Widget mit der PR-Zahl aus demselben Snapshot-Format (shared/). (shared/DeploySnapshot.swift)
-521. [Feature] **Ersparnis auch auf dem iPhone.** `saving` ist im iOS-Snapshot immer nil; den Wert der Mac-App über die Verknüpfung mitliefern, damit das mittlere Widget ihn zeigt. (ios/App/PhoneStore.swift:219)
-522. [Feature] **Verlauf der letzten Deploys.** Pro Projekt die letzten 5 Production-Deploys mit Status und Dauer, Grundlage für einen gezielten Rollback auf einen bestimmten Stand. (ios/App/Clients.swift:153, 222)
+521. ✅ [Feature] **Ersparnis auch auf dem iPhone.** `saving` ist im iOS-Snapshot immer nil; den Wert der Mac-App über die Verknüpfung mitliefern, damit das mittlere Widget ihn zeigt. (ios/App/PhoneStore.swift:219)
+522. ✅ [Feature] **Verlauf der letzten Deploys.** Pro Projekt die letzten 5 Production-Deploys mit Status und Dauer, Grundlage für einen gezielten Rollback auf einen bestimmten Stand. (ios/App/Clients.swift:153, 222)
 
 ## 5. Integrationen, Tests, CI, Release (147)
 Stand: origin/main (aa128e9). Bereits Bekanntes aus IDEEN 1–5, CHANGELOG und git log ist weggelassen.
@@ -1179,97 +1179,97 @@ Gegen IDEEN 1–5, CHANGELOG und git log abgeglichen; nur Neues. ★ = die 15 st
 
 ### Kostenkontrolle
 
-810. [Feature] **★ Kosten fehlgeschlagener Builds.** Zeigt „Fehlgeschlagene Builds kosteten diese Woche ≈ 4 $“ pro Projekt und gesamt, damit man sieht, wo rote Builds echtes Geld verbrennen; Dauer der gescheiterten Builds × Preis pro Minute aus `costs`.
+810. ◐ (teilweise: JournalStats costlyFailures: "Costliest failures" top 5 per project [failed x avg build]; no week total) [Feature] **★ Kosten fehlgeschlagener Builds.** Zeigt „Fehlgeschlagene Builds kosteten diese Woche ≈ 4 $“ pro Projekt und gesamt, damit man sieht, wo rote Builds echtes Geld verbrennen; Dauer der gescheiterten Builds × Preis pro Minute aus `costs`.
 811. [Feature] **Laufzeitkosten-Sprung nach Deploy.** Vergleicht Funktionsaufrufe, Bandbreite und Laufzeit-Dollar der Vercel-Abrechnung in den 24 h vor und nach einem Deploy und meldet „seit dem Deploy von shop-web +60 % Funktionskosten“.
-812. [Feature] **★ GitHub-Actions-Minuten mitzählen.** Agenten-Pushes kosten nicht nur Plattform-Builds, sondern auch CI-Minuten; die App liest die Actions-Abrechnung per `gh api` und zeigt sie neben den Build-Kosten in derselben Bilanz.
-813. [Feature] **Harte Budgetgrenze für Sammel-Deploys.** Ist das Monatsbudget erreicht, sperrt die App „Alles Geänderte deployen“ und lässt nur noch Einzel-Deploys mit Begründung zu, statt nur zu warnen.
-814. [Feature] **Budget pro Projekt oder Kunde.** Eigene Monatsgrenzen je Projekt oder Etikett („Kunde A: 15 $“) mit Warnung bei 80 %, damit ein teurer Kunde nicht im Gesamtbudget untergeht.
+812. ✅ [Feature] **★ GitHub-Actions-Minuten mitzählen.** Agenten-Pushes kosten nicht nur Plattform-Builds, sondern auch CI-Minuten; die App liest die Actions-Abrechnung per `gh api` und zeigt sie neben den Build-Kosten in derselben Bilanz.
+813. ✅ [Feature] **Harte Budgetgrenze für Sammel-Deploys.** Ist das Monatsbudget erreicht, sperrt die App „Alles Geänderte deployen“ und lässt nur noch Einzel-Deploys mit Begründung zu, statt nur zu warnen.
+814. ◐ (teilweise: app/CostInsights.swift ProjectBudgets per project [dots green/yellow/red]; no per label/customer budget, no CLI) [Feature] **Budget pro Projekt oder Kunde.** Eigene Monatsgrenzen je Projekt oder Etikett („Kunde A: 15 $“) mit Warnung bei 80 %, damit ein teurer Kunde nicht im Gesamtbudget untergeht.
 815. [Feature] **Build-Maschinen-Berater.** Rechnet aus gemessenen Build-Dauern vor, ob eine kleinere oder größere Vercel-Build-Maschine pro Projekt billiger wäre (schneller × teurer gegen langsamer × billiger).
-816. [Feature] **Kosten je ausgeliefertem PR.** Teilt die Kosten eines Deploys auf die enthaltenen PRs auf und zeigt im Journal „PR #42 ≈ 0,12 $“, damit Teams sehen, was kleine Einzel-Deploys gegenüber Bündeln kosten.
-817. [Feature] **Kosten nach Urheber (Agent/Mensch).** Trennt die Build-Kosten nach Commits mit und ohne `Co-Authored-By`-Agentenkennung, damit man sieht, welchen Anteil KI-Agenten an der Rechnung haben.
+816. ✅ [Feature] **Kosten je ausgeliefertem PR.** Teilt die Kosten eines Deploys auf die enthaltenen PRs auf und zeigt im Journal „PR #42 ≈ 0,12 $“, damit Teams sehen, was kleine Einzel-Deploys gegenüber Bündeln kosten.
+817. ◐ (teilweise: integrations/digest/classify.sh tags commits agent/human [Co-Authored-By]; no cost split by author) [Feature] **Kosten nach Urheber (Agent/Mensch).** Trennt die Build-Kosten nach Commits mit und ohne `Co-Authored-By`-Agentenkennung, damit man sieht, welchen Anteil KI-Agenten an der Rechnung haben.
 818. [Feature] **Vorschau-Kontingent pro Tag.** Eine einstellbare Zahl Vorschau-Deploys pro Projekt und Tag; darüber fragt die App nach, weil Vorschauen bei vielen Agenten-Branches leise mitkosten.
-819. [Feature] **Kosten in Landeswährung.** Rechnet die USD-Beträge mit dem Tageskurs der EZB in Euro (oder eine andere Währung) um und kennzeichnet den Kurs, damit Buchhaltung und Budget in der eigenen Währung stimmen.
+819. ◐ (teilweise: CostForecast CostMoney: EUR via fixed eurPerUsd in prices.json [default 0.92]; no ECB daily rate) [Feature] **Kosten in Landeswährung.** Rechnet die USD-Beträge mit dem Tageskurs der EZB in Euro (oder eine andere Währung) um und kennzeichnet den Kurs, damit Buchhaltung und Budget in der eigenen Währung stimmen.
 820. [Feature] **Rechnungsabgleich am Monatsende.** Legt man die Vercel-Rechnung (CSV/PDF) in die App, vergleicht sie sie mit den gemessenen Builds und markiert Abweichungen, etwa Builds, die nicht aus der App kamen.
-821. [Feature] **Build-Zeit-Aufschlüsselung.** Liest aus den Zeitstempeln des Build-Logs, welche Schritte (Install, Build, Upload) wie lange dauern, und zeigt den teuersten Schritt pro Projekt als Balken.
-822. [Feature] **Nur-Doku-Änderungen erkennen.** Betreffen alle wartenden Commits nur `*.md`, `docs/` oder Kommentare, kennzeichnet die App das Projekt als „nur Doku“ und schlägt vor, den Build zu sparen.
+821. ◐ (teilweise: deploys ai slow prompt asks Claude for slowest steps [deploys:3025]; no parsed per-step timing/bar chart) [Feature] **Build-Zeit-Aufschlüsselung.** Liest aus den Zeitstempeln des Build-Logs, welche Schritte (Install, Build, Upload) wie lange dauern, und zeigt den teuersten Schritt pro Projekt als Balken.
+822. ◐ (teilweise: lib/rules.sh rule paths+onlyPaths ["docs only"] can hold/deploy; not an automatic "docs only" flag/suggestion) [Feature] **Nur-Doku-Änderungen erkennen.** Betreffen alle wartenden Commits nur `*.md`, `docs/` oder Kommentare, kennzeichnet die App das Projekt als „nur Doku“ und schlägt vor, den Build zu sparen.
 823. [Feature] **Dienstgröße passend machen.** Liest CPU- und Speicherauslastung von Render-Diensten über die Metriken-API und schlägt einen kleineren Plan vor, wenn ein Dienst dauerhaft unter 20 % läuft.
-824. [Feature] **Anbieter-Kostenvergleich.** Rechnet die gemessenen Build-Minuten und Builds pro Monat auf die Preise anderer unterstützter Anbieter um („auf Cloudflare Pages ≈ 0 $, auf Netlify ≈ 7 $“), als Entscheidungshilfe für einen Umzug.
+824. ◐ (teilweise: app/CostForecast.swift options: Vercel<->Render cost with prices.json; no Cloudflare/Netlify/other providers) [Feature] **Anbieter-Kostenvergleich.** Rechnet die gemessenen Build-Minuten und Builds pro Monat auf die Preise anderer unterstützter Anbieter um („auf Cloudflare Pages ≈ 0 $, auf Netlify ≈ 7 $“), als Entscheidungshilfe für einen Umzug.
 825. [Fun] **CO₂-Schätzung der gesparten Builds.** Rechnet gesparte Build-Minuten grob in Energie und CO₂ um und zeigt es klein neben dem gesparten Geld, mit offengelegter Methode.
 
 
 ### Planung und Zeitfenster
 
-826. [Feature] **★ Deploy-Rhythmus-Berater.** Spielt mit den echten Daten der letzten 30 Tage durch, was täglich, alle zwei Tage oder zweimal pro Woche deployen gekostet hätte und wie lange PRs dann gewartet hätten, und empfiehlt den besten Rhythmus pro Projekt.
+826. ◐ (teilweise: deploys simulate compares auto-deploy vs once a day only; no multi-cadence sim with PR wait times) [Feature] **★ Deploy-Rhythmus-Berater.** Spielt mit den echten Daten der letzten 30 Tage durch, was täglich, alle zwei Tage oder zweimal pro Woche deployen gekostet hätte und wie lange PRs dann gewartet hätten, und empfiehlt den besten Rhythmus pro Projekt.
 827. [Feature] **Ruhigste Stunde vorschlagen.** Liest die Besucherkurve (Vercel Web Analytics) und schlägt für jedes Projekt die verkehrsärmste Stunde als Deploy-Zeit vor.
 828. [Feature] **Release-Zug mit Annahmeschluss.** Ein fester Wochentermin („Donnerstag 14 Uhr“) mit Annahmeschluss; alles bis dahin Gemergte fährt mit, Späteres steht sichtbar als „nächster Zug“.
-829. [Feature] **Sammelfenster nach dem ersten Merge.** Nach dem ersten wartenden Merge wartet die App eine einstellbare Zeit auf weitere Merges und schlägt dann einen gebündelten Deploy vor, statt sofort zu erinnern.
+829. ◐ (teilweise: rules minAgeHours/minCommits ["collect, then ship"] approximate it; no timer started by first merge) [Feature] **Sammelfenster nach dem ersten Merge.** Nach dem ersten wartenden Merge wartet die App eine einstellbare Zeit auf weitere Merges und schlägt dann einen gebündelten Deploy vor, statt sofort zu erinnern.
 830. [Feature] **Kalender-Rücksicht.** Liest (mit Erlaubnis) den eigenen Kalender und rät von Deploys kurz vor langen Terminen oder vor dem Urlaub ab, damit niemand ein Problem live stellt und dann weg ist.
 831. [Feature] **Urlaubsmodus.** Für einen Zeitraum schaltet die App auf Beobachten, verschiebt Erinnerungen und zeigt Kollegen per geteilter Konfiguration, wer stattdessen deployt.
 832. [Feature] **Wochenendbündel für Bot-Updates.** Projekte, in denen nur Dependabot/Renovate-Commits warten, werden gesammelt und einmal pro Woche zu einer festen Zeit zur Bestätigung vorgeschlagen.
 833. [Feature] **PR mit Live-Termin.** Ein Label wie `ship:2026-12-01` lässt einen PR bis zu diesem Tag aus der Auswahl heraus und erinnert am Tag selbst, etwa für Kampagnen oder abgesprochene Starts.
-834. [Feature] **Wartungsankündigung auf der Statusseite.** Ein geplanter Deploy schreibt vorab „Heute 18 Uhr kurze Aktualisierung“ auf die vorhandene öffentliche Statusseite und räumt den Hinweis danach auf.
-835. [Feature] **Countdown bis zum Fensterende.** Die Menüleiste zeigt „Deploy-Fenster schließt in 40 Min“, damit man den Sammel-Deploy nicht knapp verpasst.
+834. ◐ (teilweise: integrations/statuspage supports manual maintenance windows in config; not auto-written by scheduled deploy) [Feature] **Wartungsankündigung auf der Statusseite.** Ein geplanter Deploy schreibt vorab „Heute 18 Uhr kurze Aktualisierung“ auf die vorhandene öffentliche Statusseite und räumt den Hinweis danach auf.
+835. ◐ (teilweise: CLI deploys window next says when it closes; no menu bar countdown in app) [Feature] **Countdown bis zum Fensterende.** Die Menüleiste zeigt „Deploy-Fenster schließt in 40 Min“, damit man den Sammel-Deploy nicht knapp verpasst.
 
 
 ### Sicherheit vor dem Deploy
 
 836. [Feature] **★ Lokaler Probe-Build.** Vor dem bezahlten Build läuft auf Wunsch `npm run build` (oder der Build-Befehl des Projekts) lokal auf dem wartenden Stand; scheitert er, wird gar nicht erst bezahlt gebaut.
-837. [Feature] **★ Secret-Scan des wartenden Diffs.** Prüft den Diff zwischen Live und Branch-Kopf auf Schlüssel und Tokens (gitleaks-Muster) und blockiert den Deploy mit gelbem Schild, bevor ein versehentlich eingecheckter Schlüssel live geht.
-838. [Feature] **★ Branch-Schutz-Falle vor dem Abschalten.** Prüft vor „Auto-Deploy ausschalten“, ob der Vercel- oder Render-Check als Pflicht-Status im Branch-Schutz steht, denn nach dem Trennen kommt dieser Check nie mehr und kein PR lässt sich mergen.
-839. [Feature] **Offene Sicherheitswarnungen zeigen.** Liest die Dependabot- und Code-Scanning-Warnungen des Repos und zeigt vor dem Deploy „2 kritische Warnungen offen“ in der Bestätigung.
-840. [Feature] **Neue Pakete im Diff.** Listet neu hinzugekommene Abhängigkeiten mit Lizenz und Größe und warnt, wenn sich das Lockfile ohne passende `package.json`-Änderung ändert.
-841. [Feature] **Destruktive Migrationen erkennen.** Sucht in wartenden Migrationen nach `DROP`, `TRUNCATE`, Spaltenumbenennungen und `NOT NULL` ohne Standardwert und verlangt dafür eine ausdrückliche Bestätigung.
+837. ◐ (teilweise: deploys secrets <p> scans waiting diff, exit 1 as script gate; not blocking deploy/confirm by itself) [Feature] **★ Secret-Scan des wartenden Diffs.** Prüft den Diff zwischen Live und Branch-Kopf auf Schlüssel und Tokens (gitleaks-Muster) und blockiert den Deploy mit gelbem Schild, bevor ein versehentlich eingecheckter Schlüssel live geht.
+838. ◐ (teilweise: deploys branch-protection reads required checks; autodeploy-off does not warn about required Vercel/Render check) [Feature] **★ Branch-Schutz-Falle vor dem Abschalten.** Prüft vor „Auto-Deploy ausschalten“, ob der Vercel- oder Render-Check als Pflicht-Status im Branch-Schutz steht, denn nach dem Trennen kommt dieser Check nie mehr und kein PR lässt sich mergen.
+839. ◐ (teilweise: deploys vulns + scan-alerts [and app Vulns/ScanAlerts] list alerts; not shown in deploy confirmation) [Feature] **Offene Sicherheitswarnungen zeigen.** Liest die Dependabot- und Code-Scanning-Warnungen des Repos und zeigt vor dem Deploy „2 kritische Warnungen offen“ in der Bestätigung.
+840. ◐ (teilweise: lib/risk.sh: lockfile yellow, and a lockfile changed without its manifest [lockonly]; no new-package list with license/size yet) [Feature] **Neue Pakete im Diff.** Listet neu hinzugekommene Abhängigkeiten mit Lizenz und Größe und warnt, wenn sich das Lockfile ohne passende `package.json`-Änderung ändert.
+841. ✅ [Feature] **Destruktive Migrationen erkennen.** Sucht in wartenden Migrationen nach `DROP`, `TRUNCATE`, Spaltenumbenennungen und `NOT NULL` ohne Standardwert und verlangt dafür eine ausdrückliche Bestätigung.
 842. [Feature] **Datenbank-Sicherung vor Migration.** Enthält der Diff Migrationen, bietet die App vor dem Deploy an, ein Backup der Render-Datenbank auszulösen, und wartet, bis es fertig ist.
-843. [Feature] **Laufzeit-Version prüfen.** Vergleicht `engines`/`.nvmrc`/`.python-version` im Diff mit der auf der Plattform eingestellten Version und warnt vor einem Build, der an der falschen Node-Version scheitern würde.
-844. [Feature] **Neuer Auslöser im Diff.** Fügt ein wartender Commit einen Workflow mit `vercel --prod` oder einen Deploy-Hook-Aufruf hinzu, warnt die App vor dem Deploy, weil das Auto-Deploy durch die Hintertür zurückbringt.
-845. [Feature] **Nur signierte Commits.** Pro Projekt einstellbar: Deploy nur, wenn alle wartenden Commits laut GitHub verifiziert signiert sind; sonst nennt die App die unsignierten.
-846. [Feature] **Revert-Erkennung.** Enthält der wartende Stapel einen Revert eines Commits, der gerade live ist, sagt die App das ausdrücklich („nimmt die Änderung von gestern zurück“).
+843. ◐ (teilweise: risk flags runtime files [.nvmrc etc] yellow; deploys runtimes reads pins/EOL; no compare with platform setting) [Feature] **Laufzeit-Version prüfen.** Vergleicht `engines`/`.nvmrc`/`.python-version` im Diff mit der auf der Plattform eingestellten Version und warnt vor einem Build, der an der falschen Node-Version scheitern würde.
+844. ✅ [Feature] **Neuer Auslöser im Diff.** Fügt ein wartender Commit einen Workflow mit `vercel --prod` oder einen Deploy-Hook-Aufruf hinzu, warnt die App vor dem Deploy, weil das Auto-Deploy durch die Hintertür zurückbringt.
+845. ◐ (teilweise: autoship requireVerified; details JSON counts unverified commits; no per-project deploy gate) [Feature] **Nur signierte Commits.** Pro Projekt einstellbar: Deploy nur, wenn alle wartenden Commits laut GitHub verifiziert signiert sind; sonst nennt die App die unsignierten.
+846. ✅ [Feature] **Revert-Erkennung.** Enthält der wartende Stapel einen Revert eines Commits, der gerade live ist, sagt die App das ausdrücklich („nimmt die Änderung von gestern zurück“).
 847. [Feature] **Vorschau-Pflicht bei Rot.** Bei roter Risiko-Ampel startet die App zuerst eine Vorschau mit Prüfung und gibt Production erst danach frei.
 848. [Feature] **Leistungsbudget auf der Vorschau.** Lässt Lighthouse gegen die Vorschau-URL laufen und hält den Production-Deploy an, wenn Performance- oder Barrierefreiheitswert unter ein Budget fällt.
-849. [Feature] **Touch ID für Production-Deploys.** Auf dem Mac verlangt ein Production-Deploy (auch über MCP oder URL-Schema ausgelöst) optional Touch ID, damit kein Agent oder Fehlklick allein live schaltet.
+849. ◐ (teilweise: app/Confirm.swift Touch ID opt-in for multi-deploy, manual rollback, allow auto-deploy; not single prod deploy/MCP/URL) [Feature] **Touch ID für Production-Deploys.** Auf dem Mac verlangt ein Production-Deploy (auch über MCP oder URL-Schema ausgelöst) optional Touch ID, damit kein Agent oder Fehlklick allein live schaltet.
 
 
 ### Beobachtung nach dem Deploy
 
-850. [Feature] **★ SEO-Wächter nach dem Deploy.** Prüft nach dem Deploy `robots.txt`, `noindex`-Meta, Sitemap, Titel und OG-Bild der wichtigsten Seiten und schlägt Alarm, wenn etwa ein Staging-`noindex` live gegangen ist.
-851. [Feature] **Weiße-Seite-Erkennung.** Vergleicht Titel, Textmenge und HTML-Größe der Startseite vor und nach dem Deploy und meldet „Seite antwortet 200, ist aber fast leer“.
+850. ◐ (teilweise: seo-check [noindex, robots], meta-check [title, OG], sitemap-check exist; not run automatically after deploy) [Feature] **★ SEO-Wächter nach dem Deploy.** Prüft nach dem Deploy `robots.txt`, `noindex`-Meta, Sitemap, Titel und OG-Bild der wichtigsten Seiten und schlägt Alarm, wenn etwa ein Staging-`noindex` live gegangen ist.
+851. ◐ (teilweise: post-deploy expected-text check [StoreSiteCheck pageHas]; no before/after size/text comparison) [Feature] **Weiße-Seite-Erkennung.** Vergleicht Titel, Textmenge und HTML-Größe der Startseite vor und nach dem Deploy und meldet „Seite antwortet 200, ist aber fast leer“.
 852. [Feature] **JavaScript-Fehler auf der Startseite.** Lädt die Seite nach dem Deploy in einem Headless-Browser und meldet neue Konsolenfehler, die ein reiner HTTP-Check nicht sieht.
 853. [Feature] **Klickpfad-Test.** Ein kurzes Playwright-Skript pro Projekt (Login, Warenkorb, Formular) läuft nach dem Deploy und löst bei Fehler die vorhandene Rollback-Abfrage aus.
 854. [Feature] **Web-Vitals vorher und nachher.** Zeigt LCP, CLS und INP aus Speed Insights für die Tage vor und nach einem Deploy, damit Leistungsverluste einem Deploy zugeordnet werden.
-855. [Feature] **Besucher-Einbruch-Alarm.** Fallen Seitenaufrufe oder ein gewähltes Ereignis (Kauf, Anmeldung) nach dem Deploy deutlich unter den gleichen Wochentag, meldet die App den Verdacht mit Link zum Deploy.
+855. ◐ (teilweise: deploys traffic shows page views since live deploy vs before; no alarm/threshold or event tracking) [Feature] **Besucher-Einbruch-Alarm.** Fallen Seitenaufrufe oder ein gewähltes Ereignis (Kauf, Anmeldung) nach dem Deploy deutlich unter den gleichen Wochentag, meldet die App den Verdacht mit Link zum Deploy.
 856. [Feature] **Ressourcen-Sprung bei Render.** Liest Speicher und CPU eines Render-Dienstes in der Stunde nach dem Deploy und warnt bei Speicherlecks oder Neustart-Schleifen.
-857. [Feature] **Schnittstellen-Bruch erkennen.** Vergleicht nach einem Backend-Deploy das OpenAPI-Dokument mit dem vorigen und warnt, wenn ein Endpunkt fehlt, den das noch nicht deployte Frontend nutzt.
-858. [Feature] **Linkprüfer.** Läuft nach dem Deploy über die Sitemap und meldet neue 404-Links und kaputte Weiterleitungen.
-859. [Feature] **Sicherheits-Header-Check.** Prüft nach dem Deploy CSP, HSTS, `X-Frame-Options` und gemischte Inhalte und meldet, wenn ein Header verschwunden ist.
-860. [Feature] **Log-Vergleich grün gegen rot.** Stellt das Build-Log des letzten erfolgreichen und des fehlgeschlagenen Builds nebeneinander und hebt nur die Zeilen hervor, die neu sind.
-861. [Fun] **Seitenvorschau-Kachel.** Nach jedem Deploy ein kleines Bildschirmfoto der Startseite als Kachel in der Zeile, damit man auf einen Blick sieht, was gerade live ist.
+857. ✅ [Feature] **Schnittstellen-Bruch erkennen.** Vergleicht nach einem Backend-Deploy das OpenAPI-Dokument mit dem vorigen und warnt, wenn ein Endpunkt fehlt, den das noch nicht deployte Frontend nutzt.
+858. ◐ (teilweise: deploys link-check checks home+sitemap links for 404; not automatic after deploy, no "new" diff) [Feature] **Linkprüfer.** Läuft nach dem Deploy über die Sitemap und meldet neue 404-Links und kaputte Weiterleitungen.
+859. ◐ (teilweise: deploys headers-check [CSP,HSTS,XFO] + mixed-content; no after-deploy run or "header disappeared" diff) [Feature] **Sicherheits-Header-Check.** Prüft nach dem Deploy CSP, HSTS, `X-Frame-Options` und gemischte Inhalte und meldet, wenn ein Header verschwunden ist.
+860. ✅ [Feature] **Log-Vergleich grün gegen rot.** Stellt das Build-Log des letzten erfolgreichen und des fehlgeschlagenen Builds nebeneinander und hebt nur die Zeilen hervor, die neu sind.
+861. ✅ [Fun] **Seitenvorschau-Kachel.** Nach jedem Deploy ein kleines Bildschirmfoto der Startseite als Kachel in der Zeile, damit man auf einen Blick sieht, was gerade live ist.
 
 
 ### KI-Hilfe
 
-862. [Feature] **★ Fehler-Gedächtnis.** Die App merkt sich lokal Fehlermuster und was danach geholfen hat (Fix-Commit, Autofix-PR) und sagt beim nächsten Mal „Dieser Fehler kam am 3. März schon, damals half ein Lockfile-Update“.
+862. ◐ (teilweise: ErrorPatterns.swift built-in patterns + "Remember as pattern"; no automatic memory of what fixed it) [Feature] **★ Fehler-Gedächtnis.** Die App merkt sich lokal Fehlermuster und was danach geholfen hat (Fix-Commit, Autofix-PR) und sagt beim nächsten Mal „Dieser Fehler kam am 3. März schon, damals half ein Lockfile-Update“.
 863. [Feature] **KI direkt auf dem Gerät.** Wahlweise erklärt Apples On-Device-Modell (oder ein lokales Modell über Ollama) Build-Fehler und schreibt Release-Notes, ganz ohne API-Schlüssel und ohne dass Logs den Mac verlassen.
-864. [Feature] **Fragen an das Journal.** Ein Eingabefeld für Fragen in eigenen Worten wie „Was ging letzte Woche für Kunde A live?“ oder „Wann ist shop-api zuletzt gescheitert?“, beantwortet aus Journal und Git-Verlauf.
-865. [Feature] **Deploy-Plan von Claude.** Claude ordnet alle wartenden Projekte in vorgeschlagene Bündel (sicher jetzt, mit Vorschau, lieber morgen) samt Begründung, statt nur ein Projekt einzeln zu prüfen.
-866. [Feature] **Rollback oder Vorwärts-Fix.** Scheitert die Prüfung nach dem Deploy, schätzt Claude aus Diff und Fehler, ob ein Rollback oder ein kleiner Fix schneller und sicherer ist, und sagt warum.
+864. ◐ (teilweise: ai ask <p> per project; MCP deploys_journal_search/timeline let Claude answer; no free-text journal field in app) [Feature] **Fragen an das Journal.** Ein Eingabefeld für Fragen in eigenen Worten wie „Was ging letzte Woche für Kunde A live?“ oder „Wann ist shop-api zuletzt gescheitert?“, beantwortet aus Journal und Git-Verlauf.
+865. ◐ (teilweise: MCP prompt ship-check gives verdict over all changed projects; no bundling into safe/preview/tomorrow groups) [Feature] **Deploy-Plan von Claude.** Claude ordnet alle wartenden Projekte in vorgeschlagene Bündel (sicher jetzt, mit Vorschau, lieber morgen) samt Begründung, statt nur ein Projekt einzeln zu prüfen.
+866. ◐ (teilweise: MCP incident/rollback-check prompts weigh rollback; no rollback-vs-forward-fix estimate after failed check) [Feature] **Rollback oder Vorwärts-Fix.** Scheitert die Prüfung nach dem Deploy, schätzt Claude aus Diff und Fehler, ob ein Rollback oder ein kleiner Fix schneller und sicherer ist, und sagt warum.
 867. [Feature] **Smoke-Tests aus dem Code ableiten.** Claude liest die Routen des Repos und schlägt passende Prüfpfade und erwartete Texte für die Prüfung nach dem Deploy vor.
-868. [Feature] **Build-Optimierung als PR.** Claude analysiert Build-Log und Konfiguration auf überflüssige Schritte und fehlendes Caching und öffnet einen PR mit den Änderungen, die Minuten pro Build sparen.
-869. [Feature] **Fix-PR als Vorschau bauen.** Ein Klick am Autofix-PR baut eine Vorschau dieses Branches, damit man den Fix vor dem Mergen sieht, ohne dass Autofix je selbst deployt.
+868. ◐ (teilweise: deploys ai slow explains slow builds; no PR with build optimisations) [Feature] **Build-Optimierung als PR.** Claude analysiert Build-Log und Konfiguration auf überflüssige Schritte und fehlendes Caching und öffnet einen PR mit den Änderungen, die Minuten pro Build sparen.
+869. ◐ (teilweise: deploys deploy <p> --preview --ref <branch> works for any branch; no one-click on autofix PR) [Feature] **Fix-PR als Vorschau bauen.** Ein Klick am Autofix-PR baut eine Vorschau dieses Branches, damit man den Fix vor dem Mergen sieht, ohne dass Autofix je selbst deployt.
 870. [Feature] **Autofix für Laufzeitfehler.** Für Render `update_failed` und `pre_deploy_failed` nimmt Autofix auf Wunsch die Laufzeit-Logs der ersten Minuten mit, statt nur zu melden.
 871. [Feature] **Autofix-Bilanz.** Zeigt pro Projekt, wie viele Übergaben zu einem gemergten Fix führten, wie lange das dauerte und welche Fehlerarten Claude zuverlässig löst.
-872. [Feature] **Veraltete Fix-PRs aufräumen.** Ist ein Build inzwischen durch einen anderen Commit grün, schlägt die App vor, den offenen Autofix-PR mit Hinweis zu schließen.
+872. ✅ [Feature] **Veraltete Fix-PRs aufräumen.** Ist ein Build inzwischen durch einen anderen Commit grün, schlägt die App vor, den offenen Autofix-PR mit Hinweis zu schließen.
 873. [Fun] **Release-Titel von Claude.** Claude gibt jedem Sammel-Deploy einen kurzen Namen aus den PR-Titeln („Neue Suche und schnellerer Checkout“), der in Journal und Release-Notes erscheint.
 
 
 ### Team und Freigaben
 
 874. [Feature] **★ GitHub-Deployments als gemeinsames Journal.** Jeder Deploy aus App oder CLI wird als GitHub-Deployment mit Status am Commit eingetragen, sodass das ganze Team im Repo sieht, was wann von wem live ging, ohne eigenen Server.
-875. [Feature] **Team-Deploy-Sperre.** „Ich deploye gerade shop“ setzt über GitHub (Deployment-Status oder Label) eine sichtbare Sperre, die bei Kollegen die Deploy-Knöpfe für dieses Projekt mit Namen ausgraut.
-876. [Feature] **Projekt-Verantwortliche.** In `deploy-center.json` je Projekt eine Liste `owners`; nur sie deployen ohne Rückfrage, alle anderen brauchen deren Freigabe.
-877. [Feature] **Deploy-Dienstplan.** Eine Wochenrotation in der geteilten Konfiguration legt fest, wer den täglichen Deploy macht; nur diese Person bekommt die Erinnerung.
-878. [Feature] **Übergabe-Notiz.** Vor Feierabend oder Urlaub erzeugt die App eine kurze Notiz „was wartet, was rot ist, was offen ist“ als Issue oder Kommentar für die Vertretung.
-879. [Feature] **Freigabe-Erinnerung.** Wartet ein Deploy länger als N Stunden auf die Zwei-Personen-Freigabe, erinnert die App die Freigebenden gezielt.
-880. [Feature] **Freigabe mit Ablauf.** Eine Freigabe gilt nur einen einstellbaren Zeitraum; danach muss neu freigegeben werden, damit kein alter Haken einen viel späteren Deploy deckt.
+875. ◐ (teilweise: deploys lock <p> "why" and claim are local files only; not shared via GitHub) [Feature] **Team-Deploy-Sperre.** „Ich deploye gerade shop“ setzt über GitHub (Deployment-Status oder Label) eine sichtbare Sperre, die bei Kollegen die Deploy-Knöpfe für dieses Projekt mit Namen ausgraut.
+876. ◐ (teilweise: deploys owners [owners.json, local] names owners; no owners in deploy-center.json gating approvals) [Feature] **Projekt-Verantwortliche.** In `deploy-center.json` je Projekt eine Liste `owners`; nur sie deployen ohne Rückfrage, alle anderen brauchen deren Freigabe.
+877. ◐ (teilweise: deploys oncall rota a,b,c exists; reminders not routed only to that person) [Feature] **Deploy-Dienstplan.** Eine Wochenrotation in der geteilten Konfiguration legt fest, wer den täglichen Deploy macht; nur diese Person bekommt die Erinnerung.
+878. ◐ (teilweise: deploys handover prints still failing/notes/window; not posted as issue/comment) [Feature] **Übergabe-Notiz.** Vor Feierabend oder Urlaub erzeugt die App eine kurze Notiz „was wartet, was rot ist, was offen ist“ als Issue oder Kommentar für die Vertretung.
+879. ◐ (teilweise: refused deploy posted once a day per commit via notify watch.sh [event approval]; no N-hour targeted reminder) [Feature] **Freigabe-Erinnerung.** Wartet ein Deploy länger als N Stunden auf die Zwei-Personen-Freigabe, erinnert die App die Freigebenden gezielt.
+880. ✅ [Feature] **Freigabe mit Ablauf.** Eine Freigabe gilt nur einen einstellbaren Zeitraum; danach muss neu freigegeben werden, damit kein alter Haken einen viel späteren Deploy deckt.
 881. [Feature] **Team-Budget in der geteilten Konfiguration.** Ein Feld `budget` in `deploy-center.json` gibt allen Macs dieselbe Grenze und dieselbe Warnschwelle.
 882. [Feature] **Live-Abo für Projekte.** Teammitglieder abonnieren ein Projekt und bekommen eine Mitteilung, sobald es live geht, ohne selbst zu deployen.
 883. [Fun] **Danke-Knopf.** Nach einem erfolgreichen Deploy mit Freigabe kann man dem Freigebenden mit einem Klick ein „Danke“ als PR-Reaktion schicken.
@@ -1277,36 +1277,36 @@ Gegen IDEEN 1–5, CHANGELOG und git log abgeglichen; nur Neues. ★ = die 15 st
 
 ### Benachrichtigungen
 
-884. [Feature] **Eskalationskette.** Wird ein Ausfall nach dem Deploy nicht binnen 30 Minuten quittiert, geht die Meldung zusätzlich ans iPhone und dann an eine zweite Person.
-885. [Feature] **Zeitkritische Mitteilungen nur für Ausfälle.** Nur „Production ist down“ kommt als zeitkritische Mitteilung durch den Fokus, alles andere bleibt leise.
+884. ◐ (teilweise: app/Notify.swift repeats unacked failure after 30 min [remindFailures]; no iPhone/second person chain) [Feature] **Eskalationskette.** Wird ein Ausfall nach dem Deploy nicht binnen 30 Minuten quittiert, geht die Meldung zusätzlich ans iPhone und dann an eine zweite Person.
+885. ✅ [Feature] **Zeitkritische Mitteilungen nur für Ausfälle.** Nur „Production ist down“ kommt als zeitkritische Mitteilung durch den Fokus, alles andere bleibt leise.
 886. [Feature] **Mitteilungsregeln pro Projekt.** Je Projekt wählbar: alles, nur Fehler oder stumm bis zu einem Datum, statt einer globalen Einstellung für alle.
-887. [Feature] **Zusammenfassung zurückgehaltener Meldungen.** Was nachts oder im Fokus stumm blieb, kommt morgens als eine geordnete Mitteilung statt als Stapel einzelner.
+887. ✅ [Feature] **Zusammenfassung zurückgehaltener Meldungen.** Was nachts oder im Fokus stumm blieb, kommt morgens als eine geordnete Mitteilung statt als Stapel einzelner.
 
 
 ### Mobil
 
 888. [Feature] **★ Apple Watch: Zahl und Freigabe.** Eine Komplikation zeigt wartende PRs und rote Builds, und eine Freigabe oder ein Rollback geht mit Bestätigung direkt am Handgelenk.
 889. [Feature] **Freigabe per Push mit Face ID.** Die Zwei-Personen-Freigabe kommt als Mitteilung aufs iPhone und wird nach Face ID als Review oder Label auf GitHub gesetzt.
-890. [Feature] **Handoff zwischen Mac und iPhone.** Das gerade geöffnete Projekt oder Build-Log springt per Handoff vom Mac aufs iPhone und zurück.
-891. [Feature] **iPad mit Tastatur und Stage Manager.** Tastenkürzel wie am Mac, Liste und Details nebeneinander und mehrere Fenster in Stage Manager.
-892. [Feature] **Build-Log auf dem iPhone.** Das Log eines gescheiterten Builds mit „Zur ersten Fehlerzeile“ und „Für Claude kopieren“ auch unterwegs.
+890. ✅ [Feature] **Handoff zwischen Mac und iPhone.** Das gerade geöffnete Projekt oder Build-Log springt per Handoff vom Mac aufs iPhone und zurück.
+891. ◐ (teilweise: iPad multiple scenes on, AdaptiveLayout, 4 keyboardShortcuts in ios/App; no full Mac shortcut set) [Feature] **iPad mit Tastatur und Stage Manager.** Tastenkürzel wie am Mac, Liste und Details nebeneinander und mehrere Fenster in Stage Manager.
+892. ✅ [Feature] **Build-Log auf dem iPhone.** Das Log eines gescheiterten Builds mit „Zur ersten Fehlerzeile“ und „Für Claude kopieren“ auch unterwegs.
 893. [Feature] **Fix mit Claude vom iPhone.** Der Knopf „Fix mit Claude“ an roten Projekten auch in der iOS-App, mit denselben Grenzen wie am Mac.
 894. [Feature] **Teilen-Erweiterung „Ist das live?“.** Einen PR- oder Commit-Link aus Safari oder GitHub teilen, und die App sagt, ob und seit wann er live ist.
-895. [Feature] **Steuerelement im Kontrollzentrum.** Ein iOS-Steuerelement zeigt die Zahl wartender Projekte und öffnet mit einem Tipp die Bestätigung „Alles Geänderte deployen“.
-896. [Feature] **Ersparnis-Widget für den Sperrbildschirm.** Ein kleines Widget mit „≈ 41 $ gespart seit …“, auch auf dem iPhone und nicht nur am Mac.
+895. ◐ (teilweise: iOS 18 Control Center controls [what waits, refresh]; tap opens app, no "deploy all changed" confirmation control) [Feature] **Steuerelement im Kontrollzentrum.** Ein iOS-Steuerelement zeigt die Zahl wartender Projekte und öffnet mit einem Tipp die Bestätigung „Alles Geänderte deployen“.
+896. ◐ (teilweise: widgets/SystemViews.swift shows "≈ $/mo saved" line; no dedicated lock-screen savings widget) [Feature] **Ersparnis-Widget für den Sperrbildschirm.** Ein kleines Widget mit „≈ 41 $ gespart seit …“, auch auf dem iPhone und nicht nur am Mac.
 897. [Feature] **Deploy-Wunsch bei schlechtem Netz.** Ohne Verbindung wird ein Deploy-Wunsch vorgemerkt und beim nächsten Netz noch einmal zur Bestätigung gezeigt, statt still zu scheitern.
 
 
 ### Gamification und Motivation
 
-898. [Fun] **Erfolge.** Kleine Abzeichen wie „erster gesparter Dollar“, „100 Builds gespart“, „ein Monat ohne Fehlschlag“, abschaltbar und nur lokal.
-899. [Fun] **Deploy-Jahresrückblick.** Im Dezember eine teilbare Karte mit gesparten Builds, längster grüner Serie, schnellstem Deploy und meistdeployter Wochentag, ohne Projektnamen.
+898. ◐ (teilweise: app/Savings.swift savings milestones as notification [$10..$1000]; no badges/achievements) [Fun] **Erfolge.** Kleine Abzeichen wie „erster gesparter Dollar“, „100 Builds gespart“, „ein Monat ohne Fehlschlag“, abschaltbar und nur lokal.
+899. ✅ [Fun] **Deploy-Jahresrückblick.** Im Dezember eine teilbare Karte mit gesparten Builds, längster grüner Serie, schnellstem Deploy und meistdeployter Wochentag, ohne Projektnamen.
 900. [Fun] **Ersparnis in echten Dingen.** Die Ersparnis wahlweise als „≈ 14 Kaffee“ oder „eine Jahresdomain“ ausgedrückt.
-901. [Fun] **Grüne Serie pro Projekt.** Zählt aufeinanderfolgende erfolgreiche Deploys je Projekt und feiert runde Zahlen dezent.
+901. ✅ [Fun] **Grüne Serie pro Projekt.** Zählt aufeinanderfolgende erfolgreiche Deploys je Projekt und feiert runde Zahlen dezent.
 902. [Fun] **Sparschwein in der Menüleiste.** Bei jedem Meilenstein der Ersparnis eine kurze Animation des Menüleisten-Symbols, bei „Bewegung reduzieren“ aus.
 903. [Fun] **Team-Sparliga.** In Team-Konfigurationen eine freiwillige Rangliste, welche Repos am meisten Builds gespart haben, nicht welche Person.
 904. [Fun] **Alles-live-Moment.** Ist abends nichts mehr wartend und alles grün, zeigt die App einmal ein kleines „Feierabend“-Bild statt einer leeren Liste.
-905. [Feature] **Setup-Reifegrad.** Eine Punktzahl pro Projekt, wie gut es abgesichert ist (Prüfpfad, Rollback bei Fehler, Fenster, Budget, Freigabe), mit dem nächsten sinnvollen Schritt.
+905. ◐ (teilweise: deploys setup checklist [global] + health score per project; no per-project setup maturity score) [Feature] **Setup-Reifegrad.** Eine Punktzahl pro Projekt, wie gut es abgesichert ist (Prüfpfad, Rollback bei Fehler, Fenster, Budget, Freigabe), mit dem nächsten sinnvollen Schritt.
 
 
 ### Berichte für Kunden
@@ -1314,53 +1314,53 @@ Gegen IDEEN 1–5, CHANGELOG und git log abgeglichen; nur Neues. ★ = die 15 st
 906. [Pro] **★ Kunden-Abnahme der Vorschau.** Der Kunde bekommt einen Vorschau-Link mit „Freigeben“-Knopf (über GitHub-Label oder signierten Link), und erst danach wird der Production-Deploy freigeschaltet.
 907. [Pro] **Kosten-Weiterberechnung mit Aufschlag.** Build- und Laufzeitkosten je Kunde mit frei wählbarem Aufschlag als Rechnungsposten, für Agenturen, die Hosting weiterberechnen.
 908. [Pro] **Rechnungsposten exportieren.** Die Kosten je Kunde als Position für gängige Rechnungsprogramme (CSV-Formate von Lexoffice, sevDesk, Stripe-Rechnungen).
-909. [Pro] **Wartungsnachweis.** Ein Monatsbericht pro Kunde mit Deploys, Verfügbarkeit, Fehlern und Reaktionszeit, als Beleg für Wartungsverträge.
+909. ◐ (teilweise: deploys report --month / journal report Markdown; not per client, no uptime/response time proof) [Pro] **Wartungsnachweis.** Ein Monatsbericht pro Kunde mit Deploys, Verfügbarkeit, Fehlern und Reaktionszeit, als Beleg für Wartungsverträge.
 910. [Pro] **Deploy-Kontingent pro Kunde.** Im Vertrag enthaltene Deploys pro Monat; die App zählt mit und sagt, wann ein Kunde sein Kontingent überschreitet.
 911. [Feature] **Kunden-Mail als Entwurf.** Aus den Release-Notes in einfacher Sprache entsteht ein Mail-Entwurf in Mail.app an den hinterlegten Kontakt, den man selbst prüft und sendet.
-912. [Feature] **Vorher-Nachher-Bilder im Bericht.** Bildschirmfotos der Vorschau und der vorigen Live-Seite neben den Release-Notes, damit Kunden Änderungen sehen statt lesen.
-913. [Feature] **Release-Notes in der Kundensprache.** Neben Deutsch und Englisch jede Sprache, die am Kunden-Etikett hinterlegt ist.
+912. ◐ (teilweise: SiteShot keeps before/after screenshots side by side; not in report) [Feature] **Vorher-Nachher-Bilder im Bericht.** Bildschirmfotos der Vorschau und der vorigen Live-Seite neben den Release-Notes, damit Kunden Änderungen sehen statt lesen.
+913. ◐ (teilweise: deploys ai notes takes many languages [en..zh]; not tied to a client label) [Feature] **Release-Notes in der Kundensprache.** Neben Deutsch und Englisch jede Sprache, die am Kunden-Etikett hinterlegt ist.
 
 
 ### Onboarding
 
 914. [Feature] **★ Probezeit mit Rückweg.** Auto-Deploy wird für sieben Tage ausgeschaltet; danach zeigt die App die Bilanz und schaltet auf Wunsch alles mit `autodeploy-on` zurück, damit niemand Angst vor dem ersten Schritt hat.
-915. [Feature] **Übungsprojekt.** Ein Knopf legt ein kleines Beispiel-Repo mit Vercel-Projekt an, an dem man Deploy, Rollback und Autofix gefahrlos ausprobiert.
-916. [Feature] **Erste-Woche-Begleiter.** In den ersten sieben Tagen täglich ein kurzer Tipp passend zum Stand (heute: Prüfpfad setzen, morgen: Budget).
-917. [Feature] **Prüfpfad-Assistent.** Die App probiert `/health`, `/api/health`, `/healthz` und `/status` und schlägt den ersten, der sinnvoll antwortet, als Prüfpfad vor.
+915. ◐ (teilweise: app/SampleTour.swift simulated sample projects; no real practice repo/Vercel project) [Feature] **Übungsprojekt.** Ein Knopf legt ein kleines Beispiel-Repo mit Vercel-Projekt an, an dem man Deploy, Rollback und Autofix gefahrlos ausprobiert.
+916. ◐ (teilweise: Tips.swift tip of the day in menu bar, deploys tips for unused commands; not a 7-day state-based guide) [Feature] **Erste-Woche-Begleiter.** In den ersten sieben Tagen täglich ein kurzer Tipp passend zum Stand (heute: Prüfpfad setzen, morgen: Budget).
+917. ✅ [Feature] **Prüfpfad-Assistent.** Die App probiert `/health`, `/api/health`, `/healthz` und `/status` und schlägt den ersten, der sinnvoll antwortet, als Prüfpfad vor.
 918. [Feature] **Team-Einladung.** Erzeugt einen Text oder QR-Code mit Installationsbefehl, `deploys team add owner/repo` und dem Hinweis auf die geteilte Konfiguration für neue Kollegen.
 
 
 ### Import und Export
 
-919. [Feature] **★ DORA-Kennzahlen.** Berechnet aus Journal und Git Deploy-Häufigkeit, Durchlaufzeit vom Merge bis live, Fehlerquote und Wiederherstellungszeit pro Projekt und Monat.
-920. [Feature] **Geteilte Konfiguration erzeugen.** Ein Knopf schreibt aus den lokalen Einstellungen (Prüfpfade, Fenster, Gruppen, Ignorierte) ein fertiges `deploy-center.json` für das Repo.
+919. ✅ [Feature] **★ DORA-Kennzahlen.** Berechnet aus Journal und Git Deploy-Häufigkeit, Durchlaufzeit vom Merge bis live, Fehlerquote und Wiederherstellungszeit pro Projekt und Monat.
+920. ✅ [Feature] **Geteilte Konfiguration erzeugen.** Ein Knopf schreibt aus den lokalen Einstellungen (Prüfpfade, Fenster, Gruppen, Ignorierte) ein fertiges `deploy-center.json` für das Repo.
 921. [Feature] **Vorhandene Konfiguration einlesen.** Liest `vercel.json`, `render.yaml`, `netlify.toml` und Workflows und übernimmt Branch, Ignored Build Step, Prüfpfad und vorhandene Deploy-Hooks als Vorschlag.
-922. [Feature] **Einstellungen über iCloud.** Notizen, Pins, Prüfpfade und Fenster gleichen sich zwischen eigenen Macs ab, Schlüssel bleiben ausgenommen.
-923. [Feature] **Journal als SQLite.** Export des Journals als SQLite- oder JSON-Datei für eigene Auswertungen, etwa mit Datasette oder einer Tabellenkalkulation.
-924. [Feature] **Deploy-Ereignisse als OpenTelemetry.** Sendet Start, Ende und Ergebnis jedes Deploys optional an einen eigenen OTel-Collector, damit sie in vorhandenen Dashboards erscheinen.
-925. [Feature] **Umzugs-Checkliste zwischen Anbietern.** Für einen Wechsel etwa von Vercel zu Cloudflare listet die App Umgebungsvariablen-Namen, Domains, Weiterleitungen und Build-Befehl als abhakbare Liste.
-926. [Feature] **Projektliste als Markdown.** Eine Tabelle aller Projekte mit Plattform, Repo, Prüfpfad und Verantwortlichen zum Einfügen ins Wiki oder README.
+922. ◐ (teilweise: deploys settings export/import [file, no keys]; no iCloud sync) [Feature] **Einstellungen über iCloud.** Notizen, Pins, Prüfpfade und Fenster gleichen sich zwischen eigenen Macs ab, Schlüssel bleiben ausgenommen.
+923. ◐ (teilweise: json, journal export CSV; no SQLite) [Feature] **Journal als SQLite.** Export des Journals als SQLite- oder JSON-Datei für eigene Auswertungen, etwa mit Datasette oder einer Tabellenkalkulation.
+924. ◐ (teilweise: deploys metrics Prometheus text; no OpenTelemetry export) [Feature] **Deploy-Ereignisse als OpenTelemetry.** Sendet Start, Ende und Ergebnis jedes Deploys optional an einen eigenen OTel-Collector, damit sie in vorhandenen Dashboards erscheinen.
+925. ✅ [Feature] **Umzugs-Checkliste zwischen Anbietern.** Für einen Wechsel etwa von Vercel zu Cloudflare listet die App Umgebungsvariablen-Namen, Domains, Weiterleitungen und Build-Befehl als abhakbare Liste.
+926. ◐ (teilweise: app/ListMarkdown.swift copies rows [name, platform, figure] as Markdown; no repo/health path/owner table) [Feature] **Projektliste als Markdown.** Eine Tabelle aller Projekte mit Plattform, Repo, Prüfpfad und Verantwortlichen zum Einfügen ins Wiki oder README.
 
 
 ### Automatisierung
 
-927. [Feature] **Wenn-dann-Regeln.** Ein kleiner Regel-Editor („wenn Label `hotfix` und CI grün, sofort zur Bestätigung vorschlagen“), der nur Vorschläge macht und nie ohne Klick deployt.
+927. ✅ [Feature] **Wenn-dann-Regeln.** Ein kleiner Regel-Editor („wenn Label `hotfix` und CI grün, sofort zur Bestätigung vorschlagen“), der nur Vorschläge macht und nie ohne Klick deployt.
 928. [Feature] **Vorschau per Label.** Ein Label `preview` an einem PR baut eine Vorschau dieses Branches und kommentiert den Link, als Ersatz für die PR-Vorschauen, die mit der Git-Verbindung wegfallen.
-929. [Feature] **Nach-Live-Aktionen.** Pro Projekt Skripte, die nach erfolgreichem Deploy laufen: CDN-Cache leeren, Suchindex neu aufbauen, Sitemap an Suchmaschinen melden.
-930. [Feature] **Eigene Vorab-Prüfungen.** Ein Skript pro Projekt, das vor dem Deploy läuft (etwa ein Migrationstest gegen eine Kopie) und bei Exit ≠ 0 den Deploy anhält.
-931. [Feature] **Archiv-Vorschlag für tote Projekte.** Projekte ohne Commit und ohne Besucher seit 90 Tagen schlägt die App zum Ausblenden oder Pausieren vor.
+929. ✅ [Feature] **Nach-Live-Aktionen.** Pro Projekt Skripte, die nach erfolgreichem Deploy laufen: CDN-Cache leeren, Suchindex neu aufbauen, Sitemap an Suchmaschinen melden.
+930. ✅ [Feature] **Eigene Vorab-Prüfungen.** Ein Skript pro Projekt, das vor dem Deploy läuft (etwa ein Migrationstest gegen eine Kopie) und bei Exit ≠ 0 den Deploy anhält.
+931. ◐ (teilweise: deploys idle --days 90 [no deploy] and overdue; no visitor data, no archive suggestion) [Feature] **Archiv-Vorschlag für tote Projekte.** Projekte ohne Commit und ohne Besucher seit 90 Tagen schlägt die App zum Ausblenden oder Pausieren vor.
 
 
 ### Barrierefreiheit
 
-932. [Feature] **Namen für Sprachsteuerung.** Jeder Knopf und jede Zeile hat einen sprechbaren Namen, sodass „Klick shop-web deployen“ mit der macOS-Sprachsteuerung funktioniert.
+932. ◐ (teilweise: ~184 accessibilityLabel in app, 1 accessibilityInputLabels; not systematic Voice Control names) [Feature] **Namen für Sprachsteuerung.** Jeder Knopf und jede Zeile hat einen sprechbaren Namen, sodass „Klick shop-web deployen“ mit der macOS-Sprachsteuerung funktioniert.
 933. [Feature] **Schaltersteuerung.** Feste, kurze Fokus-Reihenfolge und große Ziele, damit sich ein Deploy mit Schaltersteuerung in wenigen Schritten bestätigen lässt.
-934. [Feature] **Bewegung reduzieren.** Fortschrittsbalken, Spinner und Animationen folgen der Systemeinstellung und werden durch Text wie „baut · 1:05 von ≈ 2:30“ ersetzt.
-935. [Feature] **Gesprochene Zusammenfassung.** Ein Knopf (und ein Kurzbefehl) liest den Tagesstand in ganzen Sätzen vor, für Menschen, die Zahlenzeilen schwer erfassen.
+934. ◐ (teilweise: MainWindow respects accessibilityReduceMotion for transitions; no text replacement for spinners) [Feature] **Bewegung reduzieren.** Fortschrittsbalken, Spinner und Animationen folgen der Systemeinstellung und werden durch Text wie „baut · 1:05 von ≈ 2:30“ ersetzt.
+935. ✅ [Feature] **Gesprochene Zusammenfassung.** Ein Knopf (und ein Kurzbefehl) liest den Tagesstand in ganzen Sätzen vor, für Menschen, die Zahlenzeilen schwer erfassen.
 936. [Feature] **Leichte Sprache.** Ein Modus mit kurzen Sätzen ohne Fachwörter („3 Seiten haben neue Änderungen, die noch nicht online sind“).
-937. [Feature] **Haptik auf iPhone und Watch.** Unterschiedliche Vibrationen für live, Fehler und Rollback, damit man das Ergebnis ohne Hinsehen spürt.
+937. ◐ (teilweise: iOS sensoryFeedback success/error on messages; no distinct live/fail/rollback haptics, no Watch) [Feature] **Haptik auf iPhone und Watch.** Unterschiedliche Vibrationen für live, Fehler und Rollback, damit man das Ergebnis ohne Hinsehen spürt.
 938. [Feature] **Ein-Knopf-Modus.** Eine reduzierte Ansicht zeigt nur die eine empfohlene nächste Handlung („2 Projekte deployen“ oder „Fehler ansehen“), zur Entlastung bei vielen Projekten.
-939. [Fun] **Hörbarer Status.** Ein kurzer Klang beim Öffnen der Menüleiste sagt den Gesamtstand an (alles live, wartet, rot), für blinde Nutzer und als Spielerei.
+939. ◐ (teilweise: opt-in sounds per deploy result [Store.swift Glass/Basso]; none on opening menu bar) [Fun] **Hörbarer Status.** Ein kurzer Klang beim Öffnen der Menüleiste sagt den Gesamtstand an (alles live, wartet, rot), für blinde Nutzer und als Spielerei.
 
 
 ### Monetarisierung (Pro)
@@ -1378,16 +1378,16 @@ Gegen IDEEN 1–5, CHANGELOG und git log abgeglichen; nur Neues. ★ = die 15 st
 
 ### Ökosystem
 
-949. [Feature] **★ Tickets gehen live.** Erkennt Linear-, Jira- und GitHub-Issue-Nummern in den wartenden PRs, zeigt „diese 5 Tickets gehen live“ und setzt sie nach dem Deploy auf Wunsch auf „Erledigt“.
+949. ✅ [Feature] **★ Tickets gehen live.** Erkennt Linear-, Jira- und GitHub-Issue-Nummern in den wartenden PRs, zeigt „diese 5 Tickets gehen live“ und setzt sie nach dem Deploy auf Wunsch auf „Erledigt“.
 950. [Feature] **Mobile Builds als Anbieter.** Expo EAS, Xcode Cloud und Codemagic als Anbieter, weil gerade Mobil-Builds teuer sind und von Agenten-Pushes genauso ausgelöst werden.
 951. [Feature] **Datenbank-Branch zur Vorschau.** Bei einer Vorschau legt die App optional einen Neon- oder Supabase-Branch an und räumt ihn danach wieder ab.
-952. [Feature] **Deploy-Markierung in Monitoring-Tools.** Setzt nach jedem Deploy eine Markierung bzw. einen Release in Sentry, Grafana oder Datadog, damit Kurven den Deploy zeigen.
-953. [Feature] **Changelog nach Notion oder Confluence.** Die Release-Notes jedes Deploys landen auf Wunsch als neuer Eintrag in einer gewählten Seite oder Datenbank.
-954. [Feature] **Zapier, Make und n8n.** Ereignisse („live“, „fehlgeschlagen“, „wartet seit 3 Tagen“) als Auslöser für eigene Abläufe in gängigen Automatisierungsdiensten.
+952. ◐ (teilweise: deploys metrics Prometheus textfile for Grafana; no Sentry/Datadog release markers) [Feature] **Deploy-Markierung in Monitoring-Tools.** Setzt nach jedem Deploy eine Markierung bzw. einen Release in Sentry, Grafana oder Datadog, damit Kurven den Deploy zeigen.
+953. ◐ (teilweise: JournalStats Markdown table "Notion, Obsidian" for copy; no push to Notion/Confluence) [Feature] **Changelog nach Notion oder Confluence.** Die Release-Notes jedes Deploys landen auf Wunsch als neuer Eintrag in einer gewählten Seite oder Datenbank.
+954. ◐ (teilweise: integrations/notify generic webhook with HMAC signature [n8n etc.]; no dedicated Zapier/Make triggers) [Feature] **Zapier, Make und n8n.** Ereignisse („live“, „fehlgeschlagen“, „wartet seit 3 Tagen“) als Auslöser für eigene Abläufe in gängigen Automatisierungsdiensten.
 955. [Feature] **Zeiterfassung.** Deploys und Fehlerbehebungen je Kunde als Einträge für Toggl oder Harvest, damit Agenturen den Aufwand abrechnen können.
-956. [Feature] **Schlüssel aus dem Passwortmanager.** Render-Key und andere Tokens wahlweise über die 1Password- oder Bitwarden-CLI lesen statt aus dem Schlüsselbund, praktisch für Teams mit gemeinsamem Tresor.
-957. [Feature] **JetBrains- und Zed-Erweiterung.** Dieselbe Statusanzeige und Bestätigung wie in der VS-Code-Erweiterung auch für IntelliJ, WebStorm und Zed.
+956. ✅ [Feature] **Schlüssel aus dem Passwortmanager.** Render-Key und andere Tokens wahlweise über die 1Password- oder Bitwarden-CLI lesen statt aus dem Schlüsselbund, praktisch für Teams mit gemeinsamem Tresor.
+957. ◐ (teilweise: integrations/ide jetbrains+zed [status, why, logs, is-live]; read-only, no deploy confirmation) [Feature] **JetBrains- und Zed-Erweiterung.** Dieselbe Statusanzeige und Bestätigung wie in der VS-Code-Erweiterung auch für IntelliJ, WebStorm und Zed.
 958. [Feature] **Verzeichnis für Anbieter-Module.** Eine Liste geprüfter Community-Module in `providers/` mit Testergebnis, damit neue Plattformen ohne Release der App dazukommen.
 959. [Fun] **Stream-Deck-Tasten.** Tasten mit Live-Zahl wartender Projekte, Ampel pro Projekt und „Deploy“ mit doppeltem Druck zur Bestätigung.
-960. [Fun] **Home Assistant.** Ein Sensor mit dem Deploy-Stand, damit etwa eine Lampe rot leuchtet, wenn Production ausfällt.
+960. ✅ [Fun] **Home Assistant.** Ein Sensor mit dem Deploy-Stand, damit etwa eine Lampe rot leuchtet, wenn Production ausfällt.
 961. [Fun] **Deploy-Tagebuch in Notizen.** Jeder Tag mit Deploys schreibt eine kurze Zeile in Obsidian oder Apple Notizen, als persönliches Arbeitsprotokoll.

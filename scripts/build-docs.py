@@ -1414,6 +1414,7 @@ def main():
     sync_home_faq()
     sync_page_seo()
     sync_blog_feed()
+    sync_blog_feed("de/blog", "Deploy Center Blog (Deutsch)", "de")
     sync_changelog_feed()
     sync_schema_copy()
     sync_csp()
@@ -1536,9 +1537,10 @@ def sync_page_seo():
             print(f"build-docs: head and JSON-LD updated in {os.path.relpath(path, ROOT)}")
 
 
-def sync_blog_feed():
-    """site/blog/feed.xml (Atom) from the posts, and the <link rel="alternate"> in the blog pages. Built, not committed."""
-    blog = os.path.join(SITE, "blog")
+def sync_blog_feed(sub="blog", title="Deploy Center blog", lang=None):
+    """site/blog/feed.xml (Atom) from the posts, and the <link rel="alternate"> in the blog pages. Built, not committed.
+    The German blog (site/de/blog) gets its feed the same way (IDEEN-12 E #31): one generator, no feed kept by hand."""
+    blog = os.path.join(SITE, *sub.split("/"))
     if not os.path.isdir(blog):
         return
     posts = []
@@ -1550,7 +1552,7 @@ def sync_blog_feed():
         article = next((it for _, items in _ld_blocks(text) for it in items if it.get("@type") in ("TechArticle", "BlogPosting", "Article")), None)
         if not article:
             continue
-        posts.append({"url": f"{BASE}/blog/{name}/", "title": article.get("headline", name), "summary": article.get("description", ""),
+        posts.append({"url": f"{BASE}/{sub}/{name}/", "title": article.get("headline", name), "summary": article.get("description", ""),
                       "published": article.get("datePublished", ""), "updated": article.get("dateModified") or article.get("datePublished", "")})
     if not posts:
         return
@@ -1560,12 +1562,13 @@ def sync_blog_feed():
         f"  <entry>\n    <title>{html.escape(p['title'])}</title>\n    <link href=\"{p['url']}\"/>\n    <id>{p['url']}</id>\n"
         f"    <published>{p['published']}T00:00:00Z</published>\n    <updated>{p['updated']}T00:00:00Z</updated>\n"
         f"    <summary>{html.escape(p['summary'])}</summary>\n  </entry>\n" for p in posts)
-    feed = ('<?xml version="1.0" encoding="utf-8"?>\n<feed xmlns="http://www.w3.org/2005/Atom">\n'
-            f'  <title>Deploy Center blog</title>\n  <link href="{BASE}/blog/feed.xml" rel="self"/>\n  <link href="{BASE}/blog/"/>\n'
-            f'  <id>{BASE}/blog/</id>\n  <updated>{updated}T00:00:00Z</updated>\n  <author><name>Deploy Center</name></author>\n{entries}</feed>\n')
+    xml_lang = f' xml:lang="{lang}"' if lang else ""
+    feed = (f'<?xml version="1.0" encoding="utf-8"?>\n<feed xmlns="http://www.w3.org/2005/Atom"{xml_lang}>\n'
+            f'  <title>{html.escape(title)}</title>\n  <link href="{BASE}/{sub}/feed.xml" rel="self"/>\n  <link href="{BASE}/{sub}/"/>\n'
+            f'  <id>{BASE}/{sub}/</id>\n  <updated>{updated}T00:00:00Z</updated>\n  <author><name>Deploy Center</name></author>\n{entries}</feed>\n')
     with open(os.path.join(blog, "feed.xml"), "w", encoding="utf-8") as f:
         f.write(feed)
-    link = '<link rel="alternate" type="application/atom+xml" title="Deploy Center blog" href="/blog/feed.xml">\n'
+    link = f'<link rel="alternate" type="application/atom+xml" title="{html.escape(title)}" href="/{sub}/feed.xml">\n'
     pages = [os.path.join(blog, "index.html")] + [os.path.join(blog, n, "index.html") for n in sorted(os.listdir(blog))]
     for path in pages:
         if not os.path.isfile(path):
@@ -1577,7 +1580,7 @@ def sync_blog_feed():
         if new != text:
             with open(path, "w", encoding="utf-8") as f:
                 f.write(new)
-    print(f"build-docs: blog/feed.xml with {len(posts)} post(s)")
+    print(f"build-docs: {sub}/feed.xml with {len(posts)} post(s)")
 
 
 def sync_changelog_feed(limit=20):

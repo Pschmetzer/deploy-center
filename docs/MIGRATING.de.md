@@ -66,3 +66,15 @@ deploys render autodeploy-on my-service   # Auto-Deploy „On Commit“
 Nenne jedes Projekt einzeln. `--all` schaltet jeden Service ein, der aus ist, auch solche, die vorher manuell waren, und setzt Render-Services auf „On Commit“, auch wenn einer „After CI Checks Pass“ hatte. Bei Render-Blueprints entferne außerdem `autoDeployTrigger: off` aus `render.yaml` und synchronisiere, sonst schaltet der nächste Sync es wieder aus.
 
 Behalte `~/.config/deploys/vercel-repos.json`, bis jedes Vercel-Projekt wieder verbunden ist. Was die anderen Hosts können: [providers/README.de.md](providers/README.de.md).
+
+## Ein Projekt zu einem anderen Host umziehen
+
+Eine Checkliste für den Umzug eines Projekts, etwa von Render zu Vercel. Deploy Center liest beide Hosts, du kannst also den alten live lassen, bis der neue sich bewährt hat. Nichts hier zieht etwas von selbst um.
+
+1. **Erst vergleichen.** `deploys host-compare` stellt die Hosts für deine Projekte nebeneinander; `deploys cloud-fit` sagt, welcher Host zu dem passt, was ein Projekt ausführt.
+2. **Aufschreiben, was der alte Host für dich tut:** `deploys env-age <projekt> --all` (die Namen der Variablen und wann sie sich geändert haben, nie ihre Werte), `deploys crons` (Cron-Jobs und geplante Funktionen), `deploys domains` (eigene Domains), `deploys triggers` (Deploy-Hooks und Workflows, die den alten Host aufrufen) und die Build-Einstellungen in `vercel.json`, `render.yaml` oder `netlify.toml`.
+3. **Das Projekt beim neuen Host anlegen** mit demselben Branch und Wurzelordner, dort Auto-Deploy ausschalten (`deploys <host> off <projekt>`), die Variablen von Hand aus dem Dashboard des alten Hosts übertragen und den ersten Build dort mit `deploys deploy <host>:<projekt>` starten.
+4. **Die neue Adresse prüfen, bevor die Domain umzieht:** `deploys site-check`, `deploys headers-check`, `deploys health-paths` und `deploys redirect-check` auf der neuen URL; `deploys compare` stellt die beiden Builds nebeneinander.
+5. **Die Domain umziehen:** die DNS-TTL einen Tag vorher senken, dann den Eintrag auf den neuen Host zeigen lassen. `deploys dns-check` und `deploys tls-check` zeigen, wann die neue Antwort und das Zertifikat da sind.
+6. **Umziehen, was den Host aufruft:** Deploy-Hooks in Workflows und CMS-Webhooks (wieder `deploys triggers`), Uptime-Checks, Adressen für `deploys verify`.
+7. **Den alten eine Woche behalten**, für Pushes ausgeschaltet, als Weg zurück. Dann im Dashboard des alten Hosts löschen; `deploys idle` listet, was niemand mehr deployt.

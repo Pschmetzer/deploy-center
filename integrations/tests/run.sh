@@ -187,6 +187,9 @@ case "\$*" in
   "handover --hours "*" --json") echo '{"hours":12,"open":[{"project":"vercel/app-web","failedAt":"2026-11-02T10:00:00Z","detail":"build"}],"notes":[],"deploys":3,"failures":1,"window":{"configured":false,"closed":false,"reason":null,"next":null},"budget":null}' ;;
   "timeline --days "*" --json") echo '{"days":3,"project":null,"total":2,"shown":2,"entries":[{"kind":"failed"},{"kind":"deploy"}]}' ;;
 "waiting") echo '# Waiting: app-web, 4 commits' ;;
+"share --offline") echo '**Deploy status** – 2026-12-14 10:00 UTC'; echo; echo '- Red: none' ;;
+"rollback-prs app-web --to 3 --json") echo '{"to":{"n":3,"sha":"aaaaaaa"},"from":{"n":1,"sha":"ccccccc"},"deploys":2,"prs":[{"n":12,"title":"Add login"}],"unknown":0}' ;;
+"error-kind app-web --json") echo '{"kind":"memory","fix":"The build ran out of memory.","line":"JavaScript heap out of memory","n":3}' ;;
 "env-check app-web --json") echo '{"project":"app-web","missing":["STRIPE_KEY_NAME"]}'; exit 1 ;;
 "failing --json"|"failing --unacked --json") echo '{"failing":1,"acknowledged":0,"projects":[{"name":"api"}]}'; exit 1 ;;
 "window next --json") echo '{"configured":true,"closed":false,"reason":null,"next":{"at":"fri 15:00 2026-12-11","closes":true,"reason":"weekend"}}' ;;
@@ -663,6 +666,11 @@ contains "plan comment: over budget" "$pc" 'would go over it'
 expect "plan comment: not a plan is refused" "$(../examples/plan-comment.sh <<<'[]' 2>&1; echo "rc=$?")" $'plan-comment: input is not the JSON of deploys plan --json\nrc=1'
 
 # --- Alfred script filter ---
+# find-cli.sh: one search for every Alfred script (IDEEN-12 E #8): DEPLOYS first, then the app in ~/Applications, then PATH.
+mkdir -p "$tmp/afhome/Applications/Deploy Center.app/Contents/Resources"; printf '#!/bin/bash\n' > "$tmp/afhome/Applications/Deploy Center.app/Contents/Resources/deploys"; chmod +x "$tmp/afhome/Applications/Deploy Center.app/Contents/Resources/deploys"
+expect "alfred find-cli: DEPLOYS wins" "$(DEPLOYS=/x/deploys bash -c '. alfred/find-cli.sh; alfred_cli')" "/x/deploys"
+expect "alfred find-cli: then the app in ~/Applications" "$(DEPLOYS='' HOME="$tmp/afhome" bash -c '. alfred/find-cli.sh; alfred_cli')" "$tmp/afhome/Applications/Deploy Center.app/Contents/Resources/deploys"
+expect "alfred: no script searches on its own" "$(grep -l 'Contents/Resources/deploys' alfred/deploys-*.sh | wc -l | tr -d ' ')" 0
 af="$(alfred/deploys-filter.sh)"
 expect "alfred: every project, as Alfred items" "$(jq -r '.items | length' <<<"$af")" 3
 expect "alfred: ↵ shows it in Deploy Center (with its platform), ⌘ opens the site" "$(jq -r '.items[] | select(.title == "app-web") | .arg + " " + .mods.cmd.arg' <<<"$af")" "deploycenter://select?project=vercel%3Aapp-web open vercel:app-web"
@@ -1294,6 +1302,29 @@ GH
   GH_FAIL=1 CHANGED='[]' comment; expect "action comment: a failed write warns, does not fail" "$?:$(grep -c '::warning::comment-on-pr' "$tmp/comment.out")" "0:1"
   PR_NUMBER=x CHANGED='[]' comment; expect "action comment: no pull request number writes nothing" "$?:$(grep -c POST "$tmp/gh.log")" "0:0"
   expect "action comment: only when asked, and not for setup" "$(step comment if)" "\${{ !cancelled() && inputs.comment-on-pr == 'true' && inputs.deploy != 'setup' && steps.changed.outputs.skipped != 'true' && (github.event.pull_request.number || github.event.issue.number) != '' }}"
+  # cost-label: one label from the plan's estimate; an older cost label goes first. A stand-in gh, no network.
+  step costlabel > "$tmp/costlabel.sh"
+  mkdir -p "$tmp/glbin"
+  cat > "$tmp/glbin/gh" <<'GH'
+#!/bin/bash
+echo "$*" >> "$GH_LOG"
+case "$*" in
+  *"--jq .[].name"*) printf '%s\n' "${GH_LABELS:-}" ;;
+  "api -X POST"*) [ -z "${GH_FAIL:-}" ] || exit 1 ;;
+esac
+exit 0
+GH
+  chmod +x "$tmp/glbin/gh"
+  costlabel() { : > "$tmp/gl.log"; : > "$tmp/out"; PATH="$tmp/glbin:$PATH" GH_LOG="$tmp/gl.log" GITHUB_OUTPUT="$tmp/out" REPO_SLUG=me/app PR_NUMBER="${PR_NUMBER-7}" bash "$tmp/costlabel.sh" >"$tmp/gl.out" 2>&1; }
+  GH_LABELS=$'bug\ndeploy-cost: <$1' costlabel
+  expect "action cost-label: the plan's \$1.2 is the \$1-10 label" "$?:$(grep '^label=' "$tmp/out")" '0:label=deploy-cost: $1-10'
+  contains "action cost-label: set on the pull request" "$(cat "$tmp/gl.log")" 'api -X POST repos/me/app/issues/7/labels -f labels[]=deploy-cost: $1-10'
+  contains "action cost-label: the old cost label is taken off" "$(cat "$tmp/gl.log")" 'api -X DELETE repos/me/app/issues/7/labels/deploy-cost%3A%20%3C%241'
+  expect "action cost-label: other labels stay" "$(grep -c 'labels/bug' "$tmp/gl.log")" 0
+  GH_FAIL=1 costlabel; expect "action cost-label: a label that cannot be set warns, does not fail" "$?:$(grep -c '::warning::cost-label' "$tmp/gl.out")" "0:1"
+  DEPLOYS=/bin/false costlabel; expect "action cost-label: no estimate, no label" "$?:$(grep -c POST "$tmp/gl.log")" "0:0"
+  PR_NUMBER=x costlabel; expect "action cost-label: no pull request number, no call" "$?:$(wc -l < "$tmp/gl.log" | tr -d ' ')" "0:0"
+  expect "action cost-label: only when asked" "$(step costlabel if)" "\${{ !cancelled() && inputs.cost-label == 'true' && inputs.deploy != 'setup' && (github.event.pull_request.number || github.event.issue.number) != '' }}"
   # notify-url: one message per started or failed project, to a stand-in curl that logs each call.
   step notify > "$tmp/notify-step.sh"
   mkdir -p "$tmp/nfbin" "$tmp/nfrt"
