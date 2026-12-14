@@ -517,10 +517,11 @@ dsess_archive_status() {  # dsess_archive_status <snapshot>
   jq -nc --argjson q "$q" --argjson snap "$1" --argjson gone "$ids" --argjson arch "$archived" '
     [$snap.accounts[] | {key: .id, value: .active}] | from_entries as $act
     | [$snap.accounts[].sessions[] | select(.state == "done") | .id] as $done
+    | [$snap.accounts[].sessions[] | select(.busy or .waiting or (.pids | length) > 0) | .id] as $busy
     | [$q[] | . as $e
         | $e + {account_active: ($act[$e.accountId] // false),
                 state: (if ($arch | index($e.id)) != null then "archived" elif ($gone | index($e.id)) != null then "gone"
-                        elif ($done | index($e.id)) != null then "pending" else "not-finished" end)}]'
+                        elif ($done | index($e.id)) != null or ($e.why == "idle" and ($busy | index($e.id)) == null) then "pending" else "not-finished" end)}]'
 }
 dsess_archive() {
   local snap ids=() all=0 mode=queue id n added=0 q st now
@@ -542,7 +543,7 @@ dsess_archive() {
       st="$(dsess_archive_status "$snap")"
       n="$(jq '[.[] | select(.state == "pending" and .account_active)] | .[0:20] | length' <<<"$st")"
       [ "$n" -gt 0 ] || { echo "Nothing queued for the signed-in account." >&2; return 1; }
-      printf '%s\n' "First show me, in one message, the full list of these Claude Code sessions of this account that can be archived (title and why it is finished), and the ones you will skip (running, waiting for me, pinned or with an open pull request) with the reason. Ask me once: archive all of them? Only after my yes, archive every listed session with mcp__ccd_session_mgmt__archive_session (session_id = the id; reason = \"finished: pull requests merged or closed\"), without asking again for each one. Do nothing else. Afterwards archive this session with session_id \"self\"." \
+      printf '%s\n' "First show me, in one message, the full list of these Claude Code sessions of this account that can be archived (title and why it is finished), and the ones you will skip (running, waiting for me, pinned or with an open pull request) with the reason. Ask me once: archive all of them? Only after my yes, archive every listed session with mcp__ccd_session_mgmt__archive_session (session_id = the id; reason = \"finished, or waiting for a long time\"), without asking again for each one. Do nothing else. Afterwards archive this session with session_id \"self\"." \
         "Session ids:" "$(jq -r '[.[] | select(.state == "pending" and .account_active)] | .[0:20][] | "- " + .id' <<<"$st")"
       return 0 ;;
   esac

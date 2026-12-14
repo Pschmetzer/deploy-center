@@ -16,7 +16,7 @@ import {
   showToast,
 } from "@raycast/api";
 import { aiPrompt } from "./log";
-import { deployPreviewLines, followStep, snoozeUntil } from "./text";
+import { deployPreviewLines, followStep, plural, snoozeUntil } from "./text";
 import {
   DeploysError,
   DeploysErrorKind,
@@ -144,7 +144,8 @@ export async function copyNotes(name: string, projectRef: string) {
     await Clipboard.copy(notes);
     toast.style = Toast.Style.Success;
     toast.title = "Release notes copied";
-    toast.message = `${notes.split("\n").filter((l) => l.startsWith("- ")).length} entries`;
+    const entries = notes.split("\n").filter((l) => l.startsWith("- ")).length;
+    toast.message = `${entries} ${entries === 1 ? "entry" : "entries"}`;
   } catch (e) {
     toast.style = Toast.Style.Failure;
     toast.title = "Could not read release notes";

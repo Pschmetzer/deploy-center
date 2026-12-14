@@ -19,6 +19,21 @@ mcp_policy_check() {
   [ ! -s "$(mcp_policy_file)" ] || jq -e 'type == "object"' "$(mcp_policy_file)" >/dev/null 2>&1 ||
     die "$(mcp_policy_file) is damaged (the MCP server turns writes off while it is): nothing was changed. Fix it, or: deploys mcp-policy clear"
 }
+# Why the MCP server would call the file broken (integrations/mcp/server.mjs, POLICY), or nothing when it is fine or absent.
+# The server then turns writes off, so `show` says it instead of printing the values as if they held.
+mcp_policy_broken() {
+  local f; f="$(mcp_policy_file)"
+  [ -s "$f" ] || return 0
+  jq -e . "$f" >/dev/null 2>&1 || { echo "it is not JSON"; return 0; }
+  jq -r 'def whole: type == "number" and . == floor and . >= 0;
+    if type != "object" then "it is not a JSON object"
+    elif has("writes") and (.writes | IN("off", "preview", "on") | not) then "writes is not off, preview or on"
+    elif has("allowProjects") and ((.allowProjects | type) != "array" or (.allowProjects | all(type == "string" and test("\\S")) | not)) then "allowProjects is not a list of names"
+    elif has("maxDeploys") and (.maxDeploys | whole | not) then "maxDeploys is not a whole number"
+    elif has("maxPerHour") and (.maxPerHour | whole | not) then "maxPerHour is not a whole number"
+    else empty end' "$f" 2>/dev/null
+}
+
 # The rule's name in the file.
 mcp_policy_key() {
   case "$1" in
@@ -30,7 +45,9 @@ mcp_policy_key() {
 mcp_policy_show() {
   local f; f="$(mcp_policy_file)"
   if [ "${json:-0}" = 1 ]; then
-    if [ -s "$f" ]; then jq -c . "$f" 2>/dev/null || echo '{"damaged":true}'; else echo '{}'; fi
+    local why; why="$(mcp_policy_broken)"
+    if [ -n "$why" ]; then jq -cn --arg w "$why" '{damaged:true, why:$w, writes:"off"}'
+    elif [ -s "$f" ]; then jq -c . "$f"; else echo '{}'; fi
     return 0
   fi
   if [ ! -s "$f" ]; then
@@ -38,7 +55,8 @@ mcp_policy_show() {
     echo "Narrow it for every client: deploys mcp-policy set writes preview"
     return 0
   fi
-  jq -e 'type == "object"' "$f" >/dev/null 2>&1 || { echo "mcp-policy.json is damaged: the MCP server turns writes off until it is fixed (deploys mcp-policy clear)."; return 0; }
+  local why; why="$(mcp_policy_broken)"
+  [ -z "$why" ] || { echo "mcp-policy.json is damaged ($why): the MCP server turns writes off until it is fixed (deploys mcp-policy clear)."; return 0; }
   jq -r '"MCP policy (it only narrows what the environment of a client allows):",
     "  writes        \(.writes // "as the environment says")",
     "  projects      \(if .allowProjects then (.allowProjects | join(", ")) else "as the environment says" end)",

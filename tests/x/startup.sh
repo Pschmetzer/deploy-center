@@ -24,6 +24,9 @@ j="$(cli startup --json)"
 expect "helper: on, running, app" "$(jq -r '.items[]|select(.label=="com.example.helper")|"\(.disabled) \(.running) \(.app)"' <<<"$j")" "false true Example"
 expect "old: off" "$(jq -r '.items[]|select(.label=="com.example.old")|.disabled' <<<"$j")" true
 expect "apple: protected" "$(jq -r '.items[]|select(.label=="com.apple.thing")|.protected' <<<"$j")" true
+plist "$u/f.plist" com.example.gone /nowhere/bin/x; plist "$u/g.plist" com.example.updater /bin/ls
+j="$(cli startup --json)"
+expect "advice: leftover, updater, none for vpn" "$(jq -r '[.items[]|select(.label|test("gone|updater|vpn"))|.label+"="+.advice]|sort|join(" ")' <<<"$j")" "com.example.gone=leftover com.example.updater=updater com.example.vpn="
 cli startup off com.example.helper >/dev/null 2>&1; expect "off without --yes: no call" "$(cat "$CTL_LOG" 2>/dev/null)" ""
 cli startup off com.apple.thing --yes >/dev/null 2>&1; expect "apple: refused" "$([ $? -ne 0 ] && echo refused)" refused
 cli startup off com.example.vpn --yes >/dev/null 2>&1; expect "vpn without --force: refused" "$([ $? -ne 0 ] && echo refused)" refused

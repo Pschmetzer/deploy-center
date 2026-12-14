@@ -49,8 +49,8 @@ seo_fetch() {
 seo_from() {
   jq -c '
     [ .[] | . as $r | .site as $s
-      | ([ (if (($s.robotsHeader // "") | ascii_downcase | test("noindex|none")) then "noindex header" else empty end),
-           (if (($s.robotsMeta // "") | ascii_downcase | test("noindex|none")) then "noindex meta tag" else empty end),
+      | ([ (if (($s.robotsHeader // "") | ascii_downcase | test("(^|,)\\s*((?!max-|unavailable_after)[a-z0-9_-]+:\\s*)?(noindex|none)\\s*(,|$)")) then "noindex header" else empty end),
+           (if (($s.robotsMeta // "") | ascii_downcase | test("(^|,)\\s*((?!max-|unavailable_after)[a-z0-9_-]+:\\s*)?(noindex|none)\\s*(,|$)")) then "noindex meta tag" else empty end),
            (if $s.robots.disallowAll then "robots.txt disallows all" else empty end) ]) as $hidden
       | {platform, name, url, status: $s.status, hidden: $hidden,
          notes: ([ (if $s.status == 0 then "no answer" elif $s.status >= 400 then "HTTP \($s.status)" else empty end),

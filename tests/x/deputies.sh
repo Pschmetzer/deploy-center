@@ -14,7 +14,7 @@ expect "who: a planned stand-in does not count yet" "$(cli deputies who api)" "a
 expect "who as JSON" "$(cli --json deputies who shop-web | jq -c '[.owner, .deputy, .ask]')" '["team-web","sam","sam"]'
 has "who: no owner" "$(cli deputies who blog)" "blog has no owner"
 expect "after --until it has ended" "$(DEPLOYS_NOW="mon 09:00 2027-01-04" cli deputies who shop-web)" "shop-web: ask team-web."
-has "an ended one says how to remove it" "$(DEPLOYS_NOW="mon 09:00 2027-01-04" cli deputies)" "ended (deploys deputies remove team-web)"
+has "an ended one says how to remove it" "$(DEPLOYS_NOW="mon 09:00 2027-01-04" cli deputies)" "ended (deploys deputies prune)"
 expect "the last day counts" "$(DEPLOYS_NOW="sun 09:00 2027-01-03" cli --json deputies who shop-web | jq -r .ask)" "sam"
 cli deputies set team-web team-web >/dev/null 2>&1; expect "no stand-in for oneself: exit 2" "$?" 2
 cli deputies set team-web sam --until 2026-02-30 >/dev/null 2>&1; expect "a date that is no day: exit 2" "$?" 2
@@ -22,6 +22,12 @@ cli deputies set team-web sam --until 2026-12-01 >/dev/null 2>&1; expect "an end
 cli deputies set team-web sam --from 2027-01-05 --until 2027-01-01 >/dev/null 2>&1; expect "until before from: exit 2" "$?" 2
 cli deputies remove dev-one >/dev/null; expect "remove" "$(cli --json deputies | jq -c 'map(.owner)')" '["team-web"]'
 cli deputies remove dev-one >/dev/null 2>&1; expect "remove one without a stand-in: exit 1" "$?" 1
+cli deputies set sam kim --until 2026-12-31 >/dev/null
+expect "a stand-in who is away too is named" "$(cli deputies set team-ops sam | tail -1)" "Note: sam is away today too (kim stands in for sam)."
+cli deputies remove team-ops >/dev/null
+expect "prune: nothing ended yet" "$(cli deputies prune)" "No stand-in has ended."
+expect "prune: the ended ones go" "$(DEPLOYS_NOW="mon 09:00 2027-01-04" cli deputies prune)" "Removed the ended stand-ins of: team-web, sam."
+expect "prune: the file is empty after" "$(jq -c . "$DEPLOYS_CONFIG/deputies.json")" '{"deputies":{}}'
 echo '{"deputies":' > "$DEPLOYS_CONFIG/deputies.json"
 cli deputies set x y >/dev/null 2>&1; expect "a damaged file is not written over" "$?:$(cat "$DEPLOYS_CONFIG/deputies.json")" '1:{"deputies":'
 exit "$fails"

@@ -52,6 +52,19 @@ else
   target="the deploy"; diag="/deploy-center:deploys-diagnose"; logs="deploys status --json, then deploys logs <project>"
 fi
 [ "$DC_SUB" != rollback ] && verb="failed" || verb="did not work"
+# Exit 3 (could not be followed, also: no deploy id) or 4 (--timeout): the build started and may still go live.
+# Reading a log or deploying again would be wrong: say so instead.
+err="$(jq -r '[.error // "", .tool_response.stderr // "", .tool_response.stdout // ""] | map(tostring) | join("\n")' <<<"$input" 2>/dev/null)"
+if printf '%s\n' "$err" | grep -qE 'Exit code [34]([^0-9]|$)|could not follow|did not finish within'; then
+  jq -cn --arg ev "$event" --arg t "$target" --arg p "${DC_PROJECT:-<project>}" '{
+    systemMessage: ("Deploy Center: " + $t + " started, but was not followed to the end (it may still be building)."),
+    hookSpecificOutput: {
+      hookEventName: $ev,
+      additionalContext: ("Deploy Center: " + $t + " started but could not be followed to the end, or is still building (exit 3 or 4): it is not known to have failed. Check it with deploys status " + $p + " or deploys watch " + $p + ". Do not deploy again and do not roll back unless the user says so.")
+    }
+  }'
+  exit 0
+fi
 jq -cn --arg ev "$event" --arg t "$target" --arg v "$verb" --arg d "$diag" --arg l "$logs" '{
   systemMessage: ("Deploy Center: " + $t + " " + $v + ". Read the log, read-only: " + $d),
   hookSpecificOutput: {

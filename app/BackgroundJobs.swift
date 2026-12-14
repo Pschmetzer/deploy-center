@@ -44,6 +44,7 @@ struct BackgroundJob: Decodable, Identifiable, Equatable {
         case "repos-clean": return L("Weekly cleanup of merged worktrees", "Wöchentliches Aufräumen gemergter Worktrees")
         case "rescue": return L("Rescue left-behind work to draft pull requests", "Liegengebliebene Arbeit in Entwurfs-PRs retten")
         case "clean": return L("Delete build folders when the disk is low", "Build-Ordner löschen, wenn die Platte voll wird")
+        case "idle-archive": return L("End waiting Claude sessions and queue them for archiving", "Wartende Claude-Sitzungen beenden und zum Archivieren vormerken")
         case "clean-worktrees": return L("Remove merged worktrees automatically", "Gemergte Worktrees automatisch entfernen")
         case "perf": return L("Perf agent (Mac status every minute)", "Perf-Agent (Mac-Status jede Minute)")
         case "disk": return L("Free caches when the disk is low", "Caches freigeben, wenn die Platte voll wird")

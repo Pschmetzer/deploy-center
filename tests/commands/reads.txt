@@ -79,6 +79,7 @@ history
 hooks
 host-compare
 idle
+idle-archive
 ignore
 image-check
 is-live
@@ -93,6 +94,7 @@ local-sessions
 lock
 logs
 mcp-policy
+memhog
 merges
 meta-check
 metrics

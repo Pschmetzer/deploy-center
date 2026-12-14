@@ -1,0 +1,1 @@
+- New worktrees also get the TypeScript incremental cache (`*.tsbuildinfo`) of the main checkout, so a targeted type check takes seconds (`worktreeTsCache` in perf.json turns it off).
