@@ -16,7 +16,7 @@
 lc_links() {
   local base="${2%/}" ext="$3" origin
   origin="$(printf '%s' "$base" | sed -E 's#^(https?://[^/]+).*#\1#')"
-  printf '%s' "$1" | tr '\n' ' ' | grep -oiE '<a[[:space:]][^>]*href=["'"'"']?[^"'"'"' >]+' | sed -E 's/.*[Hh][Rr][Ee][Ff]=["'"'"']?//' | while IFS= read -r h; do
+  printf '%s' "$1" | tr '\n' ' ' | { grep -oiE '<a[[:space:]][^>]*href=["'"'"']?[^"'"'"' >]+' || true; } | sed -E 's/.*[Hh][Rr][Ee][Ff]=["'"'"']?//' | while IFS= read -r h; do
     h="${h%%#*}"
     h="$(printf '%s' "$h" | sed 's/&amp;/\&/g')"
     case "$h" in
@@ -32,7 +32,7 @@ lc_links() {
 
 # lc_sitemap <xml> <origin>: the <loc> addresses on the same site, one per line.
 lc_sitemap() {
-  printf '%s' "$1" | tr '\n' ' ' | grep -oE '<loc>[^<]+</loc>' | sed -E 's#</?loc>##g; s/^[[:space:]]+|[[:space:]]+$//g' | while IFS= read -r u; do
+  printf '%s' "$1" | tr '\n' ' ' | { grep -oE '<loc>[^<]+</loc>' || true; } | sed -E 's#</?loc>##g; s/^[[:space:]]+|[[:space:]]+$//g' | while IFS= read -r u; do
     case "$u" in "$2"|"$2"/*) printf '%s\n' "$u" ;; esac
   done
 }

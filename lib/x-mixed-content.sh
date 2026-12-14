@@ -14,7 +14,7 @@
 # mc_find <html>: "kind<TAB>url" for every http:// resource the page loads (kind: script, style, frame, image, media,
 # font, other). Pure but for awk.
 mc_find() {
-  printf '%s' "$1" | tr '\n' ' ' | grep -oiE '<(script|link|img|iframe|frame|source|video|audio|embed|object|track|input)[^>]*>|url\([[:space:]]*["'"'"']?http://[^)"'"'"' ]+' | while IFS= read -r tag; do
+  printf '%s' "$1" | tr '\n' ' ' | { grep -oiE '<(script|link|img|iframe|frame|source|video|audio|embed|object|track|input)[^>]*>|url\([[:space:]]*["'"'"']?http://[^)"'"'"' ]+' || true; } | while IFS= read -r tag; do
     local low kind u
     low="$(printf '%s' "$tag" | tr '[:upper:]' '[:lower:]')"
     case "$low" in
@@ -29,7 +29,7 @@ mc_find() {
       *) kind=other ;;
     esac
     # XML namespaces (inside inline SVG data) are names, not downloads.
-    printf '%s' "$tag" | grep -oE 'http://[^"'"'"' >),]+' | grep -v '^http://www\.w3\.org/' | while IFS= read -r u; do printf '%s\t%s\n' "$kind" "$u"; done
+    printf '%s' "$tag" | { grep -oE 'http://[^"'"'"' >),]+' | grep -v '^http://www\.w3\.org/' || true; } | while IFS= read -r u; do printf '%s\t%s\n' "$kind" "$u"; done
   done | awk -F'\t' '!seen[$2]++'
 }
 

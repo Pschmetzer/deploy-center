@@ -35,8 +35,9 @@ seo_fetch() {
   code="$(curl -sSL --max-time 15 -A 'deploys-seo-check' -D "$t/h" -o "$t/b" -w '%{http_code}' "$u" 2>/dev/null)" || code="000"
   : >> "$t/h"; : >> "$t/b"
   hdr="$(tr -d '\r' < "$t/h")"; body="$(head -c 200000 "$t/b")"
-  rh="$(printf '%s\n' "$hdr" | sed -n 's/^[Xx]-[Rr]obots-[Tt]ag:[[:space:]]*//p' | tr '\n' ' ' | sed 's/ *$//')"
-  meta="$(printf '%s' "$body" | tr '\n' ' ' | grep -oiE '<meta[^>]+name=["'"'"']?(robots|googlebot)["'"'"']?[^>]*>' | grep -oiE 'content=["'"'"'][^"'"'"']*' | sed -E 's/^[Cc][Oo][Nn][Tt][Ee][Nn][Tt]=["'"'"']//' | tr '\n' ' ' | sed 's/ *$//')"
+  # The final response only (a noindex on a redirect hop does not hide the page), the name in any case.
+  rh="$(printf '%s\n' "$hdr" | awk 'tolower($0) ~ /^http\// { v = "" } tolower($0) ~ /^x-robots-tag:/ { sub(/^[^:]*:[ \t]*/, ""); v = v (v == "" ? "" : " ") $0 } END { print v }')"
+  meta="$(printf '%s' "$body" | tr '\n' ' ' | { grep -oiE '<meta[^>]+name=["'"'"']?(robots|googlebot)["'"'"']?[^>]*>' | grep -oiE 'content=["'"'"'][^"'"'"']*' || true; } | sed -E 's/^[Cc][Oo][Nn][Tt][Ee][Nn][Tt]=["'"'"']//' | tr '\n' ' ' | sed 's/ *$//')"
   rcode="$(curl -sSL --max-time 15 -A 'deploys-seo-check' -o "$t/r" -w '%{http_code}' "${u%/}/robots.txt" 2>/dev/null)" || rcode="000"
   if [ "$rcode" = 200 ]; then rb="$(head -c 100000 "$t/r")"; robots="$(seo_robots "$rb")"; fi
   rm -rf "$t"

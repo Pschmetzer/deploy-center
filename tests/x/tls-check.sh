@@ -35,7 +35,7 @@ expect "a modern site" "$(jq -c '.sites[] | select(.project == "vercel:shop") | 
 expect "an old site" "$(jq -c '.sites[] | select(.project == "netlify:docs") | [.http, .h3, .tls13, .oldTls]' <<<"$j")" '["1.1",false,false,true]'
 expect "old TLS is a problem" "$(jq -c '.sites[] | select(.project == "netlify:docs") | .problems' <<<"$j")" '["accepts TLS 1.0 or 1.1, which browsers dropped in 2020"]'
 expect "no TLS 1.3 and HTTP/1.1 are notes" "$(jq -c '.sites[] | select(.project == "netlify:docs") | .notes | length' <<<"$j")" "2"
-expect "no answer: not asked again" "$(grep -c 'down.example.com' "$CURL_LOG")" "1"
+expect "no answer over 1.2: asked once more, for TLS 1.0/1.1 only" "$(grep -c 'down.example.com' "$CURL_LOG")" "2"
 expect "http:// is asked over https" "$(grep -c '^browser https://docs.example.com/$' "$CURL_LOG")" "1"
 expect "order and total" "$(jq -c '[[.sites[] | [.project, (.problems | length)]], .problems]' <<<"$j")" '[[["netlify:docs",1],["vercel:shop",0],["vercel:down",0]],1]'
 expect "exit 1 on a problem" "$rc" "1"

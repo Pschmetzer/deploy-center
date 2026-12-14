@@ -15,7 +15,7 @@
 # meta_parse: an HTML page on stdin to {title, lang, description, viewport, canonical, ogTitle, ogImage}. Pure but for
 # grep.
 meta_parse() {
-  tr '\n\r' '  ' | head -c 800000 | grep -oiE '<html[^>]*>|<title[^>]*>[^<]*|<meta[^>]*>|<link[^>]*>' | jq -Rnc '
+  tr '\n\r' '  ' | head -c 800000 | { grep -oiE '<html[^>]*>|<title[^>]*>[^<]*|<meta[^>]*>|<link[^>]*>' || true; } | jq -Rnc '
     def attrs: [scan("([A-Za-z:_-]+)\\s*=\\s*(\"[^\"]*\"|'"'"'[^'"'"']*'"'"'|[^\\s>\"'"'"']+)")
       | {key: (.[0] | ascii_downcase), value: (.[1] | sub("^[\"'"'"']"; "") | sub("[\"'"'"']$"; ""))}] | from_entries;
     def meta($k): map(select(test("^<meta"; "i")) | attrs | select(((.name // .property // "") | ascii_downcase) == $k) | .content // "")
@@ -89,7 +89,7 @@ x_meta_check_main() {
     meta="null"; st=""
     if [ "$reached" = true ]; then
       meta="$(meta_parse < "$t")"; [ -n "$meta" ] || meta="null"
-      img="$(jq -r '.ogImage // empty' <<<"$meta" 2>/dev/null)"
+      img="$(jq -r '.ogImage // empty' <<<"$meta" 2>/dev/null)"; img="$(printf '%s' "$img" | sed 's/&amp;/\&/g')"
       case "$img" in
         //*) img="https:$img" ;;
         /*) img="$origin$img" ;;
