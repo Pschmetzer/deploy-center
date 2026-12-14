@@ -574,54 +574,54 @@ LIB_DIR="$SELF_DIR/lib"
 if [ ! -d "$LIB_DIR" ] && [ -n "${DEPLOYS_DIR:-}" ] && [[ "$(declare -p DEPLOYS_DIR 2>/dev/null)" == "declare -x"* ]]; then
   LIB_DIR="$DEPLOYS_DIR/lib"
 fi
-# The shared config, observers by list and the two-person rule live in lib/team.sh.
+# Shared config and two-person rule: lib/team.sh. Files are read thrice: macOS may break off a read ("Interrupted system call").
 TEAM_LIB="$LIB_DIR/team.sh"; [ "${DEPLOYS_TESTING:-}" != 1 ] || TEAM_LIB="${DEPLOYS_TEAM_LIB:-$TEAM_LIB}"   # the override only in tests
 # shellcheck source=lib/team.sh
-if [ -f "$TEAM_LIB" ]; then . "$TEAM_LIB"; fi
+if [ -f "$TEAM_LIB" ]; then . "$TEAM_LIB" || . "$TEAM_LIB" || . "$TEAM_LIB"; fi
 team_on() { declare -F team_gate >/dev/null; }
 # deploys hooks install|uninstall|status: the pre-push check in a repo (lib/hooks.sh).
 # shellcheck source=lib/hooks.sh
-if [ -f "$LIB_DIR/hooks.sh" ]; then . "$LIB_DIR/hooks.sh"; fi
+if [ -f "$LIB_DIR/hooks.sh" ]; then . "$LIB_DIR/hooks.sh" || . "$LIB_DIR/hooks.sh" || . "$LIB_DIR/hooks.sh"; fi
 # One HTTP call with retries and hints, shared by the providers (lib/http.sh, PRV-130).
 # shellcheck source=lib/http.sh
-if [ -f "$LIB_DIR/http.sh" ]; then . "$LIB_DIR/http.sh"; fi
+if [ -f "$LIB_DIR/http.sh" ]; then . "$LIB_DIR/http.sh" || . "$LIB_DIR/http.sh" || . "$LIB_DIR/http.sh"; fi
 declare -F parallel_limit >/dev/null || parallel_limit() { printf '%s' "$1"; }
 # The risk rules and hook_run, watch and verify, and the completion scripts live in lib/ (the script is kept under its
 # line ceiling, scripts/check-size.sh). A command whose file is missing says so; the rest works.
 for _l in names cliout ghcache risk verify completion nightly selfupdate preview domains forecast envdiff groups prepare perf perfclean perfdocker perfshed perffinished perfmcp perfmaint loadguard sessions localsessions desktopsessions locks repos stranded prs prsfix prscloud prscheck claudeprofiles confirm vercellive autofixcfg autofixlocal schedule morning autoship disk diskworktrees diskhistory diskschedule diskmap diskdupes diskextra diskdedupe diskapps diskjunk diskcompress diskarchive disklarge diskidle diskcopies diskgitshare; do
   # shellcheck source=/dev/null
-  if [ -f "$LIB_DIR/$_l.sh" ]; then . "$LIB_DIR/$_l.sh"; fi
+  if [ -f "$LIB_DIR/$_l.sh" ]; then . "$LIB_DIR/$_l.sh" || . "$LIB_DIR/$_l.sh" || . "$LIB_DIR/$_l.sh"; fi
 done; unset _l
 declare -F af_rule >/dev/null || { af_rule() { :; }; af_platform_ok() { case "$1" in vercel|render) return 0 ;; esac; return 1; }; for_people() { cat; }; af_notify() { echo "$1"; }; }   # without lib/cliout.sh
 # Extra commands: each lib/x-<name>.sh adds `deploys <name>` (function x_<name>_main) without touching this file; `deploys more` lists them.
 # shellcheck source=/dev/null
-for _l in "$LIB_DIR"/x-*.sh; do if [ -f "$_l" ]; then . "$_l"; fi; done
+for _l in "$LIB_DIR"/x-*.sh; do if [ -f "$_l" ]; then . "$_l" || . "$_l" || . "$_l"; fi; done
 unset _l
 # rules.json ("when … then …" for the daily deploy): lib/rules.sh. Without it no rule counts.
 # shellcheck source=lib/rules.sh
 # A rules.json without lib/rules.sh to read it stops the run rather than ignore its hold rules.
-if [ -f "$LIB_DIR/rules.sh" ]; then . "$LIB_DIR/rules.sh"
+if [ -f "$LIB_DIR/rules.sh" ]; then . "$LIB_DIR/rules.sh" || . "$LIB_DIR/rules.sh" || . "$LIB_DIR/rules.sh"
 else rules_on() { [ ! -f "$CONFIG_DIR/rules.json" ] || die "rules.json is there, but lib/rules.sh is not next to deploys to read it."; return 1; }; fi
 # digest, freeze and doctor --fix (lib/digest.sh, lib/freeze.sh, lib/fixes.sh): each its own file, so an old
 # install without them says so for that command only.
 # shellcheck source=lib/digest.sh
-if [ -f "$LIB_DIR/digest.sh" ]; then . "$LIB_DIR/digest.sh"; fi
+if [ -f "$LIB_DIR/digest.sh" ]; then . "$LIB_DIR/digest.sh" || . "$LIB_DIR/digest.sh" || . "$LIB_DIR/digest.sh"; fi
 # shellcheck source=lib/freeze.sh
-if [ -f "$LIB_DIR/freeze.sh" ]; then . "$LIB_DIR/freeze.sh"; fi
+if [ -f "$LIB_DIR/freeze.sh" ]; then . "$LIB_DIR/freeze.sh" || . "$LIB_DIR/freeze.sh" || . "$LIB_DIR/freeze.sh"; fi
 # shellcheck source=lib/fixes.sh
-if [ -f "$LIB_DIR/fixes.sh" ]; then . "$LIB_DIR/fixes.sh"; fi
+if [ -f "$LIB_DIR/fixes.sh" ]; then . "$LIB_DIR/fixes.sh" || . "$LIB_DIR/fixes.sh" || . "$LIB_DIR/fixes.sh"; fi
 # timeline, recovery and when (lib/insights.sh): read-only views of the journal.
 # shellcheck source=lib/insights.sh
-if [ -f "$LIB_DIR/insights.sh" ]; then . "$LIB_DIR/insights.sh"; fi
+if [ -f "$LIB_DIR/insights.sh" ]; then . "$LIB_DIR/insights.sh" || . "$LIB_DIR/insights.sh" || . "$LIB_DIR/insights.sh"; fi
 # shellcheck source=lib/health.sh
-if [ -f "$LIB_DIR/health.sh" ]; then . "$LIB_DIR/health.sh"; fi
+if [ -f "$LIB_DIR/health.sh" ]; then . "$LIB_DIR/health.sh" || . "$LIB_DIR/health.sh" || . "$LIB_DIR/health.sh"; fi
 # shellcheck source=lib/export.sh
-if [ -f "$LIB_DIR/export.sh" ]; then . "$LIB_DIR/export.sh"; fi
+if [ -f "$LIB_DIR/export.sh" ]; then . "$LIB_DIR/export.sh" || . "$LIB_DIR/export.sh" || . "$LIB_DIR/export.sh"; fi
 # shellcheck source=lib/clean.sh
-if [ -f "$LIB_DIR/clean.sh" ]; then . "$LIB_DIR/clean.sh"; fi
+if [ -f "$LIB_DIR/clean.sh" ]; then . "$LIB_DIR/clean.sh" || . "$LIB_DIR/clean.sh" || . "$LIB_DIR/clean.sh"; fi
 # streak and note (lib/notes.sh; it uses INSIGHTS_JQ of lib/insights.sh).
 # shellcheck source=lib/notes.sh
-if [ -f "$LIB_DIR/notes.sh" ]; then . "$LIB_DIR/notes.sh"; fi
+if [ -f "$LIB_DIR/notes.sh" ]; then . "$LIB_DIR/notes.sh" || . "$LIB_DIR/notes.sh" || . "$LIB_DIR/notes.sh"; fi
 # Signs on this Mac that a team file counts here: read without lib/team.sh, from local files only.
 team_traces() {
   [ -s "$CONFIG_DIR/team-repos" ] && grep -q '/' "$CONFIG_DIR/team-repos" 2>/dev/null && return 0
@@ -668,7 +668,7 @@ for _p in "${PROVIDERS[@]}"; do
   # loading or does not say what it is (<p>_meta) is skipped, and said so. (A syntax error still
   # stops bash itself.)
   # shellcheck source=/dev/null
-  . "$DEPLOYS_DIR/providers/$_p.sh" || true
+  . "$DEPLOYS_DIR/providers/$_p.sh" || . "$DEPLOYS_DIR/providers/$_p.sh" || . "$DEPLOYS_DIR/providers/$_p.sh" || true
   if declare -F "${_p}_meta" >/dev/null; then _ok+=("$_p")
   else echo "Warning: providers/$_p.sh did not load (or has no ${_p}_meta); left out." >&2; fi
 done
@@ -1020,7 +1020,7 @@ par_fn open_prs_of
 # The lib sits next to this script (also inside the app). Without it, GitHub works as before.
 if [ -f "$LIB_DIR/githost.sh" ]; then
   # shellcheck source=lib/githost.sh
-  . "$LIB_DIR/githost.sh"
+  . "$LIB_DIR/githost.sh" || . "$LIB_DIR/githost.sh" || . "$LIB_DIR/githost.sh"
 else
   githost_of() { case "${1:-}" in *:*|*/*/*) echo unknown ;; */*) echo github ;; *) echo unknown ;; esac; }
   githost_available() { type -P gh >/dev/null 2>&1; }
@@ -1514,10 +1514,10 @@ load_savings() {
   local lib="$LIB_DIR/savings.sh"; [ "${DEPLOYS_TESTING:-}" != 1 ] || lib="${DEPLOYS_SAVINGS_LIB:-$lib}"
   [ -f "$lib" ] || die "lib/savings.sh is missing next to deploys ($lib)"
   # shellcheck source=lib/savings.sh
-  . "$lib"
+  . "$lib" || . "$lib" || . "$lib"
   [ -f "$LIB_DIR/plan.sh" ] || die "lib/plan.sh is missing next to deploys ($LIB_DIR/plan.sh)"
   # shellcheck source=lib/plan.sh
-  . "$LIB_DIR/plan.sh"
+  . "$LIB_DIR/plan.sh" || . "$LIB_DIR/plan.sh" || . "$LIB_DIR/plan.sh"
   SAVINGS_LOADED=1
 }
 
@@ -3530,7 +3530,7 @@ case "${1:-} ${2:-}" in
   "config export"*|"config import"*)
     [ -f "$LIB_DIR/configio.sh" ] || die "config ${2:-} needs lib/configio.sh next to deploys."
     # shellcheck source=lib/configio.sh
-    . "$LIB_DIR/configio.sh"; configio_main "$@" ;;
+    . "$LIB_DIR/configio.sh" || . "$LIB_DIR/configio.sh" || . "$LIB_DIR/configio.sh"; configio_main "$@" ;;
 
   "config "*)
     # config [--json] [--refresh]: every value in effect here, and where it came from.
@@ -4972,6 +4972,6 @@ case "${1:-} ${2:-}" in
     fi
     # No command at all: the short overview, not all of the help. A wrong call, so exit 2.
     # shellcheck source=lib/help.sh
-    if [ -f "$LIB_DIR/help.sh" ]; then . "$LIB_DIR/help.sh"; help_overview >&2; exit 2; fi
+    if [ -f "$LIB_DIR/help.sh" ]; then . "$LIB_DIR/help.sh" || . "$LIB_DIR/help.sh" || . "$LIB_DIR/help.sh"; help_overview >&2; exit 2; fi
     sed -n '2,/^$/p' "$SELF" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac

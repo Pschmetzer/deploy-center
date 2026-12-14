@@ -340,6 +340,7 @@ tests/cli12-unit.sh lib/*
 tests/cli12-unit.sh providers/*
 tests/cli12-unit.sh tests/fixtures/*
 tests/savings-tests.sh deploys
+tests/source-retry-tests.sh deploys
 tests/savings-tests.sh lib/*
 tests/savings-tests.sh providers/*
 tests/savings-tests.sh tests/fixtures/*
