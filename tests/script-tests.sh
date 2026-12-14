@@ -371,6 +371,7 @@ expect "status --no-github prints no change count" "$(tail -n 1 "$O")" "0 buildi
 run "$O" "$E" status --no-github --json >/dev/null
 expect "status --json carries the repo" "$(jq -r 'map(.repo) | join(",")' "$O")" "me/app,me/app"
 expect "status --json carries the phase" "$(jq -r 'map(has("phase")) | all' "$O"):$(jq length "$O")" "true:2"
+expect "status --json carries a boolean failed, true only for phase failed" "$(jq -r 'map((.failed|type) == "boolean" and (.failed == (.phase == "failed"))) | all' "$O")" "true"
 
 # watch: a finished newest deploy is reported as such; a network failure is exit 3, not "failed".
 fresh
