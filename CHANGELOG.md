@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Plans and state: one `deploy-at` plan without a grace no longer stops `tick` (the due plans now start) nor `deploy-at list`; a claim made as `vercel:shop` or `cloudflare:site` shows in `outages` and `failing`; damaged `limits.json`, `claims.json` and `deploy-at.json` are kept as `.bak`; stars set from the app and a terminal at once are both kept; `settings backup --keep 08` works; `control watch --notify` keeps watching, and `scan status` answers without the Claude Code CLI.
 - Uninstall an app: `deploys disk apps trash <app> --with-data` (in the app list: "with its data") moves its settings and data in ~/Library to the Trash with it.
 
 - Repos and CI: `actions-audit` no longer ends silently on a workflow without `uses:`, nor `stale-previews` on one unreadable pull request, nor `repo-check` on one unclean check; `stale-branches` sees a branch merged later, dates long branches by their tip and ignores forks' pull requests; `Acme/Web` and `acme/web` are one repo in eight checks; `deps-drift` skips `owner/repo#tag` specs; singular texts ("1 run", "1 day ago").

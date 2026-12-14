@@ -365,7 +365,7 @@ x_control_main() {
         return 0; }
       jq -r 'map(select(.state != "ended" and .state != "gone")) as $live
         | "\($live | length) live, \($live | map(select(.stuck)) | length) stuck"
-            + ($live | map(select(.askingS != null and .asking.kind == "permission")) | length | if . > 0 then ", \(.) wait for your answer" else "" end)
+            + ($live | map(select(.askingS != null and .asking.kind == "permission")) | length | if . > 0 then ", \(.) wait\(if . == 1 then "s" else "" end) for your answer" else "" end)
             + ($live | map(select(.waitingS != null and (.askingS == null or .asking.kind != "permission"))) | length | if . > 0 then ", \(.) wait\(if . == 1 then "s" else "" end) for you" else "" end),
           (.[] | select(.state != "ended" and .state != "gone")
            | "  \(if .stuck then "!" elif .askingS != null and .asking.kind == "permission" then "?" else " " end) \(.session[0:8])  \(.state | .[0:8] | . + (" " * (8 - length)))  \(.cwd | split("/") | last)"
@@ -558,7 +558,7 @@ x_control_main() {
           echo "$(date '+%H:%M:%S')  every ${every}s, Ctrl-C ends"
         fi
         x_control_main list ${pass[@]+"${pass[@]}"} || true   # --stuck/--waiting exit 1 when they find one: no reason to stop
-        if [ "$yes" = 1 ]; then n="$(control_alert "$min" | grep -c .)"; [ "$n" = 0 ] || [ "${json:-0}" = 1 ] || echo "Notified about $n session(s)."; fi
+        if [ "$yes" = 1 ]; then n="$(control_alert "$min" | { grep -c . || true; })"; [ "$n" = 0 ] || [ "${json:-0}" = 1 ] || echo "Notified about $n session(s)."; fi
         [ "$count" -gt 0 ] && [ "$round" -ge "$count" ] && break
         [ "${json:-0}" = 1 ] || echo
         sleep "$every"
