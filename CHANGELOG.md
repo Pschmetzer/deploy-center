@@ -5,6 +5,7 @@
 - Mac app: the weekly goals, the clean-week streak and the Monday review share one week start (Monday).
 
 - Mac app: finished Claude cloud sessions (PR merged or closed, idle 24 h, not pinned, nothing unread) are archived on their own once an hour, per Claude account, in Deploy Center's own browser you sign in to once. Every archive goes to `cloud-cleaner-journal.jsonl`; a test run archives nothing. `deploys desktop-sessions cloud` lists cloud sessions and their PRs.
+- Mac app: a long autofix error ends at a word with "…" instead of mid-sentence; a row without a Git source says so once (no extra "repo unknown" chip); the "build … % longer" tooltip names both build times.
 - Mac and iPhone: `file:` search, "What does this migration do?" and "Ask Claude about the state" (prepared questions, you send them), who did it in the history, "run now" for guard and reports, the risk of waiting changes on the iPhone, account name in the header, tabs in the toolbar in compact mode, "merged PRs not live".
 - Mac app: "Check with Codex …" in the footer's More menu and in the Deploy menu opens the Codex bug scan in Settings.
 

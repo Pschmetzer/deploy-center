@@ -2027,7 +2027,7 @@ struct ContentView: View {
             } : nil,
             onDismissAutofix: AgentChips.dismissable(fix) ? { store.dismissAutofix(item) } : nil,
             colorTag: store.projectColor(item), unread: SeenHeads.isNew(item), symbol: ProjectSymbol.of(item),
-            slower: store.buildSlowdown(item)) { tick(item) }
+            slower: store.buildSlowdown(item), slowerTimes: store.buildSlowdownTimes(item)) { tick(item) }
             // A merged fix waits for a click: the row stands out until it is live.
             .listRowBackground(isMerged(fix) ? ground(Color.good, 0.12) : nil)
             .contextMenu { rowMenu(item) }

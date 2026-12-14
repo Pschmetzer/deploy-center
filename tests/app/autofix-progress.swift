@@ -24,6 +24,11 @@ import AppKit
     let m = f(#"{"at":1,"project":"app","status":"fired","prNumber":4,"mergedSha":"abc"}"#).detailLines()
     expect("merged: three steps ticked", m.prefix(4).filter { $0.hasPrefix("✓") }.count, 3)
 
+    expect("short reason stays whole", AutofixReport.Fire.clipped("build failed", 90), "build failed")
+    expect("long reason ends at a word", AutofixReport.Fire.clipped("one two three four", 10), "one two…")
+    expect("long reason without a space is cut", AutofixReport.Fire.clipped("abcdefghij", 4), "abcd…")
+    expect("lines are joined", AutofixReport.Fire.clipped("a\nb", 90), "a b")
+
     // The menu: newest per project, old ones left out, a headline that counts.
     let r = fire(#"{"summary":{"handedOver":9,"opened":3,"merged":2},"fires":[{"at":100,"project":"a","platform":"vercel","status":"fired"},{"at":200,"project":"a","platform":"vercel","status":"fired","prNumber":5,"prState":"open"},{"at":150,"project":"b","platform":"vercel","status":"fired","done":true},{"at":1,"project":"old","platform":"vercel","status":"fired"}]}"#)
     let now = Date(timeIntervalSince1970: 1 + 24 * 3600 + 10)
