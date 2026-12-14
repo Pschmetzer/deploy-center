@@ -621,6 +621,73 @@ struct ClaudeProfile: Decodable, Identifiable, Equatable {
     var id: String { name }
 }
 
+/// `deploys prs claude plan --json`: every account with its use and reset, in the order to use them.
+struct ClaudePlan: Decodable, Equatable {
+    struct Account: Decodable, Identifiable, Equatable {
+        let name: String
+        let active: Bool
+        let ready: Bool
+        let week: Double?
+        let resetsAt: Double?
+        var id: String { name }
+    }
+    let auto: Bool
+    let next: String?
+    let accounts: [Account]
+}
+
+/// Which account is due next, so no weekly quota runs out unused, and the switch that does it by itself.
+struct ClaudePlanView: View {
+    @State private var plan: ClaudePlan?
+    @State private var busy = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(L("Quota plan", "Kontingent-Plan")).font(.subheadline.bold())
+                Spacer()
+                Button(L("Check all", "Alle prüfen")) { Task { await load(probe: true) } }.buttonStyle(.link).font(.caption).disabled(busy)
+                    .help(L("Asks each account once for its current use (one tiny Claude call each).",
+                            "Fragt jedes Konto einmal nach seinem Stand (je ein winziger Claude-Aufruf)."))
+                if busy { ProgressView().controlSize(.mini) }
+            }
+            ForEach(plan?.accounts ?? []) { a in
+                Text(line(a)).font(.caption).foregroundStyle(a.name == plan?.next ? Color.primary : Color.secondary)
+            }
+            if let p = plan {
+                Toggle(L("Switch by itself", "Selbst wechseln"), isOn: Binding(get: { p.auto }, set: { on in Task { await setAuto(on) } }))
+                    .font(.caption).disabled(busy)
+                    .help(L("Deploy Center uses the account with room whose week resets soonest and leaves a full one.",
+                            "Deploy Center nimmt das Konto mit Platz, dessen Woche zuerst endet, und verlässt ein volles."))
+            }
+        }
+        .task { await load(probe: false) }
+    }
+
+    private func line(_ a: ClaudePlan.Account) -> String {
+        var text: String = a.name == "default" ? L("Default", "Standard") : a.name
+        if let w = a.week { text += " · \(Int(w * 100)) %" }
+        if let r = a.resetsAt {
+            let when: String = Date(timeIntervalSince1970: r).formatted(date: .abbreviated, time: .shortened)
+            text += " · " + L("resets \(when)", "neu ab \(when)")
+        }
+        if a.name == plan?.next { text += " · " + L("next", "als Nächstes") }
+        if !a.ready { text += " · " + L("full or signed out", "voll oder abgemeldet") }
+        return text
+    }
+
+    private func load(probe: Bool) async {
+        busy = true; defer { busy = false }
+        let args: [String] = ["prs", "claude", "plan", "--json"] + (probe ? ["--probe"] : [])
+        if let p = try? await Tool.json(args, as: ClaudePlan.self, timeout: probe ? 600 : 60) { plan = p }
+    }
+
+    private func setAuto(_ on: Bool) async {
+        _ = try? await Tool.run(["prs", "claude", "auto", on ? "on" : "off"], timeout: 20)
+        await load(probe: false)
+    }
+}
+
 struct ClaudeProfilesList: View {
     @State private var profiles: [ClaudeProfile] = []
     @State private var busy = false
@@ -681,6 +748,7 @@ struct ClaudeProfilesList: View {
             Text(L("Sign in once per account; it stays saved. In the browser, switch to that account on claude.ai first (otherwise the one already signed in is used). One click on Use switches the account Deploy Center uses for conflicts and fixes (the Claude app keeps its own).",
                    "Jedes Konto einmal anmelden, es bleibt gespeichert. Im Browser vorher auf claude.ai zum gewünschten Konto wechseln (sonst wird das schon angemeldete genommen). Ein Klick auf Verwenden wechselt das Konto, mit dem Deploy Center Konflikte löst und repariert (die Claude-App behält ihr eigenes)."))
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            ClaudePlanView()
         }
         .task { await load() }
     }
