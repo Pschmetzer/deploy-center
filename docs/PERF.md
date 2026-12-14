@@ -253,6 +253,11 @@ priority (`taskpolicy -b`, else `nice 19`). Only what comes back by itself:
 - Xcode DerivedData unchanged for 7 days and `xcrun simctl delete unavailable`, not while Xcode, a build or the
   Simulator runs.
 - `pnpm store prune`, `npm cache verify` (garbage collection; the cache stays), `brew cleanup --prune=30`.
+- Time Machine leaves out what comes back by itself (`tmutil addexclusion`: sticky, no administrator; the folders
+  stay on disk): `node_modules`, `.next`, `.turbo` and `.build` in the clean roots (`clean.json`) and in the repos
+  of the running Claude Code sessions (four levels deep), Xcode DerivedData, simulator caches, `~/.npm`, the pnpm
+  store and `~/.cache`. A worktree's `node_modules` cloned by `worktreeDeps` is left out right away: the clone takes
+  no space on the Mac, but a backup would copy it in full.
 
 The result is in `perf/maint.json` (steps, GB freed) and `perf/maint.log`. `"maintenance": {"enabled": false}` in
 `perf.json` turns it off; `everyDays` (7) and `dockerImageDays` (30) set the rhythm and the image age. The bigger
