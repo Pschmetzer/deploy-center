@@ -41,6 +41,8 @@ printf '{"tasks":[{"text":"TOKEN='"'"'%s'"'"'"}]}' "$long" > "$DEPLOYS_CONFIG/ta
 cli settings export 2>/dev/null | jq -e '.files | has("tasks.json")' >/dev/null; expect "a long quoted value after a name is left out" "$?" "1"
 echo 'not json' > "$DEPLOYS_CONFIG/rules.json"; echo '{"deployCenterSettings":1,"files":{"rules.json":{}}}' > "$tmp/r.json"
 has "an unreadable local file is changed, not new" "$(cli settings import "$tmp/r.json")" "changed  rules.json"
+echo '{"deputies":{"team-web":{"deputy":"sam"}}}' > "$DEPLOYS_CONFIG/deputies.json"; echo '{"writes":"preview"}' > "$DEPLOYS_CONFIG/mcp-policy.json"
+expect "stand-ins and the MCP policy travel" "$(cli settings export 2>/dev/null | jq -c '[.files | has("deputies.json", "mcp-policy.json")]')" "[true,true]"
 cli settings >/dev/null 2>&1; expect "no subcommand exits 2" "$?" "2"
 has "listed in more" "$(cli more)" "settings"
 exit "$fails"
