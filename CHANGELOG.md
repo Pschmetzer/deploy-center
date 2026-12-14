@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Providers: Northflank shows when a build ended and how long it took (`concluded` is only true/false, the time is `buildConcludedAt`), and its build states cloning, uploading, unschedulable, submission failure and crashed are no longer shown as unknown.
 - MCP server: read-only tools `deploys_traffic`, `deploys_comments`, `deploys_crons`, `deploys_retention`, `deploys_maintenance_status` and `deploys_vercel_budget`.
 - Providers: a Railway rollback reports the new deployment (or no id), not the old one it goes back to, so watching it no longer ends as "canceled"; a Cloudflare rollback stops at a refused project name instead of calling the API with half a path.
 - Docs: the German CLI page now lists `traffic`, `comments`, `crons`, `retention`, `purge`, `maintenance`, `attack-mode`, `ci-rerun`, `render-scale`, `render-job`, `vercel-budget` and the platforms’ own commands.

@@ -31,7 +31,7 @@ export NORTHFLANK_TOKEN="nf_secret_token_123"
 expect "meta is one valid line with the token variable" "$(northflank_meta | jq -c '[.id, .keyEnv[0], .defaultOn, .caps.sha]')" '["northflank","NORTHFLANK_TOKEN",false,true]'
 expect "json: phases, across two pages of projects" "$(northflank_json | jq -c 'map({(.name): .phase}) | add')" '{"alpha":"ready","beta":"building","delta":null,"epsilon":null,"gamma":"failed"}'
 expect "json: id is project/service, build id and sha" "$(northflank_json | jq -r '.[] | select(.name == "alpha") | "\(.id) \(.latestId) \(.lastSha)"')" "demo/alpha bld-alpha-3 aaaaaaa1111111"
-expect "json: a time with an offset is read (12:05 at +02:00 is 10:05 UTC)" "$(northflank_json | jq '.[] | select(.name == "alpha") | .lastAt')" "1772445900"
+expect "json: lastAt is buildConcludedAt, not the true/false "concluded"" "$(northflank_json | jq '.[] | select(.name == "alpha") | .lastAt')" "1772445900"
 expect "json: auto follows disabledCI" "$(northflank_json | jq -c 'map({(.name): .auto}) | add')" '{"alpha":true,"beta":true,"delta":false,"epsilon":false,"gamma":false}'
 expect "json: an image service is shown, not deployable" "$(northflank_json | jq -c '.[] | select(.name == "epsilon") | [.deployable, .phase]')" "[false,null]"
 expect "json: a service with no build has no phase" "$(northflank_json | jq -c '.[] | select(.name == "delta") | [.phase, .fetchError]')" "[null,null]"
@@ -69,13 +69,14 @@ done
 expect "deploy: an image service is refused before the POST" "$(: > "$CALLS"; ( northflank_deploy_json extra/epsilon ) >/dev/null 2>&1; echo $?:"$(grep -c '^curl POST' "$CALLS")")" "1:0"
 expect "status: a finished build is ready" "$(northflank_status demo/alpha bld-alpha-3 | cut -f2,3)" "$(printf 'ready\tSUCCESS')"
 expect "status: a pending build is queued" "$(northflank_status demo/alpha bld-alpha-4 | cut -f2)" "queued"
+expect "phases: Northflank's whole list of build states" "$(jq -nrc "$NORTHFLANK_JQ"'["UNSCHEDULABLE","CLONING","UPLOADING","SUBMISSION_FAILURE","CRASHED","ABORTED"] | map(phase)')" '["queued","building","building","failed","failed","canceled"]'
 expect "latest: the newest build" "$(northflank_latest demo/alpha | cut -f1)" "bld-alpha-3"
 expect "latest: none without builds" "$(northflank_latest demo/delta)" "$(printf 'none\t\tnone')"
 # history: the builds as a table
 h="$(table() { cat; }; northflank_history demo/alpha 3)"
 expect "history: header" "$(echo "$h" | head -n 1)" "$(printf 'WHEN (UTC)\tSTATE\tCOMMIT\tTOOK\tBRANCH')"
 expect "history: a running build, no TOOK" "$(echo "$h" | sed -n 2p)" "$(printf '2026-03-03 09:00\tBUILDING\tbbbbbbb\t-\tmain')"
-expect "history: took to concluded, an offset time read as UTC" "$(echo "$h" | sed -n 3p | cut -f2-4)" "$(printf 'SUCCESS\taaaaaaa\t300s')"
+expect "history: took to buildConcludedAt, createdAt with an offset read as UTC" "$(echo "$h" | sed -n 3p | cut -f2-4)" "$(printf 'SUCCESS\taaaaaaa\t300s')"
 expect "history: no sha, a branch keeps safe characters" "$(echo "$h" | sed -n 4p | cut -f2-5)" "$(printf 'FAILURE\t-\t40s\tfeat/xy')"
 case "$h" in *change*) fail "history: no commit message" "$h" ;; *) ok "history: no commit message" ;; esac
 expect "history: an odd id is refused before a call" "$(: > "$CALLS"; (northflank_history 'demo' 3) >/dev/null 2>&1; echo $?:"$(grep -c '^curl' "$CALLS")")" "1:0"
