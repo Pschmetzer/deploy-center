@@ -772,8 +772,8 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
           files="$(git diff --name-only "$BASE"...HEAD)"
-          if grep -qE '^(deploys|app/|providers/|lib/|integrations/|shared/|widgets/|ios/|scripts/|site/|docs/)' <<<"$files" && ! grep -qx CHANGELOG.md <<<"$files"; then
-            echo "::warning file=CHANGELOG.md::This PR changes something users see (deploys, providers/, lib/, integrations/, app/, shared/, widgets/, ios/, scripts/, docs/ or site/) but not CHANGELOG.md. Add a line under Unreleased, or the label no-changelog."
+          if grep -qE '^(deploys|app/|providers/|lib/|integrations/|shared/|widgets/|ios/|scripts/|site/|docs/)' <<<"$files" && ! grep -qE '^(CHANGELOG\.md|changes/.+\.md)$' <<<"$files"; then
+            echo "::warning file=CHANGELOG.md::This PR changes something users see (deploys, providers/, lib/, integrations/, app/, shared/, widgets/, ios/, scripts/, docs/ or site/) but not CHANGELOG.md. Add changes/<branch>.md, or the label no-changelog."
           fi
 
   external-links:
