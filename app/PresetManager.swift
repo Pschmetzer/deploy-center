@@ -310,14 +310,14 @@ struct PresetManagerView: View {
                "Hake an, welche Prompt-Bausteine jeden Tag in welchem Repo laufen. Ein Klick speichert sofort. Jeder Lauf geht an deine Claude-Routine in der Cloud, die Pull Requests öffnet; es wird nichts deployt."))
             .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         if let e = readError {
-            Text(L("Could not read the tasks: ", "Aufgaben nicht lesbar: ") + LogTools.maskSecrets(e)).font(.caption).foregroundStyle(.red)
+            Text(L("Could not read the tasks: ", "Aufgaben nicht lesbar: ") + LogTools.maskSecrets(e)).font(.caption).foregroundStyle(Color.dangerText)
         }
         if notSetUp {
             HStack {
                 Label(L("Nothing is sent yet: the Claude account signed in now has no routine with a token. Set it up once in Settings > Tasks.",
                         "Noch geht nichts raus: Das jetzt angemeldete Claude-Konto hat keine Routine mit Token. Einmal in Einstellungen › Aufgaben einrichten."),
                       systemImage: "exclamationmark.triangle.fill")
-                    .font(.caption).foregroundStyle(.orange)
+                    .font(.caption).foregroundStyle(Color.warningText)
                 Spacer()
                 Button(L("Set up …", "Einrichten …")) { openTasksSettings() }
             }
@@ -516,7 +516,7 @@ struct PresetManagerView: View {
     @ViewBuilder private var footer: some View {
         HStack {
             if let m = message {
-                Text(m).font(.caption).foregroundStyle(failed ? .red : .secondary).textSelection(.enabled).lineLimit(3)
+                Text(m).font(.caption).foregroundStyle(failed ? Color.dangerText : Color.secondary).textSelection(.enabled).lineLimit(3)
             }
             Spacer()
             if busy { ProgressView().controlSize(.small) }
