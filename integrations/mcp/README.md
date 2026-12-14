@@ -109,6 +109,7 @@ a different one needs `DEPLOYS_BIN`.
 | `deploys_pr_lead(pr)` | `deploys pr-lead <pr> --json` | One pull request's way: opened, merged, live on each project, with the waits between. `pr` is `owner/name#42` or `#42`. |
 | `deploys_cost_per_pr(days?, project?, top?)` | `deploys cost-per-pr --json` | Build minutes and cost behind each pull request, the dearest first, from the journal. |
 | `deploys_is_live(ref, repo?)` | `deploys is-live <ref> --exit-zero --json` | Is a commit or pull request (`#42`) live yet, on which projects and since when. |
+| `deploys_wait(project, timeout_minutes?)` | `deploys watch <project> --json` | Follows the newest deploy until it is live, failed or cancelled and answers once (at most 30 minutes). Starts nothing. |
 | `deploys_review_queue(all?, no_drafts?)` | `deploys review-queue --json` | Open pull requests with a ready preview, newest first, with every preview address. |
 | `deploys_preview_links(pr?, branch?, all?)` | `deploys preview-links --json` | The preview address of every project, or of one pull request or branch. |
 | `deploys_stale_previews(days?)` | `deploys stale-previews --json` | Previews whose pull request is merged or closed, or untouched for days. Deletes nothing. |
