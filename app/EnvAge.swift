@@ -6,7 +6,7 @@ import SwiftUI
 
 struct EnvAgeReport: Decodable, Equatable {
     struct Var: Decodable, Equatable { let key: String; let targets: [String]; let days: Int? }
-    struct Project: Decodable, Equatable { let project: String; let platform: String; let total: Int; let old: Int; let vars: [Var] }
+    struct Project: Decodable, Equatable { let project: String; let platform: String; let total: Int; let old: Int; let vars: [Var]; var changed: [String]? }
     let days: Int
     let projects: [Project]
 
@@ -18,6 +18,12 @@ struct EnvAgeReport: Decodable, Equatable {
 
     /// The headline after a check. Pure.
     var summary: String {
+        let late = projects.reduce(0) { $0 + ($1.changed?.count ?? 0) }
+        let after = late == 0 ? "" : " " + L("\(late) changed since the live deploy.", "\(late) seit dem Live-Deploy geändert.")
+        return age + after
+    }
+
+    private var age: String {
         let n = projects.reduce(0) { $0 + $1.old }
         switch n {
         case 0: return L("No variable is older than \(days) days.", "Keine Variable ist älter als \(days) Tage.")
@@ -55,6 +61,10 @@ struct EnvAgeCard: View {
             ForEach(report?.projects ?? [], id: \.project) { p in
                 VStack(alignment: .leading, spacing: 2) {
                     Text("\(Demo.mask(p.project)) (\(p.platform)) – " + L("\(p.old) of \(p.total)", "\(p.old) von \(p.total)")).font(.callout.weight(.semibold))
+                    if let c = p.changed, !c.isEmpty {
+                        Text(L("Changed since the live deploy: ", "Seit dem Live-Deploy geändert: ") + c.joined(separator: ", "))
+                            .font(.caption).foregroundStyle(Color.warningText)
+                    }
                     ForEach(p.vars, id: \.key) { v in Text(EnvAgeReport.line(v)).font(.caption.monospaced()).foregroundStyle(.secondary) }
                 }
                 .accessibilityElement(children: .combine)

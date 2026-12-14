@@ -43,5 +43,20 @@ run 0 'a b' >/dev/null 2>&1; expect "a bad name is refused" "$?" "2"
 v="$(DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; vercel_call() { echo "{\"envs\":[{\"key\":\"K\",\"value\":\"s3cr3t-value\",\"target\":\"production\",\"type\":\"plain\",\"updatedAt\":1750000000000,\"createdAt\":1740000000000}]}"; }; vercel_env_ages prj')"
 expect "vercel_env_ages: names and dates" "$(jq -c '.[0] | [.key, .targets, .updatedAt, .createdAt]' <<<"$v")" '["K",["production"],1750000000,1740000000]'
 case "$v" in *s3cr3t*) fail "vercel_env_ages keeps no value" ;; *) ok "vercel_env_ages keeps no value" ;; esac
+# a production variable changed after the live deploy (lastAt) is named, also in a project with nothing old
+cat > "$tmp/self2" <<'S'
+#!/bin/bash
+case "$1 ${2:-}" in "list --json") echo '[{"platform":"vercel","name":"shop","id":"prj_shop","lastAt":1780000000},{"platform":"vercel","name":"blog","id":"blog","lastAt":1789000000}]' ;; esac
+S
+chmod +x "$tmp/self2"
+late() { DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; set +e
+    vercel_env_ages() { case "$1" in
+      prj_shop) echo "[{\"key\":\"API_URL\",\"targets\":[\"production\"],\"updatedAt\":1789000000},{\"key\":\"PREVIEW_ONLY\",\"targets\":[\"preview\"],\"updatedAt\":1789000000}]" ;;
+      blog) echo "[{\"key\":\"SITE_NAME\",\"targets\":[\"production\"],\"updatedAt\":1789900000}]" ;; esac; }
+    SELF="$1"; json="$2"; x_env_age_main' _ "$tmp/self2" "$1"; }
+expect "changed since the live deploy: production only" "$(late 1 | jq -c '.projects | map([.project, .changed, .old])')" '[["shop",["API_URL"],0],["blog",["SITE_NAME"],0]]'
+o="$(late 0)"
+has "text: changed since" "$o" "shop (vercel): API_URL"
+case "$o" in *"unchanged for"*) fail "no empty age list" ;; *) ok "no empty age list" ;; esac
 has "more lists it" "$(cli more)" "env-age"
 exit "$fails"
