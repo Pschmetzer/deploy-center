@@ -139,17 +139,17 @@ genmon() {
 prometheus() {
   [ -f "$cache" ] || return 0
   jq -r '
-    "# HELP deploys_projects Projects by state, as Deploy Center counts them (failed, building, waiting).",
-    "# TYPE deploys_projects gauge",
-    "deploys_projects{state=\"failed\"} \(.failed // 0)",
-    "deploys_projects{state=\"building\"} \(.building // 0)",
-    "deploys_projects{state=\"waiting\"} \(.waiting // 0)",
-    "# HELP deploys_waiting_known 1 when the waiting count could be read, 0 when it could not.",
-    "# TYPE deploys_waiting_known gauge",
-    "deploys_waiting_known \(if .known == false then 0 else 1 end)",
-    "# HELP deploys_read_timestamp_seconds When the counts were read, in Unix time.",
-    "# TYPE deploys_read_timestamp_seconds gauge",
-    "deploys_read_timestamp_seconds \(.at // 0)"' "$cache" 2>/dev/null
+    "# HELP deploycenter_prompt_projects Projects by state, as Deploy Center counts them (failed, building, waiting).",
+    "# TYPE deploycenter_prompt_projects gauge",
+    "deploycenter_prompt_projects{state=\"failed\"} \(.failed // 0)",
+    "deploycenter_prompt_projects{state=\"building\"} \(.building // 0)",
+    "deploycenter_prompt_projects{state=\"waiting\"} \(.waiting // 0)",
+    "# HELP deploycenter_prompt_waiting_known 1 when the waiting count could be read, 0 when it could not.",
+    "# TYPE deploycenter_prompt_waiting_known gauge",
+    "deploycenter_prompt_waiting_known \(if .known == false then 0 else 1 end)",
+    "# HELP deploycenter_prompt_read_timestamp_seconds When the counts were read, in Unix time.",
+    "# TYPE deploycenter_prompt_read_timestamp_seconds gauge",
+    "deploycenter_prompt_read_timestamp_seconds \(.at // 0)"' "$cache" 2>/dev/null
 }
 
 if $refresh; then
