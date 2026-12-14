@@ -53,6 +53,11 @@ fj="$(printf '%s\n' '{"at":"2027-01-05T10:00:00Z","platform":"vercel","name":"we
 f="$(forecast_from "$fnow" 13 30 80 <<<"$fj")"
 expect "forecast: projection by days" "$(jq -c '[.daysInMonth, .projectedUsd]' <<<"$f")" '[31,31]'
 expect "forecast: over the limit warns" "$(jq -r .warning <<<"$f")" "over"
+expect "forecast: the day the budget is reached at this pace" "$(jq -r .budgetReachedOn <<<"$f")" "2027-01-30"
+expect "forecast: no such day under the budget" "$(forecast_from "$fnow" 13 100 80 <<<"$fj" | jq -r .budgetReachedOn)" "null"
+expect "forecast: reached already" "$(forecast_from "$fnow" 13 10 80 <<<"$fj" | jq -r .budgetReachedOn)" "2027-01-10"
+expect "forecast: printed" "$(forecast_from "$fnow" 13 30 80 <<<"$fj" | forecast_print | grep -c 'at this pace it is reached on 2027-01-30')" 1
+expect "forecast: printed when reached" "$(forecast_from "$fnow" 13 10 80 <<<"$fj" | forecast_print | grep -c 'it is reached already')" 1
 expect "forecast: near the limit" "$(forecast_from "$fnow" 13 35 80 <<<"$fj" | jq -r .warning)" "near"
 expect "forecast: under the limit" "$(forecast_from "$fnow" 13 100 80 <<<"$fj" | jq -r .warning)" "null"
 expect "forecast: spend unknown" "$(forecast_from "$fnow" null 30 80 <<<"$fj" | jq -c '[.projectedUsd, .warning]')" '[null,null]'

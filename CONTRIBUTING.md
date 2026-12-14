@@ -10,6 +10,7 @@ open an issue first.
   repos and domains with stand-ins.
 - Texts are English and German: use `L("English", "Deutsch")`.
 - Nothing may start a build without an explicit click or a command with `--yes`.
+- Shell: the CLI stays bash 3.2 compatible (no `declare -A`, `mapfile` or `${x,,}`; `scripts/check-bash32.sh` checks). Declare and assign apart when the value comes from a command (`local x; x="$(cmd)"`, shellcheck SC2155), or a failing command goes unnoticed.
 - For anything a user would notice, add a file `changes/<branch>.md` with a `- ` line under 500 characters (see [changes/README.md](changes/README.md)); `scripts/bump.sh` moves it into `CHANGELOG.md`. The notes go into the update dialog and the GitHub release as they are (`scripts/check-docs.py` warns about long ones).
   A release with many lines may start with `### Highlights` (three to five bullets for the update window) and put the rest under `### All changes`; `release.sh` and the Sparkle notes take the whole section. A heading may carry a date (`## 0.11.0 - 2027-01-05`).
 

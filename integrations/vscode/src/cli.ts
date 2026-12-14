@@ -92,7 +92,8 @@ export function childEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEn
   for (const [k, v] of Object.entries(env)) if (FOR_CLI.test(k) || pass.has(k)) out[k] = v;
   const parts = (out.PATH ?? "").split(path.delimiter).filter(Boolean);
   for (const d of ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"]) if (!parts.includes(d)) parts.push(d);
-  return { ...out, PATH: parts.join(path.delimiter), NO_COLOR: "1" };
+  // DEPLOYS_SOURCE: the journal notes where a start came from.
+  return { ...out, PATH: parts.join(path.delimiter), NO_COLOR: "1", DEPLOYS_SOURCE: out.DEPLOYS_SOURCE || "vscode" };
 }
 
 const MAX_OUTPUT = 32 * 1024 * 1024;

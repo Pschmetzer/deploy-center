@@ -129,7 +129,7 @@ deploys journal-check [--limit 50] [--json]   # the journal checked line by line
 deploys claim shop "looking at the build" [--for 4h]   # "I am on it" for a failure, so nobody else starts on it: runs out by itself (5m to 24h), `claim --done shop` sooner, `claim` lists them; `outages` shows the note next to an open outage
 deploys quiet-days [--days 30] [--project <name>] [--json]   # days (UTC) without a deploy and without a failure, from the journal; reads only
 deploys slowbuilds [--days 30] [--recent 3] [--threshold 40] [--project <name>] [--json]   # projects whose newest builds are more than 40% slower than their usual build time (median of the older ones); exit 1 when one is (from the journal; reads only)
-deploys report [--week | --month] [--json | --csv] [--no-savings]   # the last 7 (or 30) days in one report: deploys, failures and rate, build minutes, the slowest builds, the projects, the period before, and the money saved by auto-deploy off (an estimate, needs the network; --csv is one line per project; reads only)
+deploys report [--week | --month] [--json | --csv | --md] [--no-savings]   # the last 7 (or 30) days in one report: deploys, failures and rate, build minutes, the slowest builds, the projects, the period before, and the money saved by auto-deploy off (an estimate, needs the network; --csv is one line per project, --md Markdown for an issue or a wiki; reads only)
 deploys settings export [--out <file>] | import <file> [--yes] | list   # this Mac's settings (rules, window, budget, groups, prices ...) as one JSON file for another Mac; never keys or webhook URLs; import shows what changes and writes only with --yes, keeping <name>.bak
 deploys settings backup [--keep 14] [--dir <folder>]   # the same export as a dated file in config/backups (0600), only when something changed; the oldest over --keep go. `settings backups [--json]` lists them, `settings import <file>` brings one back, `settings backup schedule on [03:30]|off` once a day
 deploys settings diff <file> [--json]    # field by field, what importing an export or a backup would change here: ~ changed, + comes, - goes (an import replaces a whole file); files the export lacks stay as they are
@@ -290,6 +290,7 @@ Each platform's own commands, for example:
 deploys vercel map my-project me/my-repo main   # where a project deploys from (--no-check: offline)
 deploys vercel team [<id>]              # show or set the Vercel team (checked with Vercel)
 deploys render status my-service <deploy id>
+deploys render restart my-service [--yes]   # the running service again without a build; `resume` a suspended one, `run-cron <cron job>` one run now; without --yes each only says what it would do
 deploys cloudflare selftest <project> --yes     # one real build: does deploying with push-builds off work?
 deploys cloudflare account [<id>]
 deploys coolify set-url https://coolify.example.com [--allow-http]
@@ -304,6 +305,7 @@ deploys config [--json] [--refresh]     # the effective config, and where each v
 deploys team add|remove owner/repo | list | refresh | journal | ask <project>
 deploys team validate deploy-center.json    # unknown keys and wrong types, before you commit the file
 deploys team doctor                         # every shared repo: sign-in, file readable, what is wrong in it
+deploys team invite [me/my-repo]            # the lines to send a teammate: install, team add, team doctor (installs nothing)
 deploys journal verify | export [--since D] [--project p] | report [--month YYYY-MM]   # see JOURNAL.md
 deploys journal backup [--keep 30] [--dir <folder>]   # a copy of the journal in config/backups (0600), checked first like verify: a broken chain is copied all the same, named "-broken" and said (exit 1); no copy when nothing changed; the oldest over --keep go
 deploys journal restore <file|name|latest> [--yes] [--allow-broken]   # a copy back in place: without --yes only what would change (lines, how many would be gone); the chain must hold; --yes backs up the journal now first
@@ -357,13 +359,32 @@ deploys costs [days]                    # Vercel charges per day (Vercel only)
 deploys simulate [--days 30]            # estimate: auto-deploy a month vs. once a day, see SAVINGS.md
 deploys ledger                          # estimate: builds and money saved since auto-deploy was off
 deploys ledger --project web            # one project only (simulate and ledger; also --platform vercel)
+deploys ledger --card saved.svg         # the totals as a card to share (SVG, 1200×630, no project names)
 deploys price set vercel 0.008          # your price of one build minute, where no billing says it (prices.json)
 deploys budget set 50 [--strict]        # deploy-changed --yes stops before going over $50 a month
 deploys team-budget set team_abc123 20 --name "Shop team"   # a monthly limit per Vercel team next to the shared budget; `deploys team-budget` shows each team's spend and forecast, warns near (--warn 80) and over it, exit 1 when over (a warning: it stops nothing)
+deploys project-budget set shop 10       # a monthly warning line per project, from the forecast of `deploys forecast`; `deploys project-budget [--warn 80] [--json]` shows each one, exit 1 when one is over (a warning: it stops nothing)
+deploys share [--project shop] [--demo]  # what is red and what waits as one masked Markdown block for a chat or a ticket; --demo puts made-up names in place of the projects, --offline reads only the journal
+deploys quiet-hours [--days 60]          # the hours of the week nobody deployed in, as `deploys freeze add` lines to copy (only shown, nothing is written)
+deploys deploy-diff shop 2 1             # two deploys of one project from the journal (1 = newest, or a commit prefix): time between, commits and files, migrations and lockfiles named
+deploys double-builds [--days 30]        # the same commit of a repository built on two platforms or by two projects; exit 1 when there is one
+deploys issue-report [--out report.md]  # version, system, tools, platforms and doctor as one Markdown block for a bug report; keys masked, home folder as ~, no project names; sends nothing
+deploys asof 7d [--project shop]         # what was live 7 days ago (or 36h, or a date) and what went live since, per project, from the journal
+deploys error-kind shop                  # the kind of a build failure by fixed rules (memory, lockfile, missing module, types, env …) with the usual fix; offline, also `--stdin`; exit 1 when nothing matches
+deploys spikes [--days 30] [--factor 3]  # days on which one project built far more often than its own normal; exit 1 when there is one
+deploys host-compare [--price netlify=0.007]  # each project's build minutes a month (journal) priced on every platform you have a price for; an estimate of the minutes alone
+deploys tag-live shop [--yes]            # a Git tag on GitHub for the commit the newest deploy took live (deploy-shop-<UTC time>; --name to choose); without --yes only says what it would do
+deploys comment-live shop [--yes]        # "Live on … since …" on each pull request the newest deploy took live, once per pull request and commit; without --yes only lists them
+deploys savings-card [--svg]             # builds skipped and money saved since auto-deploy is off (deploys ledger) as a card to share; totals only, no names
+deploys error-watch shop [--minutes 10]  # after a deploy, count new error lines in the runtime log; exit 1 over --max 5 (rolls back nothing)
+deploys new-projects [--peek]           # projects that appeared on a platform since the last look, and whether a push deploys them; exit 1 when one does
+deploys rollback-prs shop [--to 3]       # the pull requests a rollback would take out of production again, from the journal; rolls back nothing
+deploys checklist shop --after           # the points for after a deploy (add them as after:shop or after:*)
 deploys triggers                        # builds nobody started from here, deploying workflows, Blueprints
 deploys details <owner/repo> [<live sha>] [<branch>]  # one repo in depth: commits not live, their PRs and files, CI, open PRs (JSON)
 deploys github-budget                   # the GitHub API calls left this hour (JSON)
 deploys where                           # config folder, version, key source, logins
+deploys where --support                 # a Markdown block for an issue: versions, system, which logins work; no names or keys
 deploys autofix [--dry-run]             # see AUTOFIX.md
 deploys autofix engine [local|cloud]    # where the fix runs: this Mac (default) or the cloud routine
 deploys autofix --only vercel my-project  # this one failure now
@@ -380,7 +401,8 @@ deploys perf consumers | docker | stop <stack> --yes | wake <stack>   # Docker s
 deploys perf shed [--yes]               # unused dev servers (rule S), stopped only under memory pressure (PERF.md)
 deploys perf mcp [--days 7] [--json]   # MCP servers by name: memory, sessions, tool calls, where they could be off
 deploys perf finished [--yes]           # dev servers of archived or done sessions and merged branches (PERF.md)
-deploys perf install [--clean] [--docker] [--shed] [--stop-finished] --yes | uninstall | hook   # the launchd agent; the Claude Code hook entry
+deploys perf maint [--yes] [--json]     # weekly upkeep the perf agent runs: own logs, Docker/OrbStack images and cache, DerivedData, pnpm/npm/brew (PERF.md)
+deploys perf install [--clean] [--docker] [--shed] [--stop-finished] [--pause-checks] --yes | uninstall | hook   # the launchd agent; the Claude Code hook entry
 deploys cloud-fit [--json]              # local Claude Code sessions that need nothing of this Mac (no Xcode, simulator, local database): could run in the cloud (LOCAL-SESSIONS.md)
 deploys local-sessions [--json]         # Claude Code sessions on this Mac: tasks started together on one repo, twins, idle ones (LOCAL-SESSIONS.md)
 deploys local-sessions stop <pid> --yes # end one session (its transcript file stays); without --yes only what it would do
@@ -432,7 +454,7 @@ deploys autofix persist on | off | status [--json]   # a build whose Claude sess
 deploys hooks install [<repo>] [--hook pre-commit] [--yes]   # before each push: which builds it would start (integrations/hooks); --hook pre-commit stops a commit that adds a key
 deploys hooks uninstall | status [<repo>]
 deploys self-update --check              # is a newer release out? (DEPLOYS_UPDATE_BASE: another release folder or mirror) prints the command to update and what changed since yours (the `whatsnew --since` extra) (`--json`: `command`, `whatsnew`), installs nothing
-eval "$(deploys completion zsh)"        # tab completion (also: bash; fish: deploys completion fish | source)
+eval "$(deploys completion zsh)"        # tab completion (also: bash; fish: deploys completion fish | source); `deploys completion install [zsh|bash|fish] [--yes]` adds that line to ~/.zshrc or ~/.bashrc (without --yes: only shows it)
 deploys deploy --help                   # the help lines of one command
 ```
 
@@ -490,9 +512,11 @@ group one array of the starts), `status`, `list`, `providers`, `config`, `team j
 `scan status`, `autofix status`, `ai explain|notes|ship|ask|slow|risk`, `plan`, `rules check`,
 `schedule status`, `history`, `notes`, `autofix --preview`, and `deploys <p> list|deploy`.
 `doctor`, `details`, `costs`, `triggers` and `github-budget` always answer JSON (the app reads
-them). `watch`, `logs`, `explain` and `diff` are text only. With `--json` an
-error still goes to stderr as text, with a non-zero exit code; stdout holds only what was done
-before it (a group that stopped halfway prints the array of the starts so far), else nothing.
+them); in a terminal without `--json`, `costs` and `github-budget` print a short summary instead.
+`watch`, `logs`, `explain` and `diff` are text only. With `--json` an error goes to stderr as text,
+with a non-zero exit code, and also to stdout as one line `{"error":{"code":"usage|auth|error","message":"…"}}`.
+`deploy` and `deploy-changed` leave that line out: their stdout holds only what was done before the error
+(a group that stopped halfway prints the array of the starts so far), else nothing.
 Everything after `--` is passed on as it is (a value `--json` stays a value).
 
 An example (made-up names), `deploys changed --json`: one object per project that has commits
@@ -812,6 +836,7 @@ Settings live in `~/.config/deploys/` (or `$DEPLOYS_CONFIG`):
 - `vercel-repos.json`: which repo and branch each Vercel project deploys from. Written when
   auto-deploy is turned off. Keep it: it is the only record of where a disconnected project came from.
 - `vercel-team`: the team id, detected automatically (empty for a personal account).
+- `vercel-slug`: the team's (or your user's) name in dashboard addresses, read once and kept with the team id it belongs to.
 - `providers.json`: which providers are on, once changed with `deploys providers`.
 - `window.json`: when deploys are closed ([SAFE-DEPLOY.md](SAFE-DEPLOY.md)).
 - `overrides.json`, `readonly`: this Mac's team settings ([TEAM.md](TEAM.md)).

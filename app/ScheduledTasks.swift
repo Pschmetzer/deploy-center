@@ -219,14 +219,14 @@ struct TasksSettings: View {
                    "Deine eigenen Prompts gehen an eine Claude-Code-Routine in der Cloud, für die Repos, die du wählst: einmal, stündlich, täglich oder wöchentlich. Die Routine arbeitet im Repo und öffnet wenige Pull Requests. Es wird nichts deployt und nichts force-gepusht."))
                 .font(.caption).foregroundStyle(.secondary)
             if let e = readError {
-                Text(L("Could not read the tasks: ", "Aufgaben nicht lesbar: ") + LogTools.maskSecrets(e)).font(.caption).foregroundStyle(.red)
+                Text(L("Could not read the tasks: ", "Aufgaben nicht lesbar: ") + LogTools.maskSecrets(e)).font(.caption).foregroundStyle(Color.dangerText)
             }
             ForEach(missing, id: \.self) { a in
                 Label(a == "none" ? L("No Claude account is signed in on this Mac, so tasks are not sent.", "Auf diesem Mac ist kein Claude-Konto angemeldet, daher gehen keine Aufgaben raus.")
                                   : L("Set up tasks for the Claude account \(accountName(a)): nothing is sent until one account has a routine.",
                                       "Aufgaben für das Claude-Konto \(accountName(a)) einrichten: Bis ein Konto eine Routine hat, geht nichts raus."),
                       systemImage: "exclamationmark.triangle")
-                    .font(.caption).foregroundStyle(.orange)
+                    .font(.caption).foregroundStyle(Color.warningText)
                 if a != "none" {
                     Button(L("Set up this account …", "Dieses Konto einrichten …")) { setupAccount = a; showSetup = true }.disabled(busy)
                 }
@@ -235,7 +235,7 @@ struct TasksSettings: View {
                 Label(L("The routine \(x.routine) of \(x.account.title) has no token yet, so nothing is sent. One click: Get the token, then copy it on the page (Trigger › + › API › Generate token).",
                         "Die Routine \(x.routine) von \(x.account.title) hat noch keinen Schlüssel, daher geht nichts raus. Ein Klick: Schlüssel holen, dann auf der Seite kopieren (Trigger › + › API › Generate token)."),
                       systemImage: "exclamationmark.triangle")
-                    .font(.caption).foregroundStyle(.orange)
+                    .font(.caption).foregroundStyle(Color.warningText)
                 if watching == x.routine {
                     Button(L("Cancel", "Abbrechen")) { tokenTask?.cancel() }
                 } else {
@@ -281,7 +281,7 @@ struct TasksSettings: View {
                 Button(L("Paste a shared task …", "Geteilte Aufgabe einfügen …")) { pasteShared() }.disabled(busy)
             }
             if let m = message {
-                Text(m).font(.caption).foregroundStyle(failed ? .red : .secondary).textSelection(.enabled)
+                Text(m).font(.caption).foregroundStyle(failed ? Color.dangerText : Color.secondary).textSelection(.enabled)
             }
         } header: {
             Text(L("Tasks", "Aufgaben"))
@@ -297,7 +297,7 @@ struct TasksSettings: View {
                         setupForm
                     } header: { Text(setupAccount.isEmpty ? L("Set up the account signed in now", "Angemeldetes Konto einrichten")
                                                           : L("Set up \(accountName(setupAccount))", "\(accountName(setupAccount)) einrichten")) }
-                    if let m = message { Text(m).font(.caption).foregroundStyle(failed ? .red : .secondary) }
+                    if let m = message { Text(m).font(.caption).foregroundStyle(failed ? Color.dangerText : Color.secondary) }
                 }
                 .formStyle(.grouped)
                 HStack { Spacer(); Button(L("Done", "Fertig")) { showSetup = false }.keyboardShortcut(.defaultAction) }.padding()
@@ -520,7 +520,7 @@ struct TasksSettings: View {
 
     private func lastSendRow(_ l: TaskFire) -> some View {
         let bad: Bool = l.status == "failed" || l.status == "needs-setup"
-        let color: Color = bad ? .orange : .secondary
+        let color: Color = bad ? Color.warningText : Color.secondary
         return HStack(spacing: 6) {
             Text(Self.statusText(l)).font(.caption).foregroundStyle(color)
             if let s = l.session, let u = URL(string: s), s.hasPrefix("https://") {
@@ -566,7 +566,7 @@ struct TasksSettings: View {
                     ForEach(Self.models, id: \.self) { m in
                         if let r = a.routines[m] {
                             Label("\(m.capitalized): \(r)", systemImage: a.tokens.contains(m) ? "checkmark.circle.fill" : "exclamationmark.triangle")
-                                .font(.caption.monospaced()).foregroundStyle(a.tokens.contains(m) ? Color.secondary : Color.orange)
+                                .font(.caption.monospaced()).foregroundStyle(a.tokens.contains(m) ? Color.secondary : Color.warningText)
                                 .help(a.tokens.contains(m) ? L("Token saved", "Token gespeichert") : L("No token for this routine", "Kein Token für diese Routine"))
                             if !a.tokens.contains(m) {
                                 if watching == r {
@@ -884,7 +884,7 @@ struct TaskEditor: View {
                         if TaskRules.isPast(date: task.schedule.date, at: task.schedule.at) {
                             Label(L("This time has passed: a one-time task sent nothing before now will not be sent later.",
                                     "Dieser Zeitpunkt ist vorbei: eine einmalige Aufgabe geht dann womöglich nie raus."), systemImage: "exclamationmark.triangle")
-                                .font(.caption).foregroundStyle(.orange)
+                                .font(.caption).foregroundStyle(Color.warningText)
                         }
                     case "hourly":
                         Picker(L("Minutes past the hour", "Minuten nach der vollen Stunde"), selection: Binding(get: { task.schedule.minute ?? 0 }, set: { task.schedule.minute = $0 })) {
@@ -932,7 +932,7 @@ struct TaskEditor: View {
             .formStyle(.grouped)
             Divider()
             HStack {
-                if let m = missingText { Text(m).font(.caption).foregroundStyle(.orange) }
+                if let m = missingText { Text(m).font(.caption).foregroundStyle(Color.warningText) }
                 Spacer()
                 Button(L("Cancel", "Abbrechen"), role: .cancel) { done(nil, afterFail) }.keyboardShortcut(.cancelAction)
                 Button(L("Save", "Sichern")) { done(task, afterFail) }.keyboardShortcut(.defaultAction).disabled(missingText != nil)

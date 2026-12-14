@@ -271,4 +271,36 @@ add '{"at":"2026-12-11T10:53:00Z","platform":"Render","name":"shop-api","result"
 APPROVERS_URL=https://approvers.example.test/h w --now $((t0 + 3400)) --routes "$tmp/r7.json" >/dev/null
 expect "approval: a route can pick only that event" "$(posts | wc -l | tr -d ' '):$(posts | grep -c 'shop-api waits for approval')" "1:1"
 
+
+# Escalation: a failure still not fixed DEPLOYS_NOTIFY_ESCALATE_AFTER minutes later is posted once more (IDEEN-12 E #52).
+export DEPLOYS_CONFIG="$tmp/cfg-esc"; j="$tmp/j-esc.jsonl"; : > "$tmp/posts"
+add '{"at":"2026-12-11T09:00:00Z","platform":"Vercel","name":"esc-one","result":"live"}'
+w --now $t0 >/dev/null
+add '{"at":"2026-12-11T10:00:00Z","platform":"Vercel","name":"esc-one","result":"failed","sha":"abcdef1234"}'
+DEPLOYS_NOTIFY_ESCALATE_AFTER=30 w --now $((t0 + 60)) >/dev/null
+expect "escalate: the failure itself, once" "$(posts | wc -l | tr -d ' ')" 1
+: > "$tmp/posts"
+DEPLOYS_NOTIFY_ESCALATE_AFTER=30 w --now $((t0 + 1200)) >/dev/null
+expect "escalate: not before the time" "$(posts | wc -l | tr -d ' ')" 0
+DEPLOYS_NOTIFY_ESCALATE_AFTER=30 w --now $((t0 + 1900)) >/dev/null
+contains "escalate: posted again, how long it fails" "$(posts)" "Still failing after*\\n31 min"
+: > "$tmp/posts"
+DEPLOYS_NOTIFY_ESCALATE_AFTER=30 w --now $((t0 + 2500)) >/dev/null
+expect "escalate: only once per failure" "$(posts | wc -l | tr -d ' ')" 0
+expect "escalate: off by default" "$(w --now $((t0 + 2600)) >/dev/null; posts | wc -l | tr -d ' ')" 0
+printf '%s' '{"routes":[{"to":"ONCALL_URL","events":["escalated"]}]}' > "$tmp/r-esc.json"; : > "$tmp/posts"
+add '{"at":"2026-12-11T10:40:00Z","platform":"Render","name":"esc-two","result":"failed"}'
+ONCALL_URL=https://oncall.example.test/h DEPLOYS_NOTIFY_ESCALATE_AFTER=30 w --now $((t0 + 2700)) --routes "$tmp/r-esc.json" >/dev/null
+expect "escalate: a route for escalations skips the first failure" "$(posts | wc -l | tr -d ' ')" 0
+ONCALL_URL=https://oncall.example.test/h DEPLOYS_NOTIFY_ESCALATE_AFTER=30 w --now $((t0 + 4500)) --routes "$tmp/r-esc.json" >/dev/null
+expect "escalate: and gets the escalation" "$(posts | grep -c 'oncall.example.test.*esc-two')" 1
+# The owner from owners.json (deploys owners) is named in the message (IDEEN-12 E #48).
+printf '%s' '{"owners":{"own-*":"team-web","render:own-api":"team-api"}}' > "$DEPLOYS_CONFIG/owners.json"; : > "$tmp/posts"
+add '{"at":"2026-12-11T11:00:00Z","platform":"Vercel","name":"own-web","result":"live"}' '{"at":"2026-12-11T11:00:01Z","platform":"Render","name":"own-api","result":"failed"}'
+w --now $((t0 + 3700)) >/dev/null
+contains "owner: by prefix" "$(posts | grep own-web)" 'Owner*\nteam-web'
+contains "owner: platform:name wins" "$(posts | grep own-api)" 'Owner*\nteam-api'
+rm -f "$DEPLOYS_CONFIG/owners.json"
+expect "escalate: a bad value is refused" "$(DEPLOYS_NOTIFY_ESCALATE_AFTER=x w --now $((t0 + 2700)) >/dev/null 2>&1; echo $?)" 1
+
 [ "$fails" = 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }

@@ -4,6 +4,10 @@ Gelesen: `deploys`, alle Dateien in `app/`, `build.sh`, `release.sh`, Tests, REA
 Nur was dort noch nicht steht. ★ = zuerst. Stellen im Code in Klammern.
 Hinweis: Das sind ~150 geprüfte Punkte, keine 1000. Mehr wäre Füllmaterial; die Liste ist aus dem Code und dem Screenshot abgeleitet.
 
+## Stand (Durchsicht)
+
+- Bei der Durchsicht der frühen Listen (Dezember 2026) geprüft und schon vorhanden: 20, 22–26, 28, 30, 32, 40, 42, 49, 54, 56, 57, 63, 68, 70, 71, 74, 112, 113, 115, 126, 129–132, 134, 137, 140, 144, 148, 149; GitLab aus 127. 45 und 146 sind in dieser Runde dazugekommen.
+
 ## A. Echte Fehler (beim Lesen aufgefallen)
 
 1. ✅ ★ **Rollback macht die Zeile „aktuell“, obwohl Live älter ist.** `rollback()` setzt `.done` mit `countsAsLive: true` → `set()` schreibt `lastSha = headSha`, `changed = false`. Nach einem Rollback zeigt die App „alles live“, obwohl der alte Stand läuft. (`Store.swift` rollback/set)
@@ -41,10 +45,10 @@ Hinweis: Das sind ~150 geprüfte Punkte, keine 1000. Mehr wäre Füllmaterial; d
 30. **Mit Commit/Branch deployen aus der Zeile:** `--sha` existiert; Branch-Auswahl fehlt.
 31. **„Nur Backend“ / „Nur Frontend“-Schnellwahl** pro Repo-Paar.
 32. **Bestätigung zeigt Commit-Nachrichten statt nur Anzahl** (nur das neueste `headMsg` ist da).
-33. **Deploy für Cron-Jobs/Worker anders benennen:** Render `cron_job` „Jetzt ausführen“ statt „deployen“.
-34. **Render „Dienst fortsetzen“** für pausierte Dienste direkt aus der Zeile (aktuell nur „pausiert“ + ausgegraut).
-35. **Render „Neu starten“ ohne Build** (kostet keine Build-Minuten).
-36. **Erneut versuchen** soll bei Build-Fehler „mit leerem Cache“ anbieten (Render hat `--clear-cache`).
+33. ✅ (`deploys render run-cron <job> --yes`) **Deploy für Cron-Jobs/Worker anders benennen:** Render `cron_job` „Jetzt ausführen“ statt „deployen“.
+34. ✅ (`deploys render resume <dienst> --yes`) **Render „Dienst fortsetzen“** für pausierte Dienste direkt aus der Zeile (aktuell nur „pausiert“ + ausgegraut).
+35. ✅ (`deploys render restart <dienst> --yes`) **Render „Neu starten“ ohne Build** (kostet keine Build-Minuten).
+36. ✅ (`deploys deploy <p> --no-cache`) **Erneut versuchen** soll bei Build-Fehler „mit leerem Cache“ anbieten (Render hat `--clear-cache`).
 37. **Doppelstart-Schutz sichtbar machen:** Wenn die 60-s-Sperre greift, Mitteilung erklären statt nur Fehler.
 38. ✅ **Queue-Anzeige:** „Platz 3 von 7“, geschätzte Wartezeit aus `usualMinutes`.
 39. **Queue pausieren/fortsetzen** (z. B. Mittagspause), Reihenfolge per Ziehen ändern.
@@ -56,10 +60,10 @@ Hinweis: Das sind ~150 geprüfte Punkte, keine 1000. Mehr wäre Füllmaterial; d
 
 43. ✅ ★ **„Für Claude kopieren“:** Fehler + letzte 80 Log-Zeilen + Repo/Commit als fertiger Prompt in die Zwischenablage.
 44. ✅ ★ **Build-Log springt zur ersten Fehlerzeile**, markiert `error`/`ERR!`/`failed`, filtert Rauschen.
-45. **Fehler-Klassifikation** (Abhängigkeit fehlt, Node-Version, Speicher, Zeitlimit, Umgebungsvariable) mit Tipp.
+45. ✅ (`deploys error-kind`, feste Regeln, offline) **Fehler-Klassifikation** (Abhängigkeit fehlt, Node-Version, Speicher, Zeitlimit, Umgebungsvariable) mit Tipp.
 46. ✅ **Build-Dauer-Verlauf pro Projekt** (nur die letzten 5 werden gespeichert) als Mini-Diagramm; Warnung bei plötzlich doppelter Zeit.
 47. ✅ **Fehlerquote pro Projekt** („3 der letzten 10 Deploys schlugen fehl“).
-48. **Runtime-Fehler nach dem Deploy** (Vercel Runtime Logs/Render Logs) 5 Minuten beobachten und bei Anstieg warnen.
+48. ✅ (`deploys error-watch`) **Runtime-Fehler nach dem Deploy** (Vercel Runtime Logs/Render Logs) 5 Minuten beobachten und bei Anstieg warnen.
 49. **Letzten erfolgreichen Stand merken** und im Fehlerfall „Zurück auf Abc123“ anbieten.
 50. ✅ **Deploy-Protokoll (Journal):** wer/wann/was/Ergebnis/Dauer, lokal als JSONL, durchsuchbar, Export CSV.
 51. **Mitteilungen mit Aktionen** (Seite öffnen, Log, Zurückrollen) statt nur Text.
@@ -86,11 +90,11 @@ Hinweis: Das sind ~150 geprüfte Punkte, keine 1000. Mehr wäre Füllmaterial; d
 66. ★ **Kostenübersicht auch für Render** (Dienstpläne, Bandbreite, Build-Minuten soweit die API es liefert).
 67. ✅ ★ **Budget-Grenze:** „Monatsbudget 50 $“, Mitteilung bei 80 %, Anzeige „Rest bis Limit“.
 68. **„Was hätte Auto-Deploy gekostet?“:** Pushes × Preis pro Build gegen tatsächliche Builds, als Ersparnis-Zahl groß im Fenster.
-69. **Teuerste Projekte** als Rangliste (heute nur kleine Zahl in der Zeile).
+69. ✅ (`deploys forecast` je Projekt) **Teuerste Projekte** als Rangliste (heute nur kleine Zahl in der Zeile).
 70. **Kosten pro Deploy in der Bestätigung** (steht in IDEEN-2 #46 als erledigt – für Sammel-Deploy als Summe fehlt sie).
 71. **Zeitraum wählbar** (7/14/30/90 Tage), Monatsvergleich.
 72. ✅ **CSV/PDF-Export** für Buchhaltung.
-73. **Ersparnis-Karte teilen** (Bild mit Zahlen, ohne Projektnamen) für README/Posts.
+73. ✅ (`deploys savings-card`) **Ersparnis-Karte teilen** (Bild mit Zahlen, ohne Projektnamen) für README/Posts.
 74. **Warnung bei Projekten mit sehr vielen Builds pro Tag** (Bot-Schleifen, Dependabot).
 75. **Ignored-Build-Step-Vorschlag direkt anwenden** (IDEEN-2 #50 nennt nur den Vorschlag).
 76. **Kosten je Branch/Vorschau trennen**, soweit Vercels Daten es hergeben (heute ✗, evtl. über Deployment-Liste schätzen).
@@ -137,7 +141,7 @@ Hinweis: Das sind ~150 geprüfte Punkte, keine 1000. Mehr wäre Füllmaterial; d
 111. **Widget** (WidgetKit): Zahl wartender PRs, Mini-Verlauf.
 112. **MCP-Server** über `deploys` (alte #94/#80, nie gebaut) – für Claude-Sitzungen.
 113. **`deploys` als Homebrew-Formel** und Cask für die App.
-114. **Slack/Discord/Teams-Webhook** nach Sammel-Deploy mit Release-Notes (Idee 53).
+114. ✅ (`integrations/notify`) **Slack/Discord/Teams-Webhook** nach Sammel-Deploy mit Release-Notes (Idee 53).
 115. **E-Mail-/Push-Zusammenfassung am Abend** („heute 6 live, 2 offen“).
 116. ✅ **launchd-Vorlage** für `deploys deploy-changed --yes` mit Log-Datei.
 117. ✅ **GitHub-Action-Vorlage:** Deploy nach Merge mit Label `deploy` – ersetzt Auto-Deploy ohne Dauerbuilds.
@@ -175,7 +179,7 @@ Hinweis: Das sind ~150 geprüfte Punkte, keine 1000. Mehr wäre Füllmaterial; d
 143. ✅ **Crash-/Fehlerprotokoll rotieren** (Größe begrenzen), Knopf „Diagnose kopieren“ (Version, macOS, Tool-Versionen, ohne Tokens).
 144. **Rate-Limit-Backoff** für GitHub (nicht nur Pause unter 300 Resten).
 145. **Offline-Banner** und Wiederholung mit Backoff statt Fehlerseite.
-146. **Token-Sicherheit:** Render-Key mit eigener Schlüsselbund-Zugriffssteuerung; Hinweis, einen eigenen Key nur für die App anzulegen (alte #91).
+146. ✅ (FAQ: eigener Render-Schlüssel nur für Deploy Center) **Token-Sicherheit:** Render-Key mit eigener Schlüsselbund-Zugriffssteuerung; Hinweis, einen eigenen Key nur für die App anzulegen (alte #91).
 147. ✅ **SBOM/Lizenzliste** und `SECURITY.md` (öffentliches Repo).
 148. **README mit Screenshot** (mit Demo-Modus aus Idee 77 erzeugt) und GIF des Ablaufs.
 149. **Landingpage + Kostenrechner** (alte #93).

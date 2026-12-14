@@ -198,7 +198,7 @@ deploys northflank deploy &lt;project&gt;/&lt;service&gt; --sha &lt;commit&gt; -
 <h2 id="follow">5. Follow the build</h2>
 <p>The new build's id is the deploy id.</p><pre tabindex="0" role="region" aria-label="Code example: Follow the build"><code class="language-bash">deploys northflank status &lt;project&gt;/&lt;service&gt; &lt;build id&gt;</code></pre><p><code>PENDING</code> is queued, <code>IN_PROGRESS</code> building, <code>SUCCESS</code> ready, <code>FAILURE</code> failed, <code>CANCELLED</code> canceled.</p>
 <h2 id="errors">Error patterns</h2>
-<div class="tablewrap" role="region" aria-label="Table" tabindex="0"><table>
+<div class="tablewrap" role="region" aria-label="Table: Error patterns" tabindex="0"><table>
   <thead><tr><th scope="col">Symptom</th><th scope="col">Cause</th><th scope="col">What to do</th></tr></thead>
   <tbody>
     <tr><th scope="row"><code>--preview</code> or <code>--no-cache</code> is refused</th><td>The provider does not offer them</td><td>Run without the flag</td></tr>

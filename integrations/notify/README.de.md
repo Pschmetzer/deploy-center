@@ -101,6 +101,13 @@ Projekt, dessen Commits länger als 24 Stunden warten, mit den Stunden und der Z
 höchstens einmal in der Stunde und erinnert an ein Projekt einmal: wieder erst, nachdem es live ging und dann erneut wartet.
 Standardmäßig aus. Lässt sich `deploys changed` nicht lesen, sagt es das und erinnert dieses Mal an nichts.
 
+**Eskalation.** `DEPLOYS_NOTIFY_ESCALATE_AFTER=30` meldet einen Fehlschlag noch einmal, wenn das neueste Ergebnis des
+Projekts 30 Minuten später immer noch dieser Fehlschlag ist, mit „Nicht behoben seit 31 min“ und dem Hinweis `escalated`:
+eine Route mit `"events": ["escalated"]` schickt nur diese, etwa an die Person in Bereitschaft. Einmal je Fehlschlag;
+standardmäßig aus.
+
+**Zuständige.** Ein Projekt mit einem Eintrag in `owners.json` (`deploys owners set shop team-web`) trägt in jeder Nachricht die Angabe „Zuständig“, damit die richtige Person sieht, dass es ihres ist.
+
 **Ein Deploy, der auf Freigabe wartet.** Lehnt `deploys` einen Produktions-Deploy wegen fehlender Freigaben ab (die
 Vier-Augen-Regel aus [Team-Modus](../../docs/TEAM.de.md)), sagt das Journal es, und `watch.sh` schickt es als Ereignis `approval`:
 „shop-web waits for approval“, mit „Approvals: 0 of 2“, dem Commit, wer es versucht hat, und dem freizugebenden Pull Request als

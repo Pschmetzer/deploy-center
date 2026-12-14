@@ -67,7 +67,7 @@ for line in table.splitlines():
     if len(cells) != len(cols):
         problems.append(f"docs/providers/README.md: the row of {pid} has {len(cells)} cells, {len(cols)} expected")
         continue
-    for col, cell in zip(cols, cells):
+    for col, cell in zip(cols, cells):  # noqa: B905 (lengths compared above; strict= needs Python 3.10)
         want = "yes" if caps[pid].get(col) else "no"
         if cell != want:
             problems.append(f"docs/providers/README.md: {pid} / {col} says {cell}, `deploys providers --json` says {want}")
@@ -75,7 +75,7 @@ for pid in sorted(set(caps) - seen):
     problems.append(f"docs/providers/README.md: no row for the provider {pid}")
 
 # every DEPLOYS_* variable the scripts read is in some docs page, except the ones that only pass a value between our own calls
-INTERNAL = {"DEPLOYS_TEST_WEEKDAY", "DEPLOYS_CLAUDE_BROWSER_DIR", "DEPLOYS_CLAUDE_BROWSER_NOAPP", "DEPLOYS_DESKTOP_SESSIONS_MIDNIGHT", "DEPLOYS_WTDEPS_CP", "DEPLOYS_TASKS_LOCK_TRIES", "DEPLOYS_WTDEPS_OS", "DEPLOYS_PRSCHECK_STATUS_LOG", "DEPLOYS_FORCE_REASON", "DEPLOYS_ONLY", "DEPLOYS_ONLY_ID", "DEPLOYS_REF", "DEPLOYS_SAVINGS_LIB", "DEPLOYS_SELF", "DEPLOYS_TEAM_LIB",
+INTERNAL = {"DEPLOYS_TEST_WEEKDAY", "DEPLOYS_CLAUDE_BROWSER_DIR", "DEPLOYS_CLAUDE_BROWSER_NOAPP", "DEPLOYS_DESKTOP_SESSIONS_MIDNIGHT", "DEPLOYS_WTDEPS_CP", "DEPLOYS_TASKS_LOCK_TRIES", "DEPLOYS_WTDEPS_OS", "DEPLOYS_PRSCHECK_STATUS_LOG", "DEPLOYS_FORCE_REASON", "DEPLOYS_JOURNAL_NAME", "DEPLOYS_ONLY", "DEPLOYS_ONLY_ID", "DEPLOYS_REF", "DEPLOYS_SAVINGS_LIB", "DEPLOYS_SELF", "DEPLOYS_TEAM_LIB",
             "DEPLOYS_LIB", "DEPLOYS_NO_JOURNAL", "DEPLOYS_DISK_DEDUPE_OS", "DEPLOYS_DISK_COMPRESS_OS", "DEPLOYS_ETAG_DIR", "DEPLOYS_PRS_REMOTE", "DEPLOYS_PRS_BRAKE", "DEPLOYS_DOCKER_BIN", "DEPLOYS_CALLER", "DEPLOYS_VERCEL_NO_KEYCHAIN",
             # the performance guard's test seams and knobs, described in docs/PERF.md where they matter
             "DEPLOYS_PERF_FIXTURE", "DEPLOYS_PERF_NOW", "DEPLOYS_PERF_NORECORD", "DEPLOYS_PERF_KILL_AFTER", "DEPLOYS_PERF_DB_WAIT",

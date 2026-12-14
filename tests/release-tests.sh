@@ -177,6 +177,11 @@ contains "check-a11y: names the missing main" "$out" "0 <main>"
 mkdir -p "$tmp/a11y/css"; cp "$repo/site/css/tokens.css" "$tmp/a11y/css/"
 printf '<!doctype html><html lang="en"><body><a class="skip" href="#main">Skip</a><main id="main"><h1>T</h1><h2>S</h2></main><footer>f</footer></body></html>\n' > "$tmp/a11y/index.html"
 out="$(python3 -I "$repo/scripts/check-a11y.py" "$tmp/a11y" 2>&1)"; expect "check-a11y: a page with skip link and landmarks passes" "$?" 0
+printf '<!doctype html><html lang="en"><body><a class="skip" href="#main">Skip</a><main id="main"><h1>T</h1><h2 id="s">S</h2><table><tr><th>a</th></tr></table></main><footer>f</footer></body></html>\n' > "$tmp/a11y/index.html"
+out="$(python3 -I "$repo/scripts/check-a11y.py" "$tmp/a11y" 2>&1)"; expect "check-a11y: a table without a name fails" "$?" 1
+contains "check-a11y: says the table has no name" "$out" "without a name of its own"
+sed -i.bak 's/<table>/<table aria-labelledby="s">/' "$tmp/a11y/index.html" && rm -f "$tmp/a11y/index.html.bak"
+out="$(python3 -I "$repo/scripts/check-a11y.py" "$tmp/a11y" 2>&1)"; expect "check-a11y: a table named by its heading passes" "$?" 0
 sed 's/--muted:#a3abbd/--muted:#555a66/' "$tmp/a11y/css/tokens.css" > "$tmp/a11y/css/t.new" && mv "$tmp/a11y/css/t.new" "$tmp/a11y/css/tokens.css"   # portable: BSD sed -i needs an argument
 out="$(python3 -I "$repo/scripts/check-a11y.py" "$tmp/a11y" 2>&1)"; expect "check-a11y: low contrast in the tokens fails" "$?" 1
 contains "check-a11y: names the pair" "$out" "--muted on --bg"
@@ -196,6 +201,9 @@ contains "check-links: names the link" "$out" "/docs/gone/"
 page docs/a/index.html /docs/b/ ''
 out="$(python3 "$repo/scripts/check-site.py" "$site" 2>&1)"; expect "check-site: a page missing from the sitemap fails" "$?" 1
 contains "check-site: names the canonical" "$out" "canonical https://deploycenter.app/docs/b/ is not in sitemap.xml"
+page docs/a/index.html /docs/a/ '<p id="x">a</p><p id="x">b</p>'
+out="$(python3 "$repo/scripts/check-site.py" "$site" 2>&1)"; expect "check-site: an id used twice fails" "$?" 1
+contains "check-site: names the id" "$out" 'id="x" is used twice'
 
 page docs/a/index.html /docs/a/ ''
 sed -i.bak 's/"@type": "WebPage"/"@type": "WebPage",/' "$site/index.html"

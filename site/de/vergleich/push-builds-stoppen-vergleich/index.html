@@ -154,7 +154,7 @@
 <p class="langnote"><a href="/compare/stop-push-builds-compared/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="table">Die Schalter nebeneinander</h2>
-<div class="tablewrap" role="region" aria-label="Tabelle" tabindex="0"><table>
+<div class="tablewrap" role="region" aria-label="Tabelle: Die Schalter nebeneinander" tabindex="0"><table>
   <thead><tr><th scope="col">Anbieter</th><th scope="col">Der Schalter</th><th scope="col">Was er stoppt</th><th scope="col">Worauf du achtest</th></tr></thead>
   <tbody>
     <tr><th scope="row">Vercel</th><td>Git trennen, <code>git.deploymentEnabled: false</code> in <code>vercel.json</code> oder ein Ignored Build Step</td><td>Trennen stoppt jeden Git-Build; die anderen beiden lassen das Repository verbunden und überspringen per Regel</td><td>Ein Ignored Build Step legt trotzdem ein Deployment an, das dann abgebrochen wird</td></tr>

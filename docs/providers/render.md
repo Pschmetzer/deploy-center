@@ -45,6 +45,9 @@ Render has no preview deploys here, so `--preview` is not offered.
 | `deploys logs <service> [lines] [--runtime]` | the end of the newest build log, or the running service's log |
 | `deploys render rollback <service>` | back to the deploy before the live one |
 | `deploys cancel <service> <deploy id>` | stops a deploy that is running (`deploys render cancel` takes the `srv-…` id instead of the name) |
+| `deploys render restart <service> [--yes]` | the running service again, without a build (only with `--yes`; without it, says what it would do) |
+| `deploys render resume <service> [--yes]` | a suspended service back on; Render bills it again from then |
+| `deploys render run-cron <cron job> [--yes]` | one run of a cron job now, outside its schedule |
 
 ## Undo
 

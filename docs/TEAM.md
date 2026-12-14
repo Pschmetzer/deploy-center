@@ -84,6 +84,8 @@ marked as stale. Read again now with `deploys team refresh` or `deploys config -
 
 `deploys team validate deploy-center.json` checks a file before you commit it (unknown keys, wrong types; no network). `deploys team doctor` reads every shared repo anew and says who you are, which files cannot be read and what is wrong in them. Both exit 1 when something is wrong.
 
+`deploys team invite` prints the three lines to send a new teammate (install the CLI, `deploys team add` for each shared repo, `deploys team doctor`). It installs nothing and names no one.
+
 ### Merge order
 
 Lowest first. A later layer wins:
@@ -228,6 +230,10 @@ Every line `deploys` writes to the journal names who ran it, in `by`: `DEPLOYS_B
 the GitHub actor there), else your GitHub login as `gh` gave it last (from the cache, no network), else the account
 on this Mac. `deploys timeline` shows it ("– by dev-one"), and `integrations/notify/watch.sh` puts it into the
 message as "Started by".
+
+Where a start came from is in `source`: `DEPLOYS_SOURCE` when it is set, one short word in lower case. The MCP
+server sets `mcp`, the VS Code extension `vscode`, Raycast `raycast` and the GitHub Action `action`; a script of
+yours can set its own (`DEPLOYS_SOURCE=nightly deploys deploy-changed --yes`). Without it, no `source`.
 
 `deploys history <project>` has a BY column where the platform says who started a deploy: Vercel (the user, or the
 commit author GitHub names for a push) and Netlify (the committer).
