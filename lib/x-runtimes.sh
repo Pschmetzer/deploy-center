@@ -77,8 +77,8 @@ rt_print() {
   jq -r 'def rtlabel: if .runtime == "node" then "Node \(.version)" elif .runtime == "python" then "Python \(.version)" else "?" end;
     .projects[] | "  \(.platform):\(.name)  " + (if .runtime == null then "no version pinned in \(.repo)"
       elif .version == null then "\(.runtime) \"\(.spec)\" (\(.source)): version not read"
-      else "\(rtlabel) (\(.source): \(.spec))  " + (if .state == "ended" then "SUPPORT ENDED\(if .eol then " \(.eol), \(-.daysLeft) days ago" else "" end)"
-        elif .state == "warn" then "support ends \(.eol), in \(.daysLeft) days" elif .eol then "until \(.eol)" else "newer than the table" end) end)' <<<"$1"
+      else "\(rtlabel) (\(.source): \(.spec))  " + (if .state == "ended" then "SUPPORT ENDED\(if .eol then " \(.eol), \(-.daysLeft) day\(if .daysLeft == -1 then "" else "s" end) ago" else "" end)"
+        elif .state == "warn" then "support ends \(.eol), in \(.daysLeft) day\(if .daysLeft == 1 then "" else "s" end)" elif .eol then "until \(.eol)" else "newer than the table" end) end)' <<<"$1"
   [ "$(jq .problems <<<"$1")" = 0 ] || echo "Move to a supported version in the repo (and the host's setting); nothing was changed here."
 }
 
