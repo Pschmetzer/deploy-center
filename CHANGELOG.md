@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- CLI: `repos` reads a repo with many untracked files (it showed "git failed"); `preview` says "unknown" for a damaged window or budget file instead of "open" and "ok"; `perf gate --max-wait 1.5h` no longer ends with an error before the command runs; `schedule daily --name` no longer overwrites a damaged schedule file; dev servers without a port keep their folder in `perf shed` and `perf finished`; savings days are local days; a pushed PR fix is "fixed" in the journal.
 - CLI: `clean --docker` goes on when a Docker prune fails; the CI part of `health` counts; `forecast` names a damaged budget file; `recovery` no longer cuts the first T of a project name; `export` keeps the details when the newest one is empty; `timeline --platform cloudflare` (and fly, amplify, ghpages, digitalocean, firebase, deno) finds its deploys; `prs claude accounts` copes with a signed-out account; `digest` shows the latest failures in local time.
 - CLI: the key check before `rescue` no longer misses a file full of keys; `verify --match` and `--not-contains` read a big answer right (a text near the top was reported missing); `rollback-prs --to 2024` takes a commit prefix of digits; `provider-check` names a `null` entry instead of failing the list; `ci-rerun` uses the repo's default branch when the list names none.
 - Mac app: a "ChatGPT · Claude" button next to Check shows the built-in browser as the right half of the main window.

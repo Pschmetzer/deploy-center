@@ -511,7 +511,7 @@ perf_relief_resume() {
   done <<EOF2
 $(jq -r --argjson n "$cut" '.[] | select((.deadline // 0) <= $n) | .target as $t | .procs[] | "\($t)\t\(.pid)\t\(.lstart // "")"' "$f" 2>/dev/null)
 EOF2
-  if ( umask 077; jq -c --argjson n "$cut" --arg bad "$bad" '($bad | split("\n")) as $b | [.[] | select((.deadline // 0) > $n or ([.target] | inside($b)))]' "$f" > "$f.$$" 2>/dev/null ); then
+  if ( umask 077; jq -c --argjson n "$cut" --arg bad "$bad" '($bad | split("\n")) as $b | [.[] | select((.deadline // 0) > $n or (.target as $t | any($b[]; . == $t)))]' "$f" > "$f.$$" 2>/dev/null ); then
     if [ "$(cat "$f.$$")" = "[]" ]; then rm -f "$f" "$f.$$"; else mv -f "$f.$$" "$f"; fi
   else rm -f "$f.$$"; fi
   perf_relief_unlock

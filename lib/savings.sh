@@ -211,7 +211,7 @@ SV_JQ_LIB='
 def avg: if length == 0 then null else add / length end;
 def r2: if . == null then null else (. * 100 | round) / 100 end;
 def r1: if . == null then null else (. * 10 | round) / 10 end;
-def day: strftime("%Y-%m-%d");
+def day: strflocaltime("%Y-%m-%d");   # a day people see: local, not UTC
 def mins($p): ($p.builds.minutes // []) | avg;
 # The price of one Vercel build minute across the team: billed build dollars over billed build minutes.
 def teamrate($f): [ $f.projects[] | select(.platform == "vercel") | . as $p
@@ -381,11 +381,11 @@ savings_main() {  # savings_main simulate|ledger [--days N] [--project NAME] [--
     esac
     shift
   done
-  case "$days" in ''|*[!0-9]*) die "--days must be a number from 1 to 90";; esac
+  case "$days" in ''|*[!0-9]*) die_usage "--days must be a number from 1 to 90";; esac
   days="$((10#$days))"   # 08 is eight, not a bad octal number
-  [ "$days" -ge 1 ] && [ "$days" -le 90 ] || die "--days must be a number from 1 to 90"
+  [ "$days" -ge 1 ] && [ "$days" -le 90 ] || die_usage "--days must be a number from 1 to 90"
   # The ledger counts from the day auto-deploy went off; a --days there would be ignored in silence.
-  [ "$mode" != ledger ] || [ -z "$gotdays" ] || die "--days is for simulate; the ledger counts from the day auto-deploy went off"
+  [ "$mode" != ledger ] || [ -z "$gotdays" ] || die_usage "--days is for simulate; the ledger counts from the day auto-deploy went off"
   # gh is asked for per GitHub project (sv_pushes): projects on GitLab alone need none.
   local facts; facts="$(sv_facts "$mode" "$days")"
   # A name nobody has would read as "nothing to save": said instead.

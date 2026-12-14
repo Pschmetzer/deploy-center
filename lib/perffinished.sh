@@ -47,6 +47,7 @@ perf_finished_list() {
   : > "$seen.new"
   while IFS="$(printf '\t')" read -r pid why age mb pids _ dir args; do
     [ -n "$pid" ] || continue
+    [ "$dir" != - ] || dir=""   # an empty field is "-": a tab IFS would join two tabs and shift the fields
     case "$why" in
       archived) why="its Claude session is archived" ;;
       done) why="its Claude session is done" ;;
@@ -59,7 +60,7 @@ perf_finished_list() {
     first="$(awk -F'\t' -v p="$pid" -v s="$start" '$1 == p && $2 - s < 6 && s - $2 < 6 {print $3}' "$seen")"
     [ -n "$first" ] || first="$now"
     printf '%s\t%s\t%s\n' "$pid" "$start" "$first" >> "$seen.new"
-    out="$out$pid	$why	$(( (now - first) / 60 ))	$mb	$pids	$dir	$args
+    out="$out$pid	$why	$(( (now - first) / 60 ))	$mb	$pids	${dir:--}	$args
 "
   done <<<"$rows"
   mv -f "$seen.new" "$seen"
@@ -78,6 +79,7 @@ perf_finished_main() {
   rows="$(perf_finished_list)"
   while IFS="$(printf '\t')" read -r pid why mins mb pids dir args; do
     [ -n "$pid" ] || continue
+    [ "$dir" != - ] || dir=""
     if [ "$tsv" = 1 ]; then printf '%s\t%s\t%s\t%s\t%s\n' "$pid" "$why" "$mins" "$mb" "$args"; continue; fi
     if [ "$doit" = 1 ] && [ "$mins" -ge "$grace" ]; then
       for x in $(echo "$pids" | tr ',' ' '); do

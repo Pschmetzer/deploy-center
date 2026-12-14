@@ -91,13 +91,18 @@ prs_put() { PRS_RUN_STATE="$(jq -c "$@" <<<"$PRS_RUN_STATE")"; printf '%s' "$PRS
 prs_union_attrs() {  # <git dir>
   mkdir -p "$1/info" 2>/dev/null && printf '%s\n' 'CHANGELOG* merge=union' 'CHANGES* merge=union' 'HISTORY* merge=union' > "$1/info/attributes" 2>/dev/null || true
 }
+prs_nfiles() {  # prs_nfiles <lines>: "1 file", "3 files"
+  local n; n="$(printf '%s\n' "$1" | grep -c . || true)"
+  if [ "$n" = 1 ]; then echo "1 file"; else echo "$n files"; fi
+}
+
 prs_event() {
   local now; now="$(prs_now)"
   prs_put --arg k "$1" --argjson r "$2" --arg res "$3" --arg d "$4" --argjson now "$now" '
     .attempts = ((.attempts // {}) + {("\($k):\($r.key)"): {at: $now, result: $res}})
     | .events = (((.events // []) + [{at: $now, kind: $k, repo: $r.repo, pr: $r.pr, key: $r.key, title: $r.title, url: $r.url, result: $res, detail: $d}]) | .[-300:])
     | .run.actions += [{kind: $k, repo: $r.repo, pr: $r.pr, key: $r.key, result: $res, detail: $d}]'
-  local res="$3"; [ "$3" != merged ] && [ "$3" != pushed ] || res="${1}d"   # resolved, updated, merged
+  local res="$3"; [ "$3" != merged ] && [ "$3" != pushed ] || { res="${1}d"; [ "$1" != fix ] || res=fixed; }   # resolved, updated, merged, fixed
   journal_add github "$(jq -r '"\(.repo)#\(.pr)"' <<<"$2")" "$res" "$4" 2>/dev/null || true
   if [ -n "${DEPLOYS_PRS_SPEED:-}" ] && declare -F speed_jlog >/dev/null; then
     speed_jlog "$1" "$(jq -r '.title // "" | .[0:80]' <<<"$2")${4:+ – $4}" "$(jq -r .repo <<<"$2")" "$(jq -r .pr <<<"$2")" "$(jq -r '.url // ""' <<<"$2")" "$3"
@@ -324,14 +329,14 @@ prs_resolve() {  # prs_resolve <row json>
       prs_cache_lock "$repo"; git -C "$cache" worktree remove --force "$wt" >/dev/null 2>&1; rm -rf "$cache"; prs_cache_unlock "$repo"; rm -rf "$tmp"; return
     elif [ -z "$files" ]; then PRS_D="git merge failed without conflicts: $({ grep -m1 -E '^(error|fatal):' <<<"$out" || tail -1 <<<"$out"; } | cut -c1-120)"
     elif bin="$(prs_binary_conflicts "$wt" "$files")" && [ -n "$bin" ]; then PRS_D="binary conflict in $bin: a person has to pick the version"
-    elif [ -z "$(sc_claude_bin)" ]; then PRS_D="conflicts in $(echo "$files" | wc -l | tr -d ' ') files and the Claude Code CLI is not installed"
+    elif [ -z "$(sc_claude_bin)" ]; then PRS_D="conflicts in $(prs_nfiles "$files") and the Claude Code CLI is not installed"
     # Asked only now, when Claude is needed: a conflict git merged by itself (CHANGELOG union) goes on without it.
     elif prs_claude_down; then
       PRS_R=claudedown; PRS_D="$PRS_CLAUDE"
       prs_cache_lock "$repo"; git -C "$cache" worktree remove --force "$wt" >/dev/null 2>&1; prs_cache_unlock "$repo"; rm -rf "$tmp"; return
     else
       prs_put --argjson n "$(wc -l <<<"$files" | tr -d ' ')" 'if .running != null then .running.files = $n else . end'
-      prs_step "Claude resolves $(wc -l <<<"$files" | tr -d ' ') files"
+      prs_step "Claude resolves $(prs_nfiles "$files")"
       if [ -n "$cfg" ]; then
         prscheck_deps "$PRSCHECK_DIR/$slug" "$wt"
       fi
@@ -362,7 +367,7 @@ The check that has to pass before the merge: $run (run its parts one at a time, 
       elif [ -n "$(git -C "$wt" diff --name-only --diff-filter=U 2>/dev/null)" ]; then PRS_D="files are still unmerged"
       elif ! prs_git ${ident[@]+"${ident[@]}"} -C "$wt" commit -q --no-edit </dev/null >/dev/null 2>&1; then PRS_D="the merge commit failed"
       elif [ -n "$cfg" ] && ! why="$(prscheck_verified "$wt" "$cfg" "$files")"; then PRS_D="not pushed: $why"
-      else how="conflicts in $(echo "$files" | wc -l | tr -d ' ') files resolved by Claude"; fi
+      else how="conflicts in $(prs_nfiles "$files") resolved by Claude"; fi
     fi
     [ "$how" != "clean merge" ] || [ -z "$PRS_D" ] || { prs_cache_lock "$repo"; git -C "$cache" worktree remove --force "$wt" >/dev/null 2>&1; prs_cache_unlock "$repo"; rm -rf "$tmp"; return; }
   fi

@@ -95,7 +95,7 @@ perf_shed_list() {
         else if (st == "archived") why = "its Claude session is archived"
         else if (st == "done" && isidle) why = "its Claude session is done, " idlefor
         else if (st == "" && isidle && !live && !tty) why = idlefor
-        if (why != "") printf "%s\t%s\t%d\t%d\t%s\t%s\t%s\t%s\n", p, why, AGE[p], mb / 1024, pl, ports, dir, substr(a, 1, 200) } }' \
+        if (why != "") printf "%s\t%s\t%d\t%d\t%s\t%s\t%s\t%s\n", p, why, AGE[p], mb / 1024, pl, (ports == "" ? "-" : ports), (dir == "" ? "-" : dir), substr(a, 1, 200) } }' \
     | sort -t "$(printf '\t')" -k4,4nr
   [ ! -f "$seen.new" ] || mv -f "$seen.new" "$seen"
 }
@@ -122,6 +122,7 @@ perf_shed_main() {
   rows="$(perf_shed_list 2>/dev/null || true)"
   while IFS="$(printf '\t')" read -r pid why age mb pids _ dir args; do
     [ -n "$pid" ] || continue
+    [ "$dir" != - ] || dir=""   # an empty field is "-": a tab IFS would join two tabs and shift the fields
     if [ "$tsv" = 1 ]; then printf '%s\t%s\t%s\t%s\t%s\n' "$pid" "$why" "$age" "$mb" "$args"; continue; fi
     if [ "$doit" = 1 ] && [ "$n" -lt "$max" ]; then
       for x in $(echo "$pids" | tr ',' ' '); do

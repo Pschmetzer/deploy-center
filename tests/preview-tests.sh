@@ -201,7 +201,8 @@ expect "forecast cmd: --warn 0 is refused" "$(fc 13 --warn 0 | tail -n 1)" "rc=2
 expect "forecast cmd: --warn without a number is refused" "$(fc 13 --warn | grep -c 'a percent of the budget'):$(fc 13 --warn | tail -n 1)" "1:rc=2"
 expect "forecast cmd: an unknown option is refused" "$(fc 13 --soon | grep -c 'Unknown option --soon'):$(fc 13 --soon | tail -n 1)" "1:rc=2"
 printf 'not json\n' > "$BUDGET"
-expect "forecast cmd: an unreadable budget counts as none" "$(fc 13 | grep -c '(no budget set')" "1"
+# An unreadable budget is an error that names the file (as budget_json): under set -e it ended without a word.
+expect "forecast cmd: an unreadable budget is named" "$(fc 13 | grep -c 'could not be read (not JSON)'):$(fc 13 | tail -n 1)" "1:rc=1"
 rm -f "$BUDGET"
 # The journal: this month's started deploys are counted per project, the spend shared among the Vercel ones.
 now_iso="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
@@ -210,7 +211,7 @@ printf '%s\n' "{\"at\":\"$now_iso\",\"platform\":\"vercel\",\"name\":\"shop\",\"
   "{\"at\":\"$now_iso\",\"platform\":\"render\",\"name\":\"queue\",\"result\":\"live\"}" \
   "{\"at\":\"$now_iso\",\"platform\":\"vercel\",\"name\":\"docs\",\"result\":\"failed\"}" > "$tmp/journal.jsonl"
 out="$(DEPLOYS_JOURNAL="$tmp/journal.jsonl" fc 13)"
-expect "forecast cmd: per project from the journal" "$(grep -c '    vercel/shop: 2 deploys, about \$' <<<"$out"):$(grep -c '    render/queue: 1 deploys$' <<<"$out")" "1:1"
+expect "forecast cmd: per project from the journal" "$(grep -c '    vercel/shop: 2 deploys, about \$' <<<"$out"):$(grep -c '    render/queue: 1 deploy$' <<<"$out")" "1:1"
 expect "forecast cmd: a failed deploy is not counted" "$(grep -c 'docs' <<<"$out")" "0"
 expect "forecast cmd: a missing journal is no error" "$(DEPLOYS_JOURNAL="$tmp/none.jsonl" fc 13 | tail -n 1)" "rc=0"
 

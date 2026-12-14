@@ -209,7 +209,7 @@ perf_judge() {
          (select(($rate // 0) >= 1) | "swapping out \($rate) MB/min"),
          (select($l1 >= $cpu) | "load \($l1) on \($cpu) cores"),
          (select($su >= $c.maxSwapUsedMB) | "\($su / 1024 * 10 | round / 10) GB swap in use"),
-         (select($cw >= $maxc) | "\($p.checks) heavy checks running (weight \($cw), cap \($maxc))") ]) as $warn
+         (select($cw >= $maxc) | "\($p.checks) heavy check\(if $p.checks == 1 then "" else "s" end) running (weight \($cw), cap \($maxc))") ]) as $warn
     | ([ (select($lvl >= 4) | "pressure critical"),
          (select($lvl == 2 and ($rate == null)) | "pressure at warn, swap rate not known yet"),
          (select($lvl == 2 and $rate != null and $rate >= $c.maxSwapoutMBPerMin) | "pressure at warn and swapping \($rate) MB/min"),
@@ -242,7 +242,7 @@ perf_print() {  # stdin: status JSON
     "  memory pressure \(.pressure.name) · \(.memory.freePct // "–") % free (of \(.memory.totalMB | mb))",
     "  swap \(.swap.usedMB | mb) used, \(.swap.freeMB | mb) free · swapping out \(.swap.swapoutMBPerMin // "–") MB/min",
     "  load \(.load.one) / \(.load.five) / \(.load.fifteen) on \(.load.cores) cores (\(.load.perCore) per core)",
-    "  \(.claudeSessions) Claude Code sessions · \(.checks.running) heavy checks running (weight \(.checks.weight // .checks.running), cap \(.checks.cap))",
+    "  \(.claudeSessions) Claude Code session\(if .claudeSessions == 1 then "" else "s" end) · \(.checks.running) heavy check\(if .checks.running == 1 then "" else "s" end) running (weight \(.checks.weight // .checks.running), cap \(.checks.cap))",
     (if (.cloudFit.fit // 0) > 0 then "  \(.cloudFit.fit) of \(.cloudFit.count) local sessions need nothing of this Mac (\(.cloudFit.mb | mb)): could run in the cloud (deploys cloud-fit)" else empty end),
     (.checks.runs // [] | .[:5][] | "    \(.name) pid \(.pid): weight \(.weight)" + (if .workers > 0 then ", \(.workers) workers" else "" end)),
     "  heavy command now: " + (if .admit then "may start" else "waits (" + (.hold | join("; ")) + ")" end),
@@ -251,7 +251,8 @@ perf_print() {  # stdin: status JSON
     "", "  TOP PROCESSES", (.top[] | "    \(.mb | mb | . + "        " | .[:9]) \(.name) [\(.group)] pid \(.pid)")'
 }
 
-perf_dur() {  # perf_dur 10m|90s|1h|90 → seconds
+perf_dur() {  # perf_dur 10m|90s|1h|90 → seconds; anything else (1.5h) fails instead of ending deploys in $(( ))
+  [[ "${1:-}" =~ ^[0-9]+[smh]?$ ]] || return 1
   case "$1" in *m) echo $(( ${1%m} * 60 )) ;; *h) echo $(( ${1%h} * 3600 )) ;; *s) echo "${1%s}" ;; *) echo "$1" ;; esac
 }
 
@@ -321,7 +322,7 @@ perf_wait_loop() {
   [ "$(perf_brake_until)" -le "$(date +%s)" ] || return 0
   conf="$(perf_conf 2>/dev/null)" || return 0
   [ -n "$maxw" ] || maxw="$(jq -r .maxWait <<<"$conf")"
-  maxw="$(perf_dur "$maxw")"; case "$maxw" in ''|*[!0-9]*) maxw=600 ;; esac
+  maxw="$(perf_dur "$maxw")" || maxw=""; case "$maxw" in ''|*[!0-9]*) maxw=600 ;; esac
   IFS=' ' read -r stag poll settle <<<"$(jq -r '"\(.stagger | floor) \(.pollEvery | floor) \((.settle // 2) | floor)"' <<<"$conf" 2>/dev/null || echo "20 10 2")"
   case "$settle" in ''|*[!0-9]*|0) settle=1 ;; esac
   start="$(date +%s)"
@@ -401,7 +402,7 @@ perf_brake_main() {
   case "$sub" in
     status) ;;
     pause)
-      dur="$(perf_dur "${2:-1h}" 2>/dev/null)"
+      dur="$(perf_dur "${2:-1h}" 2>/dev/null)" || dur=""
       case "$dur" in ''|*[!0-9]*|0) echo "Usage: deploys perf brake pause [30m|2h] (at most 24h)" >&2; return 2 ;; esac
       [ "$dur" -le 86400 ] || dur=86400
       mkdir -p "$PERF_DIR" && echo $(( now + dur )) > "$PERF_DIR/brake-paused-until" || return 1 ;;
