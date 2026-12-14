@@ -55,6 +55,10 @@ Renovate can keep the tag current. Give the job a `timeout-minutes`: with a wron
 **Do not set `deploy: true` under `pull_request_target` or another event that anyone can start: the job runs with your
 secrets.** The action refuses these events unless `allow-untrusted-event` is `true`.
 
+Each call of the CLI is bounded (a composite action has no `timeout-minutes` of its own): 15 minutes for reading,
+30 for the starts of `deploy: true`. `DEPLOYS_ACTION_TIMEOUT` (seconds) in the job's `env:` sets another limit. The run's
+summary lists what started, with its link, and what failed to start.
+
 With `deploy: true`, write `true` and `false` in lower case. Any other value of `dry-run`, `when-green`, `strict` or
 `by-rules` (such as `yes` or `True`) fails the step, and nothing is deployed.
 

@@ -298,7 +298,8 @@ runs:
           esac
         fi
         # Exit 1 with a list: some project's state could not be read (named above, left out).
-        rc=0; list="$("$DEPLOYS" changed --json </dev/null)" || rc=$?
+        T=(); ! command -v timeout >/dev/null 2>&1 || T=(timeout "${DEPLOYS_ACTION_TIMEOUT:-900}")
+        rc=0; list="$(${T[@]+"${T[@]}"} "$DEPLOYS" changed --json </dev/null)" || rc=$?
         echo "$list" | jq -e 'type == "array"' >/dev/null 2>&1 || { echo "::error::deploys changed --json did not answer a list"; exit 1; }
         [ "$rc" = 0 ] || echo "::warning::deploys could not read every project; those are left out (see the log above)."
         # only / exclude: the projects left out go to ignored.json in this run's own config folder,
@@ -383,13 +384,15 @@ runs:
         set -euo pipefail
         extra=(); [ "${WHEN_GREEN:-}" != true ] || { extra+=(--when-green); [ "${STRICT:-}" != true ] || extra+=(--strict); }
         [ "${BY_RULES:-}" != true ] || extra+=(--by-rules)
-        # Without --yes deploy-changed only shows the list; nothing starts.
-        out="$("$DEPLOYS" deploy-changed ${extra[@]+"${extra[@]}"} </dev/null)" || true
+        # Without --yes deploy-changed only shows the list; nothing starts. One read as JSON (one pass over GitHub):
+        # the log and the summary are made from it, and it is the output `plan` for later steps (Slack, an approval gate).
+        # Bounded (DEPLOYS_ACTION_TIMEOUT, default 900 s): a composite step has no timeout-minutes of its own.
+        T=(); ! command -v timeout >/dev/null 2>&1 || T=(timeout "${DEPLOYS_ACTION_TIMEOUT:-900}")
+        plan="$(${T[@]+"${T[@]}"} "$DEPLOYS" deploy-changed --json ${extra[@]+"${extra[@]}"} </dev/null)" || plan=""
+        echo "$plan" | jq -e 'type == "array"' >/dev/null 2>&1 || { echo "::warning::deploys deploy-changed --json did not answer a list; the plan is empty."; plan='[]'; }
+        out="$(echo "$plan" | jq -r 'if length == 0 then "Nothing would be started." else .[] | "\(.platform)  \(.name)  \(.action // "deploy")\(if .reason then ": \(.reason)" else "" end)" end')"
         echo "$out"
         { echo "### Would deploy (dry run, nothing started)"; echo '```'; echo "$out"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-        # The same as JSON, for later steps (a Slack message, an approval gate): the output `plan`.
-        plan="$("$DEPLOYS" deploy-changed --json ${extra[@]+"${extra[@]}"} </dev/null)" || plan=""
-        echo "$plan" | jq -e 'type == "array"' >/dev/null 2>&1 || plan='[]'
         d="EOF_$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')"
         { echo "plan<<$d"; echo "$plan" | jq -c .; echo "$d"; } >> "$GITHUB_OUTPUT"
 
@@ -441,7 +444,10 @@ runs:
         fi
         # Exits 1 when a start failed or a state could not be read; the outputs are written first.
         # --json: one record per project ({platform, name, action, reason, id, url}), not a text line to parse.
-        rc=0; out="$("$DEPLOYS" deploy-changed --yes --json ${extra[@]+"${extra[@]}"} </dev/null)" || rc=$?
+        # Bounded (DEPLOYS_ACTION_TIMEOUT, default 1800 s here): a hanging CLI must not hold the job for six hours.
+        T=(); ! command -v timeout >/dev/null 2>&1 || T=(timeout "${DEPLOYS_ACTION_TIMEOUT:-1800}")
+        rc=0; out="$(${T[@]+"${T[@]}"} "$DEPLOYS" deploy-changed --yes --json ${extra[@]+"${extra[@]}"} </dev/null)" || rc=$?
+        [ "$rc" != 124 ] || echo "::error::deploys deploy-changed did not finish within ${DEPLOYS_ACTION_TIMEOUT:-1800} s and was stopped; some projects may have started. Check deploys status."
         if echo "$out" | jq -e 'type == "array"' >/dev/null 2>&1; then
           echo "$out" | jq -r '.[] | "\(.platform)  \(.name)  \(.action)\(if .reason then ": \(.reason)" else "" end)\(if .url then " -> \(.url)" else "" end)"'
           # For the wait step: the deploy id of each start, for deploys watch.
@@ -451,6 +457,16 @@ runs:
           started="$(echo "$out" | jq '[.[] | select(.action == "started")] | length')"
           started_json="$(echo "$out" | jq -c '[.[] | select(.action == "started") | {platform, name, id: (.id // null), url: (.url // null)}]')"
           failed="$(echo "$out" | jq '[.[] | select(.action == "failed")] | length')"
+          # The run's summary: what started (with its link) and what failed, not only in the log.
+          {
+            echo "### Started"
+            if [ "${started:-0}" = 0 ] && [ "${failed:-0}" = 0 ]; then echo "Nothing was started."
+            else
+              echo "| Project | Platform | Result | Link |"; echo "| --- | --- | --- | --- |"
+              echo "$out" | jq -r '.[] | select(.action == "started" or .action == "failed")
+                | "| \(.name | gsub("[|`]"; "")) | \(.platform) | \(.action)\(if .reason then ": \(.reason | gsub("[|\n]"; " ") | .[0:120])" else "" end) | \(if (.url // "") | test("^https://") then "[open](\(.url))" else "" end) |"'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
         else
           # Something may have started; the counts are unknown, so the step fails.
           echo "$out"; echo "::error::deploys deploy-changed --yes --json did not answer a list; what started is unknown."

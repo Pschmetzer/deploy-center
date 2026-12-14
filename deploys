@@ -3260,7 +3260,7 @@ provider_cmd() {
         set +e; ( set -e; "$fn" "$@" ); src=$?; set -e
         if [ "$src" = 0 ]; then journal_forced "$p" "$name"; else journal_forced "$p" "$name" failed; fi
         return "$src"
-      fi ;;
+      fi; if [ "$verb" = deploy_json ] && [[ " $* " != *" --preview "* ]]; then local dout drc=0; dout="$("$fn" "$@")" || drc=$?; [ -z "$dout" ] || printf '%s\n' "$dout"; if [ "$drc" = 0 ]; then journal_cli "$p" "$name" other "Started from the terminal ($(printf '%s' "$dout" | jq -r '.id // "no id"' 2>/dev/null || echo "no id"))"; else journal_cli "$p" "$name" failed "deploy: the start failed"; fi; return "$drc"; fi ;; # deploy-json (Raycast, VS Code) is journaled like `deploy`
   esac
   case "$verb" in
     rollback|cancel)
@@ -3474,15 +3474,15 @@ case "${1:-} ${2:-}" in
         | [.at, .platform, .name, .result, .detail] | map(. // "" | tostring | if test("^[=+@\t\r-]") then "\u0027" + . else . end) | @csv' "$jf"
       exit 0 ;;
     report)
-      # journal report [--month YYYY-MM]: what happened in a month, as Markdown (idea 38).
+      # journal report [--month YYYY-MM]: what happened in a month (local time, as the default month), as Markdown (idea 38).
       mon="$(date +%Y-%m)"; shift 2
       while [ $# -gt 0 ]; do case "$1" in
         --month) mon="${2:-}"; shift 2 || die "Usage: deploys journal report [--month YYYY-MM]" ;;
         *) die "Usage: deploys journal report [--month YYYY-MM]" ;; esac; done
-      [[ "$mon" =~ ^[0-9]{4}-[0-9]{2}$ ]] || die "--month wants a month like 2025-01."
+      [[ "$mon" =~ ^[0-9]{4}-[0-9]{2}$ ]] || die_usage "--month wants a month like 2025-01."
       printf '# Deploy Center: %s\n\n' "$mon"
       if [ ! -s "$jf" ]; then echo "No journal yet."; exit 0; fi
-      jq -rRs --arg m "$mon" '[split("\n")[] | fromjson? | select(type == "object") | select((.at // "") | tostring | startswith($m)) | .result = (.result // "" | tostring) | .name = (.name // "" | tostring) | .platform = (.platform // "" | tostring)] as $l
+      jq -rRs --arg m "$mon" '[split("\n")[] | fromjson? | select(type == "object") | select((.at // "") | tostring | sub("\\.[0-9]+Z$"; "Z") | (try (fromdateiso8601 | strflocaltime("%Y-%m")) catch "") == $m) | .result = (.result // "" | tostring) | .name = (.name // "" | tostring) | .platform = (.platform // "" | tostring)] as $l
         | if ($l | length) == 0 then "Nothing in this month."
           else "\($l | length) entr\(if ($l | length) == 1 then "y" else "ies" end).\n\n| Result | Count |\n| --- | ---: |\n"
             + ($l | group_by(.result) | map("| \(.[0].result | gsub("[|\n]"; " ")) | \(length) |") | join("\n"))

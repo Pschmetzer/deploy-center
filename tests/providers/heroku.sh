@@ -108,7 +108,7 @@ expect "rollback: an app with one release has nowhere to go" "$( (heroku_rollbac
 
 # logs: the end of the newest build, line breaks trimmed
 expect "logs: the last two lines" "$(heroku_logs alpha 2 | tr '\n' '|')" "-----> Node.js app detected|-----> Build succeeded!|"
-expect "logs: lines must be a number" "$( (heroku_logs alpha x) >/dev/null 2>&1; echo $?)" "1"
+expect "logs: lines must be a number" "$( (heroku_logs alpha x) >/dev/null 2>&1; echo $?)" "2"
 expect "logs: an app with no build says so" "$( (heroku_logs beta 5) 2>&1 | grep -c 'no build with a log')" "1"
 : > "$CALLS"
 expect "url" "$(heroku_url alpha)" "https://alpha-1a2b3c4d5e6f.herokuapp.com"
