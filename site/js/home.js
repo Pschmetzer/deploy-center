@@ -16,6 +16,8 @@ const DE=document.documentElement.lang==='de';
   // the browser bar follows a manual choice: one theme-color without a media query replaces the two
   const COLORS={dark:'#0b0d12',light:'#fbfbfd'};
   function paintBar(th){const m=document.querySelectorAll('meta[name="theme-color"]');if(!m.length||!COLORS[th])return;for(let i=1;i<m.length;i++)m[i].remove();m[0].removeAttribute('media');m[0].setAttribute('content',COLORS[th])}
+  // a saved choice: the bar follows it from the start (the head script only sets data-theme)
+  if(root.hasAttribute('data-theme'))paintBar(root.getAttribute('data-theme'));
   // another tab changed the theme
   addEventListener('storage',e=>{if(e.key!=='theme'||(e.newValue!=='light'&&e.newValue!=='dark'))return;root.setAttribute('data-theme',e.newValue);paintBar(e.newValue);swapImages();label()});
   const label=()=>document.querySelectorAll('.theme').forEach(b=>b.setAttribute('aria-label',current()==='light'?(DE?'Zum dunklen Modus wechseln':'Switch to dark mode'):(DE?'Zum hellen Modus wechseln':'Switch to light mode')));
@@ -104,14 +106,15 @@ document.addEventListener('click',e=>{document.querySelectorAll('details.menu[op
   mq.addEventListener&&mq.addEventListener('change',e=>{
     clearTimeout(timer);timer=null;
     if(e.matches){still();ctl.hidden=true}
-    else{ctl.hidden=false;paused=false;ctl.setAttribute('aria-pressed',false);ctl.textContent=DE?'Animation pausieren':'Pause animation';reset();if(started)step()}
+    // motion allowed again: start now (with reduced motion at load, the start on scroll was never set up)
+    else{ctl.hidden=false;paused=false;ctl.setAttribute('aria-pressed',false);ctl.textContent=DE?'Animation pausieren':'Pause animation';reset();started=true;step()}
   });
-  if(reduce){still();ctl.hidden=true;return}
-  // a hidden tab pauses the loop; it goes on when the tab is visible again (unless paused by hand)
+  // a hidden tab pauses the loop; it goes on when the tab is visible again (unless paused by hand or reduced motion is on)
   document.addEventListener('visibilitychange',()=>{
     if(document.hidden){clearTimeout(timer);timer=null}
-    else if(started&&!paused&&!timer){if(n>=PUSHES)reset();step()}
+    else if(started&&!paused&&!timer&&!mq.matches){if(n>=PUSHES)reset();step()}
   });
+  if(reduce){still();ctl.hidden=true;return}
   const io=new IntersectionObserver(es=>{if(es[0].isIntersecting){io.disconnect();started=true;step()}},{threshold:.3});
   io.observe(A);
 })();

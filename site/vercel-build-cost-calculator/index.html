@@ -172,7 +172,7 @@
     <div class="field"><div class="fh"><label for="p">Projects connected to Git</label><input class="num" id="pn" type="number" inputmode="numeric" step="1" aria-label="Projects connected to Git, as a number"></div><input id="p" type="range" min="1" max="80" value="20"></div>
     <div class="field"><div class="fh"><label for="u">Pushes per project per working day</label><input class="num" id="un" type="number" inputmode="numeric" step="1" aria-label="Pushes per project per working day, as a number"></div><input id="u" type="range" min="1" max="60" value="8"><div class="hint">Count each push, not each commit. AI coding agents often push after every step.</div></div>
     <div class="field"><div class="fh"><label for="c">Average cost per build</label><input class="num" id="cn" type="number" inputmode="numeric" step="1" aria-label="Average cost per build in cents, as a number"></div><input id="c" type="range" min="1" max="100" value="6"><div class="hint">In cents. Your real number: last month's build cost divided by the number of builds, on your Vercel or Render usage page.</div></div>
-    <div class="field"><div class="fh"><label for="bm">Or: minutes per build</label><input class="num" id="bm" type="number" inputmode="decimal" min="0" step="0.5" aria-label="Minutes per build"></div><div class="fh"><label for="br">Price per build minute, in cents</label><input class="num" id="br" type="number" inputmode="decimal" min="0" step="0.5" aria-label="Price per build minute in cents"></div><div class="hint">Optional, for any host that bills build minutes (Vercel, Render, Netlify ...): minutes times cents per minute fills the cost per build above. Take the price per minute from your host's pricing page; this page does not know any price.</div></div>
+    <div class="field"><div class="fh"><label for="bm">Or: minutes per build</label><input class="num" id="bm" type="text" inputmode="decimal" autocomplete="off" aria-label="Minutes per build"></div><div class="fh"><label for="br">Price per build minute, in cents</label><input class="num" id="br" type="text" inputmode="decimal" autocomplete="off" aria-label="Price per build minute in cents"></div><div class="hint">Optional, for any host that bills build minutes (Vercel, Render, Netlify ...): minutes times cents per minute fills the cost per build above. Take the price per minute from your host's pricing page; this page does not know any price.</div></div>
     <div class="field"><div class="fh"><label for="d">Deploys by hand per project per day</label><input class="num" id="dn" type="number" inputmode="numeric" step="1" aria-label="Deploys by hand per project per day, as a number"></div><input id="d" type="range" min="1" max="5" value="1"></div>
     <div class="field"><div class="fh"><label for="w">Working days a month</label><input class="num" id="wn" type="number" inputmode="numeric" step="1" aria-label="Working days a month, as a number"></div><input id="w" type="range" min="5" max="31" value="22"></div>
   </div>
@@ -214,7 +214,7 @@ saving             = with auto-deploy − deploying by hand</code></pre>
 <p>Copy this into a page, a blog post or a newsletter archive. The calculator runs inside the frame, in the reader's browser, and links back here.</p>
 <pre tabindex="0" role="region" aria-label="Code example: Put the calculator on your own page"><code>&lt;iframe id="dc-calc" src="https://deploycenter.app/vercel-build-cost-calculator/?embed=1"
   title="Vercel build cost calculator" width="100%" height="620"
-  loading="lazy" style="border:0"&gt;&lt;/iframe&gt;
+  loading="lazy" allow="clipboard-write; web-share" style="border:0"&gt;&lt;/iframe&gt;
 &lt;script&gt;
 addEventListener("message", function (e) {
   if (e.origin === "https://deploycenter.app" &amp;&amp; e.data &amp;&amp; e.data.deploycenterCalculatorHeight)
@@ -225,7 +225,7 @@ addEventListener("message", function (e) {
 Some pages remove frames (newsletter archives, for example). This version keeps a link to the calculator:</p>
 <pre tabindex="0" role="region" aria-label="Code example: Put the calculator on your own page (2)"><code>&lt;iframe src="https://deploycenter.app/vercel-build-cost-calculator/?embed=1"
   title="Vercel build cost calculator" width="100%" height="620"
-  loading="lazy" style="border:0"&gt;&lt;/iframe&gt;
+  loading="lazy" allow="clipboard-write; web-share" style="border:0"&gt;&lt;/iframe&gt;
 &lt;p&gt;Source: &lt;a href="https://deploycenter.app/vercel-build-cost-calculator/"&gt;Deploy Center cost calculator&lt;/a&gt;&lt;/p&gt;</code></pre>
 <p> A German version: <a href="/de/vercel-build-kosten-rechner/" hreflang="de" lang="de">Vercel-Build-Kosten-Rechner</a>.</p>
 
