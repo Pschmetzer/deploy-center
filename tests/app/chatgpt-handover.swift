@@ -27,6 +27,18 @@ func suite_chatgpt_handover() {
     for n in ["state_4.sqlite", "state_5.sqlite", "state_5.sqlite-wal"] { try? Data().write(to: dir.appendingPathComponent(n)) }
     expect("chatgpt: the newest database", CodexThreads.database("state", in: dir)?.lastPathComponent ?? "", "state_5.sqlite")
 
+    let db = dir.appendingPathComponent("state_9.sqlite")
+    let make = Process()
+    make.executableURL = URL(fileURLWithPath: "/usr/bin/sqlite3")
+    make.arguments = [db.path, "pragma journal_mode=wal; create table threads(id text, name text, title text, cwd text, updated_at int, archived int); insert into threads values('a-1', '', 'Parser', '/x', 1, 0);"]
+    make.standardOutput = FileHandle.nullDevice
+    try? make.run(); make.waitUntilExit()
+    let done = DispatchSemaphore(value: 0)
+    nonisolated(unsafe) var found: [CodexThreads.Entry] = []
+    Task.detached { found = await CodexThreads.list(in: dir); done.signal() }
+    done.wait()
+    expect("chatgpt: a database Codex has closed is read", found.first?.title ?? "", "Parser")
+
     let page = AppBrowser.Page(title: "T", url: nil, messages: [.init(role: "user", text: "q")], selection: "short")
     expect("chatgpt: a small selection does not replace the chat", AppBrowser.messages(page) == [ChatGPTMessage(role: "user", text: "q")], true)
     expect("browser: an address", AppBrowser.address("claude.ai/code")?.absoluteString ?? "", "https://claude.ai/code")

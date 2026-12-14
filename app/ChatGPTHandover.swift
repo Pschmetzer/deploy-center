@@ -158,11 +158,17 @@ enum CodexThreads {
         return rows.reversed().compactMap { message($0.item_json) }
     }
 
+    /// How sqlite3 opens it. Codex's files are in WAL mode; after Codex quit there is no -wal file and a read-only
+    /// open fails ("unable to open database file"), so then the file is opened as unchanging.
+    static func location(_ db: URL) -> String {
+        FileManager.default.fileExists(atPath: db.path + "-wal") ? db.path : db.absoluteString + "?immutable=1"
+    }
+
     private static func query<T: Decodable & Sendable>(_ db: URL, _ sql: String) async -> [T] {
         await Task.detached(priority: .userInitiated) { () -> [T] in
             let p = Process()
             p.executableURL = URL(fileURLWithPath: "/usr/bin/sqlite3")
-            p.arguments = ["-readonly", "-json", db.path, sql]
+            p.arguments = ["-readonly", "-json", location(db), sql]
             let out = Pipe()
             p.standardOutput = out
             p.standardError = FileHandle.nullDevice
