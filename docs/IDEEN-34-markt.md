@@ -7,7 +7,7 @@ Aus einem Vergleich mit den Dashboards der Hoster, Status-Apps und Self-Hosting-
 - [x] 2 Netlify: gesperrtes Publishing beim Deploy melden (Umschalten offen)
 - [x] 3 Hinweis „Env-Variablen seit dem Live-Deploy geändert“ (`env-age`)
 - [x] 4 Vercel: pausiertes Projekt erkennen und fortsetzen
-- [ ] 5 Vercel-Budgets anzeigen und setzen
+- [x] 5 Vercel-Budgets anzeigen und setzen
 - [ ] 6 Render: Wartungsmodus umschalten
 
 ## Deploy-Umfeld
