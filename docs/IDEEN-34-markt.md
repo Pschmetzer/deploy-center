@@ -11,7 +11,7 @@ Aus einem Vergleich mit den Dashboards der Hoster, Status-Apps und Self-Hosting-
 - [x] 6 Render: Wartungsmodus umschalten
 
 ## Deploy-Umfeld
-- [ ] 7 CDN- und Data-Cache leeren ohne Deploy
+- [x] 7 CDN- und Data-Cache leeren ohne Deploy
 - [ ] 8 Warnung, wenn das Rollback-Ziel durch die Aufbewahrung wegfällt
 - [ ] 9 Aufbewahrung je Projekt ansehen und setzen, Speicher als Kostenposten
 - [ ] 10 Offene Vorschau-Kommentare vor dem Ausliefern nennen
