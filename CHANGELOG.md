@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- CLI: `follow` follows starts again (the journal names platforms by label); a watch without an answer counts as unknown; `asof 99999d` is a wrong call with a message; `share` keeps the projects it could read; `error-watch` says when the runtime log cannot be read and shows local times; `runtimes` never says "in 0 days"; `is-live` takes "live since" from its own platform only.
 - CLI: `access-check` and `sitemap-check` no longer stop silently on a big home page or sitemap; `page-weight` finds the live commit in the journal again; `is-live` exits the same with `--json` and `--exit-zero` when no repo holds the commit; `deputies set … --until` without a date says so; `pin` shows a pin without a time and dates in local time; `actions-audit` no longer flags `pull_request.base.ref`; singular texts.
 - Mac app: the "Awake" pill in the top bar now shows (it had no width); a click opens the keep-awake switch and the sessions.
 - CLI: `site-check` reports a check that failed as "could not run" instead of stopping with a jq error; `seo-check` no longer calls `max-image-preview:none` a noindex; `domains-expiry` says when the projects could not be read and survives an odd cache; `project-budget set vercel:web` matches; `deploy-diff web 1` is a wrong call; singular texts. VS Code counts a multi-deploy start that did not answer in time on its own.

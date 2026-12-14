@@ -54,11 +54,13 @@ rt_from() {
       (if $rt == "node" then ($pin.spec | nodemajor) else ($pin.spec | pymajor) end) as $v
       | (if $v == null then null elif $rt == "node" then $en[$v] else $ep[$v] end) as $eol
       | (if $rt == "node" then ($en | keys | map(tonumber) | min | tostring) else "3.6" end) as $oldest
-      | (if $eol == null then null else (($eol + "T00:00:00Z" | fromdateiso8601) - $now) / 86400 | if . < 0 then -(-. | floor) else floor end end) as $days
+      | (if $eol == null then null else (($eol + "T00:00:00Z" | fromdateiso8601) - $now) / 86400 end) as $raw
+      # whole days ago once it has ended; a part day still ahead counts as one ("in 0 days" never)
+      | (if $raw == null then null elif $raw < 0 then -(-$raw | floor) else ($raw | ceil) end) as $days
       | {runtime: $rt, version: $v, spec: $pin.spec, source: $pin.source, eol: $eol, daysLeft: $days,
          state: (if $v == null then "unknown"
                  elif $eol == null then (if $rt == "node" and ($v | tonumber) < ($oldest | tonumber) then "ended" else "ok" end)
-                 elif $days < 0 then "ended" elif $days < $w then "warn" else "ok" end)} end;
+                 elif $raw < 0 then "ended" elif $days < $w then "warn" else "ok" end)} end;
     ([.[] | select((.repo // "") == "")] | length) as $norepo
     | [ .[] | select((.repo // "") != "") | . as $p
         | ([check("node"; $p.node), check("python"; $p.python)]) as $c
@@ -77,7 +79,7 @@ rt_print() {
   jq -r 'def rtlabel: if .runtime == "node" then "Node \(.version)" elif .runtime == "python" then "Python \(.version)" else "?" end;
     .projects[] | "  \(.platform):\(.name)  " + (if .runtime == null then "no version pinned in \(.repo)"
       elif .version == null then "\(.runtime) \"\(.spec)\" (\(.source)): version not read"
-      else "\(rtlabel) (\(.source): \(.spec))  " + (if .state == "ended" then "SUPPORT ENDED\(if .eol then " \(.eol), \(-.daysLeft) day\(if .daysLeft == -1 then "" else "s" end) ago" else "" end)"
+      else "\(rtlabel) (\(.source): \(.spec))  " + (if .state == "ended" then "SUPPORT ENDED\(if .eol then " \(.eol), \(if .daysLeft == 0 then "today" else "\(-.daysLeft) day\(if .daysLeft == -1 then "" else "s" end) ago" end)" else "" end)"
         elif .state == "warn" then "support ends \(.eol), in \(.daysLeft) day\(if .daysLeft == 1 then "" else "s" end)" elif .eol then "until \(.eol)" else "newer than the table" end) end)' <<<"$1"
   [ "$(jq .problems <<<"$1")" = 0 ] || echo "Move to a supported version in the repo (and the host's setting); nothing was changed here."
 }
