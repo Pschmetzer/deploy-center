@@ -227,6 +227,8 @@ case "\$*" in
   "autodeploy allowed --json") echo '[]' ;;
   "explain "*) echo "explain: \$2" ;;
   "watch "*) echo '{"project":"'"\$2"'","phase":"ready","state":"READY","source":"'"\${DEPLOYS_SOURCE:-}"'"}' ;;
+  "follow "*) echo '{"projects":[{"project":"vercel:app-web","phase":"ready"}],"live":1,"failed":0,"canceled":0,"building":0,"other":0}' ;;
+  "health-paths"*) echo '{"sites":[{"platform":"vercel","name":"app-web","url":"https://app.example.test","suggest":"https://app.example.test/health"}],"without":0}' ;;
   "diff "*) echo "diff: \$2" ;;
   "history "*) echo "history \$2 \$3" ;;
   "rollback vercel:app-web --dry-run --json")

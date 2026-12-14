@@ -154,6 +154,8 @@ The same tools in each; deploys stay off unless `DEPLOYS_MCP_ALLOW_DEPLOY=1` is 
 | `deploys_cost_per_pr(days?, project?, top?)` | `deploys cost-per-pr --json` | Build minutes and cost behind each pull request, the dearest first, from the journal. |
 | `deploys_is_live(ref, repo?)` | `deploys is-live <ref> --exit-zero --json` | Is a commit or pull request (`#42`) live yet, on which projects and since when. |
 | `deploys_wait(project, timeout_minutes?)` | `deploys watch <project> --json` | Follows the newest deploy until it is live, failed or cancelled and answers once (at most 30 minutes). Starts nothing. |
+| `deploys_follow(since_minutes?, timeout_minutes?)` | `deploys follow --json` | Follows every deploy started in the last minutes (default 15) until each is live or failed and answers once with the counts. Starts nothing. |
+| `deploys_health_paths(project?)` | `deploys health-paths --json` | Which health endpoints (/health, /healthz, /api/health …) each production site answers, and the address to check after a deploy. Read-only. |
 | `deploys_review_queue(all?, no_drafts?)` | `deploys review-queue --json` | Open pull requests with a ready preview, newest first, with every preview address. |
 | `deploys_preview_links(pr?, branch?, all?)` | `deploys preview-links --json` | The preview address of every project, or of one pull request or branch. |
 | `deploys_stale_previews(days?)` | `deploys stale-previews --json` | Previews whose pull request is merged or closed, or untouched for days. Deletes nothing. |
@@ -264,7 +266,6 @@ The same tools in each; deploys stay off unless `DEPLOYS_MCP_ALLOW_DEPLOY=1` is 
 | `deploys_team_budgets(warn?)` | `deploys team-budget status --warn N --json` | The monthly limit per Vercel team, the spend so far and a forecast with `near`/`over`. Read-only: no limit is set. |
 | `deploys_rollback_preview(project)` | `deploys history <p> 5 --json`, `deploys rollback <p> --dry-run --json` | What a rollback would do: the current deploy and the one production would go back to (the host's own choice where it can name it, `targetFrom` says which). Rolls nothing back; the rollback stays a separate step the human confirms. |
 | `deploys_status(project?)` | `deploys status --json` | What is building, and the newest state of each project (failed ones too). With `project`: only that one, via `--no-github` (no GitHub calls), to follow a deploy. |
-| `deploys_wait(project, timeout_minutes?)` | `deploys watch <p> --timeout <m>m --json` | Follows the newest deploy of one project until it is live, failed or cancelled, then answers once (default 15 minutes, at most 30). Starts nothing. |
 | `deploys_list(platform?, query?, limit?, repo?)` | `deploys list --json` | Every project with its platform, repo, branch and auto-deploy flag. No GitHub calls. The filters narrow the list before it is cut to fit (`deploys_changed` and `deploys_status` take them too; `deploys_status` also `only_failed`). |
 | `deploys_risk(project)` | `deploys risk <p> --json` | Green, yellow or red for what waits: migrations, lockfiles, config, size. |
 | `deploys_diff(project)` | `deploys diff <p>` | Commits and files between what is live and the branch. |
