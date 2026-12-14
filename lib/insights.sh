@@ -120,7 +120,7 @@ timeline_main() {
       --result) case "${2:-}" in ''|*[!a-z]*) die_usage "--result takes a kind such as deploy, failed, rollback, forced or note" ;; *) kind="$2" ;; esac; shift ;;
       --grep) [ -n "${2:-}" ] || die_usage "--grep takes a text"; text="$2"; shift ;;
       --cost) cost=1 ;;
-      --platform) [ -n "${2:-}" ] || die_usage "--platform takes a platform such as vercel or render"; TIMELINE_PLATFORM="$2"; shift ;;
+      --platform) [ -n "${2:-}" ] || die_usage "--platform takes a platform such as vercel or render"; TIMELINE_PLATFORM="$2"; is_provider "$2" && TIMELINE_PLATFORM="$(meta_str "$2" label)"; shift ;;
       --tz)
         case "${2:-}" in ''|/*|*..*|*[!A-Za-z0-9_+/-]*) die_usage "--tz takes a time zone like Europe/Berlin" ;; esac
         if [ -d /usr/share/zoneinfo ] && [ ! -f "/usr/share/zoneinfo/$2" ]; then die_usage "--tz: the time zone \"$2\" is not known on this machine"; fi
@@ -185,8 +185,8 @@ recovery_print() {  # stdin is recovery JSON
     while IFS=$'\t' read -r name plat rec open med lng since; do
       line="    $name ($plat): $rec recovered"
       [ "$med" = - ] || line="$line, typical $(recovery_human "$med"), longest $(recovery_human "$lng")"
-      [ "$open" = 0 ] || line="$line, OPEN since ${since:0:16}"
-      echo "${line/T/ }"
+      since="${since:0:16}"; [ "$open" = 0 ] || line="$line, OPEN since ${since/T/ }"
+      echo "$line"
     done
 }
 
@@ -394,7 +394,7 @@ journal_backup_main() {
   jf="$(journal_file)"
   [ -s "$jf" ] || { echo "No journal yet: nothing to back up."; return 0; }
   v="$(json=1 "$SELF" journal verify --json 2>/dev/null)" || true   # exit 1 when broken: the JSON says how
-  broken="$(jq -r '.broken | length' <<<"${v:-null}" 2>/dev/null)"; [ -n "$broken" ] || broken="?"
+  broken="$(jq -r 'if (.broken | type) == "array" then (.broken | length) else "?" end' <<<"${v:-null}" 2>/dev/null)"; [ -n "$broken" ] || broken="?"
   ( umask 077; mkdir -p "$dir" ) || die "Could not make $dir"
   last="$(journal_backup_files "$dir" | head -n 1)"
   if [ -n "$last" ] && cmp -s "$jf" "$dir/$last"; then echo "The journal is the same as $last: no new copy."
@@ -434,7 +434,7 @@ journal_restore_main() {
   [ -s "$src" ] || die "No copy at $src"
   jq -e -R -n '[inputs | select(length > 0) | ((fromjson? // null) | type == "object")] | length > 0 and all' "$src" >/dev/null 2>&1 || die "$src is not a journal (one JSON object per line)"
   v="$(DEPLOYS_JOURNAL="$src" json=1 "$SELF" journal verify --json 2>/dev/null)" || true
-  broken="$(jq -r '.broken | length' <<<"${v:-null}" 2>/dev/null)"; [ -n "$broken" ] || broken="?"
+  broken="$(jq -r 'if (.broken | type) == "array" then (.broken | length) else "?" end' <<<"${v:-null}" 2>/dev/null)"; [ -n "$broken" ] || broken="?"
   jf="$(journal_file)"
   src_n="$(grep -c . "$src" || true)"; now_n=0; lost=0
   if [ -s "$jf" ]; then

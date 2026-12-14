@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- CLI: `clean --docker` goes on when a Docker prune fails; the CI part of `health` counts; `forecast` names a damaged budget file; `recovery` no longer cuts the first T of a project name; `export` keeps the details when the newest one is empty; `timeline --platform cloudflare` (and fly, amplify, ghpages, digitalocean, firebase, deno) finds its deploys; `prs claude accounts` copes with a signed-out account; `digest` shows the latest failures in local time.
 - CLI: the key check before `rescue` no longer misses a file full of keys; `verify --match` and `--not-contains` read a big answer right (a text near the top was reported missing); `rollback-prs --to 2024` takes a commit prefix of digits; `provider-check` names a `null` entry instead of failing the list; `ci-rerun` uses the repo's default branch when the list names none.
 - Mac app: a "ChatGPT · Claude" button next to Check shows the built-in browser as the right half of the main window.
 - CLI: `deploys vercel promote … --yes` works (the `--yes` was taken away before it reached promote); `more`, `runtimes`, `dns-check` and `link-check` no longer write a "t" for a tab with the sed of macOS; `render-job api --dry-run` is a wrong call instead of a job named `--dry-run`; `setup` and `notfound-check` no longer misread long journals and pages; `config import` refuses settings that are no JSON object and accepts a one-line export; `updates` reads App Store names with parentheses; `traffic` says when a project could not be read.

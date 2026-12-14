@@ -42,9 +42,9 @@ forecast_print() {  # stdin: forecast JSON
     (if .warning == "over" then "  WARNING: the forecast is over the budget\(if .budgetReachedOn != null then (if (.budgetReachedOn[8:10] | tonumber) <= .day then ": it is reached already" else "; at this pace it is reached on \(.budgetReachedOn)" end) else "" end)." elif .warning == "near" then "  Warning: the forecast is close to the budget." else empty end),
     # the reason with the warning (IDEEN-4 #89): the project with the most deploys this month, its share of them
     (if .warning != null and (.projects | length) > 0 then (.projects | map(.deploys) | add) as $all | .projects[0]
-       | "  Mostly from \(.platform)/\(.name): \(.deploys) of \($all) deploys this month\(if .estimateUsd != null then ", about $\(.estimateUsd)" else "" end)." else empty end),
+       | "  Mostly from \(.platform)/\(.name): \(.deploys) of \($all) deploy\(if $all == 1 then "" else "s" end) this month\(if .estimateUsd != null then ", about $\(.estimateUsd)" else "" end)." else empty end),
     "  Per project (deploys this month, share of the spend by deploys):",
-    (.projects[] | "    \(.platform)/\(.name): \(.deploys) deploys\(if .estimateUsd != null then ", about $\(.estimateUsd)" else "" end)")'
+    (.projects[] | "    \(.platform)/\(.name): \(.deploys) deploy\(if .deploys == 1 then "" else "s" end)\(if .estimateUsd != null then ", about $\(.estimateUsd)" else "" end)")'
 }
 
 forecast_main() {
@@ -59,7 +59,7 @@ forecast_main() {
   # budget_spent lives in lib/plan.sh, which deploys loads only for the commands that put a price on builds.
   declare -F budget_spent >/dev/null || load_savings
   spent="$(budget_spent | jq -c '.spentUsd')"; [ -n "$spent" ] || spent=null
-  limit=null; [ ! -f "$BUDGET" ] || limit="$(jq -c '.monthlyUsd | numbers' "$BUDGET" 2>/dev/null)"; [ -n "$limit" ] || limit=null
+  limit=null; [ ! -f "$BUDGET" ] || limit="$(jq -c '.monthlyUsd | numbers' "$BUDGET" 2>/dev/null)" || die "$BUDGET could not be read (not JSON): fix it or set the budget again (deploys budget set 50)"; [ -n "$limit" ] || limit=null
   j="$(journal_file)"; [ -f "$j" ] || j=/dev/null
   out="$(forecast_from "$(date +%s)" "$spent" "$limit" "$warn" < "$j")"
   if [ "${json:-0}" = 1 ]; then echo "$out" | jq .; else echo "$out" | forecast_print; fi
