@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The app pictures on the home page have readable contrast: grey text and white-on-blue buttons now pass WCAG AA.
 - The JetBrains and Zed guide on the website has a Helix step.
 - The editor add-on's README has a Helix section: four keys that show the status, why a project is not live, the build log and whether HEAD is live.
 - The prompt add-on's README shows the segment in a Nushell prompt and in Zellij's status bar (zjstatus).
