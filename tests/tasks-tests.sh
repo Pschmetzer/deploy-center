@@ -32,7 +32,7 @@ cat > "$tmp/bin/gh" <<'GH'
 #!/bin/bash
 case "$*" in
   "repo list --limit 1000 --json nameWithOwner,isArchived") echo '[{"nameWithOwner":"me/app","isArchived":false},{"nameWithOwner":"me/old","isArchived":true}]' ;;
-  "api user/orgs --jq .[].login") printf 'acme\nbad;name\n' ;;
+  "api --paginate user/orgs --jq .[].login") printf 'acme\nbad;name\n' ;;
   "repo list acme --limit 1000 --json nameWithOwner,isArchived") echo '[{"nameWithOwner":"acme/web","isArchived":false},{"nameWithOwner":"me/app","isArchived":false}]' ;;
   *) exit 1 ;;
 esac
@@ -63,7 +63,7 @@ expect "add: the file is unchanged after a refusal" "$(cat "$f")" "$before"
 rc=0; d add acme/web --blocks ui --every weekly --days 1,2 >/dev/null 2>&1 || rc=$?
 expect "add: weekly is one day" "$rc" "1"
 rc=0; d add acme/web --blocks ui --every once >/dev/null 2>&1 || rc=$?
-expect "add: once needs a date" "$rc" "1"
+expect "add: once needs a date (a usage error)" "$rc" "2"
 for bad in '{"blocks":[],"tasks":[{"id":"x","repo":"a/b","blocks":["q"],"schedule":{"kind":"daily","at":"24:00","days":[8]}}]}' 'not json' '[]' \
            '{"blocks":[{"id":"a","name":"A","text":"t"},{"id":"a","name":"B","text":"t"}],"tasks":[]}' \
            '{"blocks":[{"id":"a","name":"A","text":"t"}],"tasks":[{"id":"x","repo":"a/b","blocks":["a"],"schedule":{"kind":"hourly","minute":75,"days":[1]}}]}' \
