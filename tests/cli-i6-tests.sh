@@ -62,5 +62,57 @@ expect "journal: source mcp" "$(jr mcp)" mcp
 expect "journal: an odd source is left out" "$(jr 'Bad Word!')" none
 expect "journal: no source, no field" "$(jr '')" none
 
+# Round 4 (section 7): risk reads the added lines of the diff.
+kinds() { ( DEPLOYS_LIB=1 . ./deploys; jq -c "$RISK_DEF"' risk | [.reasons[].kind]' ) <<<"$1"; }
+has() { case "$2" in *"$3"*) ok "$1" ;; *) fail "$1" "[$3] not in [$2]" ;; esac; }
+hasnt() { case "$2" in *"$3"*) fail "$1" "[$3] in [$2]" ;; *) ok "$1" ;; esac; }
+k="$(kinds '{"files":[{"filename":"db/migrations/2_x.sql","patch":"@@\n+ALTER TABLE users DROP COLUMN legacy;"}]}')"
+has "841: DROP COLUMN in a migration is destructive" "$k" '"destructive"'
+k="$(kinds '{"files":[{"filename":"db/migrations/2_x.sql","patch":"@@\n+-- DROP TABLE x;\n+CREATE TABLE y (id int);"}]}')"
+hasnt "841: a commented DROP is not" "$k" destructive
+k="$(kinds '{"files":[{"filename":"db/migrations/3_x.sql","patch":"@@\n+ALTER TABLE t ADD COLUMN c int NOT NULL;"}]}')"
+has "841: NOT NULL without a default is destructive" "$k" destructive
+k="$(kinds '{"files":[{"filename":"db/migrations/3_x.sql","patch":"@@\n+ALTER TABLE t ADD COLUMN c int NOT NULL DEFAULT 0;"}]}')"
+hasnt "841: NOT NULL with a default is not" "$k" destructive
+k="$(kinds '{"files":[{"filename":".github/workflows/ship.yml","patch":"@@\n+      - run: npx vercel deploy --prod"}]}')"
+has "844: a workflow step with vercel --prod" "$k" selfdeploy
+k="$(kinds '{"files":[{"filename":".github/workflows/ship.yml","patch":"@@\n+      - run: curl -X POST https://api.render.com/deploy/srv-x?key=y"}]}')"
+has "844: a workflow that calls a deploy hook" "$k" selfdeploy
+k="$(kinds '{"files":[{"filename":".github/workflows/test.yml","patch":"@@\n+      - run: npm test"}]}')"
+hasnt "844: a test workflow is not" "$k" selfdeploy
+expect "840: a lockfile alone" "$(kinds '{"files":[{"filename":"package-lock.json"}]}')" '["lockfile","lockonly"]'
+expect "840: lockfile and manifest" "$(kinds '{"files":[{"filename":"package-lock.json"},{"filename":"package.json"}]}')" '["lockfile"]'
+k="$(kinds '{"base_commit":{"sha":"abcdef1234"},"commits":[{"sha":"9999999aa","commit":{"message":"Revert\n\nThis reverts commit abcdef1234."}}],"files":[{"filename":"a.js"}]}')"
+has "846: a revert of the live commit" "$k" revert
+k="$(kinds '{"base_commit":{"sha":"abcdef1234"},"commits":[{"sha":"9999999aa","commit":{"message":"This reverts commit 1234567."}}],"files":[{"filename":"a.js"}]}')"
+hasnt "846: a revert of another commit is not" "$k" revert
+has "857: an OpenAPI file that loses lines" "$(kinds '{"files":[{"filename":"api/openapi.yaml","deletions":3}]}')" api
+hasnt "857: one that only grows" "$(kinds '{"files":[{"filename":"api/openapi.yaml","deletions":0,"additions":3}]}')" api
+expect "841: destructive makes it red" "$( (DEPLOYS_LIB=1 . ./deploys; jq -r "$RISK_DEF"' risk | .level') <<<'{"files":[{"filename":"db/migrations/2_x.sql","patch":"@@\n+TRUNCATE TABLE logs;"}]}')" red
+
+# 917: health-paths judges an answer.
+hpj() { ( DEPLOYS_LIB=1 . ./deploys; . lib/x-health-paths.sh; hp_judge "$@" | jq -r .ok ); }
+expect "917: 200 JSON counts" "$(hpj 200 application/json 15 '{"ok":true}')" true
+expect "917: an HTML page does not" "$(hpj 200 text/html 900 '<!doctype html>')" false
+expect "917: a 404 does not" "$(hpj 404 text/plain 9 'not found')" false
+expect "917: a large body does not" "$(hpj 200 text/plain 50000 'x')" false
+expect "917: --path must start with /" "$(bash deploys health-paths --path x 2>&1 >/dev/null | head -n 1)" "Error: --path takes a path that starts with /"
+
+# 872: autofix-stale lists an open autofix PR whose project went green after it was opened.
+afs="$( (DEPLOYS_LIB=1 . ./deploys; . lib/x-autofix-stale.sh
+  afs_from '[{"platform":"vercel","name":"shop","repo":"acme/shop","phase":"ready","lastAt":1800000000},{"platform":"vercel","name":"blog","repo":"acme/blog","phase":"failed","lastAt":1800000000}]' \
+    '{"acme/shop":[{"number":7,"title":"autofix(shop): x","html_url":"u","created_at":"2026-01-01T00:00:00Z","head":{"ref":"claude/autofix-shop-abc1234"}},{"number":8,"title":"other","html_url":"u","created_at":"2026-01-01T00:00:00Z","head":{"ref":"feature"}},{"number":9,"title":"autofix(shop): y","html_url":"u","created_at":"2027-12-01T00:00:00Z","head":{"ref":"claude/autofix-shop-def5678"}}],"acme/blog":[{"number":3,"title":"autofix(blog): z","html_url":"u","created_at":"2026-01-01T00:00:00Z","head":{"ref":"claude/autofix-blog-1"}}]}' ) )"
+expect "872: only the PR opened before the green deploy, on a green project" "$(jq -c '[.stale[].number]' <<<"$afs")" "[7]"
+
+# 901: streak names the round number reached.
+( DEPLOYS_LIB=1 . ./deploys; now=$(date +%s)
+  for i in $(seq 1 10); do jq -nc --argjson t "$((now - 3600 * (20 - i)))" '{t:$t, at:($t | todate), platform:"vercel", name:"shop", result:"live"}'; done > "$tmp/streak.jsonl"
+  streak_from "$now" 30 "" < "$tmp/streak.jsonl" | tee "$tmp/streak.json" | streak_print ) > "$tmp/streak.txt" 2>&1
+expect "901: milestone in the JSON" "$(jq -c '.projects[0] | [.current, .milestone]' "$tmp/streak.json" 2>/dev/null)" "[10,10]"
+has "901: praised in the text" "$(cat "$tmp/streak.txt")" "10 in a row!"
+
+# 949: details names issue keys from the commit messages (UTF-8 and SHA-256 are no issues).
+expect "949: issue keys" "$(sed -n 's/.*issues:\(.*\]\)),$/\1/p' deploys | head -n 1 | sed 's/^(//' | { read -r f; jq -c ". as \$c | ($f)" <<<'{"commits":[{"commit":{"message":"Fix login (ENG-123), UTF-8, SHA-256, PROJ-9"}}]}'; })" '["ENG-123","PROJ-9"]'
+
 echo
 [ "$fails" = 0 ] && echo "All passed." || { echo "$fails failed."; exit 1; }

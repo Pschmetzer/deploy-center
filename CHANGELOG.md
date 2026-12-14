@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Risk: `deploys risk` and the overview read the added lines of what waits: destructive SQL in a migration (DROP, TRUNCATE, a NOT NULL column without a default) is red; a CI step that deploys by itself, a lockfile changed without its manifest, an API description that loses lines and a commit that reverts the live one are yellow. `deploys details` names issue keys (ENG-123) from the commits.
+- CLI: `deploys health-paths` finds the health endpoint each production site answers; `deploys autofix-stale` lists open autofix pull requests whose project is green again; `deploys streak` names the round number reached; a host-move checklist in the migration guide.
 - Repo checks: `tests/cli-early-tests.sh` is in CI's list and `perf-maint` and `cloudfit` have rows for `tests/all.sh --changed`, so the suite-list test is green again.
 - Repo checks: lint is green again after the newest merges (`as-of` and `comment-live` no longer use `then` and `done` as names, `support` writes its literal `~` plainly, two test warnings); the MCP READMEs list `deploys_wait`.
 - Add-ons: Alfred finds a project by `platform:name` and says how many commits wait, ranked by the shared phase; Raycast's "Deploy All Changed" names the platform of a project that did not start and shows why on its row, and says when the run is done; VS Code and the pre-push hook read `ssh://git@ssh.github.com:443/…` remotes as GitHub; VS Code has a "Get started" walkthrough; more host keywords for VS Code, Raycast and the Claude Code plugin; the Action's description names every host; the badge docs show the date it writes.

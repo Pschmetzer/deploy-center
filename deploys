@@ -4031,7 +4031,7 @@ case "${1:-} ${2:-}" in
        # FEA-039: commits whose signature GitHub could not verify (unsigned counts too).
        unverified:([($c.commits // [])[] | select((.commit.verification.verified // false) | not)] | length),
        onlyBots:(($c.commits // []) | length > 0 and all((.author.type // "") == "Bot" or ((.author.login // "") | test("\\[bot\\]")))),
-       compareUrl:($c.html_url // null),
+       compareUrl:($c.html_url // null), issues:([($c.commits // [])[] | .commit.message | scan("\\b[A-Z][A-Z0-9]{1,9}-[0-9]{1,6}\\b") | select(test("^(UTF|SHA|ISO|RFC|CVE|GHSA|HTTP|TLS|AES|RSA|MD|ES|PEP|CWE|OWASP)-") | not)] | unique | .[0:30]),
        checks:$checks, open:$open}
        # An empty list below is "not read" when one of these is set, never "nothing".
        + {compareError:(if $cmperr == "" then null else $cmperr end), openError:(if $openerr == "" then null else $openerr end)}'
@@ -4315,9 +4315,9 @@ case "${1:-} ${2:-}" in
       declare -F gitlab_risk_of >/dev/null || die "Risk for GitLab repos needs lib/githost.sh next to deploys"
       r="$(gitlab_risk_of "$repo" "$base" "$ref")" || die "GitLab could not compare what is live with $ref (rewritten branch, or no GitLab login: glab auth login or deploys gitlab set-token)"
     else
-      cmp="$(gh api --cache 5m "repos/$repo/compare/$base...$ref" 2>/dev/null | jq -c 'del(.files[]?.patch)' 2>/dev/null)" \
+      # With the patches: destructive SQL and a workflow that deploys by itself are read from the added lines.
+      r="$(gh api --cache 5m "repos/$repo/compare/$base...$ref" 2>/dev/null | jq -c "$RISK_DEF"' risk' 2>/dev/null)" && [ -n "$r" ] \
         || die "GitHub could not compare what is live with $ref (rewritten branch, or gh not logged in?)"
-      r="$(echo "$cmp" | jq -c "$RISK_DEF"' risk')"
     fi
     r="$(echo "$r" | jq -c --arg p "$p" --arg pl "$plat" '{project:$p, platform:$pl} + .')"
     if [ "$json" = 1 ]; then echo "$r" | jq .; exit 0; fi
