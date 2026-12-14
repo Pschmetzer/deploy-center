@@ -12,4 +12,4 @@ jq gebaut und verkettet, bash 3.2, Flags mit Wert prüfen den Wert. Status: **PR
 - [UX|S] deploys, lib/verify.sh — „1 checks passed“, „1 projects, 1 commits, 1 pull requests“, „(1 commits)“, „Would deploy these 1“, „1 entries“, „Journal: 1 lines“, „1 fixes today“, „1 commits, 1 files“, „gone in 1 days“ → Einzahl. Status: PR.
 - [Bug|S] deploys — ein Start über `deploys <p> deploy <name>` ohne `--force` (so startet Raycast) schreibt keine Journalzeile. Status: offen.
 - [Bug|S] deploys, lib/verify.sh — einige falsche Aufrufe enden mit 1 statt 2 (`journal export --since`, `ci shop`, `status --watch --json`, `autofix --again`); `--force` ohne Grund ist mit 1 getestet und bleibt. Status: offen.
-- [Bug|S] deploys — `journal report` wählt den Monat nach Ortszeit, die Zeilen stehen in UTC. Status: offen.
+- [Bug|S] deploys — `journal report` wählt den Monat nach Ortszeit, die Zeilen stehen in UTC. Status: PR.

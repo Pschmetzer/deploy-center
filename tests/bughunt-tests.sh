@@ -71,6 +71,10 @@ for stub in nocosts emptycosts; do
   expect "budget ($stub): the spending is unknown, not a crash" "$rc:$(jq -r '.spentUsd == null and (.why | length > 0)' <<<"$b" 2>/dev/null)" "0:true"
 done
 rm -f "$DEPLOYS_CONFIG/budget.json"
+echo '{"monthlyUsd":"50"}' > "$DEPLOYS_CONFIG/budget.json"
+b="$( (budget_json 0) 2>&1)"; rc=$?
+expect "budget: a text amount is a message, not a jq error" "$rc:$(grep -c -E 'jq:|could not be read' <<<"$b")" "1:1"
+rm -f "$DEPLOYS_CONFIG/budget.json"
 
 # --- changed, deploy-changed, plan: a read that gave nothing at all is "could not tell" (exit 1), not a table or a jq crash ---
 nc="$tmp/nocfg"; mkdir -p "$nc/c" "$nc/h" "$nc/bin"

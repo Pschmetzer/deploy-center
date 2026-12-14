@@ -1615,11 +1615,7 @@ par_fn cost_day days_ago test_today
 
 # ---------- Other things that start builds ----------
 
-# A workflow that deploys by itself defeats turning auto-deploy off. The deploy commands of every
-# platform: Vercel, Render, Netlify, Cloudflare (wrangler), DigitalOcean (doctl), Amplify (aws),
-# Coolify (its /deploy API or webhook), and any deploy hook.
-WORKFLOW_DEPLOY_RE='vercel (deploy|--prod)|vercel-action|api\.render\.com/deploy|render-deploy|deploy[-_]hook|DEPLOY_HOOK|netlify (deploy|api createSiteDeploy)|netlify-cli|nwtgck/actions-netlify|wrangler (pages )?deploy|wrangler-action|cloudflare/pages-action|doctl apps (create-deployment|update)|digitalocean/app_action|aws amplify start-job|amplify publish|coolify[^ ]*/api/v1/deploy|/api/v1/deploy\?uuid=|COOLIFY_(WEBHOOK|TOKEN)'
-export WORKFLOW_DEPLOY_RE
+# A workflow that deploys by itself defeats turning auto-deploy off: WORKFLOW_DEPLOY_RE (lib/risk.sh) lists the commands.
 workflow_hits() {
   local repo="$1" out="$2" n files f body bad="" errf
   n="$(cache_name "$repo")"; errf="${out:?}/${n:?}.err"
@@ -1631,7 +1627,7 @@ workflow_hits() {
   { while IFS= read -r f; do
       [ -n "$f" ] || continue
       body="$(gh api "repos/$repo/contents/$f" --jq '.content' 2>/dev/null </dev/null)" || { bad="$f could not be read"; continue; }
-      printf '%s' "$body" | b64d 2>/dev/null | grep -vE '^[[:space:]]*#' | grep -qE "$WORKFLOW_DEPLOY_RE" \
+      printf '%s' "$body" | b64d 2>/dev/null | grep -vE '^[[:space:]]*#' | grep -qiE "$WORKFLOW_DEPLOY_RE" \
         && jq -nc --arg w "$repo" --arg d "$f" '{kind:"workflow", where:$w, detail:$d}'
     done <<<"$files"
     [ -z "$bad" ] || jq -nc --arg w "$repo" --arg d "not checkable: $bad" '{kind:"unchecked", where:$w, detail:$d}'
@@ -3475,7 +3471,7 @@ case "${1:-} ${2:-}" in
       exit 0 ;;
     report)
       # journal report [--month YYYY-MM]: what happened in a month (local time, as the default month), as Markdown (idea 38).
-      mon="$(date +%Y-%m)"; shift 2
+      mon="$(date -u +%Y-%m)"; shift 2
       while [ $# -gt 0 ]; do case "$1" in
         --month) mon="${2:-}"; shift 2 || die "Usage: deploys journal report [--month YYYY-MM]" ;;
         *) die "Usage: deploys journal report [--month YYYY-MM]" ;; esac; done
