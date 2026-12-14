@@ -70,6 +70,18 @@ af_notify() {
   fi
 }
 
+# run_notify <started> <failed>: the end of a deploy-changed that started something, as a notification, when nobody
+# watches the terminal (the scheduled job, a pipe): what the job did should not wait in a log file.
+run_notify() {
+  [ $(( $1 + $2 )) -gt 0 ] || return 0
+  [ ! -t 1 ] || return 0
+  local m="deploy-changed: $1 started"; [ "$2" = 0 ] || m="$m, $2 failed to start"
+  [ "${DEPLOYS_NOTIFY:-1}" != 1 ] || desktop_notify "$m"
+  if [ -n "${DEPLOYS_NOTIFY_CMD:-}" ]; then
+    printf '%s\n' "$m" | DEPLOYS_MESSAGE="$m" with_timeout 20 bash -c "$DEPLOYS_NOTIFY_CMD" >/dev/null 2>&1 || true
+  fi
+}
+
 # where_json: `deploys where --json`, the same facts as the text for a script: version, paths, providers, logins.
 where_json() {
   local ghu glu r

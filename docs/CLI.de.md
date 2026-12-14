@@ -382,7 +382,7 @@ für jeden wartenden Commit; ein falscher Wert deployt nichts, statt ignoriert z
 
 ## Hooks rund um einen Start (`hooks.d`)
 
-Ausführbare Dateien `pre-deploy*` und `post-deploy*` in `~/.config/deploys/hooks.d` laufen vor und nach jedem Start aus dem Terminal (`DEPLOYS_PLATFORM`, `DEPLOYS_PROJECT`, `DEPLOYS_SHA`, danach `DEPLOYS_STATE`). Ein `pre-deploy`-Skript mit Exit-Code ungleich null stoppt diesen Start. Läuft es länger als `DEPLOYS_HOOK_TIMEOUT` Sekunden (Standard 300), wird es beendet. Dateien, die Gruppe oder andere beschreiben dürfen oder die einem anderen Konto gehören, laufen nie. Beispiele und Regeln: [CLI.md](CLI.md#hooks-scripts-around-a-start-hooksd). Nicht zu verwechseln mit `deploys hooks install` (ein Git-Hook im Repo).
+Ausführbare Dateien `pre-deploy*`, `post-deploy*` und `on-failure*` in `~/.config/deploys/hooks.d` laufen vor und nach jedem Start aus dem Terminal (`DEPLOYS_PLATFORM`, `DEPLOYS_PROJECT`, `DEPLOYS_SHA`, danach `DEPLOYS_STATE` und `DEPLOYS_DEPLOY_ID`); `on-failure` läuft, wenn ein Start von `deploy-changed` selbst fehlschlug. Ein `pre-deploy`-Skript mit Exit-Code ungleich null stoppt diesen Start. Läuft es länger als `DEPLOYS_HOOK_TIMEOUT` Sekunden (Standard 300), wird es beendet. Dateien, die Gruppe oder andere beschreiben dürfen oder die einem anderen Konto gehören, laufen nie. Beispiele und Regeln: [CLI.md](CLI.md#hooks-scripts-around-a-start-hooksd). Nicht zu verwechseln mit `deploys hooks install` (ein Git-Hook im Repo).
 
 Schlüssel aus einem Passwortmanager: `RENDER_API_KEY_CMD='op read op://tresor/render/key'` (jede `<NAME>_CMD` wird nach der Variablen und vor dem Schlüsselbund gefragt). Eigene Mitteilung statt macOS: `DEPLOYS_NOTIFY_CMD` (Text in `DEPLOYS_MESSAGE`).
 

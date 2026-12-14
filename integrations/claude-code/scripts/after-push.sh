@@ -28,10 +28,12 @@ else
   # Off unless turned on: it asks GitHub at every session start.
   case "${DEPLOYS_SESSION_HINT:-${CLAUDE_PLUGIN_OPTION_SESSION_HINT:-}}" in on|true|1|yes) ;; *) exit 0 ;; esac
 fi
+# This runs after every Bash call: an input without the word "push" anywhere ends here, before jq is started.
+if [ "$mode" = push ]; then case "$input" in *push*) ;; *) exit 0 ;; esac; fi
 command -v jq >/dev/null 2>&1 || exit 0
 
-cmd="$(jq -r '.tool_input.command // empty' <<<"$input" 2>/dev/null)"
-cwd="$(jq -r '.cwd // empty' <<<"$input" 2>/dev/null)"
+# Both fields from one jq: a unit separator between them (neither a command nor a path holds one).
+IFS=$'\x1f' read -r -d '' cmd cwd < <(jq -j '[(.tool_input.command // ""), (.cwd // "")] | map(gsub("\u001f"; " ")) | join("\u001f")' <<<"$input" 2>/dev/null; printf '\0') || true
 [ "$mode" = session ] && cmd="git push --all"   # every branch of origin counts
 # hooks.json runs this after every Bash call (an `if` rule would miss `cd dir && git push` and
 # `git -C dir push`), so anything that is not a push ends here, before any other work.
