@@ -242,6 +242,8 @@ jobs:
         run: bash tests/preview-tests.sh
       - name: Performance guard tests (perf status, gate, clean, the hook)
         run: bash tests/perf-guard-tests.sh
+      - name: Perf agent maintenance tests (worktree clones, caches, logs)
+        run: bash tests/perf-maint-tests.sh
       - name: Perf history tests (the charts' history)
         run: bash tests/perf-history-tests.sh
       - name: Load shedding tests (perf shed, rule S, the sharper gate)
@@ -531,6 +533,8 @@ jobs:
         run: bash tests/preview-tests.sh
       - name: Performance guard tests
         run: bash tests/perf-guard-tests.sh
+      - name: Perf agent maintenance tests (worktree clones, caches, logs)
+        run: bash tests/perf-maint-tests.sh
       - name: Perf history tests (the charts' history)
         run: bash tests/perf-history-tests.sh
       - name: Load shedding tests
