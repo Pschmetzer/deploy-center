@@ -30,16 +30,16 @@ bursts_print() {
     (if .usualPerDay == null then "  No deploys in the journal for this time."
      else "  Usually \(.usualPerDay) deploy(s) on a day with any (\(.activeDays) such days).",
        (if (.bursts | length) == 0 then "  No storm." else
-         (.bursts[] | "  \(.day)  \(.deploys) deploys, \(.failures) failures, \(.projectCount) project(s): \(.projects | join(", "))\(if .projectCount > 10 then " …" else "" end)") end) end)'
+         (.bursts[] | "  \(.day)  \(.deploys) deploy\(if .deploys == 1 then "" else "s" end), \(.failures) failure\(if .failures == 1 then "" else "s" end), \(.projectCount) project\(if .projectCount == 1 then "" else "s" end): \(.projects | join(", "))\(if .projectCount > 10 then " …" else "" end)") end) end)'
 }
 
 x_bursts_main() {
   local days=90 factor=3 min=5 jf now out
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --days) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
-      --factor) case "${2:-}" in ''|*[!0-9]*|0|1) die_usage "--factor takes a whole number, 2 or more" ;; esac; factor="$2"; shift ;;
-      --min) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--min takes a number of deploys, 1 or more" ;; esac; min="$2"; shift ;;
+      --days) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--days takes a number of days, 1 or more" ;; esac; [ -n "${2//0/}" ] || die_usage "--days takes a number of days, 1 or more"; days="$2"; shift ;;
+      --factor) case "${2:-}" in ''|*[!0-9]*|0|1) die_usage "--factor takes a whole number, 2 or more" ;; esac; [ $((10#$2)) -ge 2 ] || die_usage "--factor takes a whole number, 2 or more"; factor="$2"; shift ;;
+      --min) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--min takes a number of deploys, 1 or more" ;; esac; [ -n "${2//0/}" ] || die_usage "--min takes a number of deploys, 1 or more"; min="$2"; shift ;;
       *) die_usage "Unknown option $1. Usage: deploys bursts [--days 90] [--factor 3] [--min 5] [--json]" ;;
     esac
     shift
