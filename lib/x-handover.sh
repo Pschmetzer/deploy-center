@@ -165,6 +165,15 @@ x_handover_main() {
   [ -z "$bud" ] || budget="$(handover_budget "$now" "$jf")"; [ -n "$budget" ] || budget=null
   held="$(handover_held "$now")"; [ -n "$held" ] || held='[]'
   ppl="$(handover_people)"; [ -n "$ppl" ] || ppl='{"onCall":null,"claims":[]}'
-  if [ "${json:-0}" = 1 ]; then handover_from "$now" "$hours" "$win" < "$jf" | jq --argjson b "$budget" --argjson h "$held" --argjson p "$ppl" '. + {held: $h, budget: $b} + $p'
-  else handover_from "$now" "$hours" "$win" < "$jf" | jq -c --argjson b "$budget" --argjson h "$held" --argjson p "$ppl" '. + {held: $h, budget: $b} + $p' | handover_print; fi
+  # the lines per project (deploys project-budget, IDEEN-44-early #7): only those near or over them
+  local pb='[]'
+  if [ -n "$bud" ] && [ -s "$CONFIG_DIR/project-budgets.json" ] && declare -F pbudget_status >/dev/null; then
+    pb="$( { json=1 pbudget_status 2>/dev/null || true; } | jq -c '[(.projects // [])[] | select(.warning != null) | {project, warning, projectedUsd, monthlyUsd}]' 2>/dev/null)" || pb='[]'
+    [ -n "$pb" ] || pb='[]'
+  fi
+  if [ "${json:-0}" = 1 ]; then handover_from "$now" "$hours" "$win" < "$jf" | jq --argjson b "$budget" --argjson h "$held" --argjson p "$ppl" --argjson pb "$pb" '. + {held: $h, budget: $b, projectBudgets: $pb} + $p'
+  else
+    handover_from "$now" "$hours" "$win" < "$jf" | jq -c --argjson b "$budget" --argjson h "$held" --argjson p "$ppl" '. + {held: $h, budget: $b} + $p' | handover_print
+    jq -r '.[] | "  Project budget: \(.project) \(if .warning == "over" then "OVER" else "near" end) its line, about $\(.projectedUsd) of $\(.monthlyUsd) (deploys project-budget)"' <<<"$pb"
+  fi
 }

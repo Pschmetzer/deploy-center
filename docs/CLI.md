@@ -380,6 +380,9 @@ deploys error-watch shop [--minutes 10]  # after a deploy, count new error lines
 deploys new-projects [--peek]           # projects that appeared on a platform since the last look, and whether a push deploys them; exit 1 when one does
 deploys rollback-prs shop [--to 3]       # the pull requests a rollback would take out of production again, from the journal; rolls back nothing
 deploys checklist shop --after           # the points for after a deploy (add them as after:shop or after:*)
+deploys error-kind --failing             # the kind of failure for every project that fails now, one line each
+deploys share --copy                     # the same text, also in the clipboard (pbcopy, wl-copy or xclip); `issue-report --copy` too
+deploys quiet-hours --apply [--yes]      # write the suggested quiet hours as closed times of window.json (only with --yes; a closed time makes deploys rarer)
 deploys triggers                        # builds nobody started from here, deploying workflows, Blueprints
 deploys details <owner/repo> [<live sha>] [<branch>]  # one repo in depth: commits not live, their PRs and files, CI, open PRs (JSON)
 deploys github-budget                   # the GitHub API calls left this hour (JSON)

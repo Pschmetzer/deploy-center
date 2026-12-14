@@ -55,6 +55,8 @@ env-diff:warn
 evening:schedule last
 codex:last schedule
 autoship:on off status run
+project-budget:set off status
+completion:zsh bash fish install
 hooks:install uninstall status
 team:add remove list refresh journal init ask
 scan:start status list log

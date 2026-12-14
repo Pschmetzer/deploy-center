@@ -3,12 +3,20 @@
 # ticket (IDEEN-13 #5). Keys and tokens are masked (af_mask), `--demo` puts made-up names in place of the projects, so a
 # screenshot or a public issue shows no real name.
 #
-#   deploys share [--project <p>]... [--demo] [--offline] [--json]
+#   deploys share [--project <p>]... [--demo] [--offline] [--copy] [--json]
 #
 # Red is what `deploys failing` says (the journal, offline). What waits comes from `deploys changed` (the platforms and
 # GitHub); `--offline` leaves it out and says so. Reads only: nothing is sent anywhere, the text goes to stdout.
 # Sourced by deploys; uses changed_json, SELF, af_mask, die, die_usage, json.
-# x-command: share | what fails, what waits and what is live as one masked Markdown block for a chat or ticket (--demo: made-up names) | deploys share [--project <p>]... [--demo] [--offline] [--json]
+# x-command: share | what fails, what waits and what is live as one masked Markdown block for a chat or ticket (--demo: made-up names) | deploys share [--project <p>]... [--demo] [--offline] [--copy] [--json]
+
+# clip_copy: stdin to the clipboard (pbcopy, wl-copy or xclip), also used by issue-report --copy. 1 without a tool.
+clip_copy() {
+  if command -v pbcopy >/dev/null 2>&1; then pbcopy
+  elif command -v wl-copy >/dev/null 2>&1; then wl-copy
+  elif command -v xclip >/dev/null 2>&1; then xclip -selection clipboard
+  else cat >/dev/null; return 1; fi
+}
 
 # share_from <failing json> <changed json or null> <projects json list> <demo true|false> <now epoch>:
 # {at, failing:[{name, sinceHours}], waiting:[{name, commits}]|null, complete}
@@ -38,13 +46,14 @@ share_print() {  # stdin: share_from's JSON
 }
 
 x_share_main() {
-  local only='[]' demo=false offline=0 f c now out
+  local only='[]' demo=false offline=0 copy=0 f c now out text
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --project) [ -n "${2:-}" ] || die_usage "--project takes a project name"; only="$(jq -c --arg p "$2" '. + [$p]' <<<"$only")"; shift ;;
       --demo) demo=true ;;
       --offline) offline=1 ;;
-      *) die_usage "Usage: deploys share [--project <p>]... [--demo] [--offline] [--json]" ;;
+      --copy) copy=1 ;;
+      *) die_usage "Usage: deploys share [--project <p>]... [--demo] [--offline] [--copy] [--json]" ;;
     esac
     shift
   done
@@ -57,5 +66,8 @@ x_share_main() {
   fi
   now="$(date +%s)"
   out="$(share_from "$f" "$c" "$only" "$demo" "$now")" || die "Could not build the status"
-  if [ "${json:-0}" = 1 ]; then printf '%s\n' "$out" | af_mask; else share_print <<<"$out" | af_mask; fi
+  if [ "${json:-0}" = 1 ]; then text="$(printf '%s\n' "$out" | af_mask)"; else text="$(share_print <<<"$out" | af_mask)"; fi
+  [ -n "$text" ] || die "Could not mask the status"
+  printf '%s\n' "$text"
+  if [ "$copy" = 1 ]; then printf '%s\n' "$text" | clip_copy && echo "(copied)" >&2 || die "No clipboard tool (pbcopy, wl-copy or xclip): copy the text above by hand."; fi
 }
