@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Mac app: a sun ☀︎ next to the menu bar icon while the Mac is kept awake; the top bar shows "Awake: Unlimited" (or "Off") next to the Mac's load; a click opens the keep-awake menu.
 - Mac app: a warning when a deployed site redirects to a login, maintenance or other host; captive portals no longer count as online (asks captive.apple.com only when a site gave no answer); Twilio and Mailgun keys are masked, and names in more places in demo mode; stopping a process asks first.
 - Mac app: more build log on demand, jump between errors with ⌥⌘↑/↓, repo search in the nightly window, a time zone for the deploy window, savings per project as CSV, "Copy link" on PR and commit links, risk level also when low or not checked, a countdown in the footer.
 
