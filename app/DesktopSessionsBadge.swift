@@ -12,6 +12,7 @@ import AppKit
 struct DesktopSessionsPill: View {
     @ObservedObject var mon = DesktopSessionsMonitor.shared
     @AppStorage(LocalSessionsMonitor.key) private var on = true   // the same switch as the monitor and the menu
+    @ObservedObject var cleaner = CloudCleaner.shared
     @State private var open = false
 
     var body: some View {
@@ -20,11 +21,13 @@ struct DesktopSessionsPill: View {
     }
 
     @ViewBuilder private var pill: some View {
-        if on, let s = mon.snapshot, s.totals.done > 0 {
+        if on, let s = mon.snapshot, s.totals.done > 0 || cleaner.archivedLastWeek > 0 || (s.claudeAccounts ?? []).contains(where: { !cleaner.signedIn($0.id) }) {
             Button { open.toggle() } label: {
                 HStack(spacing: 5) {
                     Image(systemName: "checkmark.circle").foregroundStyle(.secondary)
-                    Text(DesktopSessionsBadgeText.label(s.totals.done))
+                    Text(s.totals.done > 0 ? DesktopSessionsBadgeText.label(s.totals.done)
+                         : cleaner.archivedLastWeek > 0 ? L("Claude: \(cleaner.archivedLastWeek) cloud sessions archived", "Claude: \(cleaner.archivedLastWeek) Cloud-Sitzungen archiviert")
+                         : L("Claude: sign in to clean up cloud sessions", "Claude: für Cloud-Aufräumen anmelden"))
                     Image(systemName: "chevron.down").font(.caption2).foregroundStyle(.secondary)
                 }
                 .contentShape(Rectangle())
@@ -125,6 +128,8 @@ struct DesktopSessionsPanel: View {
                     Text(L("The Claude app keeps this setting per account; Deploy Center learns it each time an account is signed in. Change it in Claude → Settings → Claude Code.",
                            "Die Claude-App speichert die Einstellung je Konto; Deploy Center liest sie, sobald ein Konto angemeldet ist. Ändern: Claude → Einstellungen → Claude Code."))
                         .font(.caption).foregroundStyle(.secondary)
+                    Divider()
+                    CloudCleanerSection()
                     Divider()
                 }
                 Text(DesktopSessionsText.summary(s)).font(.headline)
