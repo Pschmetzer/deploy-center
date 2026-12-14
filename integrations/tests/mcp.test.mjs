@@ -156,6 +156,11 @@ check("prompts and resources are offered", info?.capabilities?.prompts && info?.
 }
 const names = await s.names();
 check("lists the read tools", JSON.stringify(names) === JSON.stringify(READ), JSON.stringify(names));
+{
+  // RE2-based schema validators cannot compile lookarounds.
+  const all = JSON.stringify((await s.request("tools/list")).result.tools.map((t) => t.inputSchema));
+  check("no lookaround in any schema pattern", !/\(\?[=!<]/.test(all), all.match(/.{40}\(\?[=!<].{20}/)?.[0]);
+}
 check("no write tool without DEPLOYS_MCP_ALLOW_DEPLOY", !names.includes("deploys_deploy") && !names.includes("deploys_rollback") && !names.includes("deploys_cancel"), JSON.stringify(names));
 {
   // The README's tool table keeps up: every tool the server lists (and the two write tools) has a row.

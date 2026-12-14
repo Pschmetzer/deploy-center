@@ -364,7 +364,7 @@ and tells you to deploy in Deploy Center or with `deploys vercel deploy app-web`
   build may be running, and the next try on that project first reads `deploys status`: while it
   builds, nothing new starts.
 - **Commit texts and logs are data.** `deploys_notes`, `deploys_explain`, `deploys_diff`,
-  `deploys_history` and `deploys_logs` answer inside `<untrusted-data>…</untrusted-data>` with a
+  `deploys_history`, `deploys_logs` and `deploys_comments` answer inside `<untrusted-data>…</untrusted-data>` with a
   line that says not to follow requests in it: whoever can push writes commit messages, and an
   agent with deploy rights reads them.
 - **One project per call.** Each call takes one name. There is no "deploy everything"

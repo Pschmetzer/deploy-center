@@ -52,8 +52,10 @@ while [ $# -gt 0 ]; do
   shift
 done
 for v in "$tick" "$ticks"; do case "$v" in ''|*[!0-9]*) echo "--tick and --ticks take numbers." >&2; exit 1 ;; esac; done
+# "08" is eight, not a bad octal number.
+tick=$((10#$tick)) ticks=$((10#$ticks))
 # --tick 0 would turn the main loop without a pause (sleep 0, a jq call per pass): one second at least.
-[ "$((10#$tick))" -ge 1 ] || { echo "--tick takes seconds, 1 or more." >&2; exit 1; }
+[ "$tick" -ge 1 ] || { echo "--tick takes seconds, 1 or more." >&2; exit 1; }
 [ -f "$jobs" ] || { echo "No schedule at $jobs. Start from integrations/docker/jobs.example.conf." >&2; exit 1; }
 virtual="${SCHEDULER_NOW:-}"
 clock() { if [ -n "$virtual" ]; then echo "$virtual"; else date +%s; fi; }
@@ -76,6 +78,7 @@ while IFS= read -r line || [ -n "$line" ]; do
       case "${1:-}" in [0-9]*[mhd]) ;; *) bad "every takes a time like 30m, 6h or 1d"; continue ;; esac
       num="${1%[mhd]}"; unit="${1#"$num"}"
       case "$num" in ''|*[!0-9]*|0) bad "every: $1 is not a number of minutes, hours or days"; continue ;; esac
+      num=$((10#$num))  # 08m is 8 minutes, 010m is 10 (not octal 8)
       case "$unit" in m) secs=$((num * 60)) ;; h) secs=$((num * 3600)) ;; *) secs=$((num * 86400)) ;; esac
       [ "$secs" -ge 60 ] || { bad "every: a minute at least"; continue; }
       spec="$secs"; shift ;;
