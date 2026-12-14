@@ -74,7 +74,20 @@ DENO_JQ='
     elif . == "queued" then "queued"
     elif . == "pending" or . == "building" or . == "deploying" then "building"
     else null end;
+  # The deployments of the production branch, never a preview branch'"'"'s. Deno'"'"'s API does not name that
+  # branch: $set ("branches" in deno.json), else main, else master. One without a branch (deployctl) counts.
+  def prodbranch($set): if ($set // "") != "" then $set else
+    [.[].relatedCommit.branch // empty] as $b | if ($b | index("main")) then "main" elif ($b | index("master")) then "master" else "main" end end;
+  def prod($set): prodbranch($set) as $br | map(select((.relatedCommit.branch // null) == null or .relatedCommit.branch == $br));
 '
+
+# The "branches" object of deno.json ({"<project>":"<branch>"}), {} without one.
+deno_branches() {
+  local f out=""; f="$(deno_config_dir)/deno.json"
+  [ ! -f "$f" ] || out="$(jq -c '(.branches // {}) | objects' "$f" 2>/dev/null)" || out=""
+  [ -n "$out" ] || out='{}'
+  printf '%s' "$out"
+}
 
 deno_meta() {
   printf '{"id":"deno","label":"Deno Deploy","noun":"project","defaultOn":false,"keyEnv":["DENO_DEPLOY_TOKEN"],"keychain":"%s","caps":{"off":false,"sha":false,"cancel":false,"rollback":false,"logs":false,"preview":false}}\n' "$DENO_KEYCHAIN"
@@ -153,9 +166,9 @@ deno_json() {
   # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
   wait ${pids[@]+"${pids[@]}"}
   rows="$(cat "$tmpd"/* 2>/dev/null)"; rm -rf "$tmpd"
-  printf '%s' "$rows" | jq -s "$DENO_JQ"'
-    map(. as $p | ($p.ds | first // null) as $new
-      | {name:$p.name, id:$p.name, auto:null, deployable:($p.ds | length > 0), paused:false,
+  printf '%s' "$rows" | jq -s --argjson br "$(deno_branches)" "$DENO_JQ"'
+    map(. as $p | ($p.ds | prod($br[$p.name])) as $live | ($live | first // null) as $new
+      | {name:$p.name, id:$p.name, auto:null, deployable:($live | length > 0), paused:false,
          repo:null, ref:null, domain:($p.name + ".deno.dev"), url:("https://" + $p.name + ".deno.dev"),
          dashboardUrl:("https://dash.deno.com/projects/" + $p.name),
          lastAt:($new.createdAt | t), lastState:($new.status // null),
@@ -188,13 +201,10 @@ deno_deploy_json() {
   deno_valid "$p" || die "Deno Deploy: \"$p\" is not a project name"
   if declare -F start_lock >/dev/null; then lock="$(start_lock "deno-$p")" || exit 1; fi
   ds="$(deno_deployments "$p")" || { rm -f "$lock"; die "Deno Deploy: could not read the deployments of $p"; }
-  # Only a deployment of the production branch goes to production, never a preview branch's. Deno's
-  # API does not name that branch: "branches" in deno.json ({"branches":{"<project>":"live"}}), else
-  # main, else master. A deployment without a branch (deployctl) counts.
-  local f br=""; f="$(deno_config_dir)/deno.json"
-  [ ! -f "$f" ] || br="$(jq -r --arg p "$p" '.branches[$p] // empty' "$f" 2>/dev/null)" || br=""
-  [ -n "$br" ] || br="$(printf '%s' "$ds" | jq -r '[.[].relatedCommit.branch // empty] as $b | if ($b | index("main")) then "main" elif ($b | index("master")) then "master" else "main" end')"
-  newest="$(printf '%s' "$ds" | jq -r --arg b "$br" '[.[] | select((.relatedCommit.branch // null) == null or .relatedCommit.branch == $b)][0].id // empty')"
+  # Only a deployment of the production branch goes to production, never a preview branch's.
+  local f br; f="$(deno_config_dir)/deno.json"
+  br="$(printf '%s' "$ds" | jq -r --argjson br "$(deno_branches)" --arg p "$p" "$DENO_JQ"'prodbranch($br[$p])')"
+  newest="$(printf '%s' "$ds" | jq -r --arg b "$br" "$DENO_JQ"'prod($b)[0].id // empty')"
   if [ -z "$newest" ]; then
     rm -f "$lock"
     [ "$(printf '%s' "$ds" | jq 'length')" != 0 ] || die "Deno Deploy: $p has no deployment to redeploy"
@@ -228,7 +238,7 @@ deno_latest() {
   local ds
   deno_valid "$1" || die "Deno Deploy: \"$1\" is not a project name"
   ds="$(deno_deployments "$1")" || die "Deno Deploy: could not read the deployments of $1"
-  printf '%s' "$ds" | jq -c '.[0] // null' | deno_tsv
+  printf '%s' "$ds" | jq -c --argjson br "$(deno_branches)" --arg p "$1" "$DENO_JQ"'prod($br[$p])[0] // null' | deno_tsv
 }
 deno_cli_latest() {
   deno_valid "${1:-}" || die "Deno Deploy: \"${1:-}\" is not a project name"

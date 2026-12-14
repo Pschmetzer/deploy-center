@@ -47,6 +47,8 @@ f="$tmp/fx/deno/GET_v1_projects_alpha_deployments_limit_20_order_desc.json"
 jq -c '[{"id":"dpl-alpha-9","status":"success","createdAt":"2026-03-05T10:00:00Z","relatedCommit":{"hash":"ffff999","branch":"feature/x"}}] + .' <(head -n 1 "$f") | { cat; echo 200; } > "$f.new" && mv "$f.new" "$f"
 : > "$CALLS"; ( FIXTURES="$tmp/fx" deno_deploy_json alpha ) >/dev/null 2>&1
 expect "deploy: the newest main deployment, not the preview branch's" "$(grep -c '^curl POST .*/deployments/dpl-alpha-3/redeploy' "$CALLS"):$(grep -c 'dpl-alpha-9' "$CALLS")" "1:0"
+expect "latest: a preview branch's deployment is not the latest" "$(FIXTURES="$tmp/fx" deno_latest alpha | cut -f1)" "dpl-alpha-3"
+expect "json: nor in the list" "$(FIXTURES="$tmp/fx" deno_json | jq -r '.[] | select(.name == "alpha") | "\(.latestId) \(.lastSha) \(.phase)"')" "dpl-alpha-3 aaaa333 ready"
 mkdir -p "$DEPLOYS_CONFIG"; [ -f "$DEPLOYS_CONFIG/deno.json" ] && cp "$DEPLOYS_CONFIG/deno.json" "$tmp/deno.json.keep"
 jq -n --slurpfile o <(cat "$DEPLOYS_CONFIG/deno.json" 2>/dev/null || echo '{}') '$o[0] + {branches:{alpha:"feature/x"}}' > "$tmp/d.json" && mv "$tmp/d.json" "$DEPLOYS_CONFIG/deno.json"
 : > "$CALLS"; ( FIXTURES="$tmp/fx" deno_deploy_json alpha ) >/dev/null 2>&1

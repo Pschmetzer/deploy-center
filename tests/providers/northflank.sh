@@ -36,6 +36,7 @@ expect "json: auto follows disabledCI" "$(northflank_json | jq -c 'map({(.name):
 expect "json: an image service is shown, not deployable" "$(northflank_json | jq -c '.[] | select(.name == "epsilon") | [.deployable, .phase]')" "[false,null]"
 expect "json: a service with no build has no phase" "$(northflank_json | jq -c '.[] | select(.name == "delta") | [.phase, .fetchError]')" "[null,null]"
 expect "json: every row has a latestId key (IDEAS 34)" "$(northflank_json | jq -c 'map(has("latestId")) | unique')" "[true]"
+expect "json: the key is read once, not for every page and build" "$(: > "$tmp/keys"; key_of() { echo x >> "$tmp/keys"; printf '%s' tok; }; northflank_json >/dev/null; wc -l < "$tmp/keys" | tr -d ' ')" "1"
 : > "$CALLS"; northflank_json >/dev/null
 expect "json: the second page was asked for with its cursor" "$(grep -c 'projects?per_page=100&cursor=c2' "$CALLS")" "1"
 expect "json: no build is read for an image service" "$(grep -c 'extra/services/epsilon/builds' "$CALLS")" "0"

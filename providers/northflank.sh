@@ -134,6 +134,7 @@ northflank_has() {
 
 northflank_json() {
   local svcs rows s id b tmpd lim n=0 pids=()
+  local _NORTHFLANK_KEY=""; _NORTHFLANK_KEY="$(northflank_key 2>/dev/null)" || _NORTHFLANK_KEY=""
   svcs="$(northflank_services)" || die "Could not list Northflank services"
   # One call per service, four at a time (DEPLOYS_PARALLEL), as the other providers do: a file each, read once at the end.
   tmpd="$(mktemp -d)"; lim=4
