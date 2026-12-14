@@ -105,7 +105,7 @@ Ein Projekt, dessen Live-Commit nicht die Branch-Spitze ist. Die genaue Regel st
 Wie viele Commits und gemergte Pull Requests auf dem Branch liegen, aber nicht live sind. Siehe [ZAHLEN.md](ZAHLEN.md).
 
 ## Täglicher Deploy
-Alles mit Änderungen einmal am Tag deployen: **Alle geänderten wählen** und **Deploy** in der App oder `deploys deploy-changed --yes`.
+Alles mit Änderungen einmal am Tag deployen: **Alle mit Änderungen anhaken** und **Deploy** in der App oder `deploys deploy-changed --yes`.
 
 ## Startsperre
 Ein zweiter Start desselben Projekts innerhalb einer Minute wird abgelehnt, in der App wie in der CLI, damit zwei schnelle Klicks nicht zwei Builds kosten.

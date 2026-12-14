@@ -151,7 +151,7 @@ Vercel canceled the build, usually because the project's **Ignored Build Step** 
 
 ### "GitHub CLI is not logged in, so the waiting commits and PRs cannot be counted. In Terminal: gh auth login"
 
-The GitHub CLI is optional. Without it, deploying works, but the app cannot see what is waiting on GitHub: no **New changes**, no counts, and **Select all changed** has nothing to select.
+The GitHub CLI is optional. Without it, deploying works, but the app cannot see what is waiting on GitHub: no **New changes**, no counts, and **Tick all changed** has nothing to select.
 
 ```bash
 brew install gh

@@ -133,7 +133,7 @@ enum PaletteCommands {
             add(.logSearch, "Search the logs of failed projects", "Logs fehlgeschlagener Projekte durchsuchen", "text.magnifyingglass")
         }
         add(.askState, "Ask Claude about the state (why does it wait?)", "Claude nach dem Stand fragen (warum wartet es?)", "questionmark.bubble")
-        if !looksOnly && w.projects > 0 { add(.selectChanged, "Select all changed (\(w.projects))", "Alle mit Änderungen anhaken (\(w.projects))", "checkmark.circle") }
+        if !looksOnly && w.projects > 0 { add(.selectChanged, "Tick all changed (\(w.projects))", "Alle mit Änderungen anhaken (\(w.projects))", "checkmark.circle") }
         if store.items.values.contains(where: { $0.contains { $0.selected } }) {
             add(.clearSelection, "Clear the selection", "Auswahl leeren", "circle")
         }
