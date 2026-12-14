@@ -4,7 +4,7 @@ Aus einem Vergleich mit den Dashboards der Hoster, Status-Apps und Self-Hosting-
 
 ## Zuerst (Status sonst falsch oder billig)
 - [ ] 1 Vercel: Build fertig, aber nicht promotet erkennen und promoten (Mac, CLI)
-- [ ] 2 Netlify: gesperrtes Publishing erkennen und umschalten
+- [x] 2 Netlify: gesperrtes Publishing beim Deploy melden (Umschalten offen)
 - [ ] 3 Hinweis „Env-Variablen seit dem Live-Deploy geändert“ (`env-age`)
 - [ ] 4 Vercel: pausiertes Projekt erkennen und fortsetzen
 - [ ] 5 Vercel-Budgets anzeigen und setzen
