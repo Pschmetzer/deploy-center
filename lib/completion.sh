@@ -90,6 +90,7 @@ verify:--path --expect --follow --tries --every --need --max-time --match --head
 logs:--id --runtime --follow --grep --json
 rollback:--yes --dry-run --to --json
 promote:--yes --dry-run
+unpause:--yes
 cancel:--yes --json
 status:--json --no-github --watch --interval
 history:--failed --json

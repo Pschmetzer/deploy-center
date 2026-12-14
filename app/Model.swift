@@ -109,11 +109,13 @@ struct VercelProject: Decodable {
     let triggeredSha: String?; let phase: String?
     /// The id of a finished production build that does not serve yet.
     let staged: String?
+    let paused: Bool?
     /// Tolerant: only the name (and id) is a must; a field an older or newer script leaves out or sends as text is unknown, not a lost row.
     init(from d: Decoder) throws {
         let l = Lax(d)
         guard let name = l.str("name"), !name.isEmpty else { throw DecodingError.dataCorrupted(.init(codingPath: d.codingPath, debugDescription: "VercelProject without name")) }
         staged = l.str("staged")
+        paused = l.bool("paused")
         self.name = name
         auto = l.bool("auto") ?? false
         repo = l.str("repo")
@@ -361,6 +363,8 @@ struct Item: Identifiable {
     var fetchWarn: String? = nil
     /// Vercel: a finished production build that does not serve yet (its deployment id).
     var staged: String? = nil
+    /// Vercel: the project is paused and serves nothing.
+    var paused = false
     /// A deploy hook: `lastSha`/`lastMsg` are what was asked for when it fired, not what is live.
     var triggered = false
     var selected = false
