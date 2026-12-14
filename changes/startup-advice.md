@@ -1,0 +1,1 @@
+- Startup items: entries whose program is gone and background update checkers are marked "recommended off".

@@ -93,6 +93,7 @@ x_deploy_diff_main() {
   for s in "$a" "$b"; do [ -z "$s" ] || [[ "$s" =~ ^([0-9]{1,4}|[0-9a-fA-F]{4,40})$ ]] || die_usage "Not a deploy: $s (a number, 1 = the newest, or a commit prefix)"; done
   [ -n "$a" ] || a=2
   [ -n "$b" ] || b=1
+  [ "$a" != "$b" ] || die_usage "Deploy $a against itself shows nothing: name two deploys (deploys deploy-diff $p 2 1)"
   declare -F deploy_diff_list >/dev/null && [ -n "${RISK_DEF:-}" ] || die "deploy-diff needs lib/risk.sh next to deploys"
   j="$(journal_file)"; [ -f "$j" ] || j=/dev/null
   list="$(deploy_diff_list "$p" "$(date +%s)" < "$j")" || die "Could not read the journal"

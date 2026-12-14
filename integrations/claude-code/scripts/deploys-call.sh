@@ -81,7 +81,9 @@ deploys_write_cmd() {
     prev="$a"
   done
   # Any platform (deploys <p> <verb>): the verbs that start, stop or switch something. No list of platforms here.
-  case "$w2" in cancel|off|on|autodeploy-off|autodeploy-on|map|selftest) text="$w1 $w2" ;; esac
+  case "$w2" in cancel|off|on|autodeploy-off|autodeploy-on|map|selftest|unpause) text="$w1 $w2" ;; esac
+  # promote puts a finished build live (its --yes skips the CLI's own question); a dry run starts nothing.
+  [ "$w2" != promote ] || [ "$dry" = 1 ] || text="$w1 $w2"
   case "$w1" in
     autodeploy) case "$w2" in allow) kind=weaken; text="turns auto-deploy on for a while" ;; revoke) text="$w1 $w2" ;; esac ;;
     freeze) case "$w2" in clear|remove|rm) kind=weaken; text="removes a freeze" ;; esac ;;

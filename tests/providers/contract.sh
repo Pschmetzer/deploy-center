@@ -92,6 +92,9 @@ for f in providers/*.sh; do
   expect "$p: json from the fixtures" "$rc:$(echo "$out" | jq -r 'type' 2>&1)" "0:array"
   expect "$p: json has every field" "$(echo "$out" | jq -c --argjson f "$FIELDS" '[.[] | . as $e | $f[] | . as $k | select($e | has($k) | not)] | unique' 2>&1)" "[]"
   expect "$p: phase is in the enum" "$(echo "$out" | jq -c --argjson ph "$PHASES" '[.[] | select(.phase != null and (.phase as $x | $ph | index($x) | not)) | .name]' 2>&1)" "[]"
+  # The same list through `deploys provider-check` (lib/x-provider-check.sh): what a user runs against an account
+  # passes here first, with the fixtures (IDEEN-44-big #13).
+  expect "$p: provider-check finds no problem" "$(echo "$out" | (. lib/x-provider-check.sh; pc_check "$p") | jq -c '.problems' 2>&1)" "[]"
   expect "$p: each phase is the expected one" "$(echo "$out" | jq -cS 'map({(.name): .phase}) | add' 2>&1)" "$(jq -cS . "tests/fixtures/$p/expect.json")"
   # The newest attempt's id comes with every row that has a phase (the app and autofix read it); a hook has no ids.
   [ "$p" = hook ] || expect "$p: a row with a phase has latestId" "$(echo "$out" | jq -c '[.[] | select(.phase != null and .latestId == null) | .name]')" "[]"

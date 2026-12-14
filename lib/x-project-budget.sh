@@ -28,7 +28,7 @@ pbudget_rows() {
   jq -nc --argjson c "$1" --argjson f "$2" --argjson warn "$3" '
     ($f.projects // []) as $per
     | [ $c.projects | to_entries[] | select((.value.monthlyUsd | type) == "number" and .value.monthlyUsd > 0) | .key as $n | .value.monthlyUsd as $l
-        | ([ $per[] | select(.name == $n) ]) as $m
+        | ([ $per[] | select(.name == $n or ((.platform // "") | ascii_downcase) + ":" + .name == ($n | ascii_downcase)) ]) as $m
         | ($m | map(.deploys) | add // 0) as $d
         | (if ($m | length) == 0 then (if $f.spentUsd == null then null else 0 end)
            elif ($m | any(.estimateUsd == null)) then null
@@ -45,7 +45,7 @@ pbudget_print() {  # stdin: the rows
     else "Build spend per project this month, forecast to the end of the month (an estimate from deploys forecast):",
       (.[] | "  \(.project): " +
         (if .projectedUsd == null then "unknown (no billing for its platform, or Vercel billing could not be read), line $\(.monthlyUsd)"
-         else "about $\(.projectedUsd) of $\(.monthlyUsd) (\(.percent) %), \(.deploys) deploys so far" end) +
+         else "about $\(.projectedUsd) of $\(.monthlyUsd) (\(.percent) %), \(.deploys) deploy\(if .deploys == 1 then "" else "s" end) so far" end) +
         (if .warning == "over" then "  OVER" elif .warning == "near" then "  near the line" else "" end))
     end'
 }

@@ -23,17 +23,17 @@ site_check_print() {
   jq -r '
     "Site checks:",
     "  DNS             " + (if .dns == null then "could not run (deploys dns-check)" else
-        "\(.dns.domains | length) domains" + (if .dns.problems > 0 then ", \(.dns.problems) not pointing at their host: \([.dns.domains[] | select(.state == "elsewhere" or .state == "none") | .host] | join(", "))" else ", all point at their host" end) end),
+        "\(.dns.domains | length) domain\(if (.dns.domains | length) == 1 then "" else "s" end)" + (if .dns.problems > 0 then ", \(.dns.problems) not pointing at their host: \([.dns.domains[] | select(.state == "elsewhere" or .state == "none") | .host] | join(", "))" else ", all point at their host" end) end),
     "  Search engines  " + (if .seo == null then "could not run (deploys seo-check)" else
-        "\(.seo.sites | length) sites" + (if .seo.hidden > 0 then ", \(.seo.hidden) HIDDEN: \([.seo.sites[] | select(.state == "hidden") | "\(.name) (\(.hidden | join(", ")))"] | join("; "))" else ", all indexable" end) end),
+        "\(.seo.sites | length) site\(if (.seo.sites | length) == 1 then "" else "s" end)" + (if .seo.hidden > 0 then ", \(.seo.hidden) HIDDEN: \([.seo.sites[] | select(.state == "hidden") | "\(.name) (\(.hidden | join(", ")))"] | join("; "))" else ", all indexable" end) end),
     "  Headers         " + (if .headers == null then "could not run (deploys headers-check)" else
         ([.headers.sites[] | select(.grade != null) | "\(.name) \(.grade)"] | join(", ")) + (if .headers.weak > 0 then " (\(.headers.weak) without HSTS and frame protection)" else "" end) end),
     "  Redirects       " + (if .redirects == null then "could not run (deploys redirect-check)" else
-        "\(.redirects.domains | length) domains" + (if .redirects.problems > 0 then ", \(.redirects.problems) redirect badly: \([.redirects.domains[] | select(.state == "problem") | .host] | join(", "))" else ", each leads to one https address" end) end),
+        "\(.redirects.domains | length) domain\(if (.redirects.domains | length) == 1 then "" else "s" end)" + (if .redirects.problems > 0 then ", \(.redirects.problems) redirect badly: \([.redirects.domains[] | select(.state == "problem") | .host] | join(", "))" else ", each leads to one https address" end) end),
     "  Mixed content   " + (if .mixed == null then "could not run (deploys mixed-content)" else
         (if .mixed.blocked + .mixed.warned == 0 then "no http:// resources" else "\(.mixed.blocked) blocked, \(.mixed.warned) warned: \([.mixed.sites[] | select((.blocked | length) + (.warned | length) > 0) | .project] | join(", "))" end) end),
     "  Cookies         " + (if .cookies == null then "could not run (deploys cookie-check)" else
-        (if .cookies.weak == 0 then "\(.cookies.cookies) cookies, none weak" else "\(.cookies.weak) of \(.cookies.cookies) weak: \([.cookies.sites[] | select(.weak > 0) | .project] | join(", "))" end) end),
+        (if .cookies.weak == 0 then "\(.cookies.cookies) cookie\(if .cookies.cookies == 1 then "" else "s" end), none weak" else "\(.cookies.weak) of \(.cookies.cookies) weak: \([.cookies.sites[] | select(.weak > 0) | .project] | join(", "))" end) end),
     "  Caching         " + (if .cache == null then "could not run (deploys cache-check)" else
         (if .cache.problems == 0 then "a deploy reaches browsers at once" else "\(.cache.problems) cache too long: \([.cache.sites[] | select(.problems > 0) | .project] | join(", "))" end) end),
     "  Compression     " + (if .compression == null then "could not run (deploys compress-check)" else
@@ -48,7 +48,7 @@ site_check_print() {
         (if .securitytxt.problems > 0 then "\(.securitytxt.problems) to fix: \([.securitytxt.sites[] | select((.problems | length) > 0) | .project] | join(", "))"
          elif .securitytxt.missing > 0 then "valid where there is one; \(.securitytxt.missing) \(if .securitytxt.missing == 1 then "site has" else "sites have" end) none" else "valid on every site" end) end),
     "  Images          " + (if .images == null then "could not run (deploys image-check)" else
-        (if .images.problems == 0 then "\(.images.images) images, each with alt text, loading, under 500 KB" else "\(.images.problems) to fix: \([.images.sites[] | select(.problems > 0) | .project] | join(", "))" end) end),
+        (if .images.problems == 0 then "\(.images.images) image\(if .images.images == 1 then "" else "s" end), each with alt text, loading, under 500 KB" else "\(.images.problems) to fix: \([.images.sites[] | select(.problems > 0) | .project] | join(", "))" end) end),
     "  Sitemap         " + (if .sitemap == null then "could not run (deploys sitemap-check)" else
         (if .sitemap.problems > 0 then "\(.sitemap.problems) to fix: \([.sitemap.sites[] | select((.problems | length) > 0) | .project] | join(", "))"
          elif .sitemap.without > 0 then "in order where there is one; \(.sitemap.without) without" else "every site has one, its addresses answer" end) end),
@@ -85,21 +85,21 @@ x_site_check_main() {
   "$SELF" sitemap-check ${names[@]+"${names[@]}"} --json --exit-zero > "$t/p" 2>/dev/null &
   "$SELF" access-check ${names[@]+"${names[@]}"} --json --exit-zero > "$t/a" 2>/dev/null &
   wait
-  d="$(jq -c 'select(type == "object")' "$t/d" 2>/dev/null)"; [ -n "$d" ] || d=null
-  s="$(jq -c 'select(type == "object")' "$t/s" 2>/dev/null)"; [ -n "$s" ] || s=null
-  h="$(jq -c 'select(type == "object")' "$t/h" 2>/dev/null)"; [ -n "$h" ] || h=null
-  r="$(jq -c 'select(type == "object")' "$t/r" 2>/dev/null)"; [ -n "$r" ] || r=null
-  m="$(jq -c 'select(type == "object")' "$t/m" 2>/dev/null)"; [ -n "$m" ] || m=null
-  c="$(jq -c 'select(type == "object")' "$t/c" 2>/dev/null)"; [ -n "$c" ] || c=null
-  k="$(jq -c 'select(type == "object")' "$t/k" 2>/dev/null)"; [ -n "$k" ] || k=null
-  z="$(jq -c 'select(type == "object")' "$t/z" 2>/dev/null)"; [ -n "$z" ] || z=null
-  g="$(jq -c 'select(type == "object")' "$t/g" 2>/dev/null)"; [ -n "$g" ] || g=null
-  v="$(jq -c 'select(type == "object")' "$t/v" 2>/dev/null)"; [ -n "$v" ] || v=null
-  n="$(jq -c 'select(type == "object")' "$t/n" 2>/dev/null)"; [ -n "$n" ] || n=null
-  x="$(jq -c 'select(type == "object")' "$t/x" 2>/dev/null)"; [ -n "$x" ] || x=null
-  i="$(jq -c 'select(type == "object")' "$t/i" 2>/dev/null)"; [ -n "$i" ] || i=null
-  p="$(jq -c 'select(type == "object")' "$t/p" 2>/dev/null)"; [ -n "$p" ] || p=null
-  a="$(jq -c 'select(type == "object")' "$t/a" 2>/dev/null)"; [ -n "$a" ] || a=null
+  d="$(jq -c 'select(type == "object" and (has("error") | not))' "$t/d" 2>/dev/null)"; [ -n "$d" ] || d=null
+  s="$(jq -c 'select(type == "object" and (has("error") | not))' "$t/s" 2>/dev/null)"; [ -n "$s" ] || s=null
+  h="$(jq -c 'select(type == "object" and (has("error") | not))' "$t/h" 2>/dev/null)"; [ -n "$h" ] || h=null
+  r="$(jq -c 'select(type == "object" and (has("error") | not))' "$t/r" 2>/dev/null)"; [ -n "$r" ] || r=null
+  m="$(jq -c 'select(type == "object" and (has("error") | not))' "$t/m" 2>/dev/null)"; [ -n "$m" ] || m=null
+  c="$(jq -c 'select(type == "object" and (has("error") | not))' "$t/c" 2>/dev/null)"; [ -n "$c" ] || c=null
+  k="$(jq -c 'select(type == "object" and (has("error") | not))' "$t/k" 2>/dev/null)"; [ -n "$k" ] || k=null
+  z="$(jq -c 'select(type == "object" and (has("error") | not))' "$t/z" 2>/dev/null)"; [ -n "$z" ] || z=null
+  g="$(jq -c 'select(type == "object" and (has("error") | not))' "$t/g" 2>/dev/null)"; [ -n "$g" ] || g=null
+  v="$(jq -c 'select(type == "object" and (has("error") | not))' "$t/v" 2>/dev/null)"; [ -n "$v" ] || v=null
+  n="$(jq -c 'select(type == "object" and (has("error") | not))' "$t/n" 2>/dev/null)"; [ -n "$n" ] || n=null
+  x="$(jq -c 'select(type == "object" and (has("error") | not))' "$t/x" 2>/dev/null)"; [ -n "$x" ] || x=null
+  i="$(jq -c 'select(type == "object" and (has("error") | not))' "$t/i" 2>/dev/null)"; [ -n "$i" ] || i=null
+  p="$(jq -c 'select(type == "object" and (has("error") | not))' "$t/p" 2>/dev/null)"; [ -n "$p" ] || p=null
+  a="$(jq -c 'select(type == "object" and (has("error") | not))' "$t/a" 2>/dev/null)"; [ -n "$a" ] || a=null
   rm -rf "$t"
   out="$(site_check_from "$d" "$s" "$h" "$r" "$m" "$c" "$k" "$z" "$g" "$v" "$n" "$x" "$i" "$p" "$a")"
   if [ "${json:-0}" = 1 ]; then echo "$out"; else site_check_print "$out"; fi

@@ -128,6 +128,10 @@ test("deploy start: success and a refused start", async () => {
   const bad = await run(deployArgs({ platform: "render", name: "api" }), 5000);
   assert.equal(bad.code, 1);
   assert.equal(parseDeploy(bad.stdout), null);
+  // A start the host has not listed yet (Netlify, GitHub Pages, Railway): started, without an id.
+  assert.deepEqual(parseDeploy('{"id":null,"url":null,"state":"enqueued","phase":"queued"}'), { id: null, url: null, state: "enqueued" });
+  assert.equal(parseDeploy('{"id":null}'), null);
+  assert.equal(parseDeploy('[{"id":"x"}]'), null);
   assert.equal(errorLine(bad, "deploy"), "render-x is being started already (wait a minute)");
 });
 

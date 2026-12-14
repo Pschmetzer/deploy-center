@@ -429,6 +429,7 @@ test("parseIsLive: live first, malformed rows out; isLiveSummary", () => {
   assert.equal(a.projects[0].liveSince, "2026-12-12 14:03 UTC");
   assert.equal(isLiveSummary(a, "#42"), "#42 is live on 1 of 3 projects");
   assert.equal(isLiveSummary({ ...a, projects: [a.projects[0]] }, "#42"), "#42 is live on every project (1)");
+  assert.equal(isLiveSummary({ ...a, projects: [{ ...a.projects[0], state: "waiting" }] }, "#42"), "#42 is live on 0 of 1 project");
   assert.equal(
     isLiveSummary(parseIsLive({ commit: null, pr: "7", merged: false, projects: [] })!, "#7"),
     "#7 is not merged: nothing of it can be live",

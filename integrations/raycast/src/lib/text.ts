@@ -512,7 +512,7 @@ export function isLiveSummary(a: LiveAnswer, asked: string): string {
   const live = a.projects.filter((p) => p.state === "live").length;
   return live === a.projects.length
     ? `${asked} is live on every project (${live})`
-    : `${asked} is live on ${live} of ${a.projects.length} projects`;
+    : `${asked} is live on ${live} of ${plural(a.projects.length, "project")}`;
 }
 
 // ---- site checks (`deploys site-check --exit-zero --json`) ----

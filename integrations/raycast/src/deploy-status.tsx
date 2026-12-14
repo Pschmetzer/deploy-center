@@ -3,6 +3,7 @@ import { useCachedPromise, usePromise } from "@raycast/utils";
 import { LogView } from "./lib/log-view";
 import { Preview } from "./lib/rollback-view";
 import { StatusProject, isFailedState, overview, platformLabel, providerCaps } from "./lib/deploys";
+import { plural } from "./lib/text";
 import { ErrorView, ProjectActions, WarningItem, confirmAndCancel, copyBuildError, platformTag } from "./lib/ui";
 
 function StatusItem(props: {
@@ -92,7 +93,7 @@ export default function DeployStatus() {
             icon={{ source: Icon.CheckCircle }}
             title={isLoading ? "Reading your projects …" : "Nothing building, nothing failed"}
             description={
-              isLoading ? "Asking your hosts and GitHub." : `${all.length} projects, all quiet. Refresh with ⌘R.`
+              isLoading ? "Asking your hosts and GitHub." : `${plural(all.length, "project")}, all quiet. Refresh with ⌘R.`
             }
             actions={
               <ActionPanel>

@@ -14,6 +14,10 @@
 # `disk free` does the same for existing Claude worktrees whose node_modules is a real copy (lib/diskapps.sh).
 # The perf agent (`deploys perf tick`, lib/perfclean.sh) runs wtdeps_tick every minute: new worktrees of the running
 # Claude Code sessions get the clone before their first install (perf.json "worktreeDeps": false turns it off).
+# TypeScript's incremental cache too (*.tsbuildinfo, so a targeted type check takes seconds): cloned with its times when
+# the worktree is at most 50 commits from the main checkout, the lockfiles and that tsconfig are the same, the config
+# has "noEmit": true (else tsc would trust outputs the worktree does not have) and git ignores the file.
+# perf.json "worktreeTsCache": false turns it off.
 # Sourced by deploys; uses die, json.
 # x-command: worktree-deps | a worktree gets the main checkout's node_modules as an APFS clone when the lockfiles match (macOS) | deploys worktree-deps <worktree>|--hook [--json]
 
@@ -72,6 +76,26 @@ wtdeps_nested() {  # wtdeps_nested <main> <worktree>
   echo "$n"
 }
 
+# The *.tsbuildinfo files of the main checkout the worktree does not have yet. Prints how many were cloned.
+wtdeps_tsbuild() {  # wtdeps_tsbuild <main> <worktree>
+  local main="$1" wt="$2" f rel cfg a b d n=0
+  [ "$(wtdeps_os)" = Darwin ] || { echo 0; return 0; }
+  wtdeps_locks_match "$wt" "$main" >/dev/null || { echo 0; return 0; }
+  a="$(git -C "$main" rev-parse HEAD 2>/dev/null)" && b="$(git -C "$wt" rev-parse HEAD 2>/dev/null)" || { echo 0; return 0; }
+  d="$(git -C "$main" rev-list --count "$a...$b" 2>/dev/null)" || d=""
+  [[ "$d" =~ ^[0-9]+$ ]] && [ "$d" -le 50 ] || { echo 0; return 0; }
+  while IFS= read -r f; do
+    rel="${f#"$main"/}"
+    [ ! -e "$wt/$rel" ] && [ -d "$(dirname "$wt/$rel")" ] || continue
+    cfg="${rel%.tsbuildinfo}.json"
+    [ -f "$main/$cfg" ] && cmp -s "$main/$cfg" "$wt/$cfg" || continue
+    grep -qE '"noEmit"[[:space:]]*:[[:space:]]*true' "$wt/$cfg" || continue
+    git -C "$wt" check-ignore -q "$rel" 2>/dev/null || continue
+    ! cp -c -p "$f" "$wt/$rel" 2>/dev/null || n=$((n + 1))
+  done < <(find "$main" -maxdepth 3 \( ! -path "$main" \( -name '.*' -o -name node_modules -o -name dist -o -name build \) -prune \) -o \( -name '*.tsbuildinfo' -type f -print \) 2>/dev/null)
+  echo "$n"
+}
+
 # One worktree: "<action>\t<text>" with action cloned, skipped or failed.
 wtdeps_one() {
   local wt="$1" main locks
@@ -102,10 +126,33 @@ x_worktree_deps_main() {
   if [ "$hook" = 1 ]; then wt="$(jq -r '.cwd // empty' 2>/dev/null || true)"; [ -n "$wt" ] || wt="$PWD"; fi
   [ -n "$wt" ] || die "Usage: deploys worktree-deps <worktree> | --hook [--json]"
   r="$(wtdeps_one "$wt")"
+  local tsn=0 full
+  if [ -d "$wt" ]; then full="$(cd "$wt" && pwd -P)"; local m; m="$(wtdeps_main_of "$full")"
+    [ -z "$m" ] || tsn="$(wtdeps_tsbuild "$m" "$full")"; fi
+  [ "$tsn" = 0 ] || { case "${r%%	*}" in skipped) r="cloned	${r#*	}" ;; esac; r="$r; $tsn TypeScript cache file(s) cloned"; }
   if [ "${json:-0}" = 1 ]; then jq -nc --arg w "$wt" --arg a "${r%%	*}" --arg t "${r#*	}" '{worktree:$w, action:$a, text:$t}'
   elif [ "$hook" = 0 ] || [ "${r%%	*}" != skipped ]; then printf 'worktree-deps: %s\n' "${r#*	}"; fi
   # A hook never fails the session; a direct call says when the clone failed.
   [ "$hook" = 1 ] || [ "${r%%	*}" != failed ]
+}
+
+# The TypeScript cache of the same new worktrees, also of those that have node_modules already. Its own "seen" list.
+wtdeps_ts_pass() {  # wtdeps_ts_pass <perf dir> <worktrees, one per line>
+  local pd="$1" seen="$1/wtdeps-ts-seen" wt m n now
+  [ "$(jq -r 'if .worktreeTsCache == false then "off" else "on" end' "${PERF_CONF:-/dev/null}" 2>/dev/null || echo on)" != off ] || return 0
+  touch "$seen" 2>/dev/null || return 0
+  now="$(date +%s)"
+  while IFS= read -r wt; do
+    [ -n "$wt" ] && [ -d "$wt" ] && ! grep -qxF "$wt" "$seen" || continue
+    m="$(wtdeps_main_of "$wt")"
+    if [ -n "$m" ] && [ $(( now - $(stat -c %Y "$wt" 2>/dev/null || stat -f %m "$wt" 2>/dev/null || echo 0) )) -le 86400 ]; then
+      n="$(wtdeps_tsbuild "$m" "$wt")"
+      [ "$n" = 0 ] || printf '%s worktree-deps %s: %s TypeScript cache file(s) cloned\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$wt" "$n" >> "$pd/clean.log" 2>/dev/null
+    fi
+    printf '%s\n' "$wt" >> "$seen"
+  done <<<"$2"
+  if [ "$(wc -l < "$seen" | tr -d ' ')" -gt 600 ]; then tail -n 400 "$seen" > "$seen.$$" && mv -f "$seen.$$" "$seen"; fi
+  return 0
 }
 
 # wtdeps_tick: for the perf agent. The worktrees of the repos the running Claude Code sessions are in (their cwd in
@@ -133,6 +180,11 @@ wtdeps_tick() {
       m="$(wtdeps_main_of "$wt")"; [ -n "$m" ] || m="$(git -C "$wt" rev-parse --show-toplevel 2>/dev/null)"
       [ -z "$m" ] || printf '%s\n' "$m"
     done | sort -u)"
+  local list; list="$(printf '%s\n' "$mains" | while IFS= read -r m; do
+      [ -n "$m" ] || continue
+      git -C "$m" worktree list --porcelain 2>/dev/null | sed -n 's/^worktree //p'
+    done)"
+  wtdeps_ts_pass "$pd" "$list"
   now="$(date +%s)"
   while IFS= read -r wt; do
     [ -n "$wt" ] && [ -d "$wt" ] && ! grep -qxF "$wt" "$seen" || continue
@@ -144,14 +196,11 @@ wtdeps_tick() {
       skipped) case "$r" in *"has no node_modules"*) ;; *) printf '%s\n' "$wt" >> "$seen" ;; esac ;;
       *) printf '%s\n' "$wt" >> "$seen"
          # The clone takes no space here, but a backup would copy it in full: Time Machine leaves it out.
-         [ "${r%%"$tab"*}" != cloned ] || [ ! -d "$wt/node_modules" ] || tmutil addexclusion "$wt/node_modules" >/dev/null 2>&1 || true
+         [ "${r%%	*}" != cloned ] || [ ! -d "$wt/node_modules" ] || tmutil addexclusion "$wt/node_modules" >/dev/null 2>&1 || true
          printf '%s worktree-deps %s: %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$wt" "${r#*	}" >> "$pd/clean.log" 2>/dev/null ;;
     esac
     n=$((n + 1)); [ "$n" -lt 5 ] || break
-  done < <(printf '%s\n' "$mains" | while IFS= read -r m; do
-      [ -n "$m" ] || continue
-      git -C "$m" worktree list --porcelain 2>/dev/null | sed -n 's/^worktree //p'
-    done)
+  done <<<"$list"
   if [ "$(wc -l < "$seen" | tr -d ' ')" -gt 600 ]; then tail -n 400 "$seen" > "$seen.$$" && mv -f "$seen.$$" "$seen"; fi
   return 0
 }

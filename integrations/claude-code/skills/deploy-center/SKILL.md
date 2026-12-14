@@ -85,7 +85,9 @@ Coolify, Fly.io, Railway, Heroku, Firebase, GitHub Pages, Koyeb, Northflank, Den
 --wait` when the name is on two platforms. It checks the deploy window and approvals; if it
 refuses, report why and stop (no `--force`).
 
-Report the result in one line. If the build fails, go to "When a build failed".
+Report the result in one line. If the build fails, go to "When a build failed". Exit 3 means it started
+but could not be followed (no deploy id, or the platform did not answer); exit 4 means it is still
+building after `--timeout`. Neither is a failure: check `deploys status <project>`, never deploy again.
 
 ## Autofix
 

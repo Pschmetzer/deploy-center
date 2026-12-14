@@ -15,6 +15,7 @@ struct StartupItem: Decodable, Identifiable, Equatable {
     let running: Bool?
     let protected: Bool
     let security: Bool
+    var advice: String? = nil
     var id: String { kind + "/" + label }
 }
 
@@ -35,7 +36,7 @@ struct StartupItemsView: View {
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if let e = error { Text(e).foregroundStyle(Color.dangerText).font(.callout) }
             if let n = note { Text(n).font(.callout.monospaced()).textSelection(.enabled) }
-            List(items.filter { !$0.protected }) { i in
+            List(items.filter { !$0.protected }.sorted { !($0.disabled || ($0.advice ?? "").isEmpty) && ($1.disabled || ($1.advice ?? "").isEmpty) }) { i in
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(Demo.mask(i.label)).lineLimit(1).truncationMode(.middle)
@@ -69,6 +70,8 @@ struct StartupItemsView: View {
         var parts = [i.kind == "daemon" ? L("system service (needs admin)", "Systemdienst (braucht Admin)") : L("for this login", "für diese Anmeldung")]
         if !i.app.isEmpty { parts.append(Demo.mask(i.app)) }
         parts.append(i.disabled ? L("off", "aus") : i.running == true ? L("running", "läuft") : L("on", "an"))
+        if !i.disabled, i.advice == "leftover" { parts.append(L("recommended off: its program is gone", "Empfehlung aus: das Programm fehlt")) }
+        if !i.disabled, i.advice == "updater" { parts.append(L("recommended off: update checker", "Empfehlung aus: Update-Prüfer")) }
         return parts.joined(separator: " · ")
     }
 
