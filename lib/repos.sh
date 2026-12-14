@@ -219,7 +219,7 @@ repos_one() {  # repos_one <repo> <apply 0|1> <fetch 0|1>
   elif { pc="$(git -C "$repo" status --porcelain 2>/dev/null)" || clean=0; [ "$clean" = 0 ] || [ -n "$pc" ]; }; then
     local nm nu
     nu="$(printf '%s\n' "$pc" | grep -c '^??' || true)"; nm="$(printf '%s\n' "$pc" | grep -v '^??' | grep -c . || true)"
-    local ex; ex="$(printf '%s\n' "$pc" | sed -n 's/^?? //p' | head -n 3 | tr '\n' ' ' | sed 's/ $//')"
+    local ex; ex="$(printf '%s\n' "$pc" | awk 'sub(/^\?\? /, "") && n++ < 3' | tr '\n' ' ' | sed 's/ $//')"   # awk reads to the end: head would end the pipe early (141)
     st=needs-hand; note="${note:+$note; }uncommitted changes ($nm changed, $nu untracked$([ -z "$ex" ] || echo ": $ex"))"
   elif [ -z "$br" ]; then
     st=detached; note="${note:+$note; }detached HEAD"

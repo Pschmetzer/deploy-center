@@ -137,10 +137,14 @@ sched_every() {
 
 # Named daily deploys (`schedule daily --name`): more than one time of day, each with its own options. Kept in
 # schedule.json under "named", one launchd job app.deploycenter.daily.<name> each.
-sched_named() { jq -c '.named // {} | objects' "$CONFIG_DIR/schedule.json" 2>/dev/null | grep . || echo '{}'; }
+sched_named() {
+  local f="$CONFIG_DIR/schedule.json"
+  [ -s "$f" ] || { echo '{}'; return 0; }
+  jq -ce '.named // {} | objects' "$f" 2>/dev/null || die "$f could not be read (not JSON): fix it or remove it, then set the times again"
+}
 sched_named_save() {  # sched_named_save <named JSON>: the unnamed daily stays as it is
   local f="$CONFIG_DIR/schedule.json" old=""
-  [ ! -s "$f" ] || old="$(jq -c 'objects' "$f" 2>/dev/null)" || old=""
+  [ ! -s "$f" ] || old="$(jq -ce 'objects' "$f" 2>/dev/null)" || die "$f could not be read (not JSON): nothing was changed"
   [ -n "$old" ] || old='{}'
   jq -n --argjson o "$old" --argjson n "$1" '$o + {named:$n} | if .named == {} then del(.named) else . end' | atomic_write "$f" || die "Could not write $f"
   [ "$(jq 'length' "$f")" != 0 ] || rm -f "$f"
@@ -202,12 +206,14 @@ schedule_main() {
         shift
       done
       require_write "schedule daily"
+      # A damaged schedule.json ends here, before any job changes, never rewritten as if it were empty.
+      local named; named="$(sched_named)"
       # One automatic deploy at a time: a daily one (named or not) replaces the interval one.
       if [ -f "$(sched_every_file)" ]; then job_off "$EVERY_LABEL" >/dev/null; rm -f "$(sched_every_file)"; echo "The interval deploy is off; the daily one replaces it."; fi
       # --name: one more daily deploy next to the others, with its own time and options.
       if [ -n "$sname" ]; then sched_named_on "$sname" "$at" "$wkd" ${extra[@]+"${extra[@]}"}; return; fi
       JOB_WEEKDAYS="$wkd" job_on "$DAILY_LABEL" "@$at" DeployCenter-daily deploy-changed --yes ${extra[@]+"${extra[@]}"}
-      jq -n --arg at "$at" --argjson wd "$([ -n "$wkd" ] && echo true || echo false)" --argjson named "$(sched_named)" --args '{daily:({at:$at, args:$ARGS.positional} + (if $wd then {weekdays:true} else {} end))} + (if $named == {} then {} else {named:$named} end)' -- ${extra[@]+"${extra[@]}"} | atomic_write "$sf" || die "Could not write $sf"
+      jq -n --arg at "$at" --argjson wd "$([ -n "$wkd" ] && echo true || echo false)" --argjson named "$named" --args '{daily:({at:$at, args:$ARGS.positional} + (if $wd then {weekdays:true} else {} end))} + (if $named == {} then {} else {named:$named} end)' -- ${extra[@]+"${extra[@]}"} | atomic_write "$sf" || die "Could not write $sf"
       ! command -v launchctl >/dev/null 2>&1 || echo "deploy-changed --yes${extra[*]:+ ${extra[*]}} runs every $([ -n "$wkd" ] && echo "weekday (Monday to Friday)" || echo day) at $at (log: ~/Library/Logs/DeployCenter-daily.log)." ;;
     every) sched_every "${@:3}" ;;
     off)
@@ -253,7 +259,8 @@ schedule_main() {
       on=false; [ -f "$(job_plist "$DAILY_LABEL")" ] && command -v launchctl >/dev/null 2>&1 && launchctl print "gui/$(id -u)/$DAILY_LABEL" >/dev/null 2>&1 && on=true
       st="$(jq -c --argjson on "$on" --arg miss "$(job_missing "$DAILY_LABEL")" --argjson sk "$(sched_skip_load)" '.daily + {scheduled:$on, pathMissing:($miss | split(" ") | map(select(. != ""))), skipped:$sk}' "$sf" 2>/dev/null \
         || echo '{"at":null,"args":[],"scheduled":false,"pathMissing":[],"skipped":[]}')"
-      st="$(jq -c --argjson e "$(sched_every_status)" --argjson n "$(sched_named)" --argjson ld "$(sched_last "$DAILY_LABEL" DeployCenter-daily)" \
+      local named; named="$(sched_named)"
+      st="$(jq -c --argjson e "$(sched_every_status)" --argjson n "$named" --argjson ld "$(sched_last "$DAILY_LABEL" DeployCenter-daily)" \
         --argjson le "$(sched_last "$EVERY_LABEL" DeployCenter-every)" '. + {every:($e + {last:$le}), named:$n, last:$ld}' <<<"$st")"
       if [ "${json:-0}" = 1 ]; then echo "$st"
       elif [ "$(jq -r '.every.scheduled // false' <<<"$st")" = true ] || [ "$(jq -r '.every.minutes // empty' <<<"$st")" != "" ]; then sched_every_text "$(jq -c .every <<<"$st")"; sched_last_text "$(jq -c .every.last <<<"$st")"

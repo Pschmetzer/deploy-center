@@ -78,13 +78,14 @@ preview_main() {  # preview_main <project> [--json handled globally]
   local raw rrc=0
   raw="$(DEPLOYS_ONLY="$name" DEPLOYS_ONLY_ID="$PID" "$SELF" rules check --json 2>/dev/null)" || rrc=$?
   rules="$(jq -c --arg n "$name" --arg pl "$plat" 'if type == "array" then [.[] | select(.name == $n and .platform == $pl)] else error("no list") end' 2>/dev/null <<<"$raw")" || rules=""
-  if [ -z "$rules" ] || { [ "$rrc" != 0 ] && [ "$rules" = '[]' ]; }; then rules='[]'; unk="the rules could not be checked"; fi
-  win="$(window_json)" || win='{"denied":false}'
+  if [ -z "$rules" ] || { [ "$rrc" != 0 ] && [ "$rules" = '[]' ]; }; then rules='[]'; unk="${unk:+$unk; }the rules could not be checked"; fi
+  # A damaged window or budget file is no "open" or "none": the verdict says unknown, with the reason.
+  win="$(window_json 2>/dev/null)" || { win='{"denied":false}'; unk="${unk:+$unk; }the deploy window could not be read"; }
   if team_on; then
     local why; why="$(team_window_denied "$name" 2>/dev/null || true)"
     [ -z "$why" ] || win="$(jq -nc --arg r "$why" '{denied:true, reason:$r}')"
   fi
-  budget="$(budget_json 0 2>/dev/null)" || budget=null
+  budget="$(budget_json 0 2>/dev/null)" || { budget=null; [ ! -s "${BUDGET:-}" ] || unk="${unk:+$unk; }the budget could not be read"; }
   [ -n "$budget" ] || budget=null
   local cl='[]'; ! declare -F checklist_points >/dev/null || cl="$(checklist_points "$name")"; [ -n "$cl" ] || cl='[]'
   # Production and preview variable names, only with the switch on (lib/envdiff.sh); never a value, never a stop.

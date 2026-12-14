@@ -330,8 +330,8 @@ prscheck_merge() {  # <repo> <base> <base sha> <rows json array>
     if [ "$now_sha" != "$base_sha" ]; then
       prs_skip "$row" "$base moved during the check; the next pass checks again"; return 1
     fi
-    prscheck_status "$repo" "$oid" success "Checked on $base with $((passed - 1)) others"
-    prs_event check "$row" passed "checked with $((passed - 1)) others on ${base_sha:0:7}"
+    prscheck_status "$repo" "$oid" success "Checked on $base $( [ "$passed" -gt 1 ] && echo "with $((passed - 1)) other$( [ "$passed" = 2 ] || echo s)" || echo alone)"
+    prs_event check "$row" passed "checked $( [ "$passed" -gt 1 ] && echo "with $((passed - 1)) other$( [ "$passed" = 2 ] || echo s)" || echo alone) on ${base_sha:0:7}"
     m="$(prs_merge_method "$row")"; [ -n "$m" ] || { prs_skip "$row" "the repo allows neither merge commits nor squash"; return 1; }
     if why="$(prs_gh_merge "$row" "$repo")"; then m="$why"
       prs_event merge "$row" merged "merged into $base after the local check ($m)"
