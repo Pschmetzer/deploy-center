@@ -260,6 +260,7 @@ case "\$*" in
   "netlify rollback shop") echo '{"id":"nd-0","state":"ready"}' ;;
   "render deploy-json api") echo '{"id":"dep-1","serviceId":"srv-1","state":"created"}' ;;
   "vercel rollback app-web") echo '{"id":"dpl_0","state":"READY"}' ;;
+  "vercel rollback app-web dpl_old") echo '{"id":"dpl_old","state":"READY"}' ;;
   "cancel vercel:app-web dpl_1") echo '{"state":"CANCELED"}' ;;
   "cancel vercel:app-web dpl_done") echo "Vercel: dpl_done is already READY, there is nothing to cancel" >&2; exit 1 ;;
   "render rollback api") echo '{"id":"dep-0","state":"live"}' ;;
@@ -392,6 +393,18 @@ contains "notify: waiting with counts" "$out" 'Waiting (2): app-web (4 commits),
 contains "notify: Slack-style by default" "$out" 'format: slack'
 contains "notify: UTC by default" "$out" "Deploy Center, $(date -u +%Y-%m-%d) (UTC)"
 contains "notify: failed builds are named" "$out" 'Failed (1): api'
+old_fail="[{\"name\":\"legacy\",\"lastState\":\"ERROR\",\"lastAt\":$(( $(date +%s) - 400*86400 ))},{\"name\":\"fresh\",\"lastState\":\"ERROR\",\"lastAt\":$(( $(date +%s) - 3600 ))}]"
+out="$(printf '%s' "$old_fail" | DEPLOYS_NOTIFY_FORMAT=plain notify/notify.sh --dry-run - | sed -n 2p | jq -r .text)"
+contains "notify: a failure older than DEPLOYS_NOTIFY_FAILED_DAYS is not named" "$out" 'Failed (1): fresh'
+out="$(printf '%s' "$old_fail" | DEPLOYS_NOTIFY_FAILED_DAYS=500 DEPLOYS_NOTIFY_FORMAT=plain notify/notify.sh --dry-run - | sed -n 2p | jq -r .text)"
+contains "notify: DEPLOYS_NOTIFY_FAILED_DAYS widens it" "$out" 'Failed (2): legacy, fresh'
+mkdir -p "$tmp/oc"
+out1="$(printf '%s' "$old_fail" | DEPLOYS_CONFIG="$tmp/oc" DEPLOYS_NOTIFY_URL=https://hooks.example.test/x notify/notify.sh --only-changes - 2>&1)"
+out2="$(printf '%s' "$old_fail" | DEPLOYS_CONFIG="$tmp/oc" DEPLOYS_NOTIFY_URL=https://hooks.example.test/x notify/notify.sh --only-changes - 2>&1)"
+contains "notify --only-changes: the first summary is posted" "$out1" 'Posted'
+expect "notify --only-changes: the same summary again is not" "$out2" 'Nothing new since the last post; nothing posted.'
+out3="$(printf '%s' "[{\"name\":\"fresh\",\"changed\":true}]" | DEPLOYS_CONFIG="$tmp/oc" DEPLOYS_NOTIFY_URL=https://hooks.example.test/x notify/notify.sh --only-changes - 2>&1)"
+contains "notify --only-changes: a different summary is posted" "$out3" 'Posted'
 two='[{"name":"web","platform":"vercel","changed":true,"pendingCommits":2},{"name":"web","platform":"render","changed":false,"lastAt":1},{"name":"solo","platform":"render","changed":true}]'
 contains "notify: a name on two platforms shows its platform" "$(echo "$two" | notify/notify.sh --dry-run - 2>&1)" 'vercel:web (2 commits), solo'
 expect "notify: custom: the jq template makes the body" "$(echo "$two" | DEPLOYS_NOTIFY_FORMAT=custom DEPLOYS_NOTIFY_TEMPLATE='{summary: (.text | split("\n") | length), link: .url}' notify/notify.sh --dry-run - 2>&1 | tail -1)" '{"summary":3,"link":""}'
@@ -527,6 +540,8 @@ if command -v perl >/dev/null && perl -MDigest::SHA -e1 2>/dev/null; then
   DEPLOYS_NOTIFY_SECRET=new1 DEPLOYS_NOTIFY_SECRET_PREV=old0 DEPLOYS_NOTIFY_KEY_ID=k2 DEPLOYS_NOTIFY_URL=https://hooks.example.test/x notify/notify.sh >/dev/null 2>&1
   contains "notify: rotation signs with both secrets" "$(cat "$tmp/curl.stdin")" 'X-Deploy-Center-Signature-Previous: sha256='
   contains "notify: the key id is sent" "$(cat "$tmp/curl.stdin")" 'X-Deploy-Center-Key-Id: k2'
+  contains "notify: a signed message names its kind" "$(cat "$tmp/curl.stdin")" 'X-Deploy-Center-Event: summary'
+  grep -Eq '^header = "X-Deploy-Center-Delivery: [0-9a-f-]{32,36}"$' "$tmp/curl.stdin" && ok "notify: a signed message has a delivery id" || fail "notify: a signed message has a delivery id" "$(cat "$tmp/curl.stdin")"
 else skip "notify: secret rotation needs perl with Digest::SHA"; fi
 DEPLOYS_NOTIFY_URL='ftp://x' notify/notify.sh >/dev/null 2>&1; expect "notify: refuses a non-http URL" "$?" 1
 # More formats: Teams, Google Chat, Matrix hookshot, Pushover; ntfy priority, tags and a token.

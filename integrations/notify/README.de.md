@@ -114,6 +114,10 @@ Vier-Augen-Regel aus [Team-Modus](../../docs/TEAM.de.md)), sagt das Journal es, 
 Knopf. Jeder Commit wird einmal am Tag erfragt, egal wie oft es versucht wird. Eine Route mit `"events": ["approval"]` schickt diese
 an die Personen, die freigeben. Dadurch wird nichts deployt; nach der Freigabe startet ein Mensch den Deploy.
 
+**Nur wenn sich etwas geändert hat.** `--only-changes` schickt die Zusammenfassung nur, wenn sie sich von der zuletzt
+geschickten unterscheidet (ohne die Datumszeile; ein Hash in `notify-last.json` im Konfigurationsordner), für einen Cron alle
+30 Minuten. Ein fehlgeschlagener neuester Build steht `DEPLOYS_NOTIFY_FAILED_DAYS` Tage (Standard 7) unter „Failed“, nicht für immer.
+
 **Der Wochen-Digest.** `--digest` schickt stattdessen `deploys digest`: Deploys und Fehlschläge der letzten Tage, die Projekte, die
 letzten Fehlschläge, wer Bereitschaft hat, und die Ersparnis, an dieselben Ziele und Formate.
 
@@ -140,6 +144,8 @@ Zeile die Adresse ist; eine Datei, die Gruppe oder andere lesen können, wird ab
 wechseln:** Setze neben `DEPLOYS_NOTIFY_SECRET` auch `DEPLOYS_NOTIFY_SECRET_PREV` (das alte) und `DEPLOYS_NOTIFY_KEY_ID`: Die
 Nachricht trägt dann `X-Deploy-Center-Signature` (neu), `X-Deploy-Center-Signature-Previous` (alt) und `X-Deploy-Center-Key-Id`,
 und der Empfänger nimmt beide an, bis das alte Geheimnis wegfällt.
+Eine signierte Nachricht trägt auch `X-Deploy-Center-Delivery` (eine ID je Nachricht, gleich bei Wiederholungen) und
+`X-Deploy-Center-Event` (`summary` oder `deploy`), damit ein Empfänger eine schon erhaltene Nachricht verwerfen kann.
 
 Das Format wird aus dem Host geraten. Um es selbst zu wählen, setze `DEPLOYS_NOTIFY_FORMAT`.
 
@@ -195,6 +201,7 @@ Alle Zusätze auf einen Blick: [was getestet ist](../README.de.md#was-getestet-w
 
 | Variable | Bedeutung |
 | --- | --- |
+| `DEPLOYS_NOTIFY_FAILED_DAYS` | wie viele Tage ein fehlgeschlagener neuester Build unter „Failed“ steht (Standard 7) |
 | `DEPLOYS_NOTIFY_LINK` | der Link des Knopfs und der Zeile „Open“ (wie `--link`): nur `https://`, keine Anführungszeichen oder Leerzeichen |
 | `DEPLOYS_NOTIFY_LOCK_MINUTES` | `watch.sh`: Eine Sperre, die älter ist als das (Standard 60), wird übernommen, auch wenn ihre PID lebt (nach einem Absturz oder Neustart kann die PID einem anderen Prozess gehören) |
 | `DEPLOYS_NOTIFY_ALLOW_HTTP_HOSTS` | Hostnamen, durch Kommas getrennt, die über `http://` erreicht werden dürfen (ein ntfy- oder Matrix-Server im eigenen Netz); `localhost` darf immer |
