@@ -38,8 +38,20 @@ A heavy command starts when all of these hold:
 
 - memory pressure is normal, or at "warn" with a swap-out rate under 20 MB/min and at least 2 GB swap free;
 - load is under 1 per core, now or over the last five minutes (a short spike from one build does not hold the next);
-- fewer heavy checks run than the cap (`max(2, cores / 4)`);
-- the last start through the gate was at least 20 s ago (so the new process shows up before the next one starts).
+- the heavy checks that run weigh less than the cap (`max(2, cores / 4)`, see below);
+- the last start through the gate was at least 20 s ago (so the new process shows up before the next one starts);
+- it is first in line: commands that had to wait start one after the other, oldest first (`perf/queue`), and a newcomer
+  does not jump ahead of them;
+- a command that had to wait saw room in two readings in a row (`settle`, 10 s apart), so a short dip in the load does
+  not release all waiting commands at once.
+
+A check counts by what it costs, in units of one ordinary check (about four busy cores): a run with a worker pool
+(`vitest`, `jest`, `playwright`, `next build`) weighs its workers / 4, taken from `--maxWorkers`, `--workers` or `-w`,
+else from the node processes below it, else from the runner's default (cores - 1, for playwright cores / 2); a `tsc`
+with a heap of 4 GB or more (`--max-old-space-size`) and any run over 4 GB of memory weigh at least 2; everything else
+weighs 1. A run is the whole tree, so `npm run test` with its shell and its vitest counts once. On 14 cores a
+`vitest run` with 13 workers weighs 3.25 and holds the next heavy command until it is done; three `eslint` runs fit
+side by side. `deploys perf status` lists the runs with their weight.
 
 It polls every 10 s and prints one status line a minute. After `--max-wait` a yellow Mac starts the command anyway; a
 red one does not (exit 75) unless `--fail-open` is given. Any error of the guard itself lets the command run.
@@ -310,8 +322,8 @@ work in cloud sessions, are.
   "maxLoadPerCore": 1.0, "redLoadPerCore": 4, "maxSwapUsedMB": 3072,
   "maxSwapoutMBPerMin": 20, "redSwapoutMBPerMin": 50,
   "minSwapFreeMB": 2048, "redSwapFreeMB": 1536,
-  "maxChecks": 0, "maxWait": "10m", "stagger": 20, "pollEvery": 10,
-  "clean": false, "lowPriority": "busy", "notifyAfterMin": 5, "notifyEveryMin": 30,
+  "maxChecks": 0, "maxWait": "10m", "stagger": 20, "pollEvery": 10, "settle": 2,
+  "clean": false, "lowPriority": "busy", "notifyAfterMin": 5, "notifyEveryMin": 30, "worktreeDeps": true,
   "reap": { "enabled": false, "limitMin": 45, "hardLimitMin": 90, "stallMin": 15, "stallMB": 500,
             "devserverIdleMin": 120, "perCommand": { "playwright": 120 } },
   "shed": { "enabled": false, "idleMin": 30, "maxPerRun": 3 },
@@ -321,9 +333,16 @@ work in cloud sessions, are.
 }
 ```
 
-`maxChecks: 0` means `max(2, cores / 4)`. `maxSwapUsedMB`: swap in use at or over it makes the level yellow, but does
+`maxChecks: 0` means `max(2, cores / 4)`; it is a weight, not a number of processes (see the gate above). `maxSwapUsedMB`: swap in use at or over it makes the level yellow, but does
 not hold heavy commands (macOS keeps swap in use for hours after the pressure is gone; the swap rate and free swap
 hold them).
+
+`worktreeDeps` (on unless `false`): every minute the perf agent looks at the git worktrees of the repos the running
+Claude Code sessions work in (their folder in `~/.claude/sessions/*.json`, then `git worktree list`). A worktree made
+in the last day without `node_modules` gets the main checkout's as an APFS clone (`deploys worktree-deps`), so the
+session's `npm install` finds everything there and the worktree takes no extra space. Only when the lockfiles are
+byte for byte the main checkout's, macOS only, not while the Mac is red, at most 5 a minute, each worktree once
+(`perf/wtdeps-seen`); what it cloned goes to `perf/clean.log`.
 
 ## The app
 

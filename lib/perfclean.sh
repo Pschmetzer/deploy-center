@@ -270,7 +270,7 @@ perf_notify() {  # perf_notify <title> <text>
 # red-since time; notifies once red for notifyAfterMin (at most every notifyEveryMin); cleanup every 10 min.
 perf_tick_main() {
   local raw procs conf snap now lvl since last top lastc
-  conf="$(perf_conf)"; raw="$(perf_raw)" || return 0; procs="$(perf_procs)" || return 0
+  conf="$(perf_conf)"; raw="$(perf_raw)" || return 0; procs="$(perf_procs "$(echo "$raw" | awk '{print $5}')")" || return 0
   now="${raw%% *}"
   snap="$(perf_judge "$raw" "$procs" "$conf" "$(perf_prev_sample "$now" 30)")" || return 0
   perf_record "$now" "$(echo "$raw" | awk '{print $11}')"
@@ -302,6 +302,7 @@ perf_tick_main() {
   ! declare -F perf_shed_tick >/dev/null || perf_shed_tick "$snap" || true
   ! declare -F perf_finished_tick >/dev/null || perf_finished_tick || true
   ! declare -F disk_tick >/dev/null || disk_tick || true
+  ! declare -F wtdeps_tick >/dev/null || wtdeps_tick || true   # lib/x-worktree-deps.sh: new worktrees get node_modules as a clone
   [ ! -f "$(perf_relief_file)" ] || perf_relief_resume >/dev/null || true
   ! declare -F log_rotate >/dev/null || [ -z "$(find "$PERF_DIR/clean.log" -size +1024k 2>/dev/null)" ] || mv -f "$PERF_DIR/clean.log" "$PERF_DIR/clean.log.1"
   declare -F perf_caches >/dev/null && perf_caches measure >/dev/null 2>&1 &
