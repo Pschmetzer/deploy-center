@@ -14,6 +14,7 @@
 - `deploy-changed` and `plan`: a mistyped `--only` or `--exclude` name is an error on a first run too, before names.json exists.
 - The load brake reads the level, admit and hold reasons of each check in one jq call instead of four.
 - CLI: deploying a Netlify site whose publishing is locked now says that the build will not go live.
+- Mac app: a "Check" button next to "Speed" opens the Codex bug scan or the nightly check (semgrep, gitleaks, Claude).
 - Railway: projects with more services than the first page list all of them (the rest is read page by page) instead of warning that the list is incomplete.
 - Mac app: the weekly goals, the clean-week streak and the Monday review share one week start (Monday).
 
