@@ -76,10 +76,24 @@ handover_from() {
         window: {configured: ($win.configured // false), closed: ($win.denied // false), reason: ($win.reason // null), next: ($win.next // null)} }'
 }
 
+# handover_owners: stdin is the handover JSON; each project still failing gets its owner (owners.json) and, when the owner
+# is away today, the stand-in (deputies.json): who the next person on duty asks (IDEEN-44-5-12 #3). Unchanged without
+# lib/x-owners.sh or an owners.json.
+handover_owners() {
+  local in o='{}' d='{}' t=""; in="$(cat)"
+  if declare -F owners_load >/dev/null && [ -n "${OWNERS_JQ:-}" ] && [ -s "$CONFIG_DIR/owners.json" ]; then o="$(owners_load)"; fi
+  if declare -F deputies_load >/dev/null && [ -n "${DEPUTIES_JQ:-}" ]; then d="$(deputies_load)"; t="$(deputies_today)"; fi
+  [ "$o" != '{}' ] || { printf '%s\n' "$in"; return 0; }
+  jq -c --argjson o "$o" --argjson d "$d" --arg t "$t" "$OWNERS_JQ${DEPUTIES_JQ:-def dstate(\$t): \"none\";}"'
+    .open |= map(. + ((.project | split("/")) as $k | {platform: ($k[0] | ascii_downcase), name: ($k[1:] | join("/"))} | owner($o)) as $w
+      | {owner: $w, deputy: (if $w and ($d[$w] | type) == "object" and ($d[$w] | dstate($t)) == "now" then $d[$w].deputy else null end)})' <<<"$in" 2>/dev/null \
+    || printf '%s\n' "$in"
+}
+
 handover_print() {
   jq -r '
     "Handover, the last \(.hours) hours (UTC)",
-    (if (.open | length) == 0 then "  Failing now: nothing" else "  Failing now:", (.open[] | "    \(.project)  since \(.failedAt)\(if .detail != "" then "  (\(.detail))" else "" end)\(if .ack != null then "  acknowledged: \(.ack.text)" else "" end)") end),
+    (if (.open | length) == 0 then "  Failing now: nothing" else "  Failing now:", (.open[] | "    \(.project)  since \(.failedAt)\(if .detail != "" then "  (\(.detail))" else "" end)\(if .ack != null then "  acknowledged: \(.ack.text)" else "" end)\(if .owner then "  owner: \(.owner)\(if .deputy then " (away: ask \(.deputy))" else "" end)" else "" end)") end),
     (if (.notes | length) == 0 then "  Notes: none" else "  Notes:", (.notes[] | "    \(.at)  \(.project): \(.text)") end),
     "  Counts: \(.deploys) deploy\(if .deploys == 1 then "" else "s" end), \(.failures) failure\(if .failures == 1 then "" else "s" end)",
     (if (.window.configured | not) then "  Deploy window: none set (window.json)"
@@ -171,9 +185,9 @@ x_handover_main() {
     pb="$( { json=1 pbudget_status 2>/dev/null || true; } | jq -c '[(.projects // [])[] | select(.warning != null) | {project, warning, projectedUsd, monthlyUsd}]' 2>/dev/null)" || pb='[]'
     [ -n "$pb" ] || pb='[]'
   fi
-  if [ "${json:-0}" = 1 ]; then handover_from "$now" "$hours" "$win" < "$jf" | jq --argjson b "$budget" --argjson h "$held" --argjson p "$ppl" --argjson pb "$pb" '. + {held: $h, budget: $b, projectBudgets: $pb} + $p'
+  if [ "${json:-0}" = 1 ]; then handover_from "$now" "$hours" "$win" < "$jf" | handover_owners | jq --argjson b "$budget" --argjson h "$held" --argjson p "$ppl" --argjson pb "$pb" '. + {held: $h, budget: $b, projectBudgets: $pb} + $p'
   else
-    handover_from "$now" "$hours" "$win" < "$jf" | jq -c --argjson b "$budget" --argjson h "$held" --argjson p "$ppl" '. + {held: $h, budget: $b} + $p' | handover_print
+    handover_from "$now" "$hours" "$win" < "$jf" | handover_owners | jq -c --argjson b "$budget" --argjson h "$held" --argjson p "$ppl" '. + {held: $h, budget: $b} + $p' | handover_print
     jq -r '.[] | "  Project budget: \(.project) \(if .warning == "over" then "OVER" else "near" end) its line, about $\(.projectedUsd) of $\(.monthlyUsd) (deploys project-budget)"' <<<"$pb"
   fi
 }

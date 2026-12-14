@@ -2532,6 +2532,25 @@ const tools = [
     run: () => jsonListOf(["owners", "list", "--json"]),
   },
   {
+    name: "deploys_deputies",
+    description:
+      "Who stands in for an owner while they are away (deputies.json): every stand-in with its days and whether it holds today " +
+      "(deploys deputies list --json), or, with project, that project's owner and whom to ask today (deploys deputies who <project> --json). " +
+      "Read-only: no stand-in is set or removed here.",
+    inputSchema: {
+      type: "object",
+      properties: { project: { type: "string", description: "A project name or platform:name: its owner and whom to ask today." } },
+      additionalProperties: false,
+    },
+    annotations: { title: "Stand-ins for owners", ...READ },
+    json: true,
+    run: (a) => {
+      if (a.project === undefined || a.project === null) return jsonListOf(["deputies", "list", "--json"]);
+      if (typeof a.project !== "string" || !NAME_RE.test(a.project)) throw new ToolError("project is a project name or platform:name.");
+      return jsonListOf(["deputies", "who", a.project, "--json"]);
+    },
+  },
+  {
     name: "deploys_limits",
     description:
       "The start limits set with deploys limit (at most n production starts per hour or day, per project or for all with \"*\"), " +

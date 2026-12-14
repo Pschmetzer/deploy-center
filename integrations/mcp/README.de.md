@@ -228,6 +228,7 @@ Die Beschreibungen, die der Agent sieht, sind englisch. Diese Tabelle sagt auf D
 | `deploys_zones(days?, at?, date?, zones?)` | `deploys zones --json` | Die Sperrzeiten des Deploy-Fensters für die nächsten 1–31 Tage in bis zu 6 Zeitzonen nebeneinander; mit `at` eine Uhrzeit in jeder Zone und ob das Fenster offen ist. |
 | `deploys_oncall(date?, list?)` | `deploys oncall [at <date>\|list] --json` | Wer heute, an einem Tag oder in den kommenden Einträgen Bereitschaft hat. Nur lesend: niemand wird eingetragen oder getauscht. |
 | `deploys_owners()` | `deploys owners list --json` | Wer sich um welches Projekt kümmert. Nur lesend. |
+| `deploys_deputies(project?)` | `deploys deputies list --json`, `deploys deputies who <p> --json` | Wer einen Besitzer vertritt, solange er weg ist; mit `project`, wen man heute fragt. Nur lesend. |
 | `deploys_limits()` | `deploys limit list --json` | Die Startgrenzen je Stunde oder Tag mit den jetzt gezählten Starts. Nur lesend: keine Grenze wird gesetzt. |
 | `deploys_window_test(when)` | `deploys window test "<when>" --json` | Wäre das Deploy-Fenster um `"fri 16:00"`, `"16:00"` oder `"2026-12-24 16:00"` offen, und welche Regel schließt es. |
 | `deploys_agenda(days?)` | `deploys agenda --days N --json` | Alles, was für die nächsten 1–31 Tage geplant ist (täglicher Deploy, prepare, deploy-at, nächtlich), markiert, wo das Fenster es ablehnen würde. Nur lesend. |
