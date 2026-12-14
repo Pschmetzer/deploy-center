@@ -86,7 +86,7 @@ prs_fetch_query() {  # <search query>
       else all="$(printf '%s\n%s\n' "$all" "$page" | jq -sc '.[0].search.nodes += .[1].data.search.nodes | .[0]')"; fi
       jq -e '.data.search.pageInfo.hasNextPage == true' >/dev/null 2>&1 <<<"$page" || break
       after="$(jq -r '.data.search.pageInfo.endCursor' <<<"$page")"; i=$((i + 1))
-    else err="$(printf '%s' "$page" | head -c 300)"; [ -n "$err" ] || err="no answer from gh"; break; fi
+    else err="${page:0:300}"; [ -n "$err" ] || err="no answer from gh"; break; fi
   done
   if [ -z "$all" ]; then jq -cn --arg e "${err:-no answer from gh}" '{error: $e}'
   elif [ -n "$err" ]; then jq -c --arg e "$err" '.pageError = $e' <<<"$all"
