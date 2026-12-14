@@ -293,6 +293,13 @@ enum ActiveFilters {
         return out
     }
 
+    /// What the "Filters:" row lists: only the filters that no chip above shows as on. The quick filters
+    /// have their own chip; the platform only where its chip is there (`platformChip`).
+    static func row(_ raw: String, onlyChanged: Bool, platformChip: Bool) -> [ActiveFilter] {
+        let chips = Set(QuickFilter.allCases.map(\.token) + (platformChip ? ["platform"] : []))
+        return list(raw, onlyChanged: onlyChanged).filter { !chips.contains($0.id) }
+    }
+
     /// The search text without one filter. `changed` is no part of it and leaves it as it is.
     static func removing(_ id: String, from raw: String) -> String {
         guard id != "changed" else { return raw }
@@ -314,14 +321,15 @@ enum ActiveFilters {
     }
 }
 
-/// The chips of the filters that are on, each with "×", and "Clear all filters". Scrolls sideways in a
+/// The filters that are on and have no quick chip, each with "×", and "Clear all filters". Scrolls sideways in a
 /// narrow window instead of cutting chips off.
 struct ActiveFilterChips: View {
     @Binding var search: String
     @Binding var onlyChanged: Bool
+    let platformChip: Bool
 
     var body: some View {
-        let list = ActiveFilters.list(search, onlyChanged: onlyChanged)
+        let list = ActiveFilters.row(search, onlyChanged: onlyChanged, platformChip: platformChip)
         if !list.isEmpty {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {

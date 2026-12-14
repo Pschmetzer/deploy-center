@@ -6,6 +6,9 @@ import AppKit
     let raw = "is:failed platform:render repo:shop api is:waiting"
     let ids = ActiveFilters.list(raw, onlyChanged: true).map(\.id).joined(separator: ",")
     expect("17-6 chips in order", ids, "is:failed,is:waiting,platform,repo,text,changed")
+    let row = { (chip: Bool) in ActiveFilters.row(raw, onlyChanged: true, platformChip: chip).map(\.id).joined(separator: ",") }
+    expect("17-6 the row leaves out what has a chip", row(true), "repo,text,changed")
+    expect("17-6 the platform stays without its chip", row(false), "platform,repo,text,changed")
     expect("17-6 none for an empty search", ActiveFilters.list("", onlyChanged: false).count, 0)
     expect("17-6 the text chip quotes the words", ActiveFilters.list("api web", onlyChanged: false).first?.title ?? "", "\u{201C}api web\u{201D}")
     expect("17-6 the platform chip names it", ActiveFilters.list("host:vercel", onlyChanged: false).first?.title ?? "",

@@ -5,7 +5,8 @@ import Foundation
 
 enum HeaderFold {
     /// The "Changed only" toggle's title, the same in the header and in the folded menu.
-    static func changedOnlyTitle(_ count: Int) -> String { L("Changed only", "Nur mit Änderungen") + " (\(count))" }
+    /// No count: the tab badge, the Waiting chip and the summary line say it already.
+    static var changedOnlyTitle: String { L("Changed only", "Nur mit Änderungen") }
 
     /// The folded menu's tooltip, naming what is on: a filter hidden in a menu must not be forgotten.
     static func moreHelp(onlyChanged: Bool) -> String {
