@@ -75,7 +75,6 @@ railway_gql() {
   printf '%s' "$out" | jq -ce '.data | select(type == "object")' || { echo "Railway answered without data" >&2; return 1; }
 }
 
-# shellcheck disable=SC2016
 RAILWAY_LIST_Q='query($a: String) { projects(first: 50, after: $a) { pageInfo { hasNextPage endCursor } edges { node { id name environments { pageInfo { hasNextPage } edges { node { id name } } } services { pageInfo { hasNextPage endCursor } edges { node { id name serviceInstances { pageInfo { hasNextPage } edges { node { environmentId latestDeployment { id status createdAt staticUrl meta } } } } } } } } } } }'
 # The services after the first page of one project (the list query reads 50 or so per project).
 RAILWAY_SERVICES_Q='query($p: String!, $a: String) { project(id: $p) { services(first: 50, after: $a) { pageInfo { hasNextPage endCursor } edges { node { id name serviceInstances { pageInfo { hasNextPage } edges { node { environmentId latestDeployment { id status createdAt staticUrl meta } } } } } } } } }'

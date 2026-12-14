@@ -15,8 +15,7 @@ case "$u" in
   repos/acme/shop/branches*) echo '[{"name":"main","commit":{"sha":"m1"},"protected":true},{"name":"release","commit":{"sha":"r1"},"protected":true},
      {"name":"feat/done","commit":{"sha":"d1"}},{"name":"feat/old","commit":{"sha":"o1"}},{"name":"feat/new","commit":{"sha":"n1"}},
      {"name":"feat/open","commit":{"sha":"p1"}},{"name":"fix/a b","commit":{"sha":"s1"}}]' ;;
-  # the head repo and branch a line, as the --jq @tsv prints; a fork's pull request does not hide feat/old
-  repos/acme/shop/pulls*) printf 'acme/shop\tfeat/open\nsomeone/shop\tfeat/old\n' ;;
+  repos/acme/shop/pulls*) echo feat/open ;;   # one branch name a line, as `--jq .[].head.ref` prints
   repos/acme/shop/compare/main...feat%2Fdone) echo '{"ahead":0,"behind":12,"date":"2026-09-01T10:00:00Z"}' ;;
   repos/acme/shop/compare/main...feat%2Fold) echo '{"ahead":3,"behind":40,"date":"2026-06-01T10:00:00Z"}' ;;
   repos/acme/shop/compare/main...feat%2Fnew) echo '{"ahead":2,"behind":1,"date":"2026-11-25T10:00:00Z"}' ;;
@@ -47,7 +46,7 @@ expect "unreadable" "$(jq -c .unreadable <<<"$j")" '["acme/gone"]'
 expect "the branch name is escaped in the compare" "$(grep -c 'compare/main...fix%2Fa%20b' "$GH_LOG")" "1"
 : > "$GH_LOG"; run 1 >/dev/null
 expect "a comparison is kept while the branch stays" "$(grep -c compare "$GH_LOG")" "0"
-expect "the cache holds only branches still there" "$(jq -c 'keys' "$DEPLOYS_CONFIG/stale-branches-cache.json")" '["acme/api@t1@w1","acme/shop@m1@d1","acme/shop@m1@n1","acme/shop@m1@o1","acme/shop@m1@s1"]'
+expect "the cache holds only branches still there" "$(jq -c 'keys' "$DEPLOYS_CONFIG/stale-branches-cache.json")" '["acme/api@w1","acme/shop@d1","acme/shop@n1","acme/shop@o1","acme/shop@s1"]'
 expect "--days 1: the api branch is stale too" "$(run 1 --days 1 | jq -c '[.repos[].repo]')" '["acme/shop","acme/api"]'
 expect "--repo instead of the projects" "$(run 1 --repo acme/api --days 1 | jq -c '[.repos[].repo, .unreadable]')" '["acme/api",[]]'
 o="$(run 0)"

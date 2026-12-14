@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="en_US">
 <meta property="article:author" content="https://deploycenter.app/">
-<meta property="article:modified_time" content="2026-12-13">
+<meta property="article:modified_time" content="2026-12-14">
 <meta property="article:published_time" content="2026-12-13">
 <meta property="og:title" content="Set a goal for how many deploys work (a deploy SLO) · Deploy Center">
 <meta property="og:description" content="Pick a success rate for your deploys, say 95%, and check each project against it with deploys slo, per month too. For a cron job or a CI step; it only reads the journal.">
@@ -51,7 +51,7 @@
   "url": "https://deploycenter.app/guides/deploy-success-rate-goal/",
   "mainEntityOfPage": "https://deploycenter.app/guides/deploy-success-rate-goal/",
   "datePublished": "2026-12-13",
-  "dateModified": "2026-12-13",
+  "dateModified": "2026-12-14",
   "inLanguage": "en",
   "image": "https://deploycenter.app/img/og.png",
   "author": {
@@ -174,7 +174,7 @@
 <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
 <h1>Set a goal for how many deploys work: a deploy SLO per project</h1>
 <p class="answer"><code>deploys slo set 95</code> sets a goal: 95 of 100 deploys of each project should work. <code>deploys slo</code> then rates every project over the last 30 days from the deploy journal (starts against starts plus failures) and exits 1 when one is below, so a cron job or a CI step can act on it. <code>--by-month</code> shows the months side by side. It never blocks a deploy by itself.</p>
-<p class="meta">Last updated <time datetime="2026-12-13">13 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="meta">Last updated <time datetime="2026-12-14">14 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
 <p class="langnote"><a href="/de/anleitungen/ziel-fuer-die-deploy-erfolgsquote/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="set">1. Set the goal and check</h2>
