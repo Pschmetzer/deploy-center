@@ -204,6 +204,8 @@ jobs:
         run: /bin/bash tests/desktopsessions-tests.sh
       - name: Session control tests (deploys control, plugin hook session-beacon.sh)
         run: /bin/bash tests/control-tests.sh
+      - name: Nudging sessions that hang on their own (deploys control nudge)
+        run: /bin/bash tests/control-nudge-tests.sh
       - name: Left-behind work and its rescue (deploys repos stranded|rescue)
         run: /bin/bash tests/stranded-tests.sh
       - name: Pull request conflict and merge tests (deploys prs)
@@ -244,6 +246,8 @@ jobs:
         run: /bin/bash tests/tasks-tests.sh
       - name: Build cache tests (deploys build-cache)
         run: /bin/bash tests/buildcache-tests.sh
+      - name: Nightly full test tests (deploys nightly-tests)
+        run: /bin/bash tests/nighttests-tests.sh
       - name: Preview tests (deploys preview)
         run: /bin/bash tests/preview-tests.sh
       - name: Performance guard tests (perf status, gate, clean, the hook)
@@ -511,6 +515,8 @@ jobs:
         run: bash tests/desktopsessions-tests.sh
       - name: Session control tests (deploys control, plugin hook session-beacon.sh)
         run: bash tests/control-tests.sh
+      - name: Nudging sessions that hang on their own (deploys control nudge)
+        run: bash tests/control-nudge-tests.sh
       - name: Left-behind work and its rescue (deploys repos stranded|rescue)
         run: bash tests/stranded-tests.sh
       - name: Pull request conflict and merge tests (deploys prs)
@@ -549,6 +555,8 @@ jobs:
         run: bash tests/tasks-tests.sh
       - name: Build cache tests
         run: bash tests/buildcache-tests.sh
+      - name: Nightly full test tests
+        run: bash tests/nighttests-tests.sh
       - name: Preview tests
         run: bash tests/preview-tests.sh
       - name: Performance guard tests

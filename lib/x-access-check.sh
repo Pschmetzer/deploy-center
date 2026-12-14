@@ -15,7 +15,7 @@
 # a11y_scan: an HTML page on stdin to {links, buttons, fields, unnamedLinks: [..], unnamedButtons: n, unlabelled: [..],
 # zoomBlocked, h1, skips: [..], untitledFrames}. Pure but for tr and head.
 a11y_scan() {
-  tr '\n\r\t' '   ' | head -c 800000 | jq -Rsc '
+  head -c 800000 | tr '\n\r\t' '   ' | jq -Rsc '
     def attrs: [scan("([A-Za-z:_-]+)\\s*=\\s*(\"[^\"]*\"|'"'"'[^'"'"']*'"'"'|[^\\s>\"'"'"']+)")
       | {key: (.[0] | ascii_downcase), value: (.[1] | sub("^[\"'"'"']"; "") | sub("[\"'"'"']$"; ""))}] | from_entries;
     def named($a): (($a["aria-label"] // "") | test("\\S")) or (($a["aria-labelledby"] // "") | test("\\S")) or (($a.title // "") | test("\\S"));
@@ -71,7 +71,7 @@ a11y_print() {
   jq -r 'if (.sites | length) == 0 then "No production address to check." else
     "Accessibility basics of the production home pages, most problems first:",
     (.sites[] | if .reached | not then "  \(.project)  \(.url)  no answer" else
-      "  \(.project)  \(.scan.links) links, \(.scan.buttons) buttons, \(.scan.fields) form fields",
+      "  \(.project)  \(.scan.links) link\(if .scan.links == 1 then "" else "s" end), \(.scan.buttons) button\(if .scan.buttons == 1 then "" else "s" end), \(.scan.fields) form field\(if .scan.fields == 1 then "" else "s" end)",
       (.problems[] | "    PROBLEM  \(.)"), (.notes[] | "    note     \(.)") end),
     (if .problems > 0 then "Give icon links and buttons an aria-label, every form field a <label>, and let people zoom. Only the HTML as served was read. Nothing was changed here." else empty end) end' <<<"$1"
 }

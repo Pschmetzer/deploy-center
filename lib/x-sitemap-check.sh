@@ -14,7 +14,7 @@
 
 # sm_parse: a sitemap on stdin to {index, locs: [..], lastmods: [..]}. Pure but for grep.
 sm_parse() {
-  tr '\n\r\t' '   ' | head -c 5000000 | { grep -oiE '<sitemapindex|<loc>[^<]*</loc>|<lastmod>[^<]*</lastmod>' || true; } | jq -Rnc '
+  head -c 5000000 | tr '\n\r\t' '   ' | { grep -oiE '<sitemapindex|<loc>[^<]*</loc>|<lastmod>[^<]*</lastmod>' || true; } | jq -Rnc '
     [inputs] as $t
     | {index: any($t[]; test("^<sitemapindex"; "i")),
        locs: [$t[] | select(test("^<loc>"; "i")) | sub("^<loc>\\s*"; ""; "i") | sub("\\s*</loc>$"; ""; "i") | gsub("&amp;"; "&")],
@@ -32,7 +32,7 @@ sm_from() {
       | . + {state: (if .reached | not then "unreached" elif .xml then "ok" elif .named then "broken" else "none" end)}
       | . + {problems: [if .state == "broken" then "the sitemap named in robots.txt does not load as XML (\(if .status == 0 then "no answer" else .status end)): \(.sitemap)" else empty end,
                         if (.foreign | length) > 0 then "addresses on another host, e.g. \(.foreign[0])" else empty end,
-                        ([.probes[] | select(.status != 200 and (.status < 300 or .status >= 400))] | if length > 0 then "\(length) of the first \($r.probes | length) addresses answer \(map(if .status == 0 then "nothing" else .status | tostring end) | unique | join(", ")): \(.[0].url)" else empty end)],
+                        ([.probes[] | select(.status != 200 and (.status < 300 or .status >= 400))] | if length > 0 then "\(if ($r.probes | length) == 1 then "the first address answers" else "\(length) of the first \($r.probes | length) addresses answer" end) \(map(if .status == 0 then "nothing" else .status | tostring end) | unique | join(", ")): \(.[0].url)" else empty end)],
              notes: [if .state == "none" then "no sitemap (not in robots.txt, none at /sitemap.xml)" else empty end,
                      ([.probes[] | select(.status >= 300 and .status < 400)] | if length > 0 then "\(length) \(if length == 1 then "address redirects" else "addresses redirect" end); list the final ones" else empty end),
                      if .state == "ok" and .count > 0 and .lastmod == null then "no lastmod" else empty end,
@@ -79,7 +79,7 @@ x_sitemap_check_main() {
     reached=true; [ "$code" = 000 ] && reached=false
     named=false; sm=""
     if [ "$code" = 200 ]; then
-      sm="$(head -c 200000 "$b" | tr -d '\r' | awk 'tolower($0) ~ /^[ \t]*sitemap:/ { sub(/^[^:]*:[ \t]*/, ""); sub(/[ \t]+$/, ""); print; exit }')"
+      sm="$(head -c 200000 "$b" | tr -d '\r' | awk '!f && tolower($0) ~ /^[ \t]*sitemap:/ { sub(/^[^:]*:[ \t]*/, ""); sub(/[ \t]+$/, ""); print; f = 1 }')"
       [ -n "$sm" ] && named=true
     fi
     # A path is on this site; anything but http(s) (file:, an option) is not fetched.

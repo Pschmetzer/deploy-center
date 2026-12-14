@@ -31,7 +31,9 @@ aa_scan() {
       /^[ ]*(- )?run:/ { inrun = 1; runind = match(line, /[^ -]/) - 1; if (line ~ /run:[ ]*[|>]/) next }
       inrun || /^[ ]*(- )?run:/ {
         if (match(line, /\$\{\{[ ]*github\.(head_ref|event\.(issue|pull_request|comment|review|review_comment|discussion|head_commit|commits)[^}]*\.(title|body|message|name|email|label|ref|label)s?)[ ]*\}\}/)) {
-          s = substr(line, RSTART, RLENGTH); gsub(/[ ]+/, "", s); print "problem\tuntrusted " s " in a run: script (pass it through env:)"
+          s = substr(line, RSTART, RLENGTH); gsub(/[ ]+/, "", s)
+          # pull_request.base.* names the target branch of the repo itself, not text of the author
+          if (s !~ /\.base\./) print "problem\tuntrusted " s " in a run: script (pass it through env:)"
         }
       }' <<<"$y" | sort -u
     grep -oE '^[[:space:]]*(-[[:space:]]+)?uses:[[:space:]]*["'"'"']?[^"'"'"' #]+' <<<"$y" | sed -E 's/^[^:]*uses:[[:space:]]*["'"'"']?//' | sort -u | while IFS= read -r a; do
@@ -56,8 +58,8 @@ aa_from() {
 
 aa_print() {
   jq -r 'if (.repos | length) == 0 then "No GitHub repo to check." else
-    "GitHub Actions workflows, most problems first: \(.problems) problems, \(.warnings) warnings",
-    (.repos[] | "  \(.repo)  " + (if (.workflows | length) == 0 then "no workflow" else "\(.workflows | length) workflows, \(.problems) problems, \(.warnings) warnings" end),
+    "GitHub Actions workflows, most problems first: \(.problems) problem\(if .problems == 1 then "" else "s" end), \(.warnings) warning\(if .warnings == 1 then "" else "s" end)",
+    (.repos[] | "  \(.repo)  " + (if (.workflows | length) == 0 then "no workflow" else "\(.workflows | length) workflow\(if (.workflows | length) == 1 then "" else "s" end), \(.problems) problem\(if .problems == 1 then "" else "s" end), \(.warnings) warning\(if .warnings == 1 then "" else "s" end)" end),
       (.workflows[] | select((.problems + .warnings | length) > 0) | "    \(.file)",
         (.problems[] | "      PROBLEM  \(.)"), (.warnings[0:8][] | "      warning  \(.)"))) end,
     (if (.unreadable | length) > 0 then "Not readable: \(.unreadable | join(", "))" else empty end),

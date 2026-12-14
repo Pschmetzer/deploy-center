@@ -53,4 +53,8 @@ run 0 --repo nope >/dev/null 2>&1; expect "a bad repo" "$?" "2"
 has "no project in that repo" "$(run 0 1234567abc --repo x/y 2>&1)" "No project with a GitHub repo"
 run 1 1234567abc --exit-zero >/dev/null; expect "--exit-zero" "$?" "0"
 has "more lists it" "$(cli more)" "is-live"
+# live since: a project of the same name on another platform does not count (round 61).
+printf '%s\n' '{"at":"2026-12-10T11:00:00Z","platform":"Netlify","name":"shop","result":"live"}' >> "$DEPLOYS_JOURNAL"
+expect "live since: only lines of its platform" "$(DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; islive_since shop 2026-12-10T10:00:00Z vercel')" "2026-12-10 12:05 UTC"
+expect "live since: the other platform" "$(DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; islive_since shop 2026-12-10T10:00:00Z netlify')" "2026-12-10 11:00 UTC"
 exit "$fails"

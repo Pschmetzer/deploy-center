@@ -63,7 +63,7 @@ pin_get() {
 # pin_line <project>: one line for rollback --dry-run and the like ("" without a pin).
 pin_line() {
   local p; p="$(pin_get "$1")"; [ -n "$p" ] || return 0
-  jq -r '"  known good  \(.sha[0:7])\(if .note then " (\(.note))" else "" end), pinned \(.at | strftime("%Y-%m-%d")) — back to it: deploys pin restore '"$1"'"' <<<"$p"
+  jq -r '"  known good  \(.sha[0:7])\(if .note then " (\(.note))" else "" end), pinned \(.at | if type == "number" then strflocaltime("%Y-%m-%d") else "?" end) — back to it: deploys pin restore '"$1"'"' <<<"$p"
 }
 
 # pin_write <project> <JSON object|""> : sets or clears one pin under a lock.
@@ -118,7 +118,7 @@ pin_list() {
   local all; all="$(pin_all)"
   if [ "${json:-0}" = 1 ]; then jq -c '[to_entries[] | {project:.key} + .value] | sort_by(-(.at // 0))' <<<"$all"; return 0; fi
   if [ "$(jq length <<<"$all")" = 0 ]; then echo "No pins. Remember a known-good commit: deploys pin <project> --live"; return 0; fi
-  jq -r 'to_entries | sort_by(-(.value.at // 0))[] | "  \(.key)\t\(.value.sha[0:7])\t\(.value.at | strftime("%Y-%m-%d"))\t\(.value.note // "")"' <<<"$all" |
+  jq -r 'to_entries | sort_by(-(.value.at | numbers // 0))[] | "  \(.key)\t\(.value.sha[0:7])\t\(.value.at | if type == "number" then strflocaltime("%Y-%m-%d") else "?" end)\t\(.value.note // "")"' <<<"$all" |
     while IFS=$'\t' read -r n s d t; do printf '%-30s %s  %s  %s\n' "$n" "$s" "$d" "$t"; done
 }
 

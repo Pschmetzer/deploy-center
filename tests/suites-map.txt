@@ -166,6 +166,8 @@ tests/localsessions-tests.sh tests/providers/*
 tests/control-tests.sh deploys
 tests/control-tests.sh lib/x-control.sh
 tests/control-tests.sh integrations/claude-code/scripts/*
+tests/control-nudge-tests.sh lib/x-control.sh
+tests/control-nudge-tests.sh integrations/claude-code/scripts/session-beacon.sh
 tests/desktopsessions-tests.sh deploys
 tests/desktopsessions-tests.sh lib/*
 tests/desktopsessions-tests.sh tests/fixtures/*
@@ -295,6 +297,10 @@ tests/tasks-tests.sh lib/*
 tests/tasks-tests.sh docs/*
 tests/buildcache-tests.sh lib/x-build-cache.sh
 tests/buildcache-tests.sh deploys
+tests/nighttests-tests.sh lib/x-nightly-tests.sh
+tests/nighttests-tests.sh lib/x-tasks.sh
+tests/nighttests-tests.sh lib/nightly.sh
+tests/nighttests-tests.sh deploys
 tests/perf-shed-tests.sh lib/perf*.sh
 tests/perf-shed-tests.sh lib/desktopsessions.sh
 tests/perf-shed-tests.sh tests/fixtures/perf-shed/*
