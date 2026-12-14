@@ -32,9 +32,9 @@ import Combine
 
 @MainActor final class AppBrowser: ObservableObject {
     static let shared = AppBrowser()
-    static let chatGPT = URL(string: "https://chatgpt.com/")!
-    static let claude = URL(string: "https://claude.ai/new")!
-    static let claudeCode = URL(string: "https://claude.ai/code")!
+    nonisolated static let chatGPT = URL(string: "https://chatgpt.com/")!
+    nonisolated static let claude = URL(string: "https://claude.ai/new")!
+    nonisolated static let claudeCode = URL(string: "https://claude.ai/code")!
     static let folderKey = "chatgptHandoverFolder"
     /// The cookie store of the tabs that belong to no Claude account.
     private static let storeID = UUID(uuidString: "6F1C2C3E-9A57-4D0B-8E2D-C4A7B1D90F52")!
@@ -135,7 +135,7 @@ import Combine
         if window == nil {
             let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1280, height: 840), styleMask: [.titled, .closable, .resizable, .miniaturizable],
                              backing: .buffered, defer: false)
-            w.title = L("Browser", "Browser")
+            w.title = "Browser"
             w.isReleasedWhenClosed = false
             w.contentView = NSHostingView(rootView: AppBrowserView())
             if !w.setFrameUsingName("AppBrowser") { w.center() }
@@ -326,7 +326,7 @@ struct AppBrowserView: View {
             }
             Button("Claude") { browser.show(AppBrowser.claude) }
             Button("Claude Code") { browser.show(AppBrowser.claudeCode) }
-            Button("ChatGPT") { browser.show(AppBrowser.chatGPT) }
+            Button { browser.show(AppBrowser.chatGPT) } label: { Text(verbatim: "ChatGPT") }
         }
         .controlSize(.small)
         .padding(.horizontal, 8).padding(.top, 6)
