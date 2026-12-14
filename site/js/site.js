@@ -21,11 +21,12 @@
   if (root.getAttribute('data-theme')) paintBar(root.getAttribute('data-theme'));
   // another tab changed the theme: follow it without a reload
   window.addEventListener('storage', function (e) {
-    if (e.key !== 'theme' || (e.newValue !== 'light' && e.newValue !== 'dark')) return;
-    root.setAttribute('data-theme', e.newValue);
-    paintBar(e.newValue);
+    if (e.key !== 'theme' || (e.newValue !== 'light' && e.newValue !== 'dark' && e.newValue !== null)) return;
+    // null: the other tab went back to the system's appearance
+    if (e.newValue === null) root.removeAttribute('data-theme'); else root.setAttribute('data-theme', e.newValue);
+    paintBar(current());
     var b = document.querySelector('nav.top .theme');
-    if (b) b.setAttribute('aria-label', e.newValue === 'light' ? tr('Switch to dark mode', 'Zum dunklen Modus wechseln') : tr('Switch to light mode', 'Zum hellen Modus wechseln'));
+    if (b) b.setAttribute('aria-label', current() === 'light' ? tr('Switch to dark mode', 'Zum dunklen Modus wechseln') : tr('Switch to light mode', 'Zum hellen Modus wechseln'));
   });
 
   // theme switch in the top navigation
@@ -40,9 +41,11 @@
     matchMedia('(prefers-color-scheme: light)').addEventListener('change', label);
     btn.addEventListener('click', function () {
       var next = current() === 'light' ? 'dark' : 'light';
-      root.setAttribute('data-theme', next);
+      // Back to what the system shows: the choice is forgotten and the page follows the system again.
+      var system = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+      if (next === system) root.removeAttribute('data-theme'); else root.setAttribute('data-theme', next);
       paintBar(next);
-      try { localStorage.setItem('theme', next); } catch (e) { /* private window: the choice lasts for this page */ }
+      try { if (next === system) localStorage.removeItem('theme'); else localStorage.setItem('theme', next); } catch (e) { /* private window: the choice lasts for this page */ }
       label();
     });
     var dl = links.querySelector('a.dl');

@@ -977,8 +977,11 @@ cat > "$tmp/sp.json" <<'JSON'
 JSON
 sp() { SP_CURL_LOG="$tmp/sp-curl.log" PATH="$tmp/sp-bin:$PATH" RENDER_API_KEY=x DEPLOYS_JOURNAL="$tmp/journal.jsonl" statuspage/statuspage.sh "$@"; }
 : > "$tmp/sp-curl.log"
+mkdir -p "$tmp/notes"; printf 'Known issue: <b>sign-in</b> is slow.\nA fix is on its way.\n' > "$tmp/notes/app-web.txt"; printf 'x' > "$tmp/notes/..txt"
 sp --config "$tmp/sp.json" --out "$tmp/sp" >/dev/null; expect "statuspage: runs" "$?" 0
 st="$(cat "$tmp/sp/status.json")"; page="$(cat "$tmp/sp/index.html")"; feed="$(cat "$tmp/sp/feed.xml")"
+expect "statuspage: a hand-written note per project" "$(jq -c '[.projects[].notice]' <<<"$st")" '["Known issue: <b>sign-in</b> is slow.\nA fix is on its way.",null,null]'
+contains "statuspage: the note on the page, escaped, its lines kept" "$page" '<p class="notice">Known issue: &lt;b&gt;sign-in&lt;/b&gt; is slow.<br>A fix is on its way.</p>'
 expect "statuspage: only allowlisted projects, in config order" "$(jq -c '[.projects[].name]' <<<"$st")" '["app-web","API","missing"]'
 expect "statuspage: history of 30 days per project" "$(jq -c '.projects[0].history | [.days, (.bars | length), ([.bars[].live] | add), .failedDays]' <<<"$st")" '[30,30,35,0]'
 expect "statuspage: today's failure is the last bar" "$(jq -c '.projects[1].history | [.failedDays, .bars[-1].failed, .bars[-1].day]' <<<"$st")" "[1,1,\"$(date -u +%Y-%m-%d)\"]"

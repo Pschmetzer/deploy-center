@@ -5,7 +5,7 @@
 - every page: a skip link that is the first link and points at an id on the page, one <main id=...>,
   a labelled <nav> when there are several, a <footer>, <html lang>, no skipped heading level (h1 to h3),
   every form control has a label, every button and link has a name, no duplicate id,
-  target=_blank has rel="noopener", no positive tabindex, no autoplay, tables have a header row
+  target=_blank has rel="noopener", no positive tabindex, no autoplay, tables have a header row and a name
 - css: a prefers-reduced-motion rule in every stylesheet that animates, :focus-visible is never removed
     scripts/check-a11y.py [site]   exits 1 and lists the problems (default: site/ of this repo)
 """
@@ -83,6 +83,8 @@ class Page(HTMLParser):
         self.unnamed = []
         self.issues = []
         self.tables = []   # [has_th]
+        self.table_names = []   # per <table>: has a name of its own (caption, aria-label(ledby), a named region around it)
+        self._region = None
         self._label_depth = 0
 
     def handle_starttag(self, tag, attrs):
@@ -117,6 +119,11 @@ class Page(HTMLParser):
             self._label_depth += 1
         if tag == "table":
             self.tables.append(False)
+            own = a.get("aria-label") or a.get("aria-labelledby")
+            self.table_names.append(bool(own or (self._region and self._region not in ("Table", "Tabelle"))))
+        self._region = a.get("aria-label") if a.get("role") == "region" else None
+        if tag == "caption" and self.table_names:
+            self.table_names[-1] = True
         if tag == "th" and self.tables:
             self.tables[-1] = True
         if tag in ("input", "select", "textarea") and a.get("type") not in ("hidden", "submit", "button"):
@@ -190,6 +197,9 @@ for p, pg in sorted(pages.items()):
         problems.append(f"{name}: duplicate id {i}")
     for i in sorted(set(pg.issues)):
         problems.append(f"{name}: {i}")
+    if not all(pg.table_names):
+        problems.append(f"{name}: {pg.table_names.count(False)} <table> without a name of its own (a <caption>, aria-labelledby "
+                        "the heading above, or a region named \"Table: <section>\")")
     for has_th in pg.tables:
         if not has_th:
             problems.append(f"{name}: a <table> without <th> header cells")

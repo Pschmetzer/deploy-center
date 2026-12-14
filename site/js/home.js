@@ -19,15 +19,17 @@ const DE=document.documentElement.lang==='de';
   // a saved choice: the bar follows it from the start (the head script only sets data-theme)
   if(root.hasAttribute('data-theme'))paintBar(root.getAttribute('data-theme'));
   // another tab changed the theme
-  addEventListener('storage',e=>{if(e.key!=='theme'||(e.newValue!=='light'&&e.newValue!=='dark'))return;root.setAttribute('data-theme',e.newValue);paintBar(e.newValue);swapImages();label()});
+  addEventListener('storage',e=>{if(e.key!=='theme'||(e.newValue!=='light'&&e.newValue!=='dark'&&e.newValue!==null))return;if(e.newValue===null)root.removeAttribute('data-theme');else root.setAttribute('data-theme',e.newValue);paintBar(current());swapImages();label()});
   const label=()=>document.querySelectorAll('.theme').forEach(b=>b.setAttribute('aria-label',current()==='light'?(DE?'Zum dunklen Modus wechseln':'Switch to dark mode'):(DE?'Zum hellen Modus wechseln':'Switch to light mode')));
   if(root.hasAttribute('data-theme')) swapImages();
   label();
   matchMedia('(prefers-color-scheme: light)').addEventListener('change',label);
   document.querySelectorAll('.theme').forEach(btn=>btn.addEventListener('click',()=>{
     const next=current()==='light'?'dark':'light';
-    root.setAttribute('data-theme',next);
-    try{localStorage.setItem('theme',next)}catch(e){}
+    // back to what the system shows: the choice is forgotten and the page follows the system again
+    const system=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';
+    if(next===system)root.removeAttribute('data-theme');else root.setAttribute('data-theme',next);
+    try{if(next===system)localStorage.removeItem('theme');else localStorage.setItem('theme',next)}catch(e){}
     paintBar(next); swapImages(); label();
   }));
 })();

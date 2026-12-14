@@ -197,7 +197,7 @@ deploys koyeb url &lt;service id&gt;</code></pre>
 <h2 id="follow">5. Follow the new deployment</h2>
 <p>The deploy id is the new deployment.</p><pre tabindex="0" role="region" aria-label="Code example: Follow the new deployment"><code class="language-bash">deploys koyeb status &lt;service id&gt; &lt;deployment id&gt;</code></pre><p><code>PENDING</code>, <code>STARTING</code> and similar count as building, <code>HEALTHY</code> as ready, <code>ERROR</code> as failed.</p>
 <h2 id="errors">Error patterns</h2>
-<div class="tablewrap" role="region" aria-label="Table" tabindex="0"><table>
+<div class="tablewrap" role="region" aria-label="Table: Error patterns" tabindex="0"><table>
   <thead><tr><th scope="col">Symptom</th><th scope="col">Cause</th><th scope="col">What to do</th></tr></thead>
   <tbody>
     <tr><th scope="row"><code>--sha</code>, <code>--preview</code> or <code>--no-cache</code> is refused</th><td>A redeploy uses the service's current definition</td><td>Run without the flag</td></tr>

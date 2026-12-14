@@ -154,7 +154,7 @@
 <p class="langnote"><a href="/de/vergleich/push-builds-stoppen-vergleich/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="table">The switches side by side</h2>
-<div class="tablewrap" role="region" aria-label="Table" tabindex="0"><table>
+<div class="tablewrap" role="region" aria-label="Table: The switches side by side" tabindex="0"><table>
   <thead><tr><th scope="col">Host</th><th scope="col">The switch</th><th scope="col">What it stops</th><th scope="col">Watch out for</th></tr></thead>
   <tbody>
     <tr><th scope="row">Vercel</th><td>Disconnect Git, <code>git.deploymentEnabled: false</code> in <code>vercel.json</code>, or an Ignored Build Step</td><td>Disconnecting stops every Git build; the other two keep the repository connected and skip by rule</td><td>An Ignored Build Step still creates a deployment that is then cancelled</td></tr>

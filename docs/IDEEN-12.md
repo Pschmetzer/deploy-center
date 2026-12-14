@@ -328,7 +328,7 @@ Status: ✅ erledigt (mit Hinweis, wenn es schon gebaut war oder nur geprüft wu
 37. ✅ [Feature] Team-Budget in `deploy-center.json` (`"budget":{"usd":300}`). – schon da als `deploys team-budget`
 38. [Feature] Agenten-Richtlinie in `deploy-center.json` statt Env (`DEPLOYS_MCP_ALLOW_*`, mcp/server.mjs:51-60).
 39. [Feature] Agenten-Build-Budget pro Tag (digest/classify.sh, pre-push-Warnung).
-40. [Feature] Prognose „Budget erreicht am TT.MM.“ (prüfen `monthPace`).
+40. ✅ [Feature] Prognose „Budget erreicht am TT.MM.“ (prüfen `monthPace`).
 41. [Feature] Action: `cost-label` am PR.
 42. [Feature] Kostenstellen `costCenter`, `deploys cost --by center --csv`.
 43. [Feature] Branch-Hotspots im Digest und `plan`.
@@ -336,18 +336,18 @@ Status: ✅ erledigt (mit Hinweis, wenn es schon gebaut war oder nur geprüft wu
 45. [Feature] Freigabe-Vertretung `deputies`.
 46. ✅ [Feature] Wochenrotation `onCall`. – schon da als `deploys oncall`
 47. ✅ [Feature] `deploys handoff [--to name]`. – schon da als `deploys handover`
-48. [Feature] Besitzer je Projekt `owners`, Erwähnung in integrations/lib/post.sh.
+48. ✅ [Feature] Besitzer je Projekt `owners`, Erwähnung in integrations/lib/post.sh.
 49. ✅ [Feature] Merge-Queue-Branches (`gh-readonly-queue/…`) nicht als „wartend“ zählen (prüfen).
 50. [Feature] Kundentext-Changelog via app/ClaudeAI.swift, Statusseite.
 51. [Feature] Notify.swift:170-173 – Snooze-Aktion „In 1 Stunde erinnern“.
 52. ✅ [Feature] Eskalation nach N Minuten (`DEPLOYS_NOTIFY_ESCALATE_AFTER`, lib/post.sh:14).
 53. ✅ [Feature] Kanal je Schwere in notify.sh (`DEPLOYS_NOTIFY_ONLY=failed`). – schon da: Routen je Ereignis in notify/watch.sh
-54. [Feature] `deploys team invite` (Einzeiler zum Weitergeben).
+54. ✅ [Feature] `deploys team invite` (Einzeiler zum Weitergeben).
 55. [Feature] Rechner „Mein Team“ mit teilbarem Link (calculator.js).
-56. [Feature] `deploys ledger --card out.png` ohne Projektnamen.
+56. ✅ [Feature] `deploys ledger --card out.png` ohne Projektnamen. – als SVG (`deploys ledger --card saved.svg`), PNG daraus mit jedem Browser
 57. ✅ [Feature] `deploys guard simulate` (Pre-Mortem; prüfen `guard status`). – schon da als `deploys guard --dry-run`
 58. [Feature] PR-Kommentarbefehl `/deploy-center plan|preview` plus Beispiel-Workflow.
-59. [Feature] statuspage.sh liest `notes/`-Datei je Projekt.
+59. ✅ [Feature] statuspage.sh liest `notes/`-Datei je Projekt.
 60. ✅ [Feature] `deploys report --month --md`.
 61. ✅ [Doku] README(.de).md:142-162 – Roadmap um „Nicht geplant“.
 62. ✅ [Doku] GOOD-FIRST-ISSUES.md – Zeitrahmen, Datei, Prüfbefehl je Aufgabe.
@@ -355,10 +355,10 @@ Status: ✅ erledigt (mit Hinweis, wenn es schon gebaut war oder nur geprüft wu
 64. [Doku] einheitlicher Kopf je Add-on-README, Prüfung in scripts/check-docs.py.
 65. ✅ [Doku] Teilübersetzungen (CLI.de.md 111 vs 362, GUARD.de.md 65 vs 112) kennzeichnen.
 66. ✅ [Doku] SECURITY.md – Abschnitt „Was du als Nutzer prüfen kannst“.
-67. [CI] ci.yml – `workflow_dispatch`.
+67. ✅ [CI] ci.yml – `workflow_dispatch`. – schon da (`workflow_dispatch` in ci.yml)
 68. [CI] ci.yml:98-103 – `codesign --verify --deep` und `plutil -lint` am Artefakt.
 69. [CI] pages.yml:24 – Vorschau-Artefakt `site-preview` für PRs.
-70. [Test] check-site.py – CSP-Hash des Theme-Skripts prüfen (prüfen).
+70. ✅ [Test] check-site.py – CSP-Hash des Theme-Skripts prüfen (prüfen). – schon da (check-site.py vergleicht die CSP-Hashes)
 71. [Test] tests/release-tests.sh – Add-on-Versionen/CHANGELOG-Köpfe, `scripts/bump.sh`.
 72. [UX] raycast/package.json:41-47 – Intervall 1m bei laufendem Build (prüfen).
 73. [UX] vscode – Aktivitätsleiste/SCM-Titelsymbol (prüfen).
