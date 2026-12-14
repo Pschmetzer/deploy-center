@@ -923,6 +923,24 @@ out="$(FAKE_DOCTOR_SLEEP=30.029 DEPLOYS_PREPUSH_TIMEOUT=1 push "refs/heads/main 
 contains "pre-push: a doctor that hangs lets the push go" "$out" "exit=0"
 [ $(( $(date +%s) - start )) -lt 6 ] && ok "pre-push: a hanging doctor is bounded by the timeout" || fail "pre-push: a hanging doctor is bounded by the timeout" "took too long"
 [ -n "$(stray_sleep 30.029)" ] && fail "pre-push: the hanging doctor is stopped" "still running" || ok "pre-push: the hanging doctor is stopped"
+# A build budget for agent branches (IDEEN-12 E #39): counted per day in the config folder, said when over, stopped only when asked.
+rm -f "$DEPLOYS_CONFIG/agent-builds.json"
+out="$(DEPLOYS_AGENT_BUILDS_PER_DAY=2 push "refs/heads/claude/fix-a $s1 refs/heads/claude/fix-a $z" https://github.com/me/site)"
+contains "pre-push agent budget: an agent branch's build is counted" "$out" "agent branches: 1 of 2 build(s) today."
+out="$(DEPLOYS_AGENT_BUILDS_PER_DAY=2 push "refs/heads/feature $s1 refs/heads/feature $z" https://github.com/me/site)"
+expect "pre-push agent budget: a person's branch is not counted" "$(jq -r .builds "$DEPLOYS_CONFIG/agent-builds.json"):$(grep -c 'agent branches' <<<"$out")" "1:0"
+DEPLOYS_AGENT_BUILDS_PER_DAY=2 push "refs/heads/cursor/x $s1 refs/heads/cursor/x $z" https://github.com/me/site >/dev/null
+out="$(DEPLOYS_AGENT_BUILDS_PER_DAY=2 push "refs/heads/claude/fix-b $s1 refs/heads/claude/fix-b $z" https://github.com/me/site)"
+contains "pre-push agent budget: over it, said" "$out" "agent branches have started 3 build(s) today, over the budget of 2"
+contains "pre-push agent budget: warns only, by default" "$out" "exit=0"
+git -C "$tmp/repo" config deploys.prepush.blockOverBudget true
+out="$(DEPLOYS_AGENT_BUILDS_PER_DAY=2 push "refs/heads/claude/fix-c $s1 refs/heads/claude/fix-c $z" https://github.com/me/site)"
+contains "pre-push agent budget: blockOverBudget stops it" "$out" "Push stopped (deploys.prepush.blockOverBudget)"
+git -C "$tmp/repo" config --unset deploys.prepush.blockOverBudget
+printf '{"day":"2000-01-01","builds":99}' > "$DEPLOYS_CONFIG/agent-builds.json"
+out="$(DEPLOYS_AGENT_BUILDS_PER_DAY=2 push "refs/heads/claude/fix-d $s1 refs/heads/claude/fix-d $z" https://github.com/me/site)"
+contains "pre-push agent budget: a new day starts at zero" "$out" "agent branches: 1 of 2 build(s) today."
+rm -f "$DEPLOYS_CONFIG/agent-builds.json"
 git -C "$tmp/repo" config deploys.prepush.block true
 out="$(push "refs/heads/main $s1 refs/heads/main $z" git@github.com:me/site.git)"
 contains "pre-push: blocks only when configured" "$out" "exit=1"

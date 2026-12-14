@@ -1362,6 +1362,43 @@ r = await s.call("deploys_doctor");
 }
 s.stop();
 
+// --- mcp-policy.json (IDEEN-12 E #38): it narrows what the env allows and never widens it ---
+{
+  const pdir = mkdtempSync(join(tmpdir(), "mcp-policy-"));
+  const policy = (p) => writeFileSync(join(pdir, "mcp-policy.json"), typeof p === "string" ? p : JSON.stringify(p));
+  const doctor = async (s2) => JSON.parse((await s2.call("deploys_doctor")).text).mcpServer ?? {};
+  policy({ writes: "preview", allowProjects: ["app-web", "site"], maxDeploys: 1 });
+  s = start({ DEPLOYS_CONFIG: pdir, DEPLOYS_MCP_ALLOW_DEPLOY: "1", DEPLOYS_MCP_ALLOW_PROJECTS: "app-web, netlify:shop" }, { elicit: yes });
+  await s.init();
+  let names = await s.names();
+  let me = await doctor(s);
+  check("policy: writes on in the env, preview in the file: preview", me.writes === "preview" && !names.includes("deploys_rollback") && /mcp-policy\.json/.test(me.writesHow), JSON.stringify(me));
+  check("policy: only the projects on both lists", JSON.stringify(me.allowProjects) === '["app-web"]', JSON.stringify(me.allowProjects));
+  check("policy: the lower cap wins", me.maxDeploys === 1, JSON.stringify(me));
+  r = await s.call("deploys_deploy", { project: "site", preview: true });
+  check("policy: a project only the file names is refused", r.error && /mcp-policy\.json/.test(r.text), r.text);
+  s.stop();
+  policy({ writes: "on", allowProjects: ["app-web"] });
+  s = start({ DEPLOYS_CONFIG: pdir }, { elicit: yes });
+  await s.init();
+  names = await s.names();
+  check("policy: the file cannot switch writes on", !names.includes("deploys_deploy") && (await doctor(s)).writes === "off", JSON.stringify(names.filter((n) => !n.startsWith("deploys_") || n.includes("deploy"))));
+  s.stop();
+  policy({ allowProjects: ["other"] });
+  s = start({ DEPLOYS_CONFIG: pdir, DEPLOYS_MCP_ALLOW_DEPLOY: "1", DEPLOYS_MCP_ALLOW_PROJECTS: "app-web" }, { elicit: yes });
+  await s.init();
+  me = await doctor(s);
+  check("policy: no project left on both lists, no writes", me.writes === "off" && /no project left/.test(me.writesHow) && !(await s.names()).includes("deploys_deploy"), JSON.stringify(me));
+  s.stop();
+  policy("{not json");
+  s = start({ DEPLOYS_CONFIG: pdir, DEPLOYS_MCP_ALLOW_DEPLOY: "1" }, { elicit: yes });
+  await s.init();
+  me = await doctor(s);
+  check("policy: a broken file turns writes off and says why", me.writes === "off" && /not JSON/.test(me.policyFile ?? ""), JSON.stringify(me));
+  s.stop();
+  rmSync(pdir, { recursive: true, force: true });
+}
+
 s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "1", DEPLOYS_MCP_WRITE_TIMEOUT: "1", FAKE_DEPLOY_SLEEP: "20.7", FAKE_BUILDING: "app-web" }, { elicit: yes });
 await s.init();
 r = await s.call("deploys_deploy", { project: "app-web" });

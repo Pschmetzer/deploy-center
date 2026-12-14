@@ -1,0 +1,2 @@
+- MCP server: the write rules can live in `<config>/mcp-policy.json` (`writes`, `allowProjects`, `maxDeploys`, `maxPerHour`) and hold for every client. The file only narrows what the environment allows; a broken file turns writes off.
+- pre-push hook: `git config deploys.prepush.agentBuildsPerDay 10` counts the builds that pushes of agent branches (claude/, cursor/, codex/ …) start each day and says when they go over; `deploys.prepush.blockOverBudget true` stops such a push.

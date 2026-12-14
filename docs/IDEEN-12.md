@@ -326,8 +326,8 @@ Status: ✅ erledigt (mit Hinweis, wenn es schon gebaut war oder nur geprüft wu
 35. ✅ [Test] integrations/tests/run.sh – Badge: gleichnamige Projekte, Entfernen alter Badges. – schon da (badge-Tests in run.sh)
 36. ✅ [Test] Alfred: Hauptfilter und Rollback-Filter gleiche Suche.
 37. ✅ [Feature] Team-Budget in `deploy-center.json` (`"budget":{"usd":300}`). – schon da als `deploys team-budget`
-38. [Feature] Agenten-Richtlinie in `deploy-center.json` statt Env (`DEPLOYS_MCP_ALLOW_*`, mcp/server.mjs:51-60).
-39. [Feature] Agenten-Build-Budget pro Tag (digest/classify.sh, pre-push-Warnung).
+38. ✅ [Feature] Agenten-Richtlinie in `deploy-center.json` statt Env (`DEPLOYS_MCP_ALLOW_*`, mcp/server.mjs:51-60). – <config>/mcp-policy.json, engt die Umgebung nur ein
+39. ✅ [Feature] Agenten-Build-Budget pro Tag (digest/classify.sh, pre-push-Warnung). – pre-push: deploys.prepush.agentBuildsPerDay (und blockOverBudget)
 40. ✅ [Feature] Prognose „Budget erreicht am TT.MM.“ (prüfen `monthPace`).
 41. ✅ [Feature] Action: `cost-label` am PR. – Action-Eingabe cost-label
 42. ✅ [Feature] Kostenstellen `costCenter`, `deploys cost --by center --csv`. – als `deploys cost-centers` (cost-centers.json)

@@ -15,6 +15,8 @@
 //                               preview = only deploys_deploy (preview deploys only) and deploys_cancel
 //   DEPLOYS_MCP_ALLOW_PROJECTS  comma list: only these projects may be deployed or rolled back
 //                               (name or platform:name; default: any)
+//   <config>/mcp-policy.json    the same rules in a file ({"writes":"preview","allowProjects":[...],"maxDeploys":2,
+//                               "maxPerHour":5}); it only narrows what the env allows, never widens it
 //   DEPLOYS_MCP_CONFIRM         how a write is confirmed: "ask" (default: the server asks the human,
 //                               and refuses when the client cannot ask) or "client" (trust the
 //                               client's own tool approval; only for clients without elicitation,
@@ -52,9 +54,42 @@ const VERSION = (() => {
 const NAME_RE = /^(?!-)(?!.*\.\.)[A-Za-z0-9._:-]+(\/[A-Za-z0-9._:-]+)?$/;
 // A deploy id: never starting with "-", so it can never be read as an option of deploys.
 const ID_RE = /^[A-Za-z0-9._][A-Za-z0-9._-]{0,127}$/;
-const ALLOW_MODE = process.env.DEPLOYS_MCP_ALLOW_DEPLOY;
+// The policy file (IDEEN-12 E #38): <config>/mcp-policy.json, for a rule kept with the CLI's settings instead of in each client's
+// env. It can only narrow what the environment allows, never widen it: an agent that can write files must not be able to
+// switch deploys on. {"writes": "off"|"preview"|"on", "allowProjects": ["app-web", "netlify:shop"], "maxDeploys": 2, "maxPerHour": 5}.
+// A file that cannot be read as such a policy turns writes off (and deploys_doctor says why).
+const POLICY_FILE = join(process.env.DEPLOYS_CONFIG || join(homedir(), ".config", "deploys"), "mcp-policy.json");
+const POLICY = (() => {
+  let raw;
+  try { raw = readFileSync(POLICY_FILE, "utf8"); } catch (e) { return e && e.code === "ENOENT" ? null : { broken: "it cannot be read" }; }
+  let p;
+  try { p = JSON.parse(raw); } catch { return { broken: "it is not JSON" }; }
+  if (!p || typeof p !== "object" || Array.isArray(p)) return { broken: "it is not a JSON object" };
+  const out = {};
+  if ("writes" in p) { if (!["off", "preview", "on"].includes(p.writes)) return { broken: "writes is not off, preview or on" }; out.writes = p.writes; }
+  if ("allowProjects" in p) {
+    if (!Array.isArray(p.allowProjects) || !p.allowProjects.every((x) => typeof x === "string" && x.trim())) return { broken: "allowProjects is not a list of names" };
+    out.allowProjects = p.allowProjects.map((x) => x.trim());
+  }
+  for (const k of ["maxDeploys", "maxPerHour"]) {
+    if (k in p) { if (!Number.isInteger(p[k]) || p[k] < 0) return { broken: `${k} is not a whole number` }; out[k] = p[k]; }
+  }
+  return out;
+})();
+const WRITE_RANK = { off: 0, preview: 1, on: 2 };
+const ENV_WRITES = process.env.DEPLOYS_MCP_ALLOW_DEPLOY === "1" ? "on" : process.env.DEPLOYS_MCP_ALLOW_DEPLOY === "preview" ? "preview" : "off";
+// The env's project list, narrowed by the file's: both given, only the names on both; none left means no deploys at all.
+const ENV_PROJECTS = (process.env.DEPLOYS_MCP_ALLOW_PROJECTS ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+const ALLOW_PROJECTS = !POLICY?.allowProjects ? ENV_PROJECTS
+  : ENV_PROJECTS.length ? ENV_PROJECTS.filter((x) => POLICY.allowProjects.includes(x)) : POLICY.allowProjects;
+const NO_PROJECT_LEFT = Boolean(POLICY?.allowProjects) && ALLOW_PROJECTS.length === 0;
+const WRITES = POLICY?.broken || NO_PROJECT_LEFT ? "off"
+  : POLICY?.writes && WRITE_RANK[POLICY.writes] < WRITE_RANK[ENV_WRITES] ? POLICY.writes : ENV_WRITES;
+const ALLOW_MODE = WRITES === "on" ? "1" : WRITES === "preview" ? "preview" : undefined;
 const ALLOW_DEPLOY = ALLOW_MODE === "1" || ALLOW_MODE === "preview";
 const PREVIEW_ONLY = ALLOW_MODE === "preview";
+// Where the write mode came from, for deploys_doctor.
+const WRITES_FROM = WRITES === ENV_WRITES ? "DEPLOYS_MCP_ALLOW_DEPLOY" : `mcp-policy.json${POLICY?.broken ? ` (${POLICY.broken})` : NO_PROJECT_LEFT ? " (no project left in allowProjects)" : ""}`;
 const TIMEOUT_MS = posInt(process.env.DEPLOYS_MCP_TIMEOUT, 90) * 1000;
 const MAX_OUTPUT = posInt(process.env.DEPLOYS_MCP_MAX_OUTPUT, 20000);
 // simulate and ledger read pushes and builds of every project: often a minute or two.
@@ -62,8 +97,7 @@ const SLOW_TIMEOUT_MS = posInt(process.env.DEPLOYS_MCP_SLOW_TIMEOUT, 300) * 1000
 // How often a call with a progressToken reports that it still runs (milliseconds; default 10 s).
 const PROGRESS_MS = posInt(process.env.DEPLOYS_MCP_PROGRESS_MS, 10_000);
 // After one yes an agent must not deploy in a loop: a cap per server process, and an optional list.
-const MAX_DEPLOYS = posInt(process.env.DEPLOYS_MCP_MAX_DEPLOYS, 3);
-const ALLOW_PROJECTS = (process.env.DEPLOYS_MCP_ALLOW_PROJECTS ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+const MAX_DEPLOYS = Math.min(posInt(process.env.DEPLOYS_MCP_MAX_DEPLOYS, 3), POLICY?.maxDeploys ?? Infinity);
 // Starting a deploy can take long (a Vercel upload); stopping it half-way may still leave it started.
 const WRITE_TIMEOUT_MS = posInt(process.env.DEPLOYS_MCP_WRITE_TIMEOUT, 300) * 1000;
 const CONFIRM = process.env.DEPLOYS_MCP_CONFIRM === "client" ? "client" : "ask";
@@ -828,7 +862,8 @@ function serverPolicy() {
     deploys: bin ? (bin.startsWith(`${home}${sep}`) ? `~${bin.slice(home.length)}` : bin) : null,
     deploysFrom: from,
     writes: ALLOW_DEPLOY ? (PREVIEW_ONLY ? "preview" : "on") : "off",
-    writesHow: ALLOW_DEPLOY ? "DEPLOYS_MCP_ALLOW_DEPLOY" : "start the server with DEPLOYS_MCP_ALLOW_DEPLOY=1 (or preview) to deploy from here",
+    writesHow: ALLOW_DEPLOY || WRITES !== ENV_WRITES ? WRITES_FROM : "start the server with DEPLOYS_MCP_ALLOW_DEPLOY=1 (or preview) to deploy from here",
+    policyFile: POLICY ? (POLICY.broken ? `mcp-policy.json: ${POLICY.broken}, so writes are off` : "mcp-policy.json") : null,
     confirm: CONFIRM,
     allowProjects: ALLOW_PROJECTS.length ? ALLOW_PROJECTS : "any",
     startsThisProcess: started,
@@ -3127,10 +3162,14 @@ let started = 0, writing = false;
 // A typo ("ten", "-1", "5x") must not switch the cap off: only a plain "0" does; anything else wrong keeps the default.
 const MAX_PER_HOUR = (() => {
   const v = process.env.DEPLOYS_MCP_MAX_PER_HOUR;
-  if (v === undefined || v.trim() === "") return 10;
-  if (/^\d+$/.test(v.trim())) return Number(v.trim());
-  process.stderr.write(`deploys-mcp: DEPLOYS_MCP_MAX_PER_HOUR=${JSON.stringify(v)} is not a number; using the default of 10.\n`);
-  return 10;
+  let n = 10;
+  if (v === undefined || v.trim() === "") n = 10;
+  else if (/^\d+$/.test(v.trim())) n = Number(v.trim());
+  else process.stderr.write(`deploys-mcp: DEPLOYS_MCP_MAX_PER_HOUR=${JSON.stringify(v)} is not a number; using the default of 10.\n`);
+  // mcp-policy.json can only lower it: a cap the env turned off (0) is on again with the file's number.
+  const f = POLICY?.maxPerHour;
+  if (f === undefined || f === 0) return n;
+  return n === 0 ? f : Math.min(n, f);
 })();
 const STARTS_FILE = join(process.env.DEPLOYS_CONFIG || join(homedir(), ".config", "deploys"), "mcp-starts.json");
 function recentStarts() {
@@ -3213,7 +3252,7 @@ const unsure = new Set();
 function allowed(platform, name) {
   if (!ALLOW_PROJECTS.length) return;
   if (ALLOW_PROJECTS.includes(name) || ALLOW_PROJECTS.includes(`${platform}:${name}`)) return;
-  throw new ToolError(`${platform}:${name} is not in DEPLOYS_MCP_ALLOW_PROJECTS (${ALLOW_PROJECTS.join(", ")}). Nothing was started.`);
+  throw new ToolError(`${platform}:${name} is not in DEPLOYS_MCP_ALLOW_PROJECTS${POLICY?.allowProjects ? " and mcp-policy.json" : ""} (${ALLOW_PROJECTS.join(", ")}). Nothing was started.`);
 }
 
 function underCap() {

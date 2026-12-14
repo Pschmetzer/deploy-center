@@ -428,6 +428,12 @@ and tells you to deploy in Deploy Center or with `deploys vercel deploy app-web`
 | `DEPLOYS_MCP_MAX_PER_HOUR` | `10` | The same across restarts of the server (a client that reconnects starts a new process) and across servers running at once (two clients): the last hour's starts are kept in `<config>/mcp-starts.json` (mode 0600), and a start takes its place there under a lock before it runs. A start the CLI refused gives its place back. While another server holds the lock for more than about 2 s the start is refused (never started without its place); a lock older than 10 s is taken over. `0` turns it off. |
 | `DEPLOYS_MCP_ALLOW_PROJECTS` | any | Comma list (`web,vercel:api`): only these may be deployed or rolled back. |
 
+The same rules can live in `<config>/mcp-policy.json`, next to the CLI's settings, so they hold for every client without
+editing each one's config: `{"writes": "preview", "allowProjects": ["web", "vercel:api"], "maxDeploys": 2, "maxPerHour": 5}`.
+The file only narrows what the environment allows. `writes` lowers the mode (`on` → `preview` → `off`) but cannot turn writes
+on, `allowProjects` keeps the names on both lists (none left: no writes), and the caps take the lower number. A file that is
+not such a policy turns writes off; `deploys_doctor` shows where the mode came from (`writesHow`, `policyFile`).
+
 ## Tests
 
 ```bash
