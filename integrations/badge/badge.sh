@@ -1,5 +1,5 @@
 #!/bin/bash
-# badge.sh — one SVG status badge per project, e.g. "deployed | 3 d ago · 4 commits waiting".
+# badge.sh — one SVG status badge per project, e.g. "deployed | 2026-12-01 · 4 commits waiting".
 #
 #   integrations/badge/badge.sh [out-dir]              read every project through `deploys`
 #   integrations/badge/badge.sh [out-dir] list.json    read a saved list instead (- for stdin)

@@ -208,6 +208,10 @@ enum Tool {
     /// once the other fills its pipe), and a command that hangs is ended after `timeout` seconds.
     static func run(_ args: [String], stdin: String? = nil, timeout: Double = 120) async throws -> Data {
         if let fake = testRunner { return try await fake(args) }
+        // Background reads wait for one of a few slots; their timeout starts once they run.
+        let rank = ToolGate.rank(args)
+        if let rank { try await ToolGate.shared.acquire(rank: rank) }
+        defer { if rank != nil { ToolGate.shared.release() } }
         // A cancelled Swift task ends the process too, instead of letting it run to its timeout.
         let running = Running()
         return try await withTaskCancellationHandler {

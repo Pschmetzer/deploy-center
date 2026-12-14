@@ -93,6 +93,9 @@ struct LogSearchView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var logs: [(project: String, text: String)] = []
     @State private var loading = true
+    /// Also the newest build of the projects that did not fail: where a warning shows before anything breaks.
+    @State private var everyProject = false
+    static let newestLimit = 30
     @State private var query = ""
     @State private var unreadable = 0
     @State private var readAt: Date?
@@ -111,12 +114,18 @@ struct LogSearchView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text(L("Failed builds", "Fehlgeschlagene Builds")).font(.headline)
+                Text(everyProject ? L("Newest builds", "Neueste Builds") : L("Failed builds", "Fehlgeschlagene Builds")).font(.headline)
                 Spacer()
                 Button(L("Reload", "Neu laden")) { Task { loading = true; await load() } }.disabled(loading)
                 Button(L("Close", "Schließen")) { dismiss() }.keyboardShortcut(.cancelAction)
             }.padding(16)
-            TextField(L("Search the logs of failed projects", "In den Logs fehlgeschlagener Projekte suchen"), text: $query)
+            Picker(L("Search in", "Suchen in"), selection: $everyProject) {
+                Text(L("Failed", "Fehlgeschlagene")).tag(false)
+                Text(L("Newest \(Self.newestLimit), successful too", "Neueste \(Self.newestLimit), auch erfolgreiche")).tag(true)
+            }
+            .pickerStyle(.segmented).padding(.horizontal, 16).padding(.bottom, 8).disabled(loading)
+            .onChange(of: everyProject) { _, _ in loading = true; Task { await load() } }
+            TextField(L("Search the logs", "Logs durchsuchen"), text: $query)
                 .textFieldStyle(.roundedBorder).padding(.horizontal, 16).padding(.bottom, 10)
                 .focused($searchFocused)
                 .accessibilityLabel(L("Search the logs", "Logs durchsuchen"))
@@ -124,7 +133,8 @@ struct LogSearchView: View {
             if loading {
                 ProgressView(L("Reading the logs …", "Lese die Logs …")).padding(24).frame(maxWidth: .infinity)
             } else if logs.isEmpty {
-                Text(L("No project has failed, so there is nothing to search.", "Kein Projekt ist fehlgeschlagen, also gibt es nichts zu durchsuchen."))
+                Text(everyProject ? L("No build log could be read.", "Kein Build-Log war lesbar.")
+                     : L("No project has failed, so there is nothing to search.", "Kein Projekt ist fehlgeschlagen, also gibt es nichts zu durchsuchen."))
                     .foregroundStyle(.secondary).padding(24).frame(maxWidth: .infinity)
             } else {
                 List {
@@ -143,7 +153,7 @@ struct LogSearchView: View {
                                 }
                                 HStack(spacing: 12) {
                                     CopyButton(title: L("Copy error line", "Fehlerzeile kopieren")) { shown(g.sample) }.buttonStyle(.link).font(.caption)
-                                    let same = failed.filter { g.projects.contains($0.name) && store.canFixWithClaude($0) }
+                                    let same = failed.filter { $0.failed && g.projects.contains($0.name) && store.canFixWithClaude($0) }
                                     if same.count > 1 && !store.observer {
                                         Button(L("Fix all \(same.count) with Claude", "Alle \(same.count) mit Claude beheben")) {
                                             Task { for i in same { await store.fixWithClaude(i) } }
@@ -193,7 +203,11 @@ struct LogSearchView: View {
     private func load() async {
         var got: [(project: String, text: String)] = [], from: [Item] = []
         var bad = 0
-        failed = store.allItems.filter { $0.failed }
+        // `failed` is what was read (the name is used to scrub what is shown): failed rows, or the newest builds.
+        failed = everyProject
+            ? Array(store.allItems.filter { $0.lastAt != nil || $0.latestId != nil }
+                .sorted { ($0.lastAt ?? .distantPast) > ($1.lastAt ?? .distantPast) }.prefix(Self.newestLimit))
+            : store.allItems.filter { $0.failed }
         for i in failed {
             let key = "\(i.platform.cli)|\(i.id)", stamp = LogCache.stamp(latestId: i.latestId, lastAt: i.lastAt)
             if let t = LogCache.text(key, stamp: stamp) {
@@ -203,6 +217,6 @@ struct LogSearchView: View {
                 got.append((i.name, t)); from.append(i)
             } else { bad += 1 }
         }
-        sources = from; logs = got; firstSeen = LogFirstSeen.record(LogGroups.group(got).map(\.signature)); unreadable = bad; readAt = Date(); loading = false
+        sources = from; logs = got; firstSeen = everyProject ? [:] : LogFirstSeen.record(LogGroups.group(got).map(\.signature)); unreadable = bad; readAt = Date(); loading = false
     }
 }

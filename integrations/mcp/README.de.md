@@ -113,6 +113,7 @@ Die Beschreibungen, die der Agent sieht, sind englisch. Diese Tabelle sagt auf D
 | `deploys_pr_lead(pr)` | `deploys pr-lead <pr> --json` | Der Weg eines Pull Requests: geöffnet, gemergt, live auf jedem Projekt, mit den Wartezeiten dazwischen. `pr` ist `owner/name#42` oder `#42`. |
 | `deploys_cost_per_pr(days?, project?, top?)` | `deploys cost-per-pr --json` | Build-Minuten und Kosten hinter jedem Pull Request, die teuersten zuerst, aus dem Journal. |
 | `deploys_is_live(ref, repo?)` | `deploys is-live <ref> --exit-zero --json` | Ist ein Commit oder Pull Request (`#42`) schon live, auf welchen Projekten und seit wann. |
+| `deploys_wait(project, timeout_minutes?)` | `deploys watch <project> --json` | Folgt dem neuesten Deploy, bis er live, fehlgeschlagen oder abgebrochen ist, und antwortet einmal (höchstens 30 Minuten). Startet nichts. |
 | `deploys_review_queue(all?, no_drafts?)` | `deploys review-queue --json` | Offene Pull Requests mit fertiger Vorschau, neueste zuerst, mit jeder Vorschau-Adresse. |
 | `deploys_preview_links(pr?, branch?, all?)` | `deploys preview-links --json` | Die Vorschau-Adresse jedes Projekts, oder die eines Pull Requests oder Branches. |
 | `deploys_stale_previews(days?)` | `deploys stale-previews --json` | Vorschauen, deren Pull Request gemergt oder geschlossen ist oder die seit Tagen niemand anfasste. Löscht nichts. |
@@ -223,6 +224,7 @@ Die Beschreibungen, die der Agent sieht, sind englisch. Diese Tabelle sagt auf D
 | `deploys_team_budgets(warn?)` | `deploys team-budget status --warn N --json` | Das Monatslimit je Vercel-Team, die bisherigen Ausgaben und eine Prognose mit `near`/`over`. Nur lesend: kein Limit wird gesetzt. |
 | `deploys_rollback_preview(project)` | `deploys history <p> 5 --json`, `deploys rollback <p> --dry-run --json` | Was ein Rollback tun würde: der aktuelle Deploy und der, zu dem Produktion zurückginge (die eigene Wahl des Hosts, wo er sie nennen kann; `targetFrom` sagt, welche). Rollt nichts zurück; das Rollback bleibt ein eigener Schritt, den der Mensch bestätigt. |
 | `deploys_status(project?)` | `deploys status --json` | Was gerade baut, und der neueste Zustand jedes Projekts (auch fehlgeschlagene). Mit `project`: nur dieses, über `--no-github` (keine GitHub-Aufrufe), um einem Deploy zu folgen. |
+| `deploys_wait(project, timeout_minutes?)` | `deploys watch <p> --timeout <m>m --json` | Folgt dem neuesten Deploy eines Projekts, bis er live, fehlgeschlagen oder abgebrochen ist, und antwortet dann einmal (Standard 15 Minuten, höchstens 30). Startet nichts. |
 | `deploys_list(platform?, query?, limit?, repo?)` | `deploys list --json` | Jedes Projekt mit Plattform, Repo, Branch und Auto-Deploy-Schalter. Keine GitHub-Aufrufe. Die Filter verkleinern die Liste, bevor sie auf die passende Länge gekürzt wird (`deploys_changed` und `deploys_status` nehmen sie auch; `deploys_status` zusätzlich `only_failed`). |
 | `deploys_risk(project)` | `deploys risk <p> --json` | Grün, gelb oder rot für das, was wartet: Migrationen, Lockfiles, Konfiguration, Umfang. |
 | `deploys_diff(project)` | `deploys diff <p>` | Commits und Dateien zwischen dem, was live ist, und dem Branch. |

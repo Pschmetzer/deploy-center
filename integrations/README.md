@@ -10,7 +10,7 @@ stays off: nothing here deploys unless a person asks for it.
 | [hooks/](hooks/) | A git `pre-push` hook. It warns how many builds a push would start on projects that still deploy on push. | no |
 | [gh-extension/](gh-extension/) | `gh deploys …`: the CLI as a GitHub CLI extension; every argument goes to `deploys` unchanged. |
 | [agent-rules/](agent-rules/) | Rules to copy for Cursor (`.cursor/rules`) and agents that read `AGENTS.md`: what to read with `deploys`, and to start nothing unasked. |
-| [badge/](badge/) | An SVG badge per project, for example `deployed · 3 d ago · 4 commits waiting`. No server needed. | SVG and JSON files in a folder you name |
+| [badge/](badge/) | An SVG badge per project, for example `deployed · 2026-12-01 · 4 commits waiting` (the date the live commit went live). No server needed. | SVG and JSON files in a folder you name |
 | [statuspage/](statuspage/) | A static "what shipped when" page (`index.html`, an Atom feed, `status.json`) for the projects you list, with an optional site check. Any static host. | the page files in a folder you name |
 | [notify/](notify/) | A daily summary ("live today / waiting") sent to one or more webhooks: Discord, Slack-compatible (Mattermost, Rocket.Chat), ntfy, Telegram, Microsoft Teams, Google Chat, Matrix hookshot, Pushover or your own jq template; `--event` posts one deploy as Slack blocks, a Discord embed or a Teams Adaptive Card with status, duration, link and a rollback hint; e-mail over SMTP; `watch.sh` posts each deploy as it ends from the journal, routed per project and event, with quiet hours and bursts grouped. | messages to your webhooks |
 | [claude-code/](claude-code/) | A Claude Code plugin: fourteen skills (`/deploy-center:deploys-*`), and a read-only reminder after `git push`. It deploys only after you say yes. Install: `/plugin marketplace add Pschmetzer/deploy-center`, then `/plugin install deploy-center@deploy-center`. See [docs/CLAUDE-CODE.md](../docs/CLAUDE-CODE.md). | deploys after your yes |
@@ -61,13 +61,13 @@ approve-workflow tests need `ruby`, and the VS Code tests `npm ci` in `vscode/`;
 | MCP server | every tool, the server's own confirmation (yes, no, cancel, no tick, no elicitation), limits, timeouts, masking | a real deploy through each host (Claude Code, Claude Desktop, Cursor, VS Code) |
 | Action | the steps' scripts (changed, only/exclude, dry-run, deploy, wait for builds, risk gate, setup checks) | a run on GitHub's runners against real accounts |
 | Digest and approve workflow | the scripts, the issue and message texts, the approval checks | a run on GitHub and a real post |
-| Notify, badge, status page | the texts, payloads, files and failure cases | a real post, a published page |
+| Notify, badge, status page | the texts, payloads, files and failure cases; `watch.sh` routes, quiet hours, bursts, escalation and owners (`tests/notify-watch.sh`) | a real post, a published page |
 | Claude Code plugin | the hook (which commands count), the files with `claude plugin validate` when installed | a session against real accounts |
 | pre-push hook | which pushes start builds, the timeouts | — |
 | VS Code extension | the CLI runner, the model, the masker, scoping; the controller against a stand-in `vscode` (confirmation, double start, deploy a repo, failures, Copy for AI) | inside a real editor (no `@vscode/test-electron` run) |
 | Neovim plugin | the list and its order, a name on two hosts, why, is-live, Cancel starts nothing, Deploy starts only the provider's deploy, German texts, a CLI that fails or is missing (headless Neovim) | inside your own Neovim setup |
 | Emacs package | the list buffer and its order, a name on two hosts, why, log, is-live, "no" starts nothing, "yes" starts only the provider's deploy, German texts, a CLI that fails or is missing, the mode-line mode, byte-compiling (batch Emacs, ERT) | inside your own Emacs setup |
-| Raycast extension | type check, lint; the log rules are the same as VS Code's | the commands in Raycast |
+| Raycast extension | type check, lint, unit tests (`npm test`: the lists, the log rules, the plan drift); the log rules are the same as VS Code's | the commands in Raycast |
 | Alfred filter | the JSON items, sorting, the query, a CLI that fails, the name check | inside Alfred |
 | SwiftBar plugin | the title and the menu lines, the links, German texts, a CLI that fails, no deploy item | inside SwiftBar or xbar |
 | Prompt segment and SketchyBar | the counts, the tmux colours, the Waybar JSON and the Xfce Generic Monitor tags (German too), the background refresh and its lock, a fresh cache that starts nothing, a CLI that fails; the SketchyBar label and colours | inside a real shell, tmux, Waybar, the Xfce panel or SketchyBar |

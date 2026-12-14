@@ -65,6 +65,9 @@ enum Accounts {
 
     static func names(_ host: String, _ d: UserDefaults = .standard) -> [String] { d.stringArray(forKey: namesKey(host)) ?? [] }
     static func active(_ host: String, _ d: UserDefaults = .standard) -> String? { d.string(forKey: activeKey(host)) }
+    private static func staleKey(_ host: String) -> String { "accounts.stale." + host }
+    /// The removed account whose key the script still uses, until another one is switched to.
+    static func stale(_ host: String, _ d: UserDefaults = .standard) -> String? { d.string(forKey: staleKey(host)) }
 
     /// Adds an account. None is marked active by adding, the first one neither: it is the key the script uses only
     /// when the person saved it with the same key; switching is what hands it over. False when the label or key is
@@ -80,7 +83,7 @@ enum Accounts {
     static func remove(host: String, label: String, secrets: SecretStore = KeychainSecrets(), _ d: UserDefaults = .standard) {
         secrets.delete(service: service(host), account: label)
         d.set(names(host, d).filter { $0 != label }, forKey: namesKey(host))
-        if active(host, d) == label { d.removeObject(forKey: activeKey(host)) }
+        if active(host, d) == label { d.removeObject(forKey: activeKey(host)); d.set(label, forKey: staleKey(host)) }
     }
 
     /// The key of an account, for the hand-over only.
@@ -89,7 +92,7 @@ enum Accounts {
     }
 
     static func markActive(host: String, label: String, _ d: UserDefaults = .standard) {
-        if names(host, d).contains(label) { d.set(label, forKey: activeKey(host)) }
+        if names(host, d).contains(label) { d.set(label, forKey: activeKey(host)); d.removeObject(forKey: staleKey(host)) }
     }
 
     /// Hands the account's key to the script. Nil on success, else a message (never with the key in it).
@@ -121,7 +124,7 @@ struct AccountsCard: View {
     @State private var switching: String?
     struct RemoveAsk: Identifiable { let host: String, label: String; var id: String { host + "/" + label } }
 
-    private var hosts: [ProviderInfo] { store.enabledProviders.filter { $0.id != "vercel" } }
+    private var hosts: [ProviderInfo] { store.enabledProviders }
 
     var body: some View {
         if !hosts.isEmpty {
@@ -130,6 +133,15 @@ struct AccountsCard: View {
                     let names = Accounts.names(h.id), active = Accounts.active(h.id)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(h.label).font(.callout.weight(.semibold))
+                        if h.id == "vercel" {
+                            Text(L("A switched account’s token replaces the Vercel CLI login.", "Das Token eines gewählten Kontos ersetzt die Anmeldung der Vercel-CLI."))
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                        if let gone = Accounts.stale(h.id) {
+                            Text(L("The key of the removed account \(gone) is still in use until you switch to another one.",
+                                   "Der Schlüssel des entfernten Kontos \(gone) wird weiter genutzt, bis du zu einem anderen wechselst."))
+                                .font(.caption).foregroundStyle(Color.warningText)
+                        }
                         ForEach(names, id: \.self) { n in
                             HStack {
                                 Image(systemName: n == active ? "checkmark.circle.fill" : "circle").foregroundStyle(n == active ? Color.good : Color.secondary).accessibilityHidden(true)
