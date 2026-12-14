@@ -11,4 +11,6 @@ func suite_wall_display() {
     expect("wall: building", WallTile.of(busy), WallTile.running)
     waiting.selected = false
     expect("wall: failed first, live last", WallTile.sorted([live, waiting, busy, broken]).map(WallTile.of), [WallTile.failed, .running, .waiting, .live])
+    expect("wall: all lists current says nothing", WallTile.staleNote([]) == nil, true)
+    expect("wall: a stale list is named", WallTile.staleNote(["Vercel", "Render"])?.contains("Vercel, Render") ?? false, true)
 }
