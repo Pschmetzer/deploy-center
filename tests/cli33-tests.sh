@@ -68,6 +68,8 @@ has "narrow: a mistyped --exclude is an error" "$(nc 'excl=(shpo)')" 'No project
 expect "narrow: platform:name is excluded" "$(nc 'excl=(vercel:shop)')" "api"
 expect "narrow: --only" "$(nc 'only=(shop)')" "shop"
 rm -f "$C/names.json"
+has "narrow: without names.json a typo is still an error" "$(nc 'excl=(shpo)')" 'No project named "shpo"'
+expect "narrow: without names.json a name of the list passes" "$(nc 'excl=(api)')" "shop"
 expect "preview: unreadable commits are unknown, not ok" \
   "$(DEPLOYS_LIB=1 bash -c '. ./deploys; preview_from "{\"name\":\"w\",\"platform\":\"vercel\"}" "{\"commits\":[]}" "{\"level\":\"unknown\"}" "[]" "{}" null | jq -r .verdict')" "unknown"
 
@@ -106,6 +108,21 @@ expect "ci: red is exit 1" "$(ci red)" "1"
 expect "ci: still running after --wait is exit 2" "$(ci wait --wait 1s)" "2"
 rm -f "$tmp/bin/gh"
 has "explain: a project name is needed" "$(d explain)" "explain <project>"
+# explain on a copy of the program with one made-up platform (nothing real is asked)
+app="$tmp/app"; mkdir -p "$app"; cp -R deploys lib providers "$app/"
+cat > "$app/providers/zfake.sh" <<'FAKE'
+zfake_meta() { printf '%s\n' '{"id":"zfake","label":"Fake","noun":"project","defaultOn":false,"keyEnv":[],"keychain":"","caps":{}}'; }
+zfake_ready() { return 0; }
+zfake_json() { echo '[{"id":"p1","name":"shop","deployable":true,"lastSha":"aaaaaaa1"},{"id":"p2","name":"blog","deployable":false},{"id":"p3","name":"busy","deployable":true,"paused":true}]'; }
+zfake_has() { case "$1" in shop) echo p1;; blog) echo p2;; busy) echo p3;; *) return 1;; esac; }
+FAKE
+printf '{"enabled":["zfake"]}' > "$C/providers.json"
+ex() { bash "$app/deploys" explain "$@" 2>&1; }
+expect "explain: no repo, so the branch head is unknown" "$(ex shop)" "unknown: the branch head is not known (gh missing or not logged in?)"
+expect "explain: not deployable" "$(ex blog)" "no: not deployable (repo unknown, or the service is suspended)"
+expect "explain: suspended" "$(ex busy)" "no: suspended"
+ex nope >/dev/null; expect "explain: an unknown project fails" "$?" "1"
+rm -f "$C/providers.json"
 
 # --- saved Claude accounts (claude is a stand-in) ---
 cat > "$tmp/bin/claude" <<'G'

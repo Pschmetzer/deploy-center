@@ -217,7 +217,7 @@ perf_unlock() { [ "$(cat "$PERF_DIR/admit.lock/pid" 2>/dev/null || true)" = "$$"
 # perf_wait_main [--max-wait 10m] [--fail-open] [--quiet]: 0 when a heavy command may start, 75 when the Mac stayed red
 # for the whole wait (and no --fail-open). Every error of the guard itself is 0: it never stops work on its own fault.
 perf_wait_main() {
-  local maxw="" failopen=0 quiet=0 conf start now snap prev="" raw last="" lastsay=0 stag poll lvl
+  local maxw="" failopen=0 quiet=0 conf start now snap prev="" raw last="" lastsay=0 stag poll lvl admit hold
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --max-wait) maxw="${2:-}"; shift ;;
@@ -240,10 +240,12 @@ perf_wait_main() {
     [ -n "$prev" ] || prev="$(perf_prev_sample "${raw%% *}" 30)"
     snap="$(perf_judge "$raw" "$(perf_procs 2>/dev/null || echo '{"sessions":0,"checks":0,"groups":[],"top":[]}')" "$conf" "$prev" 2>/dev/null)" || return 0
     [ -n "$snap" ] || return 0
-    PERF_LAST_LEVEL="$(jq -r .level <<<"$snap" 2>/dev/null)"
+    # One jq for the three fields this round needs (level, admit, the hold reasons), unit-separated.
+    IFS=$'\037' read -r lvl admit hold <<<"$(jq -r '[(.level // ""), (.admit == true | tostring), ((.hold // []) | join("; "))] | join("\u001f")' <<<"$snap" 2>/dev/null)"
+    PERF_LAST_LEVEL="$lvl"
     # The next reading measures the swap rate against this one (at least 5 s apart).
     prev="${raw%% *} $(echo "$raw" | awk '{print $11}')"
-    if [ "$(jq -r .admit <<<"$snap")" = true ]; then
+    if [ "$admit" = true ]; then
       perf_lock || return 0
       now="$(date +%s)"
       if [ $(( now - $(cat "$PERF_DIR/last-admit" 2>/dev/null || echo 0) )) -ge "$stag" ]; then
@@ -254,9 +256,9 @@ perf_wait_main() {
       perf_unlock
       last="another heavy command started just now"
     else
-      last="$(jq -r '.hold | join("; ")' <<<"$snap")"
+      last="$hold"
     fi
-    now="$(date +%s)"; lvl="$(jq -r .level <<<"$snap")"
+    now="$(date +%s)"
     if [ $(( now - start )) -ge "$maxw" ]; then
       if [ "$lvl" = red ] && [ "$failopen" = 0 ]; then
         echo "perf: the Mac is overloaded ($last). Not started after waiting $(( (now - start) / 60 )) min. Do not retry right away: wait some minutes, or run it in a cloud session." >&2

@@ -477,6 +477,11 @@ netlify_deploy_json() {
     || die "$site has no build hook yet. Run: deploys netlify autodeploy-off $site"
   [ "$(echo "$hk" | jq '.rule == true')" = true ] \
     || die "$site is not deployable yet: the netlify.toml ignore rule was not found. Run: deploys netlify autodeploy-off $site"
+  # "Lock publishing" in Netlify: the build runs, but the live site keeps the old one. Say so
+  # before starting; a read that fails is no reason to stop the deploy.
+  if netlify_call GET "/sites/$id" 2>/dev/null | jq -e '.published_deploy.locked == true' >/dev/null 2>&1; then
+    echo "Netlify: publishing is locked for $site. The build will not go live until you unlock it in Netlify." >&2
+  fi
   if declare -F start_lock >/dev/null; then lock="$(start_lock "netlify-$id")" || exit 1; fi
   # The deploys that exist before the call: the new one is the first id not among them. Ids, not
   # times, so a clock that is off by a minute cannot pick an old deploy.
