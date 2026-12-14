@@ -14,6 +14,7 @@ das Log; melde bitte in einem Issue, was du findest.
 | [telegram-waiting-bot.sh](telegram-waiting-bot.sh) | Ein nur lesender Telegram-Bot: `/waiting` und `/failed` in den Chats, die du angibst (`DEPLOYS_BOT_CHATS`). Long Polling, kein Webhook und kein offener Port; er hat keinen Befehl, der deployt. |
 | [plan-pr-comment.yml](plan-pr-comment.yml) + [plan-comment.sh](plan-comment.sh) | GitHub Actions im Repo deiner App: Wird ein PR gemergt, kommentiert es, was der nächste Deploy starten und was er kosten würde (`deploys plan --json`, eine Schätzung), und aktualisiert diesen Kommentar bei späteren Merges. Nur lesend. `plan-comment.sh` macht aus dem Plan-JSON Markdown und maskiert Projektnamen. |
 | [claude-pr-ship-check.yml](claude-pr-ship-check.yml) | GitHub Actions im Repo deiner App: Bei jedem PR kommentiert Claude „What this ships“ (betroffene Projekte, Risiko, Auto-Deploy aus). Siehe [docs/CLAUDE-IN-APP.de.md](../docs/CLAUDE-IN-APP.de.md). |
+| [pre-deploy-db-backup.sh](pre-deploy-db-backup.sh) | Ein Pre-Deploy-Hook für `~/.config/deploys/hooks.d`: `pg_dump` vor einem Produktions-Deploy der Projekte, die du nennst; eine fehlgeschlagene Sicherung stoppt diesen Start. |
 | [../docs/deploy-on-label.yml](../docs/deploy-on-label.yml) | GitHub Actions im Repo deiner App: Ein gemergter PR mit dem Label `deploy` ruft einen Render-Deploy-Hook auf. |
 | [../scripts/daily-deploy.plist.example](../scripts/daily-deploy.plist.example) | macOS-LaunchAgent: der tägliche Deploy auf deinem eigenen Mac um 18:00. |
 

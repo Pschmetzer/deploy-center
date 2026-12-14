@@ -18,7 +18,7 @@ Aus einem Vergleich mit den Dashboards der Hoster, Status-Apps und Self-Hosting-
 - [ ] 11 Vercel-Cron-Jobs listen und abschalten (Listen: `deploys crons`; Abschalten ohne dokumentierten API-Weg offen)
 - [x] 12 Render: einmaligen Job starten
 - [x] 13 Render: Instanzzahl ändern
-- [ ] 14 Vorlage „Datenbank sichern vor dem Deploy“
+- [x] 14 Vorlage „Datenbank sichern vor dem Deploy“
 
 ## Später
 - [ ] 15 Fehlgeschlagene CI-Jobs neu starten
