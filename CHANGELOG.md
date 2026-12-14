@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Mac app: "Check with Codex …" in the footer's More menu and in the Deploy menu opens the Codex bug scan in Settings.
 
 - `runtimes` uses its day-long cache on macOS again (every run asked GitHub anew).
 
