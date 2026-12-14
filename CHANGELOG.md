@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Monorepos: a Vercel, Render or Netlify project that builds from a folder of the repo (root or base directory) counts as changed only when the waiting commits touch that folder or shared code outside every project folder of the repo; `explain` says when nothing under its folder changed. Other projects count as before.
 - Hosts: a sleeping Railway service counts as live (also for rollback); `logs <p> 0` no longer prints the whole Heroku or Railway log; Netlify and Render refuse a rollback when the live deploy is not among the newest 20; Cloudflare errors always name a cause; GitHub Pages refuses a short name two owners share; Render and Vercel check the `--sha` value.
 - Mac app: rows and details: observer mode has no tick for VoiceOver either, a failed row shows one build-log button, "Failed" reads the same in German everywhere, correct plurals, full errors and PR titles on hover, GitLab repos are named as such, a failed "View in the dashboard" says why, "Free up space …" is highlighted only when the disk is getting full.
 - `deploys calendar` writes the closed times of a window with a time zone in UTC (that zone's offset on each day), so calendars without the zone's definition and the change to summer or winter time read them right; without a zone they stay floating times.

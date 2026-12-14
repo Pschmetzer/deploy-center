@@ -966,16 +966,16 @@ pending_of() {
   fi
   rm -f "$f.err"
   # The risk of the diff comes from the same answer: no extra call.
-  echo "$cmp" | jq -c --arg k "$key" "$RISK_DEF${SHIP_PR_DEF:-def shippr: [];}"' risk as $risk |
+  echo "$cmp" | jq -c --arg k "$key" "$RISK_DEF$ROOT_DEF${SHIP_PR_DEF:-def shippr: [];}"' risk as $risk |
       [.commits[] | {sha, n:(first(.commit.message | (capture("\\(#(?<n>[0-9]+)\\)") // capture("Merge pull request #(?<n>[0-9]+)")) | .n) // null)}] as $c
-      | {key:$k, value:{commits:.ahead_by, status:(.status // null), behindBy:(.behind_by // null),
+      | {key:$k, value:({commits:.ahead_by, status:(.status // null), behindBy:(.behind_by // null),
           prs:([$c[] | .n // empty] | unique | length), nums:([$c[] | .n // empty] | unique), list:(shippr | .[0:100]),
           # GitHub lists 250 commits at most; past that the PR count is a floor.
           partial:(.ahead_by > (.commits | length)),
           # Waiting since: never before the live commit (an old branch merged later has old dates of its own).
           oldestAt:(.base_commit.commit.committer.date as $b | .commits[0].commit.committer.date // null
             | if . then [(. | fromdateiso8601), (($b // .) | fromdateiso8601)] | max else null end),
-          bare:([$c[] | select(.n == null) | .sha]), risk:$risk}}
+          bare:([$c[] | select(.n == null) | .sha]), risk:$risk} + rootpaths)}
       # Kept only when a few commits need asking about (below); else dropped here, not by a second jq per repo.
       | if (.value.bare | length) == 0 or (.value.bare | length) > 10 then del(.value.bare, .value.nums) else . end' > "$f" 2>/dev/null || return 0
   # A rebase merge leaves no number in the message. For a few such commits, ask which PR they came
@@ -1044,7 +1044,7 @@ default_branch_of() {
 CHANGED_RULE='map(. + {building: (.phase == "queued" or .phase == "building")})
   | map(. + {changed: (
   (.deployable // false) and ((.paused // false) | not) and (.headSha != null or .headAt != null)
-  and (.building | not) and (.fetchError == null)
+  and (.building | not) and (.fetchError == null) and ((.rootUntouched // false) | not)   # rootUntouched: lib/risk.sh, ROOT_DEF
   # The branch is behind what is live (live came from newer commits): deploying it would go back.
   and (.compareStatus != "behind")
   # Without commits to compare, the time of what is live (liveAt), not of the newest attempt: a failed later attempt
@@ -1114,7 +1114,7 @@ with_heads() {
   opens="$(git_merge "$tmp/o" "$OPENS_JQ")"
   [ -n "$pend" ] || pend='{}'; [ -n "$opens" ] || opens='{}'
   printf '%s' "$pend" > "$tmp/pend.json"; printf '%s' "$opens" > "$tmp/opens.json"
-  echo "$list" | jq --slurpfile p "$tmp/pend.json" --slurpfile o "$tmp/opens.json" 'map(
+  echo "$list" | jq --slurpfile p "$tmp/pend.json" --slurpfile o "$tmp/opens.json" "$ROOT_DEF"'rootsof as $roots | map(
       (if .lastSha and .headSha and .lastSha == .headSha then {commits:0, prs:0} else ($p[0]["\(.repo)@\(.lastSha)@\(.ref)"] // {}) end) as $x
       | ($o[0][.repo // ""] // {}) as $op
       | . + {pendingCommits:($x.commits // null), pendingPRs:($x.prs // null), pendingPartial:($x.partial // false), pendingList:($x.list // null),
@@ -1125,7 +1125,7 @@ with_heads() {
              risk:($x.risk // null),
              # 100 is one page: past that openPRs is a floor (as pendingPartial is for commits).
              openPRs:($op.all // null), openPartial:($op.partial // false), openDrafts:($op.drafts // null), openBots:($op.bots // null)}
-             + (if $op.error then {openError:$op.error} else {} end))' \
+             + (if $op.error then {openError:$op.error} else {} end) + rootmark($x; $roots))' \
     | jq "$CHANGED_RULE" || { rm -rf "$tmp"; return 1; }
   rm -rf "$tmp"
 }
@@ -3928,6 +3928,7 @@ case "${1:-} ${2:-}" in
       elif .compareStatus == "behind" then "no: the branch is \(.behindBy // "?") commits behind what is live (live came from newer commits); deploying it would go back"
       elif .rewritten then "yes: the live commit is gone from the repo (branch rewritten)"
       elif .compareStatus == "diverged" then "yes: live \(.lastSha | s) and branch \(.headSha | s) have diverged (live has \(.behindBy // "?") commits the branch lacks, the branch \(.pendingCommits // "?") new ones)"
+      elif .rootUntouched then "no: the waiting commits change nothing under its folder \(.rootDir) nor shared code of the repo"
       elif .changed then "yes: live \(.lastSha | s), branch \(.headSha | s), \(.pendingCommits // "?") commits, \(.pendingPRs // "?") PRs waiting"
       else "no: live commit \(.lastSha | s) is the branch head" end' ;;
 

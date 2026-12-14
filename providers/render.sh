@@ -332,6 +332,7 @@ render_json() {
     dashboardUrl:(.dashboardUrl // null),
     domain:((.serviceDetails.url // "") | sub("^https?://";"") | if . == "" then null else . end),
     repo:((.repo // "") | '"$GITHOST_SLUG_JQ"' | if . == "" then null else . end),
+    rootDir:(.rootDir // "" | if . == "" then null else . end),
     ref:(.branch // null)}] | sort_by((.name // "") | ascii_downcase)')" || exit 1
   tmp="$(mktemp -d)"; kf="$tmp/key"
   # Also on Ctrl-C or kill: the folder holds the key.
