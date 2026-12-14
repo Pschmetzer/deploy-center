@@ -3,8 +3,8 @@ A small scanner, not a regular expression: interpolations may nest literals and 
 Standard library only."""
 import re
 
-# A call of L( that is not a member (x.L) or part of a longer name (URL().
-CALL = re.compile(r"(?<![\w.])L\(")
+# A call of L( (the app) or w( (widgets) that is not a member (x.L) or part of a longer name (URL(, show().
+CALL = re.compile(r"(?<![\w.])(?:L|w)\(")
 
 
 def parse_lit(s, i):

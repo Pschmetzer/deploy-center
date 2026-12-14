@@ -54,7 +54,7 @@ struct MacLoadWidgetView: View {
 /// Words and colours of the Mac's state, shared by the sizes and VoiceOver.
 struct MacLoadText {
     let w: Words
-    func fullIn(_ days: Int) -> String { w("full in \(days) days", "voll in \(days) Tagen") }
+    func fullIn(_ days: Int) -> String { w("full in ", "voll in ") + w.n(days, ("day", "Tag"), ("days", "Tagen")) }
     func level(_ l: String) -> String {
         switch l { case "green": w("Load green", "Last grün"); case "yellow": w("Load yellow", "Last gelb"); default: w("Load red", "Last rot") }
     }

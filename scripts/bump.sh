@@ -60,11 +60,11 @@ if [ -f site/llms.txt ]; then
   sed -i.bak -e "s/^- Version: $cur_re /- Version: $new /" site/llms.txt && rm -f site/llms.txt.bak
 fi
 # Workflow examples pin the action to a release tag; they must follow every release, or users copy an old one.
-for ex in $(grep -rlE 'deploy-center/integrations/action@v[0-9]+\.[0-9]+\.[0-9]+' examples integrations/*/examples 2>/dev/null); do
+{ grep -rlZE 'deploy-center/integrations/action@v[0-9]+\.[0-9]+\.[0-9]+' examples integrations/*/examples 2>/dev/null || true; } | while IFS= read -r -d '' ex; do
   sed -i.bak -E "s#(deploy-center/integrations/action@v)[0-9]+\.[0-9]+\.[0-9]+#\1$new#" "$ex" && rm -f "$ex.bak"
 done
 # The same for the CLI version the examples install (DEPLOYS_VERSION: "x.y.z"); tests/welle10-tests.sh checks it.
-for ex in $(grep -rlE 'DEPLOYS_VERSION: "[0-9]+\.[0-9]+\.[0-9]+"' examples integrations/*/examples 2>/dev/null); do
+{ grep -rlZE 'DEPLOYS_VERSION: "[0-9]+\.[0-9]+\.[0-9]+"' examples integrations/*/examples 2>/dev/null || true; } | while IFS= read -r -d '' ex; do
   sed -i.bak -E "s#(DEPLOYS_VERSION: \")[0-9]+\.[0-9]+\.[0-9]+\"#\1$new\"#" "$ex" && rm -f "$ex.bak"
 done
 # The MCP server and the Claude Code plugin ship inside the app, so they carry its version.
@@ -79,7 +79,8 @@ set_json_version integrations/claude-code/.claude-plugin/plugin.json
 if [ -f integrations/mcp/package-lock.json ]; then
   # The lock names the package's own version twice (top and packages[""]); dependencies stay.
   jq --arg v "$new" '.version = $v | .packages[""].version = $v' integrations/mcp/package-lock.json > integrations/mcp/package-lock.json.new \
-    && mv integrations/mcp/package-lock.json.new integrations/mcp/package-lock.json
+    || { rm -f integrations/mcp/package-lock.json.new; die "jq could not read integrations/mcp/package-lock.json"; }
+  mv integrations/mcp/package-lock.json.new integrations/mcp/package-lock.json
 fi
 # server.mjs reads its version from package.json; nothing to set there.
 # The manual page names the version in its header: write it again (scripts/build-man.py reads deploys --help).
