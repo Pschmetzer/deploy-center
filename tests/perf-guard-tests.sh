@@ -24,13 +24,57 @@ setsys() { printf '%s\n%s\n51539607552\n14\n{ %s 2.50 2.00 }\ntotal = 8192.00M  
 j="$(perf status --json)"
 expect "green on a quiet Mac" "$(jq -c '[.level, .admit]' <<<"$j")" '["green",true]'
 expect "one Claude session (the disclaimer wrapper is not one)" "$(jq -r .claudeSessions <<<"$j")" "1"
-expect "two heavy checks: tsc and next build, not its worker or the shell" "$(jq -c '.checks' <<<"$j")" '{"running":2,"cap":3}'
+expect "two heavy checks: tsc and next build, not its worker or the shell" "$(jq -c '.checks | [.running, .weight, .cap]' <<<"$j")" '[2,2,3]'
+# Weight: a check run costs what its worker pool costs (workers / 4), a big-heap tsc 2, a plain eslint 1.
+cp "$fx/ps" "$fx/ps.keep"
+cat > "$fx/ps" <<'ROWS'
+  501     1 100000 /bin/zsh -c npm run test
+  502   501  50000 npm run test
+  503   502  10000 sh -c vitest run
+  504   503 300000 node /w/a/node_modules/.bin/vitest run
+  505   504 200000 node /w/a/node_modules/vitest/dist/workers/forks.js
+  506   504 200000 node /w/a/node_modules/vitest/dist/workers/forks.js
+  507   504 200000 node /w/a/node_modules/vitest/dist/workers/forks.js
+  508   504 200000 node /w/a/node_modules/vitest/dist/workers/forks.js
+  509   504 200000 node /w/a/node_modules/vitest/dist/workers/forks.js
+  510   504 200000 node /w/a/node_modules/vitest/dist/workers/forks.js
+  511   504 200000 node /w/a/node_modules/vitest/dist/workers/forks.js
+  512   504 200000 node /w/a/node_modules/vitest/dist/workers/forks.js
+  520     1 100000 node --max-old-space-size=8192 /w/b/node_modules/.bin/tsc -b
+  530     1 100000 node /w/c/node_modules/.bin/vitest run --maxWorkers=50%
+  540     1 100000 node /w/d/node_modules/.bin/jest -w 2
+  550     1 100000 node /w/e/node_modules/.bin/vitest run
+  560     1 100000 node /w/f/node_modules/.bin/eslint .
+ROWS
+jw="$(DEPLOYS_PERF_NORECORD=1 perf status --json)"
+w() { jq -r --argjson p "$1" '.checks.runs[] | select(.pid == $p) | "\(.weight) \(.workers)"' <<<"$jw"; }
+expect "weight: npm run test with 8 vitest workers is one run of weight 2" "$(w 502)" "2 8"
+expect "weight: tsc -b with an 8 GB heap is 2" "$(w 520)" "2 0"
+expect "weight: --maxWorkers=50% on 14 cores is 7 workers" "$(w 530)" "1.75 7"
+expect "weight: jest -w 2 is one ordinary check" "$(w 540)" "1 2"
+expect "weight: vitest without a flag or workers seen: cores - 1" "$(w 550)" "3.25 13"
+expect "weight: eslint is 1" "$(w 560)" "1 0"
+expect "weight: six runs, weight 11 over the cap holds" "$(jq -c '[.checks.running, .checks.weight, .admit]' <<<"$jw")" '[6,11,false]'
+expect "weight: the hold names it" "$(jq -r '.hold[]' <<<"$jw" | grep -c 'weight 11, cap 3')" "1"
+mv "$fx/ps.keep" "$fx/ps"
 expect "groups by memory" "$(jq -r '.groups[0].key' <<<"$j")" "checks"
 expect "the MCP server is grouped" "$(jq -r '[.groups[] | select(.key == "mcp") | .count][0]' <<<"$j")" "1"
 expect "swap free in MB" "$(jq -r .swap.freeMB <<<"$j")" "7168"
 expect "no swap rate without an earlier sample" "$(jq -r .swap.swapoutMBPerMin <<<"$j")" "null"
 expect "a sample was recorded" "$(wc -l < "$DEPLOYS_CONFIG/perf/samples.tsv" | tr -d ' ')" "1"
 expect "text: first line" "$(perf status | head -n 1)" "Performance: GREEN"
+
+# Sessions: a native install (versions folder), a Homebrew `claude` that starts it (counted once), npm's cli.js, a
+# session file whose pid ps lists under another name (pid reused: not one), and one of a pid that is gone.
+fx2="$tmp/fx2"; cp -R "$fx" "$fx2"; sd="$tmp/sessions"; mkdir -p "$sd"
+cat >> "$fx2/ps" <<'PS'
+  120     1  30000 /opt/homebrew/bin/claude --resume
+  121   120 300000 /Users/you/.local/share/claude/versions/2.1.9 --resume
+  122     1 200000 node /opt/lib/node_modules/@anthropic-ai/claude-code/cli.js
+PS
+for p in 101 121 109 999; do echo '{}' > "$sd/$p.json"; done
+j2="$(DEPLOYS_PERF_FIXTURE="$fx2" DEPLOYS_LOCAL_SESSIONS_DIR="$sd" DEPLOYS_PERF_NORECORD=1 perf status --json)"
+expect "sessions: desktop, native via Homebrew once, npm; not a reused or gone pid" "$(jq -r .claudeSessions <<<"$j2")" "3"
 
 # swap-out rate: 1000 pages of 16 KB in 60 s = 15.6 MB/min
 now="$(date +%s)"

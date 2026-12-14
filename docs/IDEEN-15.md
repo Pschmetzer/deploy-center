@@ -823,20 +823,20 @@ Jeder Punkt wurde per grep gegen `docs/IDEEN*.md` und `CHANGELOG.md` geprüft (i
 83. [Test] Clients.swift:352-356 – `Vercel.resolveTeam` mit 0, 1 und mehr als 1 Teams; `PhoneStore.vercelTeam` ist daran gekoppelt (#405 ✅ ohne Test).
 84. [Test] DeployRule.swift:27 – Fälle "nie deployt" (Punkt 6), Vercel `DELETED`/`CANCELED`, Render `deactivated` fehlen in `ios/Tests/main.swift`.
 85. [Test] widgets/DeployWidget.swift:196 – Ein Test, der für `spoken(w)` jede im Layout sichtbare Zahl (Ersparnis, Gebaut, Fehler) im gesprochenen Satz verlangt, hätte Punkt 46 verhindert.
-86. [Test] shared/DeploySnapshot.swift:149-151 – Das Versprechen "jede Version, die dekodiert" ohne Golden-Datei: `ios/Tests/fixtures/snapshot-v1.json` einer alten App und eine mit unbekannten Feldern; die Mac-App und das Widget lesen dieselbe Datei.
-87. [Test] ios/test.sh:15-16 – Die Dateiliste ist von Hand. Eine Prüfung, dass jede `ios/App/*.swift` ohne `UIKit/SwiftUI/AppIntents`-Import enthalten ist, verhindert, dass neue reine Logik ungetestet bleibt.
+86. [Test] shared/DeploySnapshot.swift:149-151 – Das Versprechen "jede Version, die dekodiert" ohne Golden-Datei: `ios/Tests/fixtures/snapshot-v1.json` einer alten App und eine mit unbekannten Feldern; die Mac-App und das Widget lesen dieselbe Datei. ✅ schon gebaut: `ios/Tests/fixtures/snapshot-v1.json` und `snapshot-future.json`.
+87. [Test] ios/test.sh:15-16 – Die Dateiliste ist von Hand. Eine Prüfung, dass jede `ios/App/*.swift` ohne `UIKit/SwiftUI/AppIntents`-Import enthalten ist, verhindert, dass neue reine Logik ungetestet bleibt. ✅ schon gebaut: `scripts/check-ios-pure.py`.
 88. [Test] HistoryCache.swift:11 – Ein Test mit 40 Projekten, der die Zahl der Dekodierungen je `PhoneHealth.average` zählt (Regression von Punkt 19).
-89. [Test] AppShortcuts.xcstrings – Ein Skript-Check, dass jede Phrase `${applicationName}` enthält und in en und de vorhanden ist (`scripts/check-strings.py` kennt nur `L()`-Paare).
-90. [Test] ios/smoke.sh:7-12 – `first_of` nimmt das erste Gerät (head -1). Zusätzlich ein kleines iPhone (SE/16e, 320 pt), Querformat und ein großes iPad prüfen.
-91. [Test] ios/smoke.sh:22-23 – Nur Schriftgröße wird gewechselt. `simctl ui appearance dark`, `increase_contrast enabled` und `reduce_motion` ergänzen; die Layouts mit `warningText`, Toast-Material und Cover hängen daran.
-92. [Test] ios/smoke.sh – `xcrun simctl openurl` für `deploycenter://select|settings|reload|deploy` (Views.swift:115-129) und prüfen, dass die App läuft; heute prüft niemand die URL-Pfade.
-93. [Test] ci.yml:183-187 – Nur ein Debug-Build. Ein Release-Build (`-configuration Release`, `SWIFT_TREAT_WARNINGS_AS_ERRORS`) und `xcodebuild analyze` fehlen; `#if DEBUG` (`-demo`, PhoneStore.swift:67-71, Views.swift:135-155) bricht sonst erst beim Archiv.
+89. [Test] AppShortcuts.xcstrings – Ein Skript-Check, dass jede Phrase `${applicationName}` enthält und in en und de vorhanden ist (`scripts/check-strings.py` kennt nur `L()`-Paare). ✅ schon gebaut: `scripts/check-shortcuts.py`.
+90. [Test] ios/smoke.sh:7-12 – `first_of` nimmt das erste Gerät (head -1). Zusätzlich ein kleines iPhone (SE/16e, 320 pt), Querformat und ein großes iPad prüfen. ✅ `ios/smoke.sh` nimmt auch das kleinste iPhone (SE/16e) und das größte iPad (`SMOKE_DEVICES`); Querformat kann `simctl` nicht drehen, bleibt Handprüfung.
+91. [Test] ios/smoke.sh:22-23 – Nur Schriftgröße wird gewechselt. `simctl ui appearance dark`, `increase_contrast enabled` und `reduce_motion` ergänzen; die Layouts mit `warningText`, Toast-Material und Cover hängen daran. ✅ Dunkelmodus mit `increase_contrast`; `reduce_motion` kennt `simctl ui` nicht.
+92. [Test] ios/smoke.sh – `xcrun simctl openurl` für `deploycenter://select|settings|reload|deploy` (Views.swift:115-129) und prüfen, dass die App läuft; heute prüft niemand die URL-Pfade. ✅ `ios/smoke.sh` öffnet select, settings, reload und deploy und prüft danach, dass die App läuft.
+93. [Test] ci.yml:183-187 – Nur ein Debug-Build. Ein Release-Build (`-configuration Release`, `SWIFT_TREAT_WARNINGS_AS_ERRORS`) und `xcodebuild analyze` fehlen; `#if DEBUG` (`-demo`, PhoneStore.swift:67-71, Views.swift:135-155) bricht sonst erst beim Archiv. ✅ Release-Build mit `SWIFT_TREAT_WARNINGS_AS_ERRORS` und `analyze` in ci.yml (meldet nur, bis er grün lief).
 94. [Test] ios/Tests – Eine Kontrast-Prüfung rechnet das WCAG-Verhältnis der Farbkonstanten (`warningText` 0.62/0.30/0 auf Weiß/Schwarz) und hält die behaupteten 4,5:1.
 95. [Test] DeployCenterApp.swift:134-140 – Das Hintergrund-Rennen (Budget gegen `reload`) ist nur in `run()` verdrahtet; `withBudget(_:body:)` auslagern und mit künstlich langsamer Sitzung testen (Punkt 17).
 
 ## Code
 
-96. [Code] project.pbxproj:186,205 – `MARKETING_VERSION = 1.0` ist unabhängig von `VERSION`; `scripts/bump.sh` kennt `ios/` nicht. Die Diagnose (PhoneStoreInfo.swift:8) zeigt "1.0 (Build)". Bump erweitern oder die getrennte Zählung dokumentieren.
+96. [Code] project.pbxproj:186,205 – `MARKETING_VERSION = 1.0` ist unabhängig von `VERSION`; `scripts/bump.sh` kennt `ios/` nicht. Die Diagnose (PhoneStoreInfo.swift:8) zeigt "1.0 (Build)". Bump erweitern oder die getrennte Zählung dokumentieren. ✅ Getrennte Zählung dokumentiert (docs/APP-STORE.md, „Before each release“); `check-appstore.py` prüft, dass beide Konfigurationen dieselbe Version tragen.
 97. [Code] PhoneStore.swift:522-541,579-581,593-595,607-625,651-653,670-682,700-703 – Acht `switch p.provider` mit je einem Vercel- und Render-Aufruf. Ein `HostClient`-Protokoll (deploy, cancel, status, history, log, rollback) macht den dritten Anbieter zu einer Datei.
 98. [Code] PhoneStore.swift:19,60,568 – `running`, `deployIds`, `userCanceled` sind drei Dictionaries nach Projektschlüssel mit verstreuten `defer`-Aufräumzeilen (:514,550,561,602,632). Ein `struct RunState` je Projekt.
 99. [Code] SettingsView.swift:15-18, PhoneStore.swift:33,38,172,463, Notes.swift:48 – Die UserDefaults-Schlüssel ("notify", "lockOnOpen", "biometricsOnly", "noSpotlight", "demo") stehen als Literale an mehreren Stellen; Notes.swift:48 liest `lockOnOpen` selbst statt über `PhoneStore.lockOnOpen`. Ein `Defaults`-Enum. (Mac #53/#72 gelten für die Mac-App.)
@@ -845,10 +845,10 @@ Jeder Punkt wurde per grep gegen `docs/IDEEN*.md` und `CHANGELOG.md` geprüft (i
 
 ## App Store und Doku
 
-102. [Store] ios/AppStore/en.md:12, de.md:8 – Der Werbetext nennt "Vercel and Render", obwohl die "Note on names" sagt, Drittmarken stünden nur in der Beschreibung (Guideline 2.3.7). Widerspruch auflösen: Text ohne Markennamen oder die Entscheidung festhalten.
+102. [Store] ios/AppStore/en.md:12, de.md:8 – Der Werbetext nennt "Vercel and Render", obwohl die "Note on names" sagt, Drittmarken stünden nur in der Beschreibung (Guideline 2.3.7). Widerspruch auflösen: Text ohne Markennamen oder die Entscheidung festhalten. ✅ Entschieden: Werbetext und Beschreibung dürfen die Namen tragen (nicht durchsucht), Name/Untertitel/Keywords nicht; Hinweis angepasst, `check-appstore.py` prüft es.
 103. [Store] ios/App/Assets.xcassets/AppIcon.appiconset/Contents.json – Nur ein 1024-px-Bild: keine Dunkel- und Getönt-Varianten (iOS 18). Das System erzeugt eine Ersatzdarstellung; eigene Varianten wirken am Home Screen.
-104. [Store] ios/AppStore/ – Es gibt keine Datei für "Was ist neu" je Version (nur die Store-Seite). `whatsnew.en.md`/`.de.md` plus Prüfung in `check-release.py`, dass die Datei zur Version passt.
-105. [Store] ios/AppStore/en.md:Keywords – Das Feld hat genau 100 Zeichen, kein Spielraum: jede Änderung überschreitet. Ein Skript prüft Name 30, Untertitel 30, Werbetext 170, Keywords 100, Beschreibung 4000 für beide Sprachen (heute nur von Hand gezählt).
+104. [Store] ios/AppStore/ – Es gibt keine Datei für "Was ist neu" je Version (nur die Store-Seite). `whatsnew.en.md`/`.de.md` plus Prüfung in `check-release.py`, dass die Datei zur Version passt. ✅ `ios/AppStore/whatsnew.en.md`/`.de.md`, `check-appstore.py` verlangt die Version des Projekts.
+105. [Store] ios/AppStore/en.md:Keywords – Das Feld hat genau 100 Zeichen, kein Spielraum: jede Änderung überschreitet. Ein Skript prüft Name 30, Untertitel 30, Werbetext 170, Keywords 100, Beschreibung 4000 für beide Sprachen (heute nur von Hand gezählt). ✅ `scripts/check-appstore.py` (in precheck).
 
 ## Die zehn wichtigsten
 

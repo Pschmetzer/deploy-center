@@ -103,6 +103,7 @@ git -C "$r" worktree lock "$tmp/root/shop-lock1"; old "$tmp/root/shop-lock1"
 mkdir -p "$tmp/sessions"; printf '{"cwd":"%s","isArchived":false}' "$tmp/root/shop-open1" > "$tmp/sessions/local_a.json"
 printf '{"roots":["%s"]}' "$tmp/root" > "$DEPLOYS_CONFIG/clean.json"
 export DEPLOYS_CLAUDE_SESSIONS_DIR="$tmp/sessions"
+printf '{"cwd":"%s","isArchived":false}' "$tmp/gone" > "$tmp/sessions/local_b.json"   # a session folder that is not there
 cli clean --auto-worktrees --yes >/dev/null 2>&1
 expect "switch off: the daily run keeps worktrees" "$([ -d "$tmp/root/shop-done1" ] && echo there)" there
 cli clean schedule worktrees on >/dev/null 2>&1

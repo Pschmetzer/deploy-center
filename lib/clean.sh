@@ -114,7 +114,7 @@ clean_main() {
   if [ "$yes" = 1 ] && declare -F job_lock >/dev/null; then
     mkdir -p "$CONFIG_DIR/locks"
     job_lock "$lock" || { echo "A cleanup is running; try again in a few minutes." >&2; [ "${json:-0}" != 1 ] || echo '{"skipped":true,"busy":true,"items":[]}'; return 0; }
-    trap_add "job_unlock '$lock'"
+    trap_fn job_unlock "$lock"
   fi
 
   local items; items="$(mktemp)"
@@ -125,7 +125,7 @@ clean_main() {
   local sessions=""
   if [ "$wts" = 1 ] && declare -F disk_wt_sessions >/dev/null; then
     # Both as written and with symlinks resolved, as git names a worktree.
-    sessions="$(disk_wt_sessions | while IFS= read -r d; do printf '%s\n' "$d"; (cd -P "$d" 2>/dev/null && pwd -P); done)"
+    sessions="$(disk_wt_sessions | while IFS= read -r d; do printf '%s\n' "$d"; (cd -P "$d" 2>/dev/null && pwd -P) || true; done)"
   fi
   local repo wt br lk head main kb d n_kept=0
   for r in "${roots[@]}"; do
@@ -178,7 +178,7 @@ clean_main() {
         # .env and other ignored files go to the backup folder first (git worktree remove deletes them); a worktree whose
         # backup fails stays.
         if declare -F disk_retire_worktree >/dev/null; then
-          disk_retire_worktree "$p" "$rp" >/dev/null 2>&1 && done_kb=$((done_kb + kb2)) || failed=$((failed+1))
+          DISK_RETIRE_CLEAN=1 disk_retire_worktree "$p" "$rp" >/dev/null 2>&1 && done_kb=$((done_kb + kb2)) || failed=$((failed+1))
         else
           git -C "$rp" worktree remove "$p" 2>/dev/null && done_kb=$((done_kb + kb2)) || failed=$((failed+1))
         fi
@@ -225,7 +225,7 @@ clean_set_worktrees() {  # clean_set_worktrees true|false
   local f="$CONFIG_DIR/clean.json" cur='{}'
   mkdir -p "$CONFIG_DIR"
   [ ! -f "$f" ] || cur="$(jq -c 'if type == "object" then . else error("not an object") end' "$f" 2>/dev/null)" || die "$f is not valid JSON."
-  jq --argjson v "$1" '. + {worktrees: $v}' <<<"$cur" > "$f.tmp" && mv -f "$f.tmp" "$f"
+  jq --argjson v "$1" '. + {worktrees: $v}' <<<"$cur" | atomic_write "$f"
 }
 
 clean_every_hours() { local h; h="$(clean_cfg .worktreesEveryHours)"; [[ "$h" =~ ^[1-9][0-9]*$ ]] || h=4; echo "$h"; }
@@ -237,7 +237,7 @@ clean_tick() {  # clean_tick <level green|yellow|red>
   local stamp="$CONFIG_DIR/clean-worktrees.stamp" now last
   now="$(date +%s)"; last="$(cat "$stamp" 2>/dev/null)" || last=0; [[ "$last" =~ ^[0-9]+$ ]] || last=0
   [ $(( now - last )) -ge $(( $(clean_every_hours) * 3600 )) ] || return 0
-  echo "$now" > "$stamp"
+  echo "$now" | atomic_write "$stamp"
   disk_detach "$CONFIG_DIR/clean.log" clean --yes --only-worktrees
 }
 
@@ -247,7 +247,13 @@ clean_schedule() {
   case "${1:-status}" in
     worktrees)
       case "${2:-}" in
-        on) clean_set_worktrees true; echo "Merged worktrees are removed by the daily cleanup and every $(clean_every_hours) h by the perf agent."
+        on) [ -n "$(clean_cfg '.roots[]?')" ] || die "Set the folders first: $CONFIG_DIR/clean.json {\"roots\":[\"~/Code\"]}"
+            # A daily agent from before the switch does not look at it: install it again, with its own minimum.
+            if [ -f "$plist" ] && ! grep -q -- '--auto-worktrees' "$plist"; then
+              local oldmin; oldmin="$(sed -n 's#.*<string>--min-free</string><string>\([0-9]*\)</string>.*#\1#p' "$plist" | head -n 1)"
+              clean_schedule on --min-free "${oldmin:-$minfree}" >/dev/null
+            fi
+            clean_set_worktrees true; echo "Merged worktrees are removed by the daily cleanup and every $(clean_every_hours) h by the perf agent."
             [ -f "$plist" ] || echo "The daily cleanup is off: deploys clean schedule on"
             [ -f "$HOME/Library/LaunchAgents/app.deploycenter.perf.plist" ] || echo "The perf agent is off: deploys perf install --yes" ;;
         off) clean_set_worktrees false; echo "Worktrees are not removed automatically." ;;

@@ -70,12 +70,37 @@ PERF_AWK_FN='
       return 0 }
 '
 
-# perf_procs: JSON {groups:[{key,label,count,mb}], top:[{pid,mb,group,name}], sessions, checks}. One ps pass.
+# perf_session_pids: the pids of ~/.claude/sessions/<pid>.json, the file Claude Code writes for every running session
+# (terminal, Claude app, IDE), one line "pid alive" (alive: 1 when the process exists, also when ps cannot see it, as in
+# a sandbox where only kill -0 answers "not permitted"; 0 when it is gone). In tests only the fixture's ps counts.
+perf_session_pids() {
+  local d="${DEPLOYS_LOCAL_SESSIONS_DIR:-$HOME/.claude/sessions}" f p e
+  for f in "$d"/*.json; do
+    [ -f "$f" ] || continue
+    p="${f##*/}"; p="${p%.json}"; case "$p" in ''|*[!0-9]*) continue ;; esac
+    if [ -n "${DEPLOYS_PERF_FIXTURE:-}" ]; then echo "$p 0"; continue; fi
+    if e="$(kill -0 "$p" 2>&1)"; then echo "$p 1"
+    else case "$e" in *ermitted*) echo "$p 1" ;; *) echo "$p 0" ;; esac; fi
+  done
+}
+
+# perf_procs [<cores>]: JSON {groups:[{key,label,count,mb}], top:[{pid,mb,group,name}], sessions, checks, weight,
+# runs:[{pid,name,weight,workers,mb}]}. One ps pass. A check run is a tree: its topmost check and everything below it.
+# Its weight is what it costs the Mac, in "one ordinary check" units (about 4 busy cores): 1, or workers / 4 for a
+# runner with a worker pool (vitest, jest, playwright, next build: the --maxWorkers / --workers / -w flag, else the
+# node processes seen below it, else the runner's default: cores - 1, playwright cores / 2), at least 2 for a tsc with
+# a heap of 4 GB or more (--max-old-space-size) and for a tree over 4 GB RSS. The cap compares against the sum.
+# A session is a Claude Code process (by its path: the Claude app's claude-code, the native install's versions folder,
+# npm's @anthropic-ai/claude-code, a `claude` on the PATH) or the pid of a session file; its own claude children (a
+# launcher that starts the real binary) are not counted again. Session files of pids that ps does not show (a sandboxed
+# ps) count when the pid is alive.
 perf_procs() {
-  perf_src ps ps -axo pid=,ppid=,rss=,args= | awk "$PERF_AWK_FN"'
+  local cpu="${1:-}"
+  case "$cpu" in ''|*[!0-9]*|0) cpu="$(perf_src ncpu sysctl -n hw.ncpu)"; case "$cpu" in ''|*[!0-9]*|0) cpu=8 ;; esac ;; esac
+  { perf_session_pids | sed 's/^/@S /'; perf_src ps ps -axo pid=,ppid=,rss=,args=; } | awk -v cpu="$cpu" "$PERF_AWK_FN"'
     function grp(a) {
       if (a ~ /Claude\.app\/Contents\/Helpers\/disclaimer/) return "claudeapp"
-      if (a ~ /claude-code\/[^ ]*\/claude( |$)|\/\.local\/bin\/claude( |$)|^claude( |$)/) return "claude"
+      if (a ~ /claude-code\/[^ ]*\/claude( |$)|\/claude\/versions\/[0-9][^ \/]*( |$)|@anthropic-ai\/claude-code\/cli\.js|\/bin\/claude( |$)|^claude( |$)|^claude-[0-9][^ ]*( |$)/) return "claude"
       if (a ~ /Claude\.app\//) return "claudeapp"
       if (a ~ /Google Chrome|Chromium/) return "chrome"
       if (a ~ /com\.docker|Docker\.app|Virtualization\.VirtualMachine|qemu/) return "docker"
@@ -84,20 +109,43 @@ perf_procs() {
       if (a ~ /next dev|next-server|vite( |$)|webpack-dev|nodemon|esbuild/) return "dev"
       if (a ~ /Xcode\.app|swiftc|swift-frontend|sourcekit|clang|\/ld( |$)/) return "xcode"
       return "other" }
+    $1 == "@S" { sf[$2] = $3 + 0; next }
     { pid = $1; pp = $2; rss = $3; a = $0; sub(/^ *[0-9]+ +[0-9]+ +[0-9]+ +/, "", a)
-      g = grp(a); n[g]++; mb[g] += rss / 1024; par[pid] = pp; G[pid] = g; A[pid] = a; R[pid] = rss }
+      g = grp(a); if ((pid in sf) && g != "claudeapp" && tolower(a) ~ /claude/) g = "claude"
+      n[g]++; mb[g] += rss / 1024; par[pid] = pp; G[pid] = g; A[pid] = a; R[pid] = rss }
     END {
+      for (p in G) if (G[p] == "claude" && G[par[p]] != "claude") ses++
+      for (p in sf) if (!(p in G) && sf[p]) ses++
       lab["claude"] = "Claude Code sessions"; lab["claudeapp"] = "Claude app"; lab["chrome"] = "Chrome"; lab["docker"] = "Docker and VMs"
       lab["mcp"] = "MCP servers"; lab["checks"] = "Checks and builds"; lab["dev"] = "Dev servers"; lab["xcode"] = "Xcode and Swift"; lab["other"] = "Other"
-      # A check counts once: its workers (a parent that is a check too) do not.
-      for (p in G) if (G[p] == "checks" && G[par[p]] != "checks") roots++
-      printf "{\"sessions\":%d,\"checks\":%d,\"groups\":[", n["claude"], roots
+      # A run counts once: the topmost check of its tree (a shell or npm between two checks does not split it).
+      for (p in G) { r = ""; q = p; for (d = 0; d < 40 && (q in G); d++) { if (G[q] == "checks") r = q; if (!(q in par) || par[q] == q) break; q = par[q] }
+        if (r == "") continue; T[p] = r; if (p == r) { roots++; RM[r] = 0; NW[r] = 0 } }
+      for (p in T) { r = T[p]; RM[r] += R[p]; K[r] = K[r] " " A[p]; w = base(substr(A[p], 1, index(A[p] " ", " ") - 1))
+        if (p != r && w ~ /^(node|bun)$/ && A[p] !~ /(^|\/)(vitest|jest|playwright|tsc)( |$)/) NW[r]++ }
+      for (r in RM) {
+        a = K[r]; wk = 0; pool = (a ~ /(^|[ \/])(vitest|jest|playwright)( |$)/ || a ~ /next-build|next build/)
+        if (match(a, /--(maxWorkers|workers)[= ][0-9]+%?/) || match(a, /(^| )-[wj] [0-9]+%?( |$)/)) {
+          v = substr(a, RSTART, RLENGTH); sub(/^ +/, "", v); sub(/^-[-a-zA-Z]+[= ]/, "", v); sub(/ +$/, "", v)
+          wk = (v ~ /%$/) ? cpu * (v + 0) / 100 : v + 0 }
+        else if (a ~ /--runInBand|(^| )-i( |$)|--no-file-parallelism|--single-?[Tt]hread/) wk = 1
+        else if (NW[r] >= 2) wk = NW[r]
+        else if (a ~ /(^|[ \/])(vitest|jest)( |$)/) wk = cpu - 1
+        else if (a ~ /(^|[ \/])playwright( |$)/) wk = cpu / 2
+        wt = (pool && wk > 4) ? wk / 4 : 1
+        if (match(a, /--max-old-space-size=[0-9]+/) && substr(a, RSTART + 21, RLENGTH - 21) + 0 >= 4096 && wt < 2) wt = 2
+        if (RM[r] >= 4194304 && wt < 2) wt = 2
+        WT[r] = int(wt * 100 + 0.5) / 100; tw += WT[r]; WK[r] = int(wk + 0.5) }
+      printf "{\"sessions\":%d,\"checks\":%d,\"weight\":%s,\"runs\":[", ses, roots, int(tw * 100 + 0.5) / 100
+      s = ""; for (r in RM) { nm = base(substr(A[r], 1, index(A[r] " ", " ") - 1)); if (nm ~ /^(node|bun|deno|npm|npx|pnpm|yarn|rtk)$/ && script(A[r]) != "") nm = script(A[r]); gsub(/[\\"]/, "", nm)
+        printf "%s{\"pid\":%d,\"name\":\"%s\",\"weight\":%s,\"workers\":%d,\"mb\":%d}", s, r, nm, WT[r], WK[r], RM[r] / 1024; s = "," }
+      printf "],\"groups\":["
       s = ""; for (g in n) { printf "%s{\"key\":\"%s\",\"label\":\"%s\",\"count\":%d,\"mb\":%d}", s, g, lab[g], n[g], mb[g]; s = "," }
       printf "],\"top\":["
       s = ""; for (k = 0; k < 5; k++) { best = ""; for (p in R) if (!(p in used) && (best == "" || R[p] > R[best])) best = p
         if (best == "") break; used[best] = 1; nm = A[best]; sub(/ .*/, "", nm); sub(/.*\//, "", nm); gsub(/[\\"]/, "", nm)
         printf "%s{\"pid\":%d,\"mb\":%d,\"group\":\"%s\",\"name\":\"%s\"}", s, best, R[best] / 1024, G[best], nm; s = "," }
-      print "]}" }' | jq -c '.groups |= sort_by(-.mb)'
+      print "]}" }' | jq -c '.groups |= sort_by(-.mb) | .runs |= sort_by(-.weight)'
 }
 
 # The newest sample at least <min> seconds older than <now> and not older than 10 minutes: "epoch swapouts" or nothing.
@@ -152,6 +200,7 @@ perf_judge() {
     | (if $st == 0 then null else ($st - $su) end) as $sfree
     | (if $c.maxChecks > 0 then $c.maxChecks else ([2, ($cpu / 4 | floor)] | max) end) as $maxc
     | ($l1 / $cpu * 100 | round / 100) as $lpc
+    | ($p.weight // $p.checks) as $cw
     | ([ (select($lvl >= 4) | "kernel memory pressure is critical"),
          (select($sfree != null and $sfree < $c.redSwapFreeMB and ($rate // 0) > $c.redSwapoutMBPerMin) | "swap almost full and still growing"),
          (select($lpc > $c.redLoadPerCore) | "load \($l1) is over \($c.redLoadPerCore) per core"),
@@ -160,13 +209,13 @@ perf_judge() {
          (select(($rate // 0) >= 1) | "swapping out \($rate) MB/min"),
          (select($l1 >= $cpu) | "load \($l1) on \($cpu) cores"),
          (select($su >= $c.maxSwapUsedMB) | "\($su / 1024 * 10 | round / 10) GB swap in use"),
-         (select($p.checks >= $maxc) | "\($p.checks) heavy checks running (cap \($maxc))") ]) as $warn
+         (select($cw >= $maxc) | "\($p.checks) heavy checks running (weight \($cw), cap \($maxc))") ]) as $warn
     | ([ (select($lvl >= 4) | "pressure critical"),
          (select($lvl == 2 and ($rate == null)) | "pressure at warn, swap rate not known yet"),
          (select($lvl == 2 and $rate != null and $rate >= $c.maxSwapoutMBPerMin) | "pressure at warn and swapping \($rate) MB/min"),
          (select($lvl == 2 and $sfree != null and $sfree < $c.minSwapFreeMB) | "pressure at warn and only \($sfree) MB swap free"),
          (select($lpc >= $c.maxLoadPerCore and ($l5 / $cpu) >= $c.maxLoadPerCore and $lpc <= $c.redLoadPerCore) | "load \($l1) is over \($c.maxLoadPerCore) per core"),
-         (select($p.checks >= $maxc) | "\($p.checks) heavy checks already running (cap \($maxc))") ]) as $hold
+         (select($cw >= $maxc) | "\($p.checks) heavy checks already running (weight \($cw), cap \($maxc))") ]) as $hold
     | { time:$t, level:(if ($red | length) > 0 then "red" elif ($warn | length) == 0 and ($rate == null or $rate < 1) then "green" else "yellow" end),
         reasons:(if ($red | length) > 0 then $red else $warn end),
         admit:(($red | length) == 0 and ($hold | length) == 0), hold:($red + $hold | unique),
@@ -175,13 +224,13 @@ perf_judge() {
         memory:{totalMB:$mem, freePct:(if $free < 0 then null else $free end)},
         swap:{totalMB:$st, usedMB:$su, freeMB:$sfree, swapoutMBPerMin:$rate},
         load:{one:$l1, five:$l5, fifteen:$l15, cores:$cpu, perCore:$lpc},
-        checks:{running:$p.checks, cap:$maxc}, claudeSessions:$p.sessions, groups:$p.groups, top:$p.top }'
+        checks:{running:$p.checks, weight:$cw, cap:$maxc, runs:($p.runs // [])}, claudeSessions:$p.sessions, groups:$p.groups, top:$p.top }'
 }
 
 # perf_snapshot [<prev>]: raw + procs + judge. Without <prev>, the newest stored sample ≥ 30 s old is used.
 perf_snapshot() {
   local raw procs prev="${1:-}"
-  raw="$(perf_raw)" || return 1; procs="$(perf_procs)" || return 1
+  raw="$(perf_raw)" || return 1; procs="$(perf_procs "$(echo "$raw" | awk '{print $5}')")" || return 1
   [ -n "$prev" ] || prev="$(perf_prev_sample "${raw%% *}" 30)"
   perf_judge "$raw" "$procs" "$(perf_conf)" "$prev"
 }
@@ -193,7 +242,8 @@ perf_print() {  # stdin: status JSON
     "  memory pressure \(.pressure.name) · \(.memory.freePct // "–") % free (of \(.memory.totalMB | mb))",
     "  swap \(.swap.usedMB | mb) used, \(.swap.freeMB | mb) free · swapping out \(.swap.swapoutMBPerMin // "–") MB/min",
     "  load \(.load.one) / \(.load.five) / \(.load.fifteen) on \(.load.cores) cores (\(.load.perCore) per core)",
-    "  \(.claudeSessions) Claude Code sessions · \(.checks.running) heavy checks running (cap \(.checks.cap))",
+    "  \(.claudeSessions) Claude Code sessions · \(.checks.running) heavy checks running (weight \(.checks.weight // .checks.running), cap \(.checks.cap))",
+    (.checks.runs // [] | .[:5][] | "    \(.name) pid \(.pid): weight \(.weight)" + (if .workers > 0 then ", \(.workers) workers" else "" end)),
     "  heavy command now: " + (if .admit then "may start" else "waits (" + (.hold | join("; ")) + ")" end),
     "", "  BIGGEST GROUPS",
     (.groups[:6][] | "    \(.mb | mb | . + "        " | .[:9]) \(.label) (\(.count))"),
@@ -241,7 +291,7 @@ perf_wait_main() {
   while :; do
     raw="$(perf_raw 2>/dev/null)" || return 0
     [ -n "$prev" ] || prev="$(perf_prev_sample "${raw%% *}" 30)"
-    snap="$(perf_judge "$raw" "$(perf_procs 2>/dev/null || echo '{"sessions":0,"checks":0,"groups":[],"top":[]}')" "$conf" "$prev" 2>/dev/null)" || return 0
+    snap="$(perf_judge "$raw" "$(perf_procs "$(echo "$raw" | awk '{print $5}')" 2>/dev/null || echo '{"sessions":0,"checks":0,"groups":[],"top":[]}')" "$conf" "$prev" 2>/dev/null)" || return 0
     [ -n "$snap" ] || return 0
     # One jq for the three fields this round needs (level, admit, the hold reasons), unit-separated.
     IFS=$'\037' read -r lvl admit hold <<<"$(jq -r '[(.level // ""), (.admit == true | tostring), ((.hold // []) | join("; "))] | join("\u001f")' <<<"$snap" 2>/dev/null)"
@@ -336,7 +386,7 @@ perf_gate_main() {  # perf gate [options] -- <command…>: wait, then run it wit
 perf_status_main() {
   local raw procs snap
   raw="$(perf_raw)" || { echo "perf: could not read the system figures (sysctl)" >&2; return 1; }
-  procs="$(perf_procs)" || return 1
+  procs="$(perf_procs "$(echo "$raw" | awk '{print $5}')")" || return 1
   snap="$(perf_judge "$raw" "$procs" "$(perf_conf)" "$(perf_prev_sample "${raw%% *}" 30)")" || return 1
   [ "${DEPLOYS_PERF_NORECORD:-0}" = 1 ] || perf_record "${raw%% *}" "$(echo "$raw" | awk '{print $11}')"
   if [ "${json:-0}" = 1 ]; then echo "$snap"; else perf_print <<<"$snap"; fi
