@@ -231,6 +231,19 @@ Worktrees), `--yes` beendet sie. `deploys perf install --yes` richtet einen laun
 bei mehr als 5 Minuten Rot eine Mitteilung mit den größten Verbrauchern schickt und alle 10 Minuten aufräumt (nur
 Bericht, mit `--clean` auch beenden). Protokoll: `~/.config/deploys/perf/clean.log`.
 
+## Gemeinsamer Build-Cache (Turborepo Remote Cache)
+
+`deploys build-cache` richtet einen Remote-Cache ein, den dieser Mac, die Claude-Code-Cloud-Sessions und die Nachtläufe teilen: ein Build oder Test, der einmal irgendwo lief, ist überall sonst ein Treffer. Zwei Wege kosten nichts:
+
+- **Vercel Remote Cache**: auf jedem Vercel-Tarif kostenlos, mit Fair Use (Hobby etwa 100 GB Uploads im Monat), auch für Repos, die nicht bei Vercel laufen. `deploys build-cache setup vercel --team <slug>` (bei Hobby der Slug des eigenen Kontos), dann ein Vercel-Zugangstoken: `pbpaste | deploys build-cache set-token`.
+- **Ein eigener Server**, z. B. das quelloffene `ducktors/turborepo-remote-cache` (Docker, lokale Platte oder S3) auf einem Rechner, den du ohnehin hast: `deploys build-cache setup self --url https://cache.example.com [--team <name>]`, dann sein Token genauso.
+
+Je Repo: `deploys build-cache on <owner/repo>` (oder `--all` für die Repos der nächtlichen Prüfung), `off` genauso. `deploys build-cache check [<ordner>]` sagt, ob ein Repo ihn nutzen kann: Turborepo mit einer `turbo.json`, deren Tasks ihre `outputs` nennen; eine reine Next.js-App bekommt eine `turbo.json` zum Einfügen (`next build` hat keinen eigenen Remote-Cache; Turborepo cacht `.next/**` ohne `.next/cache/**`).
+
+- **Auf diesem Mac**: `deploys build-cache exec -- npx turbo run build` (das Repo aus dem `origin` des Ordners, oder `--repo`). Das Token kommt aus dem Schlüsselbund nur in die Umgebung dieses einen Befehls.
+- **In Cloud-Sessions**: `deploys build-cache cloud` listet, was in der Umgebung zu setzen ist: `TURBO_TEAM` (und `TURBO_API`) als Variablen, `TURBO_TOKEN` nur als Platzhalter, und das echte Token als Netzwerk-Secret für den Host des Caches (`api.vercel.com`), das der Proxy in die Anfragen setzt. Die nächtlichen Volltests (`deploys nightly-tests`) nutzen ihn, wenn das gesetzt ist.
+- **Das Token** liegt im Schlüsselbund (Dienst `deploy-center-build-cache`) oder in `DEPLOYS_BUILD_CACHE_TOKEN`; es wird nie ausgegeben, nie ins Repo geschrieben, nie ins Journal. `deploys build-cache env <owner/repo>` gibt die Variablen ohne es aus.
+
 ## Einstellungen
 
 `~/.config/deploys/perf.json`, jeder Schlüssel ist optional. Die Werte stehen in der englischen Fassung

@@ -93,8 +93,29 @@ else
   rm -f "$tmp" 2>/dev/null
 fi
 
-# --- inbox ---------------------------------------------------------------------------------------------------------
+# --- go on at Stop (deploys control nudge --on-stop on) -------------------------------------------------------------
+# A turn that ends right after announcing its next step ("Next I will …", "Als Nächstes …") and asks the user nothing
+# is a turn that stopped without a reason: it goes on once. Never twice in a row (stop_hook_active), never when the
+# last paragraph asks something, and never while a message waits in the inbox (that one is handed over below).
 box="$idir/$sid.jsonl"
+if [ "$ev" = Stop ] && [ "$stopact" != true ] && [ ! -f "$box" ] && [ -f "$tpath" ] && [ -O "$tpath" ] \
+   && jq -e '.onStop == true' "$base/nudge.json" >/dev/null 2>&1; then
+  if tail -n 60 "$tpath" 2>/dev/null | jq -Rse '
+      split("\n") | map(fromjson? // empty | select(type == "object" and .type == "assistant" and (.message.content | type) == "array"))
+      | (last // {}) as $m
+      | ([$m.message.content[]? | select(.type == "tool_use") | .name] | length == 0)
+        and ([$m.message.content[]? | select(.type == "text") | .text] | join("\n") | split("\n\n") | map(select(test("\\S"))) | last // ""
+             | ascii_downcase
+             | (test("\\?|soll ich|möchtest du|willst du|should i|shall i|do you want|would you like|want me to|let me know|please confirm|approve") | not)
+               and test("(next,? i(.ll| will)|now i(.ll| will)|i(.ll| will) now|let me now|als nächstes|jetzt (baue|mache|schreibe|teste|kümmere)|ich (baue|mache|schreibe) (jetzt|nun|als nächstes))"))' >/dev/null 2>&1; then
+    { printf '%s\t%s\t%s\n' "$now" "Stop" "go on: the turn ended after announcing its next step" >> "$base/delivered-$sid.log"; } 2>/dev/null
+    jq -cn '{decision: "block", systemMessage: "Deploy Center: the turn went on (it ended after announcing a next step).",
+      reason: "Deploy Center: you announced your next step and then ended your turn without asking the user anything. Do that step now. If you really need the user, ask one clear question instead."}'
+    exit 0
+  fi
+fi
+
+# --- inbox ---------------------------------------------------------------------------------------------------------
 [ -f "$box" ] || exit 0
 # Only a file of this user, not group- or world-writable or -readable; anything else is not ours to deliver.
 if [ ! -O "$box" ] || [ -n "$(find "$box" -perm -004 -o -perm -040 -o -perm -020 -o -perm -002 2>/dev/null)" ]; then rm -f "$box"; exit 0; fi

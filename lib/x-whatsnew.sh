@@ -17,9 +17,9 @@ whatsnew_sections() {
   awk '
     /^## [0-9]+\.[0-9]+\.[0-9]+/ { if (v != "") print v "\t" d "\t" t; v = $2; d = ($4 != "" ? $4 : ""); t = ""; next }
     /^## / { if (v != "") print v "\t" d "\t" t; v = ""; t = ""; next }
-    v != "" { gsub(/\t/, "  "); t = t $0 "\\n" }
+    v != "" { gsub(/\t/, "  "); gsub(/\036/, ""); t = t $0 "\036" }
     END { if (v != "") print v "\t" d "\t" t }' \
-  | jq -cR 'split("\t") | {version: .[0], date: (if .[1] == "" then null else .[1] end), text: (.[2] // "" | gsub("\\\\n"; "\n") | sub("^\n+"; "") | sub("\n+$"; ""))}'
+  | jq -cR 'split("\t") | {version: .[0], date: (if .[1] == "" then null else .[1] end), text: (.[2] // "" | gsub("\u001e"; "\n") | sub("^\n+"; "") | sub("\n+$"; ""))}'
 }
 
 # whatsnew_text <version>: CHANGELOG.md as text, from next to the script or else from the version's tag.

@@ -333,6 +333,10 @@ nightly_main() {  # nightly_main <run|status|schedule|fix|skip|unskip|list> ...
       else ng_history | jq -c --argjson n "$lim" '.[0:$n]' | ng_history_print; fi ;;
     list)
       ng_repos | (printf 'REPO\tBRANCH\n'; cat) | table ;;
-    *) die "Usage: deploys nightly run|start|status|schedule [on [HH:MM]|off]|fix [on|off]|review [on [1-7]|off]|skip|unskip <owner/repo>|list|history [--limit N]" ;;
+    tests)
+      # The full test of each repo in a cloud session every night (lib/x-nightly-tests.sh).
+      declare -F x_nightly_tests_main >/dev/null || die "lib/x-nightly-tests.sh is not next to deploys."
+      shift; x_nightly_tests_main "$@" ;;
+    *) die "Usage: deploys nightly run|start|status|schedule [on [HH:MM]|off]|fix [on|off]|review [on [1-7]|off]|skip|unskip <owner/repo>|list|history [--limit N]|tests ..." ;;
   esac
 }
