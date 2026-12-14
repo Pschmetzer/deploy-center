@@ -45,7 +45,7 @@ watch_main() {
         wnames=("$p"); wshared=(); set -- "${@:3}"
         while [ $# -gt 0 ]; do
           case "$1" in
-            --and) [ -n "${2:-}" ] || die "--and takes a project name"; case "$2" in -*) die "--and takes a project name";; esac; wnames+=("$2"); shift ;;
+            --and) [ -n "${2:-}" ] || die_usage "--and takes a project name"; case "$2" in -*) die_usage "--and takes a project name";; esac; wnames+=("$2"); shift ;;
             *) wshared+=("$1") ;;
           esac; shift
         done
@@ -80,8 +80,8 @@ watch_main() {
       case "$1" in
         --preview) pv=1 ;;
         --quiet) wquiet=1 ;;
-        --timeout) maxw="$(duration_s "${2:-}")" || die "--timeout takes a time: 90s, 30m or 2h"; shift ;;
-        --interval) wpoll="$(duration_s "${2:-}")" || die "--interval takes a time: 5s or 1m"; [ "$wpoll" -ge 2 ] || die "--interval is 2 seconds or more"; shift ;;
+        --timeout) maxw="$(duration_s "${2:-}")" || die_usage "--timeout takes a time: 90s, 30m or 2h"; shift ;;
+        --interval) wpoll="$(duration_s "${2:-}")" || die_usage "--interval takes a time: 5s or 1m"; [ "$wpoll" -ge 2 ] || die_usage "--interval is 2 seconds or more"; shift ;;
         -*) die "Unknown option $1. Usage: deploys watch <project> [<deploy id>] [--preview] [--timeout 30m] [--interval 6s] [--quiet] [--json]" ;;
         *) did="$1" ;;
       esac; shift

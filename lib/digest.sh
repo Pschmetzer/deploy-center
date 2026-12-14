@@ -32,7 +32,7 @@ digest_from() {
                 failures:(map(select(.result == "failed")) | length)})
          | sort_by(-.deploys, -.failures, .name) | .[0:10]),
        lastFailures:($f | sort_by(-.t) | .[0:5] | map({at:.at, name:(.name // "" | clean), detail:((.detail // "") | clean)})),
-       busiestDay:($d | map(.t | strftime("%Y-%m-%d")) | group_by(.) | map({day:.[0], deploys:length}) | sort_by(-.deploys, .day) | .[0] // null),
+       busiestDay:($d | map(.t | strflocaltime("%Y-%m-%d")) | group_by(.) | map({day:.[0], deploys:length}) | sort_by(-.deploys, .day) | .[0] // null),
        # Who started them (the journal says "by" since who-deployed-what); lines without it are left out.
        people:($l | map(select((started or .result == "failed") and ((.by // "") | tostring | length) > 0)) | group_by(.by | tostring)
          | map({by:(.[0].by | clean | .[0:64]), deploys:(map(select(started)) | length), failures:(map(select(.result == "failed")) | length)})
@@ -64,7 +64,7 @@ digest_savings() {
 digest_print() {
   jq -r '
     def plural($n; $w): "\($n) \($w)\(if $n == 1 then "" else "s" end)";
-    "Digest of the last \(plural(.days; "day")) (\(.since[0:10]) to \(.until[0:10]))",
+    "Digest of the last \(plural(.days; "day")) (\(.since | fromdateiso8601 | strflocaltime("%Y-%m-%d")) to \(.until | fromdateiso8601 | strflocaltime("%Y-%m-%d")))",
     (if .onCall then "  On call: \(.onCall)" else empty end),
     (if .entries == 0 then "  Nothing in the journal for this time."
      else
@@ -84,7 +84,7 @@ digest_print() {
 digest_markdown() {
   jq -r '
     def cell: tostring | gsub("[|]"; "\\|") | gsub("[\r\n]"; " ");
-    "## Deploys of the last \(.days) day\(if .days == 1 then "" else "s" end) (\(.since[0:10]) to \(.until[0:10]))",
+    "## Deploys of the last \(.days) day\(if .days == 1 then "" else "s" end) (\(.since | fromdateiso8601 | strflocaltime("%Y-%m-%d")) to \(.until | fromdateiso8601 | strflocaltime("%Y-%m-%d")))",
     "",
     (if .onCall then "On call: **\(.onCall | cell)**", "" else empty end),
     (if .entries == 0 then "Nothing in the journal for this time."

@@ -572,7 +572,7 @@ if [ ! -d "$LIB_DIR" ] && [ -n "${DEPLOYS_DIR:-}" ] && [[ "$(declare -p DEPLOYS_
   LIB_DIR="$DEPLOYS_DIR/lib"
 fi
 # The shared config, observers by list and the two-person rule live in lib/team.sh.
-TEAM_LIB="${DEPLOYS_TEAM_LIB:-$LIB_DIR/team.sh}"
+TEAM_LIB="$LIB_DIR/team.sh"; [ "${DEPLOYS_TESTING:-}" != 1 ] || TEAM_LIB="${DEPLOYS_TEAM_LIB:-$TEAM_LIB}"   # the override only in tests
 # shellcheck source=lib/team.sh
 if [ -f "$TEAM_LIB" ]; then . "$TEAM_LIB"; fi
 team_on() { declare -F team_gate >/dev/null; }
@@ -1507,7 +1507,7 @@ deploy_one() {  # deploy_one <platform> <name> [<sha>] [<id>]: the start as JSON
 # in the app's Resources). Loaded only by the commands that put a price on builds.
 load_savings() {
   [ -z "${SAVINGS_LOADED:-}" ] || return 0
-  local lib="${DEPLOYS_SAVINGS_LIB:-$LIB_DIR/savings.sh}"
+  local lib="$LIB_DIR/savings.sh"; [ "${DEPLOYS_TESTING:-}" != 1 ] || lib="${DEPLOYS_SAVINGS_LIB:-$lib}"
   [ -f "$lib" ] || die "lib/savings.sh is missing next to deploys ($lib)"
   # shellcheck source=lib/savings.sh
   . "$lib"
@@ -3656,8 +3656,8 @@ case "${1:-} ${2:-}" in
   "history "*)
     # The last n deploys of one project: when, how it ended, which commit, what started it.
     p="$2"; n=10; hfail=""
-    for a in "${@:3}"; do case "$a" in --failed) hfail=1 ;; *) n="$a" ;; esac; done
-    case "$n" in ''|*[!0-9]*) die "n must be a number";; esac
+    for a in "${@:3}"; do case "$a" in --failed) hfail=1 ;; -*) die_usage "Unknown option $a. Usage: deploys history <project> [n] [--failed]" ;; *) n="$a" ;; esac; done
+    case "$n" in ''|*[!0-9]*) die "n must be a number";; *) n="$((10#$n))" ;; esac
     # The platforms give at most 100 per page.
     [ "$n" -ge 1 ] && [ "$n" -le 100 ] || die "n must be from 1 to 100"
     resolve "$p"
@@ -3766,7 +3766,7 @@ case "${1:-} ${2:-}" in
     # status [--watch] [--no-github]
     # --no-github leaves GitHub out: what is building needs only the platforms. --watch asks
     # GitHub once, then every tenth round (about every 100 s), not every 10 s.
-    watch=0; nogh=""; every="${DEPLOYS_WATCH_EVERY:-10}"; shift
+    watch=0; nogh=""; every="${DEPLOYS_WATCH_EVERY:-10}"; case "$every" in ''|*[!0-9]*) every=10 ;; *[1-9]*) ;; *) every=10 ;; esac; shift
     while [ $# -gt 0 ]; do case "$1" in --watch) watch=1;; --no-github) nogh=1;; --interval) every="${2:-}"; case "$every" in *[!0-9]*) every="" ;; esac; case "$every" in *[1-9]*) ;; *) die_usage "--interval takes seconds, 1 or more";; esac; shift;; *) die "Unknown option $1. Usage: deploys status [--watch] [--interval <s>] [--no-github] [--json]";; esac; shift; done
     if [ "$watch" = 1 ]; then
       # A screen that refreshes is for a person; for a program, ask status --json in a loop.
@@ -3801,7 +3801,7 @@ case "${1:-} ${2:-}" in
     # autofix and ai: the log goes to terminals, the app, the MCP server and from there to models.
     # --masked is still taken (it is what callers of older versions ask for).
     p="${2:?project}"; n=80; did=""; rt=""; follow=""; lgrep=""; shift 2
-    while [ $# -gt 0 ]; do case "$1" in --id) did="${2:?Usage: deploys logs <project> [lines] [--id <deploy>] [--runtime] [--follow]}"; shift;; --runtime) rt=1;; -f|--follow) follow=1;; --grep) lgrep="${2:-}"; [ -n "$lgrep" ] || die_usage "--grep takes a text"; shift;; --masked) ;; -*) die_usage "Unknown option $1. Usage: deploys logs <project> [lines] [--id <deploy>] [--runtime] [--follow] [--grep <text>]";; ''|*[!0-9]*) die_usage "The line count must be a number, not \"$1\". Usage: deploys logs <project> [lines]";; *) n="$1";; esac; shift; done
+    while [ $# -gt 0 ]; do case "$1" in --id) did="${2:-}"; case "$did" in ''|-*) die_usage "--id takes a deploy id";; esac; shift;; --runtime) rt=1;; -f|--follow) follow=1;; --grep) lgrep="${2:-}"; [ -n "$lgrep" ] || die_usage "--grep takes a text"; shift;; --masked) ;; -*) die_usage "Unknown option $1. Usage: deploys logs <project> [lines] [--id <deploy>] [--runtime] [--follow] [--grep <text>]";; ''|*[!0-9]*) die_usage "The line count must be a number, not \"$1\". Usage: deploys logs <project> [lines]";; *) n="$((10#$1))";; esac; shift; done
     # 0 lines is no log at all, not the whole one (jq's .[-0:] is the whole array).
     [ "$n" -ge 1 ] || die "lines must be 1 or more"
     [ -z "$lgrep" ] || [ -z "$follow" ] || die "--grep searches what is there now, not with --follow"
@@ -3839,8 +3839,8 @@ case "${1:-} ${2:-}" in
       exit "$lrc"
     fi
     # The exit code of the read, not of the mask: a log that could not be read stays an error.
-    lt="$(mktemp)"; lrc=0; ( "${PLAT}_logs" "$PID" "$n" "$did" ) > "$lt" || lrc=$?
-    trap_fn exit_rm "$lt"
+    # The trap before the read: a Ctrl-C during it must not leave the unmasked log in the temp folder.
+    lt="$(mktemp)"; trap_fn exit_rm "$lt"; lrc=0; ( "${PLAT}_logs" "$PID" "$n" "$did" ) > "$lt" || lrc=$?
     log_clean "$lt"
     if [ -z "$lgrep" ]; then af_mask < "$lt"; rm -f "$lt"; exit "$lrc"; fi
     # Searched after masking, so a search cannot tell what a hidden key says. Exit 1: no line matched.
@@ -4081,7 +4081,7 @@ case "${1:-} ${2:-}" in
     # FEA-007: each build with its minutes and, where a price per minute is set (deploys price), its
     # dollars: an estimate (minutes x rate), null when either is unknown.
     vrate=""; rrate=""
-    if [ -f "${DEPLOYS_SAVINGS_LIB:-$LIB_DIR/savings.sh}" ] && [ -f "$LIB_DIR/plan.sh" ]; then load_savings; vrate="$(sv_rate vercel)"; rrate="$(sv_rate render)"; fi
+    if [ -f "$( [ "${DEPLOYS_TESTING:-}" = 1 ] && echo "${DEPLOYS_SAVINGS_LIB:-$LIB_DIR/savings.sh}" || echo "$LIB_DIR/savings.sh")" ] && [ -f "$LIB_DIR/plan.sh" ]; then load_savings; vrate="$(sv_rate vercel)"; rrate="$(sv_rate render)"; fi
     # The builds are read for Vercel and Render only (their own extras, docs/PROVIDERS.md); the
     # workflows of every platform's repos are read.
     { if is_enabled vercel; then vercel_call "/v6/deployments?limit=100&since=$since" \

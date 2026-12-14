@@ -15,3 +15,16 @@ eine spätere Runde.
 - [Bug|M] ios/App/Project.swift, ios/App/Clients.swift — ein neues Feld nach einem Update verwirft die ganze gespeicherte Liste und Historie (`keyNotFound` bei Feldern mit Standardwert) → `decodeIfPresent` mit Standard, Test mit altem JSON. Status: offen.
 - [Bug|S] ios/App/Clients.swift — „Heute live“ nimmt bei Vercel den Build-Start, nicht wann er live ging → die Bereit-Zeit. Status: offen.
 - [Bug|S] ios/App/DeployHistory.swift, RecentDeploysView.swift — zwei gleichzeitige Abrufe: der langsamere gewinnt → nur die neueste Antwort. Status: offen.
+
+## cli
+
+- [Privat|S] deploys (logs) — ein Ctrl-C während des Lesens lässt das ungeschwärzte Build-Log im Temp-Ordner → die Falle vor dem Lesen setzen. Status: PR.
+- [Bug|S] deploys (logs, history) — `08` geht unverändert an den Anbieter, Render bricht ab („value too great for base“) → zur Basis 10 lesen. Status: PR.
+- [Perf|S] lib/http.sh — nach dem letzten 429 wird trotzdem bis zu 60 s gewartet, dann aufgegeben → nach dem letzten Versuch nicht warten. Status: PR.
+- [Bug|S] lib/digest.sh — „Busiest day“ und der Zeitraum sind UTC-Tage → Ortszeit. Status: PR.
+- [Bug|S] deploys — `DEPLOYS_TEAM_LIB` und `DEPLOYS_SAVINGS_LIB` laden Code auch außerhalb der Tests → nur mit `DEPLOYS_TESTING=1`. Status: PR.
+- [Bug|S] deploys, lib/completion.sh, lib/verify.sh — `history <p> --bogus`, `logs --id` ohne Wert (oder `--id --follow`), `completion ksh`, `watch --and`/`--timeout`/`--interval` mit falschem Wert enden mit 1 → 2. Status: PR.
+- [Bug|S] lib/onmany.sh — `--dry-run=1` gilt nicht als Probelauf, eine unbekannte Option wird als Site-Name an den Anbieter geschickt → Probelauf; unbekannte Option ablehnen. Status: PR.
+- [Robust|S] lib/team.sh, deploys — `DEPLOYS_TEAM_TTL=10m` macht die Team-Einstellungen unlesbar; `DEPLOYS_WATCH_EVERY=0` fragt ohne Pause → auf den Standard zurückfallen. Status: PR.
+- [Bug|S] deploys (schedule every) — die gedruckte cron-Zeile für 45m oder 20h läuft nicht im genannten Abstand (`*/45` = :00 und :45). Status: offen.
+- [Bug|S] deploys (deploy-changed) — `--dry-run --yes` endet mit 1 statt 2. Status: offen.

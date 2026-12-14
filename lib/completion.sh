@@ -202,6 +202,6 @@ BASH
         done <<< "$flags_table"
         printf "complete -c deploys -n '__fish_seen_subcommand_from deploy' -k -a '(cat %s 2>/dev/null)'\n" "$wq"
         printf "complete -c deploys -n 'not __fish_use_subcommand' -a '(cat %s 2>/dev/null)'\n" "$nq" ;;
-      *) die "zsh, bash or fish" ;;
+      *) die_usage "zsh, bash or fish" ;;
     esac
 }
