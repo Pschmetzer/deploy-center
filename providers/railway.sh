@@ -87,7 +87,7 @@ RAILWAY_JQ='
   def phase: if . == null then null
     elif test("^(INITIALIZING|QUEUED|WAITING|NEEDS_APPROVAL)$") then "queued"
     elif test("^(BUILDING|DEPLOYING)$") then "building"
-    elif . == "SUCCESS" then "ready"
+    elif . == "SUCCESS" or . == "SLEEPING" then "ready"
     elif test("^(FAILED|CRASHED)$") then "failed"
     elif test("^(REMOVED|REMOVING|SKIPPED)$") then "canceled"
     else null end;
@@ -294,7 +294,7 @@ railway_cancel() {
 railway_rollback_target() {
   local d t
   d="$(railway_deploys "${1:-}")" || die "Railway: could not read the deployments of ${1:-}"
-  t="$(printf '%s' "$d" | jq -c "$RAILWAY_JQ"'(map(.status) | index("SUCCESS")) as $live
+  t="$(printf '%s' "$d" | jq -c "$RAILWAY_JQ"'(map(.status == "SUCCESS" or .status == "SLEEPING") | index(true)) as $live
     | if $live == null then empty else .[$live] as $l
       # a rollback is a new deployment of an old commit: search behind the oldest one of the live commit
       | ($l.meta.commitHash // null) as $c
@@ -325,14 +325,16 @@ railway_rollback() {
 railway_logs() {
   local id="$1" lines="${2:-200}" dep="${3:-}" out
   case "$lines" in ''|*[!0-9]*) die "Usage: logs <service id> <lines> [deployment id]" ;; esac
+  # jq's .[-0:] is the whole array, and 08 is no number to $((…)): 0 is refused, the rest read in base 10.
+  lines=$((10#$lines)); [ "$lines" -gt 0 ] || die "lines must be a number, 1 or more"
   if [ -z "$dep" ]; then
     dep="$(railway_deploys "$id" | jq -r '.[0].id // empty')" || die "Railway: could not read the deployments of $id"
     [ -n "$dep" ] || die "Railway: $id has no deployments yet"
   fi
   case "$dep" in *[!A-Za-z0-9-]*) die "Railway: \"$dep\" is not a deployment id" ;; esac
   out="$(railway_gql 'query($d: String!, $n: Int) { buildLogs(deploymentId: $d, limit: $n) { message } }' \
-    "$(jq -nc --arg d "$dep" --argjson n "$((lines + 0))" '{d:$d, n:$n}')")" || die "Railway: could not read the build log of $dep"
-  printf '%s' "$out" | jq -r --argjson n "$((lines + 0))" '(.buildLogs // []) | map(.message // "") | .[-$n:] | .[]'
+    "$(jq -nc --arg d "$dep" --argjson n "$lines" '{d:$d, n:$n}')")" || die "Railway: could not read the build log of $dep"
+  printf '%s' "$out" | jq -r --argjson n "$lines" '(.buildLogs // []) | map(.message // "") | .[-$n:] | .[]'
 }
 
 # The service's address, or its page at Railway (with --dashboard, or when it has no public domain).

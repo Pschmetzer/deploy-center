@@ -236,7 +236,7 @@ firebase_cli_previews() {
     tok="$(printf '%s' "$out" | jq -r '.nextPageToken // ""')"
     [ -n "$tok" ] || break
     case "$tok" in *[!A-Za-z0-9._~-]*) rm -f "$pf"; die "Firebase sent a page token that cannot be used" ;; esac
-    n=$((n + 1)); [ "$n" -lt 5 ] || break
+    n=$((n + 1)); [ "$n" -lt 5 ] || { echo "Firebase: more than 500 preview channels on $site; the list stops here" >&2; break; }
   done
   jq -s "$FIREBASE_JQ"'[.[].channels // [] | .[] | (.name // "" | split("/") | last) as $id | select($id != "live" and $id != "")
     | ([$id | capture("^pr(?<n>[0-9]+)-(?<b>.+)$")][0] // null) as $m

@@ -136,6 +136,11 @@ echo '[{"deploy":{"id":"dep-new","status":"live","commit":{"id":"ccc3333"}}},{"d
 out="$(rlib '(render_rollback web); echo rc=$?')"
 expect "rollback: nothing earlier of another commit is an error, nothing is posted" \
   "$(grep -c 'No earlier live deploy' "$tmp/err"):$(grep -c '^call POST' "$CALLS"):$(echo "$out" | tail -n 1)" "1:0:rc=1"
+echo '[{"deploy":{"id":"dep-broken","status":"deactivated","commit":{"id":"ddd4444"}}},{"deploy":{"id":"dep-old","status":"deactivated","commit":{"id":"aaa1111"}}}]' > "$RDEPLOYS"
+out="$(rlib '(render_rollback web); echo rc=$?')"
+expect "rollback: no live deploy among the newest 20 is refused, nothing is posted" \
+  "$(grep -c 'not among the newest 20' "$tmp/err"):$(grep -c '^call POST' "$CALLS"):$(echo "$out" | tail -n 1)" "1:0:rc=1"
+expect "latest: a service id with a slash never reaches the API" "$(rlib '(render_latest "../x"); echo rc=$?' | tail -n 1):$(grep -c '\.\./x' "$CALLS")" "rc=1:0"
 out="$(rlib '(render_rollback nope); echo rc=$?')"
 expect "rollback: an unknown service says so and asks nothing else" \
   "$(grep -c 'No Render service named "nope"' "$tmp/err"):$(grep -c 'deploys?limit=20\|^call POST' "$CALLS"):$(echo "$out" | tail -n 1)" "1:0:rc=1"

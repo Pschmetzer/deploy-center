@@ -131,8 +131,11 @@ cf_call() {
     # shellcheck disable=SC2034
     [ -z "${CLOUDFLARE_API_TOKEN:-}" ] || HTTP_FIX="check CLOUDFLARE_API_TOKEN in the environment; it needs Pages: Edit"
     out="$( ( http_call Cloudflare "$method" "$CLOUDFLARE_API$path" "${1:-}" ) )" || exit 1
-    [ "$(printf '%s' "$out" | jq -r '.success // false' 2>/dev/null)" = true ] \
-      || die "Cloudflare $method $path: $(printf '%s' "$out" | jq -r '[.errors[]? | "\(.code): \(.message)"] | join("; ") | select(. != "")' 2>/dev/null || printf '%s' "$out" | head -c 300)"
+    if [ "$(printf '%s' "$out" | jq -r '.success // false' 2>/dev/null)" != true ]; then
+      # No errors[] (only messages, or no JSON): the start of the answer is the cause, never an empty line.
+      local emsg; emsg="$(printf '%s' "$out" | jq -r '[.errors[]? | "\(.code): \(.message)"] | join("; ") | select(. != "")' 2>/dev/null)" || emsg=""
+      die "Cloudflare $method $path: ${emsg:-$(printf '%s' "$out" | head -c 300)}"
+    fi
     printf '%s' "$out" | jq "${CF_JQ:-.result}"; return
   fi
   local args=(-sS --connect-timeout 10 --max-time 60 -X "$method" -H "Accept: application/json" -K -)
@@ -276,7 +279,7 @@ cf_projects() {
     # short page is no sign there). Without total_pages: a page with fewer than asked, or an empty one, is the last.
     total="$(echo "$out" | jq -r '.pages // empty')"; n="$(echo "$out" | jq '.r | length')"
     if [ -n "$total" ]; then [ "$page" -lt "$total" ] || break; else [ "$n" -ge "$per" ] || break; fi
-    page=$((page + 1)); [ "$page" -le 100 ] || break
+    page=$((page + 1)); [ "$page" -le 100 ] || { echo "Cloudflare: more than 100 pages of projects; the list stops here" >&2; break; }
   done
   rm -f "$err"
   echo "$all"
