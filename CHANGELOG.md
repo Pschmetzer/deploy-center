@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Docs pages on the website turn `<https://…>` addresses into links instead of showing the angle brackets (the status page add-on's Netlify Drop step).
 - `man deploys` has an EXAMPLES section with ten everyday calls.
 - The prompt add-on shows how to put the deploy counts on the Mac desktop with an Übersicht widget.
 - Docs pages on the website no longer show stray `**` or backticks where bold text or a code span wraps onto the next line in the Markdown source (about 30 places).
