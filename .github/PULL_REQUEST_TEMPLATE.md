@@ -17,7 +17,7 @@
 - [ ] `scripts/lint.sh` passes (shellcheck, actionlint, `scripts/check-public.sh`, `scripts/check-size.sh`)
 - [ ] `./build.sh` builds
 - [ ] `CHANGELOG.md` has a line under Unreleased (or the PR has the label `no-changelog`)
-- [ ] Docs changed with the behaviour; a change to `README.md`, `docs/NUMBERS.md` or `docs/SAVINGS.md` also goes into its German twin
+- [ ] Docs changed with the behaviour; a change to `README.md` or to any page in `docs/` that has a `.de.md` twin (FAQ, GUARD, CLI, TROUBLESHOOTING, NUMBERS, SAVINGS …) also goes into the German twin
 - [ ] New texts have English and German (`L("English", "Deutsch")`)
 - [ ] Nothing starts a build without an explicit click or a command with `--yes`
 - [ ] No real project names, team IDs, domains or personal paths (the repo is public)

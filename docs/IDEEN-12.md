@@ -306,25 +306,25 @@ Status: ✅ erledigt (mit Hinweis, wenn es schon gebaut war oder nur geprüft wu
 15. ✅ [Bug] vscode/src/repo.ts:13-21 – scp-Remote ohne Nutzer falsch geparst. – schon da (Nutzer optional)
 16. ✅ [Bug] vscode/src/repo.ts:16, hooks/pre-push:29 – `ssh://git@ssh.github.com:443/…` ergibt falschen Host (prüfen).
 17. ✅ [Feature] vscode – `contributes.walkthroughs`.
-18. [UX] vscode/package.json:35-37 – `onStartupFinished` → `workspaceContains:.git` (prüfen).
-19. [CI] ci.yml:229-247 – .vsix-Dateiliste prüfen (`vsce ls`).
-20. [CI] pages.yml:116 – Smoke-Test um sitemap.xml, robots.txt, llms.txt, feed.xml, IndexNow-Key.
+18. ✅ [UX] vscode/package.json:35-37 – `onStartupFinished` → `workspaceContains:.git` (prüfen).
+19. ✅ [CI] ci.yml:229-247 – .vsix-Dateiliste prüfen (`vsce ls`). – schon da (Allowlist der .vsix-Dateien in ci.yml)
+20. ✅ [CI] pages.yml:116 – Smoke-Test um sitemap.xml, robots.txt, llms.txt, feed.xml, IndexNow-Key. – schon da (Smoke-Test in pages.yml)
 21. [CI] ci.yml:36 – macOS-Job nur bei relevanten Pfaden (`paths`-Filter).
-22. [CI] ci.yml:366-380 – `external-links` legt Issue „Tote Links“ an.
-23. [CI] ci.yml:65-86 – macOS-Suiten explizit mit `/bin/bash` (3.2).
-24. [CI] ruff-/Node-Pins ohne dependabot; Wochen-Check.
-25. [CI] ci.yml:348-363 – Changelog-Check nur Warning, `site/` fehlt im Regex.
-26. [Doku] PULL_REQUEST_TEMPLATE.md:7 – Zwillingsregel um FAQ/GUARD/CLI/TROUBLESHOOTING .de ergänzen (prüfen).
+22. ✅ [CI] ci.yml:366-380 – `external-links` legt Issue „Tote Links“ an.
+23. ✅ [CI] ci.yml:65-86 – macOS-Suiten explizit mit `/bin/bash` (3.2).
+24. ✅ [CI] ruff-/Node-Pins ohne dependabot; Wochen-Check. – schon da (.github/dependabot.yml: npm, pip, docker)
+25. ✅ [CI] ci.yml:348-363 – Changelog-Check nur Warning, `site/` fehlt im Regex.
+26. ✅ [Doku] PULL_REQUEST_TEMPLATE.md:7 – Zwillingsregel um FAQ/GUARD/CLI/TROUBLESHOOTING .de ergänzen (prüfen).
 27. [Security] docs/IDEEN-2..12.md getrackt mit unbehobenen Sicherheitsfunden (Datei:Zeile); in private Ablage/ignorieren oder nach Behebung kürzen (prüfen, ob Repo öffentlich).
 28. [Security] site/index.html:4, 404.html:5 – CSP als `<meta>`, `frame-ancestors` wirkungslos; calculator.js:3 `?embed=1` (prüfen).
-29. [SEO] `site/.well-known/security.txt` fehlt; check-site.py Pflicht (scripts/check-site.py:9,223).
-30. [SEO] site/docs/search-index.json – nur 1 von 423 Einträgen `/de/`.
+29. ✅ [SEO] `site/.well-known/security.txt` fehlt; check-site.py Pflicht (scripts/check-site.py:9,223). – schon da (site/.well-known/security.txt)
+30. ✅ [SEO] site/docs/search-index.json – nur 1 von 423 Einträgen `/de/`. – schon da (920 von 1881 Einträgen /de/)
 31. [SEO] site/de/blog/feed.xml getrackt, EN-Feed ignoriert; vereinheitlichen (prüfen).
-32. [UX] site/js/site.js:93-104 – Suche ohne Pfeiltasten/Combobox-Rollen, Esc löscht Eingabe (prüfen).
+32. ✅ [UX] site/js/site.js:93-104 – Suche ohne Pfeiltasten/Combobox-Rollen, Esc löscht Eingabe (prüfen). – schon da (Pfeiltasten, zweites Esc leert)
 33. [Test] app/HealthCard.swift:7-100 – `Health`-Regeln ohne Tests.
 34. [Test] tests/app-tests.sh:20-23 – auch `-AppleLocale de_DE` (Dezimalkomma).
-35. [Test] integrations/tests/run.sh – Badge: gleichnamige Projekte, Entfernen alter Badges.
-36. [Test] Alfred: Hauptfilter und Rollback-Filter gleiche Suche.
+35. ✅ [Test] integrations/tests/run.sh – Badge: gleichnamige Projekte, Entfernen alter Badges. – schon da (badge-Tests in run.sh)
+36. ✅ [Test] Alfred: Hauptfilter und Rollback-Filter gleiche Suche.
 37. ✅ [Feature] Team-Budget in `deploy-center.json` (`"budget":{"usd":300}`). – schon da als `deploys team-budget`
 38. [Feature] Agenten-Richtlinie in `deploy-center.json` statt Env (`DEPLOYS_MCP_ALLOW_*`, mcp/server.mjs:51-60).
 39. [Feature] Agenten-Build-Budget pro Tag (digest/classify.sh, pre-push-Warnung).

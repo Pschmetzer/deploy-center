@@ -40,7 +40,7 @@
     "workspace"
   ],
   "activationEvents": [
-    "onStartupFinished"
+    "workspaceContains:.git"
   ],
   "capabilities": {
     "untrustedWorkspaces": {

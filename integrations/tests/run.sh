@@ -855,6 +855,8 @@ expect "alfred plan: the sum first, then every project" "$(jq -c '[.items[].titl
 expect "alfred plan: a skipped project says so" "$(jq -r '.items[3].subtitle' <<<"$ap")" "Would not start · vercel"
 # Alfred rollback preview: a name and a space shows the current deploy and the one a rollback would restore. Read-only.
 : > "$tmp/ar.log"
+# The main filter and the rollback filter take the same spellings: a name, or platform:name (IDEEN-12 E #36).
+expect "alfred: both filters find vercel:app-web" "$(alfred/deploys-filter.sh 'vercel:app-web' | jq -r '.items[0].title'):$(alfred/deploys-rollback.sh 'vercel:app-web ' | jq -r '.items | length > 0')" "app-web:true"
 ar="$(FAKE_MCP_CALLS="$tmp/ar.log" alfred/deploys-rollback.sh "app-web ")"
 expect "alfred rollback: live is the newest production deploy that went live; the target another commit before it" "$(jq -c '[.items[0].title, .items[1].title]' <<<"$ar")" '["Live now: cccc333 · READY · c","Would go back to: aaaa111 · READY · a"]'
 expect "alfred rollback: every deploy listed after the two lines, a preview marked" "$(jq -c '[(.items | length), .items[2].subtitle]' <<<"$ar")" '[8,"Newest deploys · preview"]'
