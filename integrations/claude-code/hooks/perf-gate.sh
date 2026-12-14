@@ -49,8 +49,26 @@ if [ -z "$lib" ]; then
 fi
 [ -n "$lib" ] && [ -f "$lib" ] || exit 0
 
+# A targeted run is light: vitest, jest or playwright on named test files (x.test.ts, x.spec.tsx) or one test name
+# (-t, --testNamePattern, --grep), eslint on named source files, and nothing else heavy in the same command. It waits
+# only while the Mac is red (perf wait --light): a single file costs about one core for seconds.
+light=""
+tgt='(^|[;&|(])[[:space:]]*([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*((npx([[:space:]]+(-y|--yes|--no-install))?|pnpm[[:space:]]+exec|bunx|yarn)[[:space:]]+|(\./)?node_modules/\.bin/)?'
+if printf '%s' "$match" | grep -Eq "$tgt"'(vitest([[:space:]]+run)?|jest|playwright[[:space:]]+test)[[:space:]]+([^;&|]*[[:space:]])?([^[:space:];&|]+\.(test|spec)\.[cm]?[jt]sx?|-t[[:space:]]|--testNamePattern|--grep)' \
+   || printf '%s' "$match" | grep -Eq "$tgt"'eslint[[:space:]]+(-[^[:space:]]+[[:space:]]+)*[^[:space:];&|-][^[:space:];&|]*\.[cm]?[jt]sx?([[:space:]]+[^[:space:];&|]+\.[cm]?[jt]sx?)*[[:space:]]*($|[;&|])'; then
+  # only when the command has no other heavy part: drop the targeted run and look again
+  rest="$(printf '%s' "$match" | sed -E 's/(vitest|jest|playwright|eslint)[^;&|]*//g')"
+  printf '%s' "$rest" | grep -Eq "$heavy" || light="--light"
+fi
+
+# A full test run or a build starts a worker pool (about cores - 1 workers): perf wait --pool lets it start only when
+# it fits under the cap on top of what runs, so two of them do not start side by side and overload the Mac.
+if [ -z "$light" ] && printf '%s' "$match" | grep -Eq "$tgt"'(vitest|jest|playwright[[:space:]]+test|next[[:space:]]+build|turbo([[:space:]]|$)|vite[[:space:]]+build)|(npm|pnpm|yarn|bun)[[:space:]]+(run[[:space:]]+(-r[[:space:]]+)?)?(verify|test|build|e2e)([[:space:]:"'"'"']|$)|npm[[:space:]]+t([[:space:]]|$)'; then
+  light="--pool"
+fi
+
 # The wait stops at --max-wait (10 min), below the hook's own timeout (660 s); a hook that times out lets the command run.
-out="$(/bin/bash "$lib" wait --max-wait "${DEPLOYS_PERF_MAX_WAIT:-10m}" 2>&1 1>/dev/null)"; rc=$?
+out="$(/bin/bash "$lib" wait --max-wait "${DEPLOYS_PERF_MAX_WAIT:-10m}" $light 2>&1 1>/dev/null)"; rc=$?
 if [ "$rc" = 75 ]; then
   printf '%s\n' "$out" | tail -n 1 >&2
   exit 2

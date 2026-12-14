@@ -129,7 +129,7 @@ deploys journal-check [--limit 50] [--json]   # the journal checked line by line
 deploys claim shop "looking at the build" [--for 4h]   # "I am on it" for a failure, so nobody else starts on it: runs out by itself (5m to 24h), `claim --done shop` sooner, `claim` lists them; `outages` shows the note next to an open outage
 deploys quiet-days [--days 30] [--project <name>] [--json]   # days (UTC) without a deploy and without a failure, from the journal; reads only
 deploys slowbuilds [--days 30] [--recent 3] [--threshold 40] [--project <name>] [--json]   # projects whose newest builds are more than 40% slower than their usual build time (median of the older ones); exit 1 when one is (from the journal; reads only)
-deploys report [--week | --month] [--json | --csv] [--no-savings]   # the last 7 (or 30) days in one report: deploys, failures and rate, build minutes, the slowest builds, the projects, the period before, and the money saved by auto-deploy off (an estimate, needs the network; --csv is one line per project; reads only)
+deploys report [--week | --month] [--json | --csv | --md] [--no-savings]   # the last 7 (or 30) days in one report: deploys, failures and rate, build minutes, the slowest builds, the projects, the period before, and the money saved by auto-deploy off (an estimate, needs the network; --csv is one line per project, --md Markdown for an issue or a wiki; reads only)
 deploys settings export [--out <file>] | import <file> [--yes] | list   # this Mac's settings (rules, window, budget, groups, prices ...) as one JSON file for another Mac; never keys or webhook URLs; import shows what changes and writes only with --yes, keeping <name>.bak
 deploys settings backup [--keep 14] [--dir <folder>]   # the same export as a dated file in config/backups (0600), only when something changed; the oldest over --keep go. `settings backups [--json]` lists them, `settings import <file>` brings one back, `settings backup schedule on [03:30]|off` once a day
 deploys settings diff <file> [--json]    # field by field, what importing an export or a backup would change here: ~ changed, + comes, - goes (an import replaces a whole file); files the export lacks stay as they are
@@ -364,6 +364,7 @@ deploys triggers                        # builds nobody started from here, deplo
 deploys details <owner/repo> [<live sha>] [<branch>]  # one repo in depth: commits not live, their PRs and files, CI, open PRs (JSON)
 deploys github-budget                   # the GitHub API calls left this hour (JSON)
 deploys where                           # config folder, version, key source, logins
+deploys where --support                 # a Markdown block for an issue: versions, system, which logins work; no names or keys
 deploys autofix [--dry-run]             # see AUTOFIX.md
 deploys autofix engine [local|cloud]    # where the fix runs: this Mac (default) or the cloud routine
 deploys autofix --only vercel my-project  # this one failure now
@@ -380,7 +381,9 @@ deploys perf consumers | docker | stop <stack> --yes | wake <stack>   # Docker s
 deploys perf shed [--yes]               # unused dev servers (rule S), stopped only under memory pressure (PERF.md)
 deploys perf mcp [--days 7] [--json]   # MCP servers by name: memory, sessions, tool calls, where they could be off
 deploys perf finished [--yes]           # dev servers of archived or done sessions and merged branches (PERF.md)
-deploys perf install [--clean] [--docker] [--shed] [--stop-finished] --yes | uninstall | hook   # the launchd agent; the Claude Code hook entry
+deploys perf maint [--yes] [--json]     # weekly upkeep the perf agent runs: own logs, Docker/OrbStack images and cache, DerivedData, pnpm/npm/brew (PERF.md)
+deploys perf install [--clean] [--docker] [--shed] [--stop-finished] [--pause-checks] --yes | uninstall | hook   # the launchd agent; the Claude Code hook entry
+deploys cloud-fit [--json]              # local Claude Code sessions that need nothing of this Mac (no Xcode, simulator, local database): could run in the cloud (LOCAL-SESSIONS.md)
 deploys local-sessions [--json]         # Claude Code sessions on this Mac: tasks started together on one repo, twins, idle ones (LOCAL-SESSIONS.md)
 deploys local-sessions stop <pid> --yes # end one session (its transcript file stays); without --yes only what it would do
 deploys desktop-sessions [--json]       # the desktop app's Code sessions per account: done but not archived yet (LOCAL-SESSIONS.md)

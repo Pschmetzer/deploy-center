@@ -8,7 +8,9 @@
 - href/src that point into the site (relative or starting with /) must exist, and a #fragment
   must be an id on the target page.
 - Links to this repo on GitHub (blob/tree/edit on main) must name a file that exists in the checkout.
-- Other external links are not fetched (unless --external).
+- Other external links are not fetched (unless --external). With --external, an address that fails is asked once more,
+  and scripts/external-links-allow.txt lists known false alarms (a host that blocks bots), each with a date after
+  which it counts again; an expired line is reported.
 Exits 1 and lists each broken link.
 """
 import html.parser
@@ -43,7 +45,7 @@ class Parser(html.parser.HTMLParser):
                     self.links.append(("srcset", cand.split()[0], self.getpos()[0]))
 
 
-def parse(path, cache={}):
+def parse(path, cache={}):  # noqa: B006 (the default dict is the cache on purpose)
     if path not in cache:
         p = Parser()
         with open(path, encoding="utf-8") as f:
@@ -93,11 +95,46 @@ def ask(url):
     return last
 
 
-def check_external(external):
-    """external: {url: [pages]}. Returns the lines for the dead ones."""
+ALLOW_FILE = os.path.join(ROOT, "scripts", "external-links-allow.txt")
+
+
+def load_allow(path=ALLOW_FILE, today=None):
+    """The known false alarms: [(url prefix, until, reason)], and the lines that are expired or malformed.
+    A line is "<url prefix> <YYYY-MM-DD> <reason>"; past its date the entry stops counting, so it is looked at again."""
+    import datetime
+    today = today or datetime.date.today().isoformat()
+    allow, stale = [], []
+    if not os.path.exists(path):
+        return allow, stale
+    with open(path, encoding="utf-8") as f:
+        for n, line in enumerate(f, 1):
+            line = line.strip()
+            if not line or line.startswith("#"):
+                continue
+            parts = line.split(None, 2)
+            if len(parts) < 3 or not parts[0].startswith("https://") or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", parts[1]):
+                stale.append(f"{os.path.relpath(path, ROOT)}:{n}: not \"<https prefix> <YYYY-MM-DD> <reason>\"")
+            elif parts[1] < today:
+                stale.append(f"{os.path.relpath(path, ROOT)}:{n}: expired on {parts[1]}, check {parts[0]} again and renew or remove the line")
+            else:
+                allow.append((parts[0], parts[1], parts[2]))
+    return allow, stale
+
+
+def check_external(external, asker=None, allow=None, wait=2.0):
+    """external: {url: [pages]}. Returns the lines for the dead ones. A dead answer is asked once more after a pause
+    (a timeout or a 5xx is often passing); an address on the allow list (scripts/external-links-allow.txt) is skipped."""
+    import time
+    asker = asker or ask
+    allow = load_allow()[0] if allow is None else allow
     dead = []
     for url in sorted(external):
-        code = ask(url)
+        if any(url.startswith(prefix) for prefix, _, _ in allow):
+            continue
+        code = asker(url)
+        if not (isinstance(code, int) and code < 400) and code not in (401, 403, 429):
+            time.sleep(wait)
+            code = asker(url)
         if not (isinstance(code, int) and code < 400) and code not in (401, 403, 429):
             dead.append(f"{', '.join(sorted(external[url])[:3])}: {url} ({code})")
     return dead
@@ -112,7 +149,7 @@ def main():
     errors, checked = [], 0
     for page in sorted(pages):
         rel = os.path.relpath(page, site)
-        for key, url, line in parse(page).links:
+        for _key, url, line in parse(page).links:
             checked += 1
             if re.match(r"^(mailto|tel|javascript|data):", url):
                 continue
@@ -138,6 +175,7 @@ def main():
     if want_external:
         print(f"check-links: asking {len(external)} external addresses ...", file=sys.stderr)
         errors += check_external(external)
+        errors += load_allow()[1]
     for e in errors:
         print(e)
     print(f"check-links: {len(pages)} pages, {checked} links, {len(errors)} broken", file=sys.stderr)

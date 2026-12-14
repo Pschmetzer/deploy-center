@@ -6,6 +6,7 @@
 - every providers/<x>.sh is named on the home page, in llms.txt, SECURITY.md, the plugin listing, the skills and (keychain item) UNINSTALL.md
 - no markdown file has two top-level "# " headings (a docs page becomes one <h1>)
 - warns (does not fail) about a line under "## Unreleased" in CHANGELOG.md longer than 500 characters
+- warns about a German docs page (docs/X.de.md) under 60 per cent of the size of its English one
 - every ```bash block in the docs parses; warns about a table row without a header
 - every tool of the MCP server is in both MCP READMEs
     python3 -I scripts/check-docs.py [repo-dir]   exits 1 and lists the problems
@@ -181,6 +182,15 @@ if os.path.exists(os.path.join(root, "CHANGELOG.md")):
         elif unreleased and len(line) > LONG_ENTRY:
             warnings.append(f"warning: CHANGELOG.md:{n}: {len(line)} characters under ## Unreleased "
                             f"(keep an entry under {LONG_ENTRY}; details belong in the docs)")
+
+# 8b. a German docs page that is much shorter than its English one has fallen behind (warning only; German runs
+# about 10 per cent longer than English, so under 60 per cent of the English size means whole sections are missing)
+SHORT_GERMAN = 0.6
+for path in sorted(glob.glob(os.path.join(root, "docs", "*.de.md"))):
+    en = path[:-len(".de.md")] + ".md"
+    if os.path.exists(en) and os.path.getsize(en) > 2000 and os.path.getsize(path) < SHORT_GERMAN * os.path.getsize(en):
+        warnings.append(f"warning: {os.path.relpath(path, root)} is {os.path.getsize(path) * 100 // os.path.getsize(en)} per cent "
+                        f"of {os.path.relpath(en, root)}: sections are probably missing in German")
 
 # 9. every ```bash block parses, and no table row stands without a header (a blank line splits a table in two)
 for path in sorted(p for pat in ("*.md", "docs/**/*.md", "integrations/*/README*.md", "examples/*.md")
