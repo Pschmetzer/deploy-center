@@ -162,8 +162,10 @@ struct BuildLogView: View {
                         if let at = view.errorAt {
                             HStack(spacing: 16) {
                                 Button(L("Jump to the error", "Zum Fehler springen")) {
+                                    // Clearing the search goes back to the excerpt: its own line number then.
+                                    let line = showAll ? at : (log.errorAt ?? at)
                                     find = ""
-                                    withAnimation { scroller.scrollTo(at, anchor: .center) }
+                                    withAnimation { scroller.scrollTo(line, anchor: .center) }
                                 }
                                 ShareLink(item: FailureHint.shareText(project: project.shownName, platform: project.provider.rawValue,
                                                                       lines: log.lines, errorAt: log.errorAt, german: appIsGerman)) {
@@ -175,7 +177,7 @@ struct BuildLogView: View {
                         if log.full.count > log.lines.joined(separator: "\n").count {
                             Toggle(L("Whole log", "Ganzes Log"), isOn: $showAll).toggleStyle(.button).font(.footnote)
                         }
-                        Text(showAll ? L("The whole log (at most its last part). Secrets are masked as well as known, check before sharing.",
+                        Text(showAll || !find.isEmpty ? L("The whole log (at most its last part). Secrets are masked as well as known, check before sharing.",
                                          "Das ganze Log (höchstens sein letzter Teil). Geheimnisse sind nach bestem Wissen maskiert, vor dem Teilen prüfen.")
                              : log.errorAt != nil ? L("From shortly before the first error line. Secrets are masked as well as known, check before sharing.",
                                                     "Ab kurz vor der ersten Fehlerzeile. Geheimnisse sind nach bestem Wissen maskiert, vor dem Teilen prüfen.")
