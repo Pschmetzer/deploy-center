@@ -89,7 +89,7 @@ No key is ever printed.
     [\-\-tries 3] [\-\-every 5] [\-\-need 1] [\-\-max\-time 20] [\-\-warmup 30s] [\-\-retry\-connrefused] [\-\-match <text>] [\-\-header 'Name: part'] [\-\-cert\-days n] [\-\-url <address>]
   deploys secrets <project>|\-\-stdin [\-\-json]  added lines that look like a key or token (exit 1: a gate for scripts)
   deploys risk <project> [\-\-json]           green/yellow/red for what waits: migrations, lockfiles, config, size
-  deploys ci <owner/repo> [<ref>] [\-\-wait 30m] [\-\-exit\-code]  the CI verdict of a commit: green, pending, red, none
+  deploys ci <owner/repo>|<project> [<ref>] [\-\-wait 30m] [\-\-exit\-code]  the CI verdict of a commit: green, pending, red, none
   deploys window [\-\-json]                   is the deploy window (window.json) open now?
   deploys zones [\-\-zones <a,b>] [\-\-days 7] the closed times of the window in several time zones side by side
   deploys window next [\-\-json]              when it closes or opens next (within 8 days)
@@ -223,7 +223,7 @@ No key is ever printed.
   deploys control list|send|abort|clean|history [\-\-days 7] [\-\-summary]   Claude Code sessions on this Mac: stuck ones, a message, end a hung test
   deploys slowbuilds [\-\-days 30] [\-\-threshold 40]   projects whose newest builds are much slower than usual (journal)
   deploys settings export|import|list|backup|backups|diff   this Mac's settings in one file, without keys; dated backups
-  deploys where [\-\-support]                 config folder, version, key source, logins; \-\-support: a block for an issue
+  deploys where [\-\-support] [\-\-json]        config folder, version, key source, logins; \-\-support: a block for an issue
   deploys self\-update \-\-check [\-\-json]      is a newer release out? only checks and prints (exit 10: yes)
   deploys completion zsh|bash|fish          tab completion (eval "$(deploys completion zsh)";
                                             fish: deploys completion fish | source; completion install [\-\-yes]: into ~/.zshrc)

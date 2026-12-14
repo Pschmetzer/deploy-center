@@ -78,7 +78,7 @@ deploys list --platform render --manual   # eingrenzen: eine Plattform; --auto (
 ```bash
 deploys verify mein-projekt [--path /health] [--no-rollback]   # die Seite fragen; bei 5xx zurückrollen
 deploys risk mein-projekt               # grün/gelb/rot für das, was wartet: rot bei Migrationen und zerstörerischem SQL darin (DROP, TRUNCATE, DELETE FROM, eine NOT-NULL-Spalte ohne Default); gelb bei Abhängigkeiten, einem Lockfile ohne geändertes Manifest, Laufzeit, Env-Dateien, Konfiguration, einem neuen CI-Schritt, der selbst deployt (vercel --prod, eine Deploy-Hook-URL), einer API-Beschreibung, die Zeilen verliert, einem Commit, der den Live-Commit zurücknimmt, und einem großen Diff
-deploys ci owner/repo [<ref>] [--wait 30m]   # das CI-Urteil eines Commits
+deploys ci owner/repo [<ref>] [--wait 30m]   # das CI-Urteil eines Commits (ein Projektname statt owner/repo liest dessen Repo)
 deploys window                          # ist das Deploy-Fenster (window.json) jetzt offen?
 deploys zones --zones Europe/Berlin,America/New_York,Asia/Tokyo   # die Sperrzeiten des Deploy-Fensters der nächsten 7 Tage (--days) je Zeitzone nebeneinander; die Zonen des Teams können in zones.json {"zones":[...]} stehen (--json)
 deploys zones --at 18:00 [--date 2026-12-14]   # eine Uhrzeit dieses Rechners in jeder Zone, und ob das Deploy-Fenster dann offen ist (--json)
@@ -125,7 +125,7 @@ deploys hook add <name> <url> [--header 'Authorization: Bearer $TOKEN'] | remove
 ```bash
 deploys config [--json] [--refresh]     # die gültige Konfiguration und woher jeder Wert kommt
 deploys team add|remove owner/repo | list | refresh | journal | ask <project>
-deploys readonly [on|off]               # Beobachter-Modus: jeder ändernde Befehl wird abgelehnt (auch DEPLOYS_READONLY=1)
+deploys readonly [on|off]               # Beobachter-Modus: jeder ändernde Befehl wird abgelehnt (auch DEPLOYS_READONLY=1; readonly --json: {readonly, from})
 deploys journal verify | export [--since D] [--project p] | report [--month YYYY-MM]   # siehe JOURNAL.de.md
 deploys journal backup [--keep 30]      # eine geprüfte Kopie des Journals in config/backups (0600); eine gebrochene Kette wird trotzdem kopiert, „-broken“ genannt und gemeldet (Exit 1)
 deploys journal restore latest [--yes]  # eine Kopie zurück an ihren Platz: ohne --yes nur, was sich ändern würde; mit --yes wird das Journal vorher gesichert
@@ -259,7 +259,7 @@ deploys quiet-hours --apply [--yes]      # die vorgeschlagenen ruhigen Stunden a
 deploys triggers                        # Builds, die niemand von hier gestartet hat, deployende Workflows, Blueprints
 deploys details <owner/repo> [<live sha>] [<branch>]  # ein Repo im Detail: Commits, die nicht live sind, ihre PRs und Dateien, CI, offene PRs, in den Commits genannte Issue-Schlüssel (ENG-123) (JSON)
 deploys github-budget                   # die GitHub-API-Aufrufe, die in dieser Stunde noch frei sind (JSON)
-deploys where                           # Konfigurationsordner, Version, Schlüsselquelle, Logins
+deploys where                           # Konfigurationsordner, Version, Schlüsselquelle, Logins (--json: Version, Pfade, Anbieter, Logins als ein Objekt)
 deploys where --support                 # ein Markdown-Block für ein Issue: Versionen, System, welche Logins gehen; ohne Namen und Schlüssel
 deploys autofix [--dry-run]             # siehe AUTOFIX.md
 deploys autofix engine [local|cloud]    # wo der Fix läuft: auf diesem Mac (Standard) oder in der Cloud-Routine

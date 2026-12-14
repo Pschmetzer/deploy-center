@@ -1017,7 +1017,7 @@ s.stop();
 s = start({ DEPLOYS_BIN: "/nonexistent/deploys" });
 await s.init();
 r = await s.call("deploys_changed");
-check("a missing CLI is a clear error", r.error && r.text.includes("not found"), r.text);
+check("a DEPLOYS_BIN that is no program names the path", r.error && r.text.includes("/nonexistent/deploys") && r.text.includes("not an executable file"), r.text);
 s.stop();
 
 // --- write tools with DEPLOYS_MCP_ALLOW_DEPLOY=1; the human says yes to every question ---

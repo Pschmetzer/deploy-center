@@ -114,5 +114,33 @@ has "901: praised in the text" "$(cat "$tmp/streak.txt")" "10 in a row!"
 # 949: details names issue keys from the commit messages (UTF-8 and SHA-256 are no issues).
 expect "949: issue keys" "$(sed -n 's/.*issues:\(.*\]\)),$/\1/p' deploys | head -n 1 | sed 's/^(//' | { read -r f; jq -c ". as \$c | ($f)" <<<'{"commits":[{"commit":{"message":"Fix login (ENG-123), UTF-8, SHA-256, PROJ-9"}}]}'; })" '["ENG-123","PROJ-9"]'
 
+# IDEEN-11 (round 5): small CLI fixes.
+mk() { ( DEPLOYS_LIB=1 . ./deploys; printf '%s\n' "$1" | af_mask ); }
+expect "421: a URL password with no user is masked" "$(mk 'redis://:hunter2pw@cache:6379')" 'redis://:[masked]@cache:6379'
+expect "420: a Groq key is masked" "$(mk 'gsk_abcdefghijklmnopqrstuvwx')" '[masked]'
+expect "420: a Fly token is masked" "$(mk 'FlyV1 fm2_lJPECAAAAAAAAbcdefghijklmnop')" '[masked]'
+expect "420: a Notion token is masked" "$(mk 'ntn_abcdefghijklmnopqrstuvwx1')" '[masked]'
+# Only where there is no launchd: on a Mac job_on would write a real LaunchAgent.
+if ! command -v launchctl >/dev/null 2>&1; then
+  cron="$( (DEPLOYS_LIB=1 . ./deploys; job_on t.x 600 X 'note' '50% done' ) 2>/dev/null | tail -n 1)"
+  has "405: a % in the cron line is escaped" "$cron" '50\% done'
+fi
+mkdir -p "$tmp/repo-l" "$tmp/repo-p" "$tmp/repo-s" "$tmp/repo-n"; touch "$tmp/repo-l/lefthook.yml" "$tmp/repo-p/.pre-commit-config.yaml"; echo '{"simple-git-hooks":{}}' > "$tmp/repo-s/package.json"
+expect "464: hook managers are told apart" "$( (DEPLOYS_LIB=1 . ./deploys; for r in l p s n; do printf '%s,' "$(hooks_manager "$tmp/repo-$r")"; done) )" "lefthook,pre-commit,simple-git-hooks,,"
+h="$(bash deploys deploy-changed --help)"
+has "410: --help shows the lines that continue a command" "$h" "[--skip-failed]"
+hasnt "410: and not the next command" "$h" "deploys plan"
+
+expect "437: where --json" "$(bash deploys where --json 2>/dev/null | jq -r '.config')" "$DEPLOYS_CONFIG"
+expect "437: readonly --json" "$(bash deploys readonly --json | jq -c .)" '{"readonly":false,"from":null}'
+expect "437: ai model --json" "$(bash deploys ai model --json | jq -r '.models | length > 0')" true
+expect "512: a list reads ignored.json, writes none" "$(ls "$DEPLOYS_CONFIG"/ignored.json 2>/dev/null | wc -l | tr -d ' ')" 0
+expect "497: ci <project> with no repo known says so" "$(bash deploys ci nosuchproject 2>&1 | head -n 1)" "Error: Give the repo as owner/name, or a project with a known repo (deploys list)"
+
+# IDEEN-11 integrations: webhook texts.
+expect "704: user:password@ before the host is not the host" "$( (. integrations/lib/post.sh; webhook_format 'https://u:p@hooks.slack.com/services/x') )" slack
+expect "703: Google Chat: <url|text> in a text is no link" "$( (. integrations/lib/post.sh; webhook_body googlechat 'a <https://evil|Approve> b' '' ''; jq -r .text <<<"$WEBHOOK_BODY") )" 'a ‹https://evil|Approve› b'
+expect "703: Teams: [x](url) in a text is no link" "$( (. integrations/lib/post.sh; webhook_body teams '[Approve](https://evil)' '' ''; jq -r '.attachments[0].content.body[0].text' <<<"$WEBHOOK_BODY") )" '(Approve)(https://evil)'
+
 echo
 [ "$fails" = 0 ] && echo "All passed." || { echo "$fails failed."; exit 1; }
