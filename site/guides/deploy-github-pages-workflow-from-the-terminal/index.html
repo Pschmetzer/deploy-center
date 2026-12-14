@@ -201,7 +201,7 @@ deploys ghpages cancel example/docs &lt;run id&gt;
 deploys ghpages latest example/docs
 deploys ghpages doctor</code></pre><p><code>queued</code>, <code>waiting</code>, <code>requested</code> and <code>pending</code> count as queued, <code>in_progress</code> as building, <code>success</code> or <code>neutral</code> as ready, <code>cancelled</code> and <code>skipped</code> as canceled, everything else as failed.</p>
 <h2 id="errors">Error patterns</h2>
-<div class="tablewrap" role="region" aria-label="Table" tabindex="0"><table>
+<div class="tablewrap" role="region" aria-label="Table: Error patterns" tabindex="0"><table>
   <thead><tr><th scope="col">Symptom</th><th scope="col">Cause</th><th scope="col">What to do</th></tr></thead>
   <tbody>
     <tr><th scope="row"><code>autodeploy-off</code> is refused</th><td>GitHub's API cannot edit a workflow's triggers</td><td>Remove the <code>push</code> trigger from the workflow file</td></tr>

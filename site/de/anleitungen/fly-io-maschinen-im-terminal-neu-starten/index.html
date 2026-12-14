@@ -159,7 +159,7 @@ deploys fly doctor</code></pre><p>Die letzte Änderung einer App ist das neueste
 <h2 id="follow">5. Verfolgen</h2>
 <p>Die Deploy-ID ist die erste Maschine. Ihren Zustand verfolgst du so:</p><pre tabindex="0" role="region" aria-label="Codebeispiel: Verfolgen"><code class="language-bash">deploys fly status my-app &lt;machine id&gt;</code></pre><p><code>created</code>, <code>starting</code> und <code>replacing</code> zählen als im Bau, <code>started</code> und <code>stopped</code> als fertig, <code>failed</code> als fehlgeschlagen. Neuen Code liefert <code>fly deploy</code> oder dein CI.</p>
 <h2 id="errors">Fehlerbilder</h2>
-<div class="tablewrap" role="region" aria-label="Tabelle" tabindex="0"><table>
+<div class="tablewrap" role="region" aria-label="Tabelle: Fehlerbilder" tabindex="0"><table>
   <thead><tr><th scope="col">Symptom</th><th scope="col">Ursache</th><th scope="col">Was tun</th></tr></thead>
   <tbody>
     <tr><th scope="row"><code>deploys fly autodeploy-off</code> sendet nichts</th><td>Fly.io deployt nicht von selbst bei Push, es gibt also nichts abzuschalten</td><td>Nichts. Diesen Schritt überspringen.</td></tr>
