@@ -28,9 +28,11 @@ bleibt aus: Nichts hier deployt, ohne dass ein Mensch darum bittet.
 | [fzf/](fzf/) | Eine Projektauswahl fürs Terminal mit fzf: Fehlgeschlagenes, Bauendes, Wartendes und Live in einer Liste, `deploys why` in der Vorschau, Build-Log und Website auf einer Taste; Enter gibt `plattform:name` für andere Befehle aus. Strg-D deployt erst nach einer j/N-Frage. | deployt nach einer y/N-Frage |
 | [rofi/](rofi/) | Dieselbe Liste in rofi, wofi, fuzzel, bemenu oder dmenu unter Linux: Projekt wählen, dann warum es nicht live ist, die Seite, das Build-Log im Terminal oder ein Deploy hinter einem zweiten Menü, das auf „Nein“ steht. | deployt hinter einem zweiten Menü |
 | [digest/](digest/) | Ein täglicher Überblick über das, was wartet, Commits von Agenten und von Menschen getrennt, als Markdown, als Issue und als Webhook-Nachricht. Ein Mensch gibt mit einem Knopf oder dem Label `deploy-approved` frei; ein Beispiel-Workflow deployt dann nur die freigegebenen Projekte. | ein Issue und eine Nachricht; deployt nur, was ein Mensch freigab |
-| [docker/](docker/) | Ein Linux-Image mit `deploys` und seinen Werkzeugen, für CI. | nein |
+| [docker/](docker/) | Ein Linux-Image mit `deploys` und seinen Werkzeugen, für CI, und ein zweites (`Dockerfile.cron`), das lesende Aufgaben nach Zeitplan auf einem Server ausführt (Berichte, Statusseite, notify). | nein |
+| [lib/](lib/) | Gemeinsame Shell-Hilfen der Add-ons (an Webhooks senden, die Projektliste lesen). | - |
+| [tests/](tests/) | Die Tests der Add-ons (`tests/run.sh`), mit Stellvertretern für `deploys`, `curl` und `gh`. | - |
 | [vercel-shim/](vercel-shim/) | Ein kleines `vercel` vor der echten Vercel-CLI, das ihr den Token aus dem Schlüsselbund übergibt, den Deploy Center dort hält, damit ein einfaches `vercel` nicht erneut zum Anmelden auffordert. Es startet nie selbst einen Build. | keinen eigenen Build |
-| [VERIFY.de.md](VERIFY.de.md) | Wie du ein Release prüfst: SHA-256, `codesign`, `spctl`. | - |
+| [VERIFY.de.md](VERIFY.de.md) | Wie du ein Release prüfst: SHA-256, `codesign`, `spctl`; die `.vsix`, das Docker-Image und die Action auf einen Commit pinnen. | - |
 
 Anleitungen auf der Website, eine je Erweiterung:
 

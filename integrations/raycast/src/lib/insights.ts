@@ -147,15 +147,28 @@ export function parseCsv(text: string): string[][] {
   return rows.filter((r) => !(r.length === 1 && r[0] === ""));
 }
 
-/** `deploys journal export` (CSV: at,platform,name,result,detail), newest first. The ' the CLI puts before a leading = + - @ is taken off. */
+/** `deploys journal export` (CSV with a header line: at,platform,name,result,detail), newest first. Columns are found by
+ * their names, so a column the CLI adds later (or a different order) does not shift the others. The ' the CLI puts
+ * before a leading = + - @ is taken off. Without the five known names in the header, nothing is read. */
 export function parseJournal(csv: string): JournalRow[] {
   const rows = parseCsv(csv);
-  if (!rows.length || rows[0].join(",") !== "at,platform,name,result,detail") return [];
-  const un = (s: string) => (/^'[=+@\t\r-]/.test(s) ? s.slice(1) : s);
+  if (!rows.length) return [];
+  const head = rows[0].map((h) => h.trim().toLowerCase());
+  const names = ["at", "platform", "name", "result", "detail"] as const;
+  const idx = names.map((n) => head.indexOf(n));
+  if (idx.some((i) => i < 0)) return [];
+  const un = (s: string | undefined) => (s === undefined ? "" : /^'[=+@\t\r-]/.test(s) ? s.slice(1) : s);
+  const need = Math.max(...idx.filter((i) => i !== idx[4])) + 1;
   return rows
     .slice(1)
-    .filter((r) => r.length >= 5)
-    .map((r) => ({ at: un(r[0]), platform: un(r[1]), name: un(r[2]), result: un(r[3]), detail: un(r[4]) }))
+    .filter((r) => r.length >= need)
+    .map((r) => ({
+      at: un(r[idx[0]]),
+      platform: un(r[idx[1]]),
+      name: un(r[idx[2]]),
+      result: un(r[idx[3]]),
+      detail: un(r[idx[4]]),
+    }))
     .sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
 }
 

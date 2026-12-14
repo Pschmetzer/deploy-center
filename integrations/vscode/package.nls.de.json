@@ -46,5 +46,7 @@
   "walkthrough.deploy.title": "Von Hand deployen",
   "walkthrough.deploy.description": "Es fragt zuerst und nennt jedes Projekt, das es starten würde.\n[Wartendes deployen](command:deployCenter.deployRepo)",
   "walkthrough.failed.title": "Wenn ein Build fehlschlägt",
-  "walkthrough.failed.description": "Das Build-Log öffnen und seine Fehler für eine KI kopieren.\n[Build-Log zeigen](command:deployCenter.showLog)"
+  "walkthrough.failed.description": "Das Build-Log öffnen und seine Fehler für eine KI kopieren.\n[Build-Log zeigen](command:deployCenter.showLog)",
+  "task.command": "Der lesende deploys-Befehl der Aufgabe: changed, status, logs, site-check oder doctor.",
+  "task.project": "Ein Projekt (Plattform:Name). Nötig für logs."
 }

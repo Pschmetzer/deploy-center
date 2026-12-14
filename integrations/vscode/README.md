@@ -50,6 +50,13 @@ Which platform can do what (preview, rollback, stopping a build, deploying the e
 `deploys providers --json`, read once (a local read, no network). With a CLI too old for it, a built-in
 list of the platforms that ship with Deploy Center answers.
 
+## Tasks
+
+Terminal → Run Task → deploys lists read-only tasks: `changed`, `status`, `site-check` and `logs <platform:name>`
+for each project. A task runs the CLI as a process (no shell). In a build log, lines like `src/app.ts:42:7 - error …`
+become problems (problem matcher `$deploys-build`): a click opens the file at that line. In `tasks.json`:
+`{ "type": "deploys", "command": "logs", "project": "vercel:web" }`. No task deploys or rolls back.
+
 ## Languages
 
 English and German, following the editor's display language (`Configure Display Language`).

@@ -26,9 +26,11 @@ stays off: nothing here deploys unless a person asks for it.
 | [fzf/](fzf/) | A project picker for the terminal with fzf: failed, building, waiting and live in one list, `deploys why` in the preview, the build log and the site on a key; Enter prints `platform:name` for other commands. ctrl-d deploys only after a y/N question. | deploys after a y/N question |
 | [rofi/](rofi/) | The same list in rofi, wofi, fuzzel, bemenu or dmenu on Linux: pick a project, then why it is not live, the site, the build log in a terminal, or a deploy behind a second menu that starts on "No". | deploys behind a second menu |
 | [digest/](digest/) | A daily digest of what waits, agent and human commits apart, as Markdown, an issue and a webhook message. A person approves with a button or the `deploy-approved` label; an example workflow then deploys only the approved projects. | an issue and a message; deploys only what a person approved |
-| [docker/](docker/) | A Linux image with `deploys` and its tools, for CI. | no |
+| [docker/](docker/) | A Linux image with `deploys` and its tools, for CI, and a second one (`Dockerfile.cron`) that runs read-only jobs on a schedule on a server (reports, the status page, notify). | no |
+| [lib/](lib/) | Shared shell helpers of the add-ons (posting to webhooks, reading the project list). | - |
+| [tests/](tests/) | The tests of the add-ons (`tests/run.sh`), with stand-ins for `deploys`, `curl` and `gh`. | - |
 | [vercel-shim/](vercel-shim/) | A small `vercel` in front of the real Vercel CLI that hands it the token Deploy Center keeps in the keychain, so a plain `vercel` no longer asks to log in again. It never starts a build of its own. | no build of its own |
-| [VERIFY.md](VERIFY.md) | How to check a release: SHA-256, `codesign`, `spctl`. | - |
+| [VERIFY.md](VERIFY.md) | How to check a release: SHA-256, `codesign`, `spctl`; the `.vsix`, the Docker image and pinning the Action to a commit. | - |
 
 Walk-throughs on the website, one per add-on:
 
