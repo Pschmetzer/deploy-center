@@ -772,6 +772,13 @@ struct ProjectDetail: View {
                                     .help(L("Open the migration file", "Migrationsdatei öffnen"))
                             }
                         }
+                        if let fs = reason.files, !fs.isEmpty {
+                            Button(L("What does this migration do?", "Was tut diese Migration?")) {
+                                ClaudeOpen.open(prompt: ClaudeQuestions.migration(repo: repo, at: at, files: fs))
+                            }
+                            .buttonStyle(.link).font(.caption)
+                            .help(L("Opens Claude with a prepared question; you send it", "Öffnet Claude mit einer fertigen Frage; du schickst sie ab"))
+                        }
                     }
                 }
             }

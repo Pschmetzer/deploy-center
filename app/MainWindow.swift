@@ -388,7 +388,7 @@ struct ContentView: View {
 
     private var chrome: some View {
         VStack(spacing: 0) {
-            header
+            header.toolbar { if compactHeader { ToolbarItem(placement: .principal) { tabPicker } } }
             Divider()
             DoneTodayBar()   // Claude sessions finished today (DoneToday.swift)
             noticeArea
@@ -784,9 +784,12 @@ struct ContentView: View {
         }
     }
 
+    @AppStorage("compactRows") private var compactHeader = false
     private var header: some View {
         HStack(spacing: 12) {
-            tabPicker
+            // Compact: the tabs move up into the window's toolbar (below).
+            if !compactHeader { tabPicker }
+            AccountTags(platforms: scopes, listed: store.listAccount)
 
             // Demo mode is easy to forget (⇧⌘D): say so where the names are.
             if demoMode {

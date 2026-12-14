@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Mac and iPhone: `file:` search, "What does this migration do?" and "Ask Claude about the state" (prepared questions, you send them), who did it in the history, "run now" for guard and reports, the risk of waiting changes on the iPhone, account name in the header, tabs in the toolbar in compact mode, "merged PRs not live".
 - Mac app: "Check with Codex …" in the footer's More menu and in the Deploy menu opens the Codex bug scan in Settings.
 
 - `runtimes` uses its day-long cache on macOS again (every run asked GitHub anew).
@@ -194,6 +195,7 @@
 - `deploys image-check`: the images on your production home pages without alt text, broken, over 500 KB, without width and height, or big JPEG and PNG files; also the thirteenth check of `deploys site-check` and the app's "Site checks" card.
 - Website: a guide to `deploys pr-size`, do big pull requests fail more often, in English and German.
 - MCP: `deploys_pr_size`, pull request sizes behind the deploys and whether big ones fail more; read-only.
+- Mac app: with several saved accounts of a host the header names the one shown; "Compact list" also moves the platform tabs into the window toolbar.
 - `deploys bot-prs`: the open Dependabot and Renovate pull requests of your repos, oldest first, with whether their checks pass; also a card in Settings → Platforms.
 - Website: a guide to `deploys why`, why a project is not live and what clears it, in English and German.
 - `deploys notfound-check` and `deploys security-txt` in MCP (`deploys_notfound_check`, `deploys_security_txt`), Raycast and VS Code (two more rows in the site checks), the site-check guide and the home page.
@@ -316,7 +318,7 @@
 - Website: the Changelog links in the footers go to the changelog page on the site instead of GitHub.
 - Website: every German blog post names the German feed (one did not), and its title says it is the German one.
 - Mac app: "Deploy this one first" in the queue and a fixed "first of its repo"; "Save as deploy group"; a dot for commits new since you last looked; own symbol per project; a note when a build took much longer than usual; "i" peeks at a row; "What goes live next"; a 14-day line of waiting PRs; migration files open in the repo; how far a staging branch is ahead; health score says what raises it; a "nothing older than 7 days" goal and all idle projects, clickable; the old-changes reminder separates failed builds and a click shows that list (`is:stale`).
-- Mac app, list: search for `pr:123`, `is:pinned`, `is:auto`, `is:migration`, `has:note`, `color:red`, `branch:dev`; a "Migrations" chip, and the chip line hides when there is nothing to filter; tabs show only what waits (totals in the tooltip); the risk chip names its reason; repo groups and the "for N days" tooltip say how long it waits; "N PRs merged, not live yet"; "today … live" leads to the waiting projects; named selections, the ticked names behind "N ticked", the time the queue still needs, Markdown with pull request links.
+- Mac app, list: search for `pr:123`, `is:pinned`, `is:auto`, `is:migration`, `has:note`, `color:red`, `branch:dev`; a "Migrations" chip, and the chip line hides when there is nothing to filter; tabs show only what waits (totals in the tooltip); the risk chip names its reason; repo groups and the "for N days" tooltip say how long it waits; "today … live" leads to the waiting projects; named selections, the ticked names behind "N ticked", the time the queue still needs, Markdown with pull request links.
 - Mac app: a time line above each day of the history and the pull requests of each deploy; the week as a picture "PRs live"; builds and their usual minutes per project in the costs, what bundling saved, a dashed month forecast; "Why more expensive?" hands the dearest projects to Claude; the guard's last run says what a re-connected project would have built; the report filtered by GitHub owner and saved as PDF each week or month into a folder (off until switched on).
 - Mac app: the deploy question shows the waiting pull requests, keeps your own "before deploying" list per project and offers "Tonight at 18:00" (`deploys deploy-at`); "Deploy up to this commit" is in the commit's menu (it asks first); the variables note opens Vercel's variables page and copies the names; waiting rows name speed mode and get a button to the rule, window or key behind the wait; the palette counts what it ticks and can clear "Recent".
 - Mac app: idle folders say when they are the sources of a project.

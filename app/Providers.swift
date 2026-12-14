@@ -335,7 +335,7 @@ func waitingSummary(_ w: Store.Waiting, saved: Double?, elsewhere: Int = 0, here
                 : of
         } else {
             waiting = w.prs > 0
-                ? p + " · " + L("\(w.prs) \(w.prs == 1 ? "PR waiting" : "PRs waiting")", "\(w.prs) \(w.prs == 1 ? "PR wartet" : "PRs warten")")
+                ? p + " · " + L("\(w.prs) merged \(w.prs == 1 ? "PR" : "PRs") not live", "\(w.prs) \(w.prs == 1 ? "gemergter PR" : "gemergte PRs") nicht live")
                 : p + " " + L("waiting", w.projects == 1 ? "wartet" : "warten")
         }
     }

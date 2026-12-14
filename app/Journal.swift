@@ -16,6 +16,8 @@ struct JournalEntry: Codable, Identifiable {
     let detail: String?
     /// The person's own comment, added later in the history (FEA-048). The script leaves it alone.
     var note: String? = nil
+    /// Who did it, as the script wrote it (a teammate's name or this Mac's user). Kept when entries are rewritten.
+    var by: String? = nil
     /// The commit and the platform's deploy id the entry is about, when the app knew them. Older
     /// entries have neither; the history keeps working without them.
     var sha: String? = nil
@@ -627,6 +629,9 @@ struct JournalView: View {
                 Text(Demo.mask(e.name)).font(.body.weight(.medium))
                 Text(k.title).font(.caption).foregroundStyle(k.color == .secondary ? Color.secondary : k.color)
                 Text(e.platform).font(.caption).foregroundStyle(.secondary)
+                if let by = e.by, !by.isEmpty, by != NSUserName() {
+                    Text(L("by ", "von ") + Demo.mask(by)).font(.caption).foregroundStyle(.secondary)
+                }
                 if let sha = e.sha, !sha.isEmpty {
                     Text(String(sha.prefix(7))).font(.caption.monospaced()).foregroundStyle(.secondary)
                 }

@@ -43,6 +43,8 @@ struct SearchQuery {
     /// `is:stale`: waiting longer than the reminder's days (Settings), 7 without one.
     var stale = false
     var color: String?, branch: String?, pr: Int?
+    /// `file:migrations`: a file the risk check named in what waits.
+    var file: String?
     var text = ""
     /// Each word on its own (a quoted phrase is one): all of them have to be found.
     var terms: [String] = []
@@ -105,6 +107,7 @@ struct SearchQuery {
             else if l == "has:note" { noted = true }
             else if l.hasPrefix("color:"), l.count > 6 { color = String(l.dropFirst(6)) }
             else if l.hasPrefix("branch:"), l.count > 7 { branch = String(l.dropFirst(7)) }
+            else if l.hasPrefix("file:"), l.count > 5 { file = String(l.dropFirst(5)) }
             else if l.hasPrefix("pr:"), let n = Int(l.dropFirst(3).drop { $0 == "#" }) { pr = n }
             else if l.hasPrefix("platform:"), Platform.allCases.contains(where: { $0.cli == String(l.dropFirst(9)) }) { platform = String(l.dropFirst(9)) }
             else if l.hasPrefix("host:"), Platform.allCases.contains(where: { $0.cli == String(l.dropFirst(5)) }) { platform = String(l.dropFirst(5)) }
