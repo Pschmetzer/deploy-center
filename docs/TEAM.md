@@ -229,6 +229,10 @@ the GitHub actor there), else your GitHub login as `gh` gave it last (from the c
 on this Mac. `deploys timeline` shows it ("– by dev-one"), and `integrations/notify/watch.sh` puts it into the
 message as "Started by".
 
+Where a start came from is in `source`: `DEPLOYS_SOURCE` when it is set, one short word in lower case. The MCP
+server sets `mcp`, the VS Code extension `vscode`, Raycast `raycast` and the GitHub Action `action`; a script of
+yours can set its own (`DEPLOYS_SOURCE=nightly deploys deploy-changed --yes`). Without it, no `source`.
+
 `deploys history <project>` has a BY column where the platform says who started a deploy: Vercel (the user, or the
 commit author GitHub names for a push) and Netlify (the committer).
 

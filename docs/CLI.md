@@ -290,6 +290,7 @@ Each platform's own commands, for example:
 deploys vercel map my-project me/my-repo main   # where a project deploys from (--no-check: offline)
 deploys vercel team [<id>]              # show or set the Vercel team (checked with Vercel)
 deploys render status my-service <deploy id>
+deploys render restart my-service [--yes]   # the running service again without a build; `resume` a suspended one, `run-cron <cron job>` one run now; without --yes each only says what it would do
 deploys cloudflare selftest <project> --yes     # one real build: does deploying with push-builds off work?
 deploys cloudflare account [<id>]
 deploys coolify set-url https://coolify.example.com [--allow-http]
@@ -360,6 +361,20 @@ deploys ledger --project web            # one project only (simulate and ledger;
 deploys price set vercel 0.008          # your price of one build minute, where no billing says it (prices.json)
 deploys budget set 50 [--strict]        # deploy-changed --yes stops before going over $50 a month
 deploys team-budget set team_abc123 20 --name "Shop team"   # a monthly limit per Vercel team next to the shared budget; `deploys team-budget` shows each team's spend and forecast, warns near (--warn 80) and over it, exit 1 when over (a warning: it stops nothing)
+deploys project-budget set shop 10       # a monthly warning line per project, from the forecast of `deploys forecast`; `deploys project-budget [--warn 80] [--json]` shows each one, exit 1 when one is over (a warning: it stops nothing)
+deploys share [--project shop] [--demo]  # what is red and what waits as one masked Markdown block for a chat or a ticket; --demo puts made-up names in place of the projects, --offline reads only the journal
+deploys quiet-hours [--days 60]          # the hours of the week nobody deployed in, as `deploys freeze add` lines to copy (only shown, nothing is written)
+deploys deploy-diff shop 2 1             # two deploys of one project from the journal (1 = newest, or a commit prefix): time between, commits and files, migrations and lockfiles named
+deploys double-builds [--days 30]        # the same commit of a repository built on two platforms or by two projects; exit 1 when there is one
+deploys issue-report [--out report.md]  # version, system, tools, platforms and doctor as one Markdown block for a bug report; keys masked, home folder as ~, no project names; sends nothing
+deploys asof 7d [--project shop]         # what was live 7 days ago (or 36h, or a date) and what went live since, per project, from the journal
+deploys error-kind shop                  # the kind of a build failure by fixed rules (memory, lockfile, missing module, types, env …) with the usual fix; offline, also `--stdin`; exit 1 when nothing matches
+deploys spikes [--days 30] [--factor 3]  # days on which one project built far more often than its own normal; exit 1 when there is one
+deploys host-compare [--price netlify=0.007]  # each project's build minutes a month (journal) priced on every platform you have a price for; an estimate of the minutes alone
+deploys tag-live shop [--yes]            # a Git tag on GitHub for the commit the newest deploy took live (deploy-shop-<UTC time>; --name to choose); without --yes only says what it would do
+deploys comment-live shop [--yes]        # "Live on … since …" on each pull request the newest deploy took live, once per pull request and commit; without --yes only lists them
+deploys savings-card [--svg]             # builds skipped and money saved since auto-deploy is off (deploys ledger) as a card to share; totals only, no names
+deploys error-watch shop [--minutes 10]  # after a deploy, count new error lines in the runtime log; exit 1 over --max 5 (rolls back nothing)
 deploys triggers                        # builds nobody started from here, deploying workflows, Blueprints
 deploys details <owner/repo> [<live sha>] [<branch>]  # one repo in depth: commits not live, their PRs and files, CI, open PRs (JSON)
 deploys github-budget                   # the GitHub API calls left this hour (JSON)
@@ -434,7 +449,7 @@ deploys autofix persist on | off | status [--json]   # a build whose Claude sess
 deploys hooks install [<repo>] [--hook pre-commit] [--yes]   # before each push: which builds it would start (integrations/hooks); --hook pre-commit stops a commit that adds a key
 deploys hooks uninstall | status [<repo>]
 deploys self-update --check              # is a newer release out? (DEPLOYS_UPDATE_BASE: another release folder or mirror) prints the command to update and what changed since yours (the `whatsnew --since` extra) (`--json`: `command`, `whatsnew`), installs nothing
-eval "$(deploys completion zsh)"        # tab completion (also: bash; fish: deploys completion fish | source)
+eval "$(deploys completion zsh)"        # tab completion (also: bash; fish: deploys completion fish | source); `deploys completion install [zsh|bash|fish] [--yes]` adds that line to ~/.zshrc or ~/.bashrc (without --yes: only shows it)
 deploys deploy --help                   # the help lines of one command
 ```
 
@@ -492,9 +507,11 @@ group one array of the starts), `status`, `list`, `providers`, `config`, `team j
 `scan status`, `autofix status`, `ai explain|notes|ship|ask|slow|risk`, `plan`, `rules check`,
 `schedule status`, `history`, `notes`, `autofix --preview`, and `deploys <p> list|deploy`.
 `doctor`, `details`, `costs`, `triggers` and `github-budget` always answer JSON (the app reads
-them). `watch`, `logs`, `explain` and `diff` are text only. With `--json` an
-error still goes to stderr as text, with a non-zero exit code; stdout holds only what was done
-before it (a group that stopped halfway prints the array of the starts so far), else nothing.
+them); in a terminal without `--json`, `costs` and `github-budget` print a short summary instead.
+`watch`, `logs`, `explain` and `diff` are text only. With `--json` an error goes to stderr as text,
+with a non-zero exit code, and also to stdout as one line `{"error":{"code":"usage|auth|error","message":"…"}}`.
+`deploy` and `deploy-changed` leave that line out: their stdout holds only what was done before the error
+(a group that stopped halfway prints the array of the starts so far), else nothing.
 Everything after `--` is passed on as it is (a value `--json` stays a value).
 
 An example (made-up names), `deploys changed --json`: one object per project that has commits
@@ -814,6 +831,7 @@ Settings live in `~/.config/deploys/` (or `$DEPLOYS_CONFIG`):
 - `vercel-repos.json`: which repo and branch each Vercel project deploys from. Written when
   auto-deploy is turned off. Keep it: it is the only record of where a disconnected project came from.
 - `vercel-team`: the team id, detected automatically (empty for a personal account).
+- `vercel-slug`: the team's (or your user's) name in dashboard addresses, read once and kept with the team id it belongs to.
 - `providers.json`: which providers are on, once changed with `deploys providers`.
 - `window.json`: when deploys are closed ([SAFE-DEPLOY.md](SAFE-DEPLOY.md)).
 - `overrides.json`, `readonly`: this Mac's team settings ([TEAM.md](TEAM.md)).

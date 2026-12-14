@@ -12,6 +12,10 @@
 #   pnpm        `pnpm store prune` (packages no project links to)
 #   npm         `npm cache verify` (garbage-collects the cache, keeps what is valid; not a full clean)
 #   brew        `brew cleanup --prune=30` (old versions and downloads; no update)
+#   claude      Claude Code's own leftovers older than 30 days (claudeDays): ~/.claude/debug logs, shell-snapshots,
+#               todos and file-history (the /rewind checkpoints) of sessions that ended long ago. Nothing whose name
+#               holds the id of a running session; shell snapshots only from before the oldest running session.
+#               Transcripts stay with Claude Code's own cleanupPeriodDays and `deploys disk`.
 #   backup      Time Machine leaves out what comes back by itself: node_modules, .next, .turbo and .build in the
 #               clean roots (clean.json) and the repos of the running Claude Code sessions, Xcode DerivedData,
 #               simulator caches, ~/.npm, the pnpm store and ~/.cache (`tmutil addexclusion`, sticky, no admin; the
@@ -24,7 +28,8 @@
 
 perf_maint_conf() {
   perf_conf | jq -c '(.maintenance // {}) as $m | {enabled: ($m.enabled != false), everyDays: (($m.everyDays // 7) | if type == "number" and . >= 1 then . else 7 end),
-    dockerImageDays: (($m.dockerImageDays // 30) | if type == "number" and . >= 1 then floor else 30 end)}'
+    dockerImageDays: (($m.dockerImageDays // 30) | if type == "number" and . >= 1 then floor else 30 end),
+    claudeDays: (($m.claudeDays // 30) | if type == "number" and . >= 7 then floor else 30 end)}'
 }
 perf_maint_has() { command -v "$1" >/dev/null 2>&1; }
 
@@ -46,6 +51,23 @@ perf_maint_logs() {  # the logs over 1 MB, one path a line
   done
 }
 
+# Claude Code's leftovers older than claudeDays, one path a line (files, or file-history folders).
+perf_maint_claude_old() {
+  local c="${CLAUDE_CONFIG_DIR:-$HOME/.claude}" days sd="${DEPLOYS_LOCAL_SESSIONS_DIR:-$HOME/.claude/sessions}" live oldest
+  days="$(perf_maint_conf | jq -r .claudeDays)"
+  [ -d "$c" ] || return 0
+  live="$(jq -r '.sessionId // empty' "$sd"/*.json 2>/dev/null | grep -E '^[A-Za-z0-9-]+$' | tr '\n' '|')"; live="${live%|}"
+  # epoch seconds of the oldest running session (0: none)
+  oldest="$(jq -r '(.startedAt // 0) / 1000 | floor' "$sd"/*.json 2>/dev/null | sort -n | awk '$1 > 0 {print; exit}')"
+  {
+    find "$c/debug" "$c/todos" -maxdepth 1 -type f -mtime +"$days" 2>/dev/null
+    find "$c/file-history" -mindepth 1 -maxdepth 1 -type d -mtime +"$days" 2>/dev/null | while IFS= read -r d; do
+      [ -n "$(find "$d" -mtime -"$days" -print -quit 2>/dev/null)" ] || printf '%s\n' "$d"; done
+    find "$c/shell-snapshots" -maxdepth 1 -type f -mtime +"$days" 2>/dev/null | while IFS= read -r f; do
+      [ -z "$oldest" ] || [ "$(stat -c %Y "$f" 2>/dev/null || stat -f %m "$f" 2>/dev/null || echo 0)" -lt $(( oldest - 86400 )) ] && printf '%s\n' "$f"; done
+  } | { if [ -n "$live" ]; then grep -Ev "$live"; else cat; fi; } | head -n 20000
+}
+
 # The plan: lines "id<TAB>what" of the steps that apply on this Mac now.
 perf_maint_plan() {
   local c n eng d; c="$(perf_maint_conf)"
@@ -59,6 +81,8 @@ perf_maint_plan() {
   if perf_maint_has xcrun || [ -d "$HOME/Library/Developer/Xcode/DerivedData" ]; then
     printf 'xcode\tXcode DerivedData unchanged for 7 days, unavailable simulators\n'
   fi
+  n="$(perf_maint_claude_old | wc -l | tr -d ' ')"
+  [ "$n" = 0 ] || printf 'claude\t%s Claude Code debug logs, shell snapshots, todos and rewind checkpoints older than %s days\n' "$n" "$(jq -r .claudeDays <<<"$c")"
   ! perf_maint_has pnpm || printf 'pnpm\tpnpm store prune\n'
   ! perf_maint_has npm || printf 'npm\tnpm cache verify\n'
   ! perf_maint_has brew || printf 'brew\tbrew cleanup --prune=30\n'
@@ -85,6 +109,7 @@ perf_maint_step() {  # perf_maint_step <id>
         [ -z "$l" ] || while IFS= read -r e; do rm -rf -- "$e" || rc=1; done <<<"$l"
       fi
       ! perf_maint_has xcrun || xcrun simctl delete unavailable || rc=1 ;;
+    claude) while IFS= read -r f; do rm -rf -- "$f" || rc=1; done < <(perf_maint_claude_old) ;;
     pnpm) pnpm store prune || rc=1 ;;
     npm) npm cache verify >/dev/null || rc=1 ;;
     backup) perf_maint_backup ;;
