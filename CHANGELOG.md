@@ -2,7 +2,6 @@
 
 ## Unreleased
 
-- VS Code extension: starts only in a folder with a git repo (`workspaceContains:.git`) instead of after every start. Repo checks: the weekly link check opens or updates one "Dead links" issue, the macOS suites run under the system's bash 3.2, the changelog hint also covers `site/`, and the pull request template asks for every German twin page.
 - Add-ons: Alfred finds a project by `platform:name` and says how many commits wait, ranked by the shared phase; Raycast's "Deploy All Changed" names the platform of a project that did not start and shows why on its row, and says when the run is done; VS Code and the pre-push hook read `ssh://git@ssh.github.com:443/…` remotes as GitHub; VS Code has a "Get started" walkthrough; more host keywords for VS Code, Raycast and the Claude Code plugin; the Action's description names every host; the badge docs show the date it writes.
 - `deploys new-projects` names projects that appeared since the last look (exit 1 when a push deploys one), `deploys rollback-prs` lists the pull requests a rollback would take out again, and `deploys checklist <p> --after` keeps points for after a deploy (`after:<p>`, `after:*`).
 - Mac app: pause updating (one hour or until tomorrow), repeat the last run, one question for several critical projects, a reason for rollbacks and row deploys, a status without answer for 20 minutes reads as unknown; at most four background reads at once.
