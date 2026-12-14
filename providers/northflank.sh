@@ -80,12 +80,14 @@ northflank_svc() { printf '%s' "${1#*/}"; }
 NORTHFLANK_JQ='
   '"${JQ_T-}"'
   def phase: if . == null then null
-    elif test("^(PENDING|QUEUED|WAITING)$"; "i") then "queued"
-    elif test("^(IN_PROGRESS|RUNNING|BUILDING|STARTING)$"; "i") then "building"
+    elif test("^(PENDING|QUEUED|WAITING|UNSCHEDULABLE)$"; "i") then "queued"
+    elif test("^(IN_PROGRESS|RUNNING|BUILDING|STARTING|CLONING|UPLOADING)$"; "i") then "building"
     elif test("^(SUCCESS|SUCCEEDED|COMPLETED)$"; "i") then "ready"
-    elif test("^(FAILURE|FAILED|ERROR)$"; "i") then "failed"
+    elif test("^(FAILURE|FAILED|ERROR|SUBMISSION_FAILURE|CRASHED)$"; "i") then "failed"
     elif test("^(CANCELLED|CANCELED|ABORTED)$"; "i") then "canceled"
     else null end;
+  # "concluded" is only true/false; the time is buildConcludedAt, a Unix number (createdAt is text).
+  def at: if type == "number" then (if . > 100000000000 then . / 1000 else . end | floor) else t end;
 '
 
 northflank_meta() {
@@ -152,7 +154,7 @@ northflank_json() {
         printf '%s' "$s" | jq -c --arg id "$id" --argjson b "$b" "$NORTHFLANK_JQ"'
           {name:(.name // .id), id:$id, auto:(.disabledCI == false), deployable:true, paused:(.status.deployment.status == "PAUSED"),
            repo:null, ref:($b.branch // null), domain:null, url:null, dashboardUrl:("https://app.northflank.com/t/" + (.project) + "/services"),
-           lastAt:(($b.concluded // $b.createdAt // null) | t), lastState:($b.status // null), lastSha:($b.sha // null), lastMsg:($b.message // null),
+           lastAt:(($b.buildConcludedAt // $b.createdAt // null) | at), lastState:($b.status // null), lastSha:($b.sha // null), lastMsg:($b.message // null),
            fetchError:null, phase:(($b.status // null) | phase), latestId:($b.id // null)}'
       else
         printf '%s' "$s" | jq -c --arg id "$id" --arg e "$b" '{name:(.name // .id), id:$id, auto:false, deployable:true, paused:false,
@@ -233,7 +235,7 @@ northflank_cli_latest() {
 }
 
 # northflank_history <project/service> [n]: the last n builds as a table for `deploys history`.
-# TOOK runs from created to concluded; the commit message is not printed.
+# TOOK runs from createdAt to buildConcludedAt; the commit message is not printed.
 northflank_history() {
   local n="${2:-20}" out
   [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -ge 1 ] || die "History: the number of deploys is 1 to 100, not \"$n\""
@@ -242,7 +244,7 @@ northflank_history() {
   out="$(northflank_call GET "/projects/$(northflank_proj "$1")/services/$(northflank_svc "$1")/builds?per_page=$n")" || die "Northflank: could not read the builds of $1"
   printf '%s' "$out" | jq -e '(.data.builds | type) == "array"' >/dev/null 2>&1 || die "Northflank answered without a build list for $1"
   printf '%s' "$out" | jq -r "$NORTHFLANK_JQ"'.data.builds[] | [(.createdAt | t | if . then strftime("%Y-%m-%d %H:%M") else null end), (.status // "?"),
-      ((.sha // "") | tostring | .[0:7]), ((.createdAt | t) as $x | (.concluded | t) as $y | if $x and $y then "\($y - $x)s" else "" end),
+      ((.sha // "") | tostring | .[0:7]), ((.createdAt | t) as $x | (.buildConcludedAt | at) as $y | if $x and $y then "\($y - $x)s" else "" end),
       ((.branch // "") | tostring | gsub("[^A-Za-z0-9._/+-]"; ""))]
     | map(if . == "" or . == null then "-" else . end) | @tsv' \
     | (printf 'WHEN (UTC)\tSTATE\tCOMMIT\tTOOK\tBRANCH\n'; cat) | table
