@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Docs pages on the website no longer show stray `**` or backticks where bold text or a code span wraps onto the next line in the Markdown source (about 30 places).
 - Seven German docs pages (Extras, Pull Requests, Repos, Cloudflare Pages, AWS Amplify, Erweiterungen, Release prüfen) have a proper German search description instead of a cut-off first paragraph.
 - The app pictures on the home page have readable contrast: grey text and white-on-blue buttons now pass WCAG AA.
 - The JetBrains and Zed guide on the website has a Helix step.
