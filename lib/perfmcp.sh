@@ -20,7 +20,7 @@ PERF_MCP_BUILTIN='^(ccd_|Claude_Browser|Claude_Code_|claude_ai_|terminal$|visual
 perf_mcp_procs() {
   perf_src mcpps ps -axo pid=,ppid=,rss=,args= | awk '
     function base(x) { sub(/.*\//, "", x); return x }
-    function isclaude(a) { return a ~ /claude-code\/[^ ]*\/claude( |$)|\/\.local\/bin\/claude( |$)|^claude( |$)/ && a !~ /disclaimer/ }
+    function isclaude(a) { return a ~ /claude-code\/[^ ]*\/claude( |$)|\/claude\/versions\/[0-9][^ \/]*( |$)|@anthropic-ai\/claude-code\/cli\.js|\/bin\/claude( |$)|^claude( |$)/ && a !~ /disclaimer/ }
     function name(a,   n, t, i, w) {
       sub(/^.*\/disclaimer( --?[a-z-]+)* -- /, "", a)
       if (match(a, /\/[^\/]+\.app\/Contents\//)) { w = substr(a, RSTART + 1, RLENGTH - 1); sub(/\.app\/Contents\/$/, "", w); return w }
