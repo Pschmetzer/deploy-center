@@ -14,14 +14,16 @@ enum DeployLater {
 
 extension Store {
     /// One `deploy-at` per project; the script pins the commit it sees now and starts nothing before the time.
-    func deployLater(_ list: [Item]) {
+    func deployLater(_ list: [Item]) { planDeploy(list, time: DeployLater.next().time) }
+
+    /// `time`: "18:00" or "2026-12-24 18:00". `done` runs after the script has answered for every project.
+    func planDeploy(_ list: [Item], time: String, done: (() -> Void)? = nil) {
         let items = list.filter(\.deployable)
         guard !observer, !items.isEmpty else { return }
         Task {
             // The sheet is closing: a typed-name question must not be lost behind it.
             try? await Task.sleep(nanoseconds: 500_000_000)
             guard confirmLater(items) else { return }
-            let time = DeployLater.next().time
             var planned: [String] = [], failed: [String] = []
             for i in items {
                 guard Self.safeArg(i.name) else { failed.append(Demo.mask(i.name)); continue }
@@ -33,6 +35,7 @@ extension Store {
             } else {
                 show(Toast(text: L("Not planned: \(failed.joined(separator: "; "))", "Nicht geplant: \(failed.joined(separator: "; "))"), ok: false))
             }
+            done?()
         }
     }
 }

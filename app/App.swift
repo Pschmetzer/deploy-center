@@ -123,7 +123,7 @@ struct SettingsView: View {
 
     var body: some View {
         TabView(selection: tab) {
-            page(.general) { _ in generalSection.id("general"); notificationsSection.id("notifications"); updatesSection.id("updates"); CommandPaletteSettings() }
+            page(.general) { _ in generalSection.id("general"); notificationsSection.id("notifications"); updatesSection.id("updates"); CommandPaletteSettings(); SettingsTransferSection(store: store) }
             page(.platforms) { _ in platformsSection; HealthCard(store: store); CertificateList(store: store); HealthScoreCard(store: store); AccountsCard(store: store); FailureGroupsCard(store: store); StalePreviewsCard(); EnvAgeCard(); DomainExpiryCard(); SiteChecksCard(); RuntimesCard(); VulnsCard(); BotPRsCard(); ScanAlertsCard(); ActionsSecretsCard(); BranchProtectionCard(); RepoHygieneCard(); ActionsAuditCard() }
             page(.projects) { _ in projectsSection; SiteShotSettings() }
             page(.deploy) { _ in
@@ -309,6 +309,8 @@ struct SettingsView: View {
             Toggle(L("A sound per result (live, failed)", "Ein Klang je Ergebnis (live, fehlgeschlagen)"), isOn: $resultSounds)
                 .help(L("Glass when it is live, Basso when it failed, Pop when you cancelled.",
                         "Glass bei live, Basso bei Fehler, Pop beim Abbrechen."))
+            NotifySoundToggles()
+            SessionMuteList()
             Toggle(L("Say when a deploy ends", "Ansagen, wenn ein Deploy fertig ist"), isOn: $speakResults)
                 .help(L("Spoken by VoiceOver when it is on, else by the Mac's voice.", "Mit VoiceOver von VoiceOver, sonst von der Stimme des Macs."))
             Toggle(L("Week in review on Mondays", "Wochenrückblick am Montag"), isOn: $weeklySummary)
@@ -1089,8 +1091,8 @@ struct PromptTemplateSettings: View {
         Section(L("“Copy for Claude” prompt", "Prompt für „Für Claude kopieren“")) {
             TextEditor(text: $template).font(.callout.monospaced()).frame(minHeight: 80)
                 .accessibilityLabel(L("Prompt template", "Prompt-Vorlage"))
-            Text(L("Placeholders: {name} {repo} {ref} {sha} {status} {log}. Empty = the built-in prompt. Secrets in the log stay masked.",
-                   "Platzhalter: {name} {repo} {ref} {sha} {status} {log}. Leer = der eingebaute Prompt. Geheimnisse im Log bleiben maskiert."))
+            Text(L("Placeholders: {name} {repo} {ref} {sha} {status} {log} {files}. Empty = the built-in prompt. Secrets in the log stay masked.",
+                   "Platzhalter: {name} {repo} {ref} {sha} {status} {log} {files}. Leer = der eingebaute Prompt. Geheimnisse im Log bleiben maskiert."))
                 .font(.caption).foregroundStyle(.secondary)
             if !template.isEmpty, !template.contains("{log}") {
                 Text(L("Without {log} the prompt has no build log.", "Ohne {log} hat der Prompt kein Build-Log."))

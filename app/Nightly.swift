@@ -184,6 +184,7 @@ struct NightlySettings: View {
                                 Button("PR") { SafeLink.open(url) }.buttonStyle(.link).copyLinkMenu(url)
                                     .accessibilityLabel(L("Open the pull request of \(Demo.on ? Demo.mask(r.repo) : r.repo)", "Pull Request von \(Demo.on ? Demo.mask(r.repo) : r.repo) öffnen"))
                             }
+                            checkNow(r.repo)
                             Button(status?.skip.contains(r.repo) == true ? L("Include", "Aufnehmen") : L("Skip", "Auslassen")) {
                                 Task {
                                     guard Store.safeArg(r.repo) else { message = L("The name starts with \"-\": not handed to the script.", "Der Name beginnt mit \"-\": nicht ans Skript übergeben."); failed = true; return }
@@ -222,6 +223,24 @@ struct NightlySettings: View {
         } message: {
             Text(L("It runs in the background and can take a while. The first check of a repo only notes what is there. With \"Claude fixes new findings\" on, it may start bug scans that open pull requests.",
                    "Es läuft im Hintergrund und kann eine Weile dauern. Die erste Prüfung eines Repos merkt sich nur, was da ist. Ist „Claude behebt neue Funde“ an, kann es Bug-Scans starten, die Pull Requests öffnen."))
+        }
+    }
+
+    /// The free security check for one repo, without waiting for the night.
+    @ViewBuilder private func checkNow(_ repo: String) -> some View {
+        if !store.observer, let item = store.allItems.first(where: { $0.repo == repo }) {
+            Button(L("Check now", "Jetzt prüfen")) {
+                Task {
+                    await store.securityCheck(item)
+                    message = L("One-off security check asked for; the result is in the project's details.",
+                                "Einmaliger Sicherheits-Check angefordert; das Ergebnis steht in den Projekt-Details.")
+                    failed = false
+                }
+            }
+            .buttonStyle(.link).disabled(!store.canCheck(item))
+            .help(L("OSV-Scanner, gitleaks and Semgrep on this repo now; does not count as the nightly run",
+                    "OSV-Scanner, gitleaks und Semgrep jetzt für dieses Repo; zählt nicht als nächtlicher Lauf"))
+            .accessibilityLabel(L("Check repo now: ", "Repo jetzt prüfen: ") + (Demo.on ? Demo.mask(repo) : repo))
         }
     }
 

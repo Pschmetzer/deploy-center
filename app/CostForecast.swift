@@ -153,6 +153,7 @@ struct CostForecastCard: View {
     @AppStorage(CostMoney.key) private var currency = "USD"
     /// The history is read once, off the main thread, not on every redraw.
     @State private var bundled: (prs: Int, builds: Int)?
+    @State private var speedStarted: [(platform: String, name: String)] = []
 
     var body: some View {
         let days = CostsSheet.daysInMonth(CostsSheet.today())
@@ -189,6 +190,9 @@ struct CostForecastCard: View {
                 if let b = bundled {
                     Text(CostExtras.bundledText(prs: b.prs, builds: b.builds)).font(.caption).foregroundStyle(.secondary).padding(.top, 4)
                 }
+                if let t = CostExtras.speedText(speedStarted, perBuild: { costs.perBuild($0) }, money: money) {
+                    Text(t).font(.caption).foregroundStyle(.secondary)
+                }
                 if !moves.isEmpty {
                     Text(L("On the other host (estimate, your prices per build minute)", "Beim anderen Host (Schätzung, deine Preise je Build-Minute)")).font(.caption).foregroundStyle(.secondary).padding(.top, 4)
                     ForEach(Array(moves), id: \.id) { m in
@@ -204,6 +208,8 @@ struct CostForecastCard: View {
             .task {
                 let list = await Task.detached { Journal.load(limit: 500) }.value
                 bundled = CostExtras.bundled(list)
+                let speed = await Task.detached { SpeedStats.entries(from: Date().addingTimeInterval(-7 * 86_400)) }.value
+                speedStarted = CostExtras.speedStarted(speed)
             }
         }
     }
