@@ -110,10 +110,12 @@ struct ScheduledTask: Codable, Identifiable, Hashable {
     var model: String?
     var on: Bool?
     var account: String?
+    /// Filled by `tasks status` only; never written back.
+    var runsOn: TaskRunsOn? = nil
     var last: TaskFire?
 
-    /// What goes into tasks.json: everything but the last send (that lives in tasks-state.json).
-    var saved: ScheduledTask { var t = self; t.last = nil; return t }
+    /// What goes into tasks.json: everything but what `tasks status` adds (the last send, the account it runs on).
+    var saved: ScheduledTask { var t = self; t.last = nil; t.runsOn = nil; return t }
 }
 
 struct TaskAccount: Decodable, Identifiable, Hashable {
@@ -122,6 +124,12 @@ struct TaskAccount: Decodable, Identifiable, Hashable {
     let routines: [String: String]
     let tokens: [String]
     var title: String { label ?? String(id.prefix(8)) }
+}
+
+struct TaskRunsOn: Decodable, Hashable {
+    let label: String
+    let signedIn: Bool
+    let week: Double?
 }
 
 struct TasksStatus: Decodable {
@@ -413,6 +421,7 @@ struct TasksSettings: View {
             rowHeader(t)
             Text(Self.summaryText(t, blocks: blocks, accounts: accounts))
                 .font(.caption).foregroundStyle(.secondary)
+            if let r = t.runsOn { runsOnRow(r) }
             if let l = t.last { lastSendRow(l) }
             if let list = runs[t.id], list.count > 1 {
                 DisclosureGroup(L("Last \(list.count) runs", "Letzte \(list.count) Läufe")) {
@@ -420,6 +429,15 @@ struct TasksSettings: View {
                 }.font(.caption)
             }
         }
+    }
+
+    private func runsOnRow(_ r: TaskRunsOn) -> some View {
+        var text: String = L("Runs on \(r.label)", "Läuft auf \(r.label)")
+        if !r.signedIn { text += " · " + L("not the signed-in account", "nicht das angemeldete Konto") }
+        if let w = r.week { text += " · " + L("\(Int(w * 100)) % of the week used", "\(Int(w * 100)) % der Woche verbraucht") }
+        let bad: Bool = !r.signedIn || (r.week ?? 0) >= 0.98
+        let color: Color = bad ? Color.warningText : Color.secondary
+        return Text(text).font(.caption).foregroundStyle(color)
     }
 
     private func rowHeader(_ t: ScheduledTask) -> some View {
