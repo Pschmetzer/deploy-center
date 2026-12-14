@@ -353,7 +353,7 @@ struct ReportBody: View {
                     GridRow {
                         Text(L("Project", "Projekt"))
                         Text(L("Deploys", "Deploys"))
-                        Text(L("Failed", "Fehler"))
+                        Text(L("Failed", "Fehlgeschlagen"))
                         Text(L("Build min.", "Build-Min."))
                     }.font(.caption.bold()).foregroundStyle(.secondary)
                     ForEach(report.projects) { p in

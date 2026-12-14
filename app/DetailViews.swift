@@ -163,13 +163,7 @@ struct BuildLog: View {
                     HStack {
                         Button(L("Try again", "Nochmal versuchen")) { self.error = nil; attempt += 1 }
                         // The page did not load: the platform's own page still shows the build.
-                        Button(L("View in the dashboard", "Im Dashboard ansehen")) {
-                            if let u = live.dashboardURL { SafeLink.open(u) }
-                            else {
-                                let id = live.id
-                                Task { _ = try? await Tool.run(["open", id, "--dashboard"], timeout: 30) }
-                            }
-                        }
+                        Button(L("View in the dashboard", "Im Dashboard ansehen")) { openDashboard(live, store) }
                         if let u = ErrorHelp.url(for: error) {
                             Button(L("Help", "Hilfe")) { SafeLink.open(u) }
                                 .help(L("Open the troubleshooting page for this message", "Die Hilfeseite zu dieser Meldung öffnen"))
@@ -408,6 +402,16 @@ struct LogText: NSViewRepresentable {
     }
 }
 
+/// The platform's own page of a project: its link, else the script opens it and says when it could not.
+@MainActor private func openDashboard(_ item: Item, _ store: Store) {
+    if let u = item.dashboardURL { SafeLink.open(u); return }
+    let id = item.id
+    Task {
+        do { _ = try await Tool.run(["open", id, "--dashboard"], timeout: 30) }
+        catch { store.show(Store.Toast(text: Demo.scrub(Tool.shorten(error.localizedDescription), items: [item]), ok: false)) }
+    }
+}
+
 // MARK: - One project in detail
 
 /// The projects `ProjectDetail.scrub` masks, set at the start of each redraw.
@@ -489,8 +493,8 @@ struct ProjectDetail: View {
                     Button { SafeLink.open(u) } label: { Image(systemName: "safari") }
                         .buttonStyle(.borderless).help(L("Open site", "Seite öffnen")).accessibilityLabel(L("Open site", "Seite öffnen"))
                 }
-                Button { attempt += 1 } label: { Image(systemName: "arrow.clockwise") }
-                    .buttonStyle(.borderless).help(L("Ask GitHub again", "GitHub neu fragen")).accessibilityLabel(L("Reload", "Neu laden"))
+                Button { askedAt = Date(); attempt += 1 } label: { Image(systemName: "arrow.clockwise") }
+                    .buttonStyle(.borderless).help(L("Ask \(GitHost(item).name) again", "\(GitHost(item).name) neu fragen")).accessibilityLabel(L("Reload", "Neu laden"))
                 ClaudeMenu(store: store, item: item, waiting: !(details?.commits.isEmpty ?? true))
                 if let d = details, !d.commits.isEmpty {
                     CopyButton(title: L("Copy release notes", "Release-Notes kopieren")) { Self.releaseNotes(item, d.commits, all: allItems) }
@@ -508,15 +512,9 @@ struct ProjectDetail: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Text(scrub(error)).foregroundStyle(.secondary).textSelection(.enabled)
                     HStack {
-                        Button(L("Try again", "Nochmal versuchen")) { self.error = nil; attempt += 1 }
+                        Button(L("Try again", "Nochmal versuchen")) { self.error = nil; askedAt = Date(); attempt += 1 }
                         // The page did not load: the platform's own page still shows the build.
-                        Button(L("View in the dashboard", "Im Dashboard ansehen")) {
-                            if let u = live.dashboardURL { SafeLink.open(u) }
-                            else {
-                                let id = live.id
-                                Task { _ = try? await Tool.run(["open", id, "--dashboard"], timeout: 30) }
-                            }
-                        }
+                        Button(L("View in the dashboard", "Im Dashboard ansehen")) { openDashboard(live, store) }
                         if let u = ErrorHelp.url(for: error) {
                             Button(L("Help", "Hilfe")) { SafeLink.open(u) }
                                 .help(L("Open the troubleshooting page for this message", "Die Hilfeseite zu dieser Meldung öffnen"))
@@ -634,8 +632,8 @@ struct ProjectDetail: View {
                     }
                     .disabled(!store.canCheck(item))
                     if let c, c.status == "done" {
-                        Text(L("\(c.osv ?? 0) vulnerable packages · \(c.gitleaks ?? 0) secrets · \(c.semgrep ?? 0) code findings",
-                               "\(c.osv ?? 0) unsichere Pakete · \(c.gitleaks ?? 0) Secrets · \(c.semgrep ?? 0) Code-Funde"))
+                        Text(L("\(plural(c.osv ?? 0, "vulnerable package", "vulnerable packages")) · \(plural(c.gitleaks ?? 0, "secret", "secrets")) · \(plural(c.semgrep ?? 0, "code finding", "code findings"))",
+                               "\(plural(c.osv ?? 0, "unsicheres Paket", "unsichere Pakete")) · \(plural(c.gitleaks ?? 0, "Secret", "Secrets")) · \(plural(c.semgrep ?? 0, "Code-Fund", "Code-Funde"))"))
                             .font(.caption).foregroundStyle(c.fixable + (c.gitleaks ?? 0) == 0 ? Color.good : Color.orange)
                         if c.fixable > 0, !store.observer {
                             Button(L("Fix with Claude", "Mit Claude beheben")) { Task { await store.scanForBugs(item, findings: true) } }
@@ -643,6 +641,7 @@ struct ProjectDetail: View {
                         }
                     } else if let c, c.status == "failed" {
                         Text(scrub(c.error ?? L("Check failed", "Check fehlgeschlagen"))).font(.caption).foregroundStyle(Color.dangerText).lineLimit(2)
+                            .help(scrub(c.error ?? ""))
                     }
                 }
                 if let c, let leaks = store.checkLeaks[c.id], !leaks.isEmpty {
@@ -676,9 +675,10 @@ struct ProjectDetail: View {
                     case "clean": Text(L("Last scan: nothing to fix", "Letzter Scan: nichts zu beheben")).font(.caption).foregroundStyle(Color.good)
                     case "pr":
                         if let u = run.prUrl.flatMap(URL.init(string:)) {
-                            Button(L("Fix PR with \(run.fixes ?? 0) fix(es)", "Fix-PR mit \(run.fixes ?? 0) Fix(es)")) { SafeLink.open(u) }.buttonStyle(.link).font(.caption)
+                            Button(L("Fix PR with \(plural(run.fixes ?? 0, "fix", "fixes"))", "Fix-PR mit \(plural(run.fixes ?? 0, "Fix", "Fixes"))")) { SafeLink.open(u) }.buttonStyle(.link).font(.caption)
                         }
                     default: Text(scrub(run.error ?? L("Scan failed", "Scan fehlgeschlagen"))).font(.caption).foregroundStyle(Color.dangerText).lineLimit(2)
+                        .help(scrub(run.error ?? ""))
                     }
                 }
             }
@@ -701,9 +701,10 @@ struct ProjectDetail: View {
                         .foregroundStyle(checks.failed > 0 ? .red : (checks.running > 0 ? .orange : Color.good))
                         .accessibilityHidden(true)
                     Text(checks.failed > 0
-                         ? L("CI on the branch: \(checks.failed) of \(checks.total) checks failed", "CI auf dem Branch: \(checks.failed) von \(checks.total) Checks rot")
+                         ? L("CI on the branch: \(checks.failed) of \(plural(checks.total, "check", "checks")) failed", "CI auf dem Branch: \(checks.failed) von \(plural(checks.total, "Check", "Checks")) rot")
                          : checks.running > 0
-                           ? L("CI on the branch: \(checks.running) checks still running", "CI auf dem Branch: \(checks.running) Checks laufen noch")
+                           ? L("CI on the branch: \(plural(checks.running, "check", "checks")) still running", "CI auf dem Branch: " + plural(checks.running, "Check läuft", "Checks laufen") + " noch")
+                           : checks.total == 1 ? L("CI on the branch: the check passed", "CI auf dem Branch: der Check ist grün")
                            : L("CI on the branch: all \(checks.total) checks passed", "CI auf dem Branch: alle \(checks.total) Checks grün"))
                         .font(.callout)
                 }
@@ -713,8 +714,8 @@ struct ProjectDetail: View {
             waiting(d)
             let checks = SiteLog.checks(Store.key(item))
             if let up = SiteLog.uptime(checks) {
-                Text(L("Up in \(decimal(up * 100)) % of \(checks.count) checks after deploys (30 days, this Mac)",
-                       "Erreichbar bei \(decimal(up * 100)) % von \(checks.count) Prüfungen nach Deploys (30 Tage, dieser Mac)"))
+                Text(L("Up in \(decimal(up * 100)) % of \(plural(checks.count, "check", "checks")) after deploys (30 days, this Mac)",
+                       "Erreichbar bei \(decimal(up * 100)) % von \(plural(checks.count, "Prüfung", "Prüfungen")) nach Deploys (30 Tage, dieser Mac)"))
                     .font(.caption).foregroundStyle(up < 0.99 ? Color.warningText : .secondary)
             }
             SiteHourBar(checks: checks)
@@ -856,7 +857,8 @@ struct ProjectDetail: View {
                 // A long list would push the risk notes out of sight; the rest on request, and past
                 // `listLimit` on GitHub.
                 if !showAllCommits && commits.count > Self.commitsShown {
-                    Button(L("Show \(min(commits.count, listLimit) - Self.commitsShown) more commits", "\(min(commits.count, listLimit) - Self.commitsShown) weitere Commits zeigen")) { showAllCommits = true }
+                    let hidden = min(commits.count, listLimit) - Self.commitsShown
+                    Button(L("Show \(plural(hidden, "more commit", "more commits"))", "\(plural(hidden, "weiteren Commit", "weitere Commits")) zeigen")) { showAllCommits = true }
                         .buttonStyle(.link).font(.caption)
                 } else if showAllCommits && commits.count > listLimit {
                     moreOnGitHub(commits.count - listLimit, d.compareUrl.flatMap(URL.init(string:)), host: GitHost(item))
@@ -910,7 +912,7 @@ struct ProjectDetail: View {
                     Button(GitHost.prLabel(live.repo, pr.number)) { if let u = URL(string: pr.url) { SafeLink.open(u) } }
                         .buttonStyle(.link).font(.caption.monospacedDigit())
                         .accessibilityLabel(L("Open pull request \(pr.number): \(scrub(pr.title))", "Pull Request \(pr.number) öffnen: \(scrub(pr.title))"))
-                    Text(scrub(pr.title)).font(.callout).lineLimit(2)
+                    Text(scrub(pr.title)).font(.callout).lineLimit(2).help(scrub(pr.title))
                         .contextMenu {
                             Button(L("Copy line", "Zeile kopieren")) { Pasteboard.copy("\(GitHost.prLabel(live.repo, pr.number)) \(scrub(pr.title))") }
                         }
