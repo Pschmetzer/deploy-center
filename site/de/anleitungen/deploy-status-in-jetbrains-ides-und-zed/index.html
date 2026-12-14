@@ -99,7 +99,7 @@
     "name": "Geht es in anderen Editoren?",
     "acceptedAnswer": {
      "@type": "Answer",
-     "text": "Alles, was einen Befehl im Projektordner ausführt, kann die Hülle aufrufen: Helix mit :sh, eine Taste in tmux oder ein eigener Task-Runner."
+     "text": "Alles, was einen Befehl im Projektordner ausführt, kann die Hülle aufrufen: eine Taste in tmux, ein Vim- oder Emacs-Befehl oder ein eigener Task-Runner."
     }
    }
   ]
@@ -157,6 +157,12 @@
     "position": 4,
     "name": "Sublime Text: das Build-System einfügen",
     "url": "https://deploycenter.app/de/anleitungen/deploy-status-in-jetbrains-ides-und-zed/#sublime"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 5,
+    "name": "Helix: vier Tasten belegen",
+    "url": "https://deploycenter.app/de/anleitungen/deploy-status-in-jetbrains-ides-und-zed/#helix"
    }
   ]
  }
@@ -199,10 +205,19 @@ $ deploys-ide.sh is-live '#42'</code></pre>
 <h2 id="sublime">4. Sublime Text: das Build-System einfügen</h2>
 <p>Kopiere <code>integrations/ide/sublime/deploy-center.sublime-build</code> nach <code>Packages/User</code> (<b>Preferences → Browse Packages…</b>) und wähle <b>Tools → Build System → deploy-center</b>. <b>Build</b> zeigt den Status; <b>Build With…</b> bietet warum es nicht live ist, das Build-Log und ist HEAD live, für den ersten Ordner des Fensters. Es ruft <code>~/.local/bin/deploys-ide.sh</code> auf und hängt so nicht vom PATH von Sublime ab.</p>
 
+<h2 id="helix">5. Helix: vier Tasten belegen</h2>
+<p>Helix kennt keine Plugins, aber <code>:sh</code> führt einen Befehl aus und zeigt die Ausgabe in einem Popup. In <code>~/.config/helix/config.toml</code>:</p>
+<pre tabindex="0" role="region" aria-label="Helix-Tasten"><code class="language-toml">[keys.normal."\\"]
+s = ":sh ~/.local/bin/deploys-ide.sh status"
+w = ":sh ~/.local/bin/deploys-ide.sh why"
+l = ":sh ~/.local/bin/deploys-ide.sh logs"
+h = ":sh ~/.local/bin/deploys-ide.sh is-live"</code></pre>
+<p>Dann zeigt <code>\ s</code> den Stand, <code>\ w</code> warum es nicht live ist, <code>\ l</code> das Build-Log und <code>\ h</code>, ob HEAD live ist, für den Ordner, in dem du Helix gestartet hast. Der Backslash ist in der Grundeinstellung frei; nimm eine andere Taste, wenn du ihn belegt hast.</p>
+
 <h2 id="faq">Fragen</h2>
   <details><summary>Kann ich aus der IDE deployen?</summary><p>Mit diesen Werkzeugen nicht: Sie lesen nur. Deploye mit der CLI und --yes, mit der Mac-App oder mit der VS-Code-Erweiterung und ihrer Rückfrage.</p></details>
   <details><summary>Welche JetBrains-IDEs gehen?</summary><p>Jede IDE mit External Tools: IntelliJ IDEA, WebStorm, PyCharm, GoLand, PhpStorm, RubyMine, Rider und CLion.</p></details>
-  <details><summary>Geht es in anderen Editoren?</summary><p>Alles, was einen Befehl im Projektordner ausführt, kann die Hülle aufrufen: Helix mit :sh, eine Taste in tmux oder ein eigener Task-Runner.</p></details>
+  <details><summary>Geht es in anderen Editoren?</summary><p>Alles, was einen Befehl im Projektordner ausführt, kann die Hülle aufrufen: eine Taste in tmux, ein Vim- oder Emacs-Befehl oder ein eigener Task-Runner.</p></details>
 
 <div class="ctabox">
   <h2>Du nutzt Vercel oder Render?</h2>

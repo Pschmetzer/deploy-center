@@ -99,7 +99,7 @@
     "name": "Does it work in other editors?",
     "acceptedAnswer": {
      "@type": "Answer",
-     "text": "Anything that runs a command in the project folder can call the wrapper: Helix with :sh, a key in tmux, or a task runner of your own."
+     "text": "Anything that runs a command in the project folder can call the wrapper: a key in tmux, a Vim or Emacs command, or a task runner of your own."
     }
    }
   ]
@@ -157,6 +157,12 @@
     "position": 4,
     "name": "Sublime Text: add the build system",
     "url": "https://deploycenter.app/guides/deploy-status-in-jetbrains-ides-and-zed/#sublime"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 5,
+    "name": "Helix: bind four keys",
+    "url": "https://deploycenter.app/guides/deploy-status-in-jetbrains-ides-and-zed/#helix"
    }
   ]
  }
@@ -199,10 +205,19 @@ $ deploys-ide.sh is-live '#42'</code></pre>
 <h2 id="sublime">4. Sublime Text: add the build system</h2>
 <p>Copy <code>integrations/ide/sublime/deploy-center.sublime-build</code> into <code>Packages/User</code> (<b>Preferences → Browse Packages…</b>) and pick <b>Tools → Build System → deploy-center</b>. <b>Build</b> shows the status; <b>Build With…</b> offers why it is not live, the build log and is HEAD live, for the window's first folder. It calls <code>~/.local/bin/deploys-ide.sh</code>, so it does not depend on Sublime's PATH.</p>
 
+<h2 id="helix">5. Helix: bind four keys</h2>
+<p>Helix has no plugins, but <code>:sh</code> runs a command and shows its output in a popup. In <code>~/.config/helix/config.toml</code>:</p>
+<pre tabindex="0" role="region" aria-label="Helix keys"><code class="language-toml">[keys.normal."\\"]
+s = ":sh ~/.local/bin/deploys-ide.sh status"
+w = ":sh ~/.local/bin/deploys-ide.sh why"
+l = ":sh ~/.local/bin/deploys-ide.sh logs"
+h = ":sh ~/.local/bin/deploys-ide.sh is-live"</code></pre>
+<p>Then <code>\ s</code> shows the status, <code>\ w</code> why it is not live, <code>\ l</code> the build log and <code>\ h</code> whether HEAD is live, for the folder you started Helix in. Backslash is free in a default setup; pick another key if you use it.</p>
+
 <h2 id="faq">Questions</h2>
   <details><summary>Can I deploy from the IDE?</summary><p>Not with these tools: they only read. Deploy with the CLI and --yes, the Mac app, or the VS Code extension with its confirmation.</p></details>
   <details><summary>Which JetBrains IDEs work?</summary><p>Every IDE with External Tools: IntelliJ IDEA, WebStorm, PyCharm, GoLand, PhpStorm, RubyMine, Rider and CLion.</p></details>
-  <details><summary>Does it work in other editors?</summary><p>Anything that runs a command in the project folder can call the wrapper: Helix with :sh, a key in tmux, or a task runner of your own.</p></details>
+  <details><summary>Does it work in other editors?</summary><p>Anything that runs a command in the project folder can call the wrapper: a key in tmux, a Vim or Emacs command, or a task runner of your own.</p></details>
 
 <div class="ctabox">
   <h2>Use Vercel or Render too?</h2>
