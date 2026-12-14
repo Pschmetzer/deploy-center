@@ -41,8 +41,9 @@ enum CostExtras {
     static func speedText(_ started: [(platform: String, name: String)], perBuild: (String) -> Double?, money: (Double) -> String) -> String? {
         guard !started.isEmpty else { return nil }
         let prices = started.compactMap { $0.platform.lowercased() == "vercel" ? perBuild($0.name) : nil }
-        let n = plural(started.count, "deploy", "deploys")
-        var out = L("Speed mode started \(n) in 7 days", "Der Speed-Modus hat in 7 Tagen \(plural(started.count, "Deploy", "Deploys")) ausgelöst")
+        let n = started.count
+        var out = n == 1 ? L("Speed mode started 1 deploy in 7 days", "Der Speed-Modus hat in 7 Tagen 1 Deploy ausgelöst")
+            : L("Speed mode started \(n) deploys in 7 days", "Der Speed-Modus hat in 7 Tagen \(n) Deploys ausgelöst")
         if !prices.isEmpty {
             out += L(", about ", ", etwa ") + money(prices.reduce(0, +))
             if prices.count < started.count {

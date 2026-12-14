@@ -6,13 +6,8 @@ import AppKit
 import IOKit.ps
 
 enum PollPace {
-    /// Set by Store while the screens are off.
-    @MainActor private static var displayOff = false
-    /// Loops of their own (PRs, sessions, performance) rest while the screens are off or updating is paused.
-    @MainActor static var screensAsleep: Bool {
-        get { displayOff || RefreshPause.active }
-        set { displayOff = newValue }
-    }
+    /// Set by Store while the screens are off: loops of their own (PRs, sessions, performance) rest then.
+    @MainActor static var screensAsleep = false
 
     /// 1, 2 or 4: each of the three doubles the wait, at most four times as long.
     nonisolated static func factor(lowPower: Bool, onBattery: Bool, background: Bool, overloaded: Bool) -> Int {
