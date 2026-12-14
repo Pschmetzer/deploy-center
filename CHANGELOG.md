@@ -21,6 +21,8 @@
 - Vercel: a paused project is marked "Paused" and can be resumed with the row's Resume button or `deploys vercel unpause <project>` (both ask first).
 - Vercel: a finished production build that is not live (domain assignment off, e.g. after a rollback) is marked "Build not promoted"; put it live with the row's Promote button or `deploys vercel promote <project>` (both ask first).
 - `deploys env-age` (and Settings, "Keys to rotate") also names production variables changed after the live deploy: they reach the site only with the next deploy.
+
+- Mac app: signing in inside the Claude browser now counts for the cloud cleaner and `deploys claude`; a different account no longer signs the browser out again; the Claude pill only asks for a sign-in while no account is signed in.
 - Wording: "1 of 1 project waiting"; the menu, the command palette, the docs and the website say "Tick all changed" and "Tick N failed" like the main window; the first-start hint points to the auto-deploy notice.
 - MCP: `deploys_pr_lead` reads only the projects' repos (or `DEPLOYS_MCP_ALLOW_REPOS`), list arguments are checked (a bad session id refuses the call), `deploys_window_test` takes `next fri 16:00`. Raycast: a deploy, rollback or deploy-all that runs into its time limit says the result is not known instead of "not started". The Docker scheduler refuses `--tick 0`. Website: German pages link back to the German home page, the German guides link is marked German, the home page's structured data has no duplicate key.
 - `deploys perf mcp` reads a transcript that grew only from where the last run stopped and adds the new calls; one that shrank is read whole again.
