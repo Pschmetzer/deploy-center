@@ -195,7 +195,7 @@ Deploy, mit den öffentlichen Statusseiten von Vercel, Render und GitHub, und ei
 
 **Windows oder Linux?** Die App braucht macOS 15. Die `deploys`-CLI ist Bash und läuft unter Linux, in WSL und in CI: `curl -fsSL https://deploycenter.app/install.sh | sh`.
 
-Mehr: [FAQ](docs/FAQ.de.md) · [Fehlerbehebung](docs/TROUBLESHOOTING.de.md) · [Sicher ausprobieren](docs/SAFE-START.de.md) · [CLI](docs/CLI.de.md) · [Glossar](docs/GLOSSARY.de.md) · Englisch: [Alle Docs](docs/README.md)
+Mehr: [FAQ](docs/FAQ.de.md) · [Fehlerbehebung](docs/TROUBLESHOOTING.de.md) · [Sicher ausprobieren](docs/SAFE-START.de.md) · [CLI](docs/CLI.de.md) · [Glossar](docs/GLOSSARY.de.md) · [Alle Docs](docs/README.de.md)
 
 ## Mitmachen
 
