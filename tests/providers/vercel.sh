@@ -45,7 +45,7 @@ lib() {  # lib <shell code>: the code with deploys sourced, under /bin/bash (bas
 }
 fresh() { rm -rf "$tmp/config"; mkdir -p "$tmp/config"; cp tests/fixtures/vercel/config/* "$tmp/config/"; : > "$CALLS"; }
 export DEPLOYS_VERCEL_TEAM=team_fixture
-calls() { grep -c "${1}" "$CALLS"; }
+calls() { grep -c -e "${1}" "$CALLS"; }
 
 # --- the banner: the newest-deploys call fails, the list still comes ---
 fresh
@@ -102,6 +102,36 @@ start=$(date +%s)
 VHANG=/v13/deployments DEPLOYS_VERCEL_TIMEOUT=1 lib 'vercel_status alpha dpl_alpha2' >/dev/null; rc=$?
 took=$(( $(date +%s) - start ))
 expect "hung CLI: ends, and says it" "$([ "$took" -lt 15 ] && echo fast):$(grep -c 'no answer within 1 s' "$tmp/err")" "fast:1"
+
+# --- a finished build that does not serve (readySubstate STAGED) and promote ---
+fx="$tmp/fx/vercel"; list=GET_v6_deployments_limit_100_target_production.json
+v7=GET_v7_deployments_projectId_alpha_target_production_state_READY_limit_1.json
+alpha_new() {  # alpha_new <readySubstate or ""> : alpha's newest ready build is not the live one
+  jq -n --arg s "$1" '{deployments:[{uid:"dpl_alpha2",name:"alpha",state:"READY",created:1767312000000,meta:{}} + (if $s == "" then {} else {readySubstate:$s} end)]}' | { cat; echo 200; } > "$fx/$list"
+}
+staged() { lib 'vercel_json' | jq -r '.[] | select(.name == "alpha") | .staged // "-"'; }
+fresh; alpha_new STAGED
+expect "staged: the list says so, without another call" "$(staged):$(calls 'v7/deployments')" "dpl_alpha2:0"
+fresh; alpha_new PROMOTED
+expect "rolled back (newest was promoted once): not staged" "$(staged):$(calls 'v7/deployments')" "-:0"
+fresh; alpha_new ""; printf '{"deployments":[{"uid":"dpl_alpha2","readySubstate":"STAGED"}]}\n200\n' > "$fx/$v7"
+expect "no substate in the list: asked once" "$(staged):$(calls 'v7/deployments')" "dpl_alpha2:1"
+fresh; printf '{"deployments":[{"uid":"dpl_alpha2","readySubstate":"PROMOTED"}]}\n200\n' > "$fx/$v7"
+expect "asked, promoted: no field" "$(lib 'vercel_json' | jq -r '.[] | select(.name == "alpha") | has("staged")')" "false"
+printf '{"deployments":[{"uid":"dpl_alpha2","readySubstate":"STAGED"}]}\n200\n' > "$fx/$v7"
+printf '{}\n201\n' > "$fx/POST_v10_projects_prj_alpha_promote_dpl_alpha2.json"
+fresh; lib 'vercel_cli_promote alpha' >/dev/null; rc=$?
+expect "promote without a terminal and without --yes: nothing sent" "$rc:$(calls '--method POST'):$(grep -c -- '--yes' "$tmp/err")" "1:0:1"
+fresh; out="$(lib 'vercel_cli_promote alpha --dry-run')"
+expect "promote --dry-run: names the build, sends nothing" "$(echo "$out" | grep -c dpl_alpha2):$(calls '--method POST')" "1:0"
+fresh; lib 'vercel_cli_promote alpha --yes' >/dev/null; rc=$?
+expect "promote --yes: one POST to the project id" "$rc:$(calls 'projects/prj_alpha/promote/dpl_alpha2.*--method POST')" "0:1"
+printf '{"deployments":[]}\n200\n' > "$fx/$v7"
+fresh; lib 'vercel_cli_promote alpha --yes' >/dev/null; rc=$?
+expect "promote: nothing staged, nothing sent" "$rc:$(calls '--method POST')" "1:0"
+fresh; out="$(PATH="$STUBPATH" DEPLOYS_CONFIG="$tmp/config" HOME="$tmp" DEPLOYS_READONLY=1 /bin/bash ./deploys vercel promote alpha --yes 2>&1)"; rc=$?
+expect "promote in observer mode: refused" "$rc:$(echo "$out" | grep -c 'Observer mode'):$(calls '--method POST')" "1:1:0"
+cp tests/fixtures/vercel/$list "$fx/"; rm -f "$fx/$v7" "$fx/POST_v10_projects_prj_alpha_promote_dpl_alpha2.json"
 
 # --- the team is never dropped ---
 fresh
@@ -190,7 +220,7 @@ out="$(GHCMP=behind lib 'vercel_deploy_json alpha --sha abc1234def' | jq -r .id)
 expect "FEA-042: a commit on main is deployed" "$out:$(calls 'gh api repos/example/alpha/compare/main...abc1234def')" "dpl_alpha3:1"
 fresh
 GHCMP=diverged lib 'vercel_deploy_json alpha --sha abc1234def' >/dev/null; rc=$?
-expect "FEA-042: a commit off the branch is refused, nothing sent" "$rc:$(calls -- '--method POST'):$(grep -c 'not on example/alpha main (diverged)' "$tmp/err")" "1:0:1"
+expect "FEA-042: a commit off the branch is refused, nothing sent" "$rc:$(calls '--method POST'):$(grep -c 'not on example/alpha main (diverged)' "$tmp/err")" "1:0:1"
 fresh
 out="$(GHCMP=ahead DEPLOYS_VERCEL_ANY_SHA=1 lib 'vercel_deploy_json alpha --sha abc1234def' | jq -r .id)"
 expect "FEA-042: DEPLOYS_VERCEL_ANY_SHA=1 allows it, without asking" "$out:$(calls '/compare/')" "dpl_alpha3:0"
@@ -199,7 +229,7 @@ out="$(GHCMP=down lib 'vercel_deploy_json alpha --sha abc1234def' | jq -r .id)"
 expect "FEA-042: GitHub not reachable: a warning, deployed" "$out:$(grep -c 'could not check' "$tmp/err")" "dpl_alpha3:1"
 fresh
 GHCMP=404 lib 'vercel_deploy_json alpha --sha abc1234def' >/dev/null; rc=$?
-expect "FEA-042: a commit GitHub does not know there is refused" "$rc:$(calls -- '--method POST'):$(grep -c 'does not know abc1234' "$tmp/err")" "1:0:1"
+expect "FEA-042: a commit GitHub does not know there is refused" "$rc:$(calls '--method POST'):$(grep -c 'does not know abc1234' "$tmp/err")" "1:0:1"
 fresh
 GHCMP=diverged lib 'vercel_deploy_json alpha --preview --sha abc1234def' >/dev/null
 expect "FEA-042: a preview is not checked" "$(calls '/compare/')" 0
@@ -215,11 +245,11 @@ expect "rollback: relative to the live deployment, not the newest" "$rc:$(echo "
 fresh
 printf '{"deployments":[{"uid":"dpl_n3","meta":{"githubCommitSha":"c3"}},{"uid":"dpl_alpha1","meta":{"githubCommitSha":"c2"}},{"uid":"dpl_o1","createdAt":1700000000000,"isRollbackCandidate":true,"meta":{"githubCommitSha":"c1"}}]}\n200\n' > "$RB"
 out="$(lib 'vercel_rollback_target alpha')"
-expect "rollback target (--dry-run): the same one, nothing posted" "$(echo "$out" | jq -c '[.id, .sha, .createdAt, .wasLive, .liveId]'):$(calls -- '--method POST')" '["dpl_o1","c1",1700000000,true,"dpl_alpha1"]:0'
+expect "rollback target (--dry-run): the same one, nothing posted" "$(echo "$out" | jq -c '[.id, .sha, .createdAt, .wasLive, .liveId]'):$(calls '--method POST')" '["dpl_o1","c1",1700000000,true,"dpl_alpha1"]:0'
 fresh
 printf '{"deployments":[{"uid":"dpl_n3"},{"uid":"dpl_o1"}]}\n200\n' > "$RB"
 lib 'vercel_rollback alpha' >/dev/null; rc=$?
-expect "rollback: the live deployment is not in the list: refused, nothing posted" "$rc:$(calls -- '--method POST'):$(grep -c 'not among its 20 newest' "$tmp/err")" "1:0:1"
+expect "rollback: the live deployment is not in the list: refused, nothing posted" "$rc:$(calls '--method POST'):$(grep -c 'not among its 20 newest' "$tmp/err")" "1:0:1"
 fresh
 printf '{"deployments":[{"uid":"dpl_alpha1"},{"uid":"dpl_o1"}]}\n200\n' > "$RB"
 printf '{"error":{"message":"Deployment is not promotable"}}\n400\n' > "$tmp/fx/vercel/POST_v1_projects_prj_alpha_rollback_dpl_o1.json"
