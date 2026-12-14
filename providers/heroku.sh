@@ -348,12 +348,14 @@ heroku_rollback() {
 heroku_logs() {
   local app="$1" lines="${2:-200}" b id r
   heroku_valid "$app" || die "Heroku: \"$app\" is not an app name"
+  # jq's .[-0:] is the whole array, and 08 is no number to $((…)): 0 is refused, the rest read in base 10.
   case "$lines" in ''|*[!0-9]*) die "Usage: logs <app> <lines>" ;; esac
+  lines=$((10#$lines)); [ "$lines" -gt 0 ] || die "lines must be a number, 1 or more"
   b="$(heroku_call GET "/apps/$app/builds" "" "created_at ..; order=desc,max=1")" || die "Heroku: could not read the builds of $app"
   id="$(printf '%s' "$b" | jq -r 'if type == "array" then .[0].id // empty else empty end' 2>/dev/null)"
   [ -n "$id" ] || die "Heroku: $app has no build with a log (it was deployed by container or has not been built yet)"
   r="$(heroku_call GET "/apps/$app/builds/$id/result")" || die "Heroku: could not read the log of build $id"
-  printf '%s' "$r" | jq -r --argjson n "$((lines + 0))" '(.lines // []) | map((.line // "") | rtrimstr("\n")) | .[-$n:] | .[]'
+  printf '%s' "$r" | jq -r --argjson n "$lines" '(.lines // []) | map((.line // "") | rtrimstr("\n")) | .[-$n:] | .[]'
 }
 
 heroku_url() {

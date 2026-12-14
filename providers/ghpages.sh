@@ -84,8 +84,14 @@ ghpages_sites() {
 # One site by its id (owner/repo) or its repository name; prints the JSON object.
 ghpages_site() {
   local out
-  out="$(ghpages_sites | jq -c --arg n "$1" '[.[] | select(.repo == $n or (.repo | split("/")[1]) == $n)] | .[0] // empty')"
-  [ -n "$out" ] || return 1
+  local all; all="$(ghpages_sites)" || return 1
+  # owner/repo is exact; a short name only when one repo has it (alice/site and bob/site: say so, pick none).
+  out="$(printf '%s' "$all" | jq -c --arg n "$1" '([.[] | select(.repo == $n)] | .[0]) // ([.[] | select((.repo | split("/")[1]) == $n)] | if length == 1 then .[0] else empty end) // empty')"
+  if [ -z "$out" ]; then
+    local many; many="$(printf '%s' "$all" | jq -r --arg n "$1" '[.[] | select((.repo | split("/")[1]) == $n) | .repo] | if length > 1 then join(", ") else empty end' 2>/dev/null)"
+    [ -z "$many" ] || echo "GitHub Pages: several sites are named \"$1\" ($many); use owner/repo" >&2
+    return 1
+  fi
   printf '%s' "$out"
 }
 

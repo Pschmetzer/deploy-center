@@ -25,16 +25,14 @@ struct DesktopSessionsPill: View {
             Button { open.toggle() } label: {
                 HStack(spacing: 5) {
                     Image(systemName: "checkmark.circle").foregroundStyle(.secondary)
-                    Text(s.totals.done > 0 ? DesktopSessionsBadgeText.label(s.totals.done)
-                         : cleaner.archivedLastWeek > 0 ? L("Claude: \(cleaner.archivedLastWeek) cloud sessions archived", "Claude: \(cleaner.archivedLastWeek) Cloud-Sitzungen archiviert")
-                         : L("Claude: sign in to clean up cloud sessions", "Claude: für Cloud-Aufräumen anmelden"))
+                    Text(DesktopSessionsBadgeText.pill(done: s.totals.done, archived: cleaner.archivedLastWeek))
                     Image(systemName: "chevron.down").font(.caption2).foregroundStyle(.secondary)
                 }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain).font(.callout)
             .help(DesktopSessionsText.summary(s))
-            .accessibilityLabel(DesktopSessionsBadgeText.label(s.totals.done))
+            .accessibilityLabel(DesktopSessionsBadgeText.pill(done: s.totals.done, archived: cleaner.archivedLastWeek))
             .popover(isPresented: $open, arrowEdge: .bottom) { DesktopSessionsPanel().frame(width: 460) }
             .padding(.trailing, 8)
         }
@@ -44,6 +42,14 @@ struct DesktopSessionsPill: View {
 enum DesktopSessionsBadgeText {
     static func label(_ n: Int) -> String {
         L("Claude: \(n) done, ready to archive", "Claude: \(n) fertig zum Archivieren")
+    }
+    /// What the pill shows, and what VoiceOver says for it.
+    static func pill(done: Int, archived: Int) -> String {
+        if done > 0 { return label(done) }
+        if archived > 0 {
+            return L("Claude: \(plural(archived, "cloud session", "cloud sessions")) archived", "Claude: \(plural(archived, "Cloud-Sitzung", "Cloud-Sitzungen")) archiviert")
+        }
+        return L("Claude: sign in to clean up cloud sessions", "Claude: für Cloud-Aufräumen anmelden")
     }
     static let archiveHint = L("Or archive by hand: right-click the session in the Claude sidebar → Archive.",
                                "Oder von Hand: Rechtsklick in der Claude-Seitenleiste → Archivieren.")

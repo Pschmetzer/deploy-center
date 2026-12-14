@@ -37,6 +37,11 @@ struct MergesReply: Decodable {
 }
 
 enum Shipped {
+    /// "Today: 1 PR merged · 0 live", the header line.
+    static func headline(merged: Int, live: Int) -> String {
+        L("Today: \(plural(merged, "PR", "PRs")) merged · \(live) live", "Heute: \(plural(merged, "PR", "PRs")) gemergt · \(live) live")
+    }
+
     /// The journal entries of one project that list pull requests, newest first: what each deploy took live.
     static func entries(_ item: Item, in list: [JournalEntry], limit: Int = 5) -> [JournalEntry] {
         Array(list.reversed().filter { e in
@@ -158,10 +163,12 @@ struct MergesHeadline: View {
         Group {
             if let merged {
                 Button(action: showWaiting) {
-                Text(L("today \(merged) PRs merged · \(live) live", "heute \(merged) PRs gemergt · \(live) live"))
+                Text(Shipped.headline(merged: merged, live: live))
                     .font(.caption.monospacedDigit()).foregroundStyle(.secondary).lineLimit(1)
-                    .help(L("Merged: GitHub's search over the owners of your projects (UTC day). Live: pull requests in a deploy that is live.",
-                            "Gemergt: GitHub-Suche über die Owner deiner Projekte (UTC-Tag). Live: Pull Requests in einem Deploy, der live ist."))
+                    // The figures again: the line is cut off in a narrow window.
+                    .help(Shipped.headline(merged: merged, live: live) + "\n"
+                          + L("Merged: GitHub's search over the owners of your projects (UTC day). Live: pull requests in a deploy that is live.",
+                              "Gemergt: GitHub-Suche über die Owner deiner Projekte (UTC-Tag). Live: Pull Requests in einem Deploy, der live ist."))
                 }
                 .buttonStyle(.plain).disabled(merged <= live)
                 .accessibilityHint(L("Shows the projects with changes that are not live", "Zeigt die Projekte mit Änderungen, die noch nicht live sind"))

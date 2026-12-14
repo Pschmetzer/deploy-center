@@ -131,5 +131,11 @@ expect "doctor: key, sites and the rate limit from the body" "$(echo "$doc" | jq
 expect "doctor: a refused token is reported" "$(CURLSTUB=401 ghpages_doctor | jq -c '[.keyOk, (.error | length > 0)]')" "[false,true]"
 expect "ready: needs sites too" "$(ghpages_ready; echo $?):$(DEPLOYS_GHPAGES_SITES='' ghpages_ready; echo $?)" "0:1"
 
+# Two owners with a repo of the same name: the short name picks neither and says why; owner/repo is exact.
+dup() { ( ghpages_sites() { echo '[{"repo":"alice/site"},{"repo":"bob/site"}]'; }; ghpages_site "$1" ); }
+expect "site: a short name two owners share is refused" "$(dup site 2>"$tmp/dup.err"; echo rc=$?)" "rc=1"
+has "site: and names both" "$(cat "$tmp/dup.err")" "alice/site, bob/site"
+expect "site: owner/repo still works" "$(dup bob/site | jq -r .repo)" "bob/site"
+
 echo
 [ "$fails" = 0 ] && echo "All GitHub Pages tests passed." || { echo "$fails failed."; exit 1; }

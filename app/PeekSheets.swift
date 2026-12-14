@@ -22,7 +22,7 @@ struct PeekSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 3) {
                     if let l = item.pendingList, !l.isEmpty {
-                        ForEach(l) { p in Text("#\(p.n) " + title(p.title)).font(.caption).lineLimit(2) }
+                        ForEach(l) { p in Text(GitHost.prLabel(item.repo, p.n) + " " + title(p.title)).font(.caption).lineLimit(2).help(title(p.title)) }
                     } else if let m = item.headMsg, item.hasNewCommits {
                         Text(title(m)).font(.caption)
                     }
@@ -66,7 +66,8 @@ struct NextUpButton: View {
                             ForEach(g, id: \.repo) { group in
                                 Text(Demo.mask(group.repo)).font(.caption.weight(.semibold)).padding(.top, 4)
                                 ForEach(group.prs) { p in
-                                    Text("#\(p.n) " + (Demo.on ? Demo.scrub(p.title, items: items) : p.title)).font(.caption).lineLimit(2)
+                                    let t = Demo.on ? Demo.scrub(p.title, items: items) : p.title
+                                    Text(GitHost.prLabel(group.repo, p.n) + " " + t).font(.caption).lineLimit(2).help(t)
                                 }
                             }
                         }
