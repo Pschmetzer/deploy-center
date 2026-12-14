@@ -701,6 +701,12 @@ jobs:
         run: python3 scripts/check-links.py site
       - name: Check the site (titles, canonical, JSON-LD, sitemap, lang/alt/h1, image size, security.txt)
         run: python3 scripts/check-site.py
+      - name: The built site for reviewers (download it from the run, open index.html through a local server)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site-preview
+          path: site
+          retention-days: 7
       - name: The site's scripts in a browser (calculator, theme, copy, search, tabs)
         timeout-minutes: 6
         run: |
@@ -721,8 +727,8 @@ jobs:
         run: python3 -I scripts/check-docs.py
       - name: docs/CLI.md names every command of deploys help
         run: python3 -I scripts/check-cli-docs.py
-      - name: ruff (syntax errors and pyflakes in scripts/*.py)
-        run: pipx run ruff==0.16.7 check --isolated --select E9,F scripts/*.py
+      - name: ruff (syntax errors, pyflakes and bugbear in scripts/*.py; the version is pinned in scripts/requirements.txt)
+        run: pipx run --spec "$(grep -E '^ruff==' scripts/requirements.txt)" ruff check --isolated --select E9,F,B scripts/*.py
 
   public-commits:
     # Names and paths often land in commit messages, not in files: the same check as for the
