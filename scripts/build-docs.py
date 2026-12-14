@@ -284,6 +284,13 @@ class Converter:
             return f"\x00{len(codes) - 1}\x00"
 
         s = re.sub(r"(`+)(.+?)\1", keep, s, flags=re.S)
+
+        def autolink(m):  # <https://…> as in CommonMark
+            url = m.group(1)
+            codes.append(f'<a href="{html.escape(url)}" rel="noopener">{html.escape(url, quote=False)}</a>')
+            return f"\x00{len(codes) - 1}\x00"
+
+        s = re.sub(r"<(https?://[^\s<>]+)>", autolink, s)
         s = html.escape(s, quote=False)
 
         def link(m):
