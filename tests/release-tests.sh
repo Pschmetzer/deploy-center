@@ -196,6 +196,9 @@ contains "check-links: names the link" "$out" "/docs/gone/"
 page docs/a/index.html /docs/b/ ''
 out="$(python3 "$repo/scripts/check-site.py" "$site" 2>&1)"; expect "check-site: a page missing from the sitemap fails" "$?" 1
 contains "check-site: names the canonical" "$out" "canonical https://deploycenter.app/docs/b/ is not in sitemap.xml"
+page docs/a/index.html /docs/a/ '<p id="x">a</p><p id="x">b</p>'
+out="$(python3 "$repo/scripts/check-site.py" "$site" 2>&1)"; expect "check-site: an id used twice fails" "$?" 1
+contains "check-site: names the id" "$out" 'id="x" is used twice'
 
 page docs/a/index.html /docs/a/ ''
 sed -i.bak 's/"@type": "WebPage"/"@type": "WebPage",/' "$site/index.html"
