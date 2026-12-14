@@ -159,6 +159,21 @@ zweimal hintereinander.
   Cloud-Sitzungen sind nicht erreichbar, weil ihre Dateien nicht auf diesem Mac liegen. Die Posteingangsdateien kannst
   nur du lesen.
 
+## Statuszeile
+
+Claude Code kann unter der Eingabe eine Zeile aus einem Befehl zeigen (`statusLine` in `~/.claude/settings.json`).
+Das Prompt-Segment aus [`integrations/prompt/`](../prompt/) passt dorthin: `✗1 ⚙1 ⏳3` (fehlgeschlagen, baut, wartet),
+aus einem Zwischenspeicher, die Zeile wartet also nie; nichts, wenn alles live ist. `deploys-prompt.sh` nach
+`~/.local/bin/` kopieren und eintragen:
+
+```json
+{
+  "statusLine": { "type": "command", "command": "~/.local/bin/deploys-prompt.sh" }
+}
+```
+
+Es liest nur. Mit einer eigenen Statuszeile das Skript daraus aufrufen und seine Ausgabe anhängen.
+
 ## MCP-Server
 
 Den MCP-Server in `integrations/mcp/` (die nur lesenden Werkzeuge `deploys_changed`, `deploys_status`, `deploys_plan`,

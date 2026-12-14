@@ -223,6 +223,7 @@ case "\$*" in
   "guard status --json") echo '{"on":true,"lastRun":"2026-01-01T00:00:00Z","turnedOff":[]}' ;;
   "autodeploy allowed --json") echo '[]' ;;
   "explain "*) echo "explain: \$2" ;;
+  "watch "*) echo '{"project":"'"\$2"'","phase":"ready","state":"READY","source":"'"\${DEPLOYS_SOURCE:-}"'"}' ;;
   "diff "*) echo "diff: \$2" ;;
   "history "*) echo "history \$2 \$3" ;;
   "rollback vercel:app-web --dry-run --json")

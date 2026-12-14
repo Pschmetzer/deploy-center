@@ -564,3 +564,36 @@ render_cli_forget_key() {
   if [ "$gone" -gt 0 ]; then echo "Render key removed from the keychain."; else echo "No Render key was in the keychain."; fi
   [ -z "${RENDER_API_KEY:-}" ] || echo "RENDER_API_KEY is still set in the environment."
 }
+
+# ---------- Restart, resume, a cron run (IDEEN-3 #33–#35): each one only with --yes ----------
+# deploys render restart <service> [--yes]   the running service again, without a build
+# deploys render resume <service> [--yes]    a suspended service back on (Render bills it again)
+# deploys render run-cron <cron job> [--yes] one run of a cron job now, outside its schedule
+# Without --yes each says what it would do and does nothing.
+render_svc_action() {  # <what> <path suffix> <name> [--yes]
+  local what="$1" suffix="$2" name="${3:-}" yes=0 id
+  [ "${4:-}" != --yes ] || yes=1
+  [ -n "$name" ] && [ "${name:0:1}" != - ] || die "Usage: deploys render $what <service> [--yes]"
+  [ "$#" -le 4 ] || die "Usage: deploys render $what <service> [--yes]"
+  [ "$#" -lt 4 ] || [ "$yes" = 1 ] || die "Usage: deploys render $what <service> [--yes]"
+  id="$(render_id_of "$name")" || exit 1
+  case "$what" in run-cron) [[ "$id" == crn-* ]] || [ "$(render_services | jq -r --arg i "$id" '.[] | select(.id == $i) | .type')" = cron_job ] || die "$name is not a cron job (deploys render list)" ;; esac
+  if [ "$yes" != 1 ]; then
+    case "$what" in
+      restart) echo "Would restart $name ($id) without a build. Do it: deploys render restart $name --yes" ;;
+      resume) echo "Would resume $name ($id); Render bills it again from then. Do it: deploys render resume $name --yes" ;;
+      run-cron) echo "Would run the cron job $name ($id) once now. Do it: deploys render run-cron $name --yes" ;;
+    esac
+    return 0
+  fi
+  ! declare -F require_write >/dev/null || require_write "render $what"   # observer mode refuses it
+  render_call POST "$suffix" '{}' >/dev/null
+  case "$what" in
+    restart) echo "Render: $name restarts (no build)." ;;
+    resume) echo "Render: $name resumes." ;;
+    run-cron) echo "Render: the cron job $name runs once now." ;;
+  esac
+}
+render_cli_restart() { local id; id="$(render_id_of "${1:-x}" 2>/dev/null)" || id="x"; render_svc_action restart "/services/$id/restart" "$@"; }
+render_cli_resume() { local id; id="$(render_id_of "${1:-x}" 2>/dev/null)" || id="x"; render_svc_action resume "/services/$id/resume" "$@"; }
+render_cli_run_cron() { local id; id="$(render_id_of "${1:-x}" 2>/dev/null)" || id="x"; render_svc_action run-cron "/cron-jobs/$id/runs" "$@"; }

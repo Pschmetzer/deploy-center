@@ -132,7 +132,7 @@ No key is ever printed.
   deploys is\-live <commit>|'#<pr>' [\-\-repo <owner/name>] [\-\-json]   is it live yet, on which projects, since when; exit 1 while one waits
   deploys pr\-lead '#<n>'|<owner/name>#<n> [\-\-markdown] [\-\-json]   one pull request's way: opened, merged, live on each project, the waits between
   deploys handover [\-\-hours 24] [\-\-no\-budget]   for the next person on duty: still failing, notes, counts, when the window closes, a budget near its end
-  deploys report [\-\-week|\-\-month] [\-\-json|\-\-csv]   the week or the month: deploys, failures, build minutes, savings (journal)
+  deploys report [\-\-week|\-\-month] [\-\-json|\-\-csv|\-\-md]   the week or the month: deploys, failures, build minutes, savings (journal)
   deploys dora [\-\-days 30] [\-\-project <p>] [\-\-offline] [\-\-markdown]   the four DORA metrics: deploy frequency, lead time, change failure rate, time to restore
   deploys flaky [\-\-days 30] [\-\-within 30m] [\-\-min 2]   projects whose builds fail and pass again within minutes
   deploys besttime [\-\-days 90] [\-\-min 5] [\-\-next]   when deploys went best and worst; the next good slot the window leaves open
@@ -223,10 +223,10 @@ No key is ever printed.
   deploys control list|send|abort|clean|history [\-\-days 7] [\-\-summary]   Claude Code sessions on this Mac: stuck ones, a message, end a hung test
   deploys slowbuilds [\-\-days 30] [\-\-threshold 40]   projects whose newest builds are much slower than usual (journal)
   deploys settings export|import|list|backup|backups|diff   this Mac's settings in one file, without keys; dated backups
-  deploys where                             config folder, version, key source, logins
+  deploys where [\-\-support]                 config folder, version, key source, logins; \-\-support: a block for an issue
   deploys self\-update \-\-check [\-\-json]      is a newer release out? only checks and prints (exit 10: yes)
   deploys completion zsh|bash|fish          tab completion (eval "$(deploys completion zsh)";
-                                            fish: deploys completion fish | source)
+                                            fish: deploys completion fish | source; completion install [\-\-yes]: into ~/.zshrc)
   deploys <command> \-\-help                  the help lines of one command
   deploys exit\-codes [<code>]               what the exit codes mean (the table of docs/CLI.md); with a number: that code only
   deploys \-\-help | \-\-version
@@ -255,6 +255,7 @@ In the config folder (DEPLOYS_CONFIG, default ~/.config/deploys):
 .nf
   vercel\-repos.json  which repo/branch each Vercel project deploys from
   vercel\-team        team id (auto\-detected; empty for a personal account)
+  vercel\-slug        the team's or user's name in dashboard addresses, with the team it belongs to
   providers.json     which providers are on, when changed with `deploys providers`
   prices.json        your price of one build minute, where no billing says it (deploys price)
   rules.json         "when … then …" for the daily deploy (the app's rule editor; docs/CLI.md)
@@ -279,7 +280,7 @@ In the config folder (DEPLOYS_CONFIG, default ~/.config/deploys):
   netlify      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on previews
   northflank   list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
   railway      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
-  render       list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on forget\-key
+  render       list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on forget\-key restart resume run\-cron
   vercel       list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on map previews promote team unpause
 .fi
 .SH ENVIRONMENT

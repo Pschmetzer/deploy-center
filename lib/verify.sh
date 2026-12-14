@@ -417,7 +417,7 @@ rollback_dry() {
   if [ "$plat" = vercel ] && declare -F vercel_expires >/dev/null; then
     local x; x="$(vercel_expires "$pid" "$(jq -r .id <<<"$t")" 2>/dev/null)" || x=""
     [[ "$x" =~ ^[0-9]+$ ]] && jq -rn --argjson x "$x" --argjson now "$now" '(($x - $now) / 86400 | floor) as $d
-      | "  kept till \($x | strftime("%Y-%m-%d")) by the retention setting\(if $d <= 7 then " - WARNING: gone in \([$d, 0] | max) days, then this rollback is not possible" else "" end)"'
+      | "  kept till \($x | strftime("%Y-%m-%d")) by the retention setting\(if $d <= 7 then " - WARNING: gone in \([$d, 0] | max) day\(if ([$d, 0] | max) == 1 then "" else "s" end), then this rollback is not possible" else "" end)"'
   fi
   ! declare -F pin_line >/dev/null || pin_line "$name"
   echo "Nothing was rolled back. To do it: deploys rollback $name${want:+ $want}"

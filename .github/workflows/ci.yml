@@ -166,6 +166,8 @@ jobs:
         run: bash tests/cli-r38-tests.sh
       - name: CLI round 43 tests
         run: bash tests/cli-r43-tests.sh
+      - name: CLI tests for docs/IDEEN-6 and IDEEN-11
+        run: bash tests/cli-i6-tests.sh
       - name: CLI fixes from docs/IDEAS.md
         run: bash tests/ideas-cli-tests.sh
       - name: CLI round 33 (locks, previews, damaged files)
@@ -465,6 +467,8 @@ jobs:
         run: bash tests/cli-r38-tests.sh
       - name: CLI round 43 tests
         run: bash tests/cli-r43-tests.sh
+      - name: CLI tests for docs/IDEEN-6 and IDEEN-11
+        run: bash tests/cli-i6-tests.sh
       - name: CLI fixes from docs/IDEAS.md
         run: bash tests/ideas-cli-tests.sh
       - name: CLI round 15 tests

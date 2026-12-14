@@ -6,6 +6,21 @@ no real project names in examples, texts in English and German, nothing builds w
 Each task says what to do, where, and when it is done. Add one line under `## Unreleased` in
 `CHANGELOG.md` for anything a user would notice. German version: [GOOD-FIRST-ISSUES.de.md](GOOD-FIRST-ISSUES.de.md).
 
+| # | About | Files | Check |
+|---|---|---|---|
+| 1 | 1 h | `docs/images/`, `docs/SAFE-START.md` | `python3 -I scripts/check-links.py` |
+| 2 | 1 h | `integrations/raycast/metadata/`, `integrations/vscode/media/` | look at the pictures: no real name |
+| 3 | 30 min | `docs/TROUBLESHOOTING.md` (and `.de.md`) | `python3 -I scripts/check-docs.py` |
+| 4 | 1 h | `docs/FAQ.de.md`, `docs/FIRST-START.de.md` | `python3 -I scripts/check-strings.py` |
+| 5 | 1 h | `README-CLI.md` | `bash tests/all.sh --only install` |
+| 6 | 30 min | `examples/config/` | `sh examples/config/validate.sh` |
+| 7 | 1 h | `examples/config/hooks.d/` | `sh examples/config/validate.sh` |
+| 8 | 1 h | `tests/providers/`, `tests/fixtures/<host>/` | `bash tests/all.sh --only script` |
+| 9 | a day | `lib/githost.sh`, `tests/providers/`, `docs/` | `bash tests/all.sh` |
+| 10 | half a day | `site/guides/<slug>/` | `python3 -I scripts/check-site.py` |
+
+Before the pull request, for any of them: `scripts/precheck.sh`.
+
 ## Screenshots
 
 1. **More screenshots.** Take a screenshot of the menu bar and of Settings in **demo mode**
