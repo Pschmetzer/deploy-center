@@ -31,8 +31,10 @@ zones_day() { TZ="$1" LC_ALL=C date -r "$2" "+$3" 2>/dev/null || TZ="$1" LC_ALL=
 
 # zones_rows <window tz> <first date> <days>: one TSV row per closed time: start, end, reason (epochs, local to nothing).
 zones_rows() {
-  local wtz="$1" d="$2" n="$3" i=0 noon wd from to r s e
+  # From the day before: a closed time that began last evening (sat 22:00-06:00) still holds this morning.
+  local wtz="$1" d="$2" n="$3" i=-1 noon wd from to r s e first
   noon="$(zones_epoch "$wtz" "$d" 12:00)" || return 1
+  first="$(zones_epoch "$wtz" "$d" 00:00)" || return 1
   while [ "$i" -lt "$n" ]; do
     d="$(zones_day "$wtz" "$((noon + i * 86400))" '%Y-%m-%d')"
     wd="$(zones_day "$wtz" "$((noon + i * 86400))" '%a' | tr '[:upper:]' '[:lower:]')"
@@ -46,6 +48,7 @@ zones_rows() {
         e="$(zones_epoch "$wtz" "$d" "$to")" || continue
         # from later than to: over midnight, the end is on the next day
         [ "$e" -gt "$s" ] || e="$(zones_epoch "$wtz" "$(zones_day "$wtz" "$((s + 86400))" '%Y-%m-%d')" "$to")" || continue
+        [ "$e" -gt "$first" ] || continue   # over before the first day
         printf '%s\t%s\t%s\n' "$s" "$e" "$r"
       done
     i=$((i + 1))

@@ -253,7 +253,7 @@ autoship_main() {
       every="$(jq -r .intervalMinutes <<<"$cfg")"
       job_on "$AUTOSHIP_LABEL" "$((every * 60))" DeployCenter-autoship autoship run --yes
       echo "$every" > "$CONFIG_DIR/autoship-job" 2>/dev/null || true
-      command -v launchctl >/dev/null 2>&1 && echo "Autoship checks every $every minutes (log: ~/Library/Logs/DeployCenter-autoship.log)."
+      ! command -v launchctl >/dev/null 2>&1 || echo "Autoship checks every $every minutes (log: ~/Library/Logs/DeployCenter-autoship.log)."
       jq -e '(.projects | length) > 0 and (.patterns | length) > 0' >/dev/null <<<"$cfg" \
         || echo "Nothing will be deployed until projects and patterns are set in $(autoship_file) (app: Settings > Deploy & guard)."
       [ "$(jq -r .maxPerDay <<<"$cfg")" != 0 ] || echo "maxPerDay is 0 in $(autoship_file), so nothing will be deployed." ;;

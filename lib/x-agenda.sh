@@ -93,6 +93,12 @@ x_agenda_main() {
       skip="$(jq -c --arg t "$today" '[(.dates // [])[] | strings | select(. >= $t)]' "$CONFIG_DIR/schedule-skip.json" 2>/dev/null || echo '[]')"
       what="deploy-changed --yes$(jq -r '(.daily.args // []) | map(" " + tostring) | join("")' "$f" 2>/dev/null)"
       agenda_daily "$(cat "$f")" daily "$what" true "$days" "$today" "$now" "$skip"
+      # The named daily deploys (schedule daily --name): each its own time and options; a skipped day holds them too.
+      local nm
+      jq -c '(.named // {}) | objects | to_entries[] | {name:.key, at:(.value.at // ""), weekdays:(.value.weekdays // false), args:(.value.args // [])}' "$f" 2>/dev/null \
+        | while IFS= read -r nm; do
+            agenda_daily "$nm" daily "deploy-changed --yes$(jq -r '.args | map(" " + tostring) | join("")' <<<"$nm") (\"$(jq -r .name <<<"$nm")\")" true "$days" "$today" "$now" "$skip"
+          done
     fi
     f="$CONFIG_DIR/prepare.json"
     if [ -s "$f" ]; then

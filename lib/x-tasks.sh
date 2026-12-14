@@ -404,7 +404,7 @@ tasks_schedule() {
   case "${1:-status}" in
     on) require_write "tasks schedule"
         job_on "$TASKS_LABEL" 600 DeployCenter-tasks tasks tick --yes
-        command -v launchctl >/dev/null 2>&1 && echo "Tasks are checked every 10 minutes; each one switched on goes out at its time (log: ~/Library/Logs/DeployCenter-tasks.log)." ;;
+        ! command -v launchctl >/dev/null 2>&1 || echo "Tasks are checked every 10 minutes; each one switched on goes out at its time (log: ~/Library/Logs/DeployCenter-tasks.log)." ;;
     off) job_off "$TASKS_LABEL"; echo "Tasks no longer go out by themselves." ;;
     status)
       local on=false
