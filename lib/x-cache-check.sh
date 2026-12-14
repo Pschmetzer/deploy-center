@@ -14,13 +14,17 @@
 
 # cc_assets <origin> <html>: up to six same-site script and style sheet addresses, absolute. Pure but for grep.
 cc_assets() {
-  local origin="$1"
-  printf '%s' "$2" | tr '\n' ' ' | grep -oiE '<script[^>]*src=["'"'"'][^"'"'"']+|<link[^>]*rel=["'"'"']?stylesheet[^>]*>' \
-    | grep -oiE '(src|href)=["'"'"'][^"'"'"']+' | sed -E 's/^[A-Za-z]+=["'"'"']//' | while IFS= read -r a; do
+  local origin="$1" h
+  printf '%s' "$2" | tr '\n' ' ' | { grep -oiE '<script[^>]*src=["'"'"'][^"'"'"']+|<link[^>]*rel=["'"'"']?stylesheet[^>]*>' \
+    | grep -oiE '(src|href)=["'"'"'][^"'"'"']+' || true; } | sed -E 's/^[A-Za-z]+=["'"'"']//' | while IFS= read -r a; do
       case "$a" in
-        //*) ;;
+        # Protocol-relative: same site only.
+        //*) h="${a#//}"; h="${h%%/*}"; if [ "$h" = "${origin#*://}" ] && [ "$a" != "//$h" ]; then printf '%s/%s\n' "$origin" "${a#//"$h"/}"; fi ;;
         /*) printf '%s%s\n' "$origin" "$a" ;;
         "$origin"/*) printf '%s\n' "$a" ;;
+        *:*|'#'*) ;;
+        # Relative to the home page (Angular writes src="main.4f2a9c1b.js").
+        *) printf '%s/%s\n' "$origin" "${a#./}" ;;
       esac
     done | awk '!seen[$0]++' | head -n 6
 }

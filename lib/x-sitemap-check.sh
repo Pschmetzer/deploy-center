@@ -14,7 +14,7 @@
 
 # sm_parse: a sitemap on stdin to {index, locs: [..], lastmods: [..]}. Pure but for grep.
 sm_parse() {
-  tr '\n\r\t' '   ' | head -c 5000000 | grep -oiE '<sitemapindex|<loc>[^<]*</loc>|<lastmod>[^<]*</lastmod>' | jq -Rnc '
+  tr '\n\r\t' '   ' | head -c 5000000 | { grep -oiE '<sitemapindex|<loc>[^<]*</loc>|<lastmod>[^<]*</lastmod>' || true; } | jq -Rnc '
     [inputs] as $t
     | {index: any($t[]; test("^<sitemapindex"; "i")),
        locs: [$t[] | select(test("^<loc>"; "i")) | sub("^<loc>\\s*"; ""; "i") | sub("\\s*</loc>$"; ""; "i") | gsub("&amp;"; "&")],
@@ -82,6 +82,8 @@ x_sitemap_check_main() {
       sm="$(head -c 200000 "$b" | tr -d '\r' | awk 'tolower($0) ~ /^[ \t]*sitemap:/ { sub(/^[^:]*:[ \t]*/, ""); sub(/[ \t]+$/, ""); print; exit }')"
       [ -n "$sm" ] && named=true
     fi
+    # A path is on this site; anything but http(s) (file:, an option) is not fetched.
+    case "$sm" in /*) sm="$origin$sm" ;; http://*|https://*) ;; *) sm="" ;; esac
     [ -n "$sm" ] || sm="$origin/sitemap.xml"
     status=0; xml=false; count=0; lastmod=null; foreign="[]"; probes="[]"
     if [ "$reached" = true ]; then
