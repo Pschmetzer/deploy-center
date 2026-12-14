@@ -17,7 +17,7 @@ owners_load() { jq -c 'if (.owners | type) == "object" then .owners | with_entri
 # The jq definition of the owner of a {platform, name} under the map $o (null when none).
 OWNERS_JQ='def owner($o): . as $p | ((($p.platform // "") | tostring | ascii_downcase) + ":" + (($p.name // "") | tostring)) as $q
   | ($o[$q] // $o[($p.name // "") | tostring]
-     // ([$o | to_entries[] | select(.key | endswith("*")) | select(.key[:-1] as $k | (($p.name // "") | tostring) | startswith($k))]
+     // ([$o | to_entries[] | select(.key | endswith("*")) | select(.key[:-1] as $k | ((($p.name // "") | tostring) | startswith($k)) or ($q | startswith($k)))]
          | sort_by(-(.key | length)) | .[0].value)
      // null);'
 
@@ -76,8 +76,10 @@ x_owners_main() {
       [[ "$1" =~ ^[A-Za-z0-9._-]+(:[A-Za-z0-9._-]+)?\*?$ ]] || die_usage "\"$1\" is no project name (a name, platform:name, or a prefix with *)"
       [ "${#2}" -le 80 ] && [[ "$2" =~ ^[^[:cntrl:]]+$ ]] || die_usage "The owner is a line of text, 80 characters at most"
       owners_check
-      jq -n --argjson o "$(owners_load)" --arg p "$1" --arg w "$2" '{owners:($o + {($p): $w})}' | atomic_write "$f" || die "Could not write $f"
-      echo "$1: $2" ;;
+      # The platform as the lookup writes it ("Vercel:api" is vercel:api).
+      local p="$1"; case "$p" in *:*) p="$(printf '%s' "${p%%:*}" | tr '[:upper:]' '[:lower:]'):${p#*:}" ;; esac
+      jq -n --argjson o "$(owners_load)" --arg p "$p" --arg w "$2" '{owners:($o + {($p): $w})}' | atomic_write "$f" || die "Could not write $f"
+      echo "$p: $2" ;;
     remove)
       [ "$#" = 1 ] || die_usage "Usage: deploys owners remove <project>"
       owners_check

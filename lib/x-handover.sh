@@ -81,7 +81,7 @@ handover_print() {
     "Handover, the last \(.hours) hours (UTC)",
     (if (.open | length) == 0 then "  Failing now: nothing" else "  Failing now:", (.open[] | "    \(.project)  since \(.failedAt)\(if .detail != "" then "  (\(.detail))" else "" end)\(if .ack != null then "  acknowledged: \(.ack.text)" else "" end)") end),
     (if (.notes | length) == 0 then "  Notes: none" else "  Notes:", (.notes[] | "    \(.at)  \(.project): \(.text)") end),
-    "  Counts: \(.deploys) deploys, \(.failures) failures",
+    "  Counts: \(.deploys) deploy\(if .deploys == 1 then "" else "s" end), \(.failures) failure\(if .failures == 1 then "" else "s" end)",
     (if (.window.configured | not) then "  Deploy window: none set (window.json)"
      else (if .window.closed then "  Deploy window: CLOSED now\(if .window.reason then " (\(.window.reason))" else "" end)" else "  Deploy window: open" end)
        + (if .window.next == null then ""
