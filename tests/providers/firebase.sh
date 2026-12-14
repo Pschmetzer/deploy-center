@@ -96,6 +96,9 @@ expect "rollback target: the older finished version, read only" "$(echo "$t" | j
 rb="$(firebase_rollback alpha)"
 expect "rollback: the release made and what it goes back to" "$(echo "$rb" | jq -c '[.id, .phase, .message]')" '["r-new-3","ready","Firebase: going back to version ccc333"]'
 expect "rollback: aimed at the version before the live one" "$(grep '^curl POST' "$CALLS" | sed 's/.*versionName=//')" "sites/alpha/versions/ccc333"
+: > "$CALLS"
+( firebase_rollback ../../x v1 ) >/dev/null 2>&1
+expect "R36: rollback to a version refuses a bad site, sends nothing" "$?:$(grep -c '^curl' "$CALLS")" "1:0"
 expect "rollback: a site with one release has nowhere to go" "$( (firebase_rollback beta) 2>&1 | grep -c 'no earlier version')" "1"
 
 expect "status: a release id" "$(firebase_status alpha r-live-2)" "$(printf 'r-live-2\tready\tFINALIZED')"

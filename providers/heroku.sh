@@ -192,13 +192,14 @@ heroku_json() {
     ($rows | map({(.name): .}) | add // {}) as $by
     | [$apps[] | . as $a | ($by[$a.name] // {rel:[]}) as $x | ($x.rel[0] // {}) as $new
       | ([$x.rel[] | select(.status == "succeeded")][0] // {}) as $live
+      | ([$x.rel[] | select(.status == "succeeded") | sha | select(. != null)][0] // null) as $lsha
       | {name:$a.name, id:$a.name, auto:null, deployable:true, paused:($a.maintenance // false),
          repo:null, ref:null,
          domain:(($a.web_url // "") | sub("^https?://";"") | sub("/.*$";"") | if . == "" then null else . end),
          url:($a.web_url // null | if . then rtrimstr("/") else null end),
          dashboardUrl:("https://dashboard.heroku.com/apps/" + $a.name),
          lastAt:($new.created_at | t), lastState:($new.status // null),
-         lastSha:($live | sha), lastMsg:($live.description // null),
+         lastSha:$lsha, lastMsg:($live.description // null),
          fetchError:($x.err // null), phase:(if $x.err then null else ($new.status | phase) end),
          latestId:($new.id // null)}]
     | sort_by(.name | ascii_downcase)'
@@ -216,8 +217,8 @@ heroku_line() {  # heroku_line <app> <release json>
   if [ "$ph" = ready ]; then
     dy="$(heroku_call GET "/apps/$1/dynos" 2>/dev/null)" || dy=""
     if [ -n "$dy" ] && printf '%s' "$dy" | jq -e 'type == "array"' >/dev/null 2>&1; then
-      if printf '%s' "$dy" | jq -e 'any(.[]; .state == "crashed")' >/dev/null 2>&1; then ph=failed; st="crashed"
-      elif printf '%s' "$dy" | jq -e 'any(.[]; .state == "starting" or .state == "restarting")' >/dev/null 2>&1; then ph=building; st="starting"
+      if printf '%s' "$dy" | jq -e '[.[] | select(.type != "run")] | any(.[]; .state == "crashed")' >/dev/null 2>&1; then ph=failed; st="crashed"
+      elif printf '%s' "$dy" | jq -e '[.[] | select(.type != "run")] | any(.[]; .state == "starting" or .state == "restarting")' >/dev/null 2>&1; then ph=building; st="starting"
       else
         # Just restarted: the old dynos may still say "up". Done only when every dyno is newer than the
         # newest one from before (Heroku's times on both sides, so this Mac's clock does not matter).
@@ -292,6 +293,7 @@ heroku_deploy_json() {
 # is not printed (it can name config vars). LIVE marks the current release.
 heroku_history() {
   local n="${2:-20}" rel
+  heroku_valid "$1" || die "Not a Heroku app name: $1"
   [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -ge 1 ] || die "History: the number of deploys is 1 to 100, not \"$n\""
   [ "$n" -le 100 ] || n=100
   rel="$(heroku_releases "$1" "$n")" || die "Heroku: could not read the releases of $1"
