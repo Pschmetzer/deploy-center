@@ -34,6 +34,9 @@ forecast_print() {  # stdin: forecast JSON
     "  Spent so far: \(if .spentUsd == null then "unknown (Vercel billing could not be read)" else "$\(.spentUsd)" end)",
     "  End of month: \(if .projectedUsd == null then "unknown" else "about $\(.projectedUsd)\(if .uncertain then " (still very uncertain: only \(.day) day(s) of the month)" else "" end)" end)\(if .limitUsd != null then " of the $\(.limitUsd) budget" else " (no budget set: deploys budget set 50)" end)",
     (if .warning == "over" then "  WARNING: the forecast is over the budget." elif .warning == "near" then "  Warning: the forecast is close to the budget." else empty end),
+    # the reason with the warning (IDEEN-4 #89): the project with the most deploys this month, its share of them
+    (if .warning != null and (.projects | length) > 0 then (.projects | map(.deploys) | add) as $all | .projects[0]
+       | "  Mostly from \(.platform)/\(.name): \(.deploys) of \($all) deploys this month\(if .estimateUsd != null then ", about $\(.estimateUsd)" else "" end)." else empty end),
     "  Per project (deploys this month, share of the spend by deploys):",
     (.projects[] | "    \(.platform)/\(.name): \(.deploys) deploys\(if .estimateUsd != null then ", about $\(.estimateUsd)" else "" end)")'
 }

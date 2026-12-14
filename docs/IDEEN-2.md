@@ -4,6 +4,10 @@ Gelesen: `deploys`, `app/DeployCenter.swift`, `build.sh`, README, die erste List
 Hier steht nur, was dort noch nicht steht oder sich durch 0.4.0 geändert hat.
 ★ = zuerst (echter Fehler oder großer Nutzen). Jeder Punkt nennt die Stelle im Code.
 
+## Stand (Durchsicht)
+
+- Bei der Durchsicht der frühen Listen (Dezember 2026) geprüft und schon vorhanden: 24 (CLI: `lib/prsfix.sh`), 80, 82, 83 (`integrations/notify`), 85, 87, 91, 94, 97; GitLab aus 86. Offen: 84 (mehrere Vercel-Teams), Bitbucket aus 86, 45 nur als Schätzung.
+
 ## A. Fehler, die beim Lesen aufgefallen sind
 
 1. ✅ ★ **Render: ein gescheiterter Deploy versteckt die Änderungen.** `render_last_of` liest `deploys?limit=1`. Ist der neueste Deploy gescheitert, wird sein Commit zu `lastSha`, und das Projekt gilt als „ohne Änderungen“, obwohl live noch der alte Stand läuft. `lastSha` muss vom letzten *live* Deploy kommen, der Status vom neuesten Versuch.
