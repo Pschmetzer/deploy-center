@@ -2112,6 +2112,7 @@ struct ContentView: View {
             }
             FreezeNote(reply: $store.freezeReply)
             ThrottleNotice()
+            PollStamp(loadedAt: scopes.compactMap { store.loadedAt[$0] }.min(), refresh: reloadNow)
             // What these builds cost, before the button is pressed (an average build of the week each).
             let cost = Store.selectionCost(perBuild: selectedAll.map { $0.platform == .vercel ? store.costs?.perBuild($0.name) : nil })
             if count > 0, !cost.isEmpty {

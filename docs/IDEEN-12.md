@@ -2,6 +2,8 @@
 
 Aus dem Code gelesen, gegen IDEEN-2 bis 11 abgeglichen. „(prüfen)“ = nur gelesen, nicht nachgestellt. Vor dem Umsetzen den Punkt im Code verifizieren; ist er schon behoben, überspringen.
 
+Status: ✅ erledigt (mit Hinweis, wenn es schon gebaut war oder nur geprüft wurde).
+
 # A. Mac-App: Einstellungen, Mitteilungen, Fenster (app/*, widgets/)
 
 1. [Bug] FirstStart.swift:64 – „\(autoOn.count) projects“ ohne Einzahl; `plural()` aus Controls.swift:86 nutzen.
@@ -73,84 +75,84 @@ Aus dem Code gelesen, gegen IDEEN-2 bis 11 abgeglichen. „(prüfen)“ = nur ge
 
 # B. CLI und Provider (deploys, lib/, providers/, scripts/)
 
-1. [Security] providers/hook.sh:92-103 – `https://evil.com@127.0.0.1/x` umgeht die Private-Host-Sperre; Userinfo bei https ablehnen (prüfen).
-2. [Security] providers/hook.sh:78-100 – Sperre rein textuell (nip.io, DNS-Rebinding); auflösen, `--resolve` pinnen.
-3. [Security] lib/http.sh:47 – `header = "%s"` ohne Escaping; gemeinsamen `curl_cfg_quote` (wie `hook_cq`).
-4. [Security] providers/amplify.sh:439-440 – signierte Log-URL in argv; per `-K -` auf stdin, `--proto =https`.
-5. [Security] providers/digitalocean.sh:134 – dasselbe, plus `-L`; `--max-redirs 2`.
-6. [Security] providers/coolify.sh:119 – Fallback übergibt Body per `--data` in argv.
-7. [Security] scripts/check-public.sh:36-44 – nur 7 Token-Muster vs. Masker deploys:1505-1540; gemeinsame Quelle.
-8. [Test] jedes Masker-Präfix durch `check-public.sh` laufen lassen.
-9. [Security] deploys:224,178 – `export -f` legt BASH_FUNC_* in alle Kindprozesse; Wrapper-Skript.
-10. [Security] deploys:178 – `trap_add` mit `eval`; Test mit Pfad `a b'c` (prüfen).
-11. [Security] release.sh:~66 – `.release.env` ohne Rechteprüfung gesourct.
-12. [Bug] deploys:~456 – `--force` schluckt nächstes Argument als Begründung.
-13. [Bug] deploys:3411-3415 – `watch a --and b`: Kinder werden bei Ctrl-C nicht beendet (prüfen).
-14. [Bug] deploys:3409 – `mktemp -d` wird bei Ctrl-C nicht entfernt.
-15. [Perf] deploys:3411 – `watch --and` unbegrenzt parallel; `-P 6`.
-16. [UX] deploys:3427-3449 – `watch` verwirft stderr; 401/403 sofort Exit 3.
-17. [Feature] deploys:3457-3461 – `failed`/`canceled` beide Exit 1; eigener Code oder `--json phase`.
-18. [Feature] deploys:3386ff – `watch` ohne `--json`/`--interval`/`--quiet`, kein Backoff nach 429.
-19. [Perf] deploys:3427 – Poll ohne Jitter.
-20. [UX] deploys:4018 – Rollback-Countdown schreibt `\r` auch in Nicht-TTY.
-21. [UX] deploys:3984 – `verify` wirft curl-Exit weg; DNS/Connect/Timeout/TLS unterscheiden.
-22. [Perf] deploys:3980 – `verify` prüft Pfade nacheinander; parallel.
-23. [Feature] deploys:3984 – `verify` ohne Body-Match, Header-Check, TLS-Ablauf.
-24. [Feature] deploys:3984 – `--warmup 30s`, `--retry-connrefused`.
-25. [Bug] deploys:3920 – `die()` global auf Exit 3 umdefiniert (prüfen).
-26. [Bug] deploys:3603 – Completion liest Kommandos per `sed` aus `$SELF`; eingebaute Rückfallliste.
-27. [UX] deploys:3600-3690 – Flags der Provider-Verben fehlen in der Completion.
-28. [Bug] deploys:3640-3660 – Completion prüft `words[2]` fest; greift nach `--json` nicht (prüfen).
-29. [UX] deploys:3655-3660 – Verben von `ai`/`gitlab`/`providers` dreifach hartkodiert; `subs_table`.
-30. [Bug] deploys:3598 – `"completion "*)` verlangt Leerzeichen (prüfen).
-31. [Test] tests/cli12-unit.sh:192-198 – `zsh -n`, `bash -n`, `fish --no-execute` auf Completion-Ausgabe.
-32. [UX] deploys:3664 – `$CONFIG_DIR` in zsh-Completion unquotiert/zu locker; `%q`.
-33. [Bug] deploys:196 – `mtime` probiert `stat -c` zuerst; BusyBox (prüfen).
-34. [Bug] deploys:2543,3088,4525 – `mktemp` ohne trap; alte Temp-Dateien beim Start aufräumen.
-35. [Bug] lib/http.sh:39-56 – `bodyf`/`err` bleiben bei Ctrl-C liegen (kann Secret enthalten).
-36. [Provider] lib/http.sh:51 – POST bei curl-Exit 6/7 wiederholen.
-37. [Provider] lib/http.sh:50 – `Retry-After` nur als Zahl; Datumsform; >60 s abbrechen mit Hinweis (prüfen).
-38. [Provider] lib/http.sh – kein Gesamtbudget für Retries; `HTTP_DEADLINE`.
-39. [Perf] providers/coolify|cloudflare|digitalocean|netlify|render – 5 Kopien der Retry-Schleife; auf `http_call` vereinheitlichen.
-40. [Bug] providers/render.sh:227 – `$1` ungeprüft in der URL (prüfen).
-41. [Bug] lib/team.sh:38-40 – `gh api contents` >1 MB ohne `content`; Raw-Media-Type.
-42. [UX] lib/team.sh:44-53 – Fehlerart (Rate-Limit, kein Zugriff, gelöscht) im Cache.
-43. [Perf] deploys:817-836 – `xargs -P 8` ohne Rate-Limit-Budget; GraphQL-Batch.
-44. [Bug] deploys:821, lib/githost.sh:238 – `jq --argjson` mit großen Werten, „Argument list too long“; `--slurpfile`.
-45. [Bug] lib/githost.sh:266 – Pagination O(n²); `jq -s add` danach.
-46. [Bug] providers/cloudflare.sh:238-241 – Abbruch bei Seite `<10`; `result_info.total_pages` (prüfen).
-47. [Provider] providers/cloudflare.sh:217 – `per_page=10` → viele Aufrufe; API-Maximum prüfen.
-48. [Feature] providers/hook.sh – optionales `statusUrl` je Hook.
-49. [Bug] providers/hook.sh:282 – `start_lock` bleibt nach fehlgeschlagenem Trigger 60 s liegen.
-50. [Feature] lib/http.sh – `DEPLOYS_HTTP_TRACE` (Methode, Pfad, Code, Dauer, ohne Header/Body).
-51. [Feature] deploys:3060-3095 – `deploycenter_up` und `…_scrape_timestamp_seconds` in `metrics`.
-52. [UX] deploys:3086 – `grep -v '^$'` Exit 1 bei leerer Liste (prüfen).
-53. [Bug] release.sh:285,321 – `notes`-Temp-Datei nicht gelöscht; Cleanup-Array.
-54. [Bug] release.sh:292 – `--clobber` auf veröffentlichtes Release; abbrechen außer `--force-republish` (prüfen).
-55. [Bug] release.sh:5-6 und scripts/package-cli.sh – `usage()` mit festen Zeilen.
-56. [UX] release.sh – `--dry-run` + `--check-addons` stumm ignoriert; Exit 2.
-57. [Bug] release.sh:76 – `notes_of` kennt `## v0.7.0` nicht (prüfen).
-58. [Test] CI – `/bin/bash` 3.2 auf macOS-Runner (kein `${x,,}`, `mapfile`, `declare -A`).
-59. [Test] tests/script-tests.sh – curl-Stub um 429+Retry-After(Datum), Teilantwort, HTML, Exit 6/60.
-60. [Test] Secrets nicht in argv (fake-curl.sh grep).
-61. [Test] scripts/lint.sh – Obergrenze für `# shellcheck disable`.
-62. [UX] scripts/check-size.sh:6 – Grenze 4800 bei 4739 Zeilen; `hook_run` und Risiko-Regeln nach lib/ auslagern.
-63. [Security] lib/hooks.sh – `hooks install` in globalem `core.hooksPath` warnen/bestätigen.
-64. [UX] lib/hooks.sh – nicht ausführbare `pre-push.local` melden.
-65. [Feature] lib/hooks.sh – `--hook pre-commit` (`secrets --stdin`).
-66. [Feature] `deploys config export|import` (ohne Schlüssel).
-67. [UX] lib/http.sh:60-66 – 404-Meldung nennt Pfadtyp.
-68. [UX] lib/http.sh:68 – Fehler-Body nicht maskiert; `af_mask`.
-69. [Provider] amplify.sh:243, coolify.sh:253, digitalocean.sh:266 – gemeinsame `parallel_limit`.
-70. [Feature] globales `--quiet` und `--debug` (maskierter Trace).
-71. [Security] deploys:1552-1560 – bei `set -x` Token im Trace; lokal `set +x`.
-72. [Bug] lib/http.sh:47 – ungültiger Key mit Zeilenumbruch erzeugt Config-Fehler mit Keyfragment (prüfen).
-73. [Feature] Exitcode-Tabelle in README-CLI.md/`man`, `deploys exit-codes`.
-74. [UX] `die` kennt nur Exit 1; `die_usage` mit Exit 2.
-75. [Perf] deploys:1348 – ein `jq` je Schlüssel; bündeln (prüfen).
-76. [Feature] digest/savings `--format markdown`.
-77. [Test] lib/freeze.sh:57-66 – `TZ=Pacific/Auckland`, DST für `freeze`/`window`.
-78. [Bug] deploys:829 – `date -r "$reset"` auf GNU date; `date -d "@…"` zuerst.
+1. ✅ [Security] providers/hook.sh:92-103 – `https://evil.com@127.0.0.1/x` umgeht die Private-Host-Sperre; Userinfo bei https ablehnen (prüfen). – schon da (geprüft in Runde 6)
+2. ✅ [Security] providers/hook.sh:78-100 – Sperre rein textuell (nip.io, DNS-Rebinding); auflösen, `--resolve` pinnen. – schon da (geprüft in Runde 6)
+3. ✅ [Security] lib/http.sh:47 – `header = "%s"` ohne Escaping; gemeinsamen `curl_cfg_quote` (wie `hook_cq`). – schon da (geprüft in Runde 6)
+4. ✅ [Security] providers/amplify.sh:439-440 – signierte Log-URL in argv; per `-K -` auf stdin, `--proto =https`. – schon da (geprüft in Runde 6)
+5. ✅ [Security] providers/digitalocean.sh:134 – dasselbe, plus `-L`; `--max-redirs 2`. – schon da (geprüft in Runde 6)
+6. ✅ [Security] providers/coolify.sh:119 – Fallback übergibt Body per `--data` in argv. – schon da (geprüft in Runde 6)
+7. ✅ [Security] scripts/check-public.sh:36-44 – nur 7 Token-Muster vs. Masker deploys:1505-1540; gemeinsame Quelle. – schon da (geprüft in Runde 6)
+8. ✅ [Test] jedes Masker-Präfix durch `check-public.sh` laufen lassen. – schon da (geprüft in Runde 6)
+9. ✅ [Security] deploys:224,178 – `export -f` legt BASH_FUNC_* in alle Kindprozesse; Wrapper-Skript. – schon da (geprüft in Runde 6)
+10. ✅ [Security] deploys:178 – `trap_add` mit `eval`; Test mit Pfad `a b'c` (prüfen). – schon da (geprüft in Runde 6)
+11. ✅ [Security] release.sh:~66 – `.release.env` ohne Rechteprüfung gesourct. – schon da (geprüft in Runde 6)
+12. ✅ [Bug] deploys:~456 – `--force` schluckt nächstes Argument als Begründung. – schon da (geprüft in Runde 6)
+13. ✅ [Bug] deploys:3411-3415 – `watch a --and b`: Kinder werden bei Ctrl-C nicht beendet (prüfen). – schon da (geprüft in Runde 6)
+14. ✅ [Bug] deploys:3409 – `mktemp -d` wird bei Ctrl-C nicht entfernt. – schon da (geprüft in Runde 6)
+15. ✅ [Perf] deploys:3411 – `watch --and` unbegrenzt parallel; `-P 6`. – schon da (geprüft in Runde 6)
+16. ✅ [UX] deploys:3427-3449 – `watch` verwirft stderr; 401/403 sofort Exit 3. – schon da (geprüft in Runde 6)
+17. ✅ [Feature] deploys:3457-3461 – `failed`/`canceled` beide Exit 1; eigener Code oder `--json phase`. – schon da (geprüft in Runde 6)
+18. ✅ [Feature] deploys:3386ff – `watch` ohne `--json`/`--interval`/`--quiet`, kein Backoff nach 429. – schon da (geprüft in Runde 6)
+19. ✅ [Perf] deploys:3427 – Poll ohne Jitter. – schon da (geprüft in Runde 6)
+20. ✅ [UX] deploys:4018 – Rollback-Countdown schreibt `\r` auch in Nicht-TTY. – schon da (geprüft in Runde 6)
+21. ✅ [UX] deploys:3984 – `verify` wirft curl-Exit weg; DNS/Connect/Timeout/TLS unterscheiden. – schon da (geprüft in Runde 6)
+22. ✅ [Perf] deploys:3980 – `verify` prüft Pfade nacheinander; parallel. – schon da (geprüft in Runde 6)
+23. ✅ [Feature] deploys:3984 – `verify` ohne Body-Match, Header-Check, TLS-Ablauf. – schon da (geprüft in Runde 6)
+24. ✅ [Feature] deploys:3984 – `--warmup 30s`, `--retry-connrefused`. – schon da (geprüft in Runde 6)
+25. ✅ [Bug] deploys:3920 – `die()` global auf Exit 3 umdefiniert (prüfen). – schon da (geprüft in Runde 6)
+26. ✅ [Bug] deploys:3603 – Completion liest Kommandos per `sed` aus `$SELF`; eingebaute Rückfallliste. – schon da (geprüft in Runde 6)
+27. ✅ [UX] deploys:3600-3690 – Flags der Provider-Verben fehlen in der Completion. – schon da (geprüft in Runde 6)
+28. ✅ [Bug] deploys:3640-3660 – Completion prüft `words[2]` fest; greift nach `--json` nicht (prüfen). – schon da (geprüft in Runde 6)
+29. ✅ [UX] deploys:3655-3660 – Verben von `ai`/`gitlab`/`providers` dreifach hartkodiert; `subs_table`. – schon da (geprüft in Runde 6)
+30. ✅ [Bug] deploys:3598 – `"completion "*)` verlangt Leerzeichen (prüfen). – schon da (geprüft in Runde 6)
+31. ✅ [Test] tests/cli12-unit.sh:192-198 – `zsh -n`, `bash -n`, `fish --no-execute` auf Completion-Ausgabe. – schon da (geprüft in Runde 6)
+32. ✅ [UX] deploys:3664 – `$CONFIG_DIR` in zsh-Completion unquotiert/zu locker; `%q`. – schon da (geprüft in Runde 6)
+33. ✅ [Bug] deploys:196 – `mtime` probiert `stat -c` zuerst; BusyBox (prüfen). – schon da (geprüft in Runde 6)
+34. ✅ [Bug] deploys:2543,3088,4525 – `mktemp` ohne trap; alte Temp-Dateien beim Start aufräumen. – schon da (geprüft in Runde 6)
+35. ✅ [Bug] lib/http.sh:39-56 – `bodyf`/`err` bleiben bei Ctrl-C liegen (kann Secret enthalten). – schon da (geprüft in Runde 6)
+36. ✅ [Provider] lib/http.sh:51 – POST bei curl-Exit 6/7 wiederholen. – schon da (geprüft in Runde 6)
+37. ✅ [Provider] lib/http.sh:50 – `Retry-After` nur als Zahl; Datumsform; >60 s abbrechen mit Hinweis (prüfen). – schon da (geprüft in Runde 6)
+38. ✅ [Provider] lib/http.sh – kein Gesamtbudget für Retries; `HTTP_DEADLINE`. – schon da (geprüft in Runde 6)
+39. ✅ [Perf] providers/coolify|cloudflare|digitalocean|netlify|render – 5 Kopien der Retry-Schleife; auf `http_call` vereinheitlichen. – schon da (geprüft in Runde 6)
+40. ✅ [Bug] providers/render.sh:227 – `$1` ungeprüft in der URL (prüfen). – schon da (geprüft in Runde 6)
+41. ✅ [Bug] lib/team.sh:38-40 – `gh api contents` >1 MB ohne `content`; Raw-Media-Type. – schon da (geprüft in Runde 6)
+42. ✅ [UX] lib/team.sh:44-53 – Fehlerart (Rate-Limit, kein Zugriff, gelöscht) im Cache. – schon da (geprüft in Runde 6)
+43. ✅ [Perf] deploys:817-836 – `xargs -P 8` ohne Rate-Limit-Budget; GraphQL-Batch. – schon da (geprüft in Runde 6)
+44. ✅ [Bug] deploys:821, lib/githost.sh:238 – `jq --argjson` mit großen Werten, „Argument list too long“; `--slurpfile`. – schon da (geprüft in Runde 6)
+45. ✅ [Bug] lib/githost.sh:266 – Pagination O(n²); `jq -s add` danach. – schon da (geprüft in Runde 6)
+46. ✅ [Bug] providers/cloudflare.sh:238-241 – Abbruch bei Seite `<10`; `result_info.total_pages` (prüfen). – schon da (geprüft in Runde 6)
+47. ✅ [Provider] providers/cloudflare.sh:217 – `per_page=10` → viele Aufrufe; API-Maximum prüfen. – schon da (geprüft in Runde 6)
+48. ✅ [Feature] providers/hook.sh – optionales `statusUrl` je Hook. – schon da (geprüft in Runde 6)
+49. ✅ [Bug] providers/hook.sh:282 – `start_lock` bleibt nach fehlgeschlagenem Trigger 60 s liegen. – schon da (geprüft in Runde 6)
+50. ✅ [Feature] lib/http.sh – `DEPLOYS_HTTP_TRACE` (Methode, Pfad, Code, Dauer, ohne Header/Body). – schon da (geprüft in Runde 6)
+51. ✅ [Feature] deploys:3060-3095 – `deploycenter_up` und `…_scrape_timestamp_seconds` in `metrics`. – schon da (geprüft in Runde 6)
+52. ✅ [UX] deploys:3086 – `grep -v '^$'` Exit 1 bei leerer Liste (prüfen). – schon da (geprüft in Runde 6)
+53. ✅ [Bug] release.sh:285,321 – `notes`-Temp-Datei nicht gelöscht; Cleanup-Array. – schon da (geprüft in Runde 6)
+54. ✅ [Bug] release.sh:292 – `--clobber` auf veröffentlichtes Release; abbrechen außer `--force-republish` (prüfen). – schon da (geprüft in Runde 6)
+55. ✅ [Bug] release.sh:5-6 und scripts/package-cli.sh – `usage()` mit festen Zeilen. – schon da (geprüft in Runde 6)
+56. ✅ [UX] release.sh – `--dry-run` + `--check-addons` stumm ignoriert; Exit 2. – schon da (geprüft in Runde 6)
+57. ✅ [Bug] release.sh:76 – `notes_of` kennt `## v0.7.0` nicht (prüfen). – schon da (geprüft in Runde 6)
+58. ✅ [Test] CI – `/bin/bash` 3.2 auf macOS-Runner (kein `${x,,}`, `mapfile`, `declare -A`). – schon da (geprüft in Runde 6)
+59. ✅ [Test] tests/script-tests.sh – curl-Stub um 429+Retry-After(Datum), Teilantwort, HTML, Exit 6/60. – schon da (geprüft in Runde 6)
+60. ✅ [Test] Secrets nicht in argv (fake-curl.sh grep). – schon da (geprüft in Runde 6)
+61. ✅ [Test] scripts/lint.sh – Obergrenze für `# shellcheck disable`. – schon da (geprüft in Runde 6)
+62. ✅ [UX] scripts/check-size.sh:6 – Grenze 4800 bei 4739 Zeilen; `hook_run` und Risiko-Regeln nach lib/ auslagern. – schon da (geprüft in Runde 6)
+63. ✅ [Security] lib/hooks.sh – `hooks install` in globalem `core.hooksPath` warnen/bestätigen. – schon da (geprüft in Runde 6)
+64. ✅ [UX] lib/hooks.sh – nicht ausführbare `pre-push.local` melden. – schon da (geprüft in Runde 6)
+65. ✅ [Feature] lib/hooks.sh – `--hook pre-commit` (`secrets --stdin`). – schon da (geprüft in Runde 6)
+66. ✅ [Feature] `deploys config export|import` (ohne Schlüssel). – schon da (geprüft in Runde 6)
+67. ✅ [UX] lib/http.sh:60-66 – 404-Meldung nennt Pfadtyp. – schon da (geprüft in Runde 6)
+68. ✅ [UX] lib/http.sh:68 – Fehler-Body nicht maskiert; `af_mask`. – schon da (geprüft in Runde 6)
+69. ✅ [Provider] amplify.sh:243, coolify.sh:253, digitalocean.sh:266 – gemeinsame `parallel_limit`. – schon da (geprüft in Runde 6)
+70. ✅ [Feature] globales `--quiet` und `--debug` (maskierter Trace). – schon da (geprüft in Runde 6)
+71. ✅ [Security] deploys:1552-1560 – bei `set -x` Token im Trace; lokal `set +x`. – schon da (geprüft in Runde 6)
+72. ✅ [Bug] lib/http.sh:47 – ungültiger Key mit Zeilenumbruch erzeugt Config-Fehler mit Keyfragment (prüfen). – schon da (geprüft in Runde 6)
+73. ✅ [Feature] Exitcode-Tabelle in README-CLI.md/`man`, `deploys exit-codes`. – schon da (geprüft in Runde 6)
+74. ✅ [UX] `die` kennt nur Exit 1; `die_usage` mit Exit 2. – schon da (geprüft in Runde 6)
+75. ✅ [Perf] deploys:1348 – ein `jq` je Schlüssel; bündeln (prüfen). – schon da (geprüft in Runde 6)
+76. ✅ [Feature] digest/savings `--format markdown`. – schon da (geprüft in Runde 6)
+77. ✅ [Test] lib/freeze.sh:57-66 – `TZ=Pacific/Auckland`, DST für `freeze`/`window`. – schon da (geprüft in Runde 6)
+78. ✅ [Bug] deploys:829 – `date -r "$reset"` auf GNU date; `date -d "@…"` zuerst. – schon da (geprüft in Runde 6)
 
 # C. iOS (ios/, widgets/, shared/, app/PhoneLinkMac.swift)
 
@@ -287,81 +289,81 @@ Aus dem Code gelesen, gegen IDEEN-2 bis 11 abgeglichen. „(prüfen)“ = nur ge
 
 # E. Integrationen, Site, Tests, CI, Docs, Nutzer-Features
 
-1. [Doku] raycast/package.json:5,11-16, src/deploy-all-changed.tsx:111, action/action.yml:2-4 – nennen nur Vercel/Render, es laufen sieben Hosts.
-2. [SEO] vscode/package.json:22-27, claude-code plugin.json:10-15, raycast package.json:11-16 – Keywords um netlify, cloudflare-pages, amplify, digitalocean, coolify, auto-deploy ergänzen.
-3. [UX] raycast deploy-all-changed.tsx:22,30 – `failed.push(r.name)` ohne Plattform.
-4. [UX] raycast deploy-all-changed.tsx:25,139-141 – Grund „not started“ nur im Tooltip.
-5. [UX] raycast deploy-all-changed.tsx:44,92 – „Deploy All“ verschwindet nach Lauf ohne Hinweis (prüfen).
-6. [Bug] alfred/deploys-filter.sh:34 – Suche nur in `.name`, rollback-Filter auch `platform:name`.
-7. [UX] alfred/deploys-filter.sh:33,46 – Rang aus Regex statt `.phase`; Untertitel ohne `.pendingCommits`.
-8. [Feature] alfred – CLI-Suche dreimal kopiert; nach `integrations/lib/`, fertiges `.alfredworkflow`.
-9. [Bug] badge/badge.sh:2, integrations/README.md:11 – versprechen „3 d ago“, Code schreibt Datum.
-10. [Bug] badge/badge.sh:77,95 – nicht atomar schreiben (tmp + mv).
-11. [Bug] badge/badge.sh:64-110 – SVG/JSON gelöschter Projekte werden nie entfernt (prüfen).
-12. [Bug] badge/badge.sh:72-75 – gleichnamige Projekte derselben Plattform überschreiben sich (prüfen).
-13. [Bug] badge/badge.sh:63 – `width()` Zeichenzahl×6,5, breite Zeichen laufen über (prüfen).
-14. [Doku] integrations/README.md:36-37 – Testtabelle veraltet gegenüber ci.yml.
-15. [Bug] vscode/src/repo.ts:13-21 – scp-Remote ohne Nutzer falsch geparst.
-16. [Bug] vscode/src/repo.ts:16, hooks/pre-push:29 – `ssh://git@ssh.github.com:443/…` ergibt falschen Host (prüfen).
-17. [Feature] vscode – `contributes.walkthroughs`.
-18. [UX] vscode/package.json:35-37 – `onStartupFinished` → `workspaceContains:.git` (prüfen).
-19. [CI] ci.yml:229-247 – .vsix-Dateiliste prüfen (`vsce ls`).
-20. [CI] pages.yml:116 – Smoke-Test um sitemap.xml, robots.txt, llms.txt, feed.xml, IndexNow-Key.
-21. [CI] ci.yml:36 – macOS-Job nur bei relevanten Pfaden (`paths`-Filter).
-22. [CI] ci.yml:366-380 – `external-links` legt Issue „Tote Links“ an.
-23. [CI] ci.yml:65-86 – macOS-Suiten explizit mit `/bin/bash` (3.2).
-24. [CI] ruff-/Node-Pins ohne dependabot; Wochen-Check.
-25. [CI] ci.yml:348-363 – Changelog-Check nur Warning, `site/` fehlt im Regex.
-26. [Doku] PULL_REQUEST_TEMPLATE.md:7 – Zwillingsregel um FAQ/GUARD/CLI/TROUBLESHOOTING .de ergänzen (prüfen).
+1. ✅ [Doku] raycast/package.json:5,11-16, src/deploy-all-changed.tsx:111, action/action.yml:2-4 – nennen nur Vercel/Render, es laufen sieben Hosts.
+2. ✅ [SEO] vscode/package.json:22-27, claude-code plugin.json:10-15, raycast package.json:11-16 – Keywords um netlify, cloudflare-pages, amplify, digitalocean, coolify, auto-deploy ergänzen.
+3. ✅ [UX] raycast deploy-all-changed.tsx:22,30 – `failed.push(r.name)` ohne Plattform.
+4. ✅ [UX] raycast deploy-all-changed.tsx:25,139-141 – Grund „not started“ nur im Tooltip.
+5. ✅ [UX] raycast deploy-all-changed.tsx:44,92 – „Deploy All“ verschwindet nach Lauf ohne Hinweis (prüfen).
+6. ✅ [Bug] alfred/deploys-filter.sh:34 – Suche nur in `.name`, rollback-Filter auch `platform:name`.
+7. ✅ [UX] alfred/deploys-filter.sh:33,46 – Rang aus Regex statt `.phase`; Untertitel ohne `.pendingCommits`.
+8. ✅ [Feature] alfred – CLI-Suche dreimal kopiert; nach `integrations/lib/`, fertiges `.alfredworkflow`. – integrations/alfred/find-cli.sh (ein fertiges .alfredworkflow bleibt offen)
+9. ✅ [Bug] badge/badge.sh:2, integrations/README.md:11 – versprechen „3 d ago“, Code schreibt Datum.
+10. ✅ [Bug] badge/badge.sh:77,95 – nicht atomar schreiben (tmp + mv). – schon da (tmp + mv)
+11. ✅ [Bug] badge/badge.sh:64-110 – SVG/JSON gelöschter Projekte werden nie entfernt (prüfen). – schon da (Liste `.badges`)
+12. ✅ [Bug] badge/badge.sh:72-75 – gleichnamige Projekte derselben Plattform überschreiben sich (prüfen). – schon da (Plattform vor dem Namen)
+13. ✅ [Bug] badge/badge.sh:63 – `width()` Zeichenzahl×6,5, breite Zeichen laufen über (prüfen). – schon da (Zeichen statt Bytes)
+14. ✅ [Doku] integrations/README.md:36-37 – Testtabelle veraltet gegenüber ci.yml.
+15. ✅ [Bug] vscode/src/repo.ts:13-21 – scp-Remote ohne Nutzer falsch geparst. – schon da (Nutzer optional)
+16. ✅ [Bug] vscode/src/repo.ts:16, hooks/pre-push:29 – `ssh://git@ssh.github.com:443/…` ergibt falschen Host (prüfen).
+17. ✅ [Feature] vscode – `contributes.walkthroughs`.
+18. ✅ [UX] vscode/package.json:35-37 – `onStartupFinished` → `workspaceContains:.git` (prüfen).
+19. ✅ [CI] ci.yml:229-247 – .vsix-Dateiliste prüfen (`vsce ls`). – schon da (Allowlist der .vsix-Dateien in ci.yml)
+20. ✅ [CI] pages.yml:116 – Smoke-Test um sitemap.xml, robots.txt, llms.txt, feed.xml, IndexNow-Key. – schon da (Smoke-Test in pages.yml)
+21. ✅ [CI] ci.yml:36 – macOS-Job nur bei relevanten Pfaden (`paths`-Filter). – schon da (Job `changes`, scripts/ci-mac-needed.sh)
+22. ✅ [CI] ci.yml:366-380 – `external-links` legt Issue „Tote Links“ an.
+23. ✅ [CI] ci.yml:65-86 – macOS-Suiten explizit mit `/bin/bash` (3.2).
+24. ✅ [CI] ruff-/Node-Pins ohne dependabot; Wochen-Check. – schon da (.github/dependabot.yml: npm, pip, docker)
+25. ✅ [CI] ci.yml:348-363 – Changelog-Check nur Warning, `site/` fehlt im Regex.
+26. ✅ [Doku] PULL_REQUEST_TEMPLATE.md:7 – Zwillingsregel um FAQ/GUARD/CLI/TROUBLESHOOTING .de ergänzen (prüfen).
 27. [Security] docs/IDEEN-2..12.md getrackt mit unbehobenen Sicherheitsfunden (Datei:Zeile); in private Ablage/ignorieren oder nach Behebung kürzen (prüfen, ob Repo öffentlich).
-28. [Security] site/index.html:4, 404.html:5 – CSP als `<meta>`, `frame-ancestors` wirkungslos; calculator.js:3 `?embed=1` (prüfen).
-29. [SEO] `site/.well-known/security.txt` fehlt; check-site.py Pflicht (scripts/check-site.py:9,223).
-30. [SEO] site/docs/search-index.json – nur 1 von 423 Einträgen `/de/`.
-31. [SEO] site/de/blog/feed.xml getrackt, EN-Feed ignoriert; vereinheitlichen (prüfen).
-32. [UX] site/js/site.js:93-104 – Suche ohne Pfeiltasten/Combobox-Rollen, Esc löscht Eingabe (prüfen).
+28. ✅ [Security] site/index.html:4, 404.html:5 – CSP als `<meta>`, `frame-ancestors` wirkungslos; calculator.js:3 `?embed=1` (prüfen). – schon da (frame-ancestors entfernt)
+29. ✅ [SEO] `site/.well-known/security.txt` fehlt; check-site.py Pflicht (scripts/check-site.py:9,223). – schon da (site/.well-known/security.txt)
+30. ✅ [SEO] site/docs/search-index.json – nur 1 von 423 Einträgen `/de/`. – schon da (920 von 1881 Einträgen /de/)
+31. ✅ [SEO] site/de/blog/feed.xml getrackt, EN-Feed ignoriert; vereinheitlichen (prüfen). – der deutsche Feed wird von build-docs.py gebaut wie der englische, nicht mehr getrackt
+32. ✅ [UX] site/js/site.js:93-104 – Suche ohne Pfeiltasten/Combobox-Rollen, Esc löscht Eingabe (prüfen). – schon da (Pfeiltasten, zweites Esc leert)
 33. [Test] app/HealthCard.swift:7-100 – `Health`-Regeln ohne Tests.
 34. [Test] tests/app-tests.sh:20-23 – auch `-AppleLocale de_DE` (Dezimalkomma).
-35. [Test] integrations/tests/run.sh – Badge: gleichnamige Projekte, Entfernen alter Badges.
-36. [Test] Alfred: Hauptfilter und Rollback-Filter gleiche Suche.
-37. [Feature] Team-Budget in `deploy-center.json` (`"budget":{"usd":300}`).
+35. ✅ [Test] integrations/tests/run.sh – Badge: gleichnamige Projekte, Entfernen alter Badges. – schon da (badge-Tests in run.sh)
+36. ✅ [Test] Alfred: Hauptfilter und Rollback-Filter gleiche Suche.
+37. ✅ [Feature] Team-Budget in `deploy-center.json` (`"budget":{"usd":300}`). – schon da als `deploys team-budget`
 38. [Feature] Agenten-Richtlinie in `deploy-center.json` statt Env (`DEPLOYS_MCP_ALLOW_*`, mcp/server.mjs:51-60).
 39. [Feature] Agenten-Build-Budget pro Tag (digest/classify.sh, pre-push-Warnung).
-40. [Feature] Prognose „Budget erreicht am TT.MM.“ (prüfen `monthPace`).
-41. [Feature] Action: `cost-label` am PR.
-42. [Feature] Kostenstellen `costCenter`, `deploys cost --by center --csv`.
-43. [Feature] Branch-Hotspots im Digest und `plan`.
+40. ✅ [Feature] Prognose „Budget erreicht am TT.MM.“ (prüfen `monthPace`).
+41. ✅ [Feature] Action: `cost-label` am PR. – Action-Eingabe cost-label
+42. ✅ [Feature] Kostenstellen `costCenter`, `deploys cost --by center --csv`. – als `deploys cost-centers` (cost-centers.json)
+43. [Feature] Branch-Hotspots im Digest und `plan`. (offen: das Journal kennt keinen Branch)
 44. [Feature] Erste-Woche-Bilanz-Mitteilung aus `ledger`.
-45. [Feature] Freigabe-Vertretung `deputies`.
-46. [Feature] Wochenrotation `onCall`.
-47. [Feature] `deploys handoff [--to name]`.
-48. [Feature] Besitzer je Projekt `owners`, Erwähnung in integrations/lib/post.sh.
-49. [Feature] Merge-Queue-Branches (`gh-readonly-queue/…`) nicht als „wartend“ zählen (prüfen).
+45. ✅ [Feature] Freigabe-Vertretung `deputies`. – deploys deputies, im Notify-Watch als „away: …“
+46. ✅ [Feature] Wochenrotation `onCall`. – schon da als `deploys oncall`
+47. ✅ [Feature] `deploys handoff [--to name]`. – schon da als `deploys handover`
+48. ✅ [Feature] Besitzer je Projekt `owners`, Erwähnung in integrations/lib/post.sh.
+49. ✅ [Feature] Merge-Queue-Branches (`gh-readonly-queue/…`) nicht als „wartend“ zählen (prüfen).
 50. [Feature] Kundentext-Changelog via app/ClaudeAI.swift, Statusseite.
 51. [Feature] Notify.swift:170-173 – Snooze-Aktion „In 1 Stunde erinnern“.
-52. [Feature] Eskalation nach N Minuten (`DEPLOYS_NOTIFY_ESCALATE_AFTER`, lib/post.sh:14).
-53. [Feature] Kanal je Schwere in notify.sh (`DEPLOYS_NOTIFY_ONLY=failed`).
-54. [Feature] `deploys team invite` (Einzeiler zum Weitergeben).
-55. [Feature] Rechner „Mein Team“ mit teilbarem Link (calculator.js).
-56. [Feature] `deploys ledger --card out.png` ohne Projektnamen.
-57. [Feature] `deploys guard simulate` (Pre-Mortem; prüfen `guard status`).
-58. [Feature] PR-Kommentarbefehl `/deploy-center plan|preview` plus Beispiel-Workflow.
-59. [Feature] statuspage.sh liest `notes/`-Datei je Projekt.
-60. [Feature] `deploys report --month --md`.
-61. [Doku] README(.de).md:142-162 – Roadmap um „Nicht geplant“.
-62. [Doku] GOOD-FIRST-ISSUES.md – Zeitrahmen, Datei, Prüfbefehl je Aufgabe.
-63. [Doku] integrations/README.md:5-6 – Spalte „Schreibt?“.
-64. [Doku] einheitlicher Kopf je Add-on-README, Prüfung in scripts/check-docs.py.
-65. [Doku] Teilübersetzungen (CLI.de.md 111 vs 362, GUARD.de.md 65 vs 112) kennzeichnen.
-66. [Doku] SECURITY.md – Abschnitt „Was du als Nutzer prüfen kannst“.
-67. [CI] ci.yml – `workflow_dispatch`.
-68. [CI] ci.yml:98-103 – `codesign --verify --deep` und `plutil -lint` am Artefakt.
-69. [CI] pages.yml:24 – Vorschau-Artefakt `site-preview` für PRs.
-70. [Test] check-site.py – CSP-Hash des Theme-Skripts prüfen (prüfen).
-71. [Test] tests/release-tests.sh – Add-on-Versionen/CHANGELOG-Köpfe, `scripts/bump.sh`.
-72. [UX] raycast/package.json:41-47 – Intervall 1m bei laufendem Build (prüfen).
-73. [UX] vscode – Aktivitätsleiste/SCM-Titelsymbol (prüfen).
-74. [Security] claude-code/hooks/hooks.json:5-14 – Hook nur für `git push*` (prüfen `if`-Unterstützung).
-75. [Feature] `deploys prompt` als `statusLine`-Beispiel in integrations/claude-code/README.md.
-76. [Feature] `deploys start` CLI-Onboarding (prüfen `deploys setup`).
-77. [Doku] docs/FIRST-START.md – nach Zielen gruppieren.
-78. [Feature] `deploys where --support` (Textblock für Issues).
+52. ✅ [Feature] Eskalation nach N Minuten (`DEPLOYS_NOTIFY_ESCALATE_AFTER`, lib/post.sh:14).
+53. ✅ [Feature] Kanal je Schwere in notify.sh (`DEPLOYS_NOTIFY_ONLY=failed`). – schon da: Routen je Ereignis in notify/watch.sh
+54. ✅ [Feature] `deploys team invite` (Einzeiler zum Weitergeben).
+55. ✅ [Feature] Rechner „Mein Team“ mit teilbarem Link (calculator.js). – schon da (teilbarer Link mit allen Werten)
+56. ✅ [Feature] `deploys ledger --card out.png` ohne Projektnamen. – als SVG (`deploys ledger --card saved.svg`), PNG daraus mit jedem Browser
+57. ✅ [Feature] `deploys guard simulate` (Pre-Mortem; prüfen `guard status`). – schon da als `deploys guard --dry-run`
+58. ✅ [Feature] PR-Kommentarbefehl `/deploy-center plan|preview` plus Beispiel-Workflow. – nur `plan`: Vorschau und Deploy bleiben ein Klick
+59. ✅ [Feature] statuspage.sh liest `notes/`-Datei je Projekt.
+60. ✅ [Feature] `deploys report --month --md`.
+61. ✅ [Doku] README(.de).md:142-162 – Roadmap um „Nicht geplant“.
+62. ✅ [Doku] GOOD-FIRST-ISSUES.md – Zeitrahmen, Datei, Prüfbefehl je Aufgabe.
+63. ✅ [Doku] integrations/README.md:5-6 – Spalte „Schreibt?“.
+64. ✅ [Doku] einheitlicher Kopf je Add-on-README, Prüfung in scripts/check-docs.py.
+65. ✅ [Doku] Teilübersetzungen (CLI.de.md 111 vs 362, GUARD.de.md 65 vs 112) kennzeichnen.
+66. ✅ [Doku] SECURITY.md – Abschnitt „Was du als Nutzer prüfen kannst“.
+67. ✅ [CI] ci.yml – `workflow_dispatch`. – schon da (`workflow_dispatch` in ci.yml)
+68. ✅ [CI] ci.yml:98-103 – `codesign --verify --deep` und `plutil -lint` am Artefakt.
+69. ✅ [CI] pages.yml:24 – Vorschau-Artefakt `site-preview` für PRs. – schon da (Artefakt `site-preview`)
+70. ✅ [Test] check-site.py – CSP-Hash des Theme-Skripts prüfen (prüfen). – schon da (check-site.py vergleicht die CSP-Hashes)
+71. ✅ [Test] tests/release-tests.sh – Add-on-Versionen/CHANGELOG-Köpfe, `scripts/bump.sh`. – schon da (tests/release-tests.sh, script-tests INT-002)
+72. ✅ [UX] raycast/package.json:41-47 – Intervall 1m bei laufendem Build (prüfen). – nicht möglich: Raycast-Intervalle stehen fest im Manifest
+73. ✅ [UX] vscode – Aktivitätsleiste/SCM-Titelsymbol (prüfen).
+74. ✅ [Security] claude-code/hooks/hooks.json:5-14 – Hook nur für `git push*` (prüfen `if`-Unterstützung). – geprüft: after-push.sh endet selbst sofort ohne git push
+75. ✅ [Feature] `deploys prompt` als `statusLine`-Beispiel in integrations/claude-code/README.md.
+76. ✅ [Feature] `deploys start` CLI-Onboarding (prüfen `deploys setup`). – schon da als `deploys setup`
+77. ✅ [Doku] docs/FIRST-START.md – nach Zielen gruppieren.
+78. ✅ [Feature] `deploys where --support` (Textblock für Issues).

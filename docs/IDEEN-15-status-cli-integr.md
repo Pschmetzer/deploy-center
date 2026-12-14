@@ -34,6 +34,12 @@ Alle PRs gegen `main`, je Thema ein Branch, jeder mit Tests, `CHANGELOG.md` (`##
 | C63, C65, C67, C68, C70, C71, C72, C74, C75, C77, C82 | Notify/Post: abgelehnter Post nennt die Antwort, `--link` nur https, unbekannte Zone abgelehnt, Temp-Datei bei Signalen entfernt, GNU-`stat` zuerst, `DEPLOYS_NOTIFY_ALLOW_HTTP_HOSTS`, ntfy `Click`; Statusseite: Linux-Journal, User-Agent, README | #423 |
 | C15, C16, C18, C94 | MCP: Instruktionen nennen alle Untrusted-Werkzeuge (aus dem Code erzeugt), `offset` für die Journalsuche, Spalten nach Kopfzeile, Server-Titel | [#426](https://github.com/Pschmetzer/deploy-center/pull/426) |
 
+### Block C, Runde 5 (Statusseite und Badges)
+
+| Punkte | Was |
+| --- | --- |
+| C78, C79, C81, C83, C84, C91 (Teil) | Statusseite: `expect` (Status, Text, langsam), Verfügbarkeit aus `checks.jsonl`, JSON-Schemas für Konfiguration und `status.json`; Badges aus einer Vorlage mit Zeichenbreiten; VS Code validiert die Dateien. C75, C77, C82 waren schon gebaut. |
+
 ## Schon erledigt oder nicht zutreffend
 
 - B88 (Hook-Provider ohne `caps`): `hook_meta` hat ein `caps`-Objekt.

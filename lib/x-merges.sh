@@ -55,6 +55,18 @@ merges_counts() {
   return 1
 }
 
+# The local day: MERGES_OFF is the offset from UTC in seconds, MERGES_Z the same as +hh:mm.
+# merges_range <date>: the search range of that local day (the plain date in UTC).
+merges_range() {
+  if [ "${MERGES_OFF:-0}" = 0 ]; then printf '%s' "$1"; else printf '%sT00:00:00%s..%sT23:59:59%s' "$1" "$MERGES_Z" "$1" "$MERGES_Z"; fi
+}
+merges_zone() {  # merges_zone <epoch>: sets MERGES_OFF and MERGES_Z for the local zone at that time
+  local z; z="$(date -r "$1" +%z 2>/dev/null || date -d "@$1" +%z 2>/dev/null)" || z=""
+  case "$z" in [+-][0-9][0-9][0-9][0-9]) ;; *) z="+0000" ;; esac
+  MERGES_Z="${z:0:3}:${z:3:2}"
+  MERGES_OFF=$(( (10#${z:1:2} * 3600 + 10#${z:3:2} * 60) * ${z:0:1}1 ))
+}
+
 # merges_day <date YYYY-MM-DD> <day start epoch> <now> <keys>: the day's counts in the cache, asked where missing or stale.
 # <keys> are "o:<owner>" and "r:<owner/repo>", one a line. Sets merges_limited=1 when the rate limit stopped it.
 merges_day() {
@@ -70,8 +82,8 @@ merges_day() {
   while IFS= read -r k; do
     [ -n "$k" ] || continue
     case "$k" in
-      o:*) ks[${#ks[@]}]="$k"; qs[${#qs[@]}]="is:pr is:merged user:${k#o:} merged:$d" ;;
-      r:*) ks[${#ks[@]}]="$k"; qs[${#qs[@]}]="is:pr is:merged repo:${k#r:} merged:$d" ;;
+      o:*) ks[${#ks[@]}]="$k"; qs[${#qs[@]}]="is:pr is:merged user:${k#o:} merged:$(merges_range "$d")" ;;
+      r:*) ks[${#ks[@]}]="$k"; qs[${#qs[@]}]="is:pr is:merged repo:${k#r:} merged:$(merges_range "$d")" ;;
     esac
   done <<< "$(printf '%s\n' "$keys" | jq -rR --argjson c "$cached" 'select(length > 0) | select(($c.n // {})[.] == null)')"
   j=0
@@ -102,14 +114,14 @@ merges_day() {
 # merges_report <now> <days> <repos> <owners>: the JSON answer from the cache and the journal.
 merges_report() {
   local jf; jf="$(journal_file)"; [ -s "$jf" ] || jf=/dev/null
-  jq -cRs --argjson now "$1" --argjson days "$2" --arg repos "$3" --arg owners "$4" --slurpfile c "$MERGES_CACHE" '
+  jq -cRs --argjson off "${MERGES_OFF:-0}" --argjson now "$1" --argjson days "$2" --arg repos "$3" --arg owners "$4" --slurpfile c "$MERGES_CACHE" '
     ($c[0] // {}) as $c | ($repos | split("\n") | map(select(length > 0))) as $R | ($owners | split("\n") | map(select(length > 0))) as $O
-    # The PRs a deploy took out, per UTC day and repo, each PR once (a start that was tried twice counts once).
+    # The PRs a deploy took out, per local day and repo, each PR once (a start that was tried twice counts once).
     | [split("\n")[] | select(length > 0) | (try fromjson catch null) | select(type == "object" and (.prs | type) == "array" and (.repo | type) == "string")
         | select(.result != "failed" and .result != "cancelled" and .result != "skipped" and .result != "rollback")
         | (try (.at | fromdateiso8601) catch null) as $t | select($t != null)
-        | {d: ($t | todate[0:10]), r: .repo, n: .prs[].n}] | unique as $live
-    | [range(0; $days) as $i | (($now / 86400 | floor) - $i) * 86400 | todate[0:10] as $d
+        | {d: ($t + $off | todate[0:10]), r: .repo, n: .prs[].n}] | unique as $live
+    | [range(0; $days) as $i | ((($now + $off) / 86400 | floor) - $i) * 86400 | todate[0:10] as $d
        | ($c[$d].n // {}) as $n
        | {date: $d,
           total: (if ($O | all(. as $o | $n | has("o:" + $o))) then ([$O[] | $n["o:" + .]] | add // 0) else null end),
@@ -142,11 +154,11 @@ x_merges_main() {
   repos="$(merges_repos)"; owners="$(merges_owners "$repos" "$extra")"
   [ -n "$owners" ] || die "No GitHub owner to count: none in vercel-repos.json, merges-repos.txt or the local checkouts. Name one: --owner <o>, or merges.json {\"owners\":[\"…\"]}."
   keys="$(printf '%s\n' "$owners" | sed 's/^/o:/'; [ -z "$repos" ] || printf '%s\n' "$repos" | sed 's/^/r:/')"
-  now="$(if [ -n "${DEPLOYS_NOW:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then echo "$DEPLOYS_NOW"; else date +%s; fi)"; today=$(( now / 86400 * 86400 ))
+  now="$(if [ -n "${DEPLOYS_NOW:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then echo "$DEPLOYS_NOW"; else date +%s; fi)"; merges_zone "$now"; today=$(( (now + MERGES_OFF) / 86400 * 86400 - MERGES_OFF ))
   # Newest day first: on a rate limit, today is what is known.
   i=0
   while [ "$i" -lt "$days" ] && [ "$merges_limited" = 0 ]; do
-    start=$(( today - i * 86400 )); d="$(jq -nr --argjson s "$start" '$s | todate[0:10]')"
+    start=$(( today - i * 86400 )); d="$(jq -nr --argjson s "$((start + MERGES_OFF))" '$s | todate[0:10]')"
     merges_day "$d" "$start" "$now" "$keys"
     i=$((i + 1))
   done

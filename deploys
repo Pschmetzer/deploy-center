@@ -70,7 +70,7 @@
 #   deploys env-diff <p> [--json] [--cached] | warn on|off   variable NAMES in production but not in preview and the other way (never values); exit 1 when they differ; warn on: preview and plan name such projects
 #   deploys env-age [<p>...] [--days 180] [--all] [--json]   variable NAMES not changed for that long, a reminder to rotate keys (never values)
 #   deploys env-check <p> [--json]            variables the waiting code reads that production lacks (names only; exit 1, 3 incomplete)
-#   deploys perf status|gate|brake|clean|shed|finished|mcp|consumers|stop|wake|install [--stop-finished]  how full the Mac is, hold heavy commands, Docker stop/wake (docs/PERF.md)
+#   deploys perf status|gate|brake|clean|shed|finished|mcp|consumers|stop|wake|install [--stop-finished|--pause-checks]  how full the Mac is, hold heavy commands, Docker stop/wake (docs/PERF.md)
 #   deploys group list|add <name> <p>...|remove <name>|run <name> [--yes]   your own ordered groups; run waits for each member, stops at the first failure, starts only with --yes or "y"
 #   deploys prepare on [HH:MM] [--when-green] [--no-freeze] [--yes] | off | status | show | run   a morning job that gets a deploy ready; it starts only with --yes stored
 #   deploys creds [--max-age 90] [--json]     where each platform's key comes from, if it works, how old a keychain key is
@@ -107,7 +107,7 @@
 #   deploys streak [--days 90] [--project <p>]   deploys in a row without a failure, per project
 #   deploys wrapped [--year 2026] [--markdown]   the year in deploys: how many, the busiest day, the fastest build, the longest run without a failure
 #   deploys note <project> "text"             one line in the journal (shows in timeline); a text that looks like a secret is refused
-#   deploys clean [--root <dir>] [--worktrees] [--min-free <GB>] [--yes] | clean schedule on|off [--min-free 60]   free disk space in old worktrees (a report without --yes)
+#   deploys clean [--root <dir>] [--worktrees] [--min-free <GB>] [--yes] | clean schedule on|off [--min-free 60] [--worktrees] | clean schedule worktrees on|off   free disk space in old worktrees (a report without --yes)
 #   deploys disk [--refresh] | disk free [--yes] | disk schedule on|off|status | disk large | disk apps | disk backups | disk idle [apply <folder> --include-yellow]   where the disk space goes; free caches that come back (a report without --yes); the biggest files and the apps; idle folders with a delete recommendation
 #   deploys repos status|sync [--yes]|last|unpushed|schedule on|off|stranded|rescue <dir>|rescue --auto|clean [--yes]   checkouts on top of origin/main; rescue left-behind work (docs/REPOS.md)
 #   deploys quiet-days [--days 30] [--project <p>]   days (UTC) without a deploy and without a failure
@@ -126,7 +126,7 @@
 #   deploys is-live <commit>|'#<pr>' [--repo <owner/name>] [--json]   is it live yet, on which projects, since when; exit 1 while one waits
 #   deploys pr-lead '#<n>'|<owner/name>#<n> [--markdown] [--json]   one pull request's way: opened, merged, live on each project, the waits between
 #   deploys handover [--hours 24] [--no-budget]   for the next person on duty: still failing, notes, counts, when the window closes, a budget near its end
-#   deploys report [--week|--month] [--json|--csv]   the week or the month: deploys, failures, build minutes, savings (journal)
+#   deploys report [--week|--month] [--json|--csv|--md]   the week or the month: deploys, failures, build minutes, savings (journal)
 #   deploys dora [--days 30] [--project <p>] [--offline] [--markdown]   the four DORA metrics: deploy frequency, lead time, change failure rate, time to restore
 #   deploys flaky [--days 30] [--within 30m] [--min 2]   projects whose builds fail and pass again within minutes
 #   deploys besttime [--days 90] [--min 5] [--next]   when deploys went best and worst; the next good slot the window leaves open
@@ -174,7 +174,7 @@
 #   deploys guard status [--json] | schedule on|off   (every 30 minutes; see docs/GUARD.md)
 #
 #   deploys config [--json] [--refresh]       the effective config, and where each value came from
-#   deploys team add|remove <owner/repo> | list | refresh | journal | ask <project> | validate <file> | doctor   shared repos; ask: what a deploy still needs
+#   deploys team add|remove <owner/repo> | list | refresh | journal | ask <project> | validate <file> | doctor | invite [<repo>]   shared repos; ask: what a deploy still needs; invite: lines to send a teammate
 #   deploys team init <owner/repo>            print a deploy-center.json for that repo from this Mac's settings (writes nothing)
 #   deploys hooks install|uninstall|status [<repo>]  the pre-push check (integrations/hooks) in a repo,
 #                                             after a pre-push that is there already (core.hooksPath counts)
@@ -202,7 +202,7 @@
 #   deploys details <owner/repo> [<live sha>] [<branch>]  one repo in depth: commits not live, their PRs and files, CI, open PRs (JSON)
 #   deploys github-budget                     the GitHub API calls left this hour (JSON)
 #   deploys simulate [--days 30] [--project NAME] [--platform P] [--json]  estimate: what auto-deploy costs a month vs. once a day
-#   deploys ledger [--project NAME] [--platform P] [--json]  estimate: builds skipped and money saved since auto-deploy was off
+#   deploys ledger [--project NAME] [--platform P] [--json] [--card f.svg]  estimate: builds skipped and money saved since auto-deploy was off
 #   deploys price [set <vercel|render> <usd> | unset <p>]   your price of one build minute (prices.json)
 #   deploys budget [set <usd a month> [--strict] | off]     deploy-changed --yes stops before going over it
 #   deploys team-budget set <team> <usd> | off <team> | [--json]   a monthly limit per Vercel team, forecast and warning
@@ -217,10 +217,10 @@
 #   deploys control list|send|abort|clean|history [--days 7] [--summary]   Claude Code sessions on this Mac: stuck ones, a message, end a hung test
 #   deploys slowbuilds [--days 30] [--threshold 40]   projects whose newest builds are much slower than usual (journal)
 #   deploys settings export|import|list|backup|backups|diff   this Mac's settings in one file, without keys; dated backups
-#   deploys where                             config folder, version, key source, logins
+#   deploys where [--support]                 config folder, version, key source, logins; --support: a block for an issue
 #   deploys self-update --check [--json]      is a newer release out? only checks and prints (exit 10: yes)
 #   deploys completion zsh|bash|fish          tab completion (eval "$(deploys completion zsh)";
-#                                             fish: deploys completion fish | source)
+#                                             fish: deploys completion fish | source; completion install [--yes]: into ~/.zshrc)
 #   deploys <command> --help                  the help lines of one command
 #   deploys exit-codes [<code>]               what the exit codes mean (the table of docs/CLI.md); with a number: that code only
 #   deploys --help | --version
@@ -245,6 +245,7 @@
 # Config lives in ${DEPLOYS_CONFIG:-~/.config/deploys}:
 #   vercel-repos.json  which repo/branch each Vercel project deploys from
 #   vercel-team        team id (auto-detected; empty for a personal account)
+#   vercel-slug        the team's or user's name in dashboard addresses, with the team it belongs to
 #   providers.json     which providers are on, when changed with `deploys providers`
 #   prices.json        your price of one build minute, where no billing says it (deploys price)
 #   rules.json         "when … then …" for the daily deploy (the app's rule editor; docs/CLI.md)
@@ -429,6 +430,7 @@ nonblank() { case "$1" in *[![:space:]]*) return 0 ;; esac; return 1; }
 
 die() {
   echo "${ERED:-}Error:${EPLAIN:-} $*" >&2
+  ! declare -F die_json >/dev/null || die_json "$*"   # --json: the error as JSON on stdout too (lib/cliout.sh)
   case "$*" in Usage:*|Unknown\ option*|Unknown\ command*) exit 2 ;; esac
   exit 1
 }
@@ -585,10 +587,11 @@ if [ -f "$LIB_DIR/http.sh" ]; then . "$LIB_DIR/http.sh"; fi
 declare -F parallel_limit >/dev/null || parallel_limit() { printf '%s' "$1"; }
 # The risk rules and hook_run, watch and verify, and the completion scripts live in lib/ (the script is kept under its
 # line ceiling, scripts/check-size.sh). A command whose file is missing says so; the rest works.
-for _l in names ghcache risk verify completion nightly selfupdate preview domains forecast envdiff groups prepare perf perfclean perfdocker perfshed perffinished perfmcp loadguard sessions localsessions desktopsessions locks repos stranded prs prsfix prscloud prscheck claudeprofiles confirm vercellive autofixcfg autofixlocal schedule morning autoship disk diskworktrees diskhistory diskschedule diskmap diskdupes diskextra diskdedupe diskapps diskjunk diskcompress diskarchive disklarge diskidle diskcopies diskgitshare; do
+for _l in names cliout ghcache risk verify completion nightly selfupdate preview domains forecast envdiff groups prepare perf perfclean perfdocker perfshed perffinished perfmcp perfmaint loadguard sessions localsessions desktopsessions locks repos stranded prs prsfix prscloud prscheck claudeprofiles confirm vercellive autofixcfg autofixlocal schedule morning autoship disk diskworktrees diskhistory diskschedule diskmap diskdupes diskextra diskdedupe diskapps diskjunk diskcompress diskarchive disklarge diskidle diskcopies diskgitshare; do
   # shellcheck source=/dev/null
   if [ -f "$LIB_DIR/$_l.sh" ]; then . "$LIB_DIR/$_l.sh"; fi
 done; unset _l
+declare -F af_rule >/dev/null || { af_rule() { :; }; af_platform_ok() { case "$1" in vercel|render) return 0 ;; esac; return 1; }; for_people() { cat; }; af_notify() { echo "$1"; }; }   # without lib/cliout.sh
 # Extra commands: each lib/x-<name>.sh adds `deploys <name>` (function x_<name>_main) without touching this file; `deploys more` lists them.
 # shellcheck source=/dev/null
 for _l in "$LIB_DIR"/x-*.sh; do if [ -f "$_l" ]; then . "$_l"; fi; done
@@ -683,7 +686,7 @@ while [ $# -gt 0 ]; do
     # "--" ends the options: what follows is taken as it is (a name from an API, for one).
     --) shift; args+=("$@"); endopts=1; break ;;
     --json) json=1 ;;
-    --question|--path|--expect|--note|--reason|--timeout|--sha|--grep) args+=("$1"); [ $# -lt 2 ] || { shift; args+=("$1"); } ;;   # their value is never a flag
+    --question|--path|--expect|--note|--reason|--timeout|--sha|--grep|--body|--header|--method|--status-url) args+=("$1"); [ $# -lt 2 ] || { shift; args+=("$1"); } ;;   # their value is never a flag
     --color=always|--color=never|--color=auto|--no-color) ;;   # read above, before the colours are set
     # The next word is the reason, unless it is an option: --force --wait must not take "--wait" as its reason.
     --force) forced=1; case "${2:-}" in ""|-*) ;; *) force_reason="$2"; shift ;; esac ;;
@@ -1251,7 +1254,7 @@ CI_RULE='($s[0] // {}) as $s | ($r[0] // {}) as $r
   if ($all | length) == 0 then {state:"none", reason:"no checks on this commit"}
   elif ($bad | length) > 0 then {state:"red", reason:"failed: \($bad | names)"}
   elif ($wait | length) > 0 then {state:"pending", reason:"still running: \($wait | names)"}
-  else {state:"green", reason:"\($all | length) checks passed"} end
+  else {state:"green", reason:"\($all | length) check\(if ($all | length) == 1 then "" else "s" end) passed"} end
   | . + {checks:($all | length), failed:($bad | length), running:($wait | length)}'
 
 # The branch a repo calls its default (master, develop …), when no branch is given; main when GitHub
@@ -1453,8 +1456,8 @@ journal_add() {  # journal_add <platform> <name> <result> <detail> [<extra JSON 
     [ -z "$det" ] || det="$(printf '%s' "$det" | af_mask 2>/dev/null)" || det="[detail not stored: it could not be masked]"
     name="$(printf '%s' "$name" | af_mask 2>/dev/null)" || name="[name not stored]"
   fi
-  jq -nc --arg p "$p" --arg n "$name" --arg r "$3" --arg d "$det" --arg h "$prev" --arg by "$(! declare -F journal_by >/dev/null || journal_by)" --argjson ex "$ex" \
-    '{at:(now | floor | todate), platform:$p, name:$n, result:$r, seconds:null, detail:$d} + (if $by == "" then {} else {by:$by} end) + ($ex | del(.at, .platform, .name, .result, .detail, .by, .prevHash)) + {prevHash:(if $h == "" then null else $h end)}' >> "$f" 2>/dev/null \
+  jq -nc --arg p "$p" --arg n "$name" --arg r "$3" --arg d "$det" --arg h "$prev" --arg by "$(! declare -F journal_by >/dev/null || journal_by)" --arg src "$(! declare -F journal_source >/dev/null || journal_source)" --argjson ex "$ex" \
+    '{at:(now | floor | todate), platform:$p, name:$n, result:$r, seconds:null, detail:$d} + (if $by == "" then {} else {by:$by} end) + (if $src == "" then {} else {source:$src} end) + ($ex | del(.at, .platform, .name, .result, .detail, .by, .source, .prevHash)) + {prevHash:(if $h == "" then null else $h end)}' >> "$f" 2>/dev/null \
     || echo "Warning: could not write the history ($f): the disk may be full or the file read-only; this action is not in it" >&2
   [ -z "$locked" ] || file_unlock "$f"
 }
@@ -1664,6 +1667,7 @@ AUTOFIX_PER_DAY="$(af_limit "${DEPLOYS_AUTOFIX_PER_DAY:-}" perDay 6)"           
 
 # Only a build that failed can be fixed from its build log. Runtime and health-check failures
 # (Render update_failed, pre_deploy_failed) are reported, cancelled deploys never count.
+# Every other host with build logs counts with phase "failed": af_rule (lib/cliout.sh) adds them before the first use.
 AUTOFIX_FAILED='((.platform == "vercel" and ((.latestState // .lastState) == "ERROR"))
   or (.platform == "render" and .lastState == "build_failed"))'
 AUTOFIX_REPORT_ONLY='(.platform == "render" and ((.lastState == "update_failed") or (.lastState == "pre_deploy_failed")))'
@@ -1676,16 +1680,6 @@ af_token() {
 }
 # Empty, not a failure, when none is set: under set -e a failing $(...) would end the run.
 af_routine() { cat "$CONFIG_DIR/autofix-routine" 2>/dev/null || true; }
-af_notify() {
-  echo "$1"
-  [ "${DEPLOYS_NOTIFY:-1}" = 1 ] && command -v osascript >/dev/null 2>&1 \
-    && osascript -e "display notification \"$(echo "$1" | tr -d '"\\')\" with title \"Deploy Center\"" >/dev/null 2>&1 || true
-  # A command of your own (ntfy, a webhook through curl, notify-send on Linux): the message is on its stdin and in
-  # $DEPLOYS_MESSAGE. The command is yours (an environment variable of the person running this), never read from a file.
-  if [ -n "${DEPLOYS_NOTIFY_CMD:-}" ]; then
-    printf '%s\n' "$1" | DEPLOYS_MESSAGE="$1" with_timeout 20 bash -c "$DEPLOYS_NOTIFY_CMD" >/dev/null 2>&1 || true
-  fi
-}
 # The docs page of a provider on the website (a path like docs/providers/x.md is not there for a Homebrew or curl install).
 provider_doc_url() {  # provider_doc_url <provider>
   local slug="$1"
@@ -1830,6 +1824,7 @@ af_classify() {
 # FEA-016: what a fire for this failure would send, without sending it or noting anything:
 # {masked_log, prompt, routine} and the facts. The routine id only, never its token.
 af_preview() {  # af_preview <platform> <project>
+  af_rule
   local all c text cls
   command -v perl >/dev/null 2>&1 || die "perl is missing, so secrets in logs cannot be masked; nothing is shown"
   all="$(af_all)" || die "$1 could not be read"
@@ -2044,6 +2039,7 @@ AF_SYNC_SEL='.status == "fired" and (.mergedSha == null) and (.kind // "") != "c
 # Step 1 of a run, and all of `autofix sync`: each handed-over failure gets the state of its fix PR.
 # Works on the caller's st, all, now, dry and rc (bash scoping), so it never fires anything.
 af_sync_fires() {  # af_sync_fires [<platform> <project>]  (the two: only that one)
+  af_rule
   # 1. A merged fix is only announced, never deployed: deploying stays a click in the app (or `deploys … deploy`).
   #    Each fire also gets the state of its PR (prNumber, prState, prUrl) for the app.
   local open_fires f p plat repo did prs m msha fsha fb isdone
@@ -2051,13 +2047,13 @@ af_sync_fires() {  # af_sync_fires [<platform> <project>]  (the two: only that o
     | select(\$n == \"\" or (.project == \$n and .platform == \$pl))")"
   while IFS= read -r f; do
     [ -n "$f" ] || continue
-    p="$(echo "$f" | jq -r .project)"; plat="$(echo "$f" | jq -r .platform)"; repo="$(echo "$f" | jq -r .repo)"; did="$(echo "$f" | jq -r .deployId)"
-    fsha="$(echo "$f" | jq -r '.sha // ""')"
+    local sfb   # one jq for all fields; \x1f, not a tab: read would fold empty tab fields together
+    IFS=$'\x1f' read -r p plat repo did fsha sfb isdone < <(echo "$f" | jq -r '[.project, .platform, .repo, .deployId,
+      (.sha // ""), (.fixBranch // ""), (.done // false)] | map(tostring) | join("\u001f")') || continue
     # The exact fix branch when the commit is known: "web" must not match the PRs of "web-app".
     if [ -n "$fsha" ]; then fb="claude/autofix-$p-${fsha:0:7}"; else fb=""; fi
     # A local retry pushes to …-r2: the branch the run stored wins.
-    fb="$(echo "$f" | jq -r --arg d "$fb" '.fixBranch // $d')"
-    isdone="$(echo "$f" | jq -r '.done // false')"
+    [ -z "$sfb" ] || fb="$sfb"
     local cur; cur="$(echo "$all" | jq -c --arg p "$p" --arg pl "$plat" '.[] | select(.name == $p and .platform == $pl)')"
     if [ "$isdone" != true ] && [ -n "$cur" ] && [ "$(echo "$cur" | jq "$AUTOFIX_FAILED")" != true ]; then
       st="$(echo "$st" | jq --arg d "$did" '(.fires[] | select(.deployId == $d)).done = true')"
@@ -2096,6 +2092,7 @@ af_sync_fires() {  # af_sync_fires [<platform> <project>]  (the two: only that o
 AF_NOT_FAILED=2; AF_BUSY=3; AF_CAP=4; AF_NO_ROUTINE=5; AF_LOCKED=6
 
 autofix_run() {  # autofix_run [dry] [<platform> <project> [again]]  (the two: --only, this one failure now)
+  af_rule
   local dry="${1:-}" oplat="${2:-}" oname="${3:-}" again="${4:-}" lock all now trig st rc=0
   lock="$(af_lock)" || { [ -n "$oname" ] && return "$AF_LOCKED"; return 1; }
   log_rotate DeployCenter-autofix
@@ -2178,7 +2175,7 @@ autofix_run() {  # autofix_run [dry] [<platform> <project> [again]]  (the two: -
     if [ -z "$again" ] && [ "$(echo "$st" | jq --arg p "$p" --arg pl "$plat" --argjson t "$now" --argjson run "$af_run" --arg eng "$eng" '[.fires[] | select(.project == $p and .platform == $pl and .status == "fired" and (.done | not) and .prState == null and .mergedSha == null
         and (if .engine == "local" then (.deployId as $d | $run | index($d)) != null else ($eng == "cloud" and .at > ($t - 5400)) end))] | length')" != 0 ]; then echo "autofix: a Claude session still works on the last failure of $p; this one waits."; [ -z "$oname" ] || out="$AF_BUSY"; continue; fi
     proj_count="$(echo "$st" | jq --arg p "$p" --argjson t "$now" '[.fires[] | select(.project == $p and (.status == "fired" or .status == "failed") and (.kind // "") != "codex" and .at > ($t - 86400))] | length')"
-    if [ "$AUTOFIX_PER_PROJECT" -gt 0 ] && [ "$proj_count" -ge "$AUTOFIX_PER_PROJECT" ]; then echo "autofix: $p already had $proj_count fixes today; skipped."; [ -z "$oname" ] || out="$AF_CAP"; continue; fi
+    if [ "$AUTOFIX_PER_PROJECT" -gt 0 ] && [ "$proj_count" -ge "$AUTOFIX_PER_PROJECT" ]; then echo "autofix: $p already had $proj_count fix$([ "$proj_count" = 1 ] || echo es) today; skipped."; [ -z "$oname" ] || out="$AF_CAP"; continue; fi
     if [ "$AUTOFIX_PER_DAY" -gt 0 ] && [ "$day_count" -ge "$AUTOFIX_PER_DAY" ]; then echo "autofix: the daily cap ($AUTOFIX_PER_DAY) is reached."; [ -z "$oname" ] || out="$AF_CAP"; break; fi
     local open; open="$(af_prs "$repo" "$p" open 2>/dev/null)" || { echo "autofix: could not ask GitHub about $p; not firing" >&2; rc=1; continue; }
     if [ "$(echo "$open" | jq length)" != 0 ]; then echo "autofix: $p has an open autofix PR (#$(echo "$open" | jq '.[0].number')); waiting for it."; [ -z "$oname" ] || out="$AF_BUSY"; continue; fi
@@ -2996,7 +2993,7 @@ Risk: low, medium or high.
 Then at most three short sentences: what could break, and what to check before deploying (for example: run the migration, set a new environment variable, watch the first requests).
 SYS
       ai_project "$p" | jq -r '"Project: \(.row.name) (\(.row.platform)), auto-deploy: \(if .row.auto then "on" else "off" end)",
-        "Diff: \(.d.commits | length) commits, \(.d.files) files, +\(.d.additions) -\(.d.deletions)",
+        "Diff: \(.d.commits | length) commit\(if (.d.commits | length) == 1 then "" else "s" end), \(.d.files) file\(if .d.files == 1 then "" else "s" end), +\(.d.additions) -\(.d.deletions)",
         "Risky files: \(if (.d.risky | length) > 0 then (.d.risky | join(", ")) else "none" end)",
         "Commits:", (.d.commits[0:60][] | "- \(.msg)\(if .bot then " (bot)" else "" end)")' > "$usr" ;;
     ask)
@@ -3012,7 +3009,7 @@ SYS
       nonblank "$lg" || die "No log was read: nothing was asked (no tokens used)"
       { printf 'Question: %s\n\n' "$q"
         ai_project "$p" | jq -r '"Project: \(.row.name) (\(.row.platform)), repo \(.row.repo), branch \(.row.ref // "main"), auto-deploy: \(if .row.auto then "on" else "off" end)",
-          "Waiting: \(.d.commits | length) commits, \(.d.files) files, +\(.d.additions) -\(.d.deletions)",
+          "Waiting: \(.d.commits | length) commit\(if (.d.commits | length) == 1 then "" else "s" end), \(.d.files) file\(if .d.files == 1 then "" else "s" end), +\(.d.additions) -\(.d.deletions)",
           "Risky files: \(if (.d.risky | length) > 0 then (.d.risky | join(", ")) else "none" end)",
           (.d.commits[0:40][] | "- \(.msg)\(if .bot then " (bot)" else "" end)")'
         printf '\nNewest build log excerpt:\n<<<LOG\n%s\nLOG>>>\n' "$lg"; } > "$usr" ;;
@@ -3250,7 +3247,7 @@ provider_cmd() {
   elif [ -z "$verb" ]; then sed -n '2,/^$/p' "$SELF" | sed 's/^# \{0,1\}//'; exit 1
   else die "$(meta_str "$p" label) has no command \"$asked\". Its commands: $(provider_verbs "$p")"; fi
   # Production starts wait for the deploy window (docs/SAFE-DEPLOY.md); a forced one is journaled.
-  local name="${1:-}" a=() x; for x in "$@"; do [ "$x" = --yes ] && [[ "$verb" =~ ^(deploy|deploy_json|promote|rollback)$ ]] || a+=("$x"); done; set -- ${a[@]+"${a[@]}"} # --yes: the go-ahead the docs show; providers never see it. The window, locks and journal go by the name as given
+  local name="${1:-}" a=() x; for x in "$@"; do [ "$x" = --yes ] && [[ "$verb" =~ ^(deploy|deploy_json|promote|rollback|cancel)$ ]] || a+=("$x"); done; set -- ${a[@]+"${a[@]}"} # --yes: the go-ahead the docs show; providers never see it. The window, locks and journal go by the name as given
   case "$verb" in deploy|deploy_json) [[ " $* " == *" --preview "* ]] || freeze_check "$name" ;;
     promote) [[ " $* " == *" --dry-run "* ]] || freeze_check "$name" ;; esac
   resolve_service "$p" "$verb" "$name"; [ $# = 0 ] || set -- "$SVC_ID" "${@:2}"
@@ -3268,8 +3265,8 @@ provider_cmd() {
     rollback|cancel)
       local prc=0 jr=rollback jd="Rolled back"; [ "$verb" = cancel ] && { jr=cancelled; jd="Cancelled"; }
       "$fn" "$@" || prc=$?
-      if [ "$prc" = 0 ]; then journal_cli "$p" "$name" "$jr" "$jd from the terminal${2:+ ($2)}"
-      else journal_cli "$p" "$name" failed "$verb failed from the terminal"; fi
+      if [ "$prc" = 0 ]; then journal_cli "$p" "${DEPLOYS_JOURNAL_NAME:-$name}" "$jr" "$jd from the terminal${2:+ ($2)}"
+      else journal_cli "$p" "${DEPLOYS_JOURNAL_NAME:-$name}" failed "$verb failed from the terminal"; fi
       return "$prc" ;;
   esac
   "$fn" "$@"
@@ -3282,6 +3279,8 @@ case "${1:-} ${2:-}" in
   "where "*)
     # Where things are and who is logged in, for a person (doctor is the same for the app).
     # Each provider that is on adds its own lines (<p>_where).
+    if [ "${2:-}" = --support ]; then shift 2; x_support_main "$@"; exit; fi   # a block for an issue (lib/x-support.sh)
+    [ -z "${2:-}" ] || die_usage "Usage: deploys where [--support]"
     ghu="$(gh api user --jq .login 2>/dev/null || echo "not logged in")"
     atok=none; [ -n "$(af_token)" ] && atok="set"
     printf '%-13s%s\n' version "$(deploys_version)" script "$SELF" config "$CONFIG_DIR" providers "$(enabled_providers | tr '\n' ' ' | sed 's/ $//')"
@@ -3335,7 +3334,7 @@ case "${1:-} ${2:-}" in
     # Production starts wait for the deploy window, as `<p> deploy` and deploy-changed do. Asked once
     # for the whole group, before anything starts: a window must not stop a group halfway.
     # No globbing: a member named "*" must not expand to the files of the current folder.
-    if [ -z "$pv" ]; then set -f; freeze_check $members; set +f; fi
+    if [ -z "$pv" ] && [ -z "$dry" ]; then set -f; freeze_check $members; set +f; fi
     # --json: one project is one object (as always); a group is one array of the starts, also when
     # it stops halfway (what started is in it). A watch in between talks on stderr then.
     GROUP_STARTS='[]'
@@ -3373,15 +3372,15 @@ case "${1:-} ${2:-}" in
         if [ "$count" -gt 1 ]; then GROUP_STARTS="$(echo "$out" | jq -c --arg p "$plat" --argjson a "$GROUP_STARTS" '$a + [. + {platform:$p}]')"
         else echo "$out" | jq -c --arg p "$plat" '. + {platform:$p}'; fi
       else
-        echo "$out" | jq -r --arg l "$label" --arg p "${p#*:}" '"\($l): \($p) started " + (if .url then "-> \(.url) " else "" end) + "(\(.id), \(.state))"'
+        echo "$out" | jq -r --arg l "$label" --arg p "${p#*:}" '"\($l): \($p) started " + (if .url then "-> \(.url) " else "" end) + "(\(.id // "no id"), \(.state))"'
         # Without --wait: how to follow it.
         [ -n "$wait_" ] || [ "$i" -lt "$count" ] || echo "Follow it: deploys watch $p${did:+ $did}${pv:+ --preview}"
       fi
       # The next member of a group starts once this one is live.
       if [ -n "$wait_" ] || [ "$i" -lt "$count" ]; then
-        # A start without an id yet (Netlify: the build did not show up in time) follows the newest one.
+        # A start without an id (Netlify: the build did not show up in time) cannot be followed: the newest would be the old one.
         # With --json the watch lines go to stderr: stdout stays JSON lines.
-        wrc=0
+        wrc=0; [ -n "$did" ] || { group_json_out "$count"; echo "${ERED}Error:${EPLAIN} could not follow $p: the platform named no deploy id$([ "$i" -ge "$count" ] || echo "; the rest of the group was not started")" >&2; exit 3; }
         if [ "$json" = 1 ]; then "$SELF" watch "$p" ${did:+"$did"} ${pv:+--preview} ${wto:+--timeout "$wto"} >&2 || wrc=$?
         else "$SELF" watch "$p" ${did:+"$did"} ${pv:+--preview} ${wto:+--timeout "$wto"} || wrc=$?; fi
         if [ "$wrc" != 0 ]; then
@@ -3484,7 +3483,7 @@ case "${1:-} ${2:-}" in
       if [ ! -s "$jf" ]; then echo "No journal yet."; exit 0; fi
       jq -rRs --arg m "$mon" '[split("\n")[] | fromjson? | select(type == "object") | select((.at // "") | tostring | startswith($m)) | .result = (.result // "" | tostring) | .name = (.name // "" | tostring) | .platform = (.platform // "" | tostring)] as $l
         | if ($l | length) == 0 then "Nothing in this month."
-          else "\($l | length) entries.\n\n| Result | Count |\n| --- | ---: |\n"
+          else "\($l | length) entr\(if ($l | length) == 1 then "y" else "ies" end).\n\n| Result | Count |\n| --- | ---: |\n"
             + ($l | group_by(.result) | map("| \(.[0].result | gsub("[|\n]"; " ")) | \(length) |") | join("\n"))
             + "\n\n| Project | Platform | Entries |\n| --- | --- | ---: |\n"
             + ($l | group_by([.name, .platform]) | sort_by(-length) | map("| \(.[0].name | gsub("[|\n]"; " ")) | \(.[0].platform | gsub("[|\n]"; " ")) | \(length) |") | join("\n")) end' "$jf"
@@ -3511,7 +3510,7 @@ case "${1:-} ${2:-}" in
     done < "$jf"
     bj="$(printf '%s\n' $broken | jq -R 'select(. != "") | tonumber' | jq -sc .)"
     if [ "$json" = 1 ]; then jq -nc --argjson n "$n" --argjson l "$linked" --argjson u "$unlinked" --argjson b "$bj" '{lines:$n, linked:$l, unlinked:$u, broken:$b}'
-    elif [ -z "$broken" ]; then echo "Journal: $n lines, $linked linked to the line before, $unlinked without a link. No broken link."
+    elif [ -z "$broken" ]; then echo "Journal: $n line$([ "$n" = 1 ] || echo s), $linked linked to the line before, $unlinked without a link. No broken link."
     else echo "Journal: the link before line $(echo "$broken" | sed 's/ /, line /g') does not match: a line there was changed or removed."; fi
     [ -z "$broken" ] || exit 1
     exit 0 ;;
@@ -3527,7 +3526,7 @@ case "${1:-} ${2:-}" in
     if [ "$verb" = rollback ] && args_has --dry-run "${@:3}"; then rollback_dry "$plat" "$pid" "$name" "$(printf '%s\n' "${@:3}" | grep -v '^-' | head -n 1 || true)"; exit $?; fi
     # The global flags the parser took (--json, --force "why", --color) go along: the provider run reads its own command line.
     gfl=(); [ "$json" != 1 ] || gfl+=(--json); [ "$forced" != 1 ] || gfl+=(--force "$force_reason")
-    exec env NO_COLOR="${NO_COLOR:-}" CLICOLOR_FORCE="${CLICOLOR_FORCE:-}" "$SELF" "$plat" "$verb" "$pid" "${@:3}" ${gfl[@]+"${gfl[@]}"} ;;
+    exec env NO_COLOR="${NO_COLOR:-}" CLICOLOR_FORCE="${CLICOLOR_FORCE:-}" DEPLOYS_JOURNAL_NAME="${name#*:}" "$SELF" "$plat" "$verb" "$pid" "${@:3}" ${gfl[@]+"${gfl[@]}"} ;;
 
   "config export"*|"config import"*)
     [ -f "$LIB_DIR/configio.sh" ] || die "config ${2:-} needs lib/configio.sh next to deploys."
@@ -3614,7 +3613,7 @@ case "${1:-} ${2:-}" in
                | select(($m | length) > 0 and ($m | all(. as $x | $names | index($x))))) | map_values(.value))}
           | if (.ignored | length) == 0 then del(.ignored) else . end
           | if (.groups | length) == 0 then del(.groups) else . end' ;;
-      validate) [ -n "${3:-}" ] || die "Usage: deploys team validate <file>"; team_validate "$3" ;; doctor) team_doctor ;; ask) team_ask "${3:-}" "$( [ "$json" = 1 ] && echo 1)" ;; *) die "Usage: deploys team add|remove <owner/repo> | init <owner/repo> | ask <project> | list | refresh | journal | validate <file> | doctor" ;;
+      validate) [ -n "${3:-}" ] || die "Usage: deploys team validate <file>"; team_validate "$3" ;; doctor) team_doctor ;; invite) team_invite "${3:-}" ;; ask) team_ask "${3:-}" "$( [ "$json" = 1 ] && echo 1)" ;; *) die "Usage: deploys team add|remove <owner/repo> | init <owner/repo> | invite [<owner/repo>] | ask <project> | list | refresh | journal | validate <file> | doctor" ;;
     esac ;;
 
   "hooks "*)
@@ -3760,7 +3759,7 @@ case "${1:-} ${2:-}" in
     else printf '%s\n' "$dj"; fi ;;
 
   "github-budget "*)
-    github_budget ;;
+    github_budget | for_people "$BUDGET_TEXT" ;;
 
   "status "*)
     # status [--watch] [--no-github]
@@ -3920,7 +3919,8 @@ case "${1:-} ${2:-}" in
     j="$(DEPLOYS_ONLY="$p" DEPLOYS_ONLY_ID="$PID" "$SELF" "$PLAT" json | jq -c --arg p "$p" --arg id "$PID" '[.[] | select(.id == $id or .name == $p)][0] // empty')"
     [ -n "$j" ] || die "$p not found"
     echo "$j" | jq -r 'def s: (. // "?") | tostring | .[0:7];
-      if (.deployable // false) | not then "no: not deployable (repo unknown, or the service is suspended)"
+      if .type == "cron_job" then "no: a Render cron job runs the newest commit of its branch on its next schedule; there is nothing to deploy"
+      elif (.deployable // false) | not then "no: not deployable (repo unknown, or the service is suspended)"
       elif .paused // false then "no: suspended"
       elif .building then "no: a build is running right now"
       elif .fetchError then "unknown: the live deploy could not be read (\(.fetchError)); not counted until it can"
@@ -3954,7 +3954,7 @@ case "${1:-} ${2:-}" in
       echo "$d" | jq -r --arg p "$p" '"## \($p)", (.commits | map(select(.bot | not)) | .[] | "- \(.msg)\(if .pr then " (#\(.pr))" else "" end) – \(.author // "?")"),
         (if (.commits | map(select(.bot)) | length) > 0 then "", "Dependency updates:", (.commits | map(select(.bot)) | .[] | "- \(.msg) – \(.author // "?")") else empty end)'
     else
-      echo "$d" | jq -r '(.commits | .[] | "\(.sha)  \(.msg)  (\(.author // "?"))"), "", "\(.commits | length) commits, \(.files) files, +\(.additions) -\(.deletions)", (if (.risky | length) > 0 then "Check before shipping: " + (.risky | join(", ")) else empty end)'; ! declare -F diff_link >/dev/null || diff_link "$repo" "$j"
+      echo "$d" | jq -r '(.commits | .[] | "\(.sha)  \(.msg)  (\(.author // "?"))"), "", "\(.commits | length) commit\(if (.commits | length) == 1 then "" else "s" end), \(.files) file\(if .files == 1 then "" else "s" end), +\(.additions) -\(.deletions)", (if (.risky | length) > 0 then "Check before shipping: " + (.risky | join(", ")) else empty end)'; ! declare -F diff_link >/dev/null || diff_link "$repo" "$j"
     fi ;;
 
   "self-update"*)
@@ -4071,7 +4071,8 @@ case "${1:-} ${2:-}" in
       # Per calendar month (UTC) of the days read: a month cut by the window is partial.
       months:(group_by(.day[0:7]) | map({month:.[0].day[0:7], total:(map(.total) | add), build:(map(.build) | add), days:length})),
       projects:(.[-7:] | map(.projects[]) | group_by(.name)
-        | map({name:.[0].name, build:(map(.build)|add), builds:($b[.[0].name] // null)}) | sort_by(-.build))}'
+        | map({name:.[0].name, build:(map(.build)|add), builds:($b[.[0].name] // null)}) | sort_by(-.build))}' \
+      | for_people "$COSTS_TEXT"
     rm -rf "$tmp" ;;
 
   "triggers "*)
@@ -4153,7 +4154,7 @@ case "${1:-} ${2:-}" in
     if [ -n "$why" ]; then changed_why_print <<<"$list"; exit "$rc"; fi
     echo "$list" | jq -r '.[] | [.platform, .name, "\(.pendingCommits // "?") commit\(if .pendingCommits == 1 then "" else "s" end)", "\(.pendingPRs // "?") PR\(if .pendingPRs == 1 then "" else "s" end)", (.headMsg // "" | .[0:60])] | @tsv' \
       | (printf 'PLATFORM\tPROJECT\tWAITING\tPRS\tNEWEST COMMIT\n'; cat) | table
-    echo "$list" | jq -r '"\(length) projects, \(map(.pendingCommits // 0) | add) commits, \(map(.pendingPRs // 0) | add) pull requests waiting."'
+    echo "$list" | jq -r '(map(.pendingCommits // 0) | add) as $c | (map(.pendingPRs // 0) | add) as $r | "\(length) project\(if length == 1 then "" else "s" end), \($c) commit\(if $c == 1 then "" else "s" end), \($r) pull request\(if $r == 1 then "" else "s" end) waiting."'
     exit "$rc" ;;
 
   "ci "*)
@@ -4437,14 +4438,14 @@ case "${1:-} ${2:-}" in
         echo "$list" | jq --argjson h "$held" --argjson fs "$failskip" "$PREVIEW_ROWS"' + $h + $fs'
         exit "$rc"
       fi
-      echo "$list" | jq -r --argjson w "$maxw" '.[] | "  \(.platform)  \(.name)  (\(.pendingCommits // "?") commits)\(if .ci then
+      echo "$list" | jq -r --argjson w "$maxw" '.[] | "  \(.platform)  \(.name)  (\(.pendingCommits // "?") commit\(if .pendingCommits == 1 then "" else "s" end))\(if .ci then
           "  checks: \(.ci.state)\(if .wouldDo == "would-wait" then ", would wait up to \($w / 60 | floor)m" elif .wouldDo == "would-skip" then ", would be skipped" else "" end)\(if .ci.reason then " (\(.ci.reason))" else "" end)" else "" end)\(if .risk.level == "red" then "  risk: \(.risk.reasons | map(select(.level == "red") | .text) | join("; "))" else "" end)"'
       w="$(window_json)"; [ "$(echo "$w" | jq -r .denied)" = true ] && echo "The deploy window is closed now ($(echo "$w" | jq -r .reason)): --yes needs --force \"why\"."
       [ -z "$betw" ] || between_ok "$betw" || echo "It is $(date +%H:%M), outside $betw: --yes would start nothing now."
       if [ -n "$green" ]; then
         echo "$list" | jq -r 'def c($a): map(select(.wouldDo == $a)) | length;
           "Would start \(c("would-deploy")) now, wait for \(c("would-wait")), skip \(c("would-skip")). Run again with --yes to start them."'
-      else echo "Would deploy these $n. Run again with --yes to start them."; fi
+      else echo "Would deploy $([ "$n" = 1 ] && echo this one || echo "these $n"). Run again with --yes to start them."; fi
       exit "$rc"
     fi
     # --wait-for-window: a closed window is waited for (a minute at a time, up to that long) instead of ending the run;
@@ -4493,7 +4494,7 @@ case "${1:-} ${2:-}" in
       fi
       if st="$(deploy_one "$1" "$2" "$sha" "${5:-}" </dev/null)"; then ok=$((ok+1)); say "$1" "$2" started "$why" "$(echo "$st" | jq -c .)"; journal_forced "$1" "$2"
         if [ -n "${budget_over:-}" ] && [ "${DEPLOYS_CALLER:-}" != app ]; then journal_add "$1" "$2" forced "Deployed $budget_over: $force_reason"; fi
-      else bad=$((bad+1)); say "$1" "$2" failed "$why"; fi
+      else bad=$((bad+1)); say "$1" "$2" failed "$why"; journal_forced "$1" "$2" failed; [ -z "${budget_over:-}" ] || [ "${DEPLOYS_CALLER:-}" = app ] || journal_add "$1" "$2" forced "Tried to deploy $budget_over and it did not start: $force_reason"; fi
     }
     # Held by a rule: named and counted as skipped, never started.
     while IFS=$'\t' read -r plat name why; do
@@ -4751,15 +4752,15 @@ case "${1:-} ${2:-}" in
         --dry-run|-n) dry=1;;
         --preview) preview=1;;
         --again) again=1;;
-        --only) case "${2:-}" in vercel|render) ;; *) die "Usage: deploys autofix --only <vercel|render> <project>";; esac
-                [ -n "${3:-}" ] || die "Usage: deploys autofix --only <vercel|render> <project>"
+        --only) af_platform_ok "${2:-}" || die "Usage: deploys autofix --only <platform> <project> (vercel, render or a host with build logs)"
+                [ -n "${3:-}" ] || die "Usage: deploys autofix --only <platform> <project>"
                 safe_name "$3" "$2"; oplat="$2"; oname="$3"; shift 2;;
         *) die "Unknown option $1. Usage: deploys autofix [--dry-run] [--only <platform> <project> [--again]] | set-token | routine [<id>] | list | status | sync | prompt | schedule on [10m|1h]|off | limits [perProject|perDay <n>] | persist on|off|status | engine [local|cloud]";;
       esac; shift
     done
     # --preview (with --only): the text a fire would send, masked; nothing is sent or noted.
     if [ -n "$preview" ]; then
-      [ -n "$oname" ] || die "Usage: deploys autofix --preview --only <vercel|render> <project> [--json]"
+      [ -n "$oname" ] || die "Usage: deploys autofix --preview --only <platform> <project> [--json]"
       af_preview "$oplat" "$oname"; exit $?
     fi
     if [ -z "$dry" ] && [ "$(af_engine)" = cloud ]; then   # the local engine needs no routine or token

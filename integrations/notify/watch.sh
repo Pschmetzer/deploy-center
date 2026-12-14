@@ -18,13 +18,14 @@
 #      {"to": "DEPLOYS_NOTIFY_URL"}],
 #    "quiet": {"from": "22:00", "to": "07:00", "except": ["failed"]}}
 # Every route that matches gets the message. projects: names, `*` matches any text (default: all). events: live,
-# failed, rolledback, failed-twice, slower, waiting, approval (default: all). A route may have its own "quiet" (null: never quiet).
+# failed, rolledback, failed-twice, slower, waiting, approval, escalated (default: all). A route may have its own "quiet" (null: never quiet).
 # Quiet hours: what is not in "except" waits and comes as one message after the quiet hours. The clock is
 # DEPLOYS_NOTIFY_TZ, else DEPLOYS_TZ, else UTC.
 # A burst: DEPLOYS_NOTIFY_BURST (default 3) or more messages for one target in one run become one list.
 # Two more events a route can pick: failed-twice (a project failed again, the message says how often in a row) and
 # slower (a build more than DEPLOYS_NOTIFY_SLOWER percent, default 40, over its usual time, as `deploys slowbuilds`
 # sees it; 0 turns it off). And waiting: DEPLOYS_NOTIFY_REMIND_HOURS=24 reminds once of commits waiting longer.
+# escalated: DEPLOYS_NOTIFY_ESCALATE_AFTER=30 posts a failure again when it is still not fixed 30 minutes later.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=../lib/post.sh
@@ -67,7 +68,7 @@ lang="${DEPLOYS_LANG:-en}"; case "$lang" in en|de) ;; *) echo "DEPLOYS_LANG must
 if [ -n "$routes_file" ]; then
   [ -f "$routes_file" ] || { echo "Routes file not found: $routes_file" >&2; exit 1; }
   routes="$(jq -c '
-    def kind: . == "live" or . == "failed" or . == "rolledback" or . == "failed-twice" or . == "slower" or . == "waiting" or . == "approval";
+    def kind: . == "live" or . == "failed" or . == "rolledback" or . == "failed-twice" or . == "slower" or . == "waiting" or . == "approval" or . == "escalated";
     def hhmm: type == "string" and test("^([01][0-9]|2[0-3]):[0-5][0-9]$");
     def quietok: . == null or (type == "object" and (.from | hhmm) and (.to | hhmm)
       and ((.except // []) | type == "array" and all(.[]; kind)));
@@ -78,7 +79,7 @@ if [ -n "$routes_file" ]; then
     | .routes | to_entries | map(.key as $i | .value
       | if type != "object" or ((.to // "") | test("^[A-Z][A-Z0-9_]{0,63}$") | not) then error("route \($i + 1): \"to\" must name an environment variable, like OPS_CHAT_URL")
         elif ((.projects // []) | type != "array" or any(.[]; type != "string" or (test("^[A-Za-z0-9._:*-]{1,100}$") | not))) then error("route \($i + 1): \"projects\" must be a list of names (* for any text)")
-        elif ((.events // []) | type != "array" or any(.[]; kind | not)) then error("route \($i + 1): \"events\" may hold live, failed, rolledback, failed-twice, slower, waiting, approval")
+        elif ((.events // []) | type != "array" or any(.[]; kind | not)) then error("route \($i + 1): \"events\" may hold live, failed, rolledback, failed-twice, slower, waiting, approval, escalated")
         elif (.format != null and ((.format | type) != "string" or (.format | test("^[a-z]{1,20}$") | not))) then error("route \($i + 1): \"format\" must be a format name like slack")
         elif (has("quiet") and (.quiet | quietok | not)) then error("route \($i + 1): \"quiet\" needs \"from\" and \"to\" as HH:MM")
         else {id:({to, format:(.format // ""), projects:(.projects // []), events:(.events // [])} | tojson), n:($i + 1), to, format:(.format // ""), projects:(.projects // []), events:(.events // []),
@@ -230,6 +231,50 @@ if [ "$remind_h" -gt 0 ] && [ $((now - remind_at)) -ge 3600 ]; then
   fi
 fi
 
+# Escalation (IDEEN-12 E #52, off by default): a project whose newest result is still a failure
+# DEPLOYS_NOTIFY_ESCALATE_AFTER minutes later is posted once more, as a failure with the alert "escalated" (a route can
+# pick it: "events": ["escalated"]), for example to a second chat or the person on call. Once per failure; a deploy that
+# goes live clears it. Failures older than a day are not escalated.
+esc_min="${DEPLOYS_NOTIFY_ESCALATE_AFTER:-0}"
+case "$esc_min" in ''|*[!0-9]*) echo "DEPLOYS_NOTIFY_ESCALATE_AFTER must be a number of minutes (0: off)" >&2; exit 1 ;; esac
+escalated="$(jq -c '(.escalated // {}) | if type == "object" then . else {} end' <<<"$old")"
+if [ "$esc_min" -gt 0 ]; then
+  r="$(jq -c --argjson now "$now" --argjson m "$esc_min" --argjson esc "$escalated" '
+    def plat: ascii_downcase | gsub("[^a-z0-9]"; "") | .[0:30];
+    [.[] | select((.result == "live" or .result == "failed") and (.name | type) == "string" and .platform != "cli"
+        and (.name | test("^[A-Za-z0-9._:-]{1,100}$")))
+      | . + {key:"\((.platform // "") | tostring | plat):\(.name)"}]
+    | group_by(.key) | map(max_by(.t)) | map(select(.result == "failed" and .t >= $now - 86400)) as $open
+    | {escalated:($open | map(select($now - .t >= $m * 60 or $esc[.key] == .t) | {key, value:.t}) | from_entries),
+       events:[$open[] | select($now - .t >= $m * 60 and $esc[.key] != .t)
+         | {project:.name, status:"failed", t:$now, alerts:["escalated"], failingMinutes:((($now - .t) / 60) | floor)}
+           + (if (.platform | type) == "string" then {platform:(.platform | plat)} else {} end)
+           + (if (.sha | type) == "string" and (.sha | test("^[0-9a-fA-F]{4,40}$")) then {commit:.sha} else {} end)]}' <<<"$lines")"
+  escalated="$(jq -c '.escalated' <<<"$r")"
+  found="$(jq -c --argjson e "$(jq -c .events <<<"$r")" '.events += $e' <<<"$found")"
+fi
+
+# Who looks after the project (`deploys owners`, owners.json; IDEEN-12 E #48): named in the message as "Owner". The most
+# exact entry wins: platform:name, then the name, then the longest prefix with *.
+owners='{}'; [ ! -s "$config/owners.json" ] || owners="$(jq -c '(.owners // {}) | if type == "object" then with_entries(select((.value | type) == "string"
+  and (.value | length) >= 1 and (.value | length) <= 60 and (.value | test("[\u0000-\u001f]") | not))) else {} end' "$config/owners.json" 2>/dev/null || echo '{}')"
+if [ "$owners" != '{}' ]; then
+  found="$(jq -c --argjson o "$owners" '.events |= map(. as $e
+    | ($o["\($e.platform // ""):\($e.project)"] // $o[$e.project]
+       // ([$o | to_entries[] | select(.key | endswith("*")) | select(.key[:-1] as $p | $e.project | startswith($p))] | max_by(.key | length) | .value?)) as $w
+    | if $w then . + {owner:$w} else . end)' <<<"$found")"
+  # An owner who is away (`deploys deputies`, deputies.json): the stand-in for today is named with them, "team-web (away: sam)".
+  if [ -s "$config/deputies.json" ]; then
+    found="$(TZ="$tz" jq -c --slurpfile d "$config/deputies.json" --argjson now "$now" '($now | strflocaltime("%Y-%m-%d")) as $t | (($d[0].deputies // {}) | if type == "object" then . else {} end) as $d
+      | .events |= map(if .owner and (($d[.owner] | type) == "object") and (($d[.owner].deputy | type) == "string") then
+          $d[.owner] as $x
+          | if (($x.from // "") != "" and $x.from > $t) or (($x.until // "") != "" and $x.until < $t)
+              or ($x.deputy | length) < 1 or ($x.deputy | length) > 60 or ($x.deputy | test("[\u0000-\u001f]")) then .
+            else .owner = "\(.owner) (away: \($x.deputy))" end
+        else . end)' <<<"$found" 2>/dev/null || printf '%s' "$found")"
+  fi
+fi
+
 # Each event with the routes it goes to, and whether it waits for the quiet hours to end. An event matches a
 # route's "events" by its status or by an alert (failed-twice, slower).
 plan="$(TZ="$tz" jq -c --argjson old "$old" --argjson routes "$routes" --argjson now "$now" '
@@ -252,7 +297,7 @@ plan="$(TZ="$tz" jq -c --argjson old "$old" --argjson routes "$routes" --argjson
         | . + {hold:(inquiet($r.quiet) and (any(($r.quiet.except // [])[]; . as $k | $x | kinds | index($k)) | not))})
   | {send:map(select(.hold | not) | del(.hold, .wasHeld)), held:map(select(.hold) | del(.hold, .wasHeld)),
      dropped:$dropped, lastAt:$found.lastAt, seen:$found.seen}' <<<"$found")"
-plan="$(jq -c --argjson rem "$reminded" --argjson at "$remind_at" --argjson sent "$asked" '. + {reminded:$rem, remindCheckedAt:$at, approvalSent:$sent}' <<<"$plan")"
+plan="$(jq -c --argjson rem "$reminded" --argjson at "$remind_at" --argjson sent "$asked" --argjson esc "$escalated" '. + {reminded:$rem, remindCheckedAt:$at, approvalSent:$sent, escalated:$esc}' <<<"$plan")"
 
 title() {  # title <event json>: the one line of a list
   jq -r --arg lang "$lang" '
@@ -263,8 +308,9 @@ title() {  # title <event json>: the one line of a list
     | "\(.project) \($w[.status])" + (if .status == "waiting" then " \(.waitingHours) h" + (if .pendingCommits then
         (if $lang == "de" then " (\(.pendingCommits) Commits)" else " (\(.pendingCommits) commits)" end) else "" end) else "" end) + (if .duration then " (\(.duration | dur))" else "" end)
       + (if .approvalsNeeded then " (\(.approvalsHave) / \(.approvalsNeeded))" else "" end)
-      + (if .commit then ", \(.commit[0:7])" else "" end) + (if .by then ", \(.by)" else "" end)
+      + (if .commit then ", \(.commit[0:7])" else "" end) + (if .by then ", \(.by)" else "" end) + (if .owner then " (\(.owner))" else "" end)
       + (if .failedInARow then (if $lang == "de" then " – \(.failedInARow) Mal in Folge" else " – \(.failedInARow) times in a row" end) else "" end)
+      + (if .failingMinutes then (if $lang == "de" then " – seit \(.failingMinutes) min nicht behoben" else " – still failing after \(.failingMinutes) min" end) else "" end)
       + (if .usualDuration then (if $lang == "de" then " – langsamer, sonst \(.usualDuration | dur)" else " – slower, usually \(.usualDuration | dur)" end) else "" end)' <<<"$1"
 }
 
@@ -319,5 +365,5 @@ dropped="$(jq '.dropped' <<<"$plan")"
 held_n="$(jq '.held | length' <<<"$plan")"
 [ "$held_n" = 0 ] || echo "Quiet hours: $held_n message(s) wait until they end."
 plan="$(jq -c --argjson r "$retry" '.held += $r' <<<"$plan")"
-[ "$dry" = 1 ] || { jq -c '{lastAt, seen, held, reminded, remindCheckedAt, approvalSent}' <<<"$plan" > "$state.$$" && mv "$state.$$" "$state" || { rm -f "$state.$$"; exit 1; }; }
+[ "$dry" = 1 ] || { jq -c '{lastAt, seen, held, reminded, remindCheckedAt, approvalSent, escalated}' <<<"$plan" > "$state.$$" && mv "$state.$$" "$state" || { rm -f "$state.$$"; exit 1; }; }
 exit "$rc"

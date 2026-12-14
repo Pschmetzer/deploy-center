@@ -6,7 +6,7 @@ test("repoKey reads every spelling of a remote", () => {
   for (const r of [
     "git@github.com:me/app.git", "git@github.com:me/app", "https://github.com/me/app", "https://github.com/me/app.git",
     "https://github.com/Me/App/", "ssh://git@github.com/me/app.git", "https://user:tok@github.com/me/app.git",
-    "git://github.com/me/app", "me/app", "Me/App", "  me/app.git\n", "ssh://git@github.com:22/me/app.git", "github.com/me/app",
+    "git://github.com/me/app", "me/app", "Me/App", "  me/app.git\n", "ssh://git@github.com:22/me/app.git", "github.com/me/app", "ssh://git@ssh.github.com:443/me/app.git",
   ]) assert.equal(repoKey(r), "github.com/me/app", r);
   // GitLab keeps its host and every subgroup, as the CLI writes it.
   for (const r of ["https://gitlab.com/group/sub/app.git", "git@gitlab.com:group/sub/app.git", "ssh://git@gitlab.com/Group/Sub/App",

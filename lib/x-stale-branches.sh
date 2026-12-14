@@ -6,7 +6,8 @@
 # For each project's GitHub repo (or each --repo), the branches are read with gh (at most 300), and each one is
 # compared with the default branch: "merged" when it has no commit the default branch lacks, "stale" when its last
 # commit is older than --days days (90). The default branch, protected branches and branches with an open pull request
-# are left out. A comparison is kept in stale-branches-cache.json for as long as the branch points at the same commit.
+# are left out, and so are the merge queue's own branches (gh-readonly-queue/…: GitHub removes them; IDEEN-12 E #49).
+# A comparison is kept in stale-branches-cache.json for as long as the branch points at the same commit.
 # Reads only: nothing is deleted. GitHub's own list to clean up: https://github.com/<repo>/branches/stale.
 # Sourced by deploys; uses all_json, CONFIG_DIR, atomic_write, die, die_usage, json, DEPLOYS_NOW (tests).
 # x-command: stale-branches | branches in your projects' repos that are merged or untouched for --days, oldest first | deploys stale-branches [--days 90] [--repo <owner/repo>]... [--markdown] [--json]
@@ -38,7 +39,7 @@ sbr_repo() {
       cache="$(jq -c --arg k "$r@$sha" --argjson c "$c" '. + {($k): $c}' <<<"$cache")"
     fi
     out="$(jq -c --arg n "$name" --arg s "$sha" --argjson c "$c" '. + [{name: $n, sha: $s} + $c]' <<<"$out")"
-  done < <(jq -r --arg def "$def" --argjson open "$open" '.[] | select(.name != $def and (.protected | not) and (.name as $n | $open | index($n) | not)) | [.name, .sha] | join("\u001f")' <<<"$list")
+  done < <(jq -r --arg def "$def" --argjson open "$open" '.[] | select(.name != $def and (.protected | not) and (.name | startswith("gh-readonly-queue/") | not) and (.name as $n | $open | index($n) | not)) | [.name, .sha] | join("\u001f")' <<<"$list")
   jq -c --arg r "$r" --arg def "$def" '{repo: $r, default: $def, branches: .}' <<<"$out"
   echo "$cache"
 }

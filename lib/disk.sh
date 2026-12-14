@@ -589,11 +589,11 @@ disk_auto_due() {
   [ "$since" -ge $(( every * 3600 )) ]
 }
 
-# Starts deploys in its own session, so launchd does not stop it when the perf agent's tick (its job) ends: launchd
-# ends the rest of a job's process group with the job.
+# Starts deploys in its own session (launchd ends the rest of a job's process group with the perf tick), at the lowest
+# priority: background QoS on macOS (efficiency cores, throttled disk), else nice 19.
 disk_detach() {  # disk_detach <log> <deploys args>...
-  local log="$1"; shift
-  perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' /bin/bash "${SELF:?}" "$@" </dev/null >> "$log" 2>&1 &
+  local log="$1" pre=(nice -n 19); shift; command -v taskpolicy >/dev/null 2>&1 && pre=(taskpolicy -b)
+  perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' "${pre[@]}" /bin/bash "${SELF:?}" "$@" </dev/null >> "$log" 2>&1 &
 }
 
 # One run of the perf agent (every minute): every 10 minutes a look at the free space; below minFreeGB (and at most

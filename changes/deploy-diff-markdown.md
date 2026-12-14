@@ -1,0 +1,1 @@
+- `deploys deploy-diff --markdown` prints the comparison of two deploys as a Markdown block to paste into a ticket or pull request.

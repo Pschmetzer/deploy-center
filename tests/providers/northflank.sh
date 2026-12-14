@@ -30,6 +30,7 @@ export NORTHFLANK_TOKEN="nf_secret_token_123"
 
 expect "meta is one valid line with the token variable" "$(northflank_meta | jq -c '[.id, .keyEnv[0], .defaultOn, .caps.sha]')" '["northflank","NORTHFLANK_TOKEN",false,true]'
 expect "json: phases, across two pages of projects" "$(northflank_json | jq -c 'map({(.name): .phase}) | add')" '{"alpha":"ready","beta":"building","delta":null,"epsilon":null,"gamma":"failed"}'
+expect "json: a failed newest build is not what is live (IDEEN-54)" "$(northflank_json | jq -r '.[] | select(.name == "gamma") | "\(.latestId) \(.phase) \(.lastSha) \(.lastMsg)"')" "bld-gamma-3 failed ccccccc0000000 earlier"
 expect "json: id is project/service, build id and sha" "$(northflank_json | jq -r '.[] | select(.name == "alpha") | "\(.id) \(.latestId) \(.lastSha)"')" "demo/alpha bld-alpha-3 aaaaaaa1111111"
 expect "json: lastAt is buildConcludedAt, not the true/false \"concluded\"" "$(northflank_json | jq '.[] | select(.name == "alpha") | .lastAt')" "1772445900"
 expect "json: auto follows disabledCI" "$(northflank_json | jq -c 'map({(.name): .auto}) | add')" '{"alpha":true,"beta":true,"delta":false,"epsilon":false,"gamma":false}'

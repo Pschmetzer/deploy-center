@@ -295,7 +295,8 @@ netlify_site_deploys() {
   else
     d="$(jq -nc --arg e "$d" '{fetchError:$e}')"
   fi
-  jq -c --argjson s "$s" --argjson d "$d" -n '$s + {_d:$d}'
+  # The deploys through stdin: up to 250 of them as one argument passed the argument limit.
+  printf '%s' "$d" | jq -c --argjson s "$s" '$s + {_d:.}'
 }
 
 netlify_json() {
@@ -325,13 +326,14 @@ netlify_json() {
   while IFS= read -r s; do
     [ -n "$s" ] || continue
     n=$((n + 1))
-    ( netlify_site_deploys "$s" > "$tmpd/$n.json" ) &
+    ( netlify_site_deploys "$s" > "$tmpd/$n.json" \
+        || jq -nc --argjson s "$s" '$s + {_d:{fetchError:"could not read the deploys of this site"}}' > "$tmpd/$n.json" ) &
     pids+=("$!")
     # Only these jobs are waited for (not others of the calling shell).
     par_room "$lim"
   done < <(echo "$sites" | jq -c '.[]')
   # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
-  wait ${pids[@]+"${pids[@]}"}
+  wait ${pids[@]+"${pids[@]}"} || true
   out="$(cat "$tmpd"/*.json 2>/dev/null | jq -s '.')" || out="[]"
   rm -rf "$tmpd"
   echo "$out" | jq --slurpfile hs "$(netlify_hooks_file)" "$NETLIFY_JQ"'
@@ -450,6 +452,13 @@ Why: Netlify runs the ignore command before every build and skips the build when
 INCOMING_HOOK_TITLE is only set when a build hook started the build, so pushes (and deploy
 previews) are skipped and cost no credits; "deploys netlify deploy" posts to the hook and builds.
 If netlify.toml already has a [build] section, add only the ignore line to it.
+
+To keep deploy previews for one branch (or for pull requests), let the rule build there:
+  [context.deploy-preview]
+    ignore = "exit 1"        # every pull request preview builds again
+  [context.staging]
+    ignore = "exit 1"        # only the branch "staging"
+Each such build counts as a Netlify build again.
 EOF
   case "$rule" in
     no) echo "Not found in $repo yet. Once it is on $ref, run: deploys netlify autodeploy-off $site" ;;
@@ -525,7 +534,7 @@ netlify_deploys_paged() {
       [ "$page" -eq 1 ] && { printf '%s' "$chunk"; return 0; }
       break
     fi
-    acc="$(jq -nc --argjson a "$acc" --argjson b "$chunk" '$a + $b')"
+    acc="$(printf '%s\n%s' "$acc" "$chunk" | jq -cs '.[0] + .[1]')"
     [ "$(echo "$chunk" | jq 'length')" -ge "$n" ] || break
     # "skipped" as the rest of this file means it: "no content change" cancels count too
     [ "$(echo "$chunk" | jq "$NETLIFY_JQ"'[.[] | select(skipped | not)] | length')" -eq 0 ] || break

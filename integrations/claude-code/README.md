@@ -1,5 +1,7 @@
 # Claude Code plugin
 
+[Deutsch](README.de.md)
+
 A walk-through with examples: [The Claude Code plugin: deploy only after your yes](https://deploycenter.app/guides/claude-code-plugin-deploy-only-after-your-yes/).
 
 Deploy Center works with Claude Code. This plugin teaches Claude how the `deploys` CLI fits into
@@ -153,6 +155,20 @@ and reports. When a session is about to end its turn, the message makes it go on
   after your yes) ends that call and its processes, and the session is told why. Without `--yes` it only lists them.
 - **Limits.** An idle session (waiting for you) reads a message only at its next step. Cloud sessions cannot
   be reached, because their files are not on this Mac. The inbox files are readable by you only.
+
+## Status line
+
+Claude Code can show one line under the prompt from a command (`statusLine` in `~/.claude/settings.json`). The
+prompt segment from [`integrations/prompt/`](../prompt/) fits there: `✗1 ⚙1 ⏳3` (failed, building, waiting), from a
+cache, so the line never waits; nothing when everything is live. Copy `deploys-prompt.sh` to `~/.local/bin/` and add:
+
+```json
+{
+  "statusLine": { "type": "command", "command": "~/.local/bin/deploys-prompt.sh" }
+}
+```
+
+It only reads. With a status line of your own, call the script from it and add its output.
 
 ## MCP server
 

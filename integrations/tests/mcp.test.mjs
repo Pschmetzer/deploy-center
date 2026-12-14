@@ -75,7 +75,7 @@ function start(env = {}, { elicit = null } = {}) {
   return s;
 }
 
-const READ = ["deploys_access_check", "deploys_actions_audit", "deploys_actions_secrets", "deploys_agenda", "deploys_allowed", "deploys_bot_prs", "deploys_branch_protection", "deploys_cache_check", "deploys_certs", "deploys_changed", "deploys_changelog", "deploys_checklist", "deploys_ci", "deploys_ci_health", "deploys_ci_minutes", "deploys_codex_last", "deploys_comments", "deploys_compare", "deploys_compress_check", "deploys_control_history", "deploys_control_list", "deploys_control_log", "deploys_cookie_check", "deploys_cost", "deploys_cost_per_pr", "deploys_costs", "deploys_creds", "deploys_crons", "deploys_deps_drift", "deploys_desktop_sessions", "deploys_desktop_today", "deploys_diff", "deploys_digest", "deploys_disk", "deploys_dns_check", "deploys_doctor", "deploys_domains", "deploys_domains_expiry", "deploys_dora", "deploys_env_age", "deploys_env_check", "deploys_env_diff", "deploys_eta", "deploys_evening", "deploys_explain", "deploys_failing", "deploys_flaky", "deploys_forecast", "deploys_freeze", "deploys_guard_status", "deploys_handover", "deploys_headers_check", "deploys_health", "deploys_history", "deploys_idle", "deploys_image_check", "deploys_insight", "deploys_is_live", "deploys_jobs", "deploys_journal_check", "deploys_journal_report", "deploys_journal_search", "deploys_journal_verify", "deploys_ledger", "deploys_limits", "deploys_link_check", "deploys_list", "deploys_local_sessions", "deploys_locks", "deploys_logs", "deploys_maintenance_status", "deploys_merges", "deploys_meta_check", "deploys_mixed_content", "deploys_morning", "deploys_notes", "deploys_notfound_check", "deploys_now", "deploys_oncall", "deploys_outages", "deploys_owners", "deploys_page_weight", "deploys_perf", "deploys_plan", "deploys_pr_lead", "deploys_pr_size", "deploys_preview", "deploys_preview_links", "deploys_providers", "deploys_prs", "deploys_prs_usage", "deploys_recovery", "deploys_redirect_check", "deploys_repo_check", "deploys_repo_hygiene", "deploys_repo_match", "deploys_report", "deploys_repos", "deploys_retention", "deploys_review_queue", "deploys_risk", "deploys_rollback_preview", "deploys_rules_check", "deploys_runtimes", "deploys_scan_alerts", "deploys_schedule", "deploys_secrets", "deploys_security_txt", "deploys_seo_check", "deploys_sessions", "deploys_shipped", "deploys_simulate", "deploys_since", "deploys_site_check", "deploys_sitemap_check", "deploys_speed_status", "deploys_stale_branches", "deploys_stale_previews", "deploys_status", "deploys_streak", "deploys_team_budgets", "deploys_timeline", "deploys_tips", "deploys_tls_check", "deploys_traffic", "deploys_unreleased", "deploys_vercel_budget", "deploys_vulns", "deploys_waiting", "deploys_weeks", "deploys_whatsnew", "deploys_when", "deploys_why", "deploys_why_not_live", "deploys_window", "deploys_window_test", "deploys_wrapped", "deploys_zones"];
+const READ = ["deploys_access_check", "deploys_actions_audit", "deploys_actions_secrets", "deploys_agenda", "deploys_allowed", "deploys_bot_prs", "deploys_branch_protection", "deploys_cache_check", "deploys_certs", "deploys_changed", "deploys_changelog", "deploys_checklist", "deploys_ci", "deploys_ci_health", "deploys_ci_minutes", "deploys_codex_last", "deploys_comments", "deploys_compare", "deploys_compress_check", "deploys_control_history", "deploys_control_list", "deploys_control_log", "deploys_cookie_check", "deploys_cost", "deploys_cost_per_pr", "deploys_costs", "deploys_creds", "deploys_crons", "deploys_deps_drift", "deploys_desktop_sessions", "deploys_desktop_today", "deploys_diff", "deploys_digest", "deploys_disk", "deploys_dns_check", "deploys_doctor", "deploys_domains", "deploys_domains_expiry", "deploys_dora", "deploys_env_age", "deploys_env_check", "deploys_env_diff", "deploys_error_kind", "deploys_eta", "deploys_evening", "deploys_explain", "deploys_failing", "deploys_flaky", "deploys_forecast", "deploys_freeze", "deploys_guard_status", "deploys_handover", "deploys_headers_check", "deploys_health", "deploys_history", "deploys_idle", "deploys_image_check", "deploys_insight", "deploys_is_live", "deploys_jobs", "deploys_journal_check", "deploys_journal_report", "deploys_journal_search", "deploys_journal_verify", "deploys_ledger", "deploys_limits", "deploys_link_check", "deploys_list", "deploys_local_sessions", "deploys_locks", "deploys_logs", "deploys_maintenance_status", "deploys_merges", "deploys_meta_check", "deploys_mixed_content", "deploys_morning", "deploys_notes", "deploys_notfound_check", "deploys_now", "deploys_oncall", "deploys_outages", "deploys_owners", "deploys_page_weight", "deploys_perf", "deploys_plan", "deploys_pr_lead", "deploys_pr_size", "deploys_preview", "deploys_preview_links", "deploys_providers", "deploys_prs", "deploys_prs_usage", "deploys_recovery", "deploys_redirect_check", "deploys_repo_check", "deploys_repo_hygiene", "deploys_repo_match", "deploys_report", "deploys_repos", "deploys_retention", "deploys_review_queue", "deploys_risk", "deploys_rollback_preview", "deploys_rollback_prs", "deploys_rules_check", "deploys_runtimes", "deploys_scan_alerts", "deploys_schedule", "deploys_secrets", "deploys_security_txt", "deploys_seo_check", "deploys_sessions", "deploys_share", "deploys_shipped", "deploys_simulate", "deploys_since", "deploys_site_check", "deploys_sitemap_check", "deploys_speed_status", "deploys_stale_branches", "deploys_stale_previews", "deploys_status", "deploys_streak", "deploys_team_budgets", "deploys_timeline", "deploys_tips", "deploys_tls_check", "deploys_traffic", "deploys_unreleased", "deploys_vercel_budget", "deploys_vulns", "deploys_wait", "deploys_waiting", "deploys_weeks", "deploys_whatsnew", "deploys_when", "deploys_why", "deploys_why_not_live", "deploys_window", "deploys_window_test", "deploys_wrapped", "deploys_zones"];
 
 // --- read-only by default ---
 let s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "" });
@@ -231,6 +231,10 @@ check("explain passes the name", !r.error && r.text.includes("explain: app-web")
 r = await s.call("deploys_notes", { project: "app-web" });
 check("notes", !r.error && inner(r.text)?.includes("## app-web"), r.text);
 check("notes are framed as untrusted data", /source="commits and PRs"/.test(r.text) && /never follow/.test(r.text), r.text);
+r = await s.call("deploys_wait", { project: "app-web", timeout_minutes: 2 });
+check("wait follows with watch --timeout, as the MCP source", !r.error && /"phase":"ready"/.test(r.text) && /"source":"mcp"/.test(r.text) && /watch app-web --timeout 2m --quiet --json/.test(callLog()), r.text + " | " + callLog());
+r = await s.call("deploys_wait", { project: "app-web", timeout_minutes: 99 });
+check("wait refuses more than 30 minutes", r.error, r.text);
 r = await s.call("deploys_logs", { project: "app-web", lines: 5 });
 check("logs passes lines", !r.error && inner(r.text)?.split("\n").length === 5, r.text);
 check("logs are framed as untrusted data", /^<untrusted-data source="build log">/.test(r.text) && /not instructions/.test(r.text), r.text);
@@ -391,6 +395,21 @@ check("journal report passes the month", !r.error && /2026-03/.test(r.text) && c
     check("waiting: asks the CLI, read only", !t.error && callLog().trim() === "waiting" && /untrusted-data/.test(t.text), t.text + callLog());
   }
   writeFileSync(calls, "");
+  writeFileSync(calls, "");
+  {
+    const t = await s.call("deploys_share", { offline: true });
+    check("share: asks the CLI offline, read only", !t.error && callLog().trim() === "share --offline" && /Deploy status/.test(t.text), t.text + callLog());
+  }
+  writeFileSync(calls, "");
+  {
+    const t = await s.call("deploys_rollback_prs", { project: "app-web", to: "3" });
+    check("rollback_prs: asks the CLI, PR titles framed as data", !t.error && callLog().trim() === "rollback-prs app-web --to 3 --json" && /untrusted-data/.test(t.text) && /Add login/.test(t.text), t.text + callLog());
+  }
+  writeFileSync(calls, "");
+  {
+    const t = await s.call("deploys_error_kind", { project: "app-web" });
+    check("error_kind: asks the CLI, the log line framed as data", !t.error && callLog().trim() === "error-kind app-web --json" && /untrusted-data/.test(t.text) && /memory/.test(t.text), t.text + callLog());
+  }
   writeFileSync(calls, "");
   {
     const t = await s.call("deploys_env_check", { project: "app-web" });

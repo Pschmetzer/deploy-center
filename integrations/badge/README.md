@@ -1,5 +1,7 @@
 # Status badges
 
+[Deutsch](README.de.md)
+
 A walk-through with examples: [A deploy status badge in your README](https://deploycenter.app/guides/deploy-status-badge-in-your-readme/).
 
 The script writes one SVG per project into a folder:
@@ -22,6 +24,16 @@ There is no server. Commit the SVGs, put them on any static host, or open them l
 the badges current, run the script on a schedule: launchd on a Mac, or a CI job with the Docker
 image. Projects left out with `deploys ignore` still get a badge. Filter the list first if you
 don't want one for them.
+
+## "Deploys on purpose" badge
+
+For a README that wants to say how this repo ships, not its state: a static badge, no script, no server.
+
+```markdown
+[![deploys: on purpose](https://img.shields.io/badge/deploys-on%20purpose-2ea44f)](https://deploycenter.app)
+```
+
+It is a plain shields.io badge; swap the words (`by%20hand`, `when%20green`) or the colour as you like.
 
 ## Badges about the whole period
 

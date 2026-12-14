@@ -5,6 +5,10 @@ Nur was dort noch nicht steht. ★ = zuerst. Stelle im Code in Klammern.
 Ehrlich: ~170 Punkte, nicht 1000. Die alten Listen decken das Naheliegende ab; was hier steht, ist neu gefunden (A, B, D) oder neu gedacht (F, G).
 Keine Projektnamen aus dem Screenshot, weil das Repo öffentlich ist.
 
+## Stand (Durchsicht)
+
+- Bei der Durchsicht der frühen Listen (Dezember 2026) geprüft und schon vorhanden: 25, 31, 40, 44, 45, 49, 50, 56, 84, 86, 87, 90, 92, 95–98, 101, 102, 107, 110, 111, 135–139, 141–143, 146, 150, 154, 158, 162. 35, 89, 94, 108 und 165 sind in dieser Runde dazugekommen.
+
 ## A. Neue Fehler in der App (beim Lesen aufgefallen)
 
 1. ✅ ★ **Die Menüleisten-App bleibt tagelang bei alten Kosten.** `loadExtras()` läuft nur in `start()`. `autoRefresh()` lädt nur die Listen. `costs`, `triggers`, `providerIssues`, `githubBudget` und damit Budget-Alarm und Kostenleiste sind nach dem Start eingefroren. (`Store.start/autoRefresh`)
@@ -44,8 +48,8 @@ Keine Projektnamen aus dem Screenshot, weil das Repo öffentlich ist.
 32. **`triggers` zählt Render-Deploys mit `deploy_hook` als „fremd“,** obwohl der Nutzer selbst einen Hook (Siri-Kurzbefehl, Cron) angelegt haben kann. Eigene Hooks als „bekannt“ markierbar.
 33. **`costs` rechnet Tage in UTC,** die App zeigt sie als lokale Tage. Nach Mitternacht (Berlin) stimmen „heute“ und „gestern“ nicht. Zeitzone mitgeben oder beschriften.
 34. **`workflow_hits` liest Workflows ohne Seitenwechsel und ohne Unterordner** (`contents/.github/workflows` listet bis 1000, ok; aber `grep` auf Kommentarzeilen ignoriert Kommentarzeilen nur mit `#` am Zeilenanfang, nicht am Zeilenende). Vermutung, nicht getestet: kann Treffer in auskommentierten Zeilen melden.
-35. **`completion` verlangt `eval` im Profil,** `compadd` ohne Beschreibungen. `deploys completion --install` schreibt die Datei nach `~/.zsh/completions`.
-36. **`die` in `$(…)` beendet nur die Unterschale.** Es klappt heute, weil `set -e` auf der reinen Zuweisung (`id="$(render_id_of …)"`) greift. Sobald jemand `local x="$(…)"` oder `echo "$(…)"` schreibt, schluckt das den Fehler (so ein Muster gibt es im Skript noch nicht, geprüft per grep). Regel in CONTRIBUTING und `shellcheck`-Warnstufe (SC2155) als Schutz.
+35. ✅ (`deploys completion install`) **`completion` verlangt `eval` im Profil,** `compadd` ohne Beschreibungen. `deploys completion --install` schreibt die Datei nach `~/.zsh/completions`.
+36. ✅ (Regel in CONTRIBUTING.md) **`die` in `$(…)` beendet nur die Unterschale.** Es klappt heute, weil `set -e` auf der reinen Zuweisung (`id="$(render_id_of …)"`) greift. Sobald jemand `local x="$(…)"` oder `echo "$(…)"` schreibt, schluckt das den Fehler (so ein Muster gibt es im Skript noch nicht, geprüft per grep). Regel in CONTRIBUTING und `shellcheck`-Warnstufe (SC2155) als Schutz.
 37. **Fehlermeldungen sind englisch und kommen roh in die App** (`HTTP 401: {…}` als JSON-Text). Die App kennt keine Fehlernummern. Klartext-Mapping: 401 → „Anmeldung abgelaufen“, 404 → „gibt es nicht mehr“, 429 → „Limit erreicht, gleich nochmal“.
 38. **`DEPLOYS_CONFIG` ist nur eine Umgebungsvariable.** Für Tests praktisch, für zwei Konten (Privat/Firma) wäre `--profile work` bequemer; je Profil eigener Schlüsselbund-Eintrag und eigene Vercel-Team-ID.
 39. ◐ (nur --platform) **`deploys changed --since 6h`** und **`--platform render`** als Filter, damit Skripte nicht jq-Gymnastik brauchen.
@@ -107,12 +111,12 @@ Keine Projektnamen aus dem Screenshot, weil das Repo öffentlich ist.
 86. **Pausierte Render-Dienste als Sparpotenzial:** „3 Dienste laufen, haben seit 30 Tagen keinen Deploy und keine Anfrage“ (Render-Metriken-API) – Vorschlag, anzuhalten oder zu löschen.
 87. **Teuerste Deploys der Woche** als kleine Rangliste, mit Link in die Details.
 88. **Kostenkurve mit Markern:** Pfeile an den Tagen, an denen Auto-Deploy abgeschaltet oder wieder angeschaltet wurde (`offAt` ist bekannt).
-89. **Kostenalarm als Mitteilung mit Grund:** nicht nur „Kosten hoch“, sondern „Tag X: 14 Builds von Projekt Y“. Die Daten (`projects`) sind da.
+89. ✅ (`forecast` nennt das Projekt dahinter) **Kostenalarm als Mitteilung mit Grund:** nicht nur „Kosten hoch“, sondern „Tag X: 14 Builds von Projekt Y“. Die Daten (`projects`) sind da.
 90. **Build-Minuten statt nur Dollar** zeigen; Dollar ändern sich mit dem Tarif, Minuten nicht.
 91. **Zeitzone der Kosten als Spalte „heute“** (siehe 33).
 92. **CSV-Export mit den Spalten Projekt/Datum/Builds/Kosten** (Export gibt es, Spalten prüfen) und optional als Datei in einem Ordner, den Buchhaltung abholt.
 93. **Selbsttest der Preise:** `costs` meldet `currency: "USD"` fest; bei Teams mit EUR-Abrechnung anzeigen, was die API liefert.
-94. **Kosten-Ausreißer pro Projekt, nicht nur pro Tag:** „Projekt Y baut 5× mehr als im Schnitt“.
+94. ✅ (`deploys spikes`) **Kosten-Ausreißer pro Projekt, nicht nur pro Tag:** „Projekt Y baut 5× mehr als im Schnitt“.
 
 ## F. Neue Funktionen für Nutzer (kreativ, aber im Zweck der App)
 
@@ -129,7 +133,7 @@ Keine Projektnamen aus dem Screenshot, weil das Repo öffentlich ist.
 105. **Siri/Kurzbefehle:** „Wie viele Deploys warten?“ liest die Zahl vor (App Intents, Idee 110 alt) – hier als Sprachaufgabe formulieren.
 106. **Fokus-Filter von macOS:** im Fokus „Arbeit“ die Menüleiste zeigen, im Fokus „Frei“ nichts melden.
 107. **Teilen-Menü auf Zeilen:** „Release-Notes teilen“ → Mail, Nachrichten, Slack als Text. Heute nur kopieren.
-108. **„Stand wie vor einer Woche“-Schalter:** Zeit zurück: zeigt, was vor 7 Tagen live war und was seitdem live ging (aus Journal + Git-Verlauf).
+108. ✅ (`deploys asof`) **„Stand wie vor einer Woche“-Schalter:** Zeit zurück: zeigt, was vor 7 Tagen live war und was seitdem live ging (aus Journal + Git-Verlauf).
 109. **Mini-Dashboard-Modus:** nur Ampeln pro Projekt (grün/gelb/rot) auf einem zweiten Monitor, ohne Bedienelemente, groß lesbar.
 110. **Statusseite für Kunden aus dem Journal:** eine statische HTML-Seite „Zuletzt veröffentlicht: …“, die man in sein Projekt legt. Journal ist da, Veröffentlichung ist der Schritt.
 111. **Gamification light:** Serie „7 Tage ohne Auto-Deploy“, „Gesparte Minuten“ als Zähler. Klein, in den Einstellungen abschaltbar, motiviert zum täglichen Deployen.
@@ -137,16 +141,16 @@ Keine Projektnamen aus dem Screenshot, weil das Repo öffentlich ist.
 113. **Menüleiste mit Mini-Fortschritt:** statt Zahl ein Ring, der sich füllt, solange Deploys laufen.
 114. **`autodeploy-on` in der App** („Wieder verbinden“) für Projekte, die man doch automatisch haben will (alte #44 offen; hier als Knopf in der Zeile, ein Klick, mit Hinweis auf Kosten).
 115. **Projekt-Vorlagen:** Neues Vercel-Projekt in der Liste → App fragt „Auto-Deploy gleich ausschalten?“ (neue Projekte starten mit Git-Verbindung und kosten ab dem ersten Push).
-116. **Wächter für neue Projekte:** Die App merkt, wenn auf Vercel/Render ein neues Projekt mit Auto-Deploy erscheint, und meldet es („Neues Projekt `foo` baut bei jedem Push“).
+116. ✅ (`deploys new-projects`) **Wächter für neue Projekte:** Die App merkt, wenn auf Vercel/Render ein neues Projekt mit Auto-Deploy erscheint, und meldet es („Neues Projekt `foo` baut bei jedem Push“).
 117. **Einmal-Tour im Fenster („Was ist neu in 0.x“)** nach einem Update, mit den 3 wichtigsten Änderungen aus dem CHANGELOG.
 118. **Befehlspalette ⌘K:** „deploy x“, „rollback y“, „öffne Log von z“, „zeige Kosten“, Fuzzy-Suche, Verlauf. Ein Eingabefeld statt vieler Menüs.
 119. **Globaler Hotkey** für die Befehlspalette (Idee 98 alt, hier mit ⌘K als Ziel).
 120. **Eingebaute Hilfe mit Beispielen:** Kleiner Abschnitt „Warum deployen von Hand?“ mit Rechnung, damit neue Nutzer die App verstehen, ohne das README zu lesen.
 121. **Sicherer Probelauf („Trockenübung“):** alles wie echt, nur dass die Start-Aufrufe durch eine Pause ersetzt werden; zum Einüben und für Screenshots (Demo-Modus gibt es, aber ohne Ablauf).
-122. **Merkzettel „nach dem Deploy“** pro Projekt: Checkliste („Cache leeren, Kunde informieren“), die nach dem Erfolg erscheint und abgehakt werden muss.
-123. **Auto-Kommentar im PR:** nach dem Deploy „Live seit 14:32“ als Kommentar an die enthaltenen PRs (GitHub-API; nur mit Zustimmung, Standard aus).
-124. **GitHub-Release/Tag automatisch setzen** nach erfolgreichem Production-Deploy (Version `2026-11-10.1`), mit den Release-Notes.
-125. **Rollback-Vorschau:** Vor dem Zurückrollen zeigen, welche PRs dadurch „wartend“ werden und welche Datenbank-Migrationen dabei hängen könnten (riskante Dateien kennt die App).
+122. ✅ (`deploys checklist <p> --after`) **Merkzettel „nach dem Deploy“** pro Projekt: Checkliste („Cache leeren, Kunde informieren“), die nach dem Erfolg erscheint und abgehakt werden muss.
+123. ✅ (`deploys comment-live --yes`) **Auto-Kommentar im PR:** nach dem Deploy „Live seit 14:32“ als Kommentar an die enthaltenen PRs (GitHub-API; nur mit Zustimmung, Standard aus).
+124. ✅ (`deploys tag-live --yes`) **GitHub-Release/Tag automatisch setzen** nach erfolgreichem Production-Deploy (Version `2026-11-10.1`), mit den Release-Notes.
+125. ✅ (`deploys rollback-prs`) **Rollback-Vorschau:** Vor dem Zurückrollen zeigen, welche PRs dadurch „wartend“ werden und welche Datenbank-Migrationen dabei hängen könnten (riskante Dateien kennt die App).
 126. **Verwandte Projekte:** App erkennt (gleiches Repo, gleiche Domain-Wurzel) „Frontend/Backend/Cron“ und baut Gruppen automatisch; manuell überschreibbar (alte #27 hatte nur das Repo).
 127. **Statusfarbe der Domain:** TLS-Ablauf in Tagen, DNS erreichbar? (Idee 129 alt nennt Ablauf; hier als Ampel in der Zeile, einmal am Tag geprüft).
 128. **Echte Verfügbarkeit:** Der Live-Check läuft nicht nur nach dem Deploy, sondern einmal pro Stunde als Mini-Monitor; bei Ausfall eine Mitteilung. Ersetzt für kleine Projekte einen Uptime-Dienst.
@@ -175,7 +179,7 @@ Keine Projektnamen aus dem Screenshot, weil das Repo öffentlich ist.
 
 ## H. Qualität, Tests, Veröffentlichung
 
-148. ★ **Tests für die Fehler aus A/B:** `checkSite`-Wiederholungen (mit Mock-URLSession), `holdUntil`-Verhalten, `set()`-Texte bei Rollback/Vorschau, `waiting` mit gemischten Plattformen, `start_lock` unter Wettlauf (zwei Prozesse).
+148. ✅ (Test: zehn gleichzeitige Starts, einer bekommt die Sperre) ★ **Tests für die Fehler aus A/B:** `checkSite`-Wiederholungen (mit Mock-URLSession), `holdUntil`-Verhalten, `set()`-Texte bei Rollback/Vorschau, `waiting` mit gemischten Plattformen, `start_lock` unter Wettlauf (zwei Prozesse).
 149. **Fixtures für `pending_of`:** aufgezeichnete GitHub-Antworten mit Squash-, Merge-, Rebase-Merge, Force-Push, 250+ Commits. Test prüft Zählung exakt.
 150. **`tests/script-tests.sh` mit `shellcheck --severity=warning`** statt nur `error`; die Stellen aus 36 (`local x="$(…)"`) würden auffallen.
 151. **Swift-Tests ohne `main.swift`-Trick:** ein Swift-Paket mit Testtarget (`swift test`). Heute werden Quellen und Tests per `swiftc` zusammengesetzt; Neues in `App.swift` bleibt ungetestet.
@@ -192,7 +196,7 @@ Keine Projektnamen aus dem Screenshot, weil das Repo öffentlich ist.
 162. **Sparkle-Update mit EdDSA-Signatur** statt „Herunterladen“-Link (Idee 140 alt, hier mit Begründung: Hash-Prüfung ersetzt Vertrauen in GitHub-Zugang).
 163. **Homebrew-Cask-Tap** mit automatischem Update durch die Release-Action.
 164. ✅ **Issue-Vorlage „Zahl stimmt nicht“** mit Feldern: Projekt (anonymisiert), `deploys changed --json`-Ausschnitt, erwartete Zahl. Die häufigste Art Fehler dieser App.
-165. **`deploys doctor --report`** erzeugt einen anonymisierten Bericht (keine Namen, keine IDs) zum Anhängen an Issues; der Knopf „Diagnose kopieren“ in der App nutzt dasselbe.
+165. ✅ (`deploys issue-report`) **`deploys doctor --report`** erzeugt einen anonymisierten Bericht (keine Namen, keine IDs) zum Anhängen an Issues; der Knopf „Diagnose kopieren“ in der App nutzt dasselbe.
 166. **Performance-Messung:** Zeit pro Befehl (`changed`, `vercel json`, `render json`) ins Log schreiben, damit „die App ist langsam“ eine Zahl hat und GitHub-Aufrufe pro Reload sichtbar werden.
 167. **Fehlerbudget für GitHub:** die App zeigt bei Reload „verbraucht 38 von 5000“, nicht nur „noch 4870“; Verbrauch pro Reload ist die Zahl, an der man Optimierungen misst.
 168. **Zwei-Stufen-Reload:** erst die billige Liste (Plattformen), sofort anzeigen, danach die GitHub-Zahlen nachladen und Zeilen einzeln füllen; passt zu Idee 92 alt (Skeleton) und macht die App beim Start „sofort da“.

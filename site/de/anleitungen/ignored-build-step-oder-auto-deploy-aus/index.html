@@ -156,7 +156,7 @@
 <p>Beides verhindert, dass ein Push einen vollen Build kostet. Sie greifen an verschiedenen Stellen: Der Ignored Build Step ist ein Skript, das Vercel vor jedem Git-Build ausführt, und Auto-Deploy aus in Deploy Center entfernt die Git-Verbindung des Projekts, sodass ein Push nichts startet. Diese Seite stellt beides nebeneinander. Skript-Beispiele stehen in <a href="/de/anleitungen/vercel-ignored-build-step/">Vercel Ignored Build Step: Skript-Beispiele und Stolperfallen</a>.</p>
 
 <h2 id="nebeneinander">Nebeneinander</h2>
-<table>
+<table aria-labelledby="nebeneinander">
 <thead><tr><td></td><th scope="col">Ignored Build Step</th><th scope="col">Auto-Deploy aus (Deploy Center)</th></tr></thead>
 <tbody>
 <tr><th scope="row">Bei einem Push</th><td>Vercel legt das Deployment an, klont das Repository, führt deine Prüfung aus und bricht den Build ab, wenn sie mit 0 endet.</td><td>Nichts: Die Git-Verbindung ist entfernt, also entsteht kein Deployment.</td></tr>

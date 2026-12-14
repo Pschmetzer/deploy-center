@@ -131,6 +131,8 @@ function childEnv(env = process.env) {
   const pass = passEnv(env);
   for (const [k, v] of Object.entries(env)) if (FOR_CLI.test(k) || pass.has(k) || (testing && FOR_TESTS.test(k))) out[k] = v;
   out.NO_COLOR = "1";
+  // Where a start came from, for the journal (`source`): set by the client, else "mcp".
+  if (!out.DEPLOYS_SOURCE) out.DEPLOYS_SOURCE = "mcp";
   return out;
 }
 
@@ -2871,6 +2873,32 @@ const tools = [
     run: async (a) => JSON.stringify(await jsonOf(["env-check", checkProject(a.project), "--json"])),
   },
   {
+    name: "deploys_share",
+    description: "What fails and what waits as one short Markdown block for a chat or a ticket, keys masked (deploys share). Read-only: nothing is sent anywhere. " +
+      "`demo` puts made-up names in place of the projects; `offline` reads only the journal (no platform or GitHub call).",
+    inputSchema: { type: "object", properties: { demo: { type: "boolean", description: "Made-up project names." }, offline: { type: "boolean", description: "Only the journal." } }, additionalProperties: false },
+    annotations: { title: "Status to share", ...READ },
+    run: async (a) => textOf(["share", ...(a.demo === true ? ["--demo"] : []), ...(a.offline === true ? ["--offline"] : [])], { mask: true }),
+  },
+  {
+    name: "deploys_rollback_prs",
+    untrusted: true,
+    description: "The pull requests a rollback of one project would take out of production again, from the journal (deploys rollback-prs --json). Read-only: it rolls nothing back. " +
+      "`to` is the deploy to go back to: 2 (the one before, the default) or more, or a commit prefix.",
+    inputSchema: { type: "object", properties: { project: projectProp, to: { type: "string", pattern: "^([0-9]{1,4}|[0-9a-fA-F]{4,40})$", description: "Deploy number (1 = newest) or a commit prefix." } }, required: ["project"], additionalProperties: false },
+    annotations: { title: "What a rollback takes out", ...READ },
+    run: async (a) => untrusted("pull request titles", JSON.stringify(await jsonOf(["rollback-prs", checkProject(a.project), ...(a.to ? ["--to", String(a.to)] : []), "--json"]))),
+  },
+  {
+    name: "deploys_error_kind",
+    untrusted: true,
+    description: "The kind of one project's newest build failure by fixed rules (memory, lockfile, missing module, types, env …) with the usual fix (deploys error-kind --json). " +
+      "No model and no key; read-only. kind is null when no rule matches.",
+    inputSchema: { type: "object", properties: { project: projectProp }, required: ["project"], additionalProperties: false },
+    annotations: { title: "Kind of a build failure", ...READ },
+    run: async (a) => untrusted("a build log line", JSON.stringify(await jsonOf(["error-kind", checkProject(a.project), "--json"]))),
+  },
+  {
     name: "deploys_failing",
     description: "The projects that fail right now, from the journal, without any network call (deploys failing --json). Read-only. `unacked` leaves out the failures somebody acknowledged.",
     inputSchema: { type: "object", properties: { unacked: { type: "boolean", description: "Leave out acknowledged failures." } }, additionalProperties: false },
@@ -2944,6 +2972,30 @@ const tools = [
     inputSchema: { type: "object", properties: { project: projectProp }, required: ["project"], additionalProperties: false },
     annotations: { title: "Why changed", ...READ },
     run: async (a) => untrusted("deploys explain", await textOf(["explain", checkProject(a.project)], { mask: true })),
+  },
+  {
+    name: "deploys_wait",
+    description:
+      "Follow the newest deploy of one project until it is live, failed or cancelled, then answer once (deploys watch --json). Read-only: " +
+      "it starts nothing. Use it after deploys_deploy instead of calling deploys_status again and again. `timeout_minutes` (default 15, at most 30) " +
+      "ends the wait; the answer then says the build was still running.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        project: projectProp,
+        timeout_minutes: { type: "integer", minimum: 1, maximum: 30, default: 15, description: "How long to wait at most (default 15)." },
+      },
+      required: ["project"],
+      additionalProperties: false,
+    },
+    annotations: { title: "Wait for a deploy", ...READ },
+    run: async (a) => {
+      const p = checkProject(a.project);
+      const m = a.timeout_minutes === undefined ? 15 : a.timeout_minutes;
+      if (!Number.isInteger(m) || m < 1 || m > 30) throw new ToolError("timeout_minutes must be a whole number from 1 to 30.");
+      // The CLI ends the wait itself; the process limit is a minute above it, so its own answer comes first.
+      return untrusted("deploy state", await textOf(["watch", p, "--timeout", `${m}m`, "--quiet", "--json"], { timeoutMs: (m + 1) * 60000, mask: true }));
+    },
   },
   {
     name: "deploys_notes",

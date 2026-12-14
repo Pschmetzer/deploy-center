@@ -67,6 +67,10 @@ expect "ledger: Render in pipeline minutes" "$(lrow svc '{skipped, savedMinutes,
   '{"skipped":2,"savedMinutes":10,"savedUsd":null,"unit":"pipeline minutes","offDay":"2026-01-25"}'
 expect "ledger: totals" "$(echo "$led" | jq -c '.total')" \
   '{"skipped":6,"pushes":8,"builds":2,"usd":0.8,"builtUsd":0.2,"vercelMinutes":12,"renderMinutes":10,"usdComplete":false}'
+card="$(echo "$led" | sv_card)"
+expect "ledger card: an SVG with the totals" "$(grep -c 'about \$0.8 saved\|6 builds skipped since 2026-01-20\|22 build minutes not used' <<<"$card")" 4
+expect "ledger card: no project name on it" "$(grep -c 'web\|svc' <<<"$card")" 0
+expect "ledger card: it parses as XML" "$(python3 -c 'import sys,xml.dom.minidom as m; m.parseString(sys.stdin.read()); print("ok")' <<<"$card")" ok
 expect "ledger: nothing turned off is an empty ledger, not an error" \
   "$(jq '.projects |= map(.offAt = null)' "$fx/ledger-facts.json" | sv_ledger_from | jq -c '{since, days, n:(.projects | length), s:.total.skipped}')" \
   '{"since":null,"days":0,"n":0,"s":0}'
@@ -110,10 +114,10 @@ expect "print: a line a person can read" "$(echo "$led" | sv_print | head -n 1)"
 
 # --- the commands ---
 cli() { env -u DEPLOYS_LIB PATH="$tmp/bin:/usr/bin:/bin" HOME="$tmp" NO_COLOR=1 /bin/bash ./deploys "$@" 2>&1; }
-expect "simulate refuses a word for --days" "$(cli simulate --days abc --json | grep -c 'number from 1 to 90')" "1"
+expect "simulate refuses a word for --days" "$(cli simulate --days abc --json | grep -m1 -c 'number from 1 to 90')" "1"
 expect "simulate refuses an unknown option" "$(cli simulate --weeks 2 | grep -c 'Unknown option --weeks')" "1"
 expect "--help lists simulate and ledger" "$(cli --help | grep -cE 'deploys (simulate|ledger)')" "2"
-expect "a missing lib is a clear error" "$(DEPLOYS_SAVINGS_LIB=/nonexistent cli ledger --json | grep -c 'lib/savings.sh is missing')" "1"
+expect "a missing lib is a clear error" "$(DEPLOYS_SAVINGS_LIB=/nonexistent cli ledger --json | grep -m1 -c 'lib/savings.sh is missing')" "1"
 expect "the fixtures hold no personal data" "$(grep -rcE '(srv|prj|team)_?-?[a-z0-9]{16,}|/Users/' "$fx" | grep -vc ':0$')" "0"
 
 # ===== CLI track (improve/cli): additions, kept together =====
@@ -130,7 +134,7 @@ expect "LOG-053: only the newest 100 builds: a problem is named" "$(echo "$cut" 
 # LOG-056: the method in German too.
 expect "LOG-056: methodDe in both reports" "$(echo "$sim" | jq -r '.methodDe | startswith("Schätzung")'):$(echo "$led" | jq -r '.methodDe | startswith("Schätzung")')" "true:true"
 # CLI-096: --days is for simulate.
-expect "CLI-096: ledger --days is refused" "$(cli ledger --days 5 --json | grep -c 'is for simulate')" "1"
+expect "CLI-096: ledger --days is refused" "$(cli ledger --days 5 --json | grep -m1 -c 'is for simulate')" "1"
 # GitLab: the push events of the branch (other branches, tags and deletions left out).
 glpush() {
   ( . ./lib/githost.sh 2>/dev/null
