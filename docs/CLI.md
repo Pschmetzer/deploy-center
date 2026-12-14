@@ -411,6 +411,7 @@ deploys autodeploy allowed | revoke vercel my-project
 deploys guard [--dry-run] | status | schedule on|off   # auto-deploy off where it came back on
 deploys perf status [--json]            # how full the Mac is: green, yellow, red, and the biggest consumers (PERF.md)
 deploys perf gate -- npm run verify     # start a heavy command only when there is room (perf wait: without a command)
+deploys night-queue add -- xcodebuild -scheme MyApp test   # heavy local runs wait for the night window (01:00-06:00) and run one after the other at full load (`schedule on`, `run --yes`); results in the journal, a failure becomes a fix task (list, remove, clear, window, autofix; PERF.md)
 deploys perf brake pause 30m            # let heavy commands start at once for a while (perf brake on: now)
 deploys perf clean [--yes] [--dev]      # orphaned dev processes and test browsers; a dry run without --yes
 deploys perf reap [--all] [--yes] [--pid N]   # hung and orphaned process trees by class (PERF.md)

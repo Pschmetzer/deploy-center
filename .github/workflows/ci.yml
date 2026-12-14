@@ -252,6 +252,8 @@ jobs:
         run: /bin/bash tests/preview-tests.sh
       - name: Performance guard tests (perf status, gate, clean, the hook)
         run: /bin/bash tests/perf-guard-tests.sh
+      - name: Night queue tests (deploys night-queue)
+        run: /bin/bash tests/nightqueue-tests.sh
       - name: Perf agent maintenance tests (worktree clones, caches, logs)
         run: /bin/bash tests/perf-maint-tests.sh
       - name: Perf history tests (the charts' history)
@@ -561,6 +563,8 @@ jobs:
         run: bash tests/preview-tests.sh
       - name: Performance guard tests
         run: bash tests/perf-guard-tests.sh
+      - name: Night queue tests
+        run: bash tests/nightqueue-tests.sh
       - name: Perf agent maintenance tests (worktree clones, caches, logs)
         run: bash tests/perf-maint-tests.sh
       - name: Perf history tests (the charts' history)
