@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Hosts: a Netlify site with many skipped deploys no longer drops out of the list, and a large Vercel account no longer loses the whole list; `deploys vercel deploy --sha` takes a commit hash only; Railway and Northflank no longer show a failed build's commit as live; `merges` counts your local day instead of the UTC day.
 - iPhone app releases: `scripts/check-appstore.py` (also in `scripts/precheck.sh`) checks the store texts against Apple's limits and keeps third-party names out of name, subtitle and keywords; "What's New" lives in `ios/AppStore/whatsnew.en.md` and `.de.md` and must match the app's version. `ios/smoke.sh` also tries the smallest iPhone, the largest iPad, dark mode with more contrast and the app's `deploycenter://` links.
 - Hosts: a newer Cloudflare preview no longer shows as the production state; Deno Deploy finds production behind more than 20 preview deployments; GitHub Pages looks further back when the last five runs failed; `headers-check` no longer fetches twice because a header value contains 405.
 - Hosts and calendars: `freeze import` converts events in another time zone or UTC into the deploy window's zone; `slowbuilds` reads fractional seconds and skips future entries; an Amplify rollback no longer picks a build recorded as HEAD; a hook status page with an HTTP error no longer counts as failed; DigitalOcean shows no failed commit as live and `logs --component` needs a name; an empty Fly, Koyeb, Deno, Northflank, Pages, Firebase or Heroku account no longer stops `triggers`.
