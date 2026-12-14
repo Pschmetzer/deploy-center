@@ -158,8 +158,9 @@ over midnight too), **Save**. Keys the editor does not know are kept.
 ### Calendar import
 
 `deploys freeze import <calendar.ics> [--dry-run]` turns the closed dates of a calendar file into freeze days. All-day
-events close their days (the end is exclusive); a timed event of one day closes those hours; a longer one, or one in
-UTC, closes whole days, because the calendar's zone may not be the window's zone. Events that ended before today are
+events close their days (the end is exclusive); a timed event of one day closes those hours. An event in UTC or in
+another zone (`TZID`) is moved into the window's zone first (New York 20:00 is Berlin 02:00 the next day); one whose
+zone is unknown, or one longer than a day, closes whole days. Events that ended before today are
 left out, and repeating events (RRULE) are left out too, with a count; add those days with `deploys freeze add`.
 `--dry-run` shows the rules without saving them.
 

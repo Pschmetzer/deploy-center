@@ -12,7 +12,7 @@ slowbuilds_from() {  # slowbuilds_from <now> <days> <recent> <threshold> <projec
     def med: sort | if length == 0 then null elif length % 2 == 1 then .[length / 2 | floor] else (.[length / 2 - 1] + .[length / 2]) / 2 end;
     [split("\n")[] | select(length > 0) | (try fromjson catch empty) | select(type == "object")
       | select(.result == "live" and (.seconds | type) == "number" and .seconds > 0 and (.at | type) == "string")
-      | (.at | (try fromdateiso8601 catch null)) as $t | select($t != null and $t >= $now - $days * 86400)
+      | (.at | tostring | sub("\\.[0-9]+Z$"; "Z") | (try fromdateiso8601 catch null)) as $t | select($t != null and $t >= $now - $days * 86400 and $t <= $now)
       | select($project == "" or .name == $project)
       | {name:(.name // "" | tostring), platform:(.platform // "" | tostring), t:$t, s:.seconds}]
     | group_by([.platform, .name]) | map(sort_by(.t))
