@@ -2223,7 +2223,14 @@ autofix_run() {  # autofix_run [dry] [<platform> <project> [again]]  (the two: -
 SCAN_STATE="$CONFIG_DIR/scan.json"
 SCAN_DIR="${DEPLOYS_SCAN_DIR:-$CONFIG_DIR/scan}"
 SCAN_PER_DAY="${DEPLOYS_SCAN_PER_DAY:-4}"          # scans per account per 24 h
-SCAN_MODEL="${DEPLOYS_SCAN_MODEL:-sonnet}"
+# The model of each kind of Claude run: checks and summaries run on Haiku, only runs that repair code on Sonnet.
+# models.json in the config folder overrides one kind: {"scan":"sonnet","autofix":"opus","conflicts":…,"checkfix":…}.
+claude_model() {  # claude_model <kind> <default>
+  local m=""
+  [ ! -f "$CONFIG_DIR/models.json" ] || m="$(jq -r --arg k "$1" '.[$k] // empty | strings | select(test("^[A-Za-z0-9._-]+$"))' "$CONFIG_DIR/models.json" 2>/dev/null)" || m=""
+  printf '%s' "${m:-$2}"
+}
+SCAN_MODEL="${DEPLOYS_SCAN_MODEL:-$(claude_model scan claude-haiku-5-5)}"
 # Saved Claude accounts (deploys prs claude accounts|add|use): each its own CLI folder, signed in once. The one in use
 # is exported here, so every Claude call of Deploy Center (conflicts, fixes, the limit probe) runs with it.
 CLAUDE_PROFILES_DIR="$CONFIG_DIR/claude-profiles"
@@ -2821,7 +2828,7 @@ AI_KEYCHAIN="deploy-center-anthropic"
 AI_API="${DEPLOYS_ANTHROPIC_API:-https://api.anthropic.com/v1}"
 ai_api_check() { api_url_ok "$AI_API" || die "DEPLOYS_ANTHROPIC_API must be an https address (it receives your API key)."; }
 AI_VERSION="2026-10-21"
-AI_DEFAULT_MODEL="claude-opus-5-5"
+AI_DEFAULT_MODEL="claude-haiku-5-5"
 AI_MODELS="claude-opus-5-5 claude-sonnet-5-5 claude-haiku-5-5"
 AI_DEFAULT_CAP=300000
 AI_USAGE="$CONFIG_DIR/ai-usage.json"
