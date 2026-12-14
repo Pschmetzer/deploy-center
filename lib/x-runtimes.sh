@@ -19,11 +19,11 @@ RT_EOL_PYTHON='{"3.6":"2021-12-23","3.7":"2023-06-27","3.8":"2024-10-07","3.9":"
 # rt_pins <file name> <content>: "node<TAB>spec" and/or "python<TAB>spec" lines from one file. Pure.
 rt_pins() {
   case "$1" in
-    .nvmrc|.node-version) printf '%s\n' "$2" | sed -n '/[^[:space:]]/{s/^[[:space:]]*//;s/[[:space:]#].*$//;p;q;}' | sed 's/^/node\t/' ;;
+    .nvmrc|.node-version) printf '%s\n' "$2" | sed -n '/[^[:space:]]/{s/^[[:space:]]*//;s/[[:space:]#].*$//;p;q;}' | awk '{ print "node\t" $0 }' ;;
     package.json) jq -r '(.engines.node // empty) | strings | "node\t\(.)"' <<<"$2" 2>/dev/null ;;
     .tool-versions) printf '%s\n' "$2" | awk '$1 == "nodejs" || $1 == "node" { print "node\t" $2 } $1 == "python" { print "python\t" $2 }' ;;
-    .python-version) printf '%s\n' "$2" | sed -n '/[^[:space:]]/{s/^[[:space:]]*//;s/[[:space:]#].*$//;p;q;}' | sed 's/^/python\t/' ;;
-    runtime.txt) printf '%s\n' "$2" | sed -n 's/^[[:space:]]*python-\([0-9][0-9.]*\).*/python\t\1/p' | head -1 ;;
+    .python-version) printf '%s\n' "$2" | sed -n '/[^[:space:]]/{s/^[[:space:]]*//;s/[[:space:]#].*$//;p;q;}' | awk '{ print "python\t" $0 }' ;;
+    runtime.txt) printf '%s\n' "$2" | sed -n 's/^[[:space:]]*python-\([0-9][0-9.]*\).*/python'$'\t''\1/p' | head -1 ;;
   esac
 }
 

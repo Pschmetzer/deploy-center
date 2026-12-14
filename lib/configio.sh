@@ -9,7 +9,7 @@ CFG_PARTS="providers.json prices.json rules.json budget.json window.json overrid
 
 # configio_main config export|import [<file>] [--yes]
 configio_main() {
-  local cx cf cfile cdo names stamp bak line masked new
+  local cx cf cfile cdo names stamp bak line masked new bad pretty
   if [ "$2" = export ]; then
     cx="{}"
     for cf in $CFG_PARTS; do
@@ -26,9 +26,14 @@ configio_main() {
   cfile="${3:-}"; [ -n "$cfile" ] && [ -r "$cfile" ] || die_usage "Usage: deploys config import <file> [--yes]"
   cdo=""; case "${4:-}" in --yes) cdo=1 ;; "") ;; *) die_usage "Usage: deploys config import <file> [--yes]" ;; esac
   jq -e '.kind == "deploys-config" and .version == 1 and (.files | type == "object")' "$cfile" >/dev/null 2>&1 || die "$cfile is not a file made by deploys config export"
+  # Every settings file is a JSON object: a null or a list would be written and break budget, rules and doctor.
+  bad="$(jq -r '[.files | to_entries[] | select((.value | type) != "object") | .key] | join(", ")' "$cfile")"
+  [ -z "$bad" ] || die "$cfile holds settings that are no JSON object ($bad); nothing was written"
   # A key or token that found its way in is refused: the masker of the logs is the judge. The line is named, not its text.
-  masked="$(af_mask < "$cfile")" || die "$cfile could not be checked for keys; nothing was written"
-  line="$(printf '%s\n' "$masked" | awk 'FILENAME == "-" { a[FNR] = $0; next } a[FNR] != $0 { print FNR; exit }' - "$cfile")"
+  # Compared in the shape `jq .` gives: the masker cuts lines over 4000 characters, and a compact export is one line.
+  pretty="$(jq . "$cfile")" || die "$cfile could not be read; nothing was written"
+  masked="$(af_mask <<<"$pretty")" || die "$cfile could not be checked for keys; nothing was written"
+  line="$(awk 'FILENAME == "-" { a[FNR] = $0; next } a[FNR] != $0 { print FNR; exit }' - <(printf '%s\n' "$pretty") <<<"$masked")"
   [ -z "$line" ] || die "$cfile holds something that looks like a key or token (line $line); remove it, keys belong in the keychain"
   names="$(jq -r '.files | keys[]' "$cfile")"
   while IFS= read -r cf; do

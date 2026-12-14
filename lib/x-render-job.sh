@@ -16,7 +16,10 @@ x_render_job_main() {
       --yes) yes=1 ;;
       -h|--help) echo "$usage"; return 0 ;;
       *) if [ -z "$s" ]; then case "$1" in -*) die_usage "Unknown option $1. $usage" ;; esac; s="$1"
-         elif [ -z "$cmd" ]; then cmd="$1"; else die_usage "Give the command as one argument, in quotes. $usage"; fi ;;
+         # An option after the service (--dry-run) is no job command: a billed job would start. A command
+         # that starts with "-" goes after --.
+         elif [ "$1" = -- ] && [ -z "$cmd" ]; then cmd="${2:-}"; [ -n "$cmd" ] && shift
+         elif [ -z "$cmd" ]; then case "$1" in -*) die_usage "Unknown option $1. $usage" ;; esac; cmd="$1"; else die_usage "Give the command as one argument, in quotes. $usage"; fi ;;
     esac
     shift
   done

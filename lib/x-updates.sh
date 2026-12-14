@@ -26,7 +26,7 @@ x_updates_main() {
         pinned: (.pinned // false), command: ("brew upgrade " + .name)} ] +
     [ ($b.casks // [])[] | {source: "cask", name: .name, installed: (.installed_versions | if type == "array" then join(", ") else . end),
         latest: .current_version, pinned: false, command: ("brew upgrade --cask " + .name)} ] +
-    [ $m | split("\n")[] | capture("^\\s*(?<id>[0-9]+)\\s+(?<name>.+?)\\s+\\((?<old>.+?) -> (?<new>.+)\\)\\s*$") |
+    [ $m | split("\n")[] | capture("^\\s*(?<id>[0-9]+)\\s+(?<name>.+)\\s+\\((?<old>[^()]+) -> (?<new>[^()]+)\\)\\s*$") |
         {source: "appstore", name: .name, installed: .old, latest: .new, pinned: false, command: ("mas upgrade " + .id)} ]')" \
     || die "The update lists could not be read."
   if [ "${json:-0}" = 1 ]; then

@@ -102,7 +102,7 @@ x_link_check_main() {
     code="$(curl -sSL --max-time 20 -A 'deploys-link-check' -o "$t/page" -w '%{http_code}' "$u/" 2>/dev/null)" || code=000
     curl -sSL --max-time 20 -A 'deploys-link-check' -o "$t/map" "$origin/sitemap.xml" 2>/dev/null || : > "$t/map"
     reached=false; case "$code" in 2*|3*) reached=true ;; esac
-    links="$( { lc_links "$(head -c 500000 "$t/page")" "$u/" "$ext" | sed 's/$/\thome page/'; lc_sitemap "$(head -c 2000000 "$t/map")" "$origin" | sed 's/$/\tsitemap/'; } | awk -F'\t' '!seen[$1]++')"
+    links="$( { lc_links "$(head -c 500000 "$t/page")" "$u/" "$ext" | awk '{ print $0 "\thome page" }'; lc_sitemap "$(head -c 2000000 "$t/map")" "$origin" | awk '{ print $0 "\tsitemap" }'; } | awk -F'\t' '!seen[$1]++')"
     found="$(printf '%s' "$links" | grep -c . || true)"
     checked="[]"
     if [ "$reached" = true ]; then
