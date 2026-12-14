@@ -90,3 +90,4 @@ ROOT_DEF='def rootpaths: {paths:([(.files // [])[] | .filename, (.previous_filen
   def rootmark($x; $roots): (.rootDir | rootnorm) as $r
     | if $r and ($x.pathsAll == true) and (($x.paths // []) | length) > 0 and ($x.commits // 0) > 0
       then {rootUntouched: (rooted($x.paths; $r; $roots[.repo] // []) | not)} else {} end;'
+export ROOT_DEF   # read by pending_of in the parallel readers (xargs)

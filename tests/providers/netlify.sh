@@ -108,7 +108,7 @@ expect "json: exit 0" "$rc" 0
 expect "json: sorted names" "$(echo "$out" | jq -c 'map(.name)')" '["blog","Paused","shop","static"]'
 expect "json: every contract field on every site" "$(echo "$out" | jq -c 'map(keys) | unique')" \
   '[["auto","dashboardUrl","deployable","domain","fetchError","id","lastAt","lastMsg","lastSha","lastState","latestId","latestSha","liveAt","name","paused","phase","ref","repo","rootDir","url"]]'
-expect "json: the base directory is the root folder (none: null)" "$(echo "$out" | jq -c '[.[] | {(.name): .rootDir}] | add | [.["site-blog"], .["site-shop"]]')" '["site",null]'
+expect "json: the base directory is the root folder (none: null)" "$(echo "$out" | jq -c '[.[] | {(.name): .rootDir}] | add | [.blog, .shop]')" '["site",null]'
 expect "json: phases are contract phases" "$(echo "$out" | jq '[.[].phase] - ["queued","building","ready","failed","canceled",null] | length')" 0
 shop="$(echo "$out" | jq -c '.[] | select(.name=="shop")')"
 expect "json: shop off and deployable" "$(echo "$shop" | jq -c '[.auto, .deployable, .paused]')" '[false,true,false]'
