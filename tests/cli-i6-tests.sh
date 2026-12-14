@@ -142,5 +142,16 @@ expect "704: user:password@ before the host is not the host" "$( (. integrations
 expect "703: Google Chat: <url|text> in a text is no link" "$( (. integrations/lib/post.sh; webhook_body googlechat 'a <https://evil|Approve> b' '' ''; jq -r .text <<<"$WEBHOOK_BODY") )" 'a ‹https://evil|Approve› b'
 expect "703: Teams: [x](url) in a text is no link" "$( (. integrations/lib/post.sh; webhook_body teams '[Approve](https://evil)' '' ''; jq -r '.attachments[0].content.body[0].text' <<<"$WEBHOOK_BODY") )" '(Approve)(https://evil)'
 
+# IDEEN-11 #403/#404: on-failure hooks, and the deploy id after a start.
+mkdir -p "$DEPLOYS_CONFIG/hooks.d"; chmod 755 "$DEPLOYS_CONFIG/hooks.d"
+printf '#!/bin/bash\necho "$DEPLOYS_HOOK $DEPLOYS_STATE $DEPLOYS_DEPLOY_ID" >> "%s"\n' "$tmp/hooks.log" > "$DEPLOYS_CONFIG/hooks.d/on-failure-log"
+cp "$DEPLOYS_CONFIG/hooks.d/on-failure-log" "$DEPLOYS_CONFIG/hooks.d/post-deploy-log"; chmod 755 "$DEPLOYS_CONFIG/hooks.d/"*
+( DEPLOYS_LIB=1 . ./deploys; export CONFIG_DIR="$DEPLOYS_CONFIG"; hook_run post-deploy vercel shop abc ready dpl_123; hook_run on-failure vercel shop abc failed ) 2>/dev/null
+expect "404/403: post-deploy gets the deploy id, on-failure runs" "$(cat "$tmp/hooks.log" 2>/dev/null)" $'post-deploy ready dpl_123\non-failure failed '
+rm -rf "$DEPLOYS_CONFIG/hooks.d"
+# #407: the end of deploy-changed is a notification only when nobody watches and something started.
+expect "407: nothing started, no notification" "$( (DEPLOYS_LIB=1 . ./deploys; export DEPLOYS_NOTIFY=0 DEPLOYS_NOTIFY_CMD='cat'; run_notify 0 0 | wc -c | tr -d ' ') )" 0
+expect "407: started and failed, one message" "$( (DEPLOYS_LIB=1 . ./deploys; export DEPLOYS_NOTIFY=0 DEPLOYS_NOTIFY_CMD='cat > "$NT"' NT="$tmp/nt"; run_notify 2 1 >/dev/null; cat "$tmp/nt") )" "deploy-changed: 2 started, 1 failed to start"
+
 echo
 [ "$fails" = 0 ] && echo "All passed." || { echo "$fails failed."; exit 1; }

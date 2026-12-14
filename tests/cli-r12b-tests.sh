@@ -214,6 +214,8 @@ vm() { ( verify_main verify x --tries 1 --every 0 --no-rollback "$@" ) 2>"$tmp/v
 expect "verify: --match finds the text" "$(vm --match hello)" "rc=0"
 expect "verify: --match with text that is not there fails (exit 2, no rollback)" "$(vm --match nothere; grep -c 'does not contain' "$tmp/vm.err")" $'rc=2\n1'
 expect "verify: --header with a value that is there" "$(vm --header 'X-Test: ab')" "rc=0"
+expect "verify: --not-contains with text that is not there passes" "$(vm --not-contains "Application error")" "rc=0"
+expect "verify: --not-contains with text that is there fails" "$(vm --not-contains world; grep -c 'contains "world"' "$tmp/vm.err")" $'rc=2\n1'
 expect "verify: --header that is missing fails" "$(vm --header 'X-Other: 1')" "rc=2"
 expect "verify: no answer says why (DNS)" "$(VMODE=dns vm; grep -c 'DNS: the name was not found' "$tmp/vm.err")" $'rc=2\n1'
 expect "verify: --json carries why for a failing check" "$(VMODE=dns json=1 vm >/dev/null; jq -c '.checks[0].why' "$tmp/vm.out")" '["DNS: the name was not found"]'
