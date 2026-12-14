@@ -270,7 +270,7 @@ perf_notify() {  # perf_notify <title> <text>
 # red-since time; notifies once red for notifyAfterMin (at most every notifyEveryMin); cleanup every 10 min.
 perf_tick_main() {
   local raw procs conf snap now lvl since last top lastc
-  conf="$(perf_conf)"; raw="$(perf_raw)" || return 0; procs="$(perf_procs)" || return 0
+  conf="$(perf_conf)"; raw="$(perf_raw)" || return 0; procs="$(perf_procs "$(echo "$raw" | awk '{print $5}')")" || return 0
   now="${raw%% *}"
   snap="$(perf_judge "$raw" "$procs" "$conf" "$(perf_prev_sample "$now" 30)")" || return 0
   perf_record "$now" "$(echo "$raw" | awk '{print $11}')"
@@ -299,9 +299,11 @@ perf_tick_main() {
   if declare -F perfdocker_idle_tick >/dev/null && [ $(( now - $(perf_stamp last-docker) )) -ge 300 ]; then
     echo "$now" > "$PERF_DIR/last-docker"; perfdocker_idle_tick "$lvl" "$(jq -r '.memoryTight // false' <<<"$snap")" || true
   fi
+  perf_lower_checks "$lvl" || true
   ! declare -F perf_shed_tick >/dev/null || perf_shed_tick "$snap" || true
   ! declare -F perf_finished_tick >/dev/null || perf_finished_tick || true
   ! declare -F disk_tick >/dev/null || disk_tick || true
+  ! declare -F wtdeps_tick >/dev/null || wtdeps_tick || true   # lib/x-worktree-deps.sh: new worktrees get node_modules as a clone
   [ ! -f "$(perf_relief_file)" ] || perf_relief_resume >/dev/null || true
   ! declare -F log_rotate >/dev/null || [ -z "$(find "$PERF_DIR/clean.log" -size +1024k 2>/dev/null)" ] || mv -f "$PERF_DIR/clean.log" "$PERF_DIR/clean.log.1"
   declare -F perf_caches >/dev/null && perf_caches measure >/dev/null 2>&1 &
@@ -310,6 +312,68 @@ perf_tick_main() {
     echo "$now" > "$PERF_DIR/last-clean"
     if [ "$(jq -r .clean <<<"$conf")" = true ]; then json=0 perf_clean_main --yes --quiet; else json=0 perf_clean_main --dry-run --quiet; fi
   fi
+  return 0
+}
+
+# perf_check_trees: the processes of this user's running check runs, one line "root<TAB>pid<TAB>stat<TAB>args" per
+# process (a run is its topmost check and everything below it, as perf_procs counts it). Never protected processes
+# (PERF_PROTECT_RE: Claude, Xcode, databases ...), never deploys itself. Fixture "psl" in tests.
+perf_check_trees() {
+  perf_src psl ps -axo pid=,ppid=,uid=,stat=,args= | awk -v me="$(id -u)" -v self="$$" -v prot="$PERF_PROTECT_RE|/deploys( |$)|lib/perf[a-z]*\\.sh" "$PERF_AWK_FN"'
+    { pid = $1; pp = $2; a = $0; sub(/^ *[0-9]+ +[0-9]+ +[0-9]+ +[^ ]+ +/, "", a)
+      par[pid] = pp; U[pid] = $3; S[pid] = $4; A[pid] = a; C[pid] = ischeck(a) }
+    END { for (p in par) { r = ""; q = p
+        for (d = 0; d < 40 && (q in par); d++) { if (C[q]) r = q; if (par[q] == q) break; q = par[q] }
+        if (r == "" || U[p] != me || p == self || A[p] ~ prot || A[r] ~ prot) continue
+        printf "%s\t%s\t%s\t%s\n", r, p, S[p], A[p] } }'
+}
+
+# perf_lower_checks <level>: the agent moves running check processes to background priority, so the Mac stays usable
+# while they run: `taskpolicy -b -p <pid>` (background QoS on a running process: efficiency cores, low disk and network
+# priority, no admin needed; it applies to that process, so every process of the tree gets it, and children started
+# later inherit it), else `renice -n 10` (cannot be undone without admin). perf.json "lowPriority": "busy" (default)
+# lowers while the Mac is yellow or red and gives the background QoS back (`taskpolicy -B -p`) once it is green, so a
+# check runs at full speed on an idle Mac; "always" lowers every check run; false lowers nothing and gives back what was
+# lowered. perf/lowered.tsv remembers what was done ("pid<TAB>start time<TAB>tp|nice"), only for the same process.
+perf_lower_checks() {
+  local lvl="$1" mode tp="${DEPLOYS_PERF_TASKPOLICY:-/usr/sbin/taskpolicy}" f="$PERF_DIR/lowered.tsv" want=0 pid how ls cur n=0 back=0
+  local trees new=""
+  mode="$(perf_conf 2>/dev/null | jq -r '.lowPriority | tostring' 2>/dev/null)"
+  case "$mode" in always) want=1 ;; busy) [ "$lvl" = green ] || want=1 ;; esac
+  [ "$want" = 1 ] || [ -s "$f" ] || return 0
+  mkdir -p "$PERF_DIR" 2>/dev/null || return 0
+  # What was lowered before: keep the entries of processes that still run (same start time), give QoS back when wanted.
+  if [ -s "$f" ]; then
+    while IFS="$(printf '\t')" read -r pid ls how; do
+      case "$pid" in ''|*[!0-9]*) continue ;; esac
+      cur="$(perf_relief_lstart "$pid")"
+      [ -n "$cur" ] && [ "$cur" = "$ls" ] || continue
+      if [ "$want" = 0 ] && [ "$how" = tp ] && [ -x "$tp" ]; then
+        "$tp" -B -p "$pid" >/dev/null 2>&1 && { back=$((back + 1)); continue; }
+      fi
+      new="$new$pid	$ls	$how
+"
+    done < "$f"
+  fi
+  if [ "$want" = 1 ]; then
+    trees="$(perf_check_trees 2>/dev/null)"
+    while IFS="$(printf '\t')" read -r _ pid _ _; do
+      case "$pid" in ''|*[!0-9]*) continue ;; esac
+      case "$new" in "$pid	"*|*"
+$pid	"*) continue ;; esac
+      ls="$(perf_relief_lstart "$pid")"; [ -n "$ls" ] || continue
+      if [ -x "$tp" ] && "$tp" -b -p "$pid" >/dev/null 2>&1; then how=tp
+      elif renice -n 10 -p "$pid" >/dev/null 2>&1; then how=nice
+      else continue; fi
+      new="$new$pid	$ls	$how
+"; n=$((n + 1))
+    done <<EOF3
+$trees
+EOF3
+  fi
+  if [ -n "$new" ]; then printf '%s' "$new" > "$f.$$" && mv -f "$f.$$" "$f"; else rm -f "$f"; fi
+  [ "$n" = 0 ] || perf_log "priority: $n check process(es) moved to background priority (level $lvl)"
+  [ "$back" = 0 ] || perf_log "priority: $back check process(es) back to normal priority (level $lvl)"
   return 0
 }
 
