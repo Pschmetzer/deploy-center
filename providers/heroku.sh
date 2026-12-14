@@ -149,6 +149,11 @@ HEROKU_JQ='
     elif . == "failed" then "failed"
     else null end;
   def sha: ((.description // "") | capture("^Deploy (?<s>[0-9a-f]{7,40})$")? | .s) // null;
+  # rb_from($all; $i): the index of the release whose code release $i runs. A rollback release has no sha of its
+  # own ("Rollback to v5"): follow it to v5 (and on, if v5 is one too); null when v5 is not among $all.
+  def rb_from($all; $i): (($all[$i].description // "") | (capture("^Roll ?back to v(?<v>[0-9]+)"; "i") | .v | tonumber) // null) as $v
+    | if $v == null then $i else ([$all | to_entries[] | select(.value.version == $v and .key > $i) | .key][0]) as $j
+      | if $j == null then null else rb_from($all; $j) end end;
 '
 
 heroku_meta() {
@@ -191,7 +196,11 @@ heroku_json() {
     ($rows | map({(.name): .}) | add // {}) as $by
     | [$apps[] | . as $a | ($by[$a.name] // {rel:[]}) as $x | ($x.rel[0] // {}) as $new
       | ([$x.rel[] | select(.status == "succeeded")][0] // {}) as $live
-      | ([$x.rel[] | select(.status == "succeeded") | sha | select(. != null)][0] // null) as $lsha
+      # The code that is live: from the current release (a rollback followed to where it went), not the newest
+      # deploy that succeeded, which after a rollback is the one rolled back from.
+      | ((($x.rel | map(.current == true) | index(true)) // ([$x.rel[] | .status == "succeeded"] | index(true))) as $li
+         | if $li == null then null else rb_from($x.rel; $li) end) as $from
+      | (if $from == null then null else ([$x.rel[$from:][] | select(.status == "succeeded") | sha | select(. != null)][0] // null) end) as $lsha
       | {name:$a.name, id:$a.name, auto:null, deployable:true, paused:($a.maintenance // false),
          repo:null, ref:null,
          domain:(($a.web_url // "") | sub("^https?://";"") | sub("/.*$";"") | if . == "" then null else . end),

@@ -269,7 +269,8 @@ digitalocean_app_last() {
   else
     d="$(jq -nc --arg e "$d" '{fetchError:$e}')"
   fi
-  jq -nc --argjson a "$a" --argjson d "$d" '$a + {_d:$d}'
+  # On stdin, not as arguments: the app holds its spec, and a spec can hold plain env values (ps shows arguments).
+  printf '%s\n%s\n' "$a" "$d" | jq -sc '.[0] + {_d:.[1]}'
 }
 
 digitalocean_json() {
@@ -330,7 +331,7 @@ digitalocean_off() {
       [ -n "$_n" ] || continue
       ( digitalocean_off_one "$_n" ) || _bad=$((_bad + 1))
     done <<< "$_names"
-    [ "$_bad" = 0 ] || die "$_bad DigitalOcean apps could not be switched off (see above); the others are done"
+    [ "$_bad" = 0 ] || die "$_bad DigitalOcean app$([ "$_bad" = 1 ] || echo s) could not be switched off (see above); the others are done"
     echo "Done. No DigitalOcean app deploys on push any more."
     return 0
   fi
@@ -352,7 +353,7 @@ digitalocean_off_one() {
     || die "DigitalOcean: could not save the spec of $app; nothing was changed"
   new="$(echo "$spec" | jq -c "$DIGITALOCEAN_JQ"'push_off')"
   # update_all_source_versions stays false: the PUT must not pull a newer commit.
-  res="$(digitalocean_call PUT "/v2/apps/$id" "$(jq -nc --argjson s "$new" '{spec:$s, update_all_source_versions:false}')")" \
+  res="$(digitalocean_call PUT "/v2/apps/$id" "$(printf '%s' "$new" | jq -c '{spec:., update_all_source_versions:false}')")" \
     || die "DigitalOcean: could not update the spec of $app (the old one is kept in $back)"
   left="$(echo "$res" | jq -r "$DIGITALOCEAN_JQ"'.app.spec // {} | [components[] | select(push_flag == true) | .name] | join(", ")')"
   [ -z "$left" ] || die "DigitalOcean: $app still deploys on push for: $left"
@@ -374,7 +375,7 @@ digitalocean_on_one() {
   new="$(echo "$spec" | jq -c --slurpfile old "$back" "$DIGITALOCEAN_JQ"'push_from($old[0])')"
   # Restored: the saved spec is set aside, so a later `on --all` does not undo what was turned off by hand since.
   if [ "$new" = "$spec" ]; then mv -f "$back" "$back.restored"; echo "DigitalOcean: $app already has the saved deploy-on-push settings"; return 0; fi
-  digitalocean_call PUT "/v2/apps/$id" "$(jq -nc --argjson s "$new" '{spec:$s, update_all_source_versions:false}')" >/dev/null \
+  digitalocean_call PUT "/v2/apps/$id" "$(printf '%s' "$new" | jq -c '{spec:., update_all_source_versions:false}')" >/dev/null \
     || die "DigitalOcean: could not update the spec of $app"
   mv -f "$back" "$back.restored"
   echo "DigitalOcean: $app deploys on push again, as before"
@@ -401,7 +402,7 @@ digitalocean_deploy_json() {
   out="$(digitalocean_call POST "/v2/apps/$id/deployments" "{\"force_build\":$force}")" \
     || { rm -f "$lock"; die "DigitalOcean: could not start a deployment of $app"; }
   echo "$out" | jq -e '.deployment.id' >/dev/null 2>&1 || { rm -f "$lock"; die "DigitalOcean: $(echo "$out" | head -c 400)"; }
-  echo "$out" | jq --argjson a "$(echo "$info" | jq -c .app)" "$DIGITALOCEAN_JQ"'
+  { echo "$info" | jq -c .app; echo "$out"; } | jq -s '.[0] as $a | .[1] | '"$DIGITALOCEAN_JQ"'
     .deployment | {id, url:($a | url_of), state:(.phase // null), phase:(.phase | phase)}'
 }
 

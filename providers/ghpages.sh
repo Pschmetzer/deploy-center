@@ -75,6 +75,8 @@ ghpages_sites() {
     lines="$lines$(jq -nc --arg r "$repo" --arg w "${wf:-pages.yml}" --arg f "${ref:-main}" '{repo:$r, workflow:$w, ref:$f}')"$'\n'
   done
   f="$(ghpages_file)"
+  # A damaged file is no "no sites": every site in it would vanish from the list without a word.
+  [ ! -s "$f" ] || jq -e 'type == "array"' "$f" >/dev/null 2>&1 || die "GitHub Pages: $f is damaged (not a JSON list): fix it or remove it"
   [ ! -s "$f" ] || lines="$lines$(jq -c '.[]? | select(type == "object" and (.repo | type == "string")) | {repo, workflow:(.workflow // "pages.yml"), ref:(.ref // "main")}' "$f" 2>/dev/null)"$'\n'
   printf '%s' "$lines" | jq -sc '
     map(select(.repo | test("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")) | select(.workflow | test("^([A-Za-z0-9_.-]+\\.ya?ml|[0-9]+)$")) | select(.ref | test("^[A-Za-z0-9_./-]+$") and (startswith("-") | not)))

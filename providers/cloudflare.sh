@@ -339,7 +339,7 @@ cloudflare_off() {
       [ -n "$_n" ] || continue
       ( cloudflare_off_one "$_n" ) || _bad=$((_bad + 1))
     done <<< "$_names"
-    [ "$_bad" = 0 ] || die "$_bad Cloudflare projects could not be switched off (see above); the others are done"
+    [ "$_bad" = 0 ] || die "$_bad Cloudflare project$([ "$_bad" = 1 ] || echo s) could not be switched off (see above); the others are done"
     echo "Done. No Cloudflare project deploys on push any more."
     return 0
   fi
