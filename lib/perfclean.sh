@@ -47,7 +47,7 @@ perf_candidates() {
       for (k = 1; k <= np; k++) { pid = order[k]; a = A[pid]
         if (pid == self || (pid in job) || a ~ prot || index(paused, " " pid " ")) continue
         rule = ""; live = 0; q = P[pid]; hops = 0
-        while (q > 1 && hops < 40) { if (A[q] ~ /claude-code\/[^ ]*\/claude( |$)|\/\.local\/bin\/claude( |$)/) live = 1; q = P[q]; hops++ }
+        while (q > 1 && hops < 40) { if (A[q] ~ /claude-code\/[^ ]*\/claude( |$)|\/claude\/versions\/[0-9][^ \/]*( |$)|@anthropic-ai\/claude-code\/cli\.js|\/bin\/claude( |$)/) live = 1; q = P[q]; hops++ }
         if (a ~ /next dev|vite( |$)/ && TTY[pid] ~ /^\?+$/ && AGE[pid] > 7200 && !live) {
           ns = split(sess, ss, "\t"); insess = 0
           for (i = 1; i <= ns; i++) if (ss[i] != "" && (pid in cwd) && index(cwd[pid] "/", ss[i] "/") == 1) insess = 1
@@ -175,7 +175,7 @@ perf_reap_list() {
         up = 0; bad = 0; live = 0; q = P[p]; h = 0
         while (q > 1 && h < 40) { if (C[q] == k) up = 1
           if (A[q] ~ /Code Helper|Visual Studio Code|Cursor\.app|Xcode\.app|lldb|--inspect/ || ST[q] ~ /T/) bad = 1
-          if (A[q] ~ /claude-code\/[^ ]*\/claude( |$)|\/\.local\/bin\/claude( |$)/) live = 1; q = P[q]; h++ }
+          if (A[q] ~ /claude-code\/[^ ]*\/claude( |$)|\/claude\/versions\/[0-9][^ \/]*( |$)|@anthropic-ai\/claude-code\/cli\.js|\/bin\/claude( |$)/) live = 1; q = P[q]; h++ }
         if (up || bad) continue
         # CPU progress: same process (start within 5 s), cpu seconds unchanged since OT
         # the whole tree: an idle vitest or tsc parent with busy workers still works

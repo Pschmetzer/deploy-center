@@ -70,19 +70,37 @@ PERF_AWK_FN='
       return 0 }
 '
 
+# perf_session_pids: the pids of ~/.claude/sessions/<pid>.json, the file Claude Code writes for every running session
+# (terminal, Claude app, IDE), one line "pid alive" (alive: 1 when the process exists, also when ps cannot see it, as in
+# a sandbox where only kill -0 answers "not permitted"; 0 when it is gone). In tests only the fixture's ps counts.
+perf_session_pids() {
+  local d="${DEPLOYS_LOCAL_SESSIONS_DIR:-$HOME/.claude/sessions}" f p e
+  for f in "$d"/*.json; do
+    [ -f "$f" ] || continue
+    p="${f##*/}"; p="${p%.json}"; case "$p" in ''|*[!0-9]*) continue ;; esac
+    if [ -n "${DEPLOYS_PERF_FIXTURE:-}" ]; then echo "$p 0"; continue; fi
+    if e="$(kill -0 "$p" 2>&1)"; then echo "$p 1"
+    else case "$e" in *ermitted*) echo "$p 1" ;; *) echo "$p 0" ;; esac; fi
+  done
+}
+
 # perf_procs [<cores>]: JSON {groups:[{key,label,count,mb}], top:[{pid,mb,group,name}], sessions, checks, weight,
 # runs:[{pid,name,weight,workers,mb}]}. One ps pass. A check run is a tree: its topmost check and everything below it.
 # Its weight is what it costs the Mac, in "one ordinary check" units (about 4 busy cores): 1, or workers / 4 for a
 # runner with a worker pool (vitest, jest, playwright, next build: the --maxWorkers / --workers / -w flag, else the
 # node processes seen below it, else the runner's default: cores - 1, playwright cores / 2), at least 2 for a tsc with
 # a heap of 4 GB or more (--max-old-space-size) and for a tree over 4 GB RSS. The cap compares against the sum.
+# A session is a Claude Code process (by its path: the Claude app's claude-code, the native install's versions folder,
+# npm's @anthropic-ai/claude-code, a `claude` on the PATH) or the pid of a session file; its own claude children (a
+# launcher that starts the real binary) are not counted again. Session files of pids that ps does not show (a sandboxed
+# ps) count when the pid is alive.
 perf_procs() {
   local cpu="${1:-}"
   case "$cpu" in ''|*[!0-9]*|0) cpu="$(perf_src ncpu sysctl -n hw.ncpu)"; case "$cpu" in ''|*[!0-9]*|0) cpu=8 ;; esac ;; esac
-  perf_src ps ps -axo pid=,ppid=,rss=,args= | awk -v cpu="$cpu" "$PERF_AWK_FN"'
+  { perf_session_pids | sed 's/^/@S /'; perf_src ps ps -axo pid=,ppid=,rss=,args=; } | awk -v cpu="$cpu" "$PERF_AWK_FN"'
     function grp(a) {
       if (a ~ /Claude\.app\/Contents\/Helpers\/disclaimer/) return "claudeapp"
-      if (a ~ /claude-code\/[^ ]*\/claude( |$)|\/\.local\/bin\/claude( |$)|^claude( |$)/) return "claude"
+      if (a ~ /claude-code\/[^ ]*\/claude( |$)|\/claude\/versions\/[0-9][^ \/]*( |$)|@anthropic-ai\/claude-code\/cli\.js|\/bin\/claude( |$)|^claude( |$)|^claude-[0-9][^ ]*( |$)/) return "claude"
       if (a ~ /Claude\.app\//) return "claudeapp"
       if (a ~ /Google Chrome|Chromium/) return "chrome"
       if (a ~ /com\.docker|Docker\.app|Virtualization\.VirtualMachine|qemu/) return "docker"
@@ -91,9 +109,13 @@ perf_procs() {
       if (a ~ /next dev|next-server|vite( |$)|webpack-dev|nodemon|esbuild/) return "dev"
       if (a ~ /Xcode\.app|swiftc|swift-frontend|sourcekit|clang|\/ld( |$)/) return "xcode"
       return "other" }
+    $1 == "@S" { sf[$2] = $3 + 0; next }
     { pid = $1; pp = $2; rss = $3; a = $0; sub(/^ *[0-9]+ +[0-9]+ +[0-9]+ +/, "", a)
-      g = grp(a); n[g]++; mb[g] += rss / 1024; par[pid] = pp; G[pid] = g; A[pid] = a; R[pid] = rss }
+      g = grp(a); if ((pid in sf) && g != "claudeapp" && tolower(a) ~ /claude/) g = "claude"
+      n[g]++; mb[g] += rss / 1024; par[pid] = pp; G[pid] = g; A[pid] = a; R[pid] = rss }
     END {
+      for (p in G) if (G[p] == "claude" && G[par[p]] != "claude") ses++
+      for (p in sf) if (!(p in G) && sf[p]) ses++
       lab["claude"] = "Claude Code sessions"; lab["claudeapp"] = "Claude app"; lab["chrome"] = "Chrome"; lab["docker"] = "Docker and VMs"
       lab["mcp"] = "MCP servers"; lab["checks"] = "Checks and builds"; lab["dev"] = "Dev servers"; lab["xcode"] = "Xcode and Swift"; lab["other"] = "Other"
       # A run counts once: the topmost check of its tree (a shell or npm between two checks does not split it).
@@ -114,7 +136,7 @@ perf_procs() {
         if (match(a, /--max-old-space-size=[0-9]+/) && substr(a, RSTART + 21, RLENGTH - 21) + 0 >= 4096 && wt < 2) wt = 2
         if (RM[r] >= 4194304 && wt < 2) wt = 2
         WT[r] = int(wt * 100 + 0.5) / 100; tw += WT[r]; WK[r] = int(wk + 0.5) }
-      printf "{\"sessions\":%d,\"checks\":%d,\"weight\":%s,\"runs\":[", n["claude"], roots, int(tw * 100 + 0.5) / 100
+      printf "{\"sessions\":%d,\"checks\":%d,\"weight\":%s,\"runs\":[", ses, roots, int(tw * 100 + 0.5) / 100
       s = ""; for (r in RM) { nm = base(substr(A[r], 1, index(A[r] " ", " ") - 1)); if (nm ~ /^(node|bun|deno|npm|npx|pnpm|yarn|rtk)$/ && script(A[r]) != "") nm = script(A[r]); gsub(/[\\"]/, "", nm)
         printf "%s{\"pid\":%d,\"name\":\"%s\",\"weight\":%s,\"workers\":%d,\"mb\":%d}", s, r, nm, WT[r], WK[r], RM[r] / 1024; s = "," }
       printf "],\"groups\":["
