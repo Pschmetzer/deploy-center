@@ -137,6 +137,8 @@ wtdeps_tick() {
       # the main checkout has no node_modules yet: try again on a later run
       skipped) case "$r" in *"has no node_modules"*) ;; *) printf '%s\n' "$wt" >> "$seen" ;; esac ;;
       *) printf '%s\n' "$wt" >> "$seen"
+         # The clone takes no space here, but a backup would copy it in full: Time Machine leaves it out.
+         [ "${r%%"$tab"*}" != cloned ] || [ ! -d "$wt/node_modules" ] || tmutil addexclusion "$wt/node_modules" >/dev/null 2>&1 || true
          printf '%s worktree-deps %s: %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$wt" "${r#*	}" >> "$pd/clean.log" 2>/dev/null ;;
     esac
     n=$((n + 1)); [ "$n" -lt 5 ] || break

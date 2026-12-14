@@ -135,7 +135,10 @@ eigene Logs über 1 MB werden zu `<Name>.log.1`; bei Docker oder OrbStack, nur w
 wird dafür nie gestartet, `docker context` wählt die Engine), Build-Cache älter als 7 Tage, hängende Images und
 Images, die kein Container nutzt, älter als `dockerImageDays` (30), nie Container oder Volumes; Xcode-DerivedData,
 die 7 Tage unverändert sind, und `xcrun simctl delete unavailable` (nicht während Xcode, ein Build oder der Simulator
-läuft); `pnpm store prune`, `npm cache verify`, `brew cleanup --prune=30`. Ergebnis in `perf/maint.json` und
+läuft); `pnpm store prune`, `npm cache verify`, `brew cleanup --prune=30`; Time Machine lässt aus, was von selbst
+wiederkommt (`tmutil addexclusion`, ohne Administrator; die Ordner bleiben): `node_modules`, `.next`, `.turbo` und
+`.build` in den Clean-Wurzeln und den Repos laufender Sessions, DerivedData, Simulator-Caches, `~/.npm`, der
+pnpm-Store und `~/.cache`. Ein per `worktreeDeps` geklontes `node_modules` wird sofort ausgelassen. Ergebnis in `perf/maint.json` und
 `perf/maint.log`. `"maintenance": {"enabled": false}` in `perf.json` schaltet sie ab.
 
 ## Entlasten bei Speicherdruck
