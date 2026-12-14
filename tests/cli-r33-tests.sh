@@ -122,7 +122,7 @@ chmod +x "$tmp/bin/gh"
 expect "ci: check runs unreadable is unknown, not green" "$(cli ci acme/shop abc1234 --json 2>/dev/null | jq -r .state)" "unknown"
 rm -f "$tmp/bin/gh"
 # DEPLOYS_NOW counts only in tests: a stray one in a shell is not read.
-expect "DEPLOYS_NOW outside tests is not read" "$(DEPLOYS_TESTING= DEPLOYS_NOW="fri 15:30 2026-11-13" bash -c '. lib/prs.sh 2>/dev/null; prs_now' | grep -c '^[0-9][0-9]*$')" 1
+expect "DEPLOYS_NOW outside tests is not read" "$(DEPLOYS_TESTING="" DEPLOYS_NOW="fri 15:30 2026-11-13" bash -c '. lib/prs.sh 2>/dev/null; prs_now' | grep -c '^[0-9][0-9]*$')" 1
 # completion: each command has one line in the flag table (a second one was never reached).
 expect "completion: no command twice in the flag table" "$(sed -n '/flags_table="/,/"$/p' lib/completion.sh | sed 's/^ *flags_table="//' | cut -d: -f1 | sort | uniq -d | tr '\n' ' ')" ""
 

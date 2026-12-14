@@ -507,7 +507,7 @@ coolify_rollback_target() {
   t="$(echo "$list" | jq -c "$COOLIFY_JQ"'[(.deployments // []) | prod | .[] | select(.status == "finished")] as $f
     | ($f[0] // {}) as $l | ($l.commit // null) as $live
     # after a rollback: search behind the deployment that first built the live commit, not behind the rollback
-    | (if $l.rollback == true then ([$f | to_entries[] | select(.value.rollback != true and .value.commit == $live) | .key][0] // 0) else 0 end) as $o
+    | (if $l.rollback == true then ([$f | to_entries[] | select(.value.rollback != true and .value.commit == $live) | .key][0] // ($f | length)) else 0 end) as $o
     | [$f[($o + 1):][] | select(.rollback != true and .commit != $live and .commit != "HEAD" and (.commit // "") != "")][0] // empty
     | {id:(.deployment_uuid // null), sha:.commit, createdAt:(.created_at | t), wasLive:true, liveId:($l.deployment_uuid // null)}')"
   [ -n "$t" ] || die "Coolify: $1 has no earlier finished deployment of another commit to go back to"
@@ -530,7 +530,7 @@ coolify_rollback() {
   fi
   jq -nc --argjson o "$(printf '%s' "$out" | jq -c 'if type == "object" then . else {} end' 2>/dev/null || echo '{}')" \
     --arg t "$target" --arg a "$1" --arg img "$local_img" \
-    '{id:($o.deployment_uuid // $t), state:"queued", phase:"queued", commit:$t, imageReused:($img != ""),
+    '{id:($o.deployment_uuid // null), state:"queued", phase:"queued", commit:$t, imageReused:($img != ""),
       message:"Coolify: \($a) is going back to \($t[0:7])\(if $img != "" then " (image still on the server: no build)" else "" end)"}'
 }
 

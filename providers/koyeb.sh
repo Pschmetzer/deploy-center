@@ -99,20 +99,41 @@ koyeb_has() {
 
 koyeb_json() {
   local _KOYEB_KEY=""; _KOYEB_KEY="$(koyeb_key 2>/dev/null)" || _KOYEB_KEY=""
-  local out
+  local out id d rows="" tmpd lim=4 n=0 pids=()
   out="$(koyeb_services)" || die "Could not list Koyeb services"
-  printf '%s' "$out" | jq "$KOYEB_JQ"'
-    [.services[] | . as $s
+  # The phase is the newest deployment's, not the service's: a service whose newest redeploy failed stays
+  # HEALTHY while the old deployment serves. One call per service, four at a time (DEPLOYS_PARALLEL).
+  tmpd="$(mktemp -d)"
+  if declare -F parallel_limit >/dev/null; then lim="$(parallel_limit 4)"; fi
+  while IFS= read -r id; do
+    [ -n "$id" ] && koyeb_valid "$id" || continue
+    n=$((n + 1))
+    (
+      if d="$(koyeb_call GET "/deployments?service_id=$id&limit=1" 2>&1)" \
+        && printf '%s' "$d" | jq -e '.deployments | type == "array"' >/dev/null 2>&1; then
+        printf '%s' "$d" | jq -c --arg i "$id" '{id:$i, dep:(.deployments[0] // null)}'
+      else jq -nc --arg i "$id" --arg e "$d" '{id:$i, dep:null, err:$e}'; fi > "$tmpd/$n"
+    ) &
+    pids+=("$!")
+    par_room "$lim"
+  done < <(printf '%s' "$out" | jq -r '.services[].id // empty')
+  # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
+  wait ${pids[@]+"${pids[@]}"}
+  rows="$(cat "$tmpd"/* 2>/dev/null)"; rm -rf "$tmpd"
+  printf '%s' "$out" | jq --slurpfile rows <(printf '%s' "$rows") "$KOYEB_JQ"'
+    ($rows | map({(.id): .}) | add // {}) as $by
+    | [.services[] | . as $s | ($by[$s.id] // {}) as $x | ($x.dep // null) as $d
       # A redeploy repeats a deployment: a service that never had one cannot be deployed from here.
       | {name:$s.name, id:$s.id, auto:null,
          deployable:((($s.latest_deployment_id // $s.active_deployment_id // "") | tostring) != ""),
          paused:(($s.status // "") | test("^(PAUSED|PAUSING)$")),
          repo:null, ref:null, domain:null, url:null,
          dashboardUrl:("https://app.koyeb.com/services/" + $s.id),
-         lastAt:(($s.updated_at // $s.created_at) | t), lastState:($s.status // null),
+         lastAt:((($d.created_at) // $s.updated_at // $s.created_at) | t), lastState:(($d.status) // $s.status // null),
          lastSha:null, lastMsg:null, liveId:($s.active_deployment_id // null),
-         fetchError:null, phase:(($s.status // null) | phase),
-         latestId:($s.latest_deployment_id // null)}]
+         fetchError:($x.err // null),
+         phase:(if $x.err then null else ((($d.status) // $s.status // null) | phase) end),
+         latestId:(($d.id) // $s.latest_deployment_id // null)}]
     | sort_by(.name | ascii_downcase)'
 }
 

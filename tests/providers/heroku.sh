@@ -65,6 +65,8 @@ printf '%s\n200\n' '[{"id":"d-1","type":"web","state":"starting"}]' > "$tmp/fx/h
 expect "status: dynos still starting means building" "$(heroku_status alpha "$R" | cut -f2,3)" "$(printf 'building\tstarting')"
 printf '%s\n200\n' '[{"id":"d-1","type":"web","state":"crashed"}]' > "$tmp/fx/heroku/GET_apps_alpha_dynos.json"
 expect "status: crashed dynos mean failed" "$(heroku_status alpha "$R" | cut -f2,3)" "$(printf 'failed\tcrashed')"
+printf '%s\n200\n' '[{"id":"d-1","type":"web","state":"up"},{"id":"d-2","type":"run","state":"crashed"}]' > "$tmp/fx/heroku/GET_apps_alpha_dynos.json"
+expect "R36: a crashed one-off dyno does not fail the release" "$(heroku_status alpha "$R" | cut -f2)" "ready"
 export FIXTURES="$PWD/tests/fixtures"
 
 # deploy = restart the dynos; the id is the live release.
@@ -175,6 +177,9 @@ expect "429: the Retry-After seconds are waited" "$(cat "$SLEEPS")" "7"
 : > "$SLEEPS"; echo 0 > "$RLCOUNT"
 RLFAIL=9 RLWAIT=500 PATH="$tmp/rl:$PATH" heroku_call GET /apps >/dev/null 2>&1; rc=$?
 expect "429: a wait over a minute is not waited, the call fails" "$rc:$(cat "$SLEEPS" | wc -l | tr -d ' '):$(cat "$RLCOUNT")" "1:0:1"
+
+( heroku_history ../x 5 ) >/dev/null 2>&1; rc=$?
+expect "R36: history refuses a bad app name" "$rc" "1"
 
 echo
 [ "$fails" = 0 ] && echo "All Heroku tests passed." || { echo "$fails failed."; exit 1; }

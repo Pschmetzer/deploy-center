@@ -243,6 +243,7 @@ out="$(coolify_rollback blog 2>&1)"; rc=$?
 expect "rollback on an old Coolify: exit 1" "$rc" 1
 has "rollback on an old Coolify: says the version" "$out" "needs Coolify v4.3"
 has "rollback: blog goes to the commit before the live one" "$(grep 'app-blog/rollback' "$CALLS")" '"commit":"3333333333333333333333333333333333333333"'
+expect "R36: without a deployment in the answer the id is not the commit" "$(coolify_rollback shop 2>/dev/null | jq -r '.id')" "dep-rb"
 out="$(coolify_rollback cache 2>&1)"; rc=$?
 expect "rollback with nothing earlier: exit 1" "$rc" 1
 out="$(coolify_logs shop 2>&1)"

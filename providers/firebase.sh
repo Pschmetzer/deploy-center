@@ -269,7 +269,7 @@ firebase_rollback_target() {
   rel="$(firebase_releases "$site" 50)" || die "Firebase: could not read the releases of $site"
   t="$(printf '%s' "$rel" | jq -c "$FIREBASE_JQ"'.[0] as $l | ($l.version.name // "") as $live
     # after a rollback: search behind the release that first put this version live
-    | (if .[0].type == "ROLLBACK" then ([to_entries[] | select(.key > 0 and .value.type != "ROLLBACK" and .value.version.name == $live) | .key][0] // 0) else 0 end) as $o
+    | (if .[0].type == "ROLLBACK" then ([to_entries[] | select(.key > 0 and .value.type != "ROLLBACK" and .value.version.name == $live) | .key][0] // length) else 0 end) as $o
     | [.[($o + 1):][] | select(.version.name != $live and .version.status == "FINALIZED")][0] // empty
     | {id:(.version.name | split("/") | last), sha:null, createdAt:((.releaseTime // .version.createTime) | t), wasLive:true,
        liveId:(($live | split("/") | last) | if . == "" then null else . end), version:.version.name}')"
@@ -280,6 +280,7 @@ firebase_rollback_target() {
 # Back to the version that was live before (firebase_rollback_target).
 firebase_rollback() {
   local site="$1" target ver out
+  firebase_valid "$site" || die "Not a Firebase site: $site"
   if [ -n "${2:-}" ]; then
     case "$2" in *[!A-Za-z0-9_-]*) die "Not a version id: $2" ;; esac
     ver="sites/$site/versions/$2"
