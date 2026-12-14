@@ -53,7 +53,7 @@ body:
     id: diagnostics
     attributes:
       label: Diagnostics
-      description: 'For the app or the CLI, Settings → "Copy diagnostics" (versions only, no names). For the website, the Action or an add-on: your macOS or iOS version and the version of the add-on.'
+      description: 'For the app, Settings → "Copy diagnostics"; for the CLI, `deploys where --support` (versions only, no names). For the website, the Action or an add-on: your macOS or iOS version and the version of the add-on.'
       render: text
   - type: textarea
     id: error

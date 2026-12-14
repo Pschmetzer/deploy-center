@@ -1,5 +1,7 @@
 # Sitzungszähler
 
+> Gekürzte Fassung: Nicht jeder Abschnitt von [LOCAL-SESSIONS.md](LOCAL-SESSIONS.md) ist übersetzt. Vollständig und maßgeblich ist die englische Seite.
+
 20 oder 30 Claude-Code-Sitzungen gleichzeitig sind in Ordnung. Nicht in Ordnung: zehn Aufgaben, die im selben Moment
 als zehn Sitzungen starten, wo eine bis drei Sitzungen sie nacheinander abarbeiten könnten, oder dieselbe Aufgabe
 doppelt. `deploys local-sessions` zählt die Sitzungen auf diesem Mac, findet zusammen gestartete Aufgaben auf einem Repo,

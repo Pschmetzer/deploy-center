@@ -1,5 +1,7 @@
 # Repo-Pflege
 
+> Gekürzte Fassung: Nicht jeder Abschnitt von [REPOS.md](REPOS.md) ist übersetzt. Vollständig und maßgeblich ist die englische Seite.
+
 Wenn Claude-Code-Sessions in Worktrees oder in der Cloud arbeiten und über Pull Requests mergen, bleibt der
 Haupt-Checkout eines Projekts auf dem Branch stehen, auf dem er zuletzt war. Ein paar Tage später liegt er Hunderte
 Commits hinter `origin/main`, alte Branches sammeln sich, ebenso Worktrees, die niemand mehr nutzt. `deploys repos`

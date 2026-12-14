@@ -1,14 +1,15 @@
 # shellcheck shell=bash
 # lib/x-report.sh — `deploys report`: the week or the month in one report, from the journal.
 #
-#   deploys report [--week | --month] [--json | --csv] [--no-savings]
+#   deploys report [--week | --month] [--json | --csv | --md] [--no-savings]
 #
 # --week is the last 7 days (the default), --month the last 30. The report holds the deploys, the failures and their
 # rate, the build minutes (the `seconds` the app writes on "live" lines), the slowest builds, the projects, the same
 # numbers for the period before (to compare), and the money saved by auto-deploy off (the estimate of `deploys ledger`,
-# which needs the network: --no-savings leaves it out). --csv prints one line per project (for a spreadsheet).
+# which needs the network: --no-savings leaves it out). --csv prints one line per project (for a spreadsheet);
+# --md the same report as Markdown, a table per project (for an issue, a wiki or a monthly mail; IDEEN-12 E #60).
 # Reads only; starts nothing. Sourced by deploys; uses journal_file, SELF, die_usage, json and digest_savings.
-# x-command: report | the week or the month: deploys, failures, build minutes, savings, slowest builds | deploys report [--week|--month] [--json|--csv] [--no-savings]
+# x-command: report | the week or the month: deploys, failures, build minutes, savings, slowest builds | deploys report [--week|--month] [--json|--csv|--md] [--no-savings]
 
 # report_from <now epoch> <days>: stdin is the journal (JSON lines); prints the report as one JSON object.
 report_from() {
@@ -67,6 +68,24 @@ report_csv() {
     (.projects[] | [(.name | cell), (.platform | cell), .deploys, .failures, .buildMinutes] | join(","))'
 }
 
+# report_md: stdin is the report JSON; the report as Markdown. A | or a line break in a name cannot break the table.
+report_md() {
+  jq -r '
+    def cell: tostring | gsub("[|]"; "\\|") | gsub("[\r\n]"; " ");
+    def dur: if . >= 60 then "\(. / 60 | floor)m \(. % 60 | floor)s" else "\(. | floor)s" end;
+    "## Deploy report: \(.since[0:10]) to \(.until[0:10])", "",
+    "| | This \(if .period == "days" then "time" else .period end) | Before |", "|---|---:|---:|",
+    "| Deploys | \(.deploys) | \(.previous.deploys) |",
+    "| Failures | \(.failures)\(if .failureRate != null then " (\(.failureRate)%)" else "" end) | \(.previous.failures) |",
+    "| Build minutes | \(.buildMinutes) | \(.previous.buildMinutes) |",
+    "| Rolled back | \(.rollbacks) | |",
+    (if .savings != null then "", "Saved by auto-deploy off (estimate): \(.savings.skippedBuilds) builds\(if .savings.usd != null then ", about $\(.savings.usd)" else "" end)." else empty end),
+    (if (.projects | length) > 0 then "", "| Project | Platform | Deploys | Failed | Build minutes |", "|---|---|---:|---:|---:|",
+       (.projects[] | "| \(.name | cell) | \(.platform | cell) | \(.deploys) | \(.failures) | \(.buildMinutes) |")
+     else "", "Nothing in the journal for this time." end),
+    (if (.slowestBuilds | length) > 0 then "", "Slowest builds:", "", (.slowestBuilds[] | "- \(.seconds | dur): \(.name | cell) (\(.platform | cell)), \(.at[0:16] | sub("T"; " "))") else empty end)'
+}
+
 x_report_main() {
   local days=7 savings=1 fmt=text jf now out sv=null
   [ "${json:-0}" != 1 ] || fmt=json   # deploys takes --json off the line itself
@@ -76,8 +95,9 @@ x_report_main() {
       --month) days=30 ;;
       --json) fmt=json ;;
       --csv) fmt=csv ;;
+      --md|--markdown) fmt=md ;;
       --no-savings) savings=0 ;;
-      *) die_usage "Unknown option $1. Usage: deploys report [--week|--month] [--json|--csv] [--no-savings]" ;;
+      *) die_usage "Unknown option $1. Usage: deploys report [--week|--month] [--json|--csv|--md] [--no-savings]" ;;
     esac
     shift
   done
@@ -91,6 +111,7 @@ x_report_main() {
   case "$fmt" in
     json) json=1; jq . <<<"$out" ;;
     csv) report_csv <<<"$out" ;;
+    md) report_md <<<"$out" ;;
     *) report_print <<<"$out" ;;
   esac
 }

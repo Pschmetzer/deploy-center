@@ -2,6 +2,8 @@
 
 Aus dem Code gelesen, gegen IDEEN-2 bis 11 abgeglichen. „(prüfen)“ = nur gelesen, nicht nachgestellt. Vor dem Umsetzen den Punkt im Code verifizieren; ist er schon behoben, überspringen.
 
+Status: ✅ erledigt (mit Hinweis, wenn es schon gebaut war oder nur geprüft wurde).
+
 # A. Mac-App: Einstellungen, Mitteilungen, Fenster (app/*, widgets/)
 
 1. [Bug] FirstStart.swift:64 – „\(autoOn.count) projects“ ohne Einzahl; `plural()` aus Controls.swift:86 nutzen.
@@ -323,7 +325,7 @@ Aus dem Code gelesen, gegen IDEEN-2 bis 11 abgeglichen. „(prüfen)“ = nur ge
 34. [Test] tests/app-tests.sh:20-23 – auch `-AppleLocale de_DE` (Dezimalkomma).
 35. [Test] integrations/tests/run.sh – Badge: gleichnamige Projekte, Entfernen alter Badges.
 36. [Test] Alfred: Hauptfilter und Rollback-Filter gleiche Suche.
-37. [Feature] Team-Budget in `deploy-center.json` (`"budget":{"usd":300}`).
+37. ✅ [Feature] Team-Budget in `deploy-center.json` (`"budget":{"usd":300}`). – schon da als `deploys team-budget`
 38. [Feature] Agenten-Richtlinie in `deploy-center.json` statt Env (`DEPLOYS_MCP_ALLOW_*`, mcp/server.mjs:51-60).
 39. [Feature] Agenten-Build-Budget pro Tag (digest/classify.sh, pre-push-Warnung).
 40. [Feature] Prognose „Budget erreicht am TT.MM.“ (prüfen `monthPace`).
@@ -332,27 +334,27 @@ Aus dem Code gelesen, gegen IDEEN-2 bis 11 abgeglichen. „(prüfen)“ = nur ge
 43. [Feature] Branch-Hotspots im Digest und `plan`.
 44. [Feature] Erste-Woche-Bilanz-Mitteilung aus `ledger`.
 45. [Feature] Freigabe-Vertretung `deputies`.
-46. [Feature] Wochenrotation `onCall`.
-47. [Feature] `deploys handoff [--to name]`.
+46. ✅ [Feature] Wochenrotation `onCall`. – schon da als `deploys oncall`
+47. ✅ [Feature] `deploys handoff [--to name]`. – schon da als `deploys handover`
 48. [Feature] Besitzer je Projekt `owners`, Erwähnung in integrations/lib/post.sh.
-49. [Feature] Merge-Queue-Branches (`gh-readonly-queue/…`) nicht als „wartend“ zählen (prüfen).
+49. ✅ [Feature] Merge-Queue-Branches (`gh-readonly-queue/…`) nicht als „wartend“ zählen (prüfen).
 50. [Feature] Kundentext-Changelog via app/ClaudeAI.swift, Statusseite.
 51. [Feature] Notify.swift:170-173 – Snooze-Aktion „In 1 Stunde erinnern“.
-52. [Feature] Eskalation nach N Minuten (`DEPLOYS_NOTIFY_ESCALATE_AFTER`, lib/post.sh:14).
-53. [Feature] Kanal je Schwere in notify.sh (`DEPLOYS_NOTIFY_ONLY=failed`).
+52. ✅ [Feature] Eskalation nach N Minuten (`DEPLOYS_NOTIFY_ESCALATE_AFTER`, lib/post.sh:14).
+53. ✅ [Feature] Kanal je Schwere in notify.sh (`DEPLOYS_NOTIFY_ONLY=failed`). – schon da: Routen je Ereignis in notify/watch.sh
 54. [Feature] `deploys team invite` (Einzeiler zum Weitergeben).
 55. [Feature] Rechner „Mein Team“ mit teilbarem Link (calculator.js).
 56. [Feature] `deploys ledger --card out.png` ohne Projektnamen.
-57. [Feature] `deploys guard simulate` (Pre-Mortem; prüfen `guard status`).
+57. ✅ [Feature] `deploys guard simulate` (Pre-Mortem; prüfen `guard status`). – schon da als `deploys guard --dry-run`
 58. [Feature] PR-Kommentarbefehl `/deploy-center plan|preview` plus Beispiel-Workflow.
 59. [Feature] statuspage.sh liest `notes/`-Datei je Projekt.
-60. [Feature] `deploys report --month --md`.
-61. [Doku] README(.de).md:142-162 – Roadmap um „Nicht geplant“.
-62. [Doku] GOOD-FIRST-ISSUES.md – Zeitrahmen, Datei, Prüfbefehl je Aufgabe.
-63. [Doku] integrations/README.md:5-6 – Spalte „Schreibt?“.
+60. ✅ [Feature] `deploys report --month --md`.
+61. ✅ [Doku] README(.de).md:142-162 – Roadmap um „Nicht geplant“.
+62. ✅ [Doku] GOOD-FIRST-ISSUES.md – Zeitrahmen, Datei, Prüfbefehl je Aufgabe.
+63. ✅ [Doku] integrations/README.md:5-6 – Spalte „Schreibt?“.
 64. [Doku] einheitlicher Kopf je Add-on-README, Prüfung in scripts/check-docs.py.
-65. [Doku] Teilübersetzungen (CLI.de.md 111 vs 362, GUARD.de.md 65 vs 112) kennzeichnen.
-66. [Doku] SECURITY.md – Abschnitt „Was du als Nutzer prüfen kannst“.
+65. ✅ [Doku] Teilübersetzungen (CLI.de.md 111 vs 362, GUARD.de.md 65 vs 112) kennzeichnen.
+66. ✅ [Doku] SECURITY.md – Abschnitt „Was du als Nutzer prüfen kannst“.
 67. [CI] ci.yml – `workflow_dispatch`.
 68. [CI] ci.yml:98-103 – `codesign --verify --deep` und `plutil -lint` am Artefakt.
 69. [CI] pages.yml:24 – Vorschau-Artefakt `site-preview` für PRs.
@@ -360,8 +362,8 @@ Aus dem Code gelesen, gegen IDEEN-2 bis 11 abgeglichen. „(prüfen)“ = nur ge
 71. [Test] tests/release-tests.sh – Add-on-Versionen/CHANGELOG-Köpfe, `scripts/bump.sh`.
 72. [UX] raycast/package.json:41-47 – Intervall 1m bei laufendem Build (prüfen).
 73. [UX] vscode – Aktivitätsleiste/SCM-Titelsymbol (prüfen).
-74. [Security] claude-code/hooks/hooks.json:5-14 – Hook nur für `git push*` (prüfen `if`-Unterstützung).
-75. [Feature] `deploys prompt` als `statusLine`-Beispiel in integrations/claude-code/README.md.
-76. [Feature] `deploys start` CLI-Onboarding (prüfen `deploys setup`).
-77. [Doku] docs/FIRST-START.md – nach Zielen gruppieren.
-78. [Feature] `deploys where --support` (Textblock für Issues).
+74. ✅ [Security] claude-code/hooks/hooks.json:5-14 – Hook nur für `git push*` (prüfen `if`-Unterstützung). – geprüft: after-push.sh endet selbst sofort ohne git push
+75. ✅ [Feature] `deploys prompt` als `statusLine`-Beispiel in integrations/claude-code/README.md.
+76. ✅ [Feature] `deploys start` CLI-Onboarding (prüfen `deploys setup`). – schon da als `deploys setup`
+77. ✅ [Doku] docs/FIRST-START.md – nach Zielen gruppieren.
+78. ✅ [Feature] `deploys where --support` (Textblock für Issues).
