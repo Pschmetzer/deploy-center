@@ -175,16 +175,24 @@ struct ClaudeBrowserView: View {
     static var dir: URL { QuitApps.configDir.appendingPathComponent("claude-browser") }
     static var inbox: URL { dir.appendingPathComponent("inbox") }
     static var outbox: URL { dir.appendingPathComponent("outbox") }
-    private var timer: Timer?
+    private var watch: DispatchSourceFileSystemObject?
     private var busy: Set<String> = []
 
     func start() {
-        guard timer == nil else { return }
+        guard watch == nil else { return }
         let fm = FileManager.default
         for d in [Self.inbox, Self.outbox] {
             try? fm.createDirectory(at: d, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         }
-        timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { _ in Task { @MainActor in ClaudeBridge.shared.poll() } }
+        // Woken by a change in the inbox instead of looking every 2 seconds.
+        let fd = open(Self.inbox.path, O_EVTONLY)
+        guard fd >= 0 else { return }
+        let w = DispatchSource.makeFileSystemObjectSource(fileDescriptor: fd, eventMask: .write, queue: .main)
+        w.setEventHandler { Task { @MainActor in ClaudeBridge.shared.poll() } }
+        w.setCancelHandler { close(fd) }
+        w.resume()
+        watch = w
+        poll()
     }
 
     private func poll() {

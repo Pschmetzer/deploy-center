@@ -30,13 +30,17 @@ enum Stars {
         !name.isEmpty && name.unicodeScalars.allSatisfy { ($0.isASCII && CharacterSet.alphanumerics.contains($0)) || "._:/-".unicodeScalars.contains($0) }
     }
 
-    /// The file, read again only when it changed: the list asks on every redraw.
-    nonisolated(unsafe) private static var cache: (stamp: Date?, stars: Set<String>)?
+    /// The file, read again only when it changed. The list asks once per row on every redraw, so the file is looked
+    /// at no more than every 2 seconds, with `stat` (attributesOfItem also reads the extended attributes).
+    nonisolated(unsafe) private static var cache: (path: String, looked: Double, stamp: Int, stars: Set<String>)?
     static func current() -> Set<String> {
-        let stamp = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
-        if let c = cache, c.stamp == stamp { return c.stars }
-        let s = parse(try? Data(contentsOf: url))
-        cache = (stamp, s)
+        let u = url, now = ProcessInfo.processInfo.systemUptime
+        if let c = cache, c.path == u.path, now - c.looked < 2 { return c.stars }
+        var st = stat()
+        let stamp = stat(u.path, &st) == 0 ? Int(st.st_mtimespec.tv_sec) &* 1_000_000_000 &+ Int(st.st_mtimespec.tv_nsec) : 0
+        if let c = cache, c.path == u.path, c.stamp == stamp { cache?.looked = now; return c.stars }
+        let s = parse(try? Data(contentsOf: u))
+        cache = (u.path, now, stamp, s)
         return s
     }
 

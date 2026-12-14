@@ -140,6 +140,7 @@ enum SpeedText {
     var starting: Bool { startingSince.map { Date().timeIntervalSince($0) < 90 } ?? false }
     private var timer: Timer?
     private var inFlight = false
+    private var ticks = 0
 
     /// Every 30 seconds while the app runs; the script answers from two small files, no network.
     func start() {
@@ -148,6 +149,10 @@ enum SpeedText {
         timer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { _ in
             Task { @MainActor in
                 guard !PollPace.screensAsleep else { return }
+                // Speed mode off: every 2 minutes is enough (each look starts the script).
+                let w = SpeedWatch.shared
+                w.ticks += 1
+                guard w.status?.on == true || w.starting || w.ticks % 4 == 0 else { return }
                 await SpeedWatch.shared.refresh()
             }
         }
@@ -163,7 +168,9 @@ enum SpeedText {
             again = false
             do {
                 let s = try await Tool.json(["speed", "status", "--json"], as: SpeedStatus.self, timeout: 20)
-                status = s; readError = nil
+                // Only on a change: every assignment redraws the windows that watch.
+                if status != s { status = s }
+                if readError != nil { readError = nil }
                 if s.active == true || s.on != true || !starting { startingSince = nil }
             } catch { readError = LogTools.maskSecrets((error as? ToolError)?.message ?? error.localizedDescription) }
         } while again
