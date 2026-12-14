@@ -47,8 +47,10 @@ struct RuntimesReport: Decodable, Equatable {
         let name = r.runtime == "python" ? "Python" : "Node"
         let v = "\(name) \(r.version ?? "?")"
         guard let n = r.daysLeft, let eol = r.eol else { return v }
-        return v + " – " + (n < 0 ? L("support ended \(-n) days ago (\(eol))", "Support seit \(-n) Tagen beendet (\(eol))")
-                                  : L("support ends in \(n) days (\(eol))", "Support endet in \(n) Tagen (\(eol))"))
+        let days = L(plural(abs(n), "day", "days"), plural(abs(n), "Tag", "Tagen"))
+        if n == 0 { return v + " – " + L("support ends today (\(eol))", "Support endet heute (\(eol))") }
+        return v + " – " + (n < 0 ? L("support ended " + days + " ago (\(eol))", "Support seit " + days + " beendet (\(eol))")
+                                  : L("support ends in " + days + " (\(eol))", "Support endet in " + days + " (\(eol))"))
     }
 }
 

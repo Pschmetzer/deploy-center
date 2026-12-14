@@ -668,6 +668,7 @@ struct ClaudeProfilesList: View {
                             Button(L("Remove …", "Entfernen …"), role: .destructive) { remove(p.name) }
                         } label: { Image(systemName: "ellipsis.circle") }
                         .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().disabled(busy)
+                        .accessibilityLabel(L("More for \(p.name)", "Mehr für \(p.name)")).help(L("More", "Mehr"))
                     }
                 }
             }

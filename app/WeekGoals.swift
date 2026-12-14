@@ -108,7 +108,7 @@ struct GoalsSection: View {
                 let s = WeekGoals.state(count: f, goal: failGoal)
                 let streak = figures.streak
                 Text(L("Failed this week (Mon–today): \(f) of \(failGoal)", "Fehler diese Woche (Mo–heute): \(f) von \(failGoal)")
-                     + (streak > 0 ? L(" · \(streak) weeks in a row within the goal", " · \(streak) Wochen in Folge im Ziel") : ""))
+                     + (streak > 0 ? " · " + L(plural(streak, "week", "weeks") + " in a row within the goal", plural(streak, "Woche", "Wochen") + " in Folge im Ziel") : ""))
                     .foregroundStyle(s == .over ? Color.warningText : Color.secondary)
             }
             Toggle(L("Goal: nothing waits longer than 7 days", "Ziel: nichts wartet länger als 7 Tage"), isOn: $freshGoal)
@@ -149,13 +149,16 @@ struct GoalsSection: View {
         .onReceive(NotificationCenter.default.publisher(for: Journal.didAppend)) { _ in appended += 1 }
         .task(id: "\(failGoal)/\(appended)") {
             let max = failGoal
-            figures = await Task.detached(priority: .userInitiated) {
+            let f = await Task.detached(priority: .userInitiated) {
                 let entries = Journal.load(limit: .max), p = JournalStats.periods(entries, days: 7)
                 return GoalFigures(thisWeek: WeekGoals.thisWeek(entries), failedThisWeek: WeekGoals.failedThisWeek(entries),
                                    streak: WeekGoals.cleanStreak(entries, maxFailed: max),
                                    line: JournalStats.summaryLine(p.recent), before: JournalStats.summaryLine(p.before),
                                    idle: WeekGoals.idle(entries))
             }.value
+            // Goal stepped again meanwhile: the newer task brings the figures for the goal on screen.
+            guard !Task.isCancelled else { return }
+            figures = f
         }
     }
 }

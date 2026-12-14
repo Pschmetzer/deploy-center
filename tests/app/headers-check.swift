@@ -7,5 +7,5 @@ func suite_headers_check() {
     expect("headers check: read", "\(r?.sites.count ?? 0) \(r?.weak ?? 0)", "2 1")
     expect("headers check: a broken answer is nil", HeadersCheckReport.parse(Data("[]".utf8)) == nil, true)
     expect("headers check: missing", HeadersCheckReport.missing(r!.sites[0]), L("HSTS, frame protection", "HSTS, Einbettungsschutz"))
-    expect("headers check: the headline", r!.summary, L("1 sites have neither HSTS nor frame protection.", "1 Seiten haben weder HSTS noch Schutz vor Einbettung."))
+    expect("headers check: the headline", r!.summary, L("1 site has neither HSTS nor frame protection.", "1 Seite hat weder HSTS noch Schutz vor Einbettung."))
 }

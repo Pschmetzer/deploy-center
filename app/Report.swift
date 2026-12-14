@@ -210,8 +210,8 @@ struct ReportView: View {
     }
 
     private var fileStem: String {
-        let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"
-        return "deploy-report-\(PeriodReport.stem(days: days))-\(f.string(from: Date()))"
+        // Gregorian, whatever calendar the Mac uses (localDay).
+        "deploy-report-\(PeriodReport.stem(days: days))-\(localDay())"
     }
 
     private func save(_ data: Data, type: UTType, ext: String) {

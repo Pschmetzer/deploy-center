@@ -230,8 +230,9 @@ enum ErrorPatterns {
     static func group(_ causes: [(project: String, cause: String)], minimum: Int = 2) -> [Group] {
         var byCause: [String: [String]] = [:]
         for c in causes where !(byCause[c.cause]?.contains(c.project) ?? false) { byCause[c.cause, default: []].append(c.project) }
+        let known = custom() + all   // once, not once per cause: custom() decodes the saved patterns
         return byCause.compactMap { id, names in
-            guard names.count >= minimum, let p = (custom() + all).first(where: { $0.id == id }) else { return nil }
+            guard names.count >= minimum, let p = known.first(where: { $0.id == id }) else { return nil }
             return Group(pattern: p, projects: names.sorted())
         }.sorted { $0.projects.count != $1.projects.count ? $0.projects.count > $1.projects.count : $0.pattern.id < $1.pattern.id }
     }

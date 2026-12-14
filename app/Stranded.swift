@@ -47,7 +47,7 @@ enum StrandedText {
 
     static func what(_ i: StrandedReport.Item) -> String {
         var p: [String] = []
-        if i.changed > 0 { p.append(L("\(i.changed) files", "\(i.changed) Dateien")) }
+        if i.changed > 0 { p.append(L(plural(i.changed, "file", "files"), plural(i.changed, "Datei", "Dateien"))) }
         if i.unpushed > 0 { p.append(L("\(i.unpushed) unpushed", "\(i.unpushed) nicht gepusht")) }
         return p.joined(separator: ", ")
     }

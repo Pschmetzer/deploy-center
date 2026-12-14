@@ -479,8 +479,9 @@ enum SessionControlText {
     static func sendAllSummary(total: Int, failed: [(folder: String, reason: String)]) -> String {
         let ok = total - failed.count
         if failed.isEmpty {
-            return L("Message sent to \(total) sessions; each reads it at its next step.",
-                     "Nachricht an \(total) Sitzungen gesendet; jede liest sie beim nächsten Schritt.")
+            return total == 1 ? L("Message sent to 1 session; it reads it at its next step.", "Nachricht an 1 Sitzung gesendet; sie liest sie beim nächsten Schritt.")
+                              : L("Message sent to \(total) sessions; each reads it at its next step.",
+                                  "Nachricht an \(total) Sitzungen gesendet; jede liest sie beim nächsten Schritt.")
         }
         let list = failed.map { $0.reason.isEmpty ? Demo.mask($0.folder) : "\(Demo.mask($0.folder)) (\(Demo.text(String($0.reason.prefix(80)))))" }.joined(separator: ", ")
         return L("Sent to \(ok) of \(total) sessions. Failed: \(list)", "An \(ok) von \(total) Sitzungen gesendet. Fehlgeschlagen: \(list)")
@@ -2191,8 +2192,11 @@ struct SessionControlView: View {
         .padding(20).frame(width: 460, height: 360)
         .task(id: historyDays) {
             historyRows = nil; historyError = nil
-            switch await store.history(days: historyDays) {
-            case .success(let r): historyRows = r
+            let answer = await store.history(days: historyDays)
+            // A load the days picker replaced ends here: its "cancelled" is no error of the new one.
+            guard !Task.isCancelled else { return }
+            switch answer {
+            case .success(let r): historyRows = r; historyError = nil
             case .failure(let e): historyError = LogTools.maskSecrets(e.localizedDescription)
             }
         }

@@ -27,7 +27,8 @@ struct HeadersCheckReport: Decodable, Equatable {
         let graded = sites.compactMap(\.grade)
         let a = graded.filter { $0 == "A" }.count
         if weak == 0 { return L("\(a) of \(graded.count) sites send all six security headers.", "\(a) von \(graded.count) Seiten senden alle sechs Sicherheits-Header.") }
-        return L("\(weak) sites have neither HSTS nor frame protection.", "\(weak) Seiten haben weder HSTS noch Schutz vor Einbettung.")
+        return weak == 1 ? L("1 site has neither HSTS nor frame protection.", "1 Seite hat weder HSTS noch Schutz vor Einbettung.")
+                         : L("\(weak) sites have neither HSTS nor frame protection.", "\(weak) Seiten haben weder HSTS noch Schutz vor Einbettung.")
     }
 
     /// The missing headers in plain words. Pure.

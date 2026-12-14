@@ -192,8 +192,8 @@ struct WeeklyReportPDFIntent: AppIntent {
         let entries = await Task.detached(priority: .userInitiated) { Journal.load(limit: .max) }.value
         let report = PeriodReport.make(entries, days: 7, ledger: ledger)
         guard let data = ReportPDF.make(report) else { throw IntentMessage(text: L("The PDF could not be made.", "Das PDF ließ sich nicht erstellen.")) }
-        let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"
-        return .result(value: IntentFile(data: data, filename: "deploy-report-week-\(f.string(from: Date())).pdf", type: .pdf))
+        // Gregorian, whatever calendar the Mac uses: not "2569-12-14" on a Buddhist one.
+        return .result(value: IntentFile(data: data, filename: "deploy-report-week-\(localDay()).pdf", type: .pdf))
     }
 }
 

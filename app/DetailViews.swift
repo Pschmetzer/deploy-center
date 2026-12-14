@@ -582,6 +582,8 @@ struct ProjectDetail: View {
                 if let d = details { DetailsCache.put(ck, d) }
                 error = nil; loadedAt = Date(); reloadFailed = nil; staleSince = nil
             } catch {
+                // Replaced by a newer read (what is live or the branch moved): not a failed reload.
+                guard !Task.isCancelled, !(error is CancellationError) else { return }
                 if details == nil { self.error = error.localizedDescription } else { reloadFailed = loadedAt ?? Date() }
             }
         }

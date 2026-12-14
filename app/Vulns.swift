@@ -29,7 +29,7 @@ struct VulnsReport: Decodable, Equatable {
         switch open {
         case 0: return L("No open security alert in the projects' repos.", "Keine offene Sicherheitswarnung in den Repos der Projekte.")
         case 1: return L("1 open security alert.", "1 offene Sicherheitswarnung.")
-        default: return L("\(open) open security alerts in \(repos.count) repos.", "\(open) offene Sicherheitswarnungen in \(repos.count) Repos.")
+        default: return L("\(open) open security alerts in " + plural(repos.count, "repo", "repos") + ".", "\(open) offene Sicherheitswarnungen in " + plural(repos.count, "Repo", "Repos") + ".")
         }
     }
 
