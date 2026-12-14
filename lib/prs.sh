@@ -56,7 +56,8 @@ prs_conf() {  # the settings with their defaults; a number that is not one falls
 prs_save() { json_keep "$PRS_FILE"; jq . | atomic_write "$PRS_FILE"; }
 prs_state() { { [ -s "$PRS_STATE" ] && jq -c 'if type == "object" then . else {} end' "$PRS_STATE" 2>/dev/null; } || echo '{}'; }
 prs_state_save() { jq . | atomic_write "$PRS_STATE"; }
-prs_now() { echo "${DEPLOYS_NOW:-$(date +%s)}"; }
+# DEPLOYS_NOW stands in only with DEPLOYS_TESTING=1, as everywhere else.
+prs_now() { if [ -n "${DEPLOYS_NOW:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then echo "$DEPLOYS_NOW"; else date +%s; fi; }
 prs_scheduled() { [ -f "$(job_plist "$PRS_LABEL")" ] && launchctl print "gui/$(id -u)/$PRS_LABEL" >/dev/null 2>&1; }
 
 prs_query() {

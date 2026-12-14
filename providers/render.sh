@@ -332,6 +332,7 @@ render_json() {
     dashboardUrl:(.dashboardUrl // null),
     domain:((.serviceDetails.url // "") | sub("^https?://";"") | if . == "" then null else . end),
     repo:((.repo // "") | '"$GITHOST_SLUG_JQ"' | if . == "" then null else . end),
+    rootDir:(.rootDir // "" | if . == "" then null else . end),
     ref:(.branch // null)}] | sort_by((.name // "") | ascii_downcase)')" || exit 1
   tmp="$(mktemp -d)"; kf="$tmp/key"
   # Also on Ctrl-C or kill: the folder holds the key.
@@ -356,7 +357,7 @@ render_deploy_json() {
   local id sha="" cc="" lock body out
   local name="${1:?service}" svc
   id="$(render_id_of "$name")" || exit 1; shift || true
-  while [ $# -gt 0 ]; do case "$1" in --sha) sha="${2:-}"; [[ "$sha" =~ ^[0-9a-fA-F]{7,40}$ ]] || die "--sha needs a commit hash (7 to 40 hex characters)"; shift;; --clear-cache|--no-cache) cc=1;; --preview) die "Render cannot deploy a preview";; "") ;; *) die "Unknown option $1. Usage: deploy-json <service> [--sha <commit>] [--no-cache]";; esac; shift; done
+  while [ $# -gt 0 ]; do case "$1" in --sha) sha="${2:-}"; [[ "$sha" =~ ^[0-9a-fA-F]{4,40}$ ]] || die "--sha needs a commit hash (4 to 40 hex characters)"; shift;; --clear-cache|--no-cache) cc=1;; --preview) die "Render cannot deploy a preview";; "") ;; *) die "Unknown option $1. Usage: deploy-json <service> [--sha <commit>] [--no-cache]";; esac; shift; done
   # Production waits for its approvals (two-person rule); the commit checked is the one deployed.
   # Render has no deploy for cron jobs (HTTP 400): they run the latest commit by themselves.
   svc="$(render_call GET "/services/$id")" || exit 1

@@ -42,7 +42,7 @@ Der Lesezeichen-Knopf neben dem Feld merkt sich die aktuelle Suche, etwa `is:fai
 
 ## Repo-Gruppen
 
-Projekte desselben Repos stehen unter einem Repo-Kopf. Ein Klick auf den Kopf klappt ihn zu (der Zustand wird gemerkt). Ein Kopf zählt seine fehlgeschlagenen Projekte und bietet **Fehlgeschlagene N anhaken** neben **N wartende anhaken**, wenn nur einige fehlschlugen. **Mehr → Alle Repo-Gruppen zuklappen** und **aufklappen** wirken auf alle Köpfe.
+Projekte desselben Repos stehen unter einem Repo-Kopf. Ein Klick auf den Kopf klappt ihn zu (der Zustand wird gemerkt). Ein Kopf zählt seine fehlgeschlagenen Projekte und bietet **N fehlgeschlagene anhaken** neben **N wartende anhaken**, wenn nur einige fehlschlugen. **Mehr → Alle Repo-Gruppen zuklappen** und **aufklappen** wirken auf alle Köpfe.
 
 ## In der Befehlspalette
 

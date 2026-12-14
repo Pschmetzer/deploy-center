@@ -168,6 +168,10 @@ lastSha, lastMsg, fetchError, phase}`. Jeder Schlüssel ist vorhanden; unbekannt
   Vercel: nur ein aufgeschriebenes Repo zählt. Ein Projekt, das ohne eins mit Git verbunden ist, ist `deployable:false`
   mit `repoUnknown:true` und wird nie aus seiner Live-Verbindung gebaut (`deploys vercel map` schreibt es auf).
 - `repo` ist `owner/name` auf GitHub, `ref` der Branch. Beide braucht „changed“.
+- `rootDir` (optional): der Ordner eines Monorepos, aus dem das Projekt baut (Vercels Root Directory, Renders
+  `rootDir`, Netlifys Base Directory). Wo die verglichenen Commits ihre Pfade nennen, zählt ein Projekt damit nur
+  als geändert, wenn ein Pfad unter seinem Ordner liegt oder unter keinem Projektordner dieses Repos (gemeinsamer
+  Code, die Lockdatei); sonst bekommt es `rootUntouched:true` und wartet auf nichts. `null` für ein Projekt oben im Repo.
 - `lastAt` (Unix-Sekunden), `lastSha`, `lastMsg`: was live ist. `lastState`: das eigene
   Wort der Plattform für den neuesten Versuch, roh für die Anzeige behalten.
 - `fetchError`: warum der Live-Deploy nicht gelesen werden konnte. Ein Projekt mit einem wird nie als

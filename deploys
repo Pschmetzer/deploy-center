@@ -966,16 +966,16 @@ pending_of() {
   fi
   rm -f "$f.err"
   # The risk of the diff comes from the same answer: no extra call.
-  echo "$cmp" | jq -c --arg k "$key" "$RISK_DEF${SHIP_PR_DEF:-def shippr: [];}"' risk as $risk |
+  echo "$cmp" | jq -c --arg k "$key" "$RISK_DEF$ROOT_DEF${SHIP_PR_DEF:-def shippr: [];}"' risk as $risk |
       [.commits[] | {sha, n:(first(.commit.message | (capture("\\(#(?<n>[0-9]+)\\)") // capture("Merge pull request #(?<n>[0-9]+)")) | .n) // null)}] as $c
-      | {key:$k, value:{commits:.ahead_by, status:(.status // null), behindBy:(.behind_by // null),
+      | {key:$k, value:({commits:.ahead_by, status:(.status // null), behindBy:(.behind_by // null),
           prs:([$c[] | .n // empty] | unique | length), nums:([$c[] | .n // empty] | unique), list:(shippr | .[0:100]),
           # GitHub lists 250 commits at most; past that the PR count is a floor.
           partial:(.ahead_by > (.commits | length)),
           # Waiting since: never before the live commit (an old branch merged later has old dates of its own).
           oldestAt:(.base_commit.commit.committer.date as $b | .commits[0].commit.committer.date // null
             | if . then [(. | fromdateiso8601), (($b // .) | fromdateiso8601)] | max else null end),
-          bare:([$c[] | select(.n == null) | .sha]), risk:$risk}}
+          bare:([$c[] | select(.n == null) | .sha]), risk:$risk} + rootpaths)}
       # Kept only when a few commits need asking about (below); else dropped here, not by a second jq per repo.
       | if (.value.bare | length) == 0 or (.value.bare | length) > 10 then del(.value.bare, .value.nums) else . end' > "$f" 2>/dev/null || return 0
   # A rebase merge leaves no number in the message. For a few such commits, ask which PR they came
@@ -1044,7 +1044,7 @@ default_branch_of() {
 CHANGED_RULE='map(. + {building: (.phase == "queued" or .phase == "building")})
   | map(. + {changed: (
   (.deployable // false) and ((.paused // false) | not) and (.headSha != null or .headAt != null)
-  and (.building | not) and (.fetchError == null)
+  and (.building | not) and (.fetchError == null) and ((.rootUntouched // false) | not)   # rootUntouched: lib/risk.sh, ROOT_DEF
   # The branch is behind what is live (live came from newer commits): deploying it would go back.
   and (.compareStatus != "behind")
   # Without commits to compare, the time of what is live (liveAt), not of the newest attempt: a failed later attempt
@@ -1114,7 +1114,7 @@ with_heads() {
   opens="$(git_merge "$tmp/o" "$OPENS_JQ")"
   [ -n "$pend" ] || pend='{}'; [ -n "$opens" ] || opens='{}'
   printf '%s' "$pend" > "$tmp/pend.json"; printf '%s' "$opens" > "$tmp/opens.json"
-  echo "$list" | jq --slurpfile p "$tmp/pend.json" --slurpfile o "$tmp/opens.json" 'map(
+  echo "$list" | jq --slurpfile p "$tmp/pend.json" --slurpfile o "$tmp/opens.json" "$ROOT_DEF"'rootsof as $roots | map(
       (if .lastSha and .headSha and .lastSha == .headSha then {commits:0, prs:0} else ($p[0]["\(.repo)@\(.lastSha)@\(.ref)"] // {}) end) as $x
       | ($o[0][.repo // ""] // {}) as $op
       | . + {pendingCommits:($x.commits // null), pendingPRs:($x.prs // null), pendingPartial:($x.partial // false), pendingList:($x.list // null),
@@ -1125,7 +1125,7 @@ with_heads() {
              risk:($x.risk // null),
              # 100 is one page: past that openPRs is a floor (as pendingPartial is for commits).
              openPRs:($op.all // null), openPartial:($op.partial // false), openDrafts:($op.drafts // null), openBots:($op.bots // null)}
-             + (if $op.error then {openError:$op.error} else {} end))' \
+             + (if $op.error then {openError:$op.error} else {} end) + rootmark($x; $roots))' \
     | jq "$CHANGED_RULE" || { rm -rf "$tmp"; return 1; }
   rm -rf "$tmp"
 }
@@ -1277,8 +1277,9 @@ ci_of() {  # ci_of <owner/repo> <sha or branch>: the verdict as one line of JSON
   # Every page: a monorepo matrix can have more than 100 check runs, and a red one on page 2
   # must not read as green. --paginate prints one object per page; they are joined below.
   gh api --paginate "repos/$1/commits/$2/check-runs?per_page=100" > "$t/r" 2>/dev/null || rc=$((rc + 1))
-  # Neither answer: GitHub is down or gh is not logged in. That is not "no checks".
+  # Neither answer (GitHub down, gh not logged in) is not "no checks"; one answer alone could read a red run as green.
   if [ "$rc" = 2 ]; then echo '{"state":"unknown","reason":"GitHub could not be asked (is gh logged in?)"}'
+  elif [ "$rc" = 1 ]; then echo '{"state":"unknown","reason":"GitHub answered only part of the CI (statuses or check runs): try again"}'
   else
     # One object per page: the first one has the state, the statuses of every page are joined.
     jq -sc '(.[0] // {}) + {statuses:[.[] | (.statuses // [])[]]}' "$t/s" > "$t/s.t" 2>/dev/null && mv "$t/s.t" "$t/s" || : > "$t/s"
@@ -3053,7 +3054,7 @@ check_args() {  # check_args [--platform <p>] <args...>: every value that is not
   local skip=0   # --grep and --then take any text: a path, a question mark, a script
   for a in "$@"; do
     [ "$skip" = 0 ] || { skip=0; continue; }
-    case "$a" in --grep|--then) skip=1 ;; --*) ;; *) safe_name "$a" "$p";; esac
+    case "$a" in --grep|--then) skip=1 ;; --*|-[A-Za-z]) ;; *) safe_name "$a" "$p";; esac
   done
 }
 
@@ -3272,15 +3273,6 @@ provider_cmd() {
 # watch: only the shared phase decides that a deploy is over; and how long it took, for people.
 # watch_final, watch_took, watch_jitter, watch_json and watch_stop_all are in lib/verify.sh.
 
-# `deploy <group> --json`: the starts so far as one array (GROUP_STARTS), for a group only.
-group_json_out() { [ "$json" != 1 ] || [ "$1" -le 1 ] || echo "$GROUP_STARTS"; }
-# A start that failed has said why on stderr; that stays the last line for one project.
-group_stop() {  # group_stop <project> <members in the group>
-  group_json_out "$2"
-  [ "$2" -le 1 ] || echo "$1 did not start; the rest of the group was not started." >&2
-  exit 1
-}
-
 case "${1:-} ${2:-}" in
   "where "*)
     # Where things are and who is logged in, for a person (doctor is the same for the app).
@@ -3316,6 +3308,7 @@ case "${1:-} ${2:-}" in
     # Checked before anything starts: a wrong time used to fail in watch, after the build was paid for.
     [ -z "$wto" ] || duration_s "$wto" >/dev/null || die_usage "--timeout takes a time: 90s, 30m or 2h, not \"$wto\". Nothing was started."
     [ -z "$wto" ] || [ -n "$wait_" ] || echo "Note: --timeout only counts with --wait; ignored." >&2
+    [ -z "$sha" ] || [ -z "$ref" ] || die_usage "--sha or --ref, not both. Nothing was started."
     # "group:<name>" is always the group. A bare name that is a group and a project as well is
     # refused: the group used to win, and the project could not be deployed alone any more.
     gname="$name"; isgroup=""; case "$name" in group:*) gname="${name#group:}"; isgroup=1 ;; esac
@@ -3521,7 +3514,9 @@ case "${1:-} ${2:-}" in
   "rollback "*|"cancel "*)
     # rollback|cancel <project> [<deploy>]: the project on whichever platform it is on; the provider's own
     # command does the work (so the window, the journal and the observer rule are the same as there).
-    verb="$1"; name="$2"; r="$(lookup "$name")" || exit 1
+    # The words after the project are checked first (rollback_args): a dash word must not reach the host as an id.
+    verb="$1"; name="$2"; rollback_args "$verb" "${@:3}"; set -- "$verb" "$name" ${RB_ARGS[@]+"${RB_ARGS[@]}"}
+    r="$(lookup "$name")" || exit 1
     plat="${r%%$'\t'*}"; pid="${r#*$'\t'}"
     need_cap "$plat" "$verb" "$verb $name"
     if [ "$verb" = rollback ] && args_has --dry-run "${@:3}"; then rollback_dry "$plat" "$pid" "$name" "$(printf '%s\n' "${@:3}" | grep -v '^-' | head -n 1 || true)"; exit $?; fi
@@ -3928,15 +3923,16 @@ case "${1:-} ${2:-}" in
       elif .compareStatus == "behind" then "no: the branch is \(.behindBy // "?") commits behind what is live (live came from newer commits); deploying it would go back"
       elif .rewritten then "yes: the live commit is gone from the repo (branch rewritten)"
       elif .compareStatus == "diverged" then "yes: live \(.lastSha | s) and branch \(.headSha | s) have diverged (live has \(.behindBy // "?") commits the branch lacks, the branch \(.pendingCommits // "?") new ones)"
+      elif .rootUntouched then "no: the waiting commits change nothing under its folder \(.rootDir) nor shared code of the repo"
       elif .changed then "yes: live \(.lastSha | s), branch \(.headSha | s), \(.pendingCommits // "?") commits, \(.pendingPRs // "?") PRs waiting"
       else "no: live commit \(.lastSha | s) is the branch head" end' ;;
 
   "diff "*|"notes "*)
     # What is merged but not live for one project, from the same data the window shows.
-    p="${2:?project}"; nfmt=""
-    if [ "$1" = notes ] && [ "${3:-}" = --format ]; then
-      case "${4:-}" in slack|markdown|html) nfmt="$4" ;; *) die_usage "--format takes slack, markdown or html" ;; esac
-    fi
+    p="${2:?project}"; nfmt=""   # an unknown word is refused, not passed over (notes web --days 7 was ignored)
+    for _a in "${@:3}"; do case "$_a" in --format=*) nfmt="${_a#--format=}" ;; --format) nfmt=-;; *) [ "$nfmt" = - ] && nfmt="$_a" || die_usage "Unknown option $_a. Usage: deploys $1 <project>$([ "$1" = notes ] && echo " [--format slack|markdown|html]") [--json]";; esac; done
+    [ "$1" = notes ] || [ -z "$nfmt" ] || die_usage "Unknown option --format. Usage: deploys diff <project> [--json]"
+    case "$nfmt" in ""|slack|markdown|html) ;; *) die_usage "--format takes slack, markdown or html" ;; esac
     resolve "$p"; p="$PNAME"
     j="$(DEPLOYS_ONLY="$p" DEPLOYS_ONLY_ID="$PID" "$SELF" "$PLAT" json | jq -c --arg p "$p" --arg id "$PID" '[.[] | select(.id == $id or .name == $p)][0] // empty')"
     [ -n "$j" ] || die "$p not found"

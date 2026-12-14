@@ -84,7 +84,7 @@ x_security_txt_main() {
       '. + [{platform: $p, name: $n, url: $u, status: $s, found: $f, file: $x}]' <<<"$rows")"
   done <<<"$list"
   rm -f "$b"
-  now="${DEPLOYS_NOW:-$(date +%s)}"
+  now="$(if [ -n "${DEPLOYS_NOW:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then echo "$DEPLOYS_NOW"; else date +%s; fi)"
   out="$(stx_from "$rows" "$now")"
   if [ "${json:-0}" = 1 ]; then echo "$out"; else stx_print "$out"; fi
   [ "$zero" = 1 ] || [ "$(jq .problems <<<"$out")" = 0 ] || return 1

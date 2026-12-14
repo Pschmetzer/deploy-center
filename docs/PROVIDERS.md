@@ -169,6 +169,10 @@ lastSha, lastMsg, fetchError, phase}`. Every key is present; unknown values are 
   Vercel: only a repo written down counts. A project connected to Git without one is `deployable:false`
   with `repoUnknown:true` and is never built from its live link (`deploys vercel map` writes it down).
 - `repo` is `owner/name` on GitHub, `ref` the branch. Both are needed for "changed".
+- `rootDir` (optional): the folder of a monorepo the project builds from (Vercel's root directory, Render's
+  `rootDir`, Netlify's base directory). Where the compared commits list their paths, a project with one counts as
+  changed only when a path lies under its folder or under no project's folder of that repo (shared code, the
+  lockfile); otherwise it gets `rootUntouched:true` and waits for nothing. Leave it `null` for a project at the top.
 - `lastSha`, `lastMsg`: what is live. `lastAt` (Unix seconds): when the live deploy was made on Vercel; on the other
   hosts when the newest attempt was, which the app shows next to its state. `liveAt` (optional, Unix seconds): when
   what is live was made, where the host says (Render, Netlify, Cloudflare, Amplify, Coolify, DigitalOcean); `changed`

@@ -24,8 +24,11 @@ deployat_fmt() { date -r "$1" '+%Y-%m-%d %H:%M' 2>/dev/null || date -d "@$1" '+%
 deployat_load() { local f; f="$(deployat_file)"; jq -c 'if type == "array" then . else [] end' "$f" 2>/dev/null || echo '[]'; }
 
 # deployat_epoch <"YYYY-MM-DD HH:MM">: epoch seconds, local time (BSD date -j, GNU date -d; the seconds are given: BSD takes them from the clock otherwise).
+# A time that does not read back the same (2026-02-30, which BSD date rolls into March) is no time.
 deployat_epoch() {
-  date -j -f '%Y-%m-%d %H:%M:%S' "$1:00" '+%s' 2>/dev/null || date -d "$1:00" '+%s' 2>/dev/null
+  local e; e="$(date -j -f '%Y-%m-%d %H:%M:%S' "$1:00" '+%s' 2>/dev/null || date -d "$1:00" '+%s' 2>/dev/null)" || return 1
+  [ "$(date -r "$e" '+%Y-%m-%d %H:%M' 2>/dev/null || date -d "@$e" '+%Y-%m-%d %H:%M' 2>/dev/null)" = "$1" ] || return 1
+  echo "$e"
 }
 
 # deployat_parse <time> <now>: epoch of 18:00 (today, or tomorrow when 18:00 is over) or of 2026-12-24 18:00.
@@ -36,7 +39,11 @@ deployat_parse() {
     [ "$((10#${BASH_REMATCH[1]}))" -le 23 ] || return 1
     day="$(date -r "$now" '+%Y-%m-%d' 2>/dev/null || date -d "@$now" '+%Y-%m-%d')" || return 1
     e="$(deployat_epoch "$day $t")" || return 1
-    [ "$e" -gt "$now" ] || e="$(deployat_epoch "$(date -r "$((now + 86400))" '+%Y-%m-%d' 2>/dev/null || date -d "@$((now + 86400))" '+%Y-%m-%d') $t")" || return 1
+    # Tomorrow from today's noon: on the 25-hour day, now + 86400 just after midnight is still today.
+    if [ "$e" -le "$now" ]; then
+      local noon; noon="$(deployat_epoch "$day 12:00")" || return 1
+      e="$(deployat_epoch "$(date -r "$((noon + 86400))" '+%Y-%m-%d' 2>/dev/null || date -d "@$((noon + 86400))" '+%Y-%m-%d') $t")" || return 1
+    fi
   elif [[ "$t" =~ ^[0-9]{4}-[01][0-9]-[0-3][0-9]\ [0-2][0-9]:[0-5][0-9]$ ]]; then
     e="$(deployat_epoch "$t")" || return 1
   else return 1; fi

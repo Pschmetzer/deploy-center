@@ -53,7 +53,7 @@ deploys render autodeploy-off --all
 
 Or press **Turn off auto-deploy** in the app. It lists every affected project before you confirm.
 
-From then on, one daily deploy is enough. In the app: **Select all changed**, then **Deploy**. In Terminal: `deploys deploy-changed --yes`.
+From then on, one daily deploy is enough. In the app: **Tick all changed**, then **Deploy**. In Terminal: `deploys deploy-changed --yes`.
 
 ## Without the app (CLI only)
 
