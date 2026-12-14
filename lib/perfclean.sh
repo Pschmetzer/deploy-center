@@ -303,6 +303,7 @@ perf_tick_main() {
   ! declare -F perf_shed_tick >/dev/null || perf_shed_tick "$snap" || true
   ! declare -F perf_finished_tick >/dev/null || perf_finished_tick || true
   ! declare -F disk_tick >/dev/null || disk_tick || true
+  ! declare -F perf_maint_tick >/dev/null || perf_maint_tick || true   # lib/perfmaint.sh: weekly upkeep, lowest priority
   ! declare -F wtdeps_tick >/dev/null || wtdeps_tick || true   # lib/x-worktree-deps.sh: new worktrees get node_modules as a clone
   [ ! -f "$(perf_relief_file)" ] || perf_relief_resume >/dev/null || true
   ! declare -F log_rotate >/dev/null || [ -z "$(find "$PERF_DIR/clean.log" -size +1024k 2>/dev/null)" ] || mv -f "$PERF_DIR/clean.log" "$PERF_DIR/clean.log.1"
