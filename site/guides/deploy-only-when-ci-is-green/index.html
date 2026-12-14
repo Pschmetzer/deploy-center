@@ -196,7 +196,7 @@
 deploys deploy-changed --when-green --wait 45m --yes --json   # one JSON record per project</code></pre>
 <p>Without <code>--yes</code> it only shows what it would deploy. The CLI reads the combined status and the check runs of the head commit through <code>gh api</code>, so <code>gh</code> has to be logged in.</p>
 <h2 id="table">2. What each CI state does</h2>
-<div class="tablewrap" role="region" aria-label="Table" tabindex="0"><table>
+<div class="tablewrap" role="region" aria-label="Table: 2. What each CI state does" tabindex="0"><table>
   <thead><tr><th scope="col">CI</th><th scope="col">What happens</th></tr></thead>
   <tbody>
     <tr><th scope="row">green (passed, skipped or neutral)</th><td>deployed, at exactly that commit where the host can deploy a given commit</td></tr>

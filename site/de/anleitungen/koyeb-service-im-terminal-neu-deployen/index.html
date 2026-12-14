@@ -159,7 +159,7 @@ deploys koyeb url &lt;service id&gt;</code></pre>
 <h2 id="follow">5. Das neue Deployment verfolgen</h2>
 <p>Die Deploy-ID ist das neue Deployment.</p><pre tabindex="0" role="region" aria-label="Codebeispiel: Das neue Deployment verfolgen"><code class="language-bash">deploys koyeb status &lt;service id&gt; &lt;deployment id&gt;</code></pre><p><code>PENDING</code>, <code>STARTING</code> und Ähnliches gelten als im Bau, <code>HEALTHY</code> als fertig, <code>ERROR</code> als fehlgeschlagen.</p>
 <h2 id="errors">Fehlerbilder</h2>
-<div class="tablewrap" role="region" aria-label="Tabelle" tabindex="0"><table>
+<div class="tablewrap" role="region" aria-label="Tabelle: Fehlerbilder" tabindex="0"><table>
   <thead><tr><th scope="col">Symptom</th><th scope="col">Ursache</th><th scope="col">Was tun</th></tr></thead>
   <tbody>
     <tr><th scope="row"><code>--sha</code>, <code>--preview</code> oder <code>--no-cache</code> wird abgelehnt</th><td>Ein Neu-Deploy nutzt die aktuelle Definition des Services</td><td>Ohne die Option ausführen</td></tr>

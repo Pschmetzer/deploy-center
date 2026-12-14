@@ -197,7 +197,7 @@ deploys fly doctor</code></pre><p>An app's last change is the newest <code>updat
 <h2 id="follow">5. Follow it</h2>
 <p>The deploy id is the first machine. Follow its state:</p><pre tabindex="0" role="region" aria-label="Code example: Follow it"><code class="language-bash">deploys fly status my-app &lt;machine id&gt;</code></pre><p><code>created</code>, <code>starting</code> and <code>replacing</code> count as building, <code>started</code> and <code>stopped</code> as ready, <code>failed</code> as failed. To ship new code, run <code>fly deploy</code> or your CI.</p>
 <h2 id="errors">Error patterns</h2>
-<div class="tablewrap" role="region" aria-label="Table" tabindex="0"><table>
+<div class="tablewrap" role="region" aria-label="Table: Error patterns" tabindex="0"><table>
   <thead><tr><th scope="col">Symptom</th><th scope="col">Cause</th><th scope="col">What to do</th></tr></thead>
   <tbody>
     <tr><th scope="row"><code>deploys fly autodeploy-off</code> sends nothing</th><td>Fly.io does not deploy on push by itself, so there is nothing to turn off</td><td>Nothing. Skip this step.</td></tr>

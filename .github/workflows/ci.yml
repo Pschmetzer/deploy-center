@@ -711,10 +711,10 @@ jobs:
           name: site-preview
           path: site
           retention-days: 7
-      - name: The site's scripts in a browser (calculator, theme, copy, search, tabs)
+      - name: The site's scripts in a browser (calculator, theme, copy, search, tabs), axe-core and reflow at 320 px
         timeout-minutes: 6
         run: |
-          npm install --no-save --no-audit --no-fund playwright@1.63.0 >/dev/null
+          npm install --no-save --no-audit --no-fund playwright@1.63.0 axe-core@4.14.1 >/dev/null
           npx playwright install --with-deps chromium >/dev/null
           NODE_PATH="$PWD/node_modules" bash tests/site-tests.sh
       - name: Accessibility of the site (WCAG 2.2 AA, with contrast of the color tokens, skip link, landmarks, headings, labels, reduced motion)
