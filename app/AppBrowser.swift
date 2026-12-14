@@ -133,7 +133,20 @@ import Combine
         Task { @MainActor in if let who = await HiddenPage.account(in: web) { CloudCleaner.shared.markSeen(id, account: who) } }
     }
 
+    /// The browser as the right half of the main window. A web view has one superview, so the own window closes then.
+    @Published var docked = UserDefaults.standard.bool(forKey: "browserDocked") {
+        didSet { UserDefaults.standard.set(docked, forKey: "browserDocked") }
+    }
+
+    func toggleDock() {
+        if docked { docked = false; return }
+        window?.close(); window = nil
+        if tabs.isEmpty { newTab() }
+        docked = true
+    }
+
     func open(_ url: URL? = nil) {
+        docked = false
         if let url { show(url) } else if tabs.isEmpty { newTab() }
         if window == nil {
             let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1280, height: 840), styleMask: [.titled, .closable, .resizable, .miniaturizable],
@@ -295,6 +308,7 @@ final class BrowserNav: NSObject, WKNavigationDelegate, WKUIDelegate {
 struct AppBrowserView: View {
     @ObservedObject var browser = AppBrowser.shared
     @AppStorage("browserSessionPanel") private var panel = false
+    var isDocked = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -314,7 +328,7 @@ struct AppBrowserView: View {
                 if panel { Divider(); BrowserSessionsPanel().frame(width: 330) }
             }
         }
-        .frame(minWidth: 820, minHeight: 500)
+        .frame(minWidth: isDocked ? 380 : 820, minHeight: isDocked ? 300 : 500)
     }
 
     private var tabBar: some View {
@@ -330,6 +344,12 @@ struct AppBrowserView: View {
             Button("Claude") { browser.show(AppBrowser.claude) }
             Button("Claude Code") { browser.show(AppBrowser.claudeCode) }
             Button { browser.show(AppBrowser.chatGPT) } label: { Text(verbatim: "ChatGPT") }
+            if isDocked {
+                Button { browser.open() } label: { Image(systemName: "macwindow") }
+                    .help(L("Open in its own window", "In eigenem Fenster öffnen")).accessibilityLabel(L("Own window", "Eigenes Fenster"))
+                Button { browser.docked = false } label: { Image(systemName: "xmark") }
+                    .help(L("Hide the browser", "Browser ausblenden")).accessibilityLabel(L("Hide the browser", "Browser ausblenden"))
+            }
         }
         .controlSize(.small)
         .padding(.horizontal, 8).padding(.top, 6)
