@@ -30,6 +30,8 @@ struct RootView: View {
         store.confirmDeployKey = nil
         selection = key
         if asks.canDeploy(p, store) { asks.deploy = p }
+        // A widget or note asked for a deploy that cannot start: say why instead of only showing the project.
+        else if let why = p.deployBlocked(running: store.running[p.key] != nil, offline: store.offline) { store.say(why) }
         return true
     }
 

@@ -47,6 +47,16 @@ struct ProjectDetail: View {
                         LabeledContent(L("Waiting since", "Wartet seit"), value: relative(d))
                     }
                 }
+                if let d = p.liveAt {
+                    TimelineView(.periodic(from: .now, by: 30)) { _ in
+                        LabeledContent(L("Live since", "Live seit"), value: relative(d))
+                    }
+                }
+                if p.building || p.failed, let d = p.latestAt {
+                    TimelineView(.periodic(from: .now, by: 30)) { _ in
+                        LabeledContent(L("Last build started", "Letzter Build gestartet"), value: relative(d))
+                    }
+                }
                 if UserDefaults.standard.bool(forKey: "notify") {
                     Toggle(L("Notifications for this project", "Mitteilungen für dieses Projekt"), isOn: Binding(get: { !mutedNotes.contains(p.key) }, set: { on in
                         mutedNotes.removeAll { $0 == p.key }
@@ -156,8 +166,13 @@ struct ProjectDetail: View {
                 }
             } footer: {
                 let how = store.unlockName
-                Text(L("Each deploy, cancel and rollback asks for \(how). It goes straight from this device to \(p.provider.rawValue).",
-                       "Jeder Deploy, jeder Abbruch und jedes Zurückrollen fragt nach \(how). Es geht direkt von diesem Gerät an \(p.provider.rawValue)."))
+                VStack(alignment: .leading, spacing: 4) {
+                    if let why = p.deployBlocked(running: busy, offline: store.offline) {
+                        Text(L("Deploy is off: ", "Deploy ist aus: ") + why)
+                    }
+                    Text(L("Each deploy, cancel and rollback asks for \(how). It goes straight from this device to \(p.provider.rawValue).",
+                           "Jeder Deploy, jeder Abbruch und jedes Zurückrollen fragt nach \(how). Es geht direkt von diesem Gerät an \(p.provider.rawValue)."))
+                }
             }
         }
         .navigationTitle(p.shownName)

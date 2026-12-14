@@ -22,7 +22,15 @@ struct RecentDeploysView: View {
                 if !loading || !days.isEmpty { todaySection }
                 ForEach(days) { day in
                     Section {
-                        ForEach(day.items) { item in row(item) }
+                        ForEach(day.items) { item in
+                            if let p = store.projects.first(where: { $0.key == item.projectKey }) {
+                                NavigationLink { BuildLogView(store: store, project: p, record: item.record) } label: { row(item) }
+                                    .contextMenu {
+                                        Button(L("Open the project", "Projekt öffnen"), systemImage: "square.stack.3d.up") { open(p) }
+                                    }
+                                    .accessibilityAction(named: L("Open the project", "Projekt öffnen")) { open(p) }
+                            } else { row(item) }
+                        }
                     } header: {
                         Text(title(day)).accessibilityAddTraits(.isHeader)
                     } footer: {
@@ -43,6 +51,11 @@ struct RecentDeploysView: View {
             .task { await load() }
             .refreshable { await load() }
         }
+    }
+
+    private func open(_ p: PhoneProject) {
+        store.openKey = p.key
+        dismiss()
     }
 
     /// The day at a glance: what went live, what failed, what waits.

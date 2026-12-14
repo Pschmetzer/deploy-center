@@ -130,6 +130,18 @@ struct PhoneProject: Identifiable, Equatable, Codable {
         ["rollback", "service"].contains(state) ? stateWord(state) : L("deploying: ", "deployt: ") + stateWord(state)
     }
 
+    /// Why "Deploy" is off, in one sentence; nil when it can start. The order is the order of what to do first.
+    func deployBlocked(running: Bool, offline: Bool) -> String? {
+        if offline { return L("You are offline.", "Du bist offline.") }
+        if running { return L("Deploy Center is already working on this project.", "Deploy Center arbeitet schon an diesem Projekt.") }
+        if building { return L("A build is running.", "Ein Build läuft.") }
+        if deployable { return nil }
+        if paused { return L("The service is paused: resume it first.", "Der Dienst ist pausiert: erst fortsetzen.") }
+        if kind == "cron_job" { return L("A cron job runs the newest commit at its next schedule.", "Ein Cron-Job läuft mit dem neuesten Commit zum nächsten Termin.") }
+        if let h = otherHost { return L("The repository is on \(h): deploy it there.", "Das Repository liegt auf \(h): dort deployen.") }
+        return L("No Git repository and branch are known for it.", "Dafür sind weder Git-Repository noch Branch bekannt.")
+    }
+
     /// The search of the list: what is on screen. With "Hide names" the stand-in is found and the hidden
     /// name, repository and domain are not.
     func matches(_ query: String, masked: Bool = NameMask.on) -> Bool {
