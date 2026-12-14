@@ -844,6 +844,9 @@ struct DeployCenterApp: App {
         Window(L("Report", "Bericht"), id: "report") { ReportView().panelHelp(.report) }
         // Made-up projects and a four-step guide, for trying the app without an account; it never deploys (app/SampleTour.swift).
         Window(L("Sample Projects", "Beispielprojekte"), id: "sample") { SampleTourView(store: store) }
+        // Every project as a large tile, for a screen on the wall; look only (app/WallDisplay.swift).
+        Window(L("Wall Display", "Wandanzeige"), id: "wall") { WallDisplayView(store: store) }
+            .defaultSize(width: 1100, height: 700)
         Settings { SettingsView(store: store) }
         // The number beside the menu bar icon: what "Menu bar shows" picked.
         MenuBarExtra(isInserted: $showMenuBar) {
