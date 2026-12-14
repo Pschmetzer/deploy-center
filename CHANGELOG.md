@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Mac app: "Keep this Mac awake and unlocked" (Settings → General and the menu bar): no sleep, no screen saver, no automatic lock while the app runs; optionally awake with the lid closed (asks for the administrator password). Off by default.
 - CLI: `--yes` on a start or rollback is accepted everywhere the docs show it (`deploys deploy`, `deploys fly|heroku|firebase|… deploy|rollback`) instead of "Unknown option", and a Firebase, Heroku or Railway rollback no longer takes an id that starts with "-"; GitHub Pages takes `owner/repo`. Docs: the Claude Code command list, `window --json` exit code, GitLab timeouts and duplicate settings rows corrected.
 - iPhone: a pull to refresh while the history loads no longer lets the slower answer win; "live today" for Vercel counts when a deploy went live, not when its build started. Mac: the perf chart reads deploys off the main thread; "Shipped" and "Why not live" drop answers of a load that was replaced. Emacs: "1 commit waiting".
 - Mac app: the build log, the session history and the details sheet no longer stall or keep a stale "cancelled" error when the input changes mid-load; the weekly goal streak always matches the goal on screen; report file names use the Gregorian year on any calendar; "1 site", "1 day", "support ends today", "1 build", "1 file", "1 repo", "1 session", "1 week", "1 project"; the Claude accounts' "…" menu has a VoiceOver label.
