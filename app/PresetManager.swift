@@ -359,6 +359,7 @@ struct PresetManagerView: View {
                                 .disabled(busy || picked.isEmpty)
                                 .help(L("Apply to the ticked repos (left column). Right-click to edit.", "Auf die angehakten Repos anwenden (linke Spalte). Rechtsklick zum Bearbeiten."))
                             Button { showPrompts = p } label: { Image(systemName: "text.magnifyingglass") }
+                                .accessibilityLabel(L("Show prompts", "Prompts zeigen"))
                                 .buttonStyle(.borderless).padding(.horizontal, 4)
                                 .help(L("Show the prompts of this preset", "Prompts dieses Presets zeigen"))
                                 .popover(isPresented: Binding(get: { showPrompts?.id == p.id }, set: { if !$0 { showPrompts = nil } })) {
@@ -498,6 +499,7 @@ struct PresetManagerView: View {
             if let t {
                 HStack(spacing: 8) {
                     Button { previewTask = t } label: { Image(systemName: "text.magnifyingglass") }
+                        .accessibilityLabel(L("What Claude gets", "Was Claude bekommt"))
                         .buttonStyle(.borderless)
                         .help(L("What Claude gets for this repo", "Was Claude für dieses Repo bekommt"))
                         .popover(isPresented: Binding(get: { previewTask?.id == t.id }, set: { if !$0 { previewTask = nil } })) {

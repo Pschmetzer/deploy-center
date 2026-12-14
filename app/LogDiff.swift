@@ -61,7 +61,12 @@ struct LogDiffButton: View {
                     }
             }
         }
-        .task(id: item.latestId) { old = LogDiff.lastGood(item, Journal.load(limit: 3000)) }
+        .task(id: item.latestId) {
+            // The archives are read off the main thread: a long history would stall the window while the log opens.
+            let entries = await Task.detached(priority: .userInitiated) { Journal.load(limit: 3000) }.value
+            guard !Task.isCancelled else { return }
+            old = LogDiff.lastGood(item, entries)
+        }
     }
 
     private func compare(_ id: String) {

@@ -21,8 +21,8 @@ enum CostExtras {
     }
 
     static func bundledText(prs: Int, builds: Int) -> String {
-        L("Delivered bundled in 7 days: \(prs) PRs in \(builds) builds, about \(prs - builds) builds saved",
-          "Gebündelt geliefert in 7 Tagen: \(prs) PRs in \(builds) Builds, etwa \(prs - builds) Builds gespart")
+        L("Delivered bundled in 7 days: \(prs) PRs in " + plural(builds, "build", "builds") + ", about " + plural(prs - builds, "build", "builds") + " saved",
+          "Gebündelt geliefert in 7 Tagen: \(prs) PRs in " + plural(builds, "Build", "Builds") + ", etwa " + plural(prs - builds, "Build", "Builds") + " gespart")
     }
 
     /// The average build cost of the last seven whole days; nil without one, or nothing spent.

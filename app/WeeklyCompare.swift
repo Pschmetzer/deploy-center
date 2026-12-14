@@ -61,7 +61,8 @@ enum WeeklyCompare {
     static func beforeNote(_ list: [JournalEntry], now: Date = Date()) -> String? {
         let b = Figures(JournalStats.periods(list, days: 7, now: now).before)
         guard b.deploys > 0 else { return nil }
-        return L("week before: \(b.deploys) deploys, \(b.failed) failed", "Woche davor: \(b.deploys) Deploys, \(b.failed) fehlgeschlagen")
+        return L("week before: " + plural(b.deploys, "deploy", "deploys") + ", \(b.failed) failed",
+                 "Woche davor: " + plural(b.deploys, "Deploy", "Deploys") + ", \(b.failed) fehlgeschlagen")
     }
 
     static func markdown(_ rows: [Row]) -> String {

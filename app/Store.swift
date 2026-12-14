@@ -1383,7 +1383,8 @@ final class Store: ObservableObject {
             say(L("\(p.rawValue): auto-deploy not turned off everywhere", "\(p.rawValue): Auto-Deploy nicht überall ausgeschaltet"),
                 L("Still on for \(left) of \(before). ", "Noch an bei \(left) von \(before). ") + failure, ok: false)
         } else {
-            say(L("\(p.rawValue): auto-deploy turned off for \(before - left) projects", "\(p.rawValue): Auto-Deploy bei \(before - left) Projekten ausgeschaltet"), "", ok: true)
+            say(L("\(p.rawValue): auto-deploy turned off for " + plural(before - left, "project", "projects"),
+                  "\(p.rawValue): Auto-Deploy bei " + plural(before - left, "Projekt", "Projekten") + " ausgeschaltet"), "", ok: true)
         }
     }
 
