@@ -104,6 +104,19 @@ deploys <p> rollback <name>
 deploys <p> set-key                     # Schlüssel im Schlüsselbund speichern (liest stdin)
 ```
 
+Eigene Befehle der Plattformen, zum Beispiel:
+
+```bash
+deploys vercel map mein-projekt ich/mein-repo main   # woraus ein Projekt deployt (--no-check: offline)
+deploys vercel team [<id>]              # das Vercel-Team anzeigen oder setzen (bei Vercel geprüft)
+deploys render status mein-dienst <deploy-id>
+deploys cloudflare selftest <projekt> --yes     # ein echter Build: klappt das Deployen mit abgeschalteten Push-Builds?
+deploys cloudflare account [<id>]
+deploys coolify set-url https://coolify.example.com [--allow-http]
+deploys netlify autodeploy-off meine-seite [--rule-added]
+deploys hook add <name> <url> [--header 'Authorization: Bearer $TOKEN'] | remove <name> | list   # add und list nennen jede Variable, die die Header eines Hooks senden, und an welchen Host; $DEPLOYS_*-Einstellungen werden nie gesendet
+```
+
 ## Team ([TEAM.de.md](TEAM.de.md))
 
 ```bash
@@ -150,7 +163,18 @@ deploys is-live <commit>|'#<pr>' [--repo <owner/name>] [--project <p>]... [--exi
 deploys pr-lead '#<n>'|<owner/name>#<n> [--repo <owner/name>] [--markdown] [--json]   # der Weg eines Pull Requests: wann er geöffnet und gemergt wurde (gh) und je Projekt seines Repos, wann der Deploy live ging, der ihn mitnahm (die Startzeilen im Journal, die ihn nennen, `deploys shipped`), mit den Wartezeiten dazwischen. Ein Projekt, dessen Journal ihn in keinem live gegangenen Deploy nennt, ist „not live yet (by the journal)“. In der Mac-App: #42 in die Befehlspalette tippen, „Den Weg von … kopieren“. Nur lesend
 deploys env-diff mein-projekt [--json]  # Variablen-NAMEN, die es in Produktion, aber nicht in der Vorschau gibt, und umgekehrt (Vercel; nie Werte); Exit 1, wenn sie sich unterscheiden
 deploys env-diff warn on|off|status     # aus, bis du es einschaltest: preview und plan nennen vor einem Deploy jedes Projekt, dessen Namen sich unterscheiden; nie ein Wert, nie ein Stopp
-deploys env-age [<projekt>...] [--days 180] [--all] [--json]   # Umgebungsvariablen-NAMEN, die seit --days (180) Tagen oder länger nicht geändert wurden, je Projekt, älteste zuerst, von den Hosts, die sagen, wann eine Variable zuletzt geändert wurde (Vercel); Variablen, die der Host selbst setzt, fehlen; --all listet jede Variable mit ihrem Alter. Eine Erinnerung, Schlüssel zu erneuern; Werte werden nie gelesen. Die Mac-App prüft dasselbe unter Einstellungen → Plattformen, „Schlüssel zum Erneuern“. Nur lesend
+deploys env-age [<projekt>...] [--days 180] [--all] [--json]   # Umgebungsvariablen-NAMEN, die seit --days (180) Tagen oder länger nicht geändert wurden, je Projekt, älteste zuerst, von den Hosts, die sagen, wann eine Variable zuletzt geändert wurde (Vercel); Variablen, die der Host selbst setzt, fehlen; --all listet jede Variable mit ihrem Alter. Produktionsvariablen, die nach dem Live-Deploy geändert wurden, werden auch genannt (sie brauchen einen Deploy, um die Seite zu erreichen). Eine Erinnerung, Schlüssel zu erneuern; Werte werden nie gelesen. Die Mac-App prüft dasselbe unter Einstellungen → Plattformen, „Schlüssel zum Erneuern“. Nur lesend
+deploys traffic <projekt>   # Seitenaufrufe seit dem Live-Deploy und in der gleich langen Zeit davor (Vercel Web Analytics, vercel metrics); nur lesend
+deploys attack-mode <projekt> on [--hours <n>]|off [--yes]   # Vercels Attack Challenge Mode für einige Stunden (Standard 1; Besucher bekommen eine Challenge-Seite) oder aus; fragt vorher
+deploys ci-rerun <projekt> [--yes]   # die fehlgeschlagenen Jobs des neuesten gescheiterten GitHub-Actions-Laufs auf dem Branch des Projekts neu starten (gh run rerun --failed); fragt vorher
+deploys render-scale <dienst> <instanzen> [--yes]   # wie viele Instanzen ein Render-Dienst laufen lässt (je Instanz berechnet; ohne Wirkung, solange Autoscaling an ist); fragt vorher
+deploys render-job <dienst> "<befehl>" [--yes]   # einen einmaligen Job auf einem Render-Dienst starten (Render berechnet ihn); fragt vorher
+deploys crons [<projekt>...] [--json]   # die Vercel-Cron-Jobs deiner Projekte (Pfad, Zeitplan, abgeschaltet oder nicht); nur lesend, abgeschaltet werden sie bei Vercel
+deploys comments <projekt> [--branch <name>]   # die offenen Vercel-Vorschaukommentare eines Projekts (vercel comments), zum Lesen vor dem Ausliefern; nur lesend
+deploys retention [<projekt>...] [--json]   # wie lange Vercel die Deployments jedes Projekts aufhebt, je Art (Retention-Einstellungen); nur lesend, geändert wird bei Vercel
+deploys purge <projekt> [--type cdn|data] [--yes]   # CDN- und Data-Cache eines Vercel-Projekts ohne Deploy leeren (vercel cache purge); fragt vorher
+deploys maintenance <dienst> [on|off] [--url <seite>] [--yes]   # Renders Wartungsmodus eines Web-Dienstes: zeigt ihn oder schaltet ihn (fragt vorher; --url: eigene Seite)
+deploys vercel-budget [<projekt>] [--set <dollar>] [--yes]   # Budget und Ausgaben aus Vercels Spend Management, Team oder Projekt (vercel billing budgets); --set ändert nur den Betrag und fragt vorher (--yes ohne Terminal)
 deploys env-check mein-projekt [--json] # Namen, die der wartende Code liest (process.env.X, os.environ …) und die Produktion nicht hat; nur Namen, Exit 1 als Tor, 3 wenn nicht jede Datei durchsucht werden konnte (Vercel)
 deploys forecast [--warn 80] [--json]   # die Build-Kosten des Monats bis jetzt und wo sie enden (Schätzung) gegen `budget`; Exit 1 darüber
 deploys codex [--only <repo>] [--full] [--dry-run] [--json]   # OpenAI Codex liest die neuen Commits der Repos aus deploys repos (beim ersten Mal den ganzen Stand) und listet Fehler; codex last zeigt den letzten Lauf, codex schedule on [06:00]|off plant ihn täglich. Behebt, mergt und deployt nichts
