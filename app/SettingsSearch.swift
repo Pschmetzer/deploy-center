@@ -16,6 +16,7 @@ enum SettingsSearch {
     static let entries: [Entry] = [
         Entry(en: "General", de: "Allgemein", tab: .general, anchor: "general", words: "menu bar menüleiste dock login anmelden reload neu laden"),
         Entry(en: "Language", de: "Sprache", tab: .general, anchor: "general", words: "english deutsch german"),
+        Entry(en: "Keep awake", de: "Wach halten", tab: .general, anchor: "general", words: "sleep lock screen amphetamine lid ruhezustand sperre bildschirm deckel zugeklappt"),
         Entry(en: "Notifications", de: "Mitteilungen", tab: .general, anchor: "notifications", words: "quiet hours ruhezeit reminder erinnerung sound ton summary benachrichtigung"),
         Entry(en: "Updates", de: "Updates", tab: .general, anchor: "updates", words: "version"),
         Entry(en: "Platforms and keys", de: "Plattformen und Schlüssel", tab: .platforms, words: "vercel render netlify token api key account konto health gesundheit"),

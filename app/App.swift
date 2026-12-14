@@ -251,6 +251,7 @@ struct SettingsView: View {
                 }
             }
             if let loginError { ErrorText(loginError) }
+            KeepAwakeToggles()
             Toggle(L("Demo mode (hide project names, for screenshots)", "Demo-Modus (Projektnamen verbergen, für Screenshots)"), isOn: $demoMode)
                 .help(L("Also in the View menu: ⇧⌘D", "Auch im Menü Darstellung: ⇧⌘D"))
                 .onChange(of: demoMode) { _, _ in Spotlight.update(store.allItems.filter { !store.isHidden($0) }) }
@@ -674,6 +675,7 @@ struct SettingsView: View {
         // The login shell's PATH takes seconds: read on a thread of its own, not on one of the async pool.
         Thread.detachNewThread { _ = Tool.searchPath }
         SessionsWatch.shared.start(); DesktopSessionsMonitor.shared.start(); CloudCleaner.shared.start(); PRsWatch.shared.start(); StatusAlertsWatch.shared.start(); StrandedMonitor.shared.start(); ReportAuto.start()
+        KeepAwake.shared.start()
     }
 
     func attach(_ s: Store) {
@@ -1046,6 +1048,7 @@ struct MenuBarContent: View {
                 store.pendingDeployAll = true
             }
         }
+        KeepAwakeMenu()
         Picker(L("Menu bar shows", "Menüleiste zeigt"), selection: $menuCounter) {
             ForEach(MenuBarSummary.Counter.allCases, id: \.rawValue) { Text($0.title).tag($0.rawValue) }
         }

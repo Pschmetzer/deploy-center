@@ -19,12 +19,12 @@ hdrc_eval() {
     (split("\n") | reduce .[] as $l ([]; if ($l | test("^HTTP/")) then [] elif ($l | test("^[A-Za-z0-9-]+:")) then . + [$l] else . end)) as $lines
     | (reduce $lines[] as $l ({}; ($l | capture("^(?<k>[A-Za-z0-9-]+):[ \t]*(?<v>.*)$")) as $m | .[$m.k | ascii_downcase] = $m.v)) as $h
     | ($h["strict-transport-security"] // "") as $hsts
-    | ((($hsts | capture("max-age=\"?(?<n>[0-9]+)")? | .n) // "0") | tonumber) as $age
+    | ((($hsts | ascii_downcase | capture("max-age=\"?(?<n>[0-9]+)")? | .n) // "0") | tonumber) as $age
     | ($h["content-security-policy"] // "") as $csp
     | {hsts: ($hsts != "" and $age >= 15552000),
        csp: ($csp != ""),
        nosniff: (($h["x-content-type-options"] // "" | ascii_downcase) == "nosniff"),
-       frames: ((($h["x-frame-options"] // "") != "") or ($csp | test("frame-ancestors"))),
+       frames: ((($h["x-frame-options"] // "") != "") or ($csp | ascii_downcase | test("frame-ancestors"))),
        referrer: (($h["referrer-policy"] // "") != ""),
        permissions: (($h["permissions-policy"] // "") != "")} as $c
     | ([$c[] | select(.)] | length) as $s
