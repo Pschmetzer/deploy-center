@@ -109,7 +109,7 @@ JQ
 
 sessions_report() {  # sessions_report <hours or ""> <repo or "">: the whole answer as JSON
   local conf now repos r data from bundle=3 rows='[]' errors='[]'
-  conf="$(sessions_conf)"; now="${DEPLOYS_NOW:-$(date +%s)}"
+  conf="$(sessions_conf)"; now="$(if [ -n "${DEPLOYS_NOW:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then echo "$DEPLOYS_NOW"; else date +%s; fi)"
   [ -z "$1" ] || conf="$(jq -c --argjson h "$1" '.hours = $h' <<<"$conf")"
   from=$((now - $(jq -r .hours <<<"$conf") * 3600))
   ! declare -F lsess_conf >/dev/null || bundle="$(lsess_conf | jq -r .bundleTo)"

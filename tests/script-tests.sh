@@ -1320,9 +1320,9 @@ vercel() { local i=""; while [ $# -gt 0 ]; do [ "$1" = --input ] && i="$2"; shif
 echo '{"gh":{"org":"me","repo":"app","ref":"main"}}' > "$REPOS"; rm -rf "$DEPLOYS_CONFIG/locks"; : > "$CALLS"
 ( vercel_off glv ) >/dev/null 2>&1
 expect "vercel_off: a GitLab link is remembered" "$(jq -c '.glv | del(.offAt)' "$REPOS")" '{"type":"gitlab","repo":"gitlab.com/g/app","projectId":"77","ref":"prod"}'
-( DEPLOYS_VERCEL_TEAM=t vercel_deploy_json glv --sha abc ) >/dev/null 2>&1; ( DEPLOYS_VERCEL_TEAM=t vercel_deploy_json gh ) >/dev/null 2>&1
+( DEPLOYS_VERCEL_TEAM=t vercel_deploy_json glv --sha abc1234 ) >/dev/null 2>&1; ( DEPLOYS_VERCEL_TEAM=t vercel_deploy_json gh ) >/dev/null 2>&1
 expect "vercel deploy: gitSource for GitLab and GitHub" "$(cat "$CALLS")" \
-  $'{"type":"gitlab","ref":"prod","projectId":"77","sha":"abc"}\n{"type":"github","ref":"main","org":"me","repo":"app"}'
+  $'{"type":"gitlab","ref":"prod","projectId":"77","sha":"abc1234"}\n{"type":"github","ref":"main","org":"me","repo":"app"}'
 unset -f vercel; eval "$real_vercel_call"
 
 # deploys without lib/ next to it (an old copy in ~/bin): GitHub works as before.

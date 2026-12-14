@@ -142,7 +142,7 @@ x_merges_main() {
   repos="$(merges_repos)"; owners="$(merges_owners "$repos" "$extra")"
   [ -n "$owners" ] || die "No GitHub owner to count: none in vercel-repos.json, merges-repos.txt or the local checkouts. Name one: --owner <o>, or merges.json {\"owners\":[\"…\"]}."
   keys="$(printf '%s\n' "$owners" | sed 's/^/o:/'; [ -z "$repos" ] || printf '%s\n' "$repos" | sed 's/^/r:/')"
-  now="${DEPLOYS_NOW:-$(date +%s)}"; today=$(( now / 86400 * 86400 ))
+  now="$(if [ -n "${DEPLOYS_NOW:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then echo "$DEPLOYS_NOW"; else date +%s; fi)"; today=$(( now / 86400 * 86400 ))
   # Newest day first: on a rate limit, today is what is known.
   i=0
   while [ "$i" -lt "$days" ] && [ "$merges_limited" = 0 ]; do

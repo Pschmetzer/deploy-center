@@ -16,16 +16,16 @@ Nichts davon startet einen Build, Deploy oder Rollback. Status: **PR** = umgeset
 
 ## cli
 
-- [Bug|M] deploys (`ci_of`) — Schlägt nur einer der beiden GitHub-Aufrufe fehl (Check-Runs), entscheidet die Regel aus den Commit-Status allein: ein roter Lauf kann `green` werden, `--when-green` deployt → teilweise unlesbar heißt `unknown`. Status: offen.
-- [Bug|S] lib/verify.sh — `--path`, `--url`, `--match` ohne Wert enden über `${2:?}` mit Exit 1/127 statt 3 („falsche Option“); 1 heißt dort „zurückgerollt“ → eigenes `die` mit Exit 3. Status: offen.
-- [Bug|S] lib/x-evening.sh, lib/x-merges.sh, lib/x-security-txt.sh, lib/x-shipped.sh, lib/prs.sh, lib/sessions.sh — `DEPLOYS_NOW` gilt ohne `DEPLOYS_TESTING=1` und als Epoch, sonst überall nur im Test und als „fri 15:30 …“ → dieselbe Wache wie in `now_parts`. Status: offen.
-- [Bug|M] deploys (rollback, cancel), lib/completion.sh — Die Vervollständigung bietet `rollback --yes --to`, `cancel --yes`; kein Parser kennt sie, `--yes` landet als Deploy-ID beim Anbieter → unbekannte `-*` ablehnen, Einträge streichen. Status: offen.
-- [Bug|S] deploys (deploy) — `--sha` und `--ref` zusammen: `--ref` überschreibt still den genannten Commit → „--sha oder --ref, nicht beides“. Status: offen.
-- [Bug|S] lib/locks.sh — `deploys lock web` ohne Grund endet, während die Dateisperre gehalten wird; das nächste `unlock` wartet 5 s und schreibt dann ohne Sperre → Grund vor der Sperre prüfen. Status: offen.
-- [Bug|S] deploys (`check_args`) — `deploys logs web -f` meldet „Invalid name or id "-f"“, obwohl `logs` `-f` kennt → kurze Schalter wie lange überspringen. Status: offen.
-- [Bug|S] lib/completion.sh — `deploy`, `watch`, `changed`, `notes` stehen doppelt in `flags_table`; die zweite Zeile (`--ref`, `--then`, `--why`, `--format`) wird nie erreicht → Zeilen zusammenlegen. Status: offen.
-- [Bug|S] deploys (notes, diff) — `notes web --days 7`, `--format=slack`, `diff web --bogus` werden still übergangen → unbekannte Optionen ablehnen. Status: offen.
-- [Bug|S] lib/x-deploy-at.sh — `2026-02-30` geht durch (BSD-`date` macht den 2. März daraus), „morgen“ ist `now + 86400` und trifft am 25-Stunden-Tag denselben Tag → Rundreise-Prüfung wie `x-snooze.sh`, morgen ab Mittag rechnen. Status: offen.
+- [Bug|M] deploys (`ci_of`) — Schlägt nur einer der beiden GitHub-Aufrufe fehl (Check-Runs), entscheidet die Regel aus den Commit-Status allein: ein roter Lauf kann `green` werden, `--when-green` deployt → teilweise unlesbar heißt `unknown`. Status: PR.
+- [Bug|S] lib/verify.sh — `--path`, `--url`, `--match` ohne Wert enden über `${2:?}` mit Exit 1/127 statt 3 („falsche Option“); 1 heißt dort „zurückgerollt“ → eigenes `die` mit Exit 3. Status: PR.
+- [Bug|S] lib/x-evening.sh, lib/x-merges.sh, lib/x-security-txt.sh, lib/x-shipped.sh, lib/prs.sh, lib/sessions.sh — `DEPLOYS_NOW` gilt ohne `DEPLOYS_TESTING=1` und als Epoch, sonst überall nur im Test und als „fri 15:30 …“ → dieselbe Wache wie in `now_parts`. Status: PR.
+- [Bug|M] deploys (rollback, cancel), lib/completion.sh — Die Vervollständigung bietet `rollback --yes --to`, `cancel --yes`; kein Parser kennt sie, `--yes` landet als Deploy-ID beim Anbieter → unbekannte `-*` ablehnen, Einträge streichen. Status: PR.
+- [Bug|S] deploys (deploy) — `--sha` und `--ref` zusammen: `--ref` überschreibt still den genannten Commit → „--sha oder --ref, nicht beides“. Status: PR.
+- [Bug|S] lib/locks.sh — `deploys lock web` ohne Grund endet, während die Dateisperre gehalten wird; das nächste `unlock` wartet 5 s und schreibt dann ohne Sperre → Grund vor der Sperre prüfen. Status: PR.
+- [Bug|S] deploys (`check_args`) — `deploys logs web -f` meldet „Invalid name or id "-f"“, obwohl `logs` `-f` kennt → kurze Schalter wie lange überspringen. Status: PR.
+- [Bug|S] lib/completion.sh — `deploy`, `watch`, `changed`, `notes` stehen doppelt in `flags_table`; die zweite Zeile (`--ref`, `--then`, `--why`, `--format`) wird nie erreicht → Zeilen zusammenlegen. Status: PR.
+- [Bug|S] deploys (notes, diff) — `notes web --days 7`, `--format=slack`, `diff web --bogus` werden still übergangen → unbekannte Optionen ablehnen. Status: PR.
+- [Bug|S] lib/x-deploy-at.sh — `2026-02-30` geht durch (BSD-`date` macht den 2. März daraus), „morgen“ ist `now + 86400` und trifft am 25-Stunden-Tag denselben Tag → Rundreise-Prüfung wie `x-snooze.sh`, morgen ab Mittag rechnen. Status: PR.
 
 ## integrationen
 

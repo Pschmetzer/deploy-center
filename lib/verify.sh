@@ -154,10 +154,10 @@ verify_main() {
     p="$2"; path=""; after=10; norb=""; url=""; expect=""; follow=(-L --max-redirs 5); tries=3; every=5; need=1; mtime=20; wto=30m; vmatch=""; vheader=""; certdays=""; warmup=0; retryconn=""; shift 2
     while [ $# -gt 0 ]; do
       case "$1" in
-        --path) path="${2:?Usage: deploys verify <project> --path /health}"; shift ;;
+        --path) [ -n "${2:-}" ] || die "--path takes a path. Usage: deploys verify <project> --path /health"; path="$2"; shift ;;
         --rollback-after) [ $# -ge 2 ] || die "--rollback-after takes seconds. Usage: deploys verify <project> --rollback-after 10"; after="$2"; shift ;;
         --no-rollback) norb=1 ;;
-        --url) url="${2:?Usage: deploys verify <project> --url https://…}"; shift ;;
+        --url) [ -n "${2:-}" ] || die "--url takes an address. Usage: deploys verify <project> --url https://…"; url="$2"; shift ;;
         --expect) [ $# -ge 2 ] || die "--expect takes a status like 200 or 2xx"; expect="$2"; shift
           case "$expect" in [1-5][0-9][0-9]|[1-5]xx) ;; *) die "--expect takes a status like 200 or 2xx" ;; esac ;;
         --follow) follow=(-L --max-redirs 5) ;;
@@ -170,7 +170,7 @@ verify_main() {
         # More than the status: --match <text> (the answer holds it), --header 'Name: part' (a response header has it),
         # --cert-days N (the TLS certificate lasts N more days), --warmup 30s (a fresh service may need a moment: asked
         # every two seconds until it answers), --retry-connrefused (curl asks again while the connection is refused).
-        --match) vmatch="${2:?--match takes the text the answer must contain}"; shift ;;
+        --match) [ -n "${2:-}" ] || die "--match takes the text the answer must contain"; vmatch="$2"; shift ;;
         --header) vheader="${2:-}"; shift; case "$vheader" in *:*) ;; *) die "--header takes 'Name: part of the value'" ;; esac ;;
         --cert-days) certdays="${2:-}"; shift; case "$certdays" in ''|*[!0-9]*|0) die "--cert-days takes a number of days, 1 or more" ;; esac; certdays="$((10#$certdays))" ;;
         --warmup) warmup="$(duration_s "${2:-}")" || die "--warmup takes a time: 30s or 2m"; shift; [ "$warmup" -le 600 ] || die "--warmup is at most 10m" ;;
@@ -358,6 +358,32 @@ rollback_pin() { local v=""; ! declare -F pin_get >/dev/null || v="$(pin_get "$1
 # rollback_dry <platform> <provider id> <name> [<deploy>]: `deploys rollback <p> --dry-run`. Names the deploy a rollback would
 # go back to (its id, commit, age, whether it was live) and starts nothing. A provider with <p>_rollback_target answers
 # from the same choice its rollback makes; any other says it cannot tell ahead and shows the last deploys instead.
+# `deploy <group> --json` (deploys): the starts so far as one array (GROUP_STARTS), for a group only.
+group_json_out() { [ "$json" != 1 ] || [ "$1" -le 1 ] || echo "$GROUP_STARTS"; }
+# A start that failed has said why on stderr; that stays the last line for one project.
+group_stop() {  # group_stop <project> <members in the group>
+  group_json_out "$2"
+  [ "$2" -le 1 ] || echo "$1 did not start; the rest of the group was not started." >&2
+  exit 1
+}
+
+# rollback_args <rollback|cancel> <words after the project>: sets RB_ARGS. A deploy id, --to <id> (the same),
+# --yes (nothing to confirm here; taken for scripts), --dry-run for rollback. Anything else starting with -
+# would reach the host as a deploy id (`deploys rollback web --yes` posted /rollback/--yes): refused.
+rollback_args() {
+  local verb="$1" use; shift; RB_ARGS=()
+  use="Usage: deploys $verb <project> [<deploy>]"; [ "$verb" != rollback ] || use="$use [--dry-run]"
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --yes) ;;
+      --to) [ -n "${2:-}" ] || die_usage "--to takes a deploy id. $use"; RB_ARGS+=("$2"); shift ;;
+      --dry-run) [ "$verb" = rollback ] || die_usage "Unknown option --dry-run. $use"; RB_ARGS+=("$1") ;;
+      -*) die_usage "Unknown option $1. $use" ;;
+      *) RB_ARGS+=("$1") ;;
+    esac; shift
+  done
+}
+
 rollback_dry() {
   local plat="$1" pid="$2" name="$3" want="${4:-}" label t now
   label="$(meta_str "$plat" label 2>/dev/null)"; [ -n "$label" ] || label="$plat"
