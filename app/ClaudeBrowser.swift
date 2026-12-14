@@ -18,7 +18,21 @@ import WebKit
     @Published var account: String?
     private var window: NSWindow?
     private var views: [String: WKWebView] = [:]
-    private let nav = ClaudeBrowserNav()
+    private lazy var nav: ClaudeBrowserNav = {
+        let n = ClaudeBrowserNav()
+        n.finished = { [weak self] web in Task { @MainActor in self?.check(web) } }
+        return n
+    }()
+
+    /// After each page load: is this tab signed in to its own account? Marks the cleaner's state, so a sign-in here
+    /// is enough for the hourly cleanup and `deploys claude`.
+    func check(_ web: WKWebView) {
+        guard let id = views.first(where: { $0.value === web })?.key else { return }
+        Task { @MainActor in
+            let who = await HiddenPage.account(in: web)
+            CloudCleaner.shared.markSeen(id, account: who)
+        }
+    }
 
     var accounts: [DesktopSessionsSnapshot.ClaudeAccount] { CloudCleaner.shared.accounts }
 
@@ -64,6 +78,8 @@ import WebKit
 
 /// Keeps the visible browser on claude.ai and its sign-in pages; anything else opens in the default browser.
 final class ClaudeBrowserNav: NSObject, WKNavigationDelegate, WKUIDelegate {
+    var finished: ((WKWebView) -> Void)?
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { finished?(webView) }
     static func allowed(_ u: URL?) -> Bool {
         guard let h = u?.host?.lowercased() else { return true }
         return h == "claude.ai" || h.hasSuffix(".claude.ai") || h == "anthropic.com" || h.hasSuffix(".anthropic.com")
@@ -114,10 +130,14 @@ struct ClaudeBrowserView: View {
                 Button { browser.home() } label: { Image(systemName: "house") }.help(L("Claude Code sessions", "Claude-Code-Sitzungen"))
                     .accessibilityLabel(L("Claude Code sessions", "Claude-Code-Sitzungen"))
                 if browser.accounts.count > 1 {
-                    Picker(L("Account", "Konto"), selection: Binding(get: { browser.account ?? "" }, set: { browser.account = $0 })) {
+                    Picker(L("Account", "Konto"), selection: Binding(get: { browser.account ?? "" }, set: { browser.account = $0; if let v = browser.view($0) { browser.check(v) } })) {
                         ForEach(browser.accounts) { a in Text(Demo.mask(a.label)).tag(a.id) }
                     }
                     .pickerStyle(.segmented).labelsHidden().frame(maxWidth: 420)
+                }
+                if let a = browser.account {
+                    Text(cleaner.signedIn(a) ? L("signed in", "angemeldet") : (cleaner.state.accounts[a]?.lastError ?? L("not signed in: sign in below (“Continue with email”)", "nicht angemeldet: unten anmelden („Mit E-Mail fortfahren“)")))
+                        .font(.caption).foregroundStyle(cleaner.signedIn(a) ? Color.green : Color.secondary).lineLimit(1)
                 }
                 Spacer()
                 if cleaner.running != nil { ProgressView().controlSize(.small) }

@@ -33,6 +33,7 @@ struct CloudCleanerState: Codable, Equatable {
         var lastRun: Double?
         var lastError: String?
         var waiting = 0                          // eligible rows still inside their 24 h
+        var seenAccount: String?                 // the account claude.ai reported when it was not this one (local file only)
         var firstSeenDone: [String: Double] = [:]
     }
     var accounts: [String: Account] = [:]
@@ -93,6 +94,20 @@ struct CloudCleanerRow: Decodable, Equatable {
         DesktopSessionsMonitor.shared.snapshot?.claudeAccounts ?? []
     }
     func signedIn(_ id: String) -> Bool { state.accounts[id]?.signedIn ?? false }
+
+    /// What a page of this account's browser reported: signed in to this account, to another one, or signed out (nil).
+    /// The cookie store is kept either way, so a mismatch of ids can be checked without signing in again.
+    func markSeen(_ id: String, account who: String?) {
+        let now = Date().timeIntervalSince1970
+        guard let who else { if signedIn(id) { update(id) { $0.signedIn = false; $0.checkedAt = now } }; return }
+        if who.lowercased() == id.lowercased() {
+            guard !signedIn(id) || state.accounts[id]?.lastError != nil else { return }
+            update(id) { $0.signedIn = true; $0.checkedAt = now; $0.lastError = nil; $0.seenAccount = nil }
+        } else {
+            update(id) { $0.seenAccount = who; $0.checkedAt = now
+                $0.lastError = L("claude.ai reports a different account there", "claude.ai meldet dort ein anderes Konto") }
+        }
+    }
     var archivedLastWeek: Int {
         let since = Date().timeIntervalSince1970 - 7 * 86_400
         return journal.filter { $0.action == "archived" && $0.at >= since }.count
@@ -112,14 +127,8 @@ struct CloudCleanerRow: Decodable, Equatable {
             guard let self else { return }
             self.signIn[a.id] = nil
             switch result {
-            case .signedIn: self.update(a.id) { $0.signedIn = true; $0.checkedAt = Date().timeIntervalSince1970; $0.lastError = nil }
-            case .otherAccount:
-                Task { await Self.forget(a.id) }
-                let n = NSAlert(); n.alertStyle = .warning
-                n.messageText = L("Signed in to a different Claude account", "Bei einem anderen Claude-Konto angemeldet")
-                n.informativeText = L("This window belongs to \(Demo.mask(a.label)). Deploy Center signed that browser out again; open it once more and sign in to the same account as in the Claude app.",
-                                      "Dieses Fenster gehört zu \(Demo.mask(a.label)). Deploy Center hat diesen Browser wieder abgemeldet; noch einmal öffnen und mit demselben Konto wie in der Claude-App anmelden.")
-                n.runModal()
+            case .signedIn: self.markSeen(a.id, account: a.id)
+            case .otherAccount(let who): self.markSeen(a.id, account: who)
             case .closed: break
             }
         }
@@ -180,9 +189,8 @@ struct CloudCleanerRow: Decodable, Equatable {
         guard let who = scan.account else {
             update(id) { $0.signedIn = false; $0.lastError = L("signed out: sign in once more", "abgemeldet: noch einmal anmelden"); $0.lastRun = now }; return nil
         }
-        guard who.lowercased() == id.lowercased() else {
-            update(id) { $0.lastError = L("a different account is signed in there", "dort ist ein anderes Konto angemeldet"); $0.lastRun = now }; return nil
-        }
+        markSeen(id, account: who)
+        guard who.lowercased() == id.lowercased() else { update(id) { $0.lastRun = now }; return nil }
         return await body(page, scan)
     }
 
@@ -210,7 +218,9 @@ struct CloudCleanerRow: Decodable, Equatable {
             "at": Int(Date().timeIntervalSince1970), "accountMatches": scan.account?.lowercased() == id.lowercased(),
             "signedIn": scan.account != nil, "challenge": scan.challenge ?? false, "rows": scan.rows.count,
             "finished": scan.rows.filter(\.finished).count,
-            "sample": scan.rows.prefix(6).map { ["lines": $0.lines.dropFirst(), "flags": $0.flags] as [String: Any] }
+            "sample": scan.rows.prefix(6).map { ["lines": Array($0.lines.dropFirst()), "flags": $0.flags] as [String: Any] },
+            "seenAccount": scan.account.map { $0.lowercased() == id.lowercased() ? "same" : $0 } ?? "none",
+            "hints": scan.hints.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) } ?? NSNull()
         ]
         guard let d = try? JSONSerialization.data(withJSONObject: o, options: [.prettyPrinted, .sortedKeys]) else { return }
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -286,7 +296,7 @@ struct CloudCleanerRow: Decodable, Equatable {
 
 /// A visible window with the account's own browser, at the claude.ai sign-in page.
 @MainActor final class SignInWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate {
-    enum Result { case signedIn, otherAccount, closed }
+    enum Result { case signedIn, otherAccount(String), closed }
     let window: NSWindow
     private let web: WKWebView
     private let accountID: String
@@ -317,7 +327,7 @@ struct CloudCleanerRow: Decodable, Equatable {
                 try? await Task.sleep(nanoseconds: 2_000_000_000)
                 guard let self else { return }
                 if let who = await HiddenPage.account(in: self.web) {
-                    self.finish(who.lowercased() == self.accountID.lowercased() ? .signedIn : .otherAccount)
+                    self.finish(who.lowercased() == self.accountID.lowercased() ? .signedIn : .otherAccount(who))
                     return
                 }
             }
@@ -342,7 +352,7 @@ struct CloudCleanerRow: Decodable, Equatable {
 
 /// claude.ai/code in a web view far off screen (a web view in no window is throttled and draws nothing).
 @MainActor final class HiddenPage: NSObject, WKNavigationDelegate {
-    struct Scan: Decodable { let account: String?; let rows: [CloudCleanerRow]; let challenge: Bool? }
+    struct Scan: Decodable { let account: String?; let rows: [CloudCleanerRow]; let challenge: Bool?; let hints: String? }
     private let web: WKWebView
     private let window: NSWindow
     private var done: CheckedContinuation<Bool, Never>?
@@ -418,7 +428,18 @@ struct CloudCleanerRow: Decodable, Equatable {
             .filter(t => t && !/^(weitere optionen|more options)/i.test(t) && (t === 'busy' || t === 'unread' || t === 'running' || flagWords.test(t)));
           return {id, title, lines, flags};
         }).filter(r => r.id);
-        return JSON.stringify({account, rows});
+        // No rows: what the page has instead, so the rules can be fixed from cloud-cleaner-scan.json.
+        let hints = null;
+        if (rows.length === 0) {
+          const any = [...document.querySelectorAll('a[href*="/code/session_"]')];
+          const chain = []; let e = any[0] || null;
+          for (let i = 0; e && i < 7; i++, e = e.parentElement) chain.push(e.tagName.toLowerCase() + (e.getAttribute('role') ? '[role=' + e.getAttribute('role') + ']' : ''));
+          const box = any[0] ? (any[0].closest('li,[role=listitem],[role=option],div') || any[0]) : null;
+          hints = JSON.stringify({links: any.length, chain, href: any[0] ? any[0].getAttribute('href').replace(/session_[A-Za-z0-9]+/, 'session_…') : null,
+            buttons: box ? [...box.querySelectorAll('button[aria-label]')].map(b => b.getAttribute('aria-label').slice(0, 40)) : [],
+            lines: box ? box.innerText.split('\n').map(s => s.trim()).filter(Boolean).slice(1, 4) : [], title: document.title.slice(0, 60)});
+        }
+        return JSON.stringify({account, rows, hints});
         """#
         guard let s = (try? await web.callAsyncJavaScript(js, contentWorld: .page)) as? String else { return nil }
         return try? JSONDecoder().decode(Scan.self, from: Data(s.utf8))

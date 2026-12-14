@@ -21,7 +21,7 @@ struct DesktopSessionsPill: View {
     }
 
     @ViewBuilder private var pill: some View {
-        if on, let s = mon.snapshot, s.totals.done > 0 || cleaner.archivedLastWeek > 0 || (s.claudeAccounts ?? []).contains(where: { !cleaner.signedIn($0.id) }) {
+        if on, let s = mon.snapshot, s.totals.done > 0 || cleaner.archivedLastWeek > 0 || (!(s.claudeAccounts ?? []).isEmpty && !(s.claudeAccounts ?? []).contains(where: { cleaner.signedIn($0.id) })) {
             Button { open.toggle() } label: {
                 HStack(spacing: 5) {
                     Image(systemName: "checkmark.circle").foregroundStyle(.secondary)
