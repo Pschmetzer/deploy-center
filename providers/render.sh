@@ -130,7 +130,8 @@ render_auto() { echo '(.autoDeployTrigger // (if .autoDeploy=="yes" then "commit
 
 render_id_of() {
   local name="$1" id
-  case "$name" in srv-*|crn-*) echo "$name"; return;; esac
+  # An id goes into URL paths as it is: letters, digits, _ and - only.
+  case "$name" in srv-*|crn-*) case "$name" in *[!A-Za-z0-9_-]*) die "Render: \"$name\" is not a service id";; esac; echo "$name"; return;; esac
   id="$(render_names | jq -r --arg n "$name" '.[] | select(.name==$n) | .id')" || exit 1
   # Not in the kept list: it may be new or renamed a moment ago.
   [ -n "$id" ] || id="$(render_names --fresh | jq -r --arg n "$name" '.[] | select(.name==$n) | .id')" || exit 1
@@ -413,12 +414,13 @@ render_rollback_target() {
   # No live deploy among the newest 20: the newest deactivated one may be what an earlier rollback left; refuse.
   printf '%s' "$list" | jq -e 'any(.[]?; .deploy.status == "live")' >/dev/null 2>&1 \
     || die "Render: the live deploy of ${1} is not among the newest 20; nothing was rolled back (name the deploy to go back to)"
-  t="$(printf '%s' "$list" | jq -c '[.[].deploy | select(.status=="live")][0] as $live | ($live.commit.id // "") as $cur
+  t="$(printf '%s' "$list" | jq -c "${JQ_T-}"'[.[].deploy | select(.status=="live")][0] as $live | ($live.commit.id // "") as $cur
       # behind the oldest deploy of the live commit: after a rollback the newer, broken one is not a way back
       | [.[].deploy] as $all
       | ([$all | to_entries[] | select(if $cur == "" then .value.id == $live.id else (.value.commit.id // "") == $cur end) | .key] | last // 0) as $o
-      | [$all[$o:][] | select(.status=="deactivated" and ((.commit.id // "") != $cur))][0] as $t
-      | if $t == null then empty else {id:$t.id, sha:($t.commit.id // null), createdAt:((($t.finishedAt // $t.createdAt // "") | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null)),
+      # A service built from an image has no commit: any earlier deactivated deploy is a way back.
+      | [$all[$o:][] | select(.status=="deactivated" and ($cur == "" or (.commit.id // "") != $cur))][0] as $t
+      | if $t == null then empty else {id:$t.id, sha:($t.commit.id // null), createdAt:(($t.finishedAt // $t.createdAt) | t),
           wasLive:true, liveId:($live.id // null)} end')"
   [ -n "$t" ] || die "No earlier live deploy to roll back to"
   echo "$t"
@@ -454,6 +456,8 @@ render_owner_of() {
 # FEA-093) the running service's own log (type=app, the last hour) instead.
 render_logs() {
   local id n="$2" did="${3:-}" owner win="" page all='[]' got=0 lim more next type=build
+  # The count goes into the paging and into jq: a number, 1 or more.
+  case "$n" in ''|*[!0-9]*|0) die "lines must be a number, 1 or more";; esac
   [ "$did" != --runtime ] || { type=app; did=""; }
   id="$(render_id_of "$1")"; owner="$(render_owner_of "$id")" || die "Render: could not read the owner of $1 (needed for its logs)"
   # Render's logs have no deploy filter: the deploy's own time window stands in for it.
@@ -472,7 +476,7 @@ render_logs() {
     [ "$more" = true ] && [ -n "$next" ] && [ "$(jq '.logs // [] | length' <<< "$page")" -gt 0 ] || break
     win="$next"
   done
-  jq -r '.[:'"$n"'] | reverse | .[].message' <<< "$all" | sed $'s/\x1b\\[[0-9;]*m//g'
+  jq -r --argjson n "$n" '.[:$n] | reverse | .[].message' <<< "$all" | sed $'s/\x1b\\[[0-9;]*m//g'
 }
 
 render_url() {
