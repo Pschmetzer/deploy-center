@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Mac app: a redirect or a slow connectivity check no longer counts as a failure or as offline; runs with unknown status are not green and get "Show log" and a reminder; a paused app shows it with "Resume"; your own clicks no longer wait behind background reads.
+- Mac app: settings import lists every option and leaves undo time, watch and notifications alone; "Test key" for the Render key; a heading in the messages popover; demo mode hides names in redirect notices and "Deploy later" errors.
 - Repo checks: `tests/cli-early-tests.sh` is in CI's list and `perf-maint` and `cloudfit` have rows for `tests/all.sh --changed`, so the suite-list test is green again.
 - Repo checks: lint is green again after the newest merges (`as-of` and `comment-live` no longer use `then` and `done` as names, `support` writes its literal `~` plainly, two test warnings); the MCP READMEs list `deploys_wait`.
 - Add-ons: Alfred finds a project by `platform:name` and says how many commits wait, ranked by the shared phase; Raycast's "Deploy All Changed" names the platform of a project that did not start and shows why on its row, and says when the run is done; VS Code and the pre-push hook read `ssh://git@ssh.github.com:443/…` remotes as GitHub; VS Code has a "Get started" walkthrough; more host keywords for VS Code, Raycast and the Claude Code plugin; the Action's description names every host; the badge docs show the date it writes.

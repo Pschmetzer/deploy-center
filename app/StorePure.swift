@@ -62,7 +62,7 @@ extension Store {
     }
 
     /// "5 live, 1 failed, 3 skipped": every way a row of the run ended, so none is left out of the sum.
-    nonisolated static func summary(_ states: [(RunState, cancelled: Bool)]) -> (title: String, ok: Bool) {
+    nonisolated static func summary(_ states: [(RunState, cancelled: Bool)], unknown: Int = 0) -> (title: String, ok: Bool) {
         var ok = 0, bad = 0, stopped = 0, skipped = 0
         for (s, byPerson) in states {
             switch s {
@@ -76,7 +76,9 @@ extension Store {
         var title = L("\(ok) live, \(bad) failed", "\(ok) live, \(bad) fehlgeschlagen")
         if skipped > 0 { title += L(", \(skipped) skipped", ", \(skipped) übersprungen") }
         if stopped > 0 { title += L(", \(stopped) cancelled", ", \(stopped) abgebrochen") }
-        return (title, bad == 0)
+        // A run whose end nobody knows is no success.
+        if unknown > 0 { title += L(", \(unknown) unknown", ", \(unknown) unbekannt") }
+        return (title, bad == 0 && unknown == 0)
     }
 
     /// One project's builds at the week's pace, a month long. Nil when its costs are not known.

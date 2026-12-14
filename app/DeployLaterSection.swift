@@ -69,8 +69,11 @@ struct DeployLaterSection: View {
             let list = try await Tool.json(["deploy-at", "list", "--json"], as: [PlannedDeploy].self, timeout: 20)
             planned = PlannedDeploy.of(list, platform: item.platform.cli, name: item.name)
             error = nil
-        } catch { self.error = LogTools.maskSecrets(error.localizedDescription) }
+        } catch { fail(error) }
     }
+
+    /// A script's error can name projects: stand-ins in demo mode.
+    private func fail(_ e: Error) { error = Demo.scrub(LogTools.maskSecrets(e.localizedDescription), items: store.allItems) }
 
     private func cancel() {
         guard Store.safeArg(item.name) else { return }
@@ -78,7 +81,7 @@ struct DeployLaterSection: View {
             do {
                 _ = try await Tool.run(["deploy-at", "cancel", "\(item.platform.cli):\(item.name)"], timeout: 30)
                 await reload()
-            } catch { self.error = LogTools.maskSecrets(error.localizedDescription) }
+            } catch { fail(error) }
         }
     }
 }
