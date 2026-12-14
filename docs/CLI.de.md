@@ -347,6 +347,7 @@ deploys ai explain|notes|ship|ask <p>    # Claude fragen (eigener Anthropic-Schl
 deploys scan start <owner/repo> | status # Claude Code auf diesem Mac sucht Fehler und öffnet eine Fix-PR (mergt nie)
 deploys check start <owner/repo>         # OSV-Scanner, gitleaks und Semgrep lokal, nur lesend
 deploys nightly schedule on [HH:MM]|off  # jede Nacht der Check über alle Repos, nur neue Funde zählen (standardmäßig aus)
+deploys dispatch [list|tick --yes|schedule on]   # die IDEEN-, BACKLOG- und TODO-Listen deiner Repos als eine Warteschlange: die nächste gebündelte Claude-Sitzung (1 bis 3 Aufgaben) startet, sobald Platz ist – auf dem Mac nur, was ihn braucht, und nur bei grüner Lastbremse; alles andere in der Cloud (höchstens 25 gleichzeitig). Was schon in main oder in einem offenen PR steckt, bleibt draußen
 deploys tasks list|add|run|schedule      # deine Prompts nach Zeitplan an eine Claude-Routine für gewählte Repos
 deploys jobs [--json]                    # jeder Hintergrundjob mit seinem Schalter (alle standardmäßig aus)
 deploys more [<Befehl>]                  # die Zusatzbefehle und wie man sie aufruft

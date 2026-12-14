@@ -204,6 +204,8 @@ jobs:
         run: /bin/bash tests/desktopsessions-tests.sh
       - name: Session control tests (deploys control, plugin hook session-beacon.sh)
         run: /bin/bash tests/control-tests.sh
+      - name: Backlog dispatch tests (deploys dispatch)
+        run: /bin/bash tests/dispatch-tests.sh
       - name: Left-behind work and its rescue (deploys repos stranded|rescue)
         run: /bin/bash tests/stranded-tests.sh
       - name: Pull request conflict and merge tests (deploys prs)
@@ -509,6 +511,8 @@ jobs:
         run: bash tests/desktopsessions-tests.sh
       - name: Session control tests (deploys control, plugin hook session-beacon.sh)
         run: bash tests/control-tests.sh
+      - name: Backlog dispatch tests (deploys dispatch)
+        run: bash tests/dispatch-tests.sh
       - name: Left-behind work and its rescue (deploys repos stranded|rescue)
         run: bash tests/stranded-tests.sh
       - name: Pull request conflict and merge tests (deploys prs)
