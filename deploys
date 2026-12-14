@@ -2831,7 +2831,7 @@ AI_USAGE="$CONFIG_DIR/ai-usage.json"
 # for another account (Claude Code, an SDK); `ai status` says when it hides a key in the keychain.
 ai_key() {
   if [ -n "${DEPLOYS_ANTHROPIC_API_KEY:-}" ]; then printf '%s' "$DEPLOYS_ANTHROPIC_API_KEY"; return; fi
-  if [ -n "${ANTHROPIC_API_KEY:-}" ]; then ! security find-generic-password -a "$USER" -s "$AI_KEYCHAIN" >/dev/null 2>&1 || echo "Note: ANTHROPIC_API_KEY from the environment is used, not the key in the keychain (unset it, or set DEPLOYS_ANTHROPIC_API_KEY)." >&2; printf '%s' "$ANTHROPIC_API_KEY"; return; fi
+  if [ -n "${ANTHROPIC_API_KEY:-}" ]; then [ ! -t 2 ] || ! security find-generic-password -a "$USER" -s "$AI_KEYCHAIN" >/dev/null 2>&1 || echo "Note: ANTHROPIC_API_KEY from the environment is used, not the key in the keychain (unset it, or set DEPLOYS_ANTHROPIC_API_KEY)." >&2; printf '%s' "$ANTHROPIC_API_KEY"; return; fi
   security find-generic-password -a "$USER" -s "$AI_KEYCHAIN" -w 2>/dev/null || true
 }
 ai_key_source() {
