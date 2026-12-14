@@ -714,6 +714,15 @@ let pausedWhy = off.deployBlocked(running: false, offline: false)
 off.paused = false; off.kind = "cron_job"
 check(pausedWhy != nil && off.deployBlocked(running: false, offline: false) != pausedWhy, "deploy: paused and cron job have their own reason")
 
+// Pinned projects: on and off again, kept as keys.
+let pinStore = UserDefaults(suiteName: "deploycenter-tests-pins")!
+pinStore.removePersistentDomain(forName: "deploycenter-tests-pins")
+Pins.toggle("render/srv-9", pinStore); Pins.toggle("vercel/prj_1", pinStore)
+check(Pins.all(pinStore) == ["render/srv-9", "vercel/prj_1"], "pins: kept")
+Pins.toggle("render/srv-9", pinStore)
+check(Pins.all(pinStore) == ["vercel/prj_1"], "pins: a second toggle unpins")
+pinStore.removePersistentDomain(forName: "deploycenter-tests-pins")
+
 // Search finds what is on screen; a service action does not read as a deploy.
 var found = PhoneProject(provider: .vercel, id: "prj_9", name: "shop"); found.repo = "acme/shop"
 check(found.matches(" SHOP ", masked: false) && found.matches("acme", masked: false) && !found.matches("zebra", masked: false), "search: name and repository")
