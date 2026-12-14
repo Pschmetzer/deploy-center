@@ -418,6 +418,15 @@ session's `npm install` finds everything there and the worktree takes no extra s
 byte for byte the main checkout's, macOS only, not while the Mac is red, at most 5 a minute, each worktree once
 (`perf/wtdeps-seen`); what it cloned goes to `perf/clean.log`.
 
+## Night window for heavy local runs
+
+What the gate holds back by day and only this Mac can run (Xcode builds, the full tests of the Mac apps) can wait for the night: `deploys night-queue add -- xcodebuild -scheme MyApp test` in the project's folder (or `--dir`, `--name`, `--timeout <minutes>`, 180 by default) puts it in a queue. `deploys night-queue schedule on` starts the queue every night when the window opens (01:00-06:00, `window` changes it); `deploys night-queue run --yes` runs it by hand (`--now` also outside the window).
+
+- **One after the other, with the whole Mac**: the gate is off for these runs (`DEPLOYS_PERF_GATE=0`), the Mac stays awake (`caffeinate`), and a run that is on for the build cache (`deploys build-cache`) uses it. A new run starts only while the window is open; the rest waits for the next night. A run is ended after its time limit.
+- **Results in the journal**: one line per run (platform `local`, the run's name, `ok` or `failed`); its output is a log under `night-queue/logs/` in the config folder. `deploys night-queue` lists the queue and the last results. A notification only when a run failed.
+- **A failure becomes a fix order**: a prompt with the command and the end of its log (secrets masked) under `night-queue/fixes/`, and, for a folder on GitHub, a one-time task of `deploys tasks` that the tasks job sends to Claude with the account in use. `deploys night-queue autofix off` keeps only the file.
+- The same command in the same folder is queued once. Nothing is deployed, merged or pushed by the queue.
+
 ## The app
 
 The menu bar icon gets a green, yellow or red dot, and the menu shows the reason, the three biggest groups, the

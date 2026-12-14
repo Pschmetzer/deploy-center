@@ -33,6 +33,7 @@ tests/cli-i6-tests.sh
 tests/ideas-cli-tests.sh
 tests/insights-tests.sh
 tests/nightly-tests.sh
+tests/nightqueue-tests.sh
 tests/bughunt-tests.sh
 tests/preview-tests.sh
 tests/perf-guard-tests.sh

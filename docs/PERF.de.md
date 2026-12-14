@@ -243,6 +243,15 @@ laufenden Claude-Code-Sessions arbeiten. Ein Worktree vom letzten Tag ohne `node
 Haupt-Checkouts als APFS-Klon (`deploys worktree-deps`): kein eigenes `npm install`, kein zusätzlicher Platz. Nur bei
 byte-gleichen Lockfiles, nur auf macOS, nicht wenn der Mac rot ist, höchstens 5 pro Minute, jeder Worktree einmal.
 
+## Nachtfenster für schwere lokale Läufe
+
+Was die Lastbremse tagsüber zurückhält und nur dieser Mac kann (Xcode-Builds, volle Tests der Mac-Apps), kann auf die Nacht warten: `deploys night-queue add -- xcodebuild -scheme MyApp test` im Ordner des Projekts (oder `--dir`, `--name`, `--timeout <minuten>`, Standard 180) stellt es in eine Warteschlange. `deploys night-queue schedule on` startet sie jede Nacht, wenn das Fenster aufgeht (01:00-06:00, `window` ändert es); `deploys night-queue run --yes` startet sie von Hand (`--now` auch außerhalb des Fensters).
+
+- **Nacheinander, mit dem ganzen Mac**: die Lastbremse ist für diese Läufe aus (`DEPLOYS_PERF_GATE=0`), der Mac bleibt wach (`caffeinate`), und ein Lauf, für dessen Repo der Build-Cache an ist (`deploys build-cache`), nutzt ihn. Ein neuer Lauf startet nur, solange das Fenster offen ist; der Rest wartet auf die nächste Nacht. Ein Lauf endet nach seinem Zeitlimit.
+- **Ergebnisse im Journal**: eine Zeile je Lauf (Plattform `local`, der Name des Laufs, `ok` oder `failed`); die Ausgabe liegt als Log unter `night-queue/logs/` im Konfigurationsordner. `deploys night-queue` listet die Warteschlange und die letzten Ergebnisse. Eine Mitteilung nur, wenn ein Lauf fehlschlug.
+- **Ein Fehler wird zum Fix-Auftrag**: ein Prompt mit dem Befehl und dem Ende seines Logs (Secrets maskiert) unter `night-queue/fixes/`, und für einen Ordner auf GitHub eine einmalige Aufgabe von `deploys tasks`, die der Aufgaben-Job mit dem gerade aktiven Account an Claude schickt. `deploys night-queue autofix off` lässt nur die Datei.
+- Derselbe Befehl im selben Ordner steht nur einmal in der Warteschlange. Die Warteschlange deployt, mergt und pusht nichts.
+
 ## Testbrowser
 
 Playwright-Browser, Chrome for Testing und die Headless-Shell gelten als Testbrowser. Verwaiste werden nach 30 Minuten

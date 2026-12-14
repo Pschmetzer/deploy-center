@@ -377,7 +377,7 @@ perf_wait_loop() {
     now="$(date +%s)"
     if [ $(( now - start )) -ge "$maxw" ]; then
       if [ "$lvl" = red ] && [ "$failopen" = 0 ]; then
-        echo "perf: the Mac is overloaded ($last). Not started after waiting $(( (now - start) / 60 )) min. Do not retry right away: wait some minutes, or run it in a cloud session." >&2
+        echo "perf: the Mac is overloaded ($last). Not started after waiting $(( (now - start) / 60 )) min. Do not retry right away: wait some minutes, or run it in a cloud session, or queue it for the night: deploys night-queue add -- <the command>." >&2
         return 75
       fi
       [ "$quiet" = 1 ] || echo "perf: waited $(( (now - start) / 60 )) min ($last); starting anyway." >&2
