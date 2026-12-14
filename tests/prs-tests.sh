@@ -145,6 +145,8 @@ expect "off by default: says how to turn it on" "$(grep -c 'set autoResolve on' 
 expect "off: nothing merged" "$(grep -c 'pr merge' "$tmp/gh.log")" 0
 cli prs set autoResolve maybe >/dev/null 2>&1; expect "set refuses a bad value" "$?" 2
 cli prs set autoResolve on >/dev/null; cli prs set autoMerge on >/dev/null; cli prs set perRun 2 >/dev/null
+expect "the merge train is on by default" "$(cli prs --json | jq -r .settings.train)" true
+cli prs set train off >/dev/null   # the passes below are one merge per base; the train has its own section at the end
 expect "settings file is private (600)" "$(stat -c %a "$DEPLOYS_CONFIG/prs.json" 2>/dev/null || stat -f %Lp "$DEPLOYS_CONFIG/prs.json")" 600
 
 # --- the load brake ---
@@ -433,6 +435,50 @@ expect "last: the matching PR waits while others are to do" "$(grep -cE 'acme/we
 expect "last: the others go on" "$(grep -cE 'acme/web#(8|2)[: ]' <<<"$out" | awk '$1 > 0 {print "yes"}')" yes
 cli prs set last '' >/dev/null; expect "last: cleared" "$(jq -r .last "$DEPLOYS_CONFIG/prs.json")" ""
 cli prs set autoMerge off >/dev/null; cli prs set perRun 2 >/dev/null
+
+# --- the merge train (prs set train on): several merges per base, the base merged into each branch first ---
+export DEPLOYS_PRS_TRAIN_WAIT=0
+br feat/t1 t1.txt one; br feat/t2 t2.txt two; br feat/t3 a.txt "one from t3"; br feat/t4 t4.txt four
+printf 'main again\n' > "$seed/m.txt"; G -C "$seed" add -A; G -C "$seed" commit -qm "main moves again"; G -C "$seed" push -q origin main
+t1="$(oid feat/t1)"; t2="$(oid feat/t2)"
+{ node 21 feat/t1 MERGEABLE CLEAN SUCCESS; node 22 feat/t2 MERGEABLE CLEAN null; node 23 feat/t3 CONFLICTING DIRTY null; node 24 feat/t4 MERGEABLE BEHIND null; } \
+  | jq -sc '{data: {viewer: {login: "octo"}, search: {issueCount: length, nodes: .}}}' > "$tmp/answer.json"
+rm -rf "$DEPLOYS_CONFIG/locks"; rm -f "$DEPLOYS_CONFIG/prs-state.json"; : > "$tmp/gh.log"; : > "$tmp/git.log"; : > "$tmp/claude.log"
+cli prs set train on >/dev/null; cli prs set ignoreChecks on >/dev/null; cli prs set autoResolve on >/dev/null; cli prs set autoMerge on >/dev/null
+cli prs set perRun 0 >/dev/null; cli prs set perDay 0 >/dev/null; cli prs set mergesPerRun 0 >/dev/null
+out="$(DEPLOYS_PRS_FORCE=1 cli prs run --yes)"
+state="$(cat "$DEPLOYS_CONFIG/prs-state.json")"
+expect "train: both ready ones merged in one pass" "$(act merge 21),$(act merge 22)" "merged,merged"
+expect "train: no 'one merge per base' skip" "$(grep -c 'another pull request was merged' <<<"$out")" 0
+expect "train: main merged into each branch before its merge" \
+  "$(G -C "$tmp/remotes/acme/web.git" merge-base --is-ancestor main feat/t1 && G -C "$tmp/remotes/acme/web.git" merge-base --is-ancestor main feat/t2 && echo yes)" yes
+expect "train: merged at the commit just pushed, not the old head" \
+  "$(grep -c "pr merge 21 --repo acme/web --merge --match-head-commit $(oid feat/t1)" "$tmp/gh.log"):$(grep -c "match-head-commit $t1" "$tmp/gh.log")" "1:0"
+expect "train: a conflict resolved and merged in the same pass (checks ignored)" "$(act resolve 23),$(act merge 23)" "pushed,merged"
+expect "train: a branch behind is brought up to date here and merged" "$(act resolve 24),$(act merge 24)" "pushed,merged"
+expect "train: GitHub's update-branch is not needed" "$(grep -c 'update-branch' "$tmp/gh.log")" 0
+expect "train: merge commits, never a rebase" "$(G -C "$tmp/remotes/acme/web.git" rev-list --parents -n1 feat/t2 | wc -w | tr -d ' '):$(grep -c 'rebase' "$tmp/git.log")" "3:0"
+expect "train: never a force push" "$(grep -E 'push' "$tmp/git.log" | grep -cE -- '--force|-f |\+refs|\+HEAD')" 0
+# GitHub has not seen the push yet: the merge is asked again
+cat > "$tmp/bin/gh" <<SH
+#!/bin/bash
+echo "\$*" >> "$tmp/gh.log"
+case "\$*" in
+  *"api graphql"*) cat "$tmp/answer.json" ;;
+  *"pr merge"*) n="\$(cat "$tmp/merge-n" 2>/dev/null || echo 0)"; echo \$((n + 1)) > "$tmp/merge-n"; [ "\$n" -ge 1 ] && exit 0; echo "Head branch was modified" >&2; exit 1 ;;
+  "auth git-credential"*) exit 0 ;;
+  *) exit 1 ;;
+esac
+SH
+chmod +x "$tmp/bin/gh"
+{ node 25 feat/t2 MERGEABLE CLEAN null; } | jq -sc '{data: {viewer: {login: "octo"}, search: {issueCount: length, nodes: .}}}' > "$tmp/answer.json"
+rm -rf "$DEPLOYS_CONFIG/locks"; rm -f "$DEPLOYS_CONFIG/prs-state.json"
+DEPLOYS_PRS_FORCE=1 cli prs run --yes >/dev/null
+state="$(cat "$DEPLOYS_CONFIG/prs-state.json")"
+expect "train: a merge GitHub refused for a moment is asked again" "$(act merge 25):$(cat "$tmp/merge-n")" "merged:2"
+expect "train: nothing to push when main is in the branch already" "$(act resolve 25)" ""
+cli prs set train off >/dev/null; cli prs set ignoreChecks off >/dev/null; cli prs set autoMerge off >/dev/null
+cli prs set perRun 2 >/dev/null; cli prs set perDay 8 >/dev/null; cli prs set mergesPerRun 10 >/dev/null
 
 [ "$fails" = 0 ] && echo "prs-tests: all ok" || echo "prs-tests: $fails failed"
 [ "$fails" = 0 ]

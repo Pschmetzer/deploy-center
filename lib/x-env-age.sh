@@ -53,10 +53,14 @@ x_env_age_main() {
     esac
     shift
   done
-  ps="$("$SELF" list --json 2>/dev/null | jq -c 'if type == "array" then map({platform:(.platform | ascii_downcase), name, id:(.id // .name), since:(.lastAt // 0)}) else [] end' 2>/dev/null)" || ps=""
-  [ -n "$ps" ] || ps="[]"
+  # A list that cannot be read, or a name that is none of the projects, is no "nothing is old".
+  ps="$("$SELF" list --json 2>/dev/null | jq -c 'if type == "array" then map({platform:(.platform | ascii_downcase), name, id:(.id // .name), since:(.lastAt // 0)}) else error end' 2>/dev/null)" \
+    || die "Could not read the projects (deploys list)"
   if [ "${#names[@]}" -gt 0 ]; then
-    ps="$(jq -c --argjson o "$(printf '%s\n' "${names[@]}" | jq -R . | jq -sc .)" \
+    local o miss; o="$(printf '%s\n' "${names[@]}" | jq -R . | jq -sc .)"
+    miss="$(jq -r --argjson o "$o" '. as $ps | $o[] | . as $q | select([$ps[] | select(.name == $q or "\(.platform):\(.name)" == $q)] | length == 0)' <<<"$ps" | paste -sd, - | sed 's/,/, /g')"
+    [ -z "$miss" ] || die "No project named $miss (deploys list)"
+    ps="$(jq -c --argjson o "$o" \
       'map(select(.name as $n | "\(.platform):\(.name)" as $q | $o | index($n) != null or index($q) != null))' <<<"$ps")"
   fi
   while IFS=$'\t' read -r pl nm id since; do

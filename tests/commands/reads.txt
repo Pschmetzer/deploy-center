@@ -12,6 +12,7 @@ besttime
 bot-prs
 branch-protection
 budget
+build-cache
 buildtimes
 bursts
 by-platform
@@ -102,6 +103,7 @@ mixed-content
 more
 morning
 new-projects
+nightly-tests
 note
 notes
 notfound-check

@@ -21,6 +21,7 @@ deploys prs schedule on              # alle 5 Minuten ein Durchlauf (launchd); d
 deploys prs schedule off
 deploys prs allow acme/web           # nur diese Repos (leer: alle)
 deploys prs deny acme/legacy         # diese nie
+deploys prs set train off            # der Merge-Zug (Standard: an): mehrere Pull Requests je Basis in einem Durchlauf, main wird direkt vor jedem Merge in den Branch gemergt (Merge-Commit, nie Rebase oder Force-Push); mit ignoreChecks auch gleich nach einer Konfliktlösung
 deploys prs set perRun 2             # Grenzen: Lösungen je Durchlauf, je Tag (perDay), Merges je Durchlauf (mergesPerRun); 0 = keine Grenze
 deploys prs set cloudResolve on      # was hier scheitert, geht an eine Claude-Routine (Standard: aus; siehe unten)
 deploys prs-usage [--days 7] [--json] # Claude-Läufe und Tokens der Konfliktlösungen je Repo (JSON: auch die Kosten, die die CLI nennt)
@@ -218,7 +219,7 @@ Grund für jeden, den es in Ruhe gelassen hat. Die Meldungen sind englisch; hier
 | cap of … per pass, per day, merges per pass reached | die Grenzen | der nächste Durchlauf, oder `set perRun`, `perDay`, `mergesPerRun` |
 | the Mac is busy | Speicher oder Swap sind knapp | nichts: der nächste Durchlauf versucht es wieder |
 | Claude is not available | abgemeldet oder an der Nutzungsgrenze | `deploys prs claude use <name>` mit einem anderen gespeicherten Konto, oder `claude auth login` |
-| another pull request was merged into … in this pass | ein Merge je Basis und Durchlauf | der nächste Durchlauf |
+| another pull request was merged into … in this pass | ein Merge je Basis und Durchlauf (nur mit `set train off`) | der nächste Durchlauf, oder `set train on` |
 | a review is required | eine Regel auf GitHub | freigeben |
 | the repo allows neither merge commits nor squash | Repo-Einstellungen | eines der beiden erlauben |
 | red: checks failed | CI scheiterte, auch ein `deploy-center/verify`-Fehlschlag von vor `check off` | einen neuen Commit pushen |

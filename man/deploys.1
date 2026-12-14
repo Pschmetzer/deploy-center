@@ -370,6 +370,9 @@ days a project must be untouched before deploys disk clear compress compresses i
 .B DEPLOYS_CONTROL_QUIET
 hours in which deploys control alert (and watch \-\-notify) tells nothing, e.g. 22\-7 (22:00 to 6:59) or 12\-13; a hang that lasts is told once they are over. The Mac app has its own hours for session notifications (Settings) and starts with this value when it is set
 .TP
+.B DEPLOYS_CONTROL_NUDGE_IDLE_MIN
+minutes after which deploys control nudge (and watch \-\-nudge) tells a session whose turn ended without a question to you to go on (default 10)
+.TP
 .B DEPLOYS_CONTROL_WAITING_MIN
 minutes after which deploys control alert (and watch \-\-notify) tells once that a session finished its turn and waits for you; off when not set (alert \-\-waiting\-min N sets it for one run)
 .TP
@@ -378,6 +381,12 @@ minutes after which deploys control list calls a session stuck (default 20; a co
 .TP
 .B DEPLOYS_PRSCHECK_MERGE_RETRY
 deploys prs check: seconds a pull request GitHub refused to merge (a required review, a rule, a merge queue) waits before it is built again, unless a new push comes (default 21600)
+.TP
+.B DEPLOYS_PRS_TRAIN_WAIT
+deploys prs merge train: seconds between the tries of a merge GitHub refuses right after the push of the base into the branch (default 5)
+.TP
+.B DEPLOYS_PRS_TRAIN_TRIES
+deploys prs merge train: how often such a merge is tried (default 4)
 .TP
 .B DEPLOYS_PRSCHECK_FIXES
 how often a day deploys prs check tries to fix the same red pull request (default 3)
@@ -408,6 +417,9 @@ where scan results are kept (default scan/ in the config folder)
 .TP
 .B DEPLOYS_NIGHTLY_MAX_SCANS
 scans one nightly check may start (default 2)
+.TP
+.B DEPLOYS_BUILD_CACHE_TOKEN
+the token of deploys build\-cache instead of the keychain (PERF.md)
 .TP
 .B DEPLOYS_AMPLIFY_LOG_BYTES
 bytes read from the end of each Amplify step log (default 262144)
