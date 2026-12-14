@@ -36,6 +36,14 @@ startup_security() {  # startup_security <label> <program>: switching it off wea
   printf '%s\n%s\n' "$1" "$2" | grep -qiE 'littlesnitch|obdev|objective-see|crowdstrike|sentinel|jamf|kandji|mosyle|intune|sophos|malwarebytes|bitdefender|eset|kaspersky|norton|nordvpn|openvpn|wireguard|surfshark|astrill|vpn|firewall|1password|proton'
 }
 
+# What to do with an entry: "leftover" (its program is gone, so it can only fail), "updater" (checks for updates in
+# the background; the app updates when opened or through `deploys updates`), else nothing. Never for security tools.
+startup_advice() {  # startup_advice <label> <program> <protected> <security>
+  [ "$3" != true ] && [ "$4" != true ] || return 0
+  case "$2" in /*) [ -e "$2" ] || { echo leftover; return 0; } ;; esac
+  ! printf '%s\n%s\n' "$1" "${2##*/}" | grep -qiE 'updat|upgrade|ARMDC|ccxprocess' || echo updater
+}
+
 # One JSON object per agent and daemon.
 startup_rows() {
   local uid root dir kind f label prog dis_gui dis_sys loaded d run app
@@ -57,10 +65,11 @@ startup_rows() {
       run=null
       [ "$kind" = daemon ] || run="$(printf '%s\n' "$loaded" | awk -F'\t' -v l="$label" '$3 == l && $1 != "-" { f = 1 } END { print f ? "true" : "false" }')"
       app=""; case "$prog" in *.app/*) app="${prog%%.app/*}"; app="${app##*/}" ;; esac
-      jq -nc --arg label "$label" --arg kind "$kind" --arg plist "$f" --arg program "$prog" --arg app "$app" \
+      local advice; advice="$(startup_advice "$label" "$prog" "$prot" "$sec")"
+      jq -nc --arg advice "$advice" --arg label "$label" --arg kind "$kind" --arg plist "$f" --arg program "$prog" --arg app "$app" \
         --argjson disabled "$off" --argjson running "$run" --argjson protected "$prot" --argjson security "$sec" \
         '{label: $label, kind: $kind, plist: $plist, program: $program, app: $app, disabled: $disabled, running: $running,
-          protected: $protected, security: $security}'
+          protected: $protected, security: $security, advice: $advice}'
     done
   done
 }
@@ -79,7 +88,7 @@ x_startup_main() {
   local items; items="$(startup_rows | jq -sc .)"
   if [ "$act" = list ]; then
     if [ "${json:-0}" = 1 ]; then jq -c '{items: .}' <<<"$items"; return 0; fi
-    jq -r '.[] | select(.protected | not) | "\(if .disabled then "off" else "on " end)  \(if .running == true then "running" else "       " end)  \(.kind)  \(.label)\(if .app != "" then "  (\(.app))" else "" end)\(if .security then "  [security]" else "" end)"' <<<"$items"
+    jq -r '.[] | select(.protected | not) | "\(if .disabled then "off" else "on " end)  \(if .running == true then "running" else "       " end)  \(.kind)  \(.label)\(if .app != "" then "  (\(.app))" else "" end)\(if .security then "  [security]" else "" end)\(if .advice == "" or .disabled then "" else "  -> off: \(.advice)" end)"' <<<"$items"
     echo "Switch off: deploys startup off <label>. Login items of apps: System Settings, General, Login Items."
     return 0
   fi
