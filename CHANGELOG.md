@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys perf maint`: once a week, while the Mac is green and at the lowest priority, the perf agent rotates Deploy Center's own logs, prunes Docker or OrbStack (only when already running: build cache over 7 days, unused images over 30 days; never containers or volumes), old Xcode DerivedData and unavailable simulators, and runs `pnpm store prune`, `npm cache verify` and `brew cleanup`. OrbStack, Colima and Lima now count as Docker in `perf status`.
 - Load brake: herd protection. When the load dips, the waiting heavy commands no longer all start at once: they start one after the other, oldest first, at least 20 s apart, and a command that had to wait needs two readings in a row with room (`settle` in perf.json) before it starts.
 - Load brake: heavy checks count by weight, not one each: a `vitest run` with N workers weighs about N/4, a `tsc` with a big heap 2, a run over 4 GB memory at least 2, and `npm run test` with its shell and vitest counts once. `deploys perf status` lists the runs with their weight.
 - iPhone app releases: `scripts/check-appstore.py` (also in `scripts/precheck.sh`) checks the store texts against Apple's limits and keeps third-party names out of name, subtitle and keywords; "What's New" lives in `ios/AppStore/whatsnew.en.md` and `.de.md` and must match the app's version. `ios/smoke.sh` also tries the smallest iPhone, the largest iPad, dark mode with more contrast and the app's `deploycenter://` links.

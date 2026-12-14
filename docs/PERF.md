@@ -235,6 +235,30 @@ counts. Paths with a newline or tab are left alone. The app makes them again whe
 catalog is opened, which can take time; proxies and smart previews only while the original media is reachable. Only
 by click or `--yes`.
 
+### Routine upkeep (weekly)
+
+```bash
+deploys perf maint [--json]     # what the weekly upkeep would do on this Mac
+deploys perf maint --yes        # run it now
+```
+
+Once a week, while the Mac is green, the perf agent runs the upkeep a cleaner app would do, detached and at the lowest
+priority (`taskpolicy -b`, else `nice 19`). Only what comes back by itself:
+
+- Deploy Center's own logs over 1 MB (`*.log` in the config folder, `~/Library/Logs/DeployCenter-*.log`) become
+  `<name>.log.1`; the one before goes.
+- Docker or OrbStack, only while its engine already runs (a `docker` call is never used to start OrbStack; `docker
+  context` picks the engine): build cache older than 7 days, dangling images and images no container uses (also no
+  stopped one) older than `dockerImageDays` (30). Never containers or volumes.
+- Xcode DerivedData unchanged for 7 days and `xcrun simctl delete unavailable`, not while Xcode, a build or the
+  Simulator runs.
+- `pnpm store prune`, `npm cache verify` (garbage collection; the cache stays), `brew cleanup --prune=30`.
+
+The result is in `perf/maint.json` (steps, GB freed) and `perf/maint.log`. `"maintenance": {"enabled": false}` in
+`perf.json` turns it off; `everyDays` (7) and `dockerImageDays` (30) set the rhythm and the image age. The bigger
+cleanup stays with `deploys disk free` and `disk schedule`. In the process groups, OrbStack, Colima and Lima count
+as "Docker, OrbStack and VMs".
+
 ## Shedding load under memory pressure
 
 ```bash
@@ -329,7 +353,8 @@ work in cloud sessions, are.
   "shed": { "enabled": false, "idleMin": 30, "maxPerRun": 3 },
   "stopFinished": { "enabled": false, "graceMin": 10 },
   "quitApps": { "enabled": false, "apps": [], "idleMin": 30, "helpers": false },
-  "docker": { "autoStop": false, "always": [], "idleMin": 120, "idleMinYellow": 60, "idleMinRed": 30 }
+  "docker": { "autoStop": false, "always": [], "idleMin": 120, "idleMinYellow": 60, "idleMinRed": 30 },
+  "maintenance": { "enabled": true, "everyDays": 7, "dockerImageDays": 30 }
 }
 ```
 

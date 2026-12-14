@@ -120,6 +120,22 @@ wie viel dorthin ging (`trashedKB`). Mit `deploys disk auto-all on` nimmt der t�
 Backups und KI-Modelle öffnen eine Liste („… zeigen“), und jedes Backup fragt vor dem Löschen noch einmal.
 [PERF.md](PERF.md#installers-app-leftovers-mail-ios-logs-ai-models) hat die Einzelheiten.
 
+### Routinepflege (wöchentlich)
+
+```bash
+deploys perf maint [--json]     # was die wöchentliche Pflege auf diesem Mac täte
+deploys perf maint --yes        # jetzt ausführen
+```
+
+Einmal pro Woche, wenn der Mac grün ist, erledigt der perf-Agent die Pflege, für die man sonst eine Aufräum-App
+nimmt, abgekoppelt und mit niedrigster Priorität (`taskpolicy -b`, sonst `nice 19`). Nur was von selbst wiederkommt:
+eigene Logs über 1 MB werden zu `<Name>.log.1`; bei Docker oder OrbStack, nur wenn die Engine schon läuft (OrbStack
+wird dafür nie gestartet, `docker context` wählt die Engine), Build-Cache älter als 7 Tage, hängende Images und
+Images, die kein Container nutzt, älter als `dockerImageDays` (30), nie Container oder Volumes; Xcode-DerivedData,
+die 7 Tage unverändert sind, und `xcrun simctl delete unavailable` (nicht während Xcode, ein Build oder der Simulator
+läuft); `pnpm store prune`, `npm cache verify`, `brew cleanup --prune=30`. Ergebnis in `perf/maint.json` und
+`perf/maint.log`. `"maintenance": {"enabled": false}` in `perf.json` schaltet sie ab.
+
 ## Entlasten bei Speicherdruck
 
 `deploys perf install --clean --shed --yes` schaltet es ein (Standard: aus), `deploys perf shed` zeigt, was gerade
