@@ -263,6 +263,16 @@ if [ "$owners" != '{}' ]; then
     | ($o["\($e.platform // ""):\($e.project)"] // $o[$e.project]
        // ([$o | to_entries[] | select(.key | endswith("*")) | select(.key[:-1] as $p | $e.project | startswith($p))] | max_by(.key | length) | .value?)) as $w
     | if $w then . + {owner:$w} else . end)' <<<"$found")"
+  # An owner who is away (`deploys deputies`, deputies.json): the stand-in for today is named with them, "team-web (away: sam)".
+  if [ -s "$config/deputies.json" ]; then
+    found="$(TZ="$tz" jq -c --slurpfile d "$config/deputies.json" --argjson now "$now" '($now | strflocaltime("%Y-%m-%d")) as $t | (($d[0].deputies // {}) | if type == "object" then . else {} end) as $d
+      | .events |= map(if .owner and (($d[.owner] | type) == "object") and (($d[.owner].deputy | type) == "string") then
+          $d[.owner] as $x
+          | if (($x.from // "") != "" and $x.from > $t) or (($x.until // "") != "" and $x.until < $t)
+              or ($x.deputy | length) < 1 or ($x.deputy | length) > 60 or ($x.deputy | test("[\u0000-\u001f]")) then .
+            else .owner = "\(.owner) (away: \($x.deputy))" end
+        else . end)' <<<"$found" 2>/dev/null || printf '%s' "$found")"
+  fi
 fi
 
 # Each event with the routes it goes to, and whether it waits for the quiet hours to end. An event matches a

@@ -1,0 +1,3 @@
+- `deploys deputies`: who stands in for an owner while they are away (`set <owner> <deputy> --until <date>`, `who <project>` names the one to ask today); the notify watch names the stand-in next to the owner.
+- GitHub Action: `cost-label: true` puts one label with the estimated cost of the next deploy on the pull request (`deploy-cost: <$1`, `$1-10`, `>$10`) and replaces the one of an earlier run. Nothing is started.
+- Alfred: every script finds the CLI through one shared `find-cli.sh`. The German blog feed is built like the English one.

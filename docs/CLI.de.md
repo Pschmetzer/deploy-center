@@ -41,6 +41,7 @@ deploys settings diff <datei> [--json]   # Feld für Feld, was ein Import eines 
 deploys digest --by-owner [--days 7] [--json]   # dasselbe je Besitzer aus owners.json: Deploys, Fehler und Projekte, „kein Besitzer“ zuletzt
 deploys report [--week | --month] [--json | --csv | --md] [--no-savings]   # die letzten 7 (oder 30) Tage in einem Bericht: Deploys, Fehler und Quote, Build-Minuten, die langsamsten Builds, die Projekte, der Zeitraum davor und die Ersparnis durch Auto-Deploy aus (eine Schätzung, braucht das Netz; --csv ist eine Zeile je Projekt, --md Markdown für ein Issue oder ein Wiki; liest nur)
 deploys owners set shop team-web        # wer sich um ein Projekt kümmert (freier Text; ein Name, platform:name oder ein Präfix wie shop-*); `deploys owners` zeigt jedes gesehene Projekt mit Besitzer, `owners remove <p>`
+deploys deputies set team-web sam --until 2027-01-03   # wer ein Besitzer vertritt, solange er weg ist (auch --from); `deploys deputies` zeigt sie, `deputies who <p>` nennt, wen man heute fragt, `deputies remove <owner>`
 deploys list --format tsv               # Plattform, Projekt, auto oder manuell, letzter Stand: Tabs, ohne Kopfzeile, für Skripte ohne jq
 deploys idle [--days 90] [--json]       # Projekte ohne Deploy seit N Tagen: Kandidaten zum Pausieren (nur lesend)
 deploys now                              # in fünf Zeilen: was wartet, was fehlschlägt, Speed-Modus, Platte, nächster Befehl

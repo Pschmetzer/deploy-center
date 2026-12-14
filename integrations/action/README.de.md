@@ -47,6 +47,7 @@ CLI derzeit nicht zurück.
 | `dry-run` | `false` | `true`: Nichts wird gestartet, auch nicht mit `deploy: true`; der Plan geht in die Job-Zusammenfassung und in den Output `plan` (wie `deploy: dry-run`). Ein Schalter für einen Workflow, der auf `main` deployt und bei einem Pull Request nur plant: `dry-run: ${{ github.event_name == 'pull_request' }}`. |
 | `only-changed` | `false` | `true`: ein stiller Lauf, wenn nichts wartet: eine Zeile in der Zusammenfassung, kein Kommentar am Pull Request, und der Output `skipped` ist `true`. |
 | `comment-on-pr` | `false` | `true`: an einem Pull Request ein Kommentar mit dem, was wartet, seinem höchsten Risiko und dem Plan (oder dem, was gestartet wurde), beim nächsten Lauf aktualisiert statt ein weiterer. Der Job braucht `pull-requests: write`; ein Kommentar, der sich nicht schreiben lässt, warnt und lässt den Lauf nicht scheitern. Nur Namen, die wie Projektnamen aussehen, kommen hinein, in Code-Spans. |
+| `cost-label` | `false` | `true`: an einem Pull Request ein Label mit den geschätzten Kosten des nächsten Deploys (`deploys plan --json`): `deploy-cost: none`, `deploy-cost: <$1`, `deploy-cost: $1-10` oder `deploy-cost: >$10`. Das Label eines früheren Laufs wird ersetzt; die Ausgabe `cost-label` nennt es. Eine Schätzung, keine Rechnung; nichts wird gestartet. Braucht `pull-requests: write`; ein Label, das sich nicht setzen lässt, warnt und lässt den Lauf nicht scheitern. |
 | `notify-url` | keiner | Ein Chat-Webhook aus einem Secret (`${{ secrets.DEPLOYS_NOTIFY_URL }}`), mehrere durch Kommas getrennt: Nach `deploy: true` eine Nachricht je gestartetem Projekt (live, fehlgeschlagen oder noch im Build, wenn es kein `wait` gab) und je fehlgeschlagenem Start, mit dem Commit, wer den Workflow ausgeführt hat, und einem Link zum Lauf. Dieselben Formate wie [notify](../notify/README.de.md) (Slack, Discord, Teams, ntfy, Telegram …); ihre zusätzlichen Einstellungen (`DEPLOYS_NOTIFY_PRIORITY`, `DEPLOYS_SIGNAL_NUMBER` …) kommen aus dem `env:` des Jobs. Die Adresse wird im Log maskiert und geht über stdin an curl. Eine Nachricht, die sich nicht senden lässt, warnt und lässt den Lauf nicht scheitern. |
 | `notify-format` | geraten | Das Format von `notify-url`, wenn seine Adresse es nicht verrät (setzt `DEPLOYS_NOTIFY_FORMAT`; `slack`, `discord`, `teams`, `ntfy`, `plain` …). |
 | `vercel-cli-version` | `65.12.1` | Wird nur installiert, wenn auf dem Runner kein `vercel` ist, in den Temp-Ordner des Runners (keine globale Installation), und je Version und Runner-Typ im Actions-Cache behalten, also überspringen spätere Läufe die npm-Installation. |
@@ -59,6 +60,7 @@ Schreibe mit `deploy: true` `true` und `false` klein. Jeder andere Wert von `dry
 
 | Output | |
 |---|---|
+| `cost-label` | Das mit `cost-label: true` gesetzte Kosten-Label (etwa `deploy-cost: <$1`), oder leer. |
 | `count` | Wie viele Projekte Änderungen haben. |
 | `names` | Ihre Namen, durch Kommas getrennt. |
 | `projects` | Das JSON-Array aus `deploys changed --json`. |
