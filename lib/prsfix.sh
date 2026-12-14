@@ -63,7 +63,8 @@ prs_busy() {
     [ -n "$cwd" ] && [ -d "$cwd" ] || continue
     br="$(git -C "$cwd" symbolic-ref --short -q HEAD 2>/dev/null)" || continue
     url="$(git -C "$cwd" remote get-url origin 2>/dev/null)" || continue
-    printf '%s\t%s\n' "$(prs_repo_of_url "$url")" "$br"
+    # owner/name in lower case: a clone's remote may say "acme/webapp" for GitHub's "Acme/WebApp" (branches keep their case)
+    printf '%s\t%s\n' "$(prs_repo_of_url "$url" | tr '[:upper:]' '[:lower:]')" "$br"
   done
   [ -z "$unknown" ] || echo '?'
 }
@@ -305,17 +306,22 @@ prs_resolve() {  # prs_resolve <row json>
   # A repo with a local check: Claude may run it, and it is run again here before anything is pushed.
   local cfg="" run="" out why
   if declare -F prscheck_claude >/dev/null; then
-    cfg="$(prs_conf | jq -c --arg r "$repo" '.localCheck[$r] // empty')"; [ -z "$cfg" ] || run="$(jq -r .run <<<"$cfg")"
+    cfg="$(prs_conf | jq -c --arg r "$repo" '[(.localCheck // {}) | to_entries[] | select(.key | ascii_downcase == ($r | ascii_downcase)) | .value][0] // empty')"; [ -z "$cfg" ] || run="$(jq -r .run <<<"$cfg")"
   fi
   prs_step "merging"
   if ! out="$(prs_git ${ident[@]+"${ident[@]}"} -C "$wt" merge -q --no-ff --no-edit -m "Merge $base into $head (deploys prs)" "refs/remotes/origin/$base" </dev/null 2>&1)"; then
     files="$(git -C "$wt" diff --name-only --diff-filter=U 2>/dev/null)"
     if [ -z "$files" ] && grep -qE 'not our ref|promisor|unable to read|missing (blob|tree)' <<<"$out"; then
       PRS_R=moved; PRS_D="the local clone was incomplete; cloned again next pass"
-      prs_cache_lock "$repo"; git -C "$cache" worktree remove --force "$wt" >/dev/null 2>&1; prs_cache_unlock "$repo"; rm -rf "$tmp" "$cache"; return
+      # The clone goes under its lock: another shard of this repo may be fetching or adding a worktree.
+      prs_cache_lock "$repo"; git -C "$cache" worktree remove --force "$wt" >/dev/null 2>&1; rm -rf "$cache"; prs_cache_unlock "$repo"; rm -rf "$tmp"; return
     elif [ -z "$files" ]; then PRS_D="git merge failed without conflicts: $({ grep -m1 -E '^(error|fatal):' <<<"$out" || tail -1 <<<"$out"; } | cut -c1-120)"
     elif bin="$(prs_binary_conflicts "$wt" "$files")" && [ -n "$bin" ]; then PRS_D="binary conflict in $bin: a person has to pick the version"
     elif [ -z "$(sc_claude_bin)" ]; then PRS_D="conflicts in $(echo "$files" | wc -l | tr -d ' ') files and the Claude Code CLI is not installed"
+    # Asked only now, when Claude is needed: a conflict git merged by itself (CHANGELOG union) goes on without it.
+    elif prs_claude_down; then
+      PRS_R=claudedown; PRS_D="$PRS_CLAUDE"
+      prs_cache_lock "$repo"; git -C "$cache" worktree remove --force "$wt" >/dev/null 2>&1; prs_cache_unlock "$repo"; rm -rf "$tmp"; return
     else
       prs_put --argjson n "$(wc -l <<<"$files" | tr -d ' ')" 'if .running != null then .running.files = $n else . end'
       prs_step "Claude resolves $(wc -l <<<"$files" | tr -d ' ') files"
@@ -449,7 +455,7 @@ prs_run() {  # prs_run <dry: 1 or "">
   # Drafts, when readyDrafts is on: marked ready (not one a session on this Mac works on); the next pass takes them.
   if [ -z "$dry" ] && jq -e '.readyDrafts' <<<"$conf" >/dev/null; then
     while IFS= read -r row <&3; do
-      printf '%s\n' "$busy" | grep -qxF "$(jq -r '"\(.repo)\t\(.head)"' <<<"$row")" && continue
+      printf '%s\n' "$busy" | grep -qxF "$(jq -r '"\(.repo | ascii_downcase)\t\(.head)"' <<<"$row")" && continue
       gh pr ready "$(jq -r .pr <<<"$row")" --repo "$(jq -r .repo <<<"$row")" </dev/null >/dev/null 2>&1 \
         && prs_event ready "$row" "done" "marked ready for review"
     done 3< <(jq -c '.prs[] | select(.state == "draft")' <<<"$report")
@@ -462,7 +468,7 @@ prs_run() {  # prs_run <dry: 1 or "">
     if [ -z "$dry" ] && ! jq -e '.autoMerge' <<<"$conf" >/dev/null; then prs_skip "$row" "autoMerge is off"; continue; fi
     case " $pushed " in *" $key "*) continue ;; esac
     [ -n "$speed" ] || case " $bases " in *" $repo:$(jq -r .base <<<"$row") "*) prs_skip "$row" "another pull request was merged into $(jq -r .base <<<"$row") in this pass"; continue ;; esac
-    if printf '%s\n' "$busy" | grep -qxF "$repo$(printf '\t')$(jq -r .head <<<"$row")"; then prs_skip "$row" "a Claude Code session on this Mac is working on this branch"; continue; fi
+    if printf '%s\n' "$busy" | grep -qxF "$(printf '%s' "$repo" | tr '[:upper:]' '[:lower:]')$(printf '\t')$(jq -r .head <<<"$row")"; then prs_skip "$row" "a Claude Code session on this Mac is working on this branch"; continue; fi
     if prs_tried merge "$key" "$([ -n "$speed" ] && echo 120 || echo 21600)"; then prs_skip "$row" "tried once at this commit"; continue; fi
     if [ "$perMerge" -gt 0 ] && [ "$merges" -ge "$perMerge" ]; then prs_skip "$row" "cap of $perMerge merges per pass reached"; continue; fi
     local m; m="$(prs_merge_method "$row")"
@@ -482,7 +488,7 @@ prs_run() {  # prs_run <dry: 1 or "">
     local kind=resolve; [ "$(jq -r .state <<<"$row")" = behind ] && kind=update
     if [ "$(jq -r .cross <<<"$row")" = true ]; then prs_skip "$row" "the branch is in a fork"; continue; fi
     if printf '%s\n' "$busy" | grep -qxF '?'; then prs_skip "$row" "claude agents gave no answer, so nothing is pushed to a branch a session may be on"; continue; fi
-    if printf '%s\n' "$busy" | grep -qxF "$repo$(printf '\t')$(jq -r .head <<<"$row")"; then prs_skip "$row" "a Claude Code session on this Mac is working on this branch"; continue; fi
+    if printf '%s\n' "$busy" | grep -qxF "$(printf '%s' "$repo" | tr '[:upper:]' '[:lower:]')$(printf '\t')$(jq -r .head <<<"$row")"; then prs_skip "$row" "a Claude Code session on this Mac is working on this branch"; continue; fi
     # cloudResolve without autoResolve: conflicts go straight to the Claude routine (lib/prscloud.sh), nothing runs here.
     if [ -z "$dry" ] && ! jq -e '.autoResolve' <<<"$conf" >/dev/null; then
       if [ "$kind" = resolve ] && prs_cloud_handover "$row" "resolving on the Mac is off (autoResolve)"; then prs_skip "$row" "with the Claude routine"; continue; fi
@@ -518,13 +524,14 @@ prs_run() {  # prs_run <dry: 1 or "">
         prs_event update "$row" pushed "GitHub merged $(jq -r .base <<<"$row") into the branch"
       else prs_event update "$row" failed "GitHub did not update the branch"; fi
     else
-      if prs_claude_down; then
-        if prs_cloud_handover "$row" "$PRS_CLAUDE"; then prs_skip "$row" "with the Claude routine"; else prs_skip "$row" "$PRS_CLAUDE"; fi
-        n=$((n - 1)); continue
-      fi
       prs_put --argjson r "$row" --argjson now "$(prs_now)" '.running = {key: $r.key, repo: $r.repo, pr: $r.pr, at: $now}'
       PRS_USAGE_REPO="$repo" prs_resolve "$row"
       prs_put '.running = null'
+      # Claude was needed and does not answer (signed out, at its limit): the routine in the cloud, else it waits.
+      if [ "$PRS_R" = claudedown ]; then
+        if prs_cloud_handover "$row" "$PRS_D"; then prs_skip "$row" "with the Claude routine"; else prs_skip "$row" "$PRS_D"; fi
+        n=$((n - 1)); continue
+      fi
       # A branch that moved is not an attempt: the next pass reads the new head.
       if [ "$PRS_R" = moved ]; then prs_skip "$row" "$PRS_D"; n=$((n - 1)); continue; fi
       prs_event resolve "$row" "$PRS_R" "$PRS_D"
