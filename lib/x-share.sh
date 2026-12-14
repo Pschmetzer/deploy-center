@@ -40,7 +40,7 @@ share_print() {  # stdin: share_from's JSON
     "**Deploy status** – \(.at)",
     "",
     (if (.failing | length) == 0 then "- Red: none" else "- Red (\(.failing | length)): " + (.failing | map("`\(.name)`\(.sinceHours | hrs)") | join(", ")) end),
-    (if .waiting == null then "- Waiting: not read (--offline)"
+    (if .waiting == null then "- Waiting: \(if .waitingUnread then "could not be read" else "not read (--offline)" end)"
      elif (.waiting | length) == 0 then "- Waiting: nothing, all live"
      else "- Waiting (\(.waiting | length)): " + (.waiting | map("`\(.name)`" + (if .commits == null then "" else " (\(.commits) commit\(if .commits == 1 then "" else "s" end))" end)) | join(", ")) end)'
 }
@@ -61,11 +61,13 @@ x_share_main() {
   jq -e 'type == "object"' <<<"${f:-x}" >/dev/null 2>&1 || f='{"projects":[]}'
   c=null
   if [ "$offline" = 0 ]; then
-    c="$(changed_json 2>/dev/null)" || c=""
+    # changed_json fails when one project could not be read but still prints the others: they are kept.
+    c="$(changed_json 2>/dev/null)" || true
     jq -e 'type == "array"' <<<"${c:-x}" >/dev/null 2>&1 || c=null
   fi
   now="$(date +%s)"
   out="$(share_from "$f" "$c" "$only" "$demo" "$now")" || die "Could not build the status"
+  [ "$c" != null ] || [ "$offline" = 1 ] || out="$(jq -c '. + {waitingUnread: true}' <<<"$out")"
   if [ "${json:-0}" = 1 ]; then text="$(printf '%s\n' "$out" | af_mask)"; else text="$(share_print <<<"$out" | af_mask)"; fi
   [ -n "$text" ] || die "Could not mask the status"
   printf '%s\n' "$text"

@@ -93,6 +93,16 @@ Settings > Claude > "Nightly check", or `deploys nightly schedule on`, runs the 
 
 The state is saved after every repo, so a run that breaks off does not give Claude the same findings again; what it had not notified yet goes into the next notification. A fix scan that fails is tried once more the next night.
 
+### Nightly full test: one cloud session per repo
+
+The nightly check above does not run builds or tests. `deploys nightly-tests` (also `deploys nightly tests`) does, in the cloud: every night one Claude Code cloud session per repo checks out its branch, runs the project's own lint, typecheck, test and build (with Turborepo `turbo run lint typecheck test build`), fixes real failures at their cause and opens **one** pull request `nightly-fix/<date>`. A green branch gets no pull request. A failure that only comes from the cloud environment (a missing secret, the network) is named, not "fixed".
+
+- **The same repos** as the nightly check (`deploys nightly list`): paused, ignored and skipped ones stay out.
+- **Off per repo** until you switch it on: `deploys nightly-tests on <owner/repo>` (or `--all`), `off` the same way. `deploys nightly-tests` lists each repo with its time and its last send.
+- **Spread over the night**: the times are spread evenly over 00:00-06:00, sorted by repo, so the sessions do not all start at once. `deploys nightly-tests window 01:00-05:00` changes the window; `sync` spreads them anew (also for repos that came in).
+- **Always the account in use**: each repo is a daily task `nt-<repo>` of [`deploys tasks`](TASKS.md) with the block `nightly-full-test`. The local job of `deploys tasks schedule on` sends it at its time to the routine of the Claude account signed in **at that moment**, not to a cloud routine of a fixed account. After a switch of accounts the next night runs on the new one; a Mac that slept sends a missed time when it wakes (up to 6 hours late).
+- Nothing is merged or deployed. `deploys nightly-tests prompt` shows the text each session gets.
+
 ### Weekly review of the week's changes
 
 `deploys nightly review on [1-7]` (or "Claude reviews the week's changes" in the app, off by default) adds a review to the nightly run once a week (default Sunday; 1 is Monday). For each repo whose branch moved since its last review, Claude gets a bug scan told to read `git diff <last reviewed commit>..HEAD` and look only for bugs those changes brought in. The first time, the base is the last commit older than a week.
