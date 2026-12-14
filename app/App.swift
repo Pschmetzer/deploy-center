@@ -832,6 +832,9 @@ struct DeployCenterApp: App {
         // Claude Code sessions on this Mac: message, stop, end a hung test (app/SessionControl.swift).
         Window(L("Claude Code Sessions", "Claude-Code-Sitzungen"), id: "control") { SessionControlView().panelHelp(.localSessions) }
         // Free disk space: a report of old worktrees, deleted only after a click and a confirmation.
+        // What the checks found per repo and which fix pull requests followed (app/InfoCenter.swift).
+        Window(L("Info Center", "Info-Center"), id: "info") { InfoCenterView() }
+            .defaultSize(width: 1100, height: 700)
         Window(L("Speed Mode Live", "Speed-Modus live"), id: "speed") { SpeedLiveView(store: store) }
             .defaultSize(width: 760, height: 560)
         Window(L("Free Disk Space", "Speicher freigeben"), id: "clean") { DiskCleanView().panelHelp(.disk) }
