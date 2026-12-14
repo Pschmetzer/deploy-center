@@ -430,15 +430,7 @@ nonblank() { case "$1" in *[![:space:]]*) return 0 ;; esac; return 1; }
 
 die() {
   echo "${ERED:-}Error:${EPLAIN:-} $*" >&2
-  # --json: the same error as JSON on stdout, for the app, MCP and scripts. Only in the command itself
-  # (BASH_SUBSHELL 0): inside $(…) stdout is data a caller reads.
-  # Not for deploy and deploy-changed: their stdout may already hold the starts made before the error.
-  if [ "${json:-0}" = 1 ] && [ "${BASH_SUBSHELL:-0}" = 0 ] && command -v jq >/dev/null 2>&1 \
-    && case "${args[0]:-} ${args[1]:-}" in "deploy "*|"deploy-changed "*|*" deploy-json") false ;; *) true ;; esac; then
-    local code=error
-    case "$*" in Usage:*|Unknown\ option*|Unknown\ command*) code=usage ;; *[Tt]oken*|*[Nn]ot\ logged\ in*|*401*|*403*) code=auth ;; esac
-    jq -cn --arg c "$code" --arg m "$*" '{error:{code:$c, message:$m}}' 2>/dev/null || true
-  fi
+  ! declare -F die_json >/dev/null || die_json "$*"   # --json: the error as JSON on stdout too (lib/cliout.sh)
   case "$*" in Usage:*|Unknown\ option*|Unknown\ command*) exit 2 ;; esac
   exit 1
 }
@@ -595,10 +587,11 @@ if [ -f "$LIB_DIR/http.sh" ]; then . "$LIB_DIR/http.sh"; fi
 declare -F parallel_limit >/dev/null || parallel_limit() { printf '%s' "$1"; }
 # The risk rules and hook_run, watch and verify, and the completion scripts live in lib/ (the script is kept under its
 # line ceiling, scripts/check-size.sh). A command whose file is missing says so; the rest works.
-for _l in names ghcache risk verify completion nightly selfupdate preview domains forecast envdiff groups prepare perf perfclean perfdocker perfshed perffinished perfmcp loadguard sessions localsessions desktopsessions locks repos stranded prs prsfix prscloud prscheck claudeprofiles confirm vercellive autofixcfg autofixlocal schedule morning autoship disk diskworktrees diskhistory diskschedule diskmap diskdupes diskextra diskdedupe diskapps diskjunk diskcompress diskarchive disklarge diskidle diskcopies diskgitshare; do
+for _l in names cliout ghcache risk verify completion nightly selfupdate preview domains forecast envdiff groups prepare perf perfclean perfdocker perfshed perffinished perfmcp loadguard sessions localsessions desktopsessions locks repos stranded prs prsfix prscloud prscheck claudeprofiles confirm vercellive autofixcfg autofixlocal schedule morning autoship disk diskworktrees diskhistory diskschedule diskmap diskdupes diskextra diskdedupe diskapps diskjunk diskcompress diskarchive disklarge diskidle diskcopies diskgitshare; do
   # shellcheck source=/dev/null
   if [ -f "$LIB_DIR/$_l.sh" ]; then . "$LIB_DIR/$_l.sh"; fi
 done; unset _l
+declare -F af_rule >/dev/null || { af_rule() { :; }; af_platform_ok() { case "$1" in vercel|render) return 0 ;; esac; return 1; }; for_people() { cat; }; af_notify() { echo "$1"; }; }   # without lib/cliout.sh
 # Extra commands: each lib/x-<name>.sh adds `deploys <name>` (function x_<name>_main) without touching this file; `deploys more` lists them.
 # shellcheck source=/dev/null
 for _l in "$LIB_DIR"/x-*.sh; do if [ -f "$_l" ]; then . "$_l"; fi; done
@@ -1210,11 +1203,6 @@ changed_json() {
 
 # What is left of GitHub's hourly budget for the gh login, as {remaining, limit, reset}.
 github_budget() { gh api rate_limit --jq '.resources.core | {remaining, limit, reset}' 2>/dev/null || echo 'null'; }
-# for_people <jq program>: JSON on stdin. A terminal without --json gets the program's text; a pipe, a file
-# or --json the JSON as it is (the app and scripts read that).
-for_people() {
-  if [ "${json:-0}" = 0 ] && [ -t 1 ]; then jq -r "$1"; else cat; fi
-}
 
 # ---------- Safe deploys: green CI, deploy window, risk, journal (docs/SAFE-DEPLOY.md) ----------
 
@@ -1679,23 +1667,9 @@ AUTOFIX_PER_DAY="$(af_limit "${DEPLOYS_AUTOFIX_PER_DAY:-}" perDay 6)"           
 
 # Only a build that failed can be fixed from its build log. Runtime and health-check failures
 # (Render update_failed, pre_deploy_failed) are reported, cancelled deploys never count.
-# Any other host whose provider can show a build log (caps.logs) counts with phase "failed":
-# af_rule adds them once per run (each _meta is a call), before the first use.
+# Every other host with build logs counts with phase "failed": af_rule (lib/cliout.sh) adds them before the first use.
 AUTOFIX_FAILED='((.platform == "vercel" and ((.latestState // .lastState) == "ERROR"))
   or (.platform == "render" and .lastState == "build_failed"))'
-AF_RULE_DONE=""
-af_rule() {
-  [ -z "$AF_RULE_DONE" ] || return 0
-  local p l=""
-  for p in "${PROVIDERS[@]}"; do
-    case "$p" in vercel|render) continue ;; esac
-    meta_flag "$p" logs && l="$l,\"$p\""
-  done
-  [ -z "$l" ] || AUTOFIX_FAILED="($AUTOFIX_FAILED or ((.platform | IN(${l#,})) and .phase == \"failed\"))"
-  AF_RULE_DONE=1
-}
-# Platforms autofix --only takes: Vercel, Render and every host with build logs.
-af_platform_ok() { case "$1" in vercel|render) return 0 ;; esac; is_provider "$1" && meta_flag "$1" logs; }
 AUTOFIX_REPORT_ONLY='(.platform == "render" and ((.lastState == "update_failed") or (.lastState == "pre_deploy_failed")))'
 
 af_state() { [ -s "$AUTOFIX_STATE" ] && cat "$AUTOFIX_STATE" || echo '{"fires":[]}'; }
@@ -1706,22 +1680,6 @@ af_token() {
 }
 # Empty, not a failure, when none is set: under set -e a failing $(...) would end the run.
 af_routine() { cat "$CONFIG_DIR/autofix-routine" 2>/dev/null || true; }
-af_notify() {
-  echo "$1"
-  if [ "${DEPLOYS_NOTIFY:-1}" = 1 ]; then
-    if command -v osascript >/dev/null 2>&1; then
-      osascript -e "display notification \"$(echo "$1" | tr -d '"\\')\" with title \"Deploy Center\"" >/dev/null 2>&1 || true
-    # Linux with a desktop session: notify-send (libnotify). The text is an argument, never a shell string.
-    elif [ -z "${DEPLOYS_NOTIFY_CMD:-}" ] && command -v notify-send >/dev/null 2>&1 && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
-      with_timeout 10 notify-send -a "Deploy Center" "Deploy Center" "$1" >/dev/null 2>&1 || true
-    fi
-  fi
-  # A command of your own (ntfy, a webhook through curl, notify-send on Linux): the message is on its stdin and in
-  # $DEPLOYS_MESSAGE. The command is yours (an environment variable of the person running this), never read from a file.
-  if [ -n "${DEPLOYS_NOTIFY_CMD:-}" ]; then
-    printf '%s\n' "$1" | DEPLOYS_MESSAGE="$1" with_timeout 20 bash -c "$DEPLOYS_NOTIFY_CMD" >/dev/null 2>&1 || true
-  fi
-}
 # The docs page of a provider on the website (a path like docs/providers/x.md is not there for a Homebrew or curl install).
 provider_doc_url() {  # provider_doc_url <provider>
   local slug="$1"
@@ -2089,8 +2047,7 @@ af_sync_fires() {  # af_sync_fires [<platform> <project>]  (the two: only that o
     | select(\$n == \"\" or (.project == \$n and .platform == \$pl))")"
   while IFS= read -r f; do
     [ -n "$f" ] || continue
-    # One jq for all fields (was one per field). \x1f, not a tab: read would fold empty tab fields together.
-    local sfb
+    local sfb   # one jq for all fields; \x1f, not a tab: read would fold empty tab fields together
     IFS=$'\x1f' read -r p plat repo did fsha sfb isdone < <(echo "$f" | jq -r '[.project, .platform, .repo, .deployId,
       (.sha // ""), (.fixBranch // ""), (.done // false)] | map(tostring) | join("\u001f")') || continue
     # The exact fix branch when the commit is known: "web" must not match the PRs of "web-app".
@@ -3800,8 +3757,7 @@ case "${1:-} ${2:-}" in
     else printf '%s\n' "$dj"; fi ;;
 
   "github-budget "*)
-    github_budget | for_people 'if . == null then "GitHub: the rate limit could not be read (gh missing or not logged in?)"
-      else "GitHub API: \(.remaining) of \(.limit) calls left this hour, full again at \(.reset | strflocaltime("%H:%M"))." end' ;;
+    github_budget | for_people "$BUDGET_TEXT" ;;
 
   "status "*)
     # status [--watch] [--no-github]
@@ -3962,7 +3918,6 @@ case "${1:-} ${2:-}" in
     [ -n "$j" ] || die "$p not found"
     echo "$j" | jq -r 'def s: (. // "?") | tostring | .[0:7];
       if .type == "cron_job" then "no: a Render cron job runs the newest commit of its branch on its next schedule; there is nothing to deploy"
-      elif .type == "background_worker" and ((.deployable // false) | not) then "no: a background worker that is not deployable from here (repo unknown, or suspended)"
       elif (.deployable // false) | not then "no: not deployable (repo unknown, or the service is suspended)"
       elif .paused // false then "no: suspended"
       elif .building then "no: a build is running right now"
@@ -4115,15 +4070,7 @@ case "${1:-} ${2:-}" in
       months:(group_by(.day[0:7]) | map({month:.[0].day[0:7], total:(map(.total) | add), build:(map(.build) | add), days:length})),
       projects:(.[-7:] | map(.projects[]) | group_by(.name)
         | map({name:.[0].name, build:(map(.build)|add), builds:($b[.[0].name] // null)}) | sort_by(-.build))}' \
-      | for_people 'def usd: . * 100 | round / 100 | tostring | "$" + .;
-          "DAY         TOTAL     BUILD",
-          (.days[] | "\(.day)  \(.total | usd | .[0:9] + (" " * (9 - (.[0:9] | length))))  \(.build | usd)"),
-          "",
-          (.months[] | "\(.month): \(.total | usd) in all, \(.build | usd) builds (\(.days) days read)"),
-          (if .missingDays > 0 then "\(.missingDays) days could not be read and are left out." else empty end),
-          "", "Builds, last 7 days:",
-          (.projects[:10][] | "  \(.name): \(.build | usd)\(if .builds then " in \(.builds) builds" else "" end)"),
-          "", "As JSON: deploys costs --json"'
+      | for_people "$COSTS_TEXT"
     rm -rf "$tmp" ;;
 
   "triggers "*)
