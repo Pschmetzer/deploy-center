@@ -25,7 +25,7 @@ esac
 C
 chmod +x "$tmp/bin/curl"
 export CURL_LOG="$tmp/curl.log"
-printf '%s\n' '{"at":"2026-11-29T10:00:00Z","platform":"vercel","name":"shop","result":"live","commit":"abc123def4567890"}' > "$DEPLOYS_JOURNAL"
+printf '%s\n' '{"at":"2026-11-29T10:00:00Z","platform":"Vercel","name":"shop","result":"live","commit":"abc123def4567890"}' > "$DEPLOYS_JOURNAL"
 run() {
   PATH="$tmp/bin:$PATH" DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; set +e
     all_json() { echo "[{\"platform\":\"vercel\",\"name\":\"shop\",\"domain\":\"shop.example.com\",\"url\":\"https://shop.vercel.app\"},

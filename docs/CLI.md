@@ -437,6 +437,7 @@ deploys scan status | list | log <id>   # installed and logged in, the newest sc
 deploys check start owner/repo [branch] # OSV-Scanner, gitleaks and Semgrep on a fresh copy, on this Mac (SCAN.md)
 deploys nightly history [--limit N]      # the last runs: when, repos, new findings, failures (--json too)
 deploys nightly schedule on [HH:MM]     # the check on every repo each night, only new findings count; `nightly fix on`: Claude opens fix PRs (SCAN.md)
+deploys nightly-tests on <owner/repo> | --all   # every night one cloud session per repo tests its branch fully (lint, typecheck, test, build), fixes real failures and opens a PR; times spread over 00:00-06:00 (`window`), sent by `deploys tasks` with the Claude account in use (list, sync, off, prompt, status --json; also `deploys nightly tests`)
 deploys check show <id>                 # the findings, secrets redacted
 deploys overview [--no-prs] [--json]    # what the checks found per repo and the fix pull requests (reads only)
 deploys config [--json] [--refresh]     # every setting in effect (shared files, this Mac) and where each came from

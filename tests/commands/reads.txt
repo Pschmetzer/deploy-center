@@ -102,6 +102,7 @@ mixed-content
 more
 morning
 new-projects
+nightly-tests
 note
 notes
 notfound-check

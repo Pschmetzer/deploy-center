@@ -100,12 +100,12 @@ x_is_live_main() {
   if [ "${json:-0}" = 1 ]; then
     jq -c --arg s "$sha" --arg p "$pr" '{commit:$s, pr:(if $p == "" then null else $p end), projects:.}' <<<"$rows"
   else
-    if [ "$(jq length <<<"$rows")" = 0 ]; then echo "No project's repo holds ${what}."; return 1; fi
+    if [ "$(jq length <<<"$rows")" = 0 ]; then echo "No project's repo holds ${what}."; [ "$zero" = 1 ]; return; fi
     echo "${pr:+#$pr, }commit ${sha:0:7}:"
     jq -r '.[] | "  \(.project) (\(.platform))  " + (if .state == "live" then "LIVE\(if .liveSince then " since \(.liveSince)" else "" end)"
       elif .state == "waiting" then "not live yet — waits: deploys deploy \(.platform):\(.project)"
       else "unknown (no live commit known, or GitHub did not answer)" end)' <<<"$rows"
   fi
-  # exit 0 only when every project that holds it has it live
-  [ "$zero" = 1 ] || [ "$(jq '[.[] | select(.state != "live")] | length' <<<"$rows")" = 0 ]
+  # exit 0 only when a project holds it and every one that does has it live (the same with --json)
+  [ "$zero" = 1 ] || [ "$(jq 'length > 0 and ([.[] | select(.state != "live")] | length) == 0' <<<"$rows")" = true ]
 }

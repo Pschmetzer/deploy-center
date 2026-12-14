@@ -55,7 +55,7 @@ report_print() {
        "  Saved by auto-deploy off (estimate since \(.savings.since // "it went off")): \(.savings.skippedBuilds) builds\(if .savings.usd != null then ", about $\(.savings.usd)" else "" end)"
      elif .savingsAsked then "  Saved: not available (no ledger yet: deploys ledger)" else empty end),
     (if (.slowestBuilds | length) > 0 then "  Slowest builds:", (.slowestBuilds[] | "    \(.seconds | dur)  \(.name) (\(.platform)) \(.at[0:16] | sub("T"; " "))") else empty end),
-    (if (.projects | length) > 0 then "  Projects:", (.projects[] | "    \(.name) (\(.platform)): \(.deploys) deploys, \(.failures) failed, \(.buildMinutes) build minutes")
+    (if (.projects | length) > 0 then "  Projects:", (.projects[] | "    \(.name) (\(.platform)): \(plural(.deploys; "deploy")), \(.failures) failed, \(plural(.buildMinutes; "build minute"))")
      else "  Nothing in the journal for this time." end)'
 }
 

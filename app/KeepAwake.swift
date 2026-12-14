@@ -257,17 +257,28 @@ struct KeepAwakeMenu: View {
 /// In the main window's top bar, next to "Mac: …": whether the Mac is kept awake, and the same menu.
 struct KeepAwakePill: View {
     @ObservedObject private var awake = KeepAwake.shared
+    @State private var open = false
 
     var body: some View {
-        Menu {
-            KeepAwakeMenuItems()
-        } label: {
+        // A plain button with a capsule, like the disk pill: a borderless Menu here rendered with no width.
+        Button { open.toggle() } label: {
             HStack(spacing: 5) {
-                Image(systemName: awake.on ? "sun.max.fill" : "moon.zzz").foregroundStyle(awake.on ? .yellow : .secondary)
-                Text(L("Awake: ", "Wach: ") + awake.statusLine)
+                Image(systemName: awake.on ? "sun.max.fill" : "moon.zzz").foregroundStyle(awake.on ? Color.yellow : Color.secondary)
+                Text(L("Awake: ", "Wach: ") + awake.statusLine).lineLimit(1)
+                Image(systemName: "chevron.down").font(.caption2).foregroundStyle(.secondary)
             }
+            .padding(.horizontal, 10).padding(.vertical, 4)
+            .background(Capsule().fill(awake.on ? Color.yellow.opacity(0.18) : Color.secondary.opacity(0.12)))
+            .contentShape(Capsule())
         }
-        .menuStyle(.borderlessButton).fixedSize().font(.callout)
+        .buttonStyle(.plain).fixedSize().font(.callout)
+        .popover(isPresented: $open, arrowEdge: .bottom) {
+            VStack(alignment: .leading, spacing: 10) {
+                KeepAwakeToggles()
+                Menu(L("Start a session", "Sitzung starten")) { KeepAwakeMenuItems() }.fixedSize()
+            }
+            .padding(14).frame(width: 380)
+        }
         .help(awake.on ? L("Deploy Center keeps this Mac awake and unlocked.", "Deploy Center hält diesen Mac wach und entsperrt.")
                        : L("Sleep and the automatic lock are as macOS sets them.", "Ruhezustand und automatische Sperre wie in macOS eingestellt."))
         .accessibilityLabel(L("Keep awake: ", "Wach halten: ") + awake.statusLine)

@@ -76,8 +76,8 @@ x_deputies_main() {
       local o="$1" w="$2" from="" until=""; shift 2
       while [ "$#" -gt 0 ]; do
         case "$1" in
-          --from) from="${2:-}"; shift ;;
-          --until) until="${2:-}"; shift ;;
+          --from) [ -n "${2:-}" ] || die_usage "--from takes a date like 2027-01-03"; from="$2"; shift ;;
+          --until) [ -n "${2:-}" ] || die_usage "--until takes a date like 2027-01-03"; until="$2"; shift ;;
           *) die_usage "Unknown option $1. Usage: deploys deputies set <owner> <deputy> [--from YYYY-MM-DD] [--until YYYY-MM-DD]" ;;
         esac
         shift
