@@ -22,7 +22,7 @@ Aus einem Vergleich mit den Dashboards der Hoster, Status-Apps und Self-Hosting-
 
 ## Später
 - [x] 15 Fehlgeschlagene CI-Jobs neu starten
-- [ ] 16 Vercel Attack Mode befristet einschalten
+- [x] 16 Vercel Attack Mode befristet einschalten
 - [ ] 17 Wandanzeige (Vollbild)
 - [ ] 18 Besucherzahlen nach dem Deploy
 - [ ] 19 Android-App
