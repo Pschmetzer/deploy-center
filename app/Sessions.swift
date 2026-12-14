@@ -102,18 +102,23 @@ enum SessionsNews {
         }
     }
     private var lastPoll: Date?
+    private var rerun = false
 
     func refresh() async {
-        guard !loading else { return }
+        // A refresh asked for while one runs (after add/remove) runs again once that one ends, not dropped.
+        guard !loading else { rerun = true; return }
         loading = true; defer { loading = false }
-        lastPoll = Date()
-        do {
-            let r = try await Tool.json(["sessions", "--json"], as: SessionsReport.self, timeout: 45)
-            report = r; error = nil; checkedAt = Date()
-            tell(r)
-        } catch {
-            self.error = (error as? ToolError)?.message ?? error.localizedDescription
-        }
+        repeat {
+            rerun = false
+            lastPoll = Date()
+            do {
+                let r = try await Tool.json(["sessions", "--json"], as: SessionsReport.self, timeout: 45)
+                report = r; error = nil; checkedAt = Date()
+                tell(r)
+            } catch {
+                self.error = (error as? ToolError)?.message ?? error.localizedDescription
+            }
+        } while rerun
     }
 
     private func tell(_ r: SessionsReport) {

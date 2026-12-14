@@ -192,7 +192,14 @@ extension JournalStats {
     /// "4th time" in words, from the 3rd time on (a second one can be chance); nil below.
     nonisolated static func recurrenceText(_ n: Int) -> String? {
         guard n >= 3 else { return nil }
-        return L("Same cause for the \(n)th time", "Dieselbe Ursache zum \(n). Mal")
+        // The English ordinal (3rd, 21st) has no German twin: "zum 3. Mal" is the number and a dot.
+        return L("Same cause for the " + ordinal(n) + " time", "Dieselbe Ursache zum \(n). Mal")
+    }
+    /// 1st, 2nd, 3rd, 4th, 11th, 12th, 13th, 21st, 22nd, 23rd. Pure.
+    nonisolated static func ordinal(_ n: Int) -> String {
+        let h = n % 100, t = n % 10
+        let suffix = (11...13).contains(h) ? "th" : t == 1 ? "st" : t == 2 ? "nd" : t == 3 ? "rd" : "th"
+        return "\(n)\(suffix)"
     }
 }
 

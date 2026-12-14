@@ -134,6 +134,8 @@ struct AccountsCard: View {
                             HStack {
                                 Image(systemName: n == active ? "checkmark.circle.fill" : "circle").foregroundStyle(n == active ? Color.good : Color.secondary).accessibilityHidden(true)
                                 Text(n)
+                                    // The check mark is hidden from VoiceOver: say "active" in words.
+                                    .accessibilityValue(n == active ? L("active", "aktiv") : "")
                                 Spacer()
                                 if n != active {
                                     if switching == h.id + "/" + n { ProgressView().controlSize(.small) }

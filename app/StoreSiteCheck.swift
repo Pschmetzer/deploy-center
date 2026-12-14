@@ -23,11 +23,13 @@ extension Store {
         let d = UserDefaults.standard, k = "certWarned." + Self.key(item), today = localDay()
         guard d.string(forKey: k) != today else { return }
         d.set(today, forKey: k)
-        say(days <= 0 ? L("\(item.name): the certificate has expired", "\(item.name): das Zertifikat ist abgelaufen")
+        // Expired only when the end has passed: under a day left rounds down to 0 but is still valid.
+        say(end <= Date() ? L("\(item.name): the certificate has expired", "\(item.name): das Zertifikat ist abgelaufen")
+            : days <= 0 ? L("\(item.name): the certificate ends today", "\(item.name): das Zertifikat endet heute")
                       : L("\(item.name): the certificate ends in \(days) \(days == 1 ? "day" : "days")", "\(item.name): das Zertifikat endet in \(days) \(days == 1 ? "Tag" : "Tagen")"),
             (url.host ?? "") + " – " + uiDate(end), ok: false)
     }
-    /// Days left when they are 14 or fewer (0 or less: expired); nil otherwise.
+    /// Days left when they are 14 or fewer (0: under a day, or expired; the caller compares the end with now); nil otherwise.
     nonisolated static func certificateWarning(expires: Date, now: Date = Date()) -> Int? {
         let days = Int((expires.timeIntervalSince(now) / 86_400).rounded(.down))
         return days <= 14 ? days : nil
