@@ -168,6 +168,7 @@ tests/localsessions-tests.sh tests/cli/*
 tests/localsessions-tests.sh tests/providers/*
 tests/control-tests.sh deploys
 tests/control-tests.sh lib/x-control.sh
+tests/dispatch-tests.sh lib/x-dispatch.sh
 tests/control-tests.sh integrations/claude-code/scripts/*
 tests/control-nudge-tests.sh lib/x-control.sh
 tests/control-nudge-tests.sh integrations/claude-code/scripts/session-beacon.sh

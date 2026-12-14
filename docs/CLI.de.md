@@ -351,6 +351,7 @@ deploys scan start <owner/repo> | status # Claude Code auf diesem Mac sucht Fehl
 deploys check start <owner/repo>         # OSV-Scanner, gitleaks und Semgrep lokal, nur lesend
 deploys nightly schedule on [HH:MM]|off  # jede Nacht der Check über alle Repos, nur neue Funde zählen (standardmäßig aus)
 deploys nightly-tests on <owner/repo> | --all   # jede Nacht je Repo eine Cloud-Session: voller Test des Branches (Lint, Typecheck, Test, Build), echte Fehler fixen, ein PR; Zeiten verteilt über 00:00-06:00 (`window`), gesendet von `deploys tasks` mit dem gerade aktiven Claude-Account (list, sync, off, prompt, status --json; auch `deploys nightly tests`)
+deploys dispatch [list|tick --yes|schedule on]   # die IDEEN-, BACKLOG- und TODO-Listen deiner Repos als eine Warteschlange: die nächste gebündelte Claude-Sitzung (1 bis 3 Aufgaben) startet, sobald Platz ist – auf dem Mac nur, was ihn braucht, und nur bei grüner Lastbremse; alles andere in der Cloud (höchstens 25 gleichzeitig). Was schon in main oder in einem offenen PR steckt, bleibt draußen
 deploys tasks list|add|run|schedule      # deine Prompts nach Zeitplan an eine Claude-Routine für gewählte Repos
 deploys jobs [--json]                    # jeder Hintergrundjob mit seinem Schalter (alle standardmäßig aus)
 deploys more [<Befehl>]                  # die Zusatzbefehle und wie man sie aufruft

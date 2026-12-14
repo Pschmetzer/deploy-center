@@ -208,6 +208,8 @@ jobs:
         run: /bin/bash tests/control-tests.sh
       - name: Nudging sessions that hang on their own (deploys control nudge)
         run: /bin/bash tests/control-nudge-tests.sh
+      - name: Backlog dispatch tests (deploys dispatch)
+        run: /bin/bash tests/dispatch-tests.sh
       - name: Left-behind work and its rescue (deploys repos stranded|rescue)
         run: /bin/bash tests/stranded-tests.sh
       - name: Pull request conflict and merge tests (deploys prs)
@@ -521,6 +523,8 @@ jobs:
         run: bash tests/control-tests.sh
       - name: Nudging sessions that hang on their own (deploys control nudge)
         run: bash tests/control-nudge-tests.sh
+      - name: Backlog dispatch tests (deploys dispatch)
+        run: bash tests/dispatch-tests.sh
       - name: Left-behind work and its rescue (deploys repos stranded|rescue)
         run: bash tests/stranded-tests.sh
       - name: Pull request conflict and merge tests (deploys prs)
