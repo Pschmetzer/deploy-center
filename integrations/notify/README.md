@@ -99,6 +99,8 @@ default. When `deploys changed` cannot be read, it says so and reminds of nothin
 that failure 30 minutes later, with "Still failing after 31 min" and the alert `escalated`: a route with
 `"events": ["escalated"]` sends only these, for example to the person on call. Once per failure; off by default.
 
+**Owners.** A project with an owner in `owners.json` (`deploys owners set shop team-web`) carries the fact "Owner" in each message, so the right person sees it is theirs.
+
 **A deploy that waits for approval.** When `deploys` refuses a production deploy for missing approvals (the
 two-person rule of [docs/TEAM.md](../../docs/TEAM.md)), the journal says so, and `watch.sh` posts it as event
 `approval`: "shop-web waits for approval", with "Approvals: 0 of 2", the commit, who tried, and the pull request to

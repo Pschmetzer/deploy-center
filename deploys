@@ -174,7 +174,7 @@
 #   deploys guard status [--json] | schedule on|off   (every 30 minutes; see docs/GUARD.md)
 #
 #   deploys config [--json] [--refresh]       the effective config, and where each value came from
-#   deploys team add|remove <owner/repo> | list | refresh | journal | ask <project> | validate <file> | doctor   shared repos; ask: what a deploy still needs
+#   deploys team add|remove <owner/repo> | list | refresh | journal | ask <project> | validate <file> | doctor | invite [<repo>]   shared repos; ask: what a deploy still needs; invite: lines to send a teammate
 #   deploys team init <owner/repo>            print a deploy-center.json for that repo from this Mac's settings (writes nothing)
 #   deploys hooks install|uninstall|status [<repo>]  the pre-push check (integrations/hooks) in a repo,
 #                                             after a pre-push that is there already (core.hooksPath counts)
@@ -202,7 +202,7 @@
 #   deploys details <owner/repo> [<live sha>] [<branch>]  one repo in depth: commits not live, their PRs and files, CI, open PRs (JSON)
 #   deploys github-budget                     the GitHub API calls left this hour (JSON)
 #   deploys simulate [--days 30] [--project NAME] [--platform P] [--json]  estimate: what auto-deploy costs a month vs. once a day
-#   deploys ledger [--project NAME] [--platform P] [--json]  estimate: builds skipped and money saved since auto-deploy was off
+#   deploys ledger [--project NAME] [--platform P] [--json] [--card f.svg]  estimate: builds skipped and money saved since auto-deploy was off
 #   deploys price [set <vercel|render> <usd> | unset <p>]   your price of one build minute (prices.json)
 #   deploys budget [set <usd a month> [--strict] | off]     deploy-changed --yes stops before going over it
 #   deploys team-budget set <team> <usd> | off <team> | [--json]   a monthly limit per Vercel team, forecast and warning
@@ -3613,7 +3613,7 @@ case "${1:-} ${2:-}" in
                | select(($m | length) > 0 and ($m | all(. as $x | $names | index($x))))) | map_values(.value))}
           | if (.ignored | length) == 0 then del(.ignored) else . end
           | if (.groups | length) == 0 then del(.groups) else . end' ;;
-      validate) [ -n "${3:-}" ] || die "Usage: deploys team validate <file>"; team_validate "$3" ;; doctor) team_doctor ;; ask) team_ask "${3:-}" "$( [ "$json" = 1 ] && echo 1)" ;; *) die "Usage: deploys team add|remove <owner/repo> | init <owner/repo> | ask <project> | list | refresh | journal | validate <file> | doctor" ;;
+      validate) [ -n "${3:-}" ] || die "Usage: deploys team validate <file>"; team_validate "$3" ;; doctor) team_doctor ;; invite) team_invite "${3:-}" ;; ask) team_ask "${3:-}" "$( [ "$json" = 1 ] && echo 1)" ;; *) die "Usage: deploys team add|remove <owner/repo> | init <owner/repo> | invite [<owner/repo>] | ask <project> | list | refresh | journal | validate <file> | doctor" ;;
     esac ;;
 
   "hooks "*)

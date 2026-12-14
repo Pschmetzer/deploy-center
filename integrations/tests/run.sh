@@ -668,6 +668,8 @@ expect "alfred: every project, as Alfred items" "$(jq -r '.items | length' <<<"$
 expect "alfred: ↵ shows it in Deploy Center (with its platform), ⌘ opens the site" "$(jq -r '.items[] | select(.title == "app-web") | .arg + " " + .mods.cmd.arg' <<<"$af")" "deploycenter://select?project=vercel%3Aapp-web open vercel:app-web"
 expect "alfred: waiting before up to date" "$(jq -c '[.items[].title]' <<<"$af")" '["api","app-web","site"]'
 expect "alfred: the query filters by name" "$(alfred/deploys-filter.sh WEB | jq -c '[.items[].title]')" '["app-web"]'
+expect "alfred: the query also matches platform:name (IDEEN-12 E #6)" "$(alfred/deploys-filter.sh 'render:a' | jq -c '[.items[].title]')" '["api"]'
+expect "alfred: without a commit count the waiting line stays general (IDEEN-12 E #7)" "$(jq -r '.items[] | select(.title == "api") | .subtitle' <<<"$af" | cut -d' ' -f1-2)" "Changes waiting"
 expect "alfred: no match is one item" "$(alfred/deploys-filter.sh zzz | jq -r '.items[0].title')" "No project matches"
 expect "alfred: a CLI that gives no list says so" "$(DEPLOYS=/usr/bin/false alfred/deploys-filter.sh | jq -r '.items[0].title')" "Could not read the projects"
 aff="$(FAKE_FAILED=app-web alfred/deploys-filter.sh)"
@@ -855,6 +857,8 @@ expect "alfred plan: the sum first, then every project" "$(jq -c '[.items[].titl
 expect "alfred plan: a skipped project says so" "$(jq -r '.items[3].subtitle' <<<"$ap")" "Would not start · vercel"
 # Alfred rollback preview: a name and a space shows the current deploy and the one a rollback would restore. Read-only.
 : > "$tmp/ar.log"
+# The main filter and the rollback filter take the same spellings: a name, or platform:name (IDEEN-12 E #36).
+expect "alfred: both filters find vercel:app-web" "$(alfred/deploys-filter.sh 'vercel:app-web' | jq -r '.items[0].title'):$(alfred/deploys-rollback.sh 'vercel:app-web ' | jq -r '.items | length > 0')" "app-web:true"
 ar="$(FAKE_MCP_CALLS="$tmp/ar.log" alfred/deploys-rollback.sh "app-web ")"
 expect "alfred rollback: live is the newest production deploy that went live; the target another commit before it" "$(jq -c '[.items[0].title, .items[1].title]' <<<"$ar")" '["Live now: cccc333 · READY · c","Would go back to: aaaa111 · READY · a"]'
 expect "alfred rollback: every deploy listed after the two lines, a preview marked" "$(jq -c '[(.items | length), .items[2].subtitle]' <<<"$ar")" '[8,"Newest deploys · preview"]'
@@ -980,8 +984,11 @@ cat > "$tmp/sp.json" <<'JSON'
 JSON
 sp() { SP_CURL_LOG="$tmp/sp-curl.log" PATH="$tmp/sp-bin:$PATH" RENDER_API_KEY=x DEPLOYS_JOURNAL="$tmp/journal.jsonl" statuspage/statuspage.sh "$@"; }
 : > "$tmp/sp-curl.log"
+mkdir -p "$tmp/notes"; printf 'Known issue: <b>sign-in</b> is slow.\nA fix is on its way.\n' > "$tmp/notes/app-web.txt"; printf 'x' > "$tmp/notes/..txt"
 sp --config "$tmp/sp.json" --out "$tmp/sp" >/dev/null; expect "statuspage: runs" "$?" 0
 st="$(cat "$tmp/sp/status.json")"; page="$(cat "$tmp/sp/index.html")"; feed="$(cat "$tmp/sp/feed.xml")"
+expect "statuspage: a hand-written note per project" "$(jq -c '[.projects[].notice]' <<<"$st")" '["Known issue: <b>sign-in</b> is slow.\nA fix is on its way.",null,null]'
+contains "statuspage: the note on the page, escaped, its lines kept" "$page" '<p class="notice">Known issue: &lt;b&gt;sign-in&lt;/b&gt; is slow.<br>A fix is on its way.</p>'
 expect "statuspage: only allowlisted projects, in config order" "$(jq -c '[.projects[].name]' <<<"$st")" '["app-web","API","missing"]'
 expect "statuspage: history of 30 days per project" "$(jq -c '.projects[0].history | [.days, (.bars | length), ([.bars[].live] | add), .failedDays]' <<<"$st")" '[30,30,35,0]'
 expect "statuspage: today's failure is the last bar" "$(jq -c '.projects[1].history | [.failedDays, .bars[-1].failed, .bars[-1].day]' <<<"$st")" "[1,1,\"$(date -u +%Y-%m-%d)\"]"

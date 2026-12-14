@@ -523,6 +523,7 @@ struct ProjectDetail: View {
             .padding(16)
             ProjectSessionHint(item: item)
             Divider()
+            DeployLaterSection(store: store, item: live).padding(.horizontal, 16)
             ShippedSection(item: item)   // which PRs the next deploy takes live, and which the last ones did
             WhyNotLiveSection(item: item)   // what holds it back (deploys why --offline): lock, snooze, window, failure ...
             EnvDiffNote(item: item)   // production and preview variable names differ (switch off by default)
@@ -629,7 +630,7 @@ struct ProjectDetail: View {
                     Text(scrub(f.detailLines().joined(separator: "\n"))).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
                 }
                 if let result {
-                    Text(scrub(result.text)).font(.caption).foregroundStyle(result.ok ? Color.secondary : Color.red).textSelection(.enabled)
+                    Text(scrub(result.text)).font(.caption).foregroundStyle(result.ok ? Color.secondary : Color.dangerText).textSelection(.enabled)
                 }
             }
         }
@@ -654,7 +655,7 @@ struct ProjectDetail: View {
                     if let c, c.status == "done" {
                         Text(L("\(plural(c.osv ?? 0, "vulnerable package", "vulnerable packages")) · \(plural(c.gitleaks ?? 0, "secret", "secrets")) · \(plural(c.semgrep ?? 0, "code finding", "code findings"))",
                                "\(plural(c.osv ?? 0, "unsicheres Paket", "unsichere Pakete")) · \(plural(c.gitleaks ?? 0, "Secret", "Secrets")) · \(plural(c.semgrep ?? 0, "Code-Fund", "Code-Funde"))"))
-                            .font(.caption).foregroundStyle(c.fixable + (c.gitleaks ?? 0) == 0 ? Color.good : Color.orange)
+                            .font(.caption).foregroundStyle(c.fixable + (c.gitleaks ?? 0) == 0 ? Color.good : Color.warningText)
                         if c.fixable > 0, !store.observer {
                             Button(L("Fix with Claude", "Mit Claude beheben")) { Task { await store.scanForBugs(item, findings: true) } }
                                 .disabled(!store.canScan(item))
@@ -780,7 +781,7 @@ struct ProjectDetail: View {
                 HStack(spacing: 6) {
                     // A shape per level, so the colour is not the only sign.
                     Image(systemName: r.isRed ? "exclamationmark.octagon.fill" : (r.level == "yellow" ? "exclamationmark.triangle.fill" : "checkmark.circle.fill"))
-                        .foregroundStyle(r.isRed ? Color.red : (r.level == "yellow" ? Color.orange : Color.good))
+                        .foregroundStyle(r.isRed ? Color.dangerText : (r.level == "yellow" ? Color.warningText : Color.good))
                         .accessibilityHidden(true)
                     Text(title).font(.headline)
                 }
@@ -789,7 +790,7 @@ struct ProjectDetail: View {
                 }
                 ForEach(Array(r.reasons.enumerated()), id: \.offset) { _, reason in
                     Label(r.text(reason), systemImage: reason.level == "red" ? "exclamationmark.octagon.fill" : "exclamationmark.triangle")
-                        .font(.caption).foregroundStyle(reason.level == "red" ? Color.red : Color.secondary).textSelection(.enabled)
+                        .font(.caption).foregroundStyle(reason.level == "red" ? Color.dangerText : Color.secondary).textSelection(.enabled)
                     if reason.kind == "migrations", !Demo.on, let repo = item.repo, let at = item.headSha ?? item.ref {
                         ForEach((reason.files ?? []).prefix(5), id: \.self) { f in
                             if let u = MigrationFile.url(repo: repo, at: at, file: f) {
@@ -981,7 +982,7 @@ struct ProjectDetail: View {
                     if pr.bot == true { tag(L("bot", "Bot")) }
                     Spacer(minLength: 8)
                     Image(systemName: pr.ci == "failed" ? "xmark.circle.fill" : pr.ci == "running" ? "clock" : pr.ci == "passed" ? "checkmark.circle.fill" : "minus.circle")
-                        .foregroundStyle(pr.ci == "failed" ? .red : pr.ci == "passed" ? Color.good : .secondary)
+                        .foregroundStyle(pr.ci == "failed" ? Color.dangerText : pr.ci == "passed" ? Color.good : Color.secondary)
                         .help(Self.ciText(pr.ci)).accessibilityLabel(Self.ciText(pr.ci))
                 }
             }

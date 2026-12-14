@@ -23,3 +23,7 @@ Nummern wie in [IDEEN-15.md](IDEEN-15.md). „erledigt“ heißt umgesetzt und p
 | 109 | erledigt | eine Quelle `WeekGoals.mondayStart` für Ziele, Serie und Wochenrückblick; die Woche beginnt bewusst überall am Montag, die Einstellungen sagen „Mo–heute“ |
 | 5, 11, 24, 35, 38, 40, 61, 72, 98, 101, 102, 139, 145 | erledigt | Runde B (Mac-App) |
 | 60, 68, 71, 82, 94, 96, 106, 108, 112 (Zeitzone je Fenster), 116, 120 (Teil), 123, 126, 149 | erledigt | Runde B (Mac-App) |
+| 27 (Teil), 41 (Teil), 65 (Teil), 67, 93, 111 (Teil), 121 (Teil), 122 (Teil), 133, 135, 136, 143, 144 | erledigt | Runde C (Mac-App) |
+| 45 (Teil), 78, 79, 92, 113 (Teil), 114 (Teil), 115, 118 (Teil), 119, 124, 127 (Teil) | erledigt | Runde C (Mac-App) |
+| 63, 64, 95, 117, 147 | offen | großer Umbau bzw. braucht Anbieter-Skripte |
+| 83, 100 | offen | klein, noch offen |

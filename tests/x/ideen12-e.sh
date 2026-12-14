@@ -27,4 +27,11 @@ has "report --md: a | in a name is escaped" "$md" '| shop\|web | vercel | 1 | 1 
 has "report --md: the slowest build" "$md" '- 1m 35s: shop\|web (vercel)'
 : > "$DEPLOYS_JOURNAL"
 has "report --md: an empty month" "$(cli report --month --md --no-savings)" "Nothing in the journal for this time."
+
+# deploys team invite (IDEEN-12 E #54): the lines to send, nothing installed.
+inv="$(cli team invite acme/web)"
+has "team invite: the install line" "$inv" "curl -fsSL https://deploycenter.app/install.sh | sh"
+has "team invite: the repo" "$inv" "deploys team add acme/web"
+cli team invite >/dev/null 2>&1; expect "team invite without a shared repo: exit 1" "$?" 1
+cli team invite 'a b' >/dev/null 2>&1; expect "team invite: a bad repo is refused" "$?" 1
 exit "$fails"

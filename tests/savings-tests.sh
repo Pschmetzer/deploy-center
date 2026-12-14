@@ -67,6 +67,10 @@ expect "ledger: Render in pipeline minutes" "$(lrow svc '{skipped, savedMinutes,
   '{"skipped":2,"savedMinutes":10,"savedUsd":null,"unit":"pipeline minutes","offDay":"2026-01-25"}'
 expect "ledger: totals" "$(echo "$led" | jq -c '.total')" \
   '{"skipped":6,"pushes":8,"builds":2,"usd":0.8,"builtUsd":0.2,"vercelMinutes":12,"renderMinutes":10,"usdComplete":false}'
+card="$(echo "$led" | sv_card)"
+expect "ledger card: an SVG with the totals" "$(grep -c 'about \$0.8 saved\|6 builds skipped since 2026-01-20\|22 build minutes not used' <<<"$card")" 4
+expect "ledger card: no project name on it" "$(grep -c 'web\|svc' <<<"$card")" 0
+expect "ledger card: it parses as XML" "$(python3 -c 'import sys,xml.dom.minidom as m; m.parseString(sys.stdin.read()); print("ok")' <<<"$card")" ok
 expect "ledger: nothing turned off is an empty ledger, not an error" \
   "$(jq '.projects |= map(.offAt = null)' "$fx/ledger-facts.json" | sv_ledger_from | jq -c '{since, days, n:(.projects | length), s:.total.skipped}')" \
   '{"since":null,"days":0,"n":0,"s":0}'

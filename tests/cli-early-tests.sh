@@ -174,5 +174,27 @@ chmod +x "$tmp/fakeself"
 ew="$( ( DEPLOYS_LIB=1 . ./deploys; export SELF="$tmp/fakeself"; export CNT="$tmp/cnt"; sleep() { :; }; json=1 x_error_watch_main web --minutes 3 --every 60 --max 1 && echo rc=0 || echo "rc=$?" ) )"
 expect "error-watch: two new error lines, over --max" "$(head -n 1 <<<"$ew" | jq -c '[.errors, .over]'):$(tail -n 1 <<<"$ew")" '[2,true]:rc=1'
 
+# checklist --after: the after: points as their own list
+d checklist add 'after:*' "Look at the error rate" >/dev/null; d checklist add after:web "Tell support" >/dev/null; d checklist add web "Migration checked" >/dev/null
+expect "checklist --after: only the after points" "$(d checklist web --after --json | jq -c '[.points[].text]')" '["Look at the error rate","Tell support"]'
+expect "checklist: the before points stay apart" "$(d checklist web --json | jq -c '[.points[].text]')" '["Migration checked"]'
+
+# new-projects: the first look remembers, the next names what is new
+np="$(lib new_projects_from null '[{"platform":"vercel","name":"shop","id":"p1","auto":false}]')"
+expect "new-projects: first look" "$(jq -c '[.first, (.new | length), .seen]' <<<"$np")" '[true,0,["vercel:p1"]]'
+expect "new-projects: a new one with auto-deploy" "$(lib new_projects_from '["vercel:p1"]' '[{"platform":"vercel","name":"shop","id":"p1","auto":false},{"platform":"vercel","name":"blog","id":"p2","auto":true}]' | jq -c '[.new[] | [.name, .auto]]')" '[["blog",true]]'
+
+# rollback-prs: the pull requests of the deploys after the target
+printf '%s\n' '{"at":"2026-12-10T10:00:00Z","platform":"vercel","name":"web","result":"live","sha":"aaaaaaa1","prs":[{"n":10,"title":"Old"}]}' \
+  '{"at":"2026-12-11T10:00:00Z","platform":"vercel","name":"web","result":"live","sha":"bbbbbbb2","prs":[{"n":12,"title":"Add login"}]}' \
+  '{"at":"2026-12-12T10:00:00Z","platform":"vercel","name":"web","result":"live","sha":"ccccccc3"}' > "$tmp/rb.jsonl"
+rb="$(lib rollback_prs_from web "$(jq -nr '"2026-12-14T00:00:00Z" | fromdateiso8601')" aaaa < "$tmp/rb.jsonl")"
+expect "rollback-prs --to aaaa: two deploys, one PR, one unknown" "$(jq -c '[.deploys, [.prs[].n], .unknown]' <<<"$rb")" '[2,[12],1]'
+expect "rollback-prs: deploy 1 takes nothing out" "$(DEPLOYS_JOURNAL="$tmp/rb.jsonl" d rollback-prs web --to 1 >/dev/null 2>&1; echo $?)" "1"
+
+# start_lock: ten starts at the same moment, one gets the lock (IDEEN-4 #148)
+for i in 1 2 3 4 5 6 7 8 9 10; do ( lib start_lock race-web >/dev/null 2>&1 && echo got ) & done > "$tmp/race" ; wait
+expect "start_lock: one of ten parallel starts wins" "$(grep -c got "$tmp/race")" "1"
+
 echo
 [ "$fails" = 0 ] && echo "All passed." || { echo "$fails failed."; exit 1; }

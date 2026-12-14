@@ -26,7 +26,13 @@
     "vercel",
     "render",
     "cursor",
-    "claude code"
+    "claude code",
+    "netlify",
+    "cloudflare pages",
+    "aws amplify",
+    "digitalocean",
+    "coolify",
+    "auto-deploy"
   ],
   "main": "./dist/extension.js",
   "extensionKind": [
@@ -34,7 +40,7 @@
     "workspace"
   ],
   "activationEvents": [
-    "onStartupFinished"
+    "workspaceContains:.git"
   ],
   "capabilities": {
     "untrustedWorkspaces": {
@@ -403,6 +409,49 @@
         }
       }
     },
+    "walkthroughs": [
+      {
+        "id": "deployCenter.start",
+        "title": "%walkthrough.title%",
+        "description": "%walkthrough.description%",
+        "steps": [
+          {
+            "id": "waiting",
+            "title": "%walkthrough.waiting.title%",
+            "description": "%walkthrough.waiting.description%",
+            "media": {
+              "markdown": "media/walkthrough/waiting.md"
+            },
+            "completionEvents": [
+              "onView:deployCenter.projects"
+            ]
+          },
+          {
+            "id": "deploy",
+            "title": "%walkthrough.deploy.title%",
+            "description": "%walkthrough.deploy.description%",
+            "media": {
+              "markdown": "media/walkthrough/deploy.md"
+            },
+            "completionEvents": [
+              "onCommand:deployCenter.deployRepo"
+            ]
+          },
+          {
+            "id": "failed",
+            "title": "%walkthrough.failed.title%",
+            "description": "%walkthrough.failed.description%",
+            "media": {
+              "markdown": "media/walkthrough/ai.md"
+            },
+            "completionEvents": [
+              "onCommand:deployCenter.showLog",
+              "onCommand:deployCenter.copyForAi"
+            ]
+          }
+        ]
+      }
+    ],
     "jsonValidation": [
       {
         "fileMatch": [

@@ -46,6 +46,8 @@ struct Setup: View {
     @Environment(\.openWindow) private var openWindow
     @State private var checking = false
     @State private var result: String?
+    /// The keyboard and VoiceOver start on the first command.
+    @FocusState private var focusedCommand: String?
 
     var body: some View {
         VStack(spacing: 14) {
@@ -56,6 +58,7 @@ struct Setup: View {
                 HStack {
                     Text(c).font(.system(.body, design: .monospaced)).textSelection(.enabled)
                     CopyButton(title: L("Copy \(c)", "\(c) kopieren"), systemImage: "doc.on.doc") { c }.buttonStyle(.borderless)
+                        .focused($focusedCommand, equals: c)
                     if TerminalRun.allowed.contains(c) {
                         Button(L("Run in Terminal", "Im Terminal ausführen")) { TerminalRun.open(c) }
                             .controlSize(.small)
@@ -63,6 +66,8 @@ struct Setup: View {
                     }
                 }
                 .padding(8).background(RoundedRectangle(cornerRadius: 6).fill(Color.secondary.opacity(0.12)))
+                // One group per command: VoiceOver reads the command with its buttons.
+                .accessibilityElement(children: .contain)
             }
             if let link { Button(link.0) { SafeLink.open(link.1) }.buttonStyle(.link) }
             if let details {
@@ -95,6 +100,7 @@ struct Setup: View {
             Text(ConnectNotes.readOnly).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
         }
         .padding(30).frame(maxWidth: 460).frame(maxWidth: .infinity, maxHeight: .infinity)
+        .defaultFocus($focusedCommand, commands.first)
         .overlay(alignment: .topTrailing) { HelpButton(topic: .setup).buttonStyle(.borderless).padding(12) }
     }
 }

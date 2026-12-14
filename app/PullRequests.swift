@@ -422,7 +422,7 @@ struct ClaudeAccountChip: View {
             Button { open = true } label: {
                 Label(ClaudeLimitText.line(c), systemImage: down ? "exclamationmark.circle.fill" : "person.crop.circle")
                     .font(.caption)
-                    .foregroundStyle(down ? Color.red : Color.secondary)
+                    .foregroundStyle(down ? Color.dangerText : Color.secondary)
             }
             .buttonStyle(.plain)
             .help(L("The Claude account that resolves conflicts and fixes pull requests. Click for its limits and to switch accounts.",
@@ -443,7 +443,7 @@ struct ClaudeAccountChip: View {
                 if !ClaudeLimitText.plan(c.plan).isEmpty { LabeledContent(L("Plan", "Tarif"), value: ClaudeLimitText.plan(c.plan)) }
                 LabeledContent(L("Status", "Status"), value: c.down == true ? L("At its limit: conflicts and fixes wait", "Im Limit: Konflikte und Reparaturen warten")
                                                                            : L("Available", "Verfügbar"))
-                    .foregroundStyle(c.down == true ? Color.red : Color.primary)
+                    .foregroundStyle(c.down == true ? Color.dangerText : Color.primary)
                 if let ws = c.limit?.unifiedWindows, !ws.isEmpty {
                     Divider()
                     ForEach(ws.keys.sorted(), id: \.self) { k in
@@ -469,7 +469,7 @@ struct ClaudeAccountChip: View {
                 if let why = c.why, !why.isEmpty { Text(why).font(.caption).foregroundStyle(.secondary).textSelection(.enabled) }
                 if let t = c.checkedAt { Text(L("Checked \(ClaudeLimitText.when(t))", "Geprüft: \(ClaudeLimitText.when(t))")).font(.caption2).foregroundStyle(.tertiary) }
             } else {
-                Text(L("Not signed in: conflicts and fixes wait.", "Nicht angemeldet: Konflikte und Reparaturen warten.")).foregroundStyle(.red)
+                Text(L("Not signed in: conflicts and fixes wait.", "Nicht angemeldet: Konflikte und Reparaturen warten.")).foregroundStyle(Color.dangerText)
             }
             PrsUsageList()
             Divider()
@@ -639,18 +639,18 @@ struct ClaudeProfilesList: View {
                         if p.loggedIn == true {
                             CopyableEmail(email: p.email ?? "").font(.caption).foregroundStyle(Color.secondary)
                         } else {
-                            Text(L("not signed in", "nicht angemeldet")).font(.caption).foregroundStyle(Color.red)
+                            Text(L("not signed in", "nicht angemeldet")).font(.caption).foregroundStyle(Color.dangerText)
                         }
                         if duplicate(p) {
                             Text(L("Same account as another entry: sign in again and pick the other account in the browser.",
                                    "Gleiches Konto wie ein anderer Eintrag: neu anmelden und im Browser das andere Konto wählen."))
-                                .font(.caption2).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                                .font(.caption2).foregroundStyle(Color.warningText).fixedSize(horizontal: false, vertical: true)
                         }
                     }
                     Spacer()
                     if let w = p.usage?.week {
                         Text(L("week: \(ClaudeLimitText.percent(w)) used", "Woche: \(ClaudeLimitText.percent(w)) verbraucht"))
-                            .font(.caption.monospacedDigit()).foregroundStyle(w >= 0.9 ? Color.red : (w >= 0.8 ? Color.orange : Color.secondary))
+                            .font(.caption.monospacedDigit()).foregroundStyle(w >= 0.9 ? Color.dangerText : (w >= 0.8 ? Color.warningText : Color.secondary))
                     }
                     if p.name == leastUsed {
                         Text(L("most left", "am meisten frei")).font(.caption2.bold()).foregroundStyle(.green)

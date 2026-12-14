@@ -23,6 +23,16 @@ the badges current, run the script on a schedule: launchd on a Mac, or a CI job 
 image. Projects left out with `deploys ignore` still get a badge. Filter the list first if you
 don't want one for them.
 
+## "Deploys on purpose" badge
+
+For a README that wants to say how this repo ships, not its state: a static badge, no script, no server.
+
+```markdown
+[![deploys: on purpose](https://img.shields.io/badge/deploys-on%20purpose-2ea44f)](https://deploycenter.app)
+```
+
+It is a plain shields.io badge; swap the words (`by%20hand`, `when%20green`) or the colour as you like.
+
 ## Badges about the whole period
 
 [`stats.sh`](stats.sh) writes three more badges, not one per project: the **failure rate**, the **estimated saving** and the

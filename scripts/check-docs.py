@@ -174,6 +174,12 @@ if os.path.exists(mcp):
 # 8. release notes stay readable: they go into the update dialog and the GitHub release as they are
 LONG_ENTRY = 500
 warnings = []
+for name in sorted(os.listdir(os.path.join(root, "changes")) if os.path.isdir(os.path.join(root, "changes")) else []):
+    if name.endswith(".md") and name != "README.md":
+        for n, line in enumerate(read("changes/" + name).splitlines(), 1):
+            if len(line) > 500:
+                warnings.append(f"warning: changes/{name}:{n}: {len(line)} characters (keep an entry under 500)")
+
 if os.path.exists(os.path.join(root, "CHANGELOG.md")):
     unreleased = False
     for n, line in enumerate(read("CHANGELOG.md").splitlines(), 1):
