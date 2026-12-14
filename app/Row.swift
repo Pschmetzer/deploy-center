@@ -282,9 +282,10 @@ struct Row: View {
         .accessibilityLabel(spoken)
         // Voice Control and Switch Control name the row by the project, not by the whole sentence.
         .accessibilityInputLabels([Demo.mask(item.name)])
-        .accessibilityValue(item.deployable ? (item.selected ? L("selected", "ausgewählt") : L("not selected", "nicht ausgewählt")) : L("cannot be deployed here", "hier nicht deploybar"))
-        .accessibilityAddTraits(item.deployable ? .isButton : [])
-        .accessibilityAction { if item.deployable && !item.state.isActive { toggle() } }
+        .accessibilityValue(!item.deployable ? L("cannot be deployed here", "hier nicht deploybar") : readOnly ? "" : item.selected ? L("selected", "ausgewählt") : L("not selected", "nicht ausgewählt"))
+        .accessibilityAddTraits(item.deployable && !readOnly ? .isButton : [])
+        // Observer mode has no tick, for VoiceOver either.
+        .accessibilityAction { if item.deployable && !item.state.isActive && !readOnly { toggle() } }
         .accessibilityActions {
             if let showDetails { Button(L("Details", "Details"), action: showDetails) }
             if let onLinkRepo, !item.deployable, item.repo == nil { Button(L("Link repo", "Repo verknüpfen"), action: onLinkRepo) }
@@ -370,7 +371,7 @@ struct Row: View {
     static func waitingSince(_ i: Item) -> String {
         var lines: [String] = []
         if let d = i.oldestPendingAt { lines.append(L("Oldest waiting commit: ", "Ältester wartender Commit: ") + uiTime(d)) }
-        lines.append(i.lastAt.map { L("Last deploy: ", "Letzter Deploy: ") + uiTime($0) } ?? L("Never deployed", "Nie deployt"))
+        lines.append(i.lastAt.map { L("Last deploy: ", "Letzter Deploy: ") + uiTime($0) } ?? L("Never deployed", "Noch nie deployt"))
         return lines.joined(separator: "\n")
     }
 
@@ -438,7 +439,7 @@ struct Row: View {
         if i.rewritten { return L("New changes (branch was rewritten)", "Neue Änderungen (Branch wurde umgeschrieben)") }
         guard let c = i.pendingCommits, c > 0 else { return L("New changes", "Neue Änderungen") }
         let prs = i.pendingPRs ?? 0
-        if i.pendingPartial {
+        if i.pendingPartial && prs > 0 {
             return L("\(c) \(c == 1 ? "commit" : "commits"), at least \(prs) \(prs == 1 ? "PR" : "PRs") waiting",
                      "\(c) \(c == 1 ? "Commit" : "Commits"), mindestens \(prs) \(prs == 1 ? "PR wartet" : "PRs warten")")
         }
@@ -483,7 +484,7 @@ struct Row: View {
         if let d = i.openDrafts, d > 0 { parts.append(L("\(d) \(d == 1 ? "draft" : "drafts")", "\(d) \(d == 1 ? "Entwurf" : "Entwürfe")")) }
         if let b = i.openBots, b > 0 { parts.append(L("\(b) \(b == 1 ? "bot" : "bots")", "\(b) \(b == 1 ? "Bot" : "Bots")")) }
         let base = i.openPRsPartial
-            ? L("at least \(o) open PRs", "mindestens \(o) offene PRs")
+            ? L("at least \(o) open \(o == 1 ? "PR" : "PRs")", "mindestens \(o) \(o == 1 ? "offener PR" : "offene PRs")")
             : L("\(o) open \(o == 1 ? "PR" : "PRs")", "\(o) \(o == 1 ? "offener PR" : "offene PRs")")
         return parts.isEmpty ? base : base + " (" + parts.joined(separator: ", ") + ")"
     }
@@ -525,6 +526,8 @@ struct Row: View {
             let s = (item.lastState ?? "").lowercased()
             let look = Self.look(s)
             let ok = look == .ok, failed = look == .failed
+            // A deploy that failed in this run says so on the right, with its own log button: not twice.
+            let saidRight: Bool = { if case .failed = item.state { return true } else { return false } }()
             HStack(spacing: 4) {
                 // Cancelled is neither red nor orange: someone stopped it on purpose.
                 if noColour {
@@ -532,9 +535,9 @@ struct Row: View {
                 } else {
                     Circle().fill(ok ? Color.good : failed ? Color.red : look == .cancelled ? Color.secondary : Color.orange).frame(width: 7, height: 7)
                 }
-                Text(L("Last deploy ", "Zuletzt deployt ") + Self.ago(at) + (ok ? "" : " · " + Self.stateText(s)))
+                Text(L("Last deploy ", "Zuletzt deployt ") + Self.ago(at) + (ok || (saidRight && failed) ? "" : " · " + Self.stateText(s)))
                     .font(.caption).foregroundStyle(.secondary)
-                if failed, let showLog {
+                if failed, !saidRight, let showLog {
                     Button(action: showLog) { Image(systemName: "text.alignleft").font(.caption2) }
                         .buttonStyle(.borderless).help(L("Show the build log of the failed deploy", "Build-Log des fehlgeschlagenen Deploys zeigen"))
                         .accessibilityLabel(L("Build log", "Build-Log"))
@@ -618,7 +621,7 @@ struct Row: View {
                 .help(Demo.scrub(msg, items: [item]))
         case .failed(let msg):
             HStack(spacing: 4) {
-                Label(L("Failed", "Fehler"), systemImage: "xmark.octagon.fill")
+                Label(L("Failed", "Fehlgeschlagen"), systemImage: "xmark.octagon.fill")
                     .foregroundStyle(Color.dangerText).font(.caption.weight(.semibold))
                     .help(Demo.scrub(msg, items: [item]))
                 CopyButton(title: L("Copy the error", "Fehler kopieren"), systemImage: "doc.on.doc") { Self.errorCopy(item, msg) }
@@ -823,7 +826,8 @@ struct AgentChips: View {
         } else {
             Label(label(a), systemImage: icon).font(.caption.weight(.semibold)).foregroundStyle(colour)
                 .lineLimit(1).truncationMode(.tail)
-                .help(tip(a))
+                // The words first: they may be cut off, and there may be nothing more to say.
+                .help([label(a), tip(a)].filter { !$0.isEmpty }.joined(separator: "\n"))
         }
         if let onDismiss {
             // A word, not a bare ×: it says what happens to the note.

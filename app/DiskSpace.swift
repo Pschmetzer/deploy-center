@@ -679,7 +679,7 @@ struct DiskFreeConfirm: View {
             HStack {
                 Spacer()
                 Button(L("Cancel", "Abbrechen"), role: .cancel) { shown = false }.keyboardShortcut(.cancelAction)
-                Button(L("Free space", "Platz freigeben"), role: .destructive) { shown = false; Task { if await disk.free() { shown = true } } }
+                Button(L("Free up space", "Platz freigeben"), role: .destructive) { shown = false; Task { if await disk.free() { shown = true } } }
                     .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
             }
         }
@@ -725,13 +725,11 @@ struct DiskPill: View {
                 Text(L("Freeing …", "Wird freigegeben …")).foregroundStyle(.secondary)
                 DiskElapsed(op: "free", short: true)
             } else {
-                Button {
-                    Task { if await disk.prepare() { confirming = true } }
-                } label: {
-                    Label(L("Free space", "Freigeben"), systemImage: "trash")
+                // Prominent only when the disk is getting full.
+                Group {
+                    if disk.level == .ok { freeButton.buttonStyle(.bordered) }
+                    else { freeButton.buttonStyle(.borderedProminent).tint(disk.color) }
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(disk.level == .ok ? .accentColor : disk.color)
                 .controlSize(.small)
                 .disabled(disk.preparing)
                 if disk.preparing { DiskElapsed(op: "prepare", short: true) }
@@ -750,6 +748,14 @@ struct DiskPill: View {
         .padding(.trailing, 8)
         .task { disk.start() }
         .sheet(isPresented: $confirming) { DiskFreeConfirm(shown: $confirming) }
+    }
+
+    private var freeButton: some View {
+        Button {
+            Task { if await disk.prepare() { confirming = true } }
+        } label: {
+            Label(L("Free up space …", "Platz freigeben …"), systemImage: "trash")
+        }
     }
 }
 
@@ -810,7 +816,7 @@ struct DiskSpaceSection: View {
                 }
                 Spacer()
                 if disk.freeing || disk.preparing { ProgressView().controlSize(.small) }
-                Button(L("Free space …", "Platz freigeben …")) { Task { if await disk.prepare() { confirming = true } } }
+                Button(L("Free up space …", "Platz freigeben …")) { Task { if await disk.prepare() { confirming = true } } }
                     .buttonStyle(.borderedProminent).controlSize(.large)
                     .disabled(disk.freeing || disk.preparing)
             }

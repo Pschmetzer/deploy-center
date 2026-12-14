@@ -93,7 +93,7 @@ enum PRsNews {
         guard let s = r.summary else { return nil }
         var parts: [String] = []
         if let n = s.conflicts, n > 0 { parts.append(n == 1 ? L("1 conflict", "1 Konflikt") : L("\(n) conflicts", "\(n) Konflikte")) }
-        if let n = s.resolving, n > 0 { parts.append(L("\(n) resolving", "\(n) wird gelöst")) }
+        if let n = s.resolving, n > 0 { parts.append(L("\(n) resolving", "\(n) \(n == 1 ? "wird" : "werden") gelöst")) }
         if let n = s.mergedToday, n > 0 { parts.append(L("\(n) merged today", "\(n) heute gemergt")) }
         if let n = s.failedToday, n > 0 { parts.append(L("\(n) failed", "\(n) fehlgeschlagen")) }
         return parts.isEmpty ? nil : "PRs: " + parts.joined(separator: ", ")
@@ -223,7 +223,7 @@ struct PRsSettingsSection: View {
             let s = watch.report?.settings
             Toggle(L("Resolve merge conflicts automatically", "Merge-Konflikte automatisch lösen"), isOn: bind(s?.autoResolve, "autoResolve"))
                 .help(L("Merges the base into the branch (Claude Code resolves what git cannot) and pushes once no conflict is left; no builds or tests first. A failed one is tried again after 30 minutes. Never a rebase or force push.",
-                        "Merged die Basis in den Branch (Claude Code löst, was git nicht kann) und pusht, sobald kein Konflikt mehr da ist; vorher keine Builds oder Tests. Ein gescheiterter wird nach 30 Minuten erneut versucht. Nie Rebase oder Force-Push."))
+                        "Mergt die Basis in den Branch (Claude Code löst, was git nicht kann) und pusht, sobald kein Konflikt mehr da ist; vorher keine Builds oder Tests. Ein gescheiterter wird nach 30 Minuten erneut versucht. Nie Rebase oder Force-Push."))
             Picker(L("Claude model for conflicts", "Claude-Modell für Konflikte"), selection: Binding(
                 get: { (s?.model ?? "").isEmpty ? "sonnet" : (s?.model ?? "sonnet") },
                 set: { m in Task { await watch.run(["set", "model", m]) } })) {
@@ -386,17 +386,21 @@ struct ClaudeAccountChip: View {
             chip
             if let s = account.suggestion {
                 let free = ClaudeLimitText.percent(1 - (s.usage?.week ?? 0))
-                Button(L("Use \(s.name == "default" ? "Standard" : s.name) (\(free) left)", "\(s.name == "default" ? "Standard" : s.name) verwenden (\(free) frei)")) {
+                Button(L("Use \(s.name == "default" ? "Default" : s.name) (\(free) left)", "\(s.name == "default" ? "Standard" : s.name) verwenden (\(free) frei)")) {
                     Task { await account.use(s.name) }
                 }
                 .buttonStyle(.link).font(.caption)
             }
-            Button { Task { await account.load(probe: true) } } label: {
-                if account.checking { ProgressView().controlSize(.mini) } else { Image(systemName: "arrow.clockwise") }
+            // Only next to the account it checks: alone in the footer the arrow says nothing.
+            if (account.info ?? watch.report?.claude) != nil {
+                Button { Task { await account.load(probe: true) } } label: {
+                    if account.checking { ProgressView().controlSize(.mini) } else { Image(systemName: "arrow.clockwise") }
+                }
+                .buttonStyle(.borderless).font(.caption)
+                .disabled(account.checking)
+                .help(L("Check the Claude account and its limits now", "Claude-Konto und Limits jetzt prüfen"))
+                .accessibilityLabel(L("Check the Claude account now", "Claude-Konto jetzt prüfen"))
             }
-            .buttonStyle(.borderless).font(.caption)
-            .disabled(account.checking)
-            .help(L("Check the Claude account and its limits now", "Claude-Konto und Limits jetzt prüfen"))
         }
         .onAppear { account.start() }
     }
@@ -532,7 +536,7 @@ struct PRsCloudSetup: View {
                 if status?.token == true { Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).accessibilityLabel(L("Saved", "Gespeichert")) }
             }
             if let n = status?.handedOver, n > 0 {
-                Text(L("\(n) pull requests handed over, \(status?.lastDay ?? 0) in the last 24 h", "\(n) Pull Requests übergeben, \(status?.lastDay ?? 0) in den letzten 24 h"))
+                Text(L("\(plural(n, "pull request", "pull requests")) handed over, \(status?.lastDay ?? 0) in the last 24 h", "\(plural(n, "Pull Request", "Pull Requests")) übergeben, \(status?.lastDay ?? 0) in den letzten 24 h"))
                     .font(.caption).foregroundStyle(.secondary)
             }
             if let note { Text(note).font(.caption).foregroundStyle(.secondary) }
@@ -620,7 +624,7 @@ struct ClaudeProfilesList: View {
                     Image(systemName: p.active == true ? "checkmark.circle.fill" : "circle")
                         .foregroundStyle(p.active == true ? Color.green : Color.secondary)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(p.name == "default" ? L("Standard (CLI login)", "Standard (CLI-Anmeldung)") : p.name).font(.callout)
+                        Text(p.name == "default" ? L("Default (CLI login)", "Standard (CLI-Anmeldung)") : p.name).font(.callout)
                         if p.loggedIn == true {
                             CopyableEmail(email: p.email ?? "").font(.caption).foregroundStyle(Color.secondary)
                         } else {
@@ -650,7 +654,7 @@ struct ClaudeProfilesList: View {
                     if p.name != "default" {
                         Menu {
                             Button(L("Sign in again …", "Neu anmelden …")) { login(p.name) }
-                            Button(L("Remove", "Entfernen"), role: .destructive) { remove(p.name) }
+                            Button(L("Remove …", "Entfernen …"), role: .destructive) { remove(p.name) }
                         } label: { Image(systemName: "ellipsis.circle") }
                         .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().disabled(busy)
                     }
@@ -772,7 +776,7 @@ struct PrsUsageList: View {
                             Text(Demo.mask(r.repo)).lineLimit(1).truncationMode(.middle)
                             Spacer(minLength: 8)
                             let t = PrsUsage.tokens((r.inTokens ?? 0) + (r.outTokens ?? 0))
-                            Text(L("\(r.runs) runs · \(t) tokens", "\(r.runs) Läufe · \(t) Tokens")).foregroundStyle(.secondary).monospacedDigit()
+                            Text(L("\(plural(r.runs, "run", "runs")) · \(t) tokens", "\(plural(r.runs, "Lauf", "Läufe")) · \(t) Tokens")).foregroundStyle(.secondary).monospacedDigit()
                         }
                         .font(.caption)
                     }

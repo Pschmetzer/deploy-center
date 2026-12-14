@@ -2,6 +2,7 @@
 
 ## Unreleased
 - Hosts: a sleeping Railway service counts as live (also for rollback); `logs <p> 0` no longer prints the whole Heroku or Railway log; Netlify and Render refuse a rollback when the live deploy is not among the newest 20; Cloudflare errors always name a cause; GitHub Pages refuses a short name two owners share; Render and Vercel check the `--sha` value.
+- Mac app: rows and details: observer mode has no tick for VoiceOver either, a failed row shows one build-log button, "Failed" reads the same in German everywhere, correct plurals, full errors and PR titles on hover, GitLab repos are named as such, a failed "View in the dashboard" says why, "Free up space …" is highlighted only when the disk is getting full.
 - `deploys calendar` writes the closed times of a window with a time zone in UTC (that zone's offset on each day), so calendars without the zone's definition and the change to summer or winter time read them right; without a zone they stay floating times.
 - Speed counts the deploys after a round from `deploy-changed --json` instead of reading "N started" from its text; the speed journal gets one line per project.
 - `deploys preview`: when the risk of waiting commits could not be judged, the verdict is "unknown" with that reason instead of "ok".
