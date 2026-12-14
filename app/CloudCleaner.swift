@@ -1,0 +1,468 @@
+// Deploy Center — archives finished Claude cloud sessions (claude.ai/code) on its own, once an hour, for every Claude
+// account whose built-in browser the person signed in to once. Each account has its own web view with its own persistent
+// cookie store (WKWebsiteDataStore per account id). Deploy Center never sees, stores or types a password or token: the
+// person signs in there themselves, and the store keeps the session the way Safari would.
+//
+// A run loads claude.ai/code in a hidden web view and reads the sidebar. A row is archived only when ALL of these hold:
+//   - its status line is exactly "Cloud · Merged/Closed" (German UI: "Gemergt/Geschlossen"), and nothing else is shown
+//     (no "Running", no unread answer, no question waiting, no Remote Control or project status);
+//   - Deploy Center has seen it in that state for at least 24 hours (the page shows no last-activity time, so this is
+//     the idle rule); the first run therefore only records and archives nothing;
+//   - `deploys desktop-sessions cloud` does not list an open pull request for it;
+//   - its menu does not offer "Unpin" (pinned rows stay);
+//   - the menu item clicked reads exactly "Archive"/"Archivieren". Nothing is ever deleted.
+// Every archived row goes to cloud-cleaner-journal.jsonl in ~/.config/deploys. Undo: Claude's Archived list → Restore.
+
+import SwiftUI
+import AppKit
+import WebKit
+
+struct CloudCleanerJournalEntry: Codable, Identifiable, Equatable {
+    var id: String { "\(at)-\(session)" }
+    let at: Double
+    let account: String      // account id (local file only)
+    let session: String      // session_… id
+    let title: String
+    let action: String       // "archived" | "would-archive" (test run)
+}
+
+struct CloudCleanerState: Codable, Equatable {
+    struct Account: Codable, Equatable {
+        var signedIn = false
+        var checkedAt: Double?
+        var lastRun: Double?
+        var lastError: String?
+        var waiting = 0                          // eligible rows still inside their 24 h
+        var firstSeenDone: [String: Double] = [:]
+    }
+    var accounts: [String: Account] = [:]
+}
+
+/// What the page script reports for one sidebar row.
+struct CloudCleanerRow: Decodable, Equatable {
+    let id: String
+    let title: String
+    let lines: [String]
+    let flags: [String]
+
+    static let doneStatus: Set<String> = ["Cloud · Merged", "Cloud · Closed", "Cloud · Gemergt", "Cloud · Geschlossen"]
+    /// Only the title and a merged/closed cloud status, and no running/unread marker anywhere in the row.
+    var finished: Bool {
+        lines.count == 2 && lines[0] == title && Self.doneStatus.contains(lines[1]) && flags.isEmpty
+    }
+}
+
+@MainActor final class CloudCleaner: ObservableObject {
+    static let shared = CloudCleaner()
+    static let key = "cloudCleaner"                 // on by default; does nothing until an account is signed in
+    static let hoursKey = "cloudCleanerMinHours"    // 24; lower only for a test (defaults write)
+    static var on: Bool { UserDefaults.standard.object(forKey: key) as? Bool ?? true }
+    static var minHours: Double {
+        let h = UserDefaults.standard.object(forKey: hoursKey) as? Double ?? 24
+        return max(0, h)
+    }
+
+    @Published private(set) var state = CloudCleanerState()
+    @Published private(set) var journal: [CloudCleanerJournalEntry] = []
+    @Published private(set) var running: String?     // account id being cleaned now
+    private var task: Task<Void, Never>?
+    private var signIn: [String: SignInWindow] = [:]
+
+    static var dir: URL { QuitApps.configDir }
+    static var stateFile: URL { dir.appendingPathComponent("cloud-cleaner.json") }
+    static var journalFile: URL { dir.appendingPathComponent("cloud-cleaner-journal.jsonl") }
+
+    init() { load() }
+
+    func start() {
+        guard task == nil else { return }
+        task = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 120_000_000_000)   // let the app settle first
+            while !Task.isCancelled {
+                if CloudCleaner.on { await self?.runAll(test: false) }
+                try? await Task.sleep(nanoseconds: 3_600_000_000_000)
+            }
+        }
+    }
+
+    // MARK: accounts
+
+    /// The Claude accounts Deploy Center knows from the desktop app (id = account UUID).
+    var accounts: [DesktopSessionsSnapshot.ClaudeAccount] {
+        DesktopSessionsMonitor.shared.snapshot?.claudeAccounts ?? []
+    }
+    func signedIn(_ id: String) -> Bool { state.accounts[id]?.signedIn ?? false }
+    var archivedLastWeek: Int {
+        let since = Date().timeIntervalSince1970 - 7 * 86_400
+        return journal.filter { $0.action == "archived" && $0.at >= since }.count
+    }
+
+    static func store(_ id: String) -> WKWebsiteDataStore? {
+        guard let u = UUID(uuidString: id) else { return nil }
+        return WKWebsiteDataStore(forIdentifier: u)
+    }
+
+    /// Opens the account's own browser window at the claude.ai sign-in page. The person signs in there; the window
+    /// closes by itself once the page reports that same account.
+    func openSignIn(_ a: DesktopSessionsSnapshot.ClaudeAccount) {
+        if let w = signIn[a.id] { w.window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true); return }
+        guard let store = Self.store(a.id) else { return }
+        let w = SignInWindow(accountID: a.id, label: Demo.mask(a.label), store: store) { [weak self] result in
+            guard let self else { return }
+            self.signIn[a.id] = nil
+            switch result {
+            case .signedIn: self.update(a.id) { $0.signedIn = true; $0.checkedAt = Date().timeIntervalSince1970; $0.lastError = nil }
+            case .otherAccount:
+                Task { await Self.forget(a.id) }
+                let n = NSAlert(); n.alertStyle = .warning
+                n.messageText = L("Signed in to a different Claude account", "Bei einem anderen Claude-Konto angemeldet")
+                n.informativeText = L("This window belongs to \(Demo.mask(a.label)). Deploy Center signed that browser out again; open it once more and sign in to the same account as in the Claude app.",
+                                      "Dieses Fenster gehört zu \(Demo.mask(a.label)). Deploy Center hat diesen Browser wieder abgemeldet; noch einmal öffnen und mit demselben Konto wie in der Claude-App anmelden.")
+                n.runModal()
+            case .closed: break
+            }
+        }
+        signIn[a.id] = w
+        w.show()
+    }
+
+    /// Signs the account's built-in browser out: removes its whole cookie store.
+    func signOut(_ id: String) async {
+        await Self.forget(id)
+        update(id) { $0.signedIn = false; $0.firstSeenDone = [:]; $0.waiting = 0 }
+    }
+    private static func forget(_ id: String) async {
+        guard let u = UUID(uuidString: id) else { return }
+        try? await WKWebsiteDataStore.remove(forIdentifier: u)
+    }
+
+    // MARK: runs
+
+    /// Every signed-in account, one after the other. `test`: report only, archive nothing.
+    func runAll(test: Bool) async {
+        guard running == nil else { return }
+        if accounts.isEmpty { await DesktopSessionsMonitor.shared.refresh() }
+        let cli = await cliStates()
+        for a in accounts where signedIn(a.id) {
+            await run(a.id, test: test, cli: cli)
+        }
+    }
+
+    /// session id → "open" | "done" | "nopr" from `deploys desktop-sessions cloud --json` (empty when it fails).
+    private func cliStates() async -> [String: String] {
+        guard let d = try? await Tool.run(["desktop-sessions", "cloud", "--json"], timeout: 120),
+              let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
+              let s = o["sessions"] as? [[String: Any]] else { return [:] }
+        var m: [String: String] = [:]
+        for x in s { if let i = x["id"] as? String, let st = x["state"] as? String { m[i] = st } }
+        return m
+    }
+
+    func run(_ id: String, test: Bool, cli: [String: String]) async {
+        guard let store = Self.store(id) else { return }
+        running = id
+        defer { running = nil }
+        let page = HiddenPage(store: store)
+        defer { page.close() }
+        let now = Date().timeIntervalSince1970
+        guard await page.load(URL(string: "https://claude.ai/code")!) else {
+            return update(id) { $0.lastError = L("claude.ai did not load", "claude.ai lud nicht"); $0.lastRun = now }
+        }
+        guard let scan = await page.scan() else {
+            return update(id) { $0.lastError = L("the page could not be read", "die Seite ließ sich nicht lesen"); $0.lastRun = now }
+        }
+        guard scan.account != nil else {
+            return update(id) { $0.signedIn = false; $0.lastError = L("signed out: sign in once more", "abgemeldet: noch einmal anmelden"); $0.lastRun = now }
+        }
+        guard scan.account?.lowercased() == id.lowercased() else {
+            return update(id) { $0.lastError = L("a different account is signed in there", "dort ist ein anderes Konto angemeldet"); $0.lastRun = now }
+        }
+        var acct = state.accounts[id] ?? .init()
+        acct.signedIn = true; acct.checkedAt = now; acct.lastError = nil
+        let finished = scan.rows.filter { $0.finished && cli[$0.id] != "open" }
+        // Forget rows that are no longer finished (or gone), remember when each finished one was first seen.
+        var seen: [String: Double] = [:]
+        for r in finished { seen[r.id] = acct.firstSeenDone[r.id] ?? now }
+        acct.firstSeenDone = seen
+        // A test run lists every finished row as if its 24 h were over.
+        let due = test ? finished : finished.filter { now - (seen[$0.id] ?? now) >= Self.minHours * 3600 }
+        acct.waiting = test ? acct.waiting : finished.count - due.count
+        var entries: [CloudCleanerJournalEntry] = []
+        for r in due {
+            if test { entries.append(.init(at: now, account: id, session: r.id, title: r.title, action: "would-archive")); continue }
+            let res = await page.archive(r.id, title: r.title)
+            if res == "archived" {
+                entries.append(.init(at: Date().timeIntervalSince1970, account: id, session: r.id, title: r.title, action: "archived"))
+                acct.firstSeenDone[r.id] = nil
+            } else if res != "pinned" {
+                acct.lastError = L("could not archive one session (\(res))", "eine Sitzung ließ sich nicht archivieren (\(res))")
+            }
+        }
+        acct.lastRun = Date().timeIntervalSince1970
+        update(id) { $0 = acct }
+        append(entries)
+    }
+
+    // MARK: files
+
+    private func update(_ id: String, _ f: (inout CloudCleanerState.Account) -> Void) {
+        var a = state.accounts[id] ?? .init(); f(&a); state.accounts[id] = a
+        save()
+    }
+    private func load() {
+        if let d = try? Data(contentsOf: Self.stateFile), let s = try? JSONDecoder().decode(CloudCleanerState.self, from: d) { state = s }
+        if let t = try? String(contentsOf: Self.journalFile, encoding: .utf8) {
+            journal = t.split(separator: "\n").suffix(500).compactMap { try? JSONDecoder().decode(CloudCleanerJournalEntry.self, from: Data($0.utf8)) }
+        }
+    }
+    private func save() {
+        try? FileManager.default.createDirectory(at: Self.dir, withIntermediateDirectories: true)
+        if let d = try? JSONEncoder().encode(state) { try? d.write(to: Self.stateFile, options: .atomic) }
+    }
+    private func append(_ e: [CloudCleanerJournalEntry]) {
+        guard !e.isEmpty else { return }
+        journal = Array((journal + e).suffix(500))
+        try? FileManager.default.createDirectory(at: Self.dir, withIntermediateDirectories: true)
+        let lines = e.compactMap { try? JSONEncoder().encode($0) }.compactMap { String(data: $0, encoding: .utf8) }.joined(separator: "\n") + "\n"
+        if let h = try? FileHandle(forWritingTo: Self.journalFile) {
+            h.seekToEndOfFile(); h.write(Data(lines.utf8)); try? h.close()
+        } else {
+            try? Data(lines.utf8).write(to: Self.journalFile, options: .atomic)
+        }
+    }
+}
+
+// MARK: - web views
+
+/// A visible window with the account's own browser, at the claude.ai sign-in page.
+@MainActor final class SignInWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate {
+    enum Result { case signedIn, otherAccount, closed }
+    let window: NSWindow
+    private let web: WKWebView
+    private let accountID: String
+    private let done: (Result) -> Void
+    private var poll: Task<Void, Never>?
+    private var finished = false
+
+    init(accountID: String, label: String, store: WKWebsiteDataStore, done: @escaping (Result) -> Void) {
+        self.accountID = accountID; self.done = done
+        let c = WKWebViewConfiguration(); c.websiteDataStore = store
+        web = WKWebView(frame: NSRect(x: 0, y: 0, width: 520, height: 720), configuration: c)
+        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 720), styleMask: [.titled, .closable, .resizable],
+                          backing: .buffered, defer: false)
+        super.init()
+        window.title = L("Sign in to claude.ai: ", "Bei claude.ai anmelden: ") + label
+        window.isReleasedWhenClosed = false
+        window.contentView = web
+        window.delegate = self
+        web.navigationDelegate = self
+        web.uiDelegate = self
+    }
+
+    func show() {
+        window.center(); window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true)
+        web.load(URLRequest(url: URL(string: "https://claude.ai/login")!))
+        poll = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                guard let self else { return }
+                if let who = await HiddenPage.account(in: self.web) {
+                    self.finish(who.lowercased() == self.accountID.lowercased() ? .signedIn : .otherAccount)
+                    return
+                }
+            }
+        }
+    }
+
+    private func finish(_ r: Result) {
+        guard !finished else { return }
+        finished = true; poll?.cancel()
+        window.delegate = nil; window.orderOut(nil)
+        done(r)
+    }
+    func windowWillClose(_ notification: Notification) { finish(.closed) }
+
+    // Sign-in pop-ups (e.g. a provider window) open in the same view.
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction,
+                 windowFeatures: WKWindowFeatures) -> WKWebView? {
+        if let u = navigationAction.request.url { webView.load(URLRequest(url: u)) }
+        return nil
+    }
+}
+
+/// claude.ai/code in a web view far off screen (a web view in no window is throttled and draws nothing).
+@MainActor final class HiddenPage: NSObject, WKNavigationDelegate {
+    struct Scan: Decodable { let account: String?; let rows: [CloudCleanerRow] }
+    private let web: WKWebView
+    private let window: NSWindow
+    private var done: CheckedContinuation<Bool, Never>?
+
+    init(store: WKWebsiteDataStore) {
+        let c = WKWebViewConfiguration(); c.websiteDataStore = store
+        web = WKWebView(frame: NSRect(x: 0, y: 0, width: 1280, height: 900), configuration: c)
+        window = NSWindow(contentRect: NSRect(x: -30_000, y: -30_000, width: 1280, height: 900), styleMask: .borderless,
+                          backing: .buffered, defer: false)
+        super.init()
+        window.isReleasedWhenClosed = false
+        window.isExcludedFromWindowsMenu = true
+        window.ignoresMouseEvents = true
+        window.contentView = web
+        window.orderBack(nil)
+        web.navigationDelegate = self
+    }
+    func close() { web.stopLoading(); window.orderOut(nil) }
+
+    func load(_ url: URL) async -> Bool {
+        await withCheckedContinuation { cont in
+            done = cont
+            web.load(URLRequest(url: url, timeoutInterval: 30))
+            Task { try? await Task.sleep(nanoseconds: 40_000_000_000); finish(false) }
+        }
+    }
+    private func finish(_ ok: Bool) { done?.resume(returning: ok); done = nil }
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { finish(true) }
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { finish(false) }
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { finish(false) }
+    // Stay on claude.ai.
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
+        guard action.targetFrame?.isMainFrame ?? true else { return .allow }
+        return action.request.url?.host == "claude.ai" ? .allow : .cancel
+    }
+
+    /// The account the page is signed in to (its UUID), nil when signed out. Reads only that one field.
+    static func account(in web: WKWebView) async -> String? {
+        let js = "try { const r = await fetch('/api/account', {credentials: 'include'}); if (!r.ok) return null; const j = await r.json(); return typeof j.uuid === 'string' ? j.uuid : null } catch (e) { return null }"
+        return (try? await web.callAsyncJavaScript(js, contentWorld: .page)) as? String
+    }
+
+    /// Waits for the sidebar, scrolls it to the end so every row is drawn, and reports the rows.
+    func scan() async -> Scan? {
+        let js = #"""
+        const sleep = ms => new Promise(r => setTimeout(r, ms));
+        let account = null;
+        try { const r = await fetch('/api/account', {credentials: 'include'}); if (r.ok) { const j = await r.json(); account = typeof j.uuid === 'string' ? j.uuid : null } } catch (e) {}
+        if (!account) return JSON.stringify({account: null, rows: []});
+        const rowLinks = () => [...document.querySelectorAll('li a[href^="/code/session_"]')];
+        for (let i = 0; i < 40 && rowLinks().length === 0; i++) await sleep(500);
+        await sleep(1500);
+        // Scroll the list's own scroll box to the end until no new rows appear.
+        let last = -1;
+        for (let i = 0; i < 30; i++) {
+          const links = rowLinks(); if (links.length === last) break; last = links.length;
+          let box = links.length ? links[links.length - 1].parentElement : null;
+          while (box && box !== document.body && !(box.scrollHeight > box.clientHeight + 4 && /(auto|scroll)/.test(getComputedStyle(box).overflowY))) box = box.parentElement;
+          if (box) box.scrollTop = box.scrollHeight;
+          await sleep(700);
+        }
+        const flagWords = /(läuft|running|ungelesen|unread|wartet|waiting|needs|braucht|eingabe|input|frage|question)/i;
+        const rows = rowLinks().map(a => {
+          const li = a.closest('li');
+          const id = (a.getAttribute('href').match(/session_[A-Za-z0-9]+/) || [''])[0];
+          const lines = li.innerText.split('\n').map(s => s.trim()).filter(Boolean);
+          const title = (a.innerText.split('\n').map(s => s.trim()).filter(Boolean)[0]) || '';
+          const flags = [...li.querySelectorAll('[aria-label],[title],[aria-busy="true"],[data-unread],[data-running]')]
+            .map(e => e.getAttribute('aria-busy') === 'true' ? 'busy' : (e.hasAttribute('data-unread') ? 'unread' : (e.hasAttribute('data-running') ? 'running' : (e.getAttribute('aria-label') || e.getAttribute('title') || ''))))
+            .filter(t => t && !/^(weitere optionen|more options)/i.test(t) && (t === 'busy' || t === 'unread' || t === 'running' || flagWords.test(t)));
+          return {id, title, lines, flags};
+        }).filter(r => r.id);
+        return JSON.stringify({account, rows});
+        """#
+        guard let s = (try? await web.callAsyncJavaScript(js, contentWorld: .page)) as? String else { return nil }
+        return try? JSONDecoder().decode(Scan.self, from: Data(s.utf8))
+    }
+
+    /// Archives one row through its own menu: "archived", or why not ("pinned", "norow", "nomenu", "noitem", "stuck").
+    func archive(_ id: String, title: String) async -> String {
+        let js = #"""
+        const sleep = ms => new Promise(r => setTimeout(r, ms));
+        const esc = () => { const k = {key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true}; (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', k)); document.dispatchEvent(new KeyboardEvent('keydown', k)); };
+        const first = el => (el.innerText.split('\n').map(s => s.trim()).filter(Boolean)[0]) || '';
+        const link = document.querySelector('li a[href="/code/' + id + '"]');
+        if (!link) return 'norow';
+        const li = link.closest('li');
+        const btn = [...li.querySelectorAll('button[aria-label]')].find(b => /^(weitere optionen für|more options for)/i.test(b.getAttribute('aria-label')));
+        if (!btn) return 'nomenu';
+        const before = new Set(document.querySelectorAll('[role=menu]'));
+        btn.click();
+        let menu = null;
+        for (let i = 0; i < 20 && !menu; i++) { await sleep(150); menu = [...document.querySelectorAll('[role=menu]')].find(m => !before.has(m)) || null; }
+        if (!menu) { esc(); return 'nomenu'; }
+        const items = [...menu.querySelectorAll('[role=menuitem]')];
+        if (items.some(m => /^(loslösen|unpin)$/i.test(first(m)))) { esc(); return 'pinned'; }
+        const item = items.find(m => first(m) === 'Archivieren' || first(m) === 'Archive');
+        if (!item) { esc(); return 'noitem'; }
+        item.click();
+        for (let i = 0; i < 40; i++) { await sleep(250); if (!document.querySelector('li a[href="/code/' + id + '"]')) return 'archived'; }
+        return 'stuck';
+        """#
+        guard id.range(of: "^session_[A-Za-z0-9]+$", options: .regularExpression) != nil else { return "badid" }
+        return (try? await web.callAsyncJavaScript(js, arguments: ["id": id, "title": title], contentWorld: .page)) as? String ?? "error"
+    }
+}
+
+// MARK: - panel
+
+/// In the Claude accounts panel: per account the built-in browser's sign-in, and what the cleaner did.
+struct CloudCleanerSection: View {
+    @ObservedObject var cleaner = CloudCleaner.shared
+    @ObservedObject var mon = DesktopSessionsMonitor.shared
+    @AppStorage(CloudCleaner.key) private var on = true
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(L("Cloud sessions: archive automatically", "Cloud-Sitzungen automatisch archivieren")).font(.headline)
+                Spacer()
+                Toggle("", isOn: $on).toggleStyle(.switch).labelsHidden().controlSize(.small)
+            }
+            Text(L("\(cleaner.archivedLastWeek) cloud sessions archived (7 days)", "\(cleaner.archivedLastWeek) Cloud-Sitzungen archiviert (7 Tage)"))
+                .font(.subheadline)
+            ForEach(cleaner.accounts) { a in
+                let s = cleaner.state.accounts[a.id]
+                HStack(spacing: 6) {
+                    Image(systemName: cleaner.signedIn(a.id) ? "checkmark.circle.fill" : "person.crop.circle.badge.questionmark")
+                        .foregroundStyle(cleaner.signedIn(a.id) ? Color.green : Color.secondary)
+                    Text(Demo.mask(a.label)).lineLimit(1)
+                    Spacer(minLength: 8)
+                    if cleaner.running == a.id { ProgressView().controlSize(.small) }
+                    Text(CloudCleanerText.status(s)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    if cleaner.signedIn(a.id) {
+                        Button(L("Sign out", "Abmelden")) { Task { await cleaner.signOut(a.id) } }.buttonStyle(.link).font(.caption)
+                    } else {
+                        Button(L("Sign in to claude.ai", "Bei claude.ai anmelden")) { cleaner.openSignIn(a) }
+                            .buttonStyle(.link).font(.caption)
+                            .help(L("Opens Deploy Center's own browser for this account. Sign in once; it stays signed in. Google sign-in does not work in built-in browsers: use “Continue with email”.",
+                                    "Öffnet den eigenen Browser von Deploy Center für dieses Konto. Einmal anmelden, die Anmeldung bleibt. Google-Anmeldung geht in eingebauten Browsern nicht: „Mit E-Mail fortfahren“ wählen."))
+                    }
+                }
+            }
+            HStack {
+                Button(L("Clean up now", "Jetzt aufräumen")) { Task { await cleaner.runAll(test: false) } }
+                Button(L("Test run (archives nothing)", "Testlauf (archiviert nichts)")) { Task { await cleaner.runAll(test: true) } }
+            }
+            .disabled(cleaner.running != nil || !cleaner.accounts.contains { cleaner.signedIn($0.id) })
+            .controlSize(.small)
+            if let last = cleaner.journal.last {
+                Text(CloudCleanerText.entry(last)).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+            }
+            Text(L("Hourly: only cloud sessions whose PR is merged or closed, not running, not pinned, nothing unread, unchanged for 24 h. Never deleted. Undo: Claude's Archived list → Restore.",
+                   "Stündlich: nur Cloud-Sitzungen mit gemergtem oder geschlossenem PR, die nicht laufen, nicht angeheftet sind, nichts Ungelesenes haben und 24 h unverändert sind. Nie gelöscht. Rückgängig: Archiv-Liste in Claude → Wiederherstellen."))
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+}
+
+enum CloudCleanerText {
+    static func status(_ s: CloudCleanerState.Account?) -> String {
+        guard let s, s.signedIn else { return s?.lastError ?? L("not signed in", "nicht angemeldet") }
+        if let e = s.lastError { return e }
+        guard let r = s.lastRun else { return L("signed in · first run within the hour", "angemeldet · erster Lauf innerhalb einer Stunde") }
+        let ago = RelativeDateTimeFormatter().localizedString(for: Date(timeIntervalSince1970: r), relativeTo: Date())
+        return L("last run \(ago)", "letzter Lauf \(ago)") + (s.waiting > 0 ? L(" · \(s.waiting) waiting for 24 h", " · \(s.waiting) warten auf 24 h") : "")
+    }
+    static func entry(_ e: CloudCleanerJournalEntry) -> String {
+        let t = DateFormatter.localizedString(from: Date(timeIntervalSince1970: e.at), dateStyle: .short, timeStyle: .short)
+        return (e.action == "archived" ? L("Archived: ", "Archiviert: ") : L("Test run, would archive: ", "Testlauf, würde archivieren: "))
+            + Demo.mask(e.title) + " · " + t
+    }
+}
