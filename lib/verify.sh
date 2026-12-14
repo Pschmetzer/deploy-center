@@ -224,6 +224,11 @@ verify_main() {
       path="$(team_eff_once | jq -r --arg n "$p" '.projects[$n].health.value // empty | strings' 2>/dev/null)" || path=""
       [ -z "$path" ] || echo "Checking $path (health in the shared config)" >&2
     fi
+    # Else the path `deploys health-paths --save` found for this project on this Mac (health-paths.json).
+    if [ -z "$clist" ] && [ -z "$path" ] && [ -f "$CONFIG_DIR/health-paths.json" ]; then
+      path="$(jq -r --arg n "$p" 'first(to_entries[] | select(.key == $n or (.key | endswith(":" + $n))) | .value) // empty | strings | select(test("^/[A-Za-z0-9._~/-]{0,100}$"))' "$CONFIG_DIR/health-paths.json" 2>/dev/null)" || path=""
+      [ -z "$path" ] || echo "Checking $path (found by deploys health-paths)" >&2
+    fi
     # Fields split by \037 (unit separator): a tab is whitespace to read and would drop an empty path.
     [ -n "$clist" ] || clist="$path"$'\037'"$expect"
     codes=""; target=""; cjson="[]"; failed=0

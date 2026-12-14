@@ -64,7 +64,16 @@ expect "watch --interval 1: exit 2" "$(rc_of watch shop --interval 1)" 2
 expect "watch --and without a name: exit 2" "$(rc_of watch shop --and)" 2
 
 # schedule every without launchd: the printed cron line keeps the interval (*/45 would run at :00 and :45).
-pathnolc=""; IFS=: read -ra parts <<<"$PATH"; for dd in "${parts[@]}"; do [ -x "$dd/launchctl" ] || pathnolc="$pathnolc${pathnolc:+:}$dd"; done
+# (a folder that has one, on macOS /bin with bash in it, is replaced by links to everything else in it)
+pathnolc="" i=0; IFS=: read -ra parts <<<"$PATH"
+for dd in "${parts[@]}"; do
+  if [ -x "$dd/launchctl" ]; then
+    m="$tmp/nolc$((i += 1))"; mkdir -p "$m"
+    for f in "$dd"/*; do [ "${f##*/}" = launchctl ] || ln -s "$f" "$m/"; done
+    dd="$m"
+  fi
+  pathnolc="$pathnolc${pathnolc:+:}$dd"
+done
 out="$(PATH="$pathnolc" bash ./deploys schedule every 45m 2>&1)"
 expect "schedule every 45m: an exact cron step" "$(sed -n 2p <<<"$out" | cut -d' ' -f1-5)" "*/30 * * * *"
 expect "schedule every 45m: says it is the nearest" "$(grep -c 'the nearest cron can keep' <<<"$out")" 1

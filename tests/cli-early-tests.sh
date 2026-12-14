@@ -215,7 +215,11 @@ expect "error-kind --failing: one row per failing project" "$( ( DEPLOYS_LIB=1 .
 mkdir -p "$tmp/clip"; printf '#!/bin/sh\ncat > "%s/clip/out"\n' "$tmp" > "$tmp/clip/pbcopy"; chmod +x "$tmp/clip/pbcopy"
 PATH="$tmp/clip:$PATH" d share --offline --copy >/dev/null 2>&1
 has "share --copy: the text in the clipboard" "$(cat "$tmp/clip/out")" "Deploy status"
-expect "share --copy: no tool, exit 1" "$(PATH=/usr/bin:/bin d share --offline --copy >/dev/null 2>&1; echo $?)" "1"
+# (every tool but the clipboard ones: macOS has pbcopy in /usr/bin)
+mkdir -p "$tmp/noclip"
+for f in /usr/bin/* /bin/*; do case "${f##*/}" in pbcopy|wl-copy|xclip) ;; *) ln -sf "$f" "$tmp/noclip/" ;; esac; done
+command -v jq >/dev/null 2>&1 && ln -sf "$(command -v jq)" "$tmp/noclip/jq"
+expect "share --copy: no tool, exit 1" "$(PATH="$tmp/noclip" d share --offline --copy >/dev/null 2>&1; echo $?)" "1"
 mkdir -p "$tmp/qh"; : > "$tmp/qh.jsonl"
 for i in $(seq 0 39); do
   t=$(( (now - i * 43200) / 86400 * 86400 + (9 + i % 8) * 3600 )); [ "$t" -le "$now" ] || continue

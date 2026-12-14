@@ -102,10 +102,10 @@ sched_every() {
     case "$a" in
       --when-green|--by-rules|--strict|--skip-failed|--only-green-risk) extra+=("$a") ;;
       --between) between_valid "${2:-}" || die_usage "--between takes two local times like 03:00-05:00"; extra+=("$a" "$2"); shift ;;
-      --only|--exclude) [ -n "${2:-}" ] || die "$a takes a project name"; safe_name "$2"; extra+=("$a" "$2"); shift ;;
+      --only|--exclude) [ -n "${2:-}" ] || die_usage "$a takes a project name"; safe_name "$2"; extra+=("$a" "$2"); shift ;;
       --platform) [ -n "${2:-}" ] || die_usage "--platform takes a platform"; is_provider "$2" || die_usage "--platform: \"$2\" is not a platform here"; extra+=("$a" "$2"); shift ;;
       --max) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--max takes a number of projects, 1 or more" ;; esac; extra+=("$a" "$2"); shift ;;
-      --wait|--wait-for-window) duration_s "${2:-}" >/dev/null 2>&1 || die "$a takes a time like 30m, 90s or 3h"; extra+=("$a" "$2"); shift ;;
+      --wait|--wait-for-window) duration_s "${2:-}" >/dev/null 2>&1 || die_usage "$a takes a time like 30m, 90s or 3h"; extra+=("$a" "$2"); shift ;;
       *) die "$u" ;;
     esac
     shift
@@ -177,20 +177,20 @@ schedule_main() {
           --when-green|--by-rules|--strict|--skip-failed) extra+=("$a") ;;
           --between) between_valid "${2:-}" || die_usage "--between takes two local times like 03:00-05:00"; extra+=("$a" "$2"); shift ;;
           # The options of deploy-changed that take a value, checked the way it checks them.
-          --only|--exclude) [ -n "${2:-}" ] || die "$a takes a project name"; safe_name "$2"; extra+=("$a" "$2"); shift ;;
+          --only|--exclude) [ -n "${2:-}" ] || die_usage "$a takes a project name"; safe_name "$2"; extra+=("$a" "$2"); shift ;;
           --platform) [ -n "${2:-}" ] || die_usage "--platform takes a platform"; is_provider "$2" || die_usage "--platform: \"$2\" is not a platform here"; extra+=("$a" "$2"); shift ;;
           --max) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--max takes a number of projects, 1 or more" ;; esac; extra+=("$a" "$2"); shift ;;
-          --wait|--wait-for-window) duration_s "${2:-}" >/dev/null 2>&1 || die "$a takes a time like 30m, 90s or 3h"; extra+=("$a" "$2"); shift ;;
+          --wait|--wait-for-window) duration_s "${2:-}" >/dev/null 2>&1 || die_usage "$a takes a time like 30m, 90s or 3h"; extra+=("$a" "$2"); shift ;;
           *) die "$sd_usage" ;;
         esac
         shift
       done
       require_write "schedule daily"
+      # One automatic deploy at a time: a daily one (named or not) replaces the interval one.
+      if [ -f "$(sched_every_file)" ]; then job_off "$EVERY_LABEL" >/dev/null; rm -f "$(sched_every_file)"; echo "The interval deploy is off; the daily one replaces it."; fi
       # --name: one more daily deploy next to the others, with its own time and options.
       if [ -n "$sname" ]; then sched_named_on "$sname" "$at" "$wkd" ${extra[@]+"${extra[@]}"}; return; fi
-      # One automatic deploy at a time: the daily one replaces the interval one.
       JOB_WEEKDAYS="$wkd" job_on "$DAILY_LABEL" "@$at" DeployCenter-daily deploy-changed --yes ${extra[@]+"${extra[@]}"}
-      if [ -f "$(sched_every_file)" ]; then job_off "$EVERY_LABEL" >/dev/null; rm -f "$(sched_every_file)"; echo "The interval deploy is off; the daily one replaces it."; fi
       jq -n --arg at "$at" --argjson wd "$([ -n "$wkd" ] && echo true || echo false)" --argjson named "$(sched_named)" --args '{daily:({at:$at, args:$ARGS.positional} + (if $wd then {weekdays:true} else {} end))} + (if $named == {} then {} else {named:$named} end)' -- ${extra[@]+"${extra[@]}"} | atomic_write "$sf" || die "Could not write $sf"
       ! command -v launchctl >/dev/null 2>&1 || echo "deploy-changed --yes${extra[*]:+ ${extra[*]}} runs every $([ -n "$wkd" ] && echo "weekday (Monday to Friday)" || echo day) at $at (log: ~/Library/Logs/DeployCenter-daily.log)." ;;
     every) sched_every "${@:3}" ;;
@@ -240,6 +240,7 @@ schedule_main() {
       st="$(jq -c --argjson e "$(sched_every_status)" --argjson n "$(sched_named)" '. + {every:$e, named:$n}' <<<"$st")"
       if [ "${json:-0}" = 1 ]; then echo "$st"
       elif [ "$(jq -r '.every.scheduled // false' <<<"$st")" = true ] || [ "$(jq -r '.every.minutes // empty' <<<"$st")" != "" ]; then sched_every_text "$(jq -c .every <<<"$st")"
+        jq -r '.named // {} | to_entries[] | "daily \"\(.key)\" at \(.value.at)\(if (.value.args | length) > 0 then " (\(.value.args | join(" ")))" else "" end)"' <<<"$st"
       else echo "$st" | jq -r 'if .at then "daily at \(.at)\(if (.args | length) > 0 then " (\(.args | join(" ")))" else "" end): \(if .scheduled then "on" else "set, but launchd has no job (deploys schedule daily again)" end)\(if (.skipped | length) > 0 then "; skips \(.skipped | join(", "))" else "" end)" else "off" end'
         jq -r '.named // {} | to_entries[] | "daily \"\(.key)\" at \(.value.at)\(if (.value.args | length) > 0 then " (\(.value.args | join(" ")))" else "" end)"' <<<"$st"; fi ;;
     *) die "Usage: deploys schedule daily [HH:MM] [--when-green] [--by-rules] [--strict] | every <15m|30m|1h> [--skip-failed] | every off | off | status [--json] | skip-next [--days N] | skip <YYYY-MM-DD>... [--undo] | skip-clear" ;;

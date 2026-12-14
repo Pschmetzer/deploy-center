@@ -78,7 +78,7 @@ digest_print() {
        (if ((.people // []) | length) > 0 then "  By: " + ([.people[] | "\(.by) (\(.deploys)\(if .failures > 0 then ", \(.failures) failed" else "" end))"] | join(", ")) else empty end),
        (if ((.branches // []) | length) > 1 then "  Branches: " + ([.branches[] | "\(.ref) (\(.deploys)\(if .failures > 0 then ", \(.failures) failed" else "" end))"] | join(", ")) else empty end),
        (if .team then "  Team: \(.team.approved) approved\(if (.team.approvers | length) > 0 then " (by " + ([.team.approvers[] | "\(.user) \(.count)"] | join(", ")) + ")" else "" end), \(.team.forced) forced past their approvals, \(plural(.team.asked; "ask"))" else empty end),
-       (if (.projects | length) > 0 then "  Projects:", (.projects[] | "    \(.name) (\(.platform)): \(.deploys) deploys, \(.failures) failed") else empty end),
+       (if (.projects | length) > 0 then "  Projects:", (.projects[] | "    \(.name) (\(.platform)): \(plural(.deploys; "deploy")), \(.failures) failed") else empty end),
        (if (.lastFailures | length) > 0 then "  Latest failures:", (.lastFailures[] | "    \(.at[0:16] | sub("T"; " ")) \(.name): \(.detail)") else empty end)
      end),
     (if .savings == null then (if .savingsAsked then "  Savings: not available (no ledger yet: deploys ledger)" else empty end)
@@ -114,7 +114,7 @@ digest_markdown() {
 digest_highlights() {
   jq -cRs --argjson now "$1" --argjson days "$2" '
     [ split("\n")[] | fromjson? | objects | select((.prs | type) == "array" and .result != "failed" and .result != "cancelled" and .result != "skipped")
-      | select(((.at // "" | try fromdateiso8601 catch 0)) >= $now - $days * 86400) ]
+      | select(((.at // "" | tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch 0)) >= $now - $days * 86400) ]
     | group_by(.name) | map({name: (.[0].name // "" | tostring), t: ([.[].prs[] | {n, title: ((.title // "") | tostring | gsub("[\\x00-\\x1f\\x7f]"; " ") | .[0:80])}] | unique_by(.n))})
     | map(select(.t | length > 0)) | sort_by(-(.t | length)) | .[0:5]
     | map({name, titles: [.t | sort_by(-.n) | .[0:3][].title], more: ((.t | length) - 3 | if . < 0 then 0 else . end)})'

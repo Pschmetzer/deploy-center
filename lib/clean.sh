@@ -62,6 +62,14 @@ clean_merged() {  # clean_merged <repo> <main ref> <head>
   [ -n "$t" ] && [ "$t" = "$(git -C "$r" rev-parse "$m^{tree}" 2>/dev/null)" ]
 }
 
+clean_backup_fits() {  # clean_backup_fits <worktree>: its ignored files fit into the backup (50 MB)
+  declare -F disk_ignored_keep >/dev/null || return 0
+  local ign kb
+  ign="$(cd "$1" && git -c core.quotePath=false ls-files --others --ignored --exclude-standard 2>/dev/null | disk_ignored_keep || true)"
+  [ -n "$ign" ] || return 0
+  kb="$(cd "$1" && printf '%s\n' "$ign" | tr '\n' '\0' | disk_du0_kb)"
+  [ "${kb:-0}" -le 51200 ]
+}
 clean_kb() { du -sk "$1" 2>/dev/null | awk '{print $1+0}'; }
 
 # Delete one folder only when it is what it says: absolute, inside the worktree, not a link, a known name.
@@ -147,7 +155,9 @@ clean_main() {
         if [ "$wts" = 1 ] && [ -n "$main" ] && [ "$lk" != 1 ] && [ -z "$(git -C "$wt" status --porcelain 2>/dev/null | head -n 1)" ] \
            && ! { declare -F disk_wt_used >/dev/null && disk_wt_used "$sessions" "$wt"; }; then
           head="$(git -C "$wt" rev-parse HEAD 2>/dev/null)"
-          if [ -n "$head" ] && clean_merged "$repo" "$main" "$head"; then
+          # Ignored files that do not come back with a build (a test database, vendor/) over 50 MB: retiring would
+          # refuse it (lib/diskworktrees.sh), so it is not offered; its build folders still go.
+          if [ -n "$head" ] && clean_merged "$repo" "$main" "$head" && clean_backup_fits "$wt"; then
             printf 'worktree\t%s\t%s\t%s\t%s\n' "$(clean_kb "$wt")" "$repo" "$wt" "$br" >> "$items"; continue
           fi
         fi
