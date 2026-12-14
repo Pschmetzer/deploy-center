@@ -60,7 +60,8 @@ def logical_lines(path):
                 buf += line[:-1] + " "
                 continue
             text, buf = buf + line, ""
-            m = re.search(r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1", text)
+            # A shift in $(( 1 << n )) or (( … )) is no heredoc: taken as one, it hid the rest of the file.
+            m = re.search(r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1", re.sub(r"\$?\(\([^()]*\)\)", "", text))
             if m and "<<<" not in text:
                 heredoc = m.group(2)
             out.append((start, text))

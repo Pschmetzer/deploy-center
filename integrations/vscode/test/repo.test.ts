@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseRemotes, repoKey, scopeProjects } from "../src/repo";
+import { aliasPath, parseRemotes, repoKey, scopeProjects } from "../src/repo";
 
 test("repoKey reads every spelling of a remote", () => {
   for (const r of [
@@ -12,6 +12,8 @@ test("repoKey reads every spelling of a remote", () => {
   for (const r of ["https://gitlab.com/group/sub/app.git", "git@gitlab.com:group/sub/app.git", "ssh://git@gitlab.com/Group/Sub/App",
     "gitlab.com/group/sub/app"]) assert.equal(repoKey(r), "gitlab.com/group/sub/app", r);
   assert.equal(repoKey("https://git.example.test/me/app"), "git.example.test/me/app");
+  assert.equal(repoKey("github-work:me/app"), "github-work/me/app");
+  assert.equal(aliasPath("github-work:me/app.git"), "me/app");
   assert.equal(repoKey(""), null);
   assert.equal(repoKey("app"), null);
   assert.equal(repoKey("https://github.com/"), null);

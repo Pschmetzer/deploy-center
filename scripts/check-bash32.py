@@ -84,7 +84,8 @@ def scan(path):
             if line.lstrip().startswith("#"):
                 continue  # a comment that shows `cat <<END` starts no heredoc
             code = code_of(line)
-            m = re.search(r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1", code)
+            # A shift in $(( 1 << n )) or (( … )) is no heredoc: taken as one, it hid the rest of the file.
+            m = re.search(r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1", re.sub(r"\$?\(\([^()]*\)\)", "", code))
             if m and "<<<" not in code:
                 heredoc = m.group(2)
             if "bash32-ok" in line:

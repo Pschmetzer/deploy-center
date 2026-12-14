@@ -10,7 +10,9 @@ export function repoKey(remote: string): string | null {
   if (!s) return null;
   s = s.replace(/\.git\/?$/i, "").replace(/\/+$/, "");
   let host: string, path: string;
-  const scp = /^[^/@:\s]+@([^/:\s]+):(.+)$/.exec(s);
+  // scp form, the user optional: "github-work:me/app" is an ssh alias with "User git" in ~/.ssh/config.
+  // Not "C:/…" (one letter, a Windows drive) and not "https://…".
+  const scp = /^(?:[^/@:\s]+@)?([^/:\s]{2,}):(?!\/\/)(.+)$/.exec(s);
   if (scp) { host = scp[1]; path = scp[2]; }
   else if (/^[a-z][a-z0-9+.-]*:\/\//i.test(s)) {
     try { const u = new URL(s); host = u.hostname; path = u.pathname; } catch { return null; }

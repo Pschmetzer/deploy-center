@@ -325,4 +325,7 @@ done
 out="$(PATH="$tmp/bin:$PATH" webhook_send http://localhost:8080/topic ntfy 2>&1)"; case "$out" in *must\ start*|*refused*) fail "post: http to localhost" "[$out]" ;; *) ok "post: http to localhost:8080 still goes out" ;; esac
 out="$(PATH="$tmp/bin:$PATH" webhook_send 'http://[::1]:8080/t' ntfy 2>&1)"; case "$out" in *must\ start*|*refused*) fail "post: http to [::1]" "[$out]" ;; *) ok "post: http to [::1]:8080 still goes out" ;; esac
 
+
+# An early refusal (a bad priority) gives the caller its own INT trap back and leaves no message file.
+expect "post: a refused setting restores the caller's INT trap" "$(mkdir -p "$tmp/t2"; trap 'echo mine' INT; DEPLOYS_NOTIFY_PRIORITY=99 TMPDIR="$tmp/t2" PATH="$tmp/bin:$PATH" webhook_send https://push.example.test/message gotify >/dev/null 2>&1; trap -p INT | grep -c 'echo mine'; ls "$tmp/t2" | wc -l | tr -d ' ')" $'1\n0'
 [ "$fails" = 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }

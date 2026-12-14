@@ -188,15 +188,17 @@ site_check() {  # site_check <what> <url>
   jq -n -c --arg code "$code" --arg s "$secs" '($code | tonumber? // 0) as $c
     | {up: (($c >= 200 and $c < 400) or $c == 401 or $c == 403), code: $c, ms: (($s | tonumber? // 0) * 1000 | round)}'
 }
-while IFS=$'\t' read -r i name changed url; do
+while IFS=$'\t' read -r i name changed plat url; do
   n='[]'; comps='[]'
+  # platform:name, as the history below asks: a name on two platforms must not bring the other one's commits.
+  ref="$name"; [ "$plat" = - ] || ref="$plat:$name"
   if [ "$notes" = 1 ] && [ "$changed" = true ]; then
     # A CLI with `notes --json` gives the author as a field; an older one only Markdown lines.
-    if nj="$("$DEPLOYS" notes "$name" --json 2>/dev/null </dev/null)" && jq -e '.commits | type == "array"' >/dev/null 2>&1 <<<"$nj"; then
+    if nj="$("$DEPLOYS" notes "$ref" --json 2>/dev/null </dev/null)" && jq -e '.commits | type == "array"' >/dev/null 2>&1 <<<"$nj"; then
       n="$(jq -c '[.commits[] | {kind: (if .bot then "dep" else "msg" end),
             text: ((.message // "") + (if .pr and .bot != true then " (#\(.pr))" else "" end)), author: (.author // null)}]' <<<"$nj")"
     else
-      n="$(notes_of "$name" | jq -R -s -c 'split("\n") | map(select(length > 0) | split("\t") | {kind: .[0], text: (.[1:] | join("\t")), author: false})')"
+      n="$(notes_of "$ref" | jq -R -s -c 'split("\n") | map(select(length > 0) | split("\t") | {kind: .[0], text: (.[1:] | join("\t")), author: false})')"
     fi
   fi
   c="$(site_check "$name" "$url")"
@@ -207,7 +209,7 @@ while IFS=$'\t' read -r i name changed url; do
     comps="$(jq -c --arg n "$cname" --argjson c "$cc" '. + [{name: $n, check: $c}]' <<<"$comps")"
   done < <(jq -r --argjson i "$i" '.projects[$i].components[] | [.name, .url] | @tsv' <<<"$cfg")
   extra="$(jq -c --arg i "$i" --argjson n "$n" --argjson c "$c" --argjson k "$comps" '. + {($i): {notes: $n, check: $c, components: $k}}' <<<"$extra")"
-done < <(jq -r 'to_entries[] | [.key, .value.name, (.value.changed // false), (.value.url // "")] | @tsv' <<<"$picked")
+done < <(jq -r 'to_entries[] | [.key, .value.name, (.value.changed // false), ((.value.platform // "") | if . == "" then "-" else . end), (.value.url // "")] | @tsv' <<<"$picked")
 
 # The journal: one JSON object per line, oldest first (app/Journal.swift). Lines that do not
 # read are skipped. Only live and failed deploys of listed projects; never the `detail` text.

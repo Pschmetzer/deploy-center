@@ -409,11 +409,16 @@ export class Controller implements vscode.TreeDataProvider<Project> {
     const res = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: t("Starting {0}…", p.name) }, () => this.startOne(run, p));
     this.output.appendLine(res.text);
     if (res.ok) {
+      // Following starts now, not once the toast is closed (it waits for a click), and the start lock is let go.
+      void this.follow(p);
       const openIt = t("Open deploy");
-      const btn = await (res.url ? vscode.window.showInformationMessage(res.text, openIt) : vscode.window.showInformationMessage(res.text));
-      if (btn === openIt && safeExternalUrl(res.url)) void vscode.env.openExternal(vscode.Uri.parse(safeExternalUrl(res.url) as string));
-    } else void vscode.window.showErrorMessage(res.text);
-    if (res.ok) void this.follow(p); else this.refreshLater();
+      void (res.url ? vscode.window.showInformationMessage(res.text, openIt) : vscode.window.showInformationMessage(res.text)).then((btn) => {
+        if (btn === openIt && safeExternalUrl(res.url)) void vscode.env.openExternal(vscode.Uri.parse(safeExternalUrl(res.url) as string));
+      });
+    } else {
+      void vscode.window.showErrorMessage(res.text);
+      this.refreshLater();
+    }
   }
 
   /**
@@ -425,9 +430,11 @@ export class Controller implements vscode.TreeDataProvider<Project> {
     let now: Project | undefined = p;
     for (let looks = 1; looks <= 60; looks++) {
       if (!await this.sleep(this.followMs)) return;
-      const states = await this.readStates();
-      if (!states) continue;
-      now = states.find((x) => x.platform === p.platform && x.name === p.name);
+      const read = await this.readStates();
+      if (!read) continue;
+      now = read.list.find((x) => x.platform === p.platform && x.name === p.name);
+      // Missing from a list a host did not fully answer: not gone, look again.
+      if (!now && !read.complete) continue;
       if (now?.building) seen = true;
       const step = followStep(now, seen, looks);
       if (step === "wait") continue;
@@ -450,11 +457,12 @@ export class Controller implements vscode.TreeDataProvider<Project> {
   }
 
   /** Every project's newest state, shown in the tree; null when it cannot be read. */
-  private async readStates(): Promise<Project[] | null> {
+  private async readStates(): Promise<{ list: Project[]; complete: boolean } | null> {
     const run = this.run;
     if (!run) return null;
-    const states = await loadStates(run, cfg().timeoutMs);
-    if (!states || this.disposed) return null;
+    const read = await loadStates(run, cfg().timeoutMs);
+    if (!read || this.disposed) return null;
+    const states = read.list;
     const find = (x: Project) => states.find((y) => y.platform === x.platform && y.name === x.name);
     for (const list of [this.all, this.shown]) {
       for (const x of list) {
@@ -463,7 +471,7 @@ export class Controller implements vscode.TreeDataProvider<Project> {
       }
     }
     if (this.state === "ok") this.render("ok");
-    return states;
+    return read;
   }
 
   private async unknownResult(p: Project): Promise<void> {

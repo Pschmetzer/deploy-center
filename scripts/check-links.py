@@ -129,7 +129,7 @@ def main():
                     continue  # external, not fetched without --external
                 url = parts.path + (f"#{parts.fragment}" if parts.fragment else "")
             target, frag = resolve(site, page, url)
-            if not target.startswith(site):
+            if os.path.commonpath([target, site]) != site:  # site-old/ is outside too
                 errors.append(f"{rel}:{line}: {url} (outside the site)")
             elif not os.path.isfile(target):
                 errors.append(f"{rel}:{line}: {url} (not found)")

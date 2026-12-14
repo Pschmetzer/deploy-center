@@ -17,7 +17,8 @@ import sys
 from pathlib import Path
 
 root = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parent.parent
-files = sorted((root / ".github" / "workflows").glob("*.yml"))
+# .yml and .yaml: GitHub runs both, and a gate that reads one spelling passes a workflow in the other.
+files = sorted(list((root / ".github" / "workflows").glob("*.yml")) + list((root / ".github" / "workflows").glob("*.yaml")))
 if not files:
     print("check-workflows: no workflows found", file=sys.stderr)
     sys.exit(2)
@@ -123,7 +124,12 @@ for f in files:
     if uses_target(text):
         problems.append(f"{name}: pull_request_target trigger (a fork's code with this repo's secrets)")
     problems += run_expressions(name, text)
-    head, _, body = text.partition("\njobs:\n")
+    # "jobs:" with a comment, a trailing space or CRLF: every job is still checked, and none read is a problem.
+    text = text.replace("\r\n", "\n")
+    jm0 = re.search(r"^jobs:[ \t]*(#.*)?$", text, re.M)
+    body = text[jm0.end() + 1:] if jm0 else ""
+    if not jm0 or not re.search(r"^  [A-Za-z0-9_-]+:", body, re.M):
+        problems.append(f"{name}: no jobs could be read")
     for m in re.finditer(r"^\s*-?\s*uses:\s*(\S+)", text, re.M):
         ref = m.group(1)
         if ref.startswith("./") or ref.startswith("docker://"):
