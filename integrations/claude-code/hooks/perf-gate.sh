@@ -61,6 +61,12 @@ if printf '%s' "$match" | grep -Eq "$tgt"'(vitest([[:space:]]+run)?|jest|playwri
   printf '%s' "$rest" | grep -Eq "$heavy" || light="--light"
 fi
 
+# A full test run or a build starts a worker pool (about cores - 1 workers): perf wait --pool lets it start only when
+# it fits under the cap on top of what runs, so two of them do not start side by side and overload the Mac.
+if [ -z "$light" ] && printf '%s' "$match" | grep -Eq "$tgt"'(vitest|jest|playwright[[:space:]]+test|next[[:space:]]+build|turbo([[:space:]]|$)|vite[[:space:]]+build)|(npm|pnpm|yarn|bun)[[:space:]]+(run[[:space:]]+(-r[[:space:]]+)?)?(verify|test|build|e2e)([[:space:]:"'"'"']|$)|npm[[:space:]]+t([[:space:]]|$)'; then
+  light="--pool"
+fi
+
 # The wait stops at --max-wait (10 min), below the hook's own timeout (660 s); a hook that times out lets the command run.
 out="$(/bin/bash "$lib" wait --max-wait "${DEPLOYS_PERF_MAX_WAIT:-10m}" $light 2>&1 1>/dev/null)"; rc=$?
 if [ "$rc" = 75 ]; then

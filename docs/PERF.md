@@ -71,6 +71,12 @@ A targeted run is light and waits only while the Mac is red, not in the line, no
 One test file costs about one core for a few seconds; holding it for minutes behind a full run costs more than it saves.
 `deploys perf wait --light` and `deploys perf gate --light` do the same by hand.
 
+A full test run or a build (`vitest`, `jest`, `playwright test`, `next build`, `vite build`, `turbo`,
+`npm|pnpm|yarn|bun run test|verify|build|e2e`) starts a worker pool. The hook passes `--pool`, and it starts only when
+its expected weight ((cores - 1) / 4) fits under the cap on top of the checks that run, or when no heavy check runs.
+So two full runs do not start side by side, even when the first has not spawned its workers yet. While it waits first
+in line, the commands behind it wait too, so it is not starved by smaller ones.
+
 `deploys perf brake pause 30m` pauses the load brake for a while (1 hour without a time, 24 hours at most): heavy
 commands then start at once, from the hook and from `perf gate`. It switches itself back on when the time is over;
 `deploys perf brake on` does it now and `deploys perf brake` shows the state. Shortcuts has the same ("Pause the load

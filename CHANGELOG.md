@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Load brake: a full test run or build (`npm test`, `vitest run`, `next build` ...) starts only when its worker pool fits under the cap next to the checks that already run, or when none runs. Two full runs no longer start side by side before the first has spawned its workers (`deploys perf wait --pool`).
 - Load brake: a targeted run (vitest, jest or playwright on named test files or one test name, eslint on named files) no longer queues behind full test runs: the Claude Code hook lets it start at once unless the Mac is red (`deploys perf wait --light`).
 - Load brake: `deploys perf install --pause-checks --yes` lets the perf agent pause check runs (SIGSTOP) while the load is over 4 per core. The oldest run keeps going. Paused runs continue (SIGCONT) one a minute as the load falls, all at once when it is low, and always after `pauseChecks.maxMin` (10) minutes, which goes to the journal. `deploys perf resume --yes` continues them at once.
 - Time Machine no longer backs up what comes back by itself: the weekly `perf maint` leaves out `node_modules`, `.next`, `.turbo` and `.build` of your projects and running sessions, Xcode DerivedData and the npm, pnpm and other caches (`tmutil addexclusion`, no administrator); a worktree's cloned `node_modules` is left out at once.

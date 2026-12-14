@@ -383,9 +383,20 @@ expect "hook: a full vitest run is not" "$(hl 'npx vitest run')" "0"
 expect "hook: eslint on a folder is not" "$(hl 'npx eslint .')" "0"
 expect "hook: one test file, then a full build, is not" "$(hl 'npx vitest run a.test.ts && npm run build')" "0"
 expect "hook: npm test is not" "$(hl 'npm test')" "0"
+hp() { rm -f "$tmp/lib.args"; jq -nc --arg c "$1" '{tool_input:{command:$c}}' | DEPLOYS_PERF_LIB="$tmp/fakelib.sh" bash "$hook" 2>/dev/null; [ -f "$tmp/lib.args" ] && grep -c -- '--pool' "$tmp/lib.args" || true; }
+expect "hook: npm test starts a worker pool" "$(hp 'cd app && npm test')" "1"
+expect "hook: a full vitest run starts a worker pool" "$(hp 'npx vitest run')" "1"
+expect "hook: npm run verify starts a worker pool" "$(hp 'npm run verify')" "1"
+expect "hook: tsc does not" "$(hp 'npx tsc --noEmit')" "0"
+expect "hook: one test file does not (light)" "$(hp 'npx vitest run src/a.test.ts')" "0"
 setsys 1 61 3.10 1024.00M
 echo '{"stagger":0,"pollEvery":1,"maxChecks":2}' > "$DEPLOYS_CONFIG/perf.json"
 expect "wait --light: held by the cap, it starts at once" "$(perf wait --light --max-wait 0 2>&1)" ""
+echo '{"stagger":0,"pollEvery":1}' > "$DEPLOYS_CONFIG/perf.json"
+expect "wait --pool: weight 2 running, 2 + 13/4 over the cap 3: held" "$(perf wait --pool --max-wait 0 2>&1 | grep -c 'does not fit next to heavy checks of weight 2')" "1"
+expect "wait: a plain heavy command (weight 1) still starts next to them" "$(perf wait --max-wait 0 2>&1)" ""
+echo '{"stagger":0,"pollEvery":1,"maxChecks":6}' > "$DEPLOYS_CONFIG/perf.json"
+expect "wait --pool: fits under a cap of 6" "$(perf wait --pool --max-wait 0 2>&1)" ""
 setsys 4 40 3.10 1024.00M
 expect "wait --light: red still holds it" "$(perf wait --light --max-wait 0 2>/dev/null; echo $?)" "75"
 setsys 1 61 3.10 1024.00M
