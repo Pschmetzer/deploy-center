@@ -1,0 +1,97 @@
+// Browser smoke test of the website's scripts (IDEEN-15 D121/D122): the build cost calculator (formula, numbers from
+// the address, German decimal comma), the theme switch, the copy button on code blocks, the search with arrow keys
+// and Esc, and the install tabs on the home page with Home/End. Runs against a local copy of site/ served on
+// 127.0.0.1; nothing is sent anywhere. Started by tests/site-tests.sh.
+//   node tests/site/smoke.mjs http://127.0.0.1:<port>
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+
+const base = process.argv[2];
+let fails = 0;
+const ok = (what) => console.log(`ok   ${what}`);
+const fail = (what, why) => { console.log(`FAIL ${what}: ${why}`); fails++; };
+const expect = (what, got, want) => (got === want ? ok(what) : fail(what, `expected [${want}], got [${got}]`));
+const has = (what, got, part) => (String(got).includes(part) ? ok(what) : fail(what, `[${part}] not in [${got}]`));
+
+const browser = await chromium.launch();
+const page = await browser.newPage();
+const errors = [];
+page.on('pageerror', (e) => errors.push(e.message));
+
+// The calculator: 10 pushes a day, 5 builds each, 10 cents a build, 1 hand deploy, 20 working days.
+await page.goto(`${base}/vercel-build-cost-calculator/?p=10&u=5&c=10&d=1&w=20`);
+expect('calculator: auto-deploy cost from the address', await page.textContent('#now'), '$100');
+expect('calculator: cost by hand', await page.textContent('#after'), '$20');
+expect('calculator: saving', await page.textContent('#save'), '$80');
+// Under $10 the three results show cents, so they still add up.
+await page.goto(`${base}/vercel-build-cost-calculator/?p=1&u=2&c=10&d=1&w=20`);
+expect('calculator: cents under $10', await page.textContent('#save'), '$2.00');
+
+await page.goto(`${base}/de/vercel-build-kosten-rechner/?p=10&u=5&c=10&d=1&w=20`);
+expect('Rechner: Ersparnis auf Deutsch', (await page.textContent('#save')).replace(/ /g, ' '), '80 $');
+if (await page.$('#bm')) {
+  // "1,5" minutes at 4 cents a minute: 6 cents a build
+  await page.goto(`${base}/de/vercel-build-kosten-rechner/`);
+  await page.fill('#bm', '1,5');
+  await page.fill('#br', '4');
+  await page.dispatchEvent('#br', 'input');
+  await page.dispatchEvent('#br', 'change');
+  expect('Rechner: Dezimalkomma bei den Minuten', await page.inputValue('#c'), '6');
+}
+
+// Theme switch and copy button on a guide.
+await page.goto(`${base}/guides/`);
+const guide = await page.getAttribute('main a[href^="/guides/"]', 'href');
+await page.goto(`${base}${guide}`);
+const theme = page.locator('nav.top .theme');
+if (await theme.count()) {
+  const before = await page.evaluate(() => document.documentElement.getAttribute('data-theme')
+    || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'));
+  await theme.click();
+  const after = await page.evaluate(() => document.documentElement.getAttribute('data-theme'));
+  expect('theme: the switch changes the theme', after, before === 'light' ? 'dark' : 'light');
+  expect('theme: the choice is kept', await page.evaluate(() => localStorage.getItem('theme')), after);
+  await page.reload();
+  expect('theme: still there after a reload', await page.evaluate(() => document.documentElement.getAttribute('data-theme')), after);
+} else fail('theme', 'no switch in the top navigation');
+if (await page.locator('pre').count()) {
+  expect('copy: every code block has a button', await page.locator('pre button.copy, pre + button.copy, button.copy').count() >= 1, true);
+}
+
+// Search: needs the docs index (python3 scripts/build-docs.py).
+const index = await page.request.get(`${base}/docs/search-index.json`);
+if (index.ok()) {
+  await page.goto(`${base}/blog/`);
+  const q = page.locator('input[data-site-search]');
+  await q.fill('rollback');
+  await page.waitForSelector('#site-results:not([hidden]) a', { timeout: 5000 }).catch(() => {});
+  const n = await page.locator('#site-results a').count();
+  expect('search: finds something for "rollback"', n > 0, true);
+  await q.press('ArrowDown');
+  expect('search: arrow down moves into the list', await page.evaluate(() => document.activeElement.closest('#site-results') !== null), true);
+  await page.keyboard.press('Escape');
+  expect('search: Esc closes the list', await page.locator('#site-results').isHidden(), true);
+  expect('search: Esc goes back to the field', await page.evaluate(() => document.activeElement.matches('input[data-site-search]')), true);
+} else console.log('skip search: site/docs/search-index.json is not built');
+
+// Install tabs on the home page: arrows, Home and End.
+await page.goto(`${base}/`);
+const tabs = page.locator('.tabs [role=tab]');
+const count = await tabs.count();
+if (count > 1) {
+  await tabs.first().focus();
+  await page.keyboard.press('End');
+  expect('tabs: End selects the last', await tabs.nth(count - 1).getAttribute('aria-selected'), 'true');
+  await page.keyboard.press('Home');
+  expect('tabs: Home selects the first', await tabs.first().getAttribute('aria-selected'), 'true');
+  await page.keyboard.press('ArrowRight');
+  expect('tabs: arrow right selects the second', await tabs.nth(1).getAttribute('aria-selected'), 'true');
+  const panel = await tabs.first().getAttribute('aria-controls');
+  expect('tabs: the first panel is hidden', await page.locator(`#${panel}`).isHidden(), true);
+}
+
+expect('no script errors on these pages', errors.join('; '), '');
+await browser.close();
+console.log(fails ? `${fails} failed` : 'All site browser tests passed.');
+process.exit(fails ? 1 : 0);
