@@ -24,6 +24,7 @@ tests/cli-smoke-tests.sh
 tests/cli-r12b-tests.sh
 tests/cli-r15-tests.sh
 tests/cli-r33-tests.sh
+tests/cli-r35-tests.sh
 tests/ideas-cli-tests.sh
 tests/insights-tests.sh
 tests/nightly-tests.sh

@@ -46,7 +46,7 @@ ng_history_add() {
 }
 ng_history_print() {  # stdin: the history JSON
   jq -r 'if length == 0 then "No nightly run yet. Start one: deploys nightly start"
-    else .[] | "\(.at | strftime("%Y-%m-%d %H:%M"))  \(.summary)  (\(.repos) repo(s), \(.tookSec)s\(if .notified then ", notified" else "" end))"
+    else .[] | "\(.at | strflocaltime("%Y-%m-%d %H:%M"))  \(.summary)  (\(.repos) repo(s), \(.tookSec)s\(if .notified then ", notified" else "" end))"
       + ([.results[]? | select(.code != null and .code != "baseline") | "\n    \(.repo): \(.code)"] | join("")) end'
 }
 ng_scheduled() { [ -f "$(job_plist "$NIGHTLY_LABEL")" ] && launchctl print "gui/$(id -u)/$NIGHTLY_LABEL" >/dev/null 2>&1; }

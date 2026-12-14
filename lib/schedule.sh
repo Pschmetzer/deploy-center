@@ -191,7 +191,7 @@ schedule_main() {
       JOB_WEEKDAYS="$wkd" job_on "$DAILY_LABEL" "@$at" DeployCenter-daily deploy-changed --yes ${extra[@]+"${extra[@]}"}
       if [ -f "$(sched_every_file)" ]; then job_off "$EVERY_LABEL" >/dev/null; rm -f "$(sched_every_file)"; echo "The interval deploy is off; the daily one replaces it."; fi
       jq -n --arg at "$at" --argjson wd "$([ -n "$wkd" ] && echo true || echo false)" --argjson named "$(sched_named)" --args '{daily:({at:$at, args:$ARGS.positional} + (if $wd then {weekdays:true} else {} end))} + (if $named == {} then {} else {named:$named} end)' -- ${extra[@]+"${extra[@]}"} | atomic_write "$sf" || die "Could not write $sf"
-      command -v launchctl >/dev/null 2>&1 && echo "deploy-changed --yes${extra[*]:+ ${extra[*]}} runs every $([ -n "$wkd" ] && echo "weekday (Monday to Friday)" || echo day) at $at (log: ~/Library/Logs/DeployCenter-daily.log)." ;;
+      ! command -v launchctl >/dev/null 2>&1 || echo "deploy-changed --yes${extra[*]:+ ${extra[*]}} runs every $([ -n "$wkd" ] && echo "weekday (Monday to Friday)" || echo day) at $at (log: ~/Library/Logs/DeployCenter-daily.log)." ;;
     every) sched_every "${@:3}" ;;
     off)
       if [ "${3:-}" = --name ]; then sched_named_off "${4:-}"; return; fi

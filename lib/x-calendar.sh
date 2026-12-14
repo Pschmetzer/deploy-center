@@ -39,12 +39,14 @@ calendar_from() {
     ["mon","tue","wed","thu","fri","sat","sun"] as $wn
     | (.[0] // {}) as $w | ($w.deny // []) as $deny | ($now / 86400 | floor) as $today
     | ($now | strftime("%Y%m%dT%H%M%SZ")) as $dtstamp
-    | [ range(0; $days) as $o | ($today + $o) as $d | ($d * 86400 | strftime("%Y-%m-%d")) as $date | $wn[($d + 3) % 7] as $wd
+    | [ range(-1; $days) as $o | ($today + $o) as $d | ($d * 86400 | strftime("%Y-%m-%d")) as $date | $wn[($d + 3) % 7] as $wd
         | $deny | to_entries[] | . as $e | $e.value as $r
         | select(($r | type) == "object")
         | select(if ($r.dates // null) != null then (($r.dates | index($date)) != null) else true end)
         | select(if ($r.days // null) != null and (($r.days | length) > 0) then (($r.days | index($wd)) != null) else true end)
         | (hm($r.from // "00:00")) as $a | (hm($r.to // "24:00")) as $b
+        # the day before only for a closed time that runs over midnight into today (sat 22:00-06:00 on Sunday morning)
+        | select($o >= 0 or $b <= $a)
         | { uid: "freeze-\($e.key + 1)-\($date)@deploy-center.invalid",
             start: stamp($d; $a), end: (if $b > $a then stamp($d; $b) else stamp($d + 1; $b) end),
             text: ($r.reason // "closed by the deploy window") } ] as $ev
@@ -66,7 +68,7 @@ x_calendar_main() {
       --days) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
       --out) [ -n "${2:-}" ] || die_usage "--out takes a file name"; out="$2"; shift ;;
       --freezes-only) only=1 ;;
-      *) die "Unknown option $1. Usage: deploys calendar [--days 30] [--out <file>] [--freezes-only]" ;;
+      *) die_usage "Unknown option $1. Usage: deploys calendar [--days 30] [--out <file>] [--freezes-only]" ;;
     esac
     shift
   done

@@ -25,7 +25,8 @@ sbr_repo() {
     [ "$(jq length <<<"$got")" -eq 100 ] || break
     page=$((page + 1))
   done
-  open="$(gh api "repos/$r/pulls?state=open&per_page=100" --jq '[.[].head.ref]' 2>/dev/null)" || open="[]"
+  # Every page: a branch whose PR is on page 2 has an open PR and is not stale.
+  open="$(gh api --paginate "repos/$r/pulls?state=open&per_page=100" --jq '.[].head.ref' 2>/dev/null | jq -Rsc 'split("\n") | map(select(. != ""))')" || open="[]"
   [ -n "$open" ] || open="[]"
   while IFS=$'\x1f' read -r name sha; do
     [ -n "$name" ] || continue

@@ -139,7 +139,7 @@ morning_schedule() {
       case "$at" in [0-2][0-9]:[0-5][0-9]) [ "$((10#${at%%:*}))" -le 23 ] || die "The time is HH:MM, 00:00 to 23:59." ;; *) die "The time is HH:MM, 00:00 to 23:59." ;; esac
       require_write "morning schedule"
       job_on "$MORNING_LABEL" "@$at" DeployCenter-morning morning
-      command -v launchctl >/dev/null 2>&1 && echo "The morning report runs every day at $at (file: $(morning_dir)/<date>.txt, log: ~/Library/Logs/DeployCenter-morning.log)." ;;
+      ! command -v launchctl >/dev/null 2>&1 || echo "The morning report runs every day at $at (file: $(morning_dir)/<date>.txt, log: ~/Library/Logs/DeployCenter-morning.log)." ;;
     off) job_off "$MORNING_LABEL"; echo "The morning report no longer runs by itself." ;;
     status)
       local on=false at=null
@@ -161,7 +161,7 @@ morning_main() {
       --no-notify) notify=0 ;;
       --no-file) file=0 ;;
       --offline) offline=1 ;;
-      *) die "Unknown option $1. Usage: deploys morning [--hours 24] [--json] [--no-notify] [--no-file] [--offline] | schedule on [HH:MM]|off|status" ;;
+      *) die_usage "Unknown option $1. Usage: deploys morning [--hours 24] [--json] [--no-notify] [--no-file] [--offline] | schedule on [HH:MM]|off|status" ;;
     esac
     shift
   done
@@ -185,10 +185,10 @@ morning_main() {
     mkdir -p "$(morning_dir)"
     printf '%s\n' "$txt" | atomic_write "$(morning_dir)/$(date +%Y-%m-%d).txt"
     # The newest MORNING_KEEP reports stay.
-    local old n=0
-    for old in $(printf '%s\n' "$(morning_dir)"/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].txt | sort -r); do
-      n=$((n + 1)); [ "$n" -le "$MORNING_KEEP" ] || rm -f "$old"
-    done
+    # Line by line: a config path with a space must not split into two (relative) paths.
+    local old
+    printf '%s\n' "$(morning_dir)"/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].txt | sort -r | tail -n +"$((MORNING_KEEP + 1))" \
+      | while IFS= read -r old; do [ ! -f "$old" ] || rm -f "$old"; done
   fi
   if [ "${json:-0}" = 1 ]; then jq . <<<"$out"; else printf '%s\n' "$txt"; fi
   if [ "$notify" = 1 ]; then ( af_notify "Morning: $(morning_line <<<"$out")" >/dev/null ); fi

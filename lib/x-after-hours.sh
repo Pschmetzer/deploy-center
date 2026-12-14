@@ -64,6 +64,7 @@ x_after_hours_main() {
   jf="$(journal_file)"; now="$(date +%s)"; [ -s "$jf" ] || jf=/dev/null
   if [ -n "$project" ]; then
     local one; one="$(mktemp)" || die "Could not make a temporary file"
+    trap_fn exit_rm "$one"   # the filtered copy of the journal goes on any exit, a die included
     jq -cR --arg p "$project" 'fromjson? | select(type == "object" and ((.name // "") | tostring) == $p)' < "$jf" > "$one" || true
     jf="$one"
   fi
