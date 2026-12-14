@@ -445,7 +445,7 @@ amplify_cancel() {
 # Amplify has no instant rollback for Git builds: this is a new build and costs build minutes.
 # The build a rollback without a target goes back to: the newest good build of another commit than the
 # live one, with the live one under .live. amplify_rollback_target and amplify_rollback share it.
-AMP_RB_PICK='[.[] | select(.status == "SUCCEED" and (.commitId // "") != "")] as $ok
+AMP_RB_PICK='[.[] | select(.status == "SUCCEED" and (.commitId // "") != "" and .commitId != "HEAD")] as $ok
   | ($ok[0] // {}) as $live
   # behind the first build of the live commit: a rollback rebuild must not lead back to the commit it left
   | ([$ok | to_entries[] | select(.value.commitId == $live.commitId) | .key] | last // 0) as $o
