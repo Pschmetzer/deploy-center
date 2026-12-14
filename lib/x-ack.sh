@@ -13,7 +13,7 @@ x_ack_main() {
   local name="${1:-}" text jf now hit
   [ "$#" -ge 2 ] || die_usage "Usage: deploys ack <project> \"why\""
   shift
-  case "$name" in -*) die_usage "Usage: deploys ack <project> \"why\"" ;; *[!A-Za-z0-9._:/@-]*|'') die_usage "A project name has letters, digits and . _ : / @ - only" ;; esac
+  case "$name" in -*) die_usage "Usage: deploys ack <project> \"why\"" ;; *[!A-Za-z0-9._:/@-]*|'') die "A project name has letters, digits and . _ : / @ - only" ;; esac
   text="$(note_text "$*")" || exit 1
   jf="$(journal_file)"; now="$(date +%s)"; [ -s "$jf" ] || jf=/dev/null
   hit="$(failing_from "$now" < "$jf" | jq -c --arg n "$name" '[.projects[] | select(.name == $n or .project == $n)]')" || die "Could not read the journal"

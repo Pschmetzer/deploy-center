@@ -70,10 +70,25 @@ struct NightlySettings: View {
     /// Started here and not finished yet: the figures are read again until the run's time changes.
     @State private var waiting: Waiting?
     struct Waiting: Equatable { let previous: Double? }
+    /// The hour just picked, shown until the script has taken it (or refused: then the old one is back).
+    @State private var pickedHour: Int?
+    @State private var repoQuery = ""
 
     private var hour: Binding<Int> {
-        Binding(get: { Int(status?.at.prefix(2) ?? "3") ?? 3 },
-                set: { h in Task { await run(["nightly", "schedule", "on", Self.timeText(hour: h, keeping: status?.at)]) } })
+        Binding(get: { pickedHour ?? Int(status?.at.prefix(2) ?? "3") ?? 3 },
+                set: { h in
+                    pickedHour = h
+                    Task { await run(["nightly", "schedule", "on", Self.timeText(hour: h, keeping: status?.at)]); pickedHour = nil }
+                })
+    }
+
+    /// The repos whose shown name holds `query`, those with findings first: leaked keys, new findings, failed checks.
+    static func listed(_ repos: [NightlyReport.Repo], failing: [String], query: String, shown: (String) -> String = { $0 }) -> [NightlyReport.Repo] {
+        let q = query.trimmingCharacters(in: .whitespaces)
+        func rank(_ r: NightlyReport.Repo) -> Int { r.newLeaks > 0 ? 0 : r.newFindings > 0 ? 1 : failing.contains(r.repo) ? 2 : 3 }
+        return repos.enumerated().filter { q.isEmpty || shown($0.element.repo).localizedCaseInsensitiveContains(q) }
+            .sorted { (rank($0.element), $0.offset) < (rank($1.element), $1.offset) }
+            .map(\.element)
     }
 
     var body: some View {
@@ -151,7 +166,12 @@ struct NightlySettings: View {
             }
             if let repos = status?.repos, !repos.isEmpty {
                 DisclosureGroup(L("Repos (\(repos.count))", "Repos (\(repos.count))")) {
-                    ForEach(repos) { r in
+                    if repos.count > 5 {
+                        TextField(L("Search repos", "Repos suchen"), text: $repoQuery).textFieldStyle(.roundedBorder)
+                            .accessibilityLabel(L("Search repos", "Repos suchen"))
+                    }
+                    ForEach(Self.listed(repos, failing: status?.failing ?? [], query: repos.count > 5 ? repoQuery : "",
+                                        shown: { Demo.on ? Demo.mask($0) : $0 })) { r in
                         HStack {
                             if status?.failing?.contains(r.repo) == true {
                                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.warningText)
@@ -161,7 +181,7 @@ struct NightlySettings: View {
                             Spacer()
                             Text(Demo.scrub(Self.label(r), items: store.allItems)).foregroundStyle(r.newLeaks > 0 ? Color.warningText : .secondary)
                             if let s = r.prUrl, let url = URL(string: s), !Demo.on {
-                                Button("PR") { SafeLink.open(url) }.buttonStyle(.link)
+                                Button("PR") { SafeLink.open(url) }.buttonStyle(.link).copyLinkMenu(url)
                                     .accessibilityLabel(L("Open the pull request of \(Demo.on ? Demo.mask(r.repo) : r.repo)", "Pull Request von \(Demo.on ? Demo.mask(r.repo) : r.repo) öffnen"))
                             }
                             Button(status?.skip.contains(r.repo) == true ? L("Include", "Aufnehmen") : L("Skip", "Auslassen")) {

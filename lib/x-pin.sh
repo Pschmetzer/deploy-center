@@ -177,7 +177,7 @@ x_pin_main() {
     [ -z "$p" ] || note="$(note_text "$p")" || exit 1
     pin_all_live "$note" "$(pin_now)"; return $?
   fi
-  case "$p" in *[!A-Za-z0-9._:/@-]*) die_usage "A project name has letters, digits and . _ : / @ - only" ;; esac
+  case "$p" in *[!A-Za-z0-9._:/@-]*) die "A project name has letters, digits and . _ : / @ - only" ;; esac
   if [ "$remove" = 1 ]; then
     key="$(pin_key "$p")"
     [ -n "$key" ] || { echo "$p has no pin."; return 0; }

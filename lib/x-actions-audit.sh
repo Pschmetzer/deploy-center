@@ -34,8 +34,7 @@ aa_scan() {
           s = substr(line, RSTART, RLENGTH); gsub(/[ ]+/, "", s); print "problem\tuntrusted " s " in a run: script (pass it through env:)"
         }
       }' <<<"$y" | sort -u
-    # A workflow of run: steps only has no uses: line, which is not an error.
-    { grep -oE '^[[:space:]]*(-[[:space:]]+)?uses:[[:space:]]*["'"'"']?[^"'"'"' #]+' <<<"$y" || true; } | sed -E 's/^[^:]*uses:[[:space:]]*["'"'"']?//' | sort -u | while IFS= read -r a; do
+    grep -oE '^[[:space:]]*(-[[:space:]]+)?uses:[[:space:]]*["'"'"']?[^"'"'"' #]+' <<<"$y" | sed -E 's/^[^:]*uses:[[:space:]]*["'"'"']?//' | sort -u | while IFS= read -r a; do
       case "$a" in ./*|docker://*|actions/*|github/*) continue ;; esac
       [[ "${a##*@}" =~ ^[0-9a-f]{40}$ ]] && continue
       printf 'warning\t%s is not pinned to a commit\n' "$a"
@@ -57,8 +56,8 @@ aa_from() {
 
 aa_print() {
   jq -r 'if (.repos | length) == 0 then "No GitHub repo to check." else
-    "GitHub Actions workflows, most problems first: \(.problems) problem\(if .problems == 1 then "" else "s" end), \(.warnings) warning\(if .warnings == 1 then "" else "s" end)",
-    (.repos[] | "  \(.repo)  " + (if (.workflows | length) == 0 then "no workflow" else "\(.workflows | length) workflow\(if (.workflows | length) == 1 then "" else "s" end), \(.problems) problem\(if .problems == 1 then "" else "s" end), \(.warnings) warning\(if .warnings == 1 then "" else "s" end)" end),
+    "GitHub Actions workflows, most problems first: \(.problems) problems, \(.warnings) warnings",
+    (.repos[] | "  \(.repo)  " + (if (.workflows | length) == 0 then "no workflow" else "\(.workflows | length) workflows, \(.problems) problems, \(.warnings) warnings" end),
       (.workflows[] | select((.problems + .warnings | length) > 0) | "    \(.file)",
         (.problems[] | "      PROBLEM  \(.)"), (.warnings[0:8][] | "      warning  \(.)"))) end,
     (if (.unreadable | length) > 0 then "Not readable: \(.unreadable | join(", "))" else empty end),
@@ -78,11 +77,11 @@ x_actions_audit_main() {
   done
   command -v gh >/dev/null 2>&1 || die "deploys actions-audit reads the workflows with gh: install it and run gh auth login"
   if [ -n "$repos" ]; then
-    all="$(tr ' ' '\n' <<<"$repos" | jq -Rnc '[inputs | select(length > 0) | {repo: ., projects: []}] | unique_by(.repo | ascii_downcase)')"
+    all="$(tr ' ' '\n' <<<"$repos" | jq -Rnc '[inputs | select(length > 0) | {repo: ., projects: []}] | unique_by(.repo)')"
   else
     all="$(all_json 2>/dev/null)" || true
     jq -e 'type == "array"' <<<"$all" >/dev/null 2>&1 || die "Could not read the projects (deploys list)"
-    all="$(jq -c '[map(select((.repo // "") | test("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"))) | group_by(.repo | ascii_downcase)[] | {repo: .[0].repo, projects: (map("\(.platform):\(.name)") | unique)}]' <<<"$all")"
+    all="$(jq -c '[map(select((.repo // "") | test("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"))) | group_by(.repo)[] | {repo: .[0].repo, projects: (map("\(.platform):\(.name)") | unique)}]' <<<"$all")"
   fi
   cf="$CONFIG_DIR/actions-audit-cache.json"
   cache="$(jq -c 'if type == "object" then . else {} end' "$cf" 2>/dev/null)" || cache=""

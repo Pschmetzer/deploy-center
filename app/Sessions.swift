@@ -92,11 +92,14 @@ enum SessionsNews {
     func start() {
         guard timer == nil else { return }
         Task { await refresh() }
-        // Every minute, less often on battery in the background or under load (PollPace); the window asks at once.
+        // Every minute, less often on battery in the background or under load (PollPace), not while the screens
+        // sleep, and only as often as the lists while GitHub's budget is low. The window asks at once.
         timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { _ in
             Task { @MainActor in
                 let w = SessionsWatch.shared
-                guard PollPace.due(last: w.lastPoll, every: 60, factor: PollPace.now) else { return }
+                let low = Store.current?.githubBudget.map { $0.limit > 0 && Double($0.remaining) < Double($0.limit) * 0.1 } ?? false
+                let every = low ? Double(Store.current?.effectiveRefreshMinutes ?? 15) * 60 : 60
+                guard !PollPace.screensAsleep, PollPace.due(last: w.lastPoll, every: every, factor: PollPace.now) else { return }
                 await w.refresh()
             }
         }
@@ -152,15 +155,43 @@ struct SessionsView: View {
     @AppStorage("sessionNotifications") private var notify = true
     @State private var filter: String?
     @State private var removed: String?
+    /// Read so names redraw at once when demo mode is switched (⇧⌘D).
+    @AppStorage("demoMode") private var demoMode = false
+
+    /// An error of the script for the screen: names replaced in demo mode (the text itself stays readable).
+    private func shown(_ error: String) -> String {
+        let names = Demo.words(of: Store.current?.allItems ?? []).union(Demo.words(repos: watch.report?.repos ?? []))
+        return Demo.scrub(LogTools.maskSecrets(error), words: names, demo: demoMode)
+    }
+
+    /// What to do about an error: the command for a missing GitHub login, else the matching help page.
+    static func hint(for error: String) -> String? {
+        let m = error.lowercased()
+        return ["gh auth", "not logged in", "http 401", "bad credentials"].contains { m.contains($0) }
+            ? L("Log in once in Terminal: gh auth login", "Einmal im Terminal anmelden: gh auth login") : nil
+    }
+
+    @ViewBuilder private func remedy(_ error: String) -> some View {
+        HStack(spacing: 8) {
+            if let h = Self.hint(for: error) { Text(h).foregroundStyle(.secondary).textSelection(.enabled) }
+            if let u = ErrorHelp.url(for: error) { Link(L("Help", "Hilfe"), destination: u) }
+        }
+        .font(.caption)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             header
-            if let e = watch.error { Text(Demo.mask(e)).foregroundStyle(Color.dangerText).font(.callout).textSelection(.enabled) }
+            if let e = watch.error {
+                Text(shown(e)).foregroundStyle(Color.dangerText).font(.callout).textSelection(.enabled)
+                remedy(e)
+            }
             if let r = watch.report {
                 ForEach(r.errors, id: \.repo) { e in
-                    Text(L("\(Demo.mask(e.repo)): not read – \(Demo.mask(e.error))", "\(Demo.mask(e.repo)): nicht gelesen – \(Demo.mask(e.error))")).foregroundStyle(Color.warningText).font(.callout)
+                    Text(L("\(Demo.mask(e.repo)): not read – \(shown(e.error))", "\(Demo.mask(e.repo)): nicht gelesen – \(shown(e.error))")).foregroundStyle(Color.warningText).font(.callout)
                 }
+                // One hint for all repos: they mostly fail for the same reason.
+                if let first = r.errors.first { remedy(first.error) }
                 if r.sessions.isEmpty {
                     Text(r.repos.isEmpty ? L("No repo is watched yet. Add one below (owner/name).", "Noch kein Repo beobachtet. Unten eines hinzufügen (owner/name).")
                                          : L("No session branch or pull request in the last \(r.settings.hours) h.", "Kein Session-Branch und kein Pull Request in den letzten \(r.settings.hours) Std."))
@@ -267,12 +298,13 @@ struct SessionsView: View {
 struct SessionRow: View {
     let row: SessionsReport.Row
     let multiRepo: Bool
+    @AppStorage("demoMode") private var demoMode = false
 
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: icon).foregroundStyle(color).frame(width: 18).help(stateText)
             VStack(alignment: .leading, spacing: 2) {
-                Text(Demo.mask(row.title ?? row.branch)).lineLimit(1)
+                Text(Demo.mask(row.title ?? row.branch)).lineLimit(1).id(demoMode)
                 Text((multiRepo ? Demo.mask(row.repo) + " · " : "") + Demo.mask(row.branch) + " · " + stateText + detail)
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
@@ -280,7 +312,7 @@ struct SessionRow: View {
             if let s = row.session, let u = URL(string: s) {
                 Button { SafeLink.open(u) } label: { Image(systemName: "sparkles") }
                     .buttonStyle(.borderless).help(L("Open the Claude session", "Claude-Session öffnen"))
-                    .accessibilityLabel(L("Open the Claude session of \(row.title ?? row.branch)", "Claude-Session von \(row.title ?? row.branch) öffnen"))
+                    .accessibilityLabel(L("Open the Claude session of \(Demo.mask(row.title ?? row.branch))", "Claude-Session von \(Demo.mask(row.title ?? row.branch)) öffnen"))
             }
             // Cloud sessions take no message from here: the follow-up is copied and pasted in the session.
             if row.state == "stuck" || row.state == "waiting" {
@@ -288,7 +320,7 @@ struct SessionRow: View {
             }
             if let s = row.url, let u = URL(string: s), let n = row.pr {
                 Button("#\(n)") { SafeLink.open(u) }.buttonStyle(.borderless).help(L("Open the pull request", "Pull Request öffnen"))
-                    .accessibilityLabel(L("Open pull request \(n) of \(row.title ?? row.branch)", "Pull Request \(n) von \(row.title ?? row.branch) öffnen"))
+                    .accessibilityLabel(L("Open pull request \(n) of \(Demo.mask(row.title ?? row.branch))", "Pull Request \(n) von \(Demo.mask(row.title ?? row.branch)) öffnen"))
             }
         }
         .padding(.vertical, 2)

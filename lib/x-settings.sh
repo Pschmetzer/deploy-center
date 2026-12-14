@@ -178,7 +178,7 @@ x_settings_main() {
       while [ "$#" -gt 0 ]; do
         case "$1" in
           --dir) [ -n "${2:-}" ] || die_usage "--dir takes a folder"; dir="$2"; shift ;;
-          --keep) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--keep takes a number, 1 or more" ;; esac; [ "${#2}" -le 5 ] && [ -n "${2//0/}" ] || die_usage "--keep takes a number, 1 or more"; keep=$((10#$2)); shift ;;
+          --keep) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--keep takes a number, 1 or more" ;; esac; keep="$2"; shift ;;
           *) die_usage "Usage: deploys settings backup [--dir <folder>] [--keep 14] | backups [--dir <folder>] [--json]" ;;
         esac
         shift

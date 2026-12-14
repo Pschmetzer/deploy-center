@@ -14,12 +14,17 @@ extension Demo {
 
     /// The names of these projects: name, repo, its owner and short name, domain.
     static func words(of items: [Item]) -> Set<String> {
+        // Asked for once per log line: built again only when a name, repo or domain differs.
+        let key = items.flatMap { [$0.name, $0.repo ?? "", $0.domain ?? ""] }
+        cacheLock.lock(); defer { cacheLock.unlock() }
+        if let c = cachedWords, c.key == key { return c.words }
         var words = Set<String>()
         for i in items {
             words.insert(i.name)
             if let r = i.repo { words.formUnion(self.words(repos: [r])) }
             if let d = i.domain { words.insert(d) }
         }
+        cachedWords = (key, words)
         return words
     }
 
@@ -38,14 +43,13 @@ extension Demo {
     static func scrub(_ text: String, words: Set<String>, demo: Bool = on) -> String {
         guard demo, !text.isEmpty else { return text }
         // One pass, so a stand-in is never replaced again.
-        let list = words.filter { $0.count >= 2 }.sorted { $0.count > $1.count || ($0.count == $1.count && $0 < $1) }
-        guard !list.isEmpty, let re = regex(for: list) else { return text }
+        guard let p = pattern(for: words) else { return text }
         let ns = text as NSString
         var out = "", last = 0
-        for m in re.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
+        for m in p.re.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
             out += ns.substring(with: NSRange(location: last, length: m.range.location - last))
             let hit = ns.substring(with: m.range)
-            out += standIn(list.first { $0.caseInsensitiveCompare(hit) == .orderedSame } ?? hit)
+            out += standIn(p.byLower[hit.lowercased()] ?? p.list.first { $0.caseInsensitiveCompare(hit) == .orderedSame } ?? hit)
             last = m.range.location + m.range.length
         }
         return out + ns.substring(from: last)
@@ -53,18 +57,23 @@ extension Demo {
 
     /// The pattern over all names is built once per list of names, not on every toast and widget row.
     private static let cacheLock = NSLock()
-    nonisolated(unsafe) private static var cached: (words: [String], re: NSRegularExpression)?
-    private static func regex(for list: [String]) -> NSRegularExpression? {
+    private struct Pattern { let words: Set<String>; let list: [String]; let byLower: [String: String]; let re: NSRegularExpression }
+    nonisolated(unsafe) private static var cached: Pattern?
+    nonisolated(unsafe) private static var cachedWords: (key: [String], words: Set<String>)?
+    private static func pattern(for words: Set<String>) -> Pattern? {
         cacheLock.lock(); defer { cacheLock.unlock() }
-        if let c = cached, c.words == list { return c.re }
+        if let c = cached, c.words == words { return c }
+        let list = words.filter { $0.count >= 2 }.sorted { $0.count > $1.count || ($0.count == $1.count && $0 < $1) }
+        guard !list.isEmpty else { return nil }
         guard let re = try? NSRegularExpression(pattern: list.map { (w: String) -> String in
                                                     // A short name ("ui", "web") only as a whole word, or it would be cut out of every other word.
                                                     let e = NSRegularExpression.escapedPattern(for: w)
                                                     return w.count < 4 ? "(?<![\\p{L}\\p{N}])" + e + "(?![\\p{L}\\p{N}])" : e
                                                 }.joined(separator: "|"),
                                                 options: .caseInsensitive) else { return nil }
-        cached = (list, re)
-        return re
+        let made = Pattern(words: words, list: list, byLower: Dictionary(list.map { ($0.lowercased(), $0) }, uniquingKeysWith: { first, _ in first }), re: re)
+        cached = made
+        return made
     }
 
     /// Folder names that say nothing about a project; they stay readable in a masked path.

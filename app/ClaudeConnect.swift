@@ -173,6 +173,22 @@ enum ClaudeFiles {
         return try write(data, to: path, expecting: .some(original))
     }
 
+    /// A new file that is private from its first byte: opened as 600 (never over an existing one), filled,
+    /// then given `mode`. A file that could not be filled is removed.
+    static func create(_ data: Data, at path: String, mode: Int) throws {
+        let fd = open(path, O_WRONLY | O_CREAT | O_EXCL, 0o600)
+        guard fd >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        do {
+            try handle.write(contentsOf: data)
+            guard fchmod(fd, mode_t(mode & 0o7777)) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+            try handle.close()
+        } catch {
+            try? FileManager.default.removeItem(atPath: path)
+            throw error
+        }
+    }
+
     /// Writes through a temp file in the same folder and a rename, so the file is never half
     /// written. A symlink is followed (the link stays), the mode is kept (600 for a new file), and
     /// an existing file is first copied to `<file>.bak-<time>`. Returns the backup's path.
@@ -189,19 +205,17 @@ enum ClaudeFiles {
             var bak = real + ".bak-" + stamp()
             var n = 1
             while fm.fileExists(atPath: bak) { n += 1; bak = real + ".bak-" + stamp() + "-\(n)" }
-            try fm.copyItem(atPath: real, toPath: bak)
-            // The backups hold other servers' tokens: never wider than 600, and gone after a week (at the next write).
-            // The copy carries the config's own date, so it is dated now for that.
-            try fm.setAttributes([.posixPermissions: 0o600, .modificationDate: Date()], ofItemAtPath: bak)
+            // The backups hold other servers' tokens: created as 600, never wider (a copy would carry the
+            // config's mode for a moment), dated now and gone after a week (at the next write).
+            guard let old = read(real) else { throw CocoaError(.fileReadUnknown, userInfo: [NSFilePathErrorKey: real]) }
+            try create(old, at: bak, mode: 0o600)
             backup = bak
             pruneBackups(of: real, keep: 3, maxAge: 7 * 86_400)
         } else {
             try fm.createDirectory(atPath: dir, withIntermediateDirectories: true)
         }
         let tmp = (dir as NSString).appendingPathComponent(".\((real as NSString).lastPathComponent).\(UUID().uuidString).tmp")
-        guard fm.createFile(atPath: tmp, contents: data, attributes: [.posixPermissions: mode]) else {
-            throw CocoaError(.fileWriteUnknown, userInfo: [NSFilePathErrorKey: tmp])
-        }
+        try create(data, at: tmp, mode: mode)
         // Looked at once more right before the swap: the backup and temp file took a moment.
         if let expected = expecting, read(path) != expected {
             try? fm.removeItem(atPath: tmp)
