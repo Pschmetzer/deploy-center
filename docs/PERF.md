@@ -311,7 +311,7 @@ work in cloud sessions, are.
   "maxSwapoutMBPerMin": 20, "redSwapoutMBPerMin": 50,
   "minSwapFreeMB": 2048, "redSwapFreeMB": 1536,
   "maxChecks": 0, "maxWait": "10m", "stagger": 20, "pollEvery": 10,
-  "clean": false, "lowPriority": "busy", "notifyAfterMin": 5, "notifyEveryMin": 30,
+  "clean": false, "lowPriority": "busy", "notifyAfterMin": 5, "notifyEveryMin": 30, "worktreeDeps": true,
   "reap": { "enabled": false, "limitMin": 45, "hardLimitMin": 90, "stallMin": 15, "stallMB": 500,
             "devserverIdleMin": 120, "perCommand": { "playwright": 120 } },
   "shed": { "enabled": false, "idleMin": 30, "maxPerRun": 3 },
@@ -324,6 +324,13 @@ work in cloud sessions, are.
 `maxChecks: 0` means `max(2, cores / 4)`. `maxSwapUsedMB`: swap in use at or over it makes the level yellow, but does
 not hold heavy commands (macOS keeps swap in use for hours after the pressure is gone; the swap rate and free swap
 hold them).
+
+`worktreeDeps` (on unless `false`): every minute the perf agent looks at the git worktrees of the repos the running
+Claude Code sessions work in (their folder in `~/.claude/sessions/*.json`, then `git worktree list`). A worktree made
+in the last day without `node_modules` gets the main checkout's as an APFS clone (`deploys worktree-deps`), so the
+session's `npm install` finds everything there and the worktree takes no extra space. Only when the lockfiles are
+byte for byte the main checkout's, macOS only, not while the Mac is red, at most 5 a minute, each worktree once
+(`perf/wtdeps-seen`); what it cloned goes to `perf/clean.log`.
 
 ## The app
 

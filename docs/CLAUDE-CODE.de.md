@@ -122,6 +122,9 @@ Ein `WorktreeCreate`-Hook ersetzt das `git worktree add` von Claude Code: Er mus
 seinen Pfad als letzte Zeile ausgeben (alles andere nach stderr). Hast du einen, rufe darin nach `git worktree add`
 und vor dem `echo "$DIR"` `deploys worktree-deps "$DIR" >&2` auf. Ohne so einen Hook reicht der `SessionStart`-Hook oben.
 
+Ganz ohne Hook erledigt der perf-Agent (`deploys perf install --yes`) dasselbe binnen einer Minute für neue Worktrees
+der Repos, in denen die laufenden Sessions arbeiten (`worktreeDeps` in [PERF.md](PERF.md#settings)).
+
 `deploys disk free` macht dasselbe für bestehende Claude-Worktrees: Einer, dessen `node_modules` eine echte Kopie ist,
 während seine Lockdateien denen des Haupt-Checkouts gleichen, bekommt stattdessen den Klon (nicht, solange ein Prozess
 in dem Ordner arbeitet).
