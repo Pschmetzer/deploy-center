@@ -6,7 +6,7 @@ mkdir -p "$tmp/lc" "$tmp/agents"; printf '#!/bin/bash\nexit 0\n' > "$tmp/lc/laun
 export PATH="$tmp/lc:$PATH" DEPLOYS_LAUNCH_DIR="$tmp/agents" DEPLOYS_SPEED_CPUS=6 DEPLOYS_SPEED_LOAD=1
 c() { bash ./deploys "$@" 2>&1; }
 p="$tmp/agents/app.deploycenter.speed.plist"
-expect "off by default" "$(c speed status --json | jq -c '[.on, .auto.enabled, .auto.threshold, .deploy, .autofix, .workers, .scheduled]')" '[false,false,50,true,true,6,false]'
+expect "off by default" "$(c speed status --json | jq -c '[.on, .auto.enabled, .auto.threshold, .deploy, .autofix, .workers, .scheduled]')" '[false,false,50,false,true,6,false]'
 has "status text" "$(c speed)" "speed mode: off"
 c speed on >/dev/null
 expect "on: the job every 300 s, at once" "$(grep -c '<integer>300</integer>.*' "$p")$(grep -c 'RunAtLoad' "$p")" "11"
