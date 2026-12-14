@@ -1,0 +1,37 @@
+name: Share what it saved
+description: Builds and money before and after turning auto-deploy off, for others deciding whether to try it
+labels: [savings-story]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for sharing. Please leave out project names, domains and team names: rough numbers are enough.
+        `deploys ledger --card saved.svg` draws the totals as a card without project names, to attach here.
+  - type: input
+    id: hosts
+    attributes:
+      label: Which hosts?
+      placeholder: Vercel, Render …
+    validations:
+      required: true
+  - type: textarea
+    id: numbers
+    attributes:
+      label: Before and after
+      description: From `deploys ledger` or your host's bill. Say whether it is a measurement or an estimate.
+      placeholder: |
+        Before: about 400 builds a month, $38 in build minutes
+        After: about 30 builds a month, $4
+    validations:
+      required: true
+  - type: textarea
+    id: how
+    attributes:
+      label: How do you deploy now?
+      placeholder: Once a day at 17:30 with --when-green; hotfixes by hand
+  - type: checkboxes
+    id: ok
+    attributes:
+      label: May we quote it?
+      options:
+        - label: The numbers may be quoted on deploycenter.app (without your name)

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- CLI: `deploys follow` follows what was just started until each is live or failed and sums it up ("8 live, 1 failed"); `deploys provider-check` checks each provider that is on against its contract with your account. Website: the home FAQ says honestly when Deploy Center does not help. GitHub: an issue form to share what it saved.
 - CLI: `deploys verify --not-contains <text>` fails on an error page that answers 200, and each check asks past a CDN cache; hooks.d gets `on-failure*` scripts and `DEPLOYS_DEPLOY_ID` after a start; a scheduled `deploy-changed` that started something sends one notification. Add-ons: the deploy-on-label example calls its hook once (no retried POST) behind the production environment; the Claude Code push hook skips jq for commands that are no push; badges measure their texts with one jq.
 - CLI: a host adapter run on its own also exits 2 on a wrong call; a start through `deploys <platform> deploy-json` (Raycast, VS Code) is written to the journal; `journal report` sorts entries into months by local time.
 - Docs and website: a Recipes page (`/docs/recipes/`, English and German) with commands to copy for the common questions; SUPPORT.md and issue forms for wrong docs and guide requests; the home page title no longer names only Vercel and Render, and its structured data names the source code; the calculator shows a dash, not $0, before it has computed; links in breadcrumbs and the footer are easier to hit, and reduced motion stops animations; the deploy countdown reads 8 seconds, as in the app.
