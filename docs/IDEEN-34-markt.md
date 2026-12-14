@@ -15,7 +15,7 @@ Aus einem Vergleich mit den Dashboards der Hoster, Status-Apps und Self-Hosting-
 - [x] 8 Warnung, wenn das Rollback-Ziel durch die Aufbewahrung wegfällt
 - [ ] 9 Aufbewahrung je Projekt ansehen und setzen, Speicher als Kostenposten (Ansehen: `deploys retention`; Setzen und Speicherkosten ohne bestätigtes API-Feld offen)
 - [x] 10 Offene Vorschau-Kommentare vor dem Ausliefern nennen
-- [ ] 11 Vercel-Cron-Jobs listen und abschalten
+- [ ] 11 Vercel-Cron-Jobs listen und abschalten (Listen: `deploys crons`; Abschalten ohne dokumentierten API-Weg offen)
 - [ ] 12 Render: einmaligen Job starten
 - [ ] 13 Render: Instanzzahl ändern
 - [ ] 14 Vorlage „Datenbank sichern vor dem Deploy“
