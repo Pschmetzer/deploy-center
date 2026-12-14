@@ -352,6 +352,7 @@ deploys nightly-tests on <owner/repo> | --all   # jede Nacht je Repo eine Cloud-
 deploys tasks list|add|run|schedule      # deine Prompts nach Zeitplan an eine Claude-Routine für gewählte Repos
 deploys jobs [--json]                    # jeder Hintergrundjob mit seinem Schalter (alle standardmäßig aus)
 deploys more [<Befehl>]                  # die Zusatzbefehle und wie man sie aufruft
+deploys build-cache setup vercel --team <slug>   # ein Turborepo-Remote-Cache für Mac, Cloud-Sessions und Nachtläufe (Vercels kostenloser oder `setup self --url`); Token: `pbpaste | deploys build-cache set-token` (Schlüsselbund); on|off <owner/repo>, exec -- <befehl>, env, cloud, check, status (PERF.de.md)
 deploys evening [--hours N]              # der Tag: gemergte PRs, live, gescheitert, noch offen
 deploys prepare on [HH:MM] | off | status   # ein Morgenjob, der einen Deploy vorbereitet; er startet nur mit gespeichertem --yes
 deploys rules check                      # welche Regel aus rules.json auf welches wartende Projekt passt, und warum nicht

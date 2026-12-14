@@ -200,6 +200,8 @@ jobs:
         run: /bin/bash tests/localsessions-tests.sh
       - name: Cloud-fit tests (which local sessions could run in the cloud)
         run: /bin/bash tests/cloudfit-tests.sh
+      - name: Build cache tests (deploys build-cache)
+        run: /bin/bash tests/buildcache-tests.sh
       - name: Desktop session monitor tests (deploys desktop-sessions)
         run: /bin/bash tests/desktopsessions-tests.sh
       - name: Session control tests (deploys control, plugin hook session-beacon.sh)
@@ -509,6 +511,8 @@ jobs:
         run: bash tests/localsessions-tests.sh
       - name: Cloud-fit tests (which local sessions could run in the cloud)
         run: bash tests/cloudfit-tests.sh
+      - name: Build cache tests
+        run: bash tests/buildcache-tests.sh
       - name: Desktop session monitor tests (deploys desktop-sessions)
         run: bash tests/desktopsessions-tests.sh
       - name: Session control tests (deploys control, plugin hook session-beacon.sh)
