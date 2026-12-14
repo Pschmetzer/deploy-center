@@ -33,6 +33,7 @@ extension Color {
 
 struct ContentView: View {
     @ObservedObject var store: Store
+    @ObservedObject private var browser = AppBrowser.shared   // docked as the right half (AppBrowser.swift)
     @ObservedObject private var sessionsMon = DesktopSessionsMonitor.shared   // the finished-sessions capsule keeps the bar
     @AppStorage(LocalSessionsMonitor.key) private var sessionsOn = true
     @Environment(\.openWindow) var openWindow
@@ -537,7 +538,10 @@ struct ContentView: View {
 
     /// The sheets in two layers: one long chain was too much for the type checker on CI.
     private var withFirstSheets: some View {
-        chrome
+        HSplitView {
+            chrome.frame(minWidth: 560)
+            if browser.docked { AppBrowserView(isDocked: true).frame(idealWidth: 700) }
+        }
         .sheet(item: $logItem) { item in BuildLog(store: store, item: item) }
         .sheet(isPresented: $showJournal) { JournalView(costs: store.costs) }
         .sheet(isPresented: $showShortcuts) { ShortcutSheet() }
@@ -819,6 +823,19 @@ struct ContentView: View {
             MergesHeadline(store: store, showWaiting: { search = "is:waiting" })   // "today N PRs merged · M live" (Shipped.swift)
             SpeedBadge()   // the speed mode: its switch and throughput (Speed.swift)
             CheckMenu { store.openSettings(.claude, anchor: $0) }   // Codex bug scan and nightly check (CodexScan.swift)
+            // The built-in browser with Claude and ChatGPT (AppBrowser), one click from the home screen.
+            Button { browser.toggleDock() } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: browser.docked ? "sidebar.right" : "globe")
+                    Text(verbatim: "ChatGPT · Claude").lineLimit(1)
+                }
+                .padding(.horizontal, 10).padding(.vertical, 4)
+                .background(Capsule().fill(Color.accentColor.opacity(browser.docked ? 0.35 : 0.18)))
+                .contentShape(Capsule())
+            }
+            .buttonStyle(.plain).fixedSize()
+            .help(L("Shows or hides the browser with Claude and ChatGPT as the right half. Hand a chat to Claude from there.", "Zeigt oder versteckt den Browser mit Claude und ChatGPT als rechte Hälfte. Von dort übergibst du einen Chat an Claude."))
+            .accessibilityLabel(L("Browser with Claude and ChatGPT", "Browser mit Claude und ChatGPT"))
             TextField(L("Search", "Suchen"), text: $search,
                       prompt: Text(L("Search – e.g. is:failed platform:render", "Suchen – z. B. is:failed platform:render")))
                 .textFieldStyle(.roundedBorder)
