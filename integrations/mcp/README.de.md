@@ -118,6 +118,12 @@ Die Beschreibungen, die der Agent sieht, sind englisch. Diese Tabelle sagt auf D
 | `deploys_stale_previews(days?)` | `deploys stale-previews --json` | Vorschauen, deren Pull Request gemergt oder geschlossen ist oder die seit Tagen niemand anfasste. Löscht nichts. |
 | `deploys_domains_expiry(warn?)` | `deploys domains-expiry --exit-zero --json` | Wann die Registrierung jeder eigenen Domain ausläuft (RDAP; nur der Domainname wird gesendet). |
 | `deploys_env_age(project?, days?, all?)` | `deploys env-age --json` | Variablennamen, die seit 180 Tagen nicht geändert wurden, als Erinnerung, Schlüssel zu tauschen. Nie ein Wert. |
+| `deploys_traffic(project)` | `deploys traffic` | Seitenaufrufe seit dem Live-Deploy und davor (Vercel Web Analytics). |
+| `deploys_comments(project, branch?)` | `deploys comments` | Offene Vercel-Vorschaukommentare, als nicht vertrauenswürdige Daten gerahmt. |
+| `deploys_crons(projects?)` | `deploys crons --json` | Vercel-Cron-Jobs mit Zeitplan und an/aus. |
+| `deploys_retention(projects?)` | `deploys retention --json` | Wie lange Vercel Deployments aufhebt. |
+| `deploys_maintenance_status(project)` | `deploys maintenance <dienst>` | Renders Wartungsmodus, nur lesend. |
+| `deploys_vercel_budget(project?)` | `deploys vercel-budget` | Budget und Ausgaben aus Vercels Spend Management, nur lesend. |
 | `deploys_ci_minutes(days?, repo?, price?)` | `deploys ci-minutes --json` | GitHub-Actions-Minuten je Repo und Workflow, die meisten zuerst; mit `price` die Kosten. Eine Schätzung, nicht die Rechnung. |
 | `deploys_desktop_today()` | `deploys desktop-sessions today --json` | Die Claude-Desktop-Sessions, die heute fertig wurden: Uhrzeit, Titel, Projekt, Zusammenfassung, Pull Requests. |
 | `deploys_site_check(project?)` | `deploys site-check --exit-zero --json` | DNS, Suchmaschinen, Sicherheits-Header, Weiterleitungen, gemischte Inhalte, Cookies, Caching, Komprimierung, Head-Tags, TLS-Versionen, fehlende Seiten, security.txt, Bilder, die Sitemap und Barrierefreiheit der Produktionsseiten in einem Lauf, wie die Karte „Seiten-Checks“ der Mac-App. |
