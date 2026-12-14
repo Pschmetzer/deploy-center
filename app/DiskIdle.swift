@@ -64,7 +64,8 @@ enum DiskIdleText {
         case "marker": return L("Marker file \(a)", "Markierungsdatei \(a)")
         case "git-changes": return L("Git repository \(a) has uncommitted changes", "Git-Repo \(a) hat nicht committete Änderungen")
         case "git-stash": return L("Git repository \(a) has a stash", "Git-Repo \(a) hat einen Stash")
-        case "git-unpushed": return L("Git repository \(a) has \(n) commits on no remote", "Git-Repo \(a) hat \(n) Commits, die auf keinem Remote liegen")
+        case "git-unpushed": return n == 1 ? L("Git repository \(a) has 1 commit on no remote", "Git-Repo \(a) hat 1 Commit, der auf keinem Remote liegt")
+                                          : L("Git repository \(a) has \(n) commits on no remote", "Git-Repo \(a) hat \(n) Commits, die auf keinem Remote liegen")
         case "referenced": return L("Named in \(a), which changed lately", "Genannt in \(a), das kürzlich geändert wurde")
         case "models": return L("\(n) trained weights (\(s)) with no other copy", "\(n) trainierte Gewichte (\(s)) ohne andere Kopie")
         case "checkpoints":
