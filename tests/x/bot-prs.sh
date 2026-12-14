@@ -7,21 +7,22 @@ export DEPLOYS_NOW=1796000000   # 2026-11-30
 mkdir -p "$tmp/bin"
 cat > "$tmp/bin/gh" <<'G'
 #!/bin/bash
-u="$2"
+u="$2"; [ "$u" = --paginate ] && u="$3"
 echo "$u" >> "$GH_LOG"
 case "$u" in
   repos/acme/shop/pulls\?*) cat <<'J'
-[{"number":12,"title":"Bump lodash from 4.17.20 to 4.17.21","bot":"dependabot[bot]","created":"2026-10-01T10:00:00Z","draft":false,"url":"https://github.com/acme/shop/pull/12","sha":"aaaaaaa1"},
- {"number":15,"title":"Update dependency next to v15","bot":"renovate[bot]","created":"2026-11-28T10:00:00Z","draft":false,"url":"https://github.com/acme/shop/pull/15","sha":"bbbbbbb2"},
- {"number":16,"title":"Lock file maintenance","bot":"renovate[bot]","created":"2026-11-29T10:00:00Z","draft":true,"url":"https://github.com/acme/shop/pull/16","sha":"ccccccc3"}]
+{"number":12,"title":"Bump lodash from 4.17.20 to 4.17.21","bot":"dependabot[bot]","created":"2026-10-01T10:00:00Z","draft":false,"url":"https://github.com/acme/shop/pull/12","sha":"aaaaaaa1"}
+{"number":15,"title":"Update dependency next to v15","bot":"renovate[bot]","created":"2026-11-28T10:00:00Z","draft":false,"url":"https://github.com/acme/shop/pull/15","sha":"bbbbbbb2"}
+{"number":16,"title":"Lock file maintenance","bot":"renovate[bot]","created":"2026-11-29T10:00:00Z","draft":true,"url":"https://github.com/acme/shop/pull/16","sha":"ccccccc3"}
 J
   ;;
-  repos/acme/api/pulls\?*) echo '[{"number":3,"title":"Bump pillow","bot":"dependabot[bot]","created":"2026-11-25T00:00:00Z","draft":false,"url":"https://github.com/acme/api/pull/3","sha":"ddddddd4"}]' ;;
-  repos/acme/clean/pulls\?*) echo '[]' ;;
+  repos/acme/api/pulls\?*) echo '{"number":3,"title":"Bump pillow","bot":"dependabot[bot]","created":"2026-11-25T00:00:00Z","draft":false,"url":"https://github.com/acme/api/pull/3","sha":"ddddddd4"}' ;;
+  repos/acme/clean/pulls\?*) : ;;
   repos/acme/shop/commits/aaaaaaa1/*) printf 'success\nskipped\n' ;;
   repos/acme/shop/commits/bbbbbbb2/*) printf 'success\nfailure\n' ;;
   repos/acme/shop/commits/ccccccc3/*) printf 'in_progress\n' ;;
-  repos/acme/api/commits/ddddddd4/*) : ;;
+  repos/acme/api/commits/ddddddd4/check-runs*) : ;;
+  repos/acme/api/commits/ddddddd4/status) [ -n "$BP_STATUS" ] && echo "$BP_STATUS" ;;
   *) echo 'Not Found' >&2; exit 1 ;;
 esac
 G
@@ -46,8 +47,9 @@ expect "the projects on one repo" "$(jq -c '.repos[0].projects' <<<"$j")" '["ver
 expect "unreadable and without a repo" "$(jq -c '[.unreadable, .noRepo]' <<<"$j")" '[["acme/closed"],1]'
 expect "always exit 0" "$rc" "0"
 expect "each repo's pull requests read once" "$(grep -c '^repos/acme/shop/pulls' "$GH_LOG")" "1"
+expect "a failing commit status counts" "$(BP_STATUS=error run 1 | jq -r '.repos[1].prs[0].ci')" "failing"
 expect "--stale 0" "$(run 1 --stale 0 | jq .stale)" "3"
-expect "bp_ci" "$(DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; bp_ci "$(printf "success\nneutral\n")"; bp_ci ""; bp_ci "$(printf "SUCCESS\ncancelled\n")"' | tr '\n' ' ')" "green none failing "
+expect "bp_ci" "$(DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; bp_ci "$(printf "success\nneutral\n")"; bp_ci ""; bp_ci "$(printf "SUCCESS\ncancelled\n")"; bp_ci error' | tr '\n' ' ')" "green none failing failing "
 o="$(run 0)"
 has "text: heading" "$o" "Open bot pull requests: 4 (1 green, 1 failing, 1 older than 30 days)"
 has "text: repo" "$o" "acme/shop  3 pull requests, oldest 59 days  (vercel:shop, vercel:shop-staging)"

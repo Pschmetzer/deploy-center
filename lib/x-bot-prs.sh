@@ -14,7 +14,7 @@
 # bp_ci <conclusions and statuses, one per line>: green, failing, pending or none. Pure.
 bp_ci() {
   awk 'NF { n++; s = tolower($0)
-        if (s ~ /^(failure|cancelled|timed_out|action_required|startup_failure|stale)$/) f = 1
+        if (s ~ /^(failure|cancelled|timed_out|action_required|startup_failure|stale|error)$/) f = 1
         else if (s !~ /^(success|skipped|neutral)$/) p = 1 }
        END { print (n == 0 ? "none" : f ? "failing" : p ? "pending" : "green") }' <<<"$1"
 }
@@ -74,15 +74,18 @@ x_bot_prs_main() {
   while IFS=$'\x1f' read -r r ps; do
     prs="null"
     if [ -n "$r" ]; then
-      list="$(gh api "repos/$r/pulls?state=open&per_page=100" --jq '[.[] | select(.user.type == "Bot" or (.user.login // "" | test("\\[bot\\]$|^dependabot|^renovate"; "i")))
-          | {number, title: (.title // "" | .[0:200]), bot: .user.login, created: .created_at, draft: (.draft // false), url: .html_url, sha: .head.sha}]' 2>/dev/null)" || list=""
+      # Every page: a Renovate backlog runs past 100 open pull requests.
+      list="$(gh api --paginate "repos/$r/pulls?state=open&per_page=100" --jq '.[] | select(.user.type == "Bot" or (.user.login // "" | test("\\[bot\\]$|^dependabot|^renovate"; "i")))
+          | {number, title: (.title // "" | .[0:200]), bot: .user.login, created: .created_at, draft: (.draft // false), url: .html_url, sha: .head.sha}' 2>/dev/null | jq -cs .)" || list=""
       if jq -e 'type == "array"' <<<"$list" >/dev/null 2>&1; then
         prs="[]"
         while IFS=$'\x1f' read -r n sha; do
           [ -n "$n" ] || continue
           ci=none
           if [[ "$sha" =~ ^[0-9a-f]{7,40}$ ]]; then
-            ci="$(bp_ci "$(gh api "repos/$r/commits/$sha/check-runs?per_page=100" --jq '.check_runs[] | (.conclusion // .status // "pending")' 2>/dev/null)")"
+            # Check runs and commit statuses (a host's preview build reports through the status API).
+            ci="$(bp_ci "$(gh api "repos/$r/commits/$sha/check-runs?per_page=100" --jq '.check_runs[] | (.conclusion // .status // "pending")' 2>/dev/null
+              gh api "repos/$r/commits/$sha/status" --jq '.statuses[]?.state' 2>/dev/null)")"
           fi
           prs="$(jq -c --argjson n "$n" --arg ci "$ci" --argjson l "$list" '. + [$l[] | select(.number == $n) | del(.sha) + {ci: $ci}]' <<<"$prs")"
         done < <(jq -r '.[] | [(.number | tostring), (.sha // "")] | join("\u001f")' <<<"$list")

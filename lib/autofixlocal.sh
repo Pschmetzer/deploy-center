@@ -92,9 +92,10 @@ af_local_run() {
   fb="$(echo "$f" | jq -r '.fixBranch // empty')"
   if [ -z "$fb" ]; then fb="claude/autofix-$p-${sha:0:7}"; [ "$tries" -le 1 ] || fb="$fb-r$tries"; fi
   work="$SCAN_DIR/work/autofix-$(sc_slug "$did")"
-  AFL_DID="$did"; AFL_REPO="$repo"; AFL_WORK="$work"; AFL_PAY="$dir/$did.payload"; : "$AFL_DID" "$AFL_REPO" "$AFL_WORK" "$AFL_PAY"
-  # Whatever ends it early: marked ended, so the app never shows a dead run as working.
-  trap 'af_local_end "$AFL_DID" "stopped early" 2>/dev/null; sc_checkin "$AFL_REPO" "$AFL_WORK" 2>/dev/null; rm -f "$AFL_PAY"' EXIT
+  AFL_DID="$did"; AFL_REPO="$repo"; AFL_WORK="$work"; AFL_PAY="$dir/$did.payload"; AFL_BODY=""; : "$AFL_DID" "$AFL_REPO" "$AFL_WORK" "$AFL_PAY" "$AFL_BODY"
+  # Whatever ends it early, up to the last step (a push or the PR too): marked ended unless it already has its
+  # outcome, the work checkout handed back, no file left.
+  trap 'af_local_stopped' EXIT
   af_local_update "$did" "$(jq -nc --argjson p "$$" --arg b "$fb" '{pid:$p, step:"clone", fixBranch:$b}')"
   if ! sc_checkout "$repo" "$br" "$work" "$fb" >/dev/null 2>"$dir/$did.err"; then
     trap - EXIT; af_local_end "$did" "checkout: $(tail -1 "$dir/$did.err")"
@@ -107,7 +108,6 @@ af_local_run() {
   rm -f "$dir/$did.json"
   printf '%s\n' "$report" | af_mask > "$log" 2>/dev/null || printf '%s\n' "(report withheld: it could not be masked)" > "$log"
   cause="$(sed -n 's/^Cause:[[:space:]]*//p' "$log" | head -1 | cut -c1-90)"
-  trap - EXIT
   if [ -z "$report" ]; then
     af_local_end "$did" "Claude gave no answer (logged in? run: claude login). $(tail -c 200 "$dir/$did.err" 2>/dev/null | tr '\n' ' ')"
   elif [ -z "$(git -C "$work" status --porcelain)" ]; then
@@ -117,7 +117,7 @@ af_local_run() {
     af_local_update "$did" '{"step":"pr"}'
     git -C "$work" add -A
     git -C "$work" reset -q -- '.env' '.env.*' '**/.env' '**/.env.*' 2>/dev/null || true
-    body="$(mktemp)"
+    body="$(mktemp)"; AFL_BODY="$body"
     if [ "$(echo "$f" | jq -r '.kind // ""')" = codex ]; then
       { cat "$log"; printf '\n---\nFixed by Claude Code on this Mac (Deploy Center autofix) for a bug OpenAI Codex reported in %s at %s (deploys codex fix). Review before merging.\n' "$p" "${sha:0:7}"; } > "$body"
     else
@@ -145,6 +145,15 @@ af_local_run() {
     rm -f "$body"
   fi
   sc_checkin "$repo" "$work"; rm -f "$AFL_PAY"
+  trap - EXIT
+}
+
+# af_local_stopped: the EXIT trap of a local run. "stopped early" only while the run has no end yet.
+af_local_stopped() {
+  if af_state | jq -e --arg d "${AFL_DID:-}" 'any(.fires[]?; .deployId == $d and .localEnd == null)' >/dev/null 2>&1; then
+    af_local_end "$AFL_DID" "stopped early" 2>/dev/null
+  fi
+  sc_checkin "$AFL_REPO" "$AFL_WORK" 2>/dev/null; rm -f "$AFL_PAY" ${AFL_BODY:+"$AFL_BODY"}
 }
 
 af_cfg_engine() {  # af_cfg_engine [local|cloud|status]

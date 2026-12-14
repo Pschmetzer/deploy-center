@@ -206,8 +206,11 @@ expect "Claude FAIL: in the journal" "$(jq -r 'select(.name == "acme/web#11") | 
 expect "cap per day" "$(skip 15)" "cap of 1 per day reached"
 cli prs set perDay 8 >/dev/null
 
-# --- Claude not available (usage limit): resolves are skipped, not counted as failed ---
-rm -f "$DEPLOYS_CONFIG/prs-state.json"; answer
+# --- Claude not available (usage limit): a conflict git merges alone goes on; one that needs Claude is skipped,
+# not counted as failed (R46: Claude is asked only when it is needed) ---
+rm -f "$DEPLOYS_CONFIG/prs-state.json"
+{ node 8 feat/clean CONFLICTING DIRTY SUCCESS; node 11 feat/fail CONFLICTING DIRTY SUCCESS; } \
+  | jq -sc '{data: {viewer: {login: "octo"}, search: {issueCount: length, nodes: .}}}' > "$tmp/answer.json"
 cat > "$tmp/probe-limit" <<'SH'
 #!/bin/sh
 echo '{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","resetsAt":2000000000,"rateLimitType":"seven_day","unifiedWindows":{"seven_day":{"utilization":1,"resetsAt":2000000000,"status":"rejected"}}}}'
@@ -216,13 +219,14 @@ SH
 chmod +x "$tmp/probe-limit"
 PRS_CLAUDE_EMAIL=dev@example.com PRS_CLAUDE_PROBE="$tmp/probe-limit" cli prs run --yes >/dev/null
 state="$(cat "$DEPLOYS_CONFIG/prs-state.json")"
-expect "Claude down: skipped with the reason" "$(skip 8)" "Claude is not available: You have hit your weekly limit"
+expect "Claude down: skipped with the reason" "$(skip 11)" "Claude is not available: You have hit your weekly limit"
+expect "Claude down: a conflict git merges alone is pushed (R46)" "$(act resolve 8)" pushed
 expect "Claude down: notified once" "$(jq '.notified > 0' "$DEPLOYS_CONFIG/claude-account.json")" true
 expect "Claude down: the account in the report" "$(PRS_CLAUDE_EMAIL=dev@example.com cli prs --json | jq -c '.claude | [.email, .down, .why, .limit.unifiedWindows.seven_day.utilization, .limit.resetsAt]')" '["dev@example.com",true,"You have hit your weekly limit",1,2000000000]'
 expect "prs claude: the limit, asked now" "$(PRS_CLAUDE_EMAIL=dev@example.com PRS_CLAUDE_PROBE="$tmp/probe-limit" cli prs claude | grep -c 'seven_day: 100 % used')" 1
 expect "prs claude --cached: the account now, no Claude call" "$(PRS_CLAUDE_EMAIL=new@example.com PRS_CLAUDE_PROBE=false cli prs claude --cached --json | jq -c '[.email, .down]')" '["new@example.com",false]'
 expect "another account: not down" "$(PRS_CLAUDE_EMAIL=other@example.com cli prs --json | jq -c '.claude.down')" false
-expect "Claude down: no attempt counted" "$(jq '[.attempts // {} | keys[] | select(startswith("resolve:"))] | length' <<<"$state")" 0
+expect "Claude down: no attempt counted" "$(jq '[.attempts // {} | keys[] | select(startswith("resolve:acme/web#11:"))] | length' <<<"$state")" 0
 
 # --- failures of the network are no attempt; a failed update is tried again after 6 hours ---
 rm -f "$DEPLOYS_CONFIG/prs-state.json"; rm -rf "$DEPLOYS_CONFIG/prs-cache"

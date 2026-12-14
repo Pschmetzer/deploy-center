@@ -47,7 +47,7 @@ prscheck_set() {  # prscheck_set <owner/name> <command|off> [--install <cmd>] [-
   done
   if [ "$run" = off ]; then
     require_write "prs check off"   # removes the rule on GitHub
-    { cat "$PRS_FILE" 2>/dev/null || echo '{}'; } | jq --arg r "$repo" 'del(.localCheck[$r])' | prs_save
+    { cat "$PRS_FILE" 2>/dev/null || echo '{}'; } | jq --arg r "$repo" '.localCheck = ((.localCheck // {}) | with_entries(select(.key | ascii_downcase != ($r | ascii_downcase))))' | prs_save
     echo "$repo: no local check any more."
     prscheck_ruleset_off "$repo"; return
   fi
@@ -205,7 +205,7 @@ prscheck_repo() {  # <dry> <repo> <report json>: each base on its own, the base 
   # Oldest first, no forks, no branch a session works on.
   all="$(jq -c --arg r "$repo" '[.prs[] | select(.state == "queued" and .repo == $r and (.cross | not))] | sort_by(.pr)' <<<"$report")"
   if [ -n "${PRS_BUSY:-}" ]; then
-    all="$(jq -c --arg busy "$PRS_BUSY" '($busy | split("\n")) as $b | [.[] | select(("\(.repo)\t\(.head)") as $k | $b | index($k) | not)]' <<<"$all")"
+    all="$(jq -c --arg busy "$PRS_BUSY" '($busy | split("\n")) as $b | [.[] | select(("\(.repo | ascii_downcase)\t\(.head)") as $k | $b | index($k) | not)]' <<<"$all")"
   fi
   # One GitHub refused to merge (a review is required, a rule, a merge queue) is not built again and again: it waits
   # for a new push, or PRSCHECK_MERGE_RETRY seconds.
@@ -225,7 +225,7 @@ prscheck_repo() {  # <dry> <repo> <report json>: each base on its own, the base 
 
 prscheck_group() {  # <dry> <repo> <base> <its waiting pull requests, oldest first>
   local dry="$1" repo="$2" base="$3" all="$4" cfg batch rows n dir base_sha tip passed c row
-  cfg="$(prs_conf | jq -c --arg r "$repo" '.localCheck[$r]')"; batch="$(prscheck_batch "$cfg")"
+  cfg="$(prs_conf | jq -c --arg r "$repo" '[(.localCheck // {}) | to_entries[] | select(.key | ascii_downcase == ($r | ascii_downcase)) | .value][0]')"; batch="$(prscheck_batch "$cfg")"
   tip="$(prs_git ls-remote "$(prs_remote_url "$repo")" "refs/heads/$base" </dev/null 2>/dev/null | cut -f1)"
   # The base itself failed at this commit: no group is built again; waiting pull requests not tried yet, each alone,
   # may fix it (a new one too, wherever it is in the queue).
@@ -659,7 +659,8 @@ prscheck_ruleset_off() {  # <repo>
 
 prscheck_ruleset() {  # <repo>
   local have
-  have="$(gh api "repos/$1/rulesets" --jq '[.[] | select(.name == "Deploy Center check")] | length' </dev/null 2>/dev/null)" || have=""
+  # Every page: an existing rule on page 2 (inherited organization rulesets count too) is no reason to add another.
+  have="$(gh api --paginate "repos/$1/rulesets?per_page=100" --jq '.[] | select(.name == "Deploy Center check") | .id' </dev/null 2>/dev/null)" && have="$(printf '%s' "$have" | grep -c . || true)" || have=""
   [ "$have" = 0 ] || { [ -n "$have" ] && return 0; echo "    (no rule: GitHub does not offer rulesets for this repo on its plan)"; return 0; }
   printf '%s' '{"name":"Deploy Center check","target":"branch","enforcement":"active","conditions":{"ref_name":{"include":["~DEFAULT_BRANCH"],"exclude":[]}},"rules":[{"type":"required_status_checks","parameters":{"strict_required_status_checks_policy":false,"do_not_enforce_on_create":false,"required_status_checks":[{"context":"deploy-center/verify"}]}}]}' \
     | gh api -X POST "repos/$1/rulesets" --input - >/dev/null 2>&1 && echo "    rule on: only pull requests with deploy-center/verify merge" \
