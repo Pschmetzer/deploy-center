@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="en_US">
 <meta property="article:author" content="https://deploycenter.app/">
-<meta property="article:modified_time" content="2026-12-13">
+<meta property="article:modified_time" content="2026-12-14">
 <meta property="article:published_time" content="2026-12-13">
 <meta property="og:title" content="Pin a known-good commit, and go back to it in one step · Deploy Center">
 <meta property="og:description" content="Remember the last commit that worked for each project, before a risky change, and go back to it with one command when a deploy goes wrong: deploys pin and pin restore.">
@@ -51,7 +51,7 @@
   "url": "https://deploycenter.app/guides/pin-a-known-good-commit/",
   "mainEntityOfPage": "https://deploycenter.app/guides/pin-a-known-good-commit/",
   "datePublished": "2026-12-13",
-  "dateModified": "2026-12-13",
+  "dateModified": "2026-12-14",
   "inLanguage": "en",
   "image": "https://deploycenter.app/img/og.png",
   "author": {
@@ -174,7 +174,7 @@
 <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
 <h1>Pin a known-good commit, and go back to it in one step</h1>
 <p class="answer"><code>deploys pin &lt;project&gt; --live</code> remembers the commit of the newest production deploy that worked as known good, with a note. When a later deploy goes wrong, <code>deploys pin restore &lt;project&gt; --yes</code> goes back to it: a rollback to that deploy when the journal knows its id, else a new build of that commit. Without <code>--yes</code> it only says what it would do.</p>
-<p class="meta">Last updated <time datetime="2026-12-13">13 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="meta">Last updated <time datetime="2026-12-14">14 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
 <p class="langnote"><a href="/de/anleitungen/bekannt-guten-commit-merken/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="pin">1. Pin before a risky change</h2>
