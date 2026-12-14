@@ -146,7 +146,7 @@ agenda:--zones --json
 control:--waiting-min --json
 digest:--by-owner --days --json
 disk:--dry-run --top --include-yellow --min-free --refresh --yes --json
-perf:--stop-finished --clean --docker --shed --yes --json"
+perf:--stop-finished --pause-checks --clean --docker --shed --yes --json"
     verbs_of() {
       local v="list deploy rollback status cancel autodeploy-off json" x
       for x in $(declare -F | sed -n "s/^declare -f ${1}_cli_//p" | tr '_' '-'); do [[ " $v " == *" $x "* ]] || v="$v $x"; done

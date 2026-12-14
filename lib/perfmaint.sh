@@ -1,0 +1,186 @@
+# shellcheck shell=bash
+# lib/perfmaint.sh — `deploys perf maint [--yes] [--json]`: the routine upkeep a cleaner app would do, run by the perf
+# agent once a week at the lowest priority, so no other app is needed for it. Only what comes back by itself:
+#
+#   logs        Deploy Center's own logs (*.log in the config folder, ~/Library/Logs/DeployCenter-*.log,
+#               ~/.local/state/deploys-*.log) over 1 MB become <name>.log.1 (the one before goes)
+#   docker      only while Docker or OrbStack already runs (never started for this; `docker context` decides which
+#               engine, orbstack included): build cache older than 7 days, dangling images, and images that no
+#               container uses, also no stopped one, older than dockerImageDays (30). Never containers or volumes.
+#   xcode       DerivedData folders unchanged for 7 days, `xcrun simctl delete unavailable` (not while Xcode,
+#               xcodebuild or the Simulator runs)
+#   pnpm        `pnpm store prune` (packages no project links to)
+#   npm         `npm cache verify` (garbage-collects the cache, keeps what is valid; not a full clean)
+#   brew        `brew cleanup --prune=30` (old versions and downloads; no update)
+#   backup      Time Machine leaves out what comes back by itself: node_modules, .next, .turbo and .build in the
+#               clean roots (clean.json) and the repos of the running Claude Code sessions, Xcode DerivedData,
+#               simulator caches, ~/.npm, the pnpm store and ~/.cache (`tmutil addexclusion`, sticky, no admin; the
+#               folders stay on disk, only the backup skips them)
+#
+# The perf agent (lib/perfclean.sh perf_tick) starts it detached every maintenance.everyDays (7) days while the Mac is
+# green, under taskpolicy -b (efficiency cores, low disk priority) or nice 19. perf.json
+# "maintenance": {"enabled": false} turns it off. Without --yes only the plan is shown. The result goes to
+# perf/maint.json and perf/maint.log. Larger cleanups stay with `deploys disk free` (lib/disk.sh). Bash 3.2.
+
+perf_maint_conf() {
+  perf_conf | jq -c '(.maintenance // {}) as $m | {enabled: ($m.enabled != false), everyDays: (($m.everyDays // 7) | if type == "number" and . >= 1 then . else 7 end),
+    dockerImageDays: (($m.dockerImageDays // 30) | if type == "number" and . >= 1 then floor else 30 end)}'
+}
+perf_maint_has() { command -v "$1" >/dev/null 2>&1; }
+
+# Docker or OrbStack is up when its engine process runs: a docker call alone could start OrbStack.
+perf_maint_engine() {
+  local p; p="$(perf_src ps ps -axo args=)" || p=""
+  if grep -Eq 'OrbStack Helper|/OrbStack\.app/Contents/|(^|/)orbstack( |$)' <<<"$p"; then echo orbstack
+  elif grep -Eq 'com\.docker\.backend|com\.docker\.vmnetd|/Docker\.app/Contents/MacOS/|(^|/)dockerd( |$)|(^|/)colima( |$)' <<<"$p"; then echo docker
+  fi
+}
+
+perf_maint_logs() {  # the logs over 1 MB, one path a line
+  local max="${DEPLOYS_LOG_MAX_BYTES:-1048576}" cfg; cfg="$(dirname "$PERF_DIR")"
+  { find "$cfg" -maxdepth 3 -type f -name '*.log' 2>/dev/null
+    find "$HOME/Library/Logs" -maxdepth 1 -type f -name 'DeployCenter*.log' 2>/dev/null
+    find "$HOME/.local/state" -maxdepth 1 -type f -name 'deploys-*.log' 2>/dev/null
+  } | while IFS= read -r f; do
+    [ "$(wc -c < "$f" 2>/dev/null | tr -d ' ')" -gt "$max" ] 2>/dev/null && printf '%s\n' "$f"
+  done
+}
+
+# The plan: lines "id<TAB>what" of the steps that apply on this Mac now.
+perf_maint_plan() {
+  local c n eng d; c="$(perf_maint_conf)"
+  n="$(perf_maint_logs | wc -l | tr -d ' ')"
+  [ "$n" = 0 ] || printf 'logs\t%s log(s) over 1 MB rotated\n' "$n"
+  d="${DEPLOYS_DOCKER_BIN:-docker}"; eng="$(perf_maint_engine)"
+  if [ -n "$eng" ] && perf_maint_has "$d"; then
+    printf 'docker\t%s: build cache older than 7 days, dangling images, unused images older than %s days\n' \
+      "$([ "$eng" = orbstack ] && echo OrbStack || echo Docker)" "$(jq -r .dockerImageDays <<<"$c")"
+  fi
+  if perf_maint_has xcrun || [ -d "$HOME/Library/Developer/Xcode/DerivedData" ]; then
+    printf 'xcode\tXcode DerivedData unchanged for 7 days, unavailable simulators\n'
+  fi
+  ! perf_maint_has pnpm || printf 'pnpm\tpnpm store prune\n'
+  ! perf_maint_has npm || printf 'npm\tnpm cache verify\n'
+  ! perf_maint_has brew || printf 'brew\tbrew cleanup --prune=30\n'
+  ! perf_maint_has tmutil || printf 'backup\tTime Machine leaves out node_modules, build folders and caches\n'
+  return 0
+}
+
+perf_maint_step() {  # perf_maint_step <id>
+  local c d f l e rc=0
+  case "$1" in
+    logs) while IFS= read -r f; do mv -f "$f" "$f.1" || rc=1; done < <(perf_maint_logs) ;;
+    docker)
+      c="$(perf_maint_conf)"; d="${DEPLOYS_DOCKER_BIN:-docker}"
+      perl -e 'alarm 20; exec @ARGV' "$d" info >/dev/null 2>&1 || { echo "the engine does not answer: left alone"; return 0; }
+      echo "context: $(perl -e 'alarm 10; exec @ARGV' "$d" context show 2>/dev/null || echo default)"
+      perl -e 'alarm 600; exec @ARGV' "$d" builder prune -f --filter until=168h 2>&1 | tail -n 1 || rc=1
+      perl -e 'alarm 600; exec @ARGV' "$d" image prune -f 2>&1 | tail -n 1 || rc=1
+      perl -e 'alarm 600; exec @ARGV' "$d" image prune -a -f --filter "until=$(( $(jq -r .dockerImageDays <<<"$c") * 24 ))h" 2>&1 | tail -n 1 || rc=1 ;;
+    xcode)
+      if { declare -F disk_xcode_busy >/dev/null && disk_xcode_busy; } || { declare -F perf_xcode_up >/dev/null && perf_xcode_up; }; then
+        echo "Xcode, a build or the Simulator runs: left alone"; return 0; fi
+      if declare -F disk_xcode_old >/dev/null; then
+        l="$(disk_xcode_old)"
+        [ -z "$l" ] || while IFS= read -r e; do rm -rf -- "$e" || rc=1; done <<<"$l"
+      fi
+      ! perf_maint_has xcrun || xcrun simctl delete unavailable || rc=1 ;;
+    pnpm) pnpm store prune || rc=1 ;;
+    npm) npm cache verify >/dev/null || rc=1 ;;
+    backup) perf_maint_backup ;;
+    brew) HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew cleanup --prune=30 >/dev/null || rc=1 ;;
+    *) return 2 ;;
+  esac
+  return "$rc"
+}
+
+# The folders Time Machine need not back up, one a line: build and dependency folders in the clean roots and the
+# repos of the running sessions (4 levels deep, not inside one another), and the big caches in the home folder.
+perf_maint_backup_dirs() {
+  local r sd="${DEPLOYS_LOCAL_SESSIONS_DIR:-$HOME/.claude/sessions}" m
+  for r in "$HOME/Library/Developer/Xcode/DerivedData" "$HOME/Library/Developer/CoreSimulator/Caches" "$HOME/.npm" \
+           "$HOME/Library/pnpm/store" "$HOME/.cache"; do [ ! -d "$r" ] || printf '%s\n' "$r"; done
+  {
+    ! declare -F clean_cfg >/dev/null || clean_cfg '.roots[]?' | sed "s|^~|$HOME|"
+    if ls "$sd"/*.json >/dev/null 2>&1; then
+      jq -r '.cwd // empty | select(type == "string" and startswith("/"))' "$sd"/*.json 2>/dev/null | sort -u | while IFS= read -r r; do
+        [ -d "$r" ] || continue
+        m="$(git -C "$r" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || continue
+        case "$m" in */.git) printf '%s\n' "${m%/.git}" ;; esac
+      done
+    fi
+  } | sort -u | while IFS= read -r r; do
+    [ -n "$r" ] && [ -d "$r" ] || continue
+    find "$r" -maxdepth 4 \( -name node_modules -o -name .next -o -name .turbo -o -name .build \) -type d -prune -print 2>/dev/null
+  done | head -n 2000
+}
+perf_maint_backup() {
+  local d n=0 t=tmutil
+  while IFS= read -r d; do
+    [ -n "$d" ] || continue
+    # Already left out (sticky): nothing to do. isexcluded prints "[Excluded]" for those.
+    "$t" isexcluded "$d" 2>/dev/null | grep -q '\[Excluded\]' && continue
+    "$t" addexclusion "$d" 2>/dev/null && n=$((n + 1))
+  done < <(perf_maint_backup_dirs)
+  echo "$n folder(s) newly left out of Time Machine"
+}
+
+perf_maint_kb() { df -k "$HOME" 2>/dev/null | awk 'NR==2{print $4+0}'; }
+
+# perf_maint_main [--yes] [--auto] [--json]
+perf_maint_main() {
+  local yes=0 auto=0 a plan id what ok before after steps='[]' lock="$PERF_DIR/maint.lock" out
+  for a in "$@"; do case "$a" in --yes) yes=1 ;; --auto) auto=1 ;; --json) json=1 ;; *) echo "Usage: deploys perf maint [--yes] [--json]" >&2; return 2 ;; esac; done
+  plan="$(perf_maint_plan)"
+  if [ "$yes" = 0 ]; then
+    if [ "${json:-0}" = 1 ]; then printf '%s\n' "$plan" | jq -Rsc 'split("\n") | map(select(length > 0) | split("\t") | {id: .[0], what: .[1]}) | {plan: .}'
+    else
+      echo "Routine upkeep (the perf agent runs it once a week; --yes now):"
+      if [ -z "$plan" ]; then echo "  nothing to do on this Mac"; else printf '%s\n' "$plan" | sed 's/^[^	]*	/  /'; fi
+    fi
+    return 0
+  fi
+  mkdir -p "$PERF_DIR" || return 1
+  if ! mkdir "$lock" 2>/dev/null; then
+    a="$(cat "$lock/pid" 2>/dev/null)"
+    if [ -n "$a" ] && kill -0 "$a" 2>/dev/null; then echo "perf maint runs already (pid $a)." >&2; return 1; fi
+    rm -rf "$lock"; mkdir "$lock" 2>/dev/null || return 1
+  fi
+  echo "$$" > "$lock/pid"   # a lock of a run that died is taken over (its pid is gone)
+  before="$(perf_maint_kb)"
+  { printf '%s perf maint%s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$([ "$auto" = 1 ] && echo " (agent)")"; } >> "$PERF_DIR/maint.log"
+  while IFS="$(printf '\t')" read -r id what; do
+    [ -n "$id" ] || continue
+    if perf_maint_step "$id" </dev/null >> "$PERF_DIR/maint.log" 2>&1; then ok=true; else ok=false; fi
+    echo "  $id $([ "$ok" = true ] && echo ok || echo failed)" >> "$PERF_DIR/maint.log"
+    steps="$(jq -c --arg i "$id" --arg w "$what" --argjson o "$ok" '. + [{id: $i, what: $w, ok: $o}]' <<<"$steps")"
+  done <<<"$plan"
+  after="$(perf_maint_kb)"
+  out="$(jq -nc --argjson t "$(perf_now)" --argjson s "$steps" --argjson b "${before:-0}" --argjson a "${after:-0}" \
+    '{time: $t, steps: $s, freedKB: (if $a > $b then $a - $b else 0 end)}')"
+  echo "$out" > "$PERF_DIR/maint.json.$$" && mv -f "$PERF_DIR/maint.json.$$" "$PERF_DIR/maint.json"
+  rm -rf "$lock"
+  if [ "${json:-0}" = 1 ]; then echo "$out"
+  else jq -r '"Routine upkeep done: " + ([.steps[] | "\(.id) \(if .ok then "ok" else "failed" end)"] | join(", ")) + ", about \(.freedKB / 1048576 * 10 | round / 10) GB freed. Log: ~/.config/deploys/perf/maint.log"' <<<"$out"; fi
+}
+
+# For the perf agent: due every everyDays while green and enabled; detached at the lowest priority.
+perf_maint_due() {
+  local c last now
+  c="$(perf_maint_conf)"; [ "$(jq -r .enabled <<<"$c")" = true ] || return 1
+  [ "$(jq -r '.level // ""' "$PERF_DIR/status.json" 2>/dev/null)" = green ] || return 1
+  [ ! -d "$PERF_DIR/maint.lock" ] || return 1
+  now="$(perf_now)"; last="$(jq -r '.time // 0' "$PERF_DIR/maint.json" 2>/dev/null || echo 0)"
+  case "$last" in ''|*[!0-9]*) last=0 ;; esac
+  # Once checked per hour, so a missing or broken maint.json does not start it every minute.
+  [ $(( now - $(perf_stamp last-maint-check) )) -ge 3600 ] || return 1
+  echo "$now" > "$PERF_DIR/last-maint-check"
+  [ $(( now - last )) -ge "$(jq -r '.everyDays * 86400 | floor' <<<"$c")" ]
+}
+perf_maint_tick() {
+  perf_maint_due || return 0
+  [ -n "${SELF:-}" ] || return 0
+  local pre=(nice -n 19); command -v taskpolicy >/dev/null 2>&1 && pre=(taskpolicy -b)
+  perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' "${pre[@]}" /bin/bash "$SELF" perf maint --yes --auto </dev/null >/dev/null 2>&1 &
+  return 0
+}

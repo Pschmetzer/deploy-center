@@ -24,7 +24,8 @@ bash ios/test.sh            # the code without UIKit (rule, clients, snapshot, l
 bash ios/Tests/run.sh       # the log masking against the CLI's, no simulator
 ios/build.sh                # build for the simulator; needs Xcode
 ios/build.sh --run          # build, then start it in a simulator in demo mode
-ios/smoke.sh <path to .app> # iPhone and iPad, standard and largest text size, a screenshot of each
+ios/smoke.sh <path to .app> # small and usual iPhone, iPad and large iPad: text sizes, dark mode, the app's links, screenshots
+python3 -I scripts/check-appstore.py # store texts within Apple's limits, What's New for this version
 ```
 
 Nothing here needs an account: the tests use fixtures, and the simulator runs the app in demo mode with made-up

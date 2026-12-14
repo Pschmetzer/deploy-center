@@ -38,6 +38,12 @@ updates:
     ignore:
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]
+  - package-ecosystem: pip
+    # Only the pinned check tools (ruff); the scripts use the standard library.
+    directory: /scripts
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 2
   - package-ecosystem: docker
     directory: /integrations/docker
     schedule:

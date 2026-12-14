@@ -1,5 +1,6 @@
 #!/bin/bash
-# Builds a release: signed, notarized, stapled, zipped, with its SHA-256.
+# Builds a release: signed, notarized, stapled, zipped, with its SHA-256. The steps and what to do when one fails:
+# docs/RELEASING.md.
 #   ./release.sh                 build and notarize; the zip ends up in dist/
 #   ./release.sh --publish       also create the GitHub release vVERSION (app zip, CLI tarball,
 #                                checksums.txt), sign the zip for Sparkle into site/appcast.xml,
@@ -309,6 +310,25 @@ if builds; then
   xcrun stapler staple "$APP"
   xcrun stapler validate "$APP"
   spctl -a -vv "$APP"
+  # Apple's answer is kept, also when it accepted: warnings in it (an unsigned helper, an old SDK) become errors in
+  # a later macOS, and the log is the only place that names them.
+  mkdir -p "$DIST"
+  if xcrun notarytool log "$id" --keychain-profile "$NOTARY_PROFILE" "$DIST/notarization-$VERSION.json" >/dev/null 2>&1; then
+    issues="$(jq '(.issues // []) | length' "$DIST/notarization-$VERSION.json" 2>/dev/null || echo 0)"
+    [ "$issues" = 0 ] || echo "release.sh: Apple accepted the app with $issues warning(s); see $DIST/notarization-$VERSION.json" >&2
+  else
+    echo "release.sh: could not fetch the notarization log (xcrun notarytool log $id); going on" >&2
+  fi
+  # No debugging entitlement in a release: get-task-allow lets any process attach to the app, and the cs.* ones
+  # switch off parts of the Hardened Runtime. The app and every extension are read as signed.
+  for code in "$APP" "$APP"/Contents/PlugIns/*.appex; do
+    [ -e "$code" ] || continue
+    ents="$(codesign -d --entitlements - --xml "$code" 2>/dev/null || true)"
+    for bad in com.apple.security.get-task-allow com.apple.security.cs.disable-library-validation \
+               com.apple.security.cs.allow-unsigned-executable-memory com.apple.security.cs.allow-dyld-environment-variables; do
+      [[ "$ents" != *"$bad"* ]] || die "$(basename "$code") is signed with $bad, which no release may carry (see build/*.entitlements)"
+    done
+  done
   rm -f build/notarize.zip "$STATE" "$SENT"
   mkdir -p "$DIST"
   rm -f "$ZIP" "$ZIP.sha256" "$MARK"
@@ -368,7 +388,15 @@ got="$(shasum -a 256 "$got_dir/$(basename "$ZIP")" | cut -d' ' -f1)"
 cgot="$(shasum -a 256 "$got_dir/$(basename "$CLI")" | cut -d' ' -f1)"
 # checksums.txt is what install.sh and self-update trust: it must be the one written here, byte for byte.
 sums_same=0; cmp -s "$got_dir/checksums.txt" "$DIST/checksums.txt" && sums_same=1
+# Gatekeeper on the zip as a visitor gets it: unpacked, quarantined as a browser would, then assessed. A ticket or a
+# seal lost on the way is found while the release is still a draft.
+gk_ok=0; gk_app="$got_dir/unzipped/$(basename "$APP")"
+if ditto -x -k "$got_dir/$(basename "$ZIP")" "$got_dir/unzipped" 2>/dev/null && [ -d "$gk_app" ]; then
+  xattr -w com.apple.quarantine "0081;$(printf '%x' "$(date +%s)");Safari;" "$gk_app" 2>/dev/null || true
+  spctl -a -t exec -vv "$gk_app" >/dev/null 2>&1 && xcrun stapler validate "$gk_app" >/dev/null 2>&1 && gk_ok=1
+fi
 rm -rf "$got_dir"
+[ "$gk_ok" = 1 ] || die "the uploaded zip does not pass Gatekeeper once quarantined (spctl -a -t exec, stapler validate); $TAG stays a draft (or as it was)"
 [ "$got" = "$SHA" ] || die "the uploaded zip has SHA-256 $got, expected $SHA; $TAG stays a draft (or as it was)"
 [ "$cgot" = "$CLI_SHA" ] || die "the uploaded CLI tarball has SHA-256 $cgot, expected $CLI_SHA; $TAG stays a draft (or as it was)"
 [ "$sums_same" = 1 ] || die "the uploaded checksums.txt differs from $DIST/checksums.txt; $TAG stays a draft (or as it was)"
@@ -402,7 +430,7 @@ ditto -x -k "$ZIP" "$min_os_dir"
 MIN_OS="$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$min_os_dir/Deploy Center.app/Contents/Info.plist" 2>/dev/null || true)"
 rm -rf "$min_os_dir"
 [[ "$MIN_OS" =~ ^[0-9]+(\.[0-9]+)*$ ]] || die "the app in $ZIP names no LSMinimumSystemVersion"
-python3 -I scripts/appcast.py --appcast site/appcast.xml --version "$VERSION" --min-os "$MIN_OS" \
+python3 -I scripts/appcast.py --appcast site/appcast.xml --version "$VERSION" --min-os "$MIN_OS" --zip "$ZIP" \
   --url "https://github.com/$REPO/releases/download/$TAG/$(basename "$ZIP")" \
   --length "$length" --signature "$sig" --notes "$notes" \
   --release-page "https://github.com/$REPO/releases/tag/$TAG"
