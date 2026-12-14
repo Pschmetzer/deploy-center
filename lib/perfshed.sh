@@ -162,7 +162,7 @@ perf_shed_tick() {
   local snap="$1" now
   [ "$(perf_shed_conf | jq -r .enabled)" = true ] || return 0
   now="$(perf_now)"
-  if [ "$(jq -r '.memoryTight // false' <<<"$snap")" = true ] && [ $(( now - $(cat "$PERF_DIR/last-shed" 2>/dev/null || echo 0) )) -ge 300 ]; then
+  if [ "$(jq -r '.memoryTight // false' <<<"$snap")" = true ] && [ $(( now - $(perf_stamp last-shed) )) -ge 300 ]; then
     echo "$now" > "$PERF_DIR/last-shed"; json=0 perf_shed_main --yes --quiet --snap "$snap" || true
     # The Mac app quits picked apps only after a shedding pass had its effect (app/AppQuit.swift).
     perf_now > "$PERF_DIR/shed-done" 2>/dev/null || true

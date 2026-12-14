@@ -18,7 +18,10 @@ perf_src() {  # perf_src <name> <command…>: the fixture file of that name in t
   local n="$1"; shift
   if [ -n "${DEPLOYS_PERF_FIXTURE:-}" ]; then cat "$DEPLOYS_PERF_FIXTURE/$n" 2>/dev/null; else "$@" 2>/dev/null; fi
 }
-perf_now() { if [ -n "${DEPLOYS_PERF_NOW:-}" ]; then echo "$DEPLOYS_PERF_NOW"; else date +%s; fi; }
+# perf_stamp <name>: the epoch in $PERF_DIR/<name>, 0 when the file is missing, empty or not a number (a cut-off
+# write must not end every later gate with an arithmetic error).
+perf_stamp() { local v; v="$(cat "$PERF_DIR/$1" 2>/dev/null)" || v=""; case "$v" in ''|*[!0-9]*) v=0 ;; esac; printf '%s' "$v"; }
+perf_now() { if [ "${DEPLOYS_TESTING:-}" = 1 ] && [ -n "${DEPLOYS_PERF_NOW:-}" ]; then echo "$DEPLOYS_PERF_NOW"; else date +%s; fi; }
 
 # The thresholds: defaults, overridden by ~/.config/deploys/perf.json. One JSON object.
 perf_conf() {
@@ -248,7 +251,7 @@ perf_wait_main() {
     if [ "$admit" = true ]; then
       perf_lock || return 0
       now="$(date +%s)"
-      if [ $(( now - $(cat "$PERF_DIR/last-admit" 2>/dev/null || echo 0) )) -ge "$stag" ]; then
+      if [ $(( now - $(perf_stamp last-admit) )) -ge "$stag" ]; then
         echo "$now" > "$PERF_DIR/last-admit"; perf_unlock
         [ -z "$last" ] || [ "$quiet" = 1 ] || echo "perf: room now, starting." >&2
         return 0

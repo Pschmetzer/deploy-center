@@ -293,10 +293,10 @@ perf_tick_main() {
   else
     rm -f "$PERF_DIR/red-since"
   fi
-  if [ "$(jq -r '(.reap // {}).enabled // false' <<<"$conf")" = true ] && [ $(( now - $(cat "$PERF_DIR/last-reap" 2>/dev/null || echo 0) )) -ge 300 ]; then
+  if [ "$(jq -r '(.reap // {}).enabled // false' <<<"$conf")" = true ] && [ $(( now - $(perf_stamp last-reap) )) -ge 300 ]; then
     echo "$now" > "$PERF_DIR/last-reap"; json=0 perf_reap_main --yes --quiet --notify || true
   fi
-  if declare -F perfdocker_idle_tick >/dev/null && [ $(( now - $(cat "$PERF_DIR/last-docker" 2>/dev/null || echo 0) )) -ge 300 ]; then
+  if declare -F perfdocker_idle_tick >/dev/null && [ $(( now - $(perf_stamp last-docker) )) -ge 300 ]; then
     echo "$now" > "$PERF_DIR/last-docker"; perfdocker_idle_tick "$lvl" "$(jq -r '.memoryTight // false' <<<"$snap")" || true
   fi
   ! declare -F perf_shed_tick >/dev/null || perf_shed_tick "$snap" || true

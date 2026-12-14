@@ -52,7 +52,7 @@ expect "autofix: 10 minutes by default" "$(grep -c '<integer>600</integer>' "$tm
 has "autofix schedule on 30m" "$(c autofix schedule on 30m)" "every 30 minutes"
 expect "autofix: the job every 1800 s" "$(grep -c '<integer>1800</integer>' "$tmp/agents/app.deploycenter.autofix.plist")" "1"
 expect "autofix: the interval is kept" "$(c autofix schedule status --json)" '{"scheduled":true,"everyMinutes":30}'
-c autofix schedule on 1m >/dev/null; expect "autofix: under 5 minutes is refused" "$?" "1"
+c autofix schedule on 1m >/dev/null; expect "autofix: under 5 minutes is refused" "$?" "2"
 expect "autofix: status names interval and caps" "$(c autofix status | jq -c '[.everyMinutes, .limits.perProject, .limits.perDay]')" '[30,2,6]'
 c autofix limits perDay 0 >/dev/null; c autofix limits perProject 4 >/dev/null
 expect "autofix limits: written" "$(jq -c '[.perProject, .perDay]' "$DEPLOYS_CONFIG/autofix-limits.json")" '[4,0]'

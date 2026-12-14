@@ -38,7 +38,10 @@ lg_check() {
     echo full; return 0
   fi
   snap="$(lg_snapshot)" || snap=""
-  if [ -z "$snap" ] || ! jq -e '.level' >/dev/null 2>&1 <<<"$snap"; then [ "$was" = true ] && echo throttled || echo full; return 0; fi
+  if [ -z "$snap" ] || ! jq -e '.level' >/dev/null 2>&1 <<<"$snap"; then
+    [ "$was" != true ] || jq -cn --argjson now "$now" '{throttled: false, since: null, at: $now, level: null, reasons: []}' | atomic_write "$(lg_state_file)" 2>/dev/null || true
+    echo full; return 0
+  fi
   res="$(jq -c --argjson st "$st" --argjson now "$now" '
     (.level == "red" or .memoryTight == true) as $tight
     | (.level != "red" and (.memoryTight != true)) as $room   # a busy (yellow) Mac with memory to spare is room enough

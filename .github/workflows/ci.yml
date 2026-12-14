@@ -158,6 +158,8 @@ jobs:
         run: bash tests/cli-r33-tests.sh
       - name: CLI round 35 tests
         run: bash tests/cli-r35-tests.sh
+      - name: CLI round 36 tests
+        run: bash tests/cli-r36-tests.sh
       - name: CLI fixes from docs/IDEAS.md
         run: bash tests/ideas-cli-tests.sh
       - name: CLI round 33 (locks, previews, damaged files)
@@ -435,6 +437,8 @@ jobs:
         run: bash tests/cli-r33-tests.sh
       - name: CLI round 35 tests
         run: bash tests/cli-r35-tests.sh
+      - name: CLI round 36 tests
+        run: bash tests/cli-r36-tests.sh
       - name: CLI fixes from docs/IDEAS.md
         run: bash tests/ideas-cli-tests.sh
       - name: CLI round 15 tests

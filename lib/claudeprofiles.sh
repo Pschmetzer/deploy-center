@@ -28,7 +28,8 @@ cp_auth() {
 cp_list_json() {
   local d act n rows="[]" a usage
   d="$(cp_dir)"; act="$(cp_active)"
-  usage="$(cat "$CONFIG_DIR/claude-usage.json" 2>/dev/null || echo '{}')"
+  usage="$(jq -c 'if type == "object" then . else {} end' "$CONFIG_DIR/claude-usage.json" 2>/dev/null)" || usage=""
+  [ -n "$usage" ] || usage='{}'
   local t; t="$(mktemp -d)"
   cp_auth "" > "$t/default" </dev/null &
   for n in "$d"/*/; do
@@ -46,7 +47,7 @@ cp_list_json() {
   rm -rf "${t:?}"
   # A week whose reset time has passed is used up no more: an account not in use is not probed, so its last
   # figure (e.g. 100 %) stayed until someone switched to it. Past the reset it counts as 0 %, next reset a week on.
-  jq -c --argjson u "$usage" --argjson now "${CP_NOW:-$(date +%s)}" 'map(. + {usage: (if .email != "" then $u[.email] else null end)}
+  jq -c --argjson u "$usage" --argjson now "$(if [ "${DEPLOYS_TESTING:-}" = 1 ] && [ -n "${CP_NOW:-}" ]; then echo "$CP_NOW"; else date +%s; fi)" 'map(. + {usage: (if (.email // "") != "" then $u[.email] else null end)}
       | if (.usage.resetsAt // null) != null and .usage.resetsAt <= $now
         then .usage += {week: 0, resetsAt: (.usage.resetsAt + 604800 * (((($now - .usage.resetsAt) / 604800) | floor) + 1)), reset: true}
         else . end)' <<<"$rows"
@@ -55,7 +56,7 @@ cp_list_json() {
 # cp_terminal_login <folder>: opens Terminal with the sign-in for that folder (the person signs in there, in the browser).
 cp_terminal_login() {
   local cmd; cmd="CLAUDE_CONFIG_DIR=$(printf '%q' "$1") $(printf '%q' "$(sc_claude_bin)") auth login"
-  if [ -n "${DEPLOYS_TESTING:-}" ]; then echo "would open Terminal: $cmd"; return 0; fi
+  if [ "${DEPLOYS_TESTING:-}" = 1 ]; then echo "would open Terminal: $cmd"; return 0; fi
   osascript -e "tell application \"Terminal\" to do script \"$(printf '%s' "$cmd" | sed 's/\\/\\\\/g; s/"/\\"/g')\"" -e 'tell application "Terminal" to activate' >/dev/null 2>&1 \
     || echo "Run this in Terminal: $cmd"
 }

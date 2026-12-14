@@ -19,7 +19,7 @@
 
 LSESS_CONF="${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}/local-sessions.json"
 
-lsess_now() { if [ -n "${DEPLOYS_LOCAL_SESSIONS_NOW:-}" ]; then echo "$DEPLOYS_LOCAL_SESSIONS_NOW"; else date +%s; fi; }
+lsess_now() { if [ "${DEPLOYS_TESTING:-}" = 1 ] && [ -n "${DEPLOYS_LOCAL_SESSIONS_NOW:-}" ]; then echo "$DEPLOYS_LOCAL_SESSIONS_NOW"; else date +%s; fi; }
 lsess_dir() { echo "${DEPLOYS_LOCAL_SESSIONS_DIR:-$HOME/.claude/sessions}"; }
 lsess_projects() { echo "${DEPLOYS_CLAUDE_PROJECTS:-$HOME/.claude/projects}"; }
 

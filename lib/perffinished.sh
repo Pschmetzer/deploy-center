@@ -114,6 +114,6 @@ perf_finished_tick() {
   local now
   [ "$(perf_finished_conf | jq -r .enabled)" = true ] || return 0
   now="$(perf_now)"
-  [ $(( now - $(cat "$PERF_DIR/last-finished" 2>/dev/null || echo 0) )) -ge 300 ] || return 0
+  [ $(( now - $(perf_stamp last-finished) )) -ge 300 ] || return 0
   echo "$now" > "$PERF_DIR/last-finished"; json=0 perf_finished_main --yes --quiet || true
 }
