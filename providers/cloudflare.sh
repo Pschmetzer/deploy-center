@@ -290,7 +290,10 @@ cloudflare_json() {
   acct="$(cloudflare_account)" || exit 1
   list="$(cf_projects)" || exit 1
   echo "$list" | jq --arg a "$acct" --argjson st "$(cf_selftests)" --arg tg "${DEPLOYS_CLOUDFLARE_TOGGLE:-}" "$CF_PHASE $CF_AUTO"'
-    [.[] | (.source.config // null) as $c | (.canonical_deployment // {}) as $live | (.latest_deployment // null) as $new
+    [.[] | (.source.config // null) as $c | (.canonical_deployment // {}) as $live
+      # a newer preview must not pass as the production state: then the live production deploy stands in
+      | (.latest_deployment // null | if . and (.environment // "production") != "production" then null else . end) as $new0
+      | ($new0 // .canonical_deployment // null) as $new
       | ((.domains // []) | map(select(endswith(".pages.dev") | not)) | .[0]) as $custom
       | ($custom // .subdomain // null) as $dom
       # id is the name: every call here puts it in the URL path (projects/<name>), where the
