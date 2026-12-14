@@ -53,6 +53,7 @@ struct Row: View {
     var symbol: String? = nil
     /// The last build took this many percent longer than usual.
     var slower: Int? = nil
+    var slowerTimes: (last: Int, usual: Int)? = nil
     let toggle: () -> Void
     /// Settings → General: less space between rows (FEA-130).
     @AppStorage("compactRows") private var compact = false
@@ -123,7 +124,8 @@ struct Row: View {
                     }
                     if let slower {
                         Text(L("build \(slower) % longer", "Build \(slower) % länger")).font(.caption2).foregroundStyle(Color.warningText)
-                            .help(L("The last build took longer than the builds before it usually did", "Der letzte Build dauerte länger als die Builds davor üblicherweise"))
+                            .help(slowerTimes.map { L("Last build \($0.last) min, usually \($0.usual) min", "Letzter Build \($0.last) min, sonst \($0.usual) min") }
+                                  ?? L("The last build took longer than the builds before it usually did", "Der letzte Build dauerte länger als die Builds davor üblicherweise"))
                     }
                     // Only red is shown in the row; yellow and the reasons are in the details.
                     if item.hasNewCommits, let r = item.risk, r.isRed {
@@ -820,6 +822,7 @@ struct AgentChips: View {
                 .accessibilityLabel(label(a))
         } else {
             Label(label(a), systemImage: icon).font(.caption.weight(.semibold)).foregroundStyle(colour)
+                .lineLimit(1).truncationMode(.tail)
                 .help(tip(a))
         }
         if let onDismiss {

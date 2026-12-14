@@ -13,10 +13,10 @@ Nichts davon startet einen Build, Deploy oder Rollback. Status: **PR** = umgeset
 5. Seiten: Koyeb, Deno, Northflank, Cloudflare, Netlify, DigitalOcean, Vercel, Render folgen ihren Seiten- oder Cursor-Feldern mit Obergrenze.
 
 ## Offen
-6. Fly.io: `GET /apps?org_slug=` – Seitenlänge der Machines-API prüfen, wenn Fly sie dokumentiert; heute eine Antwort.
-7. Railway: Projektliste folgt `pageInfo` (50 je Seite, höchstens 20 Seiten); Dienste je Projekt noch ohne Schleife. Status: PR.
-8. Zusatzfähigkeit `preview` (`_cli_previews`) für Render, Koyeb, Northflank, Firebase (Kanäle). Firebase: PR (`firebase_cli_previews`, Vorschaukanäle mit Ablauf).
-9. Zusatzfähigkeit `--no-cache` für Heroku (Build mit leerem Cache), Fly (`--no-cache` am Builder) und Railway.
+6. Fly.io: `GET /apps?org_slug=` – Seitenlänge der Machines-API prüfen, wenn Fly sie dokumentiert; heute eine Antwort. Status: offen (Fly dokumentiert keine Seiten).
+7. Railway: Projektliste folgt `pageInfo` (50 je Seite, höchstens 20 Seiten); Dienste je Projekt folgen seit Runde 34 ebenfalls `pageInfo` (`RAILWAY_SERVICES_Q`, höchstens 20 Seiten je Projekt). Status: PR.
+8. Zusatzfähigkeit `preview` (`_cli_previews`) für Render, Koyeb, Northflank, Firebase (Kanäle). Firebase: PR (`firebase_cli_previews`, Vorschaukanäle mit Ablauf). Render, Koyeb, Northflank: offen (Vorschauen hängen dort an Pull Requests des Git-Hosts, ohne Fixture aus einem echten Konto nicht prüfbar).
+9. Zusatzfähigkeit `--no-cache` für Heroku (Build mit leerem Cache), Fly (`--no-cache` am Builder) und Railway. Status: entfällt (Heroku und Fly bauen beim Redeploy nicht, sie starten das Release oder Image neu; Railways `serviceInstanceRedeploy` hat keinen Schalter dafür; alle drei sagen das bei `--no-cache`).
 10. `_history` für Cloudflare, DigitalOcean, Coolify, Amplify (Deploy-Listen gegen Fixtures prüfen, siehe IDEEN-7). Cloudflare: PR (`cloudflare_history`, Seiten zu 25, höchstens 4). DigitalOcean: PR (`digitalocean_history`, eine Seite bis 100). Coolify: PR (`coolify_history`, mit PR-Vorschauen). Amplify: PR (`amplify_history`, Jobs des Produktionszweigs).
-11. Neue Anbieter: Azure Static Web Apps, Google Cloud Run (nur Redeploy der letzten Revision), Cloudflare Workers, Scalingo, Clever Cloud, Platform.sh. Jeder als eigene Datei mit Fixtures.
-12. Doctor: `expiresAt` für Anbieter, deren Token ein Ablaufdatum nennt (Koyeb, Northflank), sobald die API es liefert.
+11. Neue Anbieter: Azure Static Web Apps, Google Cloud Run (nur Redeploy der letzten Revision), Cloudflare Workers, Scalingo, Clever Cloud, Platform.sh. Jeder als eigene Datei mit Fixtures. Status: offen (braucht je ein Konto, um die API gegen echte Antworten zu prüfen).
+12. Doctor: `expiresAt` für Anbieter, deren Token ein Ablaufdatum nennt (Koyeb, Northflank), sobald die API es liefert. Status: offen (keine der beiden APIs liefert es bisher dokumentiert).

@@ -64,9 +64,10 @@ extension Store {
         let d = UserDefaults.standard, cal = Calendar.current
         // Monday from 9; a Mac that was off on Monday catches up on the next day it runs.
         let lastWeekly = d.string(forKey: "lastWeekly")
-        let backToMonday = (cal.component(.weekday, from: now) + 5) % 7
-        let thisMonday = localDay(cal.date(byAdding: .day, value: -backToMonday, to: now) ?? now)
-        let weeklyDue = backToMonday == 0 || (lastWeekly.map { $0 < thisMonday } ?? false)
+        // The same week start as the goals (WeekGoals.mondayStart), so both agree on what "this week" is.
+        let monday = WeekGoals.mondayStart(now, calendar: cal) ?? cal.startOfDay(for: now)
+        let thisMonday = localDay(monday)
+        let weeklyDue = cal.isDate(monday, inSameDayAs: now) || (lastWeekly.map { $0 < thisMonday } ?? false)
         if d.bool(forKey: "weeklySummary"), weeklyDue, cal.component(.hour, from: now) >= 9, lastWeekly != localDay() {
             let day = localDay()
             summaryBlockedUntil = now.addingTimeInterval(60)
