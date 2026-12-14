@@ -1,5 +1,7 @@
 # GitHub Action: deploy-center changed
 
+[Deutsch](README.de.md)
+
 Runs `deploys changed --json` on a Linux runner and gives you the result as outputs. It deploys
 only when the workflow sets `deploy: true`, and then it runs `deploys deploy-changed --yes` for the
 projects that deploy from **this** repository (input `repo`), not for every project the tokens can see.
@@ -74,7 +76,8 @@ a failed check, so a migration or a lockfile change gets a look first. `max-cost
 for the estimated cost of the next deploy.
 
 On a pull request, `dry-run: true` with `comment-on-pr: true` shows the plan as a comment and starts
-nothing; see `examples/pr-plan-comment.yml`.
+nothing; see `examples/pr-plan-comment.yml`. To answer only when asked, `examples/pr-command.yml` writes
+the same comment when someone with write access comments `/deploy-center plan`.
 
 `plan` feeds an approval step: run the action with `deploy: dry-run`, show `steps.<id>.outputs.plan`
 in a job summary or a message, and let a second job with `environment:` (required reviewers) run

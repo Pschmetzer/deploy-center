@@ -1,5 +1,7 @@
 # Rules for coding agents
 
+[Deutsch](README.de.md)
+
 Copy-paste rules that tell a coding agent in your own repo how to use `deploys`: what to read, and that it starts
 nothing unless you ask. For Claude Code there is the plugin ([../claude-code](../claude-code/README.md)); these are
 for the others.

@@ -76,7 +76,8 @@ fehlgeschlagenen Check, also bekommt eine Migration oder eine geänderte Lockfil
 die geschätzten Kosten des nächsten Deploys.
 
 An einem Pull Request zeigt `dry-run: true` mit `comment-on-pr: true` den Plan als Kommentar und startet nichts; siehe
-`examples/pr-plan-comment.yml`.
+`examples/pr-plan-comment.yml`. Nur auf Nachfrage: `examples/pr-command.yml` schreibt denselben Kommentar, wenn jemand mit
+Schreibrecht `/deploy-center plan` kommentiert.
 
 `plan` füttert einen Freigabe-Schritt: Führe die Action mit `deploy: dry-run` aus, zeig `steps.<id>.outputs.plan` in einer
 Job-Zusammenfassung oder einer Nachricht und lass einen zweiten Job mit `environment:` (erforderliche Reviewer) das echte

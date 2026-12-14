@@ -38,5 +38,13 @@
   "config.showCosts.description": "Zeigt die Vercel-Kosten des Monats in der Statusleiste (aus `deploys costs`, höchstens alle 30 Minuten).",
   "command.cancelBuild": "Laufenden Build abbrechen",
   "config.previewBeforeDeploy.description": "Liest vor der Deploy-Frage `deploys preview` (startet nichts) und ergänzt die Frage um Risiko, ein geschlossenes Deploy-Fenster, eine Hold-Regel, das Budget und deine Checkliste.",
-  "command.recent": "Letzte Deploys zeigen"
+  "command.recent": "Letzte Deploys zeigen",
+  "walkthrough.title": "Erste Schritte mit Deploy Center",
+  "walkthrough.description": "Sieh, was darauf wartet, live zu gehen, und deploye es von Hand.",
+  "walkthrough.waiting.title": "Sehen, was wartet",
+  "walkthrough.waiting.description": "Die Projekte dieses Repos, was baut und was noch nicht live ist.\n[Ansicht öffnen](command:deployCenter.projects.focus)",
+  "walkthrough.deploy.title": "Von Hand deployen",
+  "walkthrough.deploy.description": "Es fragt zuerst und nennt jedes Projekt, das es starten würde.\n[Wartendes deployen](command:deployCenter.deployRepo)",
+  "walkthrough.failed.title": "Wenn ein Build fehlschlägt",
+  "walkthrough.failed.description": "Das Build-Log öffnen und seine Fehler für eine KI kopieren.\n[Build-Log zeigen](command:deployCenter.showLog)"
 }

@@ -1,5 +1,7 @@
 # gh deploys
 
+[English](README.md)
+
 `deploys` als Erweiterung der [GitHub CLI](https://cli.github.com), für alle, die ohnehin in `gh` arbeiten:
 `gh deploys changed`, `gh deploys explain example-web`, `gh deploys deploy example-web --yes`. Jedes Argument geht
 unverändert an `deploys`, die Doku des CLI ([docs/CLI.de.md](../../docs/CLI.de.md)) gilt also auch hier. Es bringt
