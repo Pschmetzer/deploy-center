@@ -84,6 +84,8 @@ marked as stale. Read again now with `deploys team refresh` or `deploys config -
 
 `deploys team validate deploy-center.json` checks a file before you commit it (unknown keys, wrong types; no network). `deploys team doctor` reads every shared repo anew and says who you are, which files cannot be read and what is wrong in them. Both exit 1 when something is wrong.
 
+`deploys team invite` prints the three lines to send a new teammate (install the CLI, `deploys team add` for each shared repo, `deploys team doctor`). It installs nothing and names no one.
+
 ### Merge order
 
 Lowest first. A later layer wins:

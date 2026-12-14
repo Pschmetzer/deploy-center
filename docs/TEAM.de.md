@@ -86,6 +86,8 @@ als veraltet markiert. Jetzt neu lesen kannst du mit `deploys team refresh` oder
 
 `deploys team validate deploy-center.json` prüft eine Datei vor dem Commit (unbekannte Schlüssel, falsche Typen; ohne Netz). `deploys team doctor` liest jedes gemeinsame Repo neu und sagt, wer du bist, welche Dateien nicht lesbar sind und was darin falsch ist. Beide enden mit 1, wenn etwas nicht stimmt.
 
+`deploys team invite` druckt die drei Zeilen für eine neue Person im Team (die CLI installieren, `deploys team add` für jedes gemeinsame Repo, `deploys team doctor`). Es installiert nichts und nennt niemanden.
+
 ### Reihenfolge beim Zusammenführen
 
 Das Unterste zuerst. Eine spätere Ebene gewinnt:

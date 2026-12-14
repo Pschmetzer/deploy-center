@@ -350,16 +350,34 @@ sv_markdown() {  # stdin: simulate or ledger JSON
     end'
 }
 
+# A card to share (IDEEN-12 E #56): the ledger's totals as an SVG, 1200×630 (a social preview size), without a project,
+# repo or team name. SVG, not PNG, so it needs no renderer here; any browser or `rsvg-convert` turns it into a PNG.
+sv_card() {  # stdin: ledger JSON
+  jq -r 'def usd: if . == null then "?" else "$\(. * 100 | round / 100)" end;
+    (if .since then "about \(.total.usd | usd) saved" else "Nothing saved yet" end) as $big
+    | (if .since then "\(.total.skipped) builds skipped since \(.since)" else "Auto-deploy is still on everywhere" end) as $small
+    | ((.total.vercelMinutes // 0) + (.total.renderMinutes // 0)) as $min
+    | "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1200\" height=\"630\" viewBox=\"0 0 1200 630\" role=\"img\" aria-label=\"\($big), \($small)\">",
+      "<rect width=\"1200\" height=\"630\" fill=\"#0f172a\"/>",
+      "<text x=\"80\" y=\"140\" font-family=\"-apple-system,Segoe UI,Helvetica,Arial,sans-serif\" font-size=\"40\" fill=\"#94a3b8\">Auto-deploy off</text>",
+      "<text x=\"80\" y=\"300\" font-family=\"-apple-system,Segoe UI,Helvetica,Arial,sans-serif\" font-size=\"104\" font-weight=\"700\" fill=\"#f8fafc\">\($big)</text>",
+      "<text x=\"80\" y=\"390\" font-family=\"-apple-system,Segoe UI,Helvetica,Arial,sans-serif\" font-size=\"44\" fill=\"#e2e8f0\">\($small)</text>",
+      (if $min > 0 then "<text x=\"80\" y=\"460\" font-family=\"-apple-system,Segoe UI,Helvetica,Arial,sans-serif\" font-size=\"36\" fill=\"#94a3b8\">\($min) build minutes not used</text>" else empty end),
+      "<text x=\"80\" y=\"560\" font-family=\"-apple-system,Segoe UI,Helvetica,Arial,sans-serif\" font-size=\"30\" fill=\"#64748b\">An estimate by Deploy Center · deploycenter.app</text>",
+      "</svg>"'
+}
+
 savings_main() {  # savings_main simulate|ledger [--days N] [--project NAME] [--platform P] [--format markdown]
-  local mode="$1" days=30 out gotdays="" fmt="" SV_ONLY_PROJECT="" SV_ONLY_PLATFORM=""
+  local mode="$1" days=30 out gotdays="" fmt="" card="" SV_ONLY_PROJECT="" SV_ONLY_PLATFORM=""
   shift
   while [ $# -gt 0 ]; do
     case "$1" in
       --days) days="${2:-}"; gotdays=1; shift ;;
       --project) SV_ONLY_PROJECT="${2:-}"; [ -n "$SV_ONLY_PROJECT" ] || die_usage "--project needs a project name"; shift ;;
       --platform) SV_ONLY_PLATFORM="${2:-}"; [ -n "$SV_ONLY_PLATFORM" ] || die_usage "--platform needs a platform, e.g. vercel"; shift ;;
+      --card) card="${2:-}"; [ -n "$card" ] || die_usage "--card needs a file name, e.g. saved.svg"; [ "$mode" = ledger ] || die_usage "--card is for deploys ledger"; shift ;;
       --format) fmt="${2:-}"; shift; case "$fmt" in markdown|text|json) ;; *) die_usage "--format is markdown, text or json" ;; esac ;;
-      *) die "Unknown option $1. Usage: deploys simulate [--days N] [--project NAME] [--platform P] [--json | --format markdown] | deploys ledger [--project NAME] [--platform P] [--json | --format markdown]" ;;
+      *) die "Unknown option $1. Usage: deploys simulate [--days N] [--project NAME] [--platform P] [--json | --format markdown] | deploys ledger [--project NAME] [--platform P] [--json | --format markdown] [--card saved.svg]" ;;
     esac
     shift
   done
@@ -375,6 +393,11 @@ savings_main() {  # savings_main simulate|ledger [--days N] [--project NAME] [--
     || die "No project matches${SV_ONLY_PROJECT:+ --project $SV_ONLY_PROJECT}${SV_ONLY_PLATFORM:+ --platform $SV_ONLY_PLATFORM}"
   if [ "$mode" = simulate ]; then out="$(echo "$facts" | sv_simulate_from)"
   else out="$(echo "$facts" | sv_ledger_from)"; fi
+  if [ -n "$card" ]; then
+    case "$card" in *.svg) ;; *) die_usage "--card writes an SVG: give a name that ends in .svg" ;; esac
+    echo "$out" | sv_card > "$card.$$" && mv "$card.$$" "$card" || { rm -f "$card.$$"; die "Could not write $card."; }
+    echo "Wrote $card (totals only, no project names)."; return 0
+  fi
   [ "$fmt" != json ] || json=1
   if [ "${json:-0}" = 1 ]; then echo "$out"
   elif [ "$fmt" = markdown ]; then echo "$out" | sv_markdown
