@@ -49,6 +49,7 @@ tests/health-tests.sh
 tests/examples-tests.sh
 tests/sessions-tests.sh
 tests/localsessions-tests.sh
+tests/cloudfit-tests.sh
 tests/desktopsessions-tests.sh
 tests/control-tests.sh
 tests/stranded-tests.sh
@@ -74,3 +75,4 @@ tests/tasks-tests.sh
 tests/prscheck-merge-tests.sh
 tests/joblock-tests.sh
 tests/cli/claude-browser.sh
+tests/site-tests.sh full

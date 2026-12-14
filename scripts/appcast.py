@@ -3,7 +3,10 @@
 
     scripts/appcast.py --appcast site/appcast.xml --version 0.9.0 --url <zip url> \
         --length <bytes> --signature <EdDSA from sign_update> --notes <markdown file> \
-        [--min-os 15.0] [--release-page <url>] [--keep 10]
+        [--min-os 15.0] [--zip <the zip>] [--release-page <url>] [--keep 10]
+
+With --zip, the app's LSMinimumSystemVersion is read from the zip and must equal --min-os (without --min-os it is
+taken from there): Sparkle must not offer an update to a Mac the app no longer starts on.
 
 An item with the same version is replaced, so publishing again after a failed upload is fine.
 Only the standard library: run it with python3 -I.
@@ -31,6 +34,20 @@ EMPTY = f"""<?xml version="1.0" encoding="utf-8"?>
 """
 
 
+def zip_min_os(path):
+    """LSMinimumSystemVersion of the app's own Info.plist in a release zip (not one of a framework inside), or ""."""
+    import plistlib
+    import zipfile
+    with zipfile.ZipFile(path) as z:
+        for name in sorted(z.namelist(), key=len):
+            if re.fullmatch(r"(?:[^/]+/)?[^/]+\.app/Contents/Info\.plist", name):
+                try:
+                    return str(plistlib.loads(z.read(name)).get("LSMinimumSystemVersion", "")).strip()
+                except Exception:
+                    return ""
+    return ""
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--appcast", required=True)
@@ -39,7 +56,8 @@ def main(argv=None):
     p.add_argument("--length", required=True, type=int)
     p.add_argument("--signature", required=True)
     p.add_argument("--notes", required=True, help="markdown file with the release notes")
-    p.add_argument("--min-os", default="15.0")
+    p.add_argument("--min-os", default="")
+    p.add_argument("--zip", default="", help="the release zip: its app's LSMinimumSystemVersion must match --min-os")
     p.add_argument("--release-page", default="")
     p.add_argument("--keep", default=10, type=int, help="how many releases stay in the feed")
     a = p.parse_args(argv)
@@ -52,6 +70,16 @@ def main(argv=None):
         sys.exit("appcast.py: that is not an EdDSA signature from sign_update")
     if a.length <= 0:
         sys.exit("appcast.py: length must be positive")
+    if a.zip:
+        found = zip_min_os(a.zip)
+        if not found:
+            sys.exit(f"appcast.py: {a.zip} holds no app with an LSMinimumSystemVersion")
+        if a.min_os and a.min_os != found:
+            sys.exit(f"appcast.py: --min-os {a.min_os}, but the app in {a.zip} asks for macOS {found}")
+        a.min_os = found
+    a.min_os = a.min_os or "15.0"
+    if not re.fullmatch(r"\d+(\.\d+)*", a.min_os):
+        sys.exit(f"appcast.py: not a macOS version: {a.min_os}")
     with open(a.notes, encoding="utf-8") as f:
         notes = f.read().strip()
 
