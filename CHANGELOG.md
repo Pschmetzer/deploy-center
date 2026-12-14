@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Mac app: a "ChatGPT · Claude" button next to Check shows the built-in browser as the right half of the main window.
 - CLI: `deploys vercel promote … --yes` works (the `--yes` was taken away before it reached promote); `more`, `runtimes`, `dns-check` and `link-check` no longer write a "t" for a tab with the sed of macOS; `render-job api --dry-run` is a wrong call instead of a job named `--dry-run`; `setup` and `notfound-check` no longer misread long journals and pages; `config import` refuses settings that are no JSON object and accepts a one-line export; `updates` reads App Store names with parentheses; `traffic` says when a project could not be read.
 - CLI: Attack Mode, cache purges, Render scaling and one-off jobs no longer count as deploys in the journal; `autofix-stale`, `comment-live` and `new-projects` no longer report "all clear" after a failed read or a damaged file; `attack-mode --hours` is at most 168; `shortcuts` skips a line it cannot read; `maintenance` says when Render gives an odd answer; `by-platform` has a narrow first column; singular texts.
 - CLI: `pr-lead` no longer lends the live line of one project to a project of the same name on another platform; `deps-drift` survives an odd cache; `cookie-check` no longer flags CSRF cookies; the `verify` tip stops once verify was used; `mixed-content` ignores `http://` in alt and placeholder text; singular texts.
