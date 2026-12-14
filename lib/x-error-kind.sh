@@ -4,10 +4,11 @@
 #
 #   deploys error-kind <project> [--lines 300] [--json]     reads the end of the newest build log (deploys logs)
 #   deploys error-kind --stdin [--json]                     reads a log you pipe in
+#   deploys error-kind --failing [--json]                   each project that fails now (deploys failing), one line each
 #
 # The first rule (in the order below) that matches a line wins; the line is shown, masked (af_mask). Exit 1 when no rule
 # matches. Reads only. Sourced by deploys; uses SELF, af_mask, die, die_usage, json.
-# x-command: error-kind | the kind of a build failure from its log by fixed rules (lockfile, missing module, types, memory, env …) with the usual fix; offline | deploys error-kind <project>|--stdin [--lines 300] [--json]
+# x-command: error-kind | the kind of a build failure from its log by fixed rules (lockfile, missing module, types, memory, env …) with the usual fix; offline | deploys error-kind <project>|--stdin|--failing [--lines 300] [--json]
 
 # One rule per line: kind <TAB> extended regular expression (case does not count) <TAB> the usual fix.
 ERROR_KIND_RULES='memory	JavaScript heap out of memory|ENOMEM|exit code 137|signal: killed|Killed$|out of memory	The build ran out of memory: raise the build machine size, or NODE_OPTIONS=--max-old-space-size for Node.
@@ -38,17 +39,36 @@ error_kind_of() {
   return 1
 }
 
+# error_kind_failing <lines>: for each project `deploys failing` names, the kind of its newest build log.
+error_kind_failing() {
+  local f names n log k rows='[]'
+  f="$("$SELF" failing --json 2>/dev/null)" || true
+  names="$(jq -r '(.projects // [])[] | .name // empty' <<<"${f:-{\}}" 2>/dev/null | sort -u)" || names=""
+  while IFS= read -r n; do
+    [ -n "$n" ] || continue
+    log="$("$SELF" logs "$n" "$1" 2>/dev/null)" || true
+    k="$(printf '%s\n' "$log" | af_mask | error_kind_of)" || k='{"kind":null,"fix":null,"line":null,"n":null}'
+    rows="$(jq -c --arg n "$n" --argjson k "$k" --argjson read "$([ -n "$log" ] && echo true || echo false)" '. + [{project:$n, read:$read} + $k]' <<<"$rows")"
+  done <<<"$names"
+  if [ "${json:-0}" = 1 ]; then jq -c '{projects:.}' <<<"$rows"
+  else jq -r 'if length == 0 then "Nothing fails right now (deploys failing)."
+    else .[] | "\(.project): " + (if .read | not then "the log could not be read (deploys logs \(.project))"
+      elif .kind == null then "no known kind (deploys logs \(.project))" else "\(.kind) – \(.fix)" end) end' <<<"$rows"; fi
+}
+
 x_error_kind_main() {
   local p="" stdin=0 lines=300 log out
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --stdin) stdin=1 ;;
+      --failing) stdin=2 ;;
       --lines) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--lines takes a number" ;; esac; lines="$2"; shift ;;
       -*) die_usage "Usage: deploys error-kind <project>|--stdin [--lines 300] [--json]" ;;
       *) [ -z "$p" ] || die_usage "Usage: deploys error-kind <project>|--stdin [--lines 300] [--json]"; p="$1" ;;
     esac
     shift
   done
+  if [ "$stdin" = 2 ]; then [ -z "$p" ] || die_usage "Either a project or --failing"; error_kind_failing "$lines"; return $?; fi
   if [ "$stdin" = 1 ]; then [ -z "$p" ] || die_usage "Either a project or --stdin"; log="$(cat)"
   else
     [ -n "$p" ] || die_usage "Usage: deploys error-kind <project>|--stdin [--lines 300] [--json]"
