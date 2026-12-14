@@ -56,8 +56,8 @@ cih_from() {
 
 cih_print() {
   jq -r 'def ago: if . == null then "" elif . < 48 then "\(.)h" else "\(. / 24 | floor)d" end;
-    if (.repos | length) == 0 then "No workflow runs on the default branches in the last \(.days) days."
-    else "CI on the default branches, last \(.days) days: \(if .red > 0 then "\(.red) red now" else "all green" end)\(if .flaky > 0 then ", \(.flaky) flaky runs" else "" end)",
+    if (.repos | length) == 0 then "No workflow runs on the default branches in the last \(.days) day\(if .days == 1 then "" else "s" end)."
+    else "CI on the default branches, last \(.days) day\(if .days == 1 then "" else "s" end): \(if .red > 0 then "\(.red) red now" else "all green" end)\(if .flaky > 0 then ", \(.flaky) flaky run\(if .flaky == 1 then "" else "s" end)" else "" end)",
       (.repos[] | "  \(.repo) (\(.default))",
         (.workflows[] | "    \(if .state == "red" then "RED  " else "green" end)  \(.name)  \(.passRate)% of \(.runs) passed\(if .flaky > 0 then ", \(.flaky) flaky" else "" end)\(if .state == "red" then ", red for \(.redHours | ago): \(.lastUrl // "")" else "" end)"))
     end,
@@ -89,11 +89,11 @@ x_ci_health_main() {
   now="$(if [ -n "${DEPLOYS_NOW:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then echo "$DEPLOYS_NOW"; else date +%s; fi)"
   since="$(jq -rn --argjson t "$((now - days * 86400))" '$t | strftime("%Y-%m-%d")')"
   if [ -n "$repos" ]; then
-    list="$(tr ' ' '\n' <<<"$repos" | jq -Rnc '[inputs | select(length > 0) | {repo: ., projects: []}] | unique_by(.repo)')"
+    list="$(tr ' ' '\n' <<<"$repos" | jq -Rnc '[inputs | select(length > 0) | {repo: ., projects: []}] | unique_by(.repo | ascii_downcase)')"
   else
     list="$(all_json 2>/dev/null)" || true
     jq -e 'type == "array"' <<<"$list" >/dev/null 2>&1 || die "Could not read the projects (deploys list)"
-    list="$(jq -c '[map(select((.repo // "") | test("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"))) | group_by(.repo)[] | {repo: .[0].repo, projects: (map("\(.platform):\(.name)") | unique)}]' <<<"$list")"
+    list="$(jq -c '[map(select((.repo // "") | test("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"))) | group_by(.repo | ascii_downcase)[] | {repo: .[0].repo, projects: (map("\(.platform):\(.name)") | unique)}]' <<<"$list")"
   fi
   while IFS=$'\x1f' read -r r ps; do
     [ -n "$r" ] || continue
