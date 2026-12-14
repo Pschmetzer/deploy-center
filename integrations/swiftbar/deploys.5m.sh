@@ -40,8 +40,9 @@ if [ -z "$bin" ] || ! command -v "$bin" >/dev/null 2>&1; then
 fi
 
 # Either command exits 1 when some project could not be read; the list it printed still counts.
-out="$("$bin" status --json --no-github </dev/null 2>/dev/null)"
-jq -e 'type == "array"' >/dev/null 2>&1 <<<"$out" \
+src=0; out="$("$bin" status --json --no-github </dev/null 2>/dev/null)" || src=$?
+# An empty list with a failed exit is "nothing could be read" (an expired token), not "all live".
+jq -e --argjson rc "$src" 'type == "array" and (length > 0 or $rc == 0)' >/dev/null 2>&1 <<<"$out" \
   || problem "$(t "Could not read the projects" "Projekte konnten nicht gelesen werden")" "$(t "Run deploys status in a terminal to see why" "Starte deploys status im Terminal, um den Grund zu sehen")"
 waiting="$("$bin" changed --json </dev/null 2>/dev/null)"
 known=true
@@ -52,7 +53,8 @@ jq -r --argjson waiting "$waiting" --argjson known "$known" --argjson de "$de" -
   def t(en; dee): if $de then dee else en end;
   # Only plain names reach a menu line or a parameter: "|" would start the line'"'"'s options.
   def plain: select((.name // "") | test("^[A-Za-z0-9._-]+$")) | select((.platform // "") | test("^[a-z0-9-]+$"));
-  def failed: (.state // "") | test("error|fail"; "i");
+  # The phase the CLI gives decides (CRASHED, UNHEALTHY, ABANDONED and rejected are failed too); else the raw state.
+  def failed: if (.phase | type) == "string" then .phase == "failed" else (.state // .lastState // "") | test("fail|error|crash|unhealthy|degraded|abandon|reject"; "i") end;
   def ref: "\(.platform):\(.name)";
   def link(kind): "deploycenter://\(kind)?project=\(ref | @uri)";
   def age: if . == null then "" else (($now - .) / 3600 | floor) as $h

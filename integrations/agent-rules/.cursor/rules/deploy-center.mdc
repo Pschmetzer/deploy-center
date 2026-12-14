@@ -5,8 +5,10 @@ alwaysApply: false
 
 This project deploys by hand: auto-deploy on push is off, and `deploys` (Deploy Center's CLI) starts builds.
 
-- Never start a build, a deploy or a rollback unless the person asked for it in this conversation. Starting
-  needs `--yes`; without it `deploys` only shows what it would do.
+- Never start a build, a deploy or a rollback unless the person asked for it in this conversation.
+  `deploys deploy`, `rollback` and `cancel` act at once, with or without `--yes`. To see what would happen
+  without starting anything: `deploys deploy <project> --dry-run`, `deploys rollback <project> --dry-run`,
+  or `deploys deploy-changed` without `--yes`.
 - What waits to go live: `deploys changed --json`. Why a project is (not) waiting: `deploys explain <project>`.
 - Is a commit live: `deploys is-live <sha> --project <project>`. What a deploy would take with it: `deploys notes <project>`.
 - A failed build: `deploys logs <project> 200`. Read the log, fix the code, push; do not redeploy to "try again".

@@ -46,7 +46,7 @@ end
 local function run(args, done, timeout)
   local bin = M.cli()
   if not bin then missing(); return false end
-  local out, err, finished = {}, {}, false
+  local out, err, finished, timed_out = {}, {}, false, false
   local cmd = { bin }
   vim.list_extend(cmd, args)
   local ok, id = pcall(vim.fn.jobstart, cmd, {
@@ -56,6 +56,11 @@ local function run(args, done, timeout)
     on_stderr = function(_, data) err = data or {} end,
     on_exit = function(_, code)
       finished = true
+      -- Stopped by the time limit below: exit 124 (as timeout(1)), so a caller can tell "no answer" from "refused".
+      if timed_out then
+        vim.schedule(function() done(124, table.concat(out, "\n"), L("no answer in time", "keine Antwort in der Zeit")) end)
+        return
+      end
       vim.schedule(function() done(code, table.concat(out, "\n"), table.concat(err, "\n")) end)
     end,
   })
@@ -66,7 +71,7 @@ local function run(args, done, timeout)
   local timer = vim.loop.new_timer()
   timer:start((timeout or opts.timeout) * 1000, 0, function()
     timer:close()
-    if not finished then vim.schedule(function() vim.fn.jobstop(id) end) end
+    if not finished then timed_out = true; vim.schedule(function() vim.fn.jobstop(id) end) end
   end)
   return true
 end
@@ -77,7 +82,14 @@ local function decode(s)
   return nil
 end
 
-local function is_failed(p) return tostring(p.state or ""):lower():find("error") or tostring(p.state or ""):lower():find("fail") end
+-- The phase the CLI gives decides (CRASHED, UNHEALTHY, ABANDONED and rejected are failed too); else the raw state.
+local failed_words = { "fail", "error", "crash", "unhealthy", "degraded", "abandon", "reject" }
+local function is_failed(p)
+  if type(p.phase) == "string" then return p.phase == "failed" end
+  local s = tostring(p.state or ""):lower()
+  for _, w in ipairs(failed_words) do if s:find(w, 1, true) then return true end end
+  return false
+end
 
 -- One row per project: failed first, then building, then waiting, then live; each by name.
 local function merge(status, changed)
@@ -223,6 +235,11 @@ function M.deploy(ref)
     run({ p.platform, "deploy", p.name }, function(code, out, err)
       if code == 0 then
         notify(L("Started: ", "Gestartet: ") .. p.name .. ". " .. L("Refresh with r in :Deploys.", "Mit r in :Deploys neu laden."))
+      elseif code == 124 then
+        -- Stopped after 300 s: the host may have started the build all the same. Not "did not start".
+        notify(p.name .. ": " .. L("no answer after 300 s; it may have started. Look in :Deploys before you start it again.",
+          "keine Antwort nach 300 s; vielleicht ist es gestartet. Schau in :Deploys, bevor du es noch einmal startest."),
+          vim.log.levels.WARN)
       else
         local last = vim.trim(err ~= "" and err or out)
         last = last:match("([^\n]*)$") or last

@@ -29,7 +29,7 @@ Everything that comes from outside (project names, commit messages, build logs, 
 
 | To | What | When |
 |---|---|---|
-| Vercel, Render and the other hosts you turned on | the calls you would make in their dashboards: lists, deploys, logs, starts and rollbacks | always, with your login; starts only on a click or `--yes` |
+| Vercel, Render and the other hosts you turned on | the calls you would make in their dashboards: lists, deploys, logs, starts and rollbacks | always, with your login; starts only on a click or a start command you run |
 | GitHub, GitLab | the calls for commits, pull requests and checks | with your `gh` or `glab` login or token |
 | your own domains | a GET for the icon and the site check | after a deploy with `verify`, and for icons |
 | the status pages of Vercel, Render and GitHub | a plain GET, nothing of yours | the app, to say whether a host is down |
@@ -44,7 +44,7 @@ Also the GitHub and GitLab calls of `deploys prs` and `deploys repos rescue` (wh
 
 ## What it will not do on its own
 
-- Start a build, a rollback or a cancel: only a click, or a command with `--yes`, except the automations you switch on yourself: scheduled deploys (`deploys schedule`, `deploys deploy-at`), autoship (`deploys autoship`) and the speed mode, which deploys what changed after each round. A `deploycenter://` link only shows a project or opens a settings tab. [SECURITY.md](../SECURITY.md#what-starts-a-build-and-what-runs-on-its-own) lists every job.
+- Start a build, a rollback or a cancel: only a click, or a command you run (`deploys deploy`, `rollback` and `cancel` act when run; `deploy-changed`, group runs and restores wait for `--yes`), except the automations you switch on yourself: scheduled deploys (`deploys schedule`, `deploys deploy-at`), autoship (`deploys autoship`) and the speed mode, which deploys what changed after each round. A `deploycenter://` link only shows a project or opens a settings tab. [SECURITY.md](../SECURITY.md#what-starts-a-build-and-what-runs-on-its-own) lists every job.
 - Merge anything, unless you switch on the merge of green pull requests (`deploys prs set autoMerge on`, off by default) or the speed mode, which merges in rounds. Autofix and scans open pull requests and never merge them; see [PRS.md](PRS.md).
 - Deploy from an AI agent: the MCP server is read-only unless you start it with `DEPLOYS_MCP_ALLOW_DEPLOY=1`, and then it asks you for each one by default (with `DEPLOYS_MCP_CONFIRM=client` the client's own approval is the only yes) ([integrations/mcp](../integrations/mcp/README.md#safety)).
 - Switch auto-deploy back on: only you can, and the [guard](GUARD.md) turns it off again.

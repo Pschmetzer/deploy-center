@@ -42,9 +42,10 @@ need_cli() {
 
 # One line per project: "platform:name<TAB>✗ name  platform  failed", failed first, then building, waiting, live.
 list() {
-  local out waiting
-  out="$("$bin" status --json --no-github </dev/null 2>/dev/null)"
-  jq -e 'type == "array"' >/dev/null 2>&1 <<<"$out" || {
+  local out waiting src=0
+  out="$("$bin" status --json --no-github </dev/null 2>/dev/null)" || src=$?
+  # An empty list with a failed exit is "nothing could be read" (an expired token), not "all live".
+  jq -e --argjson rc "$src" 'type == "array" and (length > 0 or $rc == 0)' >/dev/null 2>&1 <<<"$out" || {
     say "Could not read the projects (run deploys status in a terminal to see why)." \
         "Konnte die Projekte nicht lesen (deploys status im Terminal zeigt, warum)." >&2; echo >&2
     return 1; }
@@ -52,7 +53,8 @@ list() {
   jq -e 'type == "array"' >/dev/null 2>&1 <<<"$waiting" || waiting='[]'
   jq -r --argjson waiting "$waiting" --argjson de "$de" '
     def w(en; de): if $de then de else en end;
-    def failed: (.state // "") | test("error|fail"; "i");
+    # The phase the CLI gives decides (CRASHED, UNHEALTHY, ABANDONED and rejected are failed too); else the raw state.
+    def failed: if (.phase | type) == "string" then .phase == "failed" else (.state // .lastState // "") | test("fail|error|crash|unhealthy|degraded|abandon|reject"; "i") end;
     def ref: "\(.platform):\(.name)";
     ($waiting | map(select(type == "object") | {key: ref, value: (.pendingCommits // null)}) | from_entries) as $w
     | map(select(type == "object" and .name and .platform))

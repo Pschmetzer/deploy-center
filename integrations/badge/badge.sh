@@ -51,7 +51,7 @@ lines="$(echo "$list" | jq -r --argjson de "$de" '
   # still live). A failed or running build is never shown as a green "up to date".
   | ((.lastState // "") | ascii_downcase) as $s
   | (if .building or (.phase // "") == "building" then "building"
-     elif ($s | test("fail|error")) then "failed" else "" end) as $build
+     elif (.phase // "") == "failed" or ($s | test("fail|error|crash|unhealthy|degraded|abandon|reject")) then "failed" else "" end) as $build
   | (if $build == "building" then L("building"; "baut")
      elif $build == "failed" then L("build failed"; "Build fehlgeschlagen")
      elif .changed then

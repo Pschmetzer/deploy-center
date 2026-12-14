@@ -2,8 +2,8 @@
 # gh deploys: Deploy Center's `deploys` as a GitHub CLI extension. Every argument goes to deploys as it is:
 #   gh deploys changed
 #   gh deploys explain example-web
-# It finds deploys on PATH, else in DEPLOYS_BIN, else inside Deploy Center.app. It adds nothing of its own:
-# a start still needs --yes, as with deploys itself.
+# It finds deploys on PATH, else in DEPLOYS_BIN, else inside Deploy Center.app. It adds nothing of its own and
+# asks nothing: `gh deploys deploy web` starts at once, as `deploys deploy web` does (look first with --dry-run).
 set -u
 bin="${DEPLOYS_BIN:-}"
 if [ -z "$bin" ]; then
