@@ -4,17 +4,22 @@
 import SwiftUI
 
 enum WeekGoals {
+    /// The one week start the goals, the streak and the Monday review share: Monday 00:00 of the week
+    /// `now` is in, whatever the region's first weekday (the settings say "Mon–today").
+    nonisolated static func mondayStart(_ now: Date, calendar: Calendar = .current) -> Date? {
+        var cal = calendar; cal.firstWeekday = 2
+        return cal.dateInterval(of: .weekOfYear, for: now)?.start
+    }
+
     /// Deploys that went somewhere since Monday 00:00 of the week `now` is in.
     nonisolated static func thisWeek(_ list: [JournalEntry], now: Date = Date(), calendar: Calendar = .current) -> Int {
-        var cal = calendar; cal.firstWeekday = 2
-        guard let start = cal.dateInterval(of: .weekOfYear, for: now)?.start else { return 0 }
+        guard let start = mondayStart(now, calendar: calendar) else { return 0 }
         return JournalStats.outcomes(list).filter { $0.at >= start && $0.at <= now }.count
     }
 
     /// Failed deploys since Monday 00:00 (same week as `thisWeek`).
     nonisolated static func failedThisWeek(_ list: [JournalEntry], now: Date = Date(), calendar: Calendar = .current) -> Int {
-        var cal = calendar; cal.firstWeekday = 2
-        guard let start = cal.dateInterval(of: .weekOfYear, for: now)?.start else { return 0 }
+        guard let start = mondayStart(now, calendar: calendar) else { return 0 }
         return JournalStats.outcomes(list).filter { $0.kind == .failed && $0.at >= start && $0.at <= now }.count
     }
 

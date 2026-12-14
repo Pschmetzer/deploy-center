@@ -20,4 +20,4 @@ Nummern wie in [IDEEN-15.md](IDEEN-15.md). „erledigt“ heißt umgesetzt und p
 | 22 | entfällt | das Skript nimmt `main` ohnehin als Vorgabe; Ref-Auflösung gehört ins CLI |
 | 45 (Teil), 73, 74, 76, 77, 81, 85, 86, 87, 88, 89, 90, 97 (Teil) | erledigt | Barrierefreiheit 1 |
 | 103, 104, 107 | erledigt | UX 1 |
-| 109 | offen | `thisWeek` hängt an Montag, Tests und Wochenzusammenfassung rechnen damit; braucht eine gemeinsame Quelle |
+| 109 | erledigt | eine Quelle `WeekGoals.mondayStart` für Ziele, Serie und Wochenrückblick; die Woche beginnt bewusst überall am Montag, die Einstellungen sagen „Mo–heute“ |

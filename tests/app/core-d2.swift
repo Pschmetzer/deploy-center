@@ -38,6 +38,8 @@ import AppKit
     let wed = cal.date(from: DateComponents(year: 2026, month: 12, day: 9, hour: 12))!
     func at(_ daysAgo: Double, _ r: String) -> JournalEntry { JournalEntry(at: wed.addingTimeInterval(-daysAgo * 86400), platform: "vercel", name: "p", result: r, seconds: nil, detail: nil) }
     let gl = [at(30, "live"), at(8, "live"), at(9, "live"), at(1, "failed"), at(0.5, "failed")]
+    let sunUS: Calendar = { var c = cal; c.firstWeekday = 1; return c }()
+    expect("goal: the week starts on Monday in every region", WeekGoals.mondayStart(wed, calendar: sunUS), cal.date(from: DateComponents(year: 2026, month: 12, day: 7)))
     expect("goal: failed this week", WeekGoals.failedThisWeek(gl, now: wed, calendar: cal), 2)
     expect("goal: streak of clean weeks", WeekGoals.cleanStreak(gl, maxFailed: 0, now: wed, calendar: cal) >= 1, true)
     expect("goal: streak stops at a bad week", WeekGoals.cleanStreak([at(30, "live"), at(8, "failed"), at(9, "failed")], maxFailed: 0, now: wed, calendar: cal), 0)

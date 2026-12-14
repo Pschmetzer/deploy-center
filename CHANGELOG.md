@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Railway: projects with more services than the first page list all of them (the rest is read page by page) instead of warning that the list is incomplete.
+- Mac app: the weekly goals, the clean-week streak and the Monday review share one week start (Monday).
 - Mac and iPhone: `file:` search, "What does this migration do?" and "Ask Claude about the state" (prepared questions, you send them), who did it in the history, "run now" for guard and reports, the risk of waiting changes on the iPhone, account name in the header, tabs in the toolbar in compact mode, "merged PRs not live".
 - Mac app: "Check with Codex …" in the footer's More menu and in the Deploy menu opens the Codex bug scan in Settings.
 
