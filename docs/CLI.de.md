@@ -347,6 +347,7 @@ deploys ai explain|notes|ship|ask <p>    # Claude fragen (eigener Anthropic-Schl
 deploys scan start <owner/repo> | status # Claude Code auf diesem Mac sucht Fehler und öffnet eine Fix-PR (mergt nie)
 deploys check start <owner/repo>         # OSV-Scanner, gitleaks und Semgrep lokal, nur lesend
 deploys nightly schedule on [HH:MM]|off  # jede Nacht der Check über alle Repos, nur neue Funde zählen (standardmäßig aus)
+deploys nightly-tests on <owner/repo> | --all   # jede Nacht je Repo eine Cloud-Session: voller Test des Branches (Lint, Typecheck, Test, Build), echte Fehler fixen, ein PR; Zeiten verteilt über 00:00-06:00 (`window`), gesendet von `deploys tasks` mit dem gerade aktiven Claude-Account (list, sync, off, prompt, status --json; auch `deploys nightly tests`)
 deploys tasks list|add|run|schedule      # deine Prompts nach Zeitplan an eine Claude-Routine für gewählte Repos
 deploys jobs [--json]                    # jeder Hintergrundjob mit seinem Schalter (alle standardmäßig aus)
 deploys more [<Befehl>]                  # die Zusatzbefehle und wie man sie aufruft
