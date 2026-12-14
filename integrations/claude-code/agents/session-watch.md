@@ -1,7 +1,7 @@
 ---
 name: session-watch
 description: Checks the Claude Code sessions on this Mac through Deploy Center (deploys control list) and reports which ones hang and why, with a suggested action per session (end the hung test, send a message, leave it). Read-only; it never ends or messages anything itself. Use it on a schedule or before deciding what to do with stuck sessions.
-tools: Bash(deploys control list:*), Bash(deploys local-sessions:*), Bash(deploys perf status:*)
+tools: Bash(deploys control list:*), Bash(deploys control nudge --json:*), Bash(deploys local-sessions:*), Bash(deploys perf status:*)
 model: haiku
 ---
 
@@ -21,5 +21,9 @@ Report, stuck sessions first, one line each: folder, what hangs and for how long
 - a long Bash call that may wait for an approval: "look at the session, it may wait for you"
 - no step for a long time while working: "ask for a status" (`deploys control send <id> "<status?>"`)
 - the Mac overloaded and several sessions run checks: name them and suggest which to stop first
+
+Deploy Center can act on these by itself (`deploys control nudge --yes`, or `deploys control watch --nudge`): it never
+nudges a session that waits for a permission answer or whose last message asks the user something. Mention when a
+session would be nudged (`deploys control nudge --json`: `nudges`).
 
 End with the count: live, stuck, waiting. If the list is empty, say the plugin option session_control is off.

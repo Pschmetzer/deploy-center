@@ -335,6 +335,7 @@ deploys local-sessions [--json]          # Claude-Code-Sitzungen auf diesem Mac,
 deploys desktop-sessions [--json|close]  # Claude-Desktop-Sitzungen: fertig, aber noch offen; close beendet sie mit --yes
 deploys desktop-sessions today [--json]  # heute fertig gewordene Claude-Sitzungen (auch archivierte): Zeit, Titel, Projekt, Kurzfassung, PRs; Leiste „Heute erledigt“ im Hauptfenster
 deploys control list|send|abort|clean    # hängende Sitzungen finden, eine Nachricht schicken, einen hängenden Test beenden
+deploys control nudge [--yes]            # Sitzungen anstoßen, die von selbst hängen: „weiter“ an eine, deren Zug ohne Frage an dich endete, „nicht wiederholen“ an eine, die sich im Kreis dreht, ein hängender Bash-Aufruf wird beendet; bei Stillstand Journal und Mitteilung. Nie eine, die auf deine Antwort wartet
 deploys sessions [--hours 6]             # Claude-Cloud-Sitzungen auf GitHub: gemergt, wartend, festgefahren
 deploys speed on|off|status              # Turbo für einen PR-Rückstand (standardmäßig aus)
 deploys worktree-deps <Worktree>         # ein Worktree bekommt node_modules des Haupt-Checkouts als APFS-Klon (macOS)
