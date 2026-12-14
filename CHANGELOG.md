@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The prompt add-on's README shows the segment in a Nushell prompt and in Zellij's status bar (zjstatus).
 - The section links on the German docs pages are labelled in German for screen readers.
 - Website: on German guides and blog posts, the copy button on code blocks and the theme switch speak German ("Kopieren", "Zum dunklen Modus wechseln"), for screen readers too.
 - Integrations: the prompt README shows the deploy counts as a Hammerspoon menu bar item.

@@ -52,12 +52,34 @@ function fish_right_prompt
 end
 ```
 
+## Nushell
+
+```nu
+# in config.nu: on the right of the prompt
+$env.PROMPT_COMMAND_RIGHT = {|| run-external $"($env.HOME)/.local/bin/deploys-prompt.sh" }
+```
+
 ## tmux
 
 ```text
 # ~/.tmux.conf
 set -g status-right '#(~/.local/bin/deploys-prompt.sh --tmux) %H:%M'
 set -g status-interval 60
+```
+
+## Zellij
+
+With the [zjstatus](https://github.com/dj95/zjstatus) plugin, a command widget puts the counts in Zellij's status bar.
+zjstatus runs the command without a shell, so `bash -c` expands the `~`. Grant the plugin the permission to run
+commands when Zellij asks.
+
+```kdl
+// in the zjstatus plugin block of your layout
+format_right               "{command_deploys}"
+command_deploys_command    "bash -c '~/.local/bin/deploys-prompt.sh'"
+command_deploys_format     "{stdout}"
+command_deploys_interval   "60"
+command_deploys_rendermode "static"
 ```
 
 ## WezTerm
