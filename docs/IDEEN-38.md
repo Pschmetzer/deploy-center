@@ -26,5 +26,5 @@ eine spätere Runde.
 - [Bug|S] deploys, lib/completion.sh, lib/verify.sh — `history <p> --bogus`, `logs --id` ohne Wert (oder `--id --follow`), `completion ksh`, `watch --and`/`--timeout`/`--interval` mit falschem Wert enden mit 1 → 2. Status: PR.
 - [Bug|S] lib/onmany.sh — `--dry-run=1` gilt nicht als Probelauf, eine unbekannte Option wird als Site-Name an den Anbieter geschickt → Probelauf; unbekannte Option ablehnen. Status: PR.
 - [Robust|S] lib/team.sh, deploys — `DEPLOYS_TEAM_TTL=10m` macht die Team-Einstellungen unlesbar; `DEPLOYS_WATCH_EVERY=0` fragt ohne Pause → auf den Standard zurückfallen. Status: PR.
-- [Bug|S] deploys (schedule every) — die gedruckte cron-Zeile für 45m oder 20h läuft nicht im genannten Abstand (`*/45` = :00 und :45). Status: offen.
-- [Bug|S] deploys (deploy-changed) — `--dry-run --yes` endet mit 1 statt 2. Status: offen.
+- [Bug|S] deploys (schedule every) — die gedruckte cron-Zeile für 45m oder 20h läuft nicht im genannten Abstand (`*/45` = :00 und :45) → der nächste Schritt, den cron genau hält, und das sagen. Status: PR.
+- [Bug|S] deploys (deploy-changed) — `--dry-run --yes` endet mit 1 statt 2 → `die_usage`. Status: PR.
