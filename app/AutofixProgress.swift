@@ -80,7 +80,7 @@ extension AutofixReport.Fire {
             }()
             return L("Claude on this Mac for \(a) · \(s)", "Claude auf dem Mac seit \(a) · \(s)")
         case .localEnded:
-            return (error.map { L("Ended without a PR · \($0)", "Beendet ohne PR · \($0)") }
+            return (error.map { L("Ended without a PR · \(Self.clipped($0, 90))", "Beendet ohne PR · \(Self.clipped($0, 90))") }
                     ?? L("Ended without a PR", "Beendet ohne PR"))
         case .routineBroken:
             let since = routineLastPRAt.map { uiDate(Date(timeIntervalSince1970: $0), date: .abbreviated, time: .omitted) }
@@ -94,6 +94,16 @@ extension AutofixReport.Fire {
         case .greenAgain: return L("Build green again ✓ (no fix PR)", "Build wieder grün ✓ (ohne Fix-PR)")
         case .endedStillRed: return L("Ended without a PR · build still red", "Beendet ohne PR · Build weiter rot")
         }
+    }
+
+    /// One line of at most `limit` characters, cut between words and marked with "…": a reason
+    /// that stops mid-word reads like the whole of it.
+    static func clipped(_ s: String, _ limit: Int) -> String {
+        let line = s.split(whereSeparator: \.isNewline).joined(separator: " ")
+        guard line.count > limit else { return line }
+        let cut = line.prefix(limit)
+        let end = cut.lastIndex(of: " ").map { cut[..<$0] } ?? cut
+        return end.trimmingCharacters(in: .whitespaces) + "…"
     }
 
     /// The four steps, ticked as far as they got, then the error and the commit: the tooltip and the detail view.
@@ -115,7 +125,7 @@ extension AutofixReport.Fire {
             "\(mark(live || o == .greenAgain)) " + L("4. Live / green again", "4. Live / wieder grün"),
             "→ " + progressText(now: now, failedNow: failedNow),
         ]
-        if let e = error, !e.isEmpty { lines.append(L("Build log: ", "Build-Log: ") + String(e.prefix(160))) }
+        if let e = error, !e.isEmpty { lines.append(L("Build log: ", "Build-Log: ") + Self.clipped(e, 600)) }
         if let s = sha, !s.isEmpty { lines.append(L("Commit: ", "Commit: ") + String(s.prefix(7))) }
         return lines
     }

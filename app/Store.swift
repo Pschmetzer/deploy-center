@@ -1246,7 +1246,7 @@ final class Store: ObservableObject {
                 v.item(id: v.name, platform: .vercel,
                        detail: v.repo.map { "\($0) · \(v.ref ?? "main")" } ?? L("no Git repository", "kein Git-Repo"),
                        note: v.auto ? L("deploys on every push", "deployt bei jedem Push")
-                           : (v.deployable ? nil : L("repo unknown", "Repo unbekannt")),
+                           : nil,
                        link: v.domain.map { "https://\($0)" }, latestState: v.latestState)
             }
         case .render:
@@ -2062,6 +2062,12 @@ final class Store: ObservableObject {
     }
     /// How much longer (percent) the newest build took than the usual one before it; nil below 40 % or a minute.
     func buildSlowdown(_ i: Item) -> Int? { Self.slowdown(durations[Self.key(i)] ?? []) }
+    /// "Last build 8 min, usually 3 min": what the percentage in the row compares.
+    static func slowdownTimes(_ d: [Double]) -> (last: Int, usual: Int)? {
+        guard slowdown(d) != nil, let last = d.last, let usual = median(Array(d.dropLast())) else { return nil }
+        return (max(1, Int((last / 60).rounded())), max(1, Int((usual / 60).rounded())))
+    }
+    func buildSlowdownTimes(_ i: Item) -> (last: Int, usual: Int)? { Self.slowdownTimes(durations[Self.key(i)] ?? []) }
     static func slowdown(_ d: [Double]) -> Int? {
         guard d.count >= 3, let last = d.last, let usual = median(Array(d.dropLast())), usual > 0,
               last > usual * 1.4, last - usual >= 60 else { return nil }
