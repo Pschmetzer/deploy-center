@@ -3472,7 +3472,7 @@ case "${1:-} ${2:-}" in
       exit 0 ;;
     report)
       # journal report [--month YYYY-MM]: what happened in a month (local time, as the default month), as Markdown (idea 38).
-      mon="$(date +%Y-%m)"; shift 2
+      mon="$(date -u +%Y-%m)"; shift 2
       while [ $# -gt 0 ]; do case "$1" in
         --month) mon="${2:-}"; shift 2 || die "Usage: deploys journal report [--month YYYY-MM]" ;;
         *) die "Usage: deploys journal report [--month YYYY-MM]" ;; esac; done
