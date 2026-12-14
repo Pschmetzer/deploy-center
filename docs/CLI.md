@@ -137,6 +137,8 @@ deploys settings diff <file> [--json]    # field by field, what importing an exp
 deploys weeks [--days 7] [--project <name> | --by-project] [--json]   # the last --days days against the same number before: deploys, failure rate, typical recovery, open failures (from the journal; reads only)
 deploys export [--format csv|json] [--what journal|costs|all] [--days 30] [--project <name>] [--out <file>]   # journal and Vercel costs with a fixed schema (below); secrets in details masked, files 0600
 deploys clean [--root <dir>] [--days 2] [--worktrees] [--docker] [--min-free <GB>] [--yes] [--json]   # free disk space in old git worktrees: ignored build output, with --worktrees merged worktrees without changes, with --docker Docker's old build cache and dangling images (a report without --yes)
+deploys startup [--json]                            # launch agents and daemons: what starts by itself
+deploys startup off|on <label> [--yes] [--force]    # launchctl disable and back; daemons: shows the sudo command
 deploys updates [--json]                            # Homebrew and App Store updates that wait (nothing is installed)
 deploys clean schedule on|off|status [--min-free 60]   # daily at 04:30, build output and Docker's old build cache, when less than <GB> are free
 deploys clean schedule worktrees on|off             # merged, unchanged worktrees too: daily and every few hours (perf agent)
