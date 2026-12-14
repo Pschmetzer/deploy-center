@@ -36,3 +36,6 @@ Nummern wie in `docs/IDEEN-15.md`, Abschnitt "E. iPhone/iPad-App". ✅ = gebaut,
 | 12 | ✅ | `explain(error)` bei "Laufende Builds unbekannt"; die `LAError`-Stellen bleiben (kein URLError, `explain` fiele auf dasselbe zurück) |
 | 13 | ✅ | `TokenShape.teamProblem` (`team_`-Präfix) |
 | 60 | ✅ | `PhoneProject.nameList` kürzt auf 5 Namen |
+| 90, 91, 92 | ✅ | `ios/smoke.sh`: kleinstes iPhone, größtes iPad, Dunkelmodus mit mehr Kontrast, die `deploycenter://`-Links (Querformat und `reduce_motion` kann `simctl` nicht) |
+| 93 | ✅ | Release-Build mit Warnungen als Fehler und `analyze` in ci.yml |
+| 96, 102, 104, 105 | ✅ | `scripts/check-appstore.py` (Feldlängen, Markennamen, "Was ist neu" je Version), getrennte Versionszählung dokumentiert |

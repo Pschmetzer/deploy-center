@@ -410,6 +410,68 @@ contains "cask: depends_on macos follows MIN_OS ($min_os)" "$cask_out" "depends_
 contains "cask: a fork release names its own repo" "$cask_out" "github.com/fork/deploy-center/releases"
 contains "cask: uninstall removes the launchd jobs" "$cask_out" '"app.deploycenter.guard"'
 
+# check-site.py: a German page with fewer FAQ questions than its English twin fails; English text there is a warning.
+s2="$tmp/s2"; mkdir -p "$s2/de"; touch "$s2/favicon.ico"
+twin() {  # $1 file, $2 lang, $3 canonical path, $4 number of FAQ questions, $5 body
+  python3 - "$s2/$1" "$2" "$3" "$4" "$5" <<'PY'
+import json, sys
+f, lang, path, n, body = sys.argv[1:]
+qs = [{"@type": "Question", "name": f"Q{i}", "acceptedAnswer": {"@type": "Answer", "text": f"A{i}"}} for i in range(int(n))]
+ld = json.dumps({"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": qs})
+site = "https://deploycenter.app"
+open(f, "w").write(f"""<!doctype html><html lang="{lang}"><head><title>T</title><meta name="description" content="d">
+<link rel="canonical" href="{site}{path}"><link rel="alternate" hreflang="en" href="{site}/"><link rel="alternate" hreflang="de" href="{site}/de/">
+<meta property="og:title" content="t"><meta property="og:url" content="{site}{path}"><meta property="og:image" content="{site}/og.png">
+<link rel="shortcut icon" href="/favicon.ico"><script type="application/ld+json">{ld}</script></head><body><h1>T</h1>
+{''.join(f"<p>Q{i}</p><p>A{i}</p>" for i in range(int(n)))}{body}</body></html>""")
+PY
+}
+printf '<urlset><url><loc>https://deploycenter.app/</loc></url><url><loc>https://deploycenter.app/de/</loc></url></urlset>\n' > "$s2/sitemap.xml"
+twin index.html en / 2 ''
+twin de/index.html de /de/ 2 '<p>Das ist eine Seite mit der Anleitung, die du für dein Projekt nutzen kannst, wenn du willst.</p>'
+out="$(python3 "$repo/scripts/check-site.py" "$s2" 2>&1)"; expect "check-site: German and English twins with the same FAQ pass" "$?" 0
+twin de/index.html de /de/ 1 '<p>This is a page with the guide that you can use for your project when you want to and it is not hard.</p>'
+out="$(python3 "$repo/scripts/check-site.py" "$s2" 2>&1)"; expect "check-site: a German page with a question less fails" "$?" 1
+contains "check-site: names the FAQ count" "$out" "1 FAQ questions, the English page index.html has 2"
+contains "check-site: warns about an English paragraph" "$out" "reads as English"
+
+# appcast.py --zip: the minimum macOS of the feed is the app's own (IDEEN-15 D126).
+python3 - "$tmp/rel.zip" <<'PY'
+import plistlib, sys, zipfile
+with zipfile.ZipFile(sys.argv[1], "w") as z:
+    z.writestr("Deploy Center.app/Contents/Info.plist", plistlib.dumps({"LSMinimumSystemVersion": "15.0"}))
+    z.writestr("Deploy Center.app/Contents/Frameworks/Sparkle.framework/Resources/Info.plist", plistlib.dumps({"LSMinimumSystemVersion": "10.13"}))
+PY
+printf 'Notes\n' > "$tmp/notes.md"
+sig="$(printf 'A%.0s' $(seq 1 86))=="
+acast() { python3 -I scripts/appcast.py --appcast "$tmp/ac.xml" --version 1.2.3 --url https://example.com/a.zip --length 10 --signature "$sig" --notes "$tmp/notes.md" "$@" 2>&1; }
+out="$(acast --zip "$tmp/rel.zip" --min-os 14.0)"; expect "appcast: --min-os that differs from the zip fails" "$?" 1
+contains "appcast: says what the app asks for" "$out" "asks for macOS 15.0"
+out="$(acast --zip "$tmp/rel.zip")"; expect "appcast: the zip's minimum is taken" "$?" 0
+contains "appcast: writes the app's minimum, not a framework's" "$(cat "$tmp/ac.xml")" "<sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>"
+out="$(acast --zip "$tmp/rel.zip" --min-os 15.0)"; expect "appcast: a matching --min-os passes" "$?" 0
+
+# check-links.py --external: a failure is asked again, the allow list skips known false alarms and expires.
+out="$(cd "$repo/scripts" && python3 -I - "$tmp/allow.txt" <<'PY'
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("cl", "check-links.py"); cl = importlib.util.module_from_spec(spec); spec.loader.exec_module(cl)
+open(sys.argv[1], "w").write("# note\nhttps://blocked.example.net/ 2999-01-01 bot wall\nhttps://old.example.net/ 2000-01-01 was down\nnot a line\n")
+allow, stale = cl.load_allow(sys.argv[1], today="2026-12-14")
+print("allow", len(allow), "stale", len(stale))
+calls = []
+def asker(url):
+    calls.append(url)
+    return 503 if calls.count(url) == 1 else 200
+print("flaky", cl.check_external({"https://flaky.example.net/": {"a.html"}}, asker, allow, wait=0), len(calls))
+print("dead", len(cl.check_external({"https://dead.example.net/": {"a.html"}}, lambda u: 404, allow, wait=0)))
+print("skipped", cl.check_external({"https://blocked.example.net/x": {"a.html"}}, lambda u: 404, allow, wait=0))
+PY
+)"
+contains "check-links: one valid allow line, two stale" "$out" "allow 1 stale 2"
+contains "check-links: a passing failure is asked again" "$out" "flaky [] 2"
+contains "check-links: a dead link stays dead" "$out" "dead 1"
+contains "check-links: an allowed address is skipped" "$out" "skipped []"
+
 echo
 if [ "$fails" -gt 0 ]; then echo "$fails failed"; exit 1; fi
 echo "All release tests passed."
