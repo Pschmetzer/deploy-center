@@ -15,7 +15,7 @@ price_main() {  # price_main [set <p> <usd> | unset <p>]
   local p="${2:-}" v="${3:-}" tmp
   case "${1:-}" in
     set|unset)
-      case "$p" in vercel|render) ;; *) die "Usage: deploys price set <vercel|render> <usd per build minute> | unset <vercel|render>" ;; esac
+      case "$p" in vercel|render) ;; *) die_usage "Usage: deploys price set <vercel|render> <usd per build minute> | unset <vercel|render>" ;; esac
       [ -f "$PRICES" ] || echo '{}' > "$PRICES"
       tmp="$(mktemp "$CONFIG_DIR/prices.XXXXXX")" || die "Could not write $PRICES."
       if [ "$1" = set ]; then
@@ -35,7 +35,7 @@ price_main() {  # price_main [set <p> <usd> | unset <p>]
       if [ "${json:-0}" = 1 ]; then echo "$out"
       else echo "$out" | jq -r '"vercel: \(.vercelUsdPerMinute // "not set")\(if .source.vercel == "env" then " (DEPLOYS_VERCEL_USD_PER_MIN)" else "" end)",
                                  "render: \(.renderUsdPerMinute // "not set")\(if .source.render == "env" then " (DEPLOYS_RENDER_USD_PER_MIN)" else "" end)"'; fi ;;
-    *) die "Usage: deploys price [set <vercel|render> <usd per build minute> | unset <vercel|render>]" ;;
+    *) die_usage "Usage: deploys price [set <vercel|render> <usd per build minute> | unset <vercel|render>]" ;;
   esac
 }
 
@@ -128,8 +128,8 @@ budget_json() {  # budget_json <usd this run would add>
 budget_main() {  # budget_main [set <usd> [--strict] | off]
   case "${1:-}" in
     set)
-      [[ "${2:-}" =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "Usage: deploys budget set <dollars a month> [--strict]"
-      case "$2" in 0|0.*[!1-9]|0.0*|00*) [[ "$2" =~ [1-9] ]] || die "Usage: deploys budget set <dollars a month> [--strict] (0 would stop every deploy-changed --yes: use deploys budget off to remove the budget)" ;; esac
+      [[ "${2:-}" =~ ^[0-9]+(\.[0-9]+)?$ ]] || die_usage "Usage: deploys budget set <dollars a month> [--strict]"
+      case "$2" in 0|0.*[!1-9]|0.0*|00*) [[ "$2" =~ [1-9] ]] || die_usage "Usage: deploys budget set <dollars a month> [--strict] (0 would stop every deploy-changed --yes: use deploys budget off to remove the budget)" ;; esac
       local strict=false; [ "${3:-}" != --strict ] || strict=true
       jq -n --argjson v "$2" --argjson s "$strict" '{monthlyUsd:$v, strict:$s}' | atomic_write "$BUDGET" || die "Could not write $BUDGET."
       echo "Budget: \$$2 a month of Vercel build charges. deploy-changed --yes stops before going over it$([ "$strict" = true ] && echo ", and when the spending cannot be read")." ;;
@@ -139,7 +139,7 @@ budget_main() {  # budget_main [set <usd> [--strict] | off]
       if [ "${json:-0}" = 1 ]; then echo "$out"
       elif [ "$out" = null ]; then echo "No budget (deploys budget set 50)."
       else echo "$out" | jq -r '"$\(.spentUsd // "?") of $\(.monthlyUsd) spent this month\(if .spentUsd == null then " (\(.why))" else "" end)\(if .strict then "; strict" else "" end)."'; fi ;;
-    *) die "Usage: deploys budget [set <dollars a month> [--strict] | off]" ;;
+    *) die_usage "Usage: deploys budget [set <dollars a month> [--strict] | off]" ;;
   esac
 }
 

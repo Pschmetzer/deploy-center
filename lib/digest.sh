@@ -120,7 +120,7 @@ digest_main() {
       --no-savings) savings=0 ;;
       --by-owner) byowner=1 ;;
       --format) fmt="${2:-}"; shift; case "$fmt" in markdown|text|json) ;; *) die_usage "--format is markdown, text or json" ;; esac ;;
-      *) die "Unknown option $1. Usage: deploys digest [--days 7] [--json | --format markdown] [--no-savings] [--by-owner]" ;;
+      *) die_usage "Unknown option $1. Usage: deploys digest [--days 7] [--json | --format markdown] [--no-savings] [--by-owner]" ;;
     esac
     shift
   done

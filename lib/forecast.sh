@@ -43,7 +43,7 @@ forecast_main() {
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --warn) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--warn takes a percent of the budget, 1 or more" ;; esac; warn="$2"; shift ;;
-      *) die "Unknown option $1. Usage: deploys forecast [--warn 80] [--json]" ;;
+      *) die_usage "Unknown option $1. Usage: deploys forecast [--warn 80] [--json]" ;;
     esac
     shift
   done

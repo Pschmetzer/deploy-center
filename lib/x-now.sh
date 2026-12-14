@@ -84,7 +84,7 @@ watch_then() {
 # `deploys now [--json]`: waiting, failing, speed, disk and what to do next.
 x_now_main() {
   local list rc=0 fail speed='{}' free days=""
-  [ $# = 0 ] || die "Usage: deploys now [--json]"
+  [ $# = 0 ] || die_usage "Usage: deploys now [--json]"
   list="$(changed_json 2>/dev/null)" || rc=$?
   nonblank "$list" || list="[]"
   fail="$("$SELF" failing --json 2>/dev/null)" || true

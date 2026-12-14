@@ -84,7 +84,7 @@ clean_main() {
       --docker) dock=1; shift ;;
       --yes) yes=1; shift ;;
       --json) shift ;;
-      *) die "Unknown option $1. Usage: deploys clean [--root <dir>]... [--days 2] [--worktrees] [--docker] [--min-free <GB>] [--yes] [--json]" ;;
+      *) die_usage "Unknown option $1. Usage: deploys clean [--root <dir>]... [--days 2] [--worktrees] [--docker] [--min-free <GB>] [--yes] [--json]" ;;
     esac
   done
   if [ ${#roots[@]} -eq 0 ]; then
@@ -206,7 +206,7 @@ clean_schedule() {
       case "$#:${2:-}" in
         1:) ;;
         3:--min-free) [[ "$3" =~ ^[0-9]+$ ]] || die_usage "--min-free needs a number of GB"; minfree="$3" ;;
-        *) die "Usage: deploys clean schedule on [--min-free 60]" ;;
+        *) die_usage "Usage: deploys clean schedule on [--min-free 60]" ;;
       esac
       [ -n "$(clean_cfg '.roots[]?')" ] || die "Set the folders first: $CONFIG_DIR/clean.json {\"roots\":[\"~/Code\"]}"
       me="$(cd "$(dirname "${SELF:?}")" && pwd)/$(basename "$SELF")"
@@ -230,6 +230,6 @@ P
       rm -f "$plist"; echo "The daily cleanup is off." ;;
     status)
       if [ -f "$plist" ]; then echo "on: $(sed -n 's#.*<string>--min-free</string><string>\([0-9]*\)</string>.*#\1#p' "$plist" | head -n 1) GB minimum, log $CONFIG_DIR/clean.log"; else echo "off"; fi ;;
-    *) die "Usage: deploys clean schedule on|off|status [--min-free 60]" ;;
+    *) die_usage "Usage: deploys clean schedule on|off|status [--min-free 60]" ;;
   esac
 }

@@ -4,6 +4,7 @@
 
 # GNU stat first in mtime: on Linux `stat -f` means the file system and "succeeds" with the wrong answer.
 declare -F die >/dev/null || die() { echo "Error: $*" >&2; exit 1; }
+declare -F die_usage >/dev/null || die_usage() { echo "Error: $*" >&2; exit 2; }
 declare -F mtime >/dev/null || mtime() { stat -c %Y "$1" 2>/dev/null || stat -f %m "$1"; }
 declare -F file_lock >/dev/null || file_lock() {
   local i=0

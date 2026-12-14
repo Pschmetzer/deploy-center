@@ -143,7 +143,7 @@ x_merges_main() {
       --days) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
       --owner) case "${2:-}" in ''|*[!A-Za-z0-9_.-]*) die_usage "--owner takes a GitHub user or organisation" ;; esac; extra="$extra$2"$'\n'; shift ;;
       --refresh) MERGES_REFRESH=1 ;;
-      *) die "Unknown option $1. $MERGES_USAGE" ;;
+      *) die_usage "Unknown option $1. $MERGES_USAGE" ;;
     esac
     shift
   done

@@ -163,6 +163,6 @@ rules_main() {  # rules_main check
         echo "$out" | jq -r '.[] | "  \(.project)  \(.rule): \(if .matched then "matches -> \(.action)" else "no (\(.unmet | join("; ")))" end)"'
       fi
       return "$rc" ;;
-    *) die "Usage: deploys rules check [--json]" ;;
+    *) die_usage "Usage: deploys rules check [--json]" ;;
   esac
 }

@@ -125,7 +125,7 @@ timeline_main() {
         case "${2:-}" in ''|/*|*..*|*[!A-Za-z0-9_+/-]*) die_usage "--tz takes a time zone like Europe/Berlin" ;; esac
         if [ -d /usr/share/zoneinfo ] && [ ! -f "/usr/share/zoneinfo/$2" ]; then die_usage "--tz: the time zone \"$2\" is not known on this machine"; fi
         tz="$2"; shift ;;
-      *) die "Unknown option $1. Usage: deploys timeline [--days 3] [--project <name>] [--limit 50] [--result <kind>] [--grep <text>] [--platform <p>] [--tz <zone>] [--cost] [--json]" ;;
+      *) die_usage "Unknown option $1. Usage: deploys timeline [--days 3] [--project <name>] [--limit 50] [--result <kind>] [--grep <text>] [--platform <p>] [--tz <zone>] [--cost] [--json]" ;;
     esac
     shift
   done
@@ -196,7 +196,7 @@ recovery_main() {
     case "$1" in
       --days) case "${2:-}" in ''|*[!0-9]*|0|???????*) die_usage "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
       --project) [ -n "${2:-}" ] || die_usage "--project takes a project name"; project="$2"; shift ;;
-      *) die "Unknown option $1. Usage: deploys recovery [--days 30] [--project <name>] [--json]" ;;
+      *) die_usage "Unknown option $1. Usage: deploys recovery [--days 30] [--project <name>] [--json]" ;;
     esac
     shift
   done
@@ -252,7 +252,7 @@ outages_main() {
       --open) open_=1 ;;
       --csv) csv=1 ;;
       --json) json=1 ;;
-      *) die "Unknown option $1. Usage: deploys outages [--days 30] [--project <name>] [--limit 20] [--open] [--csv] [--json]" ;;
+      *) die_usage "Unknown option $1. Usage: deploys outages [--days 30] [--project <name>] [--limit 20] [--open] [--csv] [--json]" ;;
     esac
     shift
   done
@@ -297,7 +297,7 @@ quietdays_main() {
       --days) case "${2:-}" in ''|*[!0-9]*|0|???????*) die_usage "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
       --project) [ -n "${2:-}" ] || die_usage "--project takes a project name"; project="$2"; shift ;;
       --json) json=1 ;;
-      *) die "Unknown option $1. Usage: deploys quiet-days [--days 30] [--project <name>] [--json]" ;;
+      *) die_usage "Unknown option $1. Usage: deploys quiet-days [--days 30] [--project <name>] [--json]" ;;
     esac
     shift
   done
@@ -340,7 +340,7 @@ when_main() {
     case "$1" in
       --days) case "${2:-}" in ''|*[!0-9]*|0|???????*) die_usage "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
       --by) case "${2:-}" in weekday|hour) by="$2" ;; *) die_usage "--by takes weekday or hour" ;; esac; shift ;;
-      *) die "Unknown option $1. Usage: deploys when [--days 90] [--by weekday|hour] [--json]" ;;
+      *) die_usage "Unknown option $1. Usage: deploys when [--days 90] [--by weekday|hour] [--json]" ;;
     esac
     shift
   done

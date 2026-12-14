@@ -82,7 +82,7 @@ watch_main() {
         --quiet) wquiet=1 ;;
         --timeout) maxw="$(duration_s "${2:-}")" || die_usage "--timeout takes a time: 90s, 30m or 2h"; shift ;;
         --interval) wpoll="$(duration_s "${2:-}")" || die_usage "--interval takes a time: 5s or 1m"; [ "$wpoll" -ge 2 ] || die_usage "--interval is 2 seconds or more"; shift ;;
-        -*) die "Unknown option $1. Usage: deploys watch <project> [<deploy id>] [--preview] [--timeout 30m] [--interval 6s] [--quiet] [--json]" ;;
+        -*) die_usage "Unknown option $1. Usage: deploys watch <project> [<deploy id>] [--preview] [--timeout 30m] [--interval 6s] [--quiet] [--json]" ;;
         *) did="$1" ;;
       esac; shift
     done
@@ -177,7 +177,7 @@ verify_main() {
         --retry-connrefused) retryconn=1 ;;
         # How long to wait for the build to finish before checking (default 30m): a stuck build must not hold this for ever.
         --watch-timeout) wto="${2:-}"; shift; duration_s "$wto" >/dev/null 2>&1 || die "--watch-timeout takes a time: 90s, 30m or 2h" ;;
-        *) die "Unknown option $1. Usage: deploys verify <project> [--path /health] [--expect 200|2xx] [--follow] [--tries 3] [--every 5] [--need 1] [--max-time 20] [--match <text>] [--header 'Name: part'] [--cert-days N] [--warmup 30s] [--retry-connrefused] [--watch-timeout 30m] [--rollback-after 10] [--no-rollback] [--url <address>] [--json]" ;;
+        *) die_usage "Unknown option $1. Usage: deploys verify <project> [--path /health] [--expect 200|2xx] [--follow] [--tries 3] [--every 5] [--need 1] [--max-time 20] [--match <text>] [--header 'Name: part'] [--cert-days N] [--warmup 30s] [--retry-connrefused] [--watch-timeout 30m] [--rollback-after 10] [--no-rollback] [--url <address>] [--json]" ;;
       esac
       shift
     done

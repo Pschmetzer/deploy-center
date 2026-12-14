@@ -81,7 +81,7 @@ lint_doctor_lines() {
 
 x_lint_main() {
   local name f probs rows="[]" bad=0 checked=0
-  [ "$#" -eq 0 ] || die "Unknown option $1. Usage: deploys lint [--json]"
+  [ "$#" -eq 0 ] || die_usage "Unknown option $1. Usage: deploys lint [--json]"
   for name in $LINT_FILES; do
     f="$CONFIG_DIR/$name.json"; [ -f "$f" ] || continue
     checked=$((checked + 1))

@@ -64,7 +64,7 @@ note_text() {
 
 note_main() {
   local name="${1:-}" text
-  [ "$#" -ge 2 ] || die "Usage: deploys note <project> \"text\""
+  [ "$#" -ge 2 ] || die_usage "Usage: deploys note <project> \"text\""
   shift
   case "$name" in *[!A-Za-z0-9._:/@-]*|'') die_usage "A project name has letters, digits and . _ : / @ - only" ;; esac
   text="$(note_text "$*")" || exit 1

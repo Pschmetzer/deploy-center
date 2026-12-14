@@ -480,7 +480,7 @@ team_expire() {
 # The branch head is the commit asked about; the ask is written to the team journal. Starts nothing.
 team_ask() {
   local p="$1" js="${2:-}" eff plat repo ref need sha me a
-  [ -n "$p" ] || die "Usage: deploys team ask <project> [--json]"
+  [ -n "$p" ] || die_usage "Usage: deploys team ask <project> [--json]"
   eff="$(team_effective)" || die "Could not work out the team config (see above)"
   jq -e --arg p "$p" '.projects | has($p)' <<< "$eff" >/dev/null || die "$p is not in the team config (deploys config lists the projects)"
   plat="$(jq -r --arg p "$p" '.projects[$p].platform.value // ""' <<< "$eff")"

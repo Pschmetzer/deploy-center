@@ -80,7 +80,7 @@ evening_schedule() {
       [ -n "$at" ] || at=null
       if [ "${json:-0}" = 1 ]; then jq -n --argjson on "$on" --argjson at "$at" '{scheduled:$on, at:$at}'
       elif [ "$on" = true ]; then echo "on, every day at $(echo "$at" | tr -d '"')"; else echo off; fi ;;
-    *) die "Usage: deploys evening schedule on [HH:MM] | off | status [--json]" ;;
+    *) die_usage "Usage: deploys evening schedule on [HH:MM] | off | status [--json]" ;;
   esac
 }
 
@@ -103,7 +103,7 @@ x_evening_main() {
       --no-notify) notify=0 ;;
       --no-file) file=0 ;;
       --offline) offline=1 ;;
-      *) die "Unknown option $1. Usage: deploys evening [--hours N] [--json] [--no-notify] [--no-file] [--offline] | last [--json] | schedule on [HH:MM]|off|status" ;;
+      *) die_usage "Unknown option $1. Usage: deploys evening [--hours N] [--json] [--no-notify] [--no-file] [--offline] | last [--json] | schedule on [HH:MM]|off|status" ;;
     esac
     shift
   done

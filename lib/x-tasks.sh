@@ -417,7 +417,7 @@ tasks_schedule() {
       local on=false
       [ -f "$(job_plist "$TASKS_LABEL")" ] && command -v launchctl >/dev/null 2>&1 && launchctl print "gui/$(id -u)/$TASKS_LABEL" >/dev/null 2>&1 && on=true
       if [ "${json:-0}" = 1 ]; then jq -n --argjson on "$on" '{scheduled:$on}'; elif [ "$on" = true ]; then echo on; else echo off; fi ;;
-    *) die "Usage: deploys tasks schedule on | off | status [--json]" ;;
+    *) die_usage "Usage: deploys tasks schedule on | off | status [--json]" ;;
   esac
 }
 
@@ -476,7 +476,7 @@ tasks_add() {
       --blocks) blocks="${2:-}"; shift ;; --every) every="${2:-}"; shift ;; --at) at="${2:-}"; shift ;; --minute) minute="${2:-}"; shift ;;
       --date) date="${2:-}"; shift ;; --days) days="${2:-}"; shift ;; --model) model="${2:-}"; shift ;; --account) acct="${2:-}"; shift ;;
       --name) name="${2:-}"; shift ;; --id) id="${2:-}"; shift ;; --on) on=true ;; --preset) preset="${2:-}"; shift ;;
-      -*) die "Unknown option $1. $usage" ;;
+      -*) die_usage "Unknown option $1. $usage" ;;
       *) [ -z "$repo" ] || die "$usage"; repo="$1" ;;
     esac
     shift
@@ -545,7 +545,7 @@ tasks_routine_cmd() {
 
 tasks_token_cmd() {  # set|forget --routine <id>
   local what="$1" acct="" key; shift
-  while [ "$#" -gt 0 ]; do case "$1" in --routine) acct="${2:-}"; shift ;; *) die "Usage: deploys tasks set-token|forget-token --routine <trig_id>" ;; esac; shift; done
+  while [ "$#" -gt 0 ]; do case "$1" in --routine) acct="${2:-}"; shift ;; *) die_usage "Usage: deploys tasks set-token|forget-token --routine <trig_id>" ;; esac; shift; done
   # One token per routine: a shared one would go to the routines of other accounts too and fail there.
   echo "$acct" | grep -Eq "$TASKS_TRIG_RE" || die "Name the routine: deploys tasks set-token --routine trig_01AbC… (each routine has its own token)"
   command -v security >/dev/null 2>&1 || die "No keychain here: set DEPLOYS_TASKS_TOKEN in the environment instead"
@@ -564,13 +564,13 @@ x_tasks_main() {
   local cmd="${1:-list}"; [ "$#" -eq 0 ] || shift
   case "$cmd" in add|remove|enable|disable|save|routine|import) tasks_locked ;; esac
   case "$cmd" in
-    list) [ "$#" -eq 0 ] || die "Usage: deploys tasks list [--json]"; tasks_list ;;
+    list) [ "$#" -eq 0 ] || die_usage "Usage: deploys tasks list [--json]"; tasks_list ;;
     status) tasks_status_json ;;
     blocks) if [ "${json:-0}" = 1 ]; then tasks_conf | jq .blocks; else tasks_conf | jq -r '.blocks[] | "\(.id)\t\(.name)\t\(.text | .[0:70])…"' | table; fi ;;
     presets) declare -F tasktpl_presets_list >/dev/null || die "tasks presets needs lib/tasktemplates.sh next to deploys."; tasktpl_presets_list "$@" ;;
     templates) declare -F tasktpl_list >/dev/null || die "tasks templates needs lib/tasktemplates.sh next to deploys."; tasktpl_list "$@" ;;
     template) declare -F tasktpl_add >/dev/null || die "tasks template needs lib/tasktemplates.sh next to deploys."
-              [ "${1:-}" = add ] || die "Usage: deploys tasks template add <id>... | --all"; shift; tasktpl_add "$@" ;;
+              [ "${1:-}" = add ] || die_usage "Usage: deploys tasks template add <id>... | --all"; shift; tasktpl_add "$@" ;;
     add) tasks_add "$@" ;;
     export) declare -F taskshare_export_cmd >/dev/null || die "tasks export needs lib/taskshare.sh next to deploys."; taskshare_export_cmd "$@" ;;
     import) declare -F taskshare_import_cmd >/dev/null || die "tasks import needs lib/taskshare.sh next to deploys."; taskshare_import_cmd "$@" ;;
@@ -579,8 +579,8 @@ x_tasks_main() {
     disable) tasks_set_task "${1:-}" "(.tasks[] | select(.id == \$id)).on = false" "Task ${1:-} is off." ;;
     run)
       local id="" yes="" dry=""
-      while [ "$#" -gt 0 ]; do case "$1" in --yes) yes=1 ;; --dry-run) dry=1 ;; -*) die "Usage: deploys tasks run <task> --yes | --dry-run" ;; *) id="$1" ;; esac; shift; done
-      [ -n "$id" ] || die "Usage: deploys tasks run <task> --yes | --dry-run"
+      while [ "$#" -gt 0 ]; do case "$1" in --yes) yes=1 ;; --dry-run) dry=1 ;; -*) die_usage "Usage: deploys tasks run <task> --yes | --dry-run" ;; *) id="$1" ;; esac; shift; done
+      [ -n "$id" ] || die_usage "Usage: deploys tasks run <task> --yes | --dry-run"
       [ -n "$yes" ] || [ -n "$dry" ] || die "This sends \"$id\" to Claude now. Add --yes to send it, or --dry-run to see the text."
       [ -n "$dry" ] || require_write "tasks run"
       local clk; clk="$(tasks_clock)"
@@ -593,7 +593,7 @@ x_tasks_main() {
       tasks_send "$id" "${clk%% *}T$(echo "$clk" | cut -d' ' -f2)-now" "$dry" ;;
     tick)
       local yes="" dry=""
-      while [ "$#" -gt 0 ]; do case "$1" in --yes) yes=1 ;; --dry-run) dry=1 ;; *) die "Usage: deploys tasks tick --yes [--dry-run]" ;; esac; shift; done
+      while [ "$#" -gt 0 ]; do case "$1" in --yes) yes=1 ;; --dry-run) dry=1 ;; *) die_usage "Usage: deploys tasks tick --yes [--dry-run]" ;; esac; shift; done
       [ -n "$yes" ] || [ -n "$dry" ] || die "This sends every task that is due. Add --yes (the scheduled job does), or --dry-run."
       tasks_tick "$dry" ;;
     schedule) tasks_schedule "$@" ;;
@@ -604,6 +604,6 @@ x_tasks_main() {
     forget-token) tasks_token_cmd forget "$@" ;;
     repos) if [ "${json:-0}" = 1 ]; then tasks_repos; else tasks_repos | jq -r '.[]'; fi ;;
     prompt) tasks_prompt ;;
-    *) die "Usage: deploys tasks [list|blocks|templates|template add|presets|add|export|import|remove|enable|disable|run|tick|schedule|save|routine|set-token|forget-token|accounts|repos|prompt|status] (deploys more tasks)" ;;
+    *) die_usage "Usage: deploys tasks [list|blocks|templates|template add|presets|add|export|import|remove|enable|disable|run|tick|schedule|save|routine|set-token|forget-token|accounts|repos|prompt|status] (deploys more tasks)" ;;
   esac
 }

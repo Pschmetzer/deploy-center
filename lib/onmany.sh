@@ -7,7 +7,7 @@
 on_many() {
   local p="$1" label="$2" one="$3" mine="$4" a t="" dry="" j="" todo id bad=0; shift 4
   # --dry-run=… counts as a dry run (as the guard in deploys reads it); any other option is a mistake, never a name.
-  for a in "$@"; do case "$a" in --dry-run|--dry-run=*) dry=1 ;; --json) j=1 ;; --all) t="$a" ;; -*) die "Unknown option $a" ;; *) t="$a" ;; esac; done
+  for a in "$@"; do case "$a" in --dry-run|--dry-run=*) dry=1 ;; --json) j=1 ;; --all) t="$a" ;; -*) die_usage "Unknown option $a" ;; *) t="$a" ;; esac; done
   [ "${json:-0}" != 1 ] || j=1
   [ -n "$t" ] || die "Give a name or --all"
   todo="$t"; [ "$t" != --all ] || todo="$mine"

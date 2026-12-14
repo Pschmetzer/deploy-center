@@ -313,7 +313,7 @@ repos_main() {
     last)
       [ -f "$CONFIG_DIR/repos-last.json" ] || { [ "${json:-0}" = 1 ] && echo '{"ranAt":null,"repos":[]}' || echo "No run yet: deploys repos status"; return 0; }
       cat "$CONFIG_DIR/repos-last.json"; return 0 ;;
-    *) die "Usage: deploys repos status [--no-fetch] [--only <state>] [--name <repo>] [--json] | repos sync [--yes] [--json] | repos unpushed [--json] | repos last | repos schedule on|off|status | repos stranded [--json] | repos rescue <folder> [--yes] | repos rescue --auto [--yes] | repos rescue schedule on|off|status | repos clean [--yes] | repos clean schedule on|off|status" ;;
+    *) die_usage "Usage: deploys repos status [--no-fetch] [--only <state>] [--name <repo>] [--json] | repos sync [--yes] [--json] | repos unpushed [--json] | repos last | repos schedule on|off|status | repos stranded [--json] | repos rescue <folder> [--yes] | repos rescue --auto [--yes] | repos rescue schedule on|off|status | repos clean [--yes] | repos clean schedule on|off|status" ;;
   esac
   while [ $# -gt 0 ]; do
     case "$1" in
@@ -322,7 +322,7 @@ repos_main() {
         case "$only" in current|updated|switched|behind|merged|unmerged|diverged|detached|needs-hand|error|no-remote) ;;
           *) die_usage "--only takes a state: needs-hand, behind, merged, unmerged, current, updated, switched, diverged, detached, no-remote or error" ;; esac ;;
       --name) want="${2:-}"; shift; [ -n "$want" ] || die_usage "--name needs the folder name of a repo" ;;
-      *) die "Unknown option $1 for deploys repos $cmd" ;;
+      *) die_usage "Unknown option $1 for deploys repos $cmd" ;;
     esac; shift
   done
   if [ -n "$want" ] && ! repos_list | awk -v n="$want" '{ b = $0; sub(/.*\//, "", b) } b == n { f = 1 } END { exit !f }'; then
@@ -394,7 +394,7 @@ repos_main() {
 # a careless `git branch -D` would take. Reads the checkouts only (no fetch), changes nothing.
 repos_unpushed() {
   local a r def b h n res rows
-  for a in "$@"; do case "$a" in --json) json=1 ;; *) die "Usage: deploys repos unpushed [--json]" ;; esac; done
+  for a in "$@"; do case "$a" in --json) json=1 ;; *) die_usage "Usage: deploys repos unpushed [--json]" ;; esac; done
   rows="$(mktemp)"
   while IFS= read -r r; do
     # Most repos have nothing: one look for the whole repo before one per branch.
@@ -425,7 +425,7 @@ repos_schedule() {
       if [ -f "$(job_plist "$REPOS_LABEL")" ]; then echo "on (every 30 minutes and at login)"; else echo "off"; fi
       [ ! -f "$CONFIG_DIR/repos-last.json" ] || jq -r '"last run \(.ranAt): \(.summary.repos) repos, \(.summary.needsHand) need you",
         (.repos[] | select(.state == "error") | "  failed: \(.name): \(.note)")' "$CONFIG_DIR/repos-last.json" 2>/dev/null || true ;;
-    *) die "Usage: deploys repos schedule on|off|status" ;;
+    *) die_usage "Usage: deploys repos schedule on|off|status" ;;
   esac
 }
 
@@ -510,7 +510,7 @@ repos_clean_one() {  # repos_clean_one <repo> <apply> <live cwds> <sessions JSON
 repos_clean() {
   local yes=0 sched=0 a
   case "${1:-}" in schedule) shift; repos_clean_schedule "$@"; return ;; esac
-  for a in "$@"; do case "$a" in --yes) yes=1 ;; --json) json=1 ;; --scheduled) sched=1 ;; *) die "Usage: deploys repos clean [--yes] [--json] | repos clean schedule on|off|status" ;; esac; done
+  for a in "$@"; do case "$a" in --yes) yes=1 ;; --json) json=1 ;; --scheduled) sched=1 ;; *) die_usage "Usage: deploys repos clean [--yes] [--json] | repos clean schedule on|off|status" ;; esac; done
   local stamp="$CONFIG_DIR/repos-clean.stamp" now wd; now="$(date +%s)"; wd="$(date +%u)"
   # Tests set the weekday (1 Monday … 7 Sunday), so both cases run on any day.
   if [ "${DEPLOYS_TESTING:-}" = 1 ] && [ -n "${DEPLOYS_TEST_WEEKDAY:-}" ]; then wd="$DEPLOYS_TEST_WEEKDAY"; fi
@@ -575,6 +575,6 @@ repos_clean_schedule() {
     status)
       if [ -f "$(job_plist "$REPOS_CLEAN_LABEL")" ]; then echo "on (Sundays at 04:00)"; else echo "off"; fi
       [ ! -f "$CONFIG_DIR/repos-clean-last.json" ] || jq -r '"last run \(.ranAt)\(if .applied then "" else " (dry run)" end): \(.summary.worktrees) worktrees, \(.summary.branches) branches"' "$CONFIG_DIR/repos-clean-last.json" 2>/dev/null || true ;;
-    *) die "Usage: deploys repos clean schedule on|off|status" ;;
+    *) die_usage "Usage: deploys repos clean schedule on|off|status" ;;
   esac
 }

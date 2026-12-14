@@ -157,7 +157,7 @@ morning_schedule() {
       [ -n "$at" ] || at=null
       if [ "${json:-0}" = 1 ]; then jq -n --argjson on "$on" --argjson at "$at" '{scheduled:$on, at:$at}'
       elif [ "$on" = true ]; then echo "on, every day at $(echo "$at" | tr -d '"')"; else echo off; fi ;;
-    *) die "Usage: deploys morning schedule on [HH:MM] | off | status [--json]" ;;
+    *) die_usage "Usage: deploys morning schedule on [HH:MM] | off | status [--json]" ;;
   esac
 }
 

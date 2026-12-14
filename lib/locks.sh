@@ -36,17 +36,17 @@ locks_main() {  # locks_main lock|unlock [args...]
   fi
   n="${1:-}"; shift || true
   # Spaces inside are fine (a Render service name may hold them), not at either end.
-  [[ "$n" =~ ^[A-Za-z0-9._:-]([A-Za-z0-9._:\ -]{0,98}[A-Za-z0-9._:-])?$ ]] || die "Usage: deploys lock <project> \"why\" | deploys unlock <project> | deploys lock [list] [--json]"
+  [[ "$n" =~ ^[A-Za-z0-9._:-]([A-Za-z0-9._:\ -]{0,98}[A-Za-z0-9._:-])?$ ]] || die_usage "Usage: deploys lock <project> \"why\" | deploys unlock <project> | deploys lock [list] [--json]"
   n="$(lock_name "$n")"
   # Before the file lock: a die while holding it left the next lock or unlock waiting 5 s, then writing without it.
-  [ "$cmd" != lock ] || [ -n "$*" ] || die "Usage: deploys lock <project> \"why\" (a lock without a reason is no use to the next person)"
+  [ "$cmd" != lock ] || [ -n "$*" ] || die_usage "Usage: deploys lock <project> \"why\" (a lock without a reason is no use to the next person)"
   # Read again under a lock: two lock or unlock calls at once must not lose one of them.
   local held=""; file_lock "$LOCKS_FILE" && held=1
   cur='{}'; [ ! -s "$LOCKS_FILE" ] || cur="$(jq -c . "$LOCKS_FILE")"
   case "$cmd" in
     lock)
       reason="$*"
-      [ -n "$reason" ] || die "Usage: deploys lock <project> \"why\" (a lock without a reason is no use to the next person)"
+      [ -n "$reason" ] || die_usage "Usage: deploys lock <project> \"why\" (a lock without a reason is no use to the next person)"
       by="${USER:-$(id -un 2>/dev/null || echo unknown)}"
       printf '%s' "$cur" | jq --arg n "$n" --arg r "$reason" --arg by "$by" '. + {($n): {reason:$r, at:(now | floor | todate), by:$by}}' | atomic_write "$LOCKS_FILE" \
         || die "Could not write $LOCKS_FILE."

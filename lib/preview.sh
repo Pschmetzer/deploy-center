@@ -61,8 +61,8 @@ preview_main() {  # preview_main <project> [--json handled globally]
   local p="" j
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      -*) die "Unknown option $1. Usage: deploys preview <project> [--json]" ;;
-      *) [ -z "$p" ] || die "Usage: deploys preview <project> [--json]"; p="$1" ;;
+      -*) die_usage "Unknown option $1. Usage: deploys preview <project> [--json]" ;;
+      *) [ -z "$p" ] || die_usage "Usage: deploys preview <project> [--json]"; p="$1" ;;
     esac
     shift
   done

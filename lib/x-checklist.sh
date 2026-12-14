@@ -49,7 +49,7 @@ x_checklist_main() {
       jq --arg p "$p" --arg t "$t" '.[$p] = ((.[$p] // []) + [$t])' <<<"$cur" | atomic_write "$f" || die "Could not write $f"
       echo "Added to the checklist for $p: $t"; return 0 ;;
     remove)
-      [ "$#" -eq 3 ] || die "Usage: deploys checklist remove <project|*> <n>"
+      [ "$#" -eq 3 ] || die_usage "Usage: deploys checklist remove <project|*> <n>"
       case "$3" in ''|*[!0-9]*|0) die_usage "<n> is a point number, 1 or more" ;; esac
       [ -s "$f" ] || die "There is no checklist yet."
       require_write "checklist remove"
@@ -60,8 +60,8 @@ x_checklist_main() {
   local p="" src=/dev/null out
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      -*) die "Unknown option $1. Usage: deploys checklist [<project>] [--json] | add <project|*> \"text\" | remove <project|*> <n>" ;;
-      *) [ -z "$p" ] || die "Usage: deploys checklist [<project>] [--json]"; p="$1" ;;
+      -*) die_usage "Unknown option $1. Usage: deploys checklist [<project>] [--json] | add <project|*> \"text\" | remove <project|*> <n>" ;;
+      *) [ -z "$p" ] || die_usage "Usage: deploys checklist [<project>] [--json]"; p="$1" ;;
     esac
     shift
   done

@@ -96,8 +96,8 @@ envdiff_main() {
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --cached) cached=1 ;;
-      -*) die "Unknown option $1. Usage: deploys env-diff <project> [--json] [--cached] | warn on|off|status" ;;
-      *) [ -z "$p" ] || die "Usage: deploys env-diff <project> [--json] [--cached]"; p="$1" ;;
+      -*) die_usage "Unknown option $1. Usage: deploys env-diff <project> [--json] [--cached] | warn on|off|status" ;;
+      *) [ -z "$p" ] || die_usage "Usage: deploys env-diff <project> [--json] [--cached]"; p="$1" ;;
     esac
     shift
   done
