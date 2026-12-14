@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Load brake: `deploys perf install --pause-checks --yes` lets the perf agent pause check runs (SIGSTOP) while the load is over 4 per core. The oldest run keeps going. Paused runs continue (SIGCONT) one a minute as the load falls, all at once when it is low, and always after `pauseChecks.maxMin` (10) minutes, which goes to the journal. `deploys perf resume --yes` continues them at once.
 - Time Machine no longer backs up what comes back by itself: the weekly `perf maint` leaves out `node_modules`, `.next`, `.turbo` and `.build` of your projects and running sessions, Xcode DerivedData and the npm, pnpm and other caches (`tmutil addexclusion`, no administrator); a worktree's cloned `node_modules` is left out at once.
 - Hosts: a Netlify site with many skipped deploys no longer drops out of the list, and a large Vercel account no longer loses the whole list; `deploys vercel deploy --sha` takes a commit hash only; Railway and Northflank no longer show a failed build's commit as live; `merges` counts your local day instead of the UTC day.
 - Load brake: the perf agent moves running check processes (the runner and its workers, also those started without the gate) to background priority with `taskpolicy -b -p` while the Mac is yellow or red, and gives full priority back when it is green, so the Mac stays usable during big test runs. Where `taskpolicy` cannot change a running process, it uses `renice` instead.
