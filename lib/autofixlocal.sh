@@ -90,7 +90,8 @@ af_local_run() {
   sha="$(echo "$f" | jq -r '.sha // ""')"; tries="$(echo "$f" | jq -r '.tries // 1')"
   # A Codex finding (deploys codex fix, lib/x-codex.sh) brings its own branch, one per finding.
   fb="$(echo "$f" | jq -r '.fixBranch // empty')"
-  if [ -z "$fb" ]; then fb="claude/autofix-$p-${sha:0:7}"; [ "$tries" -le 1 ] || fb="$fb-r$tries"; fi
+  # A name git refuses in a branch (Render allows spaces) becomes dashes; the PR title keeps the name (af_prs reads both).
+  if [ -z "$fb" ]; then fb="claude/autofix-$(printf '%s' "$p" | tr -c 'A-Za-z0-9._-' '-')-${sha:0:7}"; [ "$tries" -le 1 ] || fb="$fb-r$tries"; fi
   work="$SCAN_DIR/work/autofix-$(sc_slug "$did")"
   AFL_DID="$did"; AFL_REPO="$repo"; AFL_WORK="$work"; AFL_PAY="$dir/$did.payload"; AFL_BODY=""; : "$AFL_DID" "$AFL_REPO" "$AFL_WORK" "$AFL_PAY" "$AFL_BODY"
   # Whatever ends it early, up to the last step (a push or the PR too): marked ended unless it already has its

@@ -37,7 +37,7 @@ prepare_main() {
     show)
       [ -f "$PREPARED_FILE" ] || { echo "Nothing prepared yet."; return 0; }
       if [ "${json:-0}" = 1 ]; then jq . "$PREPARED_FILE"
-      else jq -r '"Last run \(.at): \(.state)", (if .error then "  \(.error)" else empty end), (.rows[]? | "  \(.platform)/\(.name)  \(.commits // "?") commits"), (if .state == "prepared" then "To start it: \(.command)" else empty end)' "$PREPARED_FILE"; fi ;;
+      else jq -r '"Last run \(.at): \(.state)", (if .error then "  \(.error)" else empty end), (.rows[]? | "  \(.platform)/\(.name)  \(.commits // "?") commit\(if .commits == 1 then "" else "s" end)"), (if .state == "prepared" then "To start it: \(.command)" else empty end)' "$PREPARED_FILE"; fi ;;
     status)
       if [ ! -f "$PREPARE_FILE" ]; then if [ "${json:-0}" = 1 ]; then echo '{"scheduled":false}'; else echo "No prepared deploy is scheduled (deploys prepare on 08:30 --when-green --no-freeze)."; fi; return 0; fi
       if [ "${json:-0}" = 1 ]; then jq '. + {scheduled:true}' "$PREPARE_FILE"

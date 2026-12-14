@@ -411,8 +411,8 @@ repos_unpushed() {
   res="$(jq -sc '{branches: .}' < "$rows")"; rm -f "$rows"
   if [ "${json:-0}" = 1 ]; then printf '%s\n' "$res"; return 0; fi
   printf '%s' "$res" | jq -r 'if (.branches | length) == 0 then "Every commit of a local branch is on a remote (stashes and detached commits are not looked at)."
-    else (.branches[] | "  \(.name)  [\(.branch)]  \(.commits) commits on no remote"),
-      "\(.branches | length) branches hold work that is only on this computer." end'
+    else (.branches[] | "  \(.name)  [\(.branch)]  \(.commits) commit\(if .commits == 1 then "" else "s" end) on no remote"),
+      "\(.branches | length) branch\(if (.branches | length) == 1 then " holds" else "es hold" end) work that is only on this computer." end'
 }
 
 repos_schedule() {
@@ -467,7 +467,7 @@ repos_clean_one() {  # repos_clean_one <repo> <apply> <live cwds> <sessions JSON
       elif repos_busy "$wt"; then why="a merge, rebase or cherry-pick is running"
       elif [ -z "$h" ]; then why="no commit"
       elif repos_dirty "$wt"; then why="uncommitted changes"
-      elif up="$(git -C "$wt" rev-list --count HEAD --not --remotes 2>/dev/null || echo 1)" && [ "$up" != 0 ]; then why="$up commits on no remote"
+      elif up="$(git -C "$wt" rev-list --count HEAD --not --remotes 2>/dev/null || echo 1)" && [ "$up" != 0 ]; then why="$up commit$([ "$up" = 1 ] || echo s) on no remote"
       elif [ "$s" != archived ] && REPOS_IDLE_MIN=1440 repos_recent "$wt"; then why="used within the last day"
       elif [ -n "$b" ] && repos_merged "$repo" "$base" "$b" "$h"; then :
       elif [ -z "$b" ] && repos_in_base "$repo" "$base" "$h"; then :

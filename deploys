@@ -822,7 +822,7 @@ cert_days_left() {
   [ -n "$end" ] || return 0
   t="$(LC_ALL=C date -j -u -f '%b %e %T %Y %Z' "$end" +%s 2>/dev/null || LC_ALL=C date -u -d "$end" +%s 2>/dev/null)" || return 0
   [ -n "$t" ] || return 0
-  now="$(date +%s)"; echo $(( (t - now) / 86400 ))
+  now="$(date +%s)"; t=$(( t - now )); echo $(( t < 0 ? -((86399 - t) / 86400) : t / 86400 ))   # floored: expired an hour ago is -1, not 0
 }
 key_env_names() { "${1}_meta" | grep -Eo '"keyEnv"[[:space:]]*:[[:space:]]*\[[^]]*\]' | sed -E 's/"keyEnv"[[:space:]]*://' | grep -o '[A-Za-z_][A-Za-z0-9_]*' | paste -sd' ' - | sed 's/ / or /g'; }
 key_of_env() {
@@ -1669,7 +1669,7 @@ AUTOFIX_FAILED='((.platform == "vercel" and ((.latestState // .lastState) == "ER
   or (.platform == "render" and .lastState == "build_failed"))'
 AUTOFIX_REPORT_ONLY='(.platform == "render" and ((.lastState == "update_failed") or (.lastState == "pre_deploy_failed")))'
 
-af_state() { [ -s "$AUTOFIX_STATE" ] && cat "$AUTOFIX_STATE" || echo '{"fires":[]}'; }
+af_state() { [ -s "$AUTOFIX_STATE" ] || { echo '{"fires":[]}'; return 0; }; jq -e 'type == "object"' "$AUTOFIX_STATE" >/dev/null 2>&1 || die "$AUTOFIX_STATE is damaged (no JSON object): fix it or move it away"; cat "$AUTOFIX_STATE"; }
 af_save() { atomic_write "$AUTOFIX_STATE"; }
 af_token() {
   if [ -n "${DEPLOYS_ROUTINE_TOKEN:-}" ]; then printf '%s' "$DEPLOYS_ROUTINE_TOKEN"; return; fi
@@ -2172,7 +2172,7 @@ autofix_run() {  # autofix_run [dry] [<platform> <project> [again]]  (the two: -
     # One session per project at a time: while the last hand-over of this project still works (no PR, under 90 min), a newer failure waits.
     if [ -z "$again" ] && [ "$(echo "$st" | jq --arg p "$p" --arg pl "$plat" --argjson t "$now" --argjson run "$af_run" --arg eng "$eng" '[.fires[] | select(.project == $p and .platform == $pl and .status == "fired" and (.done | not) and .prState == null and .mergedSha == null
         and (if .engine == "local" then (.deployId as $d | $run | index($d)) != null else ($eng == "cloud" and .at > ($t - 5400)) end))] | length')" != 0 ]; then echo "autofix: a Claude session still works on the last failure of $p; this one waits."; [ -z "$oname" ] || out="$AF_BUSY"; continue; fi
-    proj_count="$(echo "$st" | jq --arg p "$p" --argjson t "$now" '[.fires[] | select(.project == $p and (.status == "fired" or .status == "failed") and (.kind // "") != "codex" and .at > ($t - 86400))] | length')"
+    proj_count="$(echo "$st" | jq --arg p "$p" --argjson t "$now" '[.fires[] | select(.project == $p and (.platform // $pl) == $pl and (.status == "fired" or .status == "failed") and (.kind // "") != "codex" and .at > ($t - 86400))] | length' --arg pl "$plat")"
     if [ "$AUTOFIX_PER_PROJECT" -gt 0 ] && [ "$proj_count" -ge "$AUTOFIX_PER_PROJECT" ]; then echo "autofix: $p already had $proj_count fix$([ "$proj_count" = 1 ] || echo es) today; skipped."; [ -z "$oname" ] || out="$AF_CAP"; continue; fi
     if [ "$AUTOFIX_PER_DAY" -gt 0 ] && [ "$day_count" -ge "$AUTOFIX_PER_DAY" ]; then echo "autofix: the daily cap ($AUTOFIX_PER_DAY) is reached."; [ -z "$oname" ] || out="$AF_CAP"; break; fi
     local open; open="$(af_prs "$repo" "$p" open 2>/dev/null)" || { echo "autofix: could not ask GitHub about $p; not firing" >&2; rc=1; continue; }
@@ -2372,7 +2372,7 @@ scan_run() {  # scan_run <id> <owner/repo> <branch>: one scan, start to PR. Call
   printf '%s\n' "$report" > "$log"
   if [ -z "$report" ]; then
     sc_update "$id" "$(jq -nc --arg e "Claude gave no answer (logged in? run: claude login). $(tail -c 300 "$SCAN_DIR/logs/$id.err" 2>/dev/null)" '{status:"failed", error:$e}')"
-  elif [ -z "$(git -C "$work" status --porcelain --untracked-files=no)" ] && ! git -C "$work" ls-files -z --others --exclude-standard | grep -zqE '(^|/)(tests?|__tests__|spec)/|[._-](test|spec)\.[A-Za-z]+$|_test\.(go|py)$|^test_.*\.py$'; then
+  elif [ -z "$(git -C "$work" status --porcelain --untracked-files=no)" ] && ! git -C "$work" ls-files -z --others --exclude-standard | grep -zcE '(^|/)(tests?|__tests__|spec)/|[._-](test|spec)\.[A-Za-z]+$|_test\.(go|py)$|^test_.*\.py$' >/dev/null; then
     sc_update "$id" '{"status":"clean","step":"done","error":null}'
     af_notify "Bug scan: $repo looks clean, nothing changed."
   else
@@ -2765,7 +2765,7 @@ allow_main() {
   # Written before switching on: a guard run in between must already see it.
   ad_lock || die "Could not take the auto-deploy lock; nothing changed"
   local before; before="$(allow_read | jq -c --arg k "$key" '.[$k] // null')"
-  allow_read | jq --arg k "$key" --argjson u "$until" '.[$k] = $u' | allow_write
+  allow_read | jq --arg k "$key" --argjson u "$until" '.[$k] = $u' | allow_write || { ad_unlock; exit 1; }
   ad_unlock
   if [ "$name" != "*" ]; then
     id="$name"
@@ -2775,7 +2775,7 @@ allow_main() {
       *) id="$( ("${plat}_has" "$name") 2>/dev/null)" && [ -n "$id" ] || bad=1 ;;
     esac
     if [ "$bad" = 0 ] && ( ad_on "$plat" "$name" "$id" ); then :; else
-      ad_lock && { allow_read | jq --arg k "$key" --argjson b "${before:-null}" 'if $b == null then del(.[$k]) else .[$k] = $b end' | allow_write; ad_unlock; }
+      ad_lock && { allow_read | jq --arg k "$key" --argjson b "${before:-null}" 'if $b == null then del(.[$k]) else .[$k] = $b end' | allow_write || true; ad_unlock; }
       die "Auto-deploy of $plat $name was not turned on; the allowance is withdrawn"
     fi
   else
@@ -2791,7 +2791,7 @@ allow_main() {
         ( ad_on "$p" "$name" "$id" </dev/null ) || bad=$((bad + 1))
       done < <(echo "$list" | jq -r '.[] | select(.auto | not) | "\(.name)\t\(.id // .name)"')
     done
-    [ "$skipped" = 0 ] || echo "$skipped Vercel projects left manual: their repo is not known (deploys vercel map)."
+    [ "$skipped" = 0 ] || echo "$skipped Vercel project$([ "$skipped" = 1 ] || echo s) left manual: their repo is not known (deploys vercel map)."
   fi
   echo "Auto-deploy allowed for $( [ "$key" = "*" ] && echo everything || echo "$key") until $(date -u -r "$until" '+%Y-%m-%d %H:%M UTC' 2>/dev/null || date -u -d "@$until" '+%Y-%m-%d %H:%M UTC')."
   echo "Every push (and every merged fix PR) now builds and costs money. Undo: deploys autodeploy revoke $1 ${2}"
@@ -2806,8 +2806,8 @@ revoke_main() {
   ad_lock || die "Could not take the auto-deploy lock; nothing changed"
   # "disallow all" starts the file anew, a damaged one too.
   if [ "$key" = "*" ]; then echo '{}' | atomic_write "$ALLOW_FILE"
-  elif [ "$name" = "*" ]; then allow_read | jq --arg p "$plat:" 'with_entries(select(.key | startswith($p) | not))' | allow_write
-  else allow_read | jq --arg k "$key" 'del(.[$k])' | allow_write; fi
+  elif [ "$name" = "*" ]; then allow_read | jq --arg p "$plat:" 'with_entries(select(.key | startswith($p) | not))' | allow_write || { ad_unlock; exit 1; }
+  else allow_read | jq --arg k "$key" 'del(.[$k])' | allow_write || { ad_unlock; exit 1; }; fi
   ad_unlock
   echo "Allowance withdrawn: $( [ "$key" = "*" ] && echo everything || echo "$key")."
   # Only what nothing else allows any more (guard_run checks every allowance).
@@ -3473,7 +3473,7 @@ case "${1:-} ${2:-}" in
       exit 0 ;;
     report)
       # journal report [--month YYYY-MM]: what happened in a month (local time, as the default month), as Markdown (idea 38).
-      mon="$(date -u +%Y-%m)"; shift 2
+      mon="$(date +%Y-%m)"; shift 2
       while [ $# -gt 0 ]; do case "$1" in
         --month) mon="${2:-}"; shift 2 || die "Usage: deploys journal report [--month YYYY-MM]" ;;
         *) die "Usage: deploys journal report [--month YYYY-MM]" ;; esac; done
@@ -4085,7 +4085,7 @@ case "${1:-} ${2:-}" in
     # The builds are read for Vercel and Render only (their own extras, docs/PROVIDERS.md); the
     # workflows of every platform's repos are read.
     { if is_enabled vercel; then vercel_call "/v6/deployments?limit=100&since=$since" \
-        | trig_vercel_rows "$vrate"; fi
+        | trig_vercel_rows "$vrate" || echo '{"kind":"unchecked","where":"vercel","detail":"not checkable: the deployments could not be read"}'; fi
       if provider_on render; then
         roff="$CONFIG_DIR/render-off.json"; [ -f "$roff" ] || echo '{}' 2>/dev/null > "$roff" || true
         # The service list once (the workflow check below reuses it), and eight calls at a time:
@@ -4324,7 +4324,7 @@ case "${1:-} ${2:-}" in
     if [ "$json" = 1 ]; then echo "$r" | jq .; exit 0; fi
     lv="$(echo "$r" | jq -r .level)"
     case "$lv" in red) c="$RED";; green) c="$GREEN";; *) c="$BOLD";; esac
-    echo "$c$lv$PLAIN  $p$(echo "$r" | jq -r 'if .why then " (\(.why))" else " (\(.files) files, \(.lines) lines)" end')"
+    echo "$c$lv$PLAIN  $p$(echo "$r" | jq -r 'if .why then " (\(.why))" else " (\(.files) file\(if .files == 1 then "" else "s" end), \(.lines) line\(if .lines == 1 then "" else "s" end))" end')"
     echo "$r" | jq -r '.reasons[] | "  \(.level)  \(.text)"' ;;
 
   "plan "*)
@@ -4742,7 +4742,7 @@ case "${1:-} ${2:-}" in
   "scan list")
     sc_reap
     if [ "$json" = 1 ]; then sc_state | jq -c '[.runs[] | {at:(.at | todate), repo, status, prUrl:(.prUrl // null), error:(.error // null)}]'; exit 0; fi
-    sc_state | jq -r '.runs[] | [(.at | strftime("%Y-%m-%d %H:%M")), .repo, .status, (.prUrl // .error // "")] | @tsv' \
+    sc_state | jq -r '.runs[] | [(.at | strflocaltime("%Y-%m-%d %H:%M")), .repo, .status, (.prUrl // .error // "")] | @tsv' \
       | (printf 'WHEN\tREPO\tSTATUS\tRESULT\n'; cat) | table ;;
   "autofix "*)
     # autofix [--dry-run]: hand a failed build to the routine, deploy a merged fix. For launchd.
@@ -4863,7 +4863,7 @@ case "${1:-} ${2:-}" in
       cj="$(echo "$cj" | jq -c --arg pl "$pl" --arg n "$nm" --arg h "$h" --arg d "$d" --argjson b "$bad" '. + [{platform:$pl, name:$n, host:$h, daysLeft:(if $d == "" then null else ($d | tonumber) end), expiring:$b}]')"
     done <<< "$hosts"
     if [ "$json" = 1 ]; then echo "$cj"; else
-      echo "$cj" | jq -r '.[] | [.platform, .name, .host, (if .daysLeft == null then "unknown" else "\(.daysLeft) days" end), (if .expiring then "EXPIRES SOON" else "" end)] | @tsv' \
+      echo "$cj" | jq -r '.[] | [.platform, .name, .host, (if .daysLeft == null then "unknown" elif .daysLeft < 0 then "expired" else "\(.daysLeft) day\(if .daysLeft == 1 then "" else "s" end)" end), (if .expiring then "EXPIRES SOON" else "" end)] | @tsv' \
         | (printf 'PLATFORM\tPROJECT\tHOST\tCERT LEFT\tNOTE\n'; cat) | table
     fi
     [ "$cbad" = 0 ] || exit 1
@@ -4896,7 +4896,7 @@ case "${1:-} ${2:-}" in
         '. + [{platform:$p, label:$l, source:$s, accepted:$acc, keyAgeDays:(if $a == "" then null else ($a | tonumber) end), rotate:$old}]')"
     done
     if [ "$json" = 1 ]; then echo "$cj"; exit "$crc"; fi
-    echo "$cj" | jq -r --argjson m "$cmax" '.[] | [.label, .source, (if .accepted then "ok" elif .source == "missing" then "not set up" else "NOT accepted" end), (if .keyAgeDays == null then "-" else "\(.keyAgeDays) days" end), (if .rotate then "older than \($m) days: rotate it" else "" end)] | @tsv' \
+    echo "$cj" | jq -r --argjson m "$cmax" '.[] | [.label, .source, (if .accepted then "ok" elif .source == "missing" then "not set up" else "NOT accepted" end), (if .keyAgeDays == null then "-" else "\(.keyAgeDays) day\(if .keyAgeDays == 1 then "" else "s" end)" end), (if .rotate then "older than \($m) days: rotate it" else "" end)] | @tsv' \
       | (printf 'PLATFORM\tKEY FROM\tSTATE\tKEY AGE\tNOTE\n'; cat) | table
     exit "$crc" ;;
 
@@ -4917,7 +4917,7 @@ case "${1:-} ${2:-}" in
       | map(select(.days == null or .days >= $d)) | sort_by(-(.days // 1e9))')"
     if [ "$json" = 1 ]; then echo "$idle"; exit "$rc"; fi
     if [ "$(echo "$idle" | jq length)" = 0 ]; then echo "No project has been idle for $idays days or more."; exit "$rc"; fi
-    echo "$idle" | jq -r '.[] | [.platform, .name, (if .days == null then "never" else "\(.days) days" end)] | @tsv' \
+    echo "$idle" | jq -r '.[] | [.platform, .name, (if .days == null then "never" else "\(.days) day\(if .days == 1 then "" else "s" end)" end)] | @tsv' \
       | (printf 'PLATFORM\tPROJECT\tIDLE\n'; cat) | table
     exit "$rc" ;;
 

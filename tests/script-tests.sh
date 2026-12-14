@@ -997,7 +997,7 @@ VLIST='[{"name":"web","id":"web","auto":false},{"name":"lost","id":"lost","auto"
 RLIST='[{"name":"api","id":"srv-1","auto":false}]'
 : > "$CALLS"; out="$( ( allow_main all --all 1 ) 2>&1)"; rc=$?
 expect "autodeploy allow all --all: the * allowance, remembered ones on, unknown repos skipped" \
-  "$rc:$(jq -c 'has("*")' "$ALLOW_FILE"):$(grep '^on ' "$CALLS" | cut -d' ' -f2,3 | tr '\n' ','):$(echo "$out" | grep -c '1 Vercel projects left manual')" "0:true:vercel web,render api,:1"
+  "$rc:$(jq -c 'has("*")' "$ALLOW_FILE"):$(grep '^on ' "$CALLS" | cut -d' ' -f2,3 | tr '\n' ','):$(echo "$out" | grep -c '1 Vercel project left manual')" "0:true:vercel web,render api,:1"
 expect "autodeploy allowed --json: platform all, project * for everything" \
   "$(allow_list | jq -c '[.[] | [.platform, .project, (.expiresAt | type)]]')" '[["all","*","number"],["vercel","web","number"]]'
 
