@@ -67,9 +67,12 @@ enum CodexScanText {
 /// The pill next to "Speed": the two bug checks, both in Settings > Claude. It starts nothing by itself.
 struct CheckMenu: View {
     let open: (_ anchor: String) -> Void
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         Menu {
+            Button(L("Info Center: found and changed", "Info-Center: Funde und Änderungen")) { openWindow(id: "info") }
+            Divider()
             Button(L("Check with Codex …", "Mit Codex prüfen …")) { open("codex") }
             Button(L("Nightly check: semgrep, gitleaks, Claude …", "Nächtliche Prüfung: semgrep, gitleaks, Claude …")) { open("nightly") }
         } label: {

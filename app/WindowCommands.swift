@@ -93,6 +93,7 @@ extension FocusedValues {
 
 struct WindowCommands: Commands {
     @FocusedValue(\.windowActions) private var actions
+    @Environment(\.openWindow) private var openWindow
     var body: some Commands {
         CommandGroup(before: .toolbar) {
             // Built from the enabled providers; with only one there is no tab and no command.
@@ -110,6 +111,7 @@ struct WindowCommands: Commands {
             Button(L("Costs …", "Kosten …")) { actions?.costs?() }.disabled(actions?.costs == nil)
             Button(L("Latest messages …", "Letzte Meldungen …")) { actions?.messages?() }.disabled(actions?.messages == nil)
             Button(L("Check with Codex …", "Mit Codex prüfen …")) { actions?.codex?() }.disabled(actions?.codex == nil)
+            Button(L("Info Center …", "Info-Center …")) { openWindow(id: "info") }
             Divider()
             // ⌘A and ⌘R stay with the window (⌘A selects text in the search field); here without a key.
             Button(L("Tick all changed", "Alle mit Änderungen anhaken")) { actions?.selectChanged?() }.disabled(actions?.selectChanged == nil)
