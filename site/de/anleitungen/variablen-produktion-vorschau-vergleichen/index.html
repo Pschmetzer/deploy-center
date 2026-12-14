@@ -150,7 +150,7 @@
 <p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
 <h1>Variablen von Produktion und Vorschau vergleichen</h1>
 <p class="answer">Führe <code>deploys env-diff &lt;projekt&gt;</code> aus. Es listet die <b>Namen</b> der Variablen, die es in Produktion, aber nicht in der Vorschau gibt, und umgekehrt. Werte werden nie in die Ausgabe gelesen, das Ergebnis kannst du also gefahrlos in ein Ticket kopieren. Vor einem Deploy prüft <code>deploys env-check</code>, ob der wartende Code eine Variable liest, die Produktion nicht hat.</p>
-<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-12">12. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-13">13. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
 <p class="langnote"><a href="/guides/env-diff-missing-variables-production-preview/" hreflang="en" lang="en">English version</a></p>
 
 <p>Ein Vorschau-Build, der mit „undefined“ oder einem fehlenden Schlüssel scheitert, liegt oft an einer Variablen, die jemand nur für Produktion angelegt hat. Sie im Dashboard zu finden heißt, zwei Listen nebeneinander zu öffnen. <code>deploys env-diff</code> vergleicht sie und gibt nur Namen aus.</p>
