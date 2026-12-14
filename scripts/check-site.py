@@ -6,6 +6,8 @@
 - every page in sitemap.xml exists, and every indexable page is in sitemap.xml
 - every page has <html lang>, every <img> an alt (alt="" for decoration) and (a warning) a width and height,
   every indexable page one <h1>, every role="region" a name of its own, no <th> empty; no image in site/ is larger than MAX_IMAGE (webp: MAX_WEBP) bytes
+- no id twice on a page; a page with its CSS and JS stays under 512 KB (warning over 200 KB); the calculator's
+  "Last updated" is under 90 days old (warning)
 - .well-known/security.txt, when there, has Contact and an Expires date still in the future
 - every indexable German page under de/ names its English version (hreflang), has as many FAQ questions and HowTo
   steps as it (JSON-LD), and (a warning) no paragraph that reads as English; llms.txt counts the providers right
@@ -35,12 +37,15 @@ class Page(HTMLParser):
         self.lang, self.h1, self.imgs = None, 0, []
         self.csp, self.inline_scripts, self._in_inline, self.inline_style = None, [], False, 0
         self.alts = {}   # hreflang -> href of <link rel="alternate" hreflang=...>
+        self.dup_ids = set()   # an id given twice: the second #anchor and every label for= go to the first
         self.paras, self._p, self._code = [], None, 0   # the text of each <p> and <li>, code left out
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
         rels = set((a.get("rel") or "").lower().split())  # rel="shortcut icon", "preload stylesheet"
         if "id" in a:
+            if a["id"] in self.ids:
+                self.dup_ids.add(a["id"])
             self.ids.add(a["id"])
         if a.get("role") == "region":
             self.regions.append(a.get("aria-label") or "")
@@ -309,6 +314,35 @@ for p, pg in pages.items():
     for text in english_paragraphs(pg)[:2]:
         warnings.append(f"{rel(p)}: reads as English, not translated? {text[:80]!r}")
 
+# One id once per page, and a page weight budget: the HTML with its own stylesheets and scripts, before gzip. The
+# changelog grows with every release and only warns.
+PAGE_BUDGET, PAGE_WARN = 512 * 1024, 200 * 1024
+for p, pg in pages.items():
+    for i in sorted(pg.dup_ids):
+        problems.append(f"{rel(p)}: id=\"{i}\" is used twice")
+    weight = os.path.getsize(p)
+    for url in set(pg.links):
+        if url.endswith((".css", ".js")):
+            target, _ = resolve(p, url)
+            if target and os.path.isfile(target):
+                weight += os.path.getsize(target)
+    changelog = rel(p).replace(os.sep, "/").endswith("docs/changelog/index.html")
+    if weight > PAGE_BUDGET and not changelog:
+        problems.append(f"{rel(p)}: {weight // 1024} KB of HTML, CSS and JS, more than {PAGE_BUDGET // 1024} KB")
+    elif weight > PAGE_WARN and not changelog:
+        warnings.append(f"{rel(p)}: {weight // 1024} KB of HTML, CSS and JS (over {PAGE_WARN // 1024} KB reads slowly on a phone)")
+
+# The calculator's "Last updated" date: its defaults and advice follow the hosts' pricing pages, which change. Older
+# than 90 days is a reminder to look at them again.
+import datetime
+for page in ("vercel-build-cost-calculator/index.html", "de/vercel-build-kosten-rechner/index.html"):
+    pg = pages.get(os.path.normpath(os.path.join(ROOT, page)))
+    m = re.search(r'class="meta">[^<]*<time datetime="(\d{4}-\d{2}-\d{2})"', pg.raw) if pg else None
+    if pg and not m:
+        warnings.append(f"{page}: no \"Last updated\" date")
+    elif m and (datetime.date.today() - datetime.date.fromisoformat(m.group(1))).days > 90:
+        warnings.append(f"{page}: last updated {m.group(1)}, over 90 days ago: check the hosts' build prices and update the date")
+
 # llms.txt says how many providers there are; the number comes from providers/*.sh, not from memory
 PROVIDERS = os.path.join(os.path.dirname(ROOT), "providers")
 llms = os.path.join(ROOT, "llms.txt")
@@ -340,7 +374,7 @@ if os.path.isfile(hints):
 # llms.txt is written by hand: every English docs page, guide, comparison and post is in it (section indexes excepted)
 if os.path.isfile(llms):
     listed = set(re.findall(r"\]\((https://deploycenter\.app/[^)\s]*)\)", open(llms, encoding="utf-8").read()))
-    for p, pg in pages.items():
+    for pg in pages.values():
         url = pg.meta.get("canonical") or ""
         m = re.match(re.escape(SITE) + r"/(docs|guides|compare|blog)/(.+)$", url)
         if m and not pg.meta.get("robots", "").startswith("noindex") and url not in listed:

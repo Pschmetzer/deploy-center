@@ -136,7 +136,8 @@ sleep 30 & older=$!
 : > "$q/$(printf '%010d' 1000).$older"
 out="$(perf wait --max-wait 0 2>&1)"; rc=$?
 expect "herd: a live earlier waiter is first (after the wait: starts anyway)" "$rc $(grep -c 'in line behind 1 earlier' <<<"$out")" "0 1"
-expect "herd: the newcomer's place is given back" "$(ls "$q" | grep -vc "\.$older\$")" "0"
+others=0; for f in "$q"/*; do [ -e "$f" ] && [ "${f##*.}" != "$older" ] && others=$((others + 1)); done
+expect "herd: the newcomer's place is given back" "$others" "0"
 kill "$older" 2>/dev/null; wait "$older" 2>/dev/null
 out="$(perf wait --max-wait 0 2>&1)"; rc=$?
 expect "herd: the place of a gone process is removed and does not hold" "$rc [$out] $(ls "$q" | wc -l | tr -d ' ')" "0 [] 0"
