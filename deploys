@@ -1898,13 +1898,13 @@ job_on() {
     case "$every" in
       @*) m="${every#@}"; when="$((10#${m#*:})) $((10#${m%%:*})) * * ${JOB_WEEKDAYS:+1-5}"; [ -n "${JOB_WEEKDAYS:-}" ] || when="${when}*"
           echo "No launchd here, so nothing was installed. To run it ${JOB_WEEKDAYS:+Monday to Friday, }every day at ${every#@}, add this line with crontab -e:" ;;
-      *) m=$(( every / 60 )); [ "$m" -ge 1 ] || m=1; when="*/$m * * * *"
-         # cron counts minutes within the hour: past 59 minutes it is whole hours (*/120 is no cron line).
+      *) m=$(( every / 60 )); [ "$m" -ge 1 ] || m=1; m="$(cron_step "$m")"; when="*/$m * * * *"
+         # cron steps restart each hour (and day): */45 is :00 and :45, so only steps that divide 60 minutes (24 hours) keep the interval.
          if [ "$m" -ge 60 ]; then
-           when="0 */$(( (m + 30) / 60 )) * * *"; [ "$(( (m + 30) / 60 ))" -lt 24 ] || when="0 0 * * *"
-           echo "No launchd here, so nothing was installed. To run it about every $(( (m + 30) / 60 )) hours, add this line with crontab -e:"
+           when="0 */$(( m / 60 )) * * *"; [ "$m" -lt 1440 ] || when="0 0 * * *"
+           echo "No launchd here, so nothing was installed. To run it every $(( m / 60 )) hours$([ "$m" = "$(( every / 60 ))" ] || echo " (the nearest cron can keep)"), add this line with crontab -e:"
          else
-           echo "No launchd here, so nothing was installed. To run it every $m minutes, add this line with crontab -e:"
+           echo "No launchd here, so nothing was installed. To run it every $m minutes$([ "$m" = "$(( every / 60 ))" ] || echo " (the nearest cron can keep)"), add this line with crontab -e:"
          fi ;;
     esac
     local envc="" ev
@@ -4399,7 +4399,7 @@ case "${1:-} ${2:-}" in
       esac
       shift
     done
-    [ -z "$dryc" ] || [ -z "$yes" ] || die "--dry-run and --yes are opposites: --dry-run only shows what --yes would start."
+    [ -z "$dryc" ] || [ -z "$yes" ] || die_usage "--dry-run and --yes are opposites: --dry-run only shows what --yes would start."
     [ -z "$byrules" ] || rules_on || die "--by-rules needs rules.json with a rule that is on (see docs/CLI.md, Rules)."
     # --between: outside those times a run starts nothing and ends without an error (a run launchd
     # starts late, when the Mac wakes after the time, must not deploy in the middle of the day).

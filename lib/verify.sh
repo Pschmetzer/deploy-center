@@ -422,3 +422,14 @@ rollback_dry() {
   ! declare -F pin_line >/dev/null || pin_line "$name"
   echo "Nothing was rolled back. To do it: deploys rollback $name${want:+ $want}"
 }
+
+# cron_step <minutes>: the nearest interval a cron step keeps exactly (it divides an hour, or whole hours a day; ties go
+# to the shorter one). `schedule every` prints it when there is no launchd: */45 would run at :00 and :45.
+cron_step() {
+  local want="$1" best=1 d diff bestd=999999
+  for d in 1 2 3 4 5 6 10 12 15 20 30 60 120 180 240 360 480 720 1440; do
+    diff=$(( d > want ? d - want : want - d ))
+    if [ "$diff" -lt "$bestd" ]; then best="$d"; bestd="$diff"; fi
+  done
+  echo "$best"
+}
