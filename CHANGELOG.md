@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Mac app: a redirect or a slow connectivity check no longer counts as a failure or as offline; runs with unknown status are not green and get "Show log" and a reminder; a paused app shows it with "Resume"; your own clicks no longer wait behind background reads.
+- Mac app: settings import lists every option and leaves undo time, watch and notifications alone; "Test key" for the Render key; a heading in the messages popover; demo mode hides names in redirect notices and "Deploy later" errors.
 - Tests: the website's browser tests start isolated like every other suite (no real settings or tokens), so the isolation check passes again; the test seams of `updates` and `startup` no longer fail the docs check.
 - Risk: `deploys risk` and the overview read the added lines of what waits: destructive SQL in a migration (DROP, TRUNCATE, a NOT NULL column without a default) is red; a CI step that deploys by itself, a lockfile changed without its manifest, an API description that loses lines and a commit that reverts the live one are yellow. `deploys details` names issue keys (ENG-123) from the commits.
 - CLI: `deploys health-paths` finds the health endpoint each production site answers; `deploys autofix-stale` lists open autofix pull requests whose project is green again; `deploys streak` names the round number reached; a host-move checklist in the migration guide.

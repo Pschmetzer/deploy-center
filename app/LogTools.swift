@@ -109,9 +109,9 @@ enum LogTools {
     }
 
     /// A ready prompt: what failed, where, and the log's tail around the first error. Secrets masked.
-    /// `files` nil: taken from the local checkout, if this Mac has one (SinceGreen.swift).
+    /// `files`: what changed since the last green deploy (`SinceGreen.files`, read before the call).
     static func claudePrompt(name: String, repo: String?, ref: String?, sha: String?, message: String?, log: String,
-                             files: [String]? = nil) -> String {
+                             files: [String] = []) -> String {
         // Mask first, cut after: a slice that starts inside a private key block would leave the key unmasked.
         let lines = maskSecrets(log).components(separatedBy: "\n").map { clean($0) }
         let from = Swift.max(0, (firstErrorLine(lines) ?? Swift.max(0, lines.count - 40)) - 10)
@@ -122,7 +122,7 @@ enum LogTools {
         if let message, !message.isEmpty { head += " Status: \(maskPlaces(maskSecrets(message)))." }
         let f = fence(for: excerpt)
         let block = "\(f)\n\(excerpt)\n\(f)"
-        let changed = filesBlock(files ?? SinceGreen.files(name: name, repo: repo, sha: sha))
+        let changed = filesBlock(files)
         // Settings → Claude: a prompt of the person's own (FEA-028); the log is always masked.
         if let t = UserDefaults.standard.string(forKey: promptTemplateKey), !t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return fill(t, ["name": name, "repo": repo ?? "", "ref": ref ?? "", "sha": sha ?? "",

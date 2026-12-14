@@ -141,12 +141,14 @@ struct WindowCommands: Commands {
                     Task { @MainActor in if let s = RunMemory.store { s.repeatLastRun() } else { NSSound.beep() } }
                 }
                 Button(L("Pause updating for an hour", "Aktualisierung eine Stunde pausieren")) {
-                    RefreshPause.pause(until: Date().addingTimeInterval(3600))
+                    Task { @MainActor in if let s = RunMemory.store { s.pauseUpdating(untilTomorrow: false) } else { NSSound.beep() } }
                 }
                 Button(L("Pause updating until tomorrow", "Aktualisierung bis morgen pausieren")) {
-                    RefreshPause.pause(until: RefreshPause.tomorrow(after: Date()))
+                    Task { @MainActor in if let s = RunMemory.store { s.pauseUpdating(untilTomorrow: true) } else { NSSound.beep() } }
                 }
-                Button(L("Resume updating", "Aktualisierung fortsetzen")) { RefreshPause.resume() }
+                Button(L("Resume updating", "Aktualisierung fortsetzen")) {
+                    Task { @MainActor in if let s = RunMemory.store { s.resumeUpdating() } else { NSSound.beep() } }
+                }
             }
         }
     }

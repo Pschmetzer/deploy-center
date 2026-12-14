@@ -18,7 +18,7 @@ enum NotifySound: String, CaseIterable, Identifiable {
     /// The kind of a notification from its category and id; nil (reminders, sessions) keeps the default sound.
     @MainActor static func of(category: String?, id: String) -> NotifySound? {
         if category == NotifyRouter.rollbackCategory { return .rollback }
-        if category == NotifyRouter.failedCategory || category == NotifyRouter.brokenCategory
+        if category == NotifyRouter.failedCategory || category == NotifyRouter.brokenCategory || category == NotifyRouter.unknownCategory
             || id.hasPrefix(Notify.failNotePrefix) || id.hasPrefix(Notify.escalationPrefix) { return .failed }
         if category == NotifyRouter.liveCategory || id == Notify.batchId { return .live }
         return nil
@@ -119,8 +119,20 @@ enum AllowanceReason {
         return s > 0 ? s : nil
     }
 
-    /// After a status read: reminders for the running allowances, none (and no reason) for the ones that are gone.
+    /// A running allowance, from either read of the guard's status (`expiresAt` in epoch seconds).
+    struct Running {
+        let platform: String, project: String, expiresAt: Double
+        var id: String { platform + ":" + project }
+    }
     @MainActor static func sync(_ list: [GuardStatus.Allowance], now: Date = Date(), _ d: UserDefaults = .standard) {
+        syncRunning(list.map { Running(platform: $0.platform, project: $0.project, expiresAt: $0.expiresAt) }, now: now, d)
+    }
+    @MainActor static func sync(_ list: [AutoDeployAllowance], now: Date = Date(), _ d: UserDefaults = .standard) {
+        syncRunning(list.map { Running(platform: $0.platform, project: $0.project, expiresAt: $0.expiresAt.timeIntervalSince1970) }, now: now, d)
+    }
+
+    /// After a status read that worked: reminders for the running allowances, none (and no reason) for the ones that are gone.
+    @MainActor private static func syncRunning(_ list: [Running], now: Date, _ d: UserDefaults) {
         let live = list.filter { $0.expiresAt > now.timeIntervalSince1970 }
         let ids = Set(live.map(\.id))
         for old in d.stringArray(forKey: scheduledKey) ?? [] where !ids.contains(old) { Notify.remove("allow-end|" + old) }

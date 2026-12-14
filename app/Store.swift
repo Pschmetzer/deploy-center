@@ -170,7 +170,7 @@ final class Store: ObservableObject {
     private var configTask: Task<Data?, Never>?
     private func configData() async -> Data? {
         if let t = configTask { return await t.value }
-        let t = Task { try? await Tool.run(["config", "--json"], timeout: 60) }
+        let t = Task { try? await Tool.run(["config", "--json"], timeout: 60, background: true) }
         configTask = t
         let d = await t.value
         configTask = nil
@@ -190,7 +190,7 @@ final class Store: ObservableObject {
     }
 
     nonisolated private static func extra<T: Decodable & Sendable>(_ args: [String], _ type: T.Type, timeout: TimeInterval = 300) async -> Result<T, Error>? {
-        do { return .success(try await Tool.json(args, as: T.self, timeout: timeout)) } catch { return .failure(error) }
+        do { return .success(try await Tool.json(args, as: T.self, timeout: timeout, background: true)) } catch { return .failure(error) }
     }
     private func note<T>(_ name: String, _ r: Result<T, Error>) {
         switch r {
@@ -489,8 +489,11 @@ final class Store: ObservableObject {
         // A script without these commands: nothing is shown, nothing is said. A failed read keeps
         // the last good answer, so rows do not flip to "not allowed" for a hiccup.
         if case .success(let r)? = await a { autofix = r; preselectMergedFixes() }
-        // A failure keeps the last allowances: their badge warns about costs.
-        if case .success(let r)? = await g, r.allowances != allowances { allowances = r.allowances }
+        // A failure keeps the last allowances: their badge warns about costs. The end reminders follow a read that worked.
+        if case .success(let r)? = await g {
+            if r.allowances != allowances { allowances = r.allowances }
+            AllowanceReason.sync(r.allowances)
+        }
     }
 
     /// Hand-overs the person waved away ("No fix PR" read and done with), kept on this Mac.
@@ -1014,7 +1017,7 @@ final class Store: ObservableObject {
         defer { if loadGeneration[p] == gen { loading.remove(p) } }
         do {
             // Big accounts (many projects, each with GitHub calls) take minutes; 120 s was too short.
-            let data = try await Tool.run([p.cli, "json"], timeout: 240)
+            let data = try await Tool.run([p.cli, "json"], timeout: 240, background: true)
             // Switched off in Settings while this read ran: its rows must not come back.
             guard loadGeneration[p] == gen, isEnabled(p) else { return }
             let fresh: [Item]
@@ -1403,7 +1406,8 @@ final class Store: ObservableObject {
                 case .failed(let m):
                     let unknown = unknownRuns.contains("\(p.cli)/\(id)")
                     Journal.append(JournalEntry(platform: p.rawValue, name: name, result: byPerson ? "cancelled" : unknown ? "other" : "failed", seconds: nil, detail: m))
-                    say(byPerson ? L("\(name) cancelled", "\(name) abgebrochen") : L("\(name) failed", "\(name) fehlgeschlagen"), m, ok: byPerson)
+                    say(byPerson ? L("\(name) cancelled", "\(name) abgebrochen") : unknown ? L("\(name): status unknown", "\(name): Status unbekannt")
+                        : L("\(name) failed", "\(name) fehlgeschlagen"), m, ok: byPerson, key: unknown && !byPerson ? "\(p.cli)/\(id)" : nil, unknown: unknown)
                 default: break
                 }
             }
@@ -1488,7 +1492,7 @@ final class Store: ObservableObject {
             else { say(L("\(name) rolled back", "\(name) zurückgerollt"), p.rawValue, ok: true, project: name, row: rowKey, silent: rang) }
         case .failed(let m):
             if byPerson { say(L("\(name) cancelled", "\(name) abgebrochen"), p.rawValue, ok: true, project: name, row: rowKey, silent: rang) }
-            else if unknown { say(L("\(name): status unknown", "\(name): Status unbekannt"), m, ok: false, project: name, row: rowKey, silent: rang) }
+            else if unknown { say(L("\(name): status unknown", "\(name): Status unbekannt"), m, ok: false, project: name, key: rowKey, row: rowKey, silent: rang, unknown: true) }
             else { say(L("\(name) failed", "\(name) fehlgeschlagen"), m, ok: false, project: name, key: rowKey, row: rowKey, silent: rang) }
         case .skipped(let m): say(L("\(name) skipped", "\(name) übersprungen"), m, ok: true, project: name, row: rowKey)
         default: break
@@ -1577,14 +1581,15 @@ final class Store: ObservableObject {
     /// build never replaced production: there it offers only the log). `row` (`Store.key`) ties the
     /// message to its row. Names scrubbed in demo mode: a Mac notification shows up in a screen recording too.
     func say(_ title: String, _ body: String, ok: Bool, project: String? = nil, key: String? = nil, row: String? = nil,
-                     rollBack: Bool = false, silent: Bool = false, undoLabel: String? = nil, undo: (() -> Void)? = nil) {
+                     rollBack: Bool = false, silent: Bool = false, unknown: Bool = false, undoLabel: String? = nil, undo: (() -> Void)? = nil) {
         let all = allItems
         // Platform error texts can carry keys: masked before they reach the notification, the toast, messages.json or the journal.
         let title = LogTools.maskSecrets(Demo.scrub(title, items: all)), body = LogTools.maskSecrets(Demo.scrub(body, items: all))
         // The project ran again: a second reminder of its last failure is no longer true.
         if let key { Notify.dropEscalations(key) }
-        Notify.post(title, body, project: project, key: key, failed: !ok, rollBack: rollBack, silent: silent)
-        if !ok, let key { TaskTriggers.failed(repo: item(key: key)?.repo) }
+        Notify.post(title, body, project: project, key: key, failed: !ok, rollBack: rollBack, silent: silent, unknown: unknown)
+        // `unknown`: the end of the run could not be read; no task and no "Retry" for something that may be live.
+        if !ok, !unknown, let key { TaskTriggers.failed(repo: item(key: key)?.repo) }
         show(Toast(text: title, ok: ok, undoLabel: undoLabel, undo: undo, project: row ?? key), logged: true)
         // With VoiceOver the toast is announced already; saying it twice would stutter.
         let spoken = UserDefaults.standard
@@ -1876,8 +1881,7 @@ final class Store: ObservableObject {
         guard batch.count >= 2 else { return }
         let known = batch.filter { (p, id) in !unknownRuns.contains("\(p.cli)/\(id)") }, unknown = batch.count - known.count
         let states = known.compactMap { (p, id) in items[p]?.first(where: { $0.id == id }).map { ($0.state, endedByCancel.contains("\(p.cli)/\(id)")) } }
-        var r = Self.summary(states)
-        if unknown > 0 { r.title += L(", \(unknown) unknown", ", \(unknown) unbekannt") }
+        let r = Self.summary(states, unknown: unknown)
         // The ones that failed (not stopped by the person) are named, and one click starts them again.
         let failedNow = known.compactMap { (p, id) in
             items[p]?.first(where: { $0.id == id }).flatMap { i -> Item? in

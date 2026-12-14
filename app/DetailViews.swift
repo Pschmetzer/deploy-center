@@ -129,7 +129,10 @@ struct BuildLog: View {
                                 copied(LogTools.claudePrompt(name: Demo.mask(live.name), repo: live.repo.map(Demo.mask), ref: live.ref, sha: live.headSha,
                                                              message: msg.map { Demo.scrub($0, items: [live]) }, log: Demo.scrub(text, items: [live])))
                             } else {
-                                copied(LogTools.claudePrompt(name: live.name, repo: live.repo, ref: live.ref, sha: live.headSha, message: msg, log: text))
+                                Task {
+                                    let files = await SinceGreen.files(name: live.name, repo: live.repo, sha: live.headSha)
+                                    copied(LogTools.claudePrompt(name: live.name, repo: live.repo, ref: live.ref, sha: live.headSha, message: msg, log: text, files: files))
+                                }
                             }
                         }
                     }

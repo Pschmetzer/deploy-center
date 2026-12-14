@@ -206,12 +206,12 @@ enum Tool {
     /// Runs off the main thread. A GUI app does not get the shell's PATH, and `vercel` needs node.
     /// stdout and stderr are read at the same time (reading one to the end first can deadlock
     /// once the other fills its pipe), and a command that hangs is ended after `timeout` seconds.
-    static func run(_ args: [String], stdin: String? = nil, timeout: Double = 120) async throws -> Data {
+    static func run(_ args: [String], stdin: String? = nil, timeout: Double = 120, background: Bool = false) async throws -> Data {
         if let fake = testRunner { return try await fake(args) }
         // Background reads wait for one of a few slots; their timeout starts once they run.
-        let rank = ToolGate.rank(args)
-        if let rank { try await ToolGate.shared.acquire(rank: rank) }
-        defer { if rank != nil { ToolGate.shared.release() } }
+        var held = false
+        if background, let rank = ToolGate.rank(args) { held = try await ToolGate.shared.acquire(rank: rank) }
+        defer { if held { ToolGate.shared.release() } }
         // A cancelled Swift task ends the process too, instead of letting it run to its timeout.
         let running = Running()
         return try await withTaskCancellationHandler {
@@ -490,8 +490,8 @@ enum Tool {
         return buf.prefix(Int(bytes) / MemoryLayout<pid_t>.size).filter { $0 > 0 }
     }
 
-    static func json<T: Decodable>(_ args: [String], as type: T.Type, timeout: Double = 120) async throws -> T {
-        let data = try await run(args, timeout: timeout)
+    static func json<T: Decodable>(_ args: [String], as type: T.Type, timeout: Double = 120, background: Bool = false) async throws -> T {
+        let data = try await run(args, timeout: timeout, background: background)
         do { return try JSONDecoder().decode(T.self, from: data) }
         catch {
             // The start of the answer in the log says more than "the data couldn't be read".
