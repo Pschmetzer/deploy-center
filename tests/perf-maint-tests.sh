@@ -96,6 +96,18 @@ printf '#!/bin/bash\necho "tmutil $*" >> "%s/mcalls"\n[ "$1" != isexcluded ] || 
 expect "perf maint backup: already left out, not again" "$(grep -c '^tmutil addexclusion' "$tmp/mcalls")" 0
 rm -f "$DEPLOYS_CONFIG/clean.json"
 
+# claude: Claude Code's leftovers older than 30 days, never those of a running session
+C="$HOME/.claude"; mkdir -p "$C/debug" "$C/todos" "$C/shell-snapshots" "$C/file-history/old-sess" "$C/file-history/s1" "$C/file-history/mixed"
+old() { touch -d '@'$(( $(date +%s) - 40 * 86400 )) "$@"; }
+echo x > "$C/debug/old-sess.txt"; echo x > "$C/debug/s1.txt"; echo x > "$C/debug/new.txt"
+echo x > "$C/todos/old-sess-agent-old-sess.json"; echo x > "$C/shell-snapshots/snapshot-zsh-1.sh"
+echo x > "$C/file-history/old-sess/a@v1"; echo x > "$C/file-history/s1/a@v1"; echo x > "$C/file-history/mixed/a@v1"; echo x > "$C/file-history/mixed/b@v2"
+old "$C/debug/old-sess.txt" "$C/debug/s1.txt" "$C/todos/old-sess-agent-old-sess.json" "$C/shell-snapshots/snapshot-zsh-1.sh" \
+    "$C/file-history/old-sess/a@v1" "$C/file-history/old-sess" "$C/file-history/s1/a@v1" "$C/file-history/s1" "$C/file-history/mixed/a@v1" "$C/file-history/mixed"
+mp perf maint --yes >/dev/null
+left="$(cd "$C" && find debug todos shell-snapshots file-history -mindepth 1 | sort | tr '\n' ' ')"
+expect "perf maint claude: old leftovers go; a running session's, new ones and a folder with a new file stay" "$left" "debug/new.txt debug/s1.txt file-history/mixed file-history/mixed/a@v1 file-history/mixed/b@v2 file-history/s1 file-history/s1/a@v1 "
+
 # due: weekly, green, enabled
 due() { env DEPLOYS_PERF_NOW="$1" bash -c '. lib/perf.sh; . lib/perfmaint.sh; PERF_DIR="$DEPLOYS_CONFIG/perf"; rm -f "$PERF_DIR/last-maint-check"; perf_maint_due && echo due || echo not'; }
 t0="$(jq -r .time "$DEPLOYS_CONFIG/perf/maint.json")"

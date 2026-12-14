@@ -265,6 +265,10 @@ priority (`taskpolicy -b`, else `nice 19`). Only what comes back by itself:
 - Xcode DerivedData unchanged for 7 days and `xcrun simctl delete unavailable`, not while Xcode, a build or the
   Simulator runs.
 - `pnpm store prune`, `npm cache verify` (garbage collection; the cache stays), `brew cleanup --prune=30`.
+- Claude Code's own leftovers older than `claudeDays` (30, at least 7): `~/.claude/debug` logs, `shell-snapshots`,
+  `todos` and `file-history` (the `/rewind` checkpoints) of sessions that ended long ago. Nothing whose name holds the
+  id of a running session, and shell snapshots only from before the oldest running session. Transcripts stay with
+  Claude Code's own `cleanupPeriodDays` and `deploys disk`.
 - Time Machine leaves out what comes back by itself (`tmutil addexclusion`: sticky, no administrator; the folders
   stay on disk): `node_modules`, `.next`, `.turbo` and `.build` in the clean roots (`clean.json`) and in the repos
   of the running Claude Code sessions (four levels deep), Xcode DerivedData, simulator caches, `~/.npm`, the pnpm
@@ -398,7 +402,7 @@ work in cloud sessions, are.
   "pauseChecks": { "enabled": false, "maxMin": 10 },
   "quitApps": { "enabled": false, "apps": [], "idleMin": 30, "helpers": false },
   "docker": { "autoStop": false, "always": [], "idleMin": 120, "idleMinYellow": 60, "idleMinRed": 30 },
-  "maintenance": { "enabled": true, "everyDays": 7, "dockerImageDays": 30 }
+  "maintenance": { "enabled": true, "everyDays": 7, "dockerImageDays": 30, "claudeDays": 30 }
 }
 ```
 

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `perf maint` also clears Claude Code's own leftovers older than 30 days (`~/.claude/debug` logs, shell snapshots, todos and `/rewind` checkpoints of ended sessions; never a running session's); `"claudeDays"` sets the age.
 - CLI and add-ons: `deploys where --support` prints a Markdown block for a bug report (versions, system, which logins work; no names, teams or keys); `deploys report --md` gives the week or month as Markdown tables; `integrations/notify/watch.sh` escalates a failure still not fixed after `DEPLOYS_NOTIFY_ESCALATE_AFTER` minutes (event `escalated`); `stale-branches` leaves out merge-queue branches.
 - Docs: a Claude Code status line example, "Pick by goal" in First start, a "Writes?" column for the add-ons, "What you can check yourself" in SECURITY.md, "Not planned" in the roadmap, time and check command for each good first issue, shortened German pages marked.
 - Load brake: a full test run or build (`npm test`, `vitest run`, `next build` ...) starts only when its worker pool fits under the cap next to the checks that already run, or when none runs. Two full runs no longer start side by side before the first has spawned its workers (`deploys perf wait --pool`).
