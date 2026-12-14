@@ -83,7 +83,7 @@ x_calendar_main() {
     [ -n "$runs" ] || runs='[]'
   fi
   now="$(date +%s)"; off='{}'
-  [ -z "$tz" ] || off="$(calendar_offsets "$now" "$((days + 1))" "$tz")"
+  [ -z "$tz" ] || off="$(calendar_offsets "$((now - 86400))" "$((days + 2))" "$tz")"
   if [ -n "$out" ]; then
     calendar_from "$now" "$days" "$tz" "$runs" "$off" < "$src" | atomic_write "$out" || die "Could not write $out"
     echo "Wrote $out (the closed times of the next $days days$([ "$runs" = '[]' ] || echo ' and the planned runs'))."

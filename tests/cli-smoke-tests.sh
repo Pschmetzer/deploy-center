@@ -16,7 +16,7 @@ root="$PWD"
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/bin" "$tmp/cwd" "$tmp/home"
 for x in gh vercel claude codex launchctl security osascript netlify flyctl railway heroku doctl aws firebase deployctl \
-  wrangler pmset sysctl lsof docker npm whois open pbcopy terminal-notifier; do
+  wrangler pmset sysctl lsof pgrep docker npm whois open pbcopy terminal-notifier; do
   printf '#!/bin/sh\necho "$0 $*" >> "%s/called"\nexit 1\n' "$tmp" > "$tmp/bin/$x"
 done
 printf '#!/bin/sh\necho "curl $*" >> "%s/called"\necho "curl: (7) no network in the smoke test" >&2\nexit 7\n' "$tmp" > "$tmp/bin/curl"

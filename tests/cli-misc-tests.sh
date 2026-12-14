@@ -141,6 +141,7 @@ refused=(
   "unlock web" "limit web off" "config import x.json --yes" "scan start" "check start" "nightly run" "autoship on" "autoship run --yes"
   "autofix" "guard" "autodeploy allow web" "autodeploy revoke web" "vercel deploy web" "vercel map web o/r" "vercel autodeploy-off web"
   "render deploy web" "render rollback web" "hook deploy web" "netlify on web" "speed on"
+  "claude cleanup" "claude archive session_x"
 )
 for c in "${refused[@]}"; do
   has "observer: \"$c\" is refused" "$(ro $c)" "Observer mode"
@@ -154,7 +155,7 @@ hasnt "observer: limit list only reads" "$o" "Observer mode"
 expect "observer: limit list ends well" "${o##*$'\n'}" "rc=0"
 # Every command of the dispatcher and of lib/x-*.sh is named here: a new one has to be sorted in. A command that changes
 # something on a platform or GitHub, or opens what was closed for starts, belongs in the guard (and in the list above).
-writes="autodeploy autofix autoship cancel check deploy deploy-at deploy-changed freeze guard limit nightly rollback scan unlock verify vercel render hook config jobs speed codex vercel-budget maintenance purge render-job render-scale ci-rerun attack-mode"
+writes="autodeploy autofix autoship cancel check deploy deploy-at deploy-changed freeze guard limit nightly rollback scan unlock verify vercel render hook config jobs speed codex vercel-budget maintenance purge render-job render-scale ci-rerun attack-mode claude"
 reads="agenda ai after-hours ack badge besttime budget buildtimes bursts by-platform calendar certs changed changelog checklist ci claim clean compare control cost creds retention comments crons traffic
   costs desktop-sessions details diff digest disk doctor domains env-check env-diff exit-codes explain export failing flaky forecast github-budget gitlab group handover health heatmap history hooks
   idle ignore journal journal-check ledger lint list local-sessions lock logs merges metrics more morning evening note notes now oncall open outages overdue owners pairs perf plan preview prepare

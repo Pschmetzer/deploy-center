@@ -15,14 +15,14 @@ case "$u" in
   repos/acme/shop/branches*) echo '[{"name":"main","commit":{"sha":"m1"},"protected":true},{"name":"release","commit":{"sha":"r1"},"protected":true},
      {"name":"feat/done","commit":{"sha":"d1"}},{"name":"feat/old","commit":{"sha":"o1"}},{"name":"feat/new","commit":{"sha":"n1"}},
      {"name":"feat/open","commit":{"sha":"p1"}},{"name":"fix/a b","commit":{"sha":"s1"}}]' ;;
-  repos/acme/shop/pulls*) echo '["feat/open"]' ;;
+  repos/acme/shop/pulls*) echo feat/open ;;   # one branch name a line, as `--jq .[].head.ref` prints
   repos/acme/shop/compare/main...feat%2Fdone) echo '{"ahead":0,"behind":12,"date":"2026-09-01T10:00:00Z"}' ;;
   repos/acme/shop/compare/main...feat%2Fold) echo '{"ahead":3,"behind":40,"date":"2026-06-01T10:00:00Z"}' ;;
   repos/acme/shop/compare/main...feat%2Fnew) echo '{"ahead":2,"behind":1,"date":"2026-11-25T10:00:00Z"}' ;;
   repos/acme/shop/compare/main...fix%2Fa%20b) echo '{"ahead":0,"behind":2,"date":"2026-11-28T10:00:00Z"}' ;;
   repos/acme/api) echo trunk ;;
   repos/acme/api/branches*) echo '[{"name":"trunk","commit":{"sha":"t1"}},{"name":"wip","commit":{"sha":"w1"}}]' ;;
-  repos/acme/api/pulls*) echo '[]' ;;
+  repos/acme/api/pulls*) ;;
   repos/acme/api/compare/trunk...wip) echo '{"ahead":1,"behind":0,"date":"2026-11-27T10:00:00Z"}' ;;
   *) echo '{"message":"Not Found"}' >&2; exit 1 ;;
 esac

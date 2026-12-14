@@ -1,6 +1,7 @@
 #!/bin/bash
 # Tests for integrations/neovim: headless Neovim against a stand-in `deploys` that answers from fixtures and logs its
 # arguments. No network, no real projects. Skipped (exit 0, says so) when nvim is not installed.
+. "$(dirname "${BASH_SOURCE[0]}")/../../tests/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 if ! command -v nvim >/dev/null 2>&1; then echo "skip neovim: nvim is not installed"; exit 0; fi

@@ -111,7 +111,7 @@ gcli() { env -u DEPLOYS_LIB bash ./deploys "$@"; }
 expect "group: add" "$(gcli group add stack api web >/dev/null 2>&1; jq -c .stack "$DEPLOYS_CONFIG/groups.json")" '["api","web"]'
 expect "group: run without --yes and without a terminal starts nothing" "$(gcli group run stack 2>&1 | grep -c 'Nothing was started')" "1"
 expect "group: an unknown group is refused" "$(gcli group run nope >/dev/null 2>&1; echo $?)" "1"
-expect "group: a bad name is refused" "$(gcli group add 'a b' x y >/dev/null 2>&1; echo $?)" "1"
+expect "group: a bad name is refused" "$(gcli group add 'a b' x y >/dev/null 2>&1; echo $?)" "2"
 
 # --- groups_run with --yes, and the rest of groups_main (the deploys it starts are a stand-in that records them) ---
 mkdir -p "$tmp/grp"

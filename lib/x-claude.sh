@@ -43,6 +43,8 @@ x_claude_main() {
     help|-h|--help) xclaude_usage; return 0 ;;
     *) xclaude_usage >&2; return 2 ;;
   esac
+  # Archiving changes the sessions on claude.ai: not in observer mode (--test only reports).
+  if [ "$cmd" = archive ] || { [ "$cmd" = cleanup ] && [ "$test" = false ]; }; then require_write "claude $cmd"; fi
   [ "$cmd" = list ] && wait=180
   [ "$cmd" = archive ] && wait=180
   if [ -n "$session" ]; then
