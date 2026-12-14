@@ -13,6 +13,8 @@ struct DeployHistoryView: View {
     @State private var again: DeployRecord?
     /// The list could not be read: that is not "no deploys yet".
     @State private var loadFailed = false
+    /// The newest read: a pull to refresh during the first load must not be overwritten by the slower answer.
+    @State private var generation = 0
 
     var body: some View {
         List {
@@ -59,7 +61,11 @@ struct DeployHistoryView: View {
 
     /// A failed read keeps what is shown (refresh) and says so (first load) instead of an empty list.
     private func load() async {
-        if let r = await store.history(project) { records = r; loadFailed = false }
+        generation += 1
+        let g = generation
+        let answer = await store.history(project)
+        guard g == generation else { return }
+        if let r = answer { records = r; loadFailed = false }
         else { loadFailed = true; if records == nil { records = [] } }
     }
 

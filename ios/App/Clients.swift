@@ -438,7 +438,8 @@ struct Vercel {
             x.liveId = prod?.str("id")
             x.liveSha = meta?.str("githubCommitSha")
             x.liveMsg = firstLine(meta?.str("githubCommitMessage"))
-            x.liveAt = prod?.int("createdAt").map { Date(timeIntervalSince1970: Double($0) / 1000) }
+            // When it went live (ready), not when its build started; older answers carry only createdAt.
+            x.liveAt = (prod?.int("readyAt") ?? prod?.int("ready") ?? prod?.int("createdAt")).map { Date(timeIntervalSince1970: Double($0) / 1000) }
             x.liveState = prod?.str("readyState")
             x.domain = (prod?["alias"] as? [String])?.first { !$0.hasSuffix(".vercel.app") }
             x.vercelDashboard = PhoneProject.vercelProjectPage(inspector: latest[name]?.str("inspectorUrl"))

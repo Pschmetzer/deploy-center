@@ -13,8 +13,8 @@ eine spätere Runde.
 - [Privat|S] ios/App/SettingsView.swift — „Beim Öffnen entsperren“ lässt Projektnamen im Widget-Katalog, bis die Liste neu geladen ist → den Schnappschuss gleich neu schreiben. Status: PR.
 - [Text|S] ios/App/PhoneStore.swift, AutopilotCard.swift, ProjectRow.swift, DeployHistory.swift — „1 projects“, „in 1 days“, „1 bauen“, „1 PR warten“ → Einzahl. Status: PR.
 - [Bug|M] ios/App/Project.swift, ios/App/Clients.swift — ein neues Feld nach einem Update verwirft die ganze gespeicherte Liste und Historie (`keyNotFound` bei Feldern mit Standardwert) → `decodeIfPresent` mit Standard, Test mit altem JSON. Status: offen.
-- [Bug|S] ios/App/Clients.swift — „Heute live“ nimmt bei Vercel den Build-Start, nicht wann er live ging → die Bereit-Zeit. Status: offen.
-- [Bug|S] ios/App/DeployHistory.swift, RecentDeploysView.swift — zwei gleichzeitige Abrufe: der langsamere gewinnt → nur die neueste Antwort. Status: offen.
+- [Bug|S] ios/App/Clients.swift — „Heute live“ nimmt bei Vercel den Build-Start, nicht wann er live ging → die Bereit-Zeit. Status: PR (Runde 42).
+- [Bug|S] ios/App/DeployHistory.swift, RecentDeploysView.swift — zwei gleichzeitige Abrufe: der langsamere gewinnt → nur die neueste Antwort. Status: PR (Runde 42).
 
 ## cli
 

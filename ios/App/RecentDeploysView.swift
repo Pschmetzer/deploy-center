@@ -8,6 +8,8 @@ struct RecentDeploysView: View {
     @State private var days: [DeployTimeline.Day] = []
     @State private var loading = true
     @State private var unread = 0
+    /// The newest read: a pull to refresh while the first one runs leaves only one writing the list.
+    @State private var generation = 0
     @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
@@ -86,6 +88,8 @@ struct RecentDeploysView: View {
 
     /// The cached lists first (offline), then the newest few projects once more; the list grows as each one answers.
     private func load() async {
+        generation += 1
+        let g = generation
         var read: [String: [DeployRecord]] = [:]
         for p in store.projects { if let c = HistoryCache.load(p.key) { read[p.key] = c } }
         func show() {
@@ -94,7 +98,9 @@ struct RecentDeploysView: View {
         show()
         var failed = 0
         for p in store.projects.sorted(by: { ($0.latestAt ?? .distantPast) > ($1.latestAt ?? .distantPast) }).prefix(8) {
-            if let r = await store.history(p, quiet: true, failed: { failed += 1 }) { read[p.key] = r; show() }
+            let r = await store.history(p, quiet: true, failed: { failed += 1 })
+            guard g == generation else { return }
+            if let r { read[p.key] = r; show() }
         }
         unread = failed
         loading = false

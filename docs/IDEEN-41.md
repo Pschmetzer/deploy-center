@@ -9,7 +9,7 @@ Rollback. Status: **PR** = umgesetzt, **offen** = bleibt für eine spätere Rund
 - [Perf|M] app/MainWindow.swift — mit `pr:` in der Suche liest `visible` bei jedem Neuzeichnen alle Journal-Archive (`Journal.load(limit: 3000)`), mehrmals pro Durchgang, im Hauptthread → das Journal in `@State` halten, im Hintergrund laden, bei `Journal.didAppend` neu. MainWindow steht über seiner Größe (andere Session). Status: offen.
 - [Perf|S] app/LogDiff.swift — das Build-Log liest beim Öffnen alle Archive im Hauptthread → `Task.detached`, abgebrochene Aufgabe schreibt nichts. Status: PR.
 - [Perf|S] app/ErrorPatterns.swift — `group()` dekodiert die eigenen Muster einmal pro Ursache → einmal vorher. Status: PR.
-- [Perf|S] app/PerfCharts.swift — `Journal.load(limit: 100)` bei jeder Perf-Probe im Hauptthread. Status: offen.
+- [Perf|S] app/PerfCharts.swift — `Journal.load(limit: 100)` bei jeder Perf-Probe im Hauptthread → im Hintergrund lesen. Status: PR (Runde 42).
 
 ## Logik
 
@@ -17,7 +17,7 @@ Rollback. Status: **PR** = umgesetzt, **offen** = bleibt für eine spätere Rund
 - [Bug|S] app/DetailViews.swift — dasselbe für „Stand von … – Neuladen fehlgeschlagen“, wenn Live-Stand oder Branch während des Lesens wechseln. Status: PR.
 - [Bug|S] app/WeekGoals.swift — Ziel schnell verstellt: die Serie eines älteren Ziels kann zuletzt ankommen → nur zuweisen, wenn nicht abgebrochen. Status: PR.
 - [Bug|S] app/AppIntents.swift, app/Report.swift — Dateinamen mit `yyyy-MM-dd` im Kalender des Mac („2569-12-14“ im buddhistischen) → `localDay()`. Status: PR.
-- [Bug|S] app/Shipped.swift, app/WhyNotLive.swift — `it.id == item.id` vergleicht eine Kopie mit sich selbst → Ladezähler. Status: offen.
+- [Bug|S] app/Shipped.swift, app/WhyNotLive.swift — `it.id == item.id` vergleicht eine Kopie mit sich selbst → Ladezähler. Status: PR (Runde 42).
 
 ## Texte und VoiceOver
 

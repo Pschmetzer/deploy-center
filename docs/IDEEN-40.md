@@ -16,7 +16,7 @@ Rollback. Status: **PR** = umgesetzt, **offen** = bleibt für eine spätere Rund
 - [Bug|S] integrations/fzf/deploys-fzf.sh — `--help` druckt `set -uo pipefail` mit → bis vor die erste `set`-Zeile. Status: PR.
 - [UX|S] integrations/fzf/deploys-fzf.sh — „4 commit(s) waiting“ → Einzahl und Mehrzahl. Status: PR.
 - [UX|S] integrations/prompt/deploys-prompt.sh — Waybar/genmon: „1 warten“, „3 baut“ → „1 wartet“, „3 bauen“. Status: PR.
-- [UX|S] integrations/emacs/deploy-center.el — „%d commit(s) waiting“ wie in fzf. Status: offen.
+- [UX|S] integrations/emacs/deploy-center.el — „%d commit(s) waiting“ wie in fzf. Status: PR (Runde 42).
 
 ## action und mcp
 

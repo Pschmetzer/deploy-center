@@ -318,7 +318,10 @@ Empty: HEAD of the repo in `default-directory'."
     ('failed (list "✗" (deploy-center--L "failed" "fehlgeschlagen")))
     ('building (list "⚙" (deploy-center--L "building" "baut")))
     ('waiting (list "⏳" (if (plist-get r :commits)
-                            (format (deploy-center--L "%d commit(s) waiting" "%d Commit(s) warten") (plist-get r :commits))
+                            (let ((n (plist-get r :commits)))
+                              (format (if (eql n 1) (deploy-center--L "%d commit waiting" "%d Commit wartet")
+                                        (deploy-center--L "%d commits waiting" "%d Commits warten"))
+                                      n))
                           (deploy-center--L "waiting" "wartet"))))
     (_ (list "✓" (if (plist-get r :known) "live" (deploy-center--L "live (waiting not read)" "live (Wartendes nicht gelesen)"))))))
 
