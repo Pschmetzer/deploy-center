@@ -43,6 +43,8 @@ If no project was given, run `deploys changed --json`, list what is waiting, and
    deploy window and approvals. If it refuses (window closed, approval missing), report that and
    stop: never add `--force`.
 5. Report the result in one line. If the build failed, offer `/deploy-center:deploys-fix $ARGUMENTS`.
+   Exit 3 (started, not followed) or 4 (still building after `--timeout`) is no failure: check
+   `deploys status $ARGUMENTS`, never deploy again.
 
 On anything but a clear yes, deploy nothing. Never use `deploy-changed`, never deploy other
 projects, never use `--force`, never roll back, and never turn auto-deploy back on.

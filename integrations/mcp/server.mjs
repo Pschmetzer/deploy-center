@@ -3285,7 +3285,7 @@ function reserveStart() {
       const list = recentStarts();
       if (list.length >= MAX_PER_HOUR) {
         throw new ToolError(
-          `This machine started ${list.length} deploys or rollbacks through the MCP server in the last hour, the limit (DEPLOYS_MCP_MAX_PER_HOUR=${MAX_PER_HOUR}). ` +
+          `This machine started ${list.length} ${list.length === 1 ? "deploy or rollback" : "deploys or rollbacks"} through the MCP server in the last hour, the limit (DEPLOYS_MCP_MAX_PER_HOUR=${MAX_PER_HOUR}). ` +
             "Nothing was started. Ask the human to deploy in Deploy Center.",
         );
       }
@@ -3327,13 +3327,13 @@ function allowed(platform, name) {
 function underCap() {
   if (MAX_PER_HOUR && recentStarts().length >= MAX_PER_HOUR) {
     throw new ToolError(
-      `This machine started ${recentStarts().length} deploys or rollbacks through the MCP server in the last hour, the limit (DEPLOYS_MCP_MAX_PER_HOUR=${MAX_PER_HOUR}). ` +
+      `This machine started ${recentStarts().length} ${recentStarts().length === 1 ? "deploy or rollback" : "deploys or rollbacks"} through the MCP server in the last hour, the limit (DEPLOYS_MCP_MAX_PER_HOUR=${MAX_PER_HOUR}). ` +
         "Nothing was started. Ask the human to deploy in Deploy Center.",
     );
   }
   if (started < MAX_DEPLOYS) return;
   throw new ToolError(
-    `This server has started ${started} deploys or rollbacks, its limit (DEPLOYS_MCP_MAX_DEPLOYS=${MAX_DEPLOYS}). ` +
+    `This server has started ${started} ${started === 1 ? "deploy or rollback" : "deploys or rollbacks"}, its limit (DEPLOYS_MCP_MAX_DEPLOYS=${MAX_DEPLOYS}). ` +
       "Nothing was started. Ask the human to deploy in Deploy Center, or to restart the server.",
   );
 }
@@ -3728,7 +3728,7 @@ if (ALLOW_DEPLOY) {
         type: "object",
         properties: {
           project: projectProp,
-          id: { type: "string", pattern: "^[A-Za-z0-9_-]+$", maxLength: 100, description: "Optional: the deploy to go back to (its id). Without it, the deploy that was live before." },
+          id: { type: "string", pattern: "^[A-Za-z0-9_][A-Za-z0-9_-]*$", maxLength: 100, description: "Optional: the deploy to go back to (its id). Without it, the deploy that was live before." },
         },
         required: ["project"],
         additionalProperties: false,
@@ -3742,7 +3742,11 @@ if (ALLOW_DEPLOY) {
           allowed(platform, name);
           underCap();
           await notRunning(platform, name);
-          const to = typeof a.id === "string" && /^[A-Za-z0-9_-]{1,100}$/.test(a.id) ? a.id : null;
+          // Never a leading "-": "--dry-run" as an id would reach the CLI as an option. A bad id is refused,
+          // not dropped: dropping it would roll back to another deploy than the one asked for.
+          if (a.id !== undefined && a.id !== "" && !(typeof a.id === "string" && /^[A-Za-z0-9_][A-Za-z0-9_-]{0,99}$/.test(a.id)))
+            throw new ToolError("id must be a deploy id: letters, digits, dash, underscore, not starting with a dash.");
+          const to = typeof a.id === "string" && a.id !== "" ? a.id : null;
           await confirmWithHuman(
             to
               ? `Roll back ${platform}:${name} now: production goes back to the deploy ${to}.${await recentDeploys(platform, name)}`

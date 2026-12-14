@@ -335,6 +335,10 @@ contains "hook before: the question carries the risk" "$r" 'Risk: yellow (a lock
 contains "hook before: the question carries the closed window" "$r" 'Deploy window: closed (Friday freeze).'
 contains "hook before: it points to the precheck" "$r" '/deploy-center:deploys-precheck app-web'
 expect "hook before: it only read (risk and window)" "$(sort -u "$tmp/calls.log" | tr '\n' '|')" "risk app-web --json|window --json|"
+for c in 'deploys vercel promote web --yes' 'deploys vercel unpause web'; do
+  [ -n "$(pre "$c")" ] && ok "hook before: asks for [$c] (IDEEN-58)" || fail "hook before: asks for [$c] (IDEEN-58)" "silent"
+done
+[ -z "$(pre 'deploys vercel promote web --dry-run')" ] && ok "hook before: silent for a promote dry run" || fail "hook before: silent for a promote dry run" "asked"
 for c in 'cd /srv/app && deploys deploy app-web' 'deploys vercel deploy app-web' 'bash -c "deploys deploy app-web"' 'FOO=1 /usr/local/bin/deploys deploy-changed --yes' 'deploys rollback app-web' 'git pull; deploys deploy app-web --wait'; do
   [ -n "$(pre "$c")" ] && ok "hook before: asks for [$c]" || fail "hook before: asks for [$c]" "silent"
 done
@@ -396,6 +400,12 @@ expect "hooks.json: PostToolUseFailure and PostToolUse run after-failure.sh" "$(
 hd() { jq -nc --arg c "$1" '{hook_event_name:"PostToolUseFailure",tool_input:{command:$c}}' | "$af"; }
 expect "after-failure: deploys in a here-document for python is no deploy" "$(hd $'python3 - <<\'EOF\'\ndeploys deploy web\nEOF')" ""
 contains "after-failure: a here-document for bash is one" "$(hd $'bash <<EOF\ndeploys deploy web\nEOF')" "Deploy Center"
+# exit 3 or 4 of deploy --wait: started, not followed; no "failed", no log to read (IDEEN-58).
+o="$(jq -nc '{hook_event_name:"PostToolUseFailure",tool_input:{command:"deploys deploy site --wait"},error:"Exit code 3\nError: could not follow site: the platform named no deploy id"}' | "$af")"
+contains "after-failure: exit 3 is started, not failed" "$(jq -r .hookSpecificOutput.additionalContext <<<"$o")" "started but could not be followed"
+contains "after-failure: exit 3 says do not deploy again" "$(jq -r .hookSpecificOutput.additionalContext <<<"$o")" "Do not deploy again"
+o="$(jq -nc '{hook_event_name:"PostToolUseFailure",tool_input:{command:"deploys deploy site --wait --timeout 5m"},error:"Exit code 4"}' | "$af")"
+contains "after-failure: exit 4 too" "$(jq -r .systemMessage <<<"$o")" "may still be building"
 expect "hooks.json: the push hook stays first" "$(jq -r '.hooks.PostToolUse[0].hooks[0].command | test("after-push.sh")' "$hooks")" true
 expect "plugin.json: deploy_gate and failure_hint are on by default" "$(jq -r '[.userConfig.deploy_gate.default, .userConfig.failure_hint.default] | join(" ")' "$plug/.claude-plugin/plugin.json")" "true true"
 for f in before-deploy.sh after-failure.sh deploys-call.sh; do [ -x "$plug/scripts/$f" ] && ok "plugin: scripts/$f is executable" || fail "plugin: scripts/$f is executable" "not +x"; done

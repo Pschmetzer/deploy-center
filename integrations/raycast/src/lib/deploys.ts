@@ -83,7 +83,8 @@ export interface StatusProject {
 
 // What `deploys vercel|render deploy-json <name>` prints when a deploy started.
 export interface DeployStarted {
-  id: string;
+  // null: the host took the start but has not listed the new build yet (Netlify, GitHub Pages, Railway).
+  id: string | null;
   url?: string;
   serviceId?: string;
   state?: string;
@@ -333,6 +334,11 @@ export async function runJson<T>(args: string[], timeout = TIMEOUT.read): Promis
     data = undefined;
   }
   if (data === undefined) throw failure(args, r);
+  // With --json a failed command prints {"error":{code,message}} on stdout: that is the error, not the data.
+  if (r.code !== 0 && data && typeof data === "object" && !Array.isArray(data) && "error" in (data as object)) {
+    const e = (data as { error?: { message?: unknown } }).error;
+    throw new DeploysError(classify(r.stderr), typeof e?.message === "string" ? e.message : failure(args, r).message);
+  }
   if (r.code !== 0 || r.stderr.trim()) {
     const warning = lastLines(r.stderr, 4).replace(/^Error:\s*/gm, "");
     if (warning) return { data, warning, warningKind: classify(r.stderr) };
@@ -478,8 +484,10 @@ export async function deploy(p: { name: string; platform: string; headSha?: stri
     [p.platform, "deploy-json", p.name, ...(sha ? ["--sha", sha] : [])],
     TIMEOUT.deploy,
   );
-  // A start is a deploy id. Anything else ({} or a list) is not "started", whatever the exit code.
-  if (!data || typeof data !== "object" || Array.isArray(data) || typeof (data as { id?: unknown }).id !== "string") {
+  // A start is a deploy id, or null with a state when the host has not listed the new build yet.
+  // Anything else ({} or a list) is not "started", whatever the exit code.
+  const id = data && typeof data === "object" && !Array.isArray(data) ? (data as { id?: unknown; state?: unknown }) : null;
+  if (!id || !(typeof id.id === "string" || (id.id === null && typeof id.state === "string"))) {
     throw new Error(`deploys ${p.platform} deploy-json ${p.name} gave no deploy id`);
   }
   return data;
