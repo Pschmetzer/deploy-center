@@ -194,6 +194,8 @@ jobs:
         run: bash tests/sessions-tests.sh
       - name: Local session counter tests (deploys local-sessions)
         run: bash tests/localsessions-tests.sh
+      - name: Cloud-fit tests (which local sessions could run in the cloud)
+        run: bash tests/cloudfit-tests.sh
       - name: Desktop session monitor tests (deploys desktop-sessions)
         run: bash tests/desktopsessions-tests.sh
       - name: Session control tests (deploys control, plugin hook session-beacon.sh)
@@ -485,6 +487,8 @@ jobs:
         run: bash tests/sessions-tests.sh
       - name: Local session counter tests (deploys local-sessions)
         run: bash tests/localsessions-tests.sh
+      - name: Cloud-fit tests (which local sessions could run in the cloud)
+        run: bash tests/cloudfit-tests.sh
       - name: Desktop session monitor tests (deploys desktop-sessions)
         run: bash tests/desktopsessions-tests.sh
       - name: Session control tests (deploys control, plugin hook session-beacon.sh)
