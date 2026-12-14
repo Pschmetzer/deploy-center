@@ -1046,7 +1046,7 @@ struct MenuBarContent: View {
                 store.pendingDeployAll = true
             }
         }
-        KeepAwakeToggles()
+        KeepAwakeMenu()
         Picker(L("Menu bar shows", "Menüleiste zeigt"), selection: $menuCounter) {
             ForEach(MenuBarSummary.Counter.allCases, id: \.rawValue) { Text($0.title).tag($0.rawValue) }
         }
