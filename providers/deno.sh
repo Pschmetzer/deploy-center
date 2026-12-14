@@ -165,14 +165,16 @@ deno_json() {
   done < <(printf '%s' "$ps" | jq -r '.[].name')
   # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
   wait ${pids[@]+"${pids[@]}"}
-  rows="$(cat "$tmpd"/* 2>/dev/null)"; rm -rf "$tmpd"
+  rows="$(cat "$tmpd"/* 2>/dev/null)" || rows=""; rm -rf "$tmpd"
   printf '%s' "$rows" | jq -s --argjson br "$(deno_branches)" "$DENO_JQ"'
     map(. as $p | ($p.ds | prod($br[$p.name])) as $live | ($live | first // null) as $new
       | {name:$p.name, id:$p.name, auto:null, deployable:($live | length > 0), paused:false,
          repo:null, ref:null, domain:($p.name + ".deno.dev"), url:("https://" + $p.name + ".deno.dev"),
          dashboardUrl:("https://dash.deno.com/projects/" + $p.name),
          lastAt:($new.createdAt | t), lastState:($new.status // null),
-         lastSha:($new.relatedCommit.hash // null), lastMsg:($new.relatedCommit.message // null),
+         # what is live: the newest successful deployment, not a failed or running one
+         lastSha:(first($live[] | select(.status == "success")).relatedCommit.hash // null),
+         lastMsg:(first($live[] | select(.status == "success")).relatedCommit.message // null),
          fetchError:(.err // null),
          phase:(if .err then null else ($new.status | phase) end),
          latestId:($new.id // null)})
