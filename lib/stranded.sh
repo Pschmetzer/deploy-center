@@ -160,7 +160,7 @@ stranded_scan() {
 stranded_print() {
   jq -r '
     (if .skipped then "Note: \(.skipped)." else empty end),
-    "Work left behind: \(.summary.folders) folders, \(.summary.files) changed files, \(.summary.unpushed) commits on no remote",
+    "Work left behind: \(.summary.folders) folder\(if .summary.folders == 1 then "" else "s" end), \(.summary.files) changed file\(if .summary.files == 1 then "" else "s" end), \(.summary.unpushed) commit\(if .summary.unpushed == 1 then "" else "s" end) on no remote",
     (.items[] | "  \(.class | if . == "archived" then "archived  " elif . == "no-session" then "no session" else "idle      " end)  \(.name) [\(.branch // "-")]  \(.changed) files, \(.unpushed) unpushed\(if (.otherUnpushed // 0) > 0 then ", \(.otherUnpushed) on other branches" else "" end)\(if (.stashes // 0) > 0 then ", \(.stashes) stashes" else "" end)\(if .hasRemote == false then ", only local (no remote)" else "" end), idle \(.idleHours) h  \(.path)"),
     (if .summary.folders > 0 then "Rescue one to a draft pull request: deploys repos rescue <folder> (shows first; --yes does it)" else empty end)'
 }
@@ -298,7 +298,7 @@ stranded_rescue() {
   local rec="$CONFIG_DIR/stranded-rescued.json" prev
   prev="$( [ -f "$rec" ] && jq -r --arg p "$t" --arg k "$tree:$head" '.[$p] | select(.key == $k) | .branch' "$rec" 2>/dev/null || true)"
   if [ -n "$prev" ]; then say done-before "Already rescued as $prev; nothing new since."; return 0; fi
-  local what="$nfiles changed files"; [ "$up" = 0 ] || what="$what and $up commits on no remote"
+  local what; what="$nfiles changed file$([ "$nfiles" = 1 ] || echo s)"; [ "$up" = 0 ] || what="$what and $up commit$([ "$up" = 1 ] || echo s) on no remote"
   local warn=""; [ "$vis" != PUBLIC ] || warn=" The repo is PUBLIC: pushing publishes this work."
   [ "$vis" != UNKNOWN ] || warn=" The visibility of the repo could not be read (gh): it may be public."
   # Automatic runs (STRANDED_PRIVATE_ONLY=1) check the visibility again right before the push.
