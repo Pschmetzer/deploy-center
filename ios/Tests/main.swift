@@ -705,6 +705,15 @@ check(masked.shownName != "shop" && !masked.shownName.contains("shop") && masked
 UserDefaults.standard.removeObject(forKey: "maskNames")
 check(masked.shownName == "shop" && masked.shownDomain == "shop.example.com", "hide names: off shows the real name")
 
+// Why "Deploy" is off.
+var off = PhoneProject(provider: .render, id: "srv-9", name: "shop"); off.deployable = true
+check(off.deployBlocked(running: false, offline: false) == nil, "deploy: nothing in the way")
+check(off.deployBlocked(running: false, offline: true) != nil && off.deployBlocked(running: true, offline: false) != nil, "deploy: offline or already running is said")
+off.deployable = false; off.paused = true
+let pausedWhy = off.deployBlocked(running: false, offline: false)
+off.paused = false; off.kind = "cron_job"
+check(pausedWhy != nil && off.deployBlocked(running: false, offline: false) != pausedWhy, "deploy: paused and cron job have their own reason")
+
 // Search finds what is on screen; a service action does not read as a deploy.
 var found = PhoneProject(provider: .vercel, id: "prj_9", name: "shop"); found.repo = "acme/shop"
 check(found.matches(" SHOP ", masked: false) && found.matches("acme", masked: false) && !found.matches("zebra", masked: false), "search: name and repository")

@@ -7,16 +7,22 @@ import UserNotifications
 
 struct Summary: View {
     @ObservedObject var store: PhoneStore
-    /// A tap on a number filters the list to it.
+    /// The filter that is on: its number is marked.
+    var active = ProjectList.Scope.all
+    /// A tap on a number filters the list to it; a second tap shows all again.
     var onPick: (ProjectList.Scope) -> Void = { _ in }
     @Environment(\.dynamicTypeSize) private var size
     var body: some View {
         let n = store.waitingPRs, w = store.waiting.count
-        let prs = pick(.waiting, Stat(value: n, label: n == 1 ? L("PR waiting", "PR wartet") : L("PRs waiting", "PRs warten"), tint: .accentColor))
-        let projects = pick(.waiting, Stat(value: w, label: w == 1 ? L("project", "Projekt") : L("projects", "Projekte"), tint: .primary))
-        let nb = store.projects.filter(\.building).count
-        let building = pick(.building, Stat(value: nb, label: L("building", nb == 1 ? "baut" : "bauen"), tint: .blue))
-        let failed = pick(.failed, Stat(value: store.projects.filter(\.failed).count, label: L("failed", "Fehler"), tint: .red))
+        let prWords = n == 1 ? L("PR waiting", "PR wartet") : L("PRs waiting", "PRs warten")
+        let prs = pick(.waiting, Stat(value: n, label: prWords, tint: .accentColor), said: "\(n) \(prWords)", marked: false)
+        // "3 projects" alone does not say what they do: VoiceOver hears that they wait.
+        let projects = pick(.waiting, Stat(value: w, label: w == 1 ? L("project", "Projekt") : L("projects", "Projekte"), tint: .primary),
+                            said: w == 1 ? L("1 project waiting", "1 Projekt wartet") : L("\(w) projects waiting", "\(w) Projekte warten"), marked: active == .waiting)
+        let nb = store.projects.filter(\.building).count, nf = store.projects.filter(\.failed).count
+        let buildWord = L("building", nb == 1 ? "baut" : "bauen")
+        let building = pick(.building, Stat(value: nb, label: buildWord, tint: .blue), said: "\(nb) \(buildWord)", marked: active == .building)
+        let failed = pick(.failed, Stat(value: nf, label: L("failed", "Fehler"), tint: .red), said: "\(nf) " + L("failed", "Fehler"), marked: active == .failed)
         Group {
             // The steps are AdaptiveLayout.summary's (checked in ios/Tests).
             switch AdaptiveLayout.summary(AdaptiveLayout.TextScale(size)) {
@@ -32,11 +38,17 @@ struct Summary: View {
         .padding(.vertical, 4)
     }
 
-    private func pick(_ scope: ProjectList.Scope, _ stat: Stat) -> some View {
+    private func pick(_ scope: ProjectList.Scope, _ stat: Stat, said: String, marked: Bool) -> some View {
         // Each number is a button of its own; VoiceOver reads it with its word.
-        Button { onPick(scope) } label: { stat.accessibilityElement(children: .combine) }
-            .buttonStyle(.plain)
-            .accessibilityHint(L("Filters the list", "Filtert die Liste"))
+        Button { onPick(scope) } label: {
+            stat.padding(.vertical, 2)
+                .background(marked ? AnyShapeStyle(.quaternary) : AnyShapeStyle(.clear), in: RoundedRectangle(cornerRadius: 8))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(said)
+        .accessibilityAddTraits(marked ? .isSelected : [])
+        .accessibilityHint(marked ? L("Shows all projects", "Zeigt alle Projekte") : L("Filters the list", "Filtert die Liste"))
     }
 }
 
@@ -111,9 +123,15 @@ struct Row: View {
         }
         .accessibilityElement(children: .combine)
     }
+    /// How long it has been so: since the failed or running build started, or how old the oldest waiting commit is.
+    private var age: String {
+        guard running == nil else { return "" }
+        if p.building || p.failed { return p.latestAt.map { " · " + relative($0) } ?? "" }
+        return p.changed ? p.oldestPendingAt.map { " · " + L("oldest ", "ältester ") + relative($0) } ?? "" : ""
+    }
     private var line: String {
         let state = running.map(PhoneProject.runningText) ?? p.stateText
         // Auto-deploy on means every push builds: the cost this app is about.
-        return state + " · " + p.provider.rawValue + (p.autoDeploy ? " · " + (p.provider == .vercel ? L("Git connected", "Git verbunden") : L("auto-deploy", "Auto-Deploy")) : "")
+        return state + age + " · " + p.provider.rawValue + (p.autoDeploy ? " · " + (p.provider == .vercel ? L("Git connected", "Git verbunden") : L("auto-deploy", "Auto-Deploy")) : "")
     }
 }
