@@ -61,10 +61,25 @@ Ctrl+B) shows the status, and **Build With…** (⇧⌘B or Ctrl+Shift+B) offers
 HEAD live. They run in the first folder of the window and call `~/.local/bin/deploys-ide.sh`; if you put the wrapper
 elsewhere, change the paths in the file.
 
+## Helix
+
+Helix has no plugins, but `:sh` runs a command and shows its output in a popup. Four keys behind `\` (backslash, free
+in a default setup; pick another if you use it): `\ s` the status, `\ w` why it is not live, `\ l` the build log,
+`\ h` is HEAD live. They run in the folder you started Helix in.
+
+```toml
+# ~/.config/helix/config.toml
+[keys.normal."\\"]
+s = ":sh ~/.local/bin/deploys-ide.sh status"
+w = ":sh ~/.local/bin/deploys-ide.sh why"
+l = ":sh ~/.local/bin/deploys-ide.sh logs"
+h = ":sh ~/.local/bin/deploys-ide.sh is-live"
+```
+
 ## Other editors
 
-Anything that runs a command in the project folder can use the wrapper the same way: a Helix
-`:sh deploys-ide.sh why`, or a key in your terminal multiplexer.
+Anything that runs a command in the project folder can use the wrapper the same way, for example a key in your
+terminal multiplexer.
 
 ## Safety
 

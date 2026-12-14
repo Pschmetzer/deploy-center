@@ -63,10 +63,26 @@ Strg+B) zeigt den Status, und **Build With…** (⇧⌘B oder Strg+Umschalt+B) b
 und ist HEAD live. Sie laufen im ersten Ordner des Fensters und rufen `~/.local/bin/deploys-ide.sh` auf; liegt die
 Hülle woanders, ändere die Pfade in der Datei.
 
+## Helix
+
+Helix kennt keine Plugins, aber `:sh` führt einen Befehl aus und zeigt die Ausgabe in einem Popup. Vier Tasten hinter
+`\` (Backslash, in der Grundeinstellung frei; nimm eine andere, wenn du ihn belegt hast): `\ s` der Stand,
+`\ w` warum es nicht live ist, `\ l` das Build-Log, `\ h` ist HEAD live. Sie laufen in dem Ordner, in dem du Helix
+gestartet hast.
+
+```toml
+# ~/.config/helix/config.toml
+[keys.normal."\\"]
+s = ":sh ~/.local/bin/deploys-ide.sh status"
+w = ":sh ~/.local/bin/deploys-ide.sh why"
+l = ":sh ~/.local/bin/deploys-ide.sh logs"
+h = ":sh ~/.local/bin/deploys-ide.sh is-live"
+```
+
 ## Andere Editoren
 
-Alles, was einen Befehl im Projektordner ausführt, kann die Hülle genauso nutzen: `:sh deploys-ide.sh why` in Helix
-oder eine Taste im Terminal-Multiplexer.
+Alles, was einen Befehl im Projektordner ausführt, kann die Hülle genauso nutzen, etwa eine Taste im
+Terminal-Multiplexer.
 
 ## Sicherheit
 
