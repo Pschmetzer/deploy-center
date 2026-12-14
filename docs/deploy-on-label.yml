@@ -24,6 +24,9 @@ jobs:
       ((github.event.action == 'closed' && contains(github.event.pull_request.labels.*.name, 'deploy')) ||
        (github.event.action == 'labeled' && github.event.label.name == 'deploy'))
     runs-on: ubuntu-latest
+    # Anyone who can label a pull request can start this. With required reviewers on the "production"
+    # environment (Settings → Environments), a second person approves each run before the hook is called.
+    environment: production
     timeout-minutes: 5
     steps:
       - name: Call the Render deploy hook
@@ -32,8 +35,10 @@ jobs:
           SHA: ${{ github.event.pull_request.merge_commit_sha }}
         run: |
           case "$HOOK" in *\?*) sep='&' ;; *) sep='?' ;; esac
-          curl -fsS --retry 3 --retry-all-errors -X POST "${HOOK}${sep}ref=${SHA}"
+          # Once, no retry: a hook that answered slowly may have started a build already, and a second call
+          # would start another. If it fails, run the job again by hand after a look at the host.
+          curl -fsS --max-time 30 -X POST "${HOOK}${sep}ref=${SHA}"
       # - name: Call the Vercel deploy hook
       #   env:
       #     HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
-      #   run: curl -fsS --retry 3 --retry-all-errors -X POST "$HOOK"
+      #   run: curl -fsS --max-time 30 -X POST "$HOOK"

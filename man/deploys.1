@@ -86,7 +86,7 @@ No key is ever printed.
   deploys verify <p> [\-\-path /health]       after a deploy: ask the site 3 times; on 5xx or no answer
     [\-\-rollback\-after 10] [\-\-no\-rollback] [\-\-watch\-timeout 30m]   count down, then roll back (Ctrl\-C stops it)
     [\-\-expect 200|2xx] [\-\-follow]          only that status is healthy; redirects: up to 5 (the default)
-    [\-\-tries 3] [\-\-every 5] [\-\-need 1] [\-\-max\-time 20] [\-\-warmup 30s] [\-\-retry\-connrefused] [\-\-match <text>] [\-\-header 'Name: part'] [\-\-cert\-days n] [\-\-url <address>]
+    [\-\-tries 3] [\-\-every 5] [\-\-need 1] [\-\-max\-time 20] [\-\-warmup 30s] [\-\-retry\-connrefused] [\-\-match <text>] [\-\-not\-contains <text>] [\-\-header 'Name: part'] [\-\-cert\-days n] [\-\-url <address>]
   deploys secrets <project>|\-\-stdin [\-\-json]  added lines that look like a key or token (exit 1: a gate for scripts)
   deploys risk <project> [\-\-json]           green/yellow/red for what waits: migrations, lockfiles, config, size
   deploys ci <owner/repo>|<project> [<ref>] [\-\-wait 30m] [\-\-exit\-code]  the CI verdict of a commit: green, pending, red, none
@@ -589,7 +589,7 @@ how often a Netlify start looks for its new build (default 15)
 a command that prints a key, asked after the variable <NAME> and before the keychain (RENDER_API_KEY_CMD='op read op://vault/render/key'; 1Password, pass, Vault, a company tool). First line of its output, 20 s limit. For CI and for Macs where the keychain is off limits. Started from the MCP server, VS Code or Raycast, deploys gets only an allowlist of their environment: name what the command needs in DEPLOYS_PASS_ENV (OP_SERVICE_ACCOUNT_TOKEN, VAULT_ADDR,VAULT_TOKEN)
 .TP
 .B DEPLOYS_NOTIFY_CMD
-your own command for notifications (ntfy, a webhook through curl, notify\-send on Linux): the text is on its stdin and in DEPLOYS_MESSAGE, 20 s limit
+your own command for notifications (ntfy, a webhook through curl, notify\-send on Linux): the text is on its stdin and in DEPLOYS_MESSAGE, 20 s limit. deploy\-changed sends one at its end when it started something and nobody watches the terminal (the scheduled job)
 .TP
 .B DEPLOYS_CODEX
 the Codex CLI deploys codex runs (default codex on the PATH)
