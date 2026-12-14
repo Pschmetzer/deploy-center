@@ -54,8 +54,12 @@
     $('c').value = Math.min(+$('c').max, Math.max(+$('c').min || 1, Math.round(raw)));
     return true;
   }
+  // "per week": the deploys by hand count per week of five working days (?dw=1 in the link)
+  var dweek = $('dweek');
+  if (dweek && q.get('dw') === '1') dweek.checked = true;
+  function weekly() { return !!(dweek && dweek.checked); }
   function extra() {
-    return (num(bm) ? '&m=' + num(bm) : '') + (num(br) ? '&r=' + num(br) : '');
+    return (num(bm) ? '&m=' + num(bm) : '') + (num(br) ? '&r=' + num(br) : '') + (weekly() ? '&dw=1' : '');
   }
   // A cost per build in the link wins: it may have been set by hand after the minutes.
   if (bm && br && num(bm) && num(br) && !(q.get('c') > 0)) fromMinutes();
@@ -72,7 +76,8 @@
     var p = +$('p').value, u = +$('u').value, c = +$('c').value / 100, d = +$('d').value, days = +$('w').value || 22;
     ids.forEach(function (id) { var n = $(id + 'n'); if (document.activeElement !== n) n.value = $(id).value; });
     $('c').setAttribute('aria-valuetext', T.valuetext(c));
-    var now = p * u * c * days, after = p * Math.min(d, u) * c * days, save = Math.max(0, now - after);
+    var perDay = weekly() ? d / 5 : d;
+    var now = p * u * c * days, after = p * Math.min(perDay, u) * c * days, save = Math.max(0, now - after);
     $('wd').textContent = days;
     withCents = [now, after, save].some(function (v) { return v > 0 && v < 10; });
     $('now').textContent = fmt(now); $('after').textContent = fmt(after); $('save').textContent = fmt(save);
@@ -104,6 +109,8 @@
     });
   });
 
+  if (dweek) dweek.addEventListener('change', function () { moved = true; calc(); sayLater(); });
+
   [bm, br].forEach(function (el) {
     if (!el) return;
     el.addEventListener('input', function () { if (fromMinutes()) { moved = true; calc(); sayLater(); } else if (moved) { moved = true; calc(); } });
@@ -125,6 +132,7 @@
     var plain = function (v) { var s = String(Math.round(v * 100) / 100); return de ? s.replace('.', ',') : s; };
     var out = ids.map(function (id) { return [label(id) + (id === 'c' ? ' (' + T.cents + ')' : ''), $(id).value]; });
     if (bm && br && num(bm) && num(br)) out.push([label('bm'), plain(num(bm))], [label('br'), plain(num(br))]);
+    if (weekly()) out[ids.indexOf('d')][0] += de ? ' (pro Woche)' : ' (per week)';
     out.push([T.now, plain(r.now)], [T.after, plain(r.after)], [T.save, plain(r.save)]);
     return out;
   }

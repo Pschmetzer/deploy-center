@@ -1,0 +1,451 @@
+// Deploy Center — the built-in browser: tabs, an address bar, quick links to Claude and ChatGPT, and next to the page a
+// panel for Claude's sessions (BrowserSessions.swift). Sign-ins stay: claude.ai tabs use the cookie store of that Claude
+// account (the one the Claude browser and the cloud cleaner use), every other tab one store of this browser. The person
+// signs in themselves; Deploy Center never stores or types a password or token. From a chatgpt.com tab the open
+// conversation can be handed to Claude (ChatGPTHandover.swift): the page's text is read, only on that click.
+// A "verify you are human" page is left to the person.
+
+import SwiftUI
+import AppKit
+import WebKit
+import Combine
+
+/// One tab: its web view and what the tab bar and the address bar show.
+@MainActor final class BrowserTab: ObservableObject, Identifiable {
+    let id = UUID()
+    /// The Claude account whose cookie store the tab uses; nil: the browser's own store.
+    let account: String?
+    let web: WKWebView
+    @Published var title = ""
+    @Published var url: URL?
+    private var watch: Set<AnyCancellable> = []
+
+    init(web: WKWebView, account: String?) {
+        self.web = web
+        self.account = account
+        web.publisher(for: \.title).sink { [weak self] t in self?.title = t ?? "" }.store(in: &watch)
+        web.publisher(for: \.url).sink { [weak self] u in self?.url = u }.store(in: &watch)
+    }
+
+    var label: String { title.isEmpty ? (url?.host ?? L("New tab", "Neuer Tab")) : title }
+}
+
+@MainActor final class AppBrowser: ObservableObject {
+    static let shared = AppBrowser()
+    nonisolated static let chatGPT = URL(string: "https://chatgpt.com/")!
+    nonisolated static let claude = URL(string: "https://claude.ai/new")!
+    nonisolated static let claudeCode = URL(string: "https://claude.ai/code")!
+    static let folderKey = "chatgptHandoverFolder"
+    /// The cookie store of the tabs that belong to no Claude account.
+    private static let storeID = UUID(uuidString: "6F1C2C3E-9A57-4D0B-8E2D-C4A7B1D90F52")!
+
+    @Published var tabs: [BrowserTab] = []
+    @Published var current: UUID?
+    @Published var account: String?
+    @Published var note: String?
+    @Published var threads: [CodexThreads.Entry] = []
+    @Published var threadsLoaded = false
+    private var window: NSWindow?
+    private lazy var nav = BrowserNav(self)
+
+    var tab: BrowserTab? { tabs.first { $0.id == current } }
+
+    /// What the address bar's text means: an address, a host name, else a web search. Pure.
+    nonisolated static func address(_ text: String) -> URL? {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty else { return nil }
+        if let u = URL(string: t), ["http", "https"].contains(u.scheme?.lowercased() ?? ""), u.host != nil { return u }
+        if !t.contains(" "), t.contains("."), let u = URL(string: "https://" + t), u.host != nil { return u }
+        var c = URLComponents(string: "https://duckduckgo.com/")!
+        c.queryItems = [URLQueryItem(name: "q", value: t)]
+        return c.url
+    }
+
+    nonisolated static func isClaude(_ u: URL?) -> Bool {
+        guard let h = u?.host?.lowercased() else { return false }
+        return h == "claude.ai" || h.hasSuffix(".claude.ai")
+    }
+
+    nonisolated static func isChatGPT(_ u: URL?) -> Bool {
+        guard let h = u?.host?.lowercased() else { return false }
+        return h == "chatgpt.com" || h.hasSuffix(".chatgpt.com")
+    }
+
+    private func signedInAccount() -> String? {
+        if let account { return account }
+        let all = CloudCleaner.shared.accounts
+        return all.first(where: { CloudCleaner.shared.signedIn($0.id) })?.id ?? all.first?.id
+    }
+
+    private func makeWeb(_ configuration: WKWebViewConfiguration) -> WKWebView {
+        // Without a browser name in the user agent chatgpt.com can answer "unsupported browser".
+        configuration.applicationNameForUserAgent = "Version/18.0 Safari/605.1.15"
+        let v = WKWebView(frame: .zero, configuration: configuration)
+        v.navigationDelegate = nav; v.uiDelegate = nav
+        v.allowsBackForwardNavigationGestures = true
+        return v
+    }
+
+    @discardableResult func newTab(_ url: URL = chatGPT) -> BrowserTab {
+        let id = Self.isClaude(url) ? signedInAccount() : nil
+        if id != nil, account == nil { account = id }
+        let c = WKWebViewConfiguration()
+        c.websiteDataStore = id.flatMap { CloudCleaner.store($0) } ?? WKWebsiteDataStore(forIdentifier: Self.storeID)
+        let t = BrowserTab(web: makeWeb(c), account: id)
+        t.web.load(URLRequest(url: url))
+        tabs.append(t); current = t.id
+        return t
+    }
+
+    /// A window the page opened (sign-in pop-ups need the one WebKit asks for, so the two can talk).
+    func popup(_ configuration: WKWebViewConfiguration, from web: WKWebView) -> WKWebView {
+        let t = BrowserTab(web: makeWeb(configuration), account: tabs.first { $0.web === web }?.account)
+        tabs.append(t); current = t.id
+        return t.web
+    }
+
+    func close(_ id: UUID) {
+        guard let i = tabs.firstIndex(where: { $0.id == id }) else { return }
+        tabs[i].web.stopLoading()
+        tabs.remove(at: i)
+        if current == id { current = tabs.isEmpty ? nil : tabs[min(i, tabs.count - 1)].id }
+    }
+
+    /// A quick link: the tab that already shows that place, else a new one.
+    func show(_ url: URL) {
+        let id = Self.isClaude(url) ? signedInAccount() : nil
+        if let t = tabs.first(where: { $0.account == id && $0.url?.host == url.host && $0.url?.path == url.path }) { current = t.id; return }
+        newTab(url)
+    }
+
+    func go(_ text: String) {
+        guard let u = Self.address(text) else { return }
+        // A claude.ai address needs the account's store, another one must not get it.
+        if let t = tab, (t.account != nil) == Self.isClaude(u) { t.web.load(URLRequest(url: u)) } else { newTab(u) }
+    }
+
+    /// After a load on claude.ai: note whether that account is signed in there (the cleaner and `deploys claude` use it).
+    func loaded(_ web: WKWebView) {
+        guard Self.isClaude(web.url), let id = tabs.first(where: { $0.web === web })?.account else { return }
+        Task { @MainActor in CloudCleaner.shared.markSeen(id, account: await HiddenPage.account(in: web)) }
+    }
+
+    func open(_ url: URL? = nil) {
+        if let url { show(url) } else if tabs.isEmpty { newTab() }
+        if window == nil {
+            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1280, height: 840), styleMask: [.titled, .closable, .resizable, .miniaturizable],
+                             backing: .buffered, defer: false)
+            w.title = "Browser"
+            w.isReleasedWhenClosed = false
+            w.contentView = NSHostingView(rootView: AppBrowserView())
+            if !w.setFrameUsingName("AppBrowser") { w.center() }
+            w.setFrameAutosaveName("AppBrowser")
+            window = w
+        }
+        window?.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    // MARK: hand over
+    struct Page: Decodable {
+        struct Message: Decodable { let role: String?; let text: String? }
+        let title: String?
+        let url: String?
+        let messages: [Message]?
+        let selection: String?
+    }
+
+    /// The conversation on the page; the selected text when the page's structure is not recognised.
+    static let readScript = """
+    (() => {
+      const nodes = [...document.querySelectorAll('[data-message-author-role]')];
+      return JSON.stringify({
+        title: document.title, url: location.origin + location.pathname,
+        messages: nodes.map(n => ({ role: n.getAttribute('data-message-author-role'), text: n.innerText })),
+        selection: String(window.getSelection())
+      });
+    })()
+    """
+
+    /// What to hand over: the selected text when there is one, else the messages of the page. Pure.
+    nonisolated static func messages(_ page: Page) -> [ChatGPTMessage] {
+        let selected = (page.selection ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        // A stray double click must not replace the conversation: only a real passage counts.
+        if selected.count >= 40 { return [ChatGPTMessage(role: "assistant", text: selected)] }
+        return ChatGPTHandover.cleaned((page.messages ?? []).map { ChatGPTMessage(role: $0.role ?? "?", text: $0.text ?? "") })
+    }
+
+    func handOverPage() async {
+        note = nil
+        guard let web = tab?.web, Self.isChatGPT(web.url) else {
+            note = L("Open a conversation on chatgpt.com first.", "Zuerst ein Gespräch auf chatgpt.com öffnen."); return
+        }
+        guard let json = try? await web.evaluateJavaScript(Self.readScript) as? String,
+              let page = try? JSONDecoder().decode(Page.self, from: Data(json.utf8)) else {
+            note = L("The page could not be read. Reload it and try again.", "Die Seite ließ sich nicht lesen. Neu laden und noch einmal versuchen."); return
+        }
+        let messages = Self.messages(page)
+        guard !messages.isEmpty else {
+            note = L("No conversation found. Open one, or select the text to hand over and click again.",
+                     "Kein Gespräch gefunden. Eines öffnen, oder den Text markieren und noch einmal klicken."); return
+        }
+        let title = (page.title ?? "") == "ChatGPT" ? "" : (page.title ?? "")
+        await deliver(title: title, source: page.url ?? "https://chatgpt.com/", folder: nil, messages: messages)
+    }
+
+    func loadThreads() async {
+        threads = await CodexThreads.list()
+        threadsLoaded = true
+    }
+
+    func handOver(_ t: CodexThreads.Entry) async {
+        note = nil
+        let messages = await CodexThreads.messages(t.id)
+        guard !messages.isEmpty else {
+            note = L("This session has no readable messages.", "Diese Sitzung hat keine lesbaren Nachrichten."); return
+        }
+        await deliver(title: CodexThreads.shortTitle(t.title), source: L("Local session from ~/.codex", "Lokale Sitzung aus ~/.codex"),
+                      folder: t.cwd, messages: messages)
+    }
+
+    /// `codex archive <id>`, OpenAI's own command; only on a click.
+    func archive(_ t: CodexThreads.Entry) async {
+        note = nil
+        guard let codex = await ClaudeEnv.find("codex", overrideKey: "codexCLIPath", candidates: ["/opt/homebrew/bin/codex", "/usr/local/bin/codex"]) else {
+            note = L("The codex command was not found.", "Der Befehl codex wurde nicht gefunden."); return
+        }
+        let r = await ClaudeRun.run(codex, ["archive", t.id], timeout: 30)
+        if !r.ok { note = L("Codex could not archive it.", "Codex konnte die Sitzung nicht archivieren.") }
+        await loadThreads()
+    }
+
+    /// The folder to build in: the person picks it, which is also the go-ahead.
+    private func chooseFolder(_ suggested: String?) -> URL? {
+        let p = NSOpenPanel()
+        p.canChooseDirectories = true; p.canChooseFiles = false; p.canCreateDirectories = true
+        p.message = L("Claude builds the handed-over session in this folder (in Terminal).", "Claude baut die übergebene Sitzung in diesem Ordner (im Terminal).")
+        p.prompt = L("Start building here", "Hier bauen")
+        if let s = suggested ?? UserDefaults.standard.string(forKey: Self.folderKey), !s.contains("/.codex/") {
+            p.directoryURL = URL(fileURLWithPath: s, isDirectory: true)
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        guard p.runModal() == .OK, let u = p.url else { return nil }
+        UserDefaults.standard.set(u.path, forKey: Self.folderKey)
+        return u
+    }
+
+    private func deliver(title: String, source: String, folder: String?, messages: [ChatGPTMessage]) async {
+        do {
+            let brief = try ChatGPTHandover.prepare(title: title, source: source, messages: messages)
+            let prompt = ChatGPTHandover.prompt(file: brief.path)
+            guard let claude = await ClaudeEnv.find("claude", overrideKey: "claudeCLIPath",
+                                                    candidates: [FileManager.default.homeDirectoryForCurrentUser.path + "/.local/bin/claude",
+                                                                 "/opt/homebrew/bin/claude", "/usr/local/bin/claude"]) else {
+                ClaudeOpen.open(prompt: prompt)
+                note = L("claude was not found: the prompt is ready in the Claude app, send it there.", "claude nicht gefunden: Der Prompt steht in der Claude-App bereit, dort absenden."); return
+            }
+            guard let dir = chooseFolder(folder) else {
+                note = L("Saved as \(brief.lastPathComponent); not started.", "Als \(brief.lastPathComponent) gespeichert; nicht gestartet."); return
+            }
+            let name = brief.deletingPathExtension().lastPathComponent
+            let promptFile = try ChatGPTHandover.write(prompt, name: name + ".prompt")
+            let script = try ChatGPTHandover.write(ChatGPTHandover.script(folder: dir.path, claude: claude, promptFile: promptFile.path,
+                                                                          briefDir: ChatGPTHandover.directory.path),
+                                                   name: name + ".command", mode: 0o700)
+            let terminal = URL(fileURLWithPath: "/System/Applications/Utilities/Terminal.app")
+            _ = try await NSWorkspace.shared.open([script], withApplicationAt: terminal, configuration: NSWorkspace.OpenConfiguration())
+            note = L("\(messages.count) message(s) handed over: Claude starts in Terminal.", "\(messages.count) Nachricht(en) übergeben: Claude startet im Terminal.")
+        } catch {
+            note = L("The handover failed: ", "Die Übergabe ist fehlgeschlagen: ") + error.localizedDescription
+        }
+    }
+}
+
+/// http and https stay in the browser; a mail link goes to the mail program; nothing else starts an app.
+final class BrowserNav: NSObject, WKNavigationDelegate, WKUIDelegate {
+    private weak var browser: AppBrowser?
+    init(_ browser: AppBrowser) { self.browser = browser }
+
+    nonisolated static func allowed(_ u: URL?) -> Bool {
+        ["http", "https", "about", "blob", "data"].contains(u?.scheme?.lowercased() ?? "about")
+    }
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
+        if Self.allowed(action.request.url) { return .allow }
+        if let u = action.request.url, u.scheme?.lowercased() == "mailto" { await MainActor.run { _ = NSWorkspace.shared.open(u) } }
+        return .cancel
+    }
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        Task { @MainActor [weak browser] in browser?.loaded(webView) }
+    }
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction,
+                 windowFeatures: WKWindowFeatures) -> WKWebView? {
+        guard Self.allowed(navigationAction.request.url) else { return nil }
+        return MainActor.assumeIsolated { browser?.popup(configuration, from: webView) }
+    }
+    func webViewDidClose(_ webView: WKWebView) {
+        Task { @MainActor [weak browser] in
+            if let t = browser?.tabs.first(where: { $0.web === webView }) { browser?.close(t.id) }
+        }
+    }
+}
+
+struct AppBrowserView: View {
+    @ObservedObject var browser = AppBrowser.shared
+    @AppStorage("browserSessionPanel") private var panel = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            tabBar
+            if let t = browser.tab { BrowserToolbar(tab: t, panel: $panel).id(t.id) }
+            if let note = browser.note {
+                Text(note).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 8).padding(.bottom, 4)
+            }
+            Divider()
+            HStack(spacing: 0) {
+                if let t = browser.tab {
+                    BrowserWeb(view: t.web).id(t.id)
+                } else {
+                    Text(L("No tab open", "Kein Tab offen")).foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+                if panel { Divider(); BrowserSessionsPanel().frame(width: 330) }
+            }
+        }
+        .frame(minWidth: 820, minHeight: 500)
+    }
+
+    private var tabBar: some View {
+        HStack(spacing: 6) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 4) {
+                    ForEach(browser.tabs) { BrowserTabButton(tab: $0, selected: browser.current == $0.id) }
+                    Button { browser.newTab() } label: { Image(systemName: "plus") }
+                        .keyboardShortcut("t")
+                        .help(L("New tab (⌘T)", "Neuer Tab (⌘T)")).accessibilityLabel(L("New tab", "Neuer Tab"))
+                }
+            }
+            Button("Claude") { browser.show(AppBrowser.claude) }
+            Button("Claude Code") { browser.show(AppBrowser.claudeCode) }
+            Button { browser.show(AppBrowser.chatGPT) } label: { Text(verbatim: "ChatGPT") }
+        }
+        .controlSize(.small)
+        .padding(.horizontal, 8).padding(.top, 6)
+    }
+}
+
+struct BrowserTabButton: View {
+    @ObservedObject var tab: BrowserTab
+    let selected: Bool
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Button { AppBrowser.shared.current = tab.id } label: { Text(Demo.mask(tab.label)).lineLimit(1).frame(maxWidth: 160) }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            Button { AppBrowser.shared.close(tab.id) } label: { Image(systemName: "xmark").font(.caption2) }
+                .buttonStyle(.plain).accessibilityLabel(L("Close tab", "Tab schließen"))
+        }
+        .padding(.horizontal, 8).padding(.vertical, 3)
+        .background(selected ? Color.accentColor.opacity(0.18) : Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
+    }
+}
+
+struct BrowserToolbar: View {
+    @ObservedObject var tab: BrowserTab
+    @Binding var panel: Bool
+    @ObservedObject var browser = AppBrowser.shared
+    @ObservedObject var cleaner = CloudCleaner.shared
+    @State private var address = ""
+    @FocusState private var typing: Bool
+    @State private var showThreads = false
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Button { tab.web.goBack() } label: { Image(systemName: "chevron.left") }.help(L("Back", "Zurück"))
+                .accessibilityLabel(L("Back", "Zurück"))
+            Button { tab.web.goForward() } label: { Image(systemName: "chevron.right") }.help(L("Forward", "Vor"))
+                .accessibilityLabel(L("Forward", "Vor"))
+            Button { tab.web.reload() } label: { Image(systemName: "arrow.clockwise") }.help(L("Reload", "Neu laden"))
+                .accessibilityLabel(L("Reload", "Neu laden"))
+            TextField(L("Address or search", "Adresse oder Suche"), text: $address)
+                .textFieldStyle(.roundedBorder).focused($typing)
+                .onSubmit { typing = false; browser.go(address) }
+            if cleaner.accounts.count > 1 {
+                Picker(L("Claude account", "Claude-Konto"), selection: Binding(get: { browser.account ?? tab.account ?? cleaner.accounts.first(where: { cleaner.signedIn($0.id) })?.id ?? cleaner.accounts.first?.id ?? "" }, set: { browser.account = $0; browser.show(AppBrowser.claudeCode) })) {
+                    ForEach(cleaner.accounts) { a in Text(Demo.mask(a.label)).tag(a.id) }
+                }
+                .labelsHidden().frame(maxWidth: 180)
+            }
+            Button(L("ChatGPT sessions …", "ChatGPT-Sitzungen …")) { showThreads = true; Task { await browser.loadThreads() } }
+                .popover(isPresented: $showThreads, arrowEdge: .bottom) { ChatGPTThreadList { showThreads = false } }
+            if AppBrowser.isChatGPT(tab.url) {
+                Button(L("Hand to Claude", "An Claude übergeben")) { Task { await browser.handOverPage() } }
+                    .buttonStyle(.borderedProminent)
+                    .help(L("Saves the open conversation (or the selected text) as a .md brief and starts Claude Code with it", "Speichert das offene Gespräch (oder den markierten Text) als .md-Auftrag und startet damit Claude Code"))
+            }
+            Toggle(isOn: $panel) { Image(systemName: "sidebar.right") }.toggleStyle(.button)
+                .help(L("Claude sessions", "Claude-Sitzungen")).accessibilityLabel(L("Claude sessions", "Claude-Sitzungen"))
+        }
+        .controlSize(.small)
+        .padding(8)
+        .onAppear { address = tab.url?.absoluteString ?? "" }
+        .onChange(of: tab.url) { _, u in if !typing { address = u?.absoluteString ?? "" } }
+    }
+}
+
+struct ChatGPTThreadList: View {
+    let close: () -> Void
+    @ObservedObject var browser = AppBrowser.shared
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(L("Sessions of the ChatGPT app and Codex on this Mac", "Sitzungen der ChatGPT-App und von Codex auf diesem Mac")).font(.headline)
+            if browser.threads.isEmpty {
+                Text(browser.threadsLoaded ? L("None found under ~/.codex.", "Unter ~/.codex keine gefunden.") : L("Loading …", "Lädt …"))
+                    .font(.caption).foregroundStyle(.secondary)
+            } else {
+                ScrollView {
+                    VStack(spacing: 6) {
+                        ForEach(browser.threads) { t in
+                            HStack {
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(Demo.mask(CodexThreads.shortTitle(t.title))).lineLimit(1)
+                                    Text(detail(t)).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                                }
+                                Spacer()
+                                Button(L("Hand to Claude", "An Claude übergeben")) { close(); Task { await browser.handOver(t) } }
+                                    .controlSize(.small)
+                                Button { Task { await browser.archive(t) } } label: { Image(systemName: "archivebox") }
+                                    .controlSize(.small)
+                                    .help(L("Archive in Codex (codex archive)", "In Codex archivieren (codex archive)"))
+                                    .accessibilityLabel(L("Archive", "Archivieren"))
+                            }
+                        }
+                    }
+                }
+                .frame(height: min(CGFloat(browser.threads.count) * 40, 360))   // a popover gives a scroll view no height
+            }
+        }
+        .padding(12)
+        .frame(width: 520, alignment: .leading)
+    }
+
+    private func detail(_ t: CodexThreads.Entry) -> String {
+        let when = t.updated.map { uiDate(Date(timeIntervalSince1970: TimeInterval($0)), date: .abbreviated, time: .shortened) } ?? ""
+        let folder = Demo.mask((t.cwd ?? "").split(separator: "/").last.map(String.init) ?? "")
+        return [when, folder].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+}
+
+struct BrowserWeb: NSViewRepresentable {
+    let view: WKWebView
+    func makeNSView(context: Context) -> NSView { let c = NSView(); attach(c); return c }
+    func updateNSView(_ c: NSView, context: Context) { if view.superview !== c { attach(c) } }
+    private func attach(_ c: NSView) {
+        view.removeFromSuperview()
+        view.translatesAutoresizingMaskIntoConstraints = false
+        c.addSubview(view)
+        NSLayoutConstraint.activate([view.leadingAnchor.constraint(equalTo: c.leadingAnchor), view.trailingAnchor.constraint(equalTo: c.trailingAnchor),
+                                     view.topAnchor.constraint(equalTo: c.topAnchor), view.bottomAnchor.constraint(equalTo: c.bottomAnchor)])
+    }
+}

@@ -181,6 +181,36 @@
   });
 })();
 
+// Guides, blog posts and comparisons: a link to the page's source on GitHub, so a reader who finds a mistake can fix it.
+(function () {
+  var path = location.pathname;
+  if (!/^\/(de\/)?(guides|anleitungen|blog|compare|vergleich)\/[a-z0-9-]+\/$/.test(path)) return;
+  var art = document.querySelector('main article');
+  if (!art || art.querySelector('.edit-on-github')) return;
+  var de = path.indexOf('/de/') === 0;
+  var p = document.createElement('p');
+  p.className = 'meta edit-on-github';
+  p.appendChild(document.createTextNode(de ? 'Etwas falsch oder veraltet? ' : 'Something wrong or out of date? '));
+  var a = document.createElement('a');
+  a.href = 'https://github.com/Pschmetzer/deploy-center/edit/main/site' + path + 'index.html';
+  a.rel = 'noopener';
+  a.textContent = de ? 'Diese Seite auf GitHub bearbeiten' : 'Edit this page on GitHub';
+  p.appendChild(a);
+  art.appendChild(p);
+})();
+
+// 404 page: short addresses to say aloud or type (deploycenter.app/calc) lead to their page at once.
+(function () {
+  if (!document.getElementById('did-you-mean')) return;
+  var SHORT = {
+    '/calc': '/vercel-build-cost-calculator/', '/calculator': '/vercel-build-cost-calculator/',
+    '/claude': '/claude-code/', '/install': '/docs/getting-started/', '/start': '/docs/getting-started/',
+    '/cli': '/docs/cli/', '/faq': '/docs/faq/', '/changelog': '/docs/changelog/', '/mcp': '/claude-code/'
+  };
+  var to = SHORT[location.pathname.replace(/\/+$/, '').toLowerCase()];
+  if (to) location.replace(to + location.search + location.hash);
+})();
+
 // 404 page: "Did you mean ...?" with the address in the sitemap that shares the most words with the one asked for.
 (function () {
   var box = document.getElementById('did-you-mean');

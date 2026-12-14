@@ -38,7 +38,7 @@ struct RepoCareView: View {
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Toggle(L("Every 30 minutes and at login", "Alle 30 Minuten und beim Anmelden"), isOn: $scheduled)
                 .onChange(of: scheduled) { _, on in if let d = scheduleOnDisk, d != on { Task { await setSchedule(on) } } }
-            if let e = error { Text(Demo.mask(e)).foregroundStyle(.red).font(.callout) }
+            if let e = error { Text(Demo.mask(e)).foregroundStyle(Color.dangerText).font(.callout) }
             if let d = done { Label(d, systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
             if report != nil {
                 List {
