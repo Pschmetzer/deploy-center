@@ -69,7 +69,6 @@ fly_valid() { case "$1" in ''|-*|*[!a-z0-9-]*) return 1 ;; esac; }
 
 # jq helpers. A machine state is mapped to a phase; stopped and suspended machines are normal on
 # Fly (autostop), so they count as ready.
-# shellcheck disable=SC2016
 FLY_JQ='
   '"${JQ_T-}"'
   def phase: if . == null then null

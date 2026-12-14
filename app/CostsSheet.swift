@@ -3,6 +3,7 @@
 import SwiftUI
 import AppKit
 import Charts
+import UniformTypeIdentifiers
 
 /// What VoiceOver's chart reader (Audio Graphs) gets: one value per day.
 struct CostChartDescriptor: AXChartDescriptorRepresentable {
@@ -190,7 +191,8 @@ struct CostsSheet: View {
             Button(L("Save report as file …", "Bericht als Datei sichern …")) {
                 let panel = NSSavePanel()
                 panel.nameFieldStringValue = "build-costs-\(Self.today()).md"
-                panel.allowedContentTypes = [.plainText]
+                // The Markdown type, so the panel does not put ".txt" after ".md".
+                panel.allowedContentTypes = [UTType(filenameExtension: "md", conformingTo: .plainText) ?? .plainText]
                 guard panel.runModal() == .OK, let url = panel.url else { return }
                 let md = CostInsights.report(costs, budget: budget, today: Self.today(), names: !Demo.on)
                 do { try md.write(to: url, atomically: true, encoding: .utf8) } catch {

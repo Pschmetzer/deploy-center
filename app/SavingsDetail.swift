@@ -2,8 +2,26 @@
 
 import SwiftUI
 import AppKit
+import UniformTypeIdentifiers
 
 enum SavingsDetail {
+    /// One line per project, the biggest saving first. Cells quoted, a leading = + - @ defused for spreadsheets;
+    /// an unknown amount stays empty, not 0.
+    static func csv(_ l: LedgerReport, mask: (String) -> String = { $0 }) -> String {
+        func cell(_ s: String) -> String {
+            let t = s.first.map { "=+-@".contains($0) } == true ? "'" + s : s
+            return "\"" + t.replacingOccurrences(of: "\"", with: "\"\"") + "\""
+        }
+        func num(_ v: Double?, _ digits: Int) -> String {
+            v.map { String(format: "%.\(digits)f", locale: Locale(identifier: "en_US_POSIX"), $0) } ?? ""
+        }
+        let rows = l.projects.sorted { ($0.savedUsd ?? 0, $0.savedMinutes ?? 0) > ($1.savedUsd ?? 0, $1.savedMinutes ?? 0) }.map { r in
+            [cell(mask(r.name)), cell(r.platform), num(r.pushes, 0), num(r.builds, 0), num(r.skipped, 0), num(r.savedMinutes, 1), num(r.savedUsd, 2)]
+                .joined(separator: ",")
+        }
+        return (["project,platform,pushes,builds,skipped,saved_minutes,saved_usd"] + rows).joined(separator: "\n") + "\n"
+    }
+
     /// Where the saved amount comes from: minutes per platform, the price, and that it is an estimate.
     static func amountLines(_ l: LedgerReport) -> [String] {
         var out: [String] = []
@@ -30,6 +48,27 @@ enum SavingsDetail {
 extension SavingsDetail {
     /// The figure and its lines as plain text, for the books.
     static func calculation(_ title: String, _ lines: [String]) -> String { ([title] + lines).joined(separator: "\n") }
+}
+
+/// Saves the ledger's projects as a CSV file.
+struct LedgerExportButton: View {
+    let ledger: LedgerReport
+    @State private var error: String?
+
+    var body: some View {
+        Button(L("Export per project (CSV) …", "Je Projekt exportieren (CSV) …")) { save() }.buttonStyle(.link)
+            .disabled(ledger.projects.isEmpty)
+        if let error { Text(error).font(.caption).foregroundStyle(Color.dangerText) }
+    }
+
+    private func save() {
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.commaSeparatedText]
+        panel.nameFieldStringValue = "savings-by-project.csv"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do { try Data(SavingsDetail.csv(ledger, mask: { Demo.mask($0) }).utf8).write(to: url, options: .atomic); error = nil }
+        catch let failure { error = L("Could not save: \(failure.localizedDescription)", "Konnte nicht speichern: \(failure.localizedDescription)") }
+    }
 }
 
 struct FigureButton: View {

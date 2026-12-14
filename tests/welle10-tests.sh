@@ -209,6 +209,10 @@ miss=""
 for s in tests/*-tests.sh; do case "$s" in tests/app-tests.sh|tests/cli-tests.sh|tests/savings-tests.sh) continue ;; esac; grep -q "$s" tests/suites.txt || miss="$miss $s"; done
 expect "suites.txt (the list all.sh runs) names every shell suite" "$miss" ""
 miss=""
+# a file in tests/cli/ either runs inside tests/cli-tests.sh or is a suite of its own
+for s in tests/cli/*.sh; do grep -q "^\. $s$" tests/cli-tests.sh || grep -q "^$s" tests/suites.txt || miss="$miss $s"; done
+expect "every file in tests/cli/ runs (cli-tests.sh or suites.txt)" "$miss" ""
+miss=""
 for s in $(grep -v '^#' tests/suites.txt | awk 'NF {print $1}'); do grep -q "^$s " tests/suites-map.txt || miss="$miss $s"; done
 expect "suites-map.txt (all.sh --changed) has a row for every suite" "$miss" ""
 miss=""

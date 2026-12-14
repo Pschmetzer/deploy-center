@@ -53,7 +53,7 @@ expect "the default branch and the window are in the query" "$(grep -c 'acme/api
 expect "--days 3" "$(: > "$GH_LOG"; run 1 --days 3 --exit-zero >/dev/null; grep -c 'created=%3E%3D2026-11-27' "$GH_LOG")" "3"
 expect "--repo" "$(run 1 --repo acme/api | jq -c '[.repos[].repo]')" '["acme/api"]'
 o="$(run 0)"
-has "text: headline" "$o" "1 red now, 1 flaky run"
+has "text: headline" "$o" "1 red now, 1 flaky runs"
 has "text: red" "$o" "RED    CI  40% of 5 passed, 1 flaky, red for 24h: https://github.com/x/5"
 has "text: green" "$o" "green  Test  66.7% of 3 passed"
 has "markdown" "$(run 0 --markdown)" "| acme/shop | CI | 🔴 red for 24h | 40% of 5 | 1 |"
