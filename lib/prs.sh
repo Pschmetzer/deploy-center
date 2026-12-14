@@ -86,7 +86,7 @@ prs_fetch_query() {  # <search query>
       else all="$(printf '%s\n%s\n' "$all" "$page" | jq -sc '.[0].search.nodes += .[1].data.search.nodes | .[0]')"; fi
       jq -e '.data.search.pageInfo.hasNextPage == true' >/dev/null 2>&1 <<<"$page" || break
       after="$(jq -r '.data.search.pageInfo.endCursor' <<<"$page")"; i=$((i + 1))
-    else err="$(printf '%s' "$page" | head -c 300)"; [ -n "$err" ] || err="no answer from gh"; break; fi
+    else err="${page:0:300}"; [ -n "$err" ] || err="no answer from gh"; break; fi
   done
   if [ -z "$all" ]; then jq -cn --arg e "${err:-no answer from gh}" '{error: $e}'
   elif [ -n "$err" ]; then jq -c --arg e "$err" '.pageError = $e' <<<"$all"
@@ -247,7 +247,7 @@ prs_main() {
   case "${1:-}" in
     set) prs_set "${2:-}" "${3:-}"; return ;;
     claude)  # the Claude account and its limits, asked now; accounts|add|use|remove: saved accounts (lib/claudeprofiles.sh)
-      case "${2:-}" in accounts|add|use|remove|login) shift; prs_profiles_main "$@"; return ;; esac
+      case "${2:-}" in accounts|add|use|remove|login|auto) shift; prs_profiles_main "$@"; return ;; esac
       local cj="${json:-0}" cached="" a
       for a in "${@:2}"; do case "$a" in --json) cj=1 ;; --cached) cached=1 ;; *) die_usage "deploys prs claude [--json] [--cached]" ;; esac; done
       [ -n "$cached" ] || prs_claude_probe

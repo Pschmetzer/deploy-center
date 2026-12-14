@@ -15,7 +15,7 @@ cat > "$tmp/bin/curl" <<'C'
 #!/bin/bash
 echo "curl $*" >> "$ARGS"
 o=""; p=""; for a in "$@"; do [ "$p" = -o ] && o="$a"; p="$a"; done
-[ -z "$o" ] || [ "$o" = /dev/null ] || printf 'hello world' > "$o"
+[ -z "$o" ] || [ "$o" = /dev/null ] || { if [ -n "${BODY:-}" ]; then cp "$BODY" "$o"; else printf 'hello world' > "$o"; fi; }
 printf '%s' "${CODE:-200}"; exit "${CURL_RC:-0}"
 C
 cat > "$tmp/bin/openssl" <<'O'
@@ -56,4 +56,8 @@ for pair in 4:watch-timeout 3:unreachable 1:not-live; do
 done
 expect "no address" "$(SITE_URL="" json=1 vm) $(jq -r .reason "$tmp/out")" "3 no-address"
 WATCH_RC=1 vm >/dev/null; expect "without --json nothing on stdout" "$(cat "$tmp/out")" ""
+# A big answer with the text near the top: found (head | grep -q ended head with SIGPIPE, read as "not found").
+{ echo "OK-MARKER"; head -c 900000 /dev/zero | tr '\0' 'y' | fold -w 100; } > "$tmp/big"
+expect "--match in a big answer" "$(BODY="$tmp/big" vm --match OK-MARKER)" "0"
+expect "--not-contains in a big answer" "$(BODY="$tmp/big" vm --not-contains OK-MARKER)" "2"
 exit "$fails"

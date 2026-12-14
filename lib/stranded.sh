@@ -195,8 +195,11 @@ STRANDED_SECRET_RE="$STRANDED_SECRET_RE"'|[A-Z0-9_]*(SECRET|TOKEN|PASSWORD|API_K
 STRANDED_SECRET_RE="$STRANDED_SECRET_RE"'|([Ss][Ee][Cc][Rr][Ee][Tt]|[Tt][Oo][Kk][Ee][Nn]|[Pp][Aa][Ss][Ss][Ww][Oo][Rr][Dd]|[Aa][Pp][Ii]_?[Kk][Ee][Yy]|[Pp][Rr][Ii][Vv][Aa][Tt][Ee]_?[Kk][Ee][Yy])[A-Za-z0-9_]*["'"'"']?[[:space:]]*[:=][[:space:]]*["'"'"'][A-Za-z0-9+/_-]{24,}["'"'"']'
 
 # A key or token in the text on stdin. A database address on this Mac (localhost, 127.0.0.1) is none.
+# grep -c reads to the end: with grep -q the first grep met a closed pipe once its matches passed 4 KB (exit 141 under
+# pipefail), and a file full of keys counted as none.
 stranded_has_secret() {
-  grep -oIE -e "$STRANDED_SECRET_RE" 2>/dev/null | grep -qvE '://[^@]*@(localhost|127\.0\.0\.1)(:[0-9]*)?$'
+  local n; n="$(grep -oIE -e "$STRANDED_SECRET_RE" 2>/dev/null | grep -cvE '://[^@]*@(localhost|127\.0\.0\.1)(:[0-9]*)?$')" || true
+  [ "${n:-0}" -gt 0 ]
 }
 stranded_secret_name() {  # stranded_secret_name <path>
   case "${1##*/}" in

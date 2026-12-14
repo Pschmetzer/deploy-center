@@ -60,7 +60,7 @@ enum Stars {
             args = ["star"] + names + ["--off"]
             names.forEach { s.remove($0) }
         }
-        cache = (cache?.stamp, s)
+        if cache != nil { cache?.stars = s }
         Task.detached { _ = try? await Tool.run(args, timeout: 20) }
     }
 }

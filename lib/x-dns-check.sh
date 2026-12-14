@@ -44,7 +44,7 @@ dnsc_lookup() {
     if [ -n "$c" ]; then printf 'cname\t%s\n' "$c"; return 0; fi
     a="$(host -W 3 -t A "$1" 2>/dev/null | sed -n 's/.* has address \([0-9.]*\)$/\1/p')"
   fi
-  [ -z "$a" ] || printf '%s\n' "$a" | sed 's/^/a\t/'
+  [ -z "$a" ] || printf '%s\n' "$a" | awk '{ print "a\t" $0 }'
 }
 
 # dnsc_from <rows: [{platform, name, host, answers:[{type, value}]}]>: {domains:[…], problems}. Pure.

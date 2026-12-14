@@ -7,8 +7,12 @@
 #   deploys prs claude use <name|default>  the account Deploy Center uses from now on; default = the CLI's own login
 #   deploys prs claude remove <name>       signs that folder out and deletes it
 #
+#   deploys prs claude auto on|off|status  switch by itself: always the account with room whose week resets soonest, so
+#                                          no weekly quota runs out unused; a full or blocked one is left ("auto" in claude.json)
+#   deploys prs claude auto run            probe the account in use and switch if another one is due (the perf agent, 15 min)
+#
 # Each account is its own CLI folder (CLAUDE_CONFIG_DIR) under claude-profiles/ in the config folder: signed in once,
-# kept. `deploys` exports the one in use (claude.json .active). Nothing switches by itself: the person picks.
+# kept. `deploys` exports the one in use (claude.json .active). Nothing switches by itself unless `auto` is on.
 # The Claude app keeps its own account. Weekly use per email comes from the limit probe (claude-usage.json).
 
 cp_file() { printf '%s' "$CONFIG_DIR/claude.json"; }
@@ -61,6 +65,54 @@ cp_terminal_login() {
     || echo "Run this in Terminal: $cmd"
 }
 
+# cp_set <key> <value>: one setting in claude.json, the others kept ("true"/"false" become booleans).
+cp_set() {
+  local old; old="$(jq -c 'if type == "object" then . else {} end' "$(cp_file)" 2>/dev/null)" || old=""
+  [ -n "$old" ] || old='{}'
+  jq -c --arg k "$1" --arg v "$2" '.[$k] = (if $v == "true" then true elif $v == "false" then false else $v end)' <<<"$old" \
+    | atomic_write "$(cp_file)"
+}
+cp_auto_on() { [ "$(jq -r '.auto // false' "$(cp_file)" 2>/dev/null)" = true ]; }
+
+# The accounts in the order they should be used (stdin: cp_list_json): signed in, the week not used up and not blocked
+# first, among them the soonest reset (its unused quota runs out first), then the one in use. One row per email.
+cp_rank() {
+  jq -c --argjson now "$(if [ "${DEPLOYS_TESTING:-}" = 1 ] && [ -n "${CP_NOW:-}" ]; then echo "$CP_NOW"; else date +%s; fi)" '
+    [.[] | . + {ready: (.loggedIn and (.usage.week // 0) < 0.995 and (.usage.blockedUntil // 0) <= $now)}]
+    | group_by(if (.email // "") == "" then .name else .email end) | map(sort_by(.active | not)[0])
+    | sort_by([(.ready | not), (.usage.resetsAt // 1e12), (.active | not)])'
+}
+
+# Takes the first ready account when it is not the one in use: saved, exported for this run, noted and told.
+CP_SWITCHED=""
+cp_switch() {
+  CP_SWITCHED=""
+  local list cur next
+  list="$(cp_list_json | cp_rank)" || return 0
+  cur="$(cp_active)"
+  next="$(jq -r '[.[] | select(.ready)][0] | if . == null or .active then "" else .name end' <<<"$list")"
+  [ -n "$next" ] && [ "$next" != "$cur" ] || return 0
+  cp_set active "$next" || return 0
+  if [ "${DEPLOYS_KEEP_CLAUDE_CONFIG:-}" != 1 ]; then
+    if [ "$next" = default ]; then unset CLAUDE_CONFIG_DIR; else CLAUDE_CONFIG_DIR="$(cp_dir)/$next"; export CLAUDE_CONFIG_DIR; fi
+  fi
+  CP_SWITCHED="$next"
+  echo "Claude account: $cur -> $next"
+  journal_add claude "account" other "Claude account switched from $cur to $next" 2>/dev/null || true
+  ! declare -F af_notify >/dev/null || af_notify "Deploy Center uses the Claude account $next now (was $cur). / Claude-Konto gewechselt: jetzt $next." >/dev/null
+}
+
+# From perf tick, every 15 minutes, in the background (the probe is one tiny Claude call).
+cp_auto_tick() {
+  cp_auto_on || return 0
+  local stamp="$PERF_DIR/claude-auto.stamp" now last
+  now="$(date +%s)"; last="$(cat "$stamp" 2>/dev/null)" || last=0; [[ "$last" =~ ^[0-9]+$ ]] || last=0
+  [ $(( now - last )) -ge 900 ] || return 0
+  declare -F disk_detach >/dev/null || return 0
+  mkdir -p "$PERF_DIR"; echo "$now" > "$stamp"
+  disk_detach "$PERF_DIR/clean.log" prs claude auto run
+}
+
 prs_profiles_main() {
   local d; d="$(cp_dir)"
   case "${1:-accounts}" in
@@ -76,7 +128,7 @@ prs_profiles_main() {
       echo "Sign in to the account in the Terminal window (browser). Then: deploys prs claude use $2" ;;
     use)
       [ "${2:-}" = default ] || { cp_name_ok "${2:-}" && [ -d "$d/$2" ]; } || die_usage "deploys prs claude use <name|default> (deploys prs claude accounts)"
-      jq -n --arg a "$2" '{active: $a}' | atomic_write "$(cp_file)" || die "Could not write $(cp_file)"
+      cp_set active "$2" || die "Could not write $(cp_file)"
       echo "Deploy Center uses the Claude account $2 from now on."
       PRS_CLAUDE=""; : "$PRS_CLAUDE" ;;   # read again by prs_claude_down (lib/prsfix.sh)
     remove)
@@ -84,10 +136,18 @@ prs_profiles_main() {
       local out_ok=1
       CLAUDE_CONFIG_DIR="$d/$2" perl -e 'alarm shift; exec @ARGV or die' 20 "$(sc_claude_bin)" auth logout </dev/null >/dev/null 2>&1 || out_ok=""
       rm -rf "${d:?}/$2"
-      [ "$(cp_active)" != "$2" ] || jq -n '{active: "default"}' | atomic_write "$(cp_file)"
+      [ "$(cp_active)" != "$2" ] || cp_set active default
       echo "Removed $2."
       [ -n "$out_ok" ] || echo "Signing out failed: its sign-in may still be in the keychain (Keychain Access, search \"Claude Code-credentials\")." >&2 ;;
-    *) die_usage "deploys prs claude accounts [--json] | add <name> | login <name> | use <name|default> | remove <name>" ;;
+    auto)
+      case "${2:-status}" in
+        on) cp_set auto true && echo "Deploy Center switches by itself to the account with room whose week resets soonest." ;;
+        off) cp_set auto false && echo "The Claude account stays as picked." ;;
+        status) if cp_auto_on; then echo on; else echo off; fi ;;
+        run) prs_claude_probe; cp_switch; [ -n "$CP_SWITCHED" ] || echo "Staying with $(cp_active)." ;;
+        *) die_usage "deploys prs claude auto on|off|status|run" ;;
+      esac ;;
+    *) die_usage "deploys prs claude accounts [--json] | auto on|off|status | add <name> | login <name> | use <name|default> | remove <name>" ;;
   esac
 }
 

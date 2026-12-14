@@ -306,6 +306,7 @@ perf_tick_main() {
   ! declare -F disk_tick >/dev/null || disk_tick || true
   ! declare -F idlearch_tick >/dev/null || idlearch_tick || true   # lib/x-idle-archive.sh
   ! declare -F cloudmove_tick >/dev/null || cloudmove_tick || true   # lib/x-cloud-move.sh
+  ! declare -F cp_auto_tick >/dev/null || cp_auto_tick || true   # lib/claudeprofiles.sh
   ! declare -F memhog_tick >/dev/null || memhog_tick || true   # lib/x-memhog.sh: one notification per memory hog
   ! declare -F clean_tick >/dev/null || clean_tick "$lvl" || true
   ! declare -F perf_maint_tick >/dev/null || perf_maint_tick || true   # lib/perfmaint.sh: weekly upkeep, lowest priority

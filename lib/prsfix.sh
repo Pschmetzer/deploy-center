@@ -144,9 +144,12 @@ prs_claude_probe() {
   printf '%s\n' "$rec" > "$f.$$" && mv -f "$f.$$" "$f"
   # Weekly use per account, for the list of saved accounts (lib/claudeprofiles.sh).
   local u="$CONFIG_DIR/claude-usage.json"
-  { cat "$u" 2>/dev/null || echo '{}'; } | jq -c --argjson r "$rec" 'if ($r.email // "") == "" or $r.limit == null then . else
-      .[$r.email] = {week: ($r.limit.unifiedWindows.seven_day.utilization // $r.limit.utilization // null),
-                     resetsAt: ($r.limit.unifiedWindows.seven_day.resetsAt // $r.limit.resetsAt // null), at: $r.at} end' 2>/dev/null \
+  { cat "$u" 2>/dev/null || echo '{}'; } | jq -c --argjson r "$rec" '
+    (($r.limit.status // "") == "rejected" or ($r.ok == false and ($r.why | test("limit"; "i")))) as $full
+    | if ($r.email // "") == "" or ($r.limit == null and ($full | not)) then . else
+      .[$r.email] = ((.[$r.email] // {}) + {at: $r.at, blockedUntil: (if $full then ($r.limit.resetsAt // ($r.at + 3600)) else null end)}
+        + (if $r.limit == null then {} else {week: ($r.limit.unifiedWindows.seven_day.utilization // $r.limit.utilization // null),
+             resetsAt: ($r.limit.unifiedWindows.seven_day.resetsAt // $r.limit.resetsAt // null)} end)) end' 2>/dev/null \
     > "$u.$$" && mv -f "$u.$$" "$u" || rm -f "$u.$$"
   if [ "$(jq -r .ok <<<"$rec")" = true ]; then PRS_CLAUDE=ok
   else why="$(jq -r '.why' <<<"$rec")"; PRS_CLAUDE="Claude is not available: ${why:-no answer (signed out?)}"; fi
@@ -157,6 +160,10 @@ prs_claude_probe() {
 prs_claude_down() {
   if [ -z "$PRS_CLAUDE" ]; then
     prs_claude_probe
+    # With `prs claude auto` on, an account at its limit is left for one with room, and asked again.
+    if [ "$PRS_CLAUDE" != ok ] && declare -F cp_auto_on >/dev/null && cp_auto_on; then
+      cp_switch; [ -z "$CP_SWITCHED" ] || prs_claude_probe
+    fi
     local f now; f="$(prs_claude_file)"; now="$(prs_now)"
     if [ "$PRS_CLAUDE" != ok ] && ! jq -e --argjson now "$now" '(.notified // 0) > $now - 21600' "$f" >/dev/null 2>&1; then
       jq -c --argjson now "$now" '.notified = $now' "$f" > "$f.$$" && mv -f "$f.$$" "$f"

@@ -15,5 +15,5 @@ Geprüft und in Ordnung: nichts davon startet, skaliert oder schaltet ohne `--ye
 - [UX|S] lib/x-by-platform.sh — die erste Spalte war so breit wie der Titel (rund 50 Leerzeichen nach „Vercel“) → der Titel steht außerhalb der Tabelle. Status: PR.
 - [UX|S] lib/x-bursts.sh — zu große `--factor`/`--min` waren Exit 1 statt 2; lib/x-savings-card.sh — „1 builds skipped“ → Einzahl. Status: PR.
 - [Bug|S] lib/x-maintenance.sh — `off` und `on` ohne `--url` senden `uri:""`; ob Render damit eine eigene Seite aus dem Dashboard ersetzt, ist ungeprüft. Status: offen.
-- [Bug|S] lib/x-rollback-prs.sh — `--to 2024` (ein Commit-Präfix aus Ziffern) wird als Deploy-Nummer gelesen. Status: offen.
-- [Bug|S] lib/x-provider-check.sh — ein Eintrag `null` in der Liste eines Providers lässt die ganze Liste als unlesbar gelten. Status: offen.
+- [Bug|S] lib/x-rollback-prs.sh — `--to 2024` (ein Commit-Präfix aus Ziffern) wird als Deploy-Nummer gelesen. Status: PR (Runde 66).
+- [Bug|S] lib/x-provider-check.sh — ein Eintrag `null` in der Liste eines Providers lässt die ganze Liste als unlesbar gelten. Status: PR (Runde 66).
