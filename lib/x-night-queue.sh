@@ -206,7 +206,8 @@ nq_run() {
   done
   if [ "$n" -gt 0 ]; then
     local left; left="$(nq_conf | jq '[.jobs[] | select(.status == "queued")] | length')"
-    local msg="Night queue: $n run(s), $bad failed$([ "$left" = 0 ] || echo ", $left wait for the next night")."
+    local msg
+    msg="Night queue: $n run(s), $bad failed$([ "$left" = 0 ] || echo ", $left wait for the next night")."
     echo "$msg"
     if [ "$bad" -gt 0 ] && declare -F af_notify >/dev/null; then af_notify "$msg" >/dev/null 2>&1 || true; fi
   fi
