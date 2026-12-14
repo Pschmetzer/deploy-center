@@ -153,5 +153,18 @@ rm -rf "$DEPLOYS_CONFIG/hooks.d"
 expect "407: nothing started, no notification" "$( (DEPLOYS_LIB=1 . ./deploys; export DEPLOYS_NOTIFY=0 DEPLOYS_NOTIFY_CMD='cat'; run_notify 0 0 | wc -c | tr -d ' ') )" 0
 expect "407: started and failed, one message" "$( (DEPLOYS_LIB=1 . ./deploys; export DEPLOYS_NOTIFY=0 DEPLOYS_NOTIFY_CMD='cat > "$NT"' NT="$tmp/nt"; run_notify 2 1 >/dev/null; cat "$tmp/nt") )" "deploy-changed: 2 started, 1 failed to start"
 
+# IDEEN-6 #372: follow reads the newest start per project from the journal.
+now=$(date +%s)
+{ jq -nc --argjson t "$((now - 60))" '{t:$t, at:($t | todate), platform:"vercel", name:"shop", result:"other", detail:"Started by deploy-changed from the terminal (dpl_abc123)"}'
+  jq -nc --argjson t "$((now - 30))" '{t:$t, at:($t | todate), platform:"render", name:"api", result:"other", detail:"Started from the terminal (no id)"}'
+  jq -nc --argjson t "$((now - 7200))" '{t:$t, at:($t | todate), platform:"vercel", name:"old", result:"other", detail:"Started from the terminal (dpl_old)"}'; } > "$tmp/follow.jsonl"
+expect "372: the starts of the last 15 minutes, with their ids" "$( (DEPLOYS_LIB=1 . ./deploys; . lib/x-follow.sh; follow_starts "$now" 900 < "$tmp/follow.jsonl") | sort | tr '\t' ' ' | tr '\n' ';')" "render:api ;vercel:shop dpl_abc123;"
+expect "372: the summary counts" "$( (DEPLOYS_LIB=1 . ./deploys; . lib/x-follow.sh; printf '%s\n' '{"project":"a","phase":"ready"}' '{"project":"b","phase":"failed"}' '{"project":"c","phase":"timeout"}' | follow_sum | jq -c '[.live, .failed, .building]') )" "[1,1,1]"
+# #371: provider-check names what breaks the contract.
+pc="$( (DEPLOYS_LIB=1 . ./deploys; . lib/x-provider-check.sh; echo '[{"name":"b","phase":"ready"}]' | pc_check netlify) )"
+has "371: a missing key is named" "$pc" "b: missing id"
+has "371: a phase without latestId is named" "$pc" "a phase but no latestId"
+expect "371: a list that is no array" "$( (DEPLOYS_LIB=1 . ./deploys; . lib/x-provider-check.sh; echo '{}' | pc_check x | jq -r '.problems[0]') )" "the list is not a JSON array"
+
 echo
 [ "$fails" = 0 ] && echo "All passed." || { echo "$fails failed."; exit 1; }
