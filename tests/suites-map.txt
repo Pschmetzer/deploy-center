@@ -293,8 +293,6 @@ tests/evening-tests.sh lib/x-jobs.sh
 tests/tasks-tests.sh deploys
 tests/tasks-tests.sh lib/*
 tests/tasks-tests.sh docs/*
-tests/buildcache-tests.sh lib/x-build-cache.sh
-tests/buildcache-tests.sh deploys
 tests/perf-shed-tests.sh lib/perf*.sh
 tests/perf-shed-tests.sh lib/desktopsessions.sh
 tests/perf-shed-tests.sh tests/fixtures/perf-shed/*
@@ -369,3 +367,5 @@ tests/cloudfit-tests.sh lib/x-cloud-fit.sh
 tests/cloudfit-tests.sh lib/perf*
 tests/cloudfit-tests.sh lib/morning*
 tests/cloudfit-tests.sh deploys
+tests/buildcache-tests.sh lib/x-build-cache.sh
+tests/buildcache-tests.sh deploys

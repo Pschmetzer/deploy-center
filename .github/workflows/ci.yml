@@ -200,6 +200,8 @@ jobs:
         run: /bin/bash tests/localsessions-tests.sh
       - name: Cloud-fit tests (which local sessions could run in the cloud)
         run: /bin/bash tests/cloudfit-tests.sh
+      - name: Build cache tests (deploys build-cache)
+        run: /bin/bash tests/buildcache-tests.sh
       - name: Desktop session monitor tests (deploys desktop-sessions)
         run: /bin/bash tests/desktopsessions-tests.sh
       - name: Session control tests (deploys control, plugin hook session-beacon.sh)
@@ -242,8 +244,6 @@ jobs:
         run: /bin/bash tests/autoship-tests.sh
       - name: Task scheduler tests (deploys tasks)
         run: /bin/bash tests/tasks-tests.sh
-      - name: Build cache tests (deploys build-cache)
-        run: /bin/bash tests/buildcache-tests.sh
       - name: Preview tests (deploys preview)
         run: /bin/bash tests/preview-tests.sh
       - name: Performance guard tests (perf status, gate, clean, the hook)
@@ -507,6 +507,8 @@ jobs:
         run: bash tests/localsessions-tests.sh
       - name: Cloud-fit tests (which local sessions could run in the cloud)
         run: bash tests/cloudfit-tests.sh
+      - name: Build cache tests
+        run: bash tests/buildcache-tests.sh
       - name: Desktop session monitor tests (deploys desktop-sessions)
         run: bash tests/desktopsessions-tests.sh
       - name: Session control tests (deploys control, plugin hook session-beacon.sh)
@@ -547,8 +549,6 @@ jobs:
         run: bash tests/autoship-tests.sh
       - name: Task scheduler tests (deploys tasks)
         run: bash tests/tasks-tests.sh
-      - name: Build cache tests
-        run: bash tests/buildcache-tests.sh
       - name: Preview tests
         run: bash tests/preview-tests.sh
       - name: Performance guard tests
