@@ -19,12 +19,14 @@ pc_check() {
     (.[0] // null) as $l
     | if ($l | type) != "array" then {provider:$p, projects:0, problems:["the list is not a JSON array"]}
       else {provider:$p, projects:($l | length), problems:([
-        $l[] | (.name // "?" | tostring) as $n
+        $l | to_entries[] | .key as $i | .value
+        | if type != "object" then "entry \($i + 1) is not an object" else
+          (.name // "?" | tostring) as $n
         | (keys_needed - (keys) | select(length > 0) | "\($n): missing \(join(", "))"),
           (if .phase != null and ((.phase | IN("queued","building","ready","failed","canceled")) | not) then "\($n): phase \(.phase | tostring) is not one of queued, building, ready, failed, canceled" else empty end),
           (if .phase != null and $p != "hook" and (.latestId == null) then "\($n): a phase but no latestId" else empty end),
           (if .lastAt != null and ((.lastAt | type) != "number") then "\($n): lastAt is not a number of seconds" else empty end),
-          (if .repo != null and ((.repo | tostring | test("^[^/ ]+/[^ ]+$")) | not) then "\($n): repo \(.repo | tostring) is not owner/name" else empty end)
+          (if .repo != null and ((.repo | tostring | test("^[^/ ]+/[^ ]+$")) | not) then "\($n): repo \(.repo | tostring) is not owner/name" else empty end) end
       ] | unique | .[0:50])} end'
 }
 

@@ -53,7 +53,7 @@ sessions_fetch() {
     if ! { out="$(gh api graphql -f query="$(sessions_query)" -f owner="${1%%/*}" -f name="${1#*/}" -f refs="$refs" \
              -F prs="$prs" -F heads="$heads" ${prc:+-f prAfter="$prc"} ${refc:+-f refAfter="$refc"} 2>&1)" \
            && jq -e '.data.repository' >/dev/null 2>&1 <<<"$out"; }; then
-      err="$(printf '%s' "$out" | head -c 300)"
+      err="${out:0:300}"   # no pipe: a long answer would end printf with SIGPIPE, and set -e this function
       jq -cn --arg e "$err" '{error: (if $e == "" then "no answer from gh" else $e end)}'
       return
     fi

@@ -25,10 +25,12 @@ x_ci_rerun_main() {
   require_write "ci-rerun"
   command -v gh >/dev/null 2>&1 || die "deploys ci-rerun needs the gh CLI"
   all="$(all_json 2>/dev/null)" || true
-  row="$(jq -r --arg n "$p" '[.[]? | select(.name == $n or "\(.platform | ascii_downcase):\(.name)" == $n)][0] | select(.) | "\(.repo // "")\t\(.ref // "main")"' <<<"$all")"
+  row="$(jq -r --arg n "$p" '[.[]? | select(.name == $n or "\(.platform | ascii_downcase):\(.name)" == $n)][0] | select(.) | "\(.repo // "")\t\(.ref // "")"' <<<"$all")"
   [ -n "$row" ] || die "No project $p. See: deploys list"
   IFS=$'\t' read -r repo ref <<<"$row"
   [[ "$repo" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]] || die "$p has no GitHub repo"
+  # No branch in the list: the repo's default branch (master on older repos), not "main".
+  [ -n "$ref" ] || ref="$(default_branch "$repo")"
   run="$(gh run list --repo "$repo" --branch "$ref" --status failure --limit 1 --json databaseId,displayTitle)" || die "Could not read the runs of $repo"
   id="$(jq -r '.[0].databaseId // empty' <<<"$run")"
   [ -n "$id" ] || { echo "No failed run of $repo on $ref."; return 0; }

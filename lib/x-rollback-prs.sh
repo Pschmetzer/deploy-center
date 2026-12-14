@@ -15,7 +15,9 @@ rollback_prs_from() {
   jq -cRs --arg p "$1" --argjson now "$2" --arg to "$3" "$INSIGHTS_JQ"'
     [ lines($now; 36500)[] | select(started and .name == $p and ((.sha // "") | tostring | test("^[0-9a-f]{7,40}$"))) ]
     | sort_by(-.t) | to_entries | map(.value + {n: (.key + 1)}) as $d
-    | ($d | if ($to | test("^[0-9]{1,4}$")) then map(select(.n == ($to | tonumber))) else map(select(.sha | startswith($to | ascii_downcase))) end | .[0]) as $target
+    # Digits are a deploy number; without such a deploy they are a commit prefix (2024 can be either).
+    | ($d | (if ($to | test("^[0-9]{1,4}$")) then map(select(.n == ($to | tonumber))) else [] end) as $byn
+        | if ($byn | length) > 0 then $byn else map(select(.sha | startswith($to | ascii_downcase))) end | .[0]) as $target
     | if ($d | length) == 0 then {error: "none"}
       elif $target == null then {error: "target"}
       elif $target.n == 1 then {error: "newest"}

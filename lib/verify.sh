@@ -262,8 +262,9 @@ verify_main() {
           case "$cexp" in *xx) [ "${c:0:1}" = "${cexp:0:1}" ] || bad=1 ;; *) [ "$c" = "$cexp" ] || bad=1 ;; esac
         else case "$c" in 000|5*) bad=1;; 4*) [ -z "$cpath" ] || bad=1;; esac; fi
         # --match <text>: the answer must hold it; --header 'Name: part': a header must have it.
-        if [ "$bad" = 0 ] && [ -n "$vmatch" ] && ! head -c 1048576 "$vd/$n.body" 2>/dev/null | grep -qF -- "$vmatch"; then bad=1; why="the answer does not contain \"$vmatch\""; [ "$rc" != 63 ] || why="the answer is over 10 MB: --match could not read it"; fi
-        if [ "$bad" = 0 ] && [ -n "$vnot" ] && head -c 1048576 "$vd/$n.body" 2>/dev/null | grep -qF -- "$vnot"; then bad=1; why="the answer contains \"$vnot\""; fi
+        # grep reads from a process, not a pipe: with grep -q after head, a match early in a big answer ended head (SIGPIPE) and pipefail turned it into "does not contain".
+        if [ "$bad" = 0 ] && [ -n "$vmatch" ] && ! grep -qF -- "$vmatch" < <(head -c 1048576 "$vd/$n.body" 2>/dev/null); then bad=1; why="the answer does not contain \"$vmatch\""; [ "$rc" != 63 ] || why="the answer is over 10 MB: --match could not read it"; fi
+        if [ "$bad" = 0 ] && [ -n "$vnot" ] && grep -qF -- "$vnot" < <(head -c 1048576 "$vd/$n.body" 2>/dev/null); then bad=1; why="the answer contains \"$vnot\""; fi
         if [ "$bad" = 0 ] && [ -n "$vheader" ]; then
           chdr="$(tr -d '\r' < "$vd/$n.hdr" 2>/dev/null | awk 'BEGIN { RS = ""; ORS = "\n" } { b = $0 } END { print b }')"
           printf '%s\n' "$chdr" | grep -iqF -- "${vheader%%:*}:" && printf '%s\n' "$chdr" | grep -i -- "^${vheader%%:*}:" | grep -iqF -- "$(printf '%s' "${vheader#*:}" | sed 's/^ *//')" \
