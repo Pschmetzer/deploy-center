@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Load brake: heavy checks count by weight, not one each: a `vitest run` with N workers weighs about N/4, a `tsc` with a big heap 2, a run over 4 GB memory at least 2, and `npm run test` with its shell and vitest counts once. `deploys perf status` lists the runs with their weight.
 - Repo checks: the new `overview` command is sorted as read-only in the observer test, "ChatGPT" is a known brand for the text check, and six dead shellcheck disables are gone, so `scripts/precheck.sh` and `tests/all.sh` pass again; `tests/cli/claude-browser.sh` (the `deploys claude` tests) was never run and now is, and a test makes sure no file in `tests/cli/` is left out again.
 - Plans and state: one `deploy-at` plan without a grace no longer stops `tick` (the due plans now start) nor `deploy-at list`; a claim made as `vercel:shop` or `cloudflare:site` shows in `outages` and `failing`; damaged `limits.json`, `claims.json` and `deploy-at.json` are kept as `.bak`; stars set from the app and a terminal at once are both kept; `settings backup --keep 08` works; `control watch --notify` keeps watching, and `scan status` answers without the Claude Code CLI.
 - Uninstall an app: `deploys disk apps trash <app> --with-data` (in the app list: "with its data") moves its settings and data in ~/Library to the Trash with it.
