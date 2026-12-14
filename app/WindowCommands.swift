@@ -14,6 +14,8 @@ struct WindowActions {
     var history: (() -> Void)? = nil
     var costs: (() -> Void)? = nil
     var messages: (() -> Void)? = nil
+    /// Settings > Claude at the Codex bug scan (CodexScan.swift).
+    var codex: (() -> Void)? = nil
     var selectChanged: (() -> Void)? = nil
     var clearSelection: (() -> Void)? = nil
     var reload: (() -> Void)? = nil
@@ -107,6 +109,7 @@ struct WindowCommands: Commands {
                 .keyboardShortcut("y").disabled(actions?.history == nil)
             Button(L("Costs …", "Kosten …")) { actions?.costs?() }.disabled(actions?.costs == nil)
             Button(L("Latest messages …", "Letzte Meldungen …")) { actions?.messages?() }.disabled(actions?.messages == nil)
+            Button(L("Check with Codex …", "Mit Codex prüfen …")) { actions?.codex?() }.disabled(actions?.codex == nil)
             Divider()
             // ⌘A and ⌘R stay with the window (⌘A selects text in the search field); here without a key.
             Button(L("Select all changed", "Alle mit Änderungen anhaken")) { actions?.selectChanged?() }.disabled(actions?.selectChanged == nil)

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Mac app: "Check with Codex …" in the footer's More menu and in the Deploy menu opens the Codex bug scan in Settings.
 
 - The Prometheus guide mentions the lighter `deploys-prompt.sh --prometheus` totals.
 - German pages on the website show the right "Zuletzt aktualisiert" date, and German docs pages no longer claim to be updated on every build day.
