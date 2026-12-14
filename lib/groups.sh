@@ -34,7 +34,7 @@ groups_main() {
     add)
       json_keep "$GROUPS_FILE"
       name="${1:-}"; [ "$#" -ge 3 ] || die_usage "Usage: deploys group add <name> <project> <project>..."
-      [[ "$name" =~ ^[A-Za-z0-9._-]+$ ]] || die "A group name is letters, digits, . _ - only."
+      [[ "$name" =~ ^[A-Za-z0-9._-]+$ ]] || die_usage "A group name is letters, digits, . _ - only."
       shift
       local m; for m in "$@"; do safe_name "$m"; done
       groups_add_json "$(groups_read)" "$name" "$@" | atomic_write "$GROUPS_FILE" || die "Could not write $GROUPS_FILE."

@@ -35,7 +35,7 @@ af_cfg_schedule() {  # af_cfg_schedule on [<interval>] | off | status [--json]
     on)
       if [ -n "${2:-}" ]; then
         s="$(duration_s "$2" 2>/dev/null)" || die "Usage: deploys autofix schedule on [10m|30m|1h|...] (5 minutes to 24 hours)"
-        { [ "$s" -ge 300 ] && [ "$s" -le 86400 ]; } || die "deploys autofix schedule on: 5m to 24h"
+        { [ "$s" -ge 300 ] && [ "$s" -le 86400 ]; } || die_usage "deploys autofix schedule on: 5m to 24h"
         jq -n --argjson m "$((s / 60))" '{minutes:$m}' | atomic_write "$(af_every_file)" || die "Could not write $(af_every_file)"
       fi
       m="$(af_every_minutes)"

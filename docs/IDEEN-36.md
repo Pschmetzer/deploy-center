@@ -19,7 +19,7 @@ einen Build, Deploy oder Rollback. Status: **PR** = umgesetzt, **offen** = bleib
 - [Bug|S] lib/perf.sh, lib/perffinished.sh, lib/perfshed.sh, lib/perfclean.sh — eine leere Zeitstempel-Datei bricht `perf gate`/`perf tick` dauerhaft ab (Rechenfehler, Exit 1) → leer oder kaputt zählt als 0. Status: PR.
 - [Bug|S] lib/stranded.sh, lib/perf.sh, lib/localsessions.sh, lib/claudeprofiles.sh — Uhr-Overrides gelten auch außerhalb der Tests (ein übrig gebliebenes `DEPLOYS_STRANDED_NOW` hebelt die Stunden-Schonfrist von `rescue --auto` aus) → nur mit `DEPLOYS_TESTING=1`. Status: PR.
 - [Bug|S] lib/loadguard.sh — ist perf nicht lesbar, bleibt die Bremse für immer an, obwohl der Kopf „full“ verspricht → loslassen. Status: PR.
-- [Bug|S] lib/claudeprofiles.sh — eine leere oder kaputte `claude-usage.json` lässt `prs claude accounts` abstürzen → als `{}` lesen. Status: PR.
+- [Bug|S] lib/claudeprofiles.sh — eine leere oder kaputte `claude-usage.json`, oder ein nicht angemeldetes Konto (ohne E-Mail), lässt `prs claude accounts` abstürzen → als `{}` lesen, fehlende E-Mail als leer. Status: PR.
 - [Bug|S] lib/claudeprofiles.sh — `DEPLOYS_TESTING=0` gilt als Test, die Anmeldung öffnet kein Terminal → nur `= 1`. Status: PR.
 - [Bug|S] lib/prscheck.sh — `prs check auto` liest nur die ersten 30 Organisationen → alle Seiten. Status: PR.
 - [Bug|S] lib/prepare.sh, lib/groups.sh, lib/prscloud.sh, lib/autofixcfg.sh — falsche Werte enden mit Exit 1 statt 2 → `die_usage`. Status: PR.

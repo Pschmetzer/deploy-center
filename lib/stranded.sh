@@ -36,7 +36,7 @@ STRANDED_MAX_FILES="${DEPLOYS_STRANDED_MAX_FILES:-300}"
 STRANDED_MAX_KB="${DEPLOYS_STRANDED_MAX_KB:-5120}"
 STRANDED_RECENT_MIN="${DEPLOYS_STRANDED_RECENT_MIN:-60}"
 
-stranded_now() { if [ -n "${DEPLOYS_STRANDED_NOW:-}" ]; then echo "$DEPLOYS_STRANDED_NOW"; else date +%s; fi; }
+stranded_now() { if [ "${DEPLOYS_TESTING:-}" = 1 ] && [ -n "${DEPLOYS_STRANDED_NOW:-}" ]; then echo "$DEPLOYS_STRANDED_NOW"; else date +%s; fi; }
 stranded_mtime() { stat -c %Y "$1" 2>/dev/null || stat -f %m "$1" 2>/dev/null || true; }
 stranded_git() { git -c core.hooksPath=/dev/null --no-optional-locks "$@"; }
 

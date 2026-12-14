@@ -488,7 +488,7 @@ prscheck_auto() {
   since="$(date -u -v-30d +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d '30 days ago' +%Y-%m-%dT%H:%M:%SZ)"
   report="$(prs_report)"
   repos="$(jq -r '[.prs[] | select(.draft | not) | .repo] | unique | .[]' <<<"$report")"
-  for owner in $(gh api user --jq .login </dev/null 2>/dev/null) $(gh api user/orgs --jq '.[].login' </dev/null 2>/dev/null); do
+  for owner in $(gh api user --jq .login </dev/null 2>/dev/null) $(gh api --paginate user/orgs --jq '.[].login' </dev/null 2>/dev/null); do
     repos="$repos
 $(gh repo list "$owner" --limit 300 --no-archived --json nameWithOwner,pushedAt --jq ".[] | select(.pushedAt >= \"$since\") | .nameWithOwner" </dev/null 2>/dev/null)"
   done

@@ -109,8 +109,8 @@ prs_cloud_main() {
   case "${1:-status}" in
     routine)
       if [ -n "${2:-}" ]; then
-        case "$2" in trig_*) ;; *) die "A routine id starts with trig_";; esac
-        case "${2#trig_}" in ""|*[!A-Za-z0-9]*) die "A routine id is trig_ and then letters and digits only";; esac
+        case "$2" in trig_*) ;; *) die_usage "A routine id starts with trig_";; esac
+        case "${2#trig_}" in ""|*[!A-Za-z0-9]*) die_usage "A routine id is trig_ and then letters and digits only";; esac
         mkdir -p "$CONFIG_DIR"; printf '%s' "$2" > "$CONFIG_DIR/prs-routine"; echo "Conflict routine set to $2"
       else r="$(prs_cloud_routine)"; echo "${r:-none}"; fi ;;
     set-token)
