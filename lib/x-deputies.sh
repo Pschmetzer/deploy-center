@@ -6,13 +6,14 @@
 #   deploys deputies set <owner> <deputy> [--from YYYY-MM-DD] [--until YYYY-MM-DD]   from today (or --from) until --until
 #                                                              (or until removed); a new entry for the same owner replaces the old
 #   deploys deputies remove <owner>
+#   deploys deputies prune                                    removes every entry whose --until has passed
 #   deploys deputies who <project> [--json]                   the owner of a project and who acts for them today
 #
 # deputies.json: {"deputies": {"team-web": {"deputy": "sam", "from": "2026-12-20", "until": "2027-01-03"}}}. Dates are local
 # (now_parts) and both ends count. An entry that has ended stays until removed and is shown as ended. Nothing is deployed and
 # nothing is approved: GitHub's approvals still need a person with write access. Sourced by deploys; uses CONFIG_DIR, now_parts,
 # atomic_write, die, die_usage, json, and owners_load and OWNERS_JQ (lib/x-owners.sh).
-# x-command: deputies | who stands in for an owner while they are away (deputies.json); `who` names the one to ask today | deploys deputies [list] [--json] | set <owner> <deputy> [--from <date>] [--until <date>] | remove <owner> | who <project> [--json]
+# x-command: deputies | who stands in for an owner while they are away (deputies.json); `who` names the one to ask today | deploys deputies [list] [--json] | set <owner> <deputy> [--from <date>] [--until <date>] | remove <owner> | prune | who <project> [--json]
 
 deputies_file() { echo "$CONFIG_DIR/deputies.json"; }
 deputies_load() {
@@ -40,7 +41,7 @@ deputies_list() {
   if [ "$d" = '{}' ]; then echo "No stand-ins. Set one: deploys deputies set <owner> <deputy> [--until YYYY-MM-DD]"; return 0; fi
   jq -r --arg t "$t" "$DEPUTIES_JQ"'to_entries[] | . as $e | [.key, .value.deputy,
       ((if .value.from then "from " + .value.from else "" end) + (if .value.from and .value.until then " " else "" end) + (if .value.until then "until " + .value.until else "" end)),
-      (.value | dstate($t) | if . == "now" then "stands in today" elif . == "planned" then "planned" else "ended (deploys deputies remove \($e.key))" end)] | @tsv' <<<"$d" \
+      (.value | dstate($t) | if . == "now" then "stands in today" elif . == "planned" then "planned" else "ended (deploys deputies prune)" end)] | @tsv' <<<"$d" \
     | while IFS=$'\t' read -r o w span st; do
         printf '  %-24s -> %-20s %s%s\n' "$o" "$w" "${span:+$span, }" "$st"
       done
@@ -92,13 +93,24 @@ x_deputies_main() {
       jq -n --argjson d "$(deputies_load)" --arg o "$o" --arg w "$w" --arg f "$from" --arg u "$until" \
         '{deputies:($d + {($o): ({deputy:$w} + (if $f != "" then {from:$f} else {} end) + (if $u != "" then {until:$u} else {} end))})}' \
         | atomic_write "$f" || die "Could not write $f"
-      echo "$w stands in for $o${from:+ from $from}${until:+ until $until}." ;;
+      echo "$w stands in for $o${from:+ from $from}${until:+ until $until}."
+      # A stand-in who is away themselves today: say so, the one to ask is then their own stand-in.
+      local chain; chain="$(deputies_load | jq -r --arg w "$w" --arg t "$(deputies_today)" "$DEPUTIES_JQ"'.[$w] // empty | select(dstate($t) == "now") | .deputy')"
+      [ -z "$chain" ] || echo "Note: $w is away today too ($chain stands in for $w)." ;;
+    prune)
+      [ "$#" = 0 ] || die_usage "Usage: deploys deputies prune"
+      deputies_check
+      local gone; gone="$(deputies_load | jq -r --arg t "$(deputies_today)" "$DEPUTIES_JQ"'[to_entries[] | select(.value | dstate($t) == "ended") | .key] | join(", ")')"
+      if [ -z "$gone" ]; then echo "No stand-in has ended."; return 0; fi
+      jq -n --argjson d "$(deputies_load)" --arg t "$(deputies_today)" "$DEPUTIES_JQ"'{deputies:($d | with_entries(select(.value | dstate($t) != "ended")))}' \
+        | atomic_write "$f" || die "Could not write $f"
+      echo "Removed the ended stand-ins of: $gone." ;;
     remove)
       [ "$#" = 1 ] || die_usage "Usage: deploys deputies remove <owner>"
       deputies_check
       deputies_load | jq -e --arg o "$1" 'has($o)' >/dev/null || die "No stand-in set for \"$1\" (deploys deputies)"
       jq -n --argjson d "$(deputies_load)" --arg o "$1" '{deputies:($d | del(.[$o]))}' | atomic_write "$f" || die "Could not write $f"
       echo "No stand-in for $1 any more." ;;
-    *) die_usage "Usage: deploys deputies [list] [--json] | set <owner> <deputy> [--from <date>] [--until <date>] | remove <owner> | who <project> [--json]" ;;
+    *) die_usage "Usage: deploys deputies [list] [--json] | set <owner> <deputy> [--from <date>] [--until <date>] | remove <owner> | prune | who <project> [--json]" ;;
   esac
 }
