@@ -1,5 +1,7 @@
 # Alfred
 
+[Deutsch](README.de.md)
+
 A walk-through with examples: [Deploys in Raycast, Alfred, SwiftBar and your prompt](https://deploycenter.app/guides/deploys-in-raycast-alfred-swiftbar-and-your-prompt/).
 
 A Script Filter for [Alfred](https://www.alfredapp.com) (Powerpack): type a keyword, see which

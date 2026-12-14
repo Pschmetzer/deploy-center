@@ -1,5 +1,7 @@
 # vercel shim
 
+[Deutsch](README.de.md)
+
 A walk-through with examples: [Stop the Vercel CLI asking you to log in again](https://deploycenter.app/guides/stop-the-vercel-cli-asking-you-to-log-in-again/).
 
 A small `vercel` in front of the real Vercel CLI. It hands the token that Deploy Center keeps in the Mac keychain

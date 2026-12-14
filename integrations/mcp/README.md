@@ -1,5 +1,7 @@
 # MCP server for AI agents
 
+[Deutsch](README.de.md)
+
 An [MCP](https://modelcontextprotocol.io) server (stdio) that wraps the `deploys` CLI. A coding
 agent such as Claude Code, Cursor, Codex or VS Code Copilot can then ask "what is waiting to go
 live?", read release notes and build logs, and, only if you turn it on, deploy one project after

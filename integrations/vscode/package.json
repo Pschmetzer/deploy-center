@@ -353,6 +353,13 @@
           "command": "deployCenter.deployProject",
           "when": "false"
         }
+      ],
+      "scm/title": [
+        {
+          "command": "deployCenter.deployRepo",
+          "when": "scmProvider == git && deployCenter.repoWaiting",
+          "group": "navigation"
+        }
       ]
     },
     "configuration": {
@@ -450,6 +457,28 @@
             ]
           }
         ]
+      }
+    ],
+    "jsonValidation": [
+      {
+        "fileMatch": [
+          "deploy-center.json",
+          ".deploy-center.json"
+        ],
+        "url": "https://deploycenter.app/schema/deploy-center.schema.json"
+      },
+      {
+        "fileMatch": [
+          "statuspage.json",
+          "statuspage.*.json"
+        ],
+        "url": "https://deploycenter.app/schema/statuspage.schema.json"
+      },
+      {
+        "fileMatch": [
+          "**/statuspage/status.json"
+        ],
+        "url": "https://deploycenter.app/schema/statuspage-status.schema.json"
       }
     ]
   },

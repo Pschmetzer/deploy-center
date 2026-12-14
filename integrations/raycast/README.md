@@ -1,5 +1,7 @@
 # Deploy Center for Raycast
 
+[Deutsch](README.de.md)
+
 A walk-through with examples: [Deploys in Raycast, Alfred, SwiftBar and your prompt](https://deploycenter.app/guides/deploys-in-raycast-alfred-swiftbar-and-your-prompt/).
 
 See which projects have commits waiting (Vercel, Render, Netlify, Cloudflare, AWS Amplify, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Koyeb, Northflank, Deno Deploy and deploy hooks), and deploy them by hand, from Raycast.

@@ -1,5 +1,7 @@
 # SwiftBar and xbar
 
+[Deutsch](README.de.md)
+
 A walk-through with examples: [Deploys in Raycast, Alfred, SwiftBar and your prompt](https://deploycenter.app/guides/deploys-in-raycast-alfred-swiftbar-and-your-prompt/).
 
 A menu-bar plugin for [SwiftBar](https://swiftbar.app) and [xbar](https://xbarapp.com): the number of projects

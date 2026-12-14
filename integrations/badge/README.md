@@ -1,5 +1,7 @@
 # Status badges
 
+[Deutsch](README.de.md)
+
 A walk-through with examples: [A deploy status badge in your README](https://deploycenter.app/guides/deploy-status-badge-in-your-readme/).
 
 The script writes one SVG per project into a folder:
