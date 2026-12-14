@@ -66,7 +66,6 @@ firebase_call() {
   rm -f "$e"; return "$rc"
 }
 
-# shellcheck disable=SC2016
 FIREBASE_JQ='
   '"${JQ_T-}"'
   def phase: if . == null then null

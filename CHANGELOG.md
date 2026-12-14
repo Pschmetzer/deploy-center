@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Repo checks: the new `overview` command is sorted as read-only in the observer test, "ChatGPT" is a known brand for the text check, and six dead shellcheck disables are gone, so `scripts/precheck.sh` and `tests/all.sh` pass again; `tests/cli/claude-browser.sh` (the `deploys claude` tests) was never run and now is, and a test makes sure no file in `tests/cli/` is left out again.
+- Plans and state: one `deploy-at` plan without a grace no longer stops `tick` (the due plans now start) nor `deploy-at list`; a claim made as `vercel:shop` or `cloudflare:site` shows in `outages` and `failing`; damaged `limits.json`, `claims.json` and `deploy-at.json` are kept as `.bak`; stars set from the app and a terminal at once are both kept; `settings backup --keep 08` works; `control watch --notify` keeps watching, and `scan status` answers without the Claude Code CLI.
+- Uninstall an app: `deploys disk apps trash <app> --with-data` (in the app list: "with its data") moves its settings and data in ~/Library to the Trash with it.
 - Mac app: a sun ☀︎ next to the menu bar icon while the Mac is kept awake; the top bar shows "Awake: Unlimited" (or "Off") next to the Mac's load; a click opens the keep-awake menu.
 - Mac app: a warning when a deployed site redirects to a login, maintenance or other host; captive portals no longer count as online (asks captive.apple.com only when a site gave no answer); Twilio and Mailgun keys are masked, and names in more places in demo mode; stopping a process asks first.
 - Mac app: more build log on demand, jump between errors with ⌥⌘↑/↓, repo search in the nightly window, a time zone for the deploy window, savings per project as CSV, "Copy link" on PR and commit links, risk level also when low or not checked, a countdown in the footer.
