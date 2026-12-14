@@ -10,6 +10,7 @@
 #
 # A project may list `components` (each a name and a url, checked on its own), and the config may list
 # `maintenance` windows (title, start, end, optional id, note, projects). Both feeds carry stable ids.
+# A hand-written note per project: notes/<name>.txt next to the config, shown on its card (and as `notice` in status.json).
 #
 # Env: DEPLOYS            the CLI to call (default: deploys on PATH)
 #      DEPLOYS_JOURNAL    the journal (default: the app's, in ~/Library/Application Support)
@@ -208,7 +209,11 @@ while IFS=$'\t' read -r i name changed plat url; do
     cc="$(site_check "$name / $cname" "$curl_")"
     comps="$(jq -c --arg n "$cname" --argjson c "$cc" '. + [{name: $n, check: $c}]' <<<"$comps")"
   done < <(jq -r --argjson i "$i" '.projects[$i].components[] | [.name, .url] | @tsv' <<<"$cfg")
-  extra="$(jq -c --arg i "$i" --argjson n "$n" --argjson c "$c" --argjson k "$comps" '. + {($i): {notes: $n, check: $c, components: $k}}' <<<"$extra")"
+  # A note you write by hand (IDEEN-12 E #59): notes/<name>.txt next to the config ("Known issue: …"), plain text, the
+  # first 1000 characters; a name with other characters than letters, digits, . _ - has none.
+  notice=""; nf="$(dirname "$config")/notes/$name.txt"
+  if [[ "$name" =~ ^[A-Za-z0-9._-]+$ ]] && [ -f "$nf" ] && [ ! -L "$nf" ]; then notice="$(head -c 1000 "$nf" | tr -d '\000-\010\013-\037')"; fi
+  extra="$(jq -c --arg i "$i" --argjson n "$n" --argjson c "$c" --argjson k "$comps" --arg t "$notice" '. + {($i): {notes: $n, check: $c, components: $k, notice: (if ($t | gsub("\\s"; "")) == "" then null else ($t | sub("\\s+$"; "")) end)}}' <<<"$extra")"
 done < <(jq -r 'to_entries[] | [.key, .value.name, (.value.changed // false), ((.value.platform // "") | if . == "" then "-" else . end), (.value.url // "")] | @tsv' <<<"$picked")
 
 # The journal: one JSON object per line, oldest first (app/Journal.swift). Lines that do not
@@ -299,6 +304,7 @@ jq -n --argjson cfg "$cfg" --argjson p "$picked" --argjson x "$extra" --argjson 
         at: $v.at,
         message: (if $v.found | not then null elif $cfg.hideMessages then (if $v.at then updated else null end) else $v.message end),
         waiting: ($v.changed // false),
+        notice: ($e.notice // null),
         shipped: ($shipped[$v.name] // []),
         next: (if $cfg.hideMessages then (if ($e.notes | length) > 0 then [updated] else [] end)
                else ($e.notes | map(if .kind == "dep" then $L.depUpdate + (.author as $a | .text | strip_author($a)) else (.author as $a | .text | strip_author($a)) end)) end),
@@ -359,6 +365,7 @@ jq -r --arg css "$(cat "$here/page.css")" --argjson L "$L" '
           + (if .live + .failed == 0 then $L.dayNone else "\(.live) \($L.dayDeploys)\(if .failed > 0 then ", \(.failed) \($L.dayFailed)" else "" end)" end | h) + "\"></li>") | join(""))
        + "</ol><p class=\"days-note muted\">\(if $hi.failedDays > 0 then ($L.historyFailed | sub("\\{k\\}"; "\($hi.failedDays)") | sub("\\{n\\}"; "\($hi.days)")) else ($L.historyClean | sub("\\{n\\}"; "\($hi.days)")) end | h)</p>"
      else empty end),
+    (if .notice then "<p class=\"notice\">\(.notice | h | gsub("\n"; "<br>"))</p>" else empty end),
     (if .maintenance then "<p class=\"maintnote\"><span class=\"pill warn\">\($L.maintenance | h)</span></p>" else empty end),
     (if .state == "unknown" then "<p class=\"when\">\($L.unread | h)</p>" else "<p class=\"when\">\($L.lastDeploy | h) \(.at | when)</p>" end),
     (if .message then "<p class=\"msg\">\(.message | h)</p>" else empty end),
