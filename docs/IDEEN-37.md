@@ -14,7 +14,7 @@ Deploy oder Rollback. Status: **PR** = umgesetzt, **offen** = bleibt für eine s
 - [A11y|S] app/Accounts.swift — welches Konto aktiv ist, zeigt nur ein für VoiceOver verborgenes Häkchen → Wert „aktiv“. Status: PR.
 - [Text|S] app/DoneToday.swift, app/DomainExpiry.swift, app/HistoryExtras.swift — „1 PRs“, „1 days“, „1 deploys“ → Einzahl. Status: PR.
 - [Bug|S] app/HistoryExtras.swift — die Tageslinie setzt Marken an Umstellungstagen falsch (25 h: alles nach 23 Uhr am Rand) → durch die echte Tageslänge teilen. Status: PR.
-- [Bug|M] app/ReportExtras.swift — die automatischen Wochen- und Monatsberichte heißen nach der laufenden Woche bzw. nehmen 30 Tage ab heute statt des Vormonats → den ganzen Vorzeitraum bauen und danach benennen. Status: offen.
+- [Bug|M] app/ReportExtras.swift — die automatischen Wochen- und Monatsberichte heißen nach der laufenden Woche bzw. nehmen 30 Tage ab heute statt des Vormonats → den ganzen Vorzeitraum bauen und danach benennen. Status: PR (ganzer Vorzeitraum).
 - [Bug|M] app/Shipped.swift, lib/x-merges.sh — „Heute: N PRs gemergt“ zählt den UTC-Tag, „Heute erledigt“ den Ortstag → Ortstag. Status: offen.
 
 ## cli
