@@ -18,6 +18,7 @@ hook
 jobs
 limit
 maintenance
+night-queue
 nightly
 purge
 render

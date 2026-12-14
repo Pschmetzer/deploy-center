@@ -242,7 +242,8 @@ Per command (docs/CLI.md has the table):
   verify           0 healthy, 1 failed and rolled back, 2 failed and not rolled back, 3 nothing checked
   ci               0 green or no checks, 1 red, 2 still pending or GitHub not reachable (\-\-json: always 0, unless \-\-exit\-code)
   doctor \-\-text \-\-strict   1 when a line says FIX
-  certs 1 a certificate expires soon; creds 1 a key is not accepted; secrets 1 a hit; journal verify 1 the chain is broken
+  certs 1 a certificate expires soon; creds 1 a key is not accepted; secrets 1 a hit, 3 none but not every file had a patch
+  journal verify 1 the chain is broken
   idle, doctor (without \-\-strict)   always 0
   window           0 open, 1 closed, 2 window.json could not be read
   deploy\-changed   with \-\-strict also 2 when something was skipped (red or pending CI)
@@ -381,6 +382,12 @@ minutes after which deploys control list calls a session stuck (default 20; a co
 .B DEPLOYS_PRSCHECK_MERGE_RETRY
 deploys prs check: seconds a pull request GitHub refused to merge (a required review, a rule, a merge queue) waits before it is built again, unless a new push comes (default 21600)
 .TP
+.B DEPLOYS_PRS_TRAIN_WAIT
+deploys prs merge train: seconds between the tries of a merge GitHub refuses right after the push of the base into the branch (default 5)
+.TP
+.B DEPLOYS_PRS_TRAIN_TRIES
+deploys prs merge train: how often such a merge is tried (default 4)
+.TP
 .B DEPLOYS_PRSCHECK_FIXES
 how often a day deploys prs check tries to fix the same red pull request (default 3)
 .TP
@@ -410,6 +417,9 @@ where scan results are kept (default scan/ in the config folder)
 .TP
 .B DEPLOYS_NIGHTLY_MAX_SCANS
 scans one nightly check may start (default 2)
+.TP
+.B DEPLOYS_BUILD_CACHE_TOKEN
+the token of deploys build\-cache instead of the keychain (PERF.md)
 .TP
 .B DEPLOYS_AMPLIFY_LOG_BYTES
 bytes read from the end of each Amplify step log (default 262144)

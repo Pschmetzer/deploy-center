@@ -15,7 +15,7 @@
 # meta_parse: an HTML page on stdin to {title, lang, description, viewport, canonical, ogTitle, ogImage}. Pure but for
 # grep.
 meta_parse() {
-  tr '\n\r' '  ' | head -c 800000 | { grep -oiE '<html[^>]*>|<title[^>]*>[^<]*|<meta[^>]*>|<link[^>]*>' || true; } | jq -Rnc '
+  head -c 800000 | tr '\n\r' '  ' | { grep -oiE '<html[^>]*>|<title[^>]*>[^<]*|<meta[^>]*>|<link[^>]*>' || true; } | jq -Rnc '
     def attrs: [scan("([A-Za-z:_-]+)\\s*=\\s*(\"[^\"]*\"|'"'"'[^'"'"']*'"'"'|[^\\s>\"'"'"']+)")
       | {key: (.[0] | ascii_downcase), value: (.[1] | sub("^[\"'"'"']"; "") | sub("[\"'"'"']$"; ""))}] | from_entries;
     def meta($k): map(select(test("^<meta"; "i")) | attrs | select(((.name // .property // "") | ascii_downcase) == $k) | .content // "")

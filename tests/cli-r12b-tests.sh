@@ -272,6 +272,10 @@ printf '#!/bin/bash\nexit 0\n' > "$hr/.git/hooks/pre-push"; chmod -x "$hr/.git/h
 cli hooks install "$hr" >/dev/null 2>&1
 expect "hooks status: a pre-push.local that is not executable is said" "$(cli hooks status "$hr" | grep -c 'not executable')" "1"
 expect "hooks status --json: localExecutable false" "$(cli hooks status "$hr" --json | jq -c .localExecutable)" "false"
+# IDEEN-11 #466: a copy from an older deploys is named outdated
+expect "hooks status --json: a fresh install is not outdated" "$(cli hooks status "$hr" --json | jq -c .outdated)" "false"
+echo '# changed' >> "$hr/.git/hooks/pre-push.deploys"
+expect "hooks status: an older copy is outdated" "$(cli hooks status "$hr" --json | jq -c .outdated):$(cli hooks status "$hr" | grep -c 'OUTDATED')" "true:1"
 hg="$tmp/hg"; git init -q "$hg"
 expect "hooks install: a global core.hooksPath asks for --yes" "$(HOME="$tmp/hhome" ; mkdir -p "$tmp/hhome"; HOME="$tmp/hhome" git config --global core.hooksPath "$tmp/ghooks"; HOME="$tmp/hhome" cli hooks install "$hg" 2>&1 >/dev/null | grep -c 'EVERY repo')" "1"
 expect "hooks install --yes: goes ahead into the global folder" "$(HOME="$tmp/hhome" cli hooks install "$hg" --yes >/dev/null 2>&1; [ -e "$tmp/ghooks/pre-push" ] && echo yes || echo no)" "yes"

@@ -200,6 +200,8 @@ jobs:
         run: /bin/bash tests/localsessions-tests.sh
       - name: Cloud-fit tests (which local sessions could run in the cloud)
         run: /bin/bash tests/cloudfit-tests.sh
+      - name: Build cache tests (deploys build-cache)
+        run: /bin/bash tests/buildcache-tests.sh
       - name: Desktop session monitor tests (deploys desktop-sessions)
         run: /bin/bash tests/desktopsessions-tests.sh
       - name: Session control tests (deploys control, plugin hook session-beacon.sh)
@@ -250,6 +252,8 @@ jobs:
         run: /bin/bash tests/preview-tests.sh
       - name: Performance guard tests (perf status, gate, clean, the hook)
         run: /bin/bash tests/perf-guard-tests.sh
+      - name: Night queue tests (deploys night-queue)
+        run: /bin/bash tests/nightqueue-tests.sh
       - name: Perf agent maintenance tests (worktree clones, caches, logs)
         run: /bin/bash tests/perf-maint-tests.sh
       - name: Perf history tests (the charts' history)
@@ -509,6 +513,8 @@ jobs:
         run: bash tests/localsessions-tests.sh
       - name: Cloud-fit tests (which local sessions could run in the cloud)
         run: bash tests/cloudfit-tests.sh
+      - name: Build cache tests
+        run: bash tests/buildcache-tests.sh
       - name: Desktop session monitor tests (deploys desktop-sessions)
         run: bash tests/desktopsessions-tests.sh
       - name: Session control tests (deploys control, plugin hook session-beacon.sh)
@@ -557,6 +563,8 @@ jobs:
         run: bash tests/preview-tests.sh
       - name: Performance guard tests
         run: bash tests/perf-guard-tests.sh
+      - name: Night queue tests
+        run: bash tests/nightqueue-tests.sh
       - name: Perf agent maintenance tests (worktree clones, caches, logs)
         run: bash tests/perf-maint-tests.sh
       - name: Perf history tests (the charts' history)

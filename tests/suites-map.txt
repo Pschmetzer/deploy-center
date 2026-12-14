@@ -101,6 +101,9 @@ tests/nightly-tests.sh providers/*
 tests/nightly-tests.sh tests/fixtures/*
 tests/nightly-tests.sh tests/cli/*
 tests/nightly-tests.sh tests/providers/*
+tests/nightqueue-tests.sh lib/x-night-queue.sh
+tests/nightqueue-tests.sh lib/x-tasks.sh
+tests/nightqueue-tests.sh deploys
 tests/bughunt-tests.sh deploys
 tests/bughunt-tests.sh lib/*
 tests/bughunt-tests.sh providers/*
@@ -373,3 +376,5 @@ tests/cloudfit-tests.sh lib/x-cloud-fit.sh
 tests/cloudfit-tests.sh lib/perf*
 tests/cloudfit-tests.sh lib/morning*
 tests/cloudfit-tests.sh deploys
+tests/buildcache-tests.sh lib/x-build-cache.sh
+tests/buildcache-tests.sh deploys

@@ -28,7 +28,8 @@ hp_judge() {
 hp_probe() {
   local t out body
   t="$(mktemp)"
-  out="$(curl -sS --max-time 10 -A 'deploys-health-paths' -o "$t" -w '%{http_code}\x1f%{content_type}\x1f%{size_download}' "$1" 2>/dev/null)" || out="000"$'\x1f\x1f0'
+  # curl's -w knows \n, \r and \t only: the \x1f byte itself is passed.
+  out="$(curl -sS --max-time 10 -A 'deploys-health-paths' -o "$t" -w "%{http_code}"$'\x1f'"%{content_type}"$'\x1f'"%{size_download}" "$1" 2>/dev/null)" || out="000"$'\x1f\x1f0'
   body="$(head -c 200 "$t" | tr -d '\000\r\n\037')"; rm -f "$t"
   printf '%s\x1f%s\n' "$out" "$body"
 }

@@ -184,5 +184,30 @@ expect "44-8: offline it does not ask" "$(mas 1 | jq -c '.autofixStale')" null
 t="$( (DEPLOYS_LIB=1 . ./deploys; mas 0 | jq -c '. + {hours:24, until:"2026-12-01T08:00:00Z", deployed:[], failed:[], merged:[], autofix:{handedOver:0}, waiting:[]}' | morning_text) 2>/dev/null)"
 has "44-8: the report line" "$t" "Autofix PRs green again: 1 (shop #7), to close by hand  ->  deploys autofix-stale"
 
+# IDEEN-11 #491: schedule status says when the job last ran, its exit code and the end of its log.
+mkdir -p "$tmp/sh/Library/Logs" "$tmp/shbin"; printf 'one\ntwo\nthree\nfour\n' > "$tmp/sh/Library/Logs/DeployCenter-daily.log"
+printf '#!/bin/bash\nprintf "\\tstate = waiting\\n\\tlast exit code = 3\\n"\n' > "$tmp/shbin/launchctl"; chmod +x "$tmp/shbin/launchctl"
+sl="$( (DEPLOYS_LIB=1 . ./deploys; HOME="$tmp/sh"; PATH="$tmp/shbin:$PATH"; sched_last app.deploycenter.daily DeployCenter-daily) 2>/dev/null)"
+expect "491: last exit code from launchd" "$(jq -c .lastExit <<<"$sl")" 3
+expect "491: the last three log lines" "$(jq -c .logTail <<<"$sl")" '["two","three","four"]'
+has "491: the text line" "$( (DEPLOYS_LIB=1 . ./deploys; sched_last_text "$sl") 2>/dev/null)" ", exit 3 (log: $tmp/sh/Library/Logs/DeployCenter-daily.log)"
+expect "491: a job that never ran says nothing" "$( (DEPLOYS_LIB=1 . ./deploys; HOME="$tmp/none"; PATH="/usr/bin:/bin"; sched_last_text "$(sched_last x y)") 2>/dev/null)" ""
+
+# IDEEN-11 #502: deploys prompt, from the journal only.
+pj='{"t":1000,"platform":"vercel","name":"shop","result":"failed"}
+{"t":1100,"platform":"vercel","name":"blog","result":"failed"}
+{"t":1200,"platform":"vercel","name":"blog","result":"live"}
+{"t":10,"platform":"render","name":"old","result":"failed"}'
+pf() { ( DEPLOYS_LIB=1 . ./deploys; . lib/x-prompt.sh; prompt_from 4000 1 "$1" "$2" false <<<"$pj" ) 2>/dev/null; }
+expect "502: a failure that is still the newest is named; one fixed since, or too old, is not" "$(pf '{}' false | jq -r .line)" "1 failed (shop)"
+expect "502: a closed window and observer mode" "$(pf '{"denied":true}' true | jq -r .line)" "1 failed (shop), window closed, observer"
+expect "502: an empty journal says nothing" "$( (DEPLOYS_LIB=1 . ./deploys; . lib/x-prompt.sh; prompt_from 2000 1 '{}' false false </dev/null | jq -r .line) 2>/dev/null)" ""
+
+# IDEEN-11 #413: scan/check start without a branch take the repo's default branch.
+dbr() { ( DB="$1"; DEPLOYS_LIB=1 . ./deploys; default_branch_of() { echo "$DB"; }; sc_args() { echo "$2"; }; ck_has() { exit 0; }; check_start me/web "$2" ) 2>/dev/null | tail -n 1; }
+expect "413: no branch: the default one" "$(dbr develop '')" develop
+expect "413: GitHub silent: main" "$(dbr '' '')" main
+expect "413: a branch given wins" "$(dbr develop feat)" feat
+
 echo
 [ "$fails" = 0 ] && echo "All passed." || { echo "$fails failed."; exit 1; }

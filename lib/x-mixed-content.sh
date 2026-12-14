@@ -28,7 +28,9 @@ mc_find() {
       \<source*|\<video*|\<audio*|\<track*) kind=media ;;
       *) kind=other ;;
     esac
-    # XML namespaces (inside inline SVG data) are names, not downloads.
+    # Only what loads: src, srcset, href, data, poster (not alt or placeholder text). XML namespaces (inside inline
+    # SVG data) are names, not downloads.
+    case "$low" in url\(*) ;; *) tag="$(printf '%s' "$tag" | { grep -oiE '(^|[[:space:]])(src|srcset|href|data|poster)[[:space:]]*=[[:space:]]*("[^"]*"|'"'"'[^'"'"']*'"'"'|[^[:space:]>]+)' || true; })" ;; esac
     printf '%s' "$tag" | { grep -oE 'http://[^"'"'"' >),]+' | grep -v '^http://www\.w3\.org/' || true; } | while IFS= read -r u; do printf '%s\t%s\n' "$kind" "$u"; done
   done | awk -F'\t' '!seen[$2]++'
 }

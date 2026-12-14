@@ -12,7 +12,7 @@ Ein Projekt heißt überall gleich: mit seinem Namen, oder als `<plattform>:<nam
 
 ```bash
 deploys doctor                          # was verbunden ist (JSON)
-deploys secrets my-project              # hinzugefügte Zeilen, die wie ein Schlüssel oder Token aussehen; Exit 1, wenn es welche gibt (ein Tor)
+deploys secrets my-project              # hinzugefügte Zeilen, die wie ein Schlüssel oder Token aussehen; Exit 1, wenn es welche gibt (ein Tor), 3, wenn GitHub für eine Datei keinen Patch schickte (nicht geprüft)
 deploys <vercel|netlify|cloudflare> previews <project>   # neueste Vorschau je Pull Request mit URL (JSON, nur lesend)
 deploys preview-links [--pr <n>|--branch <b>] [--all] [--project <p>]... [--markdown] [--json]   # die Vorschau-Adresse jedes Projekts in einer Liste: die neueste fertige Vorschau je Projekt, oder mit --pr 42 dieser Pull Request über alle Projekte (--branch dasselbe für einen Branch; nicht fertige dann mit ihrem Zustand); --all jede Vorschau, die die Hosts behalten; --markdown eine Liste zum Einfügen in einen Pull Request. Die Mac-App kopiert dieselbe Liste aus der Befehlspalette (⌘K, „Vorschau-Links kopieren“). Nur lesend
 deploys stale-previews [--days 14] [--project <p>]... [--json]   # Vorschauen, die niemand mehr braucht: ihr Pull Request ist gemergt oder geschlossen (per gh gefragt, wenn das Repo auf GitHub liegt), oder ihr neuester Deploy ist älter als --days und der Pull Request nicht offen. Löscht nichts: aufräumen beim Host. Die Mac-App prüft dasselbe unter Einstellungen → Plattformen, „Vorschauen zum Aufräumen“. Nur lesend
@@ -46,6 +46,7 @@ deploys mcp-policy set writes preview        # die Regeldatei des MCP-Servers f�
 deploys list --format tsv               # Plattform, Projekt, auto oder manuell, letzter Stand: Tabs, ohne Kopfzeile, für Skripte ohne jq
 deploys idle [--days 90] [--json]       # Projekte ohne Deploy seit N Tagen: Kandidaten zum Pausieren (nur lesend)
 deploys now                              # in fünf Zeilen: was wartet, was fehlschlägt, Speed-Modus, Platte, nächster Befehl
+deploys prompt [--hours 24] [--json]     # eine kurze Zeile für den Shell-Prompt (PS1, Starship, tmux): gescheiterte Deploys der letzten 24 h, ein geschlossenes Fenster, Beobachter- oder Speed-Modus; nichts, wenn alles gut ist. Ohne Netz, darf vor jedem Prompt laufen
 deploys prs-usage [--days 7]             # Claude-Läufe und Tokens der Konfliktlösung je Repo
 deploys changed                         # was auf GitHub gemergt und nicht live ist: Commits und PRs je Projekt
 deploys deploy-changed                  # das tägliche Deploy: zeigt die Liste; mit --yes startet es
@@ -331,6 +332,7 @@ deploys repos status | sync [--yes] | unpushed | stranded   # Checkouts auf orig
 deploys perf status|gate|brake|clean     # wie voll der Mac ist; schwere Befehle zurückhalten (PERF.md)
 deploys cloud-fit [--json]               # lokale Claude-Code-Sitzungen, die nichts von diesem Mac brauchen (kein Xcode, Simulator, lokale DB): könnten in die Cloud
 deploys perf maint [--yes]               # wöchentliche Pflege im perf-Agent: eigene Logs, Docker/OrbStack, DerivedData, pnpm/npm/brew (PERF.md)
+deploys night-queue add -- xcodebuild -scheme MyApp test   # schwere lokale Läufe warten aufs Nachtfenster (01:00-06:00) und laufen nacheinander mit voller Last (`schedule on`, `run --yes`); Ergebnisse ins Journal, ein Fehler wird zur Fix-Aufgabe (list, remove, clear, window, autofix; PERF.de.md)
 deploys local-sessions [--json]          # Claude-Code-Sitzungen auf diesem Mac, gleichzeitig gestartete und doppelte
 deploys desktop-sessions [--json|close]  # Claude-Desktop-Sitzungen: fertig, aber noch offen; close beendet sie mit --yes
 deploys desktop-sessions today [--json]  # heute fertig gewordene Claude-Sitzungen (auch archivierte): Zeit, Titel, Projekt, Kurzfassung, PRs; Leiste „Heute erledigt“ im Hauptfenster
@@ -352,6 +354,7 @@ deploys nightly-tests on <owner/repo> | --all   # jede Nacht je Repo eine Cloud-
 deploys tasks list|add|run|schedule      # deine Prompts nach Zeitplan an eine Claude-Routine für gewählte Repos
 deploys jobs [--json]                    # jeder Hintergrundjob mit seinem Schalter (alle standardmäßig aus)
 deploys more [<Befehl>]                  # die Zusatzbefehle und wie man sie aufruft
+deploys build-cache setup vercel --team <slug>   # ein Turborepo-Remote-Cache für Mac, Cloud-Sessions und Nachtläufe (Vercels kostenloser oder `setup self --url`); Token: `pbpaste | deploys build-cache set-token` (Schlüsselbund); on|off <owner/repo>, exec -- <befehl>, env, cloud, check, status (PERF.de.md)
 deploys evening [--hours N]              # der Tag: gemergte PRs, live, gescheitert, noch offen
 deploys prepare on [HH:MM] | off | status   # ein Morgenjob, der einen Deploy vorbereitet; er startet nur mit gespeichertem --yes
 deploys rules check                      # welche Regel aus rules.json auf welches wartende Projekt passt, und warum nicht

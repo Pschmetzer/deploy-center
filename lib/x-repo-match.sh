@@ -43,7 +43,7 @@ x_repo_match_main() {
     case "$1" in
       --all) all=1 ;;
       -*) die_usage "Unknown option $1. Usage: deploys repo-match <project>...|--all [--json]" ;;
-      *) case "$1" in *[!A-Za-z0-9._:/@-]*) die "A project name has letters, digits and . _ : / @ - only" ;; esac; names+=("$1") ;;
+      *) case "$1" in *[!A-Za-z0-9._:/@-]*) die_usage "A project name has letters, digits and . _ : / @ - only" ;; esac; names+=("$1") ;;
     esac
     shift
   done

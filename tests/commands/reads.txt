@@ -12,6 +12,7 @@ besttime
 bot-prs
 branch-protection
 budget
+build-cache
 buildtimes
 bursts
 by-platform
@@ -125,6 +126,7 @@ preview
 preview-links
 price
 project-budget
+prompt
 provider-check
 providers
 prs
