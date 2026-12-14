@@ -103,7 +103,7 @@ perf_procs() {
       if (a ~ /claude-code\/[^ ]*\/claude( |$)|\/claude\/versions\/[0-9][^ \/]*( |$)|@anthropic-ai\/claude-code\/cli\.js|\/bin\/claude( |$)|^claude( |$)|^claude-[0-9][^ ]*( |$)/) return "claude"
       if (a ~ /Claude\.app\//) return "claudeapp"
       if (a ~ /Google Chrome|Chromium/) return "chrome"
-      if (a ~ /com\.docker|Docker\.app|Virtualization\.VirtualMachine|qemu/) return "docker"
+      if (a ~ /com\.docker|Docker\.app|OrbStack|orbstack|Virtualization\.VirtualMachine|qemu|colima|limactl/) return "docker"
       if (ischeck(a)) return "checks"
       if (a ~ /[Mm][Cc][Pp]/ && a ~ /node|python|uvx?( |$)|npm|npx|bun|deno/) return "mcp"
       if (a ~ /next dev|next-server|vite( |$)|webpack-dev|nodemon|esbuild/) return "dev"
@@ -116,7 +116,7 @@ perf_procs() {
     END {
       for (p in G) if (G[p] == "claude" && G[par[p]] != "claude") ses++
       for (p in sf) if (!(p in G) && sf[p]) ses++
-      lab["claude"] = "Claude Code sessions"; lab["claudeapp"] = "Claude app"; lab["chrome"] = "Chrome"; lab["docker"] = "Docker and VMs"
+      lab["claude"] = "Claude Code sessions"; lab["claudeapp"] = "Claude app"; lab["chrome"] = "Chrome"; lab["docker"] = "Docker, OrbStack and VMs"
       lab["mcp"] = "MCP servers"; lab["checks"] = "Checks and builds"; lab["dev"] = "Dev servers"; lab["xcode"] = "Xcode and Swift"; lab["other"] = "Other"
       # A run counts once: the topmost check of its tree (a shell or npm between two checks does not split it).
       for (p in G) { r = ""; q = p; for (d = 0; d < 40 && (q in G); d++) { if (G[q] == "checks") r = q; if (!(q in par) || par[q] == q) break; q = par[q] }
@@ -289,7 +289,7 @@ perf_queue_ahead() {  # perf_queue_ahead <my ticket or nothing>: how many live t
   echo "$n"
 }
 
-# perf_wait_main [--max-wait 10m] [--fail-open] [--quiet]: 0 when a heavy command may start, 75 when the Mac stayed red
+# perf_wait_main [--max-wait 10m] [--fail-open] [--quiet] [--light]: 0 when a heavy command may start, 75 when the Mac stayed red
 # for the whole wait (and no --fail-open). Every error of the guard itself is 0: it never stops work on its own fault.
 # Herd protection: when the load dips, the waiting commands do not all start at once. They start one after the other,
 # oldest first (perf/queue), at least `stagger` seconds apart, and a command that had to wait needs `settle` readings
@@ -304,13 +304,14 @@ perf_wait_main() {
   return "$rc"
 }
 perf_wait_loop() {
-  local maxw="" failopen=0 quiet=0 conf start now snap prev="" raw last="" lastsay=0 stag poll settle lvl admit hold ok=0 need=1 head ahead
+  local maxw="" failopen=0 quiet=0 light=0 conf start now snap prev="" raw last="" lastsay=0 stag poll settle lvl admit hold ok=0 need=1 head ahead
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --max-wait) maxw="${2:-}"; shift ;;
       --fail-open) failopen=1 ;;
       --quiet) quiet=1 ;;
-      *) echo "Unknown option $1. Usage: deploys perf wait [--max-wait 10m] [--fail-open] [--quiet]" >&2; return 2 ;;
+      --light) light=1 ;;
+      *) echo "Unknown option $1. Usage: deploys perf wait [--max-wait 10m] [--fail-open] [--quiet] [--light]" >&2; return 2 ;;
     esac
     shift
   done
@@ -333,6 +334,12 @@ perf_wait_loop() {
     PERF_LAST_LEVEL="$lvl"
     # The next reading measures the swap rate against this one (at least 5 s apart).
     prev="${raw%% *} $(echo "$raw" | awk '{print $11}')"
+    # --light (a targeted run: one test file, eslint on a few files): it costs about one core for seconds, so it waits
+    # only while the Mac is red, not in the line, not for the cap or the stagger.
+    if [ "$light" = 1 ] && [ "$lvl" != red ]; then
+      [ -z "$last" ] || [ "$quiet" = 1 ] || echo "perf: room now, starting." >&2
+      return 0
+    fi
     if [ "$admit" = true ]; then ok=$((ok + 1)); else ok=0; need="$settle"; fi
     head="$(perf_queue_head)"
     if [ "$admit" = true ] && [ -n "$head" ] && [ "$head" != "$PERF_TICKET" ]; then
@@ -411,12 +418,12 @@ perf_gate_main() {  # perf gate [options] -- <command…>: wait, then run it wit
     case "$1" in
       --) shift; break ;;
       --max-wait) opts+=("$1" "${2:-}"); shift ;;
-      --fail-open|--quiet) opts+=("$1") ;;
+      --fail-open|--quiet|--light) opts+=("$1") ;;
       *) break ;;
     esac
     shift
   done
-  [ "$#" -gt 0 ] || { echo "Usage: deploys perf gate [--max-wait 10m] [--fail-open] [--quiet] -- <command…>" >&2; return 2; }
+  [ "$#" -gt 0 ] || { echo "Usage: deploys perf gate [--max-wait 10m] [--fail-open] [--quiet] [--light] -- <command…>" >&2; return 2; }
   PERF_LAST_LEVEL=""
   perf_wait_main ${opts[@]+"${opts[@]}"}; rc=$?
   [ "$rc" = 0 ] || return "$rc"
@@ -459,6 +466,9 @@ perf_main() {
     mcp)
       declare -F perf_mcp_main >/dev/null || { echo "perf mcp needs lib/perfmcp.sh next to perf.sh" >&2; return 1; }
       perf_mcp_main ${rest[@]+"${rest[@]}"} ;;
+    maint)
+      declare -F perf_maint_main >/dev/null || { echo "perf maint needs lib/perfmaint.sh next to perf.sh" >&2; return 1; }
+      perf_maint_main ${rest[@]+"${rest[@]}"} ;;
     finished)
       declare -F perf_finished_main >/dev/null || { echo "perf finished needs lib/perffinished.sh next to perf.sh" >&2; return 1; }
       perf_finished_main ${rest[@]+"${rest[@]}"} ;;
@@ -468,7 +478,7 @@ perf_main() {
     clean|reap|tick|resume|install|uninstall|hook)
       declare -F perfclean_main >/dev/null || { echo "perf $sub needs lib/perfclean.sh next to perf.sh" >&2; return 1; }
       perfclean_main "$sub" ${rest[@]+"${rest[@]}"} ;;
-    *) echo "Usage: deploys perf status|wait|gate|brake|clean|reap|shed|finished|mcp|consumers|docker|stop|wake|resume|install|uninstall|hook [--json]" >&2; return 2 ;;
+    *) echo "Usage: deploys perf status|wait|gate|brake|clean|reap|shed|finished|maint|mcp|consumers|docker|stop|wake|resume|install|uninstall|hook [--json]" >&2; return 2 ;;
   esac
 }
 
