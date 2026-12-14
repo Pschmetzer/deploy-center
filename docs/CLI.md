@@ -145,6 +145,7 @@ deploys clean [--root <dir>] [--days 2] [--worktrees] [--docker] [--min-free <GB
 deploys startup [--json]                            # launch agents and daemons: what starts by itself
 deploys startup off|on <label> [--yes] [--force]    # launchctl disable and back; daemons: shows the sudo command
 deploys updates [--json]                            # Homebrew and App Store updates that wait (nothing is installed)
+deploys memhog [--mb <MB>] [--json]                 # processes over memAlertMB (6144); the perf agent notifies once a day
 deploys clean schedule on|off|status [--min-free 60]   # daily at 04:30, build output and Docker's old build cache, when less than <GB> are free
 deploys clean schedule worktrees on|off             # merged, unchanged worktrees too: daily and every few hours (perf agent)
 deploys disk [--refresh] [--json]   # where the disk space goes: worktree build folders, Docker, package caches, Xcode, ~/Library/Caches, Trash, Claude folders (measured in parallel with a time limit, cached 6 hours)

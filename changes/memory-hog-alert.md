@@ -1,0 +1,1 @@
+- The perf agent notifies once a day about a process that holds more than 6 GB (`memAlertMB` in perf.json, 0 switches it off); `deploys memhog` lists them.
