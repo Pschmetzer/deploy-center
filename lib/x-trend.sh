@@ -30,7 +30,7 @@ trend_print() {
     "Deploys a day, the last \(.days) days (UTC), oldest first",
     (if (.rows | length) == 0 then "  nothing in the journal for this time" else
       (.rows[] | . as $r | ($r.perDay | max) as $m
-       | "  \($r.platform)/\($r.name)  \([$r.perDay[] | bar(.; $m)] | join(""))  \($r.deploys) deploys, \($r.failures) failed",
+       | "  \($r.platform)/\($r.name)  \([$r.perDay[] | bar(.; $m)] | join(""))  \($r.deploys) deploy\(if $r.deploys == 1 then "" else "s" end), \($r.failures) failed",
          (if $r.failures > 0 then "  " + ((($r.platform + "/" + $r.name) | length) * " ") + "  " + ([$r.failDays[] | if . == 1 then "!" else " " end] | join("")) else empty end)) end),
     (if (.hidden // 0) > 0 then "  \(.hidden) more project(s) not shown: name one to see it (deploys trend <project>)." else empty end)'
 }
@@ -39,7 +39,7 @@ x_trend_main() {
   local days=30 project="" jf now
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --days) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
+      --days) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--days takes a number of days, 1 or more" ;; esac; [ -n "${2//0/}" ] || die_usage "--days takes a number of days, 1 or more"; days="$2"; shift ;;
       -*) die_usage "Unknown option $1. Usage: deploys trend [<project>] [--days 30] [--json]" ;;
       *) [ -z "$project" ] || die_usage "Usage: deploys trend [<project>] [--days 30] [--json]"; project="$1" ;;
     esac

@@ -34,7 +34,7 @@ flaky_from() {
 flaky_print() {
   jq -r '
     "Quick retries, the last \(.days) days: a failure and a start of the same project within \(.withinSeconds / 60 | floor) minutes (at least \(.min))",
-    (if (.rows | length) == 0 then "  none" else (.rows[] | "  \(.project)  \(.retries) quick retries of \(.failures) failures\(if .sameCommit > 0 then " (\(.sameCommit) at the same commit)" else "" end)") end),
+    (if (.rows | length) == 0 then "  none" else (.rows[] | "  \(.project)  \(.retries) quick retr\(if .retries == 1 then "y" else "ies" end) of \(.failures) failure\(if .failures == 1 then "" else "s" end)\(if .sameCommit > 0 then " (\(.sameCommit) at the same commit)" else "" end)") end),
     "  A hint that a retry helped (a flaky test, a slow registry), not a verdict. A new commit in between is no retry."'
 }
 
@@ -42,15 +42,15 @@ x_flaky_main() {
   local days=30 within=1800 min=2 jf now n
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --days) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
-      --min) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--min takes a number, 1 or more" ;; esac; min="$2"; shift ;;
+      --days) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--days takes a number of days, 1 or more" ;; esac; [ -n "${2//0/}" ] || die_usage "--days takes a number of days, 1 or more"; days="$2"; shift ;;
+      --min) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--min takes a number, 1 or more" ;; esac; [ -n "${2//0/}" ] || die_usage "--min takes a number, 1 or more"; min="$2"; shift ;;
       --within)
         case "${2:-}" in
           *m) n="${2%m}"; [ "${#n}" -le 4 ] || n="" ;;
           *h) n="${2%h}"; case "$n" in ''|*[!0-9]*|?????*) n="" ;; *) n=$((10#$n * 60)) ;; esac ;;
           *) n="" ;;
         esac
-        case "$n" in ''|*[!0-9]*|0) die_usage "--within takes minutes or hours: 30m, 2h" ;; esac
+        case "$n" in ''|*[!0-9]*|0) die_usage "--within takes minutes or hours: 30m, 2h" ;; esac; [ -n "${n//0/}" ] || die_usage "--within takes minutes or hours: 30m, 2h"
         # 10#: "08" is eight, not a bad octal number.
         within=$((10#$n * 60)); shift ;;
       *) die_usage "Unknown option $1. Usage: deploys flaky [--days 30] [--within 30m] [--min 2] [--json]" ;;

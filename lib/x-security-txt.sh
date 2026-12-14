@@ -32,9 +32,9 @@ stx_from() {
       | . + {daysLeft: (if $e then (($e - $now) / 86400 | floor) else null end)}
       | . + {problems: (if .found | not then [] else
                          [(if (.contacts | length) == 0 then "no Contact field: nobody knows where to write" else empty end),
-                          (if .expires == null then "no Expires field (required by RFC 9116)" elif .daysLeft == null then "an Expires date that cannot be read: \(.expires)" elif .daysLeft < 0 then "expired \(-.daysLeft) days ago" else empty end)] end),
+                          (if .expires == null then "no Expires field (required by RFC 9116)" elif .daysLeft == null then "an Expires date that cannot be read: \(.expires)" elif .daysLeft < 0 then "expired \(-.daysLeft) day\(if .daysLeft == -1 then "" else "s" end) ago" else empty end)] end),
              notes: (if .status == 0 then [] elif .found | not then ["no security.txt: a researcher who finds a hole has no address to report it"] else
-                       [(if .daysLeft != null and .daysLeft >= 0 and .daysLeft <= 30 then "expires in \(.daysLeft) days" else empty end),
+                       [(if .daysLeft != null and .daysLeft >= 0 and .daysLeft <= 30 then "expires in \(.daysLeft) day\(if .daysLeft == 1 then "" else "s" end)" else empty end),
                         (if .daysLeft != null and .daysLeft > 366 then "Expires is more than a year ahead; RFC 9116 asks for less" else empty end)] end)} ]
     | sort_by([-(.problems | length), (if .status == 0 then 1 else 0 end), .project])
     | {sites: ., problems: ([.[].problems | length] | add // 0), missing: ([.[] | select(.status != 0 and (.found | not))] | length)}' <<<"$1"
@@ -44,7 +44,7 @@ stx_print() {
   jq -r 'if (.sites | length) == 0 then "No production address to check." else
     "security.txt on the production sites, most problems first:",
     (.sites[] | if .status == 0 then "  \(.project)  \(.url)  no answer" else
-      "  \(.project)  " + (if .found then "\(.contacts | length) contacts" + (if .expires then ", expires \(.expires[0:10])" else "" end) else "none" end),
+      "  \(.project)  " + (if .found then "\(.contacts | length) contact\(if (.contacts | length) == 1 then "" else "s" end)" + (if .expires then ", expires \(.expires[0:10])" else "" end) else "none" end),
       (.problems[] | "    PROBLEM  \(.)"), (.notes[] | "    note     \(.)") end),
     (if .problems > 0 or .missing > 0 then "Write one at https://securitytxt.org and serve it as /.well-known/security.txt. Nothing was changed here." else empty end) end' <<<"$1"
 }

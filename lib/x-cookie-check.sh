@@ -47,7 +47,7 @@ ck_print() {
     "Cookies the production sites set, most weak first:",
     (.sites[] | if .reached | not then "  \(.project)  \(.url)  no answer"
       elif (.cookies | length) == 0 then "  \(.project)  sets no cookie on the home page"
-      else "  \(.project)  \(.cookies | length) cookies, \(.weak) weak",
+      else "  \(.project)  \(.cookies | length) cookie\(if (.cookies | length) == 1 then "" else "s" end), \(.weak) weak",
         (.cookies[] | "    \(if .state == "weak" then "WEAK" else "ok  " end)  \(.name)  " +
           ([if .secure then "Secure" else empty end, if .httpOnly then "HttpOnly" else empty end,
             if .sameSite != "" then "SameSite=\(.sameSite)" else empty end] | join(" ") | if . == "" then "no flags" else . end) +

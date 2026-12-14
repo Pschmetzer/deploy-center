@@ -50,10 +50,18 @@ enum Shipped {
         }.prefix(limit))
     }
 
-    /// The pull request's page; nil without a plain "owner/name".
+    /// The pull request's (or GitLab merge request's) page; nil without a plain "owner/name" or "host/group/name".
     static func prURL(repo: String?, n: Int) -> URL? {
-        guard let r = repo, n > 0, r.split(separator: "/").count == 2, r.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || "-_./".contains($0)) }) else { return nil }
-        return URL(string: "https://github.com/\(r)/pull/\(n)")
+        guard let r = repo, n > 0, r.split(separator: "/").count >= 2, r.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || "-_./".contains($0)) }) else { return nil }
+        // Three parts without a dot in front are not a GitLab host.
+        if case .gitlab(let host) = GitHost(repo: r), !host.contains(".") { return nil }
+        return GitHost.prURL(r, n)
+    }
+
+    /// What VoiceOver says for the link: GitLab calls it a merge request.
+    static func openLabel(repo: String?, n: Int) -> String {
+        GitHost(repo: repo) == .github ? L("Open pull request \(n) on GitHub", "Pull Request \(n) auf GitHub öffnen")
+                                       : L("Open merge request \(n) on GitLab", "Merge Request \(n) auf GitLab öffnen")
     }
 
     /// Whether the deploy of an entry is known to be live: the app saw it go live, or the project
@@ -142,10 +150,10 @@ struct ShippedSection: View {
         ForEach(prs.prefix(30)) { p in
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 if !Demo.on, let url = Shipped.prURL(repo: repo, n: p.n) {
-                    Link("#\(p.n)", destination: url).font(.caption.monospacedDigit())
-                        .accessibilityLabel(L("Open pull request \(p.n) on GitHub", "Pull Request \(p.n) auf GitHub öffnen"))
+                    Link(GitHost.prLabel(repo, p.n), destination: url).font(.caption.monospacedDigit())
+                        .accessibilityLabel(Shipped.openLabel(repo: repo, n: p.n))
                 } else {
-                    Text("#\(p.n)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    Text(GitHost.prLabel(repo, p.n)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                 }
                 Text(Demo.on ? L("Pull request", "Pull Request") : p.title).font(.caption).lineLimit(1).textSelection(.enabled)
             }
@@ -185,6 +193,8 @@ struct MergesHeadline: View {
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: Journal.didAppend)) { _ in Task { await countLive() } }
+        // The lists arrive after this line at launch, and a started deploy turns live with a later load.
+        .onReceive(store.$items.debounce(for: .seconds(2), scheduler: RunLoop.main)) { _ in Task { await countLive() } }
     }
 
     private func refresh() async {

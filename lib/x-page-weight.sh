@@ -62,7 +62,7 @@ pw_print() {
     if (.sites | length) == 0 then "No production address to check." else
     "What the home pages ship, biggest first:",
     (.sites[] | if .total == 0 then "  \(.project)  no answer" else
-      "  \(.project)  \(.total | kb)  (HTML \(.html | kb), JS \(.js | kb) in \(.files.js) files, CSS \(.css | kb) in \(.files.css))"
+      "  \(.project)  \(.total | kb)  (HTML \(.html | kb), JS \(.js | kb) in \(.files.js) file\(if .files.js == 1 then "" else "s" end), CSS \(.css | kb) in \(.files.css) file\(if .files.css == 1 then "" else "s" end))"
       + (if .sincePrevious != null then "  \(.sincePrevious | delta) since the last run" else "" end)
       + (if .sinceFirst != null and .sinceFirst != .sincePrevious then ", \(.sinceFirst | delta) since the first" else "" end) end) end' <<<"$1"
 }
