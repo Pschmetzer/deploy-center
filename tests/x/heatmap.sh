@@ -22,7 +22,7 @@ expect "the project filter" "$(heatmap_from "$now" 4 api <<<"$j" | jq -c '[.tota
 out="$(heatmap_print <<<"$h")"
 has "text: a Monday row" "$out" "  Mon "
 has "text: the failure mark" "$out" "!"
-has "text: the total line" "$out" "4 deploys, 1 failures in 4 weeks"
+has "text: the total line" "$out" "4 deploys, 1 failure in 4 weeks"
 expect "an empty journal is all dots" "$(heatmap_from "$now" 2 "" </dev/null | heatmap_print | sed -n 2p | tr -d ' ·' | sed 's/Mon//')" ""
 cli heatmap --weeks 0 >/dev/null 2>&1; expect "cli: --weeks 0 refused" "$?" "2"
 cli heatmap --weeks 105 >/dev/null 2>&1; expect "cli: --weeks 105 refused" "$?" "2"

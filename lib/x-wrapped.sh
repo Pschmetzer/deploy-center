@@ -62,7 +62,8 @@ wrapped_print() {
     (if .first then "\($b)first: \(.first.name) on \(.first.day), last: \(.last.name) on \(.last.day)" else empty end)' <<<"$w"
   local k sec nm dy
   for k in fastest slowest; do
-    read -r sec nm dy < <(jq -r --arg k "$k" '.[$k] // empty | "\(.seconds) \(.name) \(.day)"' <<<"$w")
+    # Tab-separated, so "my app" stays one name; without a timed build there is nothing to read.
+    IFS=$'\t' read -r sec nm dy < <(jq -r --arg k "$k" '.[$k] // empty | "\(.seconds)\t\(.name)\t\(.day)"' <<<"$w") || true
     [ -z "${sec:-}" ] || echo "${b}$k build: $(wrapped_dur "$sec") ($nm, $dy)"
     sec=""
   done
