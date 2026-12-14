@@ -50,6 +50,25 @@ Ein Projekt kann **Komponenten** auflisten: Teile, die einzeln geprüft werden, 
 Die Karte zeigt jede Komponente mit „Site up · HTTP 200“ oder „Site not reachable“. Die `url` des Projekts selbst funktioniert
 daneben weiter. Die Komponenten teilen sich das Zeitbudget (`STATUSPAGE_CHECK_BUDGET`) der Prüfungen.
 
+**Was „erreichbar“ heißt**, lässt sich für die `url` eines Projekts mit `expect` eingrenzen: `status` (genau dieser
+HTTP-Code, z. B. 418 für einen Health-Check, der so antwortet), `contains` (ein Text, den die Seite enthalten muss;
+eine Fehlerseite mit 200 zählt dann als nicht erreichbar: „Seite antwortet, aber nicht mit der erwarteten Seite“) und
+`maxMs` (langsamer ist weiter erreichbar, die Karte sagt aber „Seite langsam“).
+
+```json
+{ "name": "api", "url": "https://api.example.com/health", "expect": { "contains": "\"ok\":true", "maxMs": 1500 } }
+```
+
+**Verfügbarkeit:** Jeder Lauf hängt seine Prüfungen an `checks.jsonl` neben der Seite und behält `uptimeDays` davon
+(Vorgabe 90). Jede Karte sagt „99,8 % erreichbar in 30 Tagen“, den 90-Tage-Wert, wenn er abweicht, und wann die Seite
+zuletzt nicht erreichbar war; `status.json` hat es als `projects[].uptime` (`d30`, `d90`, `checks`, `lastDown`).
+Behalte `checks.jsonl` zwischen den Läufen (das Docker-Cron-Image schreibt jedes Mal in denselben Ordner); ein neuer
+Ordner fängt die Zählung neu an.
+
+**Schemas:** `statuspage.schema.json` (die Konfiguration; `"$schema": "https://deploycenter.app/schema/statuspage.schema.json"`
+gibt Editoren Vervollständigung und Fehler, die VS-Code-Erweiterung richtet es für `statuspage.json` ein) und
+`status.schema.json` (was `status.json` enthält, unter `https://deploycenter.app/schema/statuspage-status.schema.json`).
+
 **Wartungsfenster** sind geplant, also ist eine fehlgeschlagene Prüfung darin kein Ausfall:
 
 ```json
@@ -114,6 +133,7 @@ verlinken auf `baseUrl` (die `feed_url` des JSON-Feeds ist `<baseUrl>feed.json`)
 | `timeline` | `30` | Wie viele Deploys die Zeitleiste behält. |
 | `timelinePerProject` | `10` | Höchstens so viele davon je Projekt, damit ein geschäftiges Projekt die anderen nicht aus der Liste drängt. |
 | `historyDays` | `30` | Tage im Balken jedes Projekts (0 bis 90; 0: kein Balken). Aus demselben Journal, oder ohne eines aus dem Verlauf der Plattformen. |
+| `uptimeDays` | `90` | Tage an Seitenprüfungen, die `checks.jsonl` für die Verfügbarkeit je Karte behält (0 bis 365; 0: keine). |
 | `lang` | `en` | `en` oder `de`: die Texte der Seite, die Titel des Feeds und „Updated“ in `status.json`. |
 | `staleHours` | `48` | Ist die Seite älter als das (der Job, der sie macht, hat vielleicht aufgehört), sagt eine rote Zeile auf der Seite, wie alt sie ist. Braucht Skripte im Browser. |
 | `journal` | das der App | Pfad zu einer `journal.jsonl`. `DEPLOYS_JOURNAL` geht vor. Ohne Journal (in CI, auf einem anderen Rechner) kommt die Zeitleiste aus dem Verlauf jeder Plattform, wenn die CLI `deploys history --json` hat. |
