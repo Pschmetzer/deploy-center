@@ -64,6 +64,33 @@ enum CodexScanText {
     }
 }
 
+/// The pill next to "Speed": the two bug checks, both in Settings > Claude. It starts nothing by itself.
+struct CheckMenu: View {
+    let open: (_ anchor: String) -> Void
+
+    var body: some View {
+        Menu {
+            Button(L("Check with Codex …", "Mit Codex prüfen …")) { open("codex") }
+            Button(L("Nightly check: semgrep, gitleaks, Claude …", "Nächtliche Prüfung: semgrep, gitleaks, Claude …")) { open("nightly") }
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: "ladybug").accessibilityHidden(true)
+                Text(L("Check", "Prüfen")).font(.caption.weight(.semibold))
+            }
+            .padding(.horizontal, 6).padding(.vertical, 2)
+            .foregroundStyle(Color.secondary)
+            .overlay(Capsule().stroke(Color.secondary.opacity(0.4)))
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .layoutPriority(2)
+        .help(L("Check the repos for bugs and leaked keys", "Repos auf Bugs und geleakte Keys prüfen"))
+        .accessibilityLabel(L("Check the repos", "Repos prüfen"))
+    }
+}
+
 struct CodexScanSettings: View {
     private struct Status: Decodable { let scheduled: Bool?; let codex: Bool? }
     private struct RepoList: Decodable { struct R: Decodable { let name: String? }; let repos: [R]? }
