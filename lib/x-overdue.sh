@@ -54,7 +54,7 @@ x_overdue_main() {
     shift
   done
   [ "${#days}" -le 5 ] && [ "$days" -le 3650 ] || die_usage "--days: 3650 at most"
-  [ "${#factor}" -le 3 ] && [ "${#min}" -le 5 ] || die "--factor and --min: too large"
+  [ "${#factor}" -le 3 ] && [ "${#min}" -le 5 ] || die_usage "--factor and --min: too large"
   jf="$(journal_file)"; now="$(date +%s)"; [ -s "$jf" ] || jf=/dev/null
   out="$(overdue_from "$now" "$days" "$factor" "$min" "$project" < "$jf")" || die "Could not read the journal"
   if declare -F ignored_list >/dev/null; then
