@@ -12,7 +12,7 @@ fail() { echo "FAIL $1: $2"; fails=$((fails+1)); }
 expect() { [ "$2" = "$3" ] && ok "$1" || fail "$1" "expected [$3], got [$2]"; }
 
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
-export DEPLOYS_CONFIG="$tmp/config" DEPLOYS_LIB=1 DEPLOYS_TESTING=1 NO_COLOR=1 DEPLOYS_NOTIFY=0 LANG=C LC_ALL= DEPLOYS_JOURNAL="$tmp/j.jsonl"
+export DEPLOYS_CONFIG="$tmp/config" DEPLOYS_LIB=1 DEPLOYS_TESTING=1 NO_COLOR=1 DEPLOYS_NOTIFY=0 LANG=C LC_ALL='' DEPLOYS_JOURNAL="$tmp/j.jsonl"
 mkdir -p "$DEPLOYS_CONFIG"
 # shellcheck source=../deploys
 . ./deploys
