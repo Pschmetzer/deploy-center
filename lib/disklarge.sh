@@ -117,18 +117,24 @@ disk_large() {  # disk_large <min MB> <limit> <refresh 0|1>
 }
 
 disk_large_main() {
-  local mb=200 n=100 rf=0
+  local mb=200 n=100 rf=0 old=0
   while [ $# -gt 0 ]; do
     case "$1" in
       --min-mb) [[ "${2:-}" =~ ^[0-9]+$ ]] && [ $(( 10#$2 )) -ge 1 ] || die_usage "--min-mb needs a number of MB (1 or more)"; mb=$(( 10#$2 )); shift 2 ;;
       --limit) [[ "${2:-}" =~ ^[0-9]+$ ]] && [ $(( 10#$2 )) -ge 1 ] && [ $(( 10#$2 )) -le 1000 ] || die_usage "--limit needs a number from 1 to 1000"; n=$(( 10#$2 )); shift 2 ;;
+      --older-than) [[ "${2:-}" =~ ^[0-9]+$ ]] && [ $(( 10#$2 )) -ge 1 ] || die_usage "--older-than needs a number of days"; old=$(( 10#$2 )); shift 2 ;;
       --refresh) rf=1; shift ;;
       --json) shift ;;
-      *) die "Usage: deploys disk large [--min-mb 200] [--limit 100] [--refresh] [--json]" ;;
+      *) die "Usage: deploys disk large [--min-mb 200] [--limit 100] [--older-than <days>] [--refresh] [--json]" ;;
     esac
   done
-  if [ "${json:-0}" = 1 ]; then disk_large "$mb" "$n" "$rf"; return 0; fi
-  disk_large "$mb" "$n" "$rf" | jq -r --arg home "$HOME" '
+  # A filter on the list, no other search: kept are files neither opened nor changed for <days> days.
+  local out; out="$(disk_large "$mb" "$n" "$rf")" || return 1
+  [ "$old" = 0 ] || out="$(jq -c --argjson before $(( $(disk_now) - old * 86400 )) '
+    .files |= map(select(([.opened, .modified] | map(select(. != null)) | max) as $t | $t != null and $t < $before)) |
+    .totalKB = (.files | map(.kb) | add // 0)' <<<"$out")"
+  if [ "${json:-0}" = 1 ]; then printf '%s\n' "$out"; return 0; fi
+  printf '%s\n' "$out" | jq -r --arg home "$HOME" '
     def gb: if . >= 1048576 then . / 1048576 * 10 | round / 10 | tostring + " GB" else . / 1024 | round | tostring + " MB" end;
     if (.files | length) == 0 then "No files of \(.minMB) MB and more under the home folder."
     else
