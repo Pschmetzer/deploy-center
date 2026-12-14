@@ -289,23 +289,23 @@ Status: ✅ erledigt (mit Hinweis, wenn es schon gebaut war oder nur geprüft wu
 
 # E. Integrationen, Site, Tests, CI, Docs, Nutzer-Features
 
-1. [Doku] raycast/package.json:5,11-16, src/deploy-all-changed.tsx:111, action/action.yml:2-4 – nennen nur Vercel/Render, es laufen sieben Hosts.
-2. [SEO] vscode/package.json:22-27, claude-code plugin.json:10-15, raycast package.json:11-16 – Keywords um netlify, cloudflare-pages, amplify, digitalocean, coolify, auto-deploy ergänzen.
-3. [UX] raycast deploy-all-changed.tsx:22,30 – `failed.push(r.name)` ohne Plattform.
-4. [UX] raycast deploy-all-changed.tsx:25,139-141 – Grund „not started“ nur im Tooltip.
-5. [UX] raycast deploy-all-changed.tsx:44,92 – „Deploy All“ verschwindet nach Lauf ohne Hinweis (prüfen).
-6. [Bug] alfred/deploys-filter.sh:34 – Suche nur in `.name`, rollback-Filter auch `platform:name`.
-7. [UX] alfred/deploys-filter.sh:33,46 – Rang aus Regex statt `.phase`; Untertitel ohne `.pendingCommits`.
+1. ✅ [Doku] raycast/package.json:5,11-16, src/deploy-all-changed.tsx:111, action/action.yml:2-4 – nennen nur Vercel/Render, es laufen sieben Hosts.
+2. ✅ [SEO] vscode/package.json:22-27, claude-code plugin.json:10-15, raycast package.json:11-16 – Keywords um netlify, cloudflare-pages, amplify, digitalocean, coolify, auto-deploy ergänzen.
+3. ✅ [UX] raycast deploy-all-changed.tsx:22,30 – `failed.push(r.name)` ohne Plattform.
+4. ✅ [UX] raycast deploy-all-changed.tsx:25,139-141 – Grund „not started“ nur im Tooltip.
+5. ✅ [UX] raycast deploy-all-changed.tsx:44,92 – „Deploy All“ verschwindet nach Lauf ohne Hinweis (prüfen).
+6. ✅ [Bug] alfred/deploys-filter.sh:34 – Suche nur in `.name`, rollback-Filter auch `platform:name`.
+7. ✅ [UX] alfred/deploys-filter.sh:33,46 – Rang aus Regex statt `.phase`; Untertitel ohne `.pendingCommits`.
 8. [Feature] alfred – CLI-Suche dreimal kopiert; nach `integrations/lib/`, fertiges `.alfredworkflow`.
-9. [Bug] badge/badge.sh:2, integrations/README.md:11 – versprechen „3 d ago“, Code schreibt Datum.
-10. [Bug] badge/badge.sh:77,95 – nicht atomar schreiben (tmp + mv).
-11. [Bug] badge/badge.sh:64-110 – SVG/JSON gelöschter Projekte werden nie entfernt (prüfen).
-12. [Bug] badge/badge.sh:72-75 – gleichnamige Projekte derselben Plattform überschreiben sich (prüfen).
-13. [Bug] badge/badge.sh:63 – `width()` Zeichenzahl×6,5, breite Zeichen laufen über (prüfen).
-14. [Doku] integrations/README.md:36-37 – Testtabelle veraltet gegenüber ci.yml.
-15. [Bug] vscode/src/repo.ts:13-21 – scp-Remote ohne Nutzer falsch geparst.
-16. [Bug] vscode/src/repo.ts:16, hooks/pre-push:29 – `ssh://git@ssh.github.com:443/…` ergibt falschen Host (prüfen).
-17. [Feature] vscode – `contributes.walkthroughs`.
+9. ✅ [Bug] badge/badge.sh:2, integrations/README.md:11 – versprechen „3 d ago“, Code schreibt Datum.
+10. ✅ [Bug] badge/badge.sh:77,95 – nicht atomar schreiben (tmp + mv). – schon da (tmp + mv)
+11. ✅ [Bug] badge/badge.sh:64-110 – SVG/JSON gelöschter Projekte werden nie entfernt (prüfen). – schon da (Liste `.badges`)
+12. ✅ [Bug] badge/badge.sh:72-75 – gleichnamige Projekte derselben Plattform überschreiben sich (prüfen). – schon da (Plattform vor dem Namen)
+13. ✅ [Bug] badge/badge.sh:63 – `width()` Zeichenzahl×6,5, breite Zeichen laufen über (prüfen). – schon da (Zeichen statt Bytes)
+14. ✅ [Doku] integrations/README.md:36-37 – Testtabelle veraltet gegenüber ci.yml.
+15. ✅ [Bug] vscode/src/repo.ts:13-21 – scp-Remote ohne Nutzer falsch geparst. – schon da (Nutzer optional)
+16. ✅ [Bug] vscode/src/repo.ts:16, hooks/pre-push:29 – `ssh://git@ssh.github.com:443/…` ergibt falschen Host (prüfen).
+17. ✅ [Feature] vscode – `contributes.walkthroughs`.
 18. [UX] vscode/package.json:35-37 – `onStartupFinished` → `workspaceContains:.git` (prüfen).
 19. [CI] ci.yml:229-247 – .vsix-Dateiliste prüfen (`vsce ls`).
 20. [CI] pages.yml:116 – Smoke-Test um sitemap.xml, robots.txt, llms.txt, feed.xml, IndexNow-Key.
