@@ -176,7 +176,7 @@ INTEGRATIONS = {
     "fzf": ("fzf picker", "Pick a project with fzf: failed, building, waiting and live in one list, why it is not live in the preview, the log, and a deploy that asks."),
     "rofi": ("rofi, wofi and dmenu", "Your projects in a Linux launcher menu: why it is not live, the site, the build log, and a deploy behind a second menu that starts on No."),
     "alfred": ("Alfred workflow", "An Alfred Script Filter: type a keyword and see which projects are building, failed or waiting. It deploys nothing."),
-    "prompt": ("Shell prompt and tmux", "A segment for the shell prompt, tmux, WezTerm, SketchyBar, Hammerspoon, Waybar and the Xfce panel: how many projects failed, build or wait, from a cache, never slowing the prompt."),
+    "prompt": ("Shell prompt and tmux", "Failed, building and waiting projects in your prompt, tmux, WezTerm, SketchyBar, Hammerspoon, Waybar or the Xfce panel, read from a cache so the prompt stays fast."),
     "swiftbar": ("SwiftBar and xbar", "A menu-bar plugin for SwiftBar and xbar: how many projects failed, build or wait, from the deploys CLI. It deploys nothing."),
     "vercel-shim": ("vercel shim", "A small vercel in front of the real CLI that passes on Deploy Center's keychain token, so an expired login stops opening the browser."),
 }
@@ -381,8 +381,9 @@ class Converter:
         self.section = text
         if level in (2, 3):
             self.headings.append((level, hid, text))
+        label = "Link zum Abschnitt" if self.lang == "de" else "Link to section"
         return (f'<h{level} id="{hid}">{self.inline(md)}'
-                f'<a class="anchor" href="#{hid}" aria-label="Link to section: {html.escape(text)}">#</a></h{level}>')
+                f'<a class="anchor" href="#{hid}" aria-label="{label}: {html.escape(text)}">#</a></h{level}>')
 
     def region_name(self, kind):
         """A landmark name of its own: the kind, the section it stands in, and a number when repeated."""
