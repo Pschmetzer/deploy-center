@@ -172,6 +172,11 @@ try:
                 problems.append(f"site/appcast.xml: {v}: no valid sparkle:edSignature (Sparkle refuses the update)")
         else:
             problems.append(f"site/appcast.xml: an item without an x.y.z version ({v!r})")
+    # An appcast with no channel or no release in it updates nobody: that is a problem too, tagged or not.
+    if channel is None:
+        problems.append("site/appcast.xml: no <channel>")
+    elif not items:
+        problems.append("site/appcast.xml: no release with an x.y.z version")
 except (ET.ParseError, OSError) as e:
     problems.append(f"site/appcast.xml: {e}")
 

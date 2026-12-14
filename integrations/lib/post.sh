@@ -393,6 +393,8 @@ webhook_send() {
   WEBHOOK_TMP="$f"
   trap 'rm -f "$WEBHOOK_TMP" "$WEBHOOK_TMP.resp"; exit 130' INT
   trap 'rm -f "$WEBHOOK_TMP" "$WEBHOOK_TMP.resp"; exit 143' TERM
+  # Every early way out: the message file goes and the caller's own INT/TERM traps come back (a bare return left ours).
+  webhook_give_up() { rm -f "$f"; trap - INT TERM; [ -z "$old_int" ] || eval "$old_int"; [ -z "$old_term" ] || eval "$old_term"; echo "$*" >&2; }
   if [ "$format" = pushover ]; then
     # The keys from the environment inside jq, never as its arguments (ps would show them).
     DEPLOYS_PUSHOVER_TOKEN="${DEPLOYS_PUSHOVER_TOKEN:-}" DEPLOYS_PUSHOVER_USER="${DEPLOYS_PUSHOVER_USER:-}" \
@@ -403,36 +405,36 @@ webhook_send() {
     case "${DEPLOYS_NOTIFY_PRIORITY:-}" in
       "") ;; min) gp=1 ;; low) gp=3 ;; default) gp=5 ;; high) gp=8 ;; max|urgent) gp=10 ;;
       [0-9]|10) gp="$DEPLOYS_NOTIFY_PRIORITY" ;;
-      *) rm -f "$f"; echo "DEPLOYS_NOTIFY_PRIORITY must be 0-10 or min, low, default, high, urgent for Gotify" >&2; return 1 ;;
+      *) webhook_give_up "DEPLOYS_NOTIFY_PRIORITY must be 0-10 or min, low, default, high, urgent for Gotify"; return 1 ;;
     esac
     jq -c --arg p "$gp" 'if $p != "" then . + {priority:($p | tonumber)} else . end' <<<"$WEBHOOK_BODY" > "$f"
   elif [ "$format" = signal ]; then
     # A number is + and 6-15 digits; a group is group.<base64 id>. Checked here, from the environment, not argv.
     local sn="${DEPLOYS_SIGNAL_NUMBER:-}" sr="${DEPLOYS_SIGNAL_RECIPIENTS:-}" r
     printf '%s' "$sn" | grep -Eq '^\+[0-9]{6,15}$' \
-      || { rm -f "$f"; echo "Signal needs DEPLOYS_SIGNAL_NUMBER, the account's number like +491701234567" >&2; return 1; }
-    [ -n "$sr" ] || { rm -f "$f"; echo "Signal needs DEPLOYS_SIGNAL_RECIPIENTS (numbers or group.<id>, comma-separated)" >&2; return 1; }
+      || { webhook_give_up "Signal needs DEPLOYS_SIGNAL_NUMBER, the account's number like +491701234567"; return 1; }
+    [ -n "$sr" ] || { webhook_give_up "Signal needs DEPLOYS_SIGNAL_RECIPIENTS (numbers or group.<id>, comma-separated)"; return 1; }
     for r in $(printf '%s' "$sr" | tr ',' ' '); do
       printf '%s' "$r" | grep -Eq '^(\+[0-9]{6,15}|group\.[A-Za-z0-9+/=_-]{8,200})$' \
-        || { rm -f "$f"; echo "DEPLOYS_SIGNAL_RECIPIENTS: \"$r\" is not a number (+491701234567) or group.<id>" >&2; return 1; }
+        || { webhook_give_up "DEPLOYS_SIGNAL_RECIPIENTS: \"$r\" is not a number (+491701234567) or group.<id>"; return 1; }
     done
     DC_SN="$sn" DC_SR="$sr" jq -c '. + {number:env.DC_SN, recipients:(env.DC_SR | split(",") | map(gsub("^\\s+|\\s+$"; "")) | map(select(. != "")))}' <<<"$WEBHOOK_BODY" > "$f"
   elif [ "$format" = pagerduty ]; then
     # From the environment inside jq, never as an argument. A routing key is 32 letters and digits.
     printf '%s' "${DEPLOYS_PAGERDUTY_KEY:-}" | grep -Eq '^[A-Za-z0-9]{20,64}$' \
-      || { rm -f "$f"; echo "PagerDuty needs DEPLOYS_PAGERDUTY_KEY, the integration (routing) key of an Events API v2 integration" >&2; return 1; }
+      || { webhook_give_up "PagerDuty needs DEPLOYS_PAGERDUTY_KEY, the integration (routing) key of an Events API v2 integration"; return 1; }
     DEPLOYS_PAGERDUTY_KEY="$DEPLOYS_PAGERDUTY_KEY" jq -c '{routing_key:env.DEPLOYS_PAGERDUTY_KEY} + .' <<<"$WEBHOOK_BODY" > "$f"
   elif [ "$format" = bark ]; then
     local bl=""
     case "${DEPLOYS_NOTIFY_PRIORITY:-}" in
       ""|3|default) ;; 4|5|high|max|urgent) bl=timeSensitive ;; 1|2|min|low) bl=passive ;;
-      *) rm -f "$f"; echo "DEPLOYS_NOTIFY_PRIORITY must be 1-5 or min, low, default, high, urgent" >&2; return 1 ;;
+      *) webhook_give_up "DEPLOYS_NOTIFY_PRIORITY must be 1-5 or min, low, default, high, urgent"; return 1 ;;
     esac
     jq -c --arg l "$bl" 'if $l != "" then . + {level:$l} else . end' <<<"$WEBHOOK_BODY" > "$f"
   else printf '%s' "$WEBHOOK_BODY" > "$f"; fi
   local secret_header=""
   if [ "$format" = gotify ] && [ -n "${DEPLOYS_NOTIFY_TOKEN:-}" ]; then
-    case "$DEPLOYS_NOTIFY_TOKEN" in *[!A-Za-z0-9_.-]*) rm -f "$f"; echo "DEPLOYS_NOTIFY_TOKEN has characters a token cannot have" >&2; return 1 ;; esac
+    case "$DEPLOYS_NOTIFY_TOKEN" in *[!A-Za-z0-9_.-]*) webhook_give_up "DEPLOYS_NOTIFY_TOKEN has characters a token cannot have"; return 1 ;; esac
     # On stdin with the URL, not as -H: the token stays out of the process list.
     secret_header="$(printf 'header = "X-Gotify-Key: %s"\n' "$DEPLOYS_NOTIFY_TOKEN")"
   fi
@@ -448,14 +450,14 @@ webhook_send() {
     fi
     if [ -n "${DEPLOYS_NOTIFY_PRIORITY:-}" ]; then
       case "$DEPLOYS_NOTIFY_PRIORITY" in [1-5]|min|low|default|high|max|urgent) extra+=(-H "Priority: $DEPLOYS_NOTIFY_PRIORITY") ;;
-        *) rm -f "$f"; echo "DEPLOYS_NOTIFY_PRIORITY must be 1-5 or min, low, default, high, urgent" >&2; return 1 ;; esac
+        *) webhook_give_up "DEPLOYS_NOTIFY_PRIORITY must be 1-5 or min, low, default, high, urgent"; return 1 ;; esac
     fi
     if [ -n "${DEPLOYS_NOTIFY_TAGS:-}" ]; then
-      case "$DEPLOYS_NOTIFY_TAGS" in *[!A-Za-z0-9_,-]*) rm -f "$f"; echo "DEPLOYS_NOTIFY_TAGS: letters, digits, _ and - separated by commas" >&2; return 1 ;; esac
+      case "$DEPLOYS_NOTIFY_TAGS" in *[!A-Za-z0-9_,-]*) webhook_give_up "DEPLOYS_NOTIFY_TAGS: letters, digits, _ and - separated by commas"; return 1 ;; esac
       extra+=(-H "Tags: $DEPLOYS_NOTIFY_TAGS")
     fi
     if [ -n "${DEPLOYS_NOTIFY_TOKEN:-}" ]; then
-      case "$DEPLOYS_NOTIFY_TOKEN" in *[!A-Za-z0-9_.-]*) rm -f "$f"; echo "DEPLOYS_NOTIFY_TOKEN has characters a token cannot have" >&2; return 1 ;; esac
+      case "$DEPLOYS_NOTIFY_TOKEN" in *[!A-Za-z0-9_.-]*) webhook_give_up "DEPLOYS_NOTIFY_TOKEN has characters a token cannot have"; return 1 ;; esac
       # On stdin with the URL, not as -H: the token stays out of the process list.
       secret_header="$(printf 'header = "Authorization: Bearer %s"\n' "$DEPLOYS_NOTIFY_TOKEN")"
     fi
@@ -472,16 +474,16 @@ webhook_send() {
     local ts sig sigp=""
     ts="$(date -u +%s)"
     sig="$(DC_SECRET="$DEPLOYS_NOTIFY_SECRET" DC_TS="$ts" perl -MDigest::SHA=hmac_sha256_hex -e 'local $/; my $b = <STDIN>; print hmac_sha256_hex("$ENV{DC_TS}.$b", $ENV{DC_SECRET})' < "$f")" \
-      || { rm -f "$f"; echo "DEPLOYS_NOTIFY_SECRET: could not sign (perl with Digest::SHA is needed)" >&2; return 1; }
+      || { webhook_give_up "DEPLOYS_NOTIFY_SECRET: could not sign (perl with Digest::SHA is needed)"; return 1; }
     sig_headers="$(printf 'header = "X-Deploy-Center-Timestamp: %s"\nheader = "X-Deploy-Center-Signature: sha256=%s"' "$ts" "$sig")"
     if [ -n "${DEPLOYS_NOTIFY_SECRET_PREV:-}" ]; then
       sigp="$(DC_SECRET="$DEPLOYS_NOTIFY_SECRET_PREV" DC_TS="$ts" perl -MDigest::SHA=hmac_sha256_hex -e 'local $/; my $b = <STDIN>; print hmac_sha256_hex("$ENV{DC_TS}.$b", $ENV{DC_SECRET})' < "$f")" \
-        || { rm -f "$f"; echo "DEPLOYS_NOTIFY_SECRET_PREV: could not sign" >&2; return 1; }
+        || { webhook_give_up "DEPLOYS_NOTIFY_SECRET_PREV: could not sign"; return 1; }
       sig_headers="$sig_headers
 $(printf 'header = "X-Deploy-Center-Signature-Previous: sha256=%s"' "$sigp")"
     fi
     if [ -n "${DEPLOYS_NOTIFY_KEY_ID:-}" ]; then
-      case "$DEPLOYS_NOTIFY_KEY_ID" in *[!A-Za-z0-9._-]*) rm -f "$f"; echo "DEPLOYS_NOTIFY_KEY_ID: letters, digits, . _ - only" >&2; return 1 ;; esac
+      case "$DEPLOYS_NOTIFY_KEY_ID" in *[!A-Za-z0-9._-]*) webhook_give_up "DEPLOYS_NOTIFY_KEY_ID: letters, digits, . _ - only"; return 1 ;; esac
       sig_headers="$sig_headers
 $(printf 'header = "X-Deploy-Center-Key-Id: %s"' "$DEPLOYS_NOTIFY_KEY_ID")"
     fi

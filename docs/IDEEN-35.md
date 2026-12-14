@@ -16,17 +16,17 @@ Nichts davon startet einen Build, Deploy oder Rollback. Status: **PR** = umgeset
 
 ## integrationen
 
-- [Bug|S] integrations/vscode/src/extension.ts — nach dem Start eines Deploys beginnt das Verfolgen erst, wenn man die Meldung schließt; bis dahin bleibt die Sperre „wird schon gestartet“ → zuerst verfolgen, die Meldung nicht abwarten. Status: offen.
-- [Bug|S] integrations/vscode/src/repo.ts — ein SSH-Alias ohne Benutzer (`github-work:me/app`) passt zu keinem Projekt → Benutzer im scp-Muster optional. Status: offen.
-- [Bug|S] integrations/vscode/src/extension.ts — liefert ein Anbieter beim Verfolgen kurz nichts, heißt es sofort „Ergebnis unbekannt“ → bei Teilfehlern weiter warten. Status: offen.
-- [Bug|S] integrations/statuspage/statuspage.sh — „Coming next“ fragt `notes` nur mit dem Namen; gibt es ihn auf zwei Plattformen, kommen fremde Commits → `plattform:name`. Status: offen.
-- [Robust|S] integrations/lib/post.sh — frühe `return 1` in `webhook_send` und `mail_send` lassen die eigenen INT/TERM-Traps des Aufrufers ersetzt → bei jedem Ausgang zurücksetzen. Status: offen.
+- [Bug|S] integrations/vscode/src/extension.ts — nach dem Start eines Deploys beginnt das Verfolgen erst, wenn man die Meldung schließt; bis dahin bleibt die Sperre „wird schon gestartet“ → zuerst verfolgen, die Meldung nicht abwarten. Status: PR.
+- [Bug|S] integrations/vscode/src/repo.ts — ein SSH-Alias ohne Benutzer (`github-work:me/app`) passt zu keinem Projekt → Benutzer im scp-Muster optional. Status: PR.
+- [Bug|S] integrations/vscode/src/extension.ts — liefert ein Anbieter beim Verfolgen kurz nichts, heißt es sofort „Ergebnis unbekannt“ → bei Teilfehlern weiter warten. Status: PR.
+- [Bug|S] integrations/statuspage/statuspage.sh — „Coming next“ fragt `notes` nur mit dem Namen; gibt es ihn auf zwei Plattformen, kommen fremde Commits → `plattform:name`. Status: PR.
+- [Robust|S] integrations/lib/post.sh — frühe `return 1` in `webhook_send` lassen die eigenen INT/TERM-Traps des Aufrufers ersetzt → bei jedem Ausgang zurücksetzen. Status: PR.
 
 ## skripte
 
-- [Bug|S] scripts/check-workflows.py — liest nur `*.yml`, und `jobs:` mit Kommentar oder CRLF lässt jede Job-Prüfung still aus → `*.yaml` dazu, `jobs:` per Regex finden. Status: offen.
-- [Bug|S] scripts/check-bash32.py, scripts/check-secrets.py — ein `<<` in `$(( 1 << n ))` gilt als Heredoc und schaltet die Prüfung für den Rest der Datei ab → Arithmetik ausnehmen. Status: offen.
-- [Bug|S] scripts/check-links.py — „außerhalb der Seite“ ist ein reiner Präfixvergleich (`site-old/` gilt als innen) → `commonpath`. Status: offen.
-- [Bug|S] scripts/check-release.py — ein Appcast ohne `<channel>` oder ohne Eintrag geht durch → als Problem melden. Status: offen.
+- [Bug|S] scripts/check-workflows.py — liest nur `*.yml`, und `jobs:` mit Kommentar oder CRLF lässt jede Job-Prüfung still aus → `*.yaml` dazu, `jobs:` per Regex finden. Status: PR.
+- [Bug|S] scripts/check-bash32.py, scripts/check-secrets.py — ein `<<` in `$(( 1 << n ))` gilt als Heredoc und schaltet die Prüfung für den Rest der Datei ab → Arithmetik ausnehmen. Status: PR.
+- [Bug|S] scripts/check-links.py — „außerhalb der Seite“ ist ein reiner Präfixvergleich (`site-old/` gilt als innen) → `commonpath`. Status: PR.
+- [Bug|S] scripts/check-release.py — ein Appcast ohne `<channel>` oder ohne Eintrag geht durch → als Problem melden. Status: PR.
 - [Idee] scripts/check-secrets.py — `curl --user=…`, `-u"$u:$p"`, `--header=…` rutschen durch. Status: offen (eine neue, strengere Regel; nach den Regeln dieser Runden nicht ohne Rückfrage).
 - [Idee] scripts/check-disables.sh — prüft nicht, dass jede Ausnahme einen Grund nennt, wie ihr Kopf sagt. Status: offen (neue Prüfregel).

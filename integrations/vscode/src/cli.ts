@@ -207,11 +207,14 @@ export async function loadProjects(run: Runner, timeoutMs: number): Promise<Load
   };
 }
 
-/** `status --json --no-github` alone: every project's newest state, for following a build. Null when it cannot be read. */
-export async function loadStates(run: Runner, timeoutMs: number): Promise<Project[] | null> {
+/**
+ * `status --json --no-github` alone: every project's newest state, for following a build. Null when it cannot be read.
+ * `complete` is false when the CLI exited non-zero: a host that did not answer leaves its projects out of the list.
+ */
+export async function loadStates(run: Runner, timeoutMs: number): Promise<{ list: Project[]; complete: boolean } | null> {
   const r = await run(["status", "--json", "--no-github"], timeoutMs);
   const status = parseArray(r.stdout);
-  return status ? mergeProjects([], status) : null;
+  return status ? { list: mergeProjects([], status), complete: r.code === 0 } : null;
 }
 
 /** `deploys plan --json`: what the next deploy would cost (an estimate). Null when it cannot be read. */

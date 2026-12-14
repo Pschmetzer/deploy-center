@@ -291,6 +291,15 @@ expect "pre-push: clean commits are pushed" "$(hook_push)" 0
 echo b > "$pub/b"; pg add b; MAIL="$bad_mail" pg commit -qm b
 expect "pre-push: a personal address is not pushed" "$([ "$(hook_push)" = 0 ] && echo pushed || echo stopped)" stopped
 
+
+# --- round 35: checks that passed silently ---
+mkdir -p "$tmp/r35/.github/workflows"
+printf 'on: push\npermissions: {}\njobs: # all\n  a:\n    runs-on: x\n    steps:\n      - uses: evil/action@main\n' > "$tmp/r35/.github/workflows/b.yaml"
+expect "check-workflows: a .yaml file with 'jobs: # comment' is read" "$(python3 -I scripts/check-workflows.py "$tmp/r35" 2>&1 | grep -c 'not pinned\|no timeout-minutes')" 2
+printf '#!/bin/bash\nx=$(( 1 << n ))\ndeclare -A m\n' > "$tmp/r35/a.sh"
+expect "check-bash32: a shift in \$(( )) is no heredoc" "$(python3 -I scripts/check-bash32.py "$tmp/r35/a.sh" >/dev/null 2>&1; echo $?)" 1
+printf '#!/bin/bash\nx=$(( 1 << n ))\ncurl -H "Authorization: Bearer $t" https://x.example.test\n' > "$tmp/r35/b.sh"
+expect "check-secrets: a shift in \$(( )) is no heredoc" "$(python3 -I scripts/check-secrets.py "$tmp/r35/b.sh" >/dev/null 2>&1; echo $?)" 1
 echo
 if [ "$fails" -gt 0 ]; then echo "$fails failed"; exit 1; fi
 echo "All check-script tests passed."
