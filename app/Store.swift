@@ -1882,12 +1882,12 @@ final class Store: ObservableObject {
             let n = undoSeconds
             // More than one row: one click stops the whole run instead of one click per row.
             if added > 1 {
-                let keys = queuedKeys
+                let keys = queuedKeys, ticked = keys.filter { item(key: $0)?.selected == true }   // read before the ticks go
                 show(Toast(text: L("Starting \(added) deploys in \(n) s", "\(added) Deploys starten in \(n) s"), ok: true,
                            undoLabel: L("Cancel all", "Alle abbrechen"),
                            undo: { [weak self] in
                                guard let self else { return }
-                               for k in keys { if let i = self.item(key: k) { self.cancel(i) } }
+                               for k in keys { if let i = self.item(key: k) { self.cancel(i) } }; self.retick(ticked)
                            }, until: Date().addingTimeInterval(Double(n))))
             } else {
                 show(Toast(text: L("Starting in \(n) s – cancel in the row to stop", "Startet in \(n) s – in der Zeile abbrechen"), ok: true))

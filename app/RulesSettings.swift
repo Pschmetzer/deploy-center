@@ -157,7 +157,7 @@ struct RulesConfig: Equatable {
     /// "When CI is green and only docs/** changed: deploy it".
     static func summary(_ r: Rule) -> String {
         var c: [String] = []
-        if !r.projects.isEmpty { c.append(L("for ", "für ") + r.projects.map { String($0.split(separator: "/").last ?? "") }.joined(separator: ", ")) }
+        if !r.projects.isEmpty { c.append(L("for ", "für ") + r.projects.map { Demo.mask(String($0.split(separator: "/").last ?? "")) }.joined(separator: ", ")) }
         if r.ciGreen { c.append(L("CI is green", "CI grün ist")) }
         if !r.paths.isEmpty {
             let only: String = r.onlyPaths ? L("only ", "nur ") : ""
@@ -198,6 +198,8 @@ private struct RuleListField: View {
 }
 
 struct RulesSettings: View {
+    /// Read so the summaries redraw at once when demo mode is switched (⇧⌘D).
+    @AppStorage("demoMode") private var demoMode = false
     @State private var config = RulesConfig.load()
     @State private var saved = RulesConfig.load()
     @State private var error: String?
@@ -262,7 +264,7 @@ struct RulesSettings: View {
                     Toggle(isOn: $r.enabled) {
                         VStack(alignment: .leading) {
                             Text(RulesConfig.numbered(r, in: config.rules))
-                            Text(RulesConfig.summary(r)).font(.caption).foregroundStyle(.secondary)
+                            Text(RulesConfig.summary(r)).font(.caption).foregroundStyle(.secondary).id(demoMode)
                         }
                     }
                 }

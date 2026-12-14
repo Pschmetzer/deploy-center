@@ -71,6 +71,23 @@ enum LogFirstSeen {
     }
 }
 
+/// The logs read before, per project: an unchanged last failure is not read again on "Reload".
+@MainActor enum LogCache {
+    private static var held: [String: (stamp: String, text: String)] = [:]
+    /// What changes with a new build; nil (nothing to tell by) is never cached.
+    nonisolated static func stamp(latestId: String?, lastAt: Date?) -> String? {
+        guard latestId != nil || lastAt != nil else { return nil }
+        return "\(latestId ?? "")|\(lastAt?.timeIntervalSince1970 ?? 0)"
+    }
+    static func text(_ key: String, stamp: String?) -> String? {
+        guard let stamp, let h = held[key], h.stamp == stamp else { return nil }
+        return h.text
+    }
+    static func put(_ key: String, stamp: String?, text: String) {
+        if let stamp, !text.isEmpty { held[key] = (stamp, text) }
+    }
+}
+
 struct LogSearchView: View {
     @ObservedObject var store: Store
     @Environment(\.dismiss) private var dismiss
@@ -178,7 +195,11 @@ struct LogSearchView: View {
         var bad = 0
         failed = store.allItems.filter { $0.failed }
         for i in failed {
-            if let d = try? await Tool.run([i.platform.cli, "logs", i.id, "200"]), let t = String(data: d, encoding: .utf8) {
+            let key = "\(i.platform.cli)|\(i.id)", stamp = LogCache.stamp(latestId: i.latestId, lastAt: i.lastAt)
+            if let t = LogCache.text(key, stamp: stamp) {
+                got.append((i.name, t)); from.append(i)
+            } else if let d = try? await Tool.run([i.platform.cli, "logs", i.id, "200"]), let t = String(data: d, encoding: .utf8) {
+                LogCache.put(key, stamp: stamp, text: t)
                 got.append((i.name, t)); from.append(i)
             } else { bad += 1 }
         }

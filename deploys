@@ -2267,7 +2267,7 @@ sc_edit() {  # sc_edit <jq filter> [jq args...]: change scan.json under the lock
 }
 sc_update() { sc_edit '(.runs[] | select(.id == $i)) |= . + $o' --arg i "$1" --argjson o "$2"; }
 # Seams the tests replace.
-sc_claude_bin() { command -v claude 2>/dev/null || { local sys="/opt/homebrew/bin/claude /usr/local/bin/claude"; [ "${DEPLOYS_TESTING:-}" != 1 ] || sys=""; for b in "$HOME/.local/bin/claude" "$HOME/.claude/local/claude" $sys; do [ -x "$b" ] && { echo "$b"; return; }; done; return 0; }; }
+sc_claude_bin() { command -v claude 2>/dev/null || { local sys="/opt/homebrew/bin/claude /usr/local/bin/claude"; [ "${DEPLOYS_TESTING:-}" != 1 ] || sys=""; for b in "$HOME/.local/bin/claude" "$HOME/.claude/local/claude" $sys; do [ -x "$b" ] && { echo "$b"; return; }; done; }; }
 # The repo is not trusted: --restricted ignores its .claude/settings.json (hooks, permissions) and
 # every other settings file, --strict-mcp-config its .mcp.json; file tools stay in the worktree.
 # Bash is there only for the commands in SCAN_TOOLS. A watchdog ends it after SCAN_TIMEOUT seconds.
