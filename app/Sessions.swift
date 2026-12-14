@@ -115,7 +115,7 @@ enum SessionsNews {
             rerun = false
             lastPoll = Date()
             do {
-                let r = try await Tool.json(["sessions", "--json"], as: SessionsReport.self, timeout: 45)
+                let r = try await Tool.json(["sessions", "--json"], as: SessionsReport.self, timeout: 45, background: true)
                 report = r; error = nil; checkedAt = Date()
                 tell(r)
             } catch {

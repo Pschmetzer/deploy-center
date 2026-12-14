@@ -110,6 +110,10 @@ approve as the button. Each commit is asked for once a day, however often it is 
 `"events": ["approval"]` sends these to the people who approve. Nothing is deployed by it; after the approval, a
 person starts the deploy.
 
+**Only when something changed.** `--only-changes` posts the summary only when it differs from the last one
+posted (the date line aside; a hash in `notify-last.json` in the config folder), for a cron every 30 minutes.
+A failed newest build is named under "Failed" for `DEPLOYS_NOTIFY_FAILED_DAYS` days (default 7), not forever.
+
 **The weekly digest.** `--digest` posts `deploys digest` instead: deploys and failures of the last days, the
 projects, the latest failures, who is on call and the savings, to the same targets and formats.
 
@@ -136,6 +140,8 @@ line is the URL; a file that group or others can read is refused. **Rotate a sig
 outage:** besides `DEPLOYS_NOTIFY_SECRET` set `DEPLOYS_NOTIFY_SECRET_PREV` (the old one) and
 `DEPLOYS_NOTIFY_KEY_ID`: the post then carries `X-Deploy-Center-Signature` (new), `X-Deploy-Center-Signature-Previous`
 (old) and `X-Deploy-Center-Key-Id`, and the receiver accepts either until the old secret is dropped.
+A signed post also carries `X-Deploy-Center-Delivery` (one id per message, the same on retries) and
+`X-Deploy-Center-Event` (`summary` or `deploy`), so a receiver can drop a message it already has.
 
 The format is guessed from the host. To choose it yourself, set `DEPLOYS_NOTIFY_FORMAT`.
 
@@ -192,6 +198,7 @@ All add-ons at a glance: [what is tested](../README.md#what-is-tested-and-what-i
 
 | Variable | Meaning |
 | --- | --- |
+| `DEPLOYS_NOTIFY_FAILED_DAYS` | how many days a failed newest build is named under "Failed" (default 7) |
 | `DEPLOYS_NOTIFY_LINK` | the link of the "Open" button and line (same as `--link`): `https://` only, no quotes or spaces |
 | `DEPLOYS_NOTIFY_LOCK_MINUTES` | `watch.sh`: a lock older than this (default 60) is taken over even when its pid is alive (after a crash or reboot the pid can belong to another process) |
 | `DEPLOYS_NOTIFY_ALLOW_HTTP_HOSTS` | comma-separated host names that may be reached over `http://` (a ntfy or Matrix server in your own network); `localhost` always may |

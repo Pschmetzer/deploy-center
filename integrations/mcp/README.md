@@ -63,7 +63,10 @@ Add `--scope user` to have it in every project. `claude mcp list` shows it.
 
 An app started from the Dock does not get your shell's `PATH`. If Claude Desktop cannot start
 `node`, give its full path (`which node`). The `deploys` from the app bundle is found without `PATH`;
-a different one needs `DEPLOYS_BIN`.
+a different one needs `DEPLOYS_BIN`. The tools `deploys` itself calls (`jq`, `gh`, `vercel`, `curl`) come from
+`PATH` too: the server adds `/opt/homebrew/bin` and `/usr/local/bin` to it, and anything elsewhere needs
+its folder in the `PATH` of the server's `env`. A `DEPLOYS_MCP_ALLOW_DEPLOY` other than `1` or `preview`
+(`true`, `yes`) keeps the server read-only and says so once on stderr.
 
 ### Cursor
 
@@ -95,6 +98,45 @@ a different one needs `DEPLOYS_BIN`.
   }
 }
 ```
+
+### Codex, Gemini CLI and Zed
+
+Codex, in `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.deploys]
+command = "node"
+args = ["/path/to/deploy-center/integrations/mcp/server.mjs"]
+```
+
+Gemini CLI, in `~/.gemini/settings.json` (all projects) or `.gemini/settings.json` (one project):
+
+```json
+{
+  "mcpServers": {
+    "deploys": {
+      "command": "node",
+      "args": ["/path/to/deploy-center/integrations/mcp/server.mjs"]
+    }
+  }
+}
+```
+
+Zed, in its `settings.json` (Zed: Open Settings):
+
+```json
+{
+  "context_servers": {
+    "deploys": {
+      "source": "custom",
+      "command": "node",
+      "args": ["/path/to/deploy-center/integrations/mcp/server.mjs"]
+    }
+  }
+}
+```
+
+The same tools in each; deploys stay off unless `DEPLOYS_MCP_ALLOW_DEPLOY=1` is in the server's environment.
 
 ## Tools
 
@@ -249,7 +291,7 @@ a different one needs `DEPLOYS_BIN`.
 | `deploys_simulate(days?)` | `deploys simulate --days <n> --json` | Estimate: what auto-deploy would cost per month (builds, minutes, USD) vs. deploying once a day. `days` 1–90, default 30. |
 | `deploys_ledger` | `deploys ledger --json` | Estimate: builds skipped and minutes and USD saved since auto-deploy was turned off. |
 | `deploys_deploy(project, preview?, force?)` | `deploys <platform> deploy-json <p> [--preview]` | Only with `DEPLOYS_MCP_ALLOW_DEPLOY=1` (or `preview`). Any platform `deploys` knows; the CLI checks the deploy window and approvals. Returns `id`, `url`, `state`. No preview on Render. A production deploy of a project with nothing waiting needs `force: true`. |
-| `deploys_rollback(project)` | `deploys <platform> rollback <p>` | Only with `DEPLOYS_MCP_ALLOW_DEPLOY=1`. Production back to the deploy that was live before. |
+| `deploys_rollback(project, id?)` | `deploys <platform> rollback <p> [<id>]` | Only with `DEPLOYS_MCP_ALLOW_DEPLOY=1`. Production back to the deploy that was live before, or to the deploy `id` names (the question to the human names it). |
 | `deploys_cancel(project, id)` | `deploys cancel <platform>:<p> <id>` | Only with `DEPLOYS_MCP_ALLOW_DEPLOY=1` (or `preview`). Stops one build that is queued or building, by the `id` `deploys_deploy` returned; what is live stays live. Asks the human like a deploy; not counted against the limits (it starts nothing). Refused on a platform whose `caps.cancel` is false. With `preview`, only a build this server started itself. |
 
 `deploys_simulate` and `deploys_ledger` answer "what does auto-deploy cost us?" and "what did
@@ -360,6 +402,9 @@ and tells you to deploy in Deploy Center or with `deploys vercel deploy app-web`
   ```json
   { "permissions": { "ask": ["mcp__deploys__deploys_deploy", "mcp__deploys__deploys_rollback"] } }
   ```
+- **Refusals reach you too.** When a deploy, rollback or stop is refused (not allowed, over the limit,
+  no yes), the server also sends it as an MCP log message (level `warning`), so a client that shows
+  server logs tells you, even when the agent does not pass it on.
 - **One at a time, a limit, and a list.** A second deploy or rollback while one is starting is
   refused; while the human has not answered the server's question yet, the refusal says so (and
   names the question) instead of "in progress". One server process starts at most `DEPLOYS_MCP_MAX_DEPLOYS` deploys plus rollbacks

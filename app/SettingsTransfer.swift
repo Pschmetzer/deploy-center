@@ -30,17 +30,60 @@ enum SettingsTransfer {
               (doc["deployCenterSettings"] as? Int) == 1 else { return nil }
         return doc
     }
+    /// Never taken from a file: the undo time, the watch after a deploy and the notifications protect the person.
+    static let notImported: Set<String> = ["undoSeconds", "watchMinutes", "notifications"]
+
+    /// Every option that travels with its default, which says what type a value from a file must have.
+    static var defaults: [String: Any] {
+        let off = ["hideDock", "paletteHotKey", "spotlightProjects", "compactRows", "colorBlind", "weeklySummary", "speakResults",
+                   "remindFailures", "resultSounds"]
+        let on = ["showMenuBar", "notifications", "checkUpdates", "tipOfTheDay", "loadLogos", "sound.live", "sound.failed",
+                  "sound.rollback", LocalSessionsMonitor.key, StatusAlerts.enabledKey]
+        var out: [String: Any] = ["refreshMinutes": 15, "reminderHour": 0, "quietFrom": 0, "quietTo": 0, "summaryHour": 0,
+                                  "maxParallel": 3, "undoSeconds": 8, "staleDays": 0, "watchMinutes": 0, "savingsDays": 30,
+                                  "monthlyBudget": 0.0]
+        for k in off { out[k] = false }
+        for k in on { out[k] = true }
+        return out
+    }
+    /// A switch takes only true or false, a number only a number (whole where the default is), a text only a text.
+    static func fits(_ v: Any, like fallback: Any) -> Bool {
+        if fallback is String { return v is String }
+        guard let n = v as? NSNumber else { return false }
+        let isSwitch = CFGetTypeID(n) == CFBooleanGetTypeID()
+        if fallback is Bool { return isSwitch }
+        if isSwitch { return false }
+        return fallback is Double || n.doubleValue == n.doubleValue.rounded()
+    }
+    /// The options of a file that an import sets, and those it leaves alone for safety; both in `keys` order.
+    static func options(_ data: Data) -> (set: [(key: String, value: Any)], kept: [(key: String, value: Any)]) {
+        guard let prefs = document(data)?[prefsKey] as? [String: Any] else { return ([], []) }
+        let known = defaults
+        let fitting: [(key: String, value: Any)] = keys.compactMap { k in
+            guard let v = prefs[k], let fallback = known[k], fits(v, like: fallback) else { return nil }
+            return (k, v)
+        }
+        return (fitting.filter { !notImported.contains($0.key) }, fitting.filter { notImported.contains($0.key) })
+    }
+    /// The app's part of the question before an import: every option with its value.
+    static func previewLines(_ data: Data) -> String {
+        let (set, kept) = options(data)
+        func line(_ o: (key: String, value: Any)) -> String {
+            let isSwitch = defaults[o.key] is Bool
+            let shown = isSwitch ? ((o.value as? Bool ?? false) ? L("on", "an") : L("off", "aus")) : "\(o.value)"
+            return "\(o.key) = \(shown)"
+        }
+        var out: [String] = []
+        if !set.isEmpty { out.append(L("App options that are set:", "App-Optionen, die gesetzt werden:")); out += set.map(line) }
+        if !kept.isEmpty { out.append(L("Not imported (safety), set them by hand:", "Nicht importiert (Sicherheit), von Hand einstellen:")); out += kept.map(line) }
+        return out.joined(separator: "\n")
+    }
     /// Takes over the known options of a file, only with a fitting type; the number of options set.
     @discardableResult static func apply(_ data: Data, to d: UserDefaults = .standard) -> Int {
-        guard let prefs = document(data)?[prefsKey] as? [String: Any] else { return 0 }
-        var n = 0
-        for k in keys {
-            guard let v = prefs[k], plain(v) else { continue }
-            if let now = d.object(forKey: k), (now is String) != (v is String) { continue }
-            d.set(v, forKey: k); n += 1
-        }
+        let set = options(data).set
+        for o in set { d.set(o.value, forKey: o.key) }
         SettingsChoice.snapAll(d)
-        return n
+        return set.count
     }
 }
 
@@ -113,7 +156,8 @@ struct SettingsTransferSection: View {
             do {
                 // Without --yes the script only says what would change.
                 let out = String(decoding: try await Tool.run(["settings", "import", url.path], timeout: 60), as: UTF8.self)
-                pending = Pending(url: url, data: data, preview: Demo.scrub(LogTools.maskSecrets(out), items: store.allItems))
+                let app = SettingsTransfer.previewLines(data)
+                pending = Pending(url: url, data: data, preview: Demo.scrub(LogTools.maskSecrets(out), items: store.allItems) + (app.isEmpty ? "" : "\n\n" + app))
             } catch { fail(error.localizedDescription) }
         }
     }

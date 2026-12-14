@@ -133,6 +133,8 @@ PAGES = [
      "Remove Deploy Center, its Render key, its settings and its scheduled jobs from your Mac."),
     ("migrating", "Moving from auto-deploy", "Start", "docs/MIGRATING.md",
      "A plan for moving from every-push deploys to one deploy a day: find what builds, agree a rule, turn it off, set up the daily deploy."),
+    ("recipes", "Recipes", "Using it", "docs/RECIPES.md",
+     "Short answers to how do I: one deploy a day when CI is green, no deploys on Fridays, is it safe to ship, go back, what did it save. Commands to copy."),
     ("security-model", "Security model", "Reference", "docs/SECURITY-MODEL.md",
      "What Deploy Center reads, stores and sends: keys, config, journal, and every host it talks to, in plain language."),
     ("settings", "Settings with examples", "Reference", "docs/SETTINGS.md",

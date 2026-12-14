@@ -56,7 +56,8 @@ webhook_format() {
   local host
   [ -n "${DEPLOYS_NOTIFY_FORMAT:-}" ] && { echo "$DEPLOYS_NOTIFY_FORMAT"; return; }
   case "$1" in smtp://*|smtps://*) echo email; return ;; esac
-  host="$(printf '%s' "$1" | sed -E 's#^[a-zA-Z]+://([^/:?]+).*#\1#')"
+  # user:password@ before the host is not the host (https://user:pw@hooks.slack.com/... names Slack).
+  host="$(printf '%s' "$1" | sed -E 's#^[a-zA-Z]+://([^/?#@]*@)?([^/:?#]+).*#\2#')"
   case "$host" in
     discord.com|*.discord.com|discordapp.com|*.discordapp.com) echo discord ;;
     api.telegram.org) echo telegram ;;
@@ -81,7 +82,7 @@ cut_text() { jq -rn --arg t "$1" --argjson n "$2" --arg h "${WEBHOOK_CUT_HINT:-s
 
 webhook_body() {
   local format="$1" text="$2" link="${3:-}" label="${4:-Open}"
-  WEBHOOK_LINK="$link"; WEBHOOK_LABEL="$label"
+  WEBHOOK_LINK="$link"; WEBHOOK_LABEL="$label"; WEBHOOK_EVENT=summary
   case "$format" in
     discord)  text="$(cut_text "$text" 1800)" ;;
     telegram) text="$(cut_text "$text" 3900)" ;;
@@ -130,10 +131,12 @@ webhook_body() {
               WEBHOOK_BODY="$(jq -nc --arg t "$text" --arg u "$link" --arg l "$label" '{type:"message", attachments:[{
                 contentType:"application/vnd.microsoft.card.adaptive", contentUrl:null, content:({
                   "$schema":"http://adaptivecards.io/schemas/adaptive-card.json", type:"AdaptiveCard", version:"1.4",
-                  body:[{type:"TextBlock", text:$t, wrap:true}]}
+                  # A TextBlock reads Markdown: [x](url) in a commit text would be a link next to the button.
+                  body:[{type:"TextBlock", text:($t | gsub("\\["; "(") | gsub("\\]"; ")")), wrap:true}]}
                   + (if $u != "" then {actions:[{type:"Action.OpenUrl", title:$l, url:$u}]} else {} end))}]}')" ;;
     googlechat) WEBHOOK_TYPE="application/json; charset=utf-8"
-              WEBHOOK_BODY="$(jq -nc --arg t "$text" --arg u "$link" --arg l "$label" '{text:($t + (if $u != "" then "\n<\($u)|\($l)>" else "" end))}')" ;;
+              # <url|text> is a link in Google Chat: angle brackets in the text itself are made harmless.
+              WEBHOOK_BODY="$(jq -nc --arg t "$text" --arg u "$link" --arg l "$label" '{text:(($t | gsub("<"; "\u2039") | gsub(">"; "\u203a")) + (if $u != "" then "\n<\($u)|\($l)>" else "" end))}')" ;;
     matrix)   WEBHOOK_TYPE="application/json"
               # A matrix-hookshot generic webhook: text, plus html for clients that show it.
               WEBHOOK_BODY="$(jq -nc --arg t "$text" --arg u "$link" --arg l "$label" '{text:($t + (if $u != "" then "\n\($l): \($u)" else "" end)), username:"Deploy Center"}')" ;;
@@ -277,6 +280,7 @@ mail_send() {
 # Sets $WEBHOOK_BODY and $WEBHOOK_TYPE like webhook_body; returns 1 with a message for a bad event.
 webhook_event_body() {
   local format="$1" ev="$2" link="${3:-}" label="${4:-Open}" norm text
+  WEBHOOK_EVENT=deploy
   norm="$(jq -c --arg lang "${DEPLOYS_LANG:-en}" --arg u "$link" '
     def pad: tostring | if length < 2 then "0" + . else . end;
     def dur: floor as $s | if $s >= 3600 then "\($s / 3600 | floor) h \(($s % 3600) / 60 | floor | pad)"
@@ -365,7 +369,7 @@ webhook_event_body() {
                    custom_details:((.fields | map({key:.[0], value:.[1]}) | from_entries) + (if .hint != "" then {hint:.hint} else {} end))}}
                + (if .url != "" then {links:[{href:.url, text:$l}]} else {} end)' <<<"$norm")" ;;
     *)       text="$(jq -r '[.title] + (.fields | map("\(.[0]): \(.[1])")) + (if .hint != "" then [.hint] else [] end) | join("\n")' <<<"$norm")"
-             webhook_body "$format" "$text" "$WEBHOOK_LINK" "$label"; return ;;
+             webhook_body "$format" "$text" "$WEBHOOK_LINK" "$label"; local rc=$?; WEBHOOK_EVENT=deploy; return "$rc" ;;
   esac
 }
 
@@ -487,6 +491,12 @@ webhook_send() {
       sig_headers="$sig_headers
 $(printf 'header = "X-Deploy-Center-Signature-Previous: sha256=%s"' "$sigp")"
     fi
+    # One id per message (the same on curl's retries) and what kind it is: a receiver can drop a message it already has.
+    local did
+    did="$(cat /proc/sys/kernel/random/uuid 2>/dev/null || uuidgen 2>/dev/null || od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
+    did="$(printf '%s' "$did" | tr 'A-Z' 'a-z' | tr -cd '0-9a-f-')"
+    sig_headers="$sig_headers
+$(printf 'header = "X-Deploy-Center-Delivery: %s"\nheader = "X-Deploy-Center-Event: %s"' "$did" "${WEBHOOK_EVENT:-summary}")"
     if [ -n "${DEPLOYS_NOTIFY_KEY_ID:-}" ]; then
       case "$DEPLOYS_NOTIFY_KEY_ID" in *[!A-Za-z0-9._-]*) webhook_give_up "DEPLOYS_NOTIFY_KEY_ID: letters, digits, . _ - only"; return 1 ;; esac
       sig_headers="$sig_headers

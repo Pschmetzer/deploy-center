@@ -21,6 +21,8 @@ deploys domains [--warn 30] [--json]    # custom domains apart from the platform
 deploys domains-expiry [--warn 30] [--exit-zero] [--json]   # when the registration of each custom domain runs out, soonest first: the registered name (shop.example.com → example.com) is looked up once in RDAP (rdap.org, only the domain name is sent; answers kept a day in rdap-cache.json). Exit 1 when one runs out within --warn days or has run out (--exit-zero: 0 all the same); a name RDAP does not answer for is "unknown". The Mac app checks the same in Settings → Platforms, "Domain registrations". Reads only
 deploys dns-check [--exit-zero] [--json]   # whether each custom domain's DNS points at the host its project runs on: the CNAME (else the A records) from the Mac's own resolver (dig, else host) against each host's domains and published addresses. "elsewhere" when it names another host (a half-done move), "none" when nothing answers, "unknown" for a proxy or an address the table does not know. Problems first; exit 1 on elsewhere or none (--exit-zero: 0 all the same). The Mac app checks it in Settings → Platforms, "Site checks". Reads only
 deploys seo-check [<project>...] [--exit-zero] [--json]   # whether a production site is hidden from search engines by accident: its home page (custom domain, else URL) and /robots.txt are fetched with curl; flagged are a noindex in the X-Robots-Tag header or a robots meta tag, and a robots.txt that disallows everything for every crawler (the staging setting that reached production). Also noted: no robots.txt, no sitemap in it. Previews are not checked. Hidden first; exit 1 on a hidden site (--exit-zero: 0 all the same). The Mac app checks it in Settings → Platforms, "Site checks". Reads only
+deploys health-paths [<project>...] [--path /x]... [--json]   # which health endpoints each production site answers: /health, /healthz, /api/health, /api/healthz, /status, /_health, /ping, /up and each --path, a GET each; one counts when it answers 2xx with a small body that is not an HTML page (a single-page app answers every path). Suggests the first as the address for verify and uptime checks. Reads only
+deploys autofix-stale [<project>...] [--json]   # open autofix pull requests whose project is green again: a later deploy is ready, so someone else fixed it. Each with the gh command that closes it; nothing is closed here. Reads only
 deploys headers-check [<project>...] [--exit-zero] [--json]   # the security headers of each production site (custom domain, else URL; curl, HEAD else GET, the last response after redirects): Strict-Transport-Security with a max-age of 180 days or more, Content-Security-Policy, X-Content-Type-Options: nosniff, frame protection (X-Frame-Options or CSP frame-ancestors), Referrer-Policy, Permissions-Policy; graded A (all six) to F. Also noted: a Server or X-Powered-By header naming a version. Worst first; exit 1 when a site has neither HSTS nor frame protection (--exit-zero: 0 all the same). The Mac app checks it in Settings → Platforms, "Site checks". Reads only
 deploys redirect-check [<project>...] [--exit-zero] [--json]   # whether http:// and the www/apex twin of each custom domain lead to one https address: curl follows http:// and https:// of the domain and of its twin (www.example.com for example.com, and back); "no https redirect" when http:// stays on http, "split" when the twin lands on another address. A twin that does not resolve is fine. Problems first; exit 1 on one (--exit-zero: 0 all the same). The Mac app runs it with dns-check, seo-check and headers-check under Settings → Platforms, "Site checks". Reads only
 deploys site-check [<project>...] [--exit-zero] [--json]   # dns-check, seo-check, headers-check, redirect-check, mixed-content, cookie-check, cache-check, compress-check, meta-check, tls-check, notfound-check, security-txt, image-check, sitemap-check and access-check side by side, one line each with what needs a look (--json: each check's own JSON, null for one that could not run, and the problems added up). Exit 1 when one found a problem (--exit-zero: 0 all the same). The same as the Mac app's "Site checks" card. Reads only
@@ -138,6 +140,8 @@ deploys settings diff <file> [--json]    # field by field, what importing an exp
 deploys weeks [--days 7] [--project <name> | --by-project] [--json]   # the last --days days against the same number before: deploys, failure rate, typical recovery, open failures (from the journal; reads only)
 deploys export [--format csv|json] [--what journal|costs|all] [--days 30] [--project <name>] [--out <file>]   # journal and Vercel costs with a fixed schema (below); secrets in details masked, files 0600
 deploys clean [--root <dir>] [--days 2] [--worktrees] [--docker] [--min-free <GB>] [--yes] [--json]   # free disk space in old git worktrees: ignored build output, with --worktrees merged worktrees without changes, with --docker Docker's old build cache and dangling images (a report without --yes)
+deploys startup [--json]                            # launch agents and daemons: what starts by itself
+deploys startup off|on <label> [--yes] [--force]    # launchctl disable and back; daemons: shows the sudo command
 deploys updates [--json]                            # Homebrew and App Store updates that wait (nothing is installed)
 deploys clean schedule on|off|status [--min-free 60]   # daily at 04:30, build output and Docker's old build cache, when less than <GB> are free
 deploys clean schedule worktrees on|off             # merged, unchanged worktrees too: daily and every few hours (perf agent)
@@ -150,8 +154,8 @@ deploys disk idle [--days 14] [--refresh] [--json]   # project folders under the
 deploys disk idle apply <folder> [--yes] [--include-yellow] [--json]   # rate the folder again and move exactly its plan to the Trash (never rm): red refused, yellow only with --include-yellow, refused when the plan changed since the list; without --yes only the plan
 deploys disk backups [--json] | trash <name>... [--yes]   # the copies made before something was removed (.env files, databases), with size and age; `trash` moves the named ones to the Trash
 deploys disk large trash <path>... [--yes]   # files the list shows go to the Trash (not while open); `disk putback` brings them back
-deploys disk apps trash <app>... [--yes]     # the same for an app of the list (not while it runs)
-deploys disk large [--min-mb 200] [--limit 100] [--refresh] [--json]   # the biggest single files under the home folder: size, kind (video, image, archive, disk image, model, app data, other), last opened and modified, folder (Downloads, Movies, Documents, Desktop, other); without the Trash, .git, node_modules, app bundles, media libraries, Apple's containers and Docker/OrbStack disks; deletes nothing (cached a day, refreshed daily by the perf agent at the lowest priority)
+deploys disk apps trash <app>... [--yes]     # the same for an app of the list (not while it runs); --with-data: its settings and data too
+deploys disk large [--min-mb 200] [--limit 100] [--older-than <days>] [--refresh] [--json]   # the biggest single files under the home folder: size, kind (video, image, archive, disk image, model, app data, other), last opened and modified, folder (Downloads, Movies, Documents, Desktop, other); without the Trash, .git, node_modules, app bundles, media libraries, Apple's containers and Docker/OrbStack disks; deletes nothing (cached a day, refreshed daily by the perf agent at the lowest priority)
 deploys disk apps [--refresh] [--json]   # every app in /Applications and ~/Applications: size, last used (Spotlight), unused for 90 days, installed twice (same bundle id), and its cache and old updater downloads outside the bundle; changes nothing, never edits an app bundle (cached a day)
 deploys disk clear sim-runtimes [--yes] [--json]   # simulator runtimes that are not the newest of their platform (a list without --yes; not while Xcode runs)
 deploys disk clear hf-old [--yes] [--json]   # Hugging Face hub cache: snapshot revisions and blobs no ref in refs/ points to; the current revision of each model stays (a list of models and GB without --yes)
@@ -171,7 +175,7 @@ deploys repos sync [--yes] [--json]           # fast-forward clean checkouts, ba
 deploys repos unpushed [--json]               # local branches whose commits are on no remote (changes nothing)
 deploys repos status --only needs-hand        # one state only; --name <repo> for one checkout
 deploys repos last [--json] | repos schedule on|off|status   # the last result; every 30 minutes and at login
-deploys streak [--days 90] [--project <name>] [--json]   # deploys in a row without a failure per project: now and longest (from the journal; reads only)
+deploys streak [--days 90] [--project <name>] [--json]   # deploys in a row without a failure per project: now and longest, and the round number (10, 25, 50, 100 …) it just reached (from the journal; reads only)
 deploys dora [--days 30] [--project <p>] [--offline] [--markdown] [--json]   # the four DORA metrics with their band (elite, high, medium, low): deployment frequency (deploys that went live a day), lead time for changes (median from a pull request's merge to the deploy that took it live: the pull requests from the journal, their merge time from gh, kept in dora-cache.json; --offline leaves it unknown), change failure rate (live deploys rolled back before the next one), time to restore (median from a failed deploy to the next live one). The Mac app copies them from the command palette (⌘K). Reads only
 deploys wrapped [--year 2026] [--markdown] [--json]   # the year in deploys, from the journal: how many went live, failed and were rolled back, the project shipped most, the busiest day, month and weekday, the fastest and slowest build, the build time in all, the longest run without a failure, the first and the last deploy (local dates; the current year without --year). The Mac app copies it from the journal's Markdown menu. Reads only
 deploys note <project> "text"           # one line in the journal (result `note`, 200 characters); it shows in `timeline`. A text that looks like a secret is refused. Touches no platform.
@@ -245,10 +249,10 @@ so after `dedupe` a category can look as large as before while `df` shows more f
 deploys verify my-project [--path /health] [--no-rollback]   # ask the site; roll back on 5xx
 deploys verify my-project --rollback-after 10 --watch-timeout 30m   # count down 10 seconds before the rollback (Ctrl-C stops it); wait at most 30 minutes for the newest deploy to finish before checking
 deploys verify my-project --match "ok" --header "Cache-Control: no-store" --cert-days 14 --warmup 30s   # body, header, certificate, a fresh service
-deploys risk my-project                 # green/yellow/red for what waits
+deploys risk my-project                 # green/yellow/red for what waits: red for migrations and destructive SQL in them (DROP, TRUNCATE, DELETE FROM, a NOT NULL column without a default); yellow for dependencies, a lockfile changed without its manifest, runtime, env files, config, an added CI step that deploys by itself (vercel --prod, a deploy hook URL), an API description that loses lines, a commit that reverts the live one, and a large diff
 deploys secrets my-project              # added lines that look like a key or token; exit 1 if any (a gate)
 git diff A..B | deploys secrets --stdin # the same on a diff you pipe in (for GitLab or any repo)
-deploys ci owner/repo [<ref>] [--wait 30m]   # the CI verdict of a commit
+deploys ci owner/repo [<ref>] [--wait 30m]   # the CI verdict of a commit (a project name instead of owner/repo reads its repo)
 deploys window                          # is the deploy window (window.json) open now?
 deploys zones --zones Europe/Berlin,America/New_York,Asia/Tokyo   # the closed times of the deploy window for the next 7 days (--days) in each zone side by side; the team's zones can live in zones.json {"zones":[...]} (--json)
 deploys zones --at 18:00 [--date 2026-12-14]   # one time of this machine in every zone, and whether the deploy window is open then (--json)
@@ -313,7 +317,7 @@ deploys team invite [me/my-repo]            # the lines to send a teammate: inst
 deploys journal verify | export [--since D] [--project p] | report [--month YYYY-MM]   # see JOURNAL.md
 deploys journal backup [--keep 30] [--dir <folder>]   # a copy of the journal in config/backups (0600), checked first like verify: a broken chain is copied all the same, named "-broken" and said (exit 1); no copy when nothing changed; the oldest over --keep go
 deploys journal restore <file|name|latest> [--yes] [--allow-broken]   # a copy back in place: without --yes only what would change (lines, how many would be gone); the chain must hold; --yes backs up the journal now first
-deploys readonly [on|off]               # observer mode: every command that changes something is refused
+deploys readonly [on|off]               # observer mode: every command that changes something is refused (readonly --json: {readonly, from})
 ```
 
 ## More
@@ -388,9 +392,9 @@ deploys error-kind --failing             # the kind of failure for every project
 deploys share --copy                     # the same text, also in the clipboard (pbcopy, wl-copy or xclip); `issue-report --copy` too
 deploys quiet-hours --apply [--yes]      # write the suggested quiet hours as closed times of window.json (only with --yes; a closed time makes deploys rarer)
 deploys triggers                        # builds nobody started from here, deploying workflows, Blueprints
-deploys details <owner/repo> [<live sha>] [<branch>]  # one repo in depth: commits not live, their PRs and files, CI, open PRs (JSON)
+deploys details <owner/repo> [<live sha>] [<branch>]  # one repo in depth: commits not live, their PRs and files, CI, open PRs, issue keys (ENG-123) named in the commits (JSON)
 deploys github-budget                   # the GitHub API calls left this hour (JSON)
-deploys where                           # config folder, version, key source, logins
+deploys where                           # config folder, version, key source, logins (--json: version, paths, providers, logins as one object)
 deploys where --support                 # a Markdown block for an issue: versions, system, which logins work; no names or keys
 deploys autofix [--dry-run]             # see AUTOFIX.md
 deploys autofix engine [local|cloud]    # where the fix runs: this Mac (default) or the cloud routine
@@ -744,7 +748,7 @@ sums per month (`months`).
 `deploys hooks install` puts a small `pre-push` into the repo's hooks folder (git's own, or
 `core.hooksPath`). A `pre-push` that was there is kept as `pre-push.local` and runs first; its
 "no" still stops the push. `deploys hooks uninstall` puts it back. With Husky it prints the line
-to add to `.husky/pre-push` instead. The check itself reads GitHub remotes only.
+to add to `.husky/pre-push` instead; with lefthook, pre-commit or simple-git-hooks the lines for their own config. The check itself reads GitHub remotes only.
 
 `window.json` may name a time zone: `{"tz":"Europe/Berlin","deny":[…]}`. `deploys window` warns
 about keys and times it does not understand. A rule over midnight (`"from":"22:00","to":"06:00"`)

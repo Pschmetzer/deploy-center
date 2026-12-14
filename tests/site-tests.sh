@@ -3,6 +3,7 @@
 # 320 px, and axe-core's WCAG rules when axe-core is installed (npm install axe-core). Serves site/
 # on 127.0.0.1 with python3; needs node and Playwright with Chromium (skipped without them). Nothing leaves the machine.
 #   bash tests/site-tests.sh
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 export NODE_PATH="${NODE_PATH:-$(npm root -g 2>/dev/null)}"

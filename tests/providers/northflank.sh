@@ -46,7 +46,7 @@ printf '%s\n503\n' '{"error":{"message":"unavailable"}}' > "$pg/northflank/GET_v
 out="$(FIXTURES="$pg" northflank_json 2>"$tmp/nf.err")"
 expect "json: a project that cannot be read leaves the others in the list" "$(echo "$out" | jq -c 'map(.name) | index("alpha") != null and index("epsilon") == null')" "true"
 has "json: and the projects left out are named on stderr" "$(cat "$tmp/nf.err")" "could not read the services of extra (left out of the list)"
-expect "cli status: an odd build id is refused before a call" "$(: > "$CALLS"; (northflank_cli_status demo/alpha '../x') >/dev/null 2>&1; echo $?:"$(grep -c '^curl' "$CALLS")")" "1:0"
+expect "cli status: an odd build id is refused before a call" "$(: > "$CALLS"; (northflank_cli_status demo/alpha '../x') >/dev/null 2>&1; echo $?:"$(grep -c '^curl' "$CALLS")")" "2:0"
 expect "json: one unreadable service is a fetchError on its row" "$(northflank_json | jq -c '[.[] | select(.name == "delta" or .name == "alpha")] | length')" "2"
 expect "has: a project/service id" "$(northflank_has demo/alpha)" "demo/alpha"
 expect "has: a bare name finds it" "$(northflank_has alpha)" "demo/alpha"
@@ -82,7 +82,7 @@ expect "history: no sha, a branch keeps safe characters" "$(echo "$h" | sed -n 4
 case "$h" in *change*) fail "history: no commit message" "$h" ;; *) ok "history: no commit message" ;; esac
 expect "history: an odd id is refused before a call" "$(: > "$CALLS"; (northflank_history 'demo' 3) >/dev/null 2>&1; echo $?:"$(grep -c '^curl' "$CALLS")")" "1:0"
 ( northflank_history demo/alpha -2 ) >/dev/null 2>&1; expect "history: a negative number is refused" "$?" 1
-expect "status: an odd id is refused before a call" "$(: > "$CALLS"; (northflank_status demo/alpha '../x') >/dev/null 2>&1; echo $?:"$(grep -c '^curl' "$CALLS")")" "1:0"
+expect "status: an odd id is refused before a call" "$(: > "$CALLS"; (northflank_status demo/alpha '../x') >/dev/null 2>&1; echo $?:"$(grep -c '^curl' "$CALLS")")" "2:0"
 expect "url" "$(northflank_url demo/alpha)" "https://app.northflank.com/t/demo/services"
 expect "the token is not in any logged call" "$(grep -c 'nf_secret_token_123' "$CALLS")" "0"
 expect "a 429 on a list ends with the reason" "$(CURLSTUB=429 northflank_json 2>&1 | grep -c 'Could not list')" "1"

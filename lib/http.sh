@@ -102,7 +102,8 @@ http_call() {
   local label="$1" method="$2" url="$3" body="${4:-}" out code try err hdr own="" wait bodyf="" rc t0 deadline limit_hit="" limited="" auth q
   # Under `bash -x` the trace would print the key (and the body): off for this call, on again at its end.
   local xt=""; case $- in *x*) xt=1; set +x ;; esac
-  local args=(-sS --connect-timeout 10 --max-time "${HTTP_MAX_TIME:-60}" -X "$method" -H "Accept: application/json" -K -)
+  # A name of its own (hosts can tell these calls apart in their logs) and gzip, which large JSON lists shrink well with.
+  local args=(-sS --compressed -A "deploy-center-cli" --connect-timeout 10 --max-time "${HTTP_MAX_TIME:-60}" -X "$method" -H "Accept: application/json" -K -)
   # A signed URL holds its secret in the query: it goes to curl on stdin with the key, not as an argument.
   local ucfg="" uarg="$url"
   case "$url" in *[?\&]sig=*|*[?\&]signature=*|*[?\&]token=*|*[Xx]-[Aa]mz-*|*[Xx]-[Gg]oog-*)

@@ -83,7 +83,7 @@
 #     [--tries 3] [--every 5] [--need 1] [--max-time 20] [--warmup 30s] [--retry-connrefused] [--match <text>] [--header 'Name: part'] [--cert-days n] [--url <address>]
 #   deploys secrets <project>|--stdin [--json]  added lines that look like a key or token (exit 1: a gate for scripts)
 #   deploys risk <project> [--json]           green/yellow/red for what waits: migrations, lockfiles, config, size
-#   deploys ci <owner/repo> [<ref>] [--wait 30m] [--exit-code]  the CI verdict of a commit: green, pending, red, none
+#   deploys ci <owner/repo>|<project> [<ref>] [--wait 30m] [--exit-code]  the CI verdict of a commit: green, pending, red, none
 #   deploys window [--json]                   is the deploy window (window.json) open now?
 #   deploys zones [--zones <a,b>] [--days 7] the closed times of the window in several time zones side by side
 #   deploys window next [--json]              when it closes or opens next (within 8 days)
@@ -217,7 +217,7 @@
 #   deploys control list|send|abort|clean|history [--days 7] [--summary]   Claude Code sessions on this Mac: stuck ones, a message, end a hung test
 #   deploys slowbuilds [--days 30] [--threshold 40]   projects whose newest builds are much slower than usual (journal)
 #   deploys settings export|import|list|backup|backups|diff   this Mac's settings in one file, without keys; dated backups
-#   deploys where [--support]                 config folder, version, key source, logins; --support: a block for an issue
+#   deploys where [--support] [--json]        config folder, version, key source, logins; --support: a block for an issue
 #   deploys self-update --check [--json]      is a newer release out? only checks and prints (exit 10: yes)
 #   deploys completion zsh|bash|fish          tab completion (eval "$(deploys completion zsh)";
 #                                             fish: deploys completion fish | source; completion install [--yes]: into ~/.zshrc)
@@ -1183,7 +1183,7 @@ changed_json() {
   # No platform on and set up: nothing was read, so nothing is known to be up to date.
   [ -n "$(active_providers)" ] || die "No platform is on and set up, so nothing was read. See: deploys providers"
   all="$(all_json)" || rc=1
-  local ign="$CONFIG_DIR/ignored.json" ignl=""; [ -f "$ign" ] || echo '[]' 2>/dev/null > "$ign" || true
+  local ign="$CONFIG_DIR/ignored.json" ignl=""  # a read writes no file: without one nothing is left out
   # Which projects are left out is unknown: none is listed, so no ignored project is deployed.
   if [ -s "$ign" ] && ! jq -e 'type == "array"' "$ign" >/dev/null 2>&1; then
     echo "Error: $ign is damaged (no JSON list): fix it or move it away (deploys ignore --list)." >&2; echo '[]'; return 1
@@ -1715,7 +1715,7 @@ af_mask() {
     if ($pem) { $pem = 0 if /-----END [A-Z0-9 ]*PRIVATE KEY/; $_ = ""; next }
     if (/-----BEGIN [A-Z0-9 ]*PRIVATE KEY/) { $pem = 1; $_ = "[masked private key]\n"; next }
     # Known prefixes: Anthropic/OpenAI, Stripe, GitHub, GitLab, Slack, AWS, Google, npm, Render, Netlify, DigitalOcean (dop_v1_, dp.st.), Vercel (vcp_, vck_), Cloudflare (cfut_, cfat_), Heroku (HRKU-), Fly (fo1_), Supabase, SendGrid, Resend, Sentry, Linear, JWT.
-    s/\b(sk-[A-Za-z0-9_-]{8,}|(?:sk|rk|pk)_(?:live|test)_[A-Za-z0-9]{8,}|whsec_[A-Za-z0-9]{8,}|gh[pousr]_[A-Za-z0-9]{8,}|github_pat_[A-Za-z0-9_]{8,}|glpat-[A-Za-z0-9_-]{8,}|xox[abprs]-[A-Za-z0-9-]{8,}|(?:AKIA|ASIA)[A-Z0-9]{12,}|AIza[A-Za-z0-9_-]{20,}|npm_[A-Za-z0-9]{20,}|rnd_[A-Za-z0-9]{8,}|(?:vcp|vck|cfut|cfat|fo1)_[A-Za-z0-9_-]{8,}|HRKU-[A-Za-z0-9_-]{8,}|dp\.st\.[A-Za-z0-9._-]{8,}|nfp_[A-Za-z0-9]{8,}|dop_v1_[A-Fa-f0-9]{16,}|sbp_[A-Za-z0-9]{16,}|sb_secret_[A-Za-z0-9_-]{8,}|SG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}|re_[A-Za-z0-9]{16,}|sntrys_[A-Za-z0-9+\/=_-]{16,}|lin_api_[A-Za-z0-9]{16,}|ya29\.[A-Za-z0-9_-]{20,}|GOCSPX-[A-Za-z0-9_-]{16,}|shp(?:at|ca|pa|ss)_[A-Za-z0-9]{16,}|pypi-[A-Za-z0-9_-]{16,}|dckr_pat_[A-Za-z0-9_-]{8,}|SK[0-9a-f]{32}|key-[0-9a-f]{32}|ops_eyJ[A-Za-z0-9+\/=_-]{10,}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_.-]+)/[masked]/g;
+    s/\b(sk-[A-Za-z0-9_-]{8,}|(?:sk|rk|pk)_(?:live|test)_[A-Za-z0-9]{8,}|whsec_[A-Za-z0-9]{8,}|gh[pousr]_[A-Za-z0-9]{8,}|github_pat_[A-Za-z0-9_]{8,}|glpat-[A-Za-z0-9_-]{8,}|xox[abprs]-[A-Za-z0-9-]{8,}|(?:AKIA|ASIA)[A-Z0-9]{12,}|AIza[A-Za-z0-9_-]{20,}|npm_[A-Za-z0-9]{20,}|rnd_[A-Za-z0-9]{8,}|(?:vcp|vck|cfut|cfat|fo1)_[A-Za-z0-9_-]{8,}|HRKU-[A-Za-z0-9_-]{8,}|dp\.st\.[A-Za-z0-9._-]{8,}|nfp_[A-Za-z0-9]{8,}|dop_v1_[A-Fa-f0-9]{16,}|sbp_[A-Za-z0-9]{16,}|sb_secret_[A-Za-z0-9_-]{8,}|SG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}|re_[A-Za-z0-9]{16,}|sntrys_[A-Za-z0-9+\/=_-]{16,}|lin_api_[A-Za-z0-9]{16,}|ya29\.[A-Za-z0-9_-]{20,}|GOCSPX-[A-Za-z0-9_-]{16,}|shp(?:at|ca|pa|ss)_[A-Za-z0-9]{16,}|pypi-[A-Za-z0-9_-]{16,}|dckr_pat_[A-Za-z0-9_-]{8,}|SK[0-9a-f]{32}|key-[0-9a-f]{32}|FlyV1 [A-Za-z0-9+\/=_,-]{20,}|pscale_(?:tkn|pw|oauth)_[A-Za-z0-9_-]{16,}|napi_[A-Za-z0-9]{16,}|gsk_[A-Za-z0-9]{20,}|xai-[A-Za-z0-9]{20,}|pplx-[A-Za-z0-9]{20,}|hvs\.[A-Za-z0-9_-]{20,}|dp\.pt\.[A-Za-z0-9]{20,}|ntn_[A-Za-z0-9]{20,}|ops_eyJ[A-Za-z0-9+\/=_-]{10,}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_.-]+)/[masked]/g;
     # Webhook URLs carry their secret in the path (Slack, Discord, Teams), a Telegram bot token has its own shape,
     # and a few more prefixes: Hugging Face, Coolify (<id>|<40 characters>), Telegram.
     s#(https?://hooks\.slack\.com/(?:services|workflows|triggers)/)[A-Za-z0-9/_-]+#${1}\[masked]#g;
@@ -1740,7 +1740,7 @@ af_mask() {
     # --token x, --token=x (vercel, npm and most CLIs).
     s/(--(?i:token|password|api-key|secret)(?:=|\s+))[^\s"\x27]+/${1}\[masked]/g;
     # user:password@ in a URL (database URLs).
-    s#(://[^/\s:@]+):\S+@(?=[^\s@]*(?:\s|$))#${1}:\[masked]@#g;
+    s#(://[^/\s:@]+):\S+@(?=[^\s@]*(?:\s|$))#${1}:\[masked]@#g; s#(://):(?!\[masked\])[^\s/@]+@#${1}:\[masked]@#g;
     # A long unbroken base64 or hex run on a line that talks about keys: whatever the other rules did not know.
     if (/(?i:token|secret|passw|api[_-]?key|credential|authoriz|bearer)/) {
       s/(?<![A-Za-z0-9+\/=_-])(?![0-9a-f]{40}(?![A-Za-z0-9]))(?=[A-Za-z0-9+\/=_-]*[0-9])(?=[A-Za-z0-9+\/=_-]*[A-Za-z])[A-Za-z0-9+\/=_-]{40,}(?![A-Za-z0-9+\/=_-])/[masked]/g;
@@ -1906,7 +1906,8 @@ job_on() {
     for ev in DEPLOYS_CONFIG DEPLOYS_NOTIFY_CMD; do
       [ -z "${!ev:-}" ] || envc="$envc $ev='$(printf '%s' "${!ev}" | sed "s/'/'\\\\''/g")'"
     done
-    echo "$when mkdir -p \"\$HOME/.local/state\" && PATH='$(printf '%s' "$PATH" | sed "s/'/'\\\\''/g")' DEPLOYS_LOG_ROTATE=1$envc /bin/bash '$self'$q >> \"\$HOME/.local/state/deploys-$(basename "$log" .log).log\" 2>&1"
+    # cron reads a bare % as a line break: each one is escaped (\%), in the arguments and the paths alike.
+    a="mkdir -p \"\$HOME/.local/state\" && PATH='$(printf '%s' "$PATH" | sed "s/'/'\\\\''/g")' DEPLOYS_LOG_ROTATE=1$envc /bin/bash '$self'$q >> \"\$HOME/.local/state/deploys-$(basename "$log" .log).log\" 2>&1"; ev='\%'; echo "$when ${a//\%/$ev}"
     return 0
   fi
   plist="$(job_plist "$label")"; mkdir -p "$(dirname "$plist")"
@@ -3111,7 +3112,7 @@ args_has() {  # args_has "<flag> <flag>…" <args…>
 }
 # deploys <command> --help (or -h): the help lines about that command, not a project named --help.
 if args_has "--help -h" "${@:2}"; then
-  h="$(sed -n '2,/^$/p' "$SELF" | sed 's/^# \{0,1\}//' | grep -E "^  deploys $1( |$)" || true)"
+  h="$(sed -n '2,/^$/p' "$SELF" | sed 's/^# \{0,1\}//' | awk -v c="$1" 'index($0, "  deploys " c " ") == 1 || $0 == "  deploys " c { on = 1; print; next } on && /^    / { print; next } { on = 0 }' || true)"
   if [ -z "$h" ] && is_provider "$1"; then h="$(sed -n '2,/^$/p' "$SELF" | sed 's/^# \{0,1\}//' | grep -E '^  deploys <p> ' || true)"; fi
   # An extra command (lib/x-<name>.sh) without a line in the help above: the usage of its x-command comment.
   if [ -z "$h" ] && [[ "$1" =~ ^[a-z][a-z-]*$ ]] && [ -f "$LIB_DIR/x-$1.sh" ]; then h="$(sed -n "s/^# x-command: $1 | [^|]* | /  /p" "$LIB_DIR/x-$1.sh")"; fi
@@ -3141,7 +3142,7 @@ case "${1:-} ${2:-}" in
   "secrets "*)     [ "${2:-}" = --stdin ] || usage_if_short $# 2 "secrets <project>|--stdin [--json]" ;;
   "risk "*)        usage_if_short $# 2 "risk <project> [--json]" ;;
   "env-diff "*|"preview "*) usage_if_short $# 2 "$1 <project> [--json]" ;;
-  "ci "*)          usage_if_short $# 2 "ci <owner/repo> [<sha or branch>] [--wait 30m] [--json]" ;;
+  "ci "*)          usage_if_short $# 2 "ci <owner/repo>|<project> [<sha or branch>] [--wait 30m] [--json]" ;;
   "details "*)     usage_if_short $# 2 "details <owner/repo> [<live sha>] [<branch>]" ;;
   "deploy "*)      usage_if_short $# 2 "deploy <project>|<group> [--preview] [--sha <commit>] [--wait] [--dry-run] [--force \"reason\"]" ;;
   "rollback "*)    usage_if_short $# 2 "rollback <project> [<deploy>] [--dry-run]" ;;
@@ -3259,7 +3260,7 @@ provider_cmd() {
         set +e; ( set -e; "$fn" "$@" ); src=$?; set -e
         if [ "$src" = 0 ]; then journal_forced "$p" "$name"; else journal_forced "$p" "$name" failed; fi
         return "$src"
-      fi ;;
+      fi; if [ "$verb" = deploy_json ] && [[ " $* " != *" --preview "* ]]; then local dout drc=0; dout="$("$fn" "$@")" || drc=$?; [ -z "$dout" ] || printf '%s\n' "$dout"; if [ "$drc" = 0 ]; then journal_cli "$p" "$name" other "Started from the terminal ($(printf '%s' "$dout" | jq -r '.id // "no id"' 2>/dev/null || echo "no id"))"; else journal_cli "$p" "$name" failed "deploy: the start failed"; fi; return "$drc"; fi ;; # deploy-json (Raycast, VS Code) is journaled like `deploy`
   esac
   case "$verb" in
     rollback|cancel)
@@ -3280,7 +3281,7 @@ case "${1:-} ${2:-}" in
     # Where things are and who is logged in, for a person (doctor is the same for the app).
     # Each provider that is on adds its own lines (<p>_where).
     if [ "${2:-}" = --support ]; then shift 2; x_support_main "$@"; exit; fi   # a block for an issue (lib/x-support.sh)
-    [ -z "${2:-}" ] || die_usage "Usage: deploys where [--support]"
+    [ -z "${2:-}" ] || die_usage "Usage: deploys where [--support] [--json]"; if [ "$json" = 1 ]; then where_json; exit 0; fi
     ghu="$(gh api user --jq .login 2>/dev/null || echo "not logged in")"
     atok=none; [ -n "$(af_token)" ] && atok="set"
     printf '%-13s%s\n' version "$(deploys_version)" script "$SELF" config "$CONFIG_DIR" providers "$(enabled_providers | tr '\n' ' ' | sed 's/ $//')"
@@ -3473,15 +3474,15 @@ case "${1:-} ${2:-}" in
         | [.at, .platform, .name, .result, .detail] | map(. // "" | tostring | if test("^[=+@\t\r-]") then "\u0027" + . else . end) | @csv' "$jf"
       exit 0 ;;
     report)
-      # journal report [--month YYYY-MM]: what happened in a month, as Markdown (idea 38).
+      # journal report [--month YYYY-MM]: what happened in a month (local time, as the default month), as Markdown (idea 38).
       mon="$(date +%Y-%m)"; shift 2
       while [ $# -gt 0 ]; do case "$1" in
         --month) mon="${2:-}"; shift 2 || die "Usage: deploys journal report [--month YYYY-MM]" ;;
         *) die "Usage: deploys journal report [--month YYYY-MM]" ;; esac; done
-      [[ "$mon" =~ ^[0-9]{4}-[0-9]{2}$ ]] || die "--month wants a month like 2025-01."
+      [[ "$mon" =~ ^[0-9]{4}-[0-9]{2}$ ]] || die_usage "--month wants a month like 2025-01."
       printf '# Deploy Center: %s\n\n' "$mon"
       if [ ! -s "$jf" ]; then echo "No journal yet."; exit 0; fi
-      jq -rRs --arg m "$mon" '[split("\n")[] | fromjson? | select(type == "object") | select((.at // "") | tostring | startswith($m)) | .result = (.result // "" | tostring) | .name = (.name // "" | tostring) | .platform = (.platform // "" | tostring)] as $l
+      jq -rRs --arg m "$mon" '[split("\n")[] | fromjson? | select(type == "object") | select((.at // "") | tostring | sub("\\.[0-9]+Z$"; "Z") | (try (fromdateiso8601 | strflocaltime("%Y-%m")) catch "") == $m) | .result = (.result // "" | tostring) | .name = (.name // "" | tostring) | .platform = (.platform // "" | tostring)] as $l
         | if ($l | length) == 0 then "Nothing in this month."
           else "\($l | length) entr\(if ($l | length) == 1 then "y" else "ies" end).\n\n| Result | Count |\n| --- | ---: |\n"
             + ($l | group_by(.result) | map("| \(.[0].result | gsub("[|\n]"; " ")) | \(length) |") | join("\n"))
@@ -3648,7 +3649,7 @@ case "${1:-} ${2:-}" in
            if [ -n "$(readonly_from)" ]; then echo "The file is gone, but $(readonly_from): still an observer."
            else echo "Observer mode off."; fi ;;
       "") w="$(readonly_from)"; if [ -z "$w" ] && team_on; then w="$(team_observer_from)"; fi
-          if [ -n "$w" ]; then echo "on ($w)"; else echo off; fi ;;
+          if [ "$json" = 1 ]; then jq -nc --arg w "$w" '{readonly:($w != ""), from:(if $w == "" then null else $w end)}'; elif [ -n "$w" ]; then echo "on ($w)"; else echo off; fi ;;
       *) die "Usage: deploys readonly [on|off]" ;;
     esac ;;
 
@@ -4031,7 +4032,7 @@ case "${1:-} ${2:-}" in
        # FEA-039: commits whose signature GitHub could not verify (unsigned counts too).
        unverified:([($c.commits // [])[] | select((.commit.verification.verified // false) | not)] | length),
        onlyBots:(($c.commits // []) | length > 0 and all((.author.type // "") == "Bot" or ((.author.login // "") | test("\\[bot\\]")))),
-       compareUrl:($c.html_url // null),
+       compareUrl:($c.html_url // null), issues:([($c.commits // [])[] | .commit.message | scan("\\b[A-Z][A-Z0-9]{1,9}-[0-9]{1,6}\\b") | select(test("^(UTF|SHA|ISO|RFC|CVE|GHSA|HTTP|TLS|AES|RSA|MD|ES|PEP|CWE|OWASP)-") | not)] | unique | .[0:30]),
        checks:$checks, open:$open}
        # An empty list below is "not read" when one of these is set, never "nothing".
        + {compareError:(if $cmperr == "" then null else $cmperr end), openError:(if $openerr == "" then null else $openerr end)}'
@@ -4162,7 +4163,7 @@ case "${1:-} ${2:-}" in
     # Exit 0 green (or no checks), 1 red, 2 still pending or GitHub not reachable; with --json
     # always 0 (the verdict is in the answer, the app reads it) unless --exit-code is given.
     repo="$2"; ref=""; maxw=0; cexitcode=""; shift 2
-    case "$repo" in */*) ;; *) die "Give the repo as owner/name";; esac
+    case "$repo" in */*) ;; *) repo="$(all_json 2>/dev/null | jq -r --arg n "$repo" 'first(.[] | select(.name == $n or "\(.platform):\(.name)" == $n) | .repo // empty)' 2>/dev/null)" || true; [ -n "$repo" ] || die "Give the repo as owner/name, or a project with a known repo (deploys list)";; esac
     while [ $# -gt 0 ]; do
       case "$1" in
         --exit-code) cexitcode=1 ;;
@@ -4315,9 +4316,9 @@ case "${1:-} ${2:-}" in
       declare -F gitlab_risk_of >/dev/null || die "Risk for GitLab repos needs lib/githost.sh next to deploys"
       r="$(gitlab_risk_of "$repo" "$base" "$ref")" || die "GitLab could not compare what is live with $ref (rewritten branch, or no GitLab login: glab auth login or deploys gitlab set-token)"
     else
-      cmp="$(gh api --cache 5m "repos/$repo/compare/$base...$ref" 2>/dev/null | jq -c 'del(.files[]?.patch)' 2>/dev/null)" \
+      # With the patches: destructive SQL and a workflow that deploys by itself are read from the added lines.
+      r="$(gh api --cache 5m "repos/$repo/compare/$base...$ref" 2>/dev/null | jq -c "$RISK_DEF"' risk' 2>/dev/null)" && [ -n "$r" ] \
         || die "GitHub could not compare what is live with $ref (rewritten branch, or gh not logged in?)"
-      r="$(echo "$cmp" | jq -c "$RISK_DEF"' risk')"
     fi
     r="$(echo "$r" | jq -c --arg p "$p" --arg pl "$plat" '{project:$p, platform:$pl} + .')"
     if [ "$json" = 1 ]; then echo "$r" | jq .; exit 0; fi
@@ -4631,7 +4632,7 @@ case "${1:-} ${2:-}" in
     if [ -n "${3:-}" ]; then
       case " $AI_MODELS " in *" $3 "*) ;; *) die "Choose one of: $AI_MODELS";; esac
       printf '%s' "$3" > "$CONFIG_DIR/ai-model"; echo "Claude model set to $3"
-    else ai_model; fi ;;
+    elif [ "$json" = 1 ]; then jq -nc --arg m "$(ai_model)" --arg all "$AI_MODELS" '{model:$m, models:($all | split(" ") | map(select(length > 0)))}'; else ai_model; fi ;;
   "ai cap")
     if [ -n "${3:-}" ]; then
       case "$3" in ''|*[!0-9]*|0) die "The cap is a number of tokens per month, above 0";; esac

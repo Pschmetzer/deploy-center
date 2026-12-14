@@ -1016,6 +1016,7 @@ big "$HOME/Library/Caches/com.example.fresheditor/c" 64
 big "$HOME/Library/Caches/com.example.fresheditor.ShipIt/update.zip" 128
 big "$HOME/Library/Caches/unused-viewer-updater/pending/u.zip" 32
 before="$(find "$DEPLOYS_DISK_APPS" "$HOME/Applications" | sort | md5sum)"
+expect "large: --older-than far back keeps none" "$(DEPLOYS_DISK_NOW="$N" cli disk large --older-than 100000 --json | jq '.files | length')" 0
 ap="$(json=1 DEPLOYS_DISK_NOW="$N" cli disk apps --refresh --json)"
 expect "apps: every bundle once, vendor folder included, no symlink, nothing inside an app" \
   "$(echo "$ap" | jq -r '[.apps[].name] | sort | join(",")')" "Fresh Editor,Fresh Editor,Some,Suite Tool,Tool,Unused Viewer"

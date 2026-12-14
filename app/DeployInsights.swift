@@ -242,7 +242,7 @@ enum TaskTriggers {
         let on = enabled(d)
         guard !on.isEmpty else { return }
         Task {
-            guard let st = try? await Tool.json(["tasks", "status", "--json"], as: TasksStatus.self, timeout: 30) else { return }
+            guard let st = try? await Tool.json(["tasks", "status", "--json"], as: TasksStatus.self, timeout: 30, background: true) else { return }
             let ids = due(tasks: st.tasks.map { ($0.id, $0.repo, $0.on ?? false) }, failedRepo: repo, enabled: on, last: last(d), now: now)
                 .filter { !sending.contains($0) }
             guard !ids.isEmpty else { return }

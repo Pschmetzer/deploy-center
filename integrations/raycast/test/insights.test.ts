@@ -78,6 +78,14 @@ test("parseJournal: newest first, the formula guard quote is taken off, multi-li
   assert.deepEqual(parseJournal("not,the,header\n1,2,3"), []);
 });
 
+test("parseJournal: columns by their names, an added column or another order does not shift them", () => {
+  const rows = parseJournal("platform,at,extra,name,result,detail\nvercel,2026-11-02T10:00:00Z,x,shop,ok,'=1\n");
+  assert.deepEqual(rows, [
+    { at: "2026-11-02T10:00:00Z", platform: "vercel", name: "shop", result: "ok", detail: "=1" },
+  ]);
+  assert.deepEqual(parseJournal("at,platform,name,result\n1,2,3,4"), []);
+});
+
 test("searchJournal: every word must match, any case; empty keeps all; a limit", () => {
   const rows = parseJournal(fixture("journal.csv"));
   assert.equal(searchJournal(rows, "").length, 5);

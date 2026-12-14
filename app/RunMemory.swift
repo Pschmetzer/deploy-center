@@ -21,8 +21,9 @@ enum RefreshPause {
     static var active: Bool { until != nil }
     static func pause(until: Date) { UserDefaults.standard.set(until.timeIntervalSince1970, forKey: key) }
     static func resume() { UserDefaults.standard.removeObject(forKey: key) }
-    /// 7:00 on the next calendar day.
+    /// 7:00 on the next calendar day; before 7:00 "until tomorrow" means the 7:00 that is about to come.
     nonisolated static func tomorrow(after now: Date, calendar: Calendar = .current) -> Date {
+        if let today = calendar.date(bySettingHour: 7, minute: 0, second: 0, of: calendar.startOfDay(for: now)), now < today { return today }
         let day = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)) ?? now.addingTimeInterval(86400)
         return calendar.date(bySettingHour: 7, minute: 0, second: 0, of: day) ?? day
     }
@@ -32,7 +33,7 @@ extension Store {
     func pauseUpdating(untilTomorrow: Bool) {
         let end = untilTomorrow ? RefreshPause.tomorrow(after: Date()) : Date().addingTimeInterval(3600)
         RefreshPause.pause(until: end)
-        show(Toast(text: L("Updating paused until \(uiTime(end))", "Aktualisierung pausiert bis \(uiTime(end))"), ok: true))
+        show(Toast(text: L("Updating paused until \(uiTimeOrDay(end))", "Aktualisierung pausiert bis \(uiTimeOrDay(end))"), ok: true))
     }
     func resumeUpdating() {
         RefreshPause.resume()

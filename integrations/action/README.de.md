@@ -56,6 +56,10 @@ CLI derzeit nicht zurück.
 **Setze `deploy: true` nicht unter `pull_request_target` oder einem anderen Ereignis, das jeder auslösen kann: Der Job läuft mit
 deinen Secrets.** Die Action lehnt diese Ereignisse ab, solange `allow-untrusted-event` nicht `true` ist.
 
+Jeder Aufruf der CLI ist begrenzt (eine Composite-Action hat kein eigenes `timeout-minutes`): 15 Minuten fürs Lesen,
+30 für die Starts von `deploy: true`. `DEPLOYS_ACTION_TIMEOUT` (Sekunden) im `env:` des Jobs setzt eine andere Grenze. Die
+Zusammenfassung des Laufs nennt, was gestartet wurde, mit Link, und was nicht starten konnte.
+
 Schreibe mit `deploy: true` `true` und `false` klein. Jeder andere Wert von `dry-run`, `when-green`, `strict` oder `by-rules`
 (wie `yes` oder `True`) lässt den Schritt scheitern, und nichts wird deployt.
 

@@ -158,7 +158,7 @@ case "\$*" in
       | if \$lv != "" then map(if .name == "app-web" then . + {risk:{level:\$lv, reasons:[{level:\$lv, text:"touches a migration"}]}} else . + {risk:{level:"green", reasons:[]}} end) else . end
       | if env.FAKE_HEAD == "1" then map(if .name == "app-web" then . + {headSha:"cccc333333333333333333333333333333333333", headMsg:"Add the billing page\\nwith a body"} else . end) else . end' "$tmp/vercel.json" "$tmp/render.json"; exit "\${FAKE_RC:-0}" ;;
   # caps.sha per platform; FAKE_NO_PIN=1: Vercel cannot deploy a given commit.
-  "providers --json") if [ -n "\${FAKE_NO_PIN:-}" ]; then echo '[{"id":"vercel","caps":{"sha":false}}]'; else echo '[{"id":"vercel","caps":{"sha":true}},{"id":"netlify","caps":{"sha":false}}]'; fi ;;
+  "providers --json") if [ -n "\${FAKE_CAPS:-}" ]; then printf '%s\n' "\$FAKE_CAPS"; elif [ -n "\${FAKE_NO_PIN:-}" ]; then echo '[{"id":"vercel","caps":{"sha":false}}]'; else echo '[{"id":"vercel","caps":{"sha":true}},{"id":"netlify","caps":{"sha":false}}]'; fi ;;
   # The plain list, or (below) the deploy itself; both are logged for examples/daily-deploy.yml.
   "deploy-changed") echo "\$*" >> "$tmp/example.log"; echo "Would deploy: app-web, api (run with --yes)" ;;
   # Without --yes: what it would start, leaving out ignored.json as the real one does
@@ -260,6 +260,7 @@ case "\$*" in
   "netlify rollback shop") echo '{"id":"nd-0","state":"ready"}' ;;
   "render deploy-json api") echo '{"id":"dep-1","serviceId":"srv-1","state":"created"}' ;;
   "vercel rollback app-web") echo '{"id":"dpl_0","state":"READY"}' ;;
+  "vercel rollback app-web dpl_old") echo '{"id":"dpl_old","state":"READY"}' ;;
   "cancel vercel:app-web dpl_1") echo '{"state":"CANCELED"}' ;;
   "cancel vercel:app-web dpl_done") echo "Vercel: dpl_done is already READY, there is nothing to cancel" >&2; exit 1 ;;
   "render rollback api") echo '{"id":"dep-0","state":"live"}' ;;
@@ -392,6 +393,18 @@ contains "notify: waiting with counts" "$out" 'Waiting (2): app-web (4 commits),
 contains "notify: Slack-style by default" "$out" 'format: slack'
 contains "notify: UTC by default" "$out" "Deploy Center, $(date -u +%Y-%m-%d) (UTC)"
 contains "notify: failed builds are named" "$out" 'Failed (1): api'
+old_fail="[{\"name\":\"legacy\",\"lastState\":\"ERROR\",\"lastAt\":$(( $(date +%s) - 400*86400 ))},{\"name\":\"fresh\",\"lastState\":\"ERROR\",\"lastAt\":$(( $(date +%s) - 3600 ))}]"
+out="$(printf '%s' "$old_fail" | DEPLOYS_NOTIFY_FORMAT=plain notify/notify.sh --dry-run - | sed -n 2p | jq -r .text)"
+contains "notify: a failure older than DEPLOYS_NOTIFY_FAILED_DAYS is not named" "$out" 'Failed (1): fresh'
+out="$(printf '%s' "$old_fail" | DEPLOYS_NOTIFY_FAILED_DAYS=500 DEPLOYS_NOTIFY_FORMAT=plain notify/notify.sh --dry-run - | sed -n 2p | jq -r .text)"
+contains "notify: DEPLOYS_NOTIFY_FAILED_DAYS widens it" "$out" 'Failed (2): legacy, fresh'
+mkdir -p "$tmp/oc"
+out1="$(printf '%s' "$old_fail" | DEPLOYS_CONFIG="$tmp/oc" DEPLOYS_NOTIFY_URL=https://hooks.example.test/x notify/notify.sh --only-changes - 2>&1)"
+out2="$(printf '%s' "$old_fail" | DEPLOYS_CONFIG="$tmp/oc" DEPLOYS_NOTIFY_URL=https://hooks.example.test/x notify/notify.sh --only-changes - 2>&1)"
+contains "notify --only-changes: the first summary is posted" "$out1" 'Posted'
+expect "notify --only-changes: the same summary again is not" "$out2" 'Nothing new since the last post; nothing posted.'
+out3="$(printf '%s' "[{\"name\":\"fresh\",\"changed\":true}]" | DEPLOYS_CONFIG="$tmp/oc" DEPLOYS_NOTIFY_URL=https://hooks.example.test/x notify/notify.sh --only-changes - 2>&1)"
+contains "notify --only-changes: a different summary is posted" "$out3" 'Posted'
 two='[{"name":"web","platform":"vercel","changed":true,"pendingCommits":2},{"name":"web","platform":"render","changed":false,"lastAt":1},{"name":"solo","platform":"render","changed":true}]'
 contains "notify: a name on two platforms shows its platform" "$(echo "$two" | notify/notify.sh --dry-run - 2>&1)" 'vercel:web (2 commits), solo'
 expect "notify: custom: the jq template makes the body" "$(echo "$two" | DEPLOYS_NOTIFY_FORMAT=custom DEPLOYS_NOTIFY_TEMPLATE='{summary: (.text | split("\n") | length), link: .url}' notify/notify.sh --dry-run - 2>&1 | tail -1)" '{"summary":3,"link":""}'
@@ -527,6 +540,8 @@ if command -v perl >/dev/null && perl -MDigest::SHA -e1 2>/dev/null; then
   DEPLOYS_NOTIFY_SECRET=new1 DEPLOYS_NOTIFY_SECRET_PREV=old0 DEPLOYS_NOTIFY_KEY_ID=k2 DEPLOYS_NOTIFY_URL=https://hooks.example.test/x notify/notify.sh >/dev/null 2>&1
   contains "notify: rotation signs with both secrets" "$(cat "$tmp/curl.stdin")" 'X-Deploy-Center-Signature-Previous: sha256='
   contains "notify: the key id is sent" "$(cat "$tmp/curl.stdin")" 'X-Deploy-Center-Key-Id: k2'
+  contains "notify: a signed message names its kind" "$(cat "$tmp/curl.stdin")" 'X-Deploy-Center-Event: summary'
+  grep -Eq '^header = "X-Deploy-Center-Delivery: [0-9a-f-]{32,36}"$' "$tmp/curl.stdin" && ok "notify: a signed message has a delivery id" || fail "notify: a signed message has a delivery id" "$(cat "$tmp/curl.stdin")"
 else skip "notify: secret rotation needs perl with Digest::SHA"; fi
 DEPLOYS_NOTIFY_URL='ftp://x' notify/notify.sh >/dev/null 2>&1; expect "notify: refuses a non-http URL" "$?" 1
 # More formats: Teams, Google Chat, Matrix hookshot, Pushover; ntfy priority, tags and a token.
@@ -909,6 +924,8 @@ contains "pre-push: Vercel Git-connected production" "$out" "vercel  site  (prod
 contains "pre-push: names the command that turns it off" "$out" "deploys vercel autodeploy-off site"
 out="$(push "refs/heads/feature $s1 refs/heads/feature $z" https://github.com/me/site)"
 contains "pre-push: Vercel builds a preview of any branch" "$out" "(preview, branch feature)"
+out="$(FAKE_CAPS='[{"id":"vercel","caps":{"preview":false}},{"id":"cloudflare","caps":{"preview":true}}]' push "refs/heads/feature $s1 refs/heads/feature $z" https://github.com/me/site)"
+expect "pre-push: which platforms build every branch comes from providers --json (caps.preview)" "$out" "exit=0"
 out="$(push "refs/heads/feature $s1 refs/heads/feature $z" git@github.com:me/app.git)"
 expect "pre-push: Render ignores other branches" "$out" "exit=0"
 out="$(push "(delete) $z refs/heads/main $s1" git@github.com:me/site.git)"
@@ -1202,7 +1219,9 @@ if command -v ruby >/dev/null; then
   expect "action: started-json lists the started deploys" "$(sed -n 's/^started-json=//p' "$tmp/out" | jq -c 'map(.name)')" '["app-web","api"]'
   expect "action: outputs after starting" "$(grep -v "^started-json=" "$tmp/out" | tr "\n" " ")" "started=2 failed=0 deployed=true "
   REPO='*' FAKE_RC=1 run_step deploy.sh; expect "action: a failed start fails the step" "$?" 1
+  contains "action: the summary lists what started and what failed" "$(cat "$tmp/sum")" '| api | render | failed: HTTP 500 |'
   expect "action: outputs are written before failing" "$(grep -v "^started-json=" "$tmp/out" | tr "\n" " ")" "started=1 failed=1 deployed=false "
+  REPO='*' run_step deploy.sh; contains "action: a started project links to its deploy in the summary" "$(cat "$tmp/sum")" '| app-web | vercel | started | [open](https://x) |'
   REPO='*' FAKE_TEXT=1 run_step deploy.sh; expect "action: an answer that is not JSON fails the step" "$?" 1
   expect "action: and says the counts are unknown" "$(grep -v "^started-json=" "$tmp/out" | tr "\n" " ")" "started=0 failed=0 deployed=false "
   expect "action: repo defaults to the workflow's repository" "$(ruby -ryaml -e 'puts YAML.load_file(ARGV[0])["inputs"]["repo"]["default"]' action/action.yml)" '${{ github.repository }}'
@@ -1250,7 +1269,8 @@ if command -v ruby >/dev/null; then
   EXCLUDE='api, x' run_step changed.sh; expect "action: exclude leaves projects out" "$(grep '^count=' "$tmp/out"):$(jq -c . "$DEPLOYS_CONFIG/ignored.json")" 'count=1:["api"]'
   ONLY='a;b' run_step changed.sh; expect "action: only refuses what is not a name" "$?" 1
   rm -f "$DEPLOYS_CONFIG/ignored.json"
-  run_step plan.sh; expect "action: dry-run shows the plan, starts nothing" "$?:$(grep -c 'Would deploy: app-web' "$tmp/sum")" "0:1"
+  : > "$tmp/ac.log"; FAKE_MCP_CALLS="$tmp/ac.log" run_step plan.sh; expect "action: dry-run shows the plan, starts nothing" "$?:$(grep -c 'vercel  app-web  would-deploy' "$tmp/sum")" "0:1"
+  expect "action: dry-run reads the plan once (JSON only)" "$(grep -c '^deploy-changed' "$tmp/ac.log")" 1
   expect "action: dry-run writes the plan as an output" "$(sed -n '/^plan<</,$p' "$tmp/out" | sed -n 2p | jq -c 'map(.name)')" '["app-web","api"]'
   : > "$tmp/ac.log"; BY_RULES=true WHEN_GREEN=true STRICT=true FAKE_MCP_CALLS="$tmp/ac.log" run_step plan.sh
   contains "action: by-rules, when-green and strict reach the CLI" "$(cat "$tmp/ac.log")" "deploy-changed --json --when-green --strict --by-rules"
@@ -1414,7 +1434,7 @@ fi
 
 # --- Raycast copies the log rules of VS Code (no shared package): the two must not drift ---
 # Prettier wraps the Raycast copy differently: compared without whitespace and trailing commas.
-rules() { sed -n '/^const errorPattern/,$p' "$1" | grep -v 'eslint-disable' | tr -d ' \n' | sed -e 's/,\]/]/g' -e 's/,)/)/g'; }
+rules() { sed -n '/^const errorPattern/,$p' "$1" | grep -v 'eslint-disable' | tr -d ' \n' | sed -e 's/,\]/]/g' -e 's/,)/)/g' -e 's/,}/}/g'; }
 [ "$(rules vscode/src/log.ts)" = "$(rules raycast/src/lib/log.ts)" ] && ok "raycast log.ts has the same error and masking rules as vscode" || fail "raycast log.ts has the same error and masking rules as vscode" "they differ"
 
 # --- the environment the CLI gets: MCP, VS Code and Raycast keep one allowlist (no shared package) ---
@@ -1631,6 +1651,8 @@ contains "digest post: an incomplete list says so" "$(sed 1d <<<"$out" | jq -r .
 
 # post: Slack gets a button to the workflow; the URL goes to curl on stdin
 out="$(RENDER_API_KEY=x DEPLOYS_DIGEST_REPO=me/ops digest/digest.sh --post --dry-run)"
+grep -q "fail-on-risk: \${{ (github.event_name != 'workflow_dispatch' || inputs.checks) && 'red'" digest/examples/approve-deploy.yml && grep -q "when-green: \${{ (github.event_name" digest/examples/approve-deploy.yml \
+  && ok "approve example: green CI, red risk stops and a wait by default" || fail "approve example: green CI, red risk stops and a wait by default" "missing"
 expect "digest post: Slack button to workflow_dispatch" "$(sed 1d <<<"$out" | jq -r '.blocks[1].elements[0].url')" "https://github.com/me/ops/actions/workflows/approve-deploy.yml"
 contains "digest post: short text with counts and PRs" "$(sed 1d <<<"$out" | jq -r .text)" '• app-web: 3 agent, 1 human – #12 Login page; #13 New copy'
 contains "digest post: says nothing deploys without approval" "$(sed 1d <<<"$out" | jq -r .text)" 'Nothing deploys until a person approves (projects: app-web,api).'

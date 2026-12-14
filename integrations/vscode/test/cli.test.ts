@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { test } from "node:test";
@@ -95,6 +95,19 @@ test("a CLI that cannot start is an error, not a hang", async () => {
   assert.equal(r.code, 1);
   assert.equal(r.timedOut, false);
   assert.match(r.stderr, /ENOENT/);
+});
+
+test("a CLI that prints more than the limit is stopped with a plain message, not a cut text", async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "dc-big-"));
+  try {
+    const bin = path.join(dir, "deploys");
+    writeFileSync(bin, "#!/bin/sh\nexec yes 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n");
+    chmodSync(bin, 0o755);
+    const r = await makeRunner(bin)(["journal", "export"], 20000);
+    assert.notEqual(r.code, 0);
+    assert.equal(r.stdout, "");
+    assert.match(r.stderr, /printed more than 32 MB/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
 test("arguments are passed as they are, never through a shell", async () => {

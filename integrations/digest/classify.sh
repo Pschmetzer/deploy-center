@@ -23,7 +23,7 @@
 #   DEPLOYS_AGENT_LABELS   exact label names. Default: see DEFAULT_AGENT_LABELS below.
 #   DEPLOYS_AGENT_BRANCHES branch prefixes. Default: see DEFAULT_AGENT_BRANCHES below.
 
-DEFAULT_AGENT_AUTHORS='*[bot] claude claude-code cursor cursoragent cursor-agent devin devin-ai-integration codex chatgpt-codex-connector copilot copilot-swe-agent *@anthropic.com claude?opus* claude?sonnet* claude?haiku* *copilot*@users.noreply.github.com cursoragent@cursor.com'
+DEFAULT_AGENT_AUTHORS='*[bot] claude claude-code cursor cursoragent cursor-agent devin devin-ai-integration codex chatgpt-codex-connector copilot copilot-swe-agent *@anthropic.com claude?opus* claude?sonnet* claude?haiku* *copilot*@users.noreply.github.com cursoragent@cursor.com aider aider-chat openhands openhands-agent sweep-ai gemini-code-assist google-labs-jules amazon-q-developer amazonq codegen-sh factory-droid'
 DEFAULT_AGENT_LABELS='agent ai-generated ai claude codex cursor devin copilot'
 DEFAULT_AGENT_BRANCHES='claude/ cursor/ codex/ copilot/ devin/'
 

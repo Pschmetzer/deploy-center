@@ -57,6 +57,9 @@ killtree() { local c; for c in $(pgrep -P "$1" 2>/dev/null); do killtree "$c"; d
 limit="${DEPLOYS_PREPUSH_TIMEOUT:-20}"; case "$limit" in ''|*[!0-9]*) limit=20 ;; esac
 # list --json exits 1 when one platform could not be read; what it printed still counts.
 ( exec "$DEPLOYS" list --json >"$tmp/a" 2>/dev/null </dev/null ) & ap=$!; disown "$ap" 2>/dev/null
+# Which platforms build every pushed branch (a preview per branch): `providers --json` (local files, no network) says
+# so with caps.preview. A CLI without it keeps the list that shipped before.
+( exec "$DEPLOYS" providers --json >"$tmp/caps" 2>/dev/null </dev/null ) & pp=$!; disown "$pp" 2>/dev/null
 # Real seconds (SECONDS), not loop passes: starting a process and `kill -0` cost time too. The
 # fallback reads below get their own budget, so a slow `list` does not eat it.
 started=$SECONDS
@@ -66,6 +69,11 @@ while kill -0 "$ap" 2>/dev/null; do
   fi
   sleep 0.2
 done
+# providers is a local read: a moment more at most, inside the same budget.
+while kill -0 "$pp" 2>/dev/null && [ $((SECONDS - started)) -lt "$limit" ]; do sleep 0.1; done
+kill -0 "$pp" 2>/dev/null && killtree "$pp"
+every="$(jq -c '[.[] | select(.caps.preview == true) | (.id // .name)] | select(length > 0)' "$tmp/caps" 2>/dev/null)"
+[ -n "$every" ] || every='["vercel","cloudflare","amplify"]'
 a="$(cat "$tmp/a" 2>/dev/null)"
 vp="" rp=""
 if ! jq -e 'type=="array" and length > 0' >/dev/null 2>&1 <<<"$a"; then
@@ -90,13 +98,13 @@ done
 v="$(cat "$tmp/v" 2>/dev/null)"; r="$(cat "$tmp/r" 2>/dev/null)"
 jq -e 'type=="array"' >/dev/null 2>&1 <<<"$v" || v='[]'
 jq -e 'type=="array"' >/dev/null 2>&1 <<<"$r" || r='[]'
-hits="$(jq -rn --argjson a "$a" --argjson v "$v" --argjson r "$r" --arg repo "$repo" --args '
+hits="$(jq -rn --argjson a "$a" --argjson v "$v" --argjson r "$r" --argjson every "$every" --arg repo "$repo" --args '
   ($ARGS.positional) as $br
   | $a + (($v | if type=="array" then . else [] end) | map(. + {platform:"vercel"}))
     + (($r | if type=="array" then . else [] end) | map(. + {platform:"render"}))
   | map(select(.auto and ((.repo // "") | ascii_downcase | sub("^github\\.com/"; "")) == ($repo | ascii_downcase)))
   | .[] as $p | $br[] as $b
-  | select(($p.platform | IN("vercel", "cloudflare", "amplify")) or $p.ref == $b)
+  | select(($p.platform | IN($every[])) or $p.ref == $b)
   | "\($p.platform)  \($p.name)  (\(if $p.ref == $b then "production" else "preview" end), branch \($b))\t\("deploys \($p.platform) autodeploy-off \($p.name | if test("^[A-Za-z0-9._:-]+$") then . else @sh end)")"
 ' "${branches[@]}" 2>/dev/null)" || exit 0
 [ -n "$hits" ] || exit 0
