@@ -126,7 +126,7 @@ struct TaskAccount: Decodable, Identifiable, Hashable {
     var title: String { label ?? String(id.prefix(8)) }
 }
 
-struct TaskRunsOn: Decodable, Hashable {
+struct TaskRunsOn: Codable, Hashable {
     let label: String
     let signedIn: Bool
     let week: Double?
