@@ -61,6 +61,26 @@ end
 $env.PROMPT_COMMAND_RIGHT = {|| run-external $"($env.HOME)/.local/bin/deploys-prompt.sh" }
 ```
 
+## Statuszeile von Claude Code
+
+Claude Code führt für seine Statuszeile einen Befehl aus und zeigt die erste Zeile, die er druckt; die Angaben der
+Sitzung kommen als JSON über stdin. Speichere das als `~/.claude/deploys-statusline.sh` (ausführbar): erst der Name
+des Modells, dann das Segment.
+
+```bash
+#!/bin/bash
+model="$(jq -r '.model.display_name // empty' 2>/dev/null)"
+printf '%s %s\n' "$model" "$(~/.local/bin/deploys-prompt.sh)"
+```
+
+und in `~/.claude/settings.json`:
+
+```json
+{ "statusLine": { "type": "command", "command": "~/.claude/deploys-statusline.sh" } }
+```
+
+Das Skript antwortet sofort aus dem Cache, die Statuszeile wartet also nie auf eine Plattform.
+
 ## tmux
 
 ```text

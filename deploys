@@ -1456,8 +1456,8 @@ journal_add() {  # journal_add <platform> <name> <result> <detail> [<extra JSON 
     [ -z "$det" ] || det="$(printf '%s' "$det" | af_mask 2>/dev/null)" || det="[detail not stored: it could not be masked]"
     name="$(printf '%s' "$name" | af_mask 2>/dev/null)" || name="[name not stored]"
   fi
-  jq -nc --arg p "$p" --arg n "$name" --arg r "$3" --arg d "$det" --arg h "$prev" --arg by "$(! declare -F journal_by >/dev/null || journal_by)" --argjson ex "$ex" \
-    '{at:(now | floor | todate), platform:$p, name:$n, result:$r, seconds:null, detail:$d} + (if $by == "" then {} else {by:$by} end) + ($ex | del(.at, .platform, .name, .result, .detail, .by, .prevHash)) + {prevHash:(if $h == "" then null else $h end)}' >> "$f" 2>/dev/null \
+  jq -nc --arg p "$p" --arg n "$name" --arg r "$3" --arg d "$det" --arg h "$prev" --arg by "$(! declare -F journal_by >/dev/null || journal_by)" --arg src "$(! declare -F journal_source >/dev/null || journal_source)" --argjson ex "$ex" \
+    '{at:(now | floor | todate), platform:$p, name:$n, result:$r, seconds:null, detail:$d} + (if $by == "" then {} else {by:$by} end) + (if $src == "" then {} else {source:$src} end) + ($ex | del(.at, .platform, .name, .result, .detail, .by, .source, .prevHash)) + {prevHash:(if $h == "" then null else $h end)}' >> "$f" 2>/dev/null \
     || echo "Warning: could not write the history ($f): the disk may be full or the file read-only; this action is not in it" >&2
   [ -z "$locked" ] || file_unlock "$f"
 }

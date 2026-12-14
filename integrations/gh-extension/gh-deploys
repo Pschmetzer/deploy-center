@@ -1,0 +1,18 @@
+#!/bin/bash
+# gh deploys: Deploy Center's `deploys` as a GitHub CLI extension. Every argument goes to deploys as it is:
+#   gh deploys changed
+#   gh deploys explain example-web
+# It finds deploys on PATH, else in DEPLOYS_BIN, else inside Deploy Center.app. It adds nothing of its own:
+# a start still needs --yes, as with deploys itself.
+set -u
+bin="${DEPLOYS_BIN:-}"
+if [ -z "$bin" ]; then
+  if command -v deploys >/dev/null 2>&1; then bin="$(command -v deploys)"
+  else
+    for a in "/Applications/Deploy Center.app" "$HOME/Applications/Deploy Center.app"; do
+      [ -x "$a/Contents/Resources/deploys" ] && { bin="$a/Contents/Resources/deploys"; break; }
+    done
+  fi
+fi
+[ -n "$bin" ] && [ -x "$bin" ] || { echo "gh deploys: the deploys CLI was not found. Install it (https://deploycenter.app) or set DEPLOYS_BIN." >&2; exit 127; }
+DEPLOYS_SOURCE="${DEPLOYS_SOURCE:-gh}" exec "$bin" "$@"
