@@ -34,9 +34,9 @@ envage_print() {
   jq -r 'def late: .projects[] | select(.changed) | "  \(.project) (\(.platform)): \(.changed | join(", "))";
     if ([late] | length) > 0 then "Changed since the live deploy (not on the site until the next deploy):", late else empty end,
     if ([.projects[] | select(.vars | length > 0)] | length) == 0 then empty else
-    .days as $d | "Environment variables (names only) unchanged for \($d) days or more:",
+    .days as $d | "Environment variables (names only) unchanged for \($d) day\(if $d == 1 then "" else "s" end) or more:",
     (.projects[] | select(.vars | length > 0) | "  \(.project) (\(.platform)): \(.old) of \(.total)",
-      (.vars[] | "    \(.key)  \(if .days == null then "age unknown" else "\(.days) days" end)\(if (.targets | length) > 0 then "  \(.targets | join(", "))" else "" end)")) end' <<<"$1"
+      (.vars[] | "    \(.key)  \(if .days == null then "age unknown" else "\(.days) day\(if .days == 1 then "" else "s" end)" end)\(if (.targets | length) > 0 then "  \(.targets | join(", "))" else "" end)")) end' <<<"$1"
   [ "$(jq '[.projects[].vars[]] | length' <<<"$1")" = 0 ] || echo "Rotate a key at its source, then set the new value on the host; nothing was changed here."
 }
 

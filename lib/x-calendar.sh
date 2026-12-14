@@ -36,17 +36,22 @@ calendar_from() {
     def hm($t): ($t | split(":") | (.[0] | tonumber) * 60 + (.[1] | tonumber));
     def stamp($d; $min): ($d * 86400 + $min * 60) as $t | ($d * 86400 | strftime("%Y-%m-%d")) as $k
       | if $tz != "" and ($off[$k] | type) == "number" then ($t - $off[$k] * 60 | strftime("%Y%m%dT%H%M%SZ")) else ($t | strftime("%Y%m%dT%H%M%S")) end;
+    # the same moment as an epoch (floating times as UTC), to keep what has not ended yet
+    def ep($d; $min): ($d * 86400 | strftime("%Y-%m-%d")) as $k | $d * 86400 + $min * 60 - (if $tz != "" and ($off[$k] | type) == "number" then $off[$k] * 60 else 0 end);
     ["mon","tue","wed","thu","fri","sat","sun"] as $wn
     | (.[0] // {}) as $w | ($w.deny // []) as $deny | ($now / 86400 | floor) as $today
     | ($now | strftime("%Y%m%dT%H%M%SZ")) as $dtstamp
-    | [ range(-1; $days) as $o | ($today + $o) as $d | ($d * 86400 | strftime("%Y-%m-%d")) as $date | $wn[($d + 3) % 7] as $wd
+    # One day either side: "today" is the local day of the window, which west of UTC is often the UTC day before.
+    | [ range(-1; $days + 1) as $o | ($today + $o) as $d | ($d * 86400 | strftime("%Y-%m-%d")) as $date | $wn[($d + 3) % 7] as $wd
         | $deny | to_entries[] | . as $e | $e.value as $r
         | select(($r | type) == "object")
         | select(if ($r.dates // null) != null then (($r.dates | index($date)) != null) else true end)
-        | select(if ($r.days // null) != null and (($r.days | length) > 0) then (($r.days | index($wd)) != null) else true end)
+        # as WINDOW_RULE: "Sat" is sat, and an empty list is no day
+        | select(if ($r.days // null) != null then (($r.days | map(tostring | ascii_downcase | .[0:3]) | index($wd)) != null) else true end)
         | (hm($r.from // "00:00")) as $a | (hm($r.to // "24:00")) as $b
-        # the day before only for a closed time that runs over midnight into today (sat 22:00-06:00 on Sunday morning)
-        | select($o >= 0 or $b <= $a)
+        # from what ended within the last day (sat 22:00-06:00 still shows on Sunday) to what starts within the days asked
+        | (if $b > $a then ep($d; $b) else ep($d + 1; $b) end) as $endT
+        | select($endT > $now - 86400 and ep($d; $a) < $now + $days * 86400)
         | { uid: "freeze-\($e.key + 1)-\($date)@deploy-center.invalid",
             start: stamp($d; $a), end: (if $b > $a then stamp($d; $b) else stamp($d + 1; $b) end),
             text: ($r.reason // "closed by the deploy window") } ] as $ev

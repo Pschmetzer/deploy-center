@@ -54,7 +54,7 @@ cpp_print() {
   fi
   jq -r '
     def money: if . == null then "" else " · $\(. * 100 | round / 100)" end;
-    "Builds behind \(.pullRequests) pull requests, last \(.days) days: \(.minutes) min\(.usd | money)",
+    "Builds behind \(.pullRequests) pull request\(if .pullRequests == 1 then "" else "s" end), last \(.days) days: \(.minutes) min\(.usd | money)",
     "  per pull request: \(.perPullRequest.minutes) min\(.perPullRequest.usd | money)",
     (if .withoutPullRequest.builds > 0 then "  builds that name no pull request: \(.withoutPullRequest.builds), \(.withoutPullRequest.minutes) min" else empty end),
     "",

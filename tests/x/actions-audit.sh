@@ -87,7 +87,7 @@ expect "the cache keeps findings per content" "$(jq -c 'keys' "$DEPLOYS_CONFIG/a
 expect "--exit-zero" "$(run 1 --exit-zero >/dev/null; echo $?)" "0"
 expect "an unchanged file is not read again" "$(grep -c 'workflows/' "$GH_LOG")" "0"
 o="$(run 0 --exit-zero)"
-has "text: repo" "$o" "acme/shop  2 workflows, 4 problems, 1 warnings"
+has "text: repo" "$o" "acme/shop  2 workflows, 4 problems, 1 warning"
 has "text: problem" "$o" "PROBLEM  permissions: write-all"
 has "text: none" "$o" "acme/api  no workflow"
 has "text: unreadable" "$o" "Not readable: acme/gone"
