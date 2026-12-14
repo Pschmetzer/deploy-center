@@ -819,6 +819,19 @@ struct ContentView: View {
             MergesHeadline(store: store, showWaiting: { search = "is:waiting" })   // "today N PRs merged · M live" (Shipped.swift)
             SpeedBadge()   // the speed mode: its switch and throughput (Speed.swift)
             CheckMenu { store.openSettings(.claude, anchor: $0) }   // Codex bug scan and nightly check (CodexScan.swift)
+            // The built-in browser with Claude and ChatGPT (AppBrowser), one click from the home screen.
+            Button { AppBrowser.shared.open() } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "globe")
+                    Text(L("ChatGPT · Claude", "ChatGPT · Claude")).lineLimit(1)
+                }
+                .padding(.horizontal, 10).padding(.vertical, 4)
+                .background(Capsule().fill(Color.accentColor.opacity(0.18)))
+                .contentShape(Capsule())
+            }
+            .buttonStyle(.plain).fixedSize()
+            .help(L("Opens the browser with Claude and ChatGPT. Hand a chat to Claude from there.", "Öffnet den Browser mit Claude und ChatGPT. Von dort übergibst du einen Chat an Claude."))
+            .accessibilityLabel(L("Browser with Claude and ChatGPT", "Browser mit Claude und ChatGPT"))
             TextField(L("Search", "Suchen"), text: $search,
                       prompt: Text(L("Search – e.g. is:failed platform:render", "Suchen – z. B. is:failed platform:render")))
                 .textFieldStyle(.roundedBorder)
