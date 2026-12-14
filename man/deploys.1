@@ -380,9 +380,6 @@ deploys prs check: seconds a pull request GitHub refused to merge (a required re
 .B DEPLOYS_PRSCHECK_FIXES
 how often a day deploys prs check tries to fix the same red pull request (default 3)
 .TP
-.B DEPLOYS_PRSCHECK_MERGE_RETRY
-seconds a pull request GitHub refused to merge waits before deploys prs check tries it again (default 21600)
-.TP
 .B DEPLOYS_WATCH_EVERY
 seconds between the redraws of status \-\-watch (default 10)
 .TP
@@ -567,7 +564,7 @@ the older name of DEPLOYS_CLI_TIMEOUT, used where that is not set
 size past which a job log is renamed to .1 (default 1 MB); runs from launchd rotate by themselves, others with DEPLOYS_LOG_ROTATE=1
 .TP
 .B DEPLOYS_CLI_TIMEOUT
-seconds a gh api, glab api or vercel api call may take (default 90; 0 no limit). The Vercel CLI asks DEPLOYS_VERCEL_TIMEOUT first (default 60), then this one
+seconds a gh api or vercel api call may take (default 90; 0 no limit; glab api follows DEPLOYS_GITLAB_TIMEOUT). The Vercel CLI asks DEPLOYS_VERCEL_TIMEOUT first (default 60), then this one
 .TP
 .B DEPLOYS_VERCEL_TIMEOUT
 seconds one vercel call may take (default 60; falls back to DEPLOYS_CLI_TIMEOUT when that is set)
@@ -619,9 +616,6 @@ app: set by the Mac app when it runs deploys; the terminal journal line is skipp
 .TP
 .B DEPLOYS_TARGET
 set for hooks.d scripts: production or preview
-.TP
-.B DEPLOYS_PRS_CLONE_WAIT
-seconds a prs pass waits for a repo's first clone before it goes on without it (default 120)
 .TP
 .B DEPLOYS_HOOK_TIMEOUT
 seconds one hooks.d script may run (default 300; 0 no limit; see "Hooks" below)

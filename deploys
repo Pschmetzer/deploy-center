@@ -3044,11 +3044,11 @@ safe_arg() {
 # A project name as the commands take it: "p:name" is checked without its "p:". Amplify's ids are
 # <appId>/<branch> and go to the aws CLI as two values, never into a URL path: for amplify (an
 # "amplify:" name, or `deploys amplify <verb>`) one / between two safe parts is accepted, and so for
-# Northflank's and Railway's "project/service".
+# Northflank's and Railway's "project/service", and GitHub Pages' "owner/repo".
 safe_name() {  # safe_name <name> [<platform>]
   local n="$1" p="${2:-}"
   case "$n" in *:*) if is_provider "${n%%:*}"; then p="${n%%:*}"; n="${n#*:}"; fi ;; esac
-  if [[ "$p" =~ ^(amplify|northflank|railway)$ ]] && [[ "$n" == ?*/?* ]] && [[ "${n#*/}" != */* ]]; then safe_arg "${n%%/*}"; safe_arg "${n#*/}"; return; fi
+  if [[ "$p" =~ ^(amplify|northflank|railway|ghpages)$ ]] && [[ "$n" == ?*/?* ]] && [[ "${n#*/}" != */* ]]; then safe_arg "${n%%/*}"; safe_arg "${n#*/}"; return; fi
   safe_arg "$n"
 }
 check_args() {  # check_args [--platform <p>] <args...>: every value that is not an option
@@ -3250,7 +3250,7 @@ provider_cmd() {
   elif [ -z "$verb" ]; then sed -n '2,/^$/p' "$SELF" | sed 's/^# \{0,1\}//'; exit 1
   else die "$(meta_str "$p" label) has no command \"$asked\". Its commands: $(provider_verbs "$p")"; fi
   # Production starts wait for the deploy window (docs/SAFE-DEPLOY.md); a forced one is journaled.
-  local name="${1:-}" # the window, locks and journal go by the name as given; only the provider gets the id
+  local name="${1:-}" a=() x; for x in "$@"; do [ "$x" = --yes ] && [[ "$verb" =~ ^(deploy|deploy_json|promote|rollback)$ ]] || a+=("$x"); done; set -- ${a[@]+"${a[@]}"} # --yes: the go-ahead the docs show; providers never see it. The window, locks and journal go by the name as given
   case "$verb" in deploy|deploy_json) [[ " $* " == *" --preview "* ]] || freeze_check "$name" ;;
     promote) [[ " $* " == *" --dry-run "* ]] || freeze_check "$name" ;; esac
   resolve_service "$p" "$verb" "$name"; [ $# = 0 ] || set -- "$SVC_ID" "${@:2}"
@@ -3299,7 +3299,7 @@ case "${1:-} ${2:-}" in
     [ "$forced" = 1 ] && force="$(printf '%s' "$force_reason" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
     while [ $# -gt 0 ]; do
       case "$1" in
-        --preview) pv=1;; --wait) wait_=1;; --dry-run|-n) dry=1;;
+        --preview) pv=1;; --wait) wait_=1;; --dry-run|-n) dry=1;; --yes) ;;  # --yes: the go-ahead (docs/SAFE-DEPLOY.md)
         --ref) [ -n "${2:-}" ] || die_usage "--ref takes a branch name"; safe_ref "$2"; ref="$2"; shift ;;
         --timeout) [ $# -ge 2 ] || die_usage "--timeout takes a time like 30m: deploys deploy <project> --wait --timeout 30m"
           case "$2" in -*) die_usage "--timeout takes a time like 30m, not \"$2\": deploys deploy <project> --wait --timeout 30m";; esac

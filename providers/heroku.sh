@@ -334,7 +334,7 @@ heroku_rollback() {
   local app="$1" target id v out
   if [ -n "${2:-}" ]; then
     heroku_valid "$app" || die "Heroku: \"$app\" is not an app name"
-    case "$2" in *[!A-Za-z0-9-]*) die "Not a release id or version: $2" ;; esac
+    case "$2" in -*|*[!A-Za-z0-9-]*) die "Not a release id or version: $2" ;; esac
     id="${2#v}"; v="$id"
   else
     target="$(heroku_rollback_target "$app")" || exit 1
