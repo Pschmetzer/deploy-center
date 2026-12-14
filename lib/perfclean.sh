@@ -270,7 +270,7 @@ perf_notify() {  # perf_notify <title> <text>
 # red-since time; notifies once red for notifyAfterMin (at most every notifyEveryMin); cleanup every 10 min.
 perf_tick_main() {
   local raw procs conf snap now lvl since last top lastc
-  conf="$(perf_conf)"; raw="$(perf_raw)" || return 0; procs="$(perf_procs)" || return 0
+  conf="$(perf_conf)"; raw="$(perf_raw)" || return 0; procs="$(perf_procs "$(echo "$raw" | awk '{print $5}')")" || return 0
   now="${raw%% *}"
   snap="$(perf_judge "$raw" "$procs" "$conf" "$(perf_prev_sample "$now" 30)")" || return 0
   perf_record "$now" "$(echo "$raw" | awk '{print $11}')"
