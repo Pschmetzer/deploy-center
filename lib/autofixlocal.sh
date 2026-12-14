@@ -102,7 +102,7 @@ af_local_run() {
     sc_checkin "$repo" "$work" 2>/dev/null; rm -f "$AFL_PAY"; return 1
   fi
   af_local_update "$did" '{"step":"claude"}'
-  report="$(SC_RAW="$dir/$did.json" sc_claude "$work" "$(af_local_prompt)" "$AFL_PAY" 2>>"$dir/$did.err")" || true
+  report="$(SCAN_MODEL="$(claude_model autofix "${DEPLOYS_SCAN_MODEL:-sonnet}")" SC_RAW="$dir/$did.json" sc_claude "$work" "$(af_local_prompt)" "$AFL_PAY" 2>>"$dir/$did.err")" || true
   # What the allow list refused: kept, so a build Claude could not run can be allowed next time.
   jq -r '.permission_denials[]? | "denied: " + ((.tool_input.command // .tool_name) | tostring | .[0:200])' "$dir/$did.json" >> "$dir/$did.err" 2>/dev/null || true
   rm -f "$dir/$did.json"

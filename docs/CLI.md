@@ -662,7 +662,7 @@ Examples for scripts: [Use deploys in scripts: exit codes and JSON](https://depl
 | `DEPLOYS_SCAN_TIMEOUT` | seconds a `scan` session may run (default 5400) |
 | `DEPLOYS_SCAN_PER_DAY` | scans per account per 24 hours (default 4) |
 | `DEPLOYS_SCAN_MAX_FIXES` | fixes one scan may hand over (default 5) |
-| `DEPLOYS_SCAN_MODEL` | the model of a scan (default `sonnet`) |
+| `DEPLOYS_SCAN_MODEL` | the model of a scan (default Haiku); runs that repair code (autofix, conflicts, red checks) default to Sonnet. Per kind: `models.json` in the config folder, `{"scan":…,"autofix":…,"conflicts":…,"checkfix":…}` |
 | `DEPLOYS_SCAN_DIR` | where scan results are kept (default `scan/` in the config folder) |
 | `DEPLOYS_NIGHTLY_MAX_SCANS` | scans one nightly check may start (default 2) |
 | `DEPLOYS_BUILD_CACHE_TOKEN` | the token of `deploys build-cache` instead of the keychain (PERF.md) |

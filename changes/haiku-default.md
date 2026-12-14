@@ -1,0 +1,1 @@
+- Claude checks, status, nudge, summary and morning runs (and `deploys ai`) now use Haiku by default; only code repair (build autofix, conflicts, check fixes) uses Sonnet. Change per run type in `models.json` in the config folder (`scan`, `autofix`, `conflicts`, `checkfix`).

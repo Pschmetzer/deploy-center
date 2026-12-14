@@ -90,3 +90,11 @@ prs_profiles_main() {
     *) die_usage "deploys prs claude accounts [--json] | add <name> | login <name> | use <name|default> | remove <name>" ;;
   esac
 }
+
+# The model of each kind of Claude run: checks and summaries run on Haiku, only runs that repair code on Sonnet.
+# models.json in the config folder overrides one kind: {"scan":"sonnet","autofix":"opus","conflicts":…,"checkfix":…}.
+claude_model() {  # claude_model <kind> <default>
+  local m=""
+  [ ! -f "$CONFIG_DIR/models.json" ] || m="$(jq -r --arg k "$1" '.[$k] // empty | strings | select(test("^[A-Za-z0-9._-]+$"))' "$CONFIG_DIR/models.json" 2>/dev/null)" || m=""
+  printf '%s' "${m:-$2}"
+}
