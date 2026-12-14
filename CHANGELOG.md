@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys new-projects` names projects that appeared since the last look (exit 1 when a push deploys one), `deploys rollback-prs` lists the pull requests a rollback would take out again, and `deploys checklist <p> --after` keeps points for after a deploy (`after:<p>`, `after:*`).
 - Mac app: pause updating (one hour or until tomorrow), repeat the last run, one question for several critical projects, a reason for rollbacks and row deploys, a status without answer for 20 minutes reads as unknown; at most four background reads at once.
 - Mac app: settings export and import (no keys or safety switches), sound per event, "Deploy later" in project details, search the newest builds of all projects, "Open pull request" and "Mute this repo" on session notes, a reason and reminder for guard allowances.
 - Mac app: the build-error prompt lists the files changed since the last live deploy; speed-mode deploys in the costs sheet, speed rounds and sessions on the performance chart, sessions per model, "Updated … ago" in the footer.

@@ -48,7 +48,7 @@ Hinweis: Das sind ~150 geprüfte Punkte, keine 1000. Mehr wäre Füllmaterial; d
 33. ✅ (`deploys render run-cron <job> --yes`) **Deploy für Cron-Jobs/Worker anders benennen:** Render `cron_job` „Jetzt ausführen“ statt „deployen“.
 34. ✅ (`deploys render resume <dienst> --yes`) **Render „Dienst fortsetzen“** für pausierte Dienste direkt aus der Zeile (aktuell nur „pausiert“ + ausgegraut).
 35. ✅ (`deploys render restart <dienst> --yes`) **Render „Neu starten“ ohne Build** (kostet keine Build-Minuten).
-36. **Erneut versuchen** soll bei Build-Fehler „mit leerem Cache“ anbieten (Render hat `--clear-cache`).
+36. ✅ (`deploys deploy <p> --no-cache`) **Erneut versuchen** soll bei Build-Fehler „mit leerem Cache“ anbieten (Render hat `--clear-cache`).
 37. **Doppelstart-Schutz sichtbar machen:** Wenn die 60-s-Sperre greift, Mitteilung erklären statt nur Fehler.
 38. ✅ **Queue-Anzeige:** „Platz 3 von 7“, geschätzte Wartezeit aus `usualMinutes`.
 39. **Queue pausieren/fortsetzen** (z. B. Mittagspause), Reihenfolge per Ziehen ändern.
@@ -90,7 +90,7 @@ Hinweis: Das sind ~150 geprüfte Punkte, keine 1000. Mehr wäre Füllmaterial; d
 66. ★ **Kostenübersicht auch für Render** (Dienstpläne, Bandbreite, Build-Minuten soweit die API es liefert).
 67. ✅ ★ **Budget-Grenze:** „Monatsbudget 50 $“, Mitteilung bei 80 %, Anzeige „Rest bis Limit“.
 68. **„Was hätte Auto-Deploy gekostet?“:** Pushes × Preis pro Build gegen tatsächliche Builds, als Ersparnis-Zahl groß im Fenster.
-69. **Teuerste Projekte** als Rangliste (heute nur kleine Zahl in der Zeile).
+69. ✅ (`deploys forecast` je Projekt) **Teuerste Projekte** als Rangliste (heute nur kleine Zahl in der Zeile).
 70. **Kosten pro Deploy in der Bestätigung** (steht in IDEEN-2 #46 als erledigt – für Sammel-Deploy als Summe fehlt sie).
 71. **Zeitraum wählbar** (7/14/30/90 Tage), Monatsvergleich.
 72. ✅ **CSV/PDF-Export** für Buchhaltung.
@@ -141,7 +141,7 @@ Hinweis: Das sind ~150 geprüfte Punkte, keine 1000. Mehr wäre Füllmaterial; d
 111. **Widget** (WidgetKit): Zahl wartender PRs, Mini-Verlauf.
 112. **MCP-Server** über `deploys` (alte #94/#80, nie gebaut) – für Claude-Sitzungen.
 113. **`deploys` als Homebrew-Formel** und Cask für die App.
-114. **Slack/Discord/Teams-Webhook** nach Sammel-Deploy mit Release-Notes (Idee 53).
+114. ✅ (`integrations/notify`) **Slack/Discord/Teams-Webhook** nach Sammel-Deploy mit Release-Notes (Idee 53).
 115. **E-Mail-/Push-Zusammenfassung am Abend** („heute 6 live, 2 offen“).
 116. ✅ **launchd-Vorlage** für `deploys deploy-changed --yes` mit Log-Datei.
 117. ✅ **GitHub-Action-Vorlage:** Deploy nach Merge mit Label `deploy` – ersetzt Auto-Deploy ohne Dauerbuilds.
