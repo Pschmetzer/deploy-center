@@ -797,6 +797,7 @@ struct DeployCenterApp: App {
             // View menu: demo mode without opening Settings (⌥⌘D is the system's Dock shortcut).
             CommandGroup(after: .toolbar) {
                 Toggle(L("Demo Mode", "Demo-Modus"), isOn: $demoMode).keyboardShortcut("d", modifiers: [.command, .shift])
+                Button(L("Claude Browser", "Claude-Browser")) { ClaudeBrowser.shared.open() }
             }
             CommandGroup(after: .appInfo) {
                 if let since = updates.waitingSince {
