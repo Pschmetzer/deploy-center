@@ -529,13 +529,15 @@ cloudflare_rollback_target() {
 }
 
 cloudflare_rollback() {
-  local p="$1" id="${2:-}"
+  local p="$1" id="${2:-}" proj
   if [ -z "$id" ]; then
     id="$(cloudflare_rollback_target "$p" | jq -r .id)" || exit 1
     [ -n "$id" ] || exit 1
   fi
   case "$id" in *[!A-Za-z0-9_-]*) die "\"$id\" is not a Cloudflare deployment id";; esac
-  cf_call POST "$(cf_proj "$p")/deployments/$id/rollback" | jq "$CF_PHASE"' cf_dep | {id, url, state:cf_raw, phase}'
+  # In a variable: `deploys` calls this behind `||` (no set -e), where a refused name must still end it here.
+  proj="$(cf_proj "$p")" || exit 1
+  cf_call POST "$proj/deployments/$id/rollback" | jq "$CF_PHASE"' cf_dep | {id, url, state:cf_raw, phase}'
 }
 
 # cloudflare_logs <project> [lines] [<id>]

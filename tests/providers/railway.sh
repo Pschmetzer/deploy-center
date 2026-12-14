@@ -24,7 +24,7 @@ cfg="$(cat)"; prev=""; body=""
 for a in "$@"; do [ "$prev" = --data-binary ] && body="$(cat "${a#@}")"; prev="$a"; done
 echo "body $body" >> "$CALLS"; echo "args $*" >> "$CALLS"
 # SWAP: a fixture that takes over once the redeploy mutation has gone out (the new deployment appears).
-case "$body" in *serviceInstanceRedeploy*) [ ! -f "${SWAP:-/nonexistent}" ] || cp "$SWAP" "$FIXTURES/railway/POST_graphql_v2.json" ;; esac
+case "$body" in *serviceInstanceRedeploy*|*deploymentRollback*) [ ! -f "${SWAP:-/nonexistent}" ] || cp "$SWAP" "$FIXTURES/railway/POST_graphql_v2.json" ;; esac
 # PAGE2: the answer (body, newline, status) for a request that asks for the page after cursor c2.
 case "$body" in *'"a":"c2"'*) [ ! -f "${PAGE2:-/nonexistent}" ] || { cat "$PAGE2"; exit 0; } ;; esac
 # SVC2: the answer for the query that reads a project's services after the first page.
@@ -119,8 +119,11 @@ printf '%s\n200\n' "$(head -n 1 "$f" | jq -c '.data.deployments.edges[0].node.me
 t="$(railway_rollback_target "$ID")"
 expect "rollback target: the same one, read only" "$(echo "$t" | jq -c '[.id, .wasLive, .liveId, .sha[0:7]]'):$(bodies | grep -c deploymentRollback)" '["dep-old-2",true,"dep-live-3","2b3c4d5"]:0'
 : > "$CALLS"
-expect "rollback: the newest earlier deployment Railway can go back to" "$(railway_rollback "$ID" | jq -r '.id')" "dep-old-2"
+expect "rollback: the newest earlier deployment Railway can go back to, never as the id to watch" "$(railway_rollback "$ID" 2>/dev/null | jq -c '[.id, .target, .phase]')" '[null,"dep-old-2","building"]'
 expect "rollback: the mutation names it" "$(bodies | grep deploymentRollback | jq -r '.variables.d')" "dep-old-2"
+cp "$f" "$tmp/before-rb.json"
+expect "rollback: the new deployment is the one to watch" "$(SWAP="$tmp/swap.json" railway_rollback "$ID" dep-old-2 | jq -c '[.id, .target, .phase]')" '["dep-new-4","dep-old-2","queued"]'
+cp "$tmp/before-rb.json" "$f"
 rm -rf "$tmp/fx"; cp -R tests/fixtures "$tmp/fx"
 expect "logs: the end of the build log" "$(railway_logs "$ID" 2 | tr '\n' '|')" "Step 2/4: build|Step 3/4: ship|"
 expect "logs: lines must be a number" "$( (railway_logs "$ID" x) >/dev/null 2>&1; echo $?)" "1"
