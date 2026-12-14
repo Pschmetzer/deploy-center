@@ -3,6 +3,7 @@
 ## Unreleased
 
 - MCP server: read-only tools `deploys_traffic`, `deploys_comments`, `deploys_crons`, `deploys_retention`, `deploys_maintenance_status` and `deploys_vercel_budget`.
+- Providers: a Railway rollback reports the new deployment (or no id), not the old one it goes back to, so watching it no longer ends as "canceled"; a Cloudflare rollback stops at a refused project name instead of calling the API with half a path.
 - Docs: the German CLI page now lists `traffic`, `comments`, `crons`, `retention`, `purge`, `maintenance`, `attack-mode`, `ci-rerun`, `render-scale`, `render-job`, `vercel-budget` and the platforms’ own commands.
 - Providers: Deno Deploy's list and `latest` show the production branch, not a preview branch's newer deployment (as a deploy already did); a Northflank list reads the key once instead of for every page and build; Heroku names a rollback by release id "release …"; a Firebase deploy with an unusable answer frees its start lock.
 - Homebrew installs now carry the changelog and the shortcut list, so `deploys whatsnew` and `deploys shortcuts` work; the Mac load widget says "full in 1 day"; the lock-screen problems widget names the day of an older state, and "since" follows the widget language; `scripts/bump.sh` stops when jq cannot read the lockfile.
