@@ -413,6 +413,12 @@ rollback_dry() {
     "  made      \(if .createdAt then "\(.createdAt | strftime("%Y-%m-%d %H:%M")) UTC (\(.createdAt | ago))" else "unknown" end)",
     "  was live  \(if .wasLive == true then "yes" elif .wasLive == false then "no (never production)" else "unknown" end)",
     (if .liveId then "  live now  \(.liveId)" else empty end)' <<<"$t"
+  # Retention removes old deploys: say until when this one is there to go back to (a warning only, no stop).
+  if [ "$plat" = vercel ] && declare -F vercel_expires >/dev/null; then
+    local x; x="$(vercel_expires "$pid" "$(jq -r .id <<<"$t")" 2>/dev/null)" || x=""
+    [[ "$x" =~ ^[0-9]+$ ]] && jq -rn --argjson x "$x" --argjson now "$now" '(($x - $now) / 86400 | floor) as $d
+      | "  kept till \($x | strftime("%Y-%m-%d")) by the retention setting\(if $d <= 7 then " - WARNING: gone in \([$d, 0] | max) days, then this rollback is not possible" else "" end)"'
+  fi
   ! declare -F pin_line >/dev/null || pin_line "$name"
   echo "Nothing was rolled back. To do it: deploys rollback $name${want:+ $want}"
 }

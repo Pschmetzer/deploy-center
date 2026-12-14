@@ -553,6 +553,13 @@ vercel_cli_unpause() {
   echo "Resumed $p."
 }
 
+# vercel_expires <project> <deployment>: when the project's retention removes it (Unix seconds; `expiration` of
+# /v7/deployments), else nothing.
+vercel_expires() {
+  vercel_call "/v7/deployments?projectId=$(vuri "$1")&ids=$2&limit=1" \
+    | jq -r --arg d "$2" '(.deployments // [])[] | select(.uid == $d and (.expiration | type) == "number") | .expiration / 1000 | floor'
+}
+
 # vercel_env_names <project id>: [{key, targets}] of the project's variables. The answer may carry values: only key and
 # target are taken, in the same pipe, so nothing else is kept (lib/envdiff.sh). Optional function of the provider contract.
 vercel_env_names() {
