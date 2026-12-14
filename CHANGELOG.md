@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `ios/` has a README (English and German): the folders, how to build and test without an account, the rules.
 - The docs folder has a German index, `docs/README.de.md`; the German README links to it.
 - Docs pages on the website turn `<https://…>` addresses into links instead of showing the angle brackets (the status page add-on's Netlify Drop step).
 - `man deploys` has an EXAMPLES section with ten everyday calls.
