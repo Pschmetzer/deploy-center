@@ -387,7 +387,7 @@ Gelesen gegen den Arbeitsstand von `feat/settings-tabs` (auf `origin/main` aa128
 
 236. [Feature] **Eigene Grenze pro Plattform.** `maxParallel` gilt für alle zusammen; Vercel-Tarif erlaubt z. B. 1 gleichzeitigen Build, Render mehrere. Grenze je Anbieter in Settings → Deploy. (app/Store.swift:648 und 723)
 237. [Feature] **Live-Check auch für Vorschauen.** Nach `ready` einer Vorschau wird nichts geprüft; dieselbe `checkSite`-Prüfung (ohne Rollback) auf die Vorschau-URL. (app/Store.swift:940–943)
-238. [Feature] **Antworten von „Claude fragen“ zwischenspeichern.** Jedes Öffnen und jeder Sprachwechsel kostet neue Tokens; pro (Frage, Projekt, Kopf-SHA, Sprache) eine Antwort merken, „Neu fragen“ als Knopf. (app/ClaudeAI.swift:275–279)
+238. ✅ [Feature] **Antworten von „Claude fragen“ zwischenspeichern.** Jedes Öffnen und jeder Sprachwechsel kostet neue Tokens; pro (Frage, Projekt, Kopf-SHA, Sprache) eine Antwort merken, „Neu fragen“ als Knopf. (app/ClaudeAI.swift:275–279)
 239. [Feature] **iPhone nach Schlüsselwechsel sofort aktualisieren.** `saveRenderKey` und `ai set-key` stoßen kein `PhoneLinkModel.pushIfOn()` an; das iPhone hat bis zum nächsten Start den alten Key. (app/Store.swift:506–513)
 240. [Feature] **Erlaubnis-Ende als Mitteilung.** `AutoDeployAllowance.expiresAt` ist bekannt; 10 Minuten vorher „Auto-Deploy für X endet um 14:30 – verlängern?“. (app/Store.swift:145–148)
 
