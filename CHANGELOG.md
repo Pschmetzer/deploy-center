@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys-prompt.sh --prometheus` prints the failed, building and waiting counts as Prometheus metrics for node_exporter's textfile collector.
 - The Raycast, Alfred and SwiftBar guide names Hammerspoon, Übersicht, WezTerm, Zellij and Nushell and links to their snippets.
 - `ios/` has a README (English and German): the folders, how to build and test without an account, the rules.
 - The docs folder has a German index, `docs/README.de.md`; the German README links to it.
