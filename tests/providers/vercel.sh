@@ -146,6 +146,17 @@ fresh; lib 'vercel_cli_unpause alpha --yes' >/dev/null
 expect "not paused: nothing sent" "$(calls '--method POST')" "0"
 cp tests/fixtures/vercel/GET_v9_projects_alpha.json "$fx/"
 
+# --- rollback target and retention ---
+fresh
+printf '{"deployments":[{"uid":"dpl_alpha0","expiration":1767484800000}]}\n200\n' > "$fx/GET_v7_deployments_projectId_alpha_ids_dpl_alpha0_limit_1.json"
+expect "expiry of a deploy, in seconds" "$(lib 'vercel_expires alpha dpl_alpha0')" "1767484800"
+dry='vercel_rollback_target() { echo "{\"id\":\"dpl_alpha0\"}"; }; DEPLOYS_NOW=1767225600; date() { echo "$DEPLOYS_NOW"; }; rollback_dry vercel alpha alpha'
+fresh; o="$(lib "$dry")"
+expect "dry run: warns when the target is about to be removed" "$(echo "$o" | grep -c 'kept till 2026-01-04.*WARNING: gone in 3 days')" "1"
+rm -f "$fx/GET_v7_deployments_projectId_alpha_ids_dpl_alpha0_limit_1.json"
+fresh; o="$(lib "$dry")"
+expect "dry run: no expiry, no line" "$(echo "$o" | grep -c 'kept till')" "0"
+
 # --- the team is never dropped ---
 fresh
 out="$(DEPLOYS_VERCEL_TEAM="" VFAIL=/v2/teams lib 'vercel_call /v9/projects/alpha')"; rc=$?
