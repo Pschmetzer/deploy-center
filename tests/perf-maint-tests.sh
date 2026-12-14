@@ -14,7 +14,8 @@ expect() { [ "$2" = "$3" ] && ok "$1" || fail "$1" "expected [$3], got [$2]"; }
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 export DEPLOYS_CONFIG="$tmp/config" HOME="$tmp/home" NO_COLOR=1 DEPLOYS_TESTING=1
 mkdir -p "$HOME" "$DEPLOYS_CONFIG/perf" "$tmp/bin"
-wt() { bash -c '. lib/x-worktree-deps.sh; PERF_DIR="$DEPLOYS_CONFIG/perf"; PERF_CONF="$DEPLOYS_CONFIG/perf.json"; wtdeps_tick'; }
+wt() { rm -f "$DEPLOYS_CONFIG/perf/wtdeps-last"; wt1; }   # as if a session file had changed
+wt1() { bash -c '. lib/x-worktree-deps.sh; PERF_DIR="$DEPLOYS_CONFIG/perf"; PERF_CONF="$DEPLOYS_CONFIG/perf.json"; wtdeps_tick'; }
 
 # --- wtdeps_tick ---
 W="$tmp/src/app"; mkdir -p "$W/node_modules/pkg"; git init -q "$W"
@@ -41,14 +42,18 @@ wt
 expect "wtdeps tick: worktree a (same lockfile) cloned" "$(cmp -s "$W/node_modules/pkg/index.js" "$W/.claude/worktrees/a/node_modules/pkg/index.js" && echo same)" same
 expect "wtdeps tick: b (other lockfile) and c (has one) left alone" "$([ -e "$W/.claude/worktrees/b/node_modules" ] && echo b)$(ls "$W/.claude/worktrees/c/node_modules" | wc -l | tr -d ' ')" 0
 expect "wtdeps tick: one cp, logged" "$(wc -l < "$tmp/calls" | tr -d ' ') $(grep -c 'worktree-deps .*/a: node_modules cloned' "$DEPLOYS_CONFIG/perf/clean.log")" "1 1"
+git -C "$W" worktree add -q -b w-e "$W/.claude/worktrees/e" 2>/dev/null
+wt1; expect "wtdeps tick: no session file changed, no look" "$([ -e "$W/.claude/worktrees/e/node_modules" ] && echo made || echo none)" none
+touch "$tmp/sessions/4242.json"; sleep 1; touch "$tmp/sessions/4242.json"
+wt1; expect "wtdeps tick: a session file changed, new worktree cloned" "$([ -e "$W/.claude/worktrees/e/node_modules" ] && echo made || echo none)" made
 rm -rf "$W/.claude/worktrees/a/node_modules"
-wt; expect "wtdeps tick: a worktree is looked at once" "$(wc -l < "$tmp/calls" | tr -d ' ')" 1
+wt; expect "wtdeps tick: a worktree is looked at once" "$(wc -l < "$tmp/calls" | tr -d ' ')" 2
 # The main checkout without node_modules: tried again later, cloned once it has them.
 git -C "$W" worktree add -q -b w-d "$W/.claude/worktrees/d" 2>/dev/null; mv "$W/node_modules" "$tmp/nm"
 wt; expect "wtdeps tick: main checkout has no node_modules yet" "$([ -e "$W/.claude/worktrees/d/node_modules" ] && echo made || echo none)" none
 mv "$tmp/nm" "$W/node_modules"; wt
 expect "wtdeps tick: cloned once the main checkout has them" "$([ -e "$W/.claude/worktrees/d/node_modules/pkg/index.js" ] && echo made || echo none)" made
-DEPLOYS_WTDEPS_OS=Linux wt; expect "wtdeps tick: nothing off macOS" "$(wc -l < "$tmp/calls" | tr -d ' ')" 2
+DEPLOYS_WTDEPS_OS=Linux wt; expect "wtdeps tick: nothing off macOS" "$(wc -l < "$tmp/calls" | tr -d ' ')" 3
 unset DEPLOYS_WTDEPS_OS DEPLOYS_WTDEPS_CP
 
 # --- perf maint: the weekly upkeep ---
@@ -85,7 +90,7 @@ expect "perf maint: dockerImageDays" "$(grep -c 'until=336h' "$tmp/mcalls")" 1
 B="$tmp/code"; mkdir -p "$B/one/node_modules/x/node_modules" "$B/one/.next" "$B/one/src" "$B/two/apps/web/.turbo"
 echo "{\"roots\":[\"$B\"]}" > "$DEPLOYS_CONFIG/clean.json"
 mp perf maint --yes >/dev/null
-expect "perf maint backup: node_modules, .next, .turbo left out, nested not" "$(grep '^tmutil addexclusion' "$tmp/mcalls" | cut -d' ' -f3 | sed "s|^$B/||" | sort | tr '\n' ' ')" "$W/.claude/worktrees/c/node_modules $W/.claude/worktrees/d/node_modules $W/node_modules one/.next one/node_modules two/apps/web/.turbo "
+expect "perf maint backup: node_modules, .next, .turbo left out, nested not" "$(grep '^tmutil addexclusion' "$tmp/mcalls" | cut -d' ' -f3 | sed "s|^$B/||" | sort | tr '\n' ' ')" "$W/.claude/worktrees/c/node_modules $W/.claude/worktrees/d/node_modules $W/.claude/worktrees/e/node_modules $W/node_modules one/.next one/node_modules two/apps/web/.turbo "
 printf '#!/bin/bash\necho "tmutil $*" >> "%s/mcalls"\n[ "$1" != isexcluded ] || echo "[Excluded]    $2"\n' "$tmp" > "$tmp/mbin/tmutil"
 : > "$tmp/mcalls"; mp perf maint --yes >/dev/null
 expect "perf maint backup: already left out, not again" "$(grep -c '^tmutil addexclusion' "$tmp/mcalls")" 0
@@ -102,5 +107,12 @@ expect "perf maint due: not while the Mac is busy" "$(due $((t0 + 8 * 86400)))" 
 echo '{"level":"green"}' > "$DEPLOYS_CONFIG/perf/status.json"; echo '{"maintenance":{"enabled":false}}' > "$DEPLOYS_CONFIG/perf.json"
 expect "perf maint due: off" "$(due $((t0 + 8 * 86400)))" not
 rm -f "$DEPLOYS_CONFIG/perf.json"
+
+# disk_detach (the automatic disk free and report): at background priority
+mkdir -p "$tmp/tp"; printf '#!/bin/bash\necho "taskpolicy $*" > "%s/tp/called"\nshift\nexec "$@"\n' "$tmp" > "$tmp/tp/taskpolicy"; chmod +x "$tmp/tp/taskpolicy"
+printf '#!/bin/bash\necho "ran $*" > "%s/tp/ran"\n' "$tmp" > "$tmp/tp/self"
+env PATH="$tmp/tp:$PATH" SELF="$tmp/tp/self" bash -c '. lib/disk.sh 2>/dev/null; disk_detach /dev/null disk free --yes --auto; wait'
+for i in 1 2 3 4 5 6 7 8 9 10; do [ -f "$tmp/tp/ran" ] && break; sleep 0.2; done
+expect "disk_detach: under taskpolicy -b" "$(cut -d' ' -f1-2 "$tmp/tp/called" 2>/dev/null) / $(cat "$tmp/tp/ran" 2>/dev/null)" "taskpolicy -b / ran disk free --yes --auto"
 
 [ "$fails" = 0 ] && echo "perf-maint: all passed" || { echo "perf-maint: $fails failed"; exit 1; }
