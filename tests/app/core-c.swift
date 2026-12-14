@@ -41,6 +41,8 @@ private func unwrapped(_ x: Any) -> Any {
     expect("vercel project: only the name is a must", v?.name, "demo")
     expect("vercel project: a number as text counts", v?.lastAt, 1_700_000_000.0)
     expect("vercel project: missing auto is false", v?.auto, false)
+    expect("vercel project: paused is read", (try? JSONDecoder().decode(VercelProject.self, from: Data(#"{"name":"demo","paused":true}"#.utf8)))?.paused, true)
+    expect("vercel project: a staged build is read", (try? JSONDecoder().decode(VercelProject.self, from: Data(#"{"name":"demo","staged":"dpl_1"}"#.utf8)))?.staged, "dpl_1")
     expect("vercel project: no name is dropped", (try? JSONDecoder().decode(VercelProject.self, from: Data(#"{"auto":true}"#.utf8))) == nil, true)
     let lossy = try? decodeLossy(VercelProject.self, from: Data(#"[{"name":"a"},{"auto":1},{"name":"b"}]"#.utf8), label: "test json")
     expect("lossy list: broken rows skipped", lossy?.count, 2)

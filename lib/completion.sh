@@ -89,6 +89,8 @@ watch:--preview --timeout --interval --quiet --json --and --notify --then
 verify:--path --expect --follow --tries --every --need --max-time --match --header --cert-days --warmup --retry-connrefused --watch-timeout --rollback-after --no-rollback --url --json
 logs:--id --runtime --follow --grep --json
 rollback:--yes --dry-run --to --json
+promote:--yes --dry-run
+unpause:--yes
 cancel:--yes --json
 status:--json --no-github --watch --interval
 history:--failed --json
