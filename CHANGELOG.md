@@ -2,9 +2,6 @@
 
 ## Unreleased
 
-- `deploys clean schedule worktrees on` (and a switch under the background jobs): merged worktrees without changes are removed automatically, daily and every few hours by the perf agent. Open Claude sessions, locked worktrees and folders in use stay.
-
-- Uninstall an app: `deploys disk apps trash <app> --with-data` (in the app list: "with its data") moves its settings and data in ~/Library to the Trash with it.
 - Load brake: the perf agent moves running check processes (the runner and its workers, also those started without the gate) to background priority with `taskpolicy -b -p` while the Mac is yellow or red, and gives full priority back when it is green, so the Mac stays usable during big test runs. Where `taskpolicy` cannot change a running process, it uses `renice` instead.
 - Website checks: the calculator, theme switch, copy buttons, search keys and install tabs are tested in a browser (`tests/site-tests.sh`); a German page with other FAQ questions or HowTo steps than its English twin fails `check-site.py`, and English paragraphs on German pages and German docs far shorter than the English ones are warned about; the weekly external link check asks a failing address twice and reads a list of known false alarms that expire (`scripts/external-links-allow.txt`). Releases: `scripts/appcast.py --zip` takes the minimum macOS from the app in the zip and stops when it differs.
 - Load brake: herd protection. When the load dips, the waiting heavy commands no longer all start at once: they start one after the other, oldest first, at least 20 s apart, and a command that had to wait needs two readings in a row with room (`settle` in perf.json) before it starts.
