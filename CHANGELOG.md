@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `deploys updates` and the window "App Updates": Homebrew and App Store updates that wait, with the command for each.
+
 - Load brake: heavy checks count by weight, not one each: a `vitest run` with N workers weighs about N/4, a `tsc` with a big heap 2, a run over 4 GB memory at least 2, and `npm run test` with its shell and vitest counts once. `deploys perf status` lists the runs with their weight.
 - iPhone app releases: `scripts/check-appstore.py` (also in `scripts/precheck.sh`) checks the store texts against Apple's limits and keeps third-party names out of name, subtitle and keywords; "What's New" lives in `ios/AppStore/whatsnew.en.md` and `.de.md` and must match the app's version. `ios/smoke.sh` also tries the smallest iPhone, the largest iPad, dark mode with more contrast and the app's `deploycenter://` links.
 - Hosts: a newer Cloudflare preview no longer shows as the production state; Deno Deploy finds production behind more than 20 preview deployments; GitHub Pages looks further back when the last five runs failed; `headers-check` no longer fetches twice because a header value contains 405.
