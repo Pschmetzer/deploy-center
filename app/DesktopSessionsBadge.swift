@@ -51,6 +51,13 @@ enum DesktopSessionsBadgeText {
         }
         return L("Claude: sign in to clean up cloud sessions", "Claude: für Cloud-Aufräumen anmelden")
     }
+    /// The first `limit` names as a list, the rest counted; nil without a name.
+    static func preview(_ names: [String], limit: Int = 10) -> String? {
+        guard !names.isEmpty else { return nil }
+        var out = names.prefix(limit).map { "• " + $0 }.joined(separator: "\n")
+        if names.count > limit { out += "\n" + L("+\(names.count - limit) more", "+\(names.count - limit) weitere") }
+        return out
+    }
     static let archiveHint = L("Or archive by hand: right-click the session in the Claude sidebar → Archive.",
                                "Oder von Hand: Rechtsklick in der Claude-Seitenleiste → Archivieren.")
 }
@@ -63,6 +70,10 @@ enum DesktopSessionsBadgeText {
         a.messageText = L("Archive \(count) finished \(count == 1 ? "session" : "sessions")?", "\(count) fertige \(count == 1 ? "Sitzung" : "Sitzungen") archivieren?")
         a.informativeText = L("Deploy Center only writes a queue and opens a new Claude session with a prompt. You send it there; Claude shows the whole list and asks you once before it archives them all. Only sessions of the account that is signed in can be archived now; the others stay queued. Undo: Claude's Archived list → Restore.",
                               "Deploy Center schreibt nur eine Warteschlange und öffnet eine neue Claude-Sitzung mit einem Prompt. Du sendest ihn dort ab; Claude zeigt dir die ganze Liste und fragt einmal, bevor es alle archiviert. Nur Sitzungen des angemeldeten Kontos lassen sich jetzt archivieren; die anderen bleiben in der Warteschlange. Rückgängig: Archiv-Liste in Claude → Wiederherstellen.")
+        // Which ones it is about, before the yes.
+        let done = (DesktopSessionsMonitor.shared.snapshot?.accounts ?? []).flatMap(\.sessions).filter { $0.state == "done" }
+        let names = done.filter { ids?.contains($0.id) ?? true }.map { DesktopSessionsText.name($0) }
+        if let preview = DesktopSessionsBadgeText.preview(names) { a.informativeText = preview + "\n\n" + a.informativeText }
         a.addButton(withTitle: L("Not now", "Jetzt nicht"))
         a.addButton(withTitle: L("Queue and open Claude", "Vormerken und Claude öffnen"))
         NSApp.activate(ignoringOtherApps: true)

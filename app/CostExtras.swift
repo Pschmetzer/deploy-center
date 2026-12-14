@@ -25,6 +25,33 @@ enum CostExtras {
           "Gebündelt geliefert in 7 Tagen: \(prs) PRs in " + plural(builds, "Build", "Builds") + ", etwa " + plural(prs - builds, "Build", "Builds") + " gespart")
     }
 
+    /// The deploys speed mode started in the last `days` days: its journal's "deploy" lines "platform/name started …".
+    static func speedStarted(_ entries: [SpeedJournalEntry], days: Int = 7, now: Date = Date()) -> [(platform: String, name: String)] {
+        guard let re = try? NSRegularExpression(pattern: #"^([^/\s]+)/(\S+) started(?=$|:| ->)"#) else { return [] }
+        let from = now.timeIntervalSince1970 - Double(days) * 86_400
+        return entries.compactMap { e in
+            guard e.kind == "deploy", e.at >= from, let t = e.text,
+                  let m = re.firstMatch(in: t, range: NSRange(t.startIndex..., in: t)),
+                  let p = Range(m.range(at: 1), in: t), let n = Range(m.range(at: 2), in: t) else { return nil }
+            return (String(t[p]), String(t[n]))
+        }
+    }
+
+    /// "Speed mode started 4 deploys in 7 days, about $1.20"; nil when it started none. Only Vercel builds have a price.
+    static func speedText(_ started: [(platform: String, name: String)], perBuild: (String) -> Double?, money: (Double) -> String) -> String? {
+        guard !started.isEmpty else { return nil }
+        let prices = started.compactMap { $0.platform.lowercased() == "vercel" ? perBuild($0.name) : nil }
+        let n = plural(started.count, "deploy", "deploys")
+        var out = L("Speed mode started \(n) in 7 days", "Der Speed-Modus hat in 7 Tagen \(plural(started.count, "Deploy", "Deploys")) ausgelöst")
+        if !prices.isEmpty {
+            out += L(", about ", ", etwa ") + money(prices.reduce(0, +))
+            if prices.count < started.count {
+                out += L(" (\(prices.count) of them with a known price)", " (\(prices.count) davon mit bekanntem Preis)")
+            }
+        }
+        return out
+    }
+
     /// The average build cost of the last seven whole days; nil without one, or nothing spent.
     static func pace(_ days: [Costs.Day], today: String) -> Double? {
         let whole = days.filter { $0.day < today }.suffix(7)
