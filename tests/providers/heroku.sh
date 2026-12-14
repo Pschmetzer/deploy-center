@@ -103,6 +103,7 @@ expect "rollback target: none for an app with one release" "$( (heroku_rollback_
 rb="$(heroku_rollback alpha)"
 expect "rollback: names the new release" "$(echo "$rb" | jq -c '[.phase, .version, .message]')" '["building",8,"Heroku: alpha is going back to v5 (a new release)"]'
 expect "rollback: the body names v5's release" "$(grep '^body ' "$CALLS" | sed 's/^body //' | jq -r '.release')" "3f1b8d9a-0003-4a2e-8c3b-5d6e7f8a9b03"
+expect "rollback: a release given by id is not called a version" "$(heroku_rollback alpha 3f1b8d9a-0003-4a2e-8c3b-5d6e7f8a9b03 | jq -r .message)" "Heroku: alpha is going back to release 3f1b8d9a-0003-4a2e-8c3b-5d6e7f8a9b03 (a new release)"
 expect "rollback: an app with one release has nowhere to go" "$( (heroku_rollback epsilon) 2>&1 | grep -c 'no earlier release')" "1"
 
 # logs: the end of the newest build, line breaks trimmed

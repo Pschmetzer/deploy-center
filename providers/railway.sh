@@ -219,8 +219,20 @@ railway_history() {
     | (printf 'WHEN (UTC)\tSTATE\tCOMMIT\tTRIGGER\tTOOK\n'; cat) | table
 }
 
+# railway_newer <id> <previous newest>: a new deployment shows up a moment after the mutation; prints the
+# newest one once it is not the previous one, nothing when none appears.
+railway_newer() {
+  local n=0 one
+  while [ "$n" -lt "${DEPLOYS_RAILWAY_POLLS:-5}" ]; do
+    one="$(railway_deploys "$1" 2>/dev/null | jq -c --arg p "$2" '.[0] | select(. != null and .id != $p)')" || one=""
+    if [ -n "$one" ]; then printf '%s' "$one"; return 0; fi
+    n=$((n + 1)); sleep 2
+  done
+  return 0
+}
+
 railway_deploy_json() {
-  local id="${1:-}" prev new="" n=0 lock="" d one
+  local id="${1:-}" prev new="" lock="" d
   shift || true
   while [ $# -gt 0 ]; do
     case "$1" in
@@ -238,12 +250,7 @@ railway_deploy_json() {
   railway_gql 'mutation($s: String!, $e: String!) { serviceInstanceRedeploy(serviceId: $s, environmentId: $e) }' \
     "$(jq -nc --arg s "$RW_S" --arg e "$RW_E" '{s:$s, e:$e}')" | jq -e '.serviceInstanceRedeploy == true' >/dev/null 2>&1 \
     || { rm -f "$lock"; die "Railway did not start the redeploy of $id"; }
-  # The new deployment shows up a moment later: look for one that is not the previous newest.
-  while [ "$n" -lt "${DEPLOYS_RAILWAY_POLLS:-5}" ]; do
-    one="$(railway_deploys "$id" 2>/dev/null | jq -c --arg p "$prev" '.[0] | select(. != null and .id != $p)')" || one=""
-    if [ -n "$one" ]; then new="$one"; break; fi
-    n=$((n + 1)); sleep 2
-  done
+  new="$(railway_newer "$id" "$prev")"
   if [ -z "$new" ]; then
     echo "Railway: the redeploy is accepted but its deployment is not listed yet; see: deploys railway latest $id" >&2
     jq -nc '{id:null, url:null, state:"QUEUED", phase:"queued"}'
@@ -308,7 +315,7 @@ railway_rollback_target() {
 }
 
 railway_rollback() {
-  local t target
+  local t target prev new=""
   if [ -n "${2:-}" ]; then
     case "$2" in *[!A-Za-z0-9-]*) die "Not a deployment id: $2" ;; esac
     target="$2"
@@ -316,9 +323,14 @@ railway_rollback() {
     t="$(railway_rollback_target "$1")" || exit 1
     target="$(printf '%s' "$t" | jq -r .id)"
   fi
+  prev="$(railway_deploys "$1" 2>/dev/null | jq -r '.[0].id // empty')" || prev=""
   railway_gql 'mutation($d: String!) { deploymentRollback(id: $d) }' "$(jq -nc --arg d "$target" '{d:$d}')" \
     | jq -e '.deploymentRollback == true' >/dev/null 2>&1 || die "Railway did not roll $1 back"
-  jq -nc --arg t "$target" '{id:$t, state:"rolling back", phase:"building", message:"Railway: going back to deployment \($t)"}'
+  # The rollback is a deployment of its own. Never the target's id: that one stays REMOVED, and watching it
+  # would report the rollback as canceled. Without a list from before, a new one cannot be told apart.
+  [ -z "$prev" ] || new="$(railway_newer "$1" "$prev")"
+  jq -nc --arg t "$target" --argjson d "${new:-null}" "$RAILWAY_JQ"'{id:($d.id // null), state:($d.status // "rolling back"),
+    phase:(($d.status // null | phase) // "building"), target:$t, message:"Railway: going back to deployment \($t)"}'
 }
 
 # railway_logs <id> <lines> [deployment id]: the end of the build log.

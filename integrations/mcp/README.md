@@ -114,6 +114,12 @@ a different one needs `DEPLOYS_BIN`.
 | `deploys_stale_previews(days?)` | `deploys stale-previews --json` | Previews whose pull request is merged or closed, or untouched for days. Deletes nothing. |
 | `deploys_domains_expiry(warn?)` | `deploys domains-expiry --exit-zero --json` | When each custom domain's registration runs out (RDAP; only the domain name is sent). |
 | `deploys_env_age(project?, days?, all?)` | `deploys env-age --json` | Variable names not changed for 180 days, a reminder to rotate keys. Never a value. |
+| `deploys_traffic(project)` | `deploys traffic` | Page views since the live deploy and before it (Vercel Web Analytics). |
+| `deploys_comments(project, branch?)` | `deploys comments` | Unresolved Vercel preview comments, framed as untrusted data. |
+| `deploys_crons(projects?)` | `deploys crons --json` | Vercel cron jobs with schedule and on/off. |
+| `deploys_retention(projects?)` | `deploys retention --json` | How long Vercel keeps deployments. |
+| `deploys_maintenance_status(project)` | `deploys maintenance <service>` | Render maintenance mode, read only. |
+| `deploys_vercel_budget(project?)` | `deploys vercel-budget` | Vercel Spend Management budget and spend, read only. |
 | `deploys_ci_minutes(days?, repo?, price?)` | `deploys ci-minutes --json` | GitHub Actions minutes per repo and workflow, the most first; with `price` the cost. An estimate, not the bill. |
 | `deploys_desktop_today()` | `deploys desktop-sessions today --json` | The Claude desktop sessions that finished today: time, title, project, summary, pull requests. |
 | `deploys_site_check(project?)` | `deploys site-check --exit-zero --json` | DNS, search engines, security headers, redirects, mixed content, cookies, caching, compression, head tags, TLS versions, missing pages, security.txt, images, the sitemap and accessibility of the production sites in one run, as the Mac app's "Site checks" card. |
