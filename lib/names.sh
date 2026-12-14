@@ -33,10 +33,11 @@ remember_names() {  # remember_names <p>, the list on stdin
 # narrow_check <changed list JSON>: a name of --only or --exclude that no list ever had is a typo: said, never ignored
 # (a mistyped --exclude would deploy the project). Uses the arrays only and excl, and names.json.
 narrow_check() {
-  local n known
-  [ -s "$CONFIG_DIR/names.json" ] || return 0
+  local n known nf="$CONFIG_DIR/names.json"
+  # Without names.json (a first run) the list read now is all there is to check against.
+  [ -s "$nf" ] || nf=/dev/null
   # The list comes on stdin: a long one does not fit in one argument. When it cannot be read, that is said.
-  known="$(printf '%s' "$1" | jq -r --slurpfile s "$CONFIG_DIR/names.json" '($s[0] + .) | .[] | .name, "\(.platform):\(.name)"' 2>/dev/null)" \
+  known="$(printf '%s' "$1" | jq -r --slurpfile s "$nf" '(($s[0] // []) + .) | .[] | .name, "\(.platform):\(.name)"' 2>/dev/null)" \
     || { echo "Warning: the names of --only and --exclude could not be checked for typos (names.json unreadable)" >&2; return 0; }
   [ -n "$known" ] || return 0
   for n in ${only[@]+"${only[@]}"} ${excl[@]+"${excl[@]}"}; do

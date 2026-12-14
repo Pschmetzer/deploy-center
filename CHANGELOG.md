@@ -1,6 +1,11 @@
 # Changelog
 
 ## Unreleased
+- `deploys calendar` writes the closed times of a window with a time zone in UTC (that zone's offset on each day), so calendars without the zone's definition and the change to summer or winter time read them right; without a zone they stay floating times.
+- Speed counts the deploys after a round from `deploy-changed --json` instead of reading "N started" from its text; the speed journal gets one line per project.
+- `deploys preview`: when the risk of waiting commits could not be judged, the verdict is "unknown" with that reason instead of "ok".
+- `deploy-changed` and `plan`: a mistyped `--only` or `--exclude` name is an error on a first run too, before names.json exists.
+- The load brake reads the level, admit and hold reasons of each check in one jq call instead of four.
 - Railway: projects with more services than the first page list all of them (the rest is read page by page) instead of warning that the list is incomplete.
 - Mac app: the weekly goals, the clean-week streak and the Monday review share one week start (Monday).
 
