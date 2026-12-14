@@ -69,7 +69,6 @@ fly_valid() { case "$1" in ''|-*|*[!a-z0-9-]*) return 1 ;; esac; }
 
 # jq helpers. A machine state is mapped to a phase; stopped and suspended machines are normal on
 # Fly (autostop), so they count as ready.
-# shellcheck disable=SC2016
 FLY_JQ='
   '"${JQ_T-}"'
   def phase: if . == null then null
@@ -133,7 +132,7 @@ fly_json() {
   done < <(printf '%s' "$apps" | jq -r '.apps[].name')
   # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
   wait ${pids[@]+"${pids[@]}"}
-  rows="$(cat "$tmpd"/* 2>/dev/null)"; rm -rf "$tmpd"
+  rows="$(cat "$tmpd"/* 2>/dev/null)" || rows=""; rm -rf "$tmpd"
   printf '%s' "$rows" | jq -s "$FLY_JQ"'
     map(. as $a | ($a.ms | live) as $m
       | ($m | sort_by(.updated_at // "") | last // {}) as $new

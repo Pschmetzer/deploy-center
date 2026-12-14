@@ -16,7 +16,8 @@ rq_open_prs() {
   local out
   [ "$(githost_of "$1" 2>/dev/null || echo github)" = github ] || { echo '[]'; return 0; }
   command -v gh >/dev/null 2>&1 || { echo '[]'; return 0; }
-  out="$(gh api --cache 5m "repos/$1/pulls?state=open&per_page=100" 2>/dev/null)" || out=""
+  # Every page: newest first, so an older pull request with a ready preview is past the first hundred.
+  out="$(gh api --paginate --cache 5m "repos/$1/pulls?state=open&per_page=100" 2>/dev/null | jq -cs 'map(if type == "array" then .[] else empty end)' 2>/dev/null)" || out=""
   [ -n "$out" ] || { echo '[]'; return 0; }
   jq -c 'if type == "array" then map({number: (.number | tostring), title: ((.title // "") | gsub("[\\x00-\\x1f]"; " ") | .[0:120]),
       author: (.user.login // null), draft: (.draft == true), updatedAt: (.updated_at // null), url: (.html_url // null)}) else [] end' <<<"$out" 2>/dev/null || echo '[]'
@@ -28,9 +29,9 @@ rq_from() {
   jq -c --arg all "$2" --arg drafts "$3" '
     def ts: (. // "" | try fromdateiso8601 catch 0);
     [ .[] | select(.repo != null and .repo != "") ] as $rows
-    | [ $rows[] | .repo as $r | (.prs // [])[] | . + {repo: $r} ] | unique_by([.repo, .number]) as $prs
+    | [ $rows[] | .repo as $r | (.prs // [])[] | . + {repo: $r} ] | unique_by([(.repo | ascii_downcase), .number]) as $prs
     | [ $prs[] | . as $pr
-        | [ $rows[] | select(.repo == $pr.repo) | .platform as $p | .name as $n
+        | [ $rows[] | select((.repo | ascii_downcase) == ($pr.repo | ascii_downcase)) | .platform as $p | .name as $n
             | (.previews // [])[] | select(((.pr // "") | tostring) == $pr.number and .phase == "ready" and (.url // "") != "")
             | {project: $n, platform: $p, url, at} ]
         | group_by([.platform, .project]) | map(max_by(.at // 0) | del(.at)) as $pv
@@ -55,7 +56,7 @@ rq_print() {
 }
 
 x_review_queue_main() {
-  local all=0 drafts=1 md=0 only=() rows i n repo prs cache_r="" cache_p=() k r found list
+  local all=0 drafts=1 md=0 only=() rows i n repo prs cache_r="" cache_p=() k r found list lr
   local usage="Usage: deploys review-queue [--all] [--no-drafts] [--project <p>]... [--markdown] [--json]"
   while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -75,9 +76,10 @@ x_review_queue_main() {
     repo="$(jq -r --argjson i "$i" '.[$i].repo // ""' <<<"$rows")"
     if [ -n "$repo" ]; then
       found=""; k=0
-      for r in $cache_r; do [ "$r" = "$repo" ] && { found="${cache_p[$k]}"; break; }; k=$((k + 1)); done
+      lr="$(printf '%s' "$repo" | tr '[:upper:]' '[:lower:]')"   # Acme/Web and acme/web are one repo, asked once
+      for r in $cache_r; do [ "$r" = "$lr" ] && { found="${cache_p[$k]}"; break; }; k=$((k + 1)); done
       if [ -n "$found" ]; then prs="$found"
-      else prs="$(rq_open_prs "$repo")"; cache_r="$cache_r $repo"; cache_p+=("$prs"); fi
+      else prs="$(rq_open_prs "$repo")"; cache_r="$cache_r $lr"; cache_p+=("$prs"); fi
       rows="$(jq -c --argjson i "$i" --argjson p "$prs" '.[$i].prs = $p' <<<"$rows")"
     fi
     i=$((i + 1))

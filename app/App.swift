@@ -626,8 +626,12 @@ struct SettingsView: View {
 
     @ViewBuilder private var shortcutsSection: some View {
         Section(L("Keyboard shortcuts", "Tastenkürzel")) {
-            ForEach(SettingsText.shortcuts, id: \.keys) { s in
-                LabeledContent(s.what) { Text(s.keys).monospaced().foregroundStyle(.secondary) }
+            ForEach(SettingsText.shortcutGroups) { g in
+                DisclosureGroup(g.name) {
+                    ForEach(g.entries) { e in
+                        LabeledContent(e.title) { Text(e.keys).monospaced().foregroundStyle(.secondary) }
+                    }
+                }
             }
         }
     }
@@ -890,8 +894,13 @@ struct MenuCounterText: View {
     let failed: Int
     @ObservedObject private var speed = SpeedWatch.shared
     @ObservedObject private var disk = DiskModel.shared
+    @ObservedObject private var awake = KeepAwake.shared
     var body: some View {
-        if let t = MenuBarSummary.counter(choice, waiting: waiting, failed: failed, backlog: speed.status?.backlog, freeBytes: disk.freeBytes) { Text(t) }
+        // A sun while the Mac is kept awake (KeepAwake.swift), so it shows at a glance.
+        let sun = awake.on ? "☀︎" : nil
+        let t = MenuBarSummary.counter(choice, waiting: waiting, failed: failed, backlog: speed.status?.backlog, freeBytes: disk.freeBytes)
+        let line = [t, sun].compactMap({ $0 }).joined(separator: " ")
+        if !line.isEmpty { Text(line) }
     }
 }
 

@@ -188,7 +188,9 @@ struct TeamSettings: View {
             message = show && !out.isEmpty ? LogTools.maskSecrets(out) : nil; failed = false
         } catch { message = LogTools.maskSecrets(error.localizedDescription); failed = true }
         await reload()
-        // The doctor carries the observer flag for the window; read it again.
-        if let d = try? await Tool.json(["doctor"], as: Doctor.self, timeout: 60) { store.doctor = d }
+        // `reload` took the observer flag from `config --json`. The doctor (it starts jq, vercel, gh …) is only
+        // read again when its own flag no longer agrees, as `Store.observer` counts either one.
+        if readError || (store.doctor != nil && store.doctor?.readonly != config?.readonly.value),
+           let d = try? await Tool.json(["doctor"], as: Doctor.self, timeout: 60) { store.doctor = d }
     }
 }

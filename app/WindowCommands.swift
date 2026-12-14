@@ -59,6 +59,18 @@ enum DeployConfirm {
         return "\n\n" + L("Newest commit:", "Neuester Commit:") + "\n" + lines.prefix(5).joined(separator: "\n") + more
     }
 
+    /// Why the risky ones are risky: the red reasons of up to 5 projects. Not in demo mode: a reason names files.
+    static func riskNote(_ items: [Item]) -> String {
+        guard !Demo.on else { return "" }
+        let lines: [String] = items.compactMap { i in
+            guard i.hasNewCommits, let r = i.risk, r.isRed else { return nil }
+            return "⚠︎ " + i.name + ": " + r.reasons.filter { $0.level == "red" }.prefix(3).map { r.text($0) }.joined(separator: "; ")
+        }
+        guard !lines.isEmpty else { return "" }
+        let more = lines.count > 5 ? "\n" + L("and \(lines.count - 5) more", "und \(lines.count - 5) weitere") : ""
+        return "\n\n" + lines.prefix(5).joined(separator: "\n") + more
+    }
+
     /// A Markdown list of what waits to go live, for a chat or a ticket: one line per project, names masked in demo mode.
     static func waitingList(_ items: [Item]) -> String {
         let rows = items.filter { $0.hasNewCommits }

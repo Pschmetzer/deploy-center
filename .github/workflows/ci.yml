@@ -182,6 +182,8 @@ jobs:
         run: bash tests/insights-tests.sh
       - name: Job lock tests
         run: bash tests/joblock-tests.sh
+      - name: Claude browser tests (deploys claude, a made-up app answers the inbox)
+        run: bash tests/cli/claude-browser.sh
       - name: Nightly check tests (new findings only, scan limit, leaks reported)
         run: bash tests/nightly-tests.sh
       - name: Bug hunt tests (regressions found by reading deploys and lib/)
