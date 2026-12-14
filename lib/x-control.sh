@@ -31,7 +31,7 @@
 #                                                   tool calls and prompts (the last N, default 20); --summary: per
 #                                                   folder sessions, time, tool calls and failures, and a total; --days: only what
 #                                                   ended in the last N days; --csv: a table; read only
-#   deploys control watch [--every S] [--count N] [--stuck-min N] [--stuck] [--waiting] [--folder name] [--notify]
+#   deploys control watch [--every S] [--count N] [--stuck-min N] [--stuck] [--waiting] [--folder name] [--notify] [--nudge]
 #                                                   the list again every S seconds (default 5) until Ctrl-C, or N times,
 #                                                   with the filters of list; --notify runs `alert` each round
 #   deploys control alert [--stuck-min N] [--asking-min N] [--waiting-min N] [--budget-min N]
@@ -41,6 +41,19 @@
 #                                                   permission question open over N min (default 10), never answered;
 #                                                   --waiting-min (or DEPLOYS_CONTROL_WAITING_MIN): once per finished turn;
 #                                                   --budget-min: once per working session started over N min ago (only told)
+#   deploys control nudge [--yes] [--idle-min N] [--loop N] [--dead-min N]
+#                                                   act on sessions that hang on their own: a session whose turn ended
+#                                                   N min ago (default 10, DEPLOYS_CONTROL_NUDGE_IDLE_MIN) without a
+#                                                   question to you gets "go on"; one that makes the same call N times in
+#                                                   a row (default 4, or two calls taking turns) gets "stop repeating";
+#                                                   a Bash call over its limit is ended and the session told why; one
+#                                                   still without a step N min after its nudge (default 30) goes to the
+#                                                   journal (claude/<folder>, "stalled") and as a notification. Never a
+#                                                   session that waits for a permission answer or whose last message asks
+#                                                   you something. Each cause once. Without --yes it only shows;
+#                                                   watch --nudge does it each round. --on-stop on: the plugin hook lets a
+#                                                   turn that ends right after announcing its next step (and asks
+#                                                   nothing) go on once, the moment it ends
 #   deploys control log <session> [--last N]       what Deploy Center handed that session, when and at which step
 #                                                   (the last N, default 20); read only
 #   deploys control unsend <session>                withdraw the messages that session has not read yet
@@ -53,7 +66,7 @@
 # it. Nothing here approves anything for a session, changes its permissions or runs text from a message: a message is
 # plain text the session reads; ending a call is a signal to its processes, only with --yes.
 # Sourced by deploys; uses die, die_usage, json, CONFIG_DIR.
-# x-command: control | watch the Claude Code sessions on this Mac, send them a message, end a hung test | deploys control list|count|show|watch|alert|send|abort|clean|history|limit [--json]
+# x-command: control | watch the Claude Code sessions on this Mac, send them a message, end a hung test, nudge one that hangs | deploys control list|count|show|watch|alert|send|abort|nudge|clean|history|limit [--json]
 
 CONTROL_DIR="${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}/control"
 
@@ -326,6 +339,101 @@ control_end_tree() {
   done
 }
 
+# --- nudge: sessions that wait without a reason, turn in circles, or hang ------------------------------------------
+# The words that mark a question to the user at the end of a turn (English and German). Better one session too many
+# left alone than one nudged that waits for a real answer: a match means "leave it".
+CONTROL_ASKS_RE='(\?|soll ich|möchtest du|willst du|magst du|bitte bestätig|bitte entscheide|deine entscheidung|should i|shall i|do you want|would you like|want me to|let me know|please confirm|which (one|option)|your call|your decision|need your|waiting for your|approve)'
+
+# control_transcript_facts <transcript> [<loop n>]: what the end of a session's transcript (Claude Code JSONL) says:
+# {asksUser, loop, loopCall, lastText}. asksUser: the last assistant message asks the user something (a question at
+# its end, or AskUserQuestion / ExitPlanMode); loop: the last <loop n> tool calls (default 4) are one and the same call,
+# or two calls taking turns. Only the last 400 lines are read; an unreadable file says nothing ({}).
+control_transcript_facts() {
+  local p="$1" n="${2:-4}"
+  case "$n" in ''|*[!0-9]*) n=4 ;; esac
+  [ -n "$p" ] && [ -f "$p" ] && [ -O "$p" ] || { echo '{}'; return 0; }
+  tail -n 400 "$p" 2>/dev/null | jq -Rsc --argjson n "$n" --arg re "$CONTROL_ASKS_RE" '
+    split("\n") | map(fromjson? // empty | select(type == "object" and .type == "assistant" and (.message.content | type) == "array"))
+    | (map(.message.content[] | select(.type == "tool_use") | {name, input}) | map(tojson)) as $calls
+    | (last // {}) as $m
+    | ([$m.message.content[]? | select(.type == "text") | .text] | join("\n")) as $t
+    | ($t | split("\n\n") | map(select(test("\\S"))) | last // "") as $para
+    | ([$m.message.content[]? | select(.type == "tool_use") | .name] | any(. == "AskUserQuestion" or . == "ExitPlanMode")) as $askTool
+    | ($calls[-($n):]) as $tail | ($calls[-(2 * $n):]) as $tail2
+    | (($n >= 2 and ($tail | length) == $n and ($tail | unique | length) == 1)
+       or ($n >= 2 and ($tail2 | length) == 2 * $n and ([$tail2[range(0; 2 * $n; 2)]] | unique | length) == 1
+           and ([$tail2[range(1; 2 * $n; 2)]] | unique | length) == 1)) as $loop
+    | {asksUser: ($askTool or ($para | ascii_downcase | test($re))),
+       loop: $loop, loopCall: (if $loop then ($calls[-1] | fromjson | "\(.name) \(.input | tojson | .[0:120])") else null end),
+       lastText: ($t[-300:] // "")}' 2>/dev/null || echo '{}'
+}
+
+# control_nudge_plan <rows> <idle min> <loop n> <dead min> <nudged state>: JSON [{session, folder, action, key, why}].
+# action: "abort" (a Bash call over its limit: end it and tell the session), "note" (a message: go on, or break the
+# circle), "standstill" (nudged before and still no step: journal and notify). Left out, always: a session waiting
+# for an answer to a permission question, or whose last message asks the user something; ended and gone ones.
+control_nudge_plan() {
+  local rows="$1" idle="$2" loopn="$3" dead="$4" st="$5" now out='[]' r facts tr id
+  now="$(date +%s)"
+  while IFS= read -r r; do
+    [ -n "$r" ] || continue
+    id="$(jq -r .session <<<"$r")"; tr="$(jq -r '.transcript // ""' <<<"$r")"
+    facts="$(control_transcript_facts "$tr" "$loopn")"
+    out="$(jq -c --argjson r "$r" --argjson f "$facts" --argjson st "$st" --argjson now "$now" \
+      --argjson idle "$idle" --argjson dead "$dead" '
+      ($r.folder // "?") as $dir | ($st[$r.session] // {}) as $o
+      | (if ($r.askingS != null and $r.asking.kind == "permission") or ($f.asksUser // false) then null
+         # nudged before, and not one step since: stuck for good; told once per standstill
+         elif ($o.at // 0) > 0 and ($o.lastAt // -1) == ($r.lastAt // 0) and ($now - $o.at) >= $dead * 60 and ($o.standstill // false | not)
+           then {action: "standstill", key: $o.key, why: "no step for \(($now - ($r.lastAt // $now)) / 60 | floor) min although nudged \(($now - $o.at) / 60 | floor) min ago"}
+         elif $r.state == "working" and $r.stuck and $r.bashS != null and ($r.calls | length) > 0
+           then {action: "abort", key: "bash:\($r.bash.since)", why: $r.reason}
+         elif $r.state == "working" and ($f.loop // false)
+           then {action: "note", key: "loop:\($f.loopCall):\($r.tools // 0)", why: "the same call again and again: \($f.loopCall)",
+                 text: "Deploy Center sees you repeat the same step without progress (\($f.loopCall)). Stop repeating it: read the last output again, find out why it does not change, try a different approach or skip that part, then go on with the task."}
+         elif $r.state == "working" and $r.stuck
+           then {action: "note", key: "idle:\($r.lastAt)", why: $r.reason,
+                 text: "Deploy Center: no step from you for \($r.idleS / 60 | floor) min. If something hangs, end it; then go on with the task, or end your turn with a short status of what is left."}
+         elif $r.waitingS != null and $r.waitingS >= $idle * 60
+           then {action: "note", key: "wait:\($r.waitingSince // $r.lastAt)", why: "ended its turn \($r.waitingS / 60 | floor) min ago without a question to you",
+                 text: "Deploy Center: your turn ended without a question to the user. If the task is not done, go on with the next step now; if it is done, end with one line saying so."}
+         else null end) as $a
+      | if $a == null or ($a.action != "standstill" and $o.key == $a.key) then . else . + [$a + {session: $r.session, folder: $dir}] end' <<<"$out")"
+  done < <(jq -c '.[] | select(.state != "ended" and .state != "gone" and .alive)' <<<"$rows")
+  printf '%s\n' "$out"
+}
+
+# control_nudge <yes 0|1> <idle min> <loop n> <dead min> [<stuck min>]: the plan, done with yes = 1. Each nudge once
+# per cause (<config>/control/nudged.json); a standstill goes to the journal (platform "claude") and as a notification.
+control_nudge() {
+  local yes="$1" idle="$2" loopn="$3" dead="$4" rows st='{}' plan f="$CONTROL_DIR/nudged.json" a id act key why text calls
+  rows="$(control_rows "${5:-}")"
+  [ -s "$f" ] && jq -e 'type == "object"' "$f" >/dev/null 2>&1 && st="$(cat "$f")"
+  plan="$(control_nudge_plan "$rows" "$idle" "$loopn" "$dead" "$st")"
+  if [ "$yes" != 1 ]; then printf '%s\n' "$plan"; return 0; fi
+  while IFS= read -r a; do
+    [ -n "$a" ] || continue
+    id="$(jq -r .session <<<"$a")" act="$(jq -r .action <<<"$a")" key="$(jq -r '.key // ""' <<<"$a")" why="$(jq -r .why <<<"$a")"
+    case "$act" in
+      abort)
+        calls="$(jq -c --arg s "$id" '[.[] | select(.session == $s) | .calls[] | select(.ageS >= 60)]' <<<"$rows")"
+        for n in $(jq -r '.[].pid' <<<"$calls"); do control_end_tree "$n"; done
+        control_send "$id" note "Deploy Center ended a command of yours because it hung ($(jq -r 'map(.command[0:80]) | join("; ")' <<<"$calls")): $why. Do not run it again unchanged: find out why it did not finish (watch mode, a prompt waiting for input, a server that never exits, a missing timeout), fix that, then go on." ;;
+      note) control_send "$id" note "$(jq -r .text <<<"$a")" ;;
+      standstill)
+        if declare -F journal_add >/dev/null; then journal_add claude "$(jq -r .folder <<<"$a")" stalled "Claude Code session ${id:0:8} stands still: $why" 2>/dev/null || true; fi
+        if declare -F af_notify >/dev/null && ! control_quiet; then af_notify "Claude Code session stands still in $(jq -r .folder <<<"$a"): $why" >/dev/null; fi ;;
+    esac
+    st="$(jq -c --arg s "$id" --arg k "$key" --arg act "$act" --argjson now "$(date +%s)" --argjson r "$(jq -c --arg s "$id" '[.[] | select(.session == $s)][0] // {}' <<<"$rows")" '
+      if $act == "standstill" then .[$s].standstill = true
+      else .[$s] = {key: $k, at: $now, lastAt: ($r.lastAt // 0), action: $act, n: ((.[$s].n // 0) + 1)} end' <<<"$st")"
+  done < <(jq -c '.[]' <<<"$plan")
+  # sessions that are no longer there drop out of the file
+  st="$(jq -c --argjson rows "$rows" '($rows | map(.session)) as $l | with_entries(select(.key as $k | $l | index($k)))' <<<"$st")"
+  ( umask 077; mkdir -p "$CONTROL_DIR" && printf '%s\n' "$st" > "$f.$$" && mv -f "$f.$$" "$f" ) 2>/dev/null || true
+  printf '%s\n' "$plan"
+}
+
 x_control_main() {
   local csv=0 since="" sub="${1:-list}" min="" yes=0 minage=60 note="" stop=0 days=1 id="" row="" calls="" text="" n="" only="" all=""
   [ "$#" -eq 0 ] || shift
@@ -545,7 +653,8 @@ x_control_main() {
           --stuck|--waiting) pass+=("$1") ;;
           --folder) pass+=(--folder "${2:-}"); shift ;;
           --notify) yes=1 ;;
-          *) die_usage "Usage: deploys control watch [--every S] [--count N] [--stuck-min N] [--stuck] [--waiting] [--folder name] [--notify]" ;;
+          --nudge) only=nudge ;;
+          *) die_usage "Usage: deploys control watch [--every S] [--count N] [--stuck-min N] [--stuck] [--waiting] [--folder name] [--notify] [--nudge]" ;;
         esac; shift
       done
       case "$every" in ''|*[!0-9]*) every=0 ;; esac
@@ -559,6 +668,7 @@ x_control_main() {
         fi
         x_control_main list ${pass[@]+"${pass[@]}"} || true   # --stuck/--waiting exit 1 when they find one: no reason to stop
         if [ "$yes" = 1 ]; then n="$(control_alert "$min" | grep -c .)"; [ "$n" = 0 ] || [ "${json:-0}" = 1 ] || echo "Notified about $n session(s)."; fi
+        if [ "$only" = nudge ]; then n="$(control_nudge 1 "${DEPLOYS_CONTROL_NUDGE_IDLE_MIN:-10}" 4 30 "$min" | jq length)"; [ "$n" = 0 ] || [ "${json:-0}" = 1 ] || echo "Nudged $n session(s)."; fi
         [ "$count" -gt 0 ] && [ "$round" -ge "$count" ] && break
         [ "${json:-0}" = 1 ] || echo
         sleep "$every"
@@ -634,6 +744,35 @@ x_control_main() {
       elif [ "$n" = --unset ]; then echo "\"$text\": back to $(control_limits | jq -r --arg k "$text" --arg d "${DEPLOYS_CONTROL_STUCK_MIN:-20}" '.[$k] // ($d | tonumber)') min."
       else echo "\"$text\": a Bash call with it counts as stuck after $n min."; fi
       ;;
-    *) die_usage "Usage: deploys control list|count|show|send|abort|clean|history|limit (deploys more control)" ;;
+    nudge)
+      local idle="${DEPLOYS_CONTROL_NUDGE_IDLE_MIN:-10}" loopn=4 dead=30
+      while [ "$#" -gt 0 ]; do
+        case "$1" in
+          --yes|-y) yes=1 ;;
+          --idle-min) idle="${2:-}"; shift ;;
+          --loop) loopn="${2:-}"; shift ;;
+          --dead-min) dead="${2:-}"; shift ;;
+          --stuck-min) min="${2:-}"; shift ;;
+          --on-stop)
+            case "${2:-}" in on|off) ;; *) die_usage "--on-stop takes on or off." ;; esac
+            ( umask 077; mkdir -p "$CONTROL_DIR" && jq -cn --argjson on "$([ "$2" = on ] && echo true || echo false)" '{onStop: $on}' > "$CONTROL_DIR/nudge.json" ) \
+              || die "Cannot write $CONTROL_DIR/nudge.json"
+            if [ "${json:-0}" = 1 ]; then cat "$CONTROL_DIR/nudge.json"
+            elif [ "$2" = on ]; then echo "On: a turn that ends right after announcing its next step, without a question to you, goes on once (plugin hook)."
+            else echo "Off: turns end as Claude ends them."; fi
+            return 0 ;;
+          *) die_usage "Usage: deploys control nudge [--yes] [--idle-min N] [--loop N] [--dead-min N] [--stuck-min N] | --on-stop on|off" ;;
+        esac; shift
+      done
+      for n in "$idle" "$loopn" "$dead"; do case "$n" in ''|*[!0-9]*) die_usage "--idle-min, --loop and --dead-min take whole numbers." ;; esac; done
+      [ "$loopn" -ge 2 ] || die_usage "--loop takes 2 or more (the same call that many times in a row)."
+      case "$min" in ''|*[!0-9]*) min="" ;; esac
+      row="$(control_nudge "$yes" "$idle" "$loopn" "$dead" "$min")"
+      if [ "${json:-0}" = 1 ]; then jq -c --argjson y "$yes" '{done: ($y == 1), nudges: .}' <<<"$row"; return 0; fi
+      if [ "$(jq length <<<"$row")" = 0 ]; then echo "No session to nudge: none waits without a reason, turns in circles or hangs."; return 0; fi
+      if [ "$yes" = 1 ]; then echo "Nudged:"; else echo "Would nudge (run again with --yes):"; fi
+      jq -r '.[] | "  \(.session[0:8])  \(.folder)  \(if .action == "abort" then "end the hung call, tell why" elif .action == "standstill" then "journal + notification" else "message" end): \(.why)"' <<<"$row"
+      ;;
+    *) die_usage "Usage: deploys control list|count|show|send|abort|nudge|clean|history|limit (deploys more control)" ;;
   esac
 }
