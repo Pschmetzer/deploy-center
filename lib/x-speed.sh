@@ -4,7 +4,7 @@
 #   deploys speed on | off | status [--json]       on: rounds without a pause instead of a pass every 5 minutes
 #   deploys speed auto on [--threshold 50] | auto off   on by itself while at least that many PRs can be merged or brought up
 #                                                  to date, off again below half of it (off by default)
-#   deploys speed set deploy|autofix on|off        what follows each round (both on by default while speed is on)
+#   deploys speed set deploy|autofix on|off        what follows each round (autofix on, deploy off by default)
 #   deploys speed set threshold <n>                the auto mode's threshold (50 by default)
 #   deploys speed set workers <n>                  parallel workers (0 = one per CPU core, the default)
 #   deploys speed deploy-now [--yes]               ship what is merged and not live now (without --yes only the list)

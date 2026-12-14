@@ -486,7 +486,7 @@ x_control_main() {
           --last) n="${2:-}"; shift ;;
           --folder) note="${2:-}"; [ -n "$note" ] || die_usage "--folder needs a folder name."; shift ;;
           --summary) yes=1 ;;
-          --days) since="${2:-}"; case "$since" in ''|*[!0-9]*|0) die_usage "--days takes a number (1 or more)." ;; esac; shift ;;
+          --days) since="${2:-}"; case "$since" in ''|*[!0-9]*|0) die_usage "--days takes a number (1 or more)." ;; esac; since=$((10#$since)); shift ;;
           --csv) csv=1 ;;
           *) die_usage "Usage: deploys control history [--last N] [--days N] [--folder name] [--summary] [--csv]" ;;
         esac; shift
@@ -494,6 +494,7 @@ x_control_main() {
       # --days alone means all of those days; else the last 20
       if [ -z "$n" ]; then if [ -n "$since" ]; then n=500; else n=20; fi; fi
       case "$n" in *[!0-9]*|0) die_usage "--last takes a number (1 or more)." ;; esac
+      n=$((10#$n))
       row="$CONTROL_DIR/history.jsonl"
       text="$( { if [ -f "$row" ]; then cat "$row"; fi; } | jq -sc --arg f "$note" --argjson n "$n" --argjson since "$(( ${since:-0} * 86400 ))" '
         map(select(type == "object" and ($since == 0 or (.endedAt // 0) >= now - $since) and ($f == "" or (.cwd // "" | split("/") | map(select(. != "")) | last // "") == ($f | split("/") | map(select(. != "")) | last // ""))))

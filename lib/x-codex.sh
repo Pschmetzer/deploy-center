@@ -73,6 +73,13 @@ codex_scan_codex_run() {
   printf '%s\n' "$2" | with_timeout "${DEPLOYS_CODEX_TIMEOUT:-1800}" "$codex" "${args[@]}" - >/dev/null 2>"$3.err"
 }
 
+# codex_scan_cleanup <repo> <temp folder>: the scan's worktree and temp folder away (at exit; nothing when gone).
+codex_scan_cleanup() {
+  [ -d "$2" ] || return 0
+  [ ! -d "$2/tree" ] || repos_git -C "$1" worktree remove --force "$2/tree" >/dev/null 2>&1 || true
+  rm -rf -- "$2"
+}
+
 # codex_scan_one <repo path> <full 0|1> <dry 0|1> <state JSON>: one JSON line {repo, status, from, to, findings, error}.
 codex_scan_one() {
   local repo="$1" full="$2" dry="$3" st="$4" name def to from wt out sc rc err
@@ -95,6 +102,8 @@ codex_scan_one() {
       '{repo:$r, path:$p, status:"would scan", from:(if $f == "" then null else $f end), to:$t, findings:[]}'; return 0
   fi
   wt="$(mktemp -d "${TMPDIR:-/tmp}/deploys-codex.XXXXXX")" || return 1
+  # A stopped run (Ctrl-C, a kill, a timeout of launchd) leaves neither the checkout nor a registered worktree.
+  trap_fn codex_scan_cleanup "$repo" "$wt"
   if ! err="$(repos_git -C "$repo" worktree add -q --detach "$wt/tree" "$to" 2>&1)"; then
     rm -rf "$wt"; jq -nc --arg r "$name" --arg p "$repo" --arg e "${err:0:200}" '{repo:$r, path:$p, status:"error", error:("git worktree: " + $e)}'; return 0
   fi
@@ -279,6 +288,7 @@ codex_scan_fix() {
   [ -n "$gh" ] || die "$name has no origin on GitHub: the autofix routine opens fix PRs on GitHub repos only."
   def="$(repos_default "$path")"; [ -n "$def" ] || def=main
   tf="$(mktemp "${TMPDIR:-/tmp}/deploys-codex-fix.XXXXXX")" || return 1
+  trap_fn exit_rm "$tf"
   # Masked before it leaves this Mac, like a build log: the detail may quote code with a key in it.
   if ! codex_scan_fix_text "$gh" "$def" "$(basename "$f")" <<<"$one" | af_mask > "$tf"; then rm -f "$tf"; return 1; fi
   if [ "$preview" = 1 ]; then
@@ -321,7 +331,7 @@ codex_scan_schedule() {
   case "${1:-status}" in
     on)
       local at="${2:-06:00}"
-      case "$at" in [0-2][0-9]:[0-5][0-9]) [ "$((10#${at%%:*}))" -le 23 ] || die "The time is HH:MM, 00:00 to 23:59." ;; *) die "The time is HH:MM, 00:00 to 23:59." ;; esac
+      case "$at" in [0-2][0-9]:[0-5][0-9]) [ "$((10#${at%%:*}))" -le 23 ] || die_usage "The time is HH:MM, 00:00 to 23:59." ;; *) die_usage "The time is HH:MM, 00:00 to 23:59." ;; esac
       require_write "codex schedule"
       codex_scan_codex >/dev/null || echo "Note: Codex is not installed yet. $CODEX_INSTALL" >&2
       job_on "$CODEX_LABEL" "@$at" DeployCenter-codex codex --scheduled

@@ -140,7 +140,7 @@ tasks_write() {
 }
 
 # The local clock as "<date> <HH:MM> <weekday 1-7>". DEPLOYS_TASKS_CLOCK sets it (tests).
-tasks_clock() { if [ -n "${DEPLOYS_TASKS_CLOCK:-}" ]; then echo "$DEPLOYS_TASKS_CLOCK"; else date '+%Y-%m-%d %H:%M %u'; fi; }
+tasks_clock() { if [ "${DEPLOYS_TESTING:-}" = 1 ] && [ -n "${DEPLOYS_TASKS_CLOCK:-}" ]; then echo "$DEPLOYS_TASKS_CLOCK"; else date '+%Y-%m-%d %H:%M %u'; fi; }
 
 # The tasks due now, one "<id>\t<slot>" each. A slot is one time a task is meant to run: the date (daily, weekly),
 # date and hour (hourly), date and time (once). Due: on, its slot passed by at most <late> minutes (50 for hourly, so a
@@ -151,17 +151,24 @@ tasks_due() {
   jq -r --arg d "$1" --arg hm "$2" --argjson wd "$3" --argjson late "$4" --argjson st "$5" '
     def mins: split(":") | (.[0] | tonumber) * 60 + (.[1] | tonumber);
     def two: tostring | if length < 2 then "0" + . else . end;
+    # The slot of task $t on day $day (weekday $w), with $now the minutes since that day began.
+    def slot($day; $w; $now): . as $s
+      | if $s.kind == "once" then (if $s.date == $day then {slot:"\($day)T\($s.at)", m:($s.at | mins), late:$late} else empty end)
+        elif $s.kind == "hourly" then
+          (if (($s.days // []) | index($w)) then
+             ([(($now - $s.minute) / 60 | floor), 23] | min) as $h
+             | if $h < 0 then empty else {slot:"\($day)T\($h | two)", m:($h * 60 + $s.minute), late:([$late, 50] | min)} end
+           else empty end)
+        elif $s.kind == "daily" or $s.kind == "weekly" then (if (($s.days // []) | index($w)) then {slot:$day, m:($s.at | mins), late:$late} else empty end)
+        else empty end
+      | select(($now - .m) >= 0 and ($now - .m) <= .late) | .now = $now;
     ($hm | mins) as $now
+    # Yesterday too: a slot late in the evening is still due shortly after midnight (the Mac slept, a 429 retry).
+    | (($d + "T12:00:00Z" | fromdateiso8601) - 86400 | strftime("%Y-%m-%d")) as $y
+    | ((($wd + 5) % 7) + 1) as $ywd
     | .tasks[] | select(.on == true) | . as $t | (.schedule // {}) as $s
-    | (if $s.kind == "once" then (if $s.date == $d then {slot:"\($d)T\($s.at)", m:($s.at | mins), late:$late} else empty end)
-       elif $s.kind == "hourly" then
-         (if (($s.days // []) | index($wd)) then
-            (($now - $s.minute) / 60 | floor) as $h
-            | if $h < 0 then empty else {slot:"\($d)T\($h | two)", m:($h * 60 + $s.minute), late:([$late, 50] | min)} end
-          else empty end)
-       elif $s.kind == "daily" or $s.kind == "weekly" then (if (($s.days // []) | index($wd)) then {slot:$d, m:($s.at | mins), late:$late} else empty end)
-       else empty end) as $x
-    | select(($now - $x.m) >= 0 and ($now - $x.m) <= $x.late)
+    | ($s | slot($d; $wd; $now)), ($s | slot($y; $ywd; $now + 1440))
+    | . as $x
     | select([$st.fires[] | select(.task == $t.id and (.slot // "") == $x.slot and ((.status | IN("ratelimited", "needs-setup")) | not) and .retry != true)] | length == 0)
     | "\($t.id)\t\($x.slot)"'
 }
@@ -184,7 +191,7 @@ tasks_folder_account() { [ -f "$1/.claude.json" ] && jq -r '.oauthAccount.accoun
 # the accounts saved in Deploy Center (Claude account > Saved accounts). Only the account ids are read.
 tasks_logins() {
   local out="{}" u d n
-  if [ -n "${DEPLOYS_TASKS_LOGINS:-}" ]; then echo "$DEPLOYS_TASKS_LOGINS"; return; fi
+  if [ "${DEPLOYS_TESTING:-}" = 1 ] && [ -n "${DEPLOYS_TASKS_LOGINS:-}" ]; then echo "$DEPLOYS_TASKS_LOGINS"; return; fi
   if declare -F dsess_active_account >/dev/null; then u="$(dsess_active_account)"; [ -z "$u" ] || out="$(jq -c --arg u "$u" '.[$u] = "default"' <<<"$out")"; fi
   d="${CLAUDE_PROFILES_DIR:-$CONFIG_DIR/claude-profiles}"
   for n in "$d"/*/; do
@@ -394,7 +401,7 @@ tasks_repos() {
   command -v gh >/dev/null 2>&1 || die "gh is not installed (brew install gh), so your repos cannot be listed"
   local o
   { gh repo list --limit 1000 --json nameWithOwner,isArchived 2>/dev/null || echo '[]'
-    for o in $(gh api user/orgs --jq '.[].login' 2>/dev/null); do
+    for o in $(gh api --paginate user/orgs --jq '.[].login' 2>/dev/null); do
       case "$o" in *[!A-Za-z0-9_.-]*) continue ;; esac
       gh repo list "$o" --limit 1000 --json nameWithOwner,isArchived 2>/dev/null || true
     done; } | jq -s -c --arg re "$TASKS_REPO_RE" '[.[][]? | select(.isArchived != true) | .nameWithOwner | select(test($re))] | unique'
@@ -491,9 +498,9 @@ tasks_add() {
   fi
   [ -n "$repo" ] && [ -n "$blocks" ] || die "$usage"
   [ -n "$days" ] || { if [ "$every" = weekly ]; then days=1; else days="1,2,3,4,5,6,7"; fi; }
-  case "$days" in *[!0-9,]*) die "--days is a list of 1 (Monday) to 7 (Sunday), like 1,2,3,4,5" ;; esac
-  case "$minute" in ''|*[!0-9]*) die "--minute is 0 to 59" ;; esac
-  [ "$every" != once ] || [ -n "$date" ] || die "--every once needs --date YYYY-MM-DD"
+  case "$days" in *[!0-9,]*) die_usage "--days is a list of 1 (Monday) to 7 (Sunday), like 1,2,3,4,5" ;; esac
+  case "$minute" in ''|*[!0-9]*) die_usage "--minute is 0 to 59" ;; esac
+  [ "$every" != once ] || [ -n "$date" ] || die_usage "--every once needs --date YYYY-MM-DD"
   [ -n "$id" ] || id="$(echo "${repo##*/}" | tr 'A-Z_.' 'a-z--' | tr -cd 'a-z0-9-' | sed 's/^-*//' | cut -c1-32)"
   [ -n "$id" ] || id=task
   local base="$id" k=2

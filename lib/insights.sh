@@ -448,7 +448,12 @@ journal_restore_main() {
   if [ "$broken" != 0 ] && [ -z "$broken_ok" ]; then die "The copy's chain does not hold (deploys journal verify): add --allow-broken to restore it all the same"; fi
   [ -n "$yes" ] || { echo "Nothing was changed. To restore it: deploys journal restore $src --yes"; return 0; }
   require_write "journal restore"
-  if [ -s "$jf" ]; then ( journal_backup_main --dir "$dir" --keep 1000 ) >/dev/null 2>&1 || die "The journal of now could not be backed up first; nothing was restored."; fi
+  # The copy is checked, not the exit code: a backup of a broken journal is written (as …-broken.jsonl) and then
+  # exits 1, and a broken journal is the main reason to restore.
+  if [ -s "$jf" ]; then
+    ( journal_backup_main --dir "$dir" --keep 1000 ) >/dev/null 2>&1 || true
+    cmp -s "$jf" "$dir/$(journal_backup_files "$dir" | head -n 1)" 2>/dev/null || die "The journal of now could not be backed up first; nothing was restored."
+  fi
   mkdir -p "$(dirname "$jf")" 2>/dev/null || die "No folder for $jf"
   file_lock "$jf" 0 || die "The journal is in use (its lock is held); try again in a moment"
   if ( umask 077; cp "$src" "$jf.restore.$$" ) && mv -f "$jf.restore.$$" "$jf"; then file_unlock "$jf"

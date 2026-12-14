@@ -50,7 +50,7 @@ x_checklist_main() {
       echo "Added to the checklist for $p: $t"; return 0 ;;
     remove)
       [ "$#" -eq 3 ] || die "Usage: deploys checklist remove <project|*> <n>"
-      case "$3" in ''|*[!0-9]*|0) die "<n> is a point number, 1 or more" ;; esac
+      case "$3" in ''|*[!0-9]*|0) die_usage "<n> is a point number, 1 or more" ;; esac
       [ -s "$f" ] || die "There is no checklist yet."
       require_write "checklist remove"
       [ "$(jq --arg p "$2" --argjson n "$3" '(.[$p] // []) | length >= $n' "$f" 2>/dev/null)" = true ] || die "No point $3 for $2: deploys checklist $2"

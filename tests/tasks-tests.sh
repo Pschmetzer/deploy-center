@@ -32,7 +32,7 @@ cat > "$tmp/bin/gh" <<'GH'
 #!/bin/bash
 case "$*" in
   "repo list --limit 1000 --json nameWithOwner,isArchived") echo '[{"nameWithOwner":"me/app","isArchived":false},{"nameWithOwner":"me/old","isArchived":true}]' ;;
-  "api user/orgs --jq .[].login") printf 'acme\nbad;name\n' ;;
+  "api --paginate user/orgs --jq .[].login") printf 'acme\nbad;name\n' ;;
   "repo list acme --limit 1000 --json nameWithOwner,isArchived") echo '[{"nameWithOwner":"acme/web","isArchived":false},{"nameWithOwner":"me/app","isArchived":false}]' ;;
   *) exit 1 ;;
 esac
@@ -63,7 +63,7 @@ expect "add: the file is unchanged after a refusal" "$(cat "$f")" "$before"
 rc=0; d add acme/web --blocks ui --every weekly --days 1,2 >/dev/null 2>&1 || rc=$?
 expect "add: weekly is one day" "$rc" "1"
 rc=0; d add acme/web --blocks ui --every once >/dev/null 2>&1 || rc=$?
-expect "add: once needs a date" "$rc" "1"
+expect "add: once needs a date (a usage error)" "$rc" "2"
 for bad in '{"blocks":[],"tasks":[{"id":"x","repo":"a/b","blocks":["q"],"schedule":{"kind":"daily","at":"24:00","days":[8]}}]}' 'not json' '[]' \
            '{"blocks":[{"id":"a","name":"A","text":"t"},{"id":"a","name":"B","text":"t"}],"tasks":[]}' \
            '{"blocks":[{"id":"a","name":"A","text":"t"}],"tasks":[{"id":"x","repo":"a/b","blocks":["a"],"schedule":{"kind":"hourly","minute":75,"days":[1]}}]}' \
@@ -94,6 +94,10 @@ expect "due: a slot sent (or failed) is not sent again" "$(due 2026-11-30 01:40 
 expect "due: the next hour is a new slot" "$(due 2026-11-30 02:20 1 360 "$S")" "api=2026-11-30T02 "
 S='{"fires":[{"task":"web","slot":"2026-11-30","status":"needs-setup"},{"task":"api","slot":"2026-11-30T01","status":"ratelimited"}]}'
 expect "due: needs-setup and rate limited are tried again" "$(due 2026-11-30 01:40 1 360 "$S")" "web=2026-11-30 api=2026-11-30T01 "
+L='{"tasks":[{"id":"late","on":true,"schedule":{"kind":"daily","at":"23:30","days":[1,2,3,4,5,6,7]}},{"id":"eve","on":true,"schedule":{"kind":"once","date":"2026-12-14","at":"23:50"}},{"id":"hr","on":true,"schedule":{"kind":"hourly","minute":40,"days":[1]}}]}'
+expect "R37: after midnight, yesterday's evening slots are still due" "$(echo "$L" | tasks_due 2026-12-15 00:20 2 360 "$E" | tr '\t\n' '= ')" "late=2026-12-14 eve=2026-12-14T23:50 hr=2026-12-14T23 "
+expect "R37: a slot of yesterday already sent is not sent again" "$(echo "$L" | tasks_due 2026-12-15 00:20 2 360 '{"fires":[{"task":"late","slot":"2026-12-14","status":"fired"}]}' | grep -c '^late')" "0"
+expect "R37: more than <late> minutes after yesterday's slot waits" "$(echo "$L" | tasks_due 2026-12-15 06:00 2 360 "$E" | grep -c '2026-12-14')" "0"
 expect "due: yesterday's send does not count" "$(due 2026-11-30 01:40 1 360 '{"fires":[{"task":"web","slot":"2026-11-29","status":"fired"}]}' | grep -c 'web=')" "1"
 
 # --- the text ---

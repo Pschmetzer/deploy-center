@@ -47,11 +47,12 @@ x_flaky_main() {
       --within)
         case "${2:-}" in
           *m) n="${2%m}"; [ "${#n}" -le 4 ] || n="" ;;
-          *h) n="${2%h}"; case "$n" in ''|*[!0-9]*|?????*) n="" ;; *) n=$((n * 60)) ;; esac ;;
+          *h) n="${2%h}"; case "$n" in ''|*[!0-9]*|?????*) n="" ;; *) n=$((10#$n * 60)) ;; esac ;;
           *) n="" ;;
         esac
         case "$n" in ''|*[!0-9]*|0) die_usage "--within takes minutes or hours: 30m, 2h" ;; esac
-        within=$((n * 60)); shift ;;
+        # 10#: "08" is eight, not a bad octal number.
+        within=$((10#$n * 60)); shift ;;
       *) die_usage "Unknown option $1. Usage: deploys flaky [--days 30] [--within 30m] [--min 2] [--json]" ;;
     esac
     shift
