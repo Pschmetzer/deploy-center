@@ -343,6 +343,15 @@ for page in ("vercel-build-cost-calculator/index.html", "de/vercel-build-kosten-
     elif m and (datetime.date.today() - datetime.date.fromisoformat(m.group(1))).days > 90:
         warnings.append(f"{page}: last updated {m.group(1)}, over 90 days ago: check the hosts' build prices and update the date")
 
+# Every English guide, comparison and post has a German twin (all have one today): a new page without one is noticed
+# here, not by a German reader. EN_ONLY lists the pages that stay English on purpose (none yet).
+EN_ONLY = set()
+for p, pg in pages.items():
+    r = rel(p).replace(os.sep, "/")
+    if re.match(r"(guides|compare|blog)/[^/]+/index\.html$", r) and r not in EN_ONLY \
+            and not pg.meta.get("robots", "").startswith("noindex") and "de" not in pg.alts:
+        problems.append(f"{r}: no German version (hreflang=\"de\"); write it under de/ or add the page to EN_ONLY")
+
 # llms.txt says how many providers there are; the number comes from providers/*.sh, not from memory
 PROVIDERS = os.path.join(os.path.dirname(ROOT), "providers")
 llms = os.path.join(ROOT, "llms.txt")
@@ -387,6 +396,12 @@ for d, _, files in os.walk(ROOT):
             limit = MAX_WEBP if f.lower().endswith(".webp") else MAX_IMAGE
             if os.path.getsize(p) > limit:
                 problems.append(f"{rel(p)}: {os.path.getsize(p) // 1024} KB, more than {limit // 1024} KB")
+
+# A picture goes to the site once: a PNG next to its WebP twin (docs/images keeps both for GitHub) only adds bytes.
+for d, _, files in os.walk(ROOT):
+    for f in files:
+        if f.lower().endswith(".png") and f[:-4] + ".webp" in files:
+            problems.append(f"{rel(os.path.join(d, f))}: the WebP twin is there; leave the PNG out of site/")
 
 security = os.path.join(ROOT, ".well-known", "security.txt")
 if os.path.isfile(security):
