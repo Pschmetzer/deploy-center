@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Docs and website: a Recipes page (`/docs/recipes/`, English and German) with commands to copy for the common questions; SUPPORT.md and issue forms for wrong docs and guide requests; the home page title no longer names only Vercel and Render, and its structured data names the source code; the calculator shows a dash, not $0, before it has computed; links in breadcrumbs and the footer are easier to hit, and reduced motion stops animations; the deploy countdown reads 8 seconds, as in the app.
 - Add-ons: the MCP server removes invisible tag characters from what it hands on, masks more key formats, names a `DEPLOYS_BIN` that is no program, warns about a `DEPLOYS_MCP_ALLOW_DEPLOY` that is neither 1 nor preview, and finds jq and gh in Homebrew; Teams and Google Chat messages and the digest no longer turn commit texts into links; more coding agents count as agents in the digest.
 - CLI: `deploys ci <project>` reads the repo of a project; `where`, `readonly` and `ai model` answer with `--json`; `<command> --help` shows the lines that continue a command; the cron line escapes `%`; hooks install prints the lines for lefthook, pre-commit and simple-git-hooks; more key formats are masked in logs (Fly, Groq, xAI, Notion, Vault, a URL password with no user); listing writes no ignored.json.
 - Mac app: a redirect or a slow connectivity check no longer counts as a failure or as offline; runs with unknown status are not green and get "Show log" and a reminder; a paused app shows it with "Resume"; your own clicks no longer wait behind background reads.

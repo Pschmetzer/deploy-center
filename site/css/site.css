@@ -3,7 +3,7 @@
 :root{--radius:16px; --max:1120px}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;scroll-padding-top:68px}
-@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 body{margin:0;background:var(--bg);color:var(--text);font:17px/1.65 -apple-system,BlinkMacSystemFont,"SF Pro Text","Inter","Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;overflow-wrap:break-word}
 a{color:var(--accent);text-decoration:none}
 a:hover{text-decoration:underline}
@@ -32,7 +32,7 @@ nav.top .links a.dl:hover{color:#fff;filter:brightness(1.08)}
 
 /* article */
 .crumbs{font-size:14px;color:var(--muted);margin:32px 0 0}
-.crumbs a{color:var(--muted)}
+.crumbs a{color:var(--muted);display:inline-block;min-height:24px;line-height:24px}
 article h1{font-size:clamp(32px,5.4vw,48px);line-height:1.08;letter-spacing:-.03em;margin:12px 0 16px}
 .answer{font-size:clamp(18px,2.2vw,20px);color:var(--text);margin:0 0 14px}
 .meta{font-size:14px;color:var(--muted);margin:0 0 36px}
@@ -111,7 +111,7 @@ footer.site .cols{display:grid;grid-template-columns:2fr 1fr 1fr;gap:24px}
 footer.site h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 8px;font-weight:600}
 footer.site ul{list-style:none;padding:0;margin:0}
 footer.site li{margin:5px 0}
-footer.site a{color:var(--muted)}
+footer.site a{color:var(--muted);display:inline-block;min-height:24px;line-height:24px}
 footer.site a:hover{color:var(--text)}
 footer.site .fine{margin:28px 0 0}
 

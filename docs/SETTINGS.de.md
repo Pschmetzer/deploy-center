@@ -34,7 +34,7 @@ Das Fenster Einstellungen hat die Reiter Allgemein, Plattformen, Projekte, Deplo
 | Option | Beispiel |
 | --- | --- |
 | Builds gleichzeitig | 2: zehn Projekte starten zwei Builds, dann die nächsten zwei. |
-| Warten, bevor ein Deploy startet | 10 Sekunden: nach dem Bestätigen kannst du noch abbrechen. |
+| Warten, bevor ein Deploy startet | 8 Sekunden: nach dem Bestätigen kannst du noch abbrechen. |
 | Vor einem Einzel-Deploy fragen | An: „Deploy“ in der Zeile fragt noch einmal. |
 | Warnen, wenn Commits länger warten als | 7 Tage: ein Projekt mit einer Woche altem Merge wird markiert. |
 | Seite nach dem Live-Gang beobachten | 15 Minuten: jede Minute eine Prüfung; zwei Fehler hintereinander warnen, oder rollen zurück, wo das Projekt das selbst tut. |
