@@ -40,7 +40,9 @@ die laufenden schweren Prüfungen wiegen weniger als das Limit (`max(2, Kerne / 
 zuerst (`perf/queue`), ein neuer drängelt sich nicht vor; ein Befehl, der warten musste, braucht zwei Messungen in Folge mit
 Platz (`settle`, 10 s Abstand), damit ein kurzer Lastabfall nicht alle Wartenden auf einmal startet.
 Nach `--max-wait` startet ein gelber Mac den Befehl trotzdem, ein roter nicht (Exit 75), außer mit `--fail-open`. Ein Fehler
-der Bremse selbst lässt den Befehl laufen.
+der Bremse selbst lässt den Befehl laufen. Ein gezielter Lauf ist leicht und wartet nur bei Rot: `vitest`, `jest` oder
+`playwright test` mit benannten Testdateien oder einem Testnamen (`-t`, `--grep`) und `eslint` auf benannten Dateien,
+wenn sonst nichts Schweres im Befehl steht (`deploys perf wait --light` von Hand).
 
 Eine Prüfung zählt nach ihrem Gewicht, in Einheiten einer gewöhnlichen Prüfung (etwa vier ausgelastete Kerne): ein Lauf
 mit Worker-Pool (`vitest`, `jest`, `playwright`, `next build`) wiegt Worker / 4, aus `--maxWorkers`, `--workers` oder
