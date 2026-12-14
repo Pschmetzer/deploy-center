@@ -24,9 +24,11 @@
   var q = new URLSearchParams(location.search);
   if (q.get('embed') === '1') document.documentElement.classList.add('embed');
 
-  // under $10 with cents, so a small saving does not show as $0
+  // under $10 with cents, so a small saving does not show as $0. The three results share one precision
+  // (cents when the biggest is under $10), so they add up on screen.
+  var withCents = false;
   function fmt(v) {
-    var n = v > 0 && v < 10 ? v.toLocaleString(T.locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    var n = withCents || (v > 0 && v < 10) ? v.toLocaleString(T.locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
                             : Math.round(v).toLocaleString(T.locale);
     return de ? n + T.unit : '$' + n;
   }
@@ -38,23 +40,28 @@
 
   // optional helper: minutes per build x price per minute (in cents) fills the cost per build
   var bm = $('bm'), br = $('br');
-  function num(el) { var v = parseFloat(el && el.value); return v > 0 ? v : 0; }
+  // "1,5" as well as "1.5": the German page takes a decimal comma (the fields are text, not number, so it reaches us)
+  function num(el) { var v = parseFloat(String(el && el.value || '').replace(',', '.')); return v > 0 ? v : 0; }
   if (bm && br) {
     var qm = parseFloat(q.get('m')), qr = parseFloat(q.get('r'));
     if (qm > 0) bm.value = qm;
     if (qr > 0) br.value = qr;
   }
   function fromMinutes() {
-    var v = Math.round(num(bm) * num(br));
-    if (v < 1) return false;
-    $('c').value = Math.min(+$('c').max, v);
+    var raw = num(bm) * num(br);
+    if (!(raw > 0)) return false;
+    // whole cents, as the slider takes them; under one cent counts as the slider's least, not as "unchanged"
+    $('c').value = Math.min(+$('c').max, Math.max(+$('c').min || 1, Math.round(raw)));
     return true;
   }
   function extra() {
     return (num(bm) ? '&m=' + num(bm) : '') + (num(br) ? '&r=' + num(br) : '');
   }
-  if (bm && br && num(bm) && num(br)) fromMinutes();
+  // A cost per build in the link wins: it may have been set by hand after the minutes.
+  if (bm && br && num(bm) && num(br) && !(q.get('c') > 0)) fromMinutes();
 
+  // The cost per build set by hand: the minutes and price no longer say where it came from, nor go into the link.
+  function clearMinutes() { if (bm && br) { bm.value = ''; br.value = ''; } }
   var moved = false;
   function link() {
     var canon = document.querySelector('link[rel="canonical"]');
@@ -67,6 +74,7 @@
     $('c').setAttribute('aria-valuetext', T.valuetext(c));
     var now = p * u * c * days, after = p * Math.min(d, u) * c * days, save = Math.max(0, now - after);
     $('wd').textContent = days;
+    withCents = [now, after, save].some(function (v) { return v > 0 && v < 10; });
     $('now').textContent = fmt(now); $('after').textContent = fmt(after); $('save').textContent = fmt(save);
     $('tweet').href = 'https://x.com/intent/post?text=' + encodeURIComponent(T.tweet(fmt(now), fmt(after))) + '&url=' + encodeURIComponent(link());
     // the address bar carries the numbers too, so a copied URL shows the same result
@@ -86,10 +94,10 @@
 
   ids.forEach(function (id) {
     var r = $(id), n = $(id + 'n');
-    r.addEventListener('input', function () { moved = true; calc(); sayLater(); });
+    r.addEventListener('input', function () { if (id === 'c') clearMinutes(); moved = true; calc(); sayLater(); });
     // the number field sets the slider, within its limits
     n.min = r.min; n.max = r.max;
-    n.addEventListener('input', function () { var v = Math.round(+n.value); if (v >= +r.min && v <= +r.max) { r.value = v; moved = true; calc(); sayLater(); } });
+    n.addEventListener('input', function () { var v = Math.round(+n.value); if (v >= +r.min && v <= +r.max) { if (id === 'c') clearMinutes(); r.value = v; moved = true; calc(); sayLater(); } });
     n.addEventListener('change', function () {
       var v = Math.min(+r.max, Math.max(+r.min, Math.round(+n.value) || +r.min));
       r.value = v; n.value = v; moved = true; sayLater();
@@ -120,11 +128,24 @@
     out.push([T.now, plain(r.now)], [T.after, plain(r.after)], [T.save, plain(r.save)]);
     return out;
   }
+  // The clipboard API, else the old way: an embedded frame without clipboard-write permission refuses the API.
+  function copyText(text) {
+    var api = navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject();
+    return api.catch(function () {
+      var t = document.createElement('textarea');
+      t.value = text; t.setAttribute('readonly', ''); t.className = 'sr';
+      document.body.appendChild(t); t.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      t.remove();
+      if (!ok) throw new Error('copy');
+    });
+  }
   var mdb = $('mdbtn');
   if (mdb) mdb.addEventListener('click', function () {
     var text = '## ' + T.report + '\n\n| | |\n| --- | ---: |\n' +
       rows().map(function (x) { return '| ' + x[0] + ' | ' + x[1] + ' |'; }).join('\n') + '\n\n' + T.note + link() + '\n';
-    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () { mdb.textContent = T.copied; }, function () { mdb.textContent = T.failed; })
+    copyText(text).then(function () { mdb.textContent = T.copied; }, function () { mdb.textContent = T.failed; })
       .then(function () { setTimeout(function () { mdb.textContent = T.md; }, 1800); });
   });
   var csvb = $('csvbtn');
@@ -139,7 +160,7 @@
 
   $('copylink').addEventListener('click', function () {
     var b = $('copylink');
-    (navigator.clipboard ? navigator.clipboard.writeText(link()) : Promise.reject()).then(function () { b.textContent = T.copied; }, function () { b.textContent = T.failed; })
+    copyText(link()).then(function () { b.textContent = T.copied; }, function () { b.textContent = T.failed; })
       .then(function () { setTimeout(function () { b.textContent = T.copy; }, 1800); });
   });
   if (navigator.share) {
