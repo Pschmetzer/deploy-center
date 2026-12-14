@@ -49,7 +49,7 @@ besttime_from() {
 besttime_print() {
   jq -r '
     "Best times for a deploy (UTC), from \(.samples) starts and failures in the last \(.days) days; a slot needs \(.min) or more",
-    (if (.best | length) == 0 then "  No slot has enough history without a failure yet." else "  Went best:", (.best[] | "    \(.label)  \(.deploys) deploys, none failed") end),
+    (if (.best | length) == 0 then "  No slot has enough history without a failure yet." else "  Went best:", (.best[] | "    \(.label)  \(.deploys) deploy\(if .deploys == 1 then "" else "s" end), none failed") end),
     (if (.worst | length) > 0 then "  Failed most often:", (.worst[] | "    \(.label)  \(.failures) of \(.deploys) failed (\(.failureRate)%)") else empty end),
     (if .next then "  Next good slot: \(.next.label) (\(.next.at))\(if .closedSkipped > 0 then ", \(.closedSkipped) earlier one(s) closed by the deploy window" else "" end)"
      elif (.best | length) > 0 and .closedSkipped > 0 then "  Next good slot: none in the next 15 days, the deploy window closes them all"
@@ -62,8 +62,8 @@ x_besttime_main() {
   local days=90 min=5 next=0 jf now win=null wnow="" tz out
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --days) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
-      --min) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--min takes a number, 1 or more" ;; esac; min="$2"; shift ;;
+      --days) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--days takes a number of days, 1 or more" ;; esac; [ -n "${2//0/}" ] || die_usage "--days takes a number of days, 1 or more"; days="$2"; shift ;;
+      --min) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--min takes a number, 1 or more" ;; esac; [ -n "${2//0/}" ] || die_usage "--min takes a number, 1 or more"; min="$2"; shift ;;
       --next) next=1 ;;
       *) die_usage "Unknown option $1. Usage: deploys besttime [--days 90] [--min 5] [--next] [--json]" ;;
     esac

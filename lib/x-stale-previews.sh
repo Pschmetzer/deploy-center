@@ -14,7 +14,7 @@
 stale_pr_state() {
   [ "$(githost_of "$1" 2>/dev/null || echo github)" = github ] || return 0
   command -v gh >/dev/null 2>&1 || return 0
-  gh api --cache 1h "repos/$1/pulls/$2" --jq 'if .merged then "merged" elif .state == "closed" then "closed" elif .state == "open" then "open" else "" end' 2>/dev/null | head -n 1
+  gh api --cache 1h "repos/$1/pulls/$2" --jq 'if .merged then "merged" elif .state == "closed" then "closed" elif .state == "open" then "open" else "" end' 2>/dev/null | head -n 1 || true   # a 404 or rate limit is "" (no answer)
 }
 
 # stale_from <rows with previews[].prState> <now> <days>: [{project, platform, pr, branch, url, at, why, days}],
@@ -32,7 +32,7 @@ stale_from() {
 
 stale_print() {
   local n now="$2"; n="$(jq length <<<"$1")"
-  if [ "$n" = 0 ]; then echo "No stale preview: every one belongs to an open pull request or is newer than $3 days."; return 0; fi
+  if [ "$n" = 0 ]; then echo "No stale preview: every one belongs to an open pull request or is newer than $3 day$([ "$3" = 1 ] || echo s)."; return 0; fi
   echo "Previews to tidy up ($n):"
   local p pl pr br url at why line ago
   while IFS=$'\x1f' read -r p pl pr br url at why; do

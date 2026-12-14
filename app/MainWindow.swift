@@ -270,7 +270,7 @@ struct ContentView: View {
             all = all.filter { $0.name == exact }
         } else if !appliedSearch.isEmpty {
             let q = SearchQuery(appliedSearch)
-            let journal = q.pr == nil ? [] : Journal.load(limit: 3000)
+            let journal = q.pr == nil ? [] : SearchJournal.recent()
             all = all.filter { SearchFilter.matches($0, q, note: store.note($0), marks: store.searchMarks($0, journal)) }
         }
         // Pinned first, then what waits to go live (most commits first), then the rest by name.

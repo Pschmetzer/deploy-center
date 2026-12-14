@@ -72,7 +72,7 @@ struct PeriodReport {
         }
         r.projects = by.values.sorted { $0.deploys != $1.deploys ? $0.deploys > $1.deploys : ($0.failed != $1.failed ? $0.failed > $1.failed : $0.name < $1.name) }
         if let ledger {
-            (r.skippedBuilds, r.savedUsd) = saved(ledger, from: r.since, to: now)
+            (r.skippedBuilds, r.savedUsd) = saved(ledger, from: r.since, to: now.addingTimeInterval(-1))
             r.skippedAtLeast = floor(ledger, from: r.since)
         }
         return r

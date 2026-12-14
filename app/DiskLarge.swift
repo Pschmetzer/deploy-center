@@ -405,7 +405,7 @@ struct DiskLargeSection: View {
                 Spacer()
             }
             HStack {
-                Text(L("\(shown.count) files of \(l.minMB) MB and more", "\(shown.count) Dateien ab \(l.minMB) MB")).font(.headline)
+                Text(shown.count == 1 ? L("1 file of \(l.minMB) MB and more", "1 Datei ab \(l.minMB) MB") : L("\(shown.count) files of \(l.minMB) MB and more", "\(shown.count) Dateien ab \(l.minMB) MB")).font(.headline)
                 Spacer()
                 Text(DiskLargeText.size(shown.reduce(0) { $0 + $1.kb })).font(.headline).monospacedDigit()
             }
