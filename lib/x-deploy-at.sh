@@ -21,12 +21,7 @@ DEPLOY_AT_LABEL="app.deploycenter.deploy-at"
 deployat_file() { echo "$CONFIG_DIR/deploy-at.json"; }
 deployat_now() { if [ -n "${DEPLOYS_NOW:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then echo "$DEPLOYS_NOW"; else date +%s; fi; }
 deployat_fmt() { date -r "$1" '+%Y-%m-%d %H:%M' 2>/dev/null || date -d "@$1" '+%Y-%m-%d %H:%M' 2>/dev/null || echo "$1"; }
-# Only plans with a time, a name and a host; a plan from an older file or a hand edit without a grace gets the default (30m).
-deployat_load() {
-  local f; f="$(deployat_file)"
-  jq -c 'if type == "array" then [.[] | select(type == "object" and (.at | type) == "number" and (.name | type) == "string" and (.platform | type) == "string")
-    | .grace = (if (.grace | type) == "number" then .grace else 1800 end) | if (.sha | type) == "string" then . else del(.sha) end] else [] end' "$f" 2>/dev/null || echo '[]'
-}
+deployat_load() { local f; f="$(deployat_file)"; jq -c 'if type == "array" then . else [] end' "$f" 2>/dev/null || echo '[]'; }
 
 # deployat_epoch <"YYYY-MM-DD HH:MM">: epoch seconds, local time (BSD date -j, GNU date -d; the seconds are given: BSD takes them from the clock otherwise).
 # A time that does not read back the same (2026-02-30, which BSD date rolls into March) is no time.
@@ -69,10 +64,6 @@ deployat_row() {
 deployat_edit() {
   local f l="" rc=0 filter="$1"; shift; f="$(deployat_file)"
   file_lock "$f" && l=1
-  if [ -s "$f" ] && ! jq -e 'type == "array"' "$f" >/dev/null 2>&1; then
-    cp "$f" "$f.bak" || { [ -z "$l" ] || file_unlock "$f"; return 1; }
-    echo "$f was damaged: it is kept as $f.bak, the plans start new." >&2
-  fi
   { deployat_load | jq -c "$@" "$filter" | atomic_write "$f"; } || rc=1
   [ -z "$l" ] || file_unlock "$f"
   return "$rc"
@@ -146,8 +137,7 @@ deployat_tick() {
   now="$(deployat_now)"
   # Off the list before anything starts: a plan runs once, also when this run is cut off.
   due="$(deployat_take_due "$now")" || die "Could not write $(deployat_file)"
-  # The plans on fd 3: a deploy below that reads stdin must not swallow the due plans after it (they are off the list).
-  while IFS= read -r -u 3 e; do
+  while IFS= read -r e; do
     [ -n "$e" ] || continue
     n="$(jq -r .name <<<"$e")"; pl="$(jq -r .platform <<<"$e")"; sha="$(jq -r '.sha // empty' <<<"$e")"
     grace="$(jq -r .grace <<<"$e")"; at="$(jq -r .at <<<"$e")"
@@ -172,7 +162,7 @@ deployat_tick() {
     pin=""; if [ -n "$sha" ] && meta_flag "$pl" sha 2>/dev/null; then pin=1; fi
     "$SELF" deploy "$pl:$n" ${pin:+--sha "$sha"} || { rc=1; journal_add "$pl" "$n" failed "deploy-at: the start was refused or failed" 2>/dev/null || true
       deployat_tell "$pl:$n did not start at its planned time: refused or failed (deploys history)."; }
-  done 3< <(jq -c '.[]' <<<"$due")
+  done < <(jq -c '.[]' <<<"$due")
   if [ "$(deployat_load | jq length)" = 0 ]; then job_off "$DEPLOY_AT_LABEL" >/dev/null 2>&1 || true; fi
   return "$rc"
 }

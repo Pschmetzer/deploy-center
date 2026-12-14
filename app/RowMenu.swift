@@ -88,6 +88,12 @@ extension ContentView {
                     Pasteboard.copy(l)
                 }
             }
+            if let u = item.compareURL, !Demo.on {
+                Button(L("Copy the link to the waiting commits", "Link zu den wartenden Commits kopieren")) { Pasteboard.copy(u.absoluteString) }
+            }
+            if let a = store.autofixState(item), let u = AgentChips.link(a), !Demo.on {
+                Button(L("Copy the link to the fix", "Link zum Fix kopieren")) { Pasteboard.copy(u.absoluteString) }
+            }
             if let sha = item.lastSha, !sha.isEmpty, !item.triggered, !Demo.on {
                 Button(L("Copy the live commit (SHA)", "Live-Commit (SHA) kopieren")) { Pasteboard.copy(sha) }
             }

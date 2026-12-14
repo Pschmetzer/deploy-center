@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="en_US">
 <meta property="article:author" content="https://deploycenter.app/">
-<meta property="article:modified_time" content="2026-12-13">
+<meta property="article:modified_time" content="2026-12-14">
 <meta property="article:published_time" content="2026-12-13">
 <meta property="og:title" content="The same deploy rules for the whole team, no server · Deploy Center">
 <meta property="og:description" content="Share deploy windows, freezes, groups and approvals in deploy-center.json, make a Mac or CI job look-only, and ask for a second person before a production deploy.">
@@ -51,7 +51,7 @@
   "url": "https://deploycenter.app/guides/same-deploy-rules-for-the-whole-team/",
   "mainEntityOfPage": "https://deploycenter.app/guides/same-deploy-rules-for-the-whole-team/",
   "datePublished": "2026-12-13",
-  "dateModified": "2026-12-13",
+  "dateModified": "2026-12-14",
   "inLanguage": "en",
   "image": "https://deploycenter.app/img/og.png",
   "author": {
@@ -174,7 +174,7 @@
 <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
 <h1>The same deploy rules for the whole team: a file in the repo, observers and a two-person rule</h1>
 <p class="answer">Put a <code>deploy-center.json</code> at the root of the repo. Every teammate's Deploy Center reads it with their own <code>gh</code> login, so the deploy window, freezes, groups and the number of approvals are the same on every Mac, with no server in between. A Mac or a CI job can be an observer that looks but never deploys, and <code>"approvals": 1</code> makes a production deploy wait for an approving review from someone else. It keeps a team consistent; it does not replace the platforms' roles or branch protection.</p>
-<p class="meta">Last updated <time datetime="2026-12-13">13 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="meta">Last updated <time datetime="2026-12-14">14 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
 <p class="langnote"><a href="/de/anleitungen/gleiche-deploy-regeln-fuers-ganze-team/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="file">1. Write the shared file</h2>

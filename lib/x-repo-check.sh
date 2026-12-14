@@ -37,7 +37,7 @@ repo_check_lines() {
       {title: "Runtimes", problem: ((.runtimes.problems // 0) > 0), text: (if .runtimes == null then off("runtimes") elif .runtimes.problems == 0 then "every pinned runtime supported" else
           "\(.runtimes.problems) past or near end of support" end)},
       {title: "Hygiene", problem: false, text: (if .hygiene == null then off("repo-hygiene") elif (.hygiene.repos | length) == 0 then "no readable repo" else
-          "\(.hygiene.complete) of \(.hygiene.repos | length) repo\(if (.hygiene.repos | length) == 1 then "" else "s" end) \(if (.hygiene.repos | length) == 1 then "has" else "have" end) README, LICENSE, SECURITY.md, CODEOWNERS, update config and .gitignore" end)},
+          "\(.hygiene.complete) of \(.hygiene.repos | length) repos have README, LICENSE, SECURITY.md, CODEOWNERS, update config and .gitignore" end)},
       {title: "Bot pull requests", problem: false, text: (if .botPrs == null then off("bot-prs") elif .botPrs.open == 0 then "none open" else
           "\(.botPrs.open) open, \(.botPrs.green) green\(if .botPrs.stale > 0 then ", \(.botPrs.stale) stale" else "" end)" end)} ]' <<<"$1"
 }
@@ -72,13 +72,13 @@ x_repo_check_main() {
   "$SELF" repo-hygiene --json > "$t/h" 2>/dev/null &
   "$SELF" bot-prs --json > "$t/p" 2>/dev/null &
   wait
-  v="$(jq -c 'select(type == "object")' "$t/v" 2>/dev/null | head -n 1)" || true; [ -n "$v" ] || v=null
-  s="$(jq -c 'select(type == "object")' "$t/s" 2>/dev/null | head -n 1)" || true; [ -n "$s" ] || s=null
-  b="$(jq -c 'select(type == "object")' "$t/b" 2>/dev/null | head -n 1)" || true; [ -n "$b" ] || b=null
-  a="$(jq -c 'select(type == "object")' "$t/a" 2>/dev/null | head -n 1)" || true; [ -n "$a" ] || a=null
-  r="$(jq -c 'select(type == "object")' "$t/r" 2>/dev/null | head -n 1)" || true; [ -n "$r" ] || r=null
-  h="$(jq -c 'select(type == "object")' "$t/h" 2>/dev/null | head -n 1)" || true; [ -n "$h" ] || h=null
-  p="$(jq -c 'select(type == "object")' "$t/p" 2>/dev/null | head -n 1)" || true; [ -n "$p" ] || p=null
+  v="$(jq -c 'select(type == "object")' "$t/v" 2>/dev/null)"; [ -n "$v" ] || v=null
+  s="$(jq -c 'select(type == "object")' "$t/s" 2>/dev/null)"; [ -n "$s" ] || s=null
+  b="$(jq -c 'select(type == "object")' "$t/b" 2>/dev/null)"; [ -n "$b" ] || b=null
+  a="$(jq -c 'select(type == "object")' "$t/a" 2>/dev/null)"; [ -n "$a" ] || a=null
+  r="$(jq -c 'select(type == "object")' "$t/r" 2>/dev/null)"; [ -n "$r" ] || r=null
+  h="$(jq -c 'select(type == "object")' "$t/h" 2>/dev/null)"; [ -n "$h" ] || h=null
+  p="$(jq -c 'select(type == "object")' "$t/p" 2>/dev/null)"; [ -n "$p" ] || p=null
   rm -rf "$t"
   out="$(repo_check_from "$v" "$s" "$b" "$a" "$r" "$h" "$p")"
   if [ "${json:-0}" = 1 ]; then echo "$out"; elif [ "$md" = 1 ]; then repo_check_markdown "$out"; else repo_check_print "$out"; fi

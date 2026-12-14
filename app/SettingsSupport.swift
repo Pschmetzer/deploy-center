@@ -176,18 +176,20 @@ enum SettingsText {
         }
     }
 
-    /// The keyboard shortcuts of the window, for the Help tab.
+    /// The Help tab's list: the ⌘/ sheet's catalog (one list for both), plus what only shows here.
+    static var shortcutGroups: [ShortcutGroup] {
+        var groups = ShortcutCatalog.groups
+        func add(_ entries: [ShortcutEntry], to i: Int) {
+            guard groups.indices.contains(i) else { return }
+            groups[i] = ShortcutGroup(name: groups[i].name, entries: groups[i].entries + entries)
+        }
+        add([.init(keys: "⌥⌘K", title: L("Command palette from any app", "Befehlspalette aus jeder App") + " (\(SettingsTab.general.path))"),
+             .init(keys: "⇧-" + L("click", "Klick"), title: L("Tick a range of rows", "Mehrere Zeilen am Stück anhaken"))], to: 0)
+        add([.init(keys: "⌥⌘↑ / ⌥⌘↓", title: L("Previous or next error in the build log", "Voriger oder nächster Fehler im Build-Log"))], to: 1)
+        return groups
+    }
     static var shortcuts: [(keys: String, what: String)] {
-        [("⌘K", L("Command palette", "Befehlspalette")),
-         ("⌥⌘K", L("Command palette from any app", "Befehlspalette aus jeder App") + " (\(SettingsTab.general.path))"),
-         ("⌘F", L("Search", "Suchen")),
-         ("⌘R", L("Reload", "Neu laden")),
-         ("⌘A", L("Tick everything with changes", "Alles mit Änderungen anhaken")),
-         ("⌘↩", L("Deploy the ticked projects (asks first)", "Angehakte Projekte deployen (fragt vorher)")),
-         ("⌘1 …", L("Switch platform", "Plattform wechseln")),
-         ("⇧⌘D", L("Demo mode on or off", "Demo-Modus an oder aus")),
-         ("⇧-" + L("click", "Klick"), L("Tick a range of rows", "Mehrere Zeilen am Stück anhaken")),
-         ("Esc", L("Close a sheet", "Ein Fenster schließen"))]
+        shortcutGroups.flatMap(\.entries).map { ($0.keys, $0.title) }
     }
 }
 

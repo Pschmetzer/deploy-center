@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="de_DE">
 <meta property="article:author" content="https://deploycenter.app/">
-<meta property="article:modified_time" content="2026-12-13">
+<meta property="article:modified_time" content="2026-12-14">
 <meta property="article:published_time" content="2026-12-13">
 <meta property="og:title" content="Ein Projekt sperren oder seine Deploys begrenzen · Deploy Center">
 <meta property="og:description" content="Sperr ein Projekt für Starts, solange eine Migration läuft, oder brems eine Schleife von Deploys bei n pro Stunde oder Tag, bevor sie Build-Minuten kostet: lock, limit.">
@@ -51,7 +51,7 @@
   "url": "https://deploycenter.app/de/anleitungen/projekt-sperren-oder-deploys-begrenzen/",
   "mainEntityOfPage": "https://deploycenter.app/de/anleitungen/projekt-sperren-oder-deploys-begrenzen/",
   "datePublished": "2026-12-13",
-  "dateModified": "2026-12-13",
+  "dateModified": "2026-12-14",
   "inLanguage": "de",
   "image": "https://deploycenter.app/img/og.png",
   "author": {
@@ -174,7 +174,7 @@
 <p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
 <h1>Ein Projekt sperren oder begrenzen, wie oft es deployt wird</h1>
 <p class="answer"><code>deploys lock &lt;Projekt&gt; "warum"</code> sperrt ein Projekt für Starts, bis jemand <code>deploys unlock</code> aufruft: ohne Zeitfenster, anders als ein Deploy-Freeze, der alle Projekte zu festen Zeiten schließt. <code>deploys limit &lt;Projekt&gt; 3/h</code> erlaubt einem Projekt höchstens so viele Produktions-Deploys pro Stunde oder Tag und bremst so eine Schleife von Deploys aus einem Skript, einem Hook oder einem Bot. Über beidem wird ein Start abgelehnt, außer er trägt <code>--force "warum"</code>, und der Grund kommt ins Journal.</p>
-<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-13">13. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-14">14. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
 <p class="langnote"><a href="/guides/lock-a-project-or-limit-its-deploys/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="lock">1. Ein Projekt sperren</h2>

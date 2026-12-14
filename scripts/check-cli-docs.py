@@ -85,7 +85,9 @@ INTERNAL = {"DEPLOYS_TEST_WEEKDAY", "DEPLOYS_CLAUDE_BROWSER_DIR", "DEPLOYS_CLAUD
             # test seams of deploys disk: the process list and the open files a scan reads instead of ps and lsof
             "DEPLOYS_DISK_PS", "DEPLOYS_DISK_LSOF",
             # a test seam of deploys tasks: the saved Claude logins instead of reading the profile folders
-            "DEPLOYS_TASKS_LOGINS"}
+            "DEPLOYS_TASKS_LOGINS",
+            # a test seam of deploys disk apps trash: launchctl, so a test never unloads a real launch agent
+            "DEPLOYS_LAUNCHCTL"}
 def _read_all(paths):
     out = ""
     for pth in paths:

@@ -183,7 +183,6 @@ repos_default() {  # repos_default <repo>: main, master or what origin/HEAD name
   local h; h="$(git -C "$1" symbolic-ref -q --short refs/remotes/origin/HEAD 2>/dev/null)"
   if [ -n "$h" ] && git -C "$1" rev-parse -q --verify "$h" >/dev/null; then echo "${h#origin/}"; return; fi
   for h in main master; do git -C "$1" rev-parse -q --verify "origin/$h" >/dev/null && { echo "$h"; return; }; done
-  return 0   # none: an empty answer, not a failure (callers fall back to main)
 }
 
 # Out: one row per repo, fields split by \037 (a tab or other odd character in a folder name stays in its field): name path branch default state action behind ahead note worktrees

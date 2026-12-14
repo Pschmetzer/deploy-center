@@ -95,7 +95,6 @@ ghpages_site() {
   printf '%s' "$out"
 }
 
-# shellcheck disable=SC2016
 GHPAGES_JQ='
   '"${JQ_T-}"'
   def phase: if . == null then null
