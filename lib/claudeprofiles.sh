@@ -44,7 +44,12 @@ cp_list_json() {
     rows="$(jq -c --argjson a "$a" --arg n "$n" --arg act "$act" '. + [{name: $n, folder: $n} + $a + {active: ($act == $n)}]' <<<"$rows")"
   done
   rm -rf "${t:?}"
-  jq -c --argjson u "$usage" 'map(. + {usage: (if .email != "" then $u[.email] else null end)})' <<<"$rows"
+  # A week whose reset time has passed is used up no more: an account not in use is not probed, so its last
+  # figure (e.g. 100 %) stayed until someone switched to it. Past the reset it counts as 0 %, next reset a week on.
+  jq -c --argjson u "$usage" --argjson now "${CP_NOW:-$(date +%s)}" 'map(. + {usage: (if .email != "" then $u[.email] else null end)}
+      | if (.usage.resetsAt // null) != null and .usage.resetsAt <= $now
+        then .usage += {week: 0, resetsAt: (.usage.resetsAt + 604800 * (((($now - .usage.resetsAt) / 604800) | floor) + 1)), reset: true}
+        else . end)' <<<"$rows"
 }
 
 # cp_terminal_login <folder>: opens Terminal with the sign-in for that folder (the person signs in there, in the browser).
