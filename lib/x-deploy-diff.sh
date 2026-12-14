@@ -4,13 +4,13 @@
 # changed since the deploy that still worked?". `deploys diff` compares what is live with the branch; `deploys compare`
 # puts two projects side by side.
 #
-#   deploys deploy-diff <project> [<a> [<b>]] [--offline] [--json]
+#   deploys deploy-diff <project> [<a> [<b>]] [--offline] [--markdown] [--json]
 #
 # <a> and <b> are deploys from the journal that carry a commit: 1 is the newest, 2 the one before, or a commit prefix.
 # Without them: 2 against 1. The commits and files come from GitHub (gh api, the repository the journal names);
 # --offline, without a repository or without gh only the journal part is shown. Reads only.
 # Sourced by deploys; uses journal_file, INSIGHTS_JQ (lib/insights.sh), RISK_DEF (lib/risk.sh), die, die_usage, json.
-# x-command: deploy-diff | two deploys of one project: time between, commits and files, migrations and lockfiles named (read only) | deploys deploy-diff <project> [<a> [<b>]] [--offline] [--json]
+# x-command: deploy-diff | two deploys of one project: time between, commits and files, migrations and lockfiles named (read only) | deploys deploy-diff <project> [<a> [<b>]] [--offline] [--markdown] [--json]
 
 # deploy_diff_list <project> <now>: stdin is the journal. The deploys of that project that name a commit, newest first:
 # [{n, at, sha, repo, platform}] (n = 1 is the newest).
@@ -60,17 +60,36 @@ deploy_diff_print() {  # stdin: deploy_diff_view
      end)'
 }
 
+deploy_diff_markdown() {  # stdin: deploy_diff_view; a block to paste into a ticket or a pull request
+  jq -r '
+    def list($l): ($l[0:20][] | "  - `\(.)`"), (if ($l | length) > 20 then "  - … and \(($l | length) - 20) more" else empty end);
+    "### Deploy #\(.a.n) `\(.a.sha[0:7])` → #\(.b.n) `\(.b.sha[0:7])`", "",
+    "- From: \(.a.at) (\(.a.platform))", "- To: \(.b.at) (\(.b.platform))",
+    "- Time between: \(if .hours < 0 then "\(-.hours) h (the second is older)" else "\(.hours) h" end)",
+    (if .commits == null then "- Commits and files: not read"
+     else
+       (if .status == "behind" then "- **Note:** the second deploy is older in Git than the first (a rollback?)" else empty end),
+       "- Commits: \(.commits | length)",
+       (.commits[0:20][] | "  - `\(.sha)` \(.title | gsub("[|<>]"; " "))"),
+       (if (.commits | length) > 20 then "  - … and \((.commits | length) - 20) more" else empty end),
+       "- Files: \(.files | length)",
+       (if (.migrations | length) > 0 then "- **Migrations:**", list(.migrations) else empty end),
+       (if (.lockfiles | length) > 0 then "- Lockfiles and manifests:", list(.lockfiles) else empty end)
+     end)'
+}
+
 x_deploy_diff_main() {
-  local p="" a="" b="" offline=0 j list ea eb repo c=null out
+  local p="" a="" b="" offline=0 md=0 j list ea eb repo c=null out
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --offline) offline=1 ;;
-      -*) die_usage "Usage: deploys deploy-diff <project> [<a> [<b>]] [--offline] [--json]" ;;
-      *) if [ -z "$p" ]; then p="$1"; elif [ -z "$a" ]; then a="$1"; elif [ -z "$b" ]; then b="$1"; else die_usage "Usage: deploys deploy-diff <project> [<a> [<b>]] [--offline] [--json]"; fi ;;
+      --markdown|--md) md=1 ;;
+      -*) die_usage "Usage: deploys deploy-diff <project> [<a> [<b>]] [--offline] [--markdown] [--json]" ;;
+      *) if [ -z "$p" ]; then p="$1"; elif [ -z "$a" ]; then a="$1"; elif [ -z "$b" ]; then b="$1"; else die_usage "Usage: deploys deploy-diff <project> [<a> [<b>]] [--offline] [--markdown] [--json]"; fi ;;
     esac
     shift
   done
-  [ -n "$p" ] || die_usage "Usage: deploys deploy-diff <project> [<a> [<b>]] [--offline] [--json]"
+  [ -n "$p" ] || die_usage "Usage: deploys deploy-diff <project> [<a> [<b>]] [--offline] [--markdown] [--json]"
   for s in "$a" "$b"; do [ -z "$s" ] || [[ "$s" =~ ^([0-9]{1,4}|[0-9a-fA-F]{4,40})$ ]] || die_usage "Not a deploy: $s (a number, 1 = the newest, or a commit prefix)"; done
   [ -n "$a" ] || a=2
   [ -n "$b" ] || b=1
@@ -86,5 +105,5 @@ x_deploy_diff_main() {
     jq -e 'type == "object"' <<<"${c:-x}" >/dev/null 2>&1 || c=null
   fi
   out="$(deploy_diff_view "$ea" "$eb" "$c")" || die "Could not compare the two deploys"
-  if [ "${json:-0}" = 1 ]; then echo "$out"; else deploy_diff_print <<<"$out"; fi
+  if [ "${json:-0}" = 1 ]; then echo "$out"; elif [ "$md" = 1 ]; then deploy_diff_markdown <<<"$out"; else deploy_diff_print <<<"$out"; fi
 }
