@@ -333,7 +333,7 @@ prs_resolve() {  # prs_resolve <row json>
         report="$(prscheck_claude "$wt" "$(prs_prompt "$base" "$head" "$files")
 The check that has to pass before the merge: $run (run its parts one at a time, exactly as written)." "$run" </dev/null 2>/dev/null)" || report=""
       else local pm; pm="$(prs_conf | jq -r '.model // ""')"
-        report="$(SCAN_MODEL="${pm:-$SCAN_MODEL}" SCAN_TIMEOUT="$PRS_TIMEOUT" sc_claude "$wt" "$(prs_prompt "$base" "$head" "$files")" </dev/null 2>/dev/null)" || report=""; fi
+        report="$(SCAN_MODEL="${pm:-$(claude_model conflicts "${DEPLOYS_SCAN_MODEL:-sonnet}")}" SCAN_TIMEOUT="$PRS_TIMEOUT" sc_claude "$wt" "$(prs_prompt "$base" "$head" "$files")" </dev/null 2>/dev/null)" || report=""; fi
       bad=""
       while IFS= read -r f; do
         [ -n "$f" ] || continue

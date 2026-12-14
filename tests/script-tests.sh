@@ -1043,7 +1043,7 @@ case "${AISTUB:-ok}" in
   ok) printf '%s\n200' '{"content":[{"type":"thinking","thinking":""},{"type":"text","text":"Cause: x.\nLikely fix: y."}],"stop_reason":"end_turn","usage":{"input_tokens":100,"output_tokens":20}}' ;;
   refusal) printf '%s\n200' '{"content":[],"stop_reason":"refusal","stop_details":{"category":"cyber"},"usage":{"input_tokens":10,"output_tokens":0}}' ;;
   401) printf '%s\n401' '{"error":{"message":"invalid x-api-key"}}' ;;
-  models) printf '%s\n200' '{"id":"claude-opus-5-5"}' ;;
+  models) printf '%s\n200' '{"id":"claude-haiku-5-5"}' ;;
 esac
 CURL
 chmod +x "$ai/bin/curl"
@@ -1058,9 +1058,12 @@ rm -f "$DEPLOYS_CONFIG/ai-usage.json" "$DEPLOYS_CONFIG/ai-cap" "$DEPLOYS_CONFIG/
 expect "ai explain: prints the text blocks only" "$out" $'Cause: x.\nLikely fix: y.'
 expect "ai: the key is never in argv" "$(grep '^argv ' "$CALLS" | grep -c TESTKEY)" "0"
 expect "ai: the key goes in on stdin as x-api-key" "$(grep -c '^stdin header = "x-api-key: sk-ant-api03-TESTKEY"' "$CALLS")" "1"
-expect "ai: current API version and model, low effort, fallback on" \
+expect "ai: current API version and model, low effort" \
   "$(grep -c 'anthropic-version: 2026-10-21' "$CALLS"):$(grep -c 'stdin header = "anthropic-beta: server-side-fallback-2026-07-01"' "$CALLS"):$(jq -r '"\(.model) \(.output_config.effort) \(.fallbacks) \(.max_tokens)"' "$AIBODY")" \
-  "1:1:claude-opus-5-5 low default 4000"
+  "1:0:claude-haiku-5-5 low null 4000"
+echo claude-opus-5-5 > "$DEPLOYS_CONFIG/ai-model"; : > "$CALLS"; airun ai_run explain web >/dev/null
+expect "ai: Opus goes with the server-side fallback" "$(grep -c 'anthropic-beta: server-side-fallback-2026-07-01' "$CALLS"):$(jq -r .fallbacks "$AIBODY")" "1:default"
+rm -f "$DEPLOYS_CONFIG/ai-model" "$DEPLOYS_CONFIG/ai-usage.json"; : > "$CALLS"; airun ai_run explain web >/dev/null
 body="$(cat "$AIBODY")"
 expect "ai masking: tokens, keys, passwords, JWTs and emails never reach the body" \
   "$(echo "$body" | grep -c 'ghp_abcdef\|LEAKED-KEY\|AKIAABCDEF\|hunter2\|eyJhbGci\|dev@example.com')" "0"
@@ -1108,7 +1111,7 @@ expect "ai: a refused key is said plainly" "$(echo "$out" | grep -c 'refused the
 out="$( ( set -e; PATH="$ai/bin:$PATH"; unset ANTHROPIC_API_KEY; security() { :; }; ai_run explain web ) 2>&1)"; rc=$?
 expect "ai: no key, no call" "$(echo "$out" | grep -c 'No Anthropic API key'):$rc" "1:1"
 : > "$CALLS"
-expect "ai verify: a free models lookup" "$(env -u DEPLOYS_LIB AISTUB=models PATH="$ai/bin:$PATH" ANTHROPIC_API_KEY=sk-ant-x NO_COLOR=1 ./deploys ai verify 2>&1; grep -c 'argv .*-X GET .*/models/claude-opus-5-5' "$CALLS")" $'The key works, claude-opus-5-5 is available.\n1'
+expect "ai verify: a free models lookup" "$(env -u DEPLOYS_LIB AISTUB=models PATH="$ai/bin:$PATH" ANTHROPIC_API_KEY=sk-ant-x NO_COLOR=1 ./deploys ai verify 2>&1; grep -c 'argv .*-X GET .*/models/claude-haiku-5-5' "$CALLS")" $'The key works, claude-haiku-5-5 is available.\n1'
 expect "ai model: only known models" "$(cli ai model gpt-x | grep -c 'Choose one of'):$(cli ai model claude-sonnet-5-5)" "1:Claude model set to claude-sonnet-5-5"
 rm -f "$DEPLOYS_CONFIG/ai-model"
 # The whole command as the app runs it: real lookups (stand-ins for vercel, gh, Render), --json kept.
@@ -1116,7 +1119,7 @@ fresh; export RENDER_API_KEY=rnd_test
 expect "ai ship (whole command): --json answer for a Vercel project" \
   "$(ANTHROPIC_API_KEY=sk-ant-x DEPLOYS_ANTHROPIC_API=http://ai.test/v1 run "$O" "$E" ai ship web --json; jq -r .text "$O"; jq -r '.messages[0].content' "$e2e/ai-body" | grep -c 'feat: new')" $'0\nRisk: low.\n1'
 expect "ai ship (whole command): a Render service by its srv- id, as the app passes it" \
-  "$(ANTHROPIC_API_KEY=sk-ant-x DEPLOYS_ANTHROPIC_API=http://ai.test/v1 run "$O" "$E" ai ship srv-1 --json; jq -r .model "$O"; jq -r '.messages[0].content' "$e2e/ai-body" | grep -c 'api (render)')" $'0\nclaude-opus-5-5\n1'
+  "$(ANTHROPIC_API_KEY=sk-ant-x DEPLOYS_ANTHROPIC_API=http://ai.test/v1 run "$O" "$E" ai ship srv-1 --json; jq -r .model "$O"; jq -r '.messages[0].content' "$e2e/ai-body" | grep -c 'api (render)')" $'0\nclaude-haiku-5-5\n1'
 expect "ai notes (whole command): no author names or emails" \
   "$(ANTHROPIC_API_KEY=sk-ant-x DEPLOYS_ANTHROPIC_API=http://ai.test/v1 run "$O" "$E" ai notes web --lang de; grep -c 'agent@example.test\|Some Agent' "$e2e/ai-body")" $'0\n0'
 unset RENDER_API_KEY

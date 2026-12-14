@@ -13,9 +13,10 @@ shortcuts_from() {
                        elif $lang == "de" then $c[$i + 1].string else $c[$i].string end) | gsub("\\\\(?<q>[\"\\\\])"; .q);
     ($words | ascii_downcase | [splits("\\s+")] | map(select(. != ""))) as $w
     | reduce split("\n")[] as $line ([];
-        if ($line | test("ShortcutGroup\\(name:\\s*L\\(")) then
+        # Only lines the patterns read whole: one odd line is skipped, it does not empty the list.
+        if ($line | test("ShortcutGroup\\(name:\\s*" + text)) then
           ($line | match("ShortcutGroup\\(name:\\s*" + text).captures) as $c | . + [{name: pick($c; 0), entries: []}]
-        elif length > 0 and ($line | test("\\.init\\(keys:")) then
+        elif length > 0 and ($line | test("keys:\\s*" + text + ",\\s*title:\\s*" + text)) then
           ($line | match("keys:\\s*" + text + ",\\s*title:\\s*" + text).captures) as $c
           | .[-1].entries += [{keys: pick($c; 0), title: pick($c; 3)}]
         else . end)

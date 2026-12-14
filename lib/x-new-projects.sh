@@ -28,8 +28,12 @@ x_new_projects_main() {
     shift
   done
   f="$CONFIG_DIR/seen-projects.json"
-  seen="$(jq -c 'if type == "array" then . else null end' "$f" 2>/dev/null)" || seen=null
-  [ -n "$seen" ] || seen=null
+  # Only a missing file is the first look: a damaged one would swallow the new projects and be overwritten.
+  seen=null
+  if [ -e "$f" ]; then
+    seen="$(jq -c 'if type == "array" then . else error end' "$f" 2>/dev/null)" || seen=""
+    [ -n "$seen" ] || die "$f could not be read; it was left as it is (fix or remove it)."
+  fi
   l="$("$SELF" list --json 2>/dev/null)" || true
   jq -e 'type == "array"' <<<"${l:-x}" >/dev/null 2>&1 || die "The platforms could not be read (deploys list); nothing was remembered."
   out="$(new_projects_from "$seen" "$l")" || die "Could not compare the lists"

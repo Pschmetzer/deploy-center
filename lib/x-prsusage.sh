@@ -12,7 +12,9 @@ prs_usage_record() {
   line="$(jq -c --arg r "$repo" --argjson at "$(date +%s)" '{at: $at, repo: $r,
     inTokens: ((.usage.input_tokens // 0) + (.usage.cache_creation_input_tokens // 0) + (.usage.cache_read_input_tokens // 0)),
     outTokens: (.usage.output_tokens // 0), usd: (.total_cost_usd // null)}' 2>/dev/null)" || return 0
-  [ -z "$line" ] || printf '%s\n' "$line" >> "$(prs_usage_file)"
+  # A write that fails (full disk) must not end the conflict fix that called it: its answer comes after this.
+  [ -z "$line" ] || { printf '%s\n' "$line" >> "$(prs_usage_file)"; } 2>/dev/null || true
+  return 0
 }
 
 x_prs_usage_main() {
@@ -31,6 +33,6 @@ x_prs_usage_main() {
       {repo: .[0].repo, runs: length, inTokens: (map(.inTokens // 0) | add), outTokens: (map(.outTokens // 0) | add),
        usd: ([.[].usd | numbers] | if length == 0 then null else add end)}] | sort_by(-(.inTokens + .outTokens)))}')"
   if [ "${json:-0}" = 1 ]; then echo "$out"; return 0; fi
-  if [ "$(jq '.repos | length' <<<"$out")" = 0 ]; then echo "No conflict fix by Claude in the last $days days."; return 0; fi
+  if [ "$(jq '.repos | length' <<<"$out")" = 0 ]; then echo "No conflict fix by Claude in the last $days day$([ "$days" = 1 ] || echo s)."; return 0; fi
   jq -r '.repos[] | [.repo, "\(.runs)", "\(.inTokens)", "\(.outTokens)"] | @tsv' <<<"$out" | (printf 'REPO\tRUNS\tTOKENS IN\tTOKENS OUT\n'; cat) | table
 }

@@ -56,6 +56,7 @@ tests/buildcache-tests.sh
 tests/desktopsessions-tests.sh
 tests/control-tests.sh
 tests/control-nudge-tests.sh
+tests/dispatch-tests.sh
 tests/stranded-tests.sh
 tests/prs-tests.sh
 tests/prscheck-tests.sh

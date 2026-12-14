@@ -533,7 +533,7 @@ prscheck_claude() {  # <worktree> <prompt> <check command>
   done < <(printf '%s\n' "$3" | awk '{ gsub(/&&|;/, "\n"); print }' | sed -E 's/^[[:space:](]+//; s/[[:space:])]+$//')
   local SCAN_TOOLS=(${SCAN_TOOLS[@]+"${SCAN_TOOLS[@]}"} ${extra[@]+"${extra[@]}"})
   local pm; pm="$(prs_conf | jq -r '.model // ""')"
-  SCAN_MODEL="${pm:-${SCAN_MODEL:-}}" SCAN_TIMEOUT="${PRS_TIMEOUT:-1800}" sc_claude "$1" "$2"
+  SCAN_MODEL="${pm:-$(claude_model checkfix "${DEPLOYS_SCAN_MODEL:-sonnet}")}" SCAN_TIMEOUT="${PRS_TIMEOUT:-1800}" sc_claude "$1" "$2"
 }
 # What Claude committed, checked here before it is pushed: no secret-like file or token in the files it changed, and
 # the check passes. "RESULT: PASS" alone is only Claude's word. Prints why not.

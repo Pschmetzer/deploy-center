@@ -52,7 +52,7 @@ deploys ai verify                     # the key works and the model is available
 deploys ai explain my-project         # why the newest build failed, and the likely fix
 deploys ai notes my-project --lang de # plain release notes, English (default) or German
 deploys ai ship my-project            # Risk: low, medium or high, and what to check
-deploys ai model claude-sonnet-5-5    # claude-opus-5-5 (default), claude-sonnet-5-5, claude-haiku-5-5
+deploys ai model claude-sonnet-5-5    # claude-haiku-5-5 (default), claude-sonnet-5-5, claude-opus-5-5
 deploys ai cap 500000                 # tokens per month
 deploys ai status                     # key set (never the key) and from where, model, cap, used this month
 deploys ai forget-key

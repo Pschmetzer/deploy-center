@@ -24,12 +24,14 @@ by_platform_from() {
 }
 
 by_platform_print() {
+  # The title stays out of the table: else the first column is as wide as the title.
+  local r; r="$(cat)"
+  jq -r '"Deploys per platform, the last \(.days) days (from the journal)"' <<<"$r"
+  if [ "$(jq '.platforms | length' <<<"$r")" = 0 ]; then echo "  Nothing in the journal for this time."; return 0; fi
   jq -r '
     def t: if . == null then "-" elif . < 120 then "\(.) s" else "\((. / 6 | round) / 10) min" end;
-    "Deploys per platform, the last \(.days) days (from the journal)",
-    (if (.platforms | length) == 0 then "  Nothing in the journal for this time."
-     else (["  platform", "projects", "deploys", "failures", "failed", "median build"] | @tsv),
-          (.platforms[] | ["  " + .platform, .projects, .deploys, .failures, "\(.failureRate)%", (.medianSeconds | t)] | @tsv) end)' | table
+    (["  platform", "projects", "deploys", "failures", "failed", "median build"] | @tsv),
+    (.platforms[] | ["  " + .platform, .projects, .deploys, .failures, "\(.failureRate)%", (.medianSeconds | t)] | @tsv)' <<<"$r" | table
 }
 
 x_by_platform_main() {

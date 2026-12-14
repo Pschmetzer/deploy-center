@@ -24,7 +24,7 @@ afs_from() {
 }
 
 x_autofix_stale_main() {
-  local names=() all repos r prs="{}" page out usage="Usage: deploys autofix-stale [<project>...] [--json]"
+  local names=() all repos r prs="{}" page out unread="" usage="Usage: deploys autofix-stale [<project>...] [--json]"
   while [ "$#" -gt 0 ]; do
     case "$1" in
       -h|--help) echo "$usage"; return 0 ;;
@@ -42,13 +42,16 @@ x_autofix_stale_main() {
   repos="$(jq -r '[.[] | select(.phase == "ready") | .repo // empty | select(test("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"))] | unique[]' <<<"$all")"
   for r in $repos; do
     page="$(gh api --cache 2m "repos/$r/pulls?state=open&per_page=100" 2>/dev/null \
-      | jq -c '[.[] | select(((.head.ref // "") | startswith("claude/autofix-")) or ((.title // "") | startswith("autofix("))) | {number, title, html_url, created_at, head:{ref:.head.ref}}]' 2>/dev/null)" || page='[]'
-    [ -n "$page" ] || page='[]'
+      | jq -c '[.[] | select(((.head.ref // "") | startswith("claude/autofix-")) or ((.title // "") | startswith("autofix("))) | {number, title, html_url, created_at, head:{ref:.head.ref}}]' 2>/dev/null)" || page=""
+    # A repo GitHub did not answer for is no "nothing stale": it is named at the end, exit 1.
+    [ -n "$page" ] || { unread="$unread${unread:+, }$r"; page='[]'; }
     prs="$(jq -c --arg r "$r" --argjson p "$page" '. + {($r): $p}' <<<"$prs")"
   done
   out="$(afs_from "$all" "$prs")"
-  if [ "${json:-0}" = 1 ]; then echo "$out"; return 0; fi
+  if [ "${json:-0}" = 1 ]; then echo "$out"; [ -z "$unread" ] || { echo "Could not read the pull requests of $unread." >&2; return 1; }; return 0; fi
+  [ -z "$unread" ] || { echo "Could not read the pull requests of $unread (gh auth status)." >&2; [ "$(jq .count <<<"$out")" != 0 ] || return 1; }
   if [ "$(jq .count <<<"$out")" = 0 ]; then echo "No open autofix pull request whose project is green again."; return 0; fi
   echo "Open autofix pull requests whose project is green again (a later deploy is ready):"
   jq -r '.stale[] | "  \(.platform):\(.name)  #\(.number) \(.title)\n    \(.url)  (green again \(.days) d after it was opened)\n    close: gh pr close \(.number) -R \(.repo) --comment \"Green again without it.\""' <<<"$out"
+  [ -z "$unread" ]
 }

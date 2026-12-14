@@ -28,9 +28,11 @@ x_maintenance_main() {
   id="$(render_id_of "$s")" || exit 1
   case "$id" in *[!A-Za-z0-9_-]*) die "Not a service id: $id" ;; esac
   if [ -z "$to" ]; then
-    render_call GET "/services/$id" | jq -r --arg s "$s" '.serviceDetails.maintenanceMode
+    local got; got="$(render_call GET "/services/$id")" || got=""
+    jq -e 'type == "object"' <<<"${got:-x}" >/dev/null 2>&1 || die "Could not read the service $s from Render"
+    jq -r --arg s "$s" '.serviceDetails.maintenanceMode
       | if . == null then "\($s): Render reports no maintenance mode (web services only)."
-        else "\($s): maintenance mode is \(if .enabled then "on" else "off" end)\(if (.uri // "") != "" then ", page \(.uri)" else "" end)." end'
+        else "\($s): maintenance mode is \(if .enabled then "on" else "off" end)\(if (.uri // "") != "" then ", page \(.uri)" else "" end)." end' <<<"$got"
     return
   fi
   require_write "maintenance $to"
