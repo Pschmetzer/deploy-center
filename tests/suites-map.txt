@@ -359,3 +359,11 @@ tests/cli-early-tests.sh scripts/import-strings.py
 tests/cli-early-tests.sh scripts/swiftstrings.py
 tests/site-tests.sh site/*
 tests/site-tests.sh tests/site/*
+tests/perf-maint-tests.sh lib/perf*
+tests/perf-maint-tests.sh lib/x-worktree-deps.sh
+tests/perf-maint-tests.sh lib/disk.sh
+tests/perf-maint-tests.sh deploys
+tests/cloudfit-tests.sh lib/x-cloud-fit.sh
+tests/cloudfit-tests.sh lib/perf*
+tests/cloudfit-tests.sh lib/morning*
+tests/cloudfit-tests.sh deploys

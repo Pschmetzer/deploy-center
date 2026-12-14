@@ -1,5 +1,7 @@
 # Deploy Center for VS Code, Cursor and Windsurf
 
+[Deutsch](README.de.md)
+
 See what is merged but not live on Vercel, Render and every other platform `deploys` knows, right where you code, and deploy it by hand
 in one click. It is the editor side of [Deploy Center](https://deploycenter.app): auto-deploy
 stays off, and nothing builds unless you click **Deploy** and confirm.

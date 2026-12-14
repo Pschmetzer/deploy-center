@@ -25,6 +25,17 @@ Es gibt keinen Server. Committe die SVGs, leg sie auf einen statischen Host oder
 bleiben, lass das Skript nach Zeitplan laufen: launchd auf einem Mac oder ein CI-Job mit dem Docker-Image. Projekte, die du
 mit `deploys ignore` ausgelassen hast, bekommen trotzdem ein Badge. Filtere die Liste vorher, wenn du für sie keins willst.
 
+## Badge „Deploys mit Absicht“
+
+Für ein README, das sagen will, wie dieses Repo ausliefert, nicht seinen Zustand: ein festes Badge, ohne Skript,
+ohne Server.
+
+```markdown
+[![deploys: on purpose](https://img.shields.io/badge/deploys-on%20purpose-2ea44f)](https://deploycenter.app)
+```
+
+Es ist ein einfaches shields.io-Badge; Wörter (`by%20hand`, `when%20green`) und Farbe lassen sich frei tauschen.
+
 ## Badges über den ganzen Zeitraum
 
 [`stats.sh`](stats.sh) schreibt drei weitere Badges, nicht je Projekt: die **Fehlerquote**, die **geschätzte Ersparnis** und

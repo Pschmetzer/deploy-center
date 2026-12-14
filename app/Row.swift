@@ -324,6 +324,17 @@ struct Row: View {
         .accessibilityAction { if item.deployable && !item.state.isActive && !readOnly { toggle() } }
         .accessibilityActions {
             if let showDetails { Button(L("Details", "Details"), action: showDetails) }
+            // The hover popover, for the keyboard and VoiceOver.
+            if item.hasNewCommits, let loadHover {
+                Button(L("Waiting commits", "Wartende Commits")) {
+                    Task {
+                        let l = await loadHover()
+                        guard !l.isEmpty else { return }
+                        hoverLines = l; showHover = true
+                        AccessibilityNotification.Announcement(l.joined(separator: ". ")).post()
+                    }
+                }
+            }
             if let onLinkRepo, !item.deployable, item.repo == nil { Button(L("Link repo", "Repo verknüpfen"), action: onLinkRepo) }
             if let showLog { Button(L("Build log", "Build-Log"), action: showLog) }
             if let blocker, let onShowBlocker, item.state == .queued { Button(QueueBlock.showTitle(blocker), action: onShowBlocker) }

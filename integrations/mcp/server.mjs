@@ -2873,6 +2873,32 @@ const tools = [
     run: async (a) => JSON.stringify(await jsonOf(["env-check", checkProject(a.project), "--json"])),
   },
   {
+    name: "deploys_share",
+    description: "What fails and what waits as one short Markdown block for a chat or a ticket, keys masked (deploys share). Read-only: nothing is sent anywhere. " +
+      "`demo` puts made-up names in place of the projects; `offline` reads only the journal (no platform or GitHub call).",
+    inputSchema: { type: "object", properties: { demo: { type: "boolean", description: "Made-up project names." }, offline: { type: "boolean", description: "Only the journal." } }, additionalProperties: false },
+    annotations: { title: "Status to share", ...READ },
+    run: async (a) => textOf(["share", ...(a.demo === true ? ["--demo"] : []), ...(a.offline === true ? ["--offline"] : [])], { mask: true }),
+  },
+  {
+    name: "deploys_rollback_prs",
+    untrusted: true,
+    description: "The pull requests a rollback of one project would take out of production again, from the journal (deploys rollback-prs --json). Read-only: it rolls nothing back. " +
+      "`to` is the deploy to go back to: 2 (the one before, the default) or more, or a commit prefix.",
+    inputSchema: { type: "object", properties: { project: projectProp, to: { type: "string", pattern: "^([0-9]{1,4}|[0-9a-fA-F]{4,40})$", description: "Deploy number (1 = newest) or a commit prefix." } }, required: ["project"], additionalProperties: false },
+    annotations: { title: "What a rollback takes out", ...READ },
+    run: async (a) => untrusted("pull request titles", JSON.stringify(await jsonOf(["rollback-prs", checkProject(a.project), ...(a.to ? ["--to", String(a.to)] : []), "--json"]))),
+  },
+  {
+    name: "deploys_error_kind",
+    untrusted: true,
+    description: "The kind of one project's newest build failure by fixed rules (memory, lockfile, missing module, types, env …) with the usual fix (deploys error-kind --json). " +
+      "No model and no key; read-only. kind is null when no rule matches.",
+    inputSchema: { type: "object", properties: { project: projectProp }, required: ["project"], additionalProperties: false },
+    annotations: { title: "Kind of a build failure", ...READ },
+    run: async (a) => untrusted("a build log line", JSON.stringify(await jsonOf(["error-kind", checkProject(a.project), "--json"]))),
+  },
+  {
     name: "deploys_failing",
     description: "The projects that fail right now, from the journal, without any network call (deploys failing --json). Read-only. `unacked` leaves out the failures somebody acknowledged.",
     inputSchema: { type: "object", properties: { unacked: { type: "boolean", description: "Leave out acknowledged failures." } }, additionalProperties: false },

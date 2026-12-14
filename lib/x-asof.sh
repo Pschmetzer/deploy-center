@@ -12,7 +12,7 @@
 # asof_from <now> <then epoch> <project or ""> : stdin is the journal.
 # {then, projects:[{project, platform, name, then:{at, sha}|null, since:[{at, kind, sha}], changed}]}
 asof_from() {
-  jq -cRs --argjson now "$1" --argjson then "$2" --arg p "$3" "$INSIGHTS_JQ"'
+  jq -cRs --argjson now "$1" --argjson "then" "$2" --arg p "$3" "$INSIGHTS_JQ"'
     [ lines($now; 36500)[] | select(started or .result == "rollback" or .result == "failed")
       | select($p == "" or .name == $p)
       | {t, at, platform: ((.platform // "?") | tostring), name: ((.name // "?") | tostring),

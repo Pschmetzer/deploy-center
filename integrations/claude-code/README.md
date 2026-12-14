@@ -1,5 +1,7 @@
 # Claude Code plugin
 
+[Deutsch](README.de.md)
+
 A walk-through with examples: [The Claude Code plugin: deploy only after your yes](https://deploycenter.app/guides/claude-code-plugin-deploy-only-after-your-yes/).
 
 Deploy Center works with Claude Code. This plugin teaches Claude how the `deploys` CLI fits into

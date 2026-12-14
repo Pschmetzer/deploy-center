@@ -1414,6 +1414,7 @@ def main():
     sync_home_faq()
     sync_page_seo()
     sync_blog_feed()
+    sync_changelog_feed()
     sync_schema_copy()
     sync_csp()
     print(f"build-docs: {len(pages) + 1} pages in site/docs/, {len(de_pages) + 1} in site/de/docs/")
@@ -1579,6 +1580,52 @@ def sync_blog_feed():
     print(f"build-docs: blog/feed.xml with {len(posts)} post(s)")
 
 
+def sync_changelog_feed(limit=20):
+    """site/docs/changelog/feed.xml (Atom): one entry per release of CHANGELOG.md, newest first, with its first lines.
+    Watching the repo tells of every commit; this feed tells of releases only. Built, not committed."""
+    src = os.path.join(ROOT, "CHANGELOG.md")
+    out_dir = os.path.join(SITE, "docs", "changelog")
+    if not os.path.isfile(src) or not os.path.isdir(out_dir):
+        return
+    releases, cur = [], None
+    for line in open(src, encoding="utf-8"):
+        m = re.match(r"^## (\d+\.\d+\.\d+) - (\d{4}-\d{2}-\d{2})\s*$", line)
+        if m:
+            cur = {"version": m.group(1), "date": m.group(2), "items": []}
+            releases.append(cur)
+        elif line.startswith("## "):
+            cur = None
+        elif cur is not None and line.startswith("- "):
+            # Markdown to plain text: links keep their words, code keeps its text.
+            t = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", line[2:].strip()).replace("`", "").replace("**", "")
+            cur["items"].append(t)
+    releases = releases[:limit]
+    if not releases:
+        return
+    def entry(r):
+        url = f"https://github.com/Pschmetzer/deploy-center/releases/tag/v{r['version']}"
+        body = "\n".join(f"<li>{html.escape(t)}</li>" for t in r["items"][:12])
+        more = f"<p>… and {len(r['items']) - 12} more: {BASE}/docs/changelog/</p>" if len(r["items"]) > 12 else ""
+        return (f"  <entry>\n    <title>Deploy Center {r['version']}</title>\n    <link href=\"{url}\"/>\n    <id>{url}</id>\n"
+                f"    <updated>{r['date']}T00:00:00Z</updated>\n"
+                f"    <content type=\"html\">{html.escape('<ul>' + body + '</ul>' + more)}</content>\n  </entry>\n")
+    feed = ('<?xml version="1.0" encoding="utf-8"?>\n<feed xmlns="http://www.w3.org/2005/Atom">\n'
+            f'  <title>Deploy Center releases</title>\n  <link href="{BASE}/docs/changelog/feed.xml" rel="self"/>\n  <link href="{BASE}/docs/changelog/"/>\n'
+            f'  <id>{BASE}/docs/changelog/</id>\n  <updated>{releases[0]["date"]}T00:00:00Z</updated>\n  <author><name>Deploy Center</name></author>\n'
+            + "".join(entry(r) for r in releases) + "</feed>\n")
+    with open(os.path.join(out_dir, "feed.xml"), "w", encoding="utf-8") as f:
+        f.write(feed)
+    page = os.path.join(out_dir, "index.html")
+    if os.path.isfile(page):
+        text = open(page, encoding="utf-8").read()
+        link = '<link rel="alternate" type="application/atom+xml" title="Deploy Center releases" href="/docs/changelog/feed.xml">\n'
+        if "/docs/changelog/feed.xml" not in text:
+            text = text.replace("</head>", link + "</head>", 1)
+            with open(page, "w", encoding="utf-8") as f:
+                f.write(text)
+    print(f"build-docs: docs/changelog/feed.xml with {len(releases)} release(s)")
+
+
 def sync_schema_copy():
     """docs/deploy-center.schema.json also at https://deploycenter.app/schema/deploy-center.schema.json: a stable URL with
     the right content type, and no GitHub rate limit for editors that fetch it. Built, not committed."""
@@ -1589,6 +1636,12 @@ def sync_schema_copy():
     os.makedirs(d, exist_ok=True)
     shutil.copy(src, os.path.join(d, "deploy-center.schema.json"))
     print("build-docs: schema/deploy-center.schema.json")
+    # The status page's config and its status.json, so editors validate statuspage.json and readers of status.json
+    # have a contract.
+    for name, out in (("statuspage.schema.json", "statuspage.schema.json"), ("status.schema.json", "statuspage-status.schema.json")):
+        src = os.path.join(ROOT, "integrations", "statuspage", name)
+        if os.path.isfile(src):
+            shutil.copy(src, os.path.join(d, out))
 
 
 if __name__ == "__main__":

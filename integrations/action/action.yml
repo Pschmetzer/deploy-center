@@ -1,6 +1,7 @@
 name: deploy-center changed
 description: >-
-  Lists the Vercel and Render projects with commits that are not live yet (deploys changed --json).
+  Lists the projects with commits that are not live yet on Vercel, Render, Netlify, Cloudflare Pages, AWS Amplify,
+  DigitalOcean, Coolify and the other hosts Deploy Center knows (deploys changed --json).
   Deploys them only when the workflow says so with deploy: true.
 author: Deploy Center
 branding:
