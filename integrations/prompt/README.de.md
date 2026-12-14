@@ -161,6 +161,22 @@ refreshDeploys()
 deploysTimer = hs.timer.doEvery(60, refreshDeploys)   -- global, damit es nicht weggeräumt wird
 ```
 
+## Übersicht (macOS)
+
+Dieselben Zahlen auf dem Schreibtisch mit [Übersicht](https://tracesof.net/uebersicht/), ✓, solange alles live ist.
+Leg die Datei in den Widget-Ordner von Übersicht (Symbol in der Menüleiste → Open Widgets Folder):
+
+```jsx
+// ~/Library/Application Support/Übersicht/widgets/deploys.jsx
+export const command = "$HOME/.local/bin/deploys-prompt.sh"
+export const refreshFrequency = 60000   // ms
+export const className = `
+  right: 16px; bottom: 12px; padding: 4px 10px; border-radius: 8px;
+  font: 13px -apple-system, sans-serif; color: #fff; background: rgba(0, 0, 0, .45);
+`
+export const render = ({ output }) => <div>{(output || "").trim() || "✓"}</div>
+```
+
 ## Einstellungen
 
 | Variable | Was sie tut |
