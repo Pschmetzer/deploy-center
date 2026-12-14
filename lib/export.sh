@@ -27,8 +27,10 @@ export_mask_details() {
   local rows n masked
   rows="$(cat)"; n="$(jq length <<<"$rows")"
   [ "$n" != 0 ] || { echo '[]'; return 0; }
-  masked="$(jq -r '.[].detail' <<<"$rows" | af_mask)" || return 1
-  if [ "$(printf '%s\n' "$masked" | wc -l | tr -d ' ')" != "$n" ]; then
+  # The end mark keeps empty details at the end: $( ) drops trailing empty lines.
+  masked="$( { jq -r '.[].detail' <<<"$rows"; echo '<end>'; } | af_mask)" || return 1
+  local whole=0; [ "${masked##*$'\n'}" = '<end>' ] && { whole=1; masked="${masked%$'\n'*}"; }
+  if [ "$whole" = 0 ] || [ "$(printf '%s\n' "$masked" | wc -l | tr -d ' ')" != "$n" ]; then
     jq -c 'map(.detail = "[not exported]")' <<<"$rows"
   else
     jq -c --rawfile m <(printf '%s\n' "$masked") '. as $r | ($m | split("\n")) as $d | [range(0; $r | length) | $r[.] + {detail:$d[.]}]' <<<"$rows"

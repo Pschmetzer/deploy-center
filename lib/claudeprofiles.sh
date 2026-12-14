@@ -25,8 +25,9 @@ cp_name_ok() { [[ "${1:-}" =~ ^[A-Za-z0-9_-]{1,32}$ ]] && [ "$1" != default ]; }
 # cp_auth <folder or "">: {"loggedIn", "email", "plan"} of that CLI folder ("" = the CLI's own login). Local, no network.
 cp_auth() {
   local b; b="$(sc_claude_bin 2>/dev/null)"; [ -n "$b" ] || { echo '{"loggedIn":false}'; return; }
-  if [ -n "$1" ]; then CLAUDE_CONFIG_DIR="$1" perl -e 'alarm shift; exec @ARGV or die' 10 "$b" auth status </dev/null 2>/dev/null
-  else env -u CLAUDE_CONFIG_DIR perl -e 'alarm shift; exec @ARGV or die' 10 "$b" auth status </dev/null 2>/dev/null; fi \
+  # A signed-out CLI can print its JSON and exit 1: that exit must not add the fallback as a second line.
+  { if [ -n "$1" ]; then CLAUDE_CONFIG_DIR="$1" perl -e 'alarm shift; exec @ARGV or die' 10 "$b" auth status </dev/null 2>/dev/null
+  else env -u CLAUDE_CONFIG_DIR perl -e 'alarm shift; exec @ARGV or die' 10 "$b" auth status </dev/null 2>/dev/null; fi || true; } \
     | jq -c '{loggedIn: (.loggedIn == true), email: (.email // ""), plan: (.planTier // .subscriptionType // "")}' 2>/dev/null \
     | tail -1 | grep . || echo '{"loggedIn":false}'
 }
