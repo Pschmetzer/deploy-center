@@ -164,9 +164,19 @@ sessions_print() {  # stdin: the JSON of sessions_report
 
 # sessions_summary <report JSON>: what today's cloud sessions brought: started, with a pull request, merged, live
 # (their pull request is in a deploy of the journal).
+# sessions_midnight: the epoch of this day's local midnight (the offset from UTC via date +%z, so no GNU or BSD
+# date parsing). DEPLOYS_NOW fixes the clock in tests.
+sessions_midnight() {
+  local now z off
+  now="$(if [ -n "${DEPLOYS_NOW:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then echo "$DEPLOYS_NOW"; else date +%s; fi)"
+  z="$(date +%z 2>/dev/null)"; case "$z" in [+-][0-9][0-9][0-9][0-9]) ;; *) z="+0000" ;; esac
+  off=$(( (10#${z:1:2} * 3600 + 10#${z:3:2} * 60) * ${z:0:1}1 ))
+  echo $(( now - (now + off) % 86400 - ( (now + off) % 86400 < 0 ? 86400 : 0 ) ))
+}
+
 sessions_summary() {
   local live='[]' jf today out
-  jf="$(journal_file)"; today="$(date +%s)"; today=$(( today - today % 86400 ))
+  jf="$(journal_file)"; today="$(sessions_midnight)"
   [ ! -s "$jf" ] || live="$(jq -cRs '[split("\n")[] | fromjson? | objects | select((.prs | type) == "array" and (.repo | type) == "string" and .result != "failed") | .repo as $r | .prs[].n | "\($r | ascii_downcase)#\(.)"] | unique' < "$jf" 2>/dev/null)" || live='[]'
   [ -n "$live" ] || live='[]'
   out="$(jq -c --argjson live "$live" --argjson day "$today" '
@@ -210,6 +220,13 @@ sessions_main() {
     shift
   done
   command -v gh >/dev/null 2>&1 || die "deploys sessions needs the GitHub CLI (gh), logged in: gh auth login"
-  if [ -n "$summary" ]; then sessions_summary "$(sessions_report "$hours" "$repo")"; return; fi
+  if [ -n "$summary" ]; then
+    # "Today" is since local midnight: without --hours, read that far back (not only the default hours).
+    if [ -z "$hours" ]; then
+      local now; now="$(if [ -n "${DEPLOYS_NOW:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then echo "$DEPLOYS_NOW"; else date +%s; fi)"
+      hours=$(( (now - $(sessions_midnight)) / 3600 + 1 ))
+    fi
+    sessions_summary "$(sessions_report "$hours" "$repo")"; return
+  fi
   if [ "${json:-0}" = 1 ]; then sessions_report "$hours" "$repo"; else sessions_report "$hours" "$repo" | sessions_print; fi
 }

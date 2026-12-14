@@ -51,5 +51,11 @@ expect "prepare --only without a value: exit 2" "$(cli prepare on --only)" 2
 expect "group add with a bad name: exit 2" "$(cli group add 'a b' x y)" 2
 expect "autofix schedule on 2m: exit 2" "$(cli autofix schedule on 2m)" 2
 
+# sessions --summary: "today" is since local midnight (Berlin: 23:30 UTC the day before is 00:30 today).
+rep='{"sessions":[{"began":"2026-12-13T23:30:00Z","pr":null,"state":"open"},{"began":"2026-12-13T22:30:00Z","pr":null,"state":"open"}]}'
+expect "sessions summary: local midnight, not UTC" \
+  "$(TZ=Europe/Berlin DEPLOYS_NOW=1797238800 lib "sessions_summary '$rep'" | grep -o 'started today: [0-9]*')" "started today: 1"
+expect "sessions midnight: Berlin" "$(TZ=Europe/Berlin DEPLOYS_NOW=1797238800 lib sessions_midnight)" 1797202800
+
 echo
 [ "$fails" = 0 ] && echo "All round 36 CLI tests passed." || { echo "$fails failed."; exit 1; }
