@@ -27,7 +27,8 @@
 #
 # Tests: DEPLOYS_DESKTOP_SESSIONS_BASE points at a made-up claude-code-sessions folder, DEPLOYS_LOCAL_SESSIONS_DIR at
 # made-up live files, DEPLOYS_DESKTOP_SESSIONS_FIXTURE=<dir> reads <dir>/auth.json, <dir>/agents.json and <dir>/alive
-# (live pids, one per line) and <dir>/claude.json instead of calling claude, kill -0 or reading ~/.claude.json;
+# (live pids, one per line), <dir>/claude.json and <dir>/app_config.json instead of calling claude, kill -0 or reading
+# ~/.claude.json and the Claude app's config.json;
 # DEPLOYS_CLAUDE_PROJECTS points at made-up transcripts; DEPLOYS_DESKTOP_SESSIONS_NOW fixes the clock.
 
 DSESS_CONF="${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}/desktop-sessions.json"
@@ -213,6 +214,17 @@ dsess_active_account() {
   jq -r '.oauthAccount.accountUuid // "" | if type == "string" then . else "" end' "$f" 2>/dev/null
 }
 
+# The account the Claude desktop app is signed in to: only lastKnownAccountUuid of its config.json. This is the
+# account whose sessions the app can open and archive; the CLI (~/.claude.json) may be signed in to another one.
+dsess_app_account() {
+  local f="$HOME/Library/Application Support/Claude/config.json"
+  [ -z "${DEPLOYS_DESKTOP_SESSIONS_FIXTURE:-}" ] || f="$DEPLOYS_DESKTOP_SESSIONS_FIXTURE/app_config.json"
+  [ -f "$f" ] || return 0
+  jq -r '.lastKnownAccountUuid // "" | if type == "string" and test("^[0-9a-fA-F-]{8,}$") then . else "" end' "$f" 2>/dev/null
+}
+# The app's account, else the CLI's.
+dsess_signed_in_account() { local a; a="$(dsess_app_account)"; [ -n "$a" ] || a="$(dsess_active_account)"; printf '%s\n' "$a"; }
+
 # How each transcript ends, from its last 80 lines: JSON {cliSessionId: {end, key, note, mtime}}. end is finished,
 # limit, error, cut (a tool result or prompt without an answer; a background task's notice does not count), tool (a tool call without its result: maybe a
 # permission prompt, left alone), user-stopped or unknown. key is the uuid of that last entry (the stop point).
@@ -334,8 +346,9 @@ dsess_desktop_conf() {
   if [ -n "${DEPLOYS_DESKTOP_SESSIONS_FIXTURE:-}" ]; then cat "$DEPLOYS_DESKTOP_SESSIONS_FIXTURE/desktop_config.json" 2>/dev/null || echo '{}'
   else cat "$HOME/Library/Application Support/Claude/claude_desktop_config.json" 2>/dev/null || echo '{}'; fi
 }
-dsess_desktop_account() {  # the account folder with the newest session file, if it changed within 30 minutes
-  local base f; base="$(dsess_base)"; [ -d "$base" ] || return 0
+dsess_desktop_account() {  # the Claude app's account; else the account folder with the newest session file (30 min)
+  local base f; f="$(dsess_app_account)"; [ -z "$f" ] || { echo "$f"; return 0; }
+  base="$(dsess_base)"; [ -d "$base" ] || return 0
   f="$(find "$base" -mindepth 3 -maxdepth 3 -name 'local_*.json' -mmin -30 -print 2>/dev/null | while IFS= read -r x; do printf '%s\t%s\n' "$(mtime "$x" 2>/dev/null || echo 0)" "$x"; done | sort -rn | head -1 | cut -f2)"
   [ -n "$f" ] || return 0
   f="${f#"$base"/}"; echo "${f%%/*}"
@@ -399,7 +412,7 @@ dsess_snapshot() {
   org="$(cat "$ot")"; rm -f "${ot:?}"
   tails="$(jq -r '.[] | select((.prs | length) == 0 or (.prs | any(.state == "OPEN"))) | .cli[]' <<<"$files" | dsess_tails)"
   [ -n "$tails" ] || tails='{}'
-  dsess_accounts "$(dsess_judge "$files" "$live" "$agents" "$org" "$(dsess_conf)" "$now" "$tails" "$(dsess_active_account)")"
+  dsess_accounts "$(dsess_judge "$files" "$live" "$agents" "$org" "$(dsess_conf)" "$now" "$tails" "$(dsess_signed_in_account)")"
 }
 
 dsess_print() {

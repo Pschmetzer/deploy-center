@@ -102,6 +102,12 @@ struct DesktopSessionsPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if let s = mon.snapshot {
+                let me = s.accounts.first { $0.active }
+                HStack(spacing: 6) {
+                    Image(systemName: "person.crop.circle.fill").foregroundStyle(me == nil ? Color.secondary : Color.green)
+                    Text(me.map { L("Signed in to Claude now: ", "In Claude angemeldet: ") + Demo.mask($0.label) }
+                         ?? L("Signed in to Claude now: unknown", "In Claude angemeldet: unbekannt")).font(.headline)
+                }
                 if let accts = s.claudeAccounts, !accts.isEmpty {
                     Text(L("Claude accounts: settings", "Claude-Konten: Einstellungen")).font(.headline)
                     VStack(alignment: .leading, spacing: 3) {
@@ -149,9 +155,10 @@ struct DesktopSessionsPanel: View {
                     }
                 }.frame(maxHeight: 320)
                 Text(DesktopSessionsBadgeText.archiveHint).font(.caption).foregroundStyle(.secondary)
-                Button(L("Archive all finished (\(s.totals.done)) …", "Alle fertigen archivieren (\(s.totals.done)) …")) {
-                    Task { await DesktopArchive.queue(nil, count: s.totals.done) }
-                }
+                let mine = (s.accounts.first { $0.active }?.sessions ?? []).filter { $0.state == "done" }.map(\.id)
+                Button(L("Archive finished of this account (\(mine.count)) …", "Fertige dieses Kontos archivieren (\(mine.count)) …")) {
+                    Task { await DesktopArchive.queue(mine, count: mine.count) }
+                }.disabled(mine.isEmpty)
                 let n = DesktopSessionsText.closable(s).count
                 Button(L("End finished sessions (\(n)) …", "Fertige Sitzungen beenden (\(n)) …")) {
                     Task { await mon.closeFinished() }
