@@ -462,7 +462,7 @@ tasks_status_json() {
     --argjson cap "$(tasks_cap "${DEPLOYS_TASKS_PER_DAY:-}" perDay 0)" '
     def routine($a; $m): [$acc.accounts[] | select(.id == $a)][0] as $x
       | if $x == null or ($x.routines[$m] // $x.routines.sonnet) == null then false
-        else (($x.tokens | index($m)) != null or ($x.tokens | index("sonnet")) != null) end;
+        else ($x.tokens | index(if $x.routines[$m] != null then $m else "sonnet" end)) != null end;
     # The account a send goes through, as tasks_send picks it.
     def runs: . as $t | (.model // "sonnet") as $m | (.account // $acc.active) as $want
       | (if $want != null and routine($want; $m) then $want
