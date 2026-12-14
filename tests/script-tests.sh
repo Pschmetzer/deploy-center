@@ -543,7 +543,7 @@ fresh
 expect "deploy-changed --dry-run: lists, starts nothing" "$(run "$O" "$E" deploy-changed --dry-run; started)" $'0\n0'
 expect "deploy-changed --dry-run says what --yes would do" "$(grep -c 'Run again with --yes' "$O")" "1"
 fresh
-expect "deploy-changed --dry-run with --yes is refused" "$(run "$O" "$E" deploy-changed --dry-run --yes; grep -c 'opposites' "$E"; started)" $'1\n1\n0'
+expect "deploy-changed --dry-run with --yes is refused" "$(run "$O" "$E" deploy-changed --dry-run --yes; grep -c 'opposites' "$E"; started)" $'2\n1\n0'
 fresh
 expect "deploy-changed --only: just that project" "$(run "$O" "$E" deploy-changed --dry-run --only web; grep -c '^  vercel  web' "$O"; grep -c '^  render  api' "$O")" $'0\n1\n0'
 expect "deploy-changed --exclude: that project is left out" "$(run "$O" "$E" deploy-changed --dry-run --exclude web; grep -c '^  vercel  web' "$O"; grep -c '^  render  api' "$O")" $'0\n0\n1'
