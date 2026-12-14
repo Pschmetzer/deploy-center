@@ -51,7 +51,7 @@ done
 expect "status: a finished deployment is ready" "$(koyeb_status svc-alpha dep-alpha-3 | cut -f2,3)" "$(printf 'ready\tHEALTHY')"
 expect "latest: the newest deployment" "$(koyeb_latest svc-alpha | cut -f1)" "dep-alpha-3"
 expect "latest: none without deployments" "$(koyeb_latest svc-delta)" "$(printf 'none\t\tnone')"
-expect "status: an odd id is refused before a call" "$(: > "$CALLS"; (koyeb_status svc-alpha '../x') >/dev/null 2>&1; echo $?:"$(grep -c '^curl' "$CALLS")")" "1:0"
+expect "status: an odd id is refused before a call" "$(: > "$CALLS"; (koyeb_status svc-alpha '../x') >/dev/null 2>&1; echo $?:"$(grep -c '^curl' "$CALLS")")" "2:0"
 # history: the deployments as a table
 h="$(table() { cat; }; koyeb_history svc-alpha 3)"
 expect "history: header" "$(echo "$h" | head -n 1)" "$(printf 'WHEN (UTC)\tSTATE\tCOMMIT\tTRIGGER\tTOOK')"

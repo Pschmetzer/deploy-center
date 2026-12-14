@@ -26,7 +26,7 @@ expect "export: a bad date is refused" "$(cli journal export --since nope >/dev/
 expect "report: counts per result" "$(cli journal report --month 2025-04 | grep -c '^| \(failed\|success\) | 1 |')" "2"
 expect "report: pipes in text cannot break the table" "$(cli journal report --month 2025-04 | grep -c '| api | Render | 2 |')" "1"
 expect "report: an empty month" "$(cli journal report --month 2024-01 | tail -1)" "Nothing in this month."
-expect "report: a bad month is refused" "$(cli journal report --month 2025-13x >/dev/null 2>&1; echo $?)" "1"
+expect "report: a bad month is a wrong call (2)" "$(cli journal report --month 2025-13x >/dev/null 2>&1; echo $?)" "2"
 printf '%s\n' '{"at":"2025-04-20T10:00:00Z","name":"api","detail":"no result or platform"}' '{"at":12345}' >> "$tmp/j.jsonl"
 expect "report: a line without result or platform still counts" "$(cli journal report --month 2025-04 | grep -c '^|  | 1 |$')" "1"
 expect "report: odd lines do not stop it" "$(cli journal report --month 2025-04 >/dev/null 2>&1; echo $?)" "0"
