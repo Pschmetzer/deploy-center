@@ -196,7 +196,7 @@ firebase_deploy_json() {
   out="$(firebase_release "$site" "$new")" || { rm -f "$lock"; die "Firebase did not release $new for $site"; }
   printf '%s' "$out" | jq -ce --arg u "https://$site.web.app" "$FIREBASE_JQ"'select(type == "object" and (.name // "") != "")
     | {id:rid, url:$u, state:(.version.status // "CLONING"), phase:((.version.status // "CLONING") | phase)}' \
-    || die "Firebase answered without a release for $site"
+    || { rm -f "$lock"; die "Firebase answered without a release for $site"; }
 }
 
 firebase_status() {

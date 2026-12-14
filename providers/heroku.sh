@@ -342,7 +342,7 @@ heroku_rollback() {
   fi
   out="$(heroku_call POST "/apps/$app/releases" "$(jq -nc --arg r "$id" '{release:$r}')")" || die "Heroku: could not roll $app back"
   printf '%s' "$out" | jq -c --arg a "$app" --arg v "$v" "$HEROKU_JQ"'{id, state:(.status // "pending"), phase:((.status // "pending") | phase), version:.version,
-    message:"Heroku: \($a) is going back to v\($v) (a new release)"}' 2>/dev/null || die "Heroku answered without a release for the rollback"
+    message:"Heroku: \($a) is going back to \(if ($v | test("^[0-9]+$")) then "v" else "release " end)\($v) (a new release)"}' 2>/dev/null || die "Heroku answered without a release for the rollback"
 }
 
 # heroku_logs <app> <lines> [ignored]: the end of the newest build's log (builds made through the
