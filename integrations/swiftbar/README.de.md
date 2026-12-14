@@ -1,5 +1,7 @@
 # SwiftBar und xbar
 
+[English](README.md)
+
 Eine Anleitung mit Beispielen: [Deploys in Raycast, Alfred, SwiftBar und im Prompt](https://deploycenter.app/de/anleitungen/deploys-in-raycast-alfred-swiftbar-und-im-prompt/).
 
 Ein Menüleisten-Plugin für [SwiftBar](https://swiftbar.app) und [xbar](https://xbarapp.com): die Zahl der Projekte,

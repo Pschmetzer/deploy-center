@@ -1,5 +1,7 @@
 # Status page
 
+[Deutsch](README.de.md)
+
 A static "what shipped when" page for customers and teams. The script writes four files and
 deploys nothing:
 

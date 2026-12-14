@@ -1,5 +1,7 @@
 # Shell-Prompt und tmux
 
+[English](README.md)
+
 Eine Anleitung mit Beispielen: [Deploys in Raycast, Alfred, SwiftBar und im Prompt](https://deploycenter.app/de/anleitungen/deploys-in-raycast-alfred-swiftbar-und-im-prompt/). Unter Linux: [Deploy-Status unter Linux: Waybar, rofi und tmux](https://deploycenter.app/de/anleitungen/deploy-status-auf-dem-linux-desktop-waybar-rofi-und-tmux/).
 
 Ein kurzer Baustein für deinen Shell-Prompt oder die tmux-Statuszeile: `✗1 ⚙1 ⏳3` (neuester Deploy fehlgeschlagen,
