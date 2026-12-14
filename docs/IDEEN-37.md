@@ -19,11 +19,11 @@ Deploy oder Rollback. Status: **PR** = umgesetzt, **offen** = bleibt für eine s
 
 ## cli
 
-- [Bug|S] lib/insights.sh — `journal restore --yes` verweigert sich, wenn die Kette des aktuellen Journals kaputt ist (der Hauptgrund fürs Zurückholen), obwohl die Sicherung schon da ist → die Kopie prüfen, nicht den Exit-Code. Status: offen.
-- [Bug|M] lib/x-tasks.sh — am späten Abend fällige Aufgaben gehen nach Mitternacht verloren (Mac schlief, 429) → auch gestern prüfen. Status: offen.
-- [Bug|S] lib/x-vulns.sh, lib/x-scan-alerts.sh — nur die ersten 100 offenen Alerts; `vulns --min critical` kann 0 statt 1 liefern → alle Seiten. Status: offen.
-- [Bug|S] lib/x-flaky.sh, x-pairs.sh, x-since.sh, x-control.sh, x-ci-health.sh, x-ci-minutes.sh — `08`/`09` brechen ab, `010` gilt als 8 → zur Basis 10 lesen. Status: offen.
-- [Bug|S] lib/x-tasks.sh, x-claude.sh, x-worktree-deps.sh — Test-Overrides gelten ohne `DEPLOYS_TESTING=1` → nur in Tests. Status: offen.
-- [Robust|S] lib/x-codex.sh — ein abgebrochener `codex`-Lauf lässt Checkout und Worktree liegen → beim Beenden aufräumen. Status: offen.
-- [Bug|S] lib/x-tasks.sh, x-checklist.sh, notes.sh, x-codex.sh — falsche Werte enden mit Exit 1 statt 2 → `die_usage`. Status: offen.
-- [Doku|S] lib/x-tasks.sh, docs/CLI.md, lib/x-speed.sh — Organisationen nur bis 30; CLI.md nennt Grenzen, die es nicht gibt; Kopf von x-speed sagt „deploy an“ → korrigieren. Status: offen.
+- [Bug|S] lib/insights.sh — `journal restore --yes` verweigert sich, wenn die Kette des aktuellen Journals kaputt ist (der Hauptgrund fürs Zurückholen), obwohl die Sicherung schon da ist → die Kopie prüfen, nicht den Exit-Code. Status: PR.
+- [Bug|M] lib/x-tasks.sh — am späten Abend fällige Aufgaben gehen nach Mitternacht verloren (Mac schlief, 429) → auch gestern prüfen. Status: PR.
+- [Bug|S] lib/x-vulns.sh, lib/x-scan-alerts.sh — nur die ersten 100 offenen Alerts; `vulns --min critical` kann 0 statt 1 liefern → alle Seiten. Status: PR.
+- [Bug|S] lib/x-flaky.sh, x-pairs.sh, x-since.sh, x-control.sh, x-ci-health.sh, x-ci-minutes.sh — `08`/`09` brechen ab, `010` gilt als 8 → zur Basis 10 lesen. Status: PR.
+- [Bug|S] lib/x-tasks.sh, x-claude.sh, x-worktree-deps.sh — Test-Overrides gelten ohne `DEPLOYS_TESTING=1` → nur in Tests. Status: PR.
+- [Robust|S] lib/x-codex.sh — ein abgebrochener `codex`-Lauf lässt Checkout und Worktree liegen → beim Beenden aufräumen. Status: PR.
+- [Bug|S] lib/x-tasks.sh, x-checklist.sh, notes.sh, x-codex.sh — falsche Werte enden mit Exit 1 statt 2 → `die_usage`. Status: PR.
+- [Doku|S] lib/x-tasks.sh, docs/CLI.md, lib/x-speed.sh — Organisationen nur bis 30; CLI.md nennt Grenzen, die es nicht gibt; Kopf von x-speed sagt „deploy an“ → korrigieren. Status: PR.

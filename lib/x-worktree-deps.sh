@@ -16,7 +16,7 @@
 # x-command: worktree-deps | a worktree gets the main checkout's node_modules as an APFS clone when the lockfiles match (macOS) | deploys worktree-deps <worktree>|--hook [--json]
 
 WTDEPS_LOCKS="package-lock.json pnpm-lock.yaml yarn.lock bun.lockb"
-wtdeps_os() { printf '%s' "${DEPLOYS_WTDEPS_OS:-$(uname -s)}"; }
+wtdeps_os() { if [ "${DEPLOYS_TESTING:-}" = 1 ] && [ -n "${DEPLOYS_WTDEPS_OS:-}" ]; then printf '%s' "$DEPLOYS_WTDEPS_OS"; else uname -s; fi; }
 
 # The main checkout of a linked worktree (the folder that holds the common .git), empty for a main checkout or no repo.
 wtdeps_main_of() {
@@ -46,7 +46,9 @@ wtdeps_clone() (  # wtdeps_clone <main> <worktree>; its own shell, so a stop rem
   local tmp="$2/.node_modules.dc-clone.$$"
   trap 'rm -rf -- "$tmp"' EXIT; trap 'exit 130' INT TERM HUP
   rm -rf -- "$tmp"
-  if "${DEPLOYS_WTDEPS_CP:-cp}" -c -R "$1/node_modules" "$tmp" 2>/dev/null && mv "$tmp" "$2/node_modules"; then return 0; fi
+  # DEPLOYS_WTDEPS_CP (tests only) stands in for cp: never a program named from outside a test.
+  local cpb=cp; if [ "${DEPLOYS_TESTING:-}" = 1 ] && [ -n "${DEPLOYS_WTDEPS_CP:-}" ]; then cpb="$DEPLOYS_WTDEPS_CP"; fi
+  if "$cpb" -c -R "$1/node_modules" "$tmp" 2>/dev/null && mv "$tmp" "$2/node_modules"; then return 0; fi
   return 1
 )
 

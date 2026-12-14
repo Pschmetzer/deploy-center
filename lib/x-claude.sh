@@ -10,10 +10,13 @@
 #   open [<session_id>]    opens the browser window (at that session)
 #   cleanup [--test]       the hourly cleanup now; --test reports what it would archive and archives nothing
 # --account takes an account id or label; without it the first signed-in account. Bash 3.2.
-# Tests: DEPLOYS_CLAUDE_BROWSER_DIR points at a made-up folder; DEPLOYS_CLAUDE_BROWSER_NOAPP=1 skips the app check.
+# Tests (only with DEPLOYS_TESTING=1): DEPLOYS_CLAUDE_BROWSER_DIR points at a made-up folder; DEPLOYS_CLAUDE_BROWSER_NOAPP=1 skips the app check.
 # x-command: claude | steer Deploy Center's own Claude browser: list, archive, open, clean up cloud sessions | deploys claude status|list|archive <session_id>|open [<session_id>]|cleanup [--test] [--account A] [--json]
 
-xclaude_dir() { echo "${DEPLOYS_CLAUDE_BROWSER_DIR:-${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}/claude-browser}"; }
+xclaude_dir() {
+  if [ "${DEPLOYS_TESTING:-}" = 1 ] && [ -n "${DEPLOYS_CLAUDE_BROWSER_DIR:-}" ]; then echo "$DEPLOYS_CLAUDE_BROWSER_DIR"; return; fi
+  echo "${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}/claude-browser"
+}
 xclaude_usage() { echo "Usage: deploys claude status | list [--account A] | archive <session_id> | open [<session_id>] | cleanup [--test] [--json]"; }
 
 x_claude_main() {
@@ -47,7 +50,7 @@ x_claude_main() {
     case "$session" in *[!A-Za-z0-9_]*) echo "not a cloud session id: $session" >&2; return 2 ;; esac
   fi
   case "$account" in *[!A-Za-z0-9@._+\ -]*) echo "not an account id or label: $account" >&2; return 2 ;; esac
-  if [ -z "${DEPLOYS_CLAUDE_BROWSER_NOAPP:-}" ] && ! pgrep -f 'Deploy Center.app/Contents/MacOS/' >/dev/null 2>&1; then
+  if ! { [ "${DEPLOYS_TESTING:-}" = 1 ] && [ -n "${DEPLOYS_CLAUDE_BROWSER_NOAPP:-}" ]; } && ! pgrep -f 'Deploy Center.app/Contents/MacOS/' >/dev/null 2>&1; then
     echo "Deploy Center is not running: open the app first" >&2; return 1
   fi
   dir="$(xclaude_dir)"

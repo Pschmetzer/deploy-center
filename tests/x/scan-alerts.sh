@@ -8,12 +8,15 @@ mkdir -p "$tmp/bin"
 cat > "$tmp/bin/gh" <<'G'
 #!/bin/bash
 echo "$*" >> "$GH_LOG"
-case "$2" in
-  repos/acme/shop/secret-scanning/*) echo '[{"number":1,"type":"Stripe API Key","created":"2026-11-20T10:00:00Z","validity":"active","url":"https://github.com/acme/shop/security/secret-scanning/1"}]' ;;
-  repos/acme/shop/code-scanning/*) echo '[{"number":4,"rule":"Reflected XSS","severity":"high","tool":"CodeQL","path":"src/page.js","created":"2026-11-01T00:00:00Z","url":"u"},{"number":5,"rule":"Unused variable","severity":"note","tool":"CodeQL","path":"src/a.js","created":"2026-11-02T00:00:00Z","url":"u"}]' ;;
-  repos/acme/api/secret-scanning/*) echo '[]' ;;
-  repos/acme/api/code-scanning/*) echo '[{"number":9,"rule":"SQL injection","severity":"critical","tool":"CodeQL","path":"db.py","created":"2026-11-29T00:00:00Z","url":"u"}]' ;;
-  repos/acme/clean/secret-scanning/*) echo '[]' ;;
+# The URL is the argument that starts with repos/; with --paginate --jq '.[] | …' gh prints one item per line.
+u=""; for a; do case "$a" in repos/*) u="$a" ;; esac; done
+items() { jq -c '.[]'; }
+case "$u" in
+  repos/acme/shop/secret-scanning/*) echo '[{"number":1,"type":"Stripe API Key","created":"2026-11-20T10:00:00Z","validity":"active","url":"https://github.com/acme/shop/security/secret-scanning/1"}]' | items ;;
+  repos/acme/shop/code-scanning/*) echo '[{"number":4,"rule":"Reflected XSS","severity":"high","tool":"CodeQL","path":"src/page.js","created":"2026-11-01T00:00:00Z","url":"u"},{"number":5,"rule":"Unused variable","severity":"note","tool":"CodeQL","path":"src/a.js","created":"2026-11-02T00:00:00Z","url":"u"}]' | items ;;
+  repos/acme/api/secret-scanning/*) echo '[]' | items ;;
+  repos/acme/api/code-scanning/*) echo '[{"number":9,"rule":"SQL injection","severity":"critical","tool":"CodeQL","path":"db.py","created":"2026-11-29T00:00:00Z","url":"u"}]' | items ;;
+  repos/acme/clean/secret-scanning/*) echo '[]' | items ;;
   repos/acme/clean/code-scanning/*) echo '{"message":"no analysis found"}' >&2; exit 1 ;;
   *) echo '{"message":"Secret scanning is disabled on this repository."}' >&2; exit 1 ;;
 esac

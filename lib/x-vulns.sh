@@ -14,7 +14,9 @@
 # vulns_alerts <owner/repo>: the open alerts, shortened, as a JSON list; nothing when they cannot be read.
 vulns_alerts() {
   local out
-  out="$(gh api "repos/$1/dependabot/alerts?state=open&per_page=100" 2>/dev/null)" || return 0
+  # Every page: newest first, so a repo with more than 100 open alerts would lose its oldest (and a critical one).
+  out="$(gh api --paginate "repos/$1/dependabot/alerts?state=open&per_page=100" 2>/dev/null)" || return 0
+  out="$(jq -cs 'if length > 0 and all(.[]; type == "array") then add else "not a list" end' <<<"$out" 2>/dev/null)" || return 0
   jq -c 'if type == "array" then [.[] | {severity: (.security_advisory.severity // .security_vulnerability.severity // "low" | ascii_downcase),
       package: (.security_vulnerability.package.name // .dependency.package.name // "?"), ecosystem: (.security_vulnerability.package.ecosystem // .dependency.package.ecosystem // ""),
       summary: (.security_advisory.summary // "" | .[0:200]), fix: (.security_vulnerability.first_patched_version.identifier // null),

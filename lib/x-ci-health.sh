@@ -76,7 +76,7 @@ x_ci_health_main() {
   local days=14 md=0 zero=0 repos="" list rows="[]" r ps x since now out usage="Usage: deploys ci-health [--days 14] [--repo <owner/repo>]... [--markdown] [--exit-zero] [--json]"
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --days) days="${2:-}"; [[ "$days" =~ ^[0-9]+$ ]] && [ "$days" -ge 1 ] && [ "$days" -le 90 ] || die_usage "--days takes 1 to 90"; shift ;;
+      --days) days="${2:-}"; [[ "$days" =~ ^[0-9]+$ ]] && [ "$days" -ge 1 ] && [ "$days" -le 90 ] || die_usage "--days takes 1 to 90"; days=$((10#$days)); shift ;;
       --repo) [[ "${2:-}" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die_usage "--repo takes owner/repo"; repos="$repos$2 "; shift ;;
       --markdown) md=1 ;;
       --exit-zero) zero=1 ;;

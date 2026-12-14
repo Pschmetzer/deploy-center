@@ -62,7 +62,7 @@ x_ci_minutes_main() {
   local days=30 price="" repos="" all rows="[]" r ps since now runs out usage="Usage: deploys ci-minutes [--days 30] [--repo <owner/repo>]... [--price <usd per minute>] [--json]"
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --days) days="${2:-}"; [[ "$days" =~ ^[0-9]+$ ]] && [ "$days" -ge 1 ] && [ "$days" -le 400 ] || die_usage "--days takes 1 to 400"; shift ;;
+      --days) days="${2:-}"; [[ "$days" =~ ^[0-9]+$ ]] && [ "$days" -ge 1 ] && [ "$days" -le 400 ] || die_usage "--days takes 1 to 400"; days=$((10#$days)); shift ;;
       --repo) [[ "${2:-}" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die_usage "--repo takes owner/repo"; repos="$repos$2 "; shift ;;
       --price) price="${2:-}"; [[ "$price" =~ ^[0-9]+(\.[0-9]+)?$ ]] || die_usage "--price takes US dollars per minute, like 0.008"; shift ;;
       -h|--help) echo "$usage"; return 0 ;;

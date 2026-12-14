@@ -71,6 +71,8 @@ tests/cli-r35-tests.sh deploys
 tests/cli-r35-tests.sh lib/*
 tests/cli-r36-tests.sh deploys
 tests/cli-r36-tests.sh lib/*
+tests/cli-r37-tests.sh deploys
+tests/cli-r37-tests.sh lib/*
 tests/ideas-cli-tests.sh deploys
 tests/ideas-cli-tests.sh lib/*
 tests/cli-r15-tests.sh deploys

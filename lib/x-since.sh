@@ -45,7 +45,7 @@ x_since_main() {
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --peek) peek=1 ;;
-      --hours) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--hours takes a number of hours, 1 or more" ;; esac; hours="$2"; shift ;;
+      --hours) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--hours takes a number of hours, 1 or more" ;; esac; hours=$((10#$2)); shift ;;
       *) die_usage "Unknown option $1. Usage: deploys since [--peek] [--hours N] [--json]" ;;
     esac
     shift

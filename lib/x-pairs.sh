@@ -41,11 +41,12 @@ x_pairs_main() {
       --within)
         case "${2:-}" in
           *m) n="${2%m}"; case "$n" in ''|*[!0-9]*|????*) n="" ;; esac ;;
-          *h) n="${2%h}"; case "$n" in ''|*[!0-9]*|???*) n="" ;; *) n=$((n * 60)) ;; esac ;;
+          *h) n="${2%h}"; case "$n" in ''|*[!0-9]*|???*) n="" ;; *) n=$((10#$n * 60)) ;; esac ;;
           *) n="" ;;
         esac
         case "$n" in ''|0) die_usage "--within takes minutes or hours: 10m, 1h" ;; esac
-        within=$((n * 60)); shift ;;
+        # 10#: "08" is eight, not a bad octal number.
+        within=$((10#$n * 60)); shift ;;
       *) die_usage "Unknown option $1. Usage: deploys pairs [--days 90] [--within 10m] [--min 3] [--json]" ;;
     esac
     shift

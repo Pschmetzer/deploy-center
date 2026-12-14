@@ -72,12 +72,15 @@ x_scan_alerts_main() {
     s=null; c=null
     if [ -n "$r" ]; then
       # Only these fields leave gh: never .secret.
-      s="$(gh api "repos/$r/secret-scanning/alerts?state=open&hide_secret=true&per_page=100" \
-            --jq '[.[] | {number, type: (.secret_type_display_name // .secret_type // "secret"), created: .created_at, validity: (.validity // "unknown"), url: .html_url}]' 2>/dev/null)" || s=""
+      # Every page (one item per line, put together after), not only the newest 100.
+      s="$(gh api --paginate "repos/$r/secret-scanning/alerts?state=open&hide_secret=true&per_page=100" \
+            --jq '.[] | {number, type: (.secret_type_display_name // .secret_type // "secret"), created: .created_at, validity: (.validity // "unknown"), url: .html_url}' 2>/dev/null)" \
+        && s="$(jq -cs . <<<"$s")" || s=""
       jq -e 'type == "array"' <<<"$s" >/dev/null 2>&1 || s=null
-      c="$(gh api "repos/$r/code-scanning/alerts?state=open&per_page=100" \
-            --jq '[.[] | {number, rule: (.rule.description // .rule.id // "?" | .[0:160]), severity: (.rule.security_severity_level // .rule.severity // "warning" | ascii_downcase),
-                         tool: (.tool.name // null), path: (.most_recent_instance.location.path // null), created: .created_at, url: .html_url}]' 2>/dev/null)" || c=""
+      c="$(gh api --paginate "repos/$r/code-scanning/alerts?state=open&per_page=100" \
+            --jq '.[] | {number, rule: (.rule.description // .rule.id // "?" | .[0:160]), severity: (.rule.security_severity_level // .rule.severity // "warning" | ascii_downcase),
+                         tool: (.tool.name // null), path: (.most_recent_instance.location.path // null), created: .created_at, url: .html_url}' 2>/dev/null)" \
+        && c="$(jq -cs . <<<"$c")" || c=""
       jq -e 'type == "array"' <<<"$c" >/dev/null 2>&1 || c=null
     fi
     rows="$(jq -c --arg r "$r" --argjson ps "$ps" --argjson s "$s" --argjson c "$c" '. + [{repo: $r, projects: $ps, secrets: $s, code: $c}]' <<<"$rows")"
