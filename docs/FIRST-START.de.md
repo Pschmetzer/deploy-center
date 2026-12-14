@@ -6,6 +6,16 @@ Was beim ersten Öffnen von Deploy Center zu sehen ist und was jeder Schritt tut
 
 Der Rundgang hat drei Schritte: **Überspringen** schließt ihn, **Zurück** und **Weiter** wechseln den Schritt, und du zeigst ihn mit **Erststart-Anleitung wieder zeigen** in Einstellungen → Hilfe erneut an.
 
+## Nach Ziel wählen
+
+| Du willst | Fang hier an |
+|---|---|
+| erst schauen, nichts ändern | [1. Nur ansehen](#1-nur-ansehen), oder ohne Konto die [Beispielprojekte](#ohne-konto-beispielprojekte) |
+| wissen, was Auto-Deploy dich kostet | [2. Ein Trockenlauf](#2-ein-trockenlauf) |
+| keine Builds mehr bezahlen, die keiner wollte | [3. Erst ein Projekt](#3-erst-ein-projekt), dann [Nach dem Rundgang](#nach-dem-rundgang) |
+| sehen, was noch fehlt | [die Einrichtungs-Checkliste](#wo-du-stehst-die-einrichtungs-checkliste) |
+| das Wochenende sperren, die Kosten deckeln, kleine Fixes durchlassen | [Wenn dir der Rundgang nicht reicht](#wenn-dir-der-rundgang-nicht-reicht) |
+
 ## Ohne Konto: Beispielprojekte
 
 **Hilfe → Mit Beispielprojekten ausprobieren …** (auch ein Link auf dem Einrichtungsbildschirm) öffnet ein Fenster mit erfundenen Projekten neben einer kurzen Anleitung in vier Schritten: einen Host verbinden, deine Projekte finden, was Auto-Deploy aus ändert und was „wartet“ heißt. Du kannst Beispielprojekte anhaken und **Angehakte deployen (simuliert)** drücken: sie bauen kurz und gehen live, nur in diesem Fenster. Nichts wird aus einem Konto gelesen und nichts deployt.

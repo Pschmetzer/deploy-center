@@ -154,6 +154,20 @@ and reports. When a session is about to end its turn, the message makes it go on
 - **Limits.** An idle session (waiting for you) reads a message only at its next step. Cloud sessions cannot
   be reached, because their files are not on this Mac. The inbox files are readable by you only.
 
+## Status line
+
+Claude Code can show one line under the prompt from a command (`statusLine` in `~/.claude/settings.json`). The
+prompt segment from [`integrations/prompt/`](../prompt/) fits there: `✗1 ⚙1 ⏳3` (failed, building, waiting), from a
+cache, so the line never waits; nothing when everything is live. Copy `deploys-prompt.sh` to `~/.local/bin/` and add:
+
+```json
+{
+  "statusLine": { "type": "command", "command": "~/.local/bin/deploys-prompt.sh" }
+}
+```
+
+It only reads. With a status line of your own, call the script from it and add its output.
+
 ## MCP server
 
 The MCP server in `integrations/mcp/` (read-only tools `deploys_changed`, `deploys_status`,

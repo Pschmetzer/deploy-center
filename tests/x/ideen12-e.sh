@@ -1,0 +1,30 @@
+#!/bin/bash
+# IDEEN-12 E, round 1: `deploys where --support` (a block for an issue, no names) and `deploys report --md`.
+. "$(dirname "$0")/lib.sh"
+set +e
+mkdir -p "$tmp/bin"
+printf '#!/bin/bash\necho "should not be asked" >&2; exit 1\n' > "$tmp/bin/gh"; chmod +x "$tmp/bin/gh"
+export PATH="$tmp/bin:$PATH"
+out="$(cli where --support)"; rc=$?
+expect "where --support: exit 0" "$rc" 0
+has "where --support: a Markdown heading" "$out" "### Deploy Center"
+has "where --support: the version" "$out" "version      $(cat VERSION 2>/dev/null || echo)"
+has "where --support: a config folder outside home is not named" "$out" "config       (a folder of your own: DEPLOYS_CONFIG)"
+has "where --support: the config folder with ~" "$(DEPLOYS_CONFIG="$HOME/cfg" cli where --support)" "config       ~/cfg"
+has "where --support: no GitHub login" "$out" "github login no"
+has "where --support: a version that cannot be read" "$out" "gh           unknown"
+case "$out" in *"$tmp"*) fail "where --support: no home path" "$out" ;; *) ok "where --support: no home path" ;; esac
+cli where --support extra >/dev/null 2>&1; expect "where --support extra: exit 2" "$?" 2
+expect "deploys support: the same block" "$(cli support)" "$out"
+cli where elsewhere >/dev/null 2>&1; expect "where with a stray word: exit 2" "$?" 2
+
+now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+printf '{"at":"%s","platform":"vercel","name":"shop|web","result":"live","seconds":95}\n{"at":"%s","platform":"vercel","name":"shop|web","result":"failed"}\n' "$now" "$now" > "$DEPLOYS_JOURNAL"
+md="$(cli report --md --no-savings)"
+has "report --md: a heading" "$md" "## Deploy report:"
+has "report --md: the totals table" "$md" "| Deploys | 1 | 0 |"
+has "report --md: a | in a name is escaped" "$md" '| shop\|web | vercel | 1 | 1 | 1.6 |'
+has "report --md: the slowest build" "$md" '- 1m 35s: shop\|web (vercel)'
+: > "$DEPLOYS_JOURNAL"
+has "report --md: an empty month" "$(cli report --month --md --no-savings)" "Nothing in the journal for this time."
+exit "$fails"

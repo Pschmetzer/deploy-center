@@ -380,7 +380,11 @@ elif [ -n "${DEVELOPER_ID:-}" ]; then
     rm build/notarize.zip
   fi
 else
-  codesign --force --deep -s - "$BUILD"
+  # Ad hoc, inside out as above: --deep would sign everything nested with the same flags (Apple advises against it).
+  sign_sparkle -
+  sign_resources -
+  codesign --force -s - "$BUILD"
+  codesign --verify --deep --strict "$BUILD"
 fi
 # A Developer ID build must carry the Hardened Runtime flag, or Apple refuses it after the long wait.
 if [ -n "${DEVELOPER_ID:-}" ] && [ "${DEVELOPER_ID:-}" != "-" ]; then

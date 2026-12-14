@@ -71,6 +71,12 @@ A targeted run is light and waits only while the Mac is red, not in the line, no
 One test file costs about one core for a few seconds; holding it for minutes behind a full run costs more than it saves.
 `deploys perf wait --light` and `deploys perf gate --light` do the same by hand.
 
+A full test run or a build (`vitest`, `jest`, `playwright test`, `next build`, `vite build`, `turbo`,
+`npm|pnpm|yarn|bun run test|verify|build|e2e`) starts a worker pool. The hook passes `--pool`, and it starts only when
+its expected weight ((cores - 1) / 4) fits under the cap on top of the checks that run, or when no heavy check runs.
+So two full runs do not start side by side, even when the first has not spawned its workers yet. While it waits first
+in line, the commands behind it wait too, so it is not starved by smaller ones.
+
 `deploys perf brake pause 30m` pauses the load brake for a while (1 hour without a time, 24 hours at most): heavy
 commands then start at once, from the hook and from `perf gate`. It switches itself back on when the time is over;
 `deploys perf brake on` does it now and `deploys perf brake` shows the state. Shortcuts has the same ("Pause the load
@@ -259,6 +265,10 @@ priority (`taskpolicy -b`, else `nice 19`). Only what comes back by itself:
 - Xcode DerivedData unchanged for 7 days and `xcrun simctl delete unavailable`, not while Xcode, a build or the
   Simulator runs.
 - `pnpm store prune`, `npm cache verify` (garbage collection; the cache stays), `brew cleanup --prune=30`.
+- Claude Code's own leftovers older than `claudeDays` (30, at least 7): `~/.claude/debug` logs, `shell-snapshots`,
+  `todos` and `file-history` (the `/rewind` checkpoints) of sessions that ended long ago. Nothing whose name holds the
+  id of a running session, and shell snapshots only from before the oldest running session. Transcripts stay with
+  Claude Code's own `cleanupPeriodDays` and `deploys disk`.
 - Time Machine leaves out what comes back by itself (`tmutil addexclusion`: sticky, no administrator; the folders
   stay on disk): `node_modules`, `.next`, `.turbo` and `.build` in the clean roots (`clean.json`) and in the repos
   of the running Claude Code sessions (four levels deep), Xcode DerivedData, simulator caches, `~/.npm`, the pnpm
@@ -267,7 +277,8 @@ priority (`taskpolicy -b`, else `nice 19`). Only what comes back by itself:
 
 The result is in `perf/maint.json` (steps, GB freed) and `perf/maint.log`. `"maintenance": {"enabled": false}` in
 `perf.json` turns it off; `everyDays` (7) and `dockerImageDays` (30) set the rhythm and the image age. The bigger
-cleanup stays with `deploys disk free` and `disk schedule`. In the process groups, OrbStack, Colima and Lima count
+cleanup stays with `deploys disk free` and `disk schedule`; their automatic runs (and the daily report) start at the
+same lowest priority. In the process groups, OrbStack, Colima and Lima count
 as "Docker, OrbStack and VMs".
 
 ## Shedding load under memory pressure
@@ -391,7 +402,7 @@ work in cloud sessions, are.
   "pauseChecks": { "enabled": false, "maxMin": 10 },
   "quitApps": { "enabled": false, "apps": [], "idleMin": 30, "helpers": false },
   "docker": { "autoStop": false, "always": [], "idleMin": 120, "idleMinYellow": 60, "idleMinRed": 30 },
-  "maintenance": { "enabled": true, "everyDays": 7, "dockerImageDays": 30 }
+  "maintenance": { "enabled": true, "everyDays": 7, "dockerImageDays": 30, "claudeDays": 30 }
 }
 ```
 
@@ -399,8 +410,9 @@ work in cloud sessions, are.
 not hold heavy commands (macOS keeps swap in use for hours after the pressure is gone; the swap rate and free swap
 hold them).
 
-`worktreeDeps` (on unless `false`): every minute the perf agent looks at the git worktrees of the repos the running
-Claude Code sessions work in (their folder in `~/.claude/sessions/*.json`, then `git worktree list`). A worktree made
+`worktreeDeps` (on unless `false`): when a session file changed (a session started or moved to another folder), and
+every 30 minutes anyway, the perf agent looks at the git worktrees of the repos the running Claude Code sessions work
+in (their folder in `~/.claude/sessions/*.json`, then `git worktree list`). A worktree made
 in the last day without `node_modules` gets the main checkout's as an APFS clone (`deploys worktree-deps`), so the
 session's `npm install` finds everything there and the worktree takes no extra space. Only when the lockfiles are
 byte for byte the main checkout's, macOS only, not while the Mac is red, at most 5 a minute, each worktree once

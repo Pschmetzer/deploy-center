@@ -7,6 +7,21 @@ zu einem Issue mit dem Label `good first issue` machen. Lies bitte zuerst [CONTR
 echten Projektnamen in Beispielen, Texte auf Englisch und Deutsch, nichts baut ohne `--yes`. Jede Aufgabe sagt, was zu tun ist,
 wo, und wann sie fertig ist. Für alles, was Nutzer bemerken, kommt eine Zeile unter `## Unreleased` in `CHANGELOG.md`.
 
+| # | Etwa | Dateien | Prüfen |
+|---|---|---|---|
+| 1 | 1 h | `docs/images/`, `docs/SAFE-START.md` | `python3 -I scripts/check-links.py` |
+| 2 | 1 h | `integrations/raycast/metadata/`, `integrations/vscode/media/` | die Bilder ansehen: kein echter Name |
+| 3 | 30 min | `docs/TROUBLESHOOTING.md` (und `.de.md`) | `python3 -I scripts/check-docs.py` |
+| 4 | 1 h | `docs/FAQ.de.md`, `docs/FIRST-START.de.md` | `python3 -I scripts/check-strings.py` |
+| 5 | 1 h | `README-CLI.md` | `bash tests/all.sh --only install` |
+| 6 | 30 min | `examples/config/` | `sh examples/config/validate.sh` |
+| 7 | 1 h | `examples/config/hooks.d/` | `sh examples/config/validate.sh` |
+| 8 | 1 h | `tests/providers/`, `tests/fixtures/<host>/` | `bash tests/all.sh --only script` |
+| 9 | ein Tag | `lib/githost.sh`, `tests/providers/`, `docs/` | `bash tests/all.sh` |
+| 10 | ein halber Tag | `site/guides/<slug>/` | `python3 -I scripts/check-site.py` |
+
+Vor dem Pull Request, für jede: `scripts/precheck.sh`.
+
 ## Screenshots
 
 1. **Mehr Screenshots.** Mach einen Screenshot der Menüleiste und der Einstellungen im **Demo-Modus** (Einstellungen → Allgemein),

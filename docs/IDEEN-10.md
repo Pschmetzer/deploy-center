@@ -14,6 +14,7 @@ Neue Ideen nach Runde 9. Erledigte Punkte stehen unter „Stand“.
 - 17 Budget-Hinweis im Menüleistensymbol und 18 teuerstes Projekt der Woche (in der Kostenansicht) sind umgesetzt.
 - 19 (`deploys list --format tsv`) und 20 (`doctor` prüft den Einstellungsordner) sind umgesetzt.
 - 2 Trefferzahl der Suche und 8 rote Projekte im Gruppenkopf sind umgesetzt.
+- 23 (`deploys more`, `docs/EXTRAS.md`) und 24 (Gruppe, gespeicherte Suche und gemergter Fix in `docs/GLOSSARY.md`) sind umgesetzt.
 
 ## Hauptfenster
 

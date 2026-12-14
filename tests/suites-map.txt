@@ -353,5 +353,9 @@ tests/disk-worktree-tests.sh tests/cli/*
 tests/disk-worktree-tests.sh tests/providers/*
 tests/cli/claude-browser.sh lib/x-claude.sh
 tests/cli/claude-browser.sh deploys
+tests/cli-early-tests.sh deploys
+tests/cli-early-tests.sh lib/*
+tests/cli-early-tests.sh scripts/import-strings.py
+tests/cli-early-tests.sh scripts/swiftstrings.py
 tests/site-tests.sh site/*
 tests/site-tests.sh tests/site/*
