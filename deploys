@@ -585,7 +585,7 @@ if [ -f "$LIB_DIR/http.sh" ]; then . "$LIB_DIR/http.sh"; fi
 declare -F parallel_limit >/dev/null || parallel_limit() { printf '%s' "$1"; }
 # The risk rules and hook_run, watch and verify, and the completion scripts live in lib/ (the script is kept under its
 # line ceiling, scripts/check-size.sh). A command whose file is missing says so; the rest works.
-for _l in names ghcache risk verify completion nightly selfupdate preview domains forecast envdiff groups prepare perf perfclean perfdocker perfshed perffinished perfmcp loadguard sessions localsessions desktopsessions locks repos stranded prs prsfix prscloud prscheck claudeprofiles autofixcfg autofixlocal schedule morning autoship disk diskworktrees diskhistory diskschedule diskmap diskdupes diskextra diskdedupe diskapps diskjunk diskcompress diskarchive disklarge diskidle diskcopies diskgitshare; do
+for _l in names ghcache risk verify completion nightly selfupdate preview domains forecast envdiff groups prepare perf perfclean perfdocker perfshed perffinished perfmcp loadguard sessions localsessions desktopsessions locks repos stranded prs prsfix prscloud prscheck claudeprofiles confirm vercellive autofixcfg autofixlocal schedule morning autoship disk diskworktrees diskhistory diskschedule diskmap diskdupes diskextra diskdedupe diskapps diskjunk diskcompress diskarchive disklarge diskidle diskcopies diskgitshare; do
   # shellcheck source=/dev/null
   if [ -f "$LIB_DIR/$_l.sh" ]; then . "$LIB_DIR/$_l.sh"; fi
 done; unset _l
@@ -627,17 +627,6 @@ team_traces() {
 
 # Every command that changes something on Vercel, Render or GitHub goes through here first.
 WRITING=""
-# confirm_live <question> <yes: 1 or ""> <command to repeat>: before a change to a live service: --yes, or "y" on a
-# terminal; without one nothing is changed. Returns 1 on "no".
-confirm_live() {
-  local ans
-  [ -z "${2:-}" ] || return 0
-  [ -t 0 ] && [ -t 1 ] || die "Nothing was changed. To go ahead: $3 --yes"
-  printf '%s [y/N] ' "$1"
-  read -r ans || ans=""
-  case "$ans" in y|Y|yes|YES) ;; *) echo "Nothing was changed."; return 1 ;; esac
-}
-
 require_write() {
   WRITING=1   # lookup then checks remembered ids (CLI-053)
   local why; why="$(readonly_from)"

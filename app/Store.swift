@@ -1849,7 +1849,7 @@ final class Store: ObservableObject {
     }
 
     /// Observer mode: says so and is true; deploys and rollbacks then start nothing.
-    private func refusedAsObserver() -> Bool {
+    func refusedAsObserver() -> Bool {
         guard observer else { return false }
         say(L("Observer mode", "Beobachter-Modus"), L("This Mac only looks. Turn it off in Settings → Team.", "Dieser Mac schaut nur zu. Abschalten unter Einstellungen → Team."), ok: false)
         return true
@@ -2100,36 +2100,6 @@ final class Store: ObservableObject {
         guard let i = items[p]?.firstIndex(where: { $0.id == id }) else { return }
         items[p]![i].changed = true; items[p]![i].lastSha = nil
         items[p]![i].lastAt = Date()
-    }
-
-    /// Puts a finished, not yet serving Vercel build live (asked on the row first), after the owner check.
-    func promote(_ asked: Item) {
-        Task {
-            if OwnerCheck.on, await !OwnerCheck.confirm(L("put \(asked.name) live", "\(asked.name) live schalten")) { return }
-            guard !refusedAsObserver(), let item = itemNow(asked), let id = item.staged, !item.state.isActive else { return }
-            do {
-                _ = try await Tool.run([item.platform.cli, "promote", item.id, id, "--yes"], timeout: 120)
-                show(Toast(text: L("\(item.name) is being put live", "\(item.name) wird live geschaltet"), ok: true))
-                await load(item.platform, fresh: true)
-            } catch {
-                say(L("Could not put \(item.name) live", "\(item.name) ließ sich nicht live schalten"), error.localizedDescription, ok: false, project: Self.key(item))
-            }
-        }
-    }
-
-    /// Resumes a paused Vercel project (asked on the row first), after the owner check.
-    func unpause(_ asked: Item) {
-        Task {
-            if OwnerCheck.on, await !OwnerCheck.confirm(L("resume \(asked.name)", "\(asked.name) fortsetzen")) { return }
-            guard !refusedAsObserver(), let item = itemNow(asked), item.paused else { return }
-            do {
-                _ = try await Tool.run([item.platform.cli, "unpause", item.id, "--yes"], timeout: 120)
-                show(Toast(text: L("\(item.name) is resumed", "\(item.name) läuft wieder"), ok: true))
-                await load(item.platform, fresh: true)
-            } catch {
-                say(L("Could not resume \(item.name)", "\(item.name) ließ sich nicht fortsetzen"), error.localizedDescription, ok: false, project: Self.key(item))
-            }
-        }
     }
 
     /// Production back to what was live before.
