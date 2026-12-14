@@ -17,7 +17,7 @@ Aus einem Vergleich mit den Dashboards der Hoster, Status-Apps und Self-Hosting-
 - [x] 10 Offene Vorschau-Kommentare vor dem Ausliefern nennen
 - [ ] 11 Vercel-Cron-Jobs listen und abschalten (Listen: `deploys crons`; Abschalten ohne dokumentierten API-Weg offen)
 - [x] 12 Render: einmaligen Job starten
-- [ ] 13 Render: Instanzzahl ändern
+- [x] 13 Render: Instanzzahl ändern
 - [ ] 14 Vorlage „Datenbank sichern vor dem Deploy“
 
 ## Später
