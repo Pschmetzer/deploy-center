@@ -27,6 +27,8 @@ health_ci_json() {
     [ -n "$repo" ] && [ -n "$sha" ] || continue
     i=$((i + 1))
     while [ "$(jobs -r | wc -l)" -ge 6 ]; do sleep 0.1; done
+    # The journal (and so every row here) names the platform by its label ("Vercel"); the list by its id.
+    is_provider "$plat" && plat="$(meta_str "$plat" label 2>/dev/null || echo "$plat")"
     jq -nc --arg p "$plat" --arg n "$name" --arg s "$(ci_of "$repo" "$sha" </dev/null 2>/dev/null | jq -r '.state // "unknown"' 2>/dev/null || echo unknown)" \
       '{platform:$p, name:$n, state:$s}' > "$t/$(printf '%05d' "$i")" &
   done < <(jq -r '.[]? | [.platform, .name, (.repo // ""), (.headSha // "")] | join("\u001f")' <<<"$all" 2>/dev/null)

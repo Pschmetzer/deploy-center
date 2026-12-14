@@ -131,5 +131,7 @@ expect "health ci: nothing set up is an empty list" "$(hc fail)" "[]"
 expect "health ci: an empty answer is an empty list" "$(hc '')" "[]"
 expect "health ci: not a list is an empty list" "$(hc '{"error":"x"}')" "[]"
 expect "health ci: the rows feed the score (red costs its points)" "$(health_from "$now" 30 "" "$(hc '[{"platform":"Vercel","name":"x","repo":"acme/x","headSha":"sha-red"}]')" <<<"$perfect" | jq '.projects[0].score')" "85"
+expect "health ci: the list's platform id becomes the journal's label" "$(hc '[{"platform":"vercel","name":"x","repo":"acme/x","headSha":"sha-red"}]' | jq -r '.[0].platform')" "Vercel"
+expect "health ci: an id row feeds the score as well" "$(health_from "$now" 30 "" "$(hc '[{"platform":"vercel","name":"x","repo":"acme/x","headSha":"sha-red"}]')" <<<"$perfect" | jq '.projects[0].score')" "85"
 
 [ "$fails" = 0 ] && echo "all ok" || { echo "$fails failed"; exit 1; }

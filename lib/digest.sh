@@ -31,7 +31,7 @@ digest_from() {
          | map({name:(.[0].name // "" | clean), platform:(.[0].platform // "" | clean), deploys:(map(select(started)) | length),
                 failures:(map(select(.result == "failed")) | length)})
          | sort_by(-.deploys, -.failures, .name) | .[0:10]),
-       lastFailures:($f | sort_by(-.t) | .[0:5] | map({at:.at, name:(.name // "" | clean), detail:((.detail // "") | clean)})),
+       lastFailures:($f | sort_by(-.t) | .[0:5] | map({at:.at, t:.t, name:(.name // "" | clean), detail:((.detail // "") | clean)})),
        busiestDay:($d | map(.t | strflocaltime("%Y-%m-%d")) | group_by(.) | map({day:.[0], deploys:length}) | sort_by(-.deploys, .day) | .[0] // null),
        # Who started them (the journal says "by" since who-deployed-what); lines without it are left out.
        people:($l | map(select((started or .result == "failed") and ((.by // "") | tostring | length) > 0)) | group_by(.by | tostring)
@@ -79,7 +79,7 @@ digest_print() {
        (if ((.branches // []) | length) > 1 then "  Branches: " + ([.branches[] | "\(.ref) (\(.deploys)\(if .failures > 0 then ", \(.failures) failed" else "" end))"] | join(", ")) else empty end),
        (if .team then "  Team: \(.team.approved) approved\(if (.team.approvers | length) > 0 then " (by " + ([.team.approvers[] | "\(.user) \(.count)"] | join(", ")) + ")" else "" end), \(.team.forced) forced past their approvals, \(plural(.team.asked; "ask"))" else empty end),
        (if (.projects | length) > 0 then "  Projects:", (.projects[] | "    \(.name) (\(.platform)): \(plural(.deploys; "deploy")), \(.failures) failed") else empty end),
-       (if (.lastFailures | length) > 0 then "  Latest failures:", (.lastFailures[] | "    \(.at[0:16] | sub("T"; " ")) \(.name): \(.detail)") else empty end)
+       (if (.lastFailures | length) > 0 then "  Latest failures:", (.lastFailures[] | "    \(if (.t | type) == "number" then (.t | strflocaltime("%Y-%m-%d %H:%M")) else (.at[0:16] | sub("T"; " ")) end) \(.name): \(.detail)") else empty end)
      end),
     (if .savings == null then (if .savingsAsked then "  Savings: not available (no ledger yet: deploys ledger)" else empty end)
      else "  Savings (estimate, since auto-deploy went off\(if .savings.since then " on " + .savings.since else "" end)): \(.savings.skippedBuilds) builds skipped\(if .savings.usd != null then ", about $\(.savings.usd)" else ", price unknown (deploys price set)" end)" end)'
@@ -104,7 +104,7 @@ digest_markdown() {
        (if .team then "- Approved: \(.team.approved)\(if (.team.approvers | length) > 0 then " (by " + ([.team.approvers[] | "\(.user | cell) \(.count)"] | join(", ")) + ")" else "" end), forced past their approvals: \(.team.forced), asks: \(.team.asked)" else empty end),
        (if (.projects | length) > 0 then "", "| Project | Platform | Deploys | Failed |", "|---|---|---:|---:|",
           (.projects[] | "| \(.name | cell) | \(.platform | cell) | \(.deploys) | \(.failures) |") else empty end),
-       (if (.lastFailures | length) > 0 then "", "Latest failures:", "", (.lastFailures[] | "- \(.at[0:16] | sub("T"; " ")) \(.name | cell): \(.detail | cell)") else empty end)
+       (if (.lastFailures | length) > 0 then "", "Latest failures:", "", (.lastFailures[] | "- \(if (.t | type) == "number" then (.t | strflocaltime("%Y-%m-%d %H:%M")) else (.at[0:16] | sub("T"; " ")) end) \(.name | cell): \(.detail | cell)") else empty end)
      end),
     (if .savings != null then "", "Savings (estimate): \(.savings.skippedBuilds) builds skipped\(if .savings.usd != null then ", about $\(.savings.usd)" else "" end)." else empty end)'
 }
