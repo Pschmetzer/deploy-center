@@ -31,7 +31,7 @@ Docker and VMs, other.
 
 ```bash
 deploys perf gate [--max-wait 10m] [--fail-open] [--quiet] -- npm run verify
-deploys perf wait [--max-wait 10m] [--fail-open]      # the same, without a command
+deploys perf wait [--max-wait 10m] [--fail-open] [--light]   # the same, without a command
 ```
 
 A heavy command starts when all of these hold:
@@ -64,6 +64,12 @@ red one does not (exit 75) unless `--fail-open` is given. Any error of the guard
 commands pass at once without starting anything. A heavy one waits through `deploys perf wait` (up to 10 minutes);
 when the Mac stays red the command is not started, and Claude is told to wait or use a cloud session.
 `DEPLOYS_PERF_GATE=0` turns it off for one session.
+
+A targeted run is light and waits only while the Mac is red, not in the line, not for the cap or the stagger:
+`vitest`, `jest` or `playwright test` on named test files (`cart.test.ts`) or one test name (`-t`,
+`--testNamePattern`, `--grep`), and `eslint` on named source files, when nothing else heavy is in the same command.
+One test file costs about one core for a few seconds; holding it for minutes behind a full run costs more than it saves.
+`deploys perf wait --light` and `deploys perf gate --light` do the same by hand.
 
 `deploys perf brake pause 30m` pauses the load brake for a while (1 hour without a time, 24 hours at most): heavy
 commands then start at once, from the hook and from `perf gate`. It switches itself back on when the time is over;

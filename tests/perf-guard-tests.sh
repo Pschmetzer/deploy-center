@@ -373,6 +373,23 @@ expect "hook: no lib, no block" "$(jq -nc '{tool_input:{command:"npx vitest run"
 expect "hook: broken input, no block" "$(echo 'not json' | bash "$hook"; echo $?)" "0"
 setsys 1 61 3.10 1024.00M
 expect "hook: heavy command on a green Mac passes" "$(hk 'npm test')" "0"
+# Targeted runs are light: they wait only while red (a fake lib records how the hook calls it).
+printf '#!/bin/bash\necho "$*" > "%s"\n' "$tmp/lib.args" > "$tmp/fakelib.sh"
+hl() { rm -f "$tmp/lib.args"; jq -nc --arg c "$1" '{tool_input:{command:$c}}' | DEPLOYS_PERF_LIB="$tmp/fakelib.sh" bash "$hook" 2>/dev/null; [ -f "$tmp/lib.args" ] && grep -c -- '--light' "$tmp/lib.args" || true; }
+expect "hook: one test file is light" "$(hl 'npx vitest run src/cart.test.ts')" "1"
+expect "hook: jest with a test name is light" "$(hl 'cd app && npx jest -t "adds an item"')" "1"
+expect "hook: eslint on two files is light" "$(hl 'npx eslint src/a.ts src/b.tsx')" "1"
+expect "hook: a full vitest run is not" "$(hl 'npx vitest run')" "0"
+expect "hook: eslint on a folder is not" "$(hl 'npx eslint .')" "0"
+expect "hook: one test file, then a full build, is not" "$(hl 'npx vitest run a.test.ts && npm run build')" "0"
+expect "hook: npm test is not" "$(hl 'npm test')" "0"
+setsys 1 61 3.10 1024.00M
+echo '{"stagger":0,"pollEvery":1,"maxChecks":2}' > "$DEPLOYS_CONFIG/perf.json"
+expect "wait --light: held by the cap, it starts at once" "$(perf wait --light --max-wait 0 2>&1)" ""
+setsys 4 40 3.10 1024.00M
+expect "wait --light: red still holds it" "$(perf wait --light --max-wait 0 2>/dev/null; echo $?)" "75"
+setsys 1 61 3.10 1024.00M
+echo '{"stagger":0,"pollEvery":1}' > "$DEPLOYS_CONFIG/perf.json"
 
 # --- through deploys ---
 expect "deploys perf status --json" "$(DEPLOYS_PERF_NORECORD=1 ./deploys perf status --json | jq -r .level)" "green"
