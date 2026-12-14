@@ -12,6 +12,7 @@ config
 deploy
 deploy-at
 deploy-changed
+dispatch
 freeze
 guard
 hook
