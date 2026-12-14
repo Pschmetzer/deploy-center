@@ -164,6 +164,12 @@ settings: [docs/CLI.md](docs/CLI.md).
 - [ ] Bitbucket and Gitea as a source
 - [ ] iPhone app in the App Store
 
+### Not planned
+
+- A server or an account of our own: everything runs on your Mac, your CLI and your platform accounts.
+- Deploying on every push by default: a deploy starts after a click, a schedule you set, or `--yes`.
+- Hosting your sites: Deploy Center starts builds on the platforms you already use.
+
 Which platform should come next? [Vote with an issue](https://github.com/Pschmetzer/deploy-center/issues/new?template=platform-request.yml).
 
 ## Alternatives

@@ -136,7 +136,8 @@ sleep 30 & older=$!
 : > "$q/$(printf '%010d' 1000).$older"
 out="$(perf wait --max-wait 0 2>&1)"; rc=$?
 expect "herd: a live earlier waiter is first (after the wait: starts anyway)" "$rc $(grep -c 'in line behind 1 earlier' <<<"$out")" "0 1"
-expect "herd: the newcomer's place is given back" "$(ls "$q" | grep -vc "\.$older\$")" "0"
+others=0; for f in "$q"/*; do [ -e "$f" ] && [ "${f##*.}" != "$older" ] && others=$((others + 1)); done
+expect "herd: the newcomer's place is given back" "$others" "0"
 kill "$older" 2>/dev/null; wait "$older" 2>/dev/null
 out="$(perf wait --max-wait 0 2>&1)"; rc=$?
 expect "herd: the place of a gone process is removed and does not hold" "$rc [$out] $(ls "$q" | wc -l | tr -d ' ')" "0 [] 0"
@@ -313,6 +314,52 @@ expect "priority: renice only once" "$(ps -o ni= -p "$c2" | tr -d ' ')" "10"
 kill "$c1" "$c2" "$d1" 2>/dev/null; rm -f "$fx/psl" "$DEPLOYS_CONFIG/perf/lowered.tsv"; unset DEPLOYS_PERF_TASKPOLICY
 echo '{"stagger":0,"pollEvery":1}' > "$DEPLOYS_CONFIG/perf.json"
 
+# --- the agent pauses check runs while the load is over 4 per core (real dummies, through deploys for the journal) ---
+mkcheck() { bash -c '(exec -a "$1" sleep 300) >/dev/null 2>&1 & echo $!' _ "$1"; }
+r1="$(mkcheck "node /w/a/node_modules/.bin/vitest run")"; sleep 1.2
+r2="$(mkcheck "node /w/b/node_modules/.bin/vitest run")"; w2="$(mkcheck "node /w/b/node_modules/vitest/dist/workers/forks.js")"
+r3="$(mkcheck "node /w/c/node_modules/.bin/eslint .")"
+for p in "$r1" "$r2" "$w2" "$r3"; do for _ in $(seq 1 100); do case "$(ps -o args= -p "$p" 2>/dev/null)" in node*) break ;; esac; sleep 0.05; done; done
+me="$(id -u)"
+printf '%s 1 %s S node /w/a/node_modules/.bin/vitest run\n%s 1 %s S node /w/b/node_modules/.bin/vitest run\n%s %s %s S node /w/b/node_modules/vitest/dist/workers/forks.js\n%s 1 %s S node /w/c/node_modules/.bin/eslint .\n' \
+  "$r1" "$me" "$r2" "$me" "$w2" "$r2" "$me" "$r3" "$me" > "$fx/psl"
+st() { ps -o stat= -p "$1" 2>/dev/null | cut -c1; }
+export DEPLOYS_JOURNAL="$tmp/journal.jsonl"
+tk() { DEPLOYS_PERF_NOTIFY_CMD=true ./deploys perf tick >/dev/null 2>&1; }
+echo '{"stagger":0,"lowPriority":false,"notifyAfterMin":999}' > "$DEPLOYS_CONFIG/perf.json"
+setsys 1 61 60.00 1024.00M
+tk
+expect "pause: off by default" "$(st "$r2")$([ -f "$DEPLOYS_CONFIG/perf/checks-paused.tsv" ] && echo file)" "S"
+echo '{"stagger":0,"lowPriority":false,"notifyAfterMin":999,"pauseChecks":{"enabled":true,"maxMin":10}}' > "$DEPLOYS_CONFIG/perf.json"
+t0="$(date +%s)"
+DEPLOYS_PERF_NOW=$t0 tk
+expect "pause: over 4 per core every run but the oldest is stopped, the workers too" "$(st "$r1")$(st "$r2")$(st "$w2")$(st "$r3")" "STTT"
+expect "pause: in the journal" "$(grep -c 'Paused a check run' "$DEPLOYS_JOURNAL")" "2"
+DEPLOYS_PERF_NOW=$((t0 + 60)) tk
+expect "pause: not paused twice" "$(wc -l < "$DEPLOYS_CONFIG/perf/checks-paused.tsv" | tr -d ' ') $(grep -c 'Paused a check run' "$DEPLOYS_JOURNAL")" "3 2"
+expect "pause: perf resume lists them" "$(./deploys perf resume | grep -c 'by the load brake')" "2"
+setsys 1 61 35.00 1024.00M
+DEPLOYS_PERF_NOW=$((t0 + 120)) tk
+expect "pause: load falling (2.5 per core): one run a minute continues" "$(wc -l < "$DEPLOYS_CONFIG/perf/checks-paused.tsv" | tr -d ' ' | sed 's/^[12]$/one-left/')" "one-left"
+setsys 1 61 3.10 1024.00M
+DEPLOYS_PERF_NOW=$((t0 + 180)) tk
+expect "pause: load low, all continue" "$(st "$r2")$(st "$w2")$(st "$r3")$([ -f "$DEPLOYS_CONFIG/perf/checks-paused.tsv" ] && echo file)" "SSS"
+setsys 1 61 60.00 1024.00M
+DEPLOYS_PERF_NOW=$((t0 + 240)) tk
+expect "pause: red again, paused again" "$(st "$r2")$(st "$r3")" "TT"
+DEPLOYS_PERF_NOW=$((t0 + 240 + 601)) tk
+expect "pause: after maxMin always continued, even while red" "$(st "$r2")$(st "$w2")$(st "$r3")" "SSS"
+expect "pause: the forced continue is in the journal" "$(grep -c 'paused for 10 min under load' "$DEPLOYS_JOURNAL")" "2"
+expect "pause: and the log" "$(grep -c 'past the 10 min limit' "$DEPLOYS_CONFIG/perf/clean.log")" "2"
+DEPLOYS_PERF_NOW=$((t0 + 900)) tk
+expect "pause: a run continued after maxMin is not paused again" "$(st "$r2")$(st "$r3")" "SS"
+rm -f "$DEPLOYS_CONFIG/perf/checks-nopause.tsv"
+DEPLOYS_PERF_NOW=$((t0 + 960)) tk
+expect "pause: resume --yes continues them" "$(./deploys perf resume --yes | head -n 1) $(st "$r2")$(st "$r3")" "perf resume: 3 check processes continued. SS"
+kill -CONT "$r2" "$w2" "$r3" 2>/dev/null; kill "$r1" "$r2" "$w2" "$r3" 2>/dev/null
+rm -f "$fx/psl" "$DEPLOYS_CONFIG/perf/checks-paused.tsv"; unset DEPLOYS_JOURNAL
+echo '{"stagger":0,"pollEvery":1}' > "$DEPLOYS_CONFIG/perf.json"; setsys 1 61 3.10 1024.00M
+
 # --- the hook ---
 hook=integrations/claude-code/hooks/perf-gate.sh
 hk() { jq -nc --arg c "$1" '{tool_input:{command:$c}}' | DEPLOYS_PERF_LIB="$PWD/lib/perf.sh" DEPLOYS_PERF_MAX_WAIT=0 bash "$hook" 2>"$tmp/hook.err"; echo $?; }
@@ -327,6 +374,34 @@ expect "hook: no lib, no block" "$(jq -nc '{tool_input:{command:"npx vitest run"
 expect "hook: broken input, no block" "$(echo 'not json' | bash "$hook"; echo $?)" "0"
 setsys 1 61 3.10 1024.00M
 expect "hook: heavy command on a green Mac passes" "$(hk 'npm test')" "0"
+# Targeted runs are light: they wait only while red (a fake lib records how the hook calls it).
+printf '#!/bin/bash\necho "$*" > "%s"\n' "$tmp/lib.args" > "$tmp/fakelib.sh"
+hl() { rm -f "$tmp/lib.args"; jq -nc --arg c "$1" '{tool_input:{command:$c}}' | DEPLOYS_PERF_LIB="$tmp/fakelib.sh" bash "$hook" 2>/dev/null; [ -f "$tmp/lib.args" ] && grep -c -- '--light' "$tmp/lib.args" || true; }
+expect "hook: one test file is light" "$(hl 'npx vitest run src/cart.test.ts')" "1"
+expect "hook: jest with a test name is light" "$(hl 'cd app && npx jest -t "adds an item"')" "1"
+expect "hook: eslint on two files is light" "$(hl 'npx eslint src/a.ts src/b.tsx')" "1"
+expect "hook: a full vitest run is not" "$(hl 'npx vitest run')" "0"
+expect "hook: eslint on a folder is not" "$(hl 'npx eslint .')" "0"
+expect "hook: one test file, then a full build, is not" "$(hl 'npx vitest run a.test.ts && npm run build')" "0"
+expect "hook: npm test is not" "$(hl 'npm test')" "0"
+hp() { rm -f "$tmp/lib.args"; jq -nc --arg c "$1" '{tool_input:{command:$c}}' | DEPLOYS_PERF_LIB="$tmp/fakelib.sh" bash "$hook" 2>/dev/null; [ -f "$tmp/lib.args" ] && grep -c -- '--pool' "$tmp/lib.args" || true; }
+expect "hook: npm test starts a worker pool" "$(hp 'cd app && npm test')" "1"
+expect "hook: a full vitest run starts a worker pool" "$(hp 'npx vitest run')" "1"
+expect "hook: npm run verify starts a worker pool" "$(hp 'npm run verify')" "1"
+expect "hook: tsc does not" "$(hp 'npx tsc --noEmit')" "0"
+expect "hook: one test file does not (light)" "$(hp 'npx vitest run src/a.test.ts')" "0"
+setsys 1 61 3.10 1024.00M
+echo '{"stagger":0,"pollEvery":1,"maxChecks":2}' > "$DEPLOYS_CONFIG/perf.json"
+expect "wait --light: held by the cap, it starts at once" "$(perf wait --light --max-wait 0 2>&1)" ""
+echo '{"stagger":0,"pollEvery":1}' > "$DEPLOYS_CONFIG/perf.json"
+expect "wait --pool: weight 2 running, 2 + 13/4 over the cap 3: held" "$(perf wait --pool --max-wait 0 2>&1 | grep -c 'does not fit next to heavy checks of weight 2')" "1"
+expect "wait: a plain heavy command (weight 1) still starts next to them" "$(perf wait --max-wait 0 2>&1)" ""
+echo '{"stagger":0,"pollEvery":1,"maxChecks":6}' > "$DEPLOYS_CONFIG/perf.json"
+expect "wait --pool: fits under a cap of 6" "$(perf wait --pool --max-wait 0 2>&1)" ""
+setsys 4 40 3.10 1024.00M
+expect "wait --light: red still holds it" "$(perf wait --light --max-wait 0 2>/dev/null; echo $?)" "75"
+setsys 1 61 3.10 1024.00M
+echo '{"stagger":0,"pollEvery":1}' > "$DEPLOYS_CONFIG/perf.json"
 
 # --- through deploys ---
 expect "deploys perf status --json" "$(DEPLOYS_PERF_NORECORD=1 ./deploys perf status --json | jq -r .level)" "green"

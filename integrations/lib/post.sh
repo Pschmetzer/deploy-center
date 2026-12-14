@@ -268,7 +268,8 @@ mail_send() {
 #   {"project":"web", "status":"live|failed|building|rolledback", "platform":"vercel", "duration":125,
 #    "commit":"abc1234", "by":"dev-one", "url":"https://…"}   (project and status are required; duration in
 #    seconds; "by" is who started it: a login or a name; optional "failedInARow" (a count) and "usualDuration"
-#    (seconds) add the facts "In a row" and "Usually ... slower")
+#    (seconds) add the facts "In a row" and "Usually ... slower"; "failingMinutes" (an escalation of watch.sh) adds
+#    "Still failing after")
 #    Status "approval" (a deploy refused until someone approves it) takes "approvalsHave" and "approvalsNeeded"
 #    (the fact "Approvals: 0 of 1"); its url is the pull request to approve.
 # Its link ("url") wins over the link argument. Nothing here deploys or rolls back: for a live or failed deploy the
@@ -283,12 +284,12 @@ webhook_event_body() {
     (if $lang == "de" then {live:"Live", failed:"Fehlgeschlagen", building:"Baut", rolledback:"Zurückgerollt", waiting:"Wartet", approval:"Freigabe gesucht",
         waits:"wartet", waitfor:"Wartet seit", awaits:"wartet auf Freigabe", approvals:"Freigaben", approvalsv:"%s von %s", hours:"%s h", commits:"Commits",
         project:"Projekt", status:"Status", duration:"Dauer", commit:"Commit", platform:"Plattform", by:"Gestartet von",
-        row:"In Folge", rowv:"%s Fehlschläge", usual:"Sonst", slower:"langsamer",
+        row:"In Folge", rowv:"%s Fehlschläge", usual:"Sonst", slower:"langsamer", still:"Nicht behoben seit", stillv:"%s min",
         is:"ist", hint:"Rollback nur nach Prüfung: deploys history %s, dann deploys rollback %s --yes. Diese Nachricht rollt nichts zurück."}
      else {live:"Live", failed:"Failed", building:"Building", rolledback:"Rolled back", waiting:"Waiting", approval:"Approval wanted",
         waits:"is waiting", waitfor:"Waiting for", awaits:"waits for approval", approvals:"Approvals", approvalsv:"%s of %s", hours:"%s h", commits:"Commits",
         project:"Project", status:"Status", duration:"Duration", commit:"Commit", platform:"Platform", by:"Started by",
-        row:"In a row", rowv:"%s failures", usual:"Usually", slower:"slower",
+        row:"In a row", rowv:"%s failures", usual:"Usually", slower:"slower", still:"Still failing after", stillv:"%s min",
         is:"is", hint:"Roll back only after checking: deploys history %s, then deploys rollback %s --yes. This message rolls nothing back."} end) as $t
     | if type != "object" then error("the event must be a JSON object") else . end
     | if (.project | type) != "string" or (.project | test("^[A-Za-z0-9._:-]{1,100}$") | not) then error("event.project must be a project name") else . end
@@ -298,6 +299,7 @@ webhook_event_body() {
     | if .platform != null and ((.platform | type) != "string" or (.platform | test("^[a-z0-9]{1,30}$") | not)) then error("event.platform must be a platform id like vercel") else . end
     | if .by != null and ((.by | type) != "string" or (.by | test("^[A-Za-z0-9][A-Za-z0-9._@ +-]{0,63}$") | not)) then error("event.by must be a name or login (letters, digits, . _ @ + - and spaces)") else . end
     | if .failedInARow != null and ((.failedInARow | type) != "number" or .failedInARow < 1) then error("event.failedInARow must be a count") else . end
+    | if .failingMinutes != null and ((.failingMinutes | type) != "number" or .failingMinutes < 0) then error("event.failingMinutes must be a number") else . end
     | if .waitingHours != null and ((.waitingHours | type) != "number" or .waitingHours < 0) then error("event.waitingHours must be a number") else . end
     | if .pendingCommits != null and ((.pendingCommits | type) != "number" or .pendingCommits < 0) then error("event.pendingCommits must be a number") else . end
     | if .approvalsHave != null and ((.approvalsHave | type) != "number" or .approvalsHave < 0) then error("event.approvalsHave must be a count") else . end
@@ -319,6 +321,7 @@ webhook_event_body() {
              | [[$t.approvals, ($t.approvalsv | sub("%s"; $h) | sub("%s"; $n))]] else [] end)
          + (if .pendingCommits != null then [[$t.commits, (.pendingCommits | floor | tostring)]] else [] end)
          + (if .failedInARow then (.failedInARow | floor | tostring) as $n | [[$t.row, ($t.rowv | sub("%s"; $n))]] else [] end)
+         + (if .failingMinutes != null then (.failingMinutes | floor | tostring) as $n | [[$t.still, ($t.stillv | sub("%s"; $n))]] else [] end)
          + (if .usualDuration != null then [[$t.usual, (.usualDuration | dur) + (if .duration != null and .usualDuration > 0 and .duration > .usualDuration
              then " (+\(((.duration / .usualDuration - 1) * 100) | round) %, \($t.slower))" else "" end)]] else [] end)),
        hint: (if .status == "live" or .status == "failed" then ($t.hint | sub("%s"; $ev) | sub("%s"; $ev)) else "" end),

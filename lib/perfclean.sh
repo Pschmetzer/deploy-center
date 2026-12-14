@@ -300,9 +300,11 @@ perf_tick_main() {
     echo "$now" > "$PERF_DIR/last-docker"; perfdocker_idle_tick "$lvl" "$(jq -r '.memoryTight // false' <<<"$snap")" || true
   fi
   perf_lower_checks "$lvl" || true
+  perf_pause_checks "$snap" || true
   ! declare -F perf_shed_tick >/dev/null || perf_shed_tick "$snap" || true
   ! declare -F perf_finished_tick >/dev/null || perf_finished_tick || true
   ! declare -F disk_tick >/dev/null || disk_tick || true
+  ! declare -F perf_maint_tick >/dev/null || perf_maint_tick || true   # lib/perfmaint.sh: weekly upkeep, lowest priority
   ! declare -F wtdeps_tick >/dev/null || wtdeps_tick || true   # lib/x-worktree-deps.sh: new worktrees get node_modules as a clone
   [ ! -f "$(perf_relief_file)" ] || perf_relief_resume >/dev/null || true
   ! declare -F log_rotate >/dev/null || [ -z "$(find "$PERF_DIR/clean.log" -size +1024k 2>/dev/null)" ] || mv -f "$PERF_DIR/clean.log" "$PERF_DIR/clean.log.1"
@@ -377,6 +379,86 @@ EOF3
   return 0
 }
 
+# perf_pause_checks <status JSON>: when the load is over redLoadPerCore (red, 4 per core), the agent pauses check runs
+# (SIGSTOP for every process of the tree) and continues them (SIGCONT) when the load has fallen: one run a minute while
+# it is under 3/4 of that, all at once under maxLoadPerCore. The oldest run keeps going, so work still finishes. A run
+# is always continued after pauseChecks.maxMin (10) minutes, whatever the load; that goes to the journal, and so does
+# each pause; a run continued that way is not paused again. Only with perf.json "pauseChecks": {"enabled": true} (`deploys perf install --pause-checks --yes`): a
+# paused check also holds the Claude Code session that waits for it. perf/checks-paused.tsv holds
+# "root<TAB>pid<TAB>start time<TAB>paused at"; only the same process (start time) gets its SIGCONT. A process that was
+# already stopped (a debugger, the app's "Relieve") is left as it is. `deploys perf resume --yes` continues all.
+perf_paused_file() { echo "$PERF_DIR/checks-paused.tsv"; }
+perf_pause_journal() { declare -F journal_add >/dev/null || return 0; journal_add local "$1" "$2" "$3" 2>/dev/null || true; }
+perf_pause_cont() {  # perf_pause_cont <root> <reason>: SIGCONT for that run's paused processes, drop them from the file
+  local f r="$1" pid ls n=0
+  f="$(perf_paused_file)"; [ -f "$f" ] || { echo 0; return 0; }
+  # the workers first, the root last
+  while IFS="$(printf '\t')" read -r _ pid ls _; do
+    case "$pid" in ''|*[!0-9]*) continue ;; esac
+    [ "$(perf_relief_lstart "$pid")" = "$ls" ] && kill -CONT "$pid" 2>/dev/null && n=$((n + 1))
+  done < <(awk -F'\t' -v r="$r" '$1 == r { print ($2 == r ? 1 : 0) "\t" $0 }' "$f" | sort -n | cut -f2-)
+  awk -F'\t' -v r="$r" '$1 != r' "$f" > "$f.$$" 2>/dev/null
+  if [ -s "$f.$$" ]; then mv -f "$f.$$" "$f"; else rm -f "$f" "$f.$$"; fi
+  perf_log "pause: CONT run $r ($n processes, $2)"
+  echo "$n"
+}
+perf_pause_checks() {
+  local snap="$1" conf on maxmin red lpc maxl f now r pid st a ls since name n oldest keep="" roots resumed=0
+  conf="$(perf_conf)"; f="$(perf_paused_file)"
+  IFS=' ' read -r on maxmin red maxl <<<"$(jq -r '"\((.pauseChecks // {}).enabled == true) \(((.pauseChecks // {}).maxMin // 10) | floor) \(.redLoadPerCore) \(.maxLoadPerCore)"' <<<"$conf")"
+  lpc="$(jq -r '.load.perCore // 0' <<<"$snap")"; now="$(perf_now)"
+  [ "$on" = true ] || [ -f "$f" ] || return 0
+  # 1. Continue: past maxMin always (journal), all when off or the load is low, one run a minute while it falls.
+  if [ -f "$f" ]; then
+    for r in $(awk -F'\t' -v now="$now" -v m="$maxmin" '$4 <= now - m * 60 { print $1 }' "$f" | sort -u); do
+      name="$(awk -F'\t' -v r="$r" '$1 == r { print $5; exit }' "$f")"
+      n="$(perf_pause_cont "$r" "past the $maxmin min limit")"; resumed=1
+      # once is enough: this run is not paused again
+      printf '%s\t%s\n' "$r" "$(perf_relief_lstart "$r")" >> "$PERF_DIR/checks-nopause.tsv"
+      perf_pause_journal "${name:-check}" note "Continued a check run (pid $r, $n processes) paused for $maxmin min under load; the limit is $maxmin min"
+    done
+    if [ -f "$f" ]; then
+      if [ "$on" != true ] || awk -v l="$lpc" -v m="$maxl" 'BEGIN { exit !(l < m) }'; then
+        for r in $(cut -f1 "$f" | sort -u); do perf_pause_cont "$r" "load $lpc per core" >/dev/null; resumed=1; done
+      elif awk -v l="$lpc" -v x="$red" 'BEGIN { exit !(l < x * 0.75) }'; then
+        r="$(sort -t "$(printf '\t')" -k4,4n "$f" | head -n 1 | cut -f1)"
+        [ -z "$r" ] || { perf_pause_cont "$r" "load $lpc per core" >/dev/null; resumed=1; }
+      fi
+    fi
+  fi
+  [ "$on" = true ] && [ "$resumed" = 0 ] || return 0
+  awk -v l="$lpc" -v x="$red" 'BEGIN { exit !(l > x) }' || return 0
+  # 2. Pause: every run but the oldest one, unless it is paused already or was paused for maxMin once.
+  roots="$(perf_check_trees 2>/dev/null)"; [ -n "$roots" ] || return 0
+  if [ -f "$PERF_DIR/checks-nopause.tsv" ]; then
+    while IFS="$(printf '\t')" read -r r ls; do [ "$(perf_relief_lstart "$r")" != "$ls" ] || printf '%s\t%s\n' "$r" "$ls"; done < "$PERF_DIR/checks-nopause.tsv" > "$PERF_DIR/checks-nopause.tsv.$$"
+    mv -f "$PERF_DIR/checks-nopause.tsv.$$" "$PERF_DIR/checks-nopause.tsv"; [ -s "$PERF_DIR/checks-nopause.tsv" ] || rm -f "$PERF_DIR/checks-nopause.tsv"
+  fi
+  oldest="$(for r in $(cut -f1 <<<"$roots" | sort -u); do printf '%s %s\n' "$(perf_pause_age "$r")" "$r"; done | sort -nr | head -n 1 | cut -d' ' -f2)"
+  mkdir -p "$PERF_DIR" 2>/dev/null || return 0
+  for r in $(cut -f1 <<<"$roots" | sort -u); do
+    [ "$r" != "$oldest" ] || continue
+    ! grep -q "^$r	" "$f" 2>/dev/null || continue
+    ! grep -qxF "$r	$(perf_relief_lstart "$r")" "$PERF_DIR/checks-nopause.tsv" 2>/dev/null || continue
+    n=0; name=""
+    # the root first, so it starts no new worker, then the rest
+    while IFS="$(printf '\t')" read -r _ pid st a; do
+      case "$st" in T*) continue ;; esac
+      ls="$(perf_relief_lstart "$pid")"; [ -n "$ls" ] || continue
+      [ -n "$name" ] || name="$(printf '%s' "$a" | awk '{ n = split($0, w, " "); for (i = 1; i <= n && i <= 4; i++) if (w[i] ~ /(tsc|vitest|jest|eslint|playwright|next|npm|pnpm|yarn|bun)/) { x = w[i]; sub(/.*\//, "", x); print x; exit } }')"
+      kill -STOP "$pid" 2>/dev/null || continue
+      printf '%s\t%s\t%s\t%s\t%s\n' "$r" "$pid" "$ls" "$now" "${name:-check}" >> "$f"; n=$((n + 1))
+    done < <(awk -F'\t' -v r="$r" '$1 == r' <<<"$roots" | awk -F'\t' -v r="$r" '{ print ($2 == r ? 0 : 1) "\t" $0 }' | sort -n | cut -f2-)
+    [ "$n" = 0 ] && continue
+    perf_log "pause: STOP run $r ($n processes, ${name:-check}), load $lpc per core"
+    perf_pause_journal "${name:-check}" shed "Paused a check run (pid $r, $n processes) while the load was $lpc per core; continues when it falls, at the latest in $maxmin min"
+  done
+  return 0
+}
+perf_pause_age() { local e; e="$(ps -o etime= -p "$1" 2>/dev/null | tr -d ' ')"; awk -v e="$e" 'BEGIN { n = split(e, p, /[-:]/); s = 0
+  if (n == 4) s = p[1] * 86400 + p[2] * 3600 + p[3] * 60 + p[4]; else if (n == 3) s = p[1] * 3600 + p[2] * 60 + p[3]; else if (n == 2) s = p[1] * 60 + p[2]
+  print s + 0 }'; }
+
 # What the app paused ("Relieve the Mac", app/Relief.swift): perf/relief-paused.json, [{target, name, deadline,
 # procs: [{pid, start, lstart}]}]. The cleanup passes leave those pids alone; the tick sends SIGCONT once a deadline
 # (30 min after the pause) is past, so a crashed or force-quit app never leaves anything frozen. Only the same process:
@@ -433,8 +515,16 @@ EOF2
 
 # perf_resume_main [--yes]: lists what the app paused; with --yes resumes all of it now.
 perf_resume_main() {
-  local f n; f="$(perf_relief_file)"
-  if [ ! -f "$f" ] || [ "$(jq -r 'length' "$f" 2>/dev/null || echo 0)" = 0 ]; then echo "perf resume: nothing is paused."; return 0; fi
+  local f n r c; f="$(perf_relief_file)"
+  if [ -f "$(perf_paused_file)" ]; then
+    if [ "${1:-}" = --yes ]; then
+      c=0; for r in $(cut -f1 "$(perf_paused_file)" | sort -u); do c=$((c + $(perf_pause_cont "$r" "resumed by hand"))); done
+      echo "perf resume: $c check processes continued."
+    else
+      awk -F'\t' -v now="$(perf_now)" '!s[$1]++ { printf "paused  check run %s (%s) by the load brake, for %d min\n", $1, $5, (now - $4) / 60 }' "$(perf_paused_file)"
+    fi
+  fi
+  if [ ! -f "$f" ] || [ "$(jq -r 'length' "$f" 2>/dev/null || echo 0)" = 0 ]; then [ -f "$(perf_paused_file)" ] && [ "${1:-}" != --yes ] && echo "deploys perf resume --yes continues them now."; [ -f "$(perf_paused_file)" ] || [ "${1:-}" = --yes ] || echo "perf resume: nothing is paused."; return 0; fi
   if [ "${1:-}" != --yes ]; then
     jq -r --argjson n "$(perf_now)" '.[] | "paused  \(.name)  (\(.procs | length) processes, resumes by itself in \(((.deadline // 0) - $n) / 60 | if . < 0 then 0 else floor end) min)"' "$f"
     echo "deploys perf resume --yes resumes them now."; return 0
@@ -458,17 +548,17 @@ perfclean_main() {
       echo "and add this entry to \"hooks\".\"PreToolUse\" in ~/.claude/settings.json (nothing is changed here):"
       perf_hook_json ;;
     install)
-      local yes=0 clean=0 dock=0 reap=0 shed=0 fin=0 a
-      for a in "$@"; do case "$a" in --yes) yes=1 ;; --clean) clean=1 ;; --docker) dock=1 ;; --reap) reap=1 ;; --shed) shed=1 ;; --stop-finished) fin=1 ;; *) echo "Usage: deploys perf install [--reap] [--clean] [--docker] [--shed] [--stop-finished] --yes" >&2; return 2 ;; esac; done
-      [ "$yes" = 1 ] || { echo "perf install writes a launchd agent ($PERF_LABEL, every minute: status, notification, cleanup report). Add --yes to do it; --reap lets it stop hung check runs, --clean orphaned dev processes, --docker idle Docker stacks, --shed unused dev servers and idle Docker stacks under memory pressure, --stop-finished dev servers of finished work." >&2; return 2; }
+      local yes=0 clean=0 dock=0 reap=0 shed=0 fin=0 pch=0 a
+      for a in "$@"; do case "$a" in --yes) yes=1 ;; --clean) clean=1 ;; --docker) dock=1 ;; --reap) reap=1 ;; --shed) shed=1 ;; --stop-finished) fin=1 ;; --pause-checks) pch=1 ;; *) echo "Usage: deploys perf install [--reap] [--clean] [--docker] [--shed] [--stop-finished] [--pause-checks] --yes" >&2; return 2 ;; esac; done
+      [ "$yes" = 1 ] || { echo "perf install writes a launchd agent ($PERF_LABEL, every minute: status, notification, cleanup report). Add --yes to do it; --reap lets it stop hung check runs, --clean orphaned dev processes, --docker idle Docker stacks, --shed unused dev servers and idle Docker stacks under memory pressure, --stop-finished dev servers of finished work, --pause-checks pauses check runs while the load is over 4 per core." >&2; return 2; }
       declare -F job_on >/dev/null || { echo "perf install runs through deploys (deploys perf install --yes)." >&2; return 1; }
       mkdir -p "$(dirname "$PERF_CONF")"
       [ -f "$PERF_CONF" ] || echo '{}' > "$PERF_CONF"
       # Installing again without any of these keeps what was switched on before.
-      [ $((clean + dock + reap + shed + fin)) -gt 0 ] || read -r clean dock reap shed fin <<<"$(jq -r '[.clean == true, .docker.autoStop == true, .reap.enabled == true, .shed.enabled == true, .stopFinished.enabled == true] | map(if . then 1 else 0 end) | join(" ")' "$PERF_CONF" 2>/dev/null || echo "0 0 0 0 0")"
-      jq -c --argjson c "$clean" --argjson d "$dock" --argjson r "$reap" --argjson s "$shed" --argjson f "$fin" '.clean = ($c == 1) | .docker = ((.docker // {}) + {autoStop:($d == 1)}) | .reap = ((.reap // {}) + {enabled:($r == 1)}) | .shed = ((.shed // {}) + {enabled:($s == 1)}) | .stopFinished = ((.stopFinished // {}) + {enabled:($f == 1)})' "$PERF_CONF" > "$PERF_CONF.new" && mv -f "$PERF_CONF.new" "$PERF_CONF"
+      [ $((clean + dock + reap + shed + fin + pch)) -gt 0 ] || read -r clean dock reap shed fin pch <<<"$(jq -r '[.clean == true, .docker.autoStop == true, .reap.enabled == true, .shed.enabled == true, .stopFinished.enabled == true, .pauseChecks.enabled == true] | map(if . then 1 else 0 end) | join(" ")' "$PERF_CONF" 2>/dev/null || echo "0 0 0 0 0 0")"
+      jq -c --argjson c "$clean" --argjson d "$dock" --argjson r "$reap" --argjson s "$shed" --argjson f "$fin" --argjson p "$pch" '.clean = ($c == 1) | .docker = ((.docker // {}) + {autoStop:($d == 1)}) | .reap = ((.reap // {}) + {enabled:($r == 1)}) | .shed = ((.shed // {}) + {enabled:($s == 1)}) | .stopFinished = ((.stopFinished // {}) + {enabled:($f == 1)}) | .pauseChecks = ((.pauseChecks // {}) + {enabled:($p == 1)})' "$PERF_CONF" > "$PERF_CONF.new" && mv -f "$PERF_CONF.new" "$PERF_CONF"
       job_on "$PERF_LABEL" 60 deploys-perf perf tick
-      echo "Installed $PERF_LABEL: every minute status and samples, a notification when red for a while, cleanup every 10 min ($( [ "$clean" = 1 ] && echo "stops orphans" || echo "report only" )), Docker idle stop $( [ "$dock" = 1 ] && echo on || echo off ), hung check runs stopped every 5 min $( [ "$reap" = 1 ] && echo on || echo off ), shedding under memory pressure $( [ "$shed" = 1 ] && echo on || echo off ), dev servers of finished work stopped $( [ "$fin" = 1 ] && echo on || echo off ). Log: $PERF_DIR/clean.log" ;;
+      echo "Installed $PERF_LABEL: every minute status and samples, a notification when red for a while, cleanup every 10 min ($( [ "$clean" = 1 ] && echo "stops orphans" || echo "report only" )), Docker idle stop $( [ "$dock" = 1 ] && echo on || echo off ), hung check runs stopped every 5 min $( [ "$reap" = 1 ] && echo on || echo off ), shedding under memory pressure $( [ "$shed" = 1 ] && echo on || echo off ), dev servers of finished work stopped $( [ "$fin" = 1 ] && echo on || echo off ), check runs paused over 4 per core $( [ "$pch" = 1 ] && echo on || echo off ). Log: $PERF_DIR/clean.log" ;;
     uninstall)
       declare -F job_off >/dev/null || { echo "perf uninstall runs through deploys." >&2; return 1; }
       job_off "$PERF_LABEL"; echo "Removed $PERF_LABEL." ;;
