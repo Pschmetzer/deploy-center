@@ -59,6 +59,7 @@ deploys tips [--all] [--json]   # one hint per call on something this Mac has ne
 deploys env-diff <project> [--json]    # variable NAMES that exist in production but not in preview and the other way round (Vercel; values are never read into output). Exit 1 when they differ; hosts without a preview/production split say so
 deploys env-diff <project> --cached [--json]   # the same from the names of the last 15 minutes (env-diff-cache.json, names only), always exit 0 (what the app reads)
 deploys env-age [<project>...] [--days 180] [--all] [--json]   # environment variable NAMES not changed for --days (180) or more, per project, oldest first, from the hosts that say when a variable was last changed (Vercel); variables the host sets itself are left out; --all lists every variable with its age. A reminder to rotate keys; values are never read into output. The Mac app checks the same in Settings → Platforms, "Keys to rotate". Reads only
+deploys crons [<project>...] [--json]   # the Vercel cron jobs of your projects (path, schedule, switched off or not); reads only, switch them off at Vercel
 deploys comments <project> [--branch <name>]   # the unresolved Vercel preview comments of a project (vercel comments), to read before shipping; reads only
 deploys retention [<project>...] [--json]   # how long Vercel keeps each project's deployments, by kind (retention settings); reads only, change them at Vercel
 deploys purge <project> [--type cdn|data] [--yes]   # empty a Vercel project's CDN and Data cache without a deploy (vercel cache purge); asks first
