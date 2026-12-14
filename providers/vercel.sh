@@ -487,47 +487,6 @@ vercel_json() {
   printf '%s\n' "$rows"
 }
 
-# vercel_staged_of <project>: the id of its newest ready production deployment when production does not serve it
-# (readySubstate STAGED, /v7/deployments), else nothing.
-vercel_staged_of() {
-  vercel_call "/v7/deployments?projectId=$(vuri "$1")&target=production&state=READY&limit=1" \
-    | jq -r '(.deployments // [])[0] // {} | select(.readySubstate == "STAGED") | .uid // empty'
-}
-
-# `deploys vercel promote <project> [<deployment>]`: a finished production build goes live without a rebuild
-# (POST /v10/projects/{id}/promote/{deploymentId}). After an Instant Rollback this also turns the automatic domain
-# assignment back on. Asks first; without a terminal it needs --yes.
-vercel_cli_promote() {
-  local p="${1:?project}" d="" yes="" dry="" a pid err
-  local usage="Usage: deploys vercel promote <project> [<deployment>] [--yes] [--dry-run]"
-  shift
-  for a in "$@"; do
-    case "$a" in --yes) yes=1 ;; --dry-run) dry=1 ;; "") ;; -*) die "Unknown option $a. $usage" ;; *) d="$a" ;; esac
-  done
-  if [ -z "$d" ]; then
-    d="$(vercel_staged_of "$p")" || die "Vercel: could not read the deployments of $p"
-    [ -n "$d" ] || die "No finished production build of $p is waiting to be promoted"
-  fi
-  case "$d" in *[!A-Za-z0-9_-]*) die "Vercel: \"$d\" is not a deployment id" ;; esac
-  pid="$(vercel_call "/v9/projects/$p" | jq -r '.id // empty')" || pid=""
-  [ -n "$pid" ] || die "Could not read the Vercel project $p"
-  if [ -n "$dry" ]; then echo "Would promote $d to production of $p. Nothing was changed."; return 0; fi
-  if team_on; then
-    local repos sha
-    repos="$(repos_json)"
-    sha="$(vercel_call "/v13/deployments/$d" | jq -r "$VERCEL_META"'.gitSource.sha // (.meta // {} | vsha) // empty')" || sha=""
-    local ok
-    ok="$(team_gate vercel "$p" "$(jq -r --arg p "$p" '.[$p] // {} | if .type == "gitlab" or (.org | not) then "" else "\(.org)/\(.repo)" end' <<<"$repos")" \
-      "$(jq -r --arg p "$p" '.[$p].ref // "main"' <<<"$repos")" "$sha")" || exit 1
-    # Approvals asked for, but the build's commit is unknown: the gate would have checked the branch head instead.
-    [ -n "$sha" ] || [ -z "$ok" ] || die "Vercel: could not read the commit of $d, so its approvals cannot be checked; nothing was promoted"
-  fi
-  confirm_live "Put $d live as $p?" "$yes" "deploys vercel promote $p $d" || return 1
-  err="$(vercel_call "/v10/projects/$pid/promote/$d" --method POST 2>&1 >/dev/null)" || die "Vercel: promote of $p failed${err:+ ($err)}"
-  journal_cli vercel "$p" live "Promoted $d from the terminal"
-  echo "Asked Vercel to put $d live as $p; production moves over in a moment."
-}
-
 # Exit 1: no such project. Exit 2: Vercel could not be asked (the reason on stderr), which is not
 # "not found".
 vercel_has() {
@@ -536,28 +495,6 @@ vercel_has() {
   if [ "$rc" = 0 ]; then rm -f "$e"; echo "$1"; return 0; fi
   if grep -qiE 'not found|\(404\)' "$e"; then rm -f "$e"; return 1; fi
   cat "$e" >&2; rm -f "$e"; return 2
-}
-
-# `deploys vercel unpause <project>`: a paused project serves again (POST /v1/projects/{id}/unpause). Asks first.
-vercel_cli_unpause() {
-  local p="${1:?project}" yes="" a info pid err
-  shift
-  for a in "$@"; do case "$a" in --yes) yes=1 ;; "") ;; *) die "Unknown option $a. Usage: deploys vercel unpause <project> [--yes]" ;; esac; done
-  info="$(vercel_call "/v9/projects/$p")" || die "Could not read the Vercel project $p"
-  pid="$(jq -r '.id // empty' <<<"$info")"
-  [ -n "$pid" ] || die "Could not read the Vercel project $p"
-  [ "$(jq -r '.paused // false' <<<"$info")" = true ] || { echo "$p is not paused; nothing to do."; return 0; }
-  confirm_live "Resume $p, so its production serves again?" "$yes" "deploys vercel unpause $p" || return 1
-  err="$(vercel_call "/v1/projects/$pid/unpause" --method POST 2>&1 >/dev/null)" || die "Vercel: resuming $p failed${err:+ ($err)}"
-  journal_cli vercel "$p" live "Resumed the paused project from the terminal"
-  echo "Resumed $p."
-}
-
-# vercel_expires <project> <deployment>: when the project's retention removes it (Unix seconds; `expiration` of
-# /v7/deployments), else nothing.
-vercel_expires() {
-  vercel_call "/v7/deployments?projectId=$(vuri "$1")&ids=$2&limit=1" \
-    | jq -r --arg d "$2" '(.deployments // [])[] | select(.uid == $d and (.expiration | type) == "number") | .expiration / 1000 | floor'
 }
 
 # vercel_env_names <project id>: [{key, targets}] of the project's variables. The answer may carry values: only key and
