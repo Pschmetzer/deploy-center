@@ -242,7 +242,8 @@ Per command (docs/CLI.md has the table):
   verify           0 healthy, 1 failed and rolled back, 2 failed and not rolled back, 3 nothing checked
   ci               0 green or no checks, 1 red, 2 still pending or GitHub not reachable (\-\-json: always 0, unless \-\-exit\-code)
   doctor \-\-text \-\-strict   1 when a line says FIX
-  certs 1 a certificate expires soon; creds 1 a key is not accepted; secrets 1 a hit; journal verify 1 the chain is broken
+  certs 1 a certificate expires soon; creds 1 a key is not accepted; secrets 1 a hit, 3 none but not every file had a patch
+  journal verify 1 the chain is broken
   idle, doctor (without \-\-strict)   always 0
   window           0 open, 1 closed, 2 window.json could not be read
   deploy\-changed   with \-\-strict also 2 when something was skipped (red or pending CI)

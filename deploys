@@ -234,7 +234,8 @@
 #   verify           0 healthy, 1 failed and rolled back, 2 failed and not rolled back, 3 nothing checked
 #   ci               0 green or no checks, 1 red, 2 still pending or GitHub not reachable (--json: always 0, unless --exit-code)
 #   doctor --text --strict   1 when a line says FIX
-#   certs 1 a certificate expires soon; creds 1 a key is not accepted; secrets 1 a hit; journal verify 1 the chain is broken
+#   certs 1 a certificate expires soon; creds 1 a key is not accepted; secrets 1 a hit, 3 none but not every file had a patch
+#   journal verify 1 the chain is broken
 #   idle, doctor (without --strict)   always 0
 #   window           0 open, 1 closed, 2 window.json could not be read
 #   deploy-changed   with --strict also 2 when something was skipped (red or pending CI)
@@ -2303,7 +2304,7 @@ sc_checkout() {
   sc_repo_lock "$repo"
   if [ -d "$cache/.git" ]; then git -C "$cache" fetch -q origin "$br" 2>/dev/null || { echo "git fetch failed" >&2; rc=1; }
   else rm -rf "$cache"   # what an ended clone left behind would make every later one fail
-    { { gh repo clone "$repo" "$cache" -- -q || { rm -rf "$cache"; false; }; } && git -C "$cache" fetch -q origin "$br"; } >/dev/null 2>&1 || { echo "could not clone the repo" >&2; rc=1; }; fi
+    { { gh repo clone "$repo" "$cache" -- -q --filter=blob:none || { rm -rf "$cache"; false; }; } && git -C "$cache" fetch -q origin "$br"; } >/dev/null 2>&1 || { echo "could not clone the repo" >&2; rc=1; }; fi
   if [ "$rc" = 0 ]; then
     sha="$(git -C "$cache" rev-parse --verify -q "origin/$br^{commit}")" || { echo "no branch $br on GitHub" >&2; rc=1; }
   fi
@@ -2382,7 +2383,7 @@ scan_run() {  # scan_run <id> <owner/repo> <branch>: one scan, start to PR. Call
       printf '\n---\nFound and fixed by a local Claude Code bug scan from Deploy Center. Review before merging; it is never merged or deployed by itself.\n'; } > "$body"
     # Changed files, and new files only when they look like tests: a build or install may have
     # left other files behind, and the PR is public.
-    git -C "$work" add -u
+    git -C "$work" add -u; git -C "$work" reset -q -- .github .gitlab-ci.yml .circleci .husky 2>/dev/null || true   # never CI or hooks
     git -C "$work" ls-files -z --others --exclude-standard | grep -zE '(^|/)(tests?|__tests__|spec)/|[._-](test|spec)\.[A-Za-z]+$|_test\.(go|py)$|^test_.*\.py$' \
       | xargs -0 -r git -C "$work" add -- 2>/dev/null || true
     if ! git -C "$work" diff --cached --quiet && git -C "$work" -c core.hooksPath=/dev/null -c user.name="Deploy Center" -c user.email="deploy-center@users.noreply.github.com" commit -q --no-verify -m "Bug scan: $n fix(es) by Claude" \
@@ -2406,8 +2407,8 @@ sc_args() {  # sc_args <owner/repo> <branch>: refuses what is no repo or branch 
 }
 
 scan_start() {  # scan_start <owner/repo> [branch] [<check id>]: checks, then the scan in the background. Prints the id.
-  local repo="$1" br="${2:-main}" fid="${3:-}" now st id open
-  sc_args "$repo" "$br"
+  local repo="$1" br="${2:-}" fid="${3:-}" now st id open
+  sc_args "$repo" main; [ -n "$br" ] || br="$(default_branch_of "$repo")"; br="${br:-main}"; sc_args "$repo" "$br"   # no branch: the repo's default
   if [ -n "$fid" ]; then
     case "$fid" in *[!A-Za-z0-9._-]*) die "bad check id";; esac
     [ -s "$SCAN_DIR/checks/$fid.json" ] || die "no check $fid"
@@ -2517,8 +2518,8 @@ check_run() {  # check_run <id> <owner/repo> <branch>: the three tools, then the
 }
 
 check_start() {  # check_start <owner/repo> [branch]: in the background; prints the id
-  local repo="$1" br="${2:-main}" now id
-  sc_args "$repo" "$br"
+  local repo="$1" br="${2:-}" now id
+  sc_args "$repo" main; [ -n "$br" ] || br="$(default_branch_of "$repo")"; br="${br:-main}"; sc_args "$repo" "$br"   # no branch: the repo's default
   ck_has osv-scanner || ck_has gitleaks || ck_has semgrep || die "No checker is installed: brew install osv-scanner gitleaks semgrep"
   [ "$(sc_state | jq --arg r "$repo" '[(.checks // [])[] | select(.repo == $r and .status == "running")] | length')" = 0 ] || die "a check of $repo is running already"
   now="$(date +%s)"; id="check-$(sc_slug "$repo")-$now"
@@ -2830,7 +2831,7 @@ AI_USAGE="$CONFIG_DIR/ai-usage.json"
 # for another account (Claude Code, an SDK); `ai status` says when it hides a key in the keychain.
 ai_key() {
   if [ -n "${DEPLOYS_ANTHROPIC_API_KEY:-}" ]; then printf '%s' "$DEPLOYS_ANTHROPIC_API_KEY"; return; fi
-  if [ -n "${ANTHROPIC_API_KEY:-}" ]; then printf '%s' "$ANTHROPIC_API_KEY"; return; fi
+  if [ -n "${ANTHROPIC_API_KEY:-}" ]; then ! security find-generic-password -a "$USER" -s "$AI_KEYCHAIN" >/dev/null 2>&1 || echo "Note: ANTHROPIC_API_KEY from the environment is used, not the key in the keychain (unset it, or set DEPLOYS_ANTHROPIC_API_KEY)." >&2; printf '%s' "$ANTHROPIC_API_KEY"; return; fi
   security find-generic-password -a "$USER" -s "$AI_KEYCHAIN" -w 2>/dev/null || true
 }
 ai_key_source() {
@@ -3585,7 +3586,7 @@ case "${1:-} ${2:-}" in
         [ "$grc" -le 1 ] || { [ -z "$tl" ] || file_unlock "$TEAM_REPOS"; die "Could not read $TEAM_REPOS; nothing was changed."; }
         { [ -z "$kept" ] || printf '%s\n' "$kept"; } | atomic_write "$TEAM_REPOS" || die "Could not write $TEAM_REPOS."
         [ -z "$tl" ] || file_unlock "$TEAM_REPOS"
-        rm -f "$TEAM_CACHE/$(printf '%s' "$r" | sed 's#/#__#').json"*; echo "$r removed" ;;
+        rm -f "$TEAM_CACHE/$(cache_name "$r").json"*; echo "$r removed" ;;
       list) if [ "$json" = 1 ]; then team_repo_list | jq -R -s -c 'split("\n") | map(select(. != ""))'; else team_repo_list; fi ;;
       refresh) DEPLOYS_TEAM_REFRESH=1 team_sources | jq -r '.[] | "\(.repo): \(if .config then .path else .error // .note // "no file" end)"' ;;
       journal) if [ "$json" = 1 ]; then jq -s . "$TEAM_JOURNAL" 2>/dev/null || echo '[]'
@@ -3633,7 +3634,7 @@ case "${1:-} ${2:-}" in
       uninstall) hooks_uninstall "$r" "$hk" ;;
       status) st="$(hooks_status_json "$r")"
               if [ "$json" = 1 ]; then echo "$st"
-              else echo "$st" | jq -r '"\(if .installed then "installed" else "not installed" end)\(if .chained then ", after the pre-push that was there (pre-push.local)" else "" end)\(if .husky then ", Husky manages the hooks here" else "" end)\(if .localExecutable == false then ", WARNING: pre-push.local is not executable and is not run" else "" end): \(.hooksDir)"'; fi ;;
+              else echo "$st" | jq -r '"\(if .installed then "installed" else "not installed" end)\(if .chained then ", after the pre-push that was there (pre-push.local)" else "" end)\(if .husky then ", Husky manages the hooks here" else "" end)\(if .localExecutable == false then ", WARNING: pre-push.local is not executable and is not run" else "" end)\(if .outdated then ", OUTDATED: run deploys hooks install again" else "" end): \(.hooksDir)"'; fi ;;
       *) die "Usage: deploys hooks install|uninstall|status [<repo folder>] [--hook pre-push|pre-commit] [--yes] [--json]" ;;
     esac ;;
 
@@ -4273,9 +4274,10 @@ case "${1:-} ${2:-}" in
       [ -n "$base" ] || die "The live commit of $p is not known, so there is nothing to compare."
       if [ -z "$ref" ]; then ref="$(default_branch_of "$repo")"; [ -n "$ref" ] || die "$p has no known branch"; fi
       [ "$(githost_of "$repo")" != gitlab ] || die "secrets reads GitHub compare data; for GitLab pipe a diff in: git diff A..B | deploys secrets --stdin"
-      gh api --cache 5m "repos/$repo/compare/$base...$ref" 2>/dev/null \
-        | jq -r '.files[]? | .filename as $f | (.patch // "") | split("\n")[] | select(startswith("+")) | "\($f)\t\(.[1:])"' > "$sfile" \
+      gh api --cache 5m "repos/$repo/compare/$base...$ref" 2>/dev/null > "$smask" && jq -r '.files[]? | .filename as $f | (.patch // "") | split("\n")[] | select(startswith("+")) | "\($f)\t\(.[1:])"' "$smask" > "$sfile" \
         || die "GitHub could not compare what is live with $ref (rewritten branch, or gh not logged in?)"
+      # GitHub lists 300 files at most and leaves out the patch of a large or binary file: those were not scanned.
+      spart="$(jq '[(.files // [])[] | select(.patch == null and ((.changes // 0) > 0)) | .filename] + (if ((.files // []) | length) >= 300 then ["(files past the 300 GitHub lists)"] else [] end)' "$smask")"
     fi
     # number every line, mask the text, and see which ones changed (or vanished: a private key block)
     awk -F'\t' '{ n=NR; t=$0; sub(/^[^\t]*\t/,"",t); print n "\t" t }' "$sfile" > "$sraw"
@@ -4292,10 +4294,11 @@ case "${1:-} ${2:-}" in
       sj="$(echo "$sj" | jq -c --arg f "$f" --arg l "$ml" '. + [{file:$f, masked:$l}]')"
     done
     cnt="$(echo "$sj" | jq length)"
-    if [ "$json" = 1 ]; then echo "$sj" | jq -c --argjson n "$cnt" '{found:$n, hits:.}'
+    spart="${spart:-[]}"; if [ "$json" = 1 ]; then echo "$sj" | jq -c --argjson n "$cnt" --argjson u "$spart" '{found:$n, hits:., partial:($u | length > 0), notScanned:$u[0:50]}'
     elif [ "$cnt" = 0 ]; then echo "No added line looks like a secret."
     else echo "$sj" | jq -r '.[] | "\(.file): \(.masked)"'; echo "$cnt added line(s) look like a secret. Check them before you deploy."; fi
-    [ "$cnt" = 0 ] || exit 1
+    [ "$json" = 1 ] || [ "$spart" = '[]' ] || jq -r '"Not scanned (GitHub sent no patch): " + (.[0:10] | join(", ")) + (if length > 10 then " and \(length - 10) more" else "" end)' <<<"$spart"
+    [ "$cnt" = 0 ] || exit 1; [ "$spart" = '[]' ] || exit 3
     exit 0 ;;
 
   "risk "*)
@@ -4699,7 +4702,7 @@ case "${1:-} ${2:-}" in
   "scan start")
     # scan start <owner/repo> [branch] [--findings <check id>]
     # --findings without an id is a wrong call: a scan without the findings it was meant for would run otherwise.
-    srepo="${3:-}"; sbr=main; sfid=""; set -- "${@:4}"
+    srepo="${3:-}"; sbr=""; sfid=""; set -- "${@:4}"
     while [ $# -gt 0 ]; do
       case "$1" in
         --findings) case "${2:-}" in ""|-*) die_usage "deploys scan start <owner/repo> [branch] --findings <check id>" ;; esac; sfid="$2"; shift ;;
@@ -4711,7 +4714,7 @@ case "${1:-} ${2:-}" in
     # Internal: the detached half of `scan start`.
     scan_run "$3" "$4" "$5" "${6:-}" ;;
   "check start")
-    check_start "${3:-}" "${4:-main}" ;;
+    check_start "${3:-}" "${4:-}" ;;
   "check run")
     check_run "$3" "$4" "$5" ;;
   "nightly "*)

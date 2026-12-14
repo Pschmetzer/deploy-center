@@ -124,6 +124,7 @@ preview
 preview-links
 price
 project-budget
+prompt
 provider-check
 providers
 prs
