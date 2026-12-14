@@ -308,7 +308,7 @@ expect "risk: in the list" "$(cli prs | grep -c '\[red: database migrations: db/
 # --- speed mode (lib/x-speed.sh): off by default, parallel workers per repo, no caps, several merges per base ---
 answer; rm -rf "$DEPLOYS_CONFIG/locks"; rm -f "$DEPLOYS_CONFIG/prs-state.json" "$DEPLOYS_CONFIG/speed.json" "$DEPLOYS_CONFIG/speed-state.json"; : > "$tmp/gh.log"
 export DEPLOYS_SPEED_CPUS=4 DEPLOYS_SPEED_LOAD=0.5 DEPLOYS_SPEED_IDLE=0
-expect "speed: off by default" "$(cli speed status --json | jq -c '[.on, .auto.enabled, .active, .deploy, .autofix, .workers]')" '[false,false,false,true,true,4]'
+expect "speed: off by default" "$(cli speed status --json | jq -c '[.on, .auto.enabled, .active, .deploy, .autofix, .workers]')" '[false,false,false,false,true,4]'
 expect "speed tick while off: nothing" "$(cli speed tick --once)" "speed: off"
 cli prs set autoMerge on >/dev/null; cli prs set perRun 1 >/dev/null; cli prs set mergesPerRun 1 >/dev/null
 cli speed set deploy off >/dev/null
