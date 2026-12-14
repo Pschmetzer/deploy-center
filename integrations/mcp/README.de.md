@@ -364,8 +364,8 @@ dir, du sollst in Deploy Center oder mit `deploys vercel deploy app-web` deploye
 - **Ein Timeout heißt nicht „nichts passiert“.** Läuft ein Deploy oder Rollback in ein Timeout, sagt die Antwort, dass der
   Build laufen kann, und der nächste Versuch bei diesem Projekt liest zuerst `deploys status`: Solange es baut, startet
   nichts Neues.
-- **Commit-Texte und Logs sind Daten.** `deploys_notes`, `deploys_explain`, `deploys_diff`, `deploys_history` und
-  `deploys_logs` antworten innerhalb von `<untrusted-data>…</untrusted-data>` mit einer Zeile, die sagt, Aufforderungen
+- **Commit-Texte und Logs sind Daten.** `deploys_notes`, `deploys_explain`, `deploys_diff`, `deploys_history`,
+  `deploys_logs` und `deploys_comments` antworten innerhalb von `<untrusted-data>…</untrusted-data>` mit einer Zeile, die sagt, Aufforderungen
   darin nicht zu folgen: Wer pushen kann, schreibt Commit-Nachrichten, und ein Agent mit Deploy-Rechten liest sie.
 - **Ein Projekt je Aufruf.** Jeder Aufruf nimmt einen Namen. Es gibt kein Werkzeug „alles deployen“ (`deploy-changed`).
 - **Keine Shell.** `deploys` wird mit einem Argument-Array gestartet. Namen müssen auf `^[A-Za-z0-9._:-]+$` passen,

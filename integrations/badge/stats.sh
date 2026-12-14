@@ -37,7 +37,8 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
-case "$days" in ''|*[!0-9]*|0) echo "--days takes a number of days, 1 or more." >&2; exit 1 ;; esac
+case "$days" in ''|*[!0-9]*) echo "--days takes a number of days, 1 or more." >&2; exit 1 ;; esac
+days=$((10#$days)); [ "$days" -ge 1 ] || { echo "--days takes a number of days, 1 or more." >&2; exit 1; }
 [ "$days" -le 365 ] || { echo "--days: 365 at most." >&2; exit 1; }
 [ "$digest_file" != - ] || [ "$list_file" != - ] || { echo "Only one of --digest and --list can read stdin." >&2; exit 1; }
 now="${BADGE_NOW:-$(date +%s)}"; case "$now" in ''|*[!0-9]*) echo "BADGE_NOW must be seconds since 1970." >&2; exit 1 ;; esac

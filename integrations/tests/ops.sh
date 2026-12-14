@@ -147,6 +147,8 @@ rp --out "$tmp/rep6" --mail-file "$tmp/rep6/x.eml" --to a@example.com >/dev/null
 DEPLOYS=/bin/false digest/report.sh --out "$tmp/rep7" >/dev/null 2>&1; rc=$?
 [ "$rc" = 1 ] && [ ! -d "$tmp/rep7" ] && ok "report: a CLI that fails writes nothing" || fail "report: a CLI that fails writes nothing" "rc=$rc"
 digest/report.sh --days 400 >/dev/null 2>&1 && fail "report: --days is capped" "accepted" || ok "report: --days is capped"
+expect "report: --days 030 is 30 days, not octal 24" "$(rp --days 030 --print --format md >/dev/null 2>&1; echo $?)" 0
+rp --days 00 --print >/dev/null 2>&1 && fail "report: --days 00 is refused" "accepted" || ok "report: --days 00 is refused"
 
 # ============ badges: failure rate, saving, last deploy ============
 bs() { BADGE_NOW="$now" PATH="$tmp/bin:$PATH" badge/stats.sh "$@"; }
@@ -177,6 +179,7 @@ expect "badge stats: a project's own rate" "$(jq -r .message "$tmp/bs5/failure-r
 bs "$tmp/bs6" --digest "$fx/digest-week.json" --list "$fx/list.json" --no-savings >/dev/null
 expect "badge stats: --no-savings writes two" "$(cd "$tmp/bs6" && echo *.svg)" "failure-rate.svg last-deploy.svg"
 DEPLOYS=/bin/false badge/stats.sh "$tmp/bs7" >/dev/null 2>&1; rc=$?
+expect "badge: --days 09 is nine days" "$(bs "$tmp/bs09" --days 09 --digest "$fx/digest-week.json" --list "$fx/list.json" >/dev/null 2>&1; echo $?; grep -c '09 d' "$tmp/bs09/failure-rate.json")" $'0\n0'
 [ "$rc" = 1 ] && [ ! -d "$tmp/bs7" ] && ok "badge stats: a CLI that fails writes no badge" || fail "badge stats: a CLI that fails writes no badge" "rc=$rc"
 # A project's rate from a digest without .projects: no "0 %" in green, no badge at all.
 jq 'del(.projects)' "$fx/digest-week.json" > "$tmp/d-noproj.json"
@@ -271,6 +274,8 @@ grep -q '^COPY integrations/notify ' docker/Dockerfile.cron && grep -q '^!integr
 printf 'every 5m deploys doctor\n' > "$tmp/fail.conf"
 sch --jobs "$tmp/fail.conf" --once >/dev/null 2>&1; expect "scheduler: a failing job is exit 1 with --once (the stand-in exits 2)" "$?" 1
 expect "scheduler: the example schedule is valid" "$(DEPLOYS_INTEGRATIONS="$here" docker/scheduler.sh --jobs docker/jobs.example.conf --check >/dev/null 2>&1; echo $?)" 0
+echo 'every 08m report' > "$tmp/zero.conf"
+expect "scheduler: every 08m is eight minutes, not a bad octal number" "$(DEPLOYS_INTEGRATIONS="$here" docker/scheduler.sh --jobs "$tmp/zero.conf" --check 2>&1 | grep -c 'too great'; DEPLOYS_INTEGRATIONS="$here" docker/scheduler.sh --jobs "$tmp/zero.conf" --check >/dev/null 2>&1; echo $?)" $'0\n0'
 # docker stop: a TERM while the scheduler waits for its next look ends it at once, not after the tick.
 rm -f "$tmp/stop.hb"
 DEPLOYS="$tmp/bin/deploys" DEPLOYS_INTEGRATIONS="$here" DEPLOYS_HEARTBEAT_FILE="$tmp/stop.hb" PATH="$tmp/bin:$PATH" docker/scheduler.sh --jobs "$tmp/one.conf" --tick 37 >"$tmp/stop.out" 2>&1 & sp=$!

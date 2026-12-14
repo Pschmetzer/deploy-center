@@ -1061,7 +1061,7 @@ const tools = [
     untrusted: true,
     description:
       "The unresolved Vercel preview comments of one project (deploys comments), of all branches or of `branch`. Read them before shipping. Read-only: nothing is resolved.",
-    inputSchema: { type: "object", properties: { project: projectProp, branch: { type: "string", pattern: BRANCH_RE.source, description: "Only the comments on this git branch." } }, required: ["project"], additionalProperties: false },
+    inputSchema: { type: "object", properties: { project: projectProp, branch: { type: "string", pattern: "^[A-Za-z0-9._/][A-Za-z0-9._/-]{0,199}$", description: "Only the comments on this git branch." } }, required: ["project"], additionalProperties: false },
     annotations: { title: "Open preview comments", ...READ },
     run: async (a) => {
       const args = ["comments", vercelName(a.project)];
