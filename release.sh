@@ -402,7 +402,7 @@ ditto -x -k "$ZIP" "$min_os_dir"
 MIN_OS="$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$min_os_dir/Deploy Center.app/Contents/Info.plist" 2>/dev/null || true)"
 rm -rf "$min_os_dir"
 [[ "$MIN_OS" =~ ^[0-9]+(\.[0-9]+)*$ ]] || die "the app in $ZIP names no LSMinimumSystemVersion"
-python3 -I scripts/appcast.py --appcast site/appcast.xml --version "$VERSION" --min-os "$MIN_OS" \
+python3 -I scripts/appcast.py --appcast site/appcast.xml --version "$VERSION" --min-os "$MIN_OS" --zip "$ZIP" \
   --url "https://github.com/$REPO/releases/download/$TAG/$(basename "$ZIP")" \
   --length "$length" --signature "$sig" --notes "$notes" \
   --release-page "https://github.com/$REPO/releases/tag/$TAG"
