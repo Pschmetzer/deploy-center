@@ -131,6 +131,8 @@ function childEnv(env = process.env) {
   const pass = passEnv(env);
   for (const [k, v] of Object.entries(env)) if (FOR_CLI.test(k) || pass.has(k) || (testing && FOR_TESTS.test(k))) out[k] = v;
   out.NO_COLOR = "1";
+  // Where a start came from, for the journal (`source`): set by the client, else "mcp".
+  if (!out.DEPLOYS_SOURCE) out.DEPLOYS_SOURCE = "mcp";
   return out;
 }
 
@@ -2944,6 +2946,30 @@ const tools = [
     inputSchema: { type: "object", properties: { project: projectProp }, required: ["project"], additionalProperties: false },
     annotations: { title: "Why changed", ...READ },
     run: async (a) => untrusted("deploys explain", await textOf(["explain", checkProject(a.project)], { mask: true })),
+  },
+  {
+    name: "deploys_wait",
+    description:
+      "Follow the newest deploy of one project until it is live, failed or cancelled, then answer once (deploys watch --json). Read-only: " +
+      "it starts nothing. Use it after deploys_deploy instead of calling deploys_status again and again. `timeout_minutes` (default 15, at most 30) " +
+      "ends the wait; the answer then says the build was still running.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        project: projectProp,
+        timeout_minutes: { type: "integer", minimum: 1, maximum: 30, default: 15, description: "How long to wait at most (default 15)." },
+      },
+      required: ["project"],
+      additionalProperties: false,
+    },
+    annotations: { title: "Wait for a deploy", ...READ },
+    run: async (a) => {
+      const p = checkProject(a.project);
+      const m = a.timeout_minutes === undefined ? 15 : a.timeout_minutes;
+      if (!Number.isInteger(m) || m < 1 || m > 30) throw new ToolError("timeout_minutes must be a whole number from 1 to 30.");
+      // The CLI ends the wait itself; the process limit is a minute above it, so its own answer comes first.
+      return untrusted("deploy state", await textOf(["watch", p, "--timeout", `${m}m`, "--quiet", "--json"], { timeoutMs: (m + 1) * 60000, mask: true }));
+    },
   },
   {
     name: "deploys_notes",

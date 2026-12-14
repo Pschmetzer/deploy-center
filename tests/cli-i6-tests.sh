@@ -56,5 +56,11 @@ expect "vercel_slug: asked once" "$(wc -l < "$calls" | tr -d ' ')" 1
   printf '[%s]' "$(vercel_slug)" ) > "$tmp/slug2"
 expect "vercel_slug: another team asks again, an odd slug is dropped" "$(cat "$tmp/slug2")" "[]"
 
+# 576 (round 2): the journal notes where a start came from (DEPLOYS_SOURCE), one short word or nothing.
+jr() { ( DEPLOYS_LIB=1 . ./deploys; DEPLOYS_SOURCE="$1" journal_add vercel shop started "x" ) 2>/dev/null; tail -n 1 "$DEPLOYS_JOURNAL" | jq -r '.source // "none"'; }
+expect "journal: source mcp" "$(jr mcp)" mcp
+expect "journal: an odd source is left out" "$(jr 'Bad Word!')" none
+expect "journal: no source, no field" "$(jr '')" none
+
 echo
 [ "$fails" = 0 ] && echo "All passed." || { echo "$fails failed."; exit 1; }
