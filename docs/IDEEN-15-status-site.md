@@ -9,10 +9,12 @@ Nummern aus `docs/IDEEN-15.md`, Abschnitt D. Branch je Thema.
 - **D.I 110, 117, 120:** `external-links` läuft auch per `workflow_dispatch`; Smoke-Test prüft `/de/`, `/de/anleitungen/` und `/blog/feed.xml`; IndexNow-Fehler setzt eine Warnung.
 - **D.J 121 bis 124, 126 bis 128:** Browser-Test der Website (`tests/site-tests.sh`, Playwright: Rechner, Theme, Copy, Suche, Tabs); FAQ/HowTo-Zahl je Sprachpaar und Englisch-Warnung in `check-site.py`; Umfangswarnung für `docs/*.de.md`; `appcast.py --zip` prüft das Mindest-macOS der App; `check-links.py --external` mit zweitem Versuch und Allowlist mit Ablaufdatum.
 - **D.L 144:** Discussion-Vorlage „Show your number“ (Kategorie legt der Owner an).
+- **D.H 100 bis 104, 108; D.I 112, 114 bis 116, 118, 119:** `docs/RELEASING.md`; Notarisierungs-Log, Entitlement-Prüfung und Gatekeeper-Test der hochgeladenen Zip in `release.sh`; Ad-hoc-Signatur ohne `--deep`; Site als CI-Artefakt; ruff mit Bugbear und Pin in `scripts/requirements.txt` (Dependabot); doppelte IDs, Seitengewicht und Alter des Rechners in `check-site.py`.
 - **Schon erledigt:** 125, 139, 147, 148, 149, 151.
 
 ## Bewusst nicht umgesetzt
 
 - **D.K 130 bis 142 (außer 139), D.L 150, D.J 129:** `marketing/` liegt nicht im öffentlichen Repo.
+- **D.H 105 bis 107, D.I 111, 113:** DMG, dSYM, Release-Workflow, Schnellspur für Pages und zweite macOS-Version: Mac nötig oder Actions aus (Gründe in IDEEN-15).
 - **D.L 145, 146:** braucht echte Monatsdaten bzw. einen Bot, den der Owner einrichtet.
 - **D.I 109 (paths-Filter in ci.yml):** Ist ein Check als Pflicht eingetragen, kann ein PR mit übersprungenem Workflow nicht gemergt werden; ohne Zugriff auf die Branch-Einstellungen zu riskant.

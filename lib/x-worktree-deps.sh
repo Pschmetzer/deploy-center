@@ -114,7 +114,7 @@ x_worktree_deps_main() {
 # before (perf/wtdeps-seen), each go through wtdeps_one once; at most 5 a run, not while the Mac is red. What it
 # cloned or failed goes to perf/clean.log. Never fails.
 wtdeps_tick() {
-  local tab=$'\t' pd="${PERF_DIR:-${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}/perf}" sd seen cwds mains m wt r n=0 now
+  local pd="${PERF_DIR:-${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}/perf}" sd seen cwds mains m wt r n=0 now
   sd="${DEPLOYS_LOCAL_SESSIONS_DIR:-$HOME/.claude/sessions}"
   [ "$(jq -r 'if .worktreeDeps == false then "off" else "on" end' "${PERF_CONF:-/dev/null}" 2>/dev/null || echo on)" != off ] || return 0
   [ "$(jq -r '.level // ""' "$pd/status.json" 2>/dev/null)" != red ] || return 0

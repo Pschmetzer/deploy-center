@@ -67,7 +67,7 @@ for line in table.splitlines():
     if len(cells) != len(cols):
         problems.append(f"docs/providers/README.md: the row of {pid} has {len(cells)} cells, {len(cols)} expected")
         continue
-    for col, cell in zip(cols, cells):
+    for col, cell in zip(cols, cells):  # noqa: B905 (lengths compared above; strict= needs Python 3.10)
         want = "yes" if caps[pid].get(col) else "no"
         if cell != want:
             problems.append(f"docs/providers/README.md: {pid} / {col} says {cell}, `deploys providers --json` says {want}")
