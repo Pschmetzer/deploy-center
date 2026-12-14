@@ -13,7 +13,10 @@ expect "calendar: an empty day list is no day" "$(cal "$now" 7 "" <<<'{"deny":[{
 cli owners set "Vercel:api" team-api >/dev/null
 cli owners set "vercel:shop-*" "web rota" >/dev/null
 expect "owners: the platform is stored as the lookup reads it" "$(jq -c '.owners | keys' "$DEPLOYS_CONFIG/owners.json")" '["vercel:api","vercel:shop-*"]'
-expect "owners: a platform:prefix* entry matches" "$(DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; jq -nr --argjson o "$(jq -c .owners "$DEPLOYS_CONFIG/owners.json")" "$OWNERS_JQ"'"'"'[{platform:"Vercel",name:"shop-web"},{platform:"Vercel",name:"api"},{platform:"render",name:"shop-web"}] | map(owner($o)) | @json'"'"'')" '["web rota","team-api",null]'
+# (the JSON and the expected value in variables: bash 3.2 brace-expands {a,b} written inside "$( )")
+export ROWS='[{"platform":"Vercel","name":"shop-web"},{"platform":"Vercel","name":"api"},{"platform":"render","name":"shop-web"}]'
+want='["web rota","team-api",null]'
+expect "owners: a platform:prefix* entry matches" "$(DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; jq -nr --argjson o "$(jq -c .owners "$DEPLOYS_CONFIG/owners.json")" --argjson rows "$ROWS" "$OWNERS_JQ"'"'"'$rows | map(owner($o)) | @json'"'"'' 2>&1)" "$want"
 echo '{"x":"y"}' > "$DEPLOYS_CONFIG/deploy-at.json"
 cli agenda >/dev/null 2>&1; expect "agenda: a damaged deploy-at.json is no plan, not a silent exit" "$?" "0"
 rm -f "$DEPLOYS_CONFIG/deploy-at.json"
