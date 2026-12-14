@@ -673,7 +673,7 @@ struct SettingsView: View {
     func applicationDidFinishLaunching(_ notification: Notification) {
         // The login shell's PATH takes seconds: read on a thread of its own, not on one of the async pool.
         Thread.detachNewThread { _ = Tool.searchPath }
-        SessionsWatch.shared.start(); DesktopSessionsMonitor.shared.start(); PRsWatch.shared.start(); StatusAlertsWatch.shared.start(); StrandedMonitor.shared.start(); ReportAuto.start()
+        SessionsWatch.shared.start(); DesktopSessionsMonitor.shared.start(); CloudCleaner.shared.start(); PRsWatch.shared.start(); StatusAlertsWatch.shared.start(); StrandedMonitor.shared.start(); ReportAuto.start()
     }
 
     func attach(_ s: Store) {
