@@ -245,6 +245,7 @@
 # Config lives in ${DEPLOYS_CONFIG:-~/.config/deploys}:
 #   vercel-repos.json  which repo/branch each Vercel project deploys from
 #   vercel-team        team id (auto-detected; empty for a personal account)
+#   vercel-slug        the team's or user's name in dashboard addresses, with the team it belongs to
 #   providers.json     which providers are on, when changed with `deploys providers`
 #   prices.json        your price of one build minute, where no billing says it (deploys price)
 #   rules.json         "when … then …" for the daily deploy (the app's rule editor; docs/CLI.md)
@@ -429,6 +430,15 @@ nonblank() { case "$1" in *[![:space:]]*) return 0 ;; esac; return 1; }
 
 die() {
   echo "${ERED:-}Error:${EPLAIN:-} $*" >&2
+  # --json: the same error as JSON on stdout, for the app, MCP and scripts. Only in the command itself
+  # (BASH_SUBSHELL 0): inside $(…) stdout is data a caller reads.
+  # Not for deploy and deploy-changed: their stdout may already hold the starts made before the error.
+  if [ "${json:-0}" = 1 ] && [ "${BASH_SUBSHELL:-0}" = 0 ] && command -v jq >/dev/null 2>&1 \
+    && case "${args[0]:-} ${args[1]:-}" in "deploy "*|"deploy-changed "*|*" deploy-json") false ;; *) true ;; esac; then
+    local code=error
+    case "$*" in Usage:*|Unknown\ option*|Unknown\ command*) code=usage ;; *[Tt]oken*|*[Nn]ot\ logged\ in*|*401*|*403*) code=auth ;; esac
+    jq -cn --arg c "$code" --arg m "$*" '{error:{code:$c, message:$m}}' 2>/dev/null || true
+  fi
   case "$*" in Usage:*|Unknown\ option*|Unknown\ command*) exit 2 ;; esac
   exit 1
 }
@@ -683,7 +693,7 @@ while [ $# -gt 0 ]; do
     # "--" ends the options: what follows is taken as it is (a name from an API, for one).
     --) shift; args+=("$@"); endopts=1; break ;;
     --json) json=1 ;;
-    --question|--path|--expect|--note|--reason|--timeout|--sha|--grep) args+=("$1"); [ $# -lt 2 ] || { shift; args+=("$1"); } ;;   # their value is never a flag
+    --question|--path|--expect|--note|--reason|--timeout|--sha|--grep|--body|--header|--method|--status-url) args+=("$1"); [ $# -lt 2 ] || { shift; args+=("$1"); } ;;   # their value is never a flag
     --color=always|--color=never|--color=auto|--no-color) ;;   # read above, before the colours are set
     # The next word is the reason, unless it is an option: --force --wait must not take "--wait" as its reason.
     --force) forced=1; case "${2:-}" in ""|-*) ;; *) force_reason="$2"; shift ;; esac ;;
@@ -1200,6 +1210,11 @@ changed_json() {
 
 # What is left of GitHub's hourly budget for the gh login, as {remaining, limit, reset}.
 github_budget() { gh api rate_limit --jq '.resources.core | {remaining, limit, reset}' 2>/dev/null || echo 'null'; }
+# for_people <jq program>: JSON on stdin. A terminal without --json gets the program's text; a pipe, a file
+# or --json the JSON as it is (the app and scripts read that).
+for_people() {
+  if [ "${json:-0}" = 0 ] && [ -t 1 ]; then jq -r "$1"; else cat; fi
+}
 
 # ---------- Safe deploys: green CI, deploy window, risk, journal (docs/SAFE-DEPLOY.md) ----------
 
@@ -1664,8 +1679,23 @@ AUTOFIX_PER_DAY="$(af_limit "${DEPLOYS_AUTOFIX_PER_DAY:-}" perDay 6)"           
 
 # Only a build that failed can be fixed from its build log. Runtime and health-check failures
 # (Render update_failed, pre_deploy_failed) are reported, cancelled deploys never count.
+# Any other host whose provider can show a build log (caps.logs) counts with phase "failed":
+# af_rule adds them once per run (each _meta is a call), before the first use.
 AUTOFIX_FAILED='((.platform == "vercel" and ((.latestState // .lastState) == "ERROR"))
   or (.platform == "render" and .lastState == "build_failed"))'
+AF_RULE_DONE=""
+af_rule() {
+  [ -z "$AF_RULE_DONE" ] || return 0
+  local p l=""
+  for p in "${PROVIDERS[@]}"; do
+    case "$p" in vercel|render) continue ;; esac
+    meta_flag "$p" logs && l="$l,\"$p\""
+  done
+  [ -z "$l" ] || AUTOFIX_FAILED="($AUTOFIX_FAILED or ((.platform | IN(${l#,})) and .phase == \"failed\"))"
+  AF_RULE_DONE=1
+}
+# Platforms autofix --only takes: Vercel, Render and every host with build logs.
+af_platform_ok() { case "$1" in vercel|render) return 0 ;; esac; is_provider "$1" && meta_flag "$1" logs; }
 AUTOFIX_REPORT_ONLY='(.platform == "render" and ((.lastState == "update_failed") or (.lastState == "pre_deploy_failed")))'
 
 af_state() { [ -s "$AUTOFIX_STATE" ] && cat "$AUTOFIX_STATE" || echo '{"fires":[]}'; }
@@ -1678,8 +1708,14 @@ af_token() {
 af_routine() { cat "$CONFIG_DIR/autofix-routine" 2>/dev/null || true; }
 af_notify() {
   echo "$1"
-  [ "${DEPLOYS_NOTIFY:-1}" = 1 ] && command -v osascript >/dev/null 2>&1 \
-    && osascript -e "display notification \"$(echo "$1" | tr -d '"\\')\" with title \"Deploy Center\"" >/dev/null 2>&1 || true
+  if [ "${DEPLOYS_NOTIFY:-1}" = 1 ]; then
+    if command -v osascript >/dev/null 2>&1; then
+      osascript -e "display notification \"$(echo "$1" | tr -d '"\\')\" with title \"Deploy Center\"" >/dev/null 2>&1 || true
+    # Linux with a desktop session: notify-send (libnotify). The text is an argument, never a shell string.
+    elif [ -z "${DEPLOYS_NOTIFY_CMD:-}" ] && command -v notify-send >/dev/null 2>&1 && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
+      with_timeout 10 notify-send -a "Deploy Center" "Deploy Center" "$1" >/dev/null 2>&1 || true
+    fi
+  fi
   # A command of your own (ntfy, a webhook through curl, notify-send on Linux): the message is on its stdin and in
   # $DEPLOYS_MESSAGE. The command is yours (an environment variable of the person running this), never read from a file.
   if [ -n "${DEPLOYS_NOTIFY_CMD:-}" ]; then
@@ -1830,6 +1866,7 @@ af_classify() {
 # FEA-016: what a fire for this failure would send, without sending it or noting anything:
 # {masked_log, prompt, routine} and the facts. The routine id only, never its token.
 af_preview() {  # af_preview <platform> <project>
+  af_rule
   local all c text cls
   command -v perl >/dev/null 2>&1 || die "perl is missing, so secrets in logs cannot be masked; nothing is shown"
   all="$(af_all)" || die "$1 could not be read"
@@ -2044,6 +2081,7 @@ AF_SYNC_SEL='.status == "fired" and (.mergedSha == null) and (.kind // "") != "c
 # Step 1 of a run, and all of `autofix sync`: each handed-over failure gets the state of its fix PR.
 # Works on the caller's st, all, now, dry and rc (bash scoping), so it never fires anything.
 af_sync_fires() {  # af_sync_fires [<platform> <project>]  (the two: only that one)
+  af_rule
   # 1. A merged fix is only announced, never deployed: deploying stays a click in the app (or `deploys … deploy`).
   #    Each fire also gets the state of its PR (prNumber, prState, prUrl) for the app.
   local open_fires f p plat repo did prs m msha fsha fb isdone
@@ -2051,13 +2089,14 @@ af_sync_fires() {  # af_sync_fires [<platform> <project>]  (the two: only that o
     | select(\$n == \"\" or (.project == \$n and .platform == \$pl))")"
   while IFS= read -r f; do
     [ -n "$f" ] || continue
-    p="$(echo "$f" | jq -r .project)"; plat="$(echo "$f" | jq -r .platform)"; repo="$(echo "$f" | jq -r .repo)"; did="$(echo "$f" | jq -r .deployId)"
-    fsha="$(echo "$f" | jq -r '.sha // ""')"
+    # One jq for all fields (was one per field). \x1f, not a tab: read would fold empty tab fields together.
+    local sfb
+    IFS=$'\x1f' read -r p plat repo did fsha sfb isdone < <(echo "$f" | jq -r '[.project, .platform, .repo, .deployId,
+      (.sha // ""), (.fixBranch // ""), (.done // false)] | map(tostring) | join("\u001f")') || continue
     # The exact fix branch when the commit is known: "web" must not match the PRs of "web-app".
     if [ -n "$fsha" ]; then fb="claude/autofix-$p-${fsha:0:7}"; else fb=""; fi
     # A local retry pushes to …-r2: the branch the run stored wins.
-    fb="$(echo "$f" | jq -r --arg d "$fb" '.fixBranch // $d')"
-    isdone="$(echo "$f" | jq -r '.done // false')"
+    [ -z "$sfb" ] || fb="$sfb"
     local cur; cur="$(echo "$all" | jq -c --arg p "$p" --arg pl "$plat" '.[] | select(.name == $p and .platform == $pl)')"
     if [ "$isdone" != true ] && [ -n "$cur" ] && [ "$(echo "$cur" | jq "$AUTOFIX_FAILED")" != true ]; then
       st="$(echo "$st" | jq --arg d "$did" '(.fires[] | select(.deployId == $d)).done = true')"
@@ -2096,6 +2135,7 @@ af_sync_fires() {  # af_sync_fires [<platform> <project>]  (the two: only that o
 AF_NOT_FAILED=2; AF_BUSY=3; AF_CAP=4; AF_NO_ROUTINE=5; AF_LOCKED=6
 
 autofix_run() {  # autofix_run [dry] [<platform> <project> [again]]  (the two: --only, this one failure now)
+  af_rule
   local dry="${1:-}" oplat="${2:-}" oname="${3:-}" again="${4:-}" lock all now trig st rc=0
   lock="$(af_lock)" || { [ -n "$oname" ] && return "$AF_LOCKED"; return 1; }
   log_rotate DeployCenter-autofix
@@ -3760,7 +3800,8 @@ case "${1:-} ${2:-}" in
     else printf '%s\n' "$dj"; fi ;;
 
   "github-budget "*)
-    github_budget ;;
+    github_budget | for_people 'if . == null then "GitHub: the rate limit could not be read (gh missing or not logged in?)"
+      else "GitHub API: \(.remaining) of \(.limit) calls left this hour, full again at \(.reset | strflocaltime("%H:%M"))." end' ;;
 
   "status "*)
     # status [--watch] [--no-github]
@@ -3920,7 +3961,9 @@ case "${1:-} ${2:-}" in
     j="$(DEPLOYS_ONLY="$p" DEPLOYS_ONLY_ID="$PID" "$SELF" "$PLAT" json | jq -c --arg p "$p" --arg id "$PID" '[.[] | select(.id == $id or .name == $p)][0] // empty')"
     [ -n "$j" ] || die "$p not found"
     echo "$j" | jq -r 'def s: (. // "?") | tostring | .[0:7];
-      if (.deployable // false) | not then "no: not deployable (repo unknown, or the service is suspended)"
+      if .type == "cron_job" then "no: a Render cron job runs the newest commit of its branch on its next schedule; there is nothing to deploy"
+      elif .type == "background_worker" and ((.deployable // false) | not) then "no: a background worker that is not deployable from here (repo unknown, or suspended)"
+      elif (.deployable // false) | not then "no: not deployable (repo unknown, or the service is suspended)"
       elif .paused // false then "no: suspended"
       elif .building then "no: a build is running right now"
       elif .fetchError then "unknown: the live deploy could not be read (\(.fetchError)); not counted until it can"
@@ -4071,7 +4114,16 @@ case "${1:-} ${2:-}" in
       # Per calendar month (UTC) of the days read: a month cut by the window is partial.
       months:(group_by(.day[0:7]) | map({month:.[0].day[0:7], total:(map(.total) | add), build:(map(.build) | add), days:length})),
       projects:(.[-7:] | map(.projects[]) | group_by(.name)
-        | map({name:.[0].name, build:(map(.build)|add), builds:($b[.[0].name] // null)}) | sort_by(-.build))}'
+        | map({name:.[0].name, build:(map(.build)|add), builds:($b[.[0].name] // null)}) | sort_by(-.build))}' \
+      | for_people 'def usd: . * 100 | round / 100 | tostring | "$" + .;
+          "DAY         TOTAL     BUILD",
+          (.days[] | "\(.day)  \(.total | usd | .[0:9] + (" " * (9 - (.[0:9] | length))))  \(.build | usd)"),
+          "",
+          (.months[] | "\(.month): \(.total | usd) in all, \(.build | usd) builds (\(.days) days read)"),
+          (if .missingDays > 0 then "\(.missingDays) days could not be read and are left out." else empty end),
+          "", "Builds, last 7 days:",
+          (.projects[:10][] | "  \(.name): \(.build | usd)\(if .builds then " in \(.builds) builds" else "" end)"),
+          "", "As JSON: deploys costs --json"'
     rm -rf "$tmp" ;;
 
   "triggers "*)
@@ -4751,15 +4803,15 @@ case "${1:-} ${2:-}" in
         --dry-run|-n) dry=1;;
         --preview) preview=1;;
         --again) again=1;;
-        --only) case "${2:-}" in vercel|render) ;; *) die "Usage: deploys autofix --only <vercel|render> <project>";; esac
-                [ -n "${3:-}" ] || die "Usage: deploys autofix --only <vercel|render> <project>"
+        --only) af_platform_ok "${2:-}" || die "Usage: deploys autofix --only <platform> <project> (vercel, render or a host with build logs)"
+                [ -n "${3:-}" ] || die "Usage: deploys autofix --only <platform> <project>"
                 safe_name "$3" "$2"; oplat="$2"; oname="$3"; shift 2;;
         *) die "Unknown option $1. Usage: deploys autofix [--dry-run] [--only <platform> <project> [--again]] | set-token | routine [<id>] | list | status | sync | prompt | schedule on [10m|1h]|off | limits [perProject|perDay <n>] | persist on|off|status | engine [local|cloud]";;
       esac; shift
     done
     # --preview (with --only): the text a fire would send, masked; nothing is sent or noted.
     if [ -n "$preview" ]; then
-      [ -n "$oname" ] || die "Usage: deploys autofix --preview --only <vercel|render> <project> [--json]"
+      [ -n "$oname" ] || die "Usage: deploys autofix --preview --only <platform> <project> [--json]"
       af_preview "$oplat" "$oname"; exit $?
     fi
     if [ -z "$dry" ] && [ "$(af_engine)" = cloud ]; then   # the local engine needs no routine or token

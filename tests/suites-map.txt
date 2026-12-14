@@ -78,6 +78,9 @@ tests/cli-r38-tests.sh lib/*
 tests/cli-r43-tests.sh deploys
 tests/cli-r43-tests.sh lib/*
 tests/cli-r43-tests.sh providers/*
+tests/cli-i6-tests.sh deploys
+tests/cli-i6-tests.sh lib/*
+tests/cli-i6-tests.sh providers/*
 tests/ideas-cli-tests.sh deploys
 tests/ideas-cli-tests.sh lib/*
 tests/cli-r15-tests.sh deploys

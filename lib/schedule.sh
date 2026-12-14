@@ -9,6 +9,7 @@
 # known is left out too. The left-out rows go to $failskip (PREVIEW_ROWS, action "would-skip").
 failskip="[]"
 skip_failed() {
+  ! declare -F af_rule >/dev/null || af_rule
   local f="(($AUTOFIX_FAILED or $AUTOFIX_REPORT_ONLY) and ((.latestSha // null) == null or .latestSha == .headSha))"
   failskip="$(echo "$list" | jq -c "[.[] | select($f)] | map(.latestSha // null) as \$ls | ($PREVIEW_ROWS)"' | [to_entries[] | .key as $k
       | .value + {action:"would-skip", reason:(if $ls[$k] then "its last build failed at \($ls[$k][0:7]) and nothing is new since"

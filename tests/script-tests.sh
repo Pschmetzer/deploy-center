@@ -874,7 +874,7 @@ expect "autofix --only: no routine is 5" "$rc:$(echo "$out" | grep -c 'No routin
 out="$(env -u DEPLOYS_LIB PATH="$tmp/bin:/usr/bin:/bin" DEPLOYS_AUTOFIX_ENGINE=local /bin/bash ./deploys autofix --only vercel nope 2>&1 </dev/null)"
 expect "autofix --only: the local engine needs no routine or token" "$(echo "$out" | grep -c 'No routine')" "0"
 mv "$af/routine.off" "$DEPLOYS_CONFIG/autofix-routine"
-out="$(env -u DEPLOYS_LIB PATH="$tmp/bin:/usr/bin:/bin" /bin/bash ./deploys autofix --only heroku web 2>&1 </dev/null)"; rc=$?
+out="$(env -u DEPLOYS_LIB PATH="$tmp/bin:/usr/bin:/bin" /bin/bash ./deploys autofix --only hook web 2>&1 </dev/null)"; rc=$?
 expect "autofix --only: a wrong platform is a usage error" "$rc:$(echo "$out" | grep -c 'Usage: deploys autofix --only')" "2:1"
 
 # PR state per fire: open, then merged; only the exact fix branch counts.

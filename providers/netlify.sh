@@ -451,6 +451,13 @@ Why: Netlify runs the ignore command before every build and skips the build when
 INCOMING_HOOK_TITLE is only set when a build hook started the build, so pushes (and deploy
 previews) are skipped and cost no credits; "deploys netlify deploy" posts to the hook and builds.
 If netlify.toml already has a [build] section, add only the ignore line to it.
+
+To keep deploy previews for one branch (or for pull requests), let the rule build there:
+  [context.deploy-preview]
+    ignore = "exit 1"        # every pull request preview builds again
+  [context.staging]
+    ignore = "exit 1"        # only the branch "staging"
+Each such build counts as a Netlify build again.
 EOF
   case "$rule" in
     no) echo "Not found in $repo yet. Once it is on $ref, run: deploys netlify autodeploy-off $site" ;;
