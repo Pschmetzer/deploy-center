@@ -12,7 +12,7 @@ einen Build, Deploy oder Rollback. Status: **PR** = umgesetzt, **offen** = bleib
 - [Bug|S] providers/coolify.sh — ohne Deployment-Id in der Antwort gibt der Rollback den Commit als Id zurück; `watch` fragt dann `/deployments/<sha>` → keine Id. Status: PR.
 - [Bug|S] providers/heroku.sh — ein abgestürzter `heroku run`-Dyno macht das Release „failed“ → One-off-Dynos (`type: run`) nicht zählen. Status: PR.
 - [Robust|S] providers/heroku.sh — `history` prüft den App-Namen nicht; `lastSha` wird nach einer Config-Änderung leer → prüfen; den neuesten Deploy mit Commit nehmen. Status: PR.
-- [Bug|S] providers/digitalocean.sh — ohne Deployment in der Rollback-Antwort ist die Id die des alten Ziels, `watch` meldet „canceled“. Status: offen.
+- [Bug|S] providers/digitalocean.sh — ohne Deployment in der Rollback-Antwort ist die Id die des alten Ziels, `watch` meldet „canceled“ → keine Id. Status: PR.
 
 ## cli
 
@@ -23,4 +23,4 @@ einen Build, Deploy oder Rollback. Status: **PR** = umgesetzt, **offen** = bleib
 - [Bug|S] lib/claudeprofiles.sh — `DEPLOYS_TESTING=0` gilt als Test, die Anmeldung öffnet kein Terminal → nur `= 1`. Status: PR.
 - [Bug|S] lib/prscheck.sh — `prs check auto` liest nur die ersten 30 Organisationen → alle Seiten. Status: PR.
 - [Bug|S] lib/prepare.sh, lib/groups.sh, lib/prscloud.sh, lib/autofixcfg.sh — falsche Werte enden mit Exit 1 statt 2 → `die_usage`. Status: PR.
-- [Bug|M] lib/sessions.sh — „heute gestartet“ in `sessions --summary` ist UTC-Mitternacht und liest nur die letzten 6 Stunden → Ortszeit, ab Mitternacht lesen. Status: offen.
+- [Bug|M] lib/sessions.sh — „heute gestartet“ in `sessions --summary` ist UTC-Mitternacht und liest nur die letzten 6 Stunden → Ortszeit, ab Mitternacht lesen. Status: PR.

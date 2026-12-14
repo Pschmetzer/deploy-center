@@ -244,6 +244,9 @@ expect "rollback: exit 0" "$rc" 0
 has "rollback: to the one live before, skipping the failed one" "$out" "rolling back to deployment d-shop-1"
 has "rollback: warnings shown" "$out" "missing an image digest"
 expect "rollback: validated, then rolled back, unpinned" "$(calls 'rollback/validate'):$(last_body)" '1:{"deployment_id":"d-shop-1","skip_pin":true}'
+expect "rollback: the id is the rollback's own deployment" "$(digitalocean_rollback shop 2>/dev/null | jq -r .id)" "d-shop-rb"
+cp -R "$FIX" "$tmp/fixrb"; echo '{}' > "$tmp/fixrb/deployment-rollback.json"
+expect "R36: without a deployment in the answer there is no id (not the old target)" "$(FIX="$tmp/fixrb" digitalocean_rollback shop 2>/dev/null | jq -r .id)" "null"
 reset
 out="$(FAKE_VALIDATE=401 digitalocean_rollback shop 2>&1)"; rc=$?
 expect "rollback: an expired token is an auth error, not \"no earlier deployment\"" "$rc:$(grep -c 'token is wrong or expired' <<< "$out"):$(grep -c 'no earlier deployment' <<< "$out"):$(calls 'rollback/validate')" "1:1:0:1"

@@ -506,11 +506,12 @@ digitalocean_rollback() {
   local out
   out="$(digitalocean_call POST "/v2/apps/$id/rollback" "$(jq -nc --arg d "$target" '{deployment_id:$d, skip_pin:true}')")" \
     || die "DigitalOcean: could not roll back to $target"
-  # The rollback is a deployment of its own when App Platform names one; else the target.
+  # The rollback is a deployment of its own when App Platform names one; else no id (the target is an old,
+  # superseded deployment: watching it would report the rollback as canceled).
   printf '%s' "$out" | jq -c --arg t "$target" --arg a "$app" "$DIGITALOCEAN_JQ"'(try .deployment catch null) as $d
-    | {id:($d.id // $t), state:($d.phase // "PENDING_DEPLOY"), phase:(($d.phase // "PENDING_DEPLOY") | phase), target:$t,
+    | {id:($d.id // null), state:($d.phase // "PENDING_DEPLOY"), phase:(($d.phase // "PENDING_DEPLOY") | phase), target:$t,
        message:"DigitalOcean: \($a) is rolling back to deployment \($t)"}' 2>/dev/null \
-    || jq -nc --arg t "$target" --arg a "$app" '{id:$t, state:"PENDING_DEPLOY", phase:"queued", target:$t, message:"DigitalOcean: \($a) is rolling back to deployment \($t)"}'
+    || jq -nc --arg t "$target" --arg a "$app" '{id:null, state:"PENDING_DEPLOY", phase:"queued", target:$t, message:"DigitalOcean: \($a) is rolling back to deployment \($t)"}'
 }
 
 # digitalocean_logs <app> [--id <deployment>] [--component <name>]: the build log of each
