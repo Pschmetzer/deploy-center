@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `deploys startup` and the window "Startup Items": the launch agents and daemons macOS starts by itself, switched off and on again (`launchctl disable`, no file is touched).
+
 - Stats: `deploys wrapped` no longer exits 1 when no build has a duration and keeps a project name with spaces; `dora` rates 1 deploy in 30 days "medium", matches projects by host as well as name; `00` is refused where a count of 1 or more is asked (and `bursts --factor 01`), and `since --hours` no longer overflows; `after-hours --hours 08-9` works; `eta` takes the true median; "1 deploy", "1 failure", "1 week". App: a `pr:` search no longer reads the journal archives on every redraw.
 - Mac app: the wall display says when a list could not be read and its tiles show an older copy; "1 commit", "1 day" and "1 file" in the disk views.
 - Mac app: "Keep this Mac awake and unlocked" (Settings → General and the menu bar): no sleep, no screen saver, no automatic lock while the app runs; sessions like Amphetamine: unlimited, minutes, hours, until a time, while an app runs, while a file downloads; extend or end a session; allow the display to turn off or the screen saver after some idle minutes; optionally awake with the lid closed (asks for the administrator password). Off by default.

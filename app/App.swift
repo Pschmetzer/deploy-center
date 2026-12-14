@@ -790,6 +790,7 @@ struct DeployCenterApp: App {
         .commands {
             WindowCommands()
             DiskCleanCommand()
+            StartupItemsCommand()
             RepoCareCommand()
             PresetManagerCommand()
             ReportCommand()
@@ -840,6 +841,7 @@ struct DeployCenterApp: App {
             .defaultSize(width: 1100, height: 700)
         Window(L("Speed Mode Live", "Speed-Modus live"), id: "speed") { SpeedLiveView(store: store) }
             .defaultSize(width: 760, height: 560)
+        Window(L("Startup Items", "Startdienste"), id: "startup") { StartupItemsView() }
         Window(L("Free Disk Space", "Speicher freigeben"), id: "clean") { DiskCleanView().panelHelp(.disk) }
         // Local checkouts against origin/main: fast-forward and back to main, never a checkout with changes (app/RepoCare.swift).
         // Daily Claude tasks as a grid, repo by prompt block, with presets (app/PresetManager.swift).
