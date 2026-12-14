@@ -282,7 +282,7 @@ firebase_rollback() {
   local site="$1" target ver out
   firebase_valid "$site" || die "Not a Firebase site: $site"
   if [ -n "${2:-}" ]; then
-    case "$2" in *[!A-Za-z0-9_-]*) die "Not a version id: $2" ;; esac
+    case "$2" in -*|*[!A-Za-z0-9_-]*) die "Not a version id: $2" ;; esac
     ver="sites/$site/versions/$2"
   else
     target="$(firebase_rollback_target "$site")" || exit 1

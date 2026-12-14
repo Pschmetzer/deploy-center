@@ -61,7 +61,8 @@ zeigt, was es geladen hat. Mehr in [docs/CLAUDE-CODE.de.md](../../docs/CLAUDE-CO
 
 Plugin-Befehle tragen den Plugin-Namen, also tippe `/deploys` und wähle aus dem Menü. Sie sind als Skills
 geschrieben (`skills/<name>/SKILL.md`), das Format, das die Doku für neue Befehle empfiehlt, mit
-`disable-model-invocation: true`: Nur du startest sie.
+`disable-model-invocation: true`: Nur du startest sie. Die Ausnahme ist `/deploys-sessions`, mit dem Claude
+Sitzungen auflisten darf; alles Weitere wartet auf dein Ja.
 
 ## Der Hook
 

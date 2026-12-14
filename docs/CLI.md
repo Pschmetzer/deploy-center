@@ -126,7 +126,6 @@ deploys pairs [--days 90] [--within 10m] [--min 3] [--json]   # projects that ar
 deploys failing [--unacked] [--all] [--json]    # the projects whose newest start or failure is a failure, with the time since and the reason; no network, exit 1 when one fails (for cron and the shell prompt)
 deploys ack my-project "looking at the lockfile"   # acknowledge a failure (one journal line); failing and handover show it, failing --unacked leaves it out; a new failure needs a new ack
 deploys journal-check [--limit 50] [--json]   # the journal checked line by line: no JSON, empty, missing fields, no ISO time, in the future, unknown result, out of order, written twice; exit 1 on a problem (changes nothing)
-deploys failing --all [--json]          # the projects whose newest start or failure is a failure, with the time since and the reason; no network, exit 1 when one fails (for cron and the shell prompt)
 deploys claim shop "looking at the build" [--for 4h]   # "I am on it" for a failure, so nobody else starts on it: runs out by itself (5m to 24h), `claim --done shop` sooner, `claim` lists them; `outages` shows the note next to an open outage
 deploys quiet-days [--days 30] [--project <name>] [--json]   # days (UTC) without a deploy and without a failure, from the journal; reads only
 deploys slowbuilds [--days 30] [--recent 3] [--threshold 40] [--project <name>] [--json]   # projects whose newest builds are more than 40% slower than their usual build time (median of the older ones); exit 1 when one is (from the journal; reads only)
@@ -568,7 +567,7 @@ Examples for scripts: [Use deploys in scripts: exit codes and JSON](https://depl
 | `autofix --only` | `2` the build did not fail, `3` a fix is already under way, `4` a cap is reached, `5` no routine set up (cloud engine only), `6` another autofix run holds the lock ([AUTOFIX.md](AUTOFIX.md)) |
 | `deploy-changed --strict` | also `2` when a project was skipped (red or pending CI) |
 | `deploy-changed --yes` with a budget | `1` over budget (or, with `--strict`, spending unknown) without `--force "why"` |
-| a GitHub, GitLab or Vercel CLI call | `124` when it gave no answer within `DEPLOYS_CLI_TIMEOUT` seconds |
+| a GitHub or Vercel CLI call | `124` when it gave no answer within `DEPLOYS_CLI_TIMEOUT` seconds (GitLab: `DEPLOYS_GITLAB_TIMEOUT`, tried once more, then 1) |
 | `with_timeout` (a hook, a provider call) | `124` when the time ran out (the perl alarm's `142` is mapped to it) |
 
 ## Environment variables
@@ -607,7 +606,6 @@ Examples for scripts: [Use deploys in scripts: exit codes and JSON](https://depl
 | `DEPLOYS_CONTROL_STUCK_MIN` | minutes after which `deploys control list` calls a session stuck (default 20; a command with its own rule in `deploys control limit` gets that) |
 | `DEPLOYS_PRSCHECK_MERGE_RETRY` | `deploys prs check`: seconds a pull request GitHub refused to merge (a required review, a rule, a merge queue) waits before it is built again, unless a new push comes (default 21600) |
 | `DEPLOYS_PRSCHECK_FIXES` | how often a day `deploys prs check` tries to fix the same red pull request (default 3) |
-| `DEPLOYS_PRSCHECK_MERGE_RETRY` | seconds a pull request GitHub refused to merge waits before `deploys prs check` tries it again (default 21600) |
 | `DEPLOYS_WATCH_EVERY` | seconds between the redraws of `status --watch` (default 10) |
 | `DEPLOYS_CHECK_TIMEOUT` | seconds a `check` may run (default 900) |
 | `DEPLOYS_SEMGREP_CONFIG` | the semgrep rule set `check` uses (default `p/default`) |
@@ -669,7 +667,7 @@ Examples for scripts: [Use deploys in scripts: exit codes and JSON](https://depl
 | `DEPLOYS_SAVINGS_TTL` | seconds `simulate` and `ledger` reuse the pushes and builds they read (default 3600, `0` reads again) |
 | `DEPLOYS_TIMEOUT` | the older name of `DEPLOYS_CLI_TIMEOUT`, used where that is not set |
 | `DEPLOYS_LOG_MAX_BYTES` | size past which a job log is renamed to `.1` (default 1 MB); runs from launchd rotate by themselves, others with `DEPLOYS_LOG_ROTATE=1` |
-| `DEPLOYS_CLI_TIMEOUT` | seconds a `gh api`, `glab api` or `vercel api` call may take (default 90; `0` no limit). The Vercel CLI asks `DEPLOYS_VERCEL_TIMEOUT` first (default 60), then this one |
+| `DEPLOYS_CLI_TIMEOUT` | seconds a `gh api` or `vercel api` call may take (default 90; `0` no limit; `glab api` follows `DEPLOYS_GITLAB_TIMEOUT`). The Vercel CLI asks `DEPLOYS_VERCEL_TIMEOUT` first (default 60), then this one |
 | `DEPLOYS_VERCEL_TIMEOUT` | seconds one `vercel` call may take (default 60; falls back to `DEPLOYS_CLI_TIMEOUT` when that is set) |
 | `DEPLOYS_VERCEL_TEAM` | the Vercel team id, if the token sees several teams |
 | `DEPLOYS_AMPLIFY_PROFILE` | the aws CLI profile for Amplify |
@@ -687,7 +685,6 @@ Examples for scripts: [Use deploys in scripts: exit codes and JSON](https://depl
 | `DEPLOYS_CALLER` | `app`: set by the Mac app when it runs `deploys`; the terminal journal line is skipped because the app writes its own (do not set it in scripts: you would lose the journal entry) |
 | `DEPLOYS_LIB` | `1`: `source deploys` only loads the functions and runs nothing (what `providers/hook.sh` and the tests do) |
 | `DEPLOYS_TARGET` | set for `hooks.d` scripts: `production` or `preview` |
-| `DEPLOYS_PRS_CLONE_WAIT` | seconds a `prs` pass waits for a repo's first clone before it goes on without it (default 120) |
 | `DEPLOYS_HOOK_TIMEOUT` | seconds one `hooks.d` script may run (default 300; `0` no limit; see "Hooks" below) |
 | `DEPLOYS_LOG_ROTATE` | `1`: rotate the job log of this run (the jobs from `schedule`, `guard schedule` and `autofix schedule` set it; `DEPLOYS_LOG_MAX_BYTES` is the size) |
 | `DEPLOYS_NET_PROBE` | address `verify` asks before a rollback when a site name was not found: no answer there means this Mac is offline and nothing is rolled back (default `http://captive.apple.com`) |

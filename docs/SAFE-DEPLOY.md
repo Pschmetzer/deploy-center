@@ -66,7 +66,7 @@ deploys verify <project> [--path /health] [--rollback-after 10] [--no-rollback] 
    would not fix that (a 404 is noted, since the address may be wrong). With `--path` the address must exist: a 4xx there (a missing `/health`)
    counts as a failure too.
 4. On failure it counts down (`Rolling back web in 10 s – Ctrl-C to stop`), then runs
-   `deploys vercel|render rollback`. Ctrl-C stops the rollback. `--no-rollback` only reports.
+   `deploys <host> rollback` (the host of the project). Ctrl-C stops the rollback. `--no-rollback` only reports.
 
 | Exit | Meaning |
 | --- | --- |
@@ -145,7 +145,7 @@ deploys window          # Open / Closed, and which rule
 deploys window --json   # {"denied":true,"reason":"fri 15:00–24:00",…}
 ```
 
-`deploys window` exits 1 while the window is closed. With `--json` it always exits 0.
+`deploys window` exits 1 while the window is closed. With `--json` it exits 0 (the verdict is in the answer) unless window.json cannot be read (2).
 
 For a team in several time zones, `deploys zones --zones Europe/Berlin,America/New_York` lists the closed times of
 the next 7 days in each zone side by side (the list can live in `zones.json` as `{"zones": [...]}`).

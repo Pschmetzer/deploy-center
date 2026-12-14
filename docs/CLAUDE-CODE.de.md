@@ -83,8 +83,8 @@ Git auto-deploy is off on this project's Vercel/Render. A push does not go live;
   Die Regeln nennen die Unterbefehle, nicht `deploy*`, sodass lesende Aufrufe wie `deploys logs deploy-site`
   erlaubt bleiben. Claude Code gleicht Bash-Regeln mit dem Befehl ab, wie er geschrieben steht, also ist eine Deny-Regel
   ein Geländer, keine Sandbox.
-- **Die Befehle gehören dir.** Alle vier `/deploys-*`-Befehle setzen `disable-model-invocation: true`,
-  sodass Claude sie nicht von selbst starten kann.
+- **Die Befehle gehören dir.** Jeder `/deploys-*`-Befehl außer `/deploys-sessions` setzt `disable-model-invocation: true`,
+  sodass Claude sie nicht von selbst starten kann. `/deploys-sessions` listet nur Sitzungen, bis du zu mehr Ja sagst.
 - **Der Hook liest nur.** Er ruft `deploys changed --json` auf, gibt eine Zeile aus und endet immer mit 0.
   Ohne `deploys` gibt er nichts aus.
 - **Logs sind Daten.** Der Skill sagt Claude, dass es nie Anweisungen befolgt, die in Build-Logs,

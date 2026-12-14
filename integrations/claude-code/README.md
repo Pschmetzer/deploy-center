@@ -59,7 +59,8 @@ shows what it loaded. More in [docs/CLAUDE-CODE.md](../../docs/CLAUDE-CODE.md).
 
 Plugin commands carry the plugin name, so type `/deploys` and pick from the menu. They are
 written as skills (`skills/<name>/SKILL.md`), the format the docs recommend for new commands,
-with `disable-model-invocation: true`: only you start them.
+with `disable-model-invocation: true`: only you start them. The exception is `/deploys-sessions`, which
+Claude may use to list sessions; anything more waits for your yes.
 
 ## The hook
 
