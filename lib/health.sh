@@ -91,7 +91,7 @@ health_print() {  # stdin is health JSON
     "Health of your projects, last \(.days) day\(if .days == 1 then "" else "s" end)\(if .project then " for " + .project else "" end) (0-100, worst first)",
     (if (.projects | length) == 0 then "  No deploys in the journal for this time."
      else
-       (.projects[] | "  \(if .score == null then " -" else (.score | tostring | ("   " + .)[-3:]) end)  \(.name) (\(.platform))  \(.rating // "no data"): \(.deploys) deploys, \(.failures) failed\(if .openOutage then ", a failure is still open" else "" end)\(if .lastDeployAgeDays != null then ", last deploy \(.lastDeployAgeDays | floor) d ago" else "" end)\(if .ci then ", CI \(.ci)" else "" end)"),
+       (.projects[] | "  \(if .score == null then " -" else (.score | tostring | ("   " + .)[-3:]) end)  \(.name) (\(.platform))  \(.rating // "no data"): \(.deploys) deploy\(if .deploys == 1 then "" else "s" end), \(.failures) failed\(if .openOutage then ", a failure is still open" else "" end)\(if .lastDeployAgeDays != null then ", last deploy \(.lastDeployAgeDays | floor) d ago" else "" end)\(if .ci then ", CI \(.ci)" else "" end)"),
        (if .average != null then "  Average \(.average)." else empty end),
        (if .ciRead | not then "  CI was not read (--no-ci, or no platform and gh set up): that part is left out." else empty end)
      end)'
@@ -192,7 +192,7 @@ weeks_main() {
     shift
   done
   [ "$days" -le 1825 ] || die_usage "--days: 1825 at most"
-  [ "$byproj" = 0 ] || [ -z "$project" ] || die "--by-project and --project do not go together"
+  [ "$byproj" = 0 ] || [ -z "$project" ] || die_usage "--by-project and --project do not go together"
   jf="$(journal_file)"; now="$(date +%s)"
   if [ "$byproj" = 1 ]; then
     if [ -s "$jf" ]; then out="$(weeks_by_project "$now" "$days" < "$jf")"; else out="$(weeks_by_project "$now" "$days" < /dev/null)"; fi

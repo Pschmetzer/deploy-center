@@ -37,7 +37,7 @@ expect "morning: failed in the last hours only" "$(jq -c '[.failed[].name]' <<<"
 expect "morning: merged PRs only, in the time" "$(jq -c '[.merged[].pr]' <<<"$out")" '[7]'
 expect "morning: autofix in the time" "$(jq -c '.autofix' <<<"$out")" '{"handedOver":1,"projects":["api"]}'
 expect "morning: waiting" "$(jq -c '[.waiting[].name]' <<<"$out")" '["blog"]'
-expect "morning: the notification line" "$(morning_line <<<"$out")" "1 deployed, 1 failed, 1 PRs merged, 1 waiting, 1 to autofix"
+expect "morning: the notification line" "$(morning_line <<<"$out")" "1 deployed, 1 failed, 1 PR merged, 1 waiting, 1 to autofix"
 expect "morning: the text names the waiting project" "$(morning_text <<<"$out" | grep -c 'blog (vercel), 3 commits')" "1"
 out="$(morning_from "$now" 24 '{}' '{"fires":[]}' null < /dev/null)"
 expect "morning: nothing at all, waiting not read" "$(morning_line <<<"$out")" "0 deployed, 0 failed, 0 PRs merged"
@@ -81,7 +81,7 @@ expect "schedule: the job runs morning" "$(grep -c '<string>morning</string>' "$
 expect "schedule: at 08:00" "$(grep -c '<key>Hour</key><integer>8</integer><key>Minute</key><integer>0</integer>' "$plist" 2>/dev/null)" "1"
 expect "schedule status: on at 08:00" "$(PATH="$tmp/lc:$PATH" DEPLOYS_LAUNCH_DIR="$tmp/agents" env -u DEPLOYS_LIB bash ./deploys morning schedule status 2>&1)" "on, every day at 08:00"
 rc=0; PATH="$tmp/lc:$PATH" DEPLOYS_LAUNCH_DIR="$tmp/agents" env -u DEPLOYS_LIB bash ./deploys morning schedule on 25:00 >/dev/null 2>&1 || rc=$?
-expect "schedule: a bad time is refused" "$rc" "1"
+expect "schedule: a bad time is a wrong call (2)" "$rc" "2"
 rc=0; DEPLOYS_READONLY=1 PATH="$tmp/lc:$PATH" DEPLOYS_LAUNCH_DIR="$tmp/agents2" env -u DEPLOYS_LIB bash ./deploys morning schedule on >/dev/null 2>&1 || rc=$?
 expect "schedule: observers cannot turn it on" "$rc:$([ -e "$tmp/agents2/app.deploycenter.morning.plist" ] && echo file || echo none)" "1:none"
 

@@ -24,7 +24,8 @@ ng_settings() {
     jq -c '{at:(.at // "03:00"), fix:(.fix == true), skip:(.skip // []), review:(.review == true), reviewDay:(.reviewDay // 7)}' "$NIGHTLY_FILE"
   else echo '{"at":"03:00","fix":false,"skip":[],"review":false,"reviewDay":7}'; fi
 }
-ng_set() { local s; s="$(ng_settings | jq -c "$@")" && echo "$s" | atomic_write "$NIGHTLY_FILE"; }
+# A damaged file is never replaced by the defaults: a repo left out would be checked (and fixed) again.
+ng_set() { local s; json_keep "$NIGHTLY_FILE"; s="$(ng_settings | jq -c "$@")" && echo "$s" | atomic_write "$NIGHTLY_FILE"; }
 # The run's own state, written only by a run (under its lock): {lastRun, summary, repos:{<repo>:{seen, leaks, …}}}.
 ng_state_file() { echo "$SCAN_DIR/nightly-state.json"; }
 ng_state() { local f; f="$(ng_state_file)"; if [ -s "$f" ] && jq -e 'type == "object"' "$f" >/dev/null 2>&1; then cat "$f"; else echo '{"repos":{}}'; fi; }
@@ -316,7 +317,7 @@ nightly_main() {  # nightly_main <run|status|schedule|fix|skip|unskip|list> ...
       esac ;;
     skip|unskip)
       [ -n "${2:-}" ] || die "Usage: deploys nightly $1 <owner/repo>"
-      case "$2" in [A-Za-z0-9]*/[A-Za-z0-9._-]*) ;; *) die "not a repo: $2";; esac
+      case "$2" in [A-Za-z0-9]*/[A-Za-z0-9._-]*) ;; *) die_usage "not a repo: $2";; esac
       if [ "$1" = skip ]; then ng_set --arg r "$2" '.skip = ((.skip + [$r]) | unique)'; echo "$2 is left out of the nightly check."
       else ng_set --arg r "$2" '.skip -= [$r]'; echo "$2 is in the nightly check again."; fi ;;
     history)

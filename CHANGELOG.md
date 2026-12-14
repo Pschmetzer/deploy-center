@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Background: a named daily deploy turns the interval deploy off, and `schedule status` names it; a damaged `nightly.json` or `prices.json` is no longer overwritten or reported as saved; a group member with a space stays one project; `lock` no longer leaves its file lock after a failed write; "1 PR merged", "1 commit", "1 deploy" and other singulars.
 - CLI: a host adapter run on its own also exits 2 on a wrong call; a start through `deploys <platform> deploy-json` (Raycast, VS Code) is written to the journal; `journal report` sorts entries into months by local time.
 - Docs and website: a Recipes page (`/docs/recipes/`, English and German) with commands to copy for the common questions; SUPPORT.md and issue forms for wrong docs and guide requests; the home page title no longer names only Vercel and Render, and its structured data names the source code; the calculator shows a dash, not $0, before it has computed; links in breadcrumbs and the footer are easier to hit, and reduced motion stops animations; the deploy countdown reads 8 seconds, as in the app.
 - Add-ons: the MCP server removes invisible tag characters from what it hands on, masks more key formats, names a `DEPLOYS_BIN` that is no program, warns about a `DEPLOYS_MCP_ALLOW_DEPLOY` that is neither 1 nor preview, and finds jq and gh in Homebrew; Teams and Google Chat messages and the digest no longer turn commit texts into links; more coding agents count as agents in the digest.

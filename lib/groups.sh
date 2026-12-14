@@ -38,7 +38,7 @@ groups_main() {
       shift
       local m; for m in "$@"; do safe_name "$m"; done
       groups_add_json "$(groups_read)" "$name" "$@" | atomic_write "$GROUPS_FILE" || die "Could not write $GROUPS_FILE."
-      m="$*"; echo "Group $name: ${m// / -> }" ;;
+      m="$(printf '%s\n' "$@" | awk 'NR > 1 { printf " -> " } { printf "%s", $0 } END { print "" }')"; echo "Group $name: $m" ;;
     remove)
       json_keep "$GROUPS_FILE"
       name="${1:-}"; [ -n "$name" ] || die_usage "Usage: deploys group remove <name>"
@@ -51,7 +51,7 @@ groups_main() {
 }
 
 groups_run() {
-  local name="" pv="" yes="" members m n i=0 ans
+  local name="" pv="" yes="" members m n i=0 ans mem=()
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --preview) pv=1 ;; --yes) yes=1 ;;
@@ -63,9 +63,11 @@ groups_run() {
   [ -n "$name" ] || die_usage "Usage: deploys group run <name> [--preview] [--yes]"
   members="$(groups_read | jq -r --arg n "$name" '.[$n] // empty | .[]')"
   [ -n "$members" ] || die "No group named \"$name\": deploys group list"
-  n="$(echo "$members" | grep -c .)"
+  # One member a line: a name with a space (Render allows them) stays one project.
+  while IFS= read -r m; do [ -z "$m" ] || mem+=("$m"); done <<<"$members"
+  n="${#mem[@]}"
   echo "Group $name, in this order:"
-  for m in $members; do i=$((i + 1)); echo "  $i. $m${pv:+ (preview)}"; done
+  for m in "${mem[@]}"; do i=$((i + 1)); echo "  $i. $m${pv:+ (preview)}"; done
   # The deploy window is asked for the whole group before the first member starts: a window must not stop a group halfway.
   if [ -z "$pv" ]; then
     if [ "$(window_json | jq -r .denied)" = true ]; then
@@ -74,7 +76,7 @@ groups_run() {
     # Locks too: a locked member must not stop the group halfway.
     if [ "${forced:-0}" != 1 ] && declare -F lock_denied >/dev/null; then
       local locked
-      for m in $members; do
+      for m in "${mem[@]}"; do
         locked="$(lock_denied "$m")"
         [ -z "$locked" ] || die "$locked. Nothing was started. To deploy anyway: --force \"why\""
       done
@@ -82,7 +84,7 @@ groups_run() {
   fi
   if [ -z "$yes" ]; then
     if [ -t 0 ] && [ -t 1 ]; then
-      printf 'Start these %s deploys one after the other, stopping at the first failure? [y/N] ' "$n"
+      if [ "$n" = 1 ]; then printf 'Start this deploy? [y/N] '; else printf 'Start these %s deploys one after the other, stopping at the first failure? [y/N] ' "$n"; fi
       read -r ans || ans=""
       case "$ans" in y|Y|yes|YES) ;; *) echo "Nothing was started."; return 0 ;; esac
     else
@@ -93,7 +95,7 @@ groups_run() {
   require_write "group run"
   i=0
   local fa=(); [ "${forced:-0}" != 1 ] || fa=(--force "${force_reason:-}")
-  for m in $members; do
+  for m in "${mem[@]}"; do
     i=$((i + 1))
     echo "[$i/$n] $m"
     if ! "$SELF" deploy "$m" --wait ${pv:+--preview} ${fa[@]+"${fa[@]}"}; then
