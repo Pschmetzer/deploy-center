@@ -12,7 +12,7 @@
 # way past a missing approval, and it is journaled.
 
 TEAM_CACHE="$CONFIG_DIR/team-cache"
-TEAM_TTL="${DEPLOYS_TEAM_TTL:-600}"
+TEAM_TTL="${DEPLOYS_TEAM_TTL:-600}"; case "$TEAM_TTL" in ''|*[!0-9]*) TEAM_TTL=600 ;; esac   # "10m" is not seconds
 TEAM_REPOS="$CONFIG_DIR/team-repos"
 TEAM_OVERRIDES="$CONFIG_DIR/overrides.json"
 TEAM_JOURNAL="$CONFIG_DIR/team-journal.jsonl"

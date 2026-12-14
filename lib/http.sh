@@ -145,7 +145,8 @@ http_call() {
     case "$code${limited:+l}" in
       429|403l) wait="$(http_retry_after "$hdr")"
            if [ -n "$wait" ] && [ "$wait" -gt 60 ]; then limit_hit="$wait"; break; fi
-           [ "$try" -lt 3 ] && { wait="${wait:-$((try * 3 + RANDOM % 3))}"; } ;;
+           # No wait after the last try: it would only delay the error.
+           if [ "$try" -lt 3 ]; then wait="${wait:-$((try * 3 + RANDOM % 3))}"; else wait=""; fi ;;
       5*|000)
         if [ "$try" -lt 3 ]; then
           case "$method" in

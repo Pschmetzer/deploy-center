@@ -596,7 +596,7 @@ expect "metrics: an unknown option is refused" "$(run "$O" "$E" metrics --nope; 
 fresh; rm -f "$e2e/polls"
 expect "watch --and: several at once, each line starts with its project" \
   "$(run "$O" "$E" watch web --and api; grep -c '^\[web\] Nothing is building' "$O"; grep -c '^\[api\] ' "$O" | grep -c '^[1-9]')" $'0\n1\n1'
-expect "watch --and without a name is refused" "$(run "$O" "$E" watch web --and; grep -c 'takes a project name' "$E")" $'1\n1'
+expect "watch --and without a name is refused" "$(run "$O" "$E" watch web --and; grep -c 'takes a project name' "$E")" $'2\n1'
 fresh
 echo '{"deny":[{"days":["fri"],"from":"15:00"}]}' > "$e2e/config/window.json"; fresh
 expect "deploy-changed --wait-for-window: closed all along, it looks again, then refuses as before" \
@@ -1525,7 +1525,7 @@ expect "watch_line: no known phase is no answer" "$(watch_line $'d4\t\tweird'):$
 # CLI-023: watch --timeout ends a deploy that does not finish (exit 4).
 fresh; rm -f "$e2e/polls"
 expect "CLI-023: watch --timeout ends with exit 4" "$(run "$O" "$E" watch api --timeout 0s; grep -c -- '--timeout' "$E")" $'4\n1'
-expect "CLI-023: a bad --timeout is refused" "$(run "$O" "$E" watch api --timeout soon; grep -c 'takes a time' "$E")" $'1\n1'
+expect "CLI-023: a bad --timeout is refused (a usage error)" "$(run "$O" "$E" watch api --timeout soon; grep -c 'takes a time' "$E")" $'2\n1'
 
 # INT-014: deploys logs masks secrets like autofix and ai do.
 fresh; mv "$e2e/bin/vercel" "$e2e/bin/vercel.orig"

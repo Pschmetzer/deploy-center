@@ -6,7 +6,8 @@
 # --all restores only that, one by one; a failure does not stop the rest.
 on_many() {
   local p="$1" label="$2" one="$3" mine="$4" a t="" dry="" j="" todo id bad=0; shift 4
-  for a in "$@"; do case "$a" in --dry-run) dry=1 ;; --json) j=1 ;; *) t="$a" ;; esac; done
+  # --dry-run=… counts as a dry run (as the guard in deploys reads it); any other option is a mistake, never a name.
+  for a in "$@"; do case "$a" in --dry-run|--dry-run=*) dry=1 ;; --json) j=1 ;; --all) t="$a" ;; -*) die "Unknown option $a" ;; *) t="$a" ;; esac; done
   [ "${json:-0}" != 1 ] || j=1
   [ -n "$t" ] || die "Give a name or --all"
   todo="$t"; [ "$t" != --all ] || todo="$mine"

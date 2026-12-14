@@ -27,6 +27,7 @@ tests/cli-r33-tests.sh
 tests/cli-r35-tests.sh
 tests/cli-r36-tests.sh
 tests/cli-r37-tests.sh
+tests/cli-r38-tests.sh
 tests/ideas-cli-tests.sh
 tests/insights-tests.sh
 tests/nightly-tests.sh
