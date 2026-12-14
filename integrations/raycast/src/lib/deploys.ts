@@ -232,11 +232,14 @@ export function run(args: string[], timeout = TIMEOUT.read): Promise<RunResult> 
     const err: Buffer[] = [];
     let size = 0;
     let timedOut = false;
+    let tooBig = false;
     let done = false;
     const take = (into: Buffer[]) => (b: Buffer) => {
       size += b.length;
-      if (size > MAX_OUTPUT) killGroup(child, "SIGKILL");
-      else into.push(b);
+      if (size > MAX_OUTPUT) {
+        tooBig = true;
+        killGroup(child, "SIGKILL");
+      } else into.push(b);
     };
     child.stdout?.on("data", take(out));
     child.stderr?.on("data", take(err));
@@ -265,6 +268,15 @@ export function run(args: string[], timeout = TIMEOUT.read): Promise<RunResult> 
           new DeploysError(
             "timeout",
             `deploys ${args.join(" ")} did not finish within ${Math.round(timeout / 1000)} s. A platform or GitHub may be slow; try again.`,
+          ),
+        );
+        return;
+      }
+      if (tooBig) {
+        reject(
+          new DeploysError(
+            "failed",
+            `deploys ${args.join(" ")} printed more than ${MAX_OUTPUT / 1024 / 1024} MB and was stopped. Narrow it (a project, --since) or run it in Terminal.`,
           ),
         );
         return;
@@ -694,7 +706,7 @@ export function monthCosts(): Promise<Costs> {
 export function journalRows(days = 90): Promise<JournalRow[]> {
   return readParsed(
     ["journal", "export", "--since", sinceDate(new Date(), days)],
-    (s) => (s.startsWith("at,platform,name,result,detail") ? parseJournal(s) : null),
+    (s) => (/^\s*"?at"?,/i.test(s) ? parseJournal(s) : null),
     TIMEOUT.quick,
   );
 }

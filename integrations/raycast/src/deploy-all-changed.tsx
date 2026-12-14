@@ -1,7 +1,16 @@
 import { Action, ActionPanel, Alert, Color, Icon, List, Toast, confirmAlert, showToast } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { useState } from "react";
-import { ChangedProject, UNKNOWN_HINT, changed, deployChanged, mayHaveStarted, planCost, platformLabel, plural } from "./lib/deploys";
+import {
+  ChangedProject,
+  UNKNOWN_HINT,
+  changed,
+  deployChanged,
+  mayHaveStarted,
+  planCost,
+  platformLabel,
+  plural,
+} from "./lib/deploys";
 import { costText, planDrift } from "./lib/text";
 import { changedItemProps, commitsText, sortByAge } from "./lib/changed";
 import { ErrorView, ProjectActions, WarningItem, errorMessage } from "./lib/ui";

@@ -15,7 +15,9 @@ deploys: this push starts 2 build(s), auto-deploy is still on for:
 
 Der Hook weiß, wie jede Plattform auf einen Push reagiert. Vercel baut mit verbundenem Git jeden Branch,
 den du pushst: den Produktions-Branch als Produktion, jeden anderen als Vorschau. Render baut nur den
-Branch, auf den es eingestellt ist. Ein Projekt zählt, wenn sein Repository das Remote ist, in das du pushst.
+Branch, auf den es eingestellt ist. Welche Plattformen jeden Branch bauen, liest der Hook aus `deploys providers --json`
+(die mit Vorschauen: Vercel, Cloudflare Pages, AWS Amplify); ein neuer Provider braucht hier keine Änderung. Ein
+Projekt zählt, wenn sein Repository das Remote ist, in das du pushst.
 
 ```bash
 integrations/hooks/install.sh path/to/repo              # oder im Repo ohne Pfad ausführen

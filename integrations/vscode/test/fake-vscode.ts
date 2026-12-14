@@ -47,7 +47,7 @@ export const Uri = {
 };
 
 function channel(name: string) {
-  return { name, text: "", appendLine(s: string) { this.text += s + "\n"; }, append(s: string) { this.text += s; }, clear() { this.text = ""; }, show() {}, dispose() {} };
+  return { name, text: "", appendLine(s: string) { this.text += s + "\n"; }, info(s: string) { this.text += s + "\n"; }, warn(s: string) { this.text += s + "\n"; }, error(s: string) { this.text += s + "\n"; }, trace(s: string) { this.text += s + "\n"; }, debug(s: string) { this.text += s + "\n"; }, append(s: string) { this.text += s; }, clear() { this.text = ""; }, show() {}, dispose() {} };
 }
 
 export const window = {

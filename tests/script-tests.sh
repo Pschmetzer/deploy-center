@@ -652,7 +652,7 @@ risk_of() { jq -c "$RISK_DEF"' risk | [.level, (.reasons | map(.kind))]' <<< "$1
 expect "risk: a small code change is green" "$(risk_of '{"files":[{"filename":"src/a.ts","additions":3,"deletions":1}]}')" '["green",[]]'
 expect "risk: migrations are red" "$(risk_of '{"files":[{"filename":"prisma/migrations/1/migration.sql"},{"filename":"db/x.sql"}]}')" '["red",["migrations","config"]]'
 expect "risk: lockfile, .env and config are yellow" \
-  "$(risk_of '{"files":[{"filename":"pnpm-lock.yaml"},{"filename":"apps/web/.env.production"},{"filename":"vercel.json"}]}')" '["yellow",["lockfile","env","config"]]'
+  "$(risk_of '{"files":[{"filename":"pnpm-lock.yaml"},{"filename":"apps/web/.env.production"},{"filename":"vercel.json"}]}')" '["yellow",["lockfile","env","config","lockonly"]]'
 expect "risk: .envrc-like names are not .env files" "$(risk_of '{"files":[{"filename":"docs/environment.md"}]}')" '["green",[]]'
 expect "risk: a large diff is yellow, a very large one too (only migrations are red)" \
   "$(risk_of '{"files":[{"filename":"a","additions":600}]}'; risk_of "$(jq -nc '{files:[range(150) | {filename:"f\(.)", additions:1}]}')")" $'["yellow",["size"]]\n["yellow",["size"]]'
@@ -660,7 +660,7 @@ jq -n '{status:"ahead",ahead_by:1,behind_by:0,html_url:"x",commits:[{sha:"bbbb",
         files:[{filename:"prisma/migrations/2/migration.sql",additions:10,deletions:0,patch:"x"},{filename:"package-lock.json",additions:5,deletions:5}]}' > "$e2e/risky.json"
 fresh
 expect "risk <project> --json: red, with the reasons" \
-  "$(BIG="$e2e/risky.json" run "$O" "$E" risk web --json; jq -c '[.level, (.reasons | map(.kind)), .files]' "$O")" $'0\n["red",["migrations","lockfile"],2]'
+  "$(BIG="$e2e/risky.json" run "$O" "$E" risk web --json; jq -c '[.level, (.reasons | map(.kind)), .files]' "$O")" $'0\n["red",["migrations","lockfile","lockonly"],2]'
 expect "risk <project>: for a person" "$(BIG="$e2e/risky.json" run "$O" "$E" risk web; head -n 1 "$O")" $'0\nred  web (2 files, 20 lines)'
 expect "risk: up to date is green" "$(LIVE=bbbb run "$O" "$E" risk web --json; jq -r .level "$O")" $'0\ngreen'
 expect "changed --json carries the risk, from the same comparison" \

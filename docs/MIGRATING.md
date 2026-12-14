@@ -64,3 +64,15 @@ deploys render autodeploy-on my-service   # auto-deploy "On Commit"
 Name each project. `--all` turns on every service that is off, including ones that were manual before, and sets Render services to "On Commit" even if one used "After CI Checks Pass". For Render Blueprints also remove `autoDeployTrigger: off` from `render.yaml` and sync, or the next sync turns it off again.
 
 Keep `~/.config/deploys/vercel-repos.json` until every Vercel project is connected again. What the other hosts do: [providers/README.md](providers/README.md).
+
+## Moving a project to another host
+
+A checklist for moving one project, say from Render to Vercel. Deploy Center reads both hosts, so you can keep the old one live until the new one has proven itself. Nothing here moves anything by itself.
+
+1. **Compare first.** `deploys host-compare` sets the hosts side by side for your projects; `deploys cloud-fit` says which host suits what a project runs.
+2. **Write down what the old host does for you:** `deploys env-age <project> --all` (the names of the variables and when they changed, never their values), `deploys crons` (cron jobs and scheduled functions), `deploys domains` (custom domains), `deploys triggers` (deploy hooks and workflows that call the old host), and the build settings in `vercel.json`, `render.yaml` or `netlify.toml`.
+3. **Set the project up on the new host** with the same branch and root folder, turn its auto-deploy off (`deploys <host> off <project>`), copy the variables by hand from the old host's dashboard, and start the first build there with `deploys deploy <host>:<project>`.
+4. **Check the new address before the domain moves:** `deploys site-check`, `deploys headers-check`, `deploys health-paths` and `deploys redirect-check` on the new URL; `deploys compare` sets the two builds side by side.
+5. **Move the domain:** lower the DNS TTL a day before, then point the record at the new host. `deploys dns-check` and `deploys tls-check` show when the new answer and certificate are there.
+6. **Move what calls the host:** deploy hooks in workflows and CMS webhooks (`deploys triggers` again), uptime checks, `deploys verify` addresses.
+7. **Keep the old one for a week**, turned off for pushes, as the way back. Then delete it on the old host's dashboard; `deploys idle` lists what nobody deploys any more.
