@@ -8,6 +8,8 @@ stays off: nothing here deploys unless a person asks for it.
 |---|---|
 | [action/](action/) | A GitHub Action that lists what has changes (`deploys changed --json`), and deploys only with `deploy: true`. It includes an example workflow for a `[deploy]` commit marker. |
 | [hooks/](hooks/) | A git `pre-push` hook. It warns how many builds a push would start on projects that still deploy on push. |
+| [gh-extension/](gh-extension/) | `gh deploys …`: the CLI as a GitHub CLI extension; every argument goes to `deploys` unchanged. |
+| [agent-rules/](agent-rules/) | Rules to copy for Cursor (`.cursor/rules`) and agents that read `AGENTS.md`: what to read with `deploys`, and to start nothing unasked. |
 | [badge/](badge/) | An SVG badge per project, for example `deployed · 3 d ago · 4 commits waiting`. No server needed. |
 | [statuspage/](statuspage/) | A static "what shipped when" page (`index.html`, an Atom feed, `status.json`) for the projects you list, with an optional site check. Any static host. |
 | [notify/](notify/) | A daily summary ("live today / waiting") sent to one or more webhooks: Discord, Slack-compatible (Mattermost, Rocket.Chat), ntfy, Telegram, Microsoft Teams, Google Chat, Matrix hookshot, Pushover or your own jq template; `--event` posts one deploy as Slack blocks, a Discord embed or a Teams Adaptive Card with status, duration, link and a rollback hint; e-mail over SMTP; `watch.sh` posts each deploy as it ends from the journal, routed per project and event, with quiet hours and bursts grouped. |
