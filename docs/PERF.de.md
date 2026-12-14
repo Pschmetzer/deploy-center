@@ -177,6 +177,14 @@ Prüfungen herab, auch solche, die ohne Bremse gestartet wurden: bei Gelb oder R
 zurück. Wo `taskpolicy` einen laufenden Prozess nicht ändern kann, gilt `renice -n 10` (nur herab). `perf/lowered.tsv`
 merkt sich das, geprüft über die Startzeit; geschützte Prozesse (Claude, Xcode, Datenbanken) bleiben unberührt.
 
+Mit `deploys perf install --pause-checks --yes` (oder `"pauseChecks": {"enabled": true, "maxMin": 10}`) hält der Agent
+Prüfläufe an (SIGSTOP für jeden Prozess des Laufs), solange die Last über `redLoadPerCore` (4 je Kern) liegt; der älteste
+Lauf läuft weiter. Fällt die Last unter 3/4 davon, geht jede Minute ein angehaltener Lauf weiter (SIGCONT), unter
+`maxLoadPerCore` alle. Nach `maxMin` (10) Minuten geht ein Lauf immer weiter und wird nicht noch einmal angehalten; jede
+Pause und jedes Fortsetzen nach `maxMin` steht im Journal und in `clean.log`. `deploys perf resume --yes` setzt alle sofort
+fort. Eine Pause spart CPU, keinen Speicher, und hält auch die Claude-Code-Sitzung an, die auf den Check wartet: `maxMin`
+unter dem Timeout des Bash-Werkzeugs halten oder es aus lassen.
+
 ## Mac entlasten
 
 Solange der Mac überlastet ist (Last pro Kern über `maxLoadPerCore`, Speicherdruck oder Auslagern, oder macOS meldet

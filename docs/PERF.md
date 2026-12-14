@@ -338,7 +338,24 @@ workers) gets `taskpolicy -b -p <pid>`. Children started later inherit it. When 
 `taskpolicy -B -p <pid>`, so a check runs at full speed on an idle Mac. Where `taskpolicy` cannot change a running
 process, `renice -n 10` is used instead (only lowered, never raised again). `perf/lowered.tsv` remembers what was
 lowered, checked by start time so a reused pid is never touched; `clean.log` notes each round. Protected processes
-(Claude, Xcode, databases, deploys itself) are never changed. The Claude
+(Claude, Xcode, databases, deploys itself) are never changed.
+
+### Pause check runs while the load is red
+
+```bash
+deploys perf install --pause-checks --yes   # or "pauseChecks": {"enabled": true, "maxMin": 10} in perf.json
+deploys perf resume                         # what is paused
+deploys perf resume --yes                   # continue all now
+```
+
+With it on, the agent pauses check runs (SIGSTOP, for every process of the run, the runner first so it starts no new
+worker) while the load is over `redLoadPerCore` (4 per core). The oldest run keeps going, so work still gets done.
+When the load falls under 3/4 of that, one paused run a minute continues (SIGCONT, the oldest pause first); under
+`maxLoadPerCore` all of them continue. After `maxMin` (10) minutes a run always continues, whatever the load, and is not
+paused again. Each pause and each continue after `maxMin` goes to the journal and to `clean.log`. Only the same process
+(by its start time) gets its SIGCONT; a process that was already stopped (a debugger, "Relieve the Mac") is left as it is.
+A pause frees CPU, not memory, and a paused check also holds the Claude Code session that waits for it, which can
+run into the Bash tool's timeout: keep `maxMin` below that timeout, or leave it off. The Claude
 Code hook only waits: changing the command it runs would need `updatedInput` with `permissionDecision: "allow"`,
 which skips your permission rules.
 
@@ -360,6 +377,7 @@ work in cloud sessions, are.
             "devserverIdleMin": 120, "perCommand": { "playwright": 120 } },
   "shed": { "enabled": false, "idleMin": 30, "maxPerRun": 3 },
   "stopFinished": { "enabled": false, "graceMin": 10 },
+  "pauseChecks": { "enabled": false, "maxMin": 10 },
   "quitApps": { "enabled": false, "apps": [], "idleMin": 30, "helpers": false },
   "docker": { "autoStop": false, "always": [], "idleMin": 120, "idleMinYellow": 60, "idleMinRed": 30 },
   "maintenance": { "enabled": true, "everyDays": 7, "dockerImageDays": 30 }
