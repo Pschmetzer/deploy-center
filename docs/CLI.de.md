@@ -241,6 +241,11 @@ deploys issue-report [--out report.md]  # Version, System, Werkzeuge, Plattforme
 deploys asof 7d [--project shop]         # was vor 7 Tagen (oder 36h, oder an einem Datum) live war und was seitdem live ging, je Projekt, aus dem Journal
 deploys error-kind shop                  # die Art eines Build-Fehlers nach festen Regeln (Speicher, Lockfile, fehlendes Modul, Typen, Variablen …) mit der üblichen Lösung; offline, auch `--stdin`; Exit 1, wenn nichts passt
 deploys spikes [--days 30] [--factor 3]  # Tage, an denen ein Projekt viel öfter gebaut hat als sonst; Exit 1, wenn es einen gibt
+deploys host-compare [--price netlify=0.007]  # die Build-Minuten je Projekt und Monat (Journal), bepreist für jede Plattform mit bekanntem Preis; eine Schätzung nur der Minuten
+deploys tag-live shop [--yes]            # ein Git-Tag auf GitHub für den Commit, den der neueste Deploy live brachte (deploy-shop-<UTC-Zeit>; --name wählt); ohne --yes sagt er nur, was er täte
+deploys comment-live shop [--yes]        # „Live auf … seit …" an jedem Pull Request, den der neueste Deploy live brachte, einmal je Pull Request und Commit; ohne --yes nur die Liste
+deploys savings-card [--svg]             # übersprungene Builds und gespartes Geld seit Auto-Deploy aus ist (deploys ledger) als Karte zum Teilen; nur Summen, keine Namen
+deploys error-watch shop [--minutes 10]  # nach einem Deploy neue Fehlerzeilen im Laufzeit-Log zählen; Exit 1 über --max 5 (rollt nichts zurück)
 deploys triggers                        # Builds, die niemand von hier gestartet hat, deployende Workflows, Blueprints
 deploys details <owner/repo> [<live sha>] [<branch>]  # ein Repo im Detail: Commits, die nicht live sind, ihre PRs und Dateien, CI, offene PRs (JSON)
 deploys github-budget                   # die GitHub-API-Aufrufe, die in dieser Stunde noch frei sind (JSON)

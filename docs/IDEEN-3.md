@@ -63,7 +63,7 @@ Hinweis: Das sind ~150 geprüfte Punkte, keine 1000. Mehr wäre Füllmaterial; d
 45. ✅ (`deploys error-kind`, feste Regeln, offline) **Fehler-Klassifikation** (Abhängigkeit fehlt, Node-Version, Speicher, Zeitlimit, Umgebungsvariable) mit Tipp.
 46. ✅ **Build-Dauer-Verlauf pro Projekt** (nur die letzten 5 werden gespeichert) als Mini-Diagramm; Warnung bei plötzlich doppelter Zeit.
 47. ✅ **Fehlerquote pro Projekt** („3 der letzten 10 Deploys schlugen fehl“).
-48. **Runtime-Fehler nach dem Deploy** (Vercel Runtime Logs/Render Logs) 5 Minuten beobachten und bei Anstieg warnen.
+48. ✅ (`deploys error-watch`) **Runtime-Fehler nach dem Deploy** (Vercel Runtime Logs/Render Logs) 5 Minuten beobachten und bei Anstieg warnen.
 49. **Letzten erfolgreichen Stand merken** und im Fehlerfall „Zurück auf Abc123“ anbieten.
 50. ✅ **Deploy-Protokoll (Journal):** wer/wann/was/Ergebnis/Dauer, lokal als JSONL, durchsuchbar, Export CSV.
 51. **Mitteilungen mit Aktionen** (Seite öffnen, Log, Zurückrollen) statt nur Text.
@@ -94,7 +94,7 @@ Hinweis: Das sind ~150 geprüfte Punkte, keine 1000. Mehr wäre Füllmaterial; d
 70. **Kosten pro Deploy in der Bestätigung** (steht in IDEEN-2 #46 als erledigt – für Sammel-Deploy als Summe fehlt sie).
 71. **Zeitraum wählbar** (7/14/30/90 Tage), Monatsvergleich.
 72. ✅ **CSV/PDF-Export** für Buchhaltung.
-73. **Ersparnis-Karte teilen** (Bild mit Zahlen, ohne Projektnamen) für README/Posts.
+73. ✅ (`deploys savings-card`) **Ersparnis-Karte teilen** (Bild mit Zahlen, ohne Projektnamen) für README/Posts.
 74. **Warnung bei Projekten mit sehr vielen Builds pro Tag** (Bot-Schleifen, Dependabot).
 75. **Ignored-Build-Step-Vorschlag direkt anwenden** (IDEEN-2 #50 nennt nur den Vorschlag).
 76. **Kosten je Branch/Vorschau trennen**, soweit Vercels Daten es hergeben (heute ✗, evtl. über Deployment-Liste schätzen).
