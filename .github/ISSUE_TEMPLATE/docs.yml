@@ -1,0 +1,30 @@
+name: Docs or website are wrong or unclear
+description: A page says something the app or CLI does not do, a step fails, a link is dead, or a sentence is hard to follow
+labels: [documentation]
+body:
+  - type: input
+    id: page
+    attributes:
+      label: Which page?
+      placeholder: 'e.g. https://deploycenter.app/docs/cli/ or docs/GUARD.md'
+    validations:
+      required: true
+  - type: textarea
+    id: wrong
+    attributes:
+      label: What is wrong or unclear?
+      description: Quote the sentence if you can. Replace your own project names and domains with stand-ins.
+    validations:
+      required: true
+  - type: textarea
+    id: better
+    attributes:
+      label: What would be right, or easier to follow?
+  - type: dropdown
+    id: language
+    attributes:
+      label: Language
+      options:
+        - English
+        - German
+        - Both

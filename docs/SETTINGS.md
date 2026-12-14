@@ -32,7 +32,7 @@ The window Settings has the tabs General, Platforms, Projects, Deploy, Costs, Cl
 | Option | Example |
 | --- | --- |
 | Builds at the same time | 2: deploying ten projects starts two builds, then the next two. |
-| Wait before a deploy starts | 10 seconds: after you confirm, you can still cancel. |
+| Wait before a deploy starts | 8 seconds: after you confirm, you can still cancel. |
 | Ask before a single deploy | On: a row's "Deploy" asks once more. |
 | Warn when commits wait longer than | 7 days: a project with a week-old merge is flagged. |
 | Watch the site after going live | 15 minutes: the site is checked every minute; two failures in a row warn, or roll back where the project does that itself. |

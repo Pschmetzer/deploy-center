@@ -1,0 +1,20 @@
+name: Ask for a guide
+description: A how-to you looked for on the website and did not find
+labels: [documentation, guide]
+body:
+  - type: input
+    id: goal
+    attributes:
+      label: What do you want to do?
+      placeholder: 'e.g. "turn off preview builds on Render for one service"'
+    validations:
+      required: true
+  - type: input
+    id: host
+    attributes:
+      label: Which host or tool?
+      placeholder: Vercel, Render, Netlify, GitHub Actions …
+  - type: textarea
+    id: tried
+    attributes:
+      label: What did you search for, and what did you find instead?

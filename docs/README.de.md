@@ -12,6 +12,7 @@ sind mit *(englisch)* markiert.
 | [SETTINGS.de.md](SETTINGS.de.md) | Die Einstellungen, mit je einem Beispiel |
 | [SAFE-START.de.md](SAFE-START.de.md) | Sicher ausprobieren: erst schauen, dann ein Projekt, dann alle |
 | [MIGRATING.de.md](MIGRATING.de.md) | Von Auto-Deploy zu einem Deploy am Tag: finden, was baut, eine Regel vereinbaren, abschalten, Sicherheitsnetze |
+| [RECIPES.de.md](RECIPES.de.md) | Kurze Antworten auf „wie mache ich …“: ein Deploy am Tag, keine Deploys am Freitag, kann das raus, zurück, was hat es gespart |
 | [SECURITY-MODEL.de.md](SECURITY-MODEL.de.md) | Was die App liest, speichert und sendet, in einfacher Sprache |
 | [SAFE-DEPLOY.de.md](SAFE-DEPLOY.de.md) | Deploys, die sich bündeln lassen: grüne CI, Health-Check mit Rollback, Deploy-Fenster, Risiko-Ampel |
 | [AUTO-DEPLOY.de.md](AUTO-DEPLOY.de.md) | Was das Abschalten von Auto-Deploy ändert und wie du es wieder einschaltest |
