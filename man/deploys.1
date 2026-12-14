@@ -659,6 +659,37 @@ no color
 .TP
 .B \-\-color=always, \-\-color=never, \-\-color=auto, \-\-no\-color
 on the command line, anywhere; the last one wins and beats NO_COLOR and CLICOLOR_FORCE (auto clears both: a terminal gets color, a pipe does not)
+.SH EXAMPLES
+.TP
+.B deploys doctor \-\-text
+What is connected, one line each, with the fix for what is not.
+.TP
+.B deploys changed \-\-why
+The projects with commits on GitHub that are not live, and why each counts.
+.TP
+.B deploys deploy\-changed
+The list deploy\-changed would start; nothing starts without \-\-yes.
+.TP
+.B deploys deploy\-changed \-\-yes
+Deploy all of them.
+.TP
+.B deploys deploy shop\-web \-\-wait
+Deploy one project and wait until its build is done.
+.TP
+.B deploys status \-\-watch
+What is building or failed, refreshed until Ctrl\-C.
+.TP
+.B deploys logs shop\-web 80
+The last 80 lines of the newest build log, keys masked.
+.TP
+.B deploys why shop\-web
+Why a project is not live.
+.TP
+.B deploys is\-live '#123' \-\-repo example\-org/shop
+Is pull request 123 live yet, and where.
+.TP
+.B deploys rollback shop\-web \-\-dry\-run
+Which deploy a rollback would go back to; \-\-dry\-run starts nothing.
 .SH BUGS
 Report problems at https://github.com/Pschmetzer/deploy-center/issues; security problems as described in SECURITY.md in the repository.
 .SH AUTHORS

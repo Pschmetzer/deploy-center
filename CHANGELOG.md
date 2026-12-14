@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `man deploys` has an EXAMPLES section with ten everyday calls.
 - The prompt add-on shows how to put the deploy counts on the Mac desktop with an Übersicht widget.
 - Docs pages on the website no longer show stray `**` or backticks where bold text or a code span wraps onto the next line in the Markdown source (about 30 places).
 - Seven German docs pages (Extras, Pull Requests, Repos, Cloudflare Pages, AWS Amplify, Erweiterungen, Release prüfen) have a proper German search description instead of a cut-off first paragraph.
