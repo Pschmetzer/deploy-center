@@ -97,4 +97,21 @@ expect "docker: nothing without --yes" "$(wc -l < "$DOCKER_CALLS" | tr -d ' ')" 
 out="$(DEPLOYS_DOCKER_BIN="$tmp/nope" cli clean --root "$tmp/root" --docker --yes 2>&1)"
 expect "docker missing: left alone" "$(echo "$out" | grep -c 'Docker does not run')" 1
 
+# Automatic worktree cleanup: the switch, open Claude sessions, locked worktrees, the perf agent's run.
+for w in done1 open1 lock1; do git -C "$r" worktree add -q -b "$w" "$tmp/root/shop-$w" origin/main; old "$tmp/root/shop-$w"; done
+git -C "$r" worktree lock "$tmp/root/shop-lock1"; old "$tmp/root/shop-lock1"
+mkdir -p "$tmp/sessions"; printf '{"cwd":"%s","isArchived":false}' "$tmp/root/shop-open1" > "$tmp/sessions/local_a.json"
+printf '{"roots":["%s"]}' "$tmp/root" > "$DEPLOYS_CONFIG/clean.json"
+export DEPLOYS_CLAUDE_SESSIONS_DIR="$tmp/sessions"
+printf '{"cwd":"%s","isArchived":false}' "$tmp/gone" > "$tmp/sessions/local_b.json"   # a session folder that is not there
+cli clean --auto-worktrees --yes >/dev/null 2>&1
+expect "switch off: the daily run keeps worktrees" "$([ -d "$tmp/root/shop-done1" ] && echo there)" there
+cli clean schedule worktrees on >/dev/null 2>&1
+expect "switch on: saved, roots kept" "$(jq -c '[.worktrees, (.roots|length)]' "$DEPLOYS_CONFIG/clean.json")" '[true,1]'
+cli clean --only-worktrees --yes >/dev/null 2>&1
+expect "merged worktree removed" "$([ -d "$tmp/root/shop-done1" ] && echo there || echo gone)" gone
+expect "open Claude session: kept" "$([ -d "$tmp/root/shop-open1" ] && echo there)" there
+expect "locked: kept" "$([ -d "$tmp/root/shop-lock1" ] && echo there)" there
+expect "--only-worktrees leaves build folders" "$([ -d "$tmp/root/shop-fresh/node_modules" ] && echo there)" there
+
 echo; [ "$fails" = 0 ] && echo "All clean tests passed." || { echo "$fails failed."; exit 1; }
