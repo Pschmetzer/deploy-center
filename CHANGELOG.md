@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The Prometheus guide mentions the lighter `deploys-prompt.sh --prometheus` totals.
 - German pages on the website show the right "Zuletzt aktualisiert" date, and German docs pages no longer claim to be updated on every build day.
 - `deploys-prompt.sh --prometheus` prints the failed, building and waiting counts as Prometheus metrics for node_exporter's textfile collector.
 - The Raycast, Alfred and SwiftBar guide names Hammerspoon, Übersicht, WezTerm, Zellij and Nushell and links to their snippets.

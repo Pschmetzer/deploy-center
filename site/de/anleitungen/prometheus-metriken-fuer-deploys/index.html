@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="de_DE">
 <meta property="article:author" content="https://deploycenter.app/">
-<meta property="article:modified_time" content="2026-12-13">
+<meta property="article:modified_time" content="2026-12-14">
 <meta property="article:published_time" content="2026-11-23">
 <meta property="og:title" content="Deploy-Metriken in Grafana, ohne Server · Deploy Center">
 <meta property="og:description" content="Schreibe wartende Commits, ihr Alter, fehlgeschlagene Deploys und den Auto-Deploy-Zustand als Prometheus-Textdatei für node_exporter und Grafana, mit deploys metrics.">
@@ -51,7 +51,7 @@
   "url": "https://deploycenter.app/de/anleitungen/prometheus-metriken-fuer-deploys/",
   "mainEntityOfPage": "https://deploycenter.app/de/anleitungen/prometheus-metriken-fuer-deploys/",
   "datePublished": "2026-11-23",
-  "dateModified": "2026-12-13",
+  "dateModified": "2026-12-14",
   "inLanguage": "de",
   "image": "https://deploycenter.app/img/og.png",
   "author": {
@@ -182,7 +182,7 @@
 <p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
 <h1>Deploy-Metriken in Grafana, ohne Server</h1>
 <p class="answer"><code>deploys metrics</code> gibt im Prometheus-Textformat aus, wie viele Commits je Projekt warten, wie alt der älteste ist, ob der neueste Deploy fehlschlug und ob ein Push noch von selbst baut. Mit <code>--out</code> schreibt es eine Datei, die der Textfile-Collector von node_exporter liest. Ein Server von uns ist nicht beteiligt.</p>
-<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-13">13. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-14">14. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
 <p class="langnote"><a href="/guides/prometheus-metrics-for-deploys/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="run">1. Aufrufen</h2>
@@ -199,6 +199,7 @@ deploys metrics --out /var/lib/node_exporter/deploys.prom</code></pre>
   <li><code>deploycenter_failed</code>: 1, wenn der neueste Deploy fehlschlug.</li>
 </ul>
 <p>Und für den ganzen Lauf: <code>deploycenter_up</code> (0, wenn ein Anbieter nicht antwortete, dann können die Zahlen lückenhaft sein), <code>deploycenter_scrape_timestamp_seconds</code> und <code>deploycenter_projects</code> je Anbieter. Der Exit-Code ist 1, wenn ein Anbieter nicht antwortete.</p>
+<p>Nur die Summen? Läuft die <a href="/de/docs/integrations/prompt/">Prompt-Erweiterung</a> schon, schreibt <code>deploys-prompt.sh --refresh --prometheus</code> drei davon aus ihrem Cache: <code>deploycenter_prompt_projects</code> je Zustand (fehlgeschlagen, baut, wartet), <code>deploycenter_prompt_waiting_known</code> und <code>deploycenter_prompt_read_timestamp_seconds</code>. Sie stoßen nicht mit den Namen oben zusammen, beide Dateien können im selben Ordner liegen.</p>
 <h2 id="schedule">3. Nach Zeitplan laufen lassen</h2>
 <p>Starte den Befehl alle paar Minuten aus cron oder launchd und lass node_exporter den Ordner mit <code>--collector.textfile.directory</code> lesen:</p>
 <pre tabindex="0" role="region" aria-label="Codebeispiel: Nach Zeitplan laufen lassen"><code class="language-bash">*/5 * * * * deploys metrics --out /var/lib/node_exporter/deploys.prom</code></pre>
