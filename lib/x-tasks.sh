@@ -268,7 +268,7 @@ tasks_mark() { jq -c --arg id "$1" --arg s "$2" --argjson x "$3" '(.fires[] | se
 # Sends one task and notes it (state and journal). tasks_send <task id> <slot> <dry: 1 or empty>.
 # Returns 1 when it failed, 3 when the account has no routine yet.
 tasks_send() {
-  local c t repo model routine text resp code url now st name acct again
+  local c t repo model routine text resp code url now st name acct
   c="$(tasks_conf)"; t="$(echo "$c" | jq -c --arg id "$1" '.tasks[] | select(.id == $id)')"
   [ -n "$t" ] || die "No task \"$1\". The list: deploys tasks list"
   repo="$(echo "$t" | jq -r .repo)"; model="$(echo "$t" | jq -r '.model // "sonnet"')"; name="$(echo "$t" | jq -r '.name // .id')"
@@ -304,7 +304,6 @@ tasks_send() {
       st="$(echo "$st" | jq -c --arg a "fallback:$fellback" --arg d "$day" '.notices[$a] = $d')"
     fi
   fi
-  again="$(echo "$st" | jq --arg id "$1" --arg s "$2" '[.fires[] | select(.task == $id and .slot == $s and .retry == true)] | length')"
   st="$(echo "$st" | jq -c --arg id "$1" --arg s "$2" '.fires |= map(select((.task == $id and .slot == $s and ((.status | IN("ratelimited", "needs-setup")) or .retry == true)) | not))')"
   if [ -z "$routine" ]; then
     local today; today="$(tasks_clock)"; today="${today%% *}"
