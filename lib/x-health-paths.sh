@@ -1,15 +1,16 @@
 # shellcheck shell=bash
 # lib/x-health-paths.sh — `deploys health-paths`: which health endpoints each production site answers (IDEEN-6 #917).
 #
-#   deploys health-paths [<project>...] [--path /x]... [--json]
+#   deploys health-paths [<project>...] [--path /x]... [--save] [--json]
 #
 # For every project's production address (its custom domain, else its URL; or the named projects) the usual health
 # paths are asked with a GET: /health, /healthz, /api/health, /api/healthz, /status, /_health, /ping, /up, and any
 # --path given. A path counts as a health endpoint when it answers 2xx with a small body (at most 2 KB, not an HTML
 # page: a single-page app answers every path with its index.html). For each site the first one found is suggested as
-# the address for `deploys verify` and uptime checks. Reads only; nothing is stored.
+# the address for `deploys verify` and uptime checks. Reads only; with --save the path found is kept per project in
+# health-paths.json on this Mac, and `deploys verify` asks it when no --path and no shared config name one.
 # Sourced by deploys; uses all_json, die, die_usage, json.
-# x-command: health-paths | which health endpoints (/health, /healthz, /api/health …) each production site answers | deploys health-paths [<project>...] [--path /x]... [--json]
+# x-command: health-paths | which health endpoints (/health, /healthz, /api/health …) each production site answers | deploys health-paths [<project>...] [--path /x]... [--save] [--json]
 
 HP_PATHS="/health /healthz /api/health /api/healthz /status /_health /ping /up"
 
@@ -32,13 +33,23 @@ hp_probe() {
   printf '%s\x1f%s\n' "$out" "$body"
 }
 
+# hp_save <report>: the first path found per project into health-paths.json ({"platform:name": "/health"}), merged
+# with what is there; a project without one keeps its old entry. Said on stderr.
+hp_save() {
+  local f="$CONFIG_DIR/health-paths.json" old new
+  old="$(jq -c 'if type == "object" then . else {} end' "$f" 2>/dev/null)" || old='{}'; [ -n "$old" ] || old='{}'
+  new="$(jq -c --argjson o "$old" '$o + ([.sites[] | select(.found | length > 0) | {key:"\(.platform):\(.name)", value:.found[0].path}] | from_entries)' <<<"$1")" || return 0
+  printf '%s\n' "$new" > "$f.tmp" && mv "$f.tmp" "$f" && echo "Saved in $f: deploys verify asks these paths now." >&2
+}
+
 x_health_paths_main() {
-  local names=() paths="$HP_PATHS" all list rows="[]" pl nm u p st ct n b j usage="Usage: deploys health-paths [<project>...] [--path /x]... [--json]"
+  local names=() paths="$HP_PATHS" save=0 all list rows="[]" pl nm u p st ct n b j usage="Usage: deploys health-paths [<project>...] [--path /x]... [--save] [--json]"
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --path) case "${2:-}" in /*) ;; *) die_usage "--path takes a path that starts with /" ;; esac
               [[ "$2" =~ ^/[A-Za-z0-9._~/-]{0,100}$ ]] || die_usage "--path: letters, digits and . _ ~ / - only"
               paths="$paths $2"; shift ;;
+      --save) save=1 ;;
       -h|--help) echo "$usage"; return 0 ;;
       -*) die_usage "Unknown option $1. $usage" ;;
       *) names+=("$1") ;;
@@ -66,6 +77,7 @@ x_health_paths_main() {
   rows="$(jq -c 'group_by([.platform, .name]) | map({platform:.[0].platform, name:.[0].name, url:.[0].url,
       found:[.[] | select(.ok) | {path, why}], tried:[.[] | {path, status, ok, why}],
       suggest:(first(.[] | select(.ok) | .url + .path) // null)}) | {sites:., without:([.[] | select(.suggest == null)] | length)}' <<<"$rows")"
+  [ "$save" = 0 ] || hp_save "$rows"
   if [ "${json:-0}" = 1 ]; then echo "$rows"; return 0; fi
   if [ "$(jq '.sites | length' <<<"$rows")" = 0 ]; then echo "No production address to check."; return 0; fi
   jq -r '.sites[] | "\(.platform):\(.name)  \(.url)" + (if .suggest then "\n  health: \(.found | map("\(.path) (\(.why))") | join(", "))\n  use: \(.suggest)"

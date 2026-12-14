@@ -3987,7 +3987,7 @@ case "${1:-} ${2:-}" in
       # Before the patches go: what looks like a secret in an added line (file, line, kind; never
       # the value), and how much each lockfile changed.
       { gh api --cache 5m "repos/$repo/compare/$base...$ref" 2>"$dt/cmp.err" \
-        | jq "$SECRETS_JQ"' | del(.files[]?.patch)' > "$dt/cmp.t" 2>/dev/null \
+        | jq "$RISK_DEF$SECRETS_JQ"' | .risk = risk | del(.files[]?.patch)' > "$dt/cmp.t" 2>/dev/null \
         && [ -s "$dt/cmp.t" ] && mv "$dt/cmp.t" "$dt/cmp"; } \
         || cmperr="$(grep -v '^[[:space:]]*$' "$dt/cmp.err" | tail -n 1 | cut -c1-200 || true)"
       [ "$(head -c 4 "$dt/cmp")" != null ] || [ -n "$cmperr" ] || cmperr="GitHub could not compare $base with $ref"
@@ -4021,7 +4021,7 @@ case "${1:-} ${2:-}" in
        files:(($c.files // []) | length), additions:(($c.files // []) | map(.additions) | add // 0),
        deletions:(($c.files // []) | map(.deletions) | add // 0),
        # Files that change how the thing runs, not only what it shows: worth a look before going live.
-       risky:($c | risky_files),
+       risky:($c | risky_files), risk:($c.risk // null),   # the risk with the patches read (destructive SQL, a workflow that deploys)
        # More than GitHub lists (300 files): the risk and the secret scan cover only what it lists.
        scanPartial:((($c.files // []) | length) >= 300 or ($c.secretsPartial // false)),
        # FEA-032: lines that look like a secret, added in this diff: {file, line, kind}. No values.

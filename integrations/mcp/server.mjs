@@ -3068,6 +3068,40 @@ const tools = [
     },
   },
   {
+    name: "deploys_follow",
+    description:
+      "Follow every deploy started in the last minutes (from the journal: deploy-changed, deploy, the scheduled job) until each is live or failed, " +
+      "then answer once with the list and the counts (deploys follow --json): {projects:[{project, phase, url}], live, failed, canceled, building}. " +
+      "Read-only: it starts nothing. `since_minutes` (default 15) is how far back a start counts; `timeout_minutes` (default 15, at most 30) ends the wait.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        since_minutes: { type: "integer", minimum: 1, maximum: 1440, default: 15, description: "How far back a start counts (default 15)." },
+        timeout_minutes: { type: "integer", minimum: 1, maximum: 30, default: 15, description: "How long to wait at most (default 15)." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: "Follow what was started", ...READ },
+    run: async (a) => {
+      const s = a.since_minutes === undefined ? 15 : a.since_minutes;
+      const m = a.timeout_minutes === undefined ? 15 : a.timeout_minutes;
+      if (!Number.isInteger(s) || s < 1 || s > 1440) throw new ToolError("since_minutes must be a whole number from 1 to 1440.");
+      if (!Number.isInteger(m) || m < 1 || m > 30) throw new ToolError("timeout_minutes must be a whole number from 1 to 30.");
+      return untrusted("deploy states", await textOf(["follow", "--since", `${s}m`, "--timeout", `${m}m`, "--json"], { timeoutMs: (m + 1) * 60000, mask: true }));
+    },
+  },
+  {
+    name: "deploys_health_paths",
+    description:
+      "Which health endpoints each production site answers (deploys health-paths --json): /health, /healthz, /api/health, /api/healthz, /status, /_health, /ping, /up, " +
+      "a GET each; one counts when it answers 2xx with a small body that is no HTML page. Each site with `suggest`, the address to check after a deploy. " +
+      "Read-only. Without `project`, every project with a production address.",
+    inputSchema: { type: "object", properties: { project: projectProp }, additionalProperties: false },
+    annotations: { title: "Health endpoints", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["health-paths", ...(a.project === undefined ? [] : [checkProject(a.project)]), "--json"])),
+  },
+  {
     name: "deploys_notes",
     untrusted: true,
     description: "Release notes in Markdown for one project: the commits and PRs between what is live and the branch (deploys notes). Read-only.",
