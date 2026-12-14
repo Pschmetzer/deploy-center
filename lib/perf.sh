@@ -243,6 +243,7 @@ perf_print() {  # stdin: status JSON
     "  swap \(.swap.usedMB | mb) used, \(.swap.freeMB | mb) free · swapping out \(.swap.swapoutMBPerMin // "–") MB/min",
     "  load \(.load.one) / \(.load.five) / \(.load.fifteen) on \(.load.cores) cores (\(.load.perCore) per core)",
     "  \(.claudeSessions) Claude Code sessions · \(.checks.running) heavy checks running (weight \(.checks.weight // .checks.running), cap \(.checks.cap))",
+    (if (.cloudFit.fit // 0) > 0 then "  \(.cloudFit.fit) of \(.cloudFit.count) local sessions need nothing of this Mac (\(.cloudFit.mb | mb)): could run in the cloud (deploys cloud-fit)" else empty end),
     (.checks.runs // [] | .[:5][] | "    \(.name) pid \(.pid): weight \(.weight)" + (if .workers > 0 then ", \(.workers) workers" else "" end)),
     "  heavy command now: " + (if .admit then "may start" else "waits (" + (.hold | join("; ")) + ")" end),
     "", "  BIGGEST GROUPS",
@@ -436,6 +437,9 @@ perf_status_main() {
   procs="$(perf_procs "$(echo "$raw" | awk '{print $5}')")" || return 1
   snap="$(perf_judge "$raw" "$procs" "$(perf_conf)" "$(perf_prev_sample "${raw%% *}" 30)")" || return 1
   [ "${DEPLOYS_PERF_NORECORD:-0}" = 1 ] || perf_record "${raw%% *}" "$(echo "$raw" | awk '{print $11}')"
+  # Which local sessions could run in the cloud (lib/x-cloud-fit.sh; only through deploys).
+  local cf; if declare -F cloudfit_summary >/dev/null && cf="$(cloudfit_summary)" && [ -n "$cf" ]; then
+    snap="$(jq -c --argjson cf "$cf" '. + {cloudFit: $cf}' <<<"$snap")"; fi
   if [ "${json:-0}" = 1 ]; then echo "$snap"; else perf_print <<<"$snap"; fi
 }
 

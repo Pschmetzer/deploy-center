@@ -282,6 +282,37 @@ setsys 1 61 3.10 1024.00M
 perf tick
 expect "green again: red-since is cleared" "$([ -f "$DEPLOYS_CONFIG/perf/red-since" ] && echo there || echo gone)" "gone"
 
+# --- the agent lowers the priority of running checks (a fake taskpolicy that records its calls; real dummies) ---
+c1="$(bash -c '(exec -a "node /w/a/node_modules/.bin/vitest run" sleep 300) >/dev/null 2>&1 & echo $!')"
+c2="$(bash -c '(exec -a "node /w/a/node_modules/vitest/dist/workers/forks.js" sleep 300) >/dev/null 2>&1 & echo $!')"
+d1="$(bash -c '(exec -a "node /w/a/server.js" sleep 300) >/dev/null 2>&1 & echo $!')"
+for p in "$c1" "$c2" "$d1"; do for _ in $(seq 1 100); do case "$(ps -o args= -p "$p" 2>/dev/null)" in node*) break ;; esac; sleep 0.05; done; done
+me="$(id -u)"
+printf '%s 1 %s S node /w/a/node_modules/.bin/vitest run\n%s %s %s S node /w/a/node_modules/vitest/dist/workers/forks.js\n%s 1 %s S node /w/a/server.js\n%s 1 0 S node /w/b/node_modules/.bin/tsc\n' \
+  "$c1" "$me" "$c2" "$c1" "$me" "$d1" "$me" 4242 > "$fx/psl"
+printf '#!/bin/bash\necho "$*" >> "%s"\n' "$tmp/tp.calls" > "$tmp/tp"; chmod +x "$tmp/tp"
+export DEPLOYS_PERF_TASKPOLICY="$tmp/tp"
+echo '{"stagger":0}' > "$DEPLOYS_CONFIG/perf.json"
+setsys 2 40 3.10 1024.00M
+printf '%s 0\n' "$(( $(date +%s) - 60 ))" > "$DEPLOYS_CONFIG/perf/samples.tsv"
+DEPLOYS_PERF_NOTIFY_CMD=true perf tick
+expect "priority: busy Mac, every process of the check run goes to background QoS" "$(sort "$tmp/tp.calls" | tr '\n' ' ')" "$(printf -- '-b -p %s\n-b -p %s\n' "$c1" "$c2" | sort | tr '\n' ' ')"
+expect "priority: not a dev server, not another user's check" "$(grep -cE -- "-p ($d1|4242)\$" "$tmp/tp.calls")" "0"
+DEPLOYS_PERF_NOTIFY_CMD=true perf tick
+expect "priority: lowered once, not every minute" "$(wc -l < "$tmp/tp.calls" | tr -d ' ')" "2"
+setsys 1 61 3.10 1024.00M; rm -f "$DEPLOYS_CONFIG/perf/samples.tsv"
+DEPLOYS_PERF_NOTIFY_CMD=true perf tick
+expect "priority: green again, the QoS is given back" "$(grep -c -- '^-B -p' "$tmp/tp.calls") $([ -f "$DEPLOYS_CONFIG/perf/lowered.tsv" ] && echo kept || echo gone)" "2 gone"
+expect "priority: logged" "$(grep -c 'moved to background priority' "$DEPLOYS_CONFIG/perf/clean.log")" "1"
+printf '#!/bin/bash\nexit 1\n' > "$tmp/tp"
+echo '{"stagger":0,"lowPriority":"always"}' > "$DEPLOYS_CONFIG/perf.json"
+DEPLOYS_PERF_NOTIFY_CMD=true perf tick
+expect "priority: no taskpolicy for a running process: renice +10" "$(ps -o ni= -p "$c2" | tr -d ' ') $(cut -f3 "$DEPLOYS_CONFIG/perf/lowered.tsv" | sort -u)" "10 nice"
+DEPLOYS_PERF_NOTIFY_CMD=true perf tick
+expect "priority: renice only once" "$(ps -o ni= -p "$c2" | tr -d ' ')" "10"
+kill "$c1" "$c2" "$d1" 2>/dev/null; rm -f "$fx/psl" "$DEPLOYS_CONFIG/perf/lowered.tsv"; unset DEPLOYS_PERF_TASKPOLICY
+echo '{"stagger":0,"pollEvery":1}' > "$DEPLOYS_CONFIG/perf.json"
+
 # --- the hook ---
 hook=integrations/claude-code/hooks/perf-gate.sh
 hk() { jq -nc --arg c "$1" '{tool_input:{command:$c}}' | DEPLOYS_PERF_LIB="$PWD/lib/perf.sh" DEPLOYS_PERF_MAX_WAIT=0 bash "$hook" 2>"$tmp/hook.err"; echo $?; }
