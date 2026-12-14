@@ -109,17 +109,23 @@ x_worktree_deps_main() {
 }
 
 # wtdeps_tick: for the perf agent. The worktrees of the repos the running Claude Code sessions are in (their cwd in
-# ~/.claude/sessions/*.json, then `git worktree list` of the main checkout), made in the last day and not looked at
+# ~/.claude/sessions/*.json, then `git worktree list` of the main checkout; only after a session file changed, or
+# every 30 minutes), made in the last day and not looked at
 # before (perf/wtdeps-seen), each go through wtdeps_one once; at most 5 a run, not while the Mac is red. What it
 # cloned or failed goes to perf/clean.log. Never fails.
 wtdeps_tick() {
-  local tab=$'\t' pd="${PERF_DIR:-${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}/perf}" sd seen cwds mains m wt r n=0 now
+  local pd="${PERF_DIR:-${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}/perf}" sd seen cwds mains m wt r n=0 now
   sd="${DEPLOYS_LOCAL_SESSIONS_DIR:-$HOME/.claude/sessions}"
   [ "$(jq -r 'if .worktreeDeps == false then "off" else "on" end' "${PERF_CONF:-/dev/null}" 2>/dev/null || echo on)" != off ] || return 0
   [ "$(jq -r '.level // ""' "$pd/status.json" 2>/dev/null)" != red ] || return 0
   [ "$(wtdeps_os)" = Darwin ] || return 0
   ls "$sd"/*.json >/dev/null 2>&1 || return 0
   mkdir -p "$pd" 2>/dev/null || return 0
+  # Only when a session started or changed folder since the last look (a session file newer than perf/wtdeps-last),
+  # and every 30 minutes anyway (a main checkout that got its node_modules later): no git calls every minute.
+  if [ -f "$pd/wtdeps-last" ] && [ -z "$(find "$sd" -newer "$pd/wtdeps-last" -print -quit 2>/dev/null)" ] \
+     && [ -z "$(find "$pd/wtdeps-last" -mmin +30 2>/dev/null)" ]; then return 0; fi
+  touch "$pd/wtdeps-last" 2>/dev/null || return 0
   seen="$pd/wtdeps-seen"; touch "$seen" 2>/dev/null || return 0
   cwds="$(jq -r '.cwd // empty | select(type == "string" and startswith("/"))' "$sd"/*.json 2>/dev/null | sort -u)"
   mains="$(printf '%s\n' "$cwds" | while IFS= read -r wt; do

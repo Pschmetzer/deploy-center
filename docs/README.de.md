@@ -45,6 +45,7 @@ sind mit *(englisch)* markiert.
 | [../examples/README.de.md](../examples/README.de.md) | Deployen ohne Mac (CI) |
 | [../integrations/README.de.md](../integrations/README.de.md) | Die Erweiterungen: Prompt, Raycast, Alfred, SwiftBar, Editoren, Benachrichtigungen und mehr |
 | [IDEAS.md](IDEAS.md) *(englisch)* | Fixes und Ideen aus dem Lesen des ganzen Repos, mit Aufwand, Nutzen und dem Pull Request dazu |
+| [RELEASING.md](RELEASING.md) *(englisch)* | Mac-App und CLI veröffentlichen: Zertifikat, Notarisierung, Sparkle, Homebrew, was tun, wenn ein Schritt scheitert (für Maintainer) |
 | [APP-STORE.md](APP-STORE.md) *(englisch)* | Die iPhone-App veröffentlichen (für Maintainer) |
 
 Welche Seiten es auf Deutsch gibt und was bei einer Änderung mitzuziehen ist, steht unter „Language“ in

@@ -267,7 +267,8 @@ priority (`taskpolicy -b`, else `nice 19`). Only what comes back by itself:
 
 The result is in `perf/maint.json` (steps, GB freed) and `perf/maint.log`. `"maintenance": {"enabled": false}` in
 `perf.json` turns it off; `everyDays` (7) and `dockerImageDays` (30) set the rhythm and the image age. The bigger
-cleanup stays with `deploys disk free` and `disk schedule`. In the process groups, OrbStack, Colima and Lima count
+cleanup stays with `deploys disk free` and `disk schedule`; their automatic runs (and the daily report) start at the
+same lowest priority. In the process groups, OrbStack, Colima and Lima count
 as "Docker, OrbStack and VMs".
 
 ## Shedding load under memory pressure
@@ -399,8 +400,9 @@ work in cloud sessions, are.
 not hold heavy commands (macOS keeps swap in use for hours after the pressure is gone; the swap rate and free swap
 hold them).
 
-`worktreeDeps` (on unless `false`): every minute the perf agent looks at the git worktrees of the repos the running
-Claude Code sessions work in (their folder in `~/.claude/sessions/*.json`, then `git worktree list`). A worktree made
+`worktreeDeps` (on unless `false`): when a session file changed (a session started or moved to another folder), and
+every 30 minutes anyway, the perf agent looks at the git worktrees of the repos the running Claude Code sessions work
+in (their folder in `~/.claude/sessions/*.json`, then `git worktree list`). A worktree made
 in the last day without `node_modules` gets the main checkout's as an APFS clone (`deploys worktree-deps`), so the
 session's `npm install` finds everything there and the worktree takes no extra space. Only when the lockfiles are
 byte for byte the main checkout's, macOS only, not while the Mac is red, at most 5 a minute, each worktree once

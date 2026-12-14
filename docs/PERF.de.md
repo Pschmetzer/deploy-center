@@ -236,7 +236,7 @@ Bericht, mit `--clean` auch beenden). Protokoll: `~/.config/deploys/perf/clean.l
 macht die Stufe gelb, hält schwere Befehle aber nicht an: macOS hält Swap stundenlang belegt, nachdem der Druck weg ist.
 Angehalten wird erst durch die Swap-Ausgabe und den freien Swap.
 
-`worktreeDeps` (an, außer `false`): Jede Minute schaut der perf-Agent in die Git-Worktrees der Repos, in denen die
+`worktreeDeps` (an, außer `false`): Wenn sich eine Session-Datei ändert, sonst alle 30 Minuten, schaut der perf-Agent in die Git-Worktrees der Repos, in denen die
 laufenden Claude-Code-Sessions arbeiten. Ein Worktree vom letzten Tag ohne `node_modules` bekommt die des
 Haupt-Checkouts als APFS-Klon (`deploys worktree-deps`): kein eigenes `npm install`, kein zusätzlicher Platz. Nur bei
 byte-gleichen Lockfiles, nur auf macOS, nicht wenn der Mac rot ist, höchstens 5 pro Minute, jeder Worktree einmal.
