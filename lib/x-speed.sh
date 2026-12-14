@@ -20,7 +20,7 @@
 # A round: GitHub is read once; every repo with work gets its own worker (`deploys prs run --yes` for that repo, its own
 # lock locks/prs.<owner>__<name> and its own state file), as many at once as there are workers. The round holds the global
 # lock locks/prs, so the normal 5-minute pass waits meanwhile. Workers have no caps and may merge several PRs per base.
-# After a round that merged something: `deploy-changed --yes --skip-failed` (set deploy off to leave going live to you),
+# After a round that merged something: `deploy-changed --yes --skip-failed` only with `set deploy on` (off by default: going live stays with you),
 # and autofix without caps (the cloud engine needs a routine; set autofix off to leave it). A round waits only while memory or swap is
 # tight (the same brake as deploys prs); CPU load never stops merging. The Mac must never hang.
 # What `prs run` allows still holds: autoResolve and autoMerge (prs.json) decide what a worker may do at all.
@@ -66,10 +66,10 @@ speed_conf() {
   { cat "$(speed_file)" 2>/dev/null || echo '{}'; } | jq -c '(if type == "object" then . else {} end) as $f
     | $f + {on: ($f.on == true), since: ($f.since // null),
        auto: {enabled: ($f.auto.enabled == true), threshold: ($f.auto.threshold | if type == "number" and . >= 1 then floor else 50 end)},
-       deploy: ($f.deploy != false), autofix: ($f.autofix != false),
+       deploy: ($f.deploy == true), autofix: ($f.autofix != false),
        workers: ($f.workers | if type == "number" and . >= 0 then floor else 0 end), loadGuard: ($f.loadGuard == true),
        shards: ($f.shards | if type == "number" and . >= 1 then floor else 1 end)}' 2>/dev/null \
-    || echo '{"on":false,"since":null,"auto":{"enabled":false,"threshold":50},"deploy":true,"autofix":true,"workers":0,"loadGuard":false,"shards":1}'
+    || echo '{"on":false,"since":null,"auto":{"enabled":false,"threshold":50},"deploy":false,"autofix":true,"workers":0,"loadGuard":false,"shards":1}'
 }
 speed_save() { jq . | atomic_write "$(speed_file)" || die "Could not write $(speed_file)"; }
 speed_state() { { [ -s "$(speed_state_file)" ] && jq -c 'if type == "object" then . else {} end' "$(speed_state_file)" 2>/dev/null; } || echo '{}'; }

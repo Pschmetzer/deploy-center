@@ -330,7 +330,7 @@ struct SpeedSettings: View {
                 Task { await watch.run(["set", "threshold", String(max(n, 1))]) }
             }
             Toggle(L("Deploy after each round", "Nach jeder Runde deployen"), isOn: Binding(
-                get: { s?.deploy ?? true }, set: { on in Task { await watch.run(["set", "deploy", on ? "on" : "off"]) } }))
+                get: { s?.deploy ?? false }, set: { on in Task { await watch.run(["set", "deploy", on ? "on" : "off"]) } }))
                 .help(L("deploy-changed --yes --skip-failed after a round that merged something.",
                         "deploy-changed --yes --skip-failed nach einer Runde, die etwas gemergt hat."))
             Toggle(L("Autofix without caps after each round", "Autofix ohne Grenzen nach jeder Runde"), isOn: Binding(
