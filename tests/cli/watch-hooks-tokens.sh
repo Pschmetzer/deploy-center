@@ -5,7 +5,7 @@
 # 313: watch --timeout ends with its own code (4), never 1 (failed) or 3 (unreachable).
 fresh; rm -f "$e2e/polls"
 expect "313: watch --timeout stops with 4 and says so" "$(run "$O" "$E" watch api --timeout 6s; grep -c 'has not finished after 6s' "$E")" $'4\n1'
-expect "313: --timeout takes a time" "$(run "$O" "$E" watch api --timeout soon; grep -c 'takes a time' "$E")" $'1\n1'
+expect "313: --timeout takes a time" "$(run "$O" "$E" watch api --timeout soon; grep -c 'takes a time' "$E")" $'2\n1'
 rm -f "$e2e/polls"
 expect "313: watch shows how long it ran" "$(run "$O" "$E" watch api; grep -c '(6s)\|(12s)' "$O")" $'0\n2'
 

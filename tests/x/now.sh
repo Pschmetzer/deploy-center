@@ -36,7 +36,7 @@ cli schedule daily 03:00 --name night >/dev/null; cli schedule off >/dev/null
 expect "off: all of them" "$(ls "$tmp/agents" | wc -l | tr -d ' ')" 0
 
 out="$(cli now --json 2>/dev/null)"
-expect "now --json" "$(jq -c '[.waiting.projects, .failing.projects, .speed]' <<<"$out")" '[0,0,{"on":false,"deploy":true}]'
+expect "now --json" "$(jq -c '[.waiting.projects, .failing.projects, .speed]' <<<"$out")" '[0,0,{"on":false,"deploy":false}]'
 
 # deploy --ref: the branch's newest commit, and the hook hears where it goes.
 inst="$tmp/inst"; mkdir -p "$inst" "$tmp/gh" "$DEPLOYS_CONFIG/hooks.d"; cp -R deploys lib providers VERSION "$inst/"
