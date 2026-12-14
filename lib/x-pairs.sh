@@ -40,11 +40,11 @@ x_pairs_main() {
       --min) case "${2:-}" in ''|*[!0-9]*|0|1) die_usage "--min takes a number, 2 or more" ;; esac; min="$2"; shift ;;
       --within)
         case "${2:-}" in
-          *m) n="${2%m}"; case "$n" in ''|*[!0-9]*|????*) n="" ;; esac ;;
+          *m) n="${2%m}"; case "$n" in ''|*[!0-9]*|?????*) n="" ;; esac ;;
           *h) n="${2%h}"; case "$n" in ''|*[!0-9]*|???*) n="" ;; *) n=$((10#$n * 60)) ;; esac ;;
           *) n="" ;;
         esac
-        case "$n" in ''|0) die_usage "--within takes minutes or hours: 10m, 1h" ;; esac
+        case "${n//0/}" in '') die_usage "--within takes minutes or hours: 10m, 1h" ;; esac
         # 10#: "08" is eight, not a bad octal number.
         within=$((10#$n * 60)); shift ;;
       *) die_usage "Unknown option $1. Usage: deploys pairs [--days 90] [--within 10m] [--min 3] [--json]" ;;
@@ -52,7 +52,7 @@ x_pairs_main() {
     shift
   done
   [ "${#days}" -le 5 ] && [ "$days" -le 3650 ] || die_usage "--days: 3650 at most"
-  [ "$within" -le 86400 ] || die "--within: 24h at most"
+  [ "$within" -le 86400 ] || die_usage "--within: 24h at most"
   [ "${#min}" -le 5 ] || die_usage "--min: too large"
   jf="$(journal_file)"; now="$(date +%s)"; [ -s "$jf" ] || jf=/dev/null
   out="$(pairs_from "$now" "$days" "$within" "$min" < "$jf")" || die "Could not read the journal"

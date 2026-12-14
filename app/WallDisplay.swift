@@ -18,6 +18,13 @@ enum WallTile: Int, Comparable {
         items.sorted { (of($0), $0.name.lowercased()) < (of($1), $1.name.lowercased()) }
     }
 
+    /// Said over the tiles when a list could not be read or is the last run's copy: a green tile may be old then. Pure.
+    static func staleNote(_ platforms: [String]) -> String? {
+        guard !platforms.isEmpty else { return nil }
+        let names = platforms.joined(separator: ", ")
+        return L("Not current: \(names) – the tiles show the last copy", "Nicht aktuell: \(names) – die Kacheln zeigen den letzten Stand")
+    }
+
     var word: String {
         switch self {
         case .failed: return L("Failed", "Fehlgeschlagen")
@@ -49,6 +56,10 @@ struct WallDisplayView: View {
 
     private var items: [Item] { WallTile.sorted(store.allItems.filter { !store.isHidden($0) }) }
 
+    private var stale: String? {
+        WallTile.staleNote(Platform.allCases.filter { store.lastLoadError[$0] != nil || store.fromCache.contains($0) }.map(\.rawValue))
+    }
+
     var body: some View {
         let list = items
         VStack(alignment: .leading, spacing: 16) {
@@ -60,6 +71,9 @@ struct WallDisplayView: View {
                 Spacer()
                 TimelineView(.everyMinute) { c in Text(c.date, style: .time).font(.title).monospacedDigit() }
                 Button(L("Full screen", "Vollbild")) { NSApp.keyWindow?.toggleFullScreen(nil) }
+            }
+            if let stale {
+                Label(stale, systemImage: "exclamationmark.triangle.fill").font(.title3).foregroundStyle(Color.warningText)
             }
             if list.isEmpty {
                 Text(L("No projects yet: the main window loads them.", "Noch keine Projekte: Das Hauptfenster lädt sie."))

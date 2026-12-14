@@ -115,8 +115,10 @@ x_agenda_main() {
       [ -z "$w" ] || agenda_daily "{\"at\":\"$(printf '%02d:%02d' "${w% *}" "${w#* }")\"}" evening "evening report" false "$days" "$today" "$now"
     fi
     if [ -s "$CONFIG_DIR/deploy-at.json" ]; then
-      jq -r --argjson now "$now" --argjson end "$((now + days * 86400))" '.[]? | select((.at | type) == "number" and .at > $now and .at <= $end)
-        | "\(.at)\tdeploy-at\t\(.platform):\(.name)\(if .sha then " if the branch is still at \(.sha[0:7])" else "" end)\ttrue\t"' "$CONFIG_DIR/deploy-at.json" 2>/dev/null
+      # A damaged file is no plan (as deployat_load), not a silent end of the whole agenda.
+      jq -r --argjson now "$now" --argjson end "$((now + days * 86400))" 'if type == "array" then .[] else empty end
+        | select(type == "object" and (.at | type) == "number" and .at > $now and .at <= $end)
+        | "\(.at)\tdeploy-at\t\(.platform):\(.name)\(if (.sha | type) == "string" then " if the branch is still at \(.sha[0:7])" else "" end)\ttrue\t"' "$CONFIG_DIR/deploy-at.json" 2>/dev/null || true
     fi
   )"
   rows="$(printf '%s\n' "$rows" | { grep . || true; } | sort -n | while IFS=$'\t' read -r e k w dep _; do

@@ -73,7 +73,7 @@ slo_months_print() {
 slo_print() {
   jq -r '
     "Success of deploys, the last \(.days) days\(if .goalPercent != null then ", goal \(.goalPercent)%" else " (no goal set: deploys slo set 95)" end)",
-    (if (.rows | length) == 0 then "  nothing in the journal for this time" else (.rows[] | "  \(if .met == false then "BELOW " elif .met == true then "ok    " else "      " end)\(.project)  \(.successPercent)%  (\(.deploys) deploys, \(.failures) failures)") end),
+    (if (.rows | length) == 0 then "  nothing in the journal for this time" else (.rows[] | "  \(if .met == false then "BELOW " elif .met == true then "ok    " else "      " end)\(.project)  \(.successPercent)%  (\(.deploys) deploy\(if .deploys == 1 then "" else "s" end), \(.failures) failure\(if .failures == 1 then "" else "s" end))") end),
     (if .below > 0 then "\(.below) below the goal." else empty end)'
 }
 
@@ -92,7 +92,7 @@ x_slo_main() {
   esac
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --days) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
+      --days) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--days takes a number of days, 1 or more" ;; esac; [ -n "${2//0/}" ] || die_usage "--days takes a number of days, 1 or more"; days="$2"; shift ;;
       --goal) goal="$(slo_percent "${2:-}")" || die_usage "--goal takes a percent, more than 0 and up to 100 (95, 99.5)"; shift ;;
       --project) [ -n "${2:-}" ] || die_usage "--project takes a project name"; project="$2"; shift ;;
       --by-month) [ "$months" != 0 ] || months=6 ;;

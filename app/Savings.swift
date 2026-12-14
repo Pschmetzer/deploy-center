@@ -865,6 +865,7 @@ struct LedgerView: View {
         }
         VStack(alignment: .leading, spacing: 8) {
             ForEach(l.projects) { r in LedgerRow(row: r) }
+            LedgerExportButton(ledger: l)
         }
     }
 

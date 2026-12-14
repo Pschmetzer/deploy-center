@@ -228,9 +228,33 @@ final class PerfMonitor: ObservableObject {
         if let r = try? await Tool.json(["perf", "reap", "--all", "--json"], as: ReapAnswer.self, timeout: 60), r.runs != runs { runs = r.runs }
     }
 
+    /// Is `now` still the run that was on screen? A process id can be given out again: class, name and folder
+    /// must match and it must not be younger than it was (the script reports the age, not the start time).
+    nonisolated static func sameRun(_ shown: CheckRun, _ now: CheckRun) -> Bool {
+        shown.pid == now.pid && shown.kind == now.kind && shown.key == now.key && shown.folder == now.folder && now.ageS >= shown.ageS
+    }
+
+    /// From the menu, where one slip of the mouse would end a process: asks first.
+    func confirmStopRun(_ r: CheckRun) async {
+        let a = NSAlert()
+        a.messageText = L("Stop this process?", "Diesen Prozess beenden?")
+        a.informativeText = r.line + "\n" + L("Stops the process with everything under it.", "Beendet den Prozess mit allem darunter.")
+        a.addButton(withTitle: L("Stop", "Beenden"))
+        a.addButton(withTitle: L("Cancel", "Abbrechen"))
+        NSApp.activate(ignoringOtherApps: true)
+        guard a.runModal() == .alertFirstButtonReturn else { return }
+        await stopRun(r)
+    }
+
     /// Stop one run with its whole process tree: only from a click. True when it was stopped.
     @discardableResult
     func stopRun(_ r: CheckRun) async -> Bool {
+        // The list on screen can be two minutes old: looked at again right before.
+        await refreshRuns(force: true)
+        guard runs.contains(where: { Self.sameRun(r, $0) }) else {
+            message = L("\(r.key) is no longer running; nothing was stopped.", "\(r.key) läuft nicht mehr; nichts wurde beendet.")
+            return false
+        }
         var ok = false
         do {
             _ = try await Tool.run(["perf", "reap", "--pid", String(r.pid), "--yes"], timeout: 60)
@@ -315,7 +339,7 @@ struct PerfMenuSection: View {
                 let shown = flagged + perf.runs.filter { !$0.flagged }.prefix(max(0, 10 - flagged.count))
                 Menu(L("Processes (\(flagged.count) hung or unused)", "Prozesse (\(flagged.count) hängen oder ungenutzt)")) {
                     ForEach(shown) { r in
-                        Button((r.flagged ? "⚠︎ " : "") + L("Stop ", "Beenden: ") + r.line) { Task { await perf.stopRun(r) } }
+                        Button((r.flagged ? "⚠︎ " : "") + L("Stop ", "Beenden: ") + r.line + " …") { Task { await perf.confirmStopRun(r) } }
                     }
                     Divider()
                     Text(L("Stops the process with everything under it.", "Beendet den Prozess mit allem darunter."))

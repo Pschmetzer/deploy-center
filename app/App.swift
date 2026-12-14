@@ -626,8 +626,12 @@ struct SettingsView: View {
 
     @ViewBuilder private var shortcutsSection: some View {
         Section(L("Keyboard shortcuts", "Tastenkürzel")) {
-            ForEach(SettingsText.shortcuts, id: \.keys) { s in
-                LabeledContent(s.what) { Text(s.keys).monospaced().foregroundStyle(.secondary) }
+            ForEach(SettingsText.shortcutGroups) { g in
+                DisclosureGroup(g.name) {
+                    ForEach(g.entries) { e in
+                        LabeledContent(e.title) { Text(e.keys).monospaced().foregroundStyle(.secondary) }
+                    }
+                }
             }
         }
     }

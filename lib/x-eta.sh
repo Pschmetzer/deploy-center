@@ -14,7 +14,7 @@ eta_from() {
   jq -nc --argjson want "$1" --argjson bt "$2" '
     def bare: split("/") | .[1:] | join("/");
     def plat: split("/")[0] | ascii_downcase;
-    ($bt.projects | map(.p50) | sort | if length == 0 then null else .[(length / 2 | floor)] end) as $all
+    ($bt.projects | map(.p50) | sort | if length == 0 then null elif length % 2 == 1 then .[(length / 2 | floor)] else ((.[length / 2 - 1] + .[length / 2]) / 2 | round) end) as $all
     | [$want[] | . as $w
         | ([$bt.projects[] | select((.project | bare) == $w.name and ($w.platform == null or (.project | plat) == ($w.platform | ascii_downcase)))]
            | max_by(.builds)) as $m
@@ -41,7 +41,7 @@ x_eta_main() {
   local days=90 names=() want jf now bt out
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --days) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
+      --days) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--days takes a number of days, 1 or more" ;; esac; [ -n "${2//0/}" ] || die_usage "--days takes a number of days, 1 or more"; days="$2"; shift ;;
       -*) die_usage "Unknown option $1. Usage: deploys eta [<project>...] [--days 90] [--json]" ;;
       *) case "$1" in *[!A-Za-z0-9._:/@-]*) die "A project name has letters, digits and . _ : / @ - only" ;; esac; names+=("$1") ;;
     esac

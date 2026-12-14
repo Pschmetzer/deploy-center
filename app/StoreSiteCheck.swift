@@ -10,10 +10,18 @@ extension Store {
     /// Once a day every https site, so a certificate of a project not deployed for long is noticed too.
     func checkCertificatesDaily() async {
         let d = UserDefaults.standard, today = localDay()
+        if Bundle.main.bundleIdentifier != nil { Self.staleDayMarks(d.dictionaryRepresentation(), today: today).forEach(d.removeObject(forKey:)) }
         guard Bundle.main.bundleIdentifier != nil, !Demo.on, d.string(forKey: "certDailyCheck") != today, !allItems.isEmpty else { return }
         d.set(today, forKey: "certDailyCheck")
         for i in allItems where !isHidden(i) {
             if let u = i.link.flatMap(URL.init(string:)) { await checkCertificate(i, u) }
+        }
+    }
+    /// The "already said today" marks of a project (certificate, budget) that are of an earlier day: they no
+    /// longer hold anything back, and for a deleted project they would stay forever.
+    nonisolated static func staleDayMarks(_ all: [String: Any], today: String) -> [String] {
+        all.compactMap { key, value in
+            ["certWarned.", "budgetAlarm|", "budgetOverAlarm|"].contains { key.hasPrefix($0) } && value as? String != today ? key : nil
         }
     }
     private func checkCertificate(_ item: Item, _ url: URL) async {
@@ -117,14 +125,49 @@ extension Store {
         return URLSession(configuration: c)
     }()
 
-    /// The HTTP status of an address, nil when nothing answered.
-    nonisolated private static func probe(_ url: URL, timeout: TimeInterval) async -> Int? {
+    /// The HTTP status of an address (nil when nothing answered) and where the redirects ended.
+    nonisolated private static func probe(_ url: URL, timeout: TimeInterval) async -> (code: Int?, final: URL?) {
         var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: timeout)
         req.setValue("DeployCenter (post-deploy check)", forHTTPHeaderField: "User-Agent")
         // Only the status is needed: stop reading once the headers are in.
-        guard let (bytes, resp) = try? await probeSession.bytes(for: req, delegate: PublicRedirectDelegate()) else { return nil }
+        guard let (bytes, resp) = try? await probeSession.bytes(for: req, delegate: PublicRedirectDelegate()) else { return (nil, nil) }
         bytes.task.cancel()
-        return (resp as? HTTPURLResponse)?.statusCode
+        return ((resp as? HTTPURLResponse)?.statusCode, resp.url)
+    }
+
+    /// Where a redirect ended: nothing to say, another host, or a login or maintenance page.
+    enum Landing: Equatable { case expected, otherHost(String), gate(String) }
+    /// "www." aside, the host should be the one asked for. A path like /login or /maintenance that the
+    /// asked address does not have answers 200 too, but is not the site.
+    nonisolated static func landing(asked: URL, final: URL?) -> Landing {
+        guard let final, let to = final.host?.lowercased(), let from = asked.host?.lowercased() else { return .expected }
+        func bare(_ h: String) -> String { h.hasPrefix("www.") ? String(h.dropFirst(4)) : h }
+        func gated(_ u: URL) -> Bool {
+            u.pathComponents.contains { ["login", "signin", "sign-in", "sso", "maintenance"].contains($0.lowercased()) }
+        }
+        if gated(final), !gated(asked) { return .gate(to + final.path) }
+        return bare(to) == bare(from) ? .expected : .otherHost(to)
+    }
+
+    private static let landingKey = "redirectHosts"
+    /// A login or maintenance page is said after every deploy; another host only when it is new for this
+    /// address (a redirect to the own domain is normal). Never a reason to roll back.
+    private func noteLanding(_ item: Item, _ url: URL, _ final: URL?) {
+        let d = UserDefaults.standard, k = Self.key(item) + "|" + url.absoluteString
+        var seen = d.dictionary(forKey: Self.landingKey) as? [String: String] ?? [:]
+        let before = seen[k]
+        let target: String, repeated: Bool
+        switch Self.landing(asked: url, final: final) {
+        case .expected:
+            seen[k] = nil; d.set(seen, forKey: Self.landingKey)
+            return
+        case .otherHost(let h): target = h; repeated = before == h
+        case .gate(let p): target = p; repeated = false
+        }
+        seen[k] = target; d.set(seen, forKey: Self.landingKey)
+        guard !repeated else { return }
+        say(L("\(item.name) is live, but redirects elsewhere", "\(item.name) ist live, leitet aber woandershin"),
+            url.absoluteString + " → " + target, ok: false, project: item.name, key: Self.key(item))
     }
 
     /// "Check the site now" from a row's menu: one request, the answer in a note. Looks only: it never rolls back.
@@ -137,13 +180,20 @@ extension Store {
         defer { checkingSite.remove(key) }
         show(Toast(text: L("\(Demo.mask(item.name)) is being checked …", "\(Demo.mask(item.name)) wird geprüft …"), ok: true))
         let t0 = Date()
-        let code = await Self.probe(url, timeout: 20)
+        let (code, final) = await Self.probe(url, timeout: 20)
         let ms = Int(Date().timeIntervalSince(t0) * 1000)
         let name = Demo.mask(item.name)
         let fine = code != nil && Self.siteVerdict(code: code, networkUp: true) == .fine
-        show(Toast(text: code.map { fine ? L("\(name) answers \($0) in \(ms) ms", "\(name) antwortet mit \($0) in \(ms) ms")
-                                         : L("\(name) answers \($0)", "\(name) antwortet mit \($0)") }
-                         ?? L("\(name) does not answer", "\(name) antwortet nicht"), ok: fine))
+        var text = code.map { fine ? L("\(name) answers \($0) in \(ms) ms", "\(name) antwortet mit \($0) in \(ms) ms")
+                                   : L("\(name) answers \($0)", "\(name) antwortet mit \($0)") }
+                   ?? L("\(name) does not answer", "\(name) antwortet nicht")
+        let away: String?
+        switch Self.landing(asked: url, final: final) {
+        case .expected: away = nil
+        case .otherHost(let h), .gate(let h): away = h
+        }
+        if let away { text += L(", after a redirect to \(Demo.mask(away))", ", nach Weiterleitung auf \(Demo.mask(away))") }
+        show(Toast(text: text, ok: fine && away == nil))
     }
 
     /// After going live: every address in turn; the first is timed and watched.
@@ -200,8 +250,10 @@ extension Store {
         // A fresh Render service can answer 502/503 for a few seconds: ask up to three times.
         for attempt in 0..<3 {
             let t0 = Date()
-            code = await Self.probe(url, timeout: 20)
+            let answer = await Self.probe(url, timeout: 20)
+            code = answer.code
             if Self.siteVerdict(code: code, networkUp: true) == .fine {
+                noteLanding(item, url, answer.final)
                 // Every address keeps its own last status; only the first is timed and watched.
                 if let c = code { noteAccessChange(item, c, url: url) }
                 if timed {
@@ -275,7 +327,7 @@ extension Store {
                 // A new deploy of the row is checked on its own.
                 if self.itemNow(item)?.state.isActive == true { self.endWatch(key); return }
                 let t0 = Date()
-                let code = await Self.probe(url, timeout: 20)
+                let code = await Self.probe(url, timeout: 20).code
                 let took = Int(Date().timeIntervalSince(t0) * 1000)
                 let up = code != nil ? true : await Self.networkUp()
                 let v = Self.siteVerdict(code: code, networkUp: up)
@@ -317,9 +369,26 @@ extension Store {
             watch(item, u, mayRollBack: false, until: Date(timeIntervalSince1970: t))
         }
     }
-    /// Is this Mac online? Asked of the system itself (no third-party server sees the address): a
-    /// path monitor's first answer. When it gives none within two seconds, the Mac counts as online.
+    /// Is this Mac online? First the system's own path monitor, then, behind a path that looks fine,
+    /// Apple's captive portal page (the one macOS itself asks; the site's address is not sent): a hotel
+    /// Wi-Fi before its login has a "satisfied" path and still reaches nothing.
     nonisolated private static func networkUp() async -> Bool {
+        guard await pathSatisfied() else { return false }
+        guard let url = URL(string: "https://captive.apple.com/hotspot-detect.html") else { return true }
+        let req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 8)
+        do {
+            let (data, resp) = try await probeSession.data(for: req, delegate: PublicRedirectDelegate())
+            return captiveAnswerIsOpen(code: (resp as? HTTPURLResponse)?.statusCode, body: String(decoding: data.prefix(4096), as: UTF8.self))
+        } catch {
+            // A DNS filter that blocks the name says nothing about the network. Anything else (no
+            // connection, a portal's certificate) counts as offline, so nothing is rolled back.
+            let code = (error as? URLError)?.code
+            return code == .cannotFindHost || code == .dnsLookupFailed
+        }
+    }
+    nonisolated static func captiveAnswerIsOpen(code: Int?, body: String) -> Bool { code == 200 && body.contains("Success") }
+    /// The path monitor's first answer. When it gives none within two seconds, the path counts as fine.
+    nonisolated private static func pathSatisfied() async -> Bool {
         await withCheckedContinuation { cont in
             let monitor = NWPathMonitor()
             let once = OnceFlag()

@@ -22,29 +22,80 @@ struct FreezeReply: Decodable, Equatable {
     /// "HH:MM" when the closed time that holds now ends, if the script names an end ("to"). Read as the
     /// script reads it: in `tz`, and a time past midnight belongs to the day it started on.
     func opensAt(now: Date = Date(), calendar: Calendar = .current) -> String? {
-        var cal = calendar
-        if let tz, let zone = TimeZone(identifier: tz) { cal.timeZone = zone }
+        let cal = zoned(calendar)
         let minutes = cal.component(.hour, from: now) * 60 + cal.component(.minute, from: now)
-        func mins(_ t: String?) -> Int? {
-            guard let p = t?.split(separator: ":"), p.count == 2, let h = Int(p[0]), let m = Int(p[1]) else { return nil }
-            return h * 60 + m
-        }
-        func on(_ r: Rule, _ day: Date) -> Bool {
-            let wd = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"][cal.component(.weekday, from: day) - 1]
-            if let d = r.days, !d.isEmpty, !d.contains(where: { $0.lowercased().hasPrefix(wd) }) { return false }
-            guard let dates = r.dates else { return true }
-            let c = cal.dateComponents([.year, .month, .day], from: day)
-            return dates.contains(String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0))
-        }
         let yesterday = cal.date(byAdding: .day, value: -1, to: now) ?? now
         for r in rules ?? [] {
-            guard let to = r.to, let end = mins(to) else { continue }
-            let start = mins(r.from) ?? 0
-            let holds = start <= end ? on(r, now) && minutes >= start && minutes < end
-                                     : (on(r, now) && minutes >= start) || (on(r, yesterday) && minutes < end)
+            guard let to = r.to, let end = Self.minutes(to) else { continue }
+            let start = Self.minutes(r.from) ?? 0
+            let holds = start <= end ? Self.applies(r, on: now, cal) && minutes >= start && minutes < end
+                                     : (Self.applies(r, on: now, cal) && minutes >= start) || (Self.applies(r, on: yesterday, cal) && minutes < end)
             if holds { return to }
         }
         return nil
+    }
+
+    /// The calendar in the time zone of window.json, where one is set.
+    private func zoned(_ calendar: Calendar) -> Calendar {
+        var cal = calendar
+        if let tz, let zone = TimeZone(identifier: tz) { cal.timeZone = zone }
+        return cal
+    }
+    private static func minutes(_ t: String?) -> Int? {
+        guard let p = t?.split(separator: ":"), p.count == 2, let h = Int(p[0]), let m = Int(p[1]) else { return nil }
+        return h * 60 + m
+    }
+    private static func applies(_ r: Rule, on day: Date, _ cal: Calendar) -> Bool {
+        let wd = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"][cal.component(.weekday, from: day) - 1]
+        if let d = r.days, !d.isEmpty, !d.contains(where: { $0.lowercased().hasPrefix(wd) }) { return false }
+        guard let dates = r.dates else { return true }
+        let c = cal.dateComponents([.year, .month, .day], from: day)
+        return dates.contains(String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0))
+    }
+
+    /// When the state next changes: the end of the closed time that holds now, or the start of the next one.
+    /// Nil when that is more than a week away, or the rules disagree with what the script last said.
+    func nextChange(now: Date = Date(), calendar: Calendar = .current) -> Date? {
+        let cal = zoned(calendar)
+        let today = cal.startOfDay(for: now)
+        func at(_ m: Int, _ day: Date) -> Date? {
+            m >= 24 * 60 ? cal.date(byAdding: .day, value: 1, to: day) : cal.date(bySettingHour: m / 60, minute: m % 60, second: 0, of: day)
+        }
+        var spans: [(start: Date, end: Date)] = []
+        for offset in -1...8 {
+            guard let day = cal.date(byAdding: .day, value: offset, to: today),
+                  let next = cal.date(byAdding: .day, value: 1, to: day) else { continue }
+            for r in rules ?? [] where Self.applies(r, on: day, cal) {
+                let from = Self.minutes(r.from) ?? 0, to = Self.minutes(r.to) ?? 24 * 60
+                // "From" after "to" runs over midnight and belongs to the day it starts on.
+                if let s = at(from, day), let e = at(to, from <= to ? day : next), s < e { spans.append((s, e)) }
+            }
+        }
+        // Times that touch or overlap are one closed time.
+        var merged: [(start: Date, end: Date)] = []
+        for s in spans.sorted(by: { $0.start < $1.start }) {
+            if let last = merged.last, s.start <= last.end { merged[merged.count - 1].end = max(last.end, s.end) }
+            else { merged.append(s) }
+        }
+        let holding = merged.first { $0.start <= now && now < $0.end }
+        guard (holding != nil) == closed else { return nil }
+        let upcoming = merged.first(where: { $0.start > now })
+        guard let when = holding?.end ?? upcoming?.start, when.timeIntervalSince(now) <= 7 * 86400 else { return nil }
+        return when
+    }
+
+    /// "45 min", "2 h 10 min", "3 d 4 h".
+    static func span(_ seconds: TimeInterval) -> String {
+        let m = max(1, Int((seconds / 60).rounded(.up)))
+        if m >= 24 * 60 { return L("\(m / 1440) d \(m % 1440 / 60) h", "\(m / 1440) Tg. \(m % 1440 / 60) h") }
+        return m >= 60 ? "\(m / 60) h \(m % 60) min" : "\(m) min"
+    }
+
+    /// "opens in 2 h 10 min" while closed, "next closed time in 3 h 0 min" while open.
+    func countdown(now: Date = Date(), calendar: Calendar = .current) -> String? {
+        guard let at = nextChange(now: now, calendar: calendar) else { return nil }
+        let left = Self.span(at.timeIntervalSince(now))
+        return closed ? L("opens in \(left)", "öffnet in \(left)") : L("next closed time in \(left)", "nächste Sperre in \(left)")
     }
     /// Only when closed times are set; with none there is nothing to say.
     var visible: Bool { ruleCount > 0 }
@@ -69,7 +120,7 @@ struct FreezeReply: Decodable, Equatable {
     }
 
     var help: String {
-        let list = (rules ?? []).map { Self.ruleText($0) }.joined(separator: "; ")
+        let list = (rules ?? []).map { Self.ruleText($0) }.joined(separator: "; ") + (tz.map { " (\($0))" } ?? "")
         return L("Deploy window: \(list). Change it in Settings → Deploy → Deploy window, or with `deploys freeze`.",
                  "Deploy-Fenster: \(list). Ändern unter Einstellungen → Deploy → Deploy-Fenster oder mit `deploys freeze`.")
     }
@@ -79,11 +130,14 @@ struct FreezeReply: Decodable, Equatable {
 struct FreezeNote: View {
     /// Shared with the store, so the rows can say "deploys are closed" too.
     @Binding var reply: FreezeReply?
+    /// Moves once a minute, for the countdown.
+    @State private var now = Date()
 
     var body: some View {
         Group {
             if let r = reply, r.visible {
-                Label(r.footerText(demo: Demo.on), systemImage: r.closed ? "lock.fill" : "lock.open")
+                Label([r.footerText(demo: Demo.on), r.countdown(now: now)].compactMap { $0 }.joined(separator: " · "),
+                      systemImage: r.closed ? "lock.fill" : "lock.open")
                     .font(.caption.weight(r.closed ? .semibold : .regular))
                     .foregroundStyle(r.closed ? Color.warningText : Color.secondary)
                     .lineLimit(1)
@@ -93,6 +147,14 @@ struct FreezeNote: View {
         }
         .task {
             while !Task.isCancelled {
+                now = Date()
+                try? await Task.sleep(nanoseconds: 60_000_000_000)
+            }
+        }
+        .task {
+            while !Task.isCancelled {
+                // Screens off: nobody reads the footer, so no script either.
+                if await MainActor.run(body: { PollPace.screensAsleep }) { try? await Task.sleep(nanoseconds: 30_000_000_000); continue }
                 // A failed ask keeps the last answer: the lock does not vanish because of a hiccup.
                 if let r = try? await Tool.json(["freeze", "--json"], as: FreezeReply.self, timeout: 30) { reply = r }
                 let f = await MainActor.run { PollPace.now }

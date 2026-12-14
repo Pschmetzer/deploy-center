@@ -121,3 +121,21 @@ struct SearchQuery {
         text = words.joined(separator: " ")
     }
 }
+
+/// The journal the `pr:` search reads: loaded once and kept until the app writes to the journal, or
+/// for 30 seconds (the script appends too), instead of all archives again on every redraw of the list.
+@MainActor enum SearchJournal {
+    private static var cached: (at: Date, entries: [JournalEntry])?
+    private static var observer: NSObjectProtocol?
+    static func recent() -> [JournalEntry] {
+        if observer == nil {
+            observer = NotificationCenter.default.addObserver(forName: Journal.didAppend, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { cached = nil }
+            }
+        }
+        if let c = cached, Date().timeIntervalSince(c.at) < 30 { return c.entries }
+        let e = Journal.load(limit: 3000)
+        cached = (Date(), e)
+        return e
+    }
+}
