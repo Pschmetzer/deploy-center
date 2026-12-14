@@ -182,7 +182,7 @@
 <p>Ist der Git-Auto-Deploy an, baut jeder Push. Ein Workflow gibt dir dieselbe Automatik nach einer Regel, die du wählst. Nimm eine der drei.</p>
 <h2 id="label">1. Ein Deploy-Hook per Label</h2>
 <p>Lege unter <b>Project → Settings → Git → Deploy Hooks</b> einen Deploy-Hook an und speichere seine URL als Secret mit dem Namen <code>VERCEL_DEPLOY_HOOK</code>. Ein Hook baut immer den neuesten Commit seines Branches.</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-yaml">name: Deploy on label
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Ein Deploy-Hook per Label"><code class="language-yaml">name: Deploy on label
 on:
   pull_request:
     types: [closed, labeled]
@@ -201,7 +201,7 @@ jobs:
 <p>Ein gemergter Pull Request mit dem Label <code>deploy</code> startet einen Build. Andere Merges kosten nichts. Die Hook-URL ist geheim: Wer sie hat, kann einen Build starten.</p>
 <h2 id="prebuilt">2. Ein Prebuilt-Deploy mit der Vercel-CLI</h2>
 <p>Baue im Runner und lade das Ergebnis hoch, dann baut Vercel gar nicht selbst. Der Token ist ein Secret mit dem Namen <code>VERCEL_TOKEN</code>. Lege die CLI-Version fest, die du getestet hast.</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">npm install -g vercel@VERSION
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Ein Prebuilt-Deploy mit der Vercel-CLI"><code class="language-bash">npm install -g vercel@VERSION
 vercel pull --yes --environment=production --token "$VERCEL_TOKEN"
 vercel build --prod --token "$VERCEL_TOKEN"
 vercel deploy --prebuilt --prod --token "$VERCEL_TOKEN"</code></pre>
@@ -278,7 +278,7 @@ vercel deploy --prebuilt --prod --token "$VERCEL_TOKEN"</code></pre>
       <li><a href="/datenschutz.html">Datenschutz</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
+  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

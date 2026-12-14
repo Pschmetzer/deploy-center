@@ -172,18 +172,18 @@
 <p class="langnote"><a href="/guides/read-only-deploy-reports-on-a-server-with-docker/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="cli">1. Das CLI-Image bauen und lesen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">docker build -f integrations/docker/Dockerfile -t deploys .     # im Wurzelordner des Repos
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Das CLI-Image bauen und lesen"><code class="language-bash">docker build -f integrations/docker/Dockerfile -t deploys .     # im Wurzelordner des Repos
 docker run --rm -e VERCEL_TOKEN -e RENDER_API_KEY -e GH_TOKEN \
   -v "$PWD/deploys-config:/config" deploys changed --json</code></pre>
 <p>Schlüssel kommen aus der Umgebung und werden nie ins Image geschrieben. <code>/config</code> ist der Konfigurationsordner: Leg deine <code>vercel-repos.json</code> dorthin. Das Image läuft als Benutzer ohne Sonderrechte; ein eingebundener Ordner behält seinen Besitzer vom Host, also gib <code>--user "$(id -u):$(id -g)"</code> mit, wenn ein Befehl dort schreiben muss. Ohne Vercel lässt <code>--build-arg WITH_VERCEL=0</code> dessen CLI weg: 567 MB statt 1,09 GB.</p>
 <h2 id="jobs">2. Den Plan schreiben</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-text">every 30m out=/data/changed.json deploys changed --json
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Den Plan schreiben"><code class="language-text">every 30m out=/data/changed.json deploys changed --json
 every 6h  statuspage --config /config/statuspage.json --out /data/status
 daily 06:10 badge-stats /data/badges --days 30
 weekly mon 07:30 report --out /data/reports --period week</code></pre>
 <p>Eine Zeile beginnt mit <code>every 30m|6h|1d</code>, <code>daily HH:MM</code> oder <code>weekly mon HH:MM</code> (UTC), dann optional <code>out=DATEI</code>, dann der Job. Jobs sind <code>deploys</code>-Lesebefehle wie <code>changed</code>, <code>status</code>, <code>plan</code>, <code>digest</code> oder <code>costs</code>, dazu <code>statuspage</code>, <code>badges</code>, <code>badge-stats</code>, <code>report</code> und <code>notify</code>. Jeder läuft mit <code>DEPLOYS_READONLY=1</code>.</p>
 <h2 id="run">3. Starten und gesund halten</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">docker build -f integrations/docker/Dockerfile.cron -t deploys-cron .
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Starten und gesund halten"><code class="language-bash">docker build -f integrations/docker/Dockerfile.cron -t deploys-cron .
 cp integrations/docker/jobs.example.conf deploys-config/jobs.conf   # dann anpassen
 docker run --rm -v "$PWD/deploys-config:/config" deploys-cron --check   # der Plan; führt nichts aus
 docker run -d --name deploys-cron -e VERCEL_TOKEN -e RENDER_API_KEY -e GH_TOKEN \
@@ -251,7 +251,7 @@ docker run -d --name deploys-cron -e VERCEL_TOKEN -e RENDER_API_KEY -e GH_TOKEN 
       <li><a href="/datenschutz.html">Datenschutz</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
+  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

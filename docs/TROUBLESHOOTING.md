@@ -295,6 +295,42 @@ A rollback goes back to the deploy before the live one, on every host except a p
 next push deploys again, so turn it off or fix forward. It does not undo database migrations or environment changes.
 `deploys verify <project>` rolls back by itself on a 5xx; `--no-rollback` only reports. See [SAFE-DEPLOY.md](SAFE-DEPLOY.md).
 
+## Editor, launcher and menu bar add-ons
+
+### VS Code, Cursor or Windsurf says "deploys not found"
+
+The extension looks in the setting `deployCenter.cliPath`, then inside `Deploy Center.app` in `/Applications` or
+`~/Applications`, then on `PATH` (also `/opt/homebrew/bin` and `/usr/local/bin`). Set `deployCenter.cliPath` to the file
+you mean. In an SSH, WSL or Dev Container window the extension runs on your own machine and shows every project, because
+it cannot read the remote folder's git remote from there. See [integrations/vscode](../integrations/vscode/README.md).
+
+### Raycast finds `deploys` but not `vercel`, or a key command fails
+
+Raycast starts commands with a short `PATH`; Homebrew's folders are added, others are not. Add the folder of `vercel` (for
+example a global npm folder) under **Extra PATH** in the extension's preferences. `deploys` gets only part of the
+environment: list the names a key command needs (`OP_SERVICE_ACCOUNT_TOKEN`, `VAULT_ADDR`) in `DEPLOYS_PASS_ENV`, comma
+separated. The VS Code extension works the same way. See [integrations/raycast](../integrations/raycast/README.md).
+
+### The SwiftBar plugin shows `Deploys ?`, or the prompt segment shows nothing
+
+`Deploys ?` means the CLI or `jq` is missing, or no project could be read; the plugin's menu says which. Install `jq`
+(`brew install jq`) and set `DEPLOYS` in the plugin's environment if the CLI is somewhere else. The prompt segment prints
+nothing while everything is live, and also until its first background refresh has finished:
+`deploys-prompt.sh --refresh` reads the CLI at once. See [integrations/swiftbar](../integrations/swiftbar/README.md) and
+[integrations/prompt](../integrations/prompt/README.md).
+
+### The pre-push hook says nothing
+
+It stays silent on purpose when `deploys` or `jq` is missing, the remote is not on GitHub or the check fails, and when no
+project of that repo still deploys on push. After `DEPLOYS_PREPUSH_TIMEOUT` seconds (default 20) it prints "no answer"
+and lets the push go. Check that `git config deploys.prepush.skip` is not `true` and `DEPLOYS_PREPUSH` is not `off`. See [integrations/hooks](../integrations/hooks/README.md).
+
+### The vercel shim says "the real vercel CLI was not found"
+
+Install the Vercel CLI (`npm i -g vercel`) or set `VERCEL_REAL_BIN` to it. `command -v vercel` must show the shim in
+`~/.local/bin`, before the real CLI in `PATH`. A shim that reaches itself again through a second copy or a symlink stops
+with exit 127. See [integrations/vercel-shim](../integrations/vercel-shim/README.md).
+
 ## A deploy was refused
 
 ### "deploy window closed"

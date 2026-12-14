@@ -178,21 +178,21 @@
 <p class="langnote"><a href="/de/anleitungen/projekte-der-reihe-nach-deployen/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="pairs">1. Which projects go together</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys pairs                        # the last 90 days, within 10 minutes, 3 times or more
+<pre tabindex="0" role="region" aria-label="Code example: Which projects go together"><code class="language-bash">deploys pairs                        # the last 90 days, within 10 minutes, 3 times or more
 deploys pairs --within 30m --min 5</code></pre>
 <p>The answer (made-up names):</p>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">Projects deployed together in the last 90 days (within 10 minutes, 3 times or more)
+<pre tabindex="0" role="region" aria-label="Code example: Which projects go together (2)"><code class="language-bash">Projects deployed together in the last 90 days (within 10 minutes, 3 times or more)
   shop-api + shop-web  14 times together (93% of the rounds of the rarer one)
   docs-web + shop-web  4 times together (40% of the rounds of the rarer one)
   Deploy them in an order: deploys group add &lt;name&gt; shop-api shop-web</code></pre>
 <p>Deploys that follow each other with gaps of at most <code>--within</code> form one round. "Together" is how many rounds of the rarer of the two had the other one too; 100% means never one without the other.</p>
 <h2 id="group">2. Save the order and run it</h2>
-<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">deploys group add shop shop-api shop-web    # first the API, then the frontend
+<pre tabindex="0" role="region" aria-label="Code example: Save the order and run it"><code class="language-bash">deploys group add shop shop-api shop-web    # first the API, then the frontend
 deploys group list
 deploys group run shop                     # shows the order and starts nothing
 deploys group run shop --yes               # starts them one after the other
 deploys group remove shop</code></pre>
-<pre tabindex="0" role="region" aria-label="Code example 4"><code class="language-bash">Group shop, in this order:
+<pre tabindex="0" role="region" aria-label="Code example: Save the order and run it (2)"><code class="language-bash">Group shop, in this order:
   1. shop-api
   2. shop-web
 [1/2] shop-api
@@ -205,7 +205,7 @@ Group shop is live.</code></pre>
 <p>The deploy window and project locks are asked for the whole group before the first member starts, so a closed window or a locked member cannot stop a group halfway. To deploy anyway, <code>--force "why"</code> gives a reason that goes into the journal: see <a href="/guides/deploy-freeze-friday/">a deploy freeze for Friday afternoon</a>.</p>
 <h2 id="team">4. Groups for the whole team</h2>
 <p>A <code>deploys group</code> lives in <code>groups.json</code> of your own config folder. A group the whole team shares goes into the shared config, and <code>deploys deploy group:&lt;name&gt;</code> starts it:</p>
-<pre tabindex="0" role="region" aria-label="Code example 5"><code class="language-json">{
+<pre tabindex="0" role="region" aria-label="Code example: Groups for the whole team"><code class="language-json">{
   "groups": { "shop": ["shop-api", "shop-web"] }
 }</code></pre>
 <p>See <a href="/docs/team/">team mode</a>. For deploys that wait for each other in a line instead, see <a href="/guides/deploy-queue/">the deploy queue</a>.</p>
@@ -224,12 +224,13 @@ Group shop is live.</code></pre>
   </div>
 </div>
 
-<p class="reference"><b>Reference:</b> <a href="/docs/cli/">CLI reference</a> · <a href="/docs/troubleshooting/">Troubleshooting</a></p>
+<p class="reference"><b>Reference:</b> <a href="/docs/extras/#pairs-what-goes-out-together">pairs: what goes out together</a> · <a href="/docs/team/">Team mode</a> · <a href="/docs/cli/">CLI reference</a></p>
 
 <div class="related"><h2>Related</h2><ul>
   <li><a href="/guides/deploy-queue/">The deploy queue</a></li>
   <li><a href="/guides/deploy-only-when-ci-is-green/">Deploy only when CI is green</a></li>
   <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deployment</a></li>
+  <li><a href="/guides/same-deploy-rules-for-the-whole-team/">The same deploy rules for the whole team: a file in the repo, observers and a two-person rule</a></li>
 </ul></div>
 </article></main>
 
@@ -271,7 +272,7 @@ Group shop is live.</code></pre>
       <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

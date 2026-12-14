@@ -190,7 +190,7 @@
 <p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
 <h1>Vercel Auto-Deploy abschalten: drei Wege</h1>
 <p class="answer">Damit Vercel nicht bei jedem Push deployt, trennst du das Git-Repo unter Project → Settings → Git, setzt <code>git.deploymentEnabled</code> in <code>vercel.json</code> auf <code>false</code> oder legst einen Ignored Build Step an, der die unerwünschten Builds abbricht. Trennen stoppt jeden Git-Build; die anderen beiden lassen das Repo verbunden und überspringen Builds nach Regel.</p>
-<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-12">12. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-13">13. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
 <p class="langnote"><a href="/guides/disable-vercel-auto-deploy/" hreflang="en" lang="en">English version</a></p>
 
 <div class="tablewrap" role="region" aria-label="Tabelle" tabindex="0"><table>
@@ -210,7 +210,7 @@
   <li>Klicke unter <b>Connected Git Repository</b> auf <b>Disconnect</b> und bestätige.</li>
   <li>Deploye von Hand aus einem Checkout des Branches:</li>
 </ol>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash"><span class="c"># Produktions-Deploy des Ordners, in dem du bist (der Build läuft bei Vercel)</span>
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Das Git-Repo trennen"><code class="language-bash"><span class="c"># Produktions-Deploy des Ordners, in dem du bist (der Build läuft bei Vercel)</span>
 vercel deploy --prod
 
 <span class="c"># oder auf deinem Rechner oder in CI bauen und das Ergebnis hochladen</span>
@@ -221,13 +221,13 @@ vercel deploy --prebuilt --prod</code></pre>
 <h2 id="deployment-enabled">2. <code>git.deploymentEnabled</code> in vercel.json</h2>
 <p>Das Repo bleibt verbunden, aber Vercel überspringt Git-Deployments für die Branches, die du abschaltest. Leg <code>vercel.json</code> in das Wurzelverzeichnis des Projekts.</p>
 <p>Aus für jeden Branch:</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-json">{
+<pre tabindex="0" role="region" aria-label="Codebeispiel: git.deploymentEnabled in vercel.json"><code class="language-json">{
   "git": {
     "deploymentEnabled": false
   }
 }</code></pre>
 <p>Nur Produktion aus, Vorschauen laufen weiter:</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-json">{
+<pre tabindex="0" role="region" aria-label="Codebeispiel: git.deploymentEnabled in vercel.json (2)"><code class="language-json">{
   "git": {
     "deploymentEnabled": {
       "main": false
@@ -239,7 +239,7 @@ vercel deploy --prebuilt --prod</code></pre>
 
 <h2 id="ignored-build-step">3. Ignored Build Step</h2>
 <p>Vercel führt vor jedem Git-Build einen Befehl aus. Exit-Code <b>0 bricht</b> den Build ab, Exit-Code <b>1 lässt ihn laufen</b>. Du setzt ihn unter <b>Settings → Git → Ignored Build Step</b> (wähle <b>Custom</b>) oder in <code>vercel.json</code>:</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 4"><code class="language-json">{
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Ignored Build Step"><code class="language-json">{
   "ignoreCommand": "git diff --quiet HEAD^ HEAD -- ."
 }</code></pre>
 <p>Dieses Beispiel baut nur, wenn der letzte Commit etwas im Ordner des Projekts geändert hat. Um jeden Git-Build abzubrechen, lautet der Befehl einfach <code>exit 0</code>.</p>
@@ -251,7 +251,7 @@ vercel deploy --prebuilt --prod</code></pre>
   <li>Installiere die App und verbinde sie über deinen Login der <code>vercel</code>-CLI.</li>
   <li>Klicke im Banner auf <b>Auto-Deploy ausschalten</b>. Oder im Terminal:</li>
 </ol>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 5"><code class="language-bash">deploys vercel autodeploy-off --all   # Git trennen, Repo und Branch merken
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Alle Projekte mit einem Klick: Deploy Center"><code class="language-bash">deploys vercel autodeploy-off --all   # Git trennen, Repo und Branch merken
 deploys changed                        # was darauf wartet, live zu gehen
 deploys deploy-changed --yes           # den neuesten Commit von jedem ausliefern</code></pre>
 <p>Die Repos stehen in <code>~/.config/deploys/vercel-repos.json</code>, so kannst du jedes Projekt später wieder verbinden.</p>
@@ -264,7 +264,7 @@ deploys deploy-changed --yes           # den neuesten Commit von jedem ausliefer
 </ul>
 
 <p>Nur für eine Weile? Mit eingeschaltetem Wächter schaltet <code>deploys autodeploy allow</code> Auto-Deploy für eine Anzahl Stunden ein, und der Wächter schaltet es wieder ab, wenn die Zeit um ist:</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 6"><code class="language-bash">deploys autodeploy allow vercel shop-web 4   # 4 Stunden an, dann schaltet der Wächter es ab
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Auto-Deploy wieder einschalten"><code class="language-bash">deploys autodeploy allow vercel shop-web 4   # 4 Stunden an, dann schaltet der Wächter es ab
 deploys autodeploy allowed                  # die laufenden Freigaben
 deploys autodeploy revoke vercel shop-web   # sofort zurückziehen</code></pre>
 
@@ -337,7 +337,7 @@ deploys autodeploy revoke vercel shop-web   # sofort zurückziehen</code></pre>
       <li><a href="/datenschutz.html">Datenschutz</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
+  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

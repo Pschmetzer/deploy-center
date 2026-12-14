@@ -6,6 +6,8 @@ Dieselben Deploy-Regeln auf dem Mac jedes Teammitglieds, ohne Server. Deploy Cen
 Die gemeinsamen Einstellungen sind eine Datei in deinem Repo, Freigaben sind GitHub-Reviews oder -Labels, und jeder Mac
 liest beides mit seinem eigenen `gh`-Login.
 
+Kürzer und mit Beispielen: [Gleiche Deploy-Regeln fürs ganze Team](https://deploycenter.app/de/anleitungen/gleiche-deploy-regeln-fuers-ganze-team/).
+
 Drei Teile:
 
 1. **Gemeinsame Konfiguration**: `deploy-center.json` im Stammverzeichnis eines Repos.

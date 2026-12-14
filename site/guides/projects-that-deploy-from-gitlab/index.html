@@ -178,11 +178,11 @@
 <p class="langnote"><a href="/de/anleitungen/projekte-die-von-gitlab-deployen/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="glab">1. With glab</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">brew install glab
+<pre tabindex="0" role="region" aria-label="Code example: With glab"><code class="language-bash">brew install glab
 glab auth login                            # or: glab auth login --hostname git.example.com</code></pre>
 <p>glab keeps its own login, so the Mac app can use it too.</p>
 <h2 id="token">2. Or with a token</h2>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">pbpaste | deploys gitlab set-token          # a read_api token into the keychain
+<pre tabindex="0" role="region" aria-label="Code example: Or with a token"><code class="language-bash">pbpaste | deploys gitlab set-token          # a read_api token into the keychain
 export GITLAB_HOST=git.example.com         # for a self-managed GitLab (terminal only)
 deploys doctor                             # gitlabCli and gitlabLoggedIn</code></pre>
 <p>The token is tried first and saved only when GitLab takes it. It is sent only to <code>GITLAB_HOST</code> (gitlab.com when unset), never to another host a repo URL names, and it goes to curl on stdin, so it never shows in the process list. The app takes only <code>PATH</code> from your shell, so in the app use glab.</p>
@@ -194,7 +194,7 @@ deploys doctor                             # gitlabCli and gitlabLoggedIn</code>
   <li><code>.gitlab-ci.yml</code> counts as a risky file, next to GitHub workflows.</li>
 </ul>
 <h2 id="vercel">4. Vercel projects on GitLab</h2>
-<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">deploys vercel map shop-web gitlab.com/example-group/shop-web main</code></pre>
+<pre tabindex="0" role="region" aria-label="Code example: Vercel projects on GitLab"><code class="language-bash">deploys vercel map shop-web gitlab.com/example-group/shop-web main</code></pre>
 <p>Turning auto-deploy off remembers a GitLab link, and a deploy then sends Vercel the GitLab source. For a project disconnected before, <code>deploys vercel map</code> says where it deploys from. Everything else is in the <a href="/docs/gitlab/">GitLab docs</a>.</p>
 
 <h2 id="faq">Questions</h2>
@@ -211,7 +211,7 @@ deploys doctor                             # gitlabCli and gitlabLoggedIn</code>
   </div>
 </div>
 
-<p class="reference"><b>Reference:</b> <a href="/docs/cli/">CLI reference</a> · <a href="/docs/troubleshooting/">Troubleshooting</a></p>
+<p class="reference"><b>Reference:</b> <a href="/docs/gitlab/">GitLab as a source</a> · <a href="/docs/cli/">CLI reference</a></p>
 
 <div class="related"><h2>Related</h2><ul>
   <li><a href="/guides/is-my-commit-live-yet/">Is my commit live yet?</a></li>
@@ -258,7 +258,7 @@ deploys doctor                             # gitlabCli and gitlabLoggedIn</code>
       <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

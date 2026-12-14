@@ -1,0 +1,30 @@
+<toolSet name="Deploy Center">
+  <tool name="Status" description="What builds, failed or waits (reads only)" showInMainMenu="false" showInEditor="false" showInProject="true" showInSearchPopup="true" disabled="false" useConsole="true" showConsoleOnStdOut="false" showConsoleOnStdErr="false" synchronizeAfterRun="false">
+    <exec>
+      <option name="COMMAND" value="$UserHome$/.local/bin/deploys-ide.sh" />
+      <option name="PARAMETERS" value="status" />
+      <option name="WORKING_DIRECTORY" value="$ProjectFileDir$" />
+    </exec>
+  </tool>
+  <tool name="Why not live" description="Why a project is not live; leave the name empty for this repo's project" showInMainMenu="false" showInEditor="false" showInProject="true" showInSearchPopup="true" disabled="false" useConsole="true" showConsoleOnStdOut="false" showConsoleOnStdErr="false" synchronizeAfterRun="false">
+    <exec>
+      <option name="COMMAND" value="$UserHome$/.local/bin/deploys-ide.sh" />
+      <option name="PARAMETERS" value="why $Prompt$" />
+      <option name="WORKING_DIRECTORY" value="$ProjectFileDir$" />
+    </exec>
+  </tool>
+  <tool name="Build log" description="The end of the newest build log, keys masked; leave the name empty for this repo's project" showInMainMenu="false" showInEditor="false" showInProject="true" showInSearchPopup="true" disabled="false" useConsole="true" showConsoleOnStdOut="false" showConsoleOnStdErr="false" synchronizeAfterRun="false">
+    <exec>
+      <option name="COMMAND" value="$UserHome$/.local/bin/deploys-ide.sh" />
+      <option name="PARAMETERS" value="logs $Prompt$" />
+      <option name="WORKING_DIRECTORY" value="$ProjectFileDir$" />
+    </exec>
+  </tool>
+  <tool name="Is HEAD live" description="Whether the current commit is live yet, and where" showInMainMenu="false" showInEditor="false" showInProject="true" showInSearchPopup="true" disabled="false" useConsole="true" showConsoleOnStdOut="false" showConsoleOnStdErr="false" synchronizeAfterRun="false">
+    <exec>
+      <option name="COMMAND" value="$UserHome$/.local/bin/deploys-ide.sh" />
+      <option name="PARAMETERS" value="is-live" />
+      <option name="WORKING_DIRECTORY" value="$ProjectFileDir$" />
+    </exec>
+  </tool>
+</toolSet>

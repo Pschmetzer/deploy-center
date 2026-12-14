@@ -178,11 +178,11 @@
 <p class="langnote"><a href="/de/anleitungen/beste-zeit-zum-deployen/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="best">1. The best and worst slots</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys besttime                 # the last 90 days
+<pre tabindex="0" role="region" aria-label="Code example: The best and worst slots"><code class="language-bash">deploys besttime                 # the last 90 days
 deploys besttime --next          # only the next good slot
 deploys besttime --days 180 --min 8</code></pre>
 <p>The answer (made-up numbers):</p>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">Best times for a deploy (UTC), from 214 starts and failures in the last 90 days; a slot needs 5 or more
+<pre tabindex="0" role="region" aria-label="Code example: The best and worst slots (2)"><code class="language-bash">Best times for a deploy (UTC), from 214 starts and failures in the last 90 days; a slot needs 5 or more
   Went best:
     Tue 10:00  9 deploys, none failed
     Wed 14:00  7 deploys, none failed
@@ -192,7 +192,7 @@ deploys besttime --days 180 --min 8</code></pre>
   The deploy window (window.json) is taken into account; deploys lock and the shared window are not.</code></pre>
 <p>A slot needs five starts and failures to count (<code>--min</code>). <code>--next</code> prints only the next good slot, for a script or a reminder.</p>
 <h2 id="after">2. After hours</h2>
-<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">deploys after-hours                              # weekdays 08:00-18:00 are working hours
+<pre tabindex="0" role="region" aria-label="Code example: After hours"><code class="language-bash">deploys after-hours                              # weekdays 08:00-18:00 are working hours
 deploys after-hours --hours 09-17 --tz Europe/Berlin</code></pre>
 <p>The clock is this machine's, or <code>--tz</code>. It counts the last 30 days by default (<code>--days</code>), per project, and shows how often deploys failed inside working hours against outside them.</p>
 <h2 id="act">3. Act on it</h2>
@@ -214,7 +214,7 @@ deploys after-hours --hours 09-17 --tz Europe/Berlin</code></pre>
   </div>
 </div>
 
-<p class="reference"><b>Reference:</b> <a href="/docs/cli/">CLI reference</a> · <a href="/docs/troubleshooting/">Troubleshooting</a></p>
+<p class="reference"><b>Reference:</b> <a href="/docs/extras/#besttime-when-deploys-went-best">besttime: when deploys went best</a> · <a href="/docs/extras/#after-hours-deploys-outside-working-hours">after-hours: deploys outside working hours</a> · <a href="/docs/cli/">CLI reference</a></p>
 
 <div class="related"><h2>Related</h2><ul>
   <li><a href="/guides/which-day-do-deploys-fail/">When do your deploys fail most often?</a></li>
@@ -261,7 +261,7 @@ deploys after-hours --hours 09-17 --tz Europe/Berlin</code></pre>
       <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

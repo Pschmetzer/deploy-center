@@ -172,17 +172,17 @@
 <p class="langnote"><a href="/guides/claude-code-plugin-deploy-only-after-your-yes/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="install">1. Installieren</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-text">/plugin marketplace add Pschmetzer/deploy-center
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Installieren"><code class="language-text">/plugin marketplace add Pschmetzer/deploy-center
 /plugin install deploy-center@deploy-center</code></pre>
 <p>Tipp beide Zeilen in einer Claude-Code-Sitzung; neuere Versionen nehmen auch <code>/plugin install deploy-center --marketplace Pschmetzer/deploy-center</code> in einer Zeile. Du brauchst die <code>deploys</code>-CLI, die mit der Mac-App kommt; das Plugin findet sie in der App, ein <code>PATH</code>-Eintrag ist also nicht nötig.</p>
 <h2 id="use">2. Was Claude damit tut</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-text">3 commits waiting on shop-web: deploy when ready (deploys changed)
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Was Claude damit tut"><code class="language-text">3 commits waiting on shop-web: deploy when ready (deploys changed)
 /deploy-center:deploys-precheck shop-web    # ship now, check first oder wait; deployt nie
 /deploy-center:deploys-diagnose shop-web    # der erste Fehler und seine wahrscheinliche Ursache; ändert nichts
 /deploy-center:deploys-ship shop-web        # fragt „Deploy shop-web now? (yes/no)“, deployt nur bei yes</code></pre>
 <p>Die erste Zeile siehst du, nachdem Claude auf einen Branch gepusht hat, von dem ein Projekt deployt; ein Push auf einen Feature-Branch sagt nichts. Die Befehle tragen den Namen des Plugins, also tipp <code>/deploys</code> und wähl aus dem Menü; starten kannst nur du sie. Weitere zeigen die Wochenübersicht, die Release Notes, die Seiten- und Repo-Prüfungen und einen Rollback, der vorher fragt. Will Claude <code>deploys deploy</code>, <code>deploy-changed --yes</code>, <code>rollback</code> oder einen anderen Befehl ausführen, der etwas ändert, antwortet der Hook mit <em>ask</em>: Claude Code zeigt seine Berechtigungsfrage, und der Hook erlaubt oder verbietet nie selbst.</p>
 <h2 id="options">3. Teile abschalten</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">DEPLOYS_PUSH_REMINDER=off     # keine Zeile nach einem Push
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Teile abschalten"><code class="language-bash">DEPLOYS_PUSH_REMINDER=off     # keine Zeile nach einem Push
 DEPLOYS_SESSION_HINT=off      # keine Zeile beim Sitzungsstart (die Option ist standardmäßig aus)
 DEPLOYS_DEPLOY_GATE=off       # keine zusätzliche Frage vor einem Deploy
 DEPLOYS_FAILURE_HINT=off      # keine Zeile nach einem fehlgeschlagenen Deploy</code></pre>
@@ -249,7 +249,7 @@ DEPLOYS_FAILURE_HINT=off      # keine Zeile nach einem fehlgeschlagenen Deploy</
       <li><a href="/datenschutz.html">Datenschutz</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
+  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

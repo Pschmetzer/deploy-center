@@ -184,7 +184,7 @@
 <p class="langnote"><a href="/guides/free-disk-space-on-a-developer-mac/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="see">1. Sehen, wohin er geht</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys disk                    # where the space goes, per category (kept 6 hours)
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Sehen, wohin er geht"><code class="language-bash">deploys disk                    # where the space goes, per category (kept 6 hours)
 deploys disk --refresh
 deploys disk free               # what would go; nothing is deleted
 deploys disk free --yes         # only what comes back by itself</code></pre>
@@ -201,26 +201,26 @@ deploys disk free --yes         # only what comes back by itself</code></pre>
 </tbody></table></div>
 <p>Die volle Liste mit jeder Kategorie steht in der <a href="/de/docs/cli/">CLI-Referenz</a> unter „Disk“. Claude-Code-Verläufe, die Ordner der Claude-App, geladene Modelle und alles, was git verfolgt, fasst <code>disk free</code> nie an.</p>
 <h2 id="one">3. Eine Kategorie nach der anderen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">deploys disk clear sim-runtimes          # older simulator runtimes; the newest stays
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Eine Kategorie nach der anderen"><code class="language-bash">deploys disk clear sim-runtimes          # older simulator runtimes; the newest stays
 deploys disk clear docker-volumes        # unused volumes, WITH their data
 deploys disk clear installers            # old .dmg, .pkg, .xip in Downloads: to the Trash
 deploys disk clear xcode-archives        # Xcode archives older than 90 days: to the Trash</code></pre>
 <p>Jede zeigt ohne <code>--yes</code> ihren Plan und ändert nichts; <code>--json</code> listet die Einträge mit ihrer Größe. Simulator-Runtimes und Xcode-Archive werden abgelehnt, solange Xcode läuft. Was in den Papierkorb geht, macht erst Platz, wenn er geleert wird.</p>
 <h2 id="auto">4. Platz von selbst frei halten</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">deploys perf install --yes                # the agent that looks every 10 minutes
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Platz von selbst frei halten"><code class="language-bash">deploys perf install --yes                # the agent that looks every 10 minutes
 deploys disk schedule on --min-free 100 --yes</code></pre>
 <p>Unter dem freien Platz, den du festlegst (Standard 100 GB), führt der Agent <code>disk free --yes</code> im Hintergrund aus, höchstens alle sechs Stunden, mit einer Mitteilung über die freigegebenen GB. In der Mac-App: Deploy → Speicher freigeben. Wird der Mac eher langsam als voll, siehe <a href="/de/anleitungen/mac-haengt-wenn-agenten-zusammen-bauen/">eine Lastbremse für Agenten, die den Mac aufhängen</a>.</p>
 
 <h2 id="worktrees">5. Alte Git-Worktrees</h2>
 <p>Parallele Sessions hinterlassen Worktrees, jede mit eigenem <code>node_modules</code> und eigener Build-Ausgabe. <code>deploys clean</code> gibt diesen Platz in den Git-Repos unter einem Ordner frei, den du nennst, oder unter den <code>roots</code> in <code>clean.json</code>.</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 4"><code class="language-bash">deploys clean --root ~/Code                 # was ginge und wie viel Platz; löscht nichts
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Alte Git-Worktrees"><code class="language-bash">deploys clean --root ~/Code                 # was ginge und wie viel Platz; löscht nichts
 deploys clean --root ~/Code --yes           # Build-Ausgabe in Worktrees, 2 Tage unberührt
 deploys clean --worktrees --docker --yes    # auch gemergte Worktrees und Dockers alter Build-Cache
 deploys clean schedule on --min-free 60     # täglich um 04:30, wenn weniger als 60 GB frei sind</code></pre>
 <p>Build-Ausgabe (<code>node_modules</code>, <code>.next</code>, <code>dist</code>, <code>target</code> und Ähnliches) geht nur, wenn Git den Ordner ignoriert und keine Datei darin verfolgt; <code>npm install</code> bringt sie zurück. Mit <code>--worktrees</code> geht ein ganzer Worktree, wenn er keine offene Änderung hat und alles darauf schon in <code>origin/main</code> ist; sein Branch bleibt. Der Haupt-Checkout wird nie angefasst, ebenso wenig ein Worktree, der in den letzten zwei Tagen benutzt wurde (<code>--days</code>).</p>
 
 <p>Damit neue Worktrees gar nicht erst groß werden, gibt <code>deploys worktree-deps</code> einem frischen Worktree das <code>node_modules</code> des Haupt-Checkouts als APFS-Klon, wenn jede Lockfile Byte für Byte gleich ist: sofort und ohne zusätzlichen Platz, bis sich eine Datei ändert. Als SessionStart-Hook von Claude Code läuft es für jede neue Session; es bleibt still, außer es hat geklont, und lässt den Hook nie scheitern.</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 5"><code class="language-bash">deploys worktree-deps ../shop-web-fix-cart   # node_modules aus dem Haupt-Checkout klonen (macOS)
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Alte Git-Worktrees (2)"><code class="language-bash">deploys worktree-deps ../shop-web-fix-cart   # node_modules aus dem Haupt-Checkout klonen (macOS)
 deploys worktree-deps --hook                 # dasselbe aus einem SessionStart-Hook</code></pre>
 
 <h2 id="faq">Fragen</h2>
@@ -237,7 +237,7 @@ deploys worktree-deps --hook                 # dasselbe aus einem SessionStart-H
   </div>
 </div>
 
-<p class="reference"><b>Nachschlagen:</b> <a href="/docs/cli/" lang="en">CLI reference</a> · <a href="/de/docs/troubleshooting/">Fehlerbehebung</a></p>
+<p class="reference"><b>Nachschlagen:</b> <a href="/de/docs/perf/">Leistungswächter</a> · <a href="/de/docs/cli/">Kommandozeile (Kurzfassung)</a></p>
 
 <div class="related"><h2>Verwandt</h2><ul>
   <li><a href="/de/anleitungen/mac-haengt-wenn-agenten-zusammen-bauen/">Eine Lastbremse für Claude-Code-Agenten</a></li>
@@ -286,7 +286,7 @@ deploys worktree-deps --hook                 # dasselbe aus einem SessionStart-H
       <li><a href="/datenschutz.html">Datenschutz</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
+  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

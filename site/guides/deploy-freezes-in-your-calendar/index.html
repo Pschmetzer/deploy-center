@@ -178,11 +178,11 @@
 <p class="langnote"><a href="/de/anleitungen/deploy-freezes-im-kalender/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="export">1. Export the calendar</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys calendar                        # the next 30 days, to the terminal
+<pre tabindex="0" role="region" aria-label="Code example: Export the calendar"><code class="language-bash">deploys calendar                        # the next 30 days, to the terminal
 deploys calendar --days 90 --out deploys.ics
 deploys calendar --freezes-only         # only the closed times</code></pre>
 <p>One event "Deploys closed" per closed period of the window, with its reason as the text; one event of 15 minutes per planned run, "Deploy Center: daily" and so on. A day skipped with <code>schedule skip-next</code> is left out. A part of it (made-up dates):</p>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-text">BEGIN:VEVENT
+<pre tabindex="0" role="region" aria-label="Code example: Export the calendar (2)"><code class="language-text">BEGIN:VEVENT
 SUMMARY:Deploys closed
 DTSTART;TZID=Europe/Berlin:20270108T150000
 DTEND;TZID=Europe/Berlin:20270109T000000
@@ -196,7 +196,7 @@ END:VEVENT</code></pre>
 <h2 id="zone">2. Times and zones</h2>
 <p>Closed times are in the window's own local time: with a <code>tz</code> in the window they carry that zone, without one they are floating times that every calendar shows as written. Planned runs are in UTC, as the scheduler runs them. <code>--days</code> goes up to 366; planned runs reach 31 days ahead at most.</p>
 <h2 id="import">3. Holidays into the window</h2>
-<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">deploys freeze import holidays.ics --dry-run   # show the rules first
+<pre tabindex="0" role="region" aria-label="Code example: Holidays into the window"><code class="language-bash">deploys freeze import holidays.ics --dry-run   # show the rules first
 deploys freeze import holidays.ics</code></pre>
 <p>All-day events close their days; a timed event of one day closes those hours; a longer one, or one in UTC, closes whole days. Past events and repeating ones are left out (with a count); add those with <code>deploys freeze add</code>.</p>
 <h2 id="share">4. Share it</h2>
@@ -216,7 +216,7 @@ deploys freeze import holidays.ics</code></pre>
   </div>
 </div>
 
-<p class="reference"><b>Reference:</b> <a href="/docs/cli/">CLI reference</a> · <a href="/docs/troubleshooting/">Troubleshooting</a></p>
+<p class="reference"><b>Reference:</b> <a href="/docs/extras/#calendar-the-freezes-and-the-planned-runs-in-your-calendar">calendar: the freezes and the planned runs in your calendar</a> · <a href="/docs/safe-deploy/">Safe deploys</a> · <a href="/docs/cli/">CLI reference</a></p>
 
 <div class="related"><h2>Related</h2><ul>
   <li><a href="/guides/deploy-freeze-friday/">Set up a deploy freeze for Friday afternoon</a></li>
@@ -263,7 +263,7 @@ deploys freeze import holidays.ics</code></pre>
       <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

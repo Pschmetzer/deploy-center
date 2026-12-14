@@ -178,20 +178,20 @@
 <p class="langnote"><a href="/de/anleitungen/was-wartet-und-wie-lange-es-dauert/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="now">1. One look</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys now
+<pre tabindex="0" role="region" aria-label="Code example: One look"><code class="language-bash">deploys now
 deploys now --json</code></pre>
 <p>The answer (made-up names):</p>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">Waiting: 3 projects, 7 commits (shop-web, docs-web, shop-api)
+<pre tabindex="0" role="region" aria-label="Code example: One look (2)"><code class="language-bash">Waiting: 3 projects, 7 commits (shop-web, docs-web, shop-api)
 Failing: 0
 Speed:   off
 Disk:    84 GB free
 Next:    deploys changed --why</code></pre>
 <p>When something fails, the next command is <code>deploys logs</code> for it; when only something waits, <code>deploys changed --why</code> says why each project waits.</p>
 <h2 id="eta">2. How long it takes</h2>
-<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">deploys eta                      # what deploys changed lists
+<pre tabindex="0" role="region" aria-label="Code example: How long it takes"><code class="language-bash">deploys eta                      # what deploys changed lists
 deploys eta shop-web shop-api    # only these, offline
 deploys eta --days 30</code></pre>
-<pre tabindex="0" role="region" aria-label="Code example 4"><code class="language-bash">Deploying 3 project(s):
+<pre tabindex="0" role="region" aria-label="Code example: How long it takes (2)"><code class="language-bash">Deploying 3 project(s):
   vercel/shop-web  ≈ 2.4 min  (median of 31 builds)
   vercel/docs-web  ≈ 48 s  (median of 12 builds)
   render/shop-api  ≈ 4.1 min  (median of 9 builds)
@@ -263,7 +263,7 @@ One after the other ≈ 7.3 min; all at once ≈ 4.1 min (a host may queue build
       <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

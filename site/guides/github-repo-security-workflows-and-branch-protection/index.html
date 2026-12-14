@@ -186,7 +186,7 @@
 <p class="langnote"><a href="/de/anleitungen/github-repos-absichern-workflows-und-branch-schutz/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="run">1. Run them</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys actions-audit
+<pre tabindex="0" role="region" aria-label="Code example: Run them"><code class="language-bash">deploys actions-audit
 deploys branch-protection
 deploys actions-audit --repo acme/shop
 deploys branch-protection --json
@@ -196,7 +196,7 @@ deploys repo-check               # all seven repo checks in one run</code></pre>
 <p>Without <code>--repo</code> they check the GitHub repo of every project. With a problem, or an unprotected branch, they exit 1, so they fit a script; <code>--exit-zero</code> keeps 0.</p>
 <h2 id="workflows">2. Risky workflows</h2>
 <p><code>deploys actions-audit</code> reads up to 30 files in <code>.github/workflows</code> per repo with <code>gh</code> and searches them line by line (made-up repos):</p>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">GitHub Actions workflows, most problems first: 2 problems, 3 warnings
+<pre tabindex="0" role="region" aria-label="Code example: Risky workflows"><code class="language-bash">GitHub Actions workflows, most problems first: 2 problems, 3 warnings
   acme/shop  4 workflows, 2 problems, 2 warnings
     label.yml
       PROBLEM  pull_request_target checks out the pull request code: it runs with the repo secrets
@@ -214,7 +214,7 @@ deploys repo-check               # all seven repo checks in one run</code></pre>
 <p>The findings of a file are kept while its content is unchanged, so a second run is quick.</p>
 <h2 id="branches">3. Unprotected branches</h2>
 <p><code>deploys branch-protection</code> reads the classic branch protection and the rulesets that apply to the default branch:</p>
-<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">Default branches of the repos, unprotected first:
+<pre tabindex="0" role="region" aria-label="Code example: Unprotected branches"><code class="language-bash">Default branches of the repos, unprotected first:
   acme/docs  main  UNPROTECTED  (docs-site)
     https://github.com/acme/docs/settings/branches
   acme/api  main  protected  (api)
@@ -292,7 +292,7 @@ deploys repo-check               # all seven repo checks in one run</code></pre>
       <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

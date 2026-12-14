@@ -178,12 +178,12 @@
 <p class="langnote"><a href="/de/anleitungen/claude-zu-build-und-release-fragen/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="key">1. Save your key</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">pbpaste | deploys ai set-key          # the key into the keychain, read from stdin
+<pre tabindex="0" role="region" aria-label="Code example: Save your key"><code class="language-bash">pbpaste | deploys ai set-key          # the key into the keychain, read from stdin
 deploys ai verify                     # the key works and the model is available
 deploys ai status                     # key set (never the key) and from where, model, tokens this month</code></pre>
 <p>The key lives in the macOS keychain and is never printed or passed as an argument. <code>DEPLOYS_ANTHROPIC_API_KEY</code>, then <code>ANTHROPIC_API_KEY</code>, win over the keychain; <code>ai status</code> warns when such a variable hides the key you saved, since another account would pay. In the app: Settings &gt; Claude &gt; Claude in the app.</p>
 <h2 id="ask">2. Ask</h2>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">deploys ai explain shop-api           # why the newest build failed, and the likely fix
+<pre tabindex="0" role="region" aria-label="Code example: Ask"><code class="language-bash">deploys ai explain shop-api           # why the newest build failed, and the likely fix
 deploys ai notes shop-web --lang de   # plain release notes of what waits, English or German
 deploys ai ship shop-web              # risk low, medium or high, and what to check
 deploys ai ask shop-web --question "will this run a migration?"</code></pre>
@@ -207,7 +207,7 @@ deploys ai ask shop-web --question "will this run a migration?"</code></pre>
   </div>
 </div>
 
-<p class="reference"><b>Reference:</b> <a href="/docs/cli/">CLI reference</a> · <a href="/docs/troubleshooting/">Troubleshooting</a></p>
+<p class="reference"><b>Reference:</b> <a href="/docs/claude/">Claude in Deploy Center</a> · <a href="/docs/cli/">CLI reference</a></p>
 
 <div class="related"><h2>Related</h2><ul>
   <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
@@ -255,7 +255,7 @@ deploys ai ask shop-web --question "will this run a migration?"</code></pre>
       <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

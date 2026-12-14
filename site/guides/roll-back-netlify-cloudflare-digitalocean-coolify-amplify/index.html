@@ -178,7 +178,7 @@
 <p class="langnote"><a href="/de/anleitungen/zurueckrollen-netlify-cloudflare-digitalocean-coolify-amplify/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="preview">1. See where it goes</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys rollback shop-web --dry-run         # which deploy it goes back to, and what is live now
+<pre tabindex="0" role="region" aria-label="Code example: See where it goes"><code class="language-bash">deploys rollback shop-web --dry-run         # which deploy it goes back to, and what is live now
 deploys rollback shop-web                   # rolls back now: typing it is the yes
 deploys rollback shop-web <deploy-id>       # back to that one instead</code></pre>
 <p>The dry run shows the id, commit and age of the target and what is live now. It is allowed in observer mode. The command without <code>--dry-run</code> rolls back at once, so run the dry run first. In the Mac app, <b>Roll back production …</b> asks before it starts.</p>
@@ -209,7 +209,7 @@ deploys rollback shop-web <deploy-id>       # back to that one instead</code></p
   </div>
 </div>
 
-<p class="reference"><b>Reference:</b> <a href="/docs/cli/">CLI reference</a> · <a href="/docs/troubleshooting/">Troubleshooting</a></p>
+<p class="reference"><b>Reference:</b> <a href="/docs/hosts/">Hosts and what they can do</a> · <a href="/docs/cli/">CLI reference</a></p>
 
 <div class="related"><h2>Related</h2><ul>
   <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back on Vercel or Render</a></li>
@@ -256,7 +256,7 @@ deploys rollback shop-web <deploy-id>       # back to that one instead</code></p
       <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

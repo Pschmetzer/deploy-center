@@ -188,11 +188,11 @@
 <h2 id="errors">2. Errors only, and jumping</h2>
 <p><b>Errors only</b> keeps the lines around errors. <b>Jump to the first error</b> scrolls to it, and the arrows next to it go to the previous and next error. For a failed build, a card above the log names known causes and the command that fixes them. For a message it does not know, <b>Remember as pattern …</b> saves the text, what it means and an optional command, so the next log with that text shows the hint.</p>
 <h2 id="new">3. New since last good</h2>
-<p><b>New since last good</b> takes the newest earlier build of the project that went live, reads its log and shows only the warning and error lines that build did not have. Times, durations and hashes do not count, so the same message with another number is not new. The button shows only when this Mac's journal has that earlier deploy.</p><pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys logs shop-web 2000 --id dpl_7Hq2xK  # the log of an earlier deploy, to compare</code></pre>
+<p><b>New since last good</b> takes the newest earlier build of the project that went live, reads its log and shows only the warning and error lines that build did not have. Times, durations and hashes do not count, so the same message with another number is not new. The button shows only when this Mac's journal has that earlier deploy.</p><pre tabindex="0" role="region" aria-label="Code example: New since last good"><code class="language-bash">deploys logs shop-web 2000 --id dpl_7Hq2xK  # the log of an earlier deploy, to compare</code></pre>
 <h2 id="claude">4. Copy for Claude</h2>
 <p><b>Copy</b> → <b>Copy for Claude</b> copies a prompt with the project, the commit, the error and the log around it, ready to paste into Claude Code. <b>Build again …</b> asks before anything is built.</p>
 <h2 id="cli">5. In the terminal</h2>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">deploys logs shop-web                      # the end of the newest build log, keys masked
+<pre tabindex="0" role="region" aria-label="Code example: In the terminal"><code class="language-bash">deploys logs shop-web                      # the end of the newest build log, keys masked
 deploys logs shop-web 2000 --grep error     # only the lines with error (exit 1: none)
 deploys logs shop-web --follow             # while it builds: what is new, until the build ends</code></pre>
 <p><code>--grep</code> ignores case and searches what is there now, so it does not go with <code>--follow</code>. For a service's running log instead of its build log, add <code>--runtime</code> where the host offers it.</p>
@@ -259,7 +259,7 @@ deploys logs shop-web --follow             # while it builds: what is new, until
       <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

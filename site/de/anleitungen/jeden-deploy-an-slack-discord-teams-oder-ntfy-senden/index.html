@@ -172,7 +172,7 @@
 <p class="langnote"><a href="/guides/send-each-deploy-to-slack-discord-teams-or-ntfy/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="test">1. Den Webhook testen und die Zusammenfassung senden</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">printf '%s\n' 'https://hooks.slack.com/services/…' &gt; ~/.config/deploys/notify-url
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Den Webhook testen und die Zusammenfassung senden"><code class="language-bash">printf '%s\n' 'https://hooks.slack.com/services/…' &gt; ~/.config/deploys/notify-url
 chmod 600 ~/.config/deploys/notify-url        # eine Datei, die andere lesen können, wird abgelehnt
 export DEPLOYS_NOTIFY_URL_FILE=~/.config/deploys/notify-url
 integrations/notify/notify.sh --test          # eine Testnachricht je Ziel: ok oder failed
@@ -180,12 +180,12 @@ integrations/notify/notify.sh --dry-run       # die Tageszusammenfassung, ausgeg
 integrations/notify/notify.sh                 # senden</code></pre>
 <p>Die URL ist ein Geheimnis: Leg sie in eine Datei, die nur du lesen kannst, nicht in eine Crontab oder eine Plist. Sie geht über stdin an curl, steht also nie in der Prozessliste, und sie muss mit <code>https://</code> beginnen. Das Format wird aus dem Host erraten; <code>DEPLOYS_NOTIFY_FORMAT</code> legt es fest, und <code>DEPLOYS_NOTIFY_URLS</code> nimmt mehrere Ziele auf einmal. Lässt sich <code>deploys</code> nicht lesen, wird nichts gesendet und das Skript endet mit <code>1</code>, damit eine kaputte Einrichtung nie wie „nichts wartet“ aussieht.</p>
 <h2 id="each">2. Jeden Deploy senden, sobald er endet</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">integrations/notify/watch.sh --dry-run        # was es senden würde; merkt sich nichts
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Jeden Deploy senden, sobald er endet"><code class="language-bash">integrations/notify/watch.sh --dry-run        # was es senden würde; merkt sich nichts
 # crontab: alle 5 Minuten jeder Deploy, der seit dem letzten Lauf endete
 */5 * * * * DEPLOYS_NOTIFY_URL_FILE=$HOME/.config/deploys/notify-url $HOME/deploy-center/integrations/notify/watch.sh</code></pre>
 <p>Der erste Lauf merkt sich nur, wo das Journal endet, also schickt das Einschalten nie die Vergangenheit, und eine Zeile, die älter als ein Tag ist, wird nie gesendet. Slack bekommt Blöcke mit einem Knopf, Discord ein Embed, Teams eine Adaptive Card. Eine Nachricht zu live oder fehlgeschlagen nennt die Befehle, die du zuerst ansiehst (<code>deploys history</code>, dann <code>deploys rollback … --yes</code>), und sagt, dass die Nachricht selbst nichts zurückrollt. Drei oder mehr Deploys in einem Lauf kommen als eine Liste.</p>
 <h2 id="routes">3. Routen und Ruhezeiten</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-json">{"routes": [
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Routen und Ruhezeiten"><code class="language-json">{"routes": [
    {"to": "OPS_CHAT_URL", "projects": ["shop-api", "shop-*"], "events": ["failed", "failed-twice", "rolledback"]},
    {"to": "DEPLOYS_NOTIFY_URL"}],
  "quiet": {"from": "22:00", "to": "07:00", "except": ["failed"]}}</code></pre>
@@ -252,7 +252,7 @@ integrations/notify/notify.sh                 # senden</code></pre>
       <li><a href="/datenschutz.html">Datenschutz</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
+  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

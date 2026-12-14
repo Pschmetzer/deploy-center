@@ -178,7 +178,7 @@
 <p class="langnote"><a href="/de/anleitungen/checkouts-auf-origin-main-halten-und-arbeit-retten/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="sync">1. Bring the checkouts up to date</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys repos status            # fetch, then what each checkout is and what a sync would do
+<pre tabindex="0" role="region" aria-label="Code example: Bring the checkouts up to date"><code class="language-bash">deploys repos status            # fetch, then what each checkout is and what a sync would do
 deploys repos sync --yes        # do it (without --yes: the same report)
 deploys repos schedule on       # every 30 minutes and at login, at low priority</code></pre>
 <p>In the Mac app: Deploy menu → <b>Repo Upkeep …</b>, with <b>Sync now</b> and the schedule switch. The repos come from <code>~/.config/deploys/repos.json</code> (roots, extra repos, names to skip).</p>
@@ -190,12 +190,12 @@ deploys repos schedule on       # every 30 minutes and at login, at low priority
   <li>Left alone too: a checkout used in the last hour, and an update that would overwrite an ignored file such as a local <code>.env</code>. Git hooks stay off, so nothing runs <code>npm install</code>.</li>
 </ul>
 <h2 id="rescue">3. Rescue work left behind</h2>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">deploys repos stranded                  # folders with uncommitted work or commits on no remote
+<pre tabindex="0" role="region" aria-label="Code example: Rescue work left behind"><code class="language-bash">deploys repos stranded                  # folders with uncommitted work or commits on no remote
 deploys repos rescue ~/Code/shop-web     # what a rescue would push
 deploys repos rescue ~/Code/shop-web --yes   # a new branch and a draft pull request</code></pre>
 <p>A rescue builds the commit in a temporary index and pushes it as a new branch, never forced; the folder itself is not changed. It refuses, and names the files, when the changes hold a secret-like file, something that looks like a token, a file over 5 MB or more than 300 files. It says when the repo is public. In the menu bar, "Left-behind work" lists the folders and asks before each push.</p>
 <h2 id="clean">4. The weekly cleanup</h2>
-<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">deploys repos clean              # what would go and how much space it frees
+<pre tabindex="0" role="region" aria-label="Code example: The weekly cleanup"><code class="language-bash">deploys repos clean              # what would go and how much space it frees
 deploys repos clean schedule on  # Sundays at 04:00</code></pre>
 <p>It removes worktrees whose branch is merged or gone, with no <code>--force</code>. When the automatic rescue is on, it runs first, so nothing left behind is lost.</p>
 
@@ -213,7 +213,7 @@ deploys repos clean schedule on  # Sundays at 04:00</code></pre>
   </div>
 </div>
 
-<p class="reference"><b>Reference:</b> <a href="/docs/cli/">CLI reference</a> · <a href="/docs/troubleshooting/">Troubleshooting</a></p>
+<p class="reference"><b>Reference:</b> <a href="/docs/repos/">Repo upkeep</a> · <a href="/docs/cli/">CLI reference</a></p>
 
 <div class="related"><h2>Related</h2><ul>
   <li><a href="/guides/keep-pull-requests-free-of-conflicts-and-merged/">Keep pull requests conflict-free</a></li>
@@ -260,7 +260,7 @@ deploys repos clean schedule on  # Sundays at 04:00</code></pre>
       <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

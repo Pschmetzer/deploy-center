@@ -178,11 +178,11 @@
 <p class="langnote"><a href="/guides/find-flaky-deploy-builds/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="run">1. Aufrufen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys flaky
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Aufrufen"><code class="language-bash">deploys flaky
 deploys flaky --days 90 --within 1h
 deploys flaky --min 1 --json</code></pre>
 <p>Die Antwort sieht so aus (erfundene Projekte; die Ausgabe ist englisch):</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">Quick retries, the last 30 days: a failure and a start of the same project within 30 minutes (at least 2)
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Aufrufen (2)"><code class="language-bash">Quick retries, the last 30 days: a failure and a start of the same project within 30 minutes (at least 2)
   shop-web  5 quick retries of 7 failures (4 at the same commit)
   docs-web  2 quick retries of 2 failures
   A hint that a retry helped (a flaky test, a slow registry), not a verdict. A new commit in between is no retry.</code></pre>
@@ -215,7 +215,7 @@ deploys flaky --min 1 --json</code></pre>
   </div>
 </div>
 
-<p class="reference"><b>Nachschlagen:</b> <a href="/docs/cli/" lang="en">CLI reference</a> · <a href="/de/docs/troubleshooting/">Fehlerbehebung</a></p>
+<p class="reference"><b>Nachschlagen:</b> <a href="/de/docs/extras/#flaky-wiederholen-hat-geholfen">flaky: Wiederholen hat geholfen</a> · <a href="/de/docs/cli/">Kommandozeile (Kurzfassung)</a></p>
 
 <div class="related"><h2>Verwandt</h2><ul>
   <li><a href="/de/anleitungen/wie-lange-dauern-fehlgeschlagene-deploys/">Wie lange dauern fehlgeschlagene Deploys?</a></li>
@@ -262,7 +262,7 @@ deploys flaky --min 1 --json</code></pre>
       <li><a href="/datenschutz.html">Datenschutz</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
+  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

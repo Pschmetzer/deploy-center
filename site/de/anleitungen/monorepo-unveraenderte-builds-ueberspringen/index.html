@@ -150,7 +150,7 @@
 <p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
 <h1>Monorepo: nur die geänderte App bauen</h1>
 <p class="answer">In einem Monorepo baut ein Push jedes verbundene Projekt, auch wenn sich nur ein Ordner geändert hat. Gib jedem Projekt eine Regel, die seine eigenen Ordner und die geteilten Pakete vergleicht: eine Überspringen-Einstellung oder einen Ignored Build Step bei Vercel, einen <code>ignore</code>-Befehl bei Netlify, Build Filters bei Render, Build Watch Paths bei Cloudflare Pages.</p>
-<p class="meta">Zuletzt aktualisiert am <time datetime="2026-11-20">20. November 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-13">13. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
 <p class="langnote"><a href="/guides/monorepo-skip-unchanged-builds/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="why">1. Warum ein Push alles baut</h2>
@@ -162,14 +162,14 @@
   <li>Bei Turborepo setzt du den Ignored Build Step auf <code>npx turbo-ignore</code>.</li>
   <li>Sonst vergleichst du die Ordner selbst:</li>
 </ul>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">git diff --quiet HEAD^ HEAD -- . ../../packages/ui</code></pre>
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Vercel"><code class="language-bash">git diff --quiet HEAD^ HEAD -- . ../../packages/ui</code></pre>
 <p>Exit 0 heißt: nichts hat sich geändert, Vercel überspringt den Build. <code>HEAD^</code> sieht nur den neuesten Commit eines Pushes; die <a href="/de/anleitungen/vercel-ignored-build-step/">Anleitung zum Ignored Build Step</a> hat ein Skript, das stattdessen mit dem letzten Deployment vergleicht.</p>
 <h2 id="netlify">3. Netlify</h2>
 <p>Netlify setzt <code>CACHED_COMMIT_REF</code> (der Commit des letzten Builds) und <code>COMMIT_REF</code> (der Commit, der gebaut wird). Vergleiche die Ordner dazwischen:</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-toml"><span class="c"># netlify.toml, im Ordner der Site</span>
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Netlify"><code class="language-toml"><span class="c"># netlify.toml, im Ordner der Site</span>
 [build]
   ignore = "bash scripts/netlify-ignore.sh"</code></pre>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash"><span class="c">#!/usr/bin/env bash</span>
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Netlify (2)"><code class="language-bash"><span class="c">#!/usr/bin/env bash</span>
 <span class="c"># scripts/netlify-ignore.sh  -  Exit 0 = Build überspringen, Exit 1 = bauen</span>
 [ -n "${CACHED_COMMIT_REF:-}" ] || exit 1                 # kein früherer Build: bauen
 [ "$CACHED_COMMIT_REF" != "$COMMIT_REF" ] || exit 1       # nichts zum Vergleichen: bauen
@@ -254,7 +254,7 @@ git diff --quiet "$CACHED_COMMIT_REF" "$COMMIT_REF" -- . ../../packages/ui</code
       <li><a href="/datenschutz.html">Datenschutz</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
+  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

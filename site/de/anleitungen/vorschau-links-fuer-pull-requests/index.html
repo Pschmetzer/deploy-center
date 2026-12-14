@@ -186,13 +186,13 @@
 <p class="langnote"><a href="/guides/preview-links-for-pull-requests/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="links">1. Die Vorschauen eines Pull Requests</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys preview-links --pr 42
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Die Vorschauen eines Pull Requests"><code class="language-bash">deploys preview-links --pr 42
 deploys preview-links --branch feature/checkout
 deploys preview-links --pr 42 --markdown   # für den Pull Request
 deploys preview-links                      # neueste Vorschau je Projekt
 deploys preview-links --all                # jede Vorschau eines Hosts</code></pre>
 <p>Ein Frontend bei Vercel und eine Doku bei Netlify, gebaut aus demselben Pull Request, stehen zusammen (erfundene Projekte und Adressen; die Ausgabe ist englisch):</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">Previews of PR #42 (2):
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Die Vorschauen eines Pull Requests (2)"><code class="language-bash">Previews of PR #42 (2):
   shop-web (vercel)  PR #42  feature/checkout  2h ago
     https://preview-42.shop-web.example
   shop-docs (netlify)  PR #42  feature/checkout  2h ago
@@ -200,11 +200,11 @@ deploys preview-links --all                # jede Vorschau eines Hosts</code></p
 <p>Gefragt werden die Hosts mit Vorschauen: Vercel, Netlify, Cloudflare Pages und Firebase-Preview-Channels.</p>
 <h2 id="queue">2. Was bereit zum Review ist</h2>
 <p><code>deploys review-queue</code> fragt GitHub nach den offenen Pull Requests der Repos deiner Projekte und setzt die fertigen Vorschauen darunter, neueste zuerst:</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">deploys review-queue
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Was bereit zum Review ist"><code class="language-bash">deploys review-queue
 deploys review-queue --no-drafts
 deploys review-queue --all        # auch Pull Requests ohne fertige Vorschau
 deploys review-queue --markdown</code></pre>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 4"><code class="language-bash">Review queue (2):
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Was bereit zum Review ist (2)"><code class="language-bash">Review queue (2):
   acme/shop#42  Checkout: new payment form  by dev-one
     shop-web (vercel)  https://preview-42.shop-web.example
   acme/shop#40  Search: faster filters  [draft]  by dev-two
@@ -212,9 +212,9 @@ deploys review-queue --markdown</code></pre>
 <p>Füg die Markdown-Fassung in den Chat ein, in dem nach Reviews gefragt wird, und wer reviewt, klickt sich durch.</p>
 <h2 id="stale">3. Vorschauen zum Aufräumen</h2>
 <p>Eine Vorschau, deren Pull Request gemergt oder geschlossen ist oder die 14 Tage niemand anfasste, während ihr Pull Request nicht offen ist, kann weg:</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 5"><code class="language-bash">deploys stale-previews
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Vorschauen zum Aufräumen"><code class="language-bash">deploys stale-previews
 deploys stale-previews --days 30</code></pre>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 6"><code class="language-bash">Previews to tidy up (2):
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Vorschauen zum Aufräumen (2)"><code class="language-bash">Previews to tidy up (2):
   shop-web (vercel)  feature/old-banner  PR #31 is merged
     https://preview-31.shop-web.example
   shop-docs (netlify)  untouched since 23d ago
@@ -287,7 +287,7 @@ Nothing was deleted: tidy them up in each host's dashboard (Firebase: firebase h
       <li><a href="/datenschutz.html">Datenschutz</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
+  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

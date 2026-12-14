@@ -178,16 +178,16 @@
 <p class="langnote"><a href="/guides/pin-a-known-good-commit/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="pin">1. Vor einer riskanten Änderung merken</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys pin shop-web --live "vor dem Umbau des Checkouts"   # der neueste Produktions-Deploy, der lief
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Vor einer riskanten Änderung merken"><code class="language-bash">deploys pin shop-web --live "vor dem Umbau des Checkouts"   # der neueste Produktions-Deploy, der lief
 deploys pin shop-api 3f2a9c1                              # oder ein Commit, den du nennst
 deploys pin --all --live                                  # jedes Projekt, das das Journal live sah
 deploys pin                                               # jeder Pin, der neueste zuerst</code></pre>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">Pinned 3f2a9c1 as known good for shop-web. Back to it later: deploys pin restore shop-web --yes</code></pre>
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Vor einer riskanten Änderung merken (2)"><code class="language-bash">Pinned 3f2a9c1 as known good for shop-web. Back to it later: deploys pin restore shop-web --yes</code></pre>
 <p>Ein Commit hat 7 bis 40 Hex-Zeichen. Die Pins liegen in <code>pins.json</code> im Konfigurationsordner; <code>deploys pin shop-web --remove</code> vergisst einen.</p>
 <h2 id="restore">2. Dorthin zurück</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">deploys pin restore shop-web          # sagt, was es täte, startet nichts
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Dorthin zurück"><code class="language-bash">deploys pin restore shop-web          # sagt, was es täte, startet nichts
 deploys pin restore shop-web --yes    # geht zum Pin zurück</code></pre>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 4"><code class="language-bash">deploys pin restore shop-web --yes would roll production back to deploy dpl_8xQ2 (commit 3f2a9c1); nothing builds.
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Dorthin zurück (2)"><code class="language-bash">deploys pin restore shop-web --yes would roll production back to deploy dpl_8xQ2 (commit 3f2a9c1); nothing builds.
 Nothing was started.</code></pre>
 <p>Ein Rollback auf den gemerkten Deploy baut nichts. Hat das Journal keine Deploy-ID dafür, wird der Commit neu gebaut und live gestellt, das kostet einen Build; der Probelauf sagt, welches von beiden es wird. Die Ausgabe ist englisch.</p>
 <h2 id="rollback">3. Wo der Pin auftaucht</h2>
@@ -256,7 +256,7 @@ Nothing was started.</code></pre>
       <li><a href="/datenschutz.html">Datenschutz</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
+  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

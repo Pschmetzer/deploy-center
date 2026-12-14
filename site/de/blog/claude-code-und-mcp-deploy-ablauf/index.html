@@ -143,11 +143,11 @@
 <p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/blog/">Blog</a></p>
 <h1>Ein Deploy-Ablauf mit Claude Code und MCP</h1>
 <p class="answer">Claude Code kann den Code schreiben, pushen und lesen, was auf den Live-Gang wartet, während der Deploy selbst deine Entscheidung bleibt. Der MCP-Server von Deploy Center liest standardmäßig nur, und erlaubst du Deploys, fragt er dich trotzdem vor jedem einzelnen.</p>
-<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-11">11. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-13">13. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
 <p class="langnote"><a href="/blog/claude-code-and-mcp-deploy-workflow/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="setup">Einrichten</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">claude mcp add deploys -- node /path/to/deploy-center/integrations/mcp/server.mjs</code></pre>
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Einrichten"><code class="language-bash">claude mcp add deploys -- node /path/to/deploy-center/integrations/mcp/server.mjs</code></pre>
 <p>Ersetze den Pfad durch den Ort deines Klons; der Server braucht Node 20 oder neuer und die <code>deploys</code>-CLI. In Claude Code kannst du stattdessen das Plugin hinzufügen (<code>/plugin marketplace add Pschmetzer/deploy-center</code>); es bringt einen Skill, vier Befehle und einen Push-Hook, der eine Zeile dazu ausgibt, was wartet.</p>
 <h2 id="loop">Der Ablauf</h2>
 <ol><li>Claude pusht. Auto-Deploy ist aus, also baut nichts.</li><li>Es ruft <code>deploys_changed</code> auf und sagt dir in einer Zeile, was wartet.</li><li>Du fragst nach Notizen: <code>deploys_notes</code>, <code>deploys_risk</code>. Der Prompt <code>ship-check</code> macht das und antwortet: jetzt deployen, erst prüfen oder warten.</li><li>Du sagst deploy. Erst dann gibt es ein Deploy-Werkzeug, und nur wenn der Server mit <code>DEPLOYS_MCP_ALLOW_DEPLOY=1</code> gestartet wurde.</li></ol>
@@ -218,7 +218,7 @@
       <li><a href="/datenschutz.html">Datenschutz</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
+  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

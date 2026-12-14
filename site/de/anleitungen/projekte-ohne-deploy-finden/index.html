@@ -182,11 +182,11 @@
 <p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
 <h1>Projekte finden, die niemand deployt</h1>
 <p class="answer"><code>deploys idle</code> listet die Projekte ohne Deploy seit einer Zahl von Tagen (Standard 90), bei jedem aktiven Anbieter. Sie sind Kandidaten zum Pausieren oder Löschen. Der Befehl liest nur und ändert nichts.</p>
-<p class="meta">Zuletzt aktualisiert am <time datetime="2026-11-23">23. November 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-13">13. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
 <p class="langnote"><a href="/guides/find-projects-nobody-deploys/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="run">1. Aufrufen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys idle                 # seit 90 Tagen kein Deploy
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Aufrufen"><code class="language-bash">deploys idle                 # seit 90 Tagen kein Deploy
 deploys idle --days 180
 deploys idle --json</code></pre>
 <p>Das Ergebnis ist sortiert, und die Liste ist leer, wenn jedes Projekt im Zeitraum einen Deploy hatte. <code>--days 0</code> wird abgelehnt.</p>
@@ -204,7 +204,7 @@ deploys idle --json</code></pre>
 </ol>
 <div class="note"><p><b>Grenze.</b> Ein Projekt, das Besucher bedient, aber nicht neu deployt wird, ist in diesem Sinn ruhend. „Ruhend“ heißt also nicht „unbenutzt“. Die Liste ist ein Anlass zum Nachsehen, kein Urteil.</p></div>
 <h2 id="pace">4. Abseits des eigenen Takts</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">deploys overdue                      # jedes Projekt gegen seinen eigenen Takt
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Abseits des eigenen Takts"><code class="language-bash">deploys overdue                      # jedes Projekt gegen seinen eigenen Takt
 deploys overdue --factor 5 --min 6 --json</code></pre>
 <p><code>deploys idle</code> nimmt eine Grenze für alle Projekte. <code>deploys overdue</code> misst jedes Projekt an seinem eigenen Takt: Der übliche Abstand ist der Median der Zeit zwischen seinen Deploys in den letzten 180 Tagen (<code>--days</code>), und ein Projekt mit mindestens vier Deploys (<code>--min</code>) ist überfällig, wenn sein neuester Deploy mehr als dreimal so lange zurückliegt (<code>--factor</code>). Ein Shop, der täglich deployt, taucht nach ein paar ruhigen Tagen auf, lange vor 90. Der Befehl endet mit 1, wenn eines überfällig ist, damit ein Skript darauf reagieren kann, und er liest nur.</p>
 
@@ -224,7 +224,7 @@ deploys overdue --factor 5 --min 6 --json</code></pre>
   </div>
 </div>
 
-<p class="reference"><b>Nachschlagen:</b> <a href="/docs/cli/" lang="en">CLI reference</a> · <a href="/de/docs/troubleshooting/">Fehlerbehebung</a></p>
+<p class="reference"><b>Nachschlagen:</b> <a href="/de/docs/extras/#overdue-aus-dem-eigenen-takt">overdue: aus dem eigenen Takt</a> · <a href="/de/docs/cli/">Kommandozeile (Kurzfassung)</a></p>
 
 <div class="related"><h2>Verwandt</h2><ul>
   <li><a href="/de/anleitungen/vor-dem-deploy-pruefen/">Prüfen, was ein Deploy ausliefert: Risiko, Diff, Secrets</a></li>
@@ -272,7 +272,7 @@ deploys overdue --factor 5 --min 6 --json</code></pre>
       <li><a href="/datenschutz.html">Datenschutz</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
+  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

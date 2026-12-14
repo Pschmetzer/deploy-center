@@ -179,7 +179,7 @@
 
 <h2 id="config">1. Choose projects and patterns</h2>
 <p>The Mac app writes the file in Settings &gt; Deploy; by hand it is <code>autoship.json</code> in the config folder:</p>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-json">{
+<pre tabindex="0" role="region" aria-label="Code example: Choose projects and patterns"><code class="language-json">{
   "projects": ["vercel/docs-web"],
   "patterns": ["^docs:", "Approved-by: release-bot"],
   "intervalMinutes": 15,
@@ -190,7 +190,7 @@
 }</code></pre>
 <p>Patterns are regular expressions on the full commit message; <code>^</code> is its start. An empty pattern is dropped, because it would match every commit.</p>
 <h2 id="run">2. Check it, then turn it on</h2>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">deploys autoship run --dry-run       # one check now, deploys nothing
+<pre tabindex="0" role="region" aria-label="Code example: Check it, then turn it on"><code class="language-bash">deploys autoship run --dry-run       # one check now, deploys nothing
 deploys autoship run --yes           # one check now, deploys what passes
 deploys autoship on                  # check every intervalMinutes (launchd)
 deploys autoship status
@@ -263,7 +263,7 @@ deploys autoship off</code></pre>
       <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

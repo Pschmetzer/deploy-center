@@ -178,26 +178,26 @@
 <p class="langnote"><a href="/de/anleitungen/ziel-fuer-die-deploy-erfolgsquote/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="set">1. Set the goal and check</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys slo set 95                 # the goal, written to slo.json in the config folder
+<pre tabindex="0" role="region" aria-label="Code example: Set the goal and check"><code class="language-bash">deploys slo set 95                 # the goal, written to slo.json in the config folder
 deploys slo                        # each project, the last 30 days; exit 1 when one is below
 deploys slo --by-month --months 6  # per calendar month, side by side
 deploys slo --goal 99 --project shop-web   # a goal for this run only, nothing written
 deploys slo off</code></pre>
 <p>The answer (made-up projects):</p>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">Success of deploys, the last 30 days, goal 95%
+<pre tabindex="0" role="region" aria-label="Code example: Set the goal and check (2)"><code class="language-bash">Success of deploys, the last 30 days, goal 95%
   BELOW shop-web  88%  (22 deploys, 3 failures)
   ok    docs-web  100%  (9 deploys, 0 failures)
   ok    shop-api  96%  (49 deploys, 2 failures)
 1 below the goal.</code></pre>
 <p>A project with no start and no failure in the period is not rated. Without a goal the rates still show, with a hint to set one.</p>
 <h2 id="months">2. Month by month</h2>
-<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">Success of deploys per month (UTC), goal 95%, * = below it
+<pre tabindex="0" role="region" aria-label="Code example: Month by month"><code class="language-bash">Success of deploys per month (UTC), goal 95%, * = below it
   project   2026-10  2026-11  2026-12
   shop-web  97%      93% *    88% *
   docs-web  100%     100%     100%</code></pre>
 <p>Months are calendar months in UTC, the newest last; it exits 1 when a project is below the goal in the month that is still running.</p>
 <h2 id="use">3. Use it</h2>
-<pre tabindex="0" role="region" aria-label="Code example 4"><code class="language-bash"># a daily job, or a step before the release
+<pre tabindex="0" role="region" aria-label="Code example: Use it"><code class="language-bash"># a daily job, or a step before the release
 deploys slo --days 30 || echo "a project is below the goal: look before shipping more"</code></pre>
 <p>Below the goal, look at what fails before shipping more: <a href="/guides/find-flaky-deploy-builds/">flaky builds</a>, <a href="/guides/how-long-do-failed-deploys-last/">how long failures last</a>, <a href="/guides/which-day-do-deploys-fail/">when they fail</a>. A goal of 100% fails on the first broken build, so most teams start between 90 and 99.</p>
 <h2 id="agents">4. With DORA and for agents</h2>
@@ -217,7 +217,7 @@ deploys slo --days 30 || echo "a project is below the goal: look before shipping
   </div>
 </div>
 
-<p class="reference"><b>Reference:</b> <a href="/docs/cli/">CLI reference</a> · <a href="/docs/troubleshooting/">Troubleshooting</a></p>
+<p class="reference"><b>Reference:</b> <a href="/docs/extras/#slo-a-goal-for-how-many-deploys-work">slo: a goal for how many deploys work</a> · <a href="/docs/cli/">CLI reference</a></p>
 
 <div class="related"><h2>Related</h2><ul>
   <li><a href="/guides/dora-metrics-from-your-deploys/">DORA metrics from your deploys</a></li>
@@ -265,7 +265,7 @@ deploys slo --days 30 || echo "a project is below the goal: look before shipping
       <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

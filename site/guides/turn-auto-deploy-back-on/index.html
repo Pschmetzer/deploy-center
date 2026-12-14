@@ -178,18 +178,18 @@
 <p class="langnote"><a href="/de/anleitungen/auto-deploy-wieder-einschalten/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="guard">1. Guard off, then Vercel and Render</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys guard schedule off                     # first, or the guard turns it off again
+<pre tabindex="0" role="region" aria-label="Code example: Guard off, then Vercel and Render"><code class="language-bash">deploys guard schedule off                     # first, or the guard turns it off again
 deploys vercel autodeploy-on shop-web          # connects Git again from the remembered repo
 deploys render autodeploy-on shop-api          # auto-deploy "On Commit"</code></pre>
 <p>Vercel needs the repo that was remembered in <code>~/.config/deploys/vercel-repos.json</code> when you turned it off; afterwards check that the production branch in the project's Git settings matches. Name each project: <code>--all</code> also turns on services that were manual before, and sets every Render service to "On Commit", even one that used "After CI Checks Pass".</p>
 <h2 id="other">2. The other hosts</h2>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">deploys cloudflare autodeploy-on docs-web      # the settings from before off
+<pre tabindex="0" role="region" aria-label="Code example: The other hosts"><code class="language-bash">deploys cloudflare autodeploy-on docs-web      # the settings from before off
 deploys digitalocean autodeploy-on shop-app    # only the deploy_on_push flags from the saved spec
 deploys coolify autodeploy-on shop-admin       # what off found
 deploys amplify autodeploy-on shop-landing     # auto-build on the production branch</code></pre>
 <p><b>Netlify</b> is different: the ignore rule lives in your repo's <code>netlify.toml</code>, which only you change. Remove the line and merge; <code>deploys netlify autodeploy-on &lt;site&gt;</code> takes Deploy Center's build hook away again. For a Render Blueprint, also remove <code>autoDeployTrigger: off</code> from <code>render.yaml</code>, or the next sync turns it off again.</p>
 <h2 id="hours">3. Or only for a few hours</h2>
-<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">deploys autodeploy allow vercel shop-web 4     # 4 hours of auto-deploy; the guard leaves it alone until then</code></pre>
+<pre tabindex="0" role="region" aria-label="Code example: Or only for a few hours"><code class="language-bash">deploys autodeploy allow vercel shop-web 4     # 4 hours of auto-deploy; the guard leaves it alone until then</code></pre>
 <p>Useful for a busy day of small fixes: every push deploys, and afterwards the guard turns auto-deploy off again by itself.</p>
 <h2 id="keep">4. Keep the record</h2>
 <p>Keep <code>vercel-repos.json</code> until every Vercel project is connected again: for a project disconnected with Deploy Center it is the only record of where it deployed from. The app then shows the row as deploying on every push again.</p>
@@ -208,7 +208,7 @@ deploys amplify autodeploy-on shop-landing     # auto-build on the production br
   </div>
 </div>
 
-<p class="reference"><b>Reference:</b> <a href="/docs/cli/">CLI reference</a> · <a href="/docs/troubleshooting/">Troubleshooting</a></p>
+<p class="reference"><b>Reference:</b> <a href="/docs/auto-deploy/">Turning auto-deploy off, and back on</a> · <a href="/docs/cli/">CLI reference</a></p>
 
 <div class="related"><h2>Related</h2><ul>
   <li><a href="/guides/disable-vercel-auto-deploy/">Turn off Vercel auto-deploy</a></li>
@@ -255,7 +255,7 @@ deploys amplify autodeploy-on shop-landing     # auto-build on the production br
       <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

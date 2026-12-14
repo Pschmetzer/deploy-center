@@ -186,22 +186,22 @@
 <p class="langnote"><a href="/de/anleitungen/node-versionen-sicherheitswarnungen-und-abhaengigkeiten/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="run">1. Run them</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys runtimes                 # Node and Python versions and their end of support
+<pre tabindex="0" role="region" aria-label="Code example: Run them"><code class="language-bash">deploys runtimes                 # Node and Python versions and their end of support
 deploys vulns --min high         # open Dependabot alerts, high and critical
 deploys deps-drift               # npm packages on different major versions
 deploys deps-drift --package react</code></pre>
 <p>The answers look like this (made-up repos and alerts):</p>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">Runtimes, ended first:
+<pre tabindex="0" role="region" aria-label="Code example: Run them (2)"><code class="language-bash">Runtimes, ended first:
   vercel:shop-web  Node 18 (.nvmrc: 18)  SUPPORT ENDED 2025-04-30, 227 days ago
   render:shop-api  Node 22 (package.json: &gt;=22)  until 2027-04-30
   netlify:docs-web  no version pinned in acme/docs</code></pre>
-<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">Open security alerts, worst first:
+<pre tabindex="0" role="region" aria-label="Code example: Run them (3)"><code class="language-bash">Open security alerts, worst first:
   acme/shop  1 high, 2 medium, oldest 34 days
     projects: vercel:shop-web, render:shop-api
     high  undici → 6.21.1  Unbounded memory use on large responses
     medium  cookie → 0.7.0  Out-of-bounds characters in cookie name
 Merge the Dependabot pull requests or update the packages; nothing was changed here.</code></pre>
-<pre tabindex="0" role="region" aria-label="Code example 4"><code class="language-bash">Packages on more than one major version, the widest spread first:
+<pre tabindex="0" role="region" aria-label="Code example: Run them (4)"><code class="language-bash">Packages on more than one major version, the widest spread first:
   react  newest 19
     19  acme/shop  (^19.0.0)
     18  acme/docs, acme/admin  (^18.2.0, 18.3.1)</code></pre>
@@ -278,7 +278,7 @@ Merge the Dependabot pull requests or update the packages; nothing was changed h
       <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

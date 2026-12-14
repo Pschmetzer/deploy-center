@@ -178,12 +178,12 @@
 <p class="langnote"><a href="/de/anleitungen/alle-hintergrund-jobs-und-ihre-schalter/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="list">1. See them all</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys jobs                     # every job: on or off, what it can do, last run, what it does
+<pre tabindex="0" role="region" aria-label="Code example: See them all"><code class="language-bash">deploys jobs                     # every job: on or off, what it can do, last run, what it does
 deploys jobs morning on          # the same as deploys morning schedule on
 deploys jobs prs off
 deploys jobs --json</code></pre>
 <p>The answer (shortened):</p>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">JOB            STATE  CAN      LAST    WHAT
+<pre tabindex="0" role="region" aria-label="Code example: See them all (2)"><code class="language-bash">JOB            STATE  CAN      LAST    WHAT
 deploy-every   off                     deploy-changed --yes every 15 min to 24 h (deploys schedule every)
 deploy-daily   on     deploys  14 h    deploy-changed --yes once a day (deploys schedule daily)
 prs            on     merges   3 min   resolves conflicts and merges your pull requests every 5 minutes (as prs.json allows)
@@ -213,7 +213,7 @@ All are off until turned on. Switch one: deploys jobs &lt;name&gt; on|off</code>
   </div>
 </div>
 
-<p class="reference"><b>Reference:</b> <a href="/docs/cli/">CLI reference</a> · <a href="/docs/troubleshooting/">Troubleshooting</a></p>
+<p class="reference"><b>Reference:</b> <a href="/docs/uninstall/">Uninstall</a> · <a href="/docs/security-model/">Security model: what Deploy Center reads, stores and sends</a> · <a href="/docs/cli/">CLI reference</a></p>
 
 <div class="related"><h2>Related</h2><ul>
   <li><a href="/guides/planned-deploys-and-time-zones/">Everything planned, and the window in every time zone</a></li>
@@ -260,7 +260,7 @@ All are off until turned on. Switch one: deploys jobs &lt;name&gt; on|off</code>
       <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

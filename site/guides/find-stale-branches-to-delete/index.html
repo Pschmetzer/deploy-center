@@ -186,13 +186,13 @@
 <p class="langnote"><a href="/de/anleitungen/alte-branches-zum-loeschen-finden/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="run">1. Run it</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys stale-branches
+<pre tabindex="0" role="region" aria-label="Code example: Run it"><code class="language-bash">deploys stale-branches
 deploys stale-branches --days 180
 deploys stale-branches --repo acme/shop
 deploys stale-branches --markdown     # a checklist for an issue
 deploys stale-branches --json</code></pre>
 <p>The answer looks like this (made-up repos and branches):</p>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">Branches to clean up: 3 merged, 2 untouched for 90 days or more
+<pre tabindex="0" role="region" aria-label="Code example: Run it (2)"><code class="language-bash">Branches to clean up: 3 merged, 2 untouched for 90 days or more
   acme/shop  (default main)
     fix/cart-rounding  merged, last commit 41 days ago
     feat/new-checkout  merged, last commit 12 days ago
@@ -212,7 +212,7 @@ Nothing was deleted; delete on GitHub or with git push origin --delete &lt;branc
 <p>A comparison is kept in <code>stale-branches-cache.json</code> for as long as the branch points at the same commit, so the next run is quick.</p>
 <h2 id="del">3. Delete them yourself</h2>
 <p>Deploy Center never deletes a branch. Delete on GitHub's own list (the link under each repo) or in the terminal:</p>
-<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">git push origin --delete fix/cart-rounding</code></pre>
+<pre tabindex="0" role="region" aria-label="Code example: Delete them yourself"><code class="language-bash">git push origin --delete fix/cart-rounding</code></pre>
 <p>GitHub can delete the branch of a merged pull request by itself: Settings → General → "Automatically delete head branches". Old preview deploys of deleted branches are covered in <a href="/guides/preview-links-for-pull-requests/">preview links for pull requests</a>.</p>
 <h2 id="app">4. In the Mac app and for agents</h2>
 <p>In the Mac app, the command palette has "Copy branches to clean up (Markdown)". An AI agent with the <a href="/docs/integrations/mcp/">MCP server</a> asks with <code>deploys_stale_branches</code>; it can list, never delete.</p>
@@ -279,7 +279,7 @@ Nothing was deleted; delete on GitHub or with git push origin --delete &lt;branc
       <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

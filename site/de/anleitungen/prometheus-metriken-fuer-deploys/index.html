@@ -182,11 +182,11 @@
 <p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
 <h1>Deploy-Metriken in Grafana, ohne Server</h1>
 <p class="answer"><code>deploys metrics</code> gibt im Prometheus-Textformat aus, wie viele Commits je Projekt warten, wie alt der älteste ist, ob der neueste Deploy fehlschlug und ob ein Push noch von selbst baut. Mit <code>--out</code> schreibt es eine Datei, die der Textfile-Collector von node_exporter liest. Ein Server von uns ist nicht beteiligt.</p>
-<p class="meta">Zuletzt aktualisiert am <time datetime="2026-11-23">23. November 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-13">13. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
 <p class="langnote"><a href="/guides/prometheus-metrics-for-deploys/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="run">1. Aufrufen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys metrics                                  # den Text ausgeben
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Aufrufen"><code class="language-bash">deploys metrics                                  # den Text ausgeben
 deploys metrics --out /var/lib/node_exporter/deploys.prom</code></pre>
 <p>Die Datei wird unter einem temporären Namen geschrieben und dann an ihren Platz verschoben, ein Scraper liest also nie eine halbe Datei. Sie ist für andere Konten lesbar (Modus 644), weil node_exporter meist als anderer Benutzer läuft.</p>
 <h2 id="metrics">2. Was es schreibt</h2>
@@ -201,7 +201,7 @@ deploys metrics --out /var/lib/node_exporter/deploys.prom</code></pre>
 <p>Und für den ganzen Lauf: <code>deploycenter_up</code> (0, wenn ein Anbieter nicht antwortete, dann können die Zahlen lückenhaft sein), <code>deploycenter_scrape_timestamp_seconds</code> und <code>deploycenter_projects</code> je Anbieter. Der Exit-Code ist 1, wenn ein Anbieter nicht antwortete.</p>
 <h2 id="schedule">3. Nach Zeitplan laufen lassen</h2>
 <p>Starte den Befehl alle paar Minuten aus cron oder launchd und lass node_exporter den Ordner mit <code>--collector.textfile.directory</code> lesen:</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">*/5 * * * * deploys metrics --out /var/lib/node_exporter/deploys.prom</code></pre>
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Nach Zeitplan laufen lassen"><code class="language-bash">*/5 * * * * deploys metrics --out /var/lib/node_exporter/deploys.prom</code></pre>
 <p>Nimm <code>deploycenter_scrape_timestamp_seconds</code>, um bei einer veralteten Datei zu alarmieren. Projektnamen sind Labels, nimm in öffentlichen Dashboards und Screenshots also ausgedachte Namen.</p>
 <h2 id="alerts">4. Alarme, die sich lohnen</h2>
 <ul>
@@ -272,7 +272,7 @@ deploys metrics --out /var/lib/node_exporter/deploys.prom</code></pre>
       <li><a href="/datenschutz.html">Datenschutz</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
+  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

@@ -150,11 +150,11 @@
 <p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
 <h1>Automatisch zurückrollen, wenn ein Deploy die Seite kaputt macht</h1>
 <p class="answer">Führe nach einem Deploy <code>deploys verify &lt;project&gt; --path /health</code> aus. Es fragt die Seite dreimal ab und rollt Production nach 10 Sekunden Countdown zurück, wenn alle drei Antworten 5xx oder gar keine sind, außer du drückst Ctrl-C oder gibst <code>--no-rollback</code> an.</p>
-<p class="meta">Zuletzt aktualisiert am <time datetime="2026-11-20">20. November 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-13">13. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
 <p class="langnote"><a href="/guides/automatic-rollback-after-deploy/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="run">1. Führe die Prüfung nach dem Deploy aus</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys deploy web &amp;&amp; deploys verify web --path /api/health</code></pre>
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Führe die Prüfung nach dem Deploy aus"><code class="language-bash">deploys deploy web &amp;&amp; deploys verify web --path /api/health</code></pre>
 <p><code>verify</code> wartet zuerst, bis der neueste Production-Deploy live ist. Ist dieser Deploy fehlgeschlagen, gibt es nichts zu prüfen. Danach fragt es die Seite, plus <code>--path</code>, wenn du einen angibst, dreimal im Abstand von fünf Sekunden ab. Weiterleitungen werden verfolgt.</p>
 <h2 id="fail">2. Was als kaputt zählt</h2>
 <ul>
@@ -243,7 +243,7 @@
       <li><a href="/datenschutz.html">Datenschutz</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
+  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

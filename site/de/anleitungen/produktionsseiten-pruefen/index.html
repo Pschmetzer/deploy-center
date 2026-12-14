@@ -186,7 +186,7 @@
 <p class="langnote"><a href="/guides/check-your-production-sites/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="run">1. Aufrufen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys site-check                # alle fünfzehn, je eine Zeile
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Aufrufen"><code class="language-bash">deploys site-check                # alle fünfzehn, je eine Zeile
 deploys site-check shop-web       # ein Projekt
 deploys dns-check
 deploys seo-check
@@ -205,7 +205,7 @@ deploys sitemap-check
 deploys access-check
 deploys site-check --json</code></pre>
 <p>Die Antwort sieht so aus (erfundene Projekte und Domains; die Ausgabe ist englisch):</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">Site checks:
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Aufrufen (2)"><code class="language-bash">Site checks:
   DNS             3 domains, 1 not pointing at their host: shop.example
   Search engines  3 sites, 1 HIDDEN: shop-web (robots.txt disallows all)
   Headers         shop-web C, docs-web A, blog-web F (1 without HSTS and frame protection)
@@ -243,7 +243,7 @@ Details: deploys dns-check, seo-check, headers-check, redirect-check, mixed-cont
 </ul>
 <h2 id="fix">3. Beheben, was es findet</h2>
 <p>Behoben wird in den Einstellungen des Hosts oder im Build, nie von Deploy Center. Sicherheits-Header gehören in die Konfiguration des Hosts: <code>headers</code> in <code>vercel.json</code>, <code>[[headers]]</code> in <code>netlify.toml</code> oder eine Datei <code>_headers</code> bei Netlify und Cloudflare Pages:</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-text">/*
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Beheben, was es findet"><code class="language-text">/*
   Strict-Transport-Security: max-age=31536000; includeSubDomains
   Content-Security-Policy: default-src 'self'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
@@ -318,7 +318,7 @@ Details: deploys dns-check, seo-check, headers-check, redirect-check, mixed-cont
       <li><a href="/datenschutz.html">Datenschutz</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
+  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

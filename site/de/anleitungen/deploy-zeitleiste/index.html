@@ -182,16 +182,16 @@
 <p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
 <h1>Eine Deploy-Zeitleiste: was wann geschah</h1>
 <p class="answer"><code>deploys timeline</code> gibt aus, was mit deinen Deploys passiert ist, neuester Tag zuerst: Deploys, Fehlschläge, Rollbacks und erzwungene Starts, je mit Uhrzeit, Projekt und Anbieter. Es liest nur das lokale Journal, braucht kein Netz und startet nichts.</p>
-<p class="meta">Zuletzt aktualisiert am <time datetime="2026-11-23">23. November 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-13">13. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
 <p class="langnote"><a href="/guides/deploy-timeline/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="run">1. Aufrufen</h2>
 <p>Ohne Optionen zeigt es die letzten 3 Tage:</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys timeline
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Aufrufen"><code class="language-bash">deploys timeline
 deploys timeline --days 7 --project web --limit 20
 deploys timeline --json</code></pre>
 <p>Ein ausgedachtes Beispiel (Zeiten in UTC; die Ausgabe der CLI ist englisch):</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-text">Timeline of the last 3 days (UTC)
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Aufrufen (2)"><code class="language-text">Timeline of the last 3 days (UTC)
   2026-11-23
     05:04  forced   web (Vercel): Deployed in the window "Friday": hotfix
     04:04  rollback web (Vercel): back
@@ -208,7 +208,7 @@ deploys timeline --json</code></pre>
 <p>Im Journal steht nur, was Deploy Center gestartet oder aufgezeichnet hat. Ein Push, den dein Anbieter selbst gebaut hat, erscheint nicht. Das ist ein Grund, Auto-Deploy abzuschalten.</p>
 <h2 id="note">3. Eine eigene Zeile hinzufügen</h2>
 <p>Eine Notiz kommt ins Journal und erscheint in der Zeitleiste. Das hilft, wenn du einen Monat später hineinschaust:</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">deploys note web "Bild-CDN gewechselt"</code></pre>
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Eine eigene Zeile hinzufügen"><code class="language-bash">deploys note web "Bild-CDN gewechselt"</code></pre>
 <p>Eine Notiz hat höchstens 200 Zeichen. Ein Text, der wie ein Schlüssel oder Token aussieht, wird abgelehnt. Der Befehl berührt keinen Anbieter.</p>
 <h2 id="use">4. Wofür es gut ist</h2>
 <ul>
@@ -281,7 +281,7 @@ deploys timeline --json</code></pre>
       <li><a href="/datenschutz.html">Datenschutz</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
+  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

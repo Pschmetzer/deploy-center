@@ -187,13 +187,13 @@
 <p>A build bill is a surprise because it arrives after the month. The projection is simple: if the first ten days of a 30-day month cost $12, the month ends near $36. <code>deploys forecast</code> does that sum for you and shows which projects drive it. It is an estimate, and says so.</p>
 <h2 id="set-budget">1. Set a budget</h2>
 <p>The budget is the number the forecast compares against. It is stored on your Mac.</p>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys budget set 50</code></pre>
+<pre tabindex="0" role="region" aria-label="Code example: Set a budget"><code class="language-bash">deploys budget set 50</code></pre>
 <h2 id="run">2. Run the forecast</h2>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">deploys forecast
+<pre tabindex="0" role="region" aria-label="Code example: Run the forecast"><code class="language-bash">deploys forecast
 deploys forecast --warn 70   # warn from 70 % of the budget
 deploys forecast --json</code></pre>
 <p>The output looks like this (made-up numbers):</p>
-<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-text">Forecast for 2026-11 (day 10 of 30), an estimate
+<pre tabindex="0" role="region" aria-label="Code example: Run the forecast (2)"><code class="language-text">Forecast for 2026-11 (day 10 of 30), an estimate
   Spent so far: $12
   End of month: about $36 of the $50 budget
   Per project (deploys this month, share of the spend by deploys):
@@ -206,10 +206,10 @@ deploys forecast --json</code></pre>
 
 <h2 id="teams">4. One limit per Vercel team</h2>
 <p>Build for several Vercel teams, as an agency or with a side project? <code>deploys team-budget</code> gives each team its own monthly limit next to the one budget, reads each team's spend on its own and projects it to the end of the month the same way.</p>
-<pre tabindex="0" role="region" aria-label="Code example 4"><code class="language-bash">deploys team-budget set team_shop 20 --name "Shop team"   # $20 a month for this team
+<pre tabindex="0" role="region" aria-label="Code example: One limit per Vercel team"><code class="language-bash">deploys team-budget set team_shop 20 --name "Shop team"   # $20 a month for this team
 deploys team-budget                                    # spend, forecast and limit of each team
 deploys team-budget off team_shop</code></pre>
-<pre tabindex="0" role="region" aria-label="Code example 5"><code class="language-text">Vercel build spend per team this month (forecast to the end of the month, an estimate):
+<pre tabindex="0" role="region" aria-label="Code example: One limit per Vercel team (2)"><code class="language-text">Vercel build spend per team this month (forecast to the end of the month, an estimate):
   Shop team (team_shop): $12 so far, about $26 by the end of the month, 130 % of $20  OVER
   Docs team (team_docs): $3 so far, about $7 by the end of the month, 35 % of $20</code></pre>
 <p>It warns near the limit (80 % by default, <code>--warn</code>) and exits with 1 when a team's forecast is over it, for cron or CI. It is a warning only: nothing is stopped or started, and the brake of <code>deploy-changed --yes</code> stays the shared budget.</p>
@@ -279,7 +279,7 @@ deploys team-budget off team_shop</code></pre>
       <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

@@ -172,16 +172,16 @@
 <p class="langnote"><a href="/de/anleitungen/deploys-und-kosten-in-einer-tabelle/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="csv">1. One CSV for the spreadsheet</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys export --out ~/Desktop/deploys.csv                     # the journal, last 30 days
+<pre tabindex="0" role="region" aria-label="Code example: One CSV for the spreadsheet"><code class="language-bash">deploys export --out ~/Desktop/deploys.csv                     # the journal, last 30 days
 deploys export --days 90 --project shop-web --out shop-web.csv  # one project, longer
 deploys export --what costs --days 60 --out costs.csv          # Vercel costs per day</code></pre>
 <p><code>--days</code> takes 1 to 3650 days, <code>--project</code> one project. Open the file in Numbers or Excel; times are UTC.</p>
 <h2 id="all">2. Journal and costs together</h2>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">deploys export --what all --out ~/Desktop/deploys-2026-12      # journal.csv and costs.csv in that folder
+<pre tabindex="0" role="region" aria-label="Code example: Journal and costs together"><code class="language-bash">deploys export --what all --out ~/Desktop/deploys-2026-12      # journal.csv and costs.csv in that folder
 deploys export --what all --format json | jq '.journal | length'   # one JSON document</code></pre>
 <p>As CSV, <code>--what all</code> is two files, so <code>--out</code> names a folder. Costs come from Vercel billing and cover 90 days at most. Without Vercel the cost rows stay empty, and the JSON says why in <code>costs.reason</code>.</p>
 <h2 id="columns">3. What the columns hold</h2>
-<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-text">at,platform,name,result,detail
+<pre tabindex="0" role="region" aria-label="Code example: What the columns hold"><code class="language-text">at,platform,name,result,detail
 2026-12-01T09:14:02Z,vercel,shop-web,live,dpl_abc123
 2026-12-01T11:40:57Z,render,shop-api,failed,build exited 1</code></pre>
 <p>A cell that starts with <code>=</code>, <code>+</code>, <code>-</code> or <code>@</code> gets a <code>'</code> in front, so a spreadsheet never runs it as a formula. Keys and tokens in <code>detail</code> are masked like in a log. If perl is missing, nothing is exported rather than secrets left in. The full schema is in the <a href="/docs/cli/">CLI reference</a>.</p>
@@ -200,7 +200,7 @@ deploys export --what all --format json | jq '.journal | length'   # one JSON do
   </div>
 </div>
 
-<p class="reference"><b>Reference:</b> <a href="/docs/cli/">CLI reference</a> · <a href="/docs/troubleshooting/">Troubleshooting</a></p>
+<p class="reference"><b>Reference:</b> <a href="/docs/journal/">The deploy journal</a> · <a href="/docs/cli/">CLI reference</a></p>
 
 <div class="related"><h2>Related</h2><ul>
   <li><a href="/guides/check-export-and-back-up-the-deploy-journal/">Check, export and back up the deploy journal</a></li>
@@ -247,7 +247,7 @@ deploys export --what all --format json | jq '.journal | length'   # one JSON do
       <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

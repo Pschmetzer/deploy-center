@@ -151,6 +151,8 @@
   <url><loc>https://deploycenter.app/de/anleitungen/langsame-builds-und-build-zeiten/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/guides/on-call-rota-and-handover-for-deploys/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/bereitschaft-und-uebergabe-fuer-deploys/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/same-deploy-rules-for-the-whole-team/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/gleiche-deploy-regeln-fuers-ganze-team/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/guides/deploy-success-rate-goal/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/ziel-fuer-die-deploy-erfolgsquote/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/guides/free-disk-space-on-a-developer-mac/</loc><lastmod>2026-12-13</lastmod></url>
@@ -227,8 +229,18 @@
   <url><loc>https://deploycenter.app/de/anleitungen/deploy-widgets-auf-mac-und-iphone/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/guides/see-and-deploy-from-vs-code-cursor-or-windsurf/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/aus-vs-code-cursor-oder-windsurf-deployen/</loc><lastmod>2026-12-13</lastmod></url>
-  <url><loc>https://deploycenter.app/guides/deploys-in-raycast-alfred-swiftbar-and-your-prompt/</loc><lastmod>2026-12-13</lastmod></url>
-  <url><loc>https://deploycenter.app/de/anleitungen/deploys-in-raycast-alfred-swiftbar-und-im-prompt/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/deploy-status-and-deploys-in-neovim/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/deploy-status-und-deploys-in-neovim/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/deploy-status-and-deploys-in-emacs/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/deploy-status-und-deploys-in-emacs/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/deploy-status-in-jetbrains-ides-and-zed/</loc><lastmod>2026-12-14</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/deploy-status-in-jetbrains-ides-und-zed/</loc><lastmod>2026-12-14</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/deploy-status-on-a-linux-desktop-waybar-rofi-and-tmux/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/deploy-status-auf-dem-linux-desktop-waybar-rofi-und-tmux/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/pick-and-deploy-a-project-with-fzf/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/ein-projekt-mit-fzf-waehlen-und-deployen/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/deploys-in-raycast-alfred-swiftbar-and-your-prompt/</loc><lastmod>2026-12-14</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/deploys-in-raycast-alfred-swiftbar-und-im-prompt/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://deploycenter.app/guides/verify-a-deploy-center-download/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/deploy-center-download-pruefen/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/guides/deploys-and-costs-in-a-spreadsheet/</loc><lastmod>2026-12-13</lastmod></url>
@@ -327,8 +339,8 @@
   <url><loc>https://deploycenter.app/de/anleitungen/vercel-build-rechnung-im-monat-vorhersagen/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/vercel-vorschauen-fuer-bots-und-agenten-ueberspringen/</loc><lastmod>2026-12-13</lastmod></url>
   <!-- docs: written by scripts/build-docs.py -->
-  <url><loc>https://deploycenter.app/docs/</loc><lastmod>2026-12-13</lastmod></url>
-  <url><loc>https://deploycenter.app/de/docs/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/docs/</loc><lastmod>2026-12-14</lastmod></url>
+  <url><loc>https://deploycenter.app/de/docs/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://deploycenter.app/docs/getting-started/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/docs/safe-start/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/docs/first-start/</loc><lastmod>2026-12-13</lastmod></url>
@@ -379,13 +391,13 @@
   <url><loc>https://deploycenter.app/docs/settings/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/docs/numbers/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/docs/glossary/</loc><lastmod>2026-12-13</lastmod></url>
-  <url><loc>https://deploycenter.app/docs/changelog/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/docs/changelog/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://deploycenter.app/docs/faq/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/docs/troubleshooting/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/docs/providers/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/docs/git-hosts/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/docs/verify/</loc><lastmod>2026-12-13</lastmod></url>
-  <url><loc>https://deploycenter.app/docs/integrations/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/docs/integrations/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://deploycenter.app/docs/integrations/action/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/docs/integrations/badge/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/docs/integrations/statuspage/</loc><lastmod>2026-12-13</lastmod></url>
@@ -396,12 +408,17 @@
   <url><loc>https://deploycenter.app/docs/integrations/digest/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/docs/integrations/raycast/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/docs/integrations/vscode/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/docs/integrations/neovim/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/docs/integrations/emacs/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/docs/integrations/ide/</loc><lastmod>2026-12-14</lastmod></url>
+  <url><loc>https://deploycenter.app/docs/integrations/fzf/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/docs/integrations/rofi/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/docs/integrations/alfred/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/docs/integrations/swiftbar/</loc><lastmod>2026-12-13</lastmod></url>
-  <url><loc>https://deploycenter.app/docs/integrations/prompt/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/docs/integrations/prompt/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://deploycenter.app/docs/integrations/vercel-shim/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/docs/integrations/docker/</loc><lastmod>2026-12-13</lastmod></url>
-  <url><loc>https://deploycenter.app/de/docs/getting-started/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/docs/getting-started/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/safe-start/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/first-start/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/install-cli/</loc><lastmod>2026-12-13</lastmod></url>
@@ -456,7 +473,7 @@
   <url><loc>https://deploycenter.app/de/docs/providers/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/git-hosts/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/verify/</loc><lastmod>2026-12-13</lastmod></url>
-  <url><loc>https://deploycenter.app/de/docs/integrations/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/docs/integrations/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/integrations/action/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/integrations/badge/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/integrations/statuspage/</loc><lastmod>2026-12-13</lastmod></url>
@@ -467,9 +484,14 @@
   <url><loc>https://deploycenter.app/de/docs/integrations/digest/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/integrations/raycast/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/integrations/vscode/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/docs/integrations/neovim/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/docs/integrations/emacs/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/docs/integrations/ide/</loc><lastmod>2026-12-14</lastmod></url>
+  <url><loc>https://deploycenter.app/de/docs/integrations/fzf/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/docs/integrations/rofi/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/integrations/alfred/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/integrations/swiftbar/</loc><lastmod>2026-12-13</lastmod></url>
-  <url><loc>https://deploycenter.app/de/docs/integrations/prompt/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/de/docs/integrations/prompt/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/integrations/vercel-shim/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/integrations/docker/</loc><lastmod>2026-12-13</lastmod></url>
   <!-- /docs -->

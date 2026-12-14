@@ -186,12 +186,12 @@
 <p class="langnote"><a href="/de/anleitungen/ist-mein-commit-schon-live/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="run">1. Ask for a commit or a pull request</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys is-live 3f9c2a1                 # a commit, 7 to 40 characters
+<pre tabindex="0" role="region" aria-label="Code example: Ask for a commit or a pull request"><code class="language-bash">deploys is-live 3f9c2a1                 # a commit, 7 to 40 characters
 deploys is-live '#42'                   # the merge commit of pull request 42
 deploys is-live '#42' --repo acme/shop  # projects in more than one repo
 deploys is-live 3f9c2a1 --project shop-web</code></pre>
 <p>Put <code>#42</code> in quotes: the shell reads an unquoted <code>#</code> as the start of a comment. The answer looks like this (made-up projects):</p>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">#42, commit 3f9c2a1:
+<pre tabindex="0" role="region" aria-label="Code example: Ask for a commit or a pull request (2)"><code class="language-bash">#42, commit 3f9c2a1:
   shop-web (vercel)  LIVE since 2026-12-12 14:03 UTC
   shop-api (render)  not live yet — waits: deploys deploy render:shop-api</code></pre>
 <h2 id="how">2. How it knows</h2>
@@ -199,7 +199,7 @@ deploys is-live 3f9c2a1 --project shop-web</code></pre>
 <p>A pull request that is not merged yet has nothing live, and says so. GitHub answers are kept for five minutes, so asking again is cheap.</p>
 <h2 id="exit">3. Use the exit code</h2>
 <p>The exit code is <code>0</code> when every project that holds the change has it live, and <code>1</code> while one waits. That fits a release note, a script or a chat bot:</p>
-<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">deploys is-live '#42' &amp;&amp; echo "#42 is live everywhere"
+<pre tabindex="0" role="region" aria-label="Code example: Use the exit code"><code class="language-bash">deploys is-live '#42' &amp;&amp; echo "#42 is live everywhere"
 deploys is-live '#42' --json            # for a script
 deploys is-live '#42' --exit-zero       # always 0, read the answer instead</code></pre>
 <h2 id="app">4. In the Mac app and for agents</h2>
@@ -267,7 +267,7 @@ deploys is-live '#42' --exit-zero       # always 0, read the answer instead</cod
       <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

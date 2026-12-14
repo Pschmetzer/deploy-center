@@ -178,17 +178,17 @@
 <p class="langnote"><a href="/guides/keep-an-eye-on-claude-code-sessions/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="cloud">1. Cloud-Sessions</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys sessions add example-org/shop   # die claude/-Branches eines Repos beobachten
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Cloud-Sessions"><code class="language-bash">deploys sessions add example-org/shop   # die claude/-Branches eines Repos beobachten
 deploys sessions                       # gemergt, offen, wartend, hängend, gepusht: die letzten 6 Stunden
 deploys sessions --summary             # heute: gestartet, mit Pull Request, gemergt, live</code></pre>
 <p>Eine Session gilt als wartend, wenn ihr Pull Request seit ein paar Minuten offen ist, und als hängend, wenn sich ihr Branch eine Weile nicht geändert hat; beide Zeiten sind Einstellungen (<code>deploys sessions set wait|idle</code>). Die beobachteten Repos und Einstellungen stehen in <code>sessions.json</code>.</p>
 <h2 id="local">2. Sessions auf diesem Mac</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">deploys control list                   # Sessions auf diesem Mac: hängend, wartend auf dich, fragend (?)
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Sessions auf diesem Mac"><code class="language-bash">deploys control list                   # Sessions auf diesem Mac: hängend, wartend auf dich, fragend (?)
 deploys control watch --every 5        # dieselbe Liste alle paar Sekunden neu
 deploys control alert --waiting-min 30 # eine Mitteilung, wenn ein beendeter Zug auf dich wartet</code></pre>
 <p>Eine Session, die auf deine Antwort auf eine Berechtigungsfrage wartet, ist mit <code>?</code> markiert; Deploy Center beantwortet sie nie für dich. <code>deploys control send</code> hinterlegt eine Nachricht für den nächsten Schritt einer Session.</p>
 <h2 id="tidy">3. Zwillinge und ruhende</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">deploys local-sessions                 # jede Session: Ruhezeit, CPU, RAM, Zwillinge, gemeinsam gestartete Aufgaben
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Zwillinge und ruhende"><code class="language-bash">deploys local-sessions                 # jede Session: Ruhezeit, CPU, RAM, Zwillinge, gemeinsam gestartete Aufgaben
 deploys local-sessions stop 4242       # was das Beenden dieser Session täte
 deploys desktop-sessions today         # die heute beendeten Desktop-Sessions mit ihren Pull Requests</code></pre>
 <p>Zwei Sessions mit demselben Titel sind wahrscheinlich dieselbe Aufgabe, zweimal gestartet; viele Aufgaben, im selben Moment auf einem Repo gestartet, hätten eine Session nacheinander abarbeiten können. Beenden braucht <code>--yes</code>, und das Transkript bleibt.</p>
@@ -209,7 +209,7 @@ deploys desktop-sessions today         # die heute beendeten Desktop-Sessions mi
   </div>
 </div>
 
-<p class="reference"><b>Nachschlagen:</b> <a href="/docs/cli/" lang="en">CLI reference</a> · <a href="/de/docs/troubleshooting/">Fehlerbehebung</a></p>
+<p class="reference"><b>Nachschlagen:</b> <a href="/de/docs/local-sessions/">Sitzungszähler</a> · <a href="/de/docs/cli/">Kommandozeile (Kurzfassung)</a></p>
 
 <div class="related"><h2>Verwandt</h2><ul>
   <li><a href="/de/anleitungen/fehlgeschlagene-builds-mit-claude-autofix/">Fehlgeschlagene Builds mit Claude reparieren</a></li>
@@ -257,7 +257,7 @@ deploys desktop-sessions today         # die heute beendeten Desktop-Sessions mi
       <li><a href="/datenschutz.html">Datenschutz</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
+  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

@@ -178,21 +178,21 @@
 <p class="langnote"><a href="/guides/deploy-projects-in-order/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="pairs">1. Welche Projekte zusammengehören</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys pairs                        # die letzten 90 Tage, innerhalb von 10 Minuten, mindestens 3-mal
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Welche Projekte zusammengehören"><code class="language-bash">deploys pairs                        # die letzten 90 Tage, innerhalb von 10 Minuten, mindestens 3-mal
 deploys pairs --within 30m --min 5</code></pre>
 <p>Die Antwort (erfundene Namen; die Ausgabe ist englisch):</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">Projects deployed together in the last 90 days (within 10 minutes, 3 times or more)
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Welche Projekte zusammengehören (2)"><code class="language-bash">Projects deployed together in the last 90 days (within 10 minutes, 3 times or more)
   shop-api + shop-web  14 times together (93% of the rounds of the rarer one)
   docs-web + shop-web  4 times together (40% of the rounds of the rarer one)
   Deploy them in an order: deploys group add &lt;name&gt; shop-api shop-web</code></pre>
 <p>Deploys, die mit Abständen von höchstens <code>--within</code> aufeinander folgen, bilden eine Runde. „Together“ ist, in wie vielen Runden des selteneren der beiden das andere auch dabei war; 100 % heißt nie das eine ohne das andere.</p>
 <h2 id="group">2. Reihenfolge speichern und ausführen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">deploys group add shop shop-api shop-web    # erst die API, dann das Frontend
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Reihenfolge speichern und ausführen"><code class="language-bash">deploys group add shop shop-api shop-web    # erst die API, dann das Frontend
 deploys group list
 deploys group run shop                     # zeigt die Reihenfolge und startet nichts
 deploys group run shop --yes               # startet sie nacheinander
 deploys group remove shop</code></pre>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 4"><code class="language-bash">Group shop, in this order:
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Reihenfolge speichern und ausführen (2)"><code class="language-bash">Group shop, in this order:
   1. shop-api
   2. shop-web
 [1/2] shop-api
@@ -205,7 +205,7 @@ Group shop is live.</code></pre>
 <p>Das Deploy-Fenster und Projektsperren werden für die ganze Gruppe gefragt, bevor das erste Mitglied startet, damit ein geschlossenes Fenster oder ein gesperrtes Mitglied eine Gruppe nicht mittendrin aufhält. Wer trotzdem deployen will, gibt mit <code>--force "warum"</code> einen Grund an, der ins Journal kommt: siehe <a href="/de/anleitungen/deploy-freeze-freitag/">ein Deploy-Freeze für Freitagnachmittag</a>.</p>
 <h2 id="team">4. Gruppen für das ganze Team</h2>
 <p>Eine <code>deploys group</code> liegt in <code>groups.json</code> deines eigenen Konfigurationsordners. Eine Gruppe, die das ganze Team teilt, kommt in die geteilte Konfiguration, und <code>deploys deploy group:&lt;Name&gt;</code> startet sie:</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 5"><code class="language-json">{
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Gruppen für das ganze Team"><code class="language-json">{
   "groups": { "shop": ["shop-api", "shop-web"] }
 }</code></pre>
 <p>Siehe <a href="/de/docs/team/">Team-Modus</a>. Für Deploys, die in einer Reihe aufeinander warten, siehe <a href="/de/anleitungen/deploy-warteschlange/">die Deploy-Warteschlange</a>.</p>
@@ -224,12 +224,13 @@ Group shop is live.</code></pre>
   </div>
 </div>
 
-<p class="reference"><b>Nachschlagen:</b> <a href="/docs/cli/" lang="en">CLI reference</a> · <a href="/de/docs/troubleshooting/">Fehlerbehebung</a></p>
+<p class="reference"><b>Nachschlagen:</b> <a href="/de/docs/extras/#pairs-was-zusammen-rausgeht">pairs: was zusammen rausgeht</a> · <a href="/de/docs/team/">Team-Modus</a> · <a href="/de/docs/cli/">Kommandozeile (Kurzfassung)</a></p>
 
 <div class="related"><h2>Verwandt</h2><ul>
   <li><a href="/de/anleitungen/deploy-warteschlange/">Die Deploy-Warteschlange</a></li>
   <li><a href="/de/anleitungen/nur-bei-gruenem-ci-deployen/">Nur bei grünem CI deployen</a></li>
   <li><a href="/de/anleitungen/deploy-zurueckrollen-vercel-render/">Ein Vercel- oder Render-Deployment zurückrollen</a></li>
+  <li><a href="/de/anleitungen/gleiche-deploy-regeln-fuers-ganze-team/">Gleiche Deploy-Regeln fürs ganze Team: eine Datei im Repo, Beobachter und ein Vier-Augen-Prinzip</a></li>
 </ul></div>
 </article></main>
 
@@ -271,7 +272,7 @@ Group shop is live.</code></pre>
       <li><a href="/datenschutz.html">Datenschutz</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
+  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

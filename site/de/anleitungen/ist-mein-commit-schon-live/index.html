@@ -186,12 +186,12 @@
 <p class="langnote"><a href="/guides/is-my-commit-live-yet/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="run">1. Nach einem Commit oder Pull Request fragen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys is-live 3f9c2a1                 # ein Commit, 7 bis 40 Zeichen
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Nach einem Commit oder Pull Request fragen"><code class="language-bash">deploys is-live 3f9c2a1                 # ein Commit, 7 bis 40 Zeichen
 deploys is-live '#42'                   # der Merge-Commit von Pull Request 42
 deploys is-live '#42' --repo acme/shop  # Projekte in mehr als einem Repo
 deploys is-live 3f9c2a1 --project shop-web</code></pre>
 <p>Setz <code>#42</code> in Anführungszeichen: Die Shell liest ein <code>#</code> ohne sie als Beginn eines Kommentars. Die Antwort sieht so aus (erfundene Projekte; die Ausgabe ist englisch):</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">#42, commit 3f9c2a1:
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Nach einem Commit oder Pull Request fragen (2)"><code class="language-bash">#42, commit 3f9c2a1:
   shop-web (vercel)  LIVE since 2026-12-12 14:03 UTC
   shop-api (render)  not live yet — waits: deploys deploy render:shop-api</code></pre>
 <h2 id="how">2. Woher es das weiß</h2>
@@ -199,7 +199,7 @@ deploys is-live 3f9c2a1 --project shop-web</code></pre>
 <p>Ein Pull Request, der noch nicht gemergt ist, hat nichts live und sagt das. Antworten von GitHub werden fünf Minuten gemerkt, erneutes Fragen kostet also wenig.</p>
 <h2 id="exit">3. Den Exit-Code nutzen</h2>
 <p>Der Exit-Code ist <code>0</code>, wenn jedes Projekt, das die Änderung enthält, sie live hat, und <code>1</code>, solange eins wartet. Das passt zu Release-Notizen, Skripten oder einem Chat-Bot:</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">deploys is-live '#42' &amp;&amp; echo "#42 ist überall live"
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Den Exit-Code nutzen"><code class="language-bash">deploys is-live '#42' &amp;&amp; echo "#42 ist überall live"
 deploys is-live '#42' --json            # für ein Skript
 deploys is-live '#42' --exit-zero       # immer 0, lies stattdessen die Antwort</code></pre>
 <h2 id="app">4. In der Mac-App und für Agenten</h2>
@@ -266,7 +266,7 @@ deploys is-live '#42' --exit-zero       # immer 0, lies stattdessen die Antwort<
       <li><a href="/datenschutz.html">Datenschutz</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
+  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

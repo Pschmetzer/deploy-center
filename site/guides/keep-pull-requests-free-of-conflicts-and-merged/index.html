@@ -192,11 +192,11 @@
 <p class="langnote"><a href="/de/anleitungen/pull-requests-konfliktfrei-halten-und-mergen/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="look">1. See what blocks each one</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys prs                          # your open pull requests and what blocks each one
+<pre tabindex="0" role="region" aria-label="Code example: See what blocks each one"><code class="language-bash">deploys prs                          # your open pull requests and what blocks each one
 deploys prs run --dry-run            # what one pass would do; touches nothing</code></pre>
 <p>Each pull request gets a state (conflict, behind, ready, red, pending, changes requested, draft) and the risk light of a deploy from the files it changes: migrations red; lockfiles, env files and build config yellow.</p>
 <h2 id="on">2. Turn on what it may do</h2>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">deploys prs set autoResolve on       # resolve merge conflicts (off by default)
+<pre tabindex="0" role="region" aria-label="Code example: Turn on what it may do"><code class="language-bash">deploys prs set autoResolve on       # resolve merge conflicts (off by default)
 deploys prs set autoMerge on         # merge green pull requests (off by default)
 deploys prs allow example-org/shop-web   # only these repos (empty: all)
 deploys prs schedule on              # one pass every 5 minutes; the first only reports</code></pre>
@@ -212,7 +212,7 @@ deploys prs schedule on              # one pass every 5 minutes; the first only 
 <h2 id="cloud">4. What this Mac cannot resolve</h2>
 <p><code>deploys prs set cloudResolve on</code> hands a conflict that failed here to a Claude Code routine in the cloud. The routine merges the base into the branch and pushes; it never opens, closes or merges a pull request, so the next pass merges it as usual.</p>
 <h2 id="speed">5. A backlog of hundreds</h2>
-<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">deploys speed on                     # rounds without a pause, one worker per repo
+<pre tabindex="0" role="region" aria-label="Code example: A backlog of hundreds"><code class="language-bash">deploys speed on                     # rounds without a pause, one worker per repo
 deploys speed set deploy off         # leave the deploys after a round to you
 deploys speed status                 # merges per minute, deploys, load</code></pre>
 <p>Speed mode runs rounds back to back with one worker per repo, as many as the Mac has cores, and waits while memory or the load is high. After a round that merged something it deploys what changed, unless you switch that off. It is off by default; <code>deploys speed off</code> ends it.</p>
@@ -232,7 +232,7 @@ deploys speed status                 # merges per minute, deploys, load</code></
   </div>
 </div>
 
-<p class="reference"><b>Reference:</b> <a href="/docs/cli/">CLI reference</a> · <a href="/docs/troubleshooting/">Troubleshooting</a></p>
+<p class="reference"><b>Reference:</b> <a href="/docs/prs/">Pull request upkeep</a> · <a href="/docs/cli/">CLI reference</a></p>
 
 <div class="related"><h2>Related</h2><ul>
   <li><a href="/guides/schedule-claude-code-to-work-on-your-repos/">Schedule Claude Code to work on your repos</a></li>
@@ -281,7 +281,7 @@ deploys speed status                 # merges per minute, deploys, load</code></
       <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

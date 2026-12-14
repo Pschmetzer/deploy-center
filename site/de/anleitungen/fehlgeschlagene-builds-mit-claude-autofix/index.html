@@ -173,16 +173,16 @@
   <li><b>Füge einen API-Trigger hinzu</b> in der Routine: <b>Trigger → + → API → Generate token</b>. Das Token wird nur einmal angezeigt.</li>
   <li><b>Gib beides an Deploy Center</b>, unter <b>Einstellungen → Claude → Autofix</b> oder im Terminal:</li>
 </ol>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">pbpaste | deploys autofix set-token      # das Token kommt in den Schlüsselbund
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Einrichten"><code class="language-bash">pbpaste | deploys autofix set-token      # das Token kommt in den Schlüsselbund
 deploys autofix routine trig_XXXXXXXX</code></pre>
 <ol start="4">
   <li><b>Probiere es, ohne etwas auszulösen:</b></li>
 </ol>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">deploys autofix --dry-run</code></pre>
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Einrichten (2)"><code class="language-bash">deploys autofix --dry-run</code></pre>
 <ol start="5">
   <li><b>Lass es alle 10 Minuten laufen</b> (installiert einen launchd-Job; <code>off</code> entfernt ihn):</li>
 </ol>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">deploys autofix schedule on</code></pre>
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Einrichten (3)"><code class="language-bash">deploys autofix schedule on</code></pre>
 <p><code>deploys autofix list</code> zeigt jede Übergabe mit dem Link zur Sitzung. Die vollständige Referenz steht in <a href="/de/docs/autofix/">der Autofix-Doku</a>.</p>
 
 <h2 id="was-es-tut">Was es tut und was nicht</h2>
@@ -278,7 +278,7 @@ deploys autofix routine trig_XXXXXXXX</code></pre>
       <li><a href="/datenschutz.html">Datenschutz</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
+  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

@@ -178,11 +178,11 @@
 <p class="langnote"><a href="/de/anleitungen/soft-404-seiten-finden/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="run">1. Run it</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys notfound-check
+<pre tabindex="0" role="region" aria-label="Code example: Run it"><code class="language-bash">deploys notfound-check
 deploys notfound-check shop-web
 deploys notfound-check --json</code></pre>
 <p>The answer looks like this (made-up projects):</p>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">Missing pages on the production sites, most problems first:
+<pre tabindex="0" role="region" aria-label="Code example: Run it (2)"><code class="language-bash">Missing pages on the production sites, most problems first:
   vercel:shop-web  /deploys-notfound-check-1797170000123  200 SOFT 404
     PROBLEM  a missing page answers 200: a soft 404
   netlify:docs-web  /deploys-notfound-check-1797170000123  404 ok
@@ -195,12 +195,12 @@ Answer unknown paths with status 404 (for a single-page app: a 404 rewrite for p
 <p>The check also notes a redirect instead of a 404 (sending every unknown path to the home page is a soft 404 in disguise) and a 404 page with no link back to the site.</p>
 <h2 id="fix">3. Fix it</h2>
 <p>Answer unknown paths with status 404. On a static host, make sure a <code>404.html</code> exists; Vercel, Netlify and Cloudflare Pages then send it with status 404. For a single-page app, rewrite only the app's own routes to <code>index.html</code>, not every path:</p>
-<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-json">{
+<pre tabindex="0" role="region" aria-label="Code example: Fix it"><code class="language-json">{
   "rewrites": [
     { "source": "/app/:path*", "destination": "/index.html" }
   ]
 }</code></pre>
-<pre tabindex="0" role="region" aria-label="Code example 4"><code class="language-text"># public/_redirects: only the app's own routes go to index.html
+<pre tabindex="0" role="region" aria-label="Code example: Fix it (2)"><code class="language-text"># public/_redirects: only the app's own routes go to index.html
 /app/*   /index.html   200
 /*       /404.html     404</code></pre>
 <p>A server-rendered app sets the status itself: <code>notFound()</code> in Next.js, or <code>res.status(404)</code> in Express. Deploy the change yourself, then run the check again.</p>
@@ -268,7 +268,7 @@ Answer unknown paths with status 404 (for a single-page app: a 404 rewrite for p
       <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

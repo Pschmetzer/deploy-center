@@ -143,13 +143,13 @@
 <p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/blog/">Blog</a></p>
 <h1>Deploye nur, was grün ist</h1>
 <p class="answer">Wenn du von Hand deployst, kannst du den Commit deployen, der CI bestanden hat, statt was der Branch-Kopf gerade ist. Die Prüfung behandelt Grün und keine Checks als Freigabe, wartet bei Ausstehend und überspringt Rot, und sie deployt genau den Commit, den sie geprüft hat.</p>
-<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-11">11. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-13">13. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
 <p class="langnote"><a href="/blog/deploy-only-what-is-green/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="table">Was jeder Zustand bewirkt</h2>
 <ul><li><b>Grün</b> (bestanden, übersprungen oder neutral): deployt, genau bei diesem Commit.</li><li><b>Gar keine Checks:</b> deployt, da es nichts abzuwarten gibt.</li><li><b>Ausstehend:</b> erneut gefragt nach 10 s, 20 s, 40 s, höchstens 2 Minuten auseinander, bis <code>--wait</code> (Standard 30 Minuten).</li><li><b>Rot</b> (Fehler, Timeout, Abbruch, Aktion nötig): übersprungen, mit den fehlgeschlagenen Checks.</li><li><b>GitHub nicht erreichbar:</b> wie Ausstehend behandelt.</li></ul>
 <h2 id="run">Ausführen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys deploy-changed --when-green --wait 45m --yes
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Ausführen"><code class="language-bash">deploys deploy-changed --when-green --wait 45m --yes
 deploys ci owner/repo main</code></pre>
 <p>Der zweite Befehl prüft einen Commit oder Branch und endet mit Exit 0 bei Grün oder ohne Checks, 1 bei Rot und 2 bei Ausstehend oder nicht erreichbar. Mit <code>--json</code> ist der Exit-Code immer 0 und das Urteil steht in der Antwort.</p>
 <h2 id="grace">Ein junger Commit hat noch keine Checks</h2>
@@ -218,7 +218,7 @@ deploys ci owner/repo main</code></pre>
       <li><a href="/datenschutz.html">Datenschutz</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
+  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

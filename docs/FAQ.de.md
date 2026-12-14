@@ -34,7 +34,7 @@ Einstellungen → Allgemein → **Sprache**: English, Deutsch oder die Sprache d
 Die App prüft einmal am Tag (Einstellungen → Allgemein → **Automatisch nach Updates suchen**) und über **Nach Updates suchen …** im App-Menü. Sparkle zeigt, was neu ist, und installiert, sobald kein Deploy läuft. Mit Homebrew: `brew upgrade --cask --greedy deploy-center`.
 
 ## Windows oder Linux?
-Die App braucht macOS 15 oder neuer. Das Skript `deploys` ist bash und läuft unter Linux und in WSL (installiere es in der Linux-Distribution): `curl -fsSL https://deploycenter.app/install.sh | sh`. In CI kommt der Schlüssel aus `RENDER_API_KEY` statt aus dem Schlüsselbund. Siehe [examples/](../examples/).
+Die App braucht macOS 15 oder neuer. Das Skript `deploys` ist bash und läuft unter Linux und in WSL (installiere es in der Linux-Distribution): `curl -fsSL https://deploycenter.app/install.sh | sh`. In CI kommt der Schlüssel aus `RENDER_API_KEY` statt aus dem Schlüsselbund. Siehe [examples/](../examples/). Auf einem Linux-Desktop zeigt ein [Waybar-Modul](../integrations/prompt/README.de.md) die Zahlen in der Leiste, und ein [rofi- oder dmenu-Menü](../integrations/rofi/README.de.md) listet die Projekte, wo der Mac die Menüleiste hat. Eine Anleitung: [Deploy-Status unter Linux: Waybar, rofi und tmux](https://deploycenter.app/de/anleitungen/deploy-status-auf-dem-linux-desktop-waybar-rofi-und-tmux/).
 
 ## Ich habe ein Vercel-Projekt getrennt, bevor ich Deploy Center benutzt habe. Es steht „Repo unbekannt“.
 Sag ihm, woher das Projekt deployt: `deploys vercel map mein-projekt ich/mein-repo main`.
@@ -170,3 +170,6 @@ Ja. Jeder Befehl endet mit 0, wenn er fertig ist, mit 2 bei einem falschen Aufru
 
 ## Was passiert mit Arbeit, die eine Claude-Code-Session liegen ließ?
 `deploys repos stranded` listet Ordner mit Änderungen, die niemand committet oder gepusht hat, und `deploys repos rescue <ordner> --yes` schiebt sie auf einen neuen Branch mit Entwurfs-PR, ohne den Ordner anzufassen. [Repos](REPOS.de.md)
+
+## In welchen Editoren und Launchern lässt es sich anzeigen?
+VS Code, Cursor und Windsurf (eine Erweiterung), Neovim (ein Plugin), Emacs (ein Paket), JetBrains-IDEs und Zed (External Tools und Tasks), Raycast und Alfred, SwiftBar oder xbar in der Menüleiste und dein Shell-Prompt oder tmux. Jedes ruft dieselbe `deploys`-CLI auf, hält keine Schlüssel und deployt erst nach deiner Bestätigung; JetBrains, Zed, Alfred, SwiftBar und der Prompt lesen nur. [Integrationen](../integrations/README.de.md)

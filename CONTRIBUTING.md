@@ -90,7 +90,7 @@ REQUIRE_ALL=1 bash integrations/tests/run.sh   # needs npm ci in integrations/mc
 
 The other CI jobs:
 
-- **ios:** the iPhone app and its widgets, built for the simulator without signing (`xcodebuild … -sdk iphonesimulator CODE_SIGNING_ALLOWED=NO build`), and `bash ios/Tests/run.sh` (the log masking against the script's, no simulator).
+- **ios:** the iPhone app and its widgets ([ios/README.md](ios/README.md)), built for the simulator without signing (`xcodebuild … -sdk iphonesimulator CODE_SIGNING_ALLOWED=NO build`), and `bash ios/Tests/run.sh` (the log masking against the script's, no simulator).
 - **linux-cli:** `script-tests.sh`, `team-tests.sh`, `release-tests.sh` and `ios-rule-tests.sh` on Ubuntu (GNU tools, bash 5).
 - **cli-install:** `tests/install-tests.sh` with `dash` and with bash as `sh`.
 - **integrations:** `REQUIRE_ALL=1 bash integrations/tests/run.sh` on Ubuntu (MCP server, Action, notify, digest, statuspage, badge, hooks, Claude Code plugin). A part that cannot run fails the job.
@@ -126,10 +126,16 @@ python3 -m http.server -d site 8000
 The first writes `site/docs/` and the docs part of `site/sitemap.xml`, and puts `VERSION` into
 `site/index.html`. The checks need no network. The last serves the site at http://localhost:8000.
 
-A new guide is a folder `site/guides/<slug>/index.html`. Add it by hand to `site/sitemap.xml`,
-`site/llms.txt`, the guides list in the footer of the other guides and of `site/404.html`, and the
-related links of the guides on the same topic. A new docs page is one line in `PAGES` in
-`scripts/build-docs.py`.
+A new guide is a folder `site/guides/<slug>/index.html`, copied from a guide close to it. By hand:
+
+- a card in `site/guides/index.html` and a `ListItem` for it in that page's ItemList JSON-LD;
+- its German twin in `site/de/anleitungen/<slug>/index.html`, with a card in `site/de/anleitungen/index.html`, and
+  `hreflang` links between the two pages;
+- both addresses in `site/sitemap.xml`, and one line in `site/llms.txt`;
+- the related links of the guides on the same topic.
+
+The footer's guides list is a fixed choice and does not grow with every guide. `check-site.py` names a missing card,
+ItemList entry, sitemap entry or `llms.txt` line. A new docs page is one line in `PAGES` in `scripts/build-docs.py`.
 
 ## Translations
 

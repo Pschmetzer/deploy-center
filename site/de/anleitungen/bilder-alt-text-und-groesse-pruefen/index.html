@@ -178,11 +178,11 @@
 <p class="langnote"><a href="/guides/images-alt-text-and-size-check/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="run">1. Aufrufen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys image-check
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Aufrufen"><code class="language-bash">deploys image-check
 deploys image-check shop-web
 deploys image-check --json</code></pre>
 <p>Die Antwort sieht so aus (erfundene Projekte und Dateien; die Ausgabe ist englisch):</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">Images on the production home pages, most problems first:
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Aufrufen (2)"><code class="language-bash">Images on the production home pages, most problems first:
   vercel:shop-web  14 images, 3 problems, 2 notes
     /img/hero.png
       PROBLEM  1840 KB
@@ -203,7 +203,7 @@ Give each &lt;img&gt; an alt text (alt="" when it only decorates) and shrink or 
 </ul>
 <p>Bilder, die als <code>data:</code>-Adresse eingebettet sind, werden nicht geladen. Für das Gewicht der ganzen Seite siehe <a href="/de/anleitungen/seitengewicht-nach-jedem-deploy/">Seitengewicht nach jedem Deploy</a>.</p>
 <h2 id="fix">3. Beheben</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-html">&lt;!-- beschreibt etwas: sag, was es zeigt --&gt;
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Beheben"><code class="language-html">&lt;!-- beschreibt etwas: sag, was es zeigt --&gt;
 &lt;img src="/img/team.webp" alt="The team at the 2026 launch" width="1200" height="630"&gt;
 
 &lt;!-- nur Schmuck: ein leeres alt, damit Screenreader es überspringen --&gt;
@@ -279,7 +279,7 @@ Give each &lt;img&gt; an alt text (alt="" when it only decorates) and shrink or 
       <li><a href="/datenschutz.html">Datenschutz</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
+  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

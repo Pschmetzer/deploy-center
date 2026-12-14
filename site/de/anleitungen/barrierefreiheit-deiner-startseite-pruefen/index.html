@@ -178,11 +178,11 @@
 <p class="langnote"><a href="/guides/accessibility-basics-of-your-home-page/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="run">1. Aufrufen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys access-check
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Aufrufen"><code class="language-bash">deploys access-check
 deploys access-check shop-web
 deploys access-check --json</code></pre>
 <p>Die Antwort sieht so aus (erfundene Projekte; die Ausgabe ist englisch):</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">Accessibility basics of the production home pages, most problems first:
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Aufrufen (2)"><code class="language-bash">Accessibility basics of the production home pages, most problems first:
   vercel:shop-web  48 links, 6 buttons, 2 form fields
     PROBLEM  3 links without text (e.g. /cart)
     PROBLEM  1 form field without a label (email)
@@ -201,7 +201,7 @@ Give icon links and buttons an aria-label, every form field a &lt;label&gt;, and
 </ul>
 <p>Gelesen wird nur das ausgelieferte HTML: Was ein Skript später hinzufügt, sieht es nicht. Bilder ohne Alt-Text prüft <a href="/de/anleitungen/produktionsseiten-pruefen/"><code>deploys image-check</code></a>.</p>
 <h2 id="fix">3. Beheben</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-html">&lt;!-- ein Icon-Link: gib ihm einen Namen --&gt;
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Beheben"><code class="language-html">&lt;!-- ein Icon-Link: gib ihm einen Namen --&gt;
 &lt;a href="/cart" aria-label="Cart"&gt;&lt;svg aria-hidden="true"&gt;…&lt;/svg&gt;&lt;/a&gt;
 
 &lt;!-- ein Formularfeld: eine Beschriftung, nicht nur ein Platzhalter --&gt;
@@ -276,7 +276,7 @@ Give icon links and buttons an aria-label, every form field a &lt;label&gt;, and
       <li><a href="/datenschutz.html">Datenschutz</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
+  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>
