@@ -26,8 +26,12 @@ x_comment_live_main() {
   [ -n "$p" ] || die_usage "Usage: deploys comment-live <project> [--yes]"
   l="$(live_last_or_die "$p")" || exit 1
   f="$(cl_file)"
-  seen="$(jq -c 'if type == "object" then . else {} end' "$f" 2>/dev/null)" || seen='{}'
-  [ -n "$seen" ] || seen='{}'
+  # A damaged file would comment twice on what has its comment already: refused, left as it is.
+  seen='{}'
+  if [ -s "$f" ]; then
+    seen="$(jq -c 'if type == "object" then . else error end' "$f" 2>/dev/null)" || seen=""
+    [ -n "$seen" ] || die "$f could not be read; it was left as it is (fix or remove it)."
+  fi
   todo="$(comment_live_todo "$l" "$seen")"
   repo="$(jq -r .repo <<<"$l")"
   body="$(jq -r '"Live on \(.platform)/\(.name) since \(.at) (commit \(.sha[0:7])).\n\n---\n_Written by `deploys comment-live`._"' <<<"$l")"
@@ -37,20 +41,22 @@ x_comment_live_main() {
   fi
   if [ "$yes" != 1 ]; then
     echo "Would comment on $(jq length <<<"$todo") pull request(s) of $repo:"
-    jq -r '.[] | "  #\(.n) \(.title)"' <<<"$todo"
+    jq -r '.[] | "  #\(.n)\(if .title then " \(.title)" else "" end)"' <<<"$todo"
     echo "Text: $(head -n 1 <<<"$body")"
     echo "Do it: deploys comment-live $p --yes"
     return 0
   fi
   require_write "comment-live"
   command -v gh >/dev/null 2>&1 || die "comment-live needs the GitHub CLI (gh) and its login"
+  local failed=0
   while IFS=$'\t' read -r n k; do
     if gh api -X POST "repos/$repo/issues/$n/comments" -f "body=$body" >/dev/null 2>&1; then
       seen="$(jq -c --arg k "$k" --arg t "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '. + {($k): $t}' <<<"$seen")"
       echo "Commented on #$n."
     else
-      echo "Could not comment on #$n (may this login write to $repo?)." >&2
+      echo "Could not comment on #$n (may this login write to $repo?)." >&2; failed=$((failed + 1))
     fi
   done < <(jq -r '.[] | "\(.n)\t\(.key)"' <<<"$todo")
   printf '%s\n' "$seen" | atomic_write "$f" || die "Could not write $f"
+  [ "$failed" = 0 ]
 }

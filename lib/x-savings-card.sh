@@ -19,7 +19,7 @@ savings_card_from() {
     | (if ($t.usd // null) == null then null else ($t.usd | tostring | if test("\\.[0-9]$") then . + "0" else . end) end) as $usd
     | (((($t.vercelMinutes // 0) + ($t.renderMinutes // 0)) | round)) as $min
     | ("since " + (.since // "auto-deploy was turned off")) as $since
-    | "**\($sk) builds skipped** \($since)\(if $usd then ", about **$\($usd)** saved" else "" end)\(if $min > 0 then " (\($min) build minutes)" else "" end).",
+    | "**\($sk) build\(if $sk == 1 then "" else "s" end) skipped** \($since)\(if $usd then ", about **$\($usd)** saved" else "" end)\(if $min > 0 then " (\($min) build minutes)" else "" end).",
       "",
       "_Auto-deploy off, deploys by hand with Deploy Center. An estimate (deploys ledger)._"' <<<"$1"
 }

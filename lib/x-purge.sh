@@ -27,5 +27,6 @@ x_purge_main() {
   args=(--project "$p" --yes); [ -z "$type" ] || args+=(--type "$type"); [ -z "$team" ] || args+=(--scope "$team")
   confirm_live "Empty the ${type:-CDN, Runtime and Data} cache of $p? The first requests afterwards are slower; on some plans a shared cache is emptied for the whole team." "$yes" "deploys purge $p${type:+ --type $type}" || return 1
   vercel_run cache purge "${args[@]}" || return 1
-  journal_cli vercel "$p" live "Cache emptied (${type:-all}) from the terminal"
+  # "other", not "live": no deploy, so it counts in no deploy number and ends no outage.
+  journal_cli vercel "$p" other "Cache emptied (${type:-all}) from the terminal"
 }

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- CLI: Attack Mode, cache purges, Render scaling and one-off jobs no longer count as deploys in the journal; `autofix-stale`, `comment-live` and `new-projects` no longer report "all clear" after a failed read or a damaged file; `attack-mode --hours` is at most 168; `shortcuts` skips a line it cannot read; `maintenance` says when Render gives an odd answer; `by-platform` has a narrow first column; singular texts.
 - CLI: `pr-lead` no longer lends the live line of one project to a project of the same name on another platform; `deps-drift` survives an odd cache; `cookie-check` no longer flags CSRF cookies; the `verify` tip stops once verify was used; `mixed-content` ignores `http://` in alt and placeholder text; singular texts.
 - CLI: `health-paths` finds health endpoints again (the fields of curl's answer were not split); `meta-check` and `image-check` no longer stop silently on a home page over 800 KB; `error-kind` knows the kind in a big log; `env-age` says when a project is not found or the list cannot be read; `issue-report` keeps the journal lines before a cut-off one; `host-compare` skips a price that is no number; `whatsnew` keeps a literal `\n`; `repo-match` exits 2 on a bad name.
 - Tests: the newest control-nudge and nightly-test suites pass shellcheck (a quoted `find -exec`, an explicit empty `LC_ALL`), so lint is green again.
