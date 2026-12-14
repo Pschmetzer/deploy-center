@@ -137,7 +137,8 @@ prs_rows_jq() {
       elif .mergeable != "MERGEABLE" then ["unknown", "GitHub is still computing whether it merges"]
       elif .reviewDecision == "CHANGES_REQUESTED" then ["changes", "changes requested"]
       elif .reviewDecision == "REVIEW_REQUIRED" and .mergeStateStatus == "BLOCKED" then ["blocked", "a review is required"]
-      elif $c.localCheck[$repo] != null then ["queued", "waits for the local check on this Mac"]
+      # the setting by name in any letter case, as allow and deny: "acme/webapp" is GitHub's "Acme/WebApp"
+      elif ([($c.localCheck // {}) | to_entries[] | select(.key | ascii_downcase == $low)] | length) > 0 then ["queued", "waits for the local check on this Mac"]
       elif $c.ignoreChecks and (.mergeStateStatus == "CLEAN" or .mergeStateStatus == "UNSTABLE" or .mergeStateStatus == "HAS_HOOKS" or .mergeStateStatus == "BLOCKED") then ["ready", "ready to merge (checks ignored)"]
       elif $ci == "FAILURE" or $ci == "ERROR" then ["red", "checks failed"]
       elif $ci == "PENDING" or $ci == "EXPECTED" then ["pending", "checks are running"]
