@@ -34,6 +34,7 @@ repos|com.deploycenter.repos||repos schedule on|repos schedule off|keeps the che
 repos-clean|com.deploycenter.repos-clean||repos clean schedule on|repos clean schedule off|removes merged worktrees and branches once a week
 rescue|com.deploycenter.rescue||repos rescue schedule on|repos rescue schedule off|rescues left-behind work to draft pull requests every hour
 clean|com.deploycenter.clean||clean schedule on|clean schedule off|deletes build folders in old worktrees at 04:30 when the disk is low
+clean-worktrees|cfg:clean.json:worktrees||clean schedule worktrees on|clean schedule worktrees off|removes merged worktrees without changes, every few hours (perf agent)
 perf|app.deploycenter.perf||perf install --yes|perf uninstall|the perf agent: Mac status every minute, notifications, cleanup report
 disk|cfg:disk.json:auto||disk schedule on --yes|disk schedule off|the perf agent frees caches that come back when the disk is low
 disk-daily|cfg:disk.json:autoAll||disk auto-all on|disk auto-all off|the perf agent also clears old Claude things once a day (with backups)

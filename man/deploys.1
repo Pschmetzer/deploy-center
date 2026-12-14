@@ -113,7 +113,7 @@ No key is ever printed.
   deploys streak [\-\-days 90] [\-\-project <p>]   deploys in a row without a failure, per project
   deploys wrapped [\-\-year 2026] [\-\-markdown]   the year in deploys: how many, the busiest day, the fastest build, the longest run without a failure
   deploys note <project> "text"             one line in the journal (shows in timeline); a text that looks like a secret is refused
-  deploys clean [\-\-root <dir>] [\-\-worktrees] [\-\-min\-free <GB>] [\-\-yes] | clean schedule on|off [\-\-min\-free 60]   free disk space in old worktrees (a report without \-\-yes)
+  deploys clean [\-\-root <dir>] [\-\-worktrees] [\-\-min\-free <GB>] [\-\-yes] | clean schedule on|off [\-\-min\-free 60] [\-\-worktrees] | clean schedule worktrees on|off   free disk space in old worktrees (a report without \-\-yes)
   deploys disk [\-\-refresh] | disk free [\-\-yes] | disk schedule on|off|status | disk large | disk apps | disk backups | disk idle [apply <folder> \-\-include\-yellow]   where the disk space goes; free caches that come back (a report without \-\-yes); the biggest files and the apps; idle folders with a delete recommendation
   deploys repos status|sync [\-\-yes]|last|unpushed|schedule on|off|stranded|rescue <dir>|rescue \-\-auto|clean [\-\-yes]   checkouts on top of origin/main; rescue left\-behind work (docs/REPOS.md)
   deploys quiet\-days [\-\-days 30] [\-\-project <p>]   days (UTC) without a deploy and without a failure
