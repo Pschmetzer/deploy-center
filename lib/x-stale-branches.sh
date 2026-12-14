@@ -14,7 +14,7 @@
 # sbr_repo <owner/repo> <cache JSON>: {repo, default, branches:[{name, sha, ahead, behind, date}]} and the cache, as
 # two lines; nothing when the repo cannot be read.
 sbr_repo() {
-  local r="$1" cache="$2" def list open page=1 got name sha c out="[]" e base
+  local r="$1" cache="$2" def list open page=1 got name sha c out="[]" e
   def="$(gh api "repos/$r" --jq .default_branch 2>/dev/null)" || return 0
   [ -n "$def" ] || return 0
   list="[]"
@@ -26,29 +26,20 @@ sbr_repo() {
     page=$((page + 1))
   done
   # Every page: a branch whose PR is on page 2 has an open PR and is not stale.
-  # Only this repo's own branches: a fork's pull request with the same branch name does not count.
-  open="$(gh api --paginate "repos/$r/pulls?state=open&per_page=100" --jq '.[] | [(.head.repo.full_name // ""), .head.ref] | @tsv' 2>/dev/null \
-    | jq -Rsc --arg r "$r" 'split("\n") | map(split("\t") | select(length == 2 and (.[0] | ascii_downcase) == ($r | ascii_downcase)) | .[1])')" || open="[]"
+  open="$(gh api --paginate "repos/$r/pulls?state=open&per_page=100" --jq '.[].head.ref' 2>/dev/null | jq -Rsc 'split("\n") | map(select(. != ""))')" || open="[]"
   [ -n "$open" ] || open="[]"
-  # A comparison holds while both ends stay: a branch merged into the default branch later is "merged" then.
-  base="$(jq -r --arg d "$def" '[.[] | select(.name == $d) | .sha][0] // ""' <<<"$list")"
   while IFS=$'\x1f' read -r name sha; do
     [ -n "$name" ] || continue
-    c="$(jq -c --arg k "$r@$base@$sha" '.[$k] // empty' <<<"$cache")"
+    c="$(jq -c --arg k "$r@$sha" '.[$k] // empty' <<<"$cache")"
     if [ -z "$c" ]; then
       e="$(jq -rn --arg s "$name" '$s | @uri')"
       c="$(gh api "repos/$r/compare/$def...$e" --jq '{ahead: .ahead_by, behind: .behind_by, date: ((.commits | last | .commit.committer.date) // .merge_base_commit.commit.committer.date)}' 2>/dev/null)" || c=""
       [ -n "$c" ] || continue
-      # The compare lists 250 commits at most, oldest first: past that, the date is the tip's own.
-      if [ "$(jq '.ahead // 0' <<<"$c")" -gt 250 ]; then
-        e="$(gh api "repos/$r/commits/$sha" --jq '.commit.committer.date' 2>/dev/null)" || e=""
-        [ -z "$e" ] || c="$(jq -c --arg d "$e" '.date = $d' <<<"$c")"
-      fi
-      cache="$(jq -c --arg k "$r@$base@$sha" --argjson c "$c" '. + {($k): $c}' <<<"$cache")"
+      cache="$(jq -c --arg k "$r@$sha" --argjson c "$c" '. + {($k): $c}' <<<"$cache")"
     fi
     out="$(jq -c --arg n "$name" --arg s "$sha" --argjson c "$c" '. + [{name: $n, sha: $s} + $c]' <<<"$out")"
   done < <(jq -r --arg def "$def" --argjson open "$open" '.[] | select(.name != $def and (.protected | not) and (.name as $n | $open | index($n) | not)) | [.name, .sha] | join("\u001f")' <<<"$list")
-  jq -c --arg r "$r" --arg def "$def" --arg base "$base" '{repo: $r, default: $def, base: $base, branches: .}' <<<"$out"
+  jq -c --arg r "$r" --arg def "$def" '{repo: $r, default: $def, branches: .}' <<<"$out"
   echo "$cache"
 }
 
@@ -69,10 +60,10 @@ sbr_from() {
 }
 
 sbr_print() {
-  jq -r 'if (.repos | length) == 0 then "No merged or stale branch (untouched \(.days) day\(if .days == 1 then "" else "s" end)) in the repos."
-    else "Branches to clean up: \(.merged) merged, \(.stale) untouched for \(.days) day\(if .days == 1 then "" else "s" end) or more",
+  jq -r 'if (.repos | length) == 0 then "No merged or stale branch (untouched \(.days) days) in the repos."
+    else "Branches to clean up: \(.merged) merged, \(.stale) untouched for \(.days) days or more",
       (.repos[] | "  \(.repo)  (default \(.default))",
-        (.branches[] | "    \(.name)  \(if .state == "merged" then "merged" else "\(.ahead) commit\(if .ahead == 1 then "" else "s" end) not merged" end)\(if .ageDays != null then ", last commit \(.ageDays) day\(if .ageDays == 1 then "" else "s" end) ago" else "" end)"),
+        (.branches[] | "    \(.name)  \(if .state == "merged" then "merged" else "\(.ahead) commits not merged" end)\(if .ageDays != null then ", last commit \(.ageDays) days ago" else "" end)"),
         "    https://github.com/\(.repo)/branches/stale")
     end,
     (if (.unreadable | length) > 0 then "Not readable: \(.unreadable | join(", "))" else empty end),
@@ -83,7 +74,7 @@ sbr_markdown() {
   jq -r '"## Branches to clean up", "",
     if (.repos | length) == 0 then "No merged or stale branch." else
     "| Repo | Branch | State | Last commit |", "| --- | --- | --- | --- |",
-    (.repos[] | .repo as $r | .branches[] | "| \($r) | `\(.name)` | \(if .state == "merged" then "merged" else "\(.ahead) ahead" end) | \(if .ageDays != null then "\(.ageDays) day\(if .ageDays == 1 then "" else "s" end) ago" else "–" end) |") end' <<<"$1"
+    (.repos[] | .repo as $r | .branches[] | "| \($r) | `\(.name)` | \(if .state == "merged" then "merged" else "\(.ahead) ahead" end) | \(if .ageDays != null then "\(.ageDays) days ago" else "–" end) |") end' <<<"$1"
 }
 
 x_stale_branches_main() {
@@ -101,11 +92,11 @@ x_stale_branches_main() {
   command -v gh >/dev/null 2>&1 || die "deploys stale-branches reads the branches with gh: install it and run gh auth login"
   now="$(if [ -n "${DEPLOYS_NOW:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then echo "$DEPLOYS_NOW"; else date +%s; fi)"
   if [ -n "$repos" ]; then
-    all="$(tr ' ' '\n' <<<"$repos" | jq -Rnc '[inputs | select(length > 0) | {repo: ., projects: []}] | unique_by(.repo | ascii_downcase)')"
+    all="$(tr ' ' '\n' <<<"$repos" | jq -Rnc '[inputs | select(length > 0) | {repo: ., projects: []}] | unique_by(.repo)')"
   else
     all="$(all_json 2>/dev/null)" || true
     jq -e 'type == "array"' <<<"$all" >/dev/null 2>&1 || die "Could not read the projects (deploys list)"
-    all="$(jq -c '[map(select((.repo // "") | test("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"))) | group_by(.repo | ascii_downcase)[] | {repo: .[0].repo, projects: (map("\(.platform):\(.name)") | unique)}]' <<<"$all")"
+    all="$(jq -c '[map(select((.repo // "") | test("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"))) | group_by(.repo)[] | {repo: .[0].repo, projects: (map("\(.platform):\(.name)") | unique)}]' <<<"$all")"
   fi
   cf="$CONFIG_DIR/stale-branches-cache.json"
   cache="$(jq -c 'if type == "object" then . else {} end' "$cf" 2>/dev/null)" || cache=""
@@ -121,7 +112,7 @@ x_stale_branches_main() {
     rows="$(jq -c --argjson x "$(sed -n 1p <<<"$res")" --argjson ps "$ps" '. + [$x + {projects: $ps}]' <<<"$rows")"
   done < <(jq -r '.[] | [.repo, (.projects | tojson)] | join("\u001f")' <<<"$all")
   # Only comparisons of commits a branch still points at are kept.
-  cache="$(jq -c --argjson rows "$rows" '[$rows[] | select(.unreadable | not) | .repo as $r | (.base // "") as $b | .branches[] | "\($r)@\($b)@\(.sha)"] as $keep
+  cache="$(jq -c --argjson rows "$rows" '[$rows[] | select(.unreadable | not) | .repo as $r | .branches[] | "\($r)@\(.sha)"] as $keep
     | with_entries(select(.key as $k | $keep | index($k)))' <<<"$cache")"
   mkdir -p "$CONFIG_DIR" 2>/dev/null && printf '%s\n' "$cache" | atomic_write "$cf" 2>/dev/null || true
   out="$(sbr_from "$rows" "$now" "$days")"

@@ -11,10 +11,8 @@
 #       kMDItemLastUsedDate), unused for 90 days or more, installed twice (the same bundle id more than once), and the
 #       extras outside the bundle that can go without harm: its cache in ~/Library/Caches and old updater downloads.
 #
-#   deploys disk large trash <path>... [--yes] | disk apps trash <app>... [--with-data] [--yes]
+#   deploys disk large trash <path>... [--yes] | disk apps trash <app>... [--yes]
 #       What the list shows goes to the Trash, unless a program has it open; `disk putback` brings it back.
-#       --with-data (to uninstall): the app's settings and data in ~/Library go along, only those named by exactly its
-#       bundle id (and Application Support/<app name>). Group containers, the keychain and /Library stay.
 #
 # Nothing is deleted here, and an .app bundle is never changed (that breaks its signature): the app moves a file, an
 # app or its extras to the Trash on a click and after a question. Both results are cached in <config>/disk/large.json
@@ -246,58 +244,12 @@ disk_apps_main() {
 
 # `disk large trash <path>...` and `disk apps trash <app>...`: only what the list shows, never something in use, into the
 # Trash (where `disk putback` finds it). Without --yes only the plan.
-# What an app keeps in ~/Library, one path per line. Nothing for Apple's, Deploy Center's and Claude's apps, without a
-# bundle id that names one folder, or while another copy of the same app is installed (it uses the same data).
-disk_apps_data() {  # disk_apps_data <app path>
-  local app="$1" id name L="$HOME/Library" k p root other
-  id="$(disk_plist_get "$app/Contents/Info.plist" CFBundleIdentifier 2>/dev/null)"
-  case "$id" in ''|.*|*[!A-Za-z0-9._-]*) return 0 ;; *.*) ;; *) return 0 ;; esac
-  while IFS= read -r k; do
-    [ -n "$k" ] || continue
-    case "$id" in "$k"|"$k".*) return 0 ;; esac
-  done < <(disk_leftover_keep)
-  name="${app##*/}"; name="${name%.app}"
-  local samename=0
-  while IFS=$'\t' read -r root other; do
-    [ "$other" != "$app" ] || continue
-    [ "$(disk_plist_get "$other/Contents/Info.plist" CFBundleIdentifier 2>/dev/null)" != "$id" ] || return 0
-    [ "${other##*/}" != "$name.app" ] || samename=1
-  done < <(disk_apps_bundles)
-  for p in "$L/Application Support/$id" "$L/Caches/$id" "$L/Caches/$id.ShipIt" "$L/Preferences/$id.plist" "$L/Containers/$id" \
-    "$L/Logs/$id" "$L/Saved Application State/$id.savedState" "$L/HTTPStorages/$id" "$L/HTTPStorages/$id.binarycookies" \
-    "$L/WebKit/$id" "$L/LaunchAgents/$id.plist"; do
-    [ -e "$p" ] && [ ! -L "$p" ] && [ ! -L "${p%/*}" ] && printf '%s\n' "$p"
-  done
-  # By name only when the name is the app's own: not short, not a word many programs use.
-  case "$(printf '%s' "$name" | tr '[:upper:]' '[:lower:]')" in
-    code|data|apps|user|logs|cache|caches|support|google|microsoft|adobe|apple|setapp) ;;
-    *) p="$L/Application Support/$name"
-       [ "${#name}" -ge 4 ] && [ "$samename" = 0 ] && [ -d "$p" ] && [ ! -L "$p" ] && printf '%s\n' "$p" ;;
-  esac
-  return 0
-}
-
-disk_apps_data_trash() {  # disk_apps_data_trash <yes 0|1> <paths, one per line>
-  local yes="$1" p kb st rc=0
-  while IFS= read -r p; do
-    [ -n "$p" ] || continue
-    kb="$(du -sk -- "$p" 2>/dev/null | cut -f1)"
-    if [ "$yes" != 1 ]; then st="would go to the Trash"
-    else
-      case "$p" in */Library/LaunchAgents/*) "${DEPLOYS_LAUNCHCTL:-launchctl}" bootout "gui/$(id -u)" "$p" >/dev/null 2>&1 || true ;; esac
-      if disk_to_trash "$p"; then st="moved to the Trash"; else st="could not be moved (rights?)"; rc=1; fi
-    fi
-    echo "    $p (${kb:-0} KB): $st"
-  done <<<"$2"
-  return "$rc"
-}
-
 disk_listed_trash() {  # disk_listed_trash large|apps <args>...
-  local kind="$1" yes=0 withdata=0 a p rc=0 st f key data
+  local kind="$1" yes=0 a p rc=0 st f key
   shift
   local -a paths=()
   for a in "$@"; do
-    case "$a" in --yes) yes=1 ;; --json) ;; --with-data) [ "$kind" = apps ] || die "--with-data belongs to disk apps trash"; withdata=1 ;; -*) die "Usage: deploys disk $kind trash <path>... [--yes]" ;; *) paths[${#paths[@]}]="$a" ;; esac
+    case "$a" in --yes) yes=1 ;; --json) ;; -*) die "Usage: deploys disk $kind trash <path>... [--yes]" ;; *) paths[${#paths[@]}]="$a" ;; esac
   done
   [ "${#paths[@]}" -gt 0 ] || die "Usage: deploys disk $kind trash <path>... [--yes]"
   f="$DISK_DIR/$kind.json"; key=files; [ "$kind" = large ] || key=apps
@@ -306,16 +258,12 @@ disk_listed_trash() {  # disk_listed_trash large|apps <args>...
       || die "$p is not in the list of deploys disk $kind: only what it shows can be moved (give the full path, see --json)"
   done
   for p in "${paths[@]}"; do
-    # Read before the move: the bundle id is in the app.
-    data=""; [ "$withdata" != 1 ] || [ ! -e "$p" ] || data="$(disk_apps_data "$p")"
     if [ ! -e "$p" ]; then st="is gone already"
     elif disk_listed_busy "$kind" "$p"; then st="in use: left where it is"; rc=1
     elif [ "$yes" != 1 ]; then st="would go to the Trash"
     elif disk_to_trash "$p"; then st="moved to the Trash"
     else st="could not be moved (rights?)"; rc=1; fi
     echo "  $p: $st"
-    # The data goes only with the app: not while it runs, and not when it stays.
-    case "$st" in "moved to the Trash"|"would go to the Trash") [ -z "$data" ] || disk_apps_data_trash "$yes" "$data" || rc=1 ;; esac
   done
   [ "$yes" = 1 ] || echo "Nothing was changed. Add --yes to move."
   return "$rc"
