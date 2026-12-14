@@ -70,7 +70,7 @@ expect "dry run: branches" "$(jq -r '[.branches[].branch] | sort | join(" ")' <<
 expect "dry run changes nothing" "$(list)" "$before"
 kept() { jq -r --arg n "$1" '.kept[] | select(.path | endswith("/" + $n)) | .reason' <<<"$j"; }
 expect "kept: dirty" "$(kept dirty)" "uncommitted changes"
-expect "kept: unpushed" "$(kept unpushed)" "1 commits on no remote"
+expect "kept: unpushed" "$(kept unpushed)" "1 commit on no remote"
 expect "kept: running agent" "$(kept live)" "a running session works in it"
 expect "kept: open desktop session" "$(kept open)" "its desktop session is open (not archived)"
 expect "kept: recent, no session" "$(kept recent)" "used within the last day"

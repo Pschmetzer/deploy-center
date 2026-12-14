@@ -98,7 +98,7 @@ def unmet($w; $p; $now):
        if $p.files == null then "the changed files are not known"
        elif $w.onlyPaths == true then
          ([$p.files[] | select(anyglob($w.paths) | not)]) as $out
-         | if ($p.files | length) == 0 then "no changed files" elif ($out | length) > 0 then "\($out | length) changed files are outside \($w.paths | join(", ")) (\($out[0]))" else empty end
+         | if ($p.files | length) == 0 then "no changed files" elif ($out | length) > 0 then "\($out | length) changed file\(if ($out | length) == 1 then " is" else "s are" end) outside \($w.paths | join(", ")) (\($out[0]))" else empty end
        elif any($p.files[]; anyglob($w.paths)) then empty
        else "no changed file is in \($w.paths | join(", "))" end else empty end),
     (if ($w.labels // []) | length > 0 then
@@ -114,7 +114,7 @@ def unmet($w; $p; $now):
     (if ($w.minCommits // null) != null then
        if $p.pendingCommits == null then "the number of waiting commits is not known"
        elif $p.pendingCommits >= $w.minCommits then empty
-       else "\($p.pendingCommits) commits wait, not \($w.minCommits)" end else empty end),
+       else "\($p.pendingCommits) commit\(if $p.pendingCommits == 1 then "" else "s" end) wait\(if $p.pendingCommits == 1 then "s" else "" end), not \($w.minCommits)" end else empty end),
     (if ($w.minPRs // null) != null then
        if $p.pendingPRs == null then "the number of waiting pull requests is not known"
        elif $p.pendingPRs >= $w.minPRs then empty

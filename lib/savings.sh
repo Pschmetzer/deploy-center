@@ -320,13 +320,13 @@ sv_print() {  # stdin: simulate or ledger JSON
   jq -r 'def usd: if . == null then "?" else "$\(. * 100 | round / 100)" end;
     if .kind == "simulate" then
       "Estimate over the last \(.days) days, per month:",
-      (.projects[] | "  \(.name) (\(.platform)): \(.pushes) pushes; auto-deploy ≈ \(.autoMonth.usd | usd), \(.autoMonth.minutes // "?") \(.unit); once a day ≈ \(.dailyMonth.usd | usd)\(if .problem then "  [\(.problem)]" else "" end)"),
+      (.projects[] | "  \(.name) (\(.platform)): \(.pushes) push\(if .pushes == 1 then "" else "es" end); auto-deploy ≈ \(.autoMonth.usd | usd), \(.autoMonth.minutes // "?") \(.unit); once a day ≈ \(.dailyMonth.usd | usd)\(if .problem then "  [\(.problem)]" else "" end)"),
       "Auto-deploy would cost ≈ \(.total.autoMonth.usd | usd) a month; deploying once a day ≈ \(.total.dailyMonth.usd | usd).",
       "", .method
     else
       (if .since then "Since \(.since): ≈ \(.total.usd | usd) saved, \(.total.skipped) builds skipped (\(.total.vercelMinutes) Vercel build minutes, \(.total.renderMinutes) Render pipeline minutes)."
        else "Auto-deploy was not turned off here yet: nothing saved so far. Try: deploys simulate" end),
-      (.projects[] | "  \(.name) (\(.platform)), off since \(.offDay): \(.skipped) of \(.pushes) pushes not built, ≈ \(.savedUsd | usd), \(.savedMinutes // "?") \(.unit)"),
+      (.projects[] | "  \(.name) (\(.platform)), off since \(.offDay): \(.skipped) of \(.pushes) push\(if .pushes == 1 then "" else "es" end) not built, ≈ \(.savedUsd | usd), \(.savedMinutes // "?") \(.unit)"),
       "", .method
     end'
 }
