@@ -113,6 +113,15 @@ expect "sites: the query filters by check or site" "$(./deploys-sites.sh DOCS | 
 expect "sites: the answer is kept 10 minutes" "$(jq -c '.cache' <<<"$s")" '{"seconds":600,"loose_reload":true}'
 expect "sites: a CLI without site-check says so" "$(DEPLOYS=/usr/bin/false ./deploys-sites.sh | jq -r '.items[0].title')" "Could not run the site checks"
 
+# Open without the CLI: a notification (a stand-in osascript records it), exit 127, nothing started.
+mkdir -p "$tmp/fakebin"
+printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "%s/notified"\n' "$tmp" > "$tmp/fakebin/osascript"; chmod +x "$tmp/fakebin/osascript"
+out="$(PATH="$tmp/fakebin:$PATH" LANG=en_US.UTF-8 DEPLOYS="$tmp/none/deploys" ./deploys-open.sh "open vercel:app-web" 2>&1)"; code=$?
+expect "open: no CLI exits 127" "$code" 127
+expect "open: no CLI says so" "$out" "deploys was not found. Install Deploy Center or set DEPLOYS in the workflow."
+expect "open: no CLI shows a notification" "$(grep -c 'with title "Deploy Center"' "$tmp/notified" 2>/dev/null)" 1
+expect "open: a bad name is refused before anything" "$(DEPLOYS="$tmp/none/deploys" ./deploys-open.sh 'open a;b' >/dev/null 2>&1; echo $?)" 1
+
 # Nothing here may start anything: only reads were asked of the CLI.
 expect "read-only: the CLI was asked for reads only" "$(grep -Ev '^(costs 31|journal export --since |timeline --days 7 --limit 200 --json|guard status --json|freeze --json|site-check --exit-zero --json$)' "$tmp/calls" | grep -c . || true)" 0
 

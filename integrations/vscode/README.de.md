@@ -57,6 +57,14 @@ Welche Plattform was kann (Vorschau, Rollback, einen Build stoppen, genau den Co
 `deploys providers --json`, einmal gelesen (lokal, ohne Netz). Mit einer CLI, die dafür zu alt ist, antwortet eine eingebaute
 Liste der Plattformen, die mit Deploy Center kommen.
 
+## Aufgaben
+
+Terminal → Aufgabe ausführen → deploys zeigt lesende Aufgaben: `changed`, `status`, `site-check` und
+`logs <Plattform:Name>` je Projekt. Eine Aufgabe startet die CLI als Prozess (keine Shell). In einem Build-Log
+werden Zeilen wie `src/app.ts:42:7 - error …` zu Problemen (Problem-Matcher `$deploys-build`): ein Klick öffnet
+die Datei an der Zeile. In `tasks.json`: `{ "type": "deploys", "command": "logs", "project": "vercel:web" }`.
+Keine Aufgabe deployt oder rollt zurück.
+
 ## Sprachen
 
 Englisch und Deutsch, nach der Anzeigesprache des Editors (`Configure Display Language`). Der Text, den **Für KI kopieren** in
