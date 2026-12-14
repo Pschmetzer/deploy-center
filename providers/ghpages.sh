@@ -132,7 +132,7 @@ ghpages_has() {
 
 ghpages_json() {
   local _GHPAGES_KEY=""; _GHPAGES_KEY="$(ghpages_key 2>/dev/null)" || _GHPAGES_KEY=""
-  local sites s repo run pg rows="" row tmpd lim n=0 pids=()
+  local sites s repo run more pg rows="" row tmpd lim n=0 pids=()
   sites="$(ghpages_sites)" || die "Could not read the GitHub Pages sites"
   # One call (or two) per item, four items at a time (DEPLOYS_PARALLEL): a file each, read once at the end.
   tmpd="$(mktemp -d)"; lim=4
@@ -143,6 +143,10 @@ ghpages_json() {
     (
       repo="$(printf '%s' "$s" | jq -r .repo)"
       if run="$(ghpages_runs "$s" 5 2>&1)"; then
+        # Five runs without a success: look further back once, so the live commit stays known.
+        if printf '%s' "$run" | jq -e 'length >= 5 and (map(select(.conclusion == "success")) | length) == 0' >/dev/null 2>&1; then
+          more="$(ghpages_runs "$s" 30 2>/dev/null)" && run="$more"
+        fi
         if pg="$(ghpages_call GET "/repos/$repo/pages" 2>&1)" && printf '%s' "$pg" | jq -e 'type == "object"' >/dev/null 2>&1; then :
         else pg='null'; fi
         row="$(jq -nc --argjson s "$s" --argjson r "$run" --argjson p "$pg" '{site:$s, runs:$r, pages:$p}')"
@@ -157,7 +161,7 @@ ghpages_json() {
   done < <(printf '%s' "$sites" | jq -c '.[]')
   # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
   wait ${pids[@]+"${pids[@]}"}
-  rows="$(cat "$tmpd"/* 2>/dev/null)"; rm -rf "$tmpd"
+  rows="$(cat "$tmpd"/* 2>/dev/null)" || rows=""; rm -rf "$tmpd"
   printf '%s' "$rows" | jq -s "$GHPAGES_JQ"'
     map(. as $x | $x.site as $s | ($x.runs[0] // null) as $new
       | ([$x.runs[] | select(.conclusion == "success")][0] // {}) as $live

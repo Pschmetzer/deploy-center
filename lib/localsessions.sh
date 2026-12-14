@@ -81,7 +81,7 @@ lsess_procs() {  # lsess_procs <pids, space separated> <now>
           q = par[q] } }
       printf "{"; c = 0
       for (i = 1; i <= n; i++) { p = seen[i]; if (!index(want, " " p " ")) continue
-        isc = (args[p] ~ /(^|\/)claude( |$)|claude-code|\/claude\.app\//) ? "true" : "false"
+        isc = (args[p] ~ /(^|\/)claude( |$)|claude-code|\/claude\.app\/|\/claude\/versions\/[0-9]/) ? "true" : "false"
         printf "%s\"%s\":{\"start\":%d,\"claude\":%s,\"cpu\":%.1f,\"mb\":%d}", (c++ ? "," : ""), p, now - secs(et[p]), isc, tc[p], tr[p] / 1024 }
       print "}" }'
 }
