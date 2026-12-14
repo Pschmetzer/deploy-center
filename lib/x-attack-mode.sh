@@ -15,7 +15,7 @@ x_attack_mode_main() {
   local usage="Usage: deploys attack-mode <project> on [--hours <n>]|off [--yes]"
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --hours) hours="${2:-}"; [[ "$hours" =~ ^[1-9][0-9]*$ ]] || die_usage "--hours takes a whole number of hours. $usage"; shift ;;
+      --hours) hours="${2:-}"; [[ "$hours" =~ ^[1-9][0-9]{0,2}$ ]] && [ "$hours" -le 168 ] || die_usage "--hours takes a whole number of hours, 1 to 168 (a week: never on for good). $usage"; shift ;;
       --yes) yes=1 ;;
       -h|--help) echo "$usage"; return 0 ;;
       -*) die_usage "Unknown option $1. $usage" ;;
@@ -41,6 +41,7 @@ x_attack_mode_main() {
   err="$(vercel_call /v1/security/attack-mode --method POST --input "$f" 2>&1 >/dev/null)" || rc=$?
   rm -f "$f"
   [ "$rc" = 0 ] || die "Vercel: could not switch attack mode $to for $p${err:+ ($err)}"
-  journal_cli vercel "$p" live "Attack Challenge Mode $to$([ "$to" = on ] && echo " for $hours h") from the terminal"
+  # "other", not "live": no deploy, so it counts in no deploy number and ends no outage.
+  journal_cli vercel "$p" other "Attack Challenge Mode $to$([ "$to" = on ] && echo " for $hours h") from the terminal"
   echo "Attack Challenge Mode of $p is $to$([ "$to" = on ] && echo " for $hours h")."
 }

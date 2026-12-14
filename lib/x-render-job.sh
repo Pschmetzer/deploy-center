@@ -27,6 +27,6 @@ x_render_job_main() {
   confirm_live "Run \"$cmd\" once on $s? Render bills the job." "$yes" "deploys render-job $s \"$cmd\"" || return 1
   out="$(render_call POST "/services/$id/jobs" "$(jq -nc --arg c "$cmd" '{startCommand:$c}')")" || return 1
   # The command is not journaled: it can hold a secret.
-  journal_cli render "$s" live "Started a one-off job from the terminal"
+  journal_cli render "$s" other "One-off job from the terminal"  # not "Started …": that would count as a deploy
   jq -r '"Job \(.id): \(.status // "pending")"' <<<"$out"
 }
