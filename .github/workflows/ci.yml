@@ -133,6 +133,8 @@ jobs:
         run: /bin/bash tests/examples-tests.sh
       - name: Small CLI command tests (where, help, unknown command)
         run: /bin/bash tests/cli-misc-tests.sh
+      - name: Early idea list tests (project-budget, share, quiet-hours, deploy-diff, double-builds)
+        run: /bin/bash tests/cli-early-tests.sh
       - name: App tests (English and German, with the deploys JSON contract)
         timeout-minutes: 15
         run: /bin/bash tests/app-tests.sh
