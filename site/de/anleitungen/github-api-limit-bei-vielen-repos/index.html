@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="de_DE">
 <meta property="article:author" content="https://deploycenter.app/">
-<meta property="article:modified_time" content="2026-12-13">
+<meta property="article:modified_time" content="2026-12-14">
 <meta property="article:published_time" content="2026-12-13">
 <meta property="og:title" content="GitHubs API-Limit bei vielen Repos · Deploy Center">
 <meta property="og:description" content="Dutzende Repos lesen, ohne GitHubs Stundenbudget aufzubrauchen: ETags, die nichts kosten, weniger Abfragen, wenn es knapp wird, und was übrig ist.">
@@ -51,7 +51,7 @@
   "url": "https://deploycenter.app/de/anleitungen/github-api-limit-bei-vielen-repos/",
   "mainEntityOfPage": "https://deploycenter.app/de/anleitungen/github-api-limit-bei-vielen-repos/",
   "datePublished": "2026-12-13",
-  "dateModified": "2026-12-13",
+  "dateModified": "2026-12-14",
   "inLanguage": "de",
   "image": "https://deploycenter.app/img/og.png",
   "author": {
@@ -168,7 +168,7 @@
 <p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
 <h1>GitHubs API-Limit bei vielen Repos: was Deploy Center verbraucht</h1>
 <p class="answer">GitHub erlaubt je Login eine feste Zahl API-Aufrufe pro Stunde. Deploy Center liest jeden Branch-Kopf mit dem ETag der letzten Antwort, und ein unveränderter Branch kommt als <code>304 Not Modified</code> zurück, was GitHub nicht zählt. Unter 1000 übrigen Aufrufen liest es drei Repos gleichzeitig statt acht. Unter 300 liest es nur die Branch-Köpfe und lässt Vergleiche und offene Pull Requests weg, bis die Stunde neu beginnt. <code>deploys github-budget</code> zeigt, was übrig ist.</p>
-<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-13">13. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-14">14. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
 <p class="langnote"><a href="/guides/github-api-rate-limit-with-many-repos/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="check">1. Sehen, was übrig ist</h2>

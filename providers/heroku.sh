@@ -141,7 +141,6 @@ heroku_releases() {  # heroku_releases <app> [n]
   printf '%s' "$out"
 }
 
-# shellcheck disable=SC2016
 HEROKU_JQ='
   '"${JQ_T-}"'
   def phase: if . == null then null
