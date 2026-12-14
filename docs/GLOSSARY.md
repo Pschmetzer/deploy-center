@@ -72,7 +72,7 @@ A project whose live commit is not the branch head. See [NUMBERS.md](NUMBERS.md)
 How many commits and merged pull requests are on the branch but not live. See [NUMBERS.md](NUMBERS.md).
 
 ## Daily deploy
-Deploying everything with changes once a day: **Select all changed** and **Deploy** in the app, or `deploys deploy-changed --yes`.
+Deploying everything with changes once a day: **Tick all changed** and **Deploy** in the app, or `deploys deploy-changed --yes`.
 
 ## Start lock
 A second start of the same project within a minute is refused, from the app and the CLI alike, so two quick clicks do not pay for two builds.

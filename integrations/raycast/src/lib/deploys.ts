@@ -99,6 +99,13 @@ export class DeploysError extends Error {
   }
 }
 
+// A start that ran into the time limit may have started all the same (a build, a rollback, several builds):
+// "try again" could start a second one, so the toast says to look first.
+export function mayHaveStarted(e: unknown): boolean {
+  return e instanceof DeploysError && e.kind === "timeout";
+}
+export const UNKNOWN_HINT = "It may have started anyway: check Deploy Status before you try again.";
+
 interface Preferences {
   deploysPath?: string;
   extraPath?: string;

@@ -96,6 +96,7 @@ import AppKit
     var wait = Store.Waiting(); wait.projects = 3; wait.prs = 12
     expect("summary with saving", waitingSummary(wait, saved: 41), L("3 projects · 12 merged PRs not live · \(usd0(41)) saved", "3 Projekte · 12 gemergte PRs nicht live · \(usd0(41)) gespart"))
     expect("summary with the total", waitingSummary(wait, saved: nil, total: 56), L("3 of 56 projects waiting · 12 merged PRs not live", "3 von 56 Projekten warten · 12 gemergte PRs nicht live"))
+    expect("summary with a single project", waitingSummary(Store.Waiting(projects: 1, commits: 2, prs: 0, openPRs: 0), saved: nil, total: 1), L("1 of 1 project waiting", "1 von 1 Projekt wartet"))
     expect("summary without saving", waitingSummary(wait, saved: nil), L("3 projects · 12 merged PRs not live", "3 Projekte · 12 gemergte PRs nicht live"))
     wait.prs = 0
     expect("summary without PRs", waitingSummary(wait, saved: nil), L("3 projects waiting", "3 Projekte warten"))

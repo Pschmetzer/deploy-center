@@ -96,7 +96,7 @@ disk_idle_refs() {  # disk_idle_refs <scan file> <names file>
 # shellcheck disable=SC2016
 DISK_IDLE_PL='
 use strict; use warnings; use File::Find (); use JSON::PP ();
-my ($unit, $index) = @ARGV; my $MB = 1048576;
+my ($unit, $index, $samef) = @ARGV; my $MB = 1048576;
 my %cachedir = map { $_ => 1 } qw(node_modules venv .venv __pycache__ .pytest_cache .mypy_cache .ruff_cache .next .turbo .parcel-cache .cache .gradle .ipynb_checkpoints DerivedData);
 my %builddir = map { $_ => 1 } qw(build dist .build target);
 my @manifest = qw(package.json pyproject.toml setup.py Cargo.toml Package.swift CMakeLists.txt Makefile build.gradle);
@@ -180,7 +180,8 @@ my $same = sub {
   while (1) { my ($a1, $b1); my $na = read($fa, $a1, 4 << 20); my $nb = read($fb, $b1, 4 << 20);
     return 0 unless defined $na && defined $nb && $na == $nb; return 1 if $na == 0; return 0 if $a1 ne $b1 }
 };
-my ($dupof);
+my ($dupof, %samec);
+if (defined $samef && open my $sh, "<", $samef) { while (<$sh>) { chomp; my ($k, $v) = split /\t/; $samec{$k} = $v if defined $v && $v =~ /^[01]$/ } close $sh }
 for my $w (@weights) {
   my $c = $class{$w->[0]};
   if (($w->[3] // "") eq "dir") { my $d = $inck->($w->[0]); $c = (defined $d && $ckgo{$d}) ? "ckpt" : "cand" }
@@ -191,7 +192,14 @@ for my $w (@weights) {
       next if index($o, "$unit/") == 0;
       my @x = stat("$unit/$w->[0]"); my @y = stat($o);
       next if @x && @y && $x[0] == $y[0] && $x[1] == $y[1];   # a hard link: dropping it frees nothing
-      if ($same->("$unit/$w->[0]", $o)) { $c = "dup"; $dupof //= $o; last }
+      # The byte-by-byte answer is kept by device, inode, size and mtime of both files: the next run reads no bytes.
+      my $key = join(":", @x[0, 1, 7, 9]) . "|" . join(":", @y[0, 1, 7, 9]);
+      my $eq = $samec{$key};
+      if (!defined $eq) {
+        $eq = $same->("$unit/$w->[0]", $o) ? 1 : 0; $samec{$key} = $eq;
+        if (defined $samef && open my $sh, ">>", $samef) { print $sh "$key\t$eq\n"; close $sh }
+      }
+      if ($eq) { $c = "dup"; $dupof //= $o; last }
     }
   }
   push @ent, [$w->[0], $w->[1], $c];
@@ -266,7 +274,7 @@ disk_idle_git() {  # disk_idle_git <folder>
 # One folder as the list shows it: the walk, plus the red reasons the walk cannot see (git, references).
 disk_idle_rate() {  # disk_idle_rate <folder> <index file> <refs file>
   local u="$1" walk git ref
-  walk="$(perl -e "$DISK_IDLE_PL" "$u" "$2")" || return 1
+  walk="$(perl -e "$DISK_IDLE_PL" "$u" "$2" "${DISK_DIR:?}/idle-same.tsv")" || return 1
   git="$(disk_idle_git "$u")"
   ref="$(awk -F'\t' -v n="${u##*/}" '$1 == n { print $2; exit }' "$3" 2>/dev/null)"
   printf '%s\n' "$walk" | jq -c --arg path "$u" --arg git "$git" --arg ref "$ref" --arg home "$HOME" "$DISK_IDLE_JQ_TEXT"'
@@ -325,6 +333,8 @@ disk_idle_measure() {  # disk_idle_measure <days>
   disk_idle_index > "$t/index"
   disk_idle_refs "$t/scan" "$t/names" > "$t/refs"
   local i=0 total; total="$(grep -c . "$t/units" || true)"
+  # the kept answers of the duplicate check: the newest 5000 (a file changed since has a new key anyway)
+  if [ -f "$DISK_DIR/idle-same.tsv" ]; then tail -n 5000 "$DISK_DIR/idle-same.tsv" > "$t/same" && mv -f "$t/same" "$DISK_DIR/idle-same.tsv"; fi
   while IFS= read -r u; do
     [ -n "$u" ] || continue
     i=$(( i + 1 )); echo "idle: rating $i of $total: ${u##*/}" >&2
