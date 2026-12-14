@@ -12,6 +12,10 @@
 #   pnpm        `pnpm store prune` (packages no project links to)
 #   npm         `npm cache verify` (garbage-collects the cache, keeps what is valid; not a full clean)
 #   brew        `brew cleanup --prune=30` (old versions and downloads; no update)
+#   backup      Time Machine leaves out what comes back by itself: node_modules, .next, .turbo and .build in the
+#               clean roots (clean.json) and the repos of the running Claude Code sessions, Xcode DerivedData,
+#               simulator caches, ~/.npm, the pnpm store and ~/.cache (`tmutil addexclusion`, sticky, no admin; the
+#               folders stay on disk, only the backup skips them)
 #
 # The perf agent (lib/perfclean.sh perf_tick) starts it detached every maintenance.everyDays (7) days while the Mac is
 # green, under taskpolicy -b (efficiency cores, low disk priority) or nice 19. perf.json
@@ -58,6 +62,7 @@ perf_maint_plan() {
   ! perf_maint_has pnpm || printf 'pnpm\tpnpm store prune\n'
   ! perf_maint_has npm || printf 'npm\tnpm cache verify\n'
   ! perf_maint_has brew || printf 'brew\tbrew cleanup --prune=30\n'
+  ! perf_maint_has tmutil || printf 'backup\tTime Machine leaves out node_modules, build folders and caches\n'
   return 0
 }
 
@@ -82,10 +87,42 @@ perf_maint_step() {  # perf_maint_step <id>
       ! perf_maint_has xcrun || xcrun simctl delete unavailable || rc=1 ;;
     pnpm) pnpm store prune || rc=1 ;;
     npm) npm cache verify >/dev/null || rc=1 ;;
+    backup) perf_maint_backup ;;
     brew) HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew cleanup --prune=30 >/dev/null || rc=1 ;;
     *) return 2 ;;
   esac
   return "$rc"
+}
+
+# The folders Time Machine need not back up, one a line: build and dependency folders in the clean roots and the
+# repos of the running sessions (4 levels deep, not inside one another), and the big caches in the home folder.
+perf_maint_backup_dirs() {
+  local r sd="${DEPLOYS_LOCAL_SESSIONS_DIR:-$HOME/.claude/sessions}" m
+  for r in "$HOME/Library/Developer/Xcode/DerivedData" "$HOME/Library/Developer/CoreSimulator/Caches" "$HOME/.npm" \
+           "$HOME/Library/pnpm/store" "$HOME/.cache"; do [ ! -d "$r" ] || printf '%s\n' "$r"; done
+  {
+    ! declare -F clean_cfg >/dev/null || clean_cfg '.roots[]?' | sed "s|^~|$HOME|"
+    if ls "$sd"/*.json >/dev/null 2>&1; then
+      jq -r '.cwd // empty | select(type == "string" and startswith("/"))' "$sd"/*.json 2>/dev/null | sort -u | while IFS= read -r r; do
+        [ -d "$r" ] || continue
+        m="$(git -C "$r" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || continue
+        case "$m" in */.git) printf '%s\n' "${m%/.git}" ;; esac
+      done
+    fi
+  } | sort -u | while IFS= read -r r; do
+    [ -n "$r" ] && [ -d "$r" ] || continue
+    find "$r" -maxdepth 4 \( -name node_modules -o -name .next -o -name .turbo -o -name .build \) -type d -prune -print 2>/dev/null
+  done | head -n 2000
+}
+perf_maint_backup() {
+  local d n=0 t=tmutil
+  while IFS= read -r d; do
+    [ -n "$d" ] || continue
+    # Already left out (sticky): nothing to do. isexcluded prints "[Excluded]" for those.
+    "$t" isexcluded "$d" 2>/dev/null | grep -q '\[Excluded\]' && continue
+    "$t" addexclusion "$d" 2>/dev/null && n=$((n + 1))
+  done < <(perf_maint_backup_dirs)
+  echo "$n folder(s) newly left out of Time Machine"
 }
 
 perf_maint_kb() { df -k "$HOME" 2>/dev/null | awk 'NR==2{print $4+0}'; }
