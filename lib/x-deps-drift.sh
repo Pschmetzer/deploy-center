@@ -39,7 +39,10 @@ ddrift_from() {
 
 ddrift_print() {
   if [ "$(jq '.packages | length' <<<"$1")" = 0 ]; then echo "No drift: every package your repos share is on the same major version."; return 0; fi
-  echo "Packages on more than one major version, the widest spread first:"
+  # With --package a package on one major is shown too: then the header does not call it drift.
+  if [ "$(jq '[.packages[] | select((.majors | length) < 2)] | length' <<<"$1")" = 0 ]; then
+    echo "Packages on more than one major version, the widest spread first:"
+  else echo "Major versions across the repos:"; fi
   jq -r '.packages[] | "  \(.package)  newest \(.newest)",
     (.majors[] | "    \(.major)  \(.repos | join(", "))  (\(.specs | join(", ")))")' <<<"$1"
 }
@@ -76,7 +79,8 @@ x_deps_drift_main() {
   [ -n "$cache" ] || cache="{}"
   while IFS=$'\x1f' read -r r ps; do
     [ -n "$r" ] || continue
-    d="$(jq -c --arg r "$r" --argjson now "$now" --arg re "$refresh" '.[$r] | select(. != null and $re == "0" and ($now - (.at // 0)) < 86400) | .deps' <<<"$cache")"
+    d="$(jq -c --arg r "$r" --argjson now "$now" --arg re "$refresh" '.[$r] | select(type == "object" and ((.at // 0) | type) == "number" and ((.deps | type) == "object" or .deps == null)
+      and $re == "0" and ($now - (.at // 0)) < 86400) | .deps' <<<"$cache" 2>/dev/null)" || d=""  # an entry of the wrong shape is asked again
     if [ -z "$d" ]; then
       d="$(gh api -H 'Accept: application/vnd.github.raw+json' "repos/$r/contents/package.json" 2>/dev/null)" && d="$(ddrift_deps "$d")" || d=""
       [ -n "$d" ] || d="null"

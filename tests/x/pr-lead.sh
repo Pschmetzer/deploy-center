@@ -37,6 +37,15 @@ has "text: merged" "$o" "merged  2026-12-10 09:05 UTC  (2.0d after opening)"
 has "text: live" "$o" "live    shop (vercel) 2026-12-10 10:05 UTC  (1.0h after the merge)"
 has "text: the second" "$o" "shop-docs (netlify) 2026-12-11 09:04 UTC  (24.0h after the merge)"
 has "text: not live" "$o" "api (render): not live yet (by the journal)"
+# A project of the same name on another platform does not take the live line of this one (round 63).
+cat > "$tmp/self2" <<'S'
+#!/bin/bash
+[ "$1 ${2:-}" = "list --json" ] && echo '[{"platform":"vercel","name":"web","repo":"acme/shop"},{"platform":"netlify","name":"web","repo":"acme/shop"}]'
+S
+chmod +x "$tmp/self2"
+printf '%s\n' '{"at":"2026-12-10T10:00:00Z","platform":"Vercel","name":"web","result":"other","detail":"Started","repo":"acme/shop","prs":[{"n":42}]}' '{"at":"2026-12-10T10:05:00Z","platform":"Vercel","name":"web","result":"live"}' >> "$DEPLOYS_JOURNAL"
+j="$(PATH="$tmp/bin:$PATH" DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; set +e; SELF="$1"; json=1; x_pr_lead_main "#42"' _ "$tmp/self2")"
+expect "same name: only its own platform is live" "$(jq -c '.projects | map([.platform, (.liveAt != null)])' <<<"$j")" '[["vercel",true],["netlify",false]]'
 has "not merged" "$(run 0 acme/shop#44)" "not merged yet"
 expect "owner/name#n names the repo" "$(run 1 other/repo#1 | jq -c '[.repo, .projects]')" '["other/repo",[]]'
 has "markdown" "$(run 0 '#42' --markdown)" "## acme/shop#42 New cart"
