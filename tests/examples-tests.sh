@@ -95,4 +95,27 @@ expect "hook_run: the tar is there" "$(ls "$tmp"/hbk/deploys-*.tar 2>/dev/null |
 trace="$(TELEGRAM_BOT_TOKEN=1:SECRETTOKEN DEPLOYS_BOT_CHATS='' bash -x examples/telegram-waiting-bot.sh 2>&1)"
 expect "telegram bot: bash -x does not print the token" "$(printf '%s\n' "$trace" | grep -c SECRETTOKEN)" 0
 
+# 9. post-deploy-github-deployment.sh: one deployment with a JSON body, then a status; a project not in the map is left alone
+mkdir -p "$tmp/ghbin" "$tmp/ghcfg"
+cat > "$tmp/ghbin/gh" <<'SH'
+#!/bin/bash
+echo "gh $*" >> "$GH_LOG"
+case "$*" in *"/deployments -X POST --input -"*) cat >> "$GH_LOG"; echo 42 ;; esac
+exit 0
+SH
+chmod +x "$tmp/ghbin/gh"
+echo '{"example-web":"example-org/example-web"}' > "$tmp/ghcfg/github-deployments.json"
+gd() { env -i PATH="$tmp/ghbin:$PATH" GH_LOG="$tmp/gh.log" DEPLOYS_CONFIG="$tmp/ghcfg" DEPLOYS_PLATFORM=vercel DEPLOYS_SHA=abc1234def "$@" bash examples/post-deploy-github-deployment.sh 2>/dev/null; }
+: > "$tmp/gh.log"; gd DEPLOYS_PROJECT=example-web DEPLOYS_STATE=BUILDING DEPLOYS_TARGET=production
+expect "github deployment: the body names the commit and the environment" "$(grep -o '"ref":"abc1234def","environment":"production"' "$tmp/gh.log" | wc -l | tr -d ' ')" 1
+expect "github deployment: a status in_progress for deployment 42" "$(grep -c 'deployments/42/statuses -X POST -f state=in_progress' "$tmp/gh.log")" 1
+: > "$tmp/gh.log"; gd DEPLOYS_PROJECT=example-web DEPLOYS_STATE=ERROR
+expect "github deployment: a failed start is a failure" "$(grep -c 'state=failure' "$tmp/gh.log")" 1
+: > "$tmp/gh.log"; gd DEPLOYS_PROJECT=other-app DEPLOYS_STATE=READY
+expect "github deployment: a project not in the map makes no call" "$(wc -c < "$tmp/gh.log" | tr -d ' ')" 0
+
+# 10. the gh extension hands every argument to deploys, with source gh
+printf '#!/bin/bash\necho "[$DEPLOYS_SOURCE] $*"\n' > "$tmp/ghbin/fake-deploys"; chmod +x "$tmp/ghbin/fake-deploys"
+expect "gh deploys: arguments unchanged, source gh" "$(DEPLOYS_BIN="$tmp/ghbin/fake-deploys" bash integrations/gh-extension/gh-deploys explain "a b" --json)" "[gh] explain a b --json"
+
 [ "$fails" = 0 ] && { echo "all example tests passed"; exit 0; } || { echo "$fails failed"; exit 1; }

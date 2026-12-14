@@ -219,6 +219,8 @@ runs:
         fi
         echo "DEPLOYS_CONFIG=$cfg" >> "$GITHUB_ENV"
         echo "DEPLOYS=$ACTION_PATH/../../deploys" >> "$GITHUB_ENV"
+        # The journal notes where a start came from (source); a workflow may set its own word before.
+        echo "DEPLOYS_SOURCE=${DEPLOYS_SOURCE:-action}" >> "$GITHUB_ENV"
         echo "USER=${USER:-$(id -un)}" >> "$GITHUB_ENV"
         if [ -n "$REPOS_JSON" ]; then
           printf '%s' "$REPOS_JSON" | jq -e 'type == "object"' >/dev/null || { echo "::error::repos-json is not a JSON object"; exit 1; }

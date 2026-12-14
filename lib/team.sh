@@ -170,6 +170,14 @@ journal_by() {
   printf '%s' "$b"
 }
 
+# Where a start came from, for the journal (`source`): DEPLOYS_SOURCE (mcp, vscode, raycast, action, gh or a word of
+# your own script), one short word in lower case; nothing when unset or anything else.
+journal_source() {
+  case "${DEPLOYS_SOURCE:-}" in ''|[!a-z]*|*[!a-z0-9-]*) return 0 ;; esac
+  [ "${#DEPLOYS_SOURCE}" -le 32 ] || return 0
+  printf '%s' "$DEPLOYS_SOURCE"
+}
+
 # docs/deploy-center.schema.json, checked here (no schema library): one line per problem.
 TEAM_VALIDATE='
 def unknown($ok; $at): keys[] | select(. as $k | $ok | index([$k]) | not) | "\($at)\(.): unknown key";

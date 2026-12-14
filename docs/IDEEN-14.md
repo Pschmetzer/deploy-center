@@ -23,7 +23,7 @@ Wird mit jedem PR dieser Spur nachgeführt.
    steht in der Zusammenfassung des Laufs. Der Code behält seine ausgerichteten Spalten; es ist ein Hinweis für neuen Code.
 8. ✅ **Package.swift und build.sh einig** (`scripts/check-build.py`, CI-Schritt) – eine Prüfung, dass `platforms` in `Package.swift` und `MIN_OS` in `build.sh` dieselbe
    macOS-Version nennen und Sparkle dieselbe Version wie `scripts/sparkle.sh`.
-9. ⬜ **Test-Ziel im Package** – die App-Tests als zweites Ziel, damit Xcode sie ausführen kann (braucht eine Bibliothek ohne `@main`).
+9. ⬜ (Swift, lokale Session) **Test-Ziel im Package** – die App-Tests als zweites Ziel, damit Xcode sie ausführen kann (braucht eine Bibliothek ohne `@main`).
 
 ## C. Skripte
 
@@ -34,13 +34,13 @@ Wird mit jedem PR dieser Spur nachgeführt.
     keinen Commit außerhalb jedes Remote-Zweigs haben, in denen kein Prozess arbeitet und die länger als 24 Stunden ruhen.
 12. ✅ **`scripts/export-strings.py`** – alle `L("EN","DE")`-Paare als TSV oder JSON für Übersetzer; `--check` findet sichtbare Texte
     (`Text("…")`, `Button("…")` …) ohne Paar, `--strict` lässt sie scheitern; Marken stehen in `scripts/export-strings-ignore.txt`.
-13. ⬜ **Übersetzung zurückspielen** – `scripts/import-strings.py` liest eine bearbeitete TSV und setzt die deutschen Texte in die Quellen
+13. ✅ **Übersetzung zurückspielen** – `scripts/import-strings.py` liest eine bearbeitete TSV und setzt die deutschen Texte in die Quellen
     ein (nur dort, wo das Englisch noch übereinstimmt; Trockenlauf zuerst).
 14. ✅ **Die Prüfung der Paare in CI** – `export-strings.py --check --strict` als Schritt neben `check-strings.py`.
 
 ## D. CI
 
-15. ⬜ **Gemeinsamer Cache** für Homebrew-Pakete und `vendor/Sparkle` im macOS-Lauf (die macOS-Minuten zählen zehnfach).
+15. ✅ **Gemeinsamer Cache** (Sparkle über `actions/cache`, Homebrew ohne Selbst-Update und Aufräumen) für Homebrew-Pakete und `vendor/Sparkle` im macOS-Lauf (die macOS-Minuten zählen zehnfach).
 16. ✅ **Laufzeiten sichtbar** – die Zeit je Suite aus `tests/all.sh` in der Zusammenfassung des Laufs, als Tabelle in `$GITHUB_STEP_SUMMARY`, wenn `tests/all.sh` Suiten ausführt (CI ruft die Suiten noch einzeln auf); ein Rückblick über mehrere Läufe fehlt noch.
 17. ✅ **Abhängigkeits-Updates** – Dependabot für GitHub-Actions-Pins (die Schritte sind auf Commit-Hashes festgenagelt).
-18. ⬜ **Nur Dokumentation geändert** – Läufe überspringen die macOS-Tests, wenn ein PR nur `docs/` oder `site/` berührt.
+18. ✅ **Nur Dokumentation geändert** (`scripts/ci-mac-needed.sh`) – Läufe überspringen die macOS-Tests, wenn ein PR nur `docs/` oder `site/` berührt.

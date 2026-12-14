@@ -235,6 +235,10 @@ Jede Zeile, die `deploys` ins Journal schreibt, nennt in `by`, wer sie ausgelös
 ohne Netz), sonst das Konto auf diesem Mac. `deploys timeline` zeigt es („– by dev-one“), und
 `integrations/notify/watch.sh` schreibt es als „Started by“ / „Gestartet von“ in die Nachricht.
 
+Woher ein Start kam, steht in `source`: `DEPLOYS_SOURCE`, wenn gesetzt, ein kurzes Wort in Kleinbuchstaben. Der
+MCP-Server setzt `mcp`, die VS-Code-Erweiterung `vscode`, Raycast `raycast` und die GitHub-Action `action`; ein
+eigenes Skript kann ein eigenes setzen (`DEPLOYS_SOURCE=nightly deploys deploy-changed --yes`). Ohne es kein `source`.
+
 `deploys history <projekt>` hat eine Spalte BY, wo die Plattform sagt, wer einen Deploy gestartet hat: Vercel (der
 Nutzer, bei einem Push der Commit-Autor laut GitHub) und Netlify (der Committer).
 
