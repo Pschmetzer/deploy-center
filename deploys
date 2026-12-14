@@ -4169,7 +4169,7 @@ case "${1:-} ${2:-}" in
           for p in $(active_providers); do
             case "$p" in vercel|render) continue ;; esac
             ( "${p}_json" ) 2>/dev/null | jq -r '.[]? | .repo // empty' 2>/dev/null \
-              | while IFS= read -r r; do [ "$(githost_of "$r")" = github ] && echo "$r"; done
+              | while IFS= read -r r; do [ "$(githost_of "$r")" = github ] && echo "$r"; done || true
           done
         } | sort -u | tr '\n' '\000' | xargs_par -0 -r -P "$(parallel_limit 8)" -n 1 bash -c 'workflow_hits "$1" "$0"' "$tmp"
         cat_all "$tmp"/*.jsonl

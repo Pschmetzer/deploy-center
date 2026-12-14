@@ -104,7 +104,8 @@ freeze_view() {
         to:(.value.to // "24:00"), reason:(.value.reason // null)} + (if .value.dates then {dates:.value.dates} else {} end)))}'
 }
 
-# freeze_ics_events <file>: "<start>\t<end>\t<summary>\t<repeats 0|1>" per event. Folded lines are joined, CRLF dropped.
+# freeze_ics_events <file>: "<start>\t<end>\t<summary>\t<repeats 0|1>\t<start TZID>\t<end TZID>" per event. Folded lines
+# are joined, CRLF dropped.
 freeze_ics_events() {
   awk '
     { sub(/\r$/, "") }
@@ -113,21 +114,56 @@ freeze_ics_events() {
     END {
       for (i = 1; i <= n; i++) {
         l = line[i]; u = toupper(l)
-        if (u == "BEGIN:VEVENT") { s = ""; e = ""; t = ""; r = 0; inev = 1; continue }
-        if (u == "END:VEVENT") { if (inev && s != "") printf "%s\t%s\t%s\t%d\n", s, e, t, r; inev = 0; continue }
+        if (u == "BEGIN:VEVENT") { s = ""; e = ""; t = ""; r = 0; sz = ""; ez = ""; inev = 1; continue }
+        if (u == "END:VEVENT") { if (inev && s != "") printf "%s\t%s\t%s\t%d\t%s\t%s\n", s, e, t, r, sz, ez; inev = 0; continue }
         if (!inev) continue
         c = index(l, ":"); if (c == 0) continue
-        key = toupper(substr(l, 1, c - 1)); val = substr(l, c + 1); sub(/;.*/, "", key)
-        if (key == "DTSTART") s = val; else if (key == "DTEND") e = val
+        key = toupper(substr(l, 1, c - 1)); val = substr(l, c + 1)
+        z = ""; if (match(key, /;TZID=[^;]*/)) { z = substr(l, RSTART + 6, RLENGTH - 6); gsub(/"/, "", z) }
+        sub(/;.*/, "", key)
+        if (key == "DTSTART") { s = val; sz = z } else if (key == "DTEND") { e = val; ez = z }
         else if (key == "SUMMARY") { gsub(/\\[nN,;]/, " ", val); gsub(/\t/, " ", val); t = val }
         else if (key == "RRULE" || key == "RDATE") r = 1
       }
     }' "$1"
 }
 
+# freeze_ics_conv <YYYYMMDDTHHMMSS> <from zone> <to zone or "" for this Mac>: the same moment in the other zone,
+# YYYYMMDDTHHMMSS; nothing when a zone is unknown to date.
+freeze_ics_conv() {
+  local v="$1" e d="${1:0:4}-${1:4:2}-${1:6:2} ${1:9:2}:${1:11:2}:${1:13:2}"
+  [[ "$v" =~ ^[0-9]{8}T[0-9]{6}$ ]] && [[ "$2" =~ ^[A-Za-z0-9_+/-]{1,64}$ ]] || return 0
+  [ -z "$3" ] || [[ "$3" =~ ^[A-Za-z0-9_+/-]{1,64}$ ]] || return 0
+  # An unknown zone falls back to UTC without a word in date: such a zone is not converted.
+  [ "$2" = UTC ] || [ -e "/usr/share/zoneinfo/$2" ] || return 0
+  e="$(TZ="$2" date -j -f '%Y-%m-%d %H:%M:%S' "$d" '+%s' 2>/dev/null || TZ="$2" date -d "$d" '+%s' 2>/dev/null)" || return 0
+  if [ -n "$3" ]; then TZ="$3" date -r "$e" '+%Y%m%dT%H%M%S' 2>/dev/null || TZ="$3" date -d "@$e" '+%Y%m%dT%H%M%S' 2>/dev/null || true
+  else date -r "$e" '+%Y%m%dT%H%M%S' 2>/dev/null || date -d "@$e" '+%Y%m%dT%H%M%S' 2>/dev/null || true; fi
+}
+
+# freeze_ics_localize <events TSV> <window zone or "">: timed events in UTC (Z) or in another TZID than the window's are
+# moved into the window's zone (New York 20:00 is Berlin 02:00 the next day), so they close their own hours there.
+freeze_ics_localize() {
+  local s e t r sz ez s2 e2
+  # \x1f, not a tab: read joins two tabs in a row, and an event without an end would shift its fields.
+  while IFS=$'\x1f' read -r s e t r sz ez; do
+    [ -n "$s" ] || continue
+    case "$s" in *Z) sz=UTC; s="${s%Z}" ;; esac
+    case "$e" in *Z) ez=UTC; e="${e%Z}" ;; esac
+    s2=""; e2=""
+    if [ -n "$sz" ] && [ "$sz" != "$2" ]; then
+      s2="$(freeze_ics_conv "$s" "$sz" "$2")"
+      [ -z "$e" ] || e2="$(freeze_ics_conv "$e" "${ez:-$sz}" "$2")"
+    fi
+    if [ -n "$s2" ] && { [ -z "$e" ] || [ -n "$e2" ]; }; then s="$s2"; e="$e2"
+    else [ "$sz" != UTC ] || s="${s}Z"; [ "$ez" != UTC ] || e="${e}Z"; fi   # not converted: as before
+    printf '%s\t%s\t%s\t%s\n' "$s" "$e" "$t" "$r"
+  done < <(tr '\t' '\037' <<<"$1")
+}
+
 # freeze_ics_rules <events TSV> <today YYYY-MM-DD>: deny rules (JSON array). All-day events close their days (the end is
-# exclusive); a timed event of one day closes those hours; a longer one, or one in UTC (Z), closes whole days: the
-# calendar's zone is not window.json's, so the safe side wins. Events that ended before today and repeating events are left out.
+# exclusive); a timed event of one day closes those hours; a longer one, or one in UTC (Z) that could not be moved into
+# the window's zone (freeze_ics_localize), closes whole days: the safe side wins. Events that ended before today and repeating events are left out.
 freeze_ics_rules() {
   jq -Rsc --arg today "$2" '
     def iso: "\(.[0:4])-\(.[4:6])-\(.[6:8])";
@@ -208,7 +244,7 @@ freeze_main() {
       [ -f "$ics" ] && [ -r "$ics" ] || die "Usage: deploys freeze import <calendar.ics>: $ics was not found"
       [ "$(wc -c < "$ics")" -le 5000000 ] || die "$ics is too big for a calendar of closed days (5 MB at most)"
       grep -qi '^BEGIN:VCALENDAR' "$ics" || die "$ics is no calendar (.ics): no BEGIN:VCALENDAR. Nothing was changed."
-      tsv="$(freeze_ics_events "$ics")"
+      tsv="$(freeze_ics_localize "$(freeze_ics_events "$ics")" "$( [ -f "$WINDOW" ] && jq -r '.tz // "" | if type == "string" then . else "" end' "$WINDOW" 2>/dev/null || true)")"
       rules="$(freeze_ics_rules "$tsv" "$(now_parts | cut -d' ' -f3)")" || die "$ics could not be read as a calendar. Nothing was changed."
       before="$( [ -f "$WINDOW" ] && jq -c '.deny // []' "$WINDOW" 2>/dev/null || echo '[]')"
       rules="$(jq -c --argjson b "$before" '[.[] | select(. as $r | ($b | map(del(.reason)) | index($r | del(.reason))) == null)] | reduce .[] as $r ([]; if (map(del(.reason)) | index($r | del(.reason))) == null then . + [$r] else . end)' <<<"$rules")"

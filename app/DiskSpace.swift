@@ -383,7 +383,7 @@ final class DiskModel: ObservableObject {
     }
     var forecastText: String? {
         guard let h = history, let g = h.gbPerDay else { return nil }
-        if let n = h.daysUntilFull { return L("full in about \(n) days", "voll in etwa \(n) Tagen") }
+        if let n = h.daysUntilFull { return n == 1 ? L("full in about 1 day", "voll in etwa 1 Tag") : L("full in about \(n) days", "voll in etwa \(n) Tagen") }
         return g > 0.05 ? L("free space is growing", "freier Platz wächst") : L("not filling up", "füllt sich nicht")
     }
 

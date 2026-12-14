@@ -204,7 +204,6 @@ netlify_id_fast() {
 }
 
 # jq definitions shared by the readers below.
-# shellcheck disable=SC2016
 NETLIFY_JQ='
   '"${JQ_T-}"'
   def phase: if . == null then null

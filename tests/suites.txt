@@ -73,3 +73,4 @@ tests/autoship-tests.sh
 tests/tasks-tests.sh
 tests/prscheck-merge-tests.sh
 tests/joblock-tests.sh
+tests/cli/claude-browser.sh

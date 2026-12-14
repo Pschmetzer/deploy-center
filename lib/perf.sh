@@ -70,12 +70,30 @@ PERF_AWK_FN='
       return 0 }
 '
 
+# perf_session_pids: the pids of ~/.claude/sessions/<pid>.json, the file Claude Code writes for every running session
+# (terminal, Claude app, IDE), one line "pid alive" (alive: 1 when the process exists, also when ps cannot see it, as in
+# a sandbox where only kill -0 answers "not permitted"; 0 when it is gone). In tests only the fixture's ps counts.
+perf_session_pids() {
+  local d="${DEPLOYS_LOCAL_SESSIONS_DIR:-$HOME/.claude/sessions}" f p e
+  for f in "$d"/*.json; do
+    [ -f "$f" ] || continue
+    p="${f##*/}"; p="${p%.json}"; case "$p" in ''|*[!0-9]*) continue ;; esac
+    if [ -n "${DEPLOYS_PERF_FIXTURE:-}" ]; then echo "$p 0"; continue; fi
+    if e="$(kill -0 "$p" 2>&1)"; then echo "$p 1"
+    else case "$e" in *ermitted*) echo "$p 1" ;; *) echo "$p 0" ;; esac; fi
+  done
+}
+
 # perf_procs: JSON {groups:[{key,label,count,mb}], top:[{pid,mb,group,name}], sessions, checks}. One ps pass.
+# A session is a Claude Code process (by its path: the Claude app's claude-code, the native install's versions folder,
+# npm's @anthropic-ai/claude-code, a `claude` on the PATH) or the pid of a session file; its own claude children (a
+# launcher that starts the real binary) are not counted again. Session files of pids that ps does not show (a sandboxed
+# ps) count when the pid is alive.
 perf_procs() {
-  perf_src ps ps -axo pid=,ppid=,rss=,args= | awk "$PERF_AWK_FN"'
+  { perf_session_pids | sed 's/^/@S /'; perf_src ps ps -axo pid=,ppid=,rss=,args=; } | awk "$PERF_AWK_FN"'
     function grp(a) {
       if (a ~ /Claude\.app\/Contents\/Helpers\/disclaimer/) return "claudeapp"
-      if (a ~ /claude-code\/[^ ]*\/claude( |$)|\/\.local\/bin\/claude( |$)|^claude( |$)/) return "claude"
+      if (a ~ /claude-code\/[^ ]*\/claude( |$)|\/claude\/versions\/[0-9][^ \/]*( |$)|@anthropic-ai\/claude-code\/cli\.js|\/bin\/claude( |$)|^claude( |$)|^claude-[0-9][^ ]*( |$)/) return "claude"
       if (a ~ /Claude\.app\//) return "claudeapp"
       if (a ~ /Google Chrome|Chromium/) return "chrome"
       if (a ~ /com\.docker|Docker\.app|Virtualization\.VirtualMachine|qemu/) return "docker"
@@ -84,14 +102,18 @@ perf_procs() {
       if (a ~ /next dev|next-server|vite( |$)|webpack-dev|nodemon|esbuild/) return "dev"
       if (a ~ /Xcode\.app|swiftc|swift-frontend|sourcekit|clang|\/ld( |$)/) return "xcode"
       return "other" }
+    $1 == "@S" { sf[$2] = $3 + 0; next }
     { pid = $1; pp = $2; rss = $3; a = $0; sub(/^ *[0-9]+ +[0-9]+ +[0-9]+ +/, "", a)
-      g = grp(a); n[g]++; mb[g] += rss / 1024; par[pid] = pp; G[pid] = g; A[pid] = a; R[pid] = rss }
+      g = grp(a); if ((pid in sf) && g != "claudeapp" && tolower(a) ~ /claude/) g = "claude"
+      n[g]++; mb[g] += rss / 1024; par[pid] = pp; G[pid] = g; A[pid] = a; R[pid] = rss }
     END {
+      for (p in G) if (G[p] == "claude" && G[par[p]] != "claude") ses++
+      for (p in sf) if (!(p in G) && sf[p]) ses++
       lab["claude"] = "Claude Code sessions"; lab["claudeapp"] = "Claude app"; lab["chrome"] = "Chrome"; lab["docker"] = "Docker and VMs"
       lab["mcp"] = "MCP servers"; lab["checks"] = "Checks and builds"; lab["dev"] = "Dev servers"; lab["xcode"] = "Xcode and Swift"; lab["other"] = "Other"
       # A check counts once: its workers (a parent that is a check too) do not.
       for (p in G) if (G[p] == "checks" && G[par[p]] != "checks") roots++
-      printf "{\"sessions\":%d,\"checks\":%d,\"groups\":[", n["claude"], roots
+      printf "{\"sessions\":%d,\"checks\":%d,\"groups\":[", ses, roots
       s = ""; for (g in n) { printf "%s{\"key\":\"%s\",\"label\":\"%s\",\"count\":%d,\"mb\":%d}", s, g, lab[g], n[g], mb[g]; s = "," }
       printf "],\"top\":["
       s = ""; for (k = 0; k < 5; k++) { best = ""; for (p in R) if (!(p in used) && (best == "" || R[p] > R[best])) best = p

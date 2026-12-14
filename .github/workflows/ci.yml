@@ -184,6 +184,8 @@ jobs:
         run: bash tests/insights-tests.sh
       - name: Job lock tests
         run: bash tests/joblock-tests.sh
+      - name: Claude browser tests (deploys claude, a made-up app answers the inbox)
+        run: bash tests/cli/claude-browser.sh
       - name: Nightly check tests (new findings only, scan limit, leaks reported)
         run: bash tests/nightly-tests.sh
       - name: Bug hunt tests (regressions found by reading deploys and lib/)
@@ -311,6 +313,14 @@ jobs:
           xcodebuild -project ios/DeployCenter.xcodeproj -scheme DeployCenter -configuration Debug \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath build/ios-dd CODE_SIGNING_ALLOWED=NO build -quiet
+      - name: Release build for the simulator (warnings are errors, then the static analyzer)
+        timeout-minutes: 20
+        # The Debug build alone let code behind #if DEBUG (-demo) break only at the archive. Reports only until it has run green.
+        continue-on-error: true
+        run: |
+          xcodebuild -project ios/DeployCenter.xcodeproj -scheme DeployCenter -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/ios-dd-release CODE_SIGNING_ALLOWED=NO SWIFT_TREAT_WARNINGS_AS_ERRORS=YES build analyze -quiet
       - name: iPhone tests without a simulator (the log masking against the script's af_mask)
         timeout-minutes: 10
         run: bash ios/Tests/run.sh

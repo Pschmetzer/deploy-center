@@ -38,9 +38,9 @@ x_checklist_main() {
   local f; f="$(checklist_file)"
   case "${1:-}" in
     add)
-      [ "$#" -ge 3 ] || die "Usage: deploys checklist add <project|*> \"text\""
+      [ "$#" -ge 3 ] || die_usage "Usage: deploys checklist add <project|*> \"text\""
       local p="$2" t cur='{}'; shift 2
-      case "$p" in *[!A-Za-z0-9._:/@*-]*|'') die "A project name has letters, digits and . _ : / @ - only (or * for every project)" ;; esac
+      case "$p" in *[!A-Za-z0-9._:/@*-]*|'') die_usage "A project name has letters, digits and . _ : / @ - only (or * for every project)" ;; esac
       declare -F note_text >/dev/null || die "lib/notes.sh is not next to deploys."
       t="$(note_text "$*")" || exit 1
       require_write "checklist add"

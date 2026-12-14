@@ -351,3 +351,5 @@ tests/disk-worktree-tests.sh providers/*
 tests/disk-worktree-tests.sh tests/fixtures/*
 tests/disk-worktree-tests.sh tests/cli/*
 tests/disk-worktree-tests.sh tests/providers/*
+tests/cli/claude-browser.sh lib/x-claude.sh
+tests/cli/claude-browser.sh deploys

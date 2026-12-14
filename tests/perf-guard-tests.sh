@@ -32,6 +32,18 @@ expect "no swap rate without an earlier sample" "$(jq -r .swap.swapoutMBPerMin <
 expect "a sample was recorded" "$(wc -l < "$DEPLOYS_CONFIG/perf/samples.tsv" | tr -d ' ')" "1"
 expect "text: first line" "$(perf status | head -n 1)" "Performance: GREEN"
 
+# Sessions: a native install (versions folder), a Homebrew `claude` that starts it (counted once), npm's cli.js, a
+# session file whose pid ps lists under another name (pid reused: not one), and one of a pid that is gone.
+fx2="$tmp/fx2"; cp -R "$fx" "$fx2"; sd="$tmp/sessions"; mkdir -p "$sd"
+cat >> "$fx2/ps" <<'PS'
+  120     1  30000 /opt/homebrew/bin/claude --resume
+  121   120 300000 /Users/you/.local/share/claude/versions/2.1.9 --resume
+  122     1 200000 node /opt/lib/node_modules/@anthropic-ai/claude-code/cli.js
+PS
+for p in 101 121 109 999; do echo '{}' > "$sd/$p.json"; done
+j2="$(DEPLOYS_PERF_FIXTURE="$fx2" DEPLOYS_LOCAL_SESSIONS_DIR="$sd" DEPLOYS_PERF_NORECORD=1 perf status --json)"
+expect "sessions: desktop, native via Homebrew once, npm; not a reused or gone pid" "$(jq -r .claudeSessions <<<"$j2")" "3"
+
 # swap-out rate: 1000 pages of 16 KB in 60 s = 15.6 MB/min
 now="$(date +%s)"
 printf '%s 1000\n' "$((now - 60))" > "$DEPLOYS_CONFIG/perf/samples.tsv"

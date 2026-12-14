@@ -14,7 +14,7 @@ expect "checklist: json" "$(cli checklist web --json | jq -c '[.points[] | [.sco
 expect "checklist: another project sees only the * point" "$(cli checklist api --json | jq -c '[.points[].text]')" '["tell support"]'
 has "checklist: all lists" "$(cli checklist)" "web:"
 cli checklist add web "key ghp_abcdefghijklmnopqrstuvwxyz0123456789ABCD" >/dev/null 2>&1; expect "checklist: a secret is refused" "$?" "1"
-cli checklist add 'we b' "x" >/dev/null 2>&1; expect "checklist: a bad project name is refused" "$?" "1"
+cli checklist add 'we b' "x" >/dev/null 2>&1; expect "checklist: a bad project name is refused" "$?" "2"
 cli checklist add web "" >/dev/null 2>&1; expect "checklist: an empty point is refused" "$?" "1"
 cli checklist remove web 9 >/dev/null 2>&1; expect "checklist: a missing number is refused" "$?" "1"
 has "checklist: remove" "$(cli checklist remove web 1)" "Removed point 1 of web."

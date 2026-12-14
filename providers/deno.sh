@@ -121,6 +121,17 @@ deno_deployments() {  # deno_deployments <project id> [n]: newest first (20 unle
   printf '%s' "$out" | jq -c 'sort_by(.createdAt // "") | reverse'
 }
 
+# deno_deployments_prod <project>: the newest 20, or the newest 100 when those 20 are all of other
+# branches (previews), so a busy preview branch does not hide production.
+deno_deployments_prod() {
+  local ds
+  ds="$(deno_deployments "$1")" || return 1
+  if [ "$(printf '%s' "$ds" | jq --argjson br "$(deno_branches)" --arg p "$1" "$DENO_JQ"'length >= 20 and (prod($br[$p]) | length) == 0' 2>/dev/null)" = true ]; then
+    ds="$(deno_deployments "$1" 100)" || return 1
+  fi
+  printf '%s' "$ds"
+}
+
 # deno_history <project> [n]: the last n deployments as a table for `deploys history`. The commit
 # message is not printed.
 deno_history() {
@@ -155,7 +166,7 @@ deno_json() {
     [ -n "$name" ] || continue
     n=$((n + 1))
     (
-      if ds="$(deno_deployments "$name" 2>&1)"; then row="$(jq -nc --arg n "$name" --argjson ds "$ds" '{name:$n, ds:$ds}')"
+      if ds="$(deno_deployments_prod "$name" 2>&1)"; then row="$(jq -nc --arg n "$name" --argjson ds "$ds" '{name:$n, ds:$ds}')"
       else row="$(jq -nc --arg n "$name" --arg e "$ds" '{name:$n, ds:[], err:$e}')"; fi
       printf '%s\n' "$row" > "$tmpd/$n"
     ) &
@@ -165,14 +176,16 @@ deno_json() {
   done < <(printf '%s' "$ps" | jq -r '.[].name')
   # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
   wait ${pids[@]+"${pids[@]}"}
-  rows="$(cat "$tmpd"/* 2>/dev/null)"; rm -rf "$tmpd"
+  rows="$(cat "$tmpd"/* 2>/dev/null)" || rows=""; rm -rf "$tmpd"
   printf '%s' "$rows" | jq -s --argjson br "$(deno_branches)" "$DENO_JQ"'
     map(. as $p | ($p.ds | prod($br[$p.name])) as $live | ($live | first // null) as $new
       | {name:$p.name, id:$p.name, auto:null, deployable:($live | length > 0), paused:false,
          repo:null, ref:null, domain:($p.name + ".deno.dev"), url:("https://" + $p.name + ".deno.dev"),
          dashboardUrl:("https://dash.deno.com/projects/" + $p.name),
          lastAt:($new.createdAt | t), lastState:($new.status // null),
-         lastSha:($new.relatedCommit.hash // null), lastMsg:($new.relatedCommit.message // null),
+         # what is live: the newest successful deployment, not a failed or running one
+         lastSha:(first($live[] | select(.status == "success")).relatedCommit.hash // null),
+         lastMsg:(first($live[] | select(.status == "success")).relatedCommit.message // null),
          fetchError:(.err // null),
          phase:(if .err then null else ($new.status | phase) end),
          latestId:($new.id // null)})
@@ -200,7 +213,7 @@ deno_deploy_json() {
   done
   deno_valid "$p" || die "Deno Deploy: \"$p\" is not a project name"
   if declare -F start_lock >/dev/null; then lock="$(start_lock "deno-$p")" || exit 1; fi
-  ds="$(deno_deployments "$p")" || { rm -f "$lock"; die "Deno Deploy: could not read the deployments of $p"; }
+  ds="$(deno_deployments_prod "$p")" || { rm -f "$lock"; die "Deno Deploy: could not read the deployments of $p"; }
   # Only a deployment of the production branch goes to production, never a preview branch's.
   local f br; f="$(deno_config_dir)/deno.json"
   br="$(printf '%s' "$ds" | jq -r --argjson br "$(deno_branches)" --arg p "$p" "$DENO_JQ"'prodbranch($br[$p])')"
@@ -237,7 +250,7 @@ deno_cli_status() {
 deno_latest() {
   local ds
   deno_valid "$1" || die "Deno Deploy: \"$1\" is not a project name"
-  ds="$(deno_deployments "$1")" || die "Deno Deploy: could not read the deployments of $1"
+  ds="$(deno_deployments_prod "$1")" || die "Deno Deploy: could not read the deployments of $1"
   printf '%s' "$ds" | jq -c --argjson br "$(deno_branches)" --arg p "$1" "$DENO_JQ"'prod($br[$p])[0] // null' | deno_tsv
 }
 deno_cli_latest() {
