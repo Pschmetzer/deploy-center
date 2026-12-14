@@ -94,7 +94,7 @@ cp_switch() {
   [ -n "$next" ] && [ "$next" != "$cur" ] || return 0
   cp_set active "$next" || return 0
   if [ "${DEPLOYS_KEEP_CLAUDE_CONFIG:-}" != 1 ]; then
-    if [ "$next" = default ]; then unset CLAUDE_CONFIG_DIR; else export CLAUDE_CONFIG_DIR="$(cp_dir)/$next"; fi
+    if [ "$next" = default ]; then unset CLAUDE_CONFIG_DIR; else CLAUDE_CONFIG_DIR="$(cp_dir)/$next"; export CLAUDE_CONFIG_DIR; fi
   fi
   CP_SWITCHED="$next"
   echo "Claude account: $cur -> $next"
