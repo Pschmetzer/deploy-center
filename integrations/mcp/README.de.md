@@ -290,7 +290,7 @@ Die Beschreibungen, die der Agent sieht, sind englisch. Diese Tabelle sagt auf D
 | `deploys_simulate(days?)` | `deploys simulate --days <n> --json` | Schätzung: was Auto-Deploy im Monat kosten würde (Builds, Minuten, USD) gegenüber einem Deploy am Tag. `days` 1–90, Standard 30. |
 | `deploys_ledger` | `deploys ledger --json` | Schätzung: übersprungene Builds und gesparte Minuten und USD, seit Auto-Deploy aus ist. |
 | `deploys_deploy(project, preview?, force?)` | `deploys <platform> deploy-json <p> [--preview]` | Nur mit `DEPLOYS_MCP_ALLOW_DEPLOY=1` (oder `preview`). Jede Plattform, die `deploys` kennt; die CLI prüft Deploy-Fenster und Freigaben. Gibt `id`, `url`, `state` zurück. Keine Vorschau auf Render. Ein Produktions-Deploy eines Projekts, bei dem nichts wartet, braucht `force: true`. |
-| `deploys_rollback(project)` | `deploys <platform> rollback <p>` | Nur mit `DEPLOYS_MCP_ALLOW_DEPLOY=1`. Produktion zurück auf den Deploy, der davor live war. |
+| `deploys_rollback(project, id?)` | `deploys <platform> rollback <p> [<id>]` | Nur mit `DEPLOYS_MCP_ALLOW_DEPLOY=1`. Produktion zurück auf den Deploy, der davor live war, oder auf den Deploy, den `id` nennt (die Frage an den Menschen nennt ihn). |
 | `deploys_cancel(project, id)` | `deploys cancel <platform>:<p> <id>` | Nur mit `DEPLOYS_MCP_ALLOW_DEPLOY=1` (oder `preview`). Stoppt einen Build, der in der Warteschlange steht oder baut, über die `id`, die `deploys_deploy` zurückgab; was live ist, bleibt live. Fragt den Menschen wie bei einem Deploy; zählt nicht gegen die Grenzen (es startet nichts). Abgelehnt auf einer Plattform, deren `caps.cancel` false ist. Mit `preview` nur ein Build, den dieser Server selbst gestartet hat. |
 
 `deploys_simulate` und `deploys_ledger` beantworten „Was kostet uns Auto-Deploy?“ und „Was hat das Abschalten
@@ -398,6 +398,9 @@ dir, du sollst in Deploy Center oder mit `deploys vercel deploy app-web` deploye
   ```json
   { "permissions": { "ask": ["mcp__deploys__deploys_deploy", "mcp__deploys__deploys_rollback"] } }
   ```
+- **Ablehnungen erreichen auch dich.** Wird ein Deploy, Rollback oder Stopp abgelehnt (nicht erlaubt,
+  über der Grenze, kein Ja), schickt der Server das auch als MCP-Log-Nachricht (Stufe `warning`); ein
+  Client, der Server-Logs zeigt, sagt es dir, auch wenn der Agent es nicht weitergibt.
 - **Einer nach dem anderen, eine Grenze und eine Liste.** Ein zweiter Deploy oder Rollback, während einer startet, wird
   abgelehnt; solange der Mensch die Frage des Servers noch nicht beantwortet hat, sagt die Ablehnung das (und nennt die
   Frage) statt „in progress“. Ein Serverprozess startet höchstens `DEPLOYS_MCP_MAX_DEPLOYS` Deploys plus Rollbacks
