@@ -49,7 +49,7 @@ dexp_print() {
   local n; n="$(jq '.domains | length' <<<"$1")"
   if [ "$n" = 0 ]; then echo "No custom domain: the projects use only the platforms' own addresses."; return 0; fi
   echo "Domain registrations, soonest first:"
-  jq -r '.domains[] | "  \(.domain)  \(if .daysLeft == null then "unknown (RDAP did not say)" elif .daysLeft < 0 then "RAN OUT \(-.daysLeft) days ago" else "\(.daysLeft) days, until \(.expires[0:10])" end)\(if .state == "warn" then "  RENEW SOON" else "" end)",
+  jq -r '.domains[] | "  \(.domain)  \(if .daysLeft == null then "unknown (RDAP did not say)" elif .daysLeft < 0 then "RAN OUT \(-.daysLeft) day\(if .daysLeft == -1 then "" else "s" end) ago" else "\(.daysLeft) day\(if .daysLeft == 1 then "" else "s" end), until \(.expires[0:10])" end)\(if .state == "warn" then "  RENEW SOON" else "" end)",
     "    \(.projects | join(", "))"' <<<"$1"
   [ "$(jq .problems <<<"$1")" = 0 ] || echo "Renew at your registrar; nothing was changed here."
 }
@@ -67,7 +67,7 @@ x_domains_expiry_main() {
   done
   now="$(if [ -n "${DEPLOYS_NOW:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then echo "$DEPLOYS_NOW"; else date +%s; fi)"
   all="$(all_json 2>/dev/null)" || true
-  jq -e 'type == "array"' <<<"$all" >/dev/null 2>&1 || all="[]"
+  jq -e 'type == "array"' <<<"$all" >/dev/null 2>&1 || die "Could not read the projects (deploys list)"
   hosts="$(jq -r '.[] | .platform as $pl | .name as $n | [.domain, .url] | map(select(. != null and . != "") | sub("^[a-z]+://"; "") | sub("[/:].*$"; ""))
       | unique | .[] | select(test("(\\.vercel\\.app|\\.onrender\\.com|\\.netlify\\.app|\\.pages\\.dev|\\.workers\\.dev|\\.fly\\.dev|\\.herokuapp\\.com|\\.railway\\.app|\\.amplifyapp\\.com|\\.web\\.app|\\.firebaseapp\\.com|\\.deno\\.dev|\\.koyeb\\.app|\\.ondigitalocean\\.app|\\.github\\.io|localhost)$") | not)
       | select(test("^[A-Za-z0-9.-]+$")) | "\($pl)\t\($n)\t\(.)"' <<<"$all")"
@@ -78,7 +78,7 @@ x_domains_expiry_main() {
     [ -n "$h" ] || continue
     d="$(dexp_registered "$h")"
     # An answer of the last day is used again; a name RDAP did not answer for is asked again next time.
-    e="$(jq -r --arg d "$d" --argjson now "$now" '.[$d] | select(. != null and ($now - (.at // 0)) < 86400) | .expires // ""' <<<"$cache")"
+    e="$(jq -r --arg d "$d" --argjson now "$now" '.[$d] | select(type == "object" and ((.at // 0) | type) == "number" and ($now - (.at // 0)) < 86400) | .expires // "" | strings' <<<"$cache" 2>/dev/null)" || e=""
     if [ -z "$e" ]; then
       e="$(dexp_lookup "$d")"
       [ -z "$e" ] || cache="$(jq -c --arg d "$d" --arg e "$e" --argjson now "$now" '. + {($d): {expires: $e, at: $now}}' <<<"$cache")"

@@ -130,7 +130,6 @@
   "{0}: there is no earlier production deploy to go back to.": "{0}: Es gibt keinen früheren Produktions-Deploy, zu dem man zurückgehen könnte.",
   "Read from the newest deploys. Nothing was changed.": "Aus den neuesten Deploys gelesen. Nichts wurde geändert.",
   "Rolling back {0} would put {1} live again.": "Ein Rollback von {0} würde {1} wieder live setzen.",
-  "the deploy before": "den Deploy davor",
   "Live now: {0}": "Jetzt live: {0}",
   "Would go back to: {0}": "Würde zurückgehen auf: {0}",
   "An estimate from the deploy history; the rollback reads the platform again. Nothing was changed.": "Eine Schätzung aus dem Deploy-Verlauf; das Rollback liest die Plattform noch einmal. Nichts wurde geändert.",
@@ -306,5 +305,6 @@
   "Repo checks: {0} problems.": "Repo-Checks: {0} Probleme.",
   "Repo checks: nothing to fix.": "Repo-Checks: nichts zu beheben.",
   "Checking the repos…": "Prüfe die Repos …",
-  "The repos could not be checked. In a terminal: deploys repo-check": "Die Repos ließen sich nicht prüfen. Im Terminal: deploys repo-check"
+  "The repos could not be checked. In a terminal: deploys repo-check": "Die Repos ließen sich nicht prüfen. Im Terminal: deploys repo-check",
+  "{0} started, {1} did not answer in time (may have started), {2} failed to start.": "{0} gestartet, {1} ohne Antwort in der Zeit (vielleicht gestartet), {2} nicht gestartet."
 }
