@@ -440,7 +440,7 @@ cli prs set autoMerge off >/dev/null; cli prs set perRun 2 >/dev/null
 export DEPLOYS_PRS_TRAIN_WAIT=0
 br feat/t1 t1.txt one; br feat/t2 t2.txt two; br feat/t3 a.txt "one from t3"; br feat/t4 t4.txt four
 printf 'main again\n' > "$seed/m.txt"; G -C "$seed" add -A; G -C "$seed" commit -qm "main moves again"; G -C "$seed" push -q origin main
-t1="$(oid feat/t1)"; t2="$(oid feat/t2)"
+t1="$(oid feat/t1)"
 { node 21 feat/t1 MERGEABLE CLEAN SUCCESS; node 22 feat/t2 MERGEABLE CLEAN null; node 23 feat/t3 CONFLICTING DIRTY null; node 24 feat/t4 MERGEABLE BEHIND null; } \
   | jq -sc '{data: {viewer: {login: "octo"}, search: {issueCount: length, nodes: .}}}' > "$tmp/answer.json"
 rm -rf "$DEPLOYS_CONFIG/locks"; rm -f "$DEPLOYS_CONFIG/prs-state.json"; : > "$tmp/gh.log"; : > "$tmp/git.log"; : > "$tmp/claude.log"
