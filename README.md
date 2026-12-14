@@ -76,7 +76,7 @@ and nothing ships by accident. Try the [cost calculator](https://deploycenter.ap
 
 1. **Connect.** Vercel uses your `vercel login`. For Render, paste an API key; it is stored in your macOS keychain.
 2. **Turn off auto-deploy.** One click for all projects. A push now builds nothing.
-3. **Deploy when you want.** The app shows what is waiting. *Select all changed* + *Deploy* is the daily deploy.
+3. **Deploy when you want.** The app shows what is waiting. *Tick all changed* + *Deploy* is the daily deploy.
 
 New to it? [Try it safely](docs/SAFE-START.md): look first, then one project, then all.
 

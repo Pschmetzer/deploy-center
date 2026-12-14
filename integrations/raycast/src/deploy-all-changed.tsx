@@ -1,7 +1,7 @@
 import { Action, ActionPanel, Alert, Color, Icon, List, Toast, confirmAlert, showToast } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { useState } from "react";
-import { ChangedProject, changed, deployChanged, planCost, platformLabel, plural } from "./lib/deploys";
+import { ChangedProject, UNKNOWN_HINT, changed, deployChanged, mayHaveStarted, planCost, platformLabel, plural } from "./lib/deploys";
 import { costText, planDrift } from "./lib/text";
 import { changedItemProps, commitsText, sortByAge } from "./lib/changed";
 import { ErrorView, ProjectActions, WarningItem, errorMessage } from "./lib/ui";
@@ -40,8 +40,8 @@ async function deployAll(list: ChangedProject[], onEach: (key: string, o: Outcom
     if (extra.length || missing.length) toast.style = Toast.Style.Failure;
   } catch (e) {
     toast.style = Toast.Style.Failure;
-    toast.title = "Nothing was started";
-    toast.message = errorMessage(e);
+    toast.title = mayHaveStarted(e) ? "Result not known" : "Nothing was started";
+    toast.message = mayHaveStarted(e) ? UNKNOWN_HINT : errorMessage(e);
   }
 }
 

@@ -11,6 +11,11 @@ enum HiddenTicks {
         return selected.filter { !shown.contains(Store.key($0)) }.count
     }
 
+    /// The rows on screen: those of a folded repo are not.
+    static func unfolded(_ rows: [Item], collapsed: Set<String>) -> [Item] {
+        RepoGroup.groups(rows).flatMap { g in g.showsHeader && g.repo.map { collapsed.contains($0) } == true ? [] : g.items }
+    }
+
     static func text(_ n: Int) -> String {
         L("\(n) ticked \(n == 1 ? "row is" : "rows are") filtered out", "\(n) angehakte \(n == 1 ? "Zeile ist" : "Zeilen sind") ausgefiltert")
     }

@@ -28,7 +28,7 @@ Zurücknehmen: [AUTO-DEPLOY.md](AUTO-DEPLOY.md#back-to-auto-deploy).
 
 ## Nach dem Rundgang
 
-- Auto-Deploy für eine ganze Plattform schaltest du mit dem Knopf über der Liste aus.
+- Auto-Deploy für eine ganze Plattform schaltest du mit **Auto-Deploy ausschalten …** im Hinweis oben im Hauptfenster aus (ggf. die Hinweise aufklappen).
 - [SAFE-START.de.md](SAFE-START.de.md) zeigt dieselben drei Schritte im Terminal.
 - Fehlt eine Verbindung oder erscheint ein Fehler, such ihn wörtlich in [TROUBLESHOOTING.de.md](TROUBLESHOOTING.de.md).
 - Alle Einstellungen mit je einem Beispiel: [SETTINGS.de.md](SETTINGS.de.md).

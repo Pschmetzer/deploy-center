@@ -251,7 +251,7 @@ struct ContentView: View {
 
     private static func tabLabel(_ store: Store, _ p: Platform) -> String {
         let n = (store.items[p] ?? []).filter { !store.isHidden($0) }.count, c = Self.changedShown(store, p)
-        return L("\(p.rawValue), \(n) projects, \(c) with changes", "\(p.rawValue), \(n) Projekte, \(c) mit Änderungen")
+        return L("\(p.rawValue), \(plural(n, "project", "projects")), \(c) with changes", "\(p.rawValue), \(plural(n, "Projekt", "Projekte")), \(c) mit Änderungen")
     }
 
     /// The platforms the list shows: the tab's, or every enabled one under "All".
@@ -370,6 +370,7 @@ struct ContentView: View {
     @State private var lastTicked: String?
     private func tick(_ item: Item) {
         let key = Store.key(item)
+        let visible = shownRows
         if NSEvent.modifierFlags.contains(.shift), let last = lastTicked,
            let a = visible.firstIndex(where: { Store.key($0) == last }), let b = visible.firstIndex(where: { Store.key($0) == key }) {
             for i in visible[min(a, b)...max(a, b)] where i.deployable && !i.state.isActive && !i.selected {
@@ -381,6 +382,15 @@ struct ContentView: View {
         // The keyboard highlight follows the click, so ⌘L and the ⌥⌘ keys act on the row just touched.
         cursor = key
         lastTicked = key
+    }
+
+    /// The rows on screen: `visible` without the folded repos.
+    private var shownRows: [Item] { HiddenTicks.unfolded(visible, collapsed: collapsedRepos) }
+
+    /// Unfolds the repos that hold a ticked row.
+    private func expandTicked() {
+        let repos = RepoGroup.groups(listable).filter { $0.items.contains(where: \.selected) }.compactMap(\.repo)
+        collapsedReposRaw = collapsedRepos.subtracting(repos).sorted().joined(separator: "\n")
     }
 
     // Split in three: one long chain of modifiers is too much for the type checker of older Xcodes.
@@ -469,7 +479,8 @@ struct ContentView: View {
             if let t = keyHintText, store.toast == nil {
                 Text(t).font(.callout.weight(.medium)).padding(.horizontal, 14).padding(.vertical, 8)
                     .background(Capsule().fill(panelFill)).overlay(Capsule().stroke(Color.secondary.opacity(0.4)))
-                    .padding(.bottom, 72).transition(.opacity)
+                    // Above a failure that is still showing, not on top of it.
+                    .padding(.bottom, stickyError == nil ? 72 : 130).transition(.opacity)
             }
         }
         .onChange(of: store.toast) { _, t in
@@ -610,8 +621,8 @@ struct ContentView: View {
             let job = retryJob; retryJob = nil
             if let i = confirmedItem { confirmedItem = nil; deployOne(i, sha: job?.sha, clearCache: job?.clearCache ?? false) }
         }) { i in DeployConfirmSheet(items: [i], platforms: false, marks: store.confirmMarks,
-                                     note: retryJob?.sha.map { L("Commit \($0.prefix(7)) goes live again.", "Commit \($0.prefix(7)) geht erneut live.") + "\n\n" } ?? "",
-                                     onDeploy: { confirmedItem = i }, atHead: retryJob?.sha == nil, onLater: { store.deployLater($0) }) }
+                                     note: MainTexts.confirmNote(sha: retryJob?.sha, clearCache: retryJob?.clearCache ?? false),
+                                     onDeploy: { confirmedItem = i }, atHead: retryJob?.sha == nil, onLater: laterAction) }
         .sheet(isPresented: $confirming, onDismiss: {
             if confirmedAll { confirmedAll = false; startDeploy() }
             else if previewAfterConfirm { previewAfterConfirm = false; previewScopes.forEach { store.deploySelected($0, preview: true) } }
@@ -635,6 +646,12 @@ struct ContentView: View {
                 Text(stopAllText)
             }
         }
+    }
+
+    /// "Tonight" would lose a cleared build cache, so it is not offered then.
+    private var laterAction: (([Item]) -> Void)? {
+        if retryJob?.clearCache == true { return nil }
+        return { store.deployLater($0) }
     }
 
     /// How many deploys "Stop all" ends (it ends them on every platform).
@@ -745,8 +762,7 @@ struct ContentView: View {
                 DispatchQueue.main.async { askingWhy = true }   // one alert after the other
             }
         } message: {
-            Text(L("No deploys now: \(freezeReason ?? ""). The times are in Settings → Deploy → Deploy window.",
-                   "Gerade keine Deploys: \(freezeReason ?? ""). Die Zeiten stehen unter Einstellungen → Deploy → Deploy-Fenster."))
+            Text(MainTexts.windowClosed(freezeReason ?? ""))
         }
         .alert(L("Why deploy now?", "Warum jetzt deployen?"), isPresented: $askingWhy) {
             TextField(L("e.g. hotfix for the login page", "z. B. Hotfix für die Login-Seite"), text: $forceText)
@@ -1118,7 +1134,7 @@ struct ContentView: View {
         Task {
             defer { startingDeploy = false }
             if OwnerCheck.needed(projects: count) || (OwnerCheck.on && critical),
-               !(await OwnerCheck.confirm(L("put \(count) projects live", "\(count) Projekte live schalten"))) { return }
+               !(await OwnerCheck.confirm(L("put \(plural(count, "project", "projects")) live", "\(plural(count, "Projekt", "Projekte")) live schalten"))) { return }
             if let w = await store.deployWindow(), w.denied {
                 frozenRun = { why in restore(); store.deploySelected(chosen, force: why) }
                 freezeReason = w.reason ?? ""; return
@@ -1154,11 +1170,7 @@ struct ContentView: View {
         if !missing.isEmpty {
             HStack(spacing: 10) {
                 Image(systemName: "wrench.and.screwdriver").foregroundStyle(.orange).accessibilityHidden(true)
-                Text(missing.contains("curl")
-                     ? L("curl is missing on this Mac, so deploys cannot reach the platforms. Install it (Xcode Command Line Tools or Homebrew).",
-                         "curl fehlt auf diesem Mac, darum erreicht deploys die Plattformen nicht. Installiere es (Xcode Command Line Tools oder Homebrew).")
-                     : L("perl is missing on this Mac, so Claude and autofix send nothing: secrets in logs cannot be masked.",
-                         "perl fehlt auf diesem Mac, darum senden Claude und Autofix nichts: Geheimnisse in Logs lassen sich nicht maskieren."))
+                Text(MainTexts.missingTools(missing))
                     .font(.caption).fixedSize(horizontal: false, vertical: true)
                 Spacer()
                 if missing.contains("curl") {
@@ -1211,7 +1223,8 @@ struct ContentView: View {
     @ViewBuilder private var quickFilters: some View {
         if !allItems.isEmpty {
             QuickFilterBar(search: $search, items: scopes.flatMap { store.items[$0] ?? [] }.filter { !store.isHidden($0) },
-                           platforms: providers.compactMap(\.platform).map(\.cli))
+                           // Only under "All": on one tab the chip would empty the list.
+                           platforms: showsAll ? providers.compactMap(\.platform).map(\.cli) : [])
         }
     }
 
@@ -1222,27 +1235,30 @@ struct ContentView: View {
         let elsewhere = showsAll ? 0 : store.waiting.projects - w.projects
         let costs = scopes.contains(.vercel) && !nothingConnected ? store.costs : nil
         let saved = costs?.saved(today: CostsSheet.today())
-        let line = waitingSummary(w, saved: saved, elsewhere: elsewhere, here: platform?.rawValue, total: scopes.flatMap { store.items[$0] ?? [] }.filter { !store.isHidden($0) }.count)
-        if w.projects > 0 || elsewhere > 0 || w.openPRs > 0 || costs != nil || (sessionsOn && (sessionsMon.snapshot?.totals.done ?? 0) > 0) {
+        // A list that failed or still loads says nothing about what waits there.
+        let line = w.projects == 0 && elsewhere == 0 && listsIncomplete ? MainTexts.incomplete
+            : waitingSummary(w, saved: saved, elsewhere: elsewhere, here: platform?.rawValue, total: scopes.flatMap { store.items[$0] ?? [] }.filter { !store.isHidden($0) }.count)
+        // With a platform connected the line stays: the disk and load pills live in it.
+        if !nothingConnected || w.projects > 0 || elsewhere > 0 || w.openPRs > 0 || costs != nil || (sessionsOn && (sessionsMon.snapshot?.totals.done ?? 0) > 0) {
             HStack(spacing: 8) {
                 if w.projects > 0 || elsewhere > 0 {
                     // The tab stays when it has changes of its own; else "All" shows where they are.
                     Button { showWaiting() } label: {
                         // The chevron says it is a button, like the costs on the right.
                         HStack(spacing: 4) {
-                            Text(line).font(.callout.weight(.medium))
+                            Text(line).font(.callout.weight(.medium)).lineLimit(1)
                             Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.secondary)
                         }
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .help(summaryHelp(w))
+                    .help(line + "\n" + summaryHelp(w))
                     .accessibilityHint(L("Shows the projects with changes", "Zeigt die Projekte mit Änderungen"))
                     WaitingTrend(history: store.history)
                     NextUpButton(items: store.allItems.filter { !store.isHidden($0) })
                 } else {
-                    Text(line).font(.callout.weight(.medium)).foregroundStyle(.secondary)
-                        .help(summaryHelp(w))
+                    Text(line).font(.callout.weight(.medium)).foregroundStyle(.secondary).lineLimit(1)
+                        .help([line, summaryHelp(w)].filter { !$0.isEmpty }.joined(separator: "\n"))
                 }
                 Spacer()
                 // The performance guard: how full this Mac is, with its panel (PerfGuard.swift).
@@ -1269,6 +1285,14 @@ struct ContentView: View {
             }
             .padding(.horizontal, 12).padding(.vertical, 7)
             .background(ground(.secondary, 0.06))
+        }
+    }
+
+    /// A platform that is set up, but whose list is missing, old or failed.
+    private var listsIncomplete: Bool {
+        let ready = providers.compactMap(\.platform).filter { store.canLoad($0) }
+        return ready.isEmpty || ready.contains {
+            store.lastLoadError[$0] != nil || store.loadError[$0] != nil || store.loadedAt[$0] == nil || store.fromCache.contains($0)
         }
     }
 
@@ -1445,7 +1469,7 @@ struct ContentView: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Button(L("Turn off auto-deploy", "Auto-Deploy ausschalten")) { offPlatform = p; confirmingOff = true }
+                Button(L("Turn off auto-deploy …", "Auto-Deploy ausschalten …")) { offPlatform = p; confirmingOff = true }
                     .buttonStyle(.borderedProminent).tint(.orange)
                     .disabled(store.observer || store.turningOff.contains(p))
             }
@@ -1537,11 +1561,8 @@ struct ContentView: View {
                     .foregroundStyle(appliedSearch.isEmpty && elsewhere.isEmpty ? Color.good : .secondary)
                 // A list that failed or still loads says nothing about what waits there.
                 let incomplete = appliedSearch.isEmpty && scopes.contains { store.lastLoadError[$0] != nil || store.loadError[$0] != nil || store.loading.contains($0) }
-                if incomplete {
-                    Button(L("Reload", "Neu laden")) { reloadNow() }
-                }
                 Text(!appliedSearch.isEmpty ? L("Nothing matches “\(appliedSearch)”", "Nichts passt zu „\(appliedSearch)“")
-                     : incomplete ? L("Not everything is loaded – nothing waits in what is", "Stand unvollständig – im Geladenen wartet nichts")
+                     : incomplete ? MainTexts.incomplete
                      : elsewhere.isEmpty ? L("Everything is live", "Alles ist live")
                      : L("Nothing waits on \(currentLabel)", "Bei \(currentLabel) wartet nichts"))
                     .font(.headline)
@@ -1561,6 +1582,7 @@ struct ContentView: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 HStack {
+                    if incomplete { Button(L("Reload", "Neu laden")) { reloadNow() } }
                     if !appliedSearch.isEmpty { Button(L("Clear the search", "Suche leeren")) { search = "" } }
                     if onlyChanged { Button(L("Show all projects", "Alle Projekte zeigen")) { onlyChanged = false } }
                 }
@@ -1712,9 +1734,7 @@ struct ContentView: View {
     /// ⌥↓ / ⌥↑: the highlight jumps to the next / previous failed row shown (collapsed groups skipped);
     /// with ⇧ to the next / previous row that waits to go live.
     private func keyJump(forward: Bool, waiting: Bool, _ proxy: ScrollViewProxy) -> KeyPress.Result {
-        let shown = RepoGroup.groups(visible).flatMap { g in
-            g.showsHeader && g.repo.map { collapsedRepos.contains($0) } == true ? [] : g.items
-        }
+        let shown = shownRows
         let target = waiting ? ListKeys.waitingTarget(from: cursor, in: shown, forward: forward)
                              : FailedJump.target(from: cursor, in: shown, forward: forward)
         guard let key = target,
@@ -1724,57 +1744,57 @@ struct ContentView: View {
         return .handled
     }
     private func keyLog() {
-        guard let i = ListKeys.item(cursor, in: visible), ListKeys.canShowLog(logs: store.provider(i.platform)?.caps.logs) else { return }
+        guard let i = ListKeys.item(cursor, in: visible), ListKeys.canShowLog(logs: store.provider(i.platform)?.caps.logs) else { keyHint(); return }
         logItem = i
     }
     private func keyPin() {
-        guard let i = ListKeys.item(cursor, in: visible) else { return }
+        guard let i = ListKeys.item(cursor, in: visible) else { keyHint(); return }
         store.togglePin(i)
         store.show(Store.Toast(text: ListKeys.pinToast(name: i.name, pinned: store.isPinned(i)), ok: true))
     }
     private func keyNote() {
-        guard let i = ListKeys.item(cursor, in: visible) else { return }
+        guard let i = ListKeys.item(cursor, in: visible) else { keyHint(); return }
         noteText = ListKeys.noteDraft(store.note(i)); noteItem = i
     }
     private func keySite() {
-        guard let i = ListKeys.item(cursor, in: visible) else { return }
+        guard let i = ListKeys.item(cursor, in: visible) else { keyHint(); return }
         if let u = ListKeys.siteURL(i) { SafeLink.open(u) } else { keyHint() }
     }
     private func keySummary() {
-        guard let i = ListKeys.item(cursor, in: visible) else { return }
+        guard let i = ListKeys.item(cursor, in: visible) else { keyHint(); return }
         Pasteboard.copy(DeployConfirm.line(i, platform: true))
         store.show(Store.Toast(text: ListKeys.summaryToast(name: Demo.mask(i.name)), ok: true))
     }
     private func keyRepo() {
-        guard let i = ListKeys.item(cursor, in: visible) else { return }
+        guard let i = ListKeys.item(cursor, in: visible) else { keyHint(); return }
         if let u = ListKeys.repoURL(i, demo: Demo.on) { SafeLink.open(u) } else { keyHint() }
     }
     private func keyCheck() {
-        guard let i = ListKeys.item(cursor, in: visible) else { return }
+        guard let i = ListKeys.item(cursor, in: visible) else { keyHint(); return }
         if ListKeys.canCheckSite(i) { Task { await store.checkSiteNow(i) } } else { keyHint() }
     }
     private func keyAddress() {
-        guard let i = ListKeys.item(cursor, in: visible) else { return }
+        guard let i = ListKeys.item(cursor, in: visible) else { keyHint(); return }
         guard let a = ListKeys.siteAddress(i, demo: Demo.on) else { keyHint(); return }
         Pasteboard.copy(a)
         store.show(Store.Toast(text: ListKeys.addressToast(name: i.name), ok: true))
     }
     private func keyWindow() {
-        guard let i = ListKeys.item(cursor, in: visible) else { return }
+        guard let i = ListKeys.item(cursor, in: visible) else { keyHint(); return }
         if let k = ListKeys.windowKey(i) { openWindow(id: "project", value: k) } else { keyHint() }
     }
     private func keyCommits() {
-        guard let i = ListKeys.item(cursor, in: visible) else { return }
+        guard let i = ListKeys.item(cursor, in: visible) else { keyHint(); return }
         if let u = ListKeys.waitingCommitsURL(i) { SafeLink.open(u) } else { keyHint() }
     }
     private func keySha() {
-        guard let i = ListKeys.item(cursor, in: visible) else { return }
+        guard let i = ListKeys.item(cursor, in: visible) else { keyHint(); return }
         guard let sha = ListKeys.liveSha(i, demo: Demo.on) else { keyHint(); return }
         Pasteboard.copy(sha)
         store.show(Store.Toast(text: ListKeys.shaToast(name: i.name, sha: sha), ok: true))
     }
     private func keyRepoAddress() {
-        guard let i = ListKeys.item(cursor, in: visible) else { return }
+        guard let i = ListKeys.item(cursor, in: visible) else { keyHint(); return }
         guard let a = ListKeys.repoAddress(i, demo: Demo.on) else { keyHint(); return }
         Pasteboard.copy(a)
         store.show(Store.Toast(text: ListKeys.addressToast(name: i.name), ok: true))
@@ -1840,8 +1860,9 @@ struct ContentView: View {
         store.hideWithUndo(i)
     }
     private func focusList() -> KeyPress.Result {
-        guard !visible.isEmpty else { return .ignored }
-        if ListKeys.item(cursor, in: visible) == nil { cursor = visible.first.map(Store.key) }
+        let rows = shownRows
+        guard !rows.isEmpty else { return .ignored }
+        if ListKeys.item(cursor, in: rows) == nil { cursor = rows.first.map(Store.key) }
         searchFocused = false; listFocused = true
         return .handled
     }
@@ -1899,7 +1920,7 @@ struct ContentView: View {
             }
         }
         // Each with how many rows it would show now (IDEEN-21 9), with "Changed only" as it is.
-        let base = scopes.flatMap { store.items[$0] ?? [] }.filter { !store.isHidden($0) && (!onlyChanged || $0.hasNewCommits) }
+        let base = listable
         // Counted once per state of the list, not on every redraw (and twice under ViewThatFits).
         let counts = savedCounts.counts(savedSearches, key: "\(store.itemsVersion)|\(onlyChanged)|\(showsAll)|\(scopes)|\(store.hidden.count)|\(Demo.on)") {
             SearchFilter.count(base, query: $0, note: { store.note($0) }, marks: { store.searchMarks($0, []) })
@@ -1942,17 +1963,18 @@ struct ContentView: View {
             Button { toggleCollapsed(repo) } label: {
                 HStack(spacing: 4) {
                     Image(systemName: collapsed ? "chevron.right" : "chevron.down").font(.caption2).frame(width: 10)
-                    Text(Demo.mask(repo) + " · " + Self.repoSummary(items) + GroupAge.text(items)).font(.caption.weight(.semibold))
+                    Text(Demo.mask(repo) + " · " + Self.repoSummary(items) + GroupAge.text(items)).font(.caption.weight(.semibold)).lineLimit(1)
                 }
                 .foregroundStyle(.secondary)
             }
             .buttonStyle(.plain)
-            .help(collapsed ? L("Show the projects of this repo", "Projekte dieses Repos zeigen") : L("Hide the projects of this repo", "Projekte dieses Repos ausblenden"))
+            .help(Demo.mask(repo) + " · " + Self.repoSummary(items) + GroupAge.text(items) + "\n"
+                  + (collapsed ? L("Show the projects of this repo", "Projekte dieses Repos zeigen") : L("Hide the projects of this repo", "Projekte dieses Repos ausblenden")))
             .accessibilityLabel(collapsed ? L("Expand repository \(Demo.mask(repo))", "Repository \(Demo.mask(repo)) aufklappen")
                                           : L("Collapse repository \(Demo.mask(repo))", "Repository \(Demo.mask(repo)) zuklappen"))
             Spacer()
             if !failedTickable.isEmpty && failedTickable.count < tickable.count && !store.observer {
-                Button(L("Tick failed \(failedTickable.count)", "Fehlgeschlagene \(failedTickable.count) anhaken")) {
+                Button(L("Tick \(failedTickable.count) failed", "\(failedTickable.count) fehlgeschlagene anhaken")) {
                     failedTickable.forEach { store.toggle($0.platform, $0.id) }
                 }
                 .buttonStyle(.link).font(.caption)
@@ -2036,11 +2058,32 @@ struct ContentView: View {
             .tag(Store.key(item))
     }
 
+    /// Again or stop: what the row offers VoiceOver, for the mouse too.
+    @ViewBuilder private func attemptMenu(_ item: Item) -> some View {
+        if ListKeys.canRetry(item, observer: store.observer) {
+            Button(L("Try again", "Nochmal versuchen")) { retryRow(item, ask: confirmSingle) }
+        }
+        if ListKeys.canCancel(item) && !store.observer {
+            Button(L("Cancel the deploy", "Deploy abbrechen")) { store.cancel(item) }
+        }
+    }
+
+    @ViewBuilder private func copyMenu(_ item: Item) -> some View {
+        if let text = ListKeys.errorText(item) {
+            Button(L("Copy the error", "Fehler kopieren")) { Pasteboard.copy(text) }
+        }
+        if let text = Row.waitingCopy(item) {
+            Button(L("Copy the waiting commits", "Wartende Commits kopieren")) { Pasteboard.copy(text) }
+        }
+        Button(L("Copy the name", "Namen kopieren")) { Pasteboard.copy(ListKeys.nameCopy(item, demo: Demo.on)) }
+    }
+
     /// Deploy, Log, Open site; the rest under More.
     @ViewBuilder private func rowMenu(_ item: Item) -> some View {
         let canDeploy = item.deployable && !item.state.isActive && !store.observer
         let caps = store.provider(item.platform)?.caps ?? ProviderCaps()
         LocalCheckoutMenu(repo: item.repo)
+        attemptMenu(item)
         if store.canFixWithClaude(item) {
             Button(L("Fix with Claude", "Mit Claude beheben")) { Task { await store.fixWithClaude(item) } }
                 .disabled(store.autofixBusy(item))
@@ -2085,6 +2128,7 @@ struct ContentView: View {
         Menu(L("More for this project", "Mehr zu diesem Projekt")) {
             // One line for a chat or a ticket: name, platform, what waits (names masked in demo mode).
             Button(L("Copy summary", "Zusammenfassung kopieren")) { Pasteboard.copy(DeployConfirm.line(item, platform: true)) }
+            copyMenu(item)
             if let repo = item.repo, !Demo.on {
                 Button(L("Open the repo on \(GitHost(item).name)", "Repo auf \(GitHost(item).name) öffnen")) {
                     if let u = URL(string: GitHost.web(repo)) { SafeLink.open(u) }
@@ -2110,7 +2154,10 @@ struct ContentView: View {
                     Button(L("Preview deploy (not live)", "Vorschau-Deploy (nicht live)")) { deployOne(item, preview: true) }
                 }
                 if item.platform == .render {
-                    Button(L("Deploy with a cleared build cache", "Mit geleertem Build-Cache deployen")) { deployOne(item, clearCache: true) }
+                    Button(L("Deploy with a cleared build cache", "Mit geleertem Build-Cache deployen") + (confirmSingle ? " …" : "")) {
+                        if confirmSingle { retryJob = Store.Job(item: item, clearCache: true); askDeployItem = item }
+                        else { deployOne(item, clearCache: true) }
+                    }
                 }
                 if store.provider(item.platform)?.caps.rollback ?? true {
                     Button(L("Roll back production …", "Live zurückrollen …")) { rollbackItem = item }
@@ -2177,7 +2224,7 @@ struct ContentView: View {
         if searchFocused { NSApp.sendAction(#selector(NSText.selectAll(_:)), to: nil, from: nil); return }
         guard !waitsForFreshList else { return }
         // Only what the list shows: not hidden, not filtered away by the search (one rule, Store.isWaiting).
-        let keys = Set(visible.map(Store.key))
+        let keys = Set(shownRows.map(Store.key))
         for p in scopes { store.selectChanged(p, only: keys) }
     }
 
@@ -2195,24 +2242,25 @@ struct ContentView: View {
                  : count == 0 && store.observer ? L("Observer mode: nothing is deployed from here", "Beobachter-Modus: von hier wird nichts deployt")
                  : count == 0 ? L("Tick the projects that should go live", "Projekte anhaken, die live gehen sollen")
                             : L("\(count) ticked", "\(count) angehakt"))
-                .foregroundStyle(.secondary)
-                .help(L("Shift-click ticks everything between the last tick and this one", "Mit ⇧-Klick wird alles zwischen dem letzten Haken und diesem angehakt"))
+                .foregroundStyle(.secondary).lineLimit(1)
+                .help((count > 0 ? L("\(count) ticked", "\(count) angehakt") + "\n" : "")
+                      + L("Shift-click ticks everything between the last tick and this one", "Mit ⇧-Klick wird alles zwischen dem letzten Haken und diesem angehakt"))
             }
             TickSetsMenu(selected: selectedAll, all: scopes.flatMap { store.items[$0] ?? [] }.filter { !store.isHidden($0) },
                          onTick: { for i in $0 { store.toggle(i.platform, i.id) } })
             QueueLeftNote(items: allItems, parallel: store.maxParallel, usual: { store.usualMinutes($0) })
             // Ticks out of sight go along with a deploy: say so, with a way back to them.
-            let hiddenTicks = HiddenTicks.count(selected: selectedAll, visible: visible)
+            let hiddenTicks = HiddenTicks.count(selected: selectedAll, visible: shownRows)
             if hiddenTicks > 0 {
-                Button(HiddenTicks.text(hiddenTicks) + L(" · Show", " · Zeigen")) { search = ""; onlyChanged = false }
-                    .buttonStyle(.link).font(.caption)
-                    .help(L("They are deployed too. Clears the search and \"Changed only\" so they show.",
-                            "Sie werden mit deployt. Leert die Suche und „Nur mit Änderungen“, damit sie zu sehen sind."))
+                Button(HiddenTicks.text(hiddenTicks) + L(" · Show", " · Zeigen")) { search = ""; onlyChanged = false; expandTicked() }
+                    .buttonStyle(.link).font(.caption).lineLimit(1)
+                    .help(HiddenTicks.text(hiddenTicks) + "\n" + L("They are deployed too. Clears the search and \"Changed only\" and unfolds their repos so they show.",
+                            "Sie werden mit deployt. Leert die Suche und „Nur mit Änderungen“ und klappt ihre Repos auf, damit sie zu sehen sind."))
             }
             // How long these builds usually take, before the button is pressed (IDEEN-19 9).
             if count > 0, let usual = TickedBuild.text(selectedAll.map { store.usualMinutes($0) }) {
-                Text(usual).font(.caption).foregroundStyle(.secondary)
-                    .help(L("The usual build time of each ticked project, from the builds this Mac has seen",
+                Text(usual).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    .help(usual + "\n" + L("The usual build time of each ticked project, from the builds this Mac has seen",
                             "Übliche Build-Zeit je angehaktem Projekt, aus den Builds, die dieser Mac gesehen hat"))
             }
             FreezeNote(reply: $store.freezeReply)
@@ -2220,8 +2268,8 @@ struct ContentView: View {
             // What these builds cost, before the button is pressed (an average build of the week each).
             let cost = Store.selectionCost(perBuild: selectedAll.map { $0.platform == .vercel ? store.costs?.perBuild($0.name) : nil })
             if count > 0, !cost.isEmpty {
-                Text(cost).font(.caption).foregroundStyle(.secondary)
-                    .help(L("About what the ticked builds cost, an average build of the week each (Vercel only)",
+                Text(cost).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    .help(cost + "\n" + L("About what the ticked builds cost, an average build of the week each (Vercel only)",
                             "Ungefähr, was die angehakten Builds kosten, je ein Durchschnitts-Build der Woche (nur Vercel)"))
             }
             // Ticks on another tab still count there: say they exist.
@@ -2265,7 +2313,7 @@ struct ContentView: View {
         .padding(12)
         // ⌘A works with the menu closed too; the menu item shows the shortcut.
         .background {
-            Button(L("Select all changed", "Alle mit Änderungen anhaken")) { selectAllCommand() }
+            Button(L("Tick all changed", "Alle mit Änderungen anhaken")) { selectAllCommand() }
                 .keyboardShortcut("a")
                 .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
             // ⌥⌘F: only failed projects, i.e. the search operator `is:failed` on or off.
@@ -2288,13 +2336,14 @@ struct ContentView: View {
         Menu {
             // ⌘A belongs to the hidden button below the footer only: two items with one shortcut could
             // both fire. The title names the key instead.
-            Button(waitsForFreshList ? L("Select all changed (waits for the fresh list)", "Alle mit Änderungen anhaken (wartet auf die frische Liste)")
-                                     : L("Select all changed (⌘A)", "Alle mit Änderungen anhaken (⌘A)")) { selectAllCommand() }
+            Button(waitsForFreshList ? L("Tick all changed (waits for the fresh list)", "Alle mit Änderungen anhaken (wartet auf die frische Liste)")
+                                     : L("Tick all changed (⌘A)", "Alle mit Änderungen anhaken (⌘A)")) { selectAllCommand() }
                 .disabled(changedHere == 0 || waitsForFreshList)
             // Ticks only; the deploy still needs its own click and confirmation.
-            let fixed = visible.filter { $0.deployable && $0.hasNewCommits && !$0.state.isActive && !$0.selected && isMerged(store.autofixState($0)) }
+            let fixed = shownRows.filter { $0.deployable && $0.hasNewCommits && !$0.state.isActive && !$0.selected && isMerged(store.autofixState($0)) }
             if !fixed.isEmpty && !store.observer {
-                Button(L("Tick the \(fixed.count) merged fixes", "Die \(fixed.count) gemergten Fixes anhaken")) {
+                Button(fixed.count == 1 ? L("Tick the merged fix", "Den gemergten Fix anhaken")
+                       : L("Tick the \(fixed.count) merged fixes", "Die \(fixed.count) gemergten Fixes anhaken")) {
                     fixed.forEach { store.toggle($0.platform, $0.id) }
                 }
             }
@@ -2356,7 +2405,7 @@ struct ContentView: View {
                 .foregroundStyle(store.unreadFailures > 0 ? Color.dangerText : Color.primary)
         }
         .fixedSize()
-        .help(L("Select all changed, preview deploy, deploy history, messages", "Alle mit Änderungen anhaken, Vorschau-Deploy, Deploy-Verlauf, Meldungen"))
+        .help(L("Tick all changed, preview deploy, deploy history, messages", "Alle mit Änderungen anhaken, Vorschau-Deploy, Deploy-Verlauf, Meldungen"))
         .accessibilityLabel(L("More actions", "Weitere Aktionen"))
         .accessibilityValue(store.unreadFailures > 0 ? L("\(plural(store.unreadFailures, "unread failure", "unread failures"))", "\(plural(store.unreadFailures, "ungelesener Fehler", "ungelesene Fehler"))") : "")
         .onChange(of: showMessages) { _, on in if on { store.markMessagesSeen() } }
@@ -2364,6 +2413,7 @@ struct ContentView: View {
             VStack(alignment: .leading, spacing: 6) {
                 ScrollView {
                 VStack(alignment: .leading, spacing: 6) {
+                if store.messages.isEmpty { Text(L("No messages yet", "Noch keine Meldungen")).font(.caption).foregroundStyle(.secondary) }
                 ForEach(store.messages) { m in
                     HStack(alignment: .top, spacing: 6) {
                         Image(systemName: m.ok ? "checkmark.circle.fill" : "xmark.octagon.fill").foregroundStyle(m.ok ? Color.good : Color.dangerText)
@@ -2393,6 +2443,7 @@ struct ContentView: View {
                                      undoLabel: L("Undo", "Rückgängig"), undo: { [weak store] in store?.messages = old }))
                 }
                     .buttonStyle(.link).font(.caption)
+                    .disabled(store.messages.isEmpty)
             }
             .padding(12).frame(width: 460, alignment: .leading)
         }

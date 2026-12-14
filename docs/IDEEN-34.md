@@ -29,14 +29,14 @@ Nichts davon startet einen Build, Deploy oder Rollback. Status: **PR** = umgeset
 
 ## integrationen
 
-- [Sicherheit|S] integrations/mcp/server.mjs (`deploys_pr_lead`) — `owner/name#42` geht ohne `DEPLOYS_MCP_ALLOW_REPOS` an die CLI; jedes andere Repo-Werkzeug prüft die Liste → `checkRepoAllowed` vorher. Status: offen.
-- [Bug|S] integrations/raycast — Läuft `deploy`, `rollback` oder „alle geänderten deployen“ in die Zeitgrenze, steht „nicht gestartet“; Builds können längst laufen, „nochmal“ startet einen zweiten → „Ergebnis unbekannt, erst den Stand ansehen“ wie in VS Code. Status: offen.
-- [Bug|S] integrations/mcp/server.mjs (`checkArgs`) — Arrays werden nicht geprüft (`maxItems`, `items.pattern` bei `deploys_desktop_archive`); falsche IDs fallen still weg → prüfen und ablehnen. Status: offen.
-- [Bug|S] integrations/docker/scheduler.sh — `--tick 0` dreht die Hauptschleife ohne Pause (100 % CPU) → 0 ablehnen. Status: offen.
-- [Bug|S] integrations/mcp/server.mjs (`deploys_window_test`) — `next fri 16:00` wird abgelehnt, die CLI kennt es → `next ` vor dem Tag zulassen. Status: offen.
+- [Sicherheit|S] integrations/mcp/server.mjs (`deploys_pr_lead`) — `owner/name#42` geht ohne `DEPLOYS_MCP_ALLOW_REPOS` an die CLI; jedes andere Repo-Werkzeug prüft die Liste → `checkRepoAllowed` vorher. Status: PR.
+- [Bug|S] integrations/raycast — Läuft `deploy`, `rollback` oder „alle geänderten deployen“ in die Zeitgrenze, steht „nicht gestartet“; Builds können längst laufen, „nochmal“ startet einen zweiten → „Ergebnis unbekannt, erst den Stand ansehen“ wie in VS Code. Status: PR.
+- [Bug|S] integrations/mcp/server.mjs (`checkArgs`) — Arrays werden nicht geprüft (`maxItems`, `items.pattern` bei `deploys_desktop_archive`); falsche IDs fallen still weg → prüfen und ablehnen. Status: PR.
+- [Bug|S] integrations/docker/scheduler.sh — `--tick 0` dreht die Hauptschleife ohne Pause (100 % CPU) → 0 ablehnen. Status: PR.
+- [Bug|S] integrations/mcp/server.mjs (`deploys_window_test`) — `next fri 16:00` wird abgelehnt, die CLI kennt es → `next ` vor dem Tag zulassen. Status: PR.
 
 ## website
 
-- [Bug|S] site/de/vercel-build-kosten-rechner/, site/datenschutz.html, site/impressum.html — Links „Deploy Center“ und „Zurück“ zeigen auf die englische Startseite statt `/de/`. Status: offen.
-- [A11y|S] site/guides/index.html — der deutsche Link „Anleitungen auf Deutsch“ auf der englischen Seite hat kein `lang="de"` (WCAG 3.1.2). Status: offen.
-- [Bug|S] site/index.html — JSON-LD `SoftwareApplication` hat `isAccessibleForFree` doppelt. Status: offen.
+- [Bug|S] site/de/vercel-build-kosten-rechner/, site/datenschutz.html, site/impressum.html — Links „Deploy Center“ und „Zurück“ zeigen auf die englische Startseite statt `/de/`. Status: PR.
+- [A11y|S] site/guides/index.html — der deutsche Link „Anleitungen auf Deutsch“ auf der englischen Seite hat kein `lang="de"` (WCAG 3.1.2). Status: PR.
+- [Bug|S] site/index.html — JSON-LD `SoftwareApplication` hat `isAccessibleForFree` doppelt. Status: PR.

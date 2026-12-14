@@ -40,7 +40,7 @@ The bookmark button next to the field keeps the current search, such as `is:fail
 
 ## Repo groups
 
-Projects that share a repo sit under one repo header. Click a header to fold it (the state is remembered). A header counts its failed projects and offers **Tick failed N** next to **Tick N waiting** when only some failed. **More → Collapse all repo groups** and **Expand all repo groups** do all headers at once.
+Projects that share a repo sit under one repo header. Click a header to fold it (the state is remembered). A header counts its failed projects and offers **Tick N failed** next to **Tick N waiting** when only some failed. **More → Collapse all repo groups** and **Expand all repo groups** do all headers at once.
 
 ## In the command palette
 

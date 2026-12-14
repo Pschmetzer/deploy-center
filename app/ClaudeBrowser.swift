@@ -1,0 +1,241 @@
+// Deploy Center — its own Claude browser: claude.ai/code in a window, one tab per Claude account, sharing the cookie
+// store CloudCleaner uses (one WKWebsiteDataStore per account id). The person signs in there themselves; Deploy Center
+// never sees, stores or types a password or token.
+//
+// ClaudeBridge lets the CLI steer it: `deploys claude …` drops a request into ~/.config/deploys/claude-browser/inbox
+// (only processes of this user can write there) and reads the answer from outbox. Commands: status, list, archive <id>,
+// open [<id>], cleanup [--test]. Archive only ever clicks "Archive"; nothing is deleted, nothing is typed into a page.
+// A Cloudflare or "verify you are human" page is reported, never answered.
+
+import SwiftUI
+import AppKit
+import WebKit
+
+// MARK: - window
+
+@MainActor final class ClaudeBrowser: ObservableObject {
+    static let shared = ClaudeBrowser()
+    @Published var account: String?
+    private var window: NSWindow?
+    private var views: [String: WKWebView] = [:]
+    private let nav = ClaudeBrowserNav()
+
+    var accounts: [DesktopSessionsSnapshot.ClaudeAccount] { CloudCleaner.shared.accounts }
+
+    /// The account's web view, made once and kept while the app runs (switching tabs keeps each page).
+    func view(_ id: String) -> WKWebView? {
+        if let v = views[id] { return v }
+        guard let store = CloudCleaner.store(id) else { return nil }
+        let c = WKWebViewConfiguration(); c.websiteDataStore = store
+        let v = WKWebView(frame: .zero, configuration: c)
+        v.navigationDelegate = nav; v.uiDelegate = nav
+        v.allowsBackForwardNavigationGestures = true
+        v.load(URLRequest(url: URL(string: "https://claude.ai/code")!))
+        views[id] = v
+        return v
+    }
+
+    /// Opens the window (at a session when given), for the account given or the one shown last.
+    func open(account id: String? = nil, session: String? = nil) {
+        if let id, accounts.contains(where: { $0.id.lowercased() == id.lowercased() }) { account = accounts.first { $0.id.lowercased() == id.lowercased() }?.id }
+        if account == nil { account = accounts.first(where: { CloudCleaner.shared.signedIn($0.id) })?.id ?? accounts.first?.id }
+        if let s = session, s.range(of: "^session_[A-Za-z0-9]+$", options: .regularExpression) != nil, let a = account, let v = view(a) {
+            v.load(URLRequest(url: URL(string: "https://claude.ai/code/" + s)!))
+        }
+        if window == nil {
+            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1200, height: 820), styleMask: [.titled, .closable, .resizable, .miniaturizable],
+                             backing: .buffered, defer: false)
+            w.title = L("Claude browser", "Claude-Browser")
+            w.isReleasedWhenClosed = false
+            w.setFrameAutosaveName("ClaudeBrowser")
+            w.contentView = NSHostingView(rootView: ClaudeBrowserView())
+            if w.frame.origin == .zero { w.center() }
+            window = w
+        }
+        window?.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    func reload() { if let a = account { views[a]?.reload() } }
+    func home() { if let a = account { views[a]?.load(URLRequest(url: URL(string: "https://claude.ai/code")!)) } }
+    func back() { if let a = account { views[a]?.goBack() } }
+    func forward() { if let a = account { views[a]?.goForward() } }
+}
+
+/// Keeps the visible browser on claude.ai and its sign-in pages; anything else opens in the default browser.
+final class ClaudeBrowserNav: NSObject, WKNavigationDelegate, WKUIDelegate {
+    static func allowed(_ u: URL?) -> Bool {
+        guard let h = u?.host?.lowercased() else { return true }
+        return h == "claude.ai" || h.hasSuffix(".claude.ai") || h == "anthropic.com" || h.hasSuffix(".anthropic.com")
+            || h == "accounts.google.com" || h == "appleid.apple.com" || h.hasSuffix(".cloudflare.com") || h == "challenges.cloudflare.com"
+    }
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
+        guard action.targetFrame?.isMainFrame ?? true else { return .allow }
+        if Self.allowed(action.request.url) { return .allow }
+        if let u = action.request.url, ["http", "https"].contains(u.scheme ?? "") { await MainActor.run { _ = NSWorkspace.shared.open(u) } }
+        return .cancel
+    }
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction,
+                 windowFeatures: WKWindowFeatures) -> WKWebView? {
+        if let u = navigationAction.request.url {
+            if Self.allowed(u) { webView.load(URLRequest(url: u)) } else { NSWorkspace.shared.open(u) }
+        }
+        return nil
+    }
+}
+
+struct ClaudeBrowserWeb: NSViewRepresentable {
+    let view: WKWebView
+    func makeNSView(context: Context) -> NSView { let c = NSView(); attach(c); return c }
+    func updateNSView(_ c: NSView, context: Context) { if view.superview !== c { attach(c) } }
+    private func attach(_ c: NSView) {
+        c.subviews.forEach { $0.removeFromSuperview() }
+        view.removeFromSuperview()
+        view.translatesAutoresizingMaskIntoConstraints = false
+        c.addSubview(view)
+        NSLayoutConstraint.activate([view.leadingAnchor.constraint(equalTo: c.leadingAnchor), view.trailingAnchor.constraint(equalTo: c.trailingAnchor),
+                                     view.topAnchor.constraint(equalTo: c.topAnchor), view.bottomAnchor.constraint(equalTo: c.bottomAnchor)])
+    }
+}
+
+struct ClaudeBrowserView: View {
+    @ObservedObject var browser = ClaudeBrowser.shared
+    @ObservedObject var cleaner = CloudCleaner.shared
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                Button { browser.back() } label: { Image(systemName: "chevron.left") }.help(L("Back", "Zurück"))
+                    .accessibilityLabel(L("Back", "Zurück"))
+                Button { browser.forward() } label: { Image(systemName: "chevron.right") }.help(L("Forward", "Vor"))
+                    .accessibilityLabel(L("Forward", "Vor"))
+                Button { browser.reload() } label: { Image(systemName: "arrow.clockwise") }.help(L("Reload", "Neu laden"))
+                    .accessibilityLabel(L("Reload", "Neu laden"))
+                Button { browser.home() } label: { Image(systemName: "house") }.help(L("Claude Code sessions", "Claude-Code-Sitzungen"))
+                    .accessibilityLabel(L("Claude Code sessions", "Claude-Code-Sitzungen"))
+                if browser.accounts.count > 1 {
+                    Picker(L("Account", "Konto"), selection: Binding(get: { browser.account ?? "" }, set: { browser.account = $0 })) {
+                        ForEach(browser.accounts) { a in Text(Demo.mask(a.label)).tag(a.id) }
+                    }
+                    .pickerStyle(.segmented).labelsHidden().frame(maxWidth: 420)
+                }
+                Spacer()
+                if cleaner.running != nil { ProgressView().controlSize(.small) }
+                Text(L("\(cleaner.archivedLastWeek) archived (7 days)", "\(cleaner.archivedLastWeek) archiviert (7 Tage)"))
+                    .font(.caption).foregroundStyle(.secondary)
+                Button(L("Clean up now", "Jetzt aufräumen")) { Task { await cleaner.runAll(test: false) } }
+                    .disabled(cleaner.running != nil)
+                Button(L("Test run", "Testlauf")) { Task { await cleaner.runAll(test: true) } }
+                    .disabled(cleaner.running != nil)
+            }
+            .controlSize(.small)
+            .padding(8)
+            Divider()
+            if let a = browser.account, let v = browser.view(a) {
+                ClaudeBrowserWeb(view: v).id(a)
+            } else {
+                VStack(spacing: 8) {
+                    Text(L("No Claude account found", "Kein Claude-Konto gefunden")).font(.headline)
+                    Text(L("Sign in to the Claude app once; Deploy Center reads its accounts from there.",
+                           "Einmal in der Claude-App anmelden; Deploy Center liest die Konten von dort."))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .frame(minWidth: 720, minHeight: 480)
+    }
+}
+
+// MARK: - CLI bridge
+
+/// Watches ~/.config/deploys/claude-browser/inbox for requests from `deploys claude` and answers in outbox.
+@MainActor final class ClaudeBridge {
+    static let shared = ClaudeBridge()
+    static var dir: URL { QuitApps.configDir.appendingPathComponent("claude-browser") }
+    static var inbox: URL { dir.appendingPathComponent("inbox") }
+    static var outbox: URL { dir.appendingPathComponent("outbox") }
+    private var timer: Timer?
+    private var busy: Set<String> = []
+
+    func start() {
+        guard timer == nil else { return }
+        let fm = FileManager.default
+        for d in [Self.inbox, Self.outbox] {
+            try? fm.createDirectory(at: d, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        }
+        timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { _ in Task { @MainActor in ClaudeBridge.shared.poll() } }
+    }
+
+    private func poll() {
+        let fm = FileManager.default
+        guard let files = try? fm.contentsOfDirectory(at: Self.inbox, includingPropertiesForKeys: nil) else { return }
+        for f in files where f.pathExtension == "json" {
+            let id = f.deletingPathExtension().lastPathComponent
+            guard id.range(of: "^[A-Za-z0-9-]{1,64}$", options: .regularExpression) != nil, !busy.contains(id) else { try? fm.removeItem(at: f); continue }
+            guard let d = try? Data(contentsOf: f), let req = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { try? fm.removeItem(at: f); continue }
+            try? fm.removeItem(at: f)
+            busy.insert(id)
+            Task { @MainActor in
+                let answer = await self.handle(req)
+                self.busy.remove(id)
+                Self.write(id, answer)
+            }
+        }
+    }
+
+    private static func write(_ id: String, _ answer: [String: Any]) {
+        guard let d = try? JSONSerialization.data(withJSONObject: answer, options: [.sortedKeys]) else { return }
+        let tmp = outbox.appendingPathComponent(id + ".tmp"), out = outbox.appendingPathComponent(id + ".json")
+        try? d.write(to: tmp, options: .atomic)
+        try? FileManager.default.moveItem(at: tmp, to: out)
+    }
+
+    private func account(_ req: [String: Any]) -> String? {
+        let all = CloudCleaner.shared.accounts
+        if let want = (req["account"] as? String)?.lowercased(), !want.isEmpty {
+            return all.first { $0.id.lowercased() == want || $0.label.lowercased() == want }?.id
+        }
+        return all.first { CloudCleaner.shared.signedIn($0.id) }?.id
+    }
+
+    func handle(_ req: [String: Any]) async -> [String: Any] {
+        let cleaner = CloudCleaner.shared
+        if cleaner.accounts.isEmpty { await DesktopSessionsMonitor.shared.refresh() }
+        switch req["cmd"] as? String ?? "" {
+        case "status":
+            let accts: [[String: Any]] = cleaner.accounts.map { a in
+                let s = cleaner.state.accounts[a.id]
+                var o: [String: Any] = ["id": a.id, "label": a.label, "signedIn": s?.signedIn ?? false, "waiting": s?.waiting ?? 0]
+                if let r = s?.lastRun { o["lastRun"] = Int(r) }
+                if let e = s?.lastError { o["lastError"] = e }
+                return o
+            }
+            var o: [String: Any] = ["ok": true, "accounts": accts, "archivedLastWeek": cleaner.archivedLastWeek, "autoClean": CloudCleaner.on]
+            if let r = cleaner.running { o["running"] = r }
+            return o
+        case "open":
+            ClaudeBrowser.shared.open(account: req["account"] as? String, session: req["session"] as? String)
+            return ["ok": true]
+        case "cleanup":
+            guard cleaner.running == nil else { return ["ok": false, "error": "a cleanup is running already"] }
+            let before = cleaner.journal.count
+            await cleaner.runAll(test: (req["test"] as? Bool) ?? false)
+            let new = cleaner.journal.suffix(max(0, cleaner.journal.count - before)).map { ["session": $0.session, "title": $0.title, "action": $0.action] }
+            return ["ok": true, "entries": new]
+        case "list":
+            guard let id = account(req), cleaner.signedIn(id) else { return ["ok": false, "error": "no signed-in account: deploys claude open, then sign in"] }
+            guard let scan = await cleaner.scanOnly(id) else { return ["ok": false, "error": cleaner.state.accounts[id]?.lastError ?? "the page could not be read"] }
+            return ["ok": true, "account": id, "rows": scan.rows.map { ["id": $0.id, "title": $0.title, "status": $0.lines.dropFirst().joined(separator: " · "), "finished": $0.finished] }]
+        case "archive":
+            guard let s = req["session"] as? String, s.range(of: "^session_[A-Za-z0-9]+$", options: .regularExpression) != nil else {
+                return ["ok": false, "error": "not a cloud session id"]
+            }
+            guard let id = account(req), cleaner.signedIn(id) else { return ["ok": false, "error": "no signed-in account: deploys claude open, then sign in"] }
+            let res = await cleaner.archiveOne(id, session: s)
+            return ["ok": res == "archived", "result": res]
+        default:
+            return ["ok": false, "error": "unknown command"]
+        }
+    }
+}

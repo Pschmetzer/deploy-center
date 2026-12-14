@@ -142,8 +142,8 @@ struct FirstStartView: View {
             Button(L("Turn off auto-deploy for it …", "Auto-Deploy dafür ausschalten …")) { confirming = true }
                 .disabled(picked == nil || store.observer)
         }
-        Text(L("Later: Turn off auto-deploy above the list does all of a platform at once.",
-               "Später: „Auto-Deploy ausschalten“ über der Liste macht eine ganze Plattform auf einmal."))
+        Text(L("Later: the auto-deploy notice in the main window does all of a platform at once (unfold the notices if it is hidden).",
+               "Später: Der Auto-Deploy-Hinweis im Hauptfenster macht eine ganze Plattform auf einmal (ggf. die Hinweise aufklappen)."))
             .font(.caption).foregroundStyle(.secondary)
     }
 

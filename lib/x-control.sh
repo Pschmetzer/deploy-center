@@ -103,22 +103,41 @@ control_calls() {
 
 # control_rows [<stuck minutes>]: JSON of all heartbeats, newest first, with alive, ageS, bashS, calls, stuck, reason.
 control_rows() {
-  local min="${1:-${DEPLOYS_CONTROL_STUCK_MIN:-20}}" now rows f pid alive calls out="" one limits running
+  local min="${1:-${DEPLOYS_CONTROL_STUCK_MIN:-20}}" now rows f pid out="" limits running
   now="$(date +%s)"
   limits="$(control_limits)"
   [ -d "$CONTROL_DIR/sessions" ] || { echo '[]'; return 0; }
   rows="$(control_ps)"
   running=" $(printf '%s\n' "$rows" | awk -F'\t' '{ printf "%s ", $1 }')"   # the live pids, read once
-  for f in "$CONTROL_DIR"/sessions/*.json; do
-    [ -f "$f" ] || continue
-    pid="$(jq -r '.pid // 0' "$f" 2>/dev/null)" || continue
-    alive=false; calls='[]'
-    if [ "${pid:-0}" -gt 1 ] 2>/dev/null; then
-      case "$running" in *" $pid "*) alive=true; calls="$(control_calls "$pid" "$rows")" ;; esac
-    fi
-    one="$(jq -c --argjson now "$now" --argjson alive "$alive" --argjson calls "$calls" --argjson min "$min" --argjson lim "$limits" \
-      --arg inbox "$(b="$CONTROL_DIR/inbox/$(basename "$f" .json).jsonl"; if [ -f "$b" ]; then head -n 1 "$b" | jq -r '.at // 0' 2>/dev/null || echo 0; fi)" '
-      . + {alive: $alive, calls: $calls, idleS: ($now - (.lastAt // $now)),
+  # One jq reads every record (one at a time only when a record is damaged, which is then left out); the live pids,
+  # their Bash calls and the first unread message of each inbox are gathered first, without a jq per file.
+  local files recs live='[]' callmap='{}' inbox='{}' b at tsv=""
+  files="$(ls -1 "$CONTROL_DIR"/sessions/*.json 2>/dev/null)"
+  [ -n "$files" ] || { echo '[]'; return 0; }
+  # shellcheck disable=SC2086  # the record files: session ids, no spaces
+  recs="$(jq -c '. + {_f: input_filename}' $files 2>/dev/null)" || recs="$(for f in $files; do jq -c '. + {_f: input_filename}' "$f" 2>/dev/null; done)"
+  recs="$(printf '%s\n' "$recs" | jq -sc 'map(select(type == "object"))')"
+  # pid<TAB>calls JSON of each live session, made into one map by one jq
+  for pid in $(jq -r '.[] | .pid // 0 | select(. > 1)' <<<"$recs"); do
+    case "$running" in *" $pid "*) tsv="$tsv$pid"$'\t'"$(control_calls "$pid" "$rows")"$'\n' ;; esac
+  done
+  if [ -n "$tsv" ]; then
+    callmap="$(printf '%s' "$tsv" | jq -Rnc '[inputs | split("\t") | {key: .[0], value: (.[1] | fromjson? // [])}] | from_entries')"
+    live="$(jq -c 'keys' <<<"$callmap")"
+  fi
+  # the first unread message of each inbox: its "at", read with sed
+  tsv=""
+  for b in "$CONTROL_DIR"/inbox/*.jsonl; do
+    at="$(head -n 1 "$b" 2>/dev/null)"; [ -n "$at" ] || continue
+    at="$(printf '%s' "$at" | sed -n 's/.*"at": *\([0-9][0-9]*\).*/\1/p')"
+    tsv="$tsv$(basename "$b" .jsonl)"$'\t'"${at:-0}"$'\n'
+  done
+  [ -z "$tsv" ] || inbox="$(printf '%s' "$tsv" | jq -Rnc '[inputs | split("\t") | {key: .[0], value: .[1]}] | from_entries')"
+  out="$(jq -c --argjson now "$now" --argjson alive "$live" --argjson calls "$callmap" --argjson min "$min" --argjson lim "$limits" \
+    --argjson inbox "$inbox" '.[] | try (
+      (.pid // 0 | tostring) as $pk | ($alive | index($pk) != null) as $alive
+      | ($inbox[._f | split("/") | last | sub("\\.json$"; "")] // "") as $inbox
+      | . + {alive: $alive, calls: ($calls[$pk] // []), idleS: ($now - (.lastAt // $now)),
            folder: (.cwd // "" | split("/") | map(select(. != "")) | last // ""),
            bashS: (if .bash then $now - .bash.since else null end), pending: ($inbox != ""),
            pendingS: (if $inbox == "" then null else ($inbox | tonumber? // 0) as $a | (if $a > 0 then $now - $a else null end) end)}
@@ -140,9 +159,7 @@ control_rows() {
             "a Bash call runs for \(.bashS / 60 | floor) min, its limit is \(.stuckAfterMin) (a hung test, a watcher, or an approval nobody gave)"
           elif .bashS == null and .idleS >= $min * 60 then "no step for \(.idleS / 60 | floor) min"
           else null end)
-      | .stuck = (.reason != null)' "$f" 2>/dev/null)" || continue
-    out="$out$one"$'\n'
-  done
+      | .stuck = (.reason != null) | del(._f)) catch empty' <<<"$recs" 2>/dev/null)"
   out="$(printf '%s' "$out" | jq -sc 'sort_by(-(.lastAt // 0))')"
   # CPU (percent) and memory (MB) of each live session: its Claude Code process and everything under it, measured
   # the way `deploys local-sessions` does (lsess_procs); null when that file is not there.
@@ -164,12 +181,13 @@ control_counts() {
        asking: ($ask | length), stuck: ($l | map(select(.stuck)) | length), pending: ($l | map(select(.pending)) | length)}' <<<"$1"
 }
 
-# control_resolve <word>: the session id it names (an id, its start, or a folder name with one live session), or dies.
+# control_resolve <word> [rows]: the session id it names (an id, its start, or a folder name with one live session), or
+# dies. Rows: control_rows already read by the caller, so a command reads them once.
 control_resolve() {
   local w="$1" ids
   [ -n "$w" ] || die_usage "Name a session: its id, the start of it, or its folder. List: deploys control list"
   case "$w" in *[!A-Za-z0-9._/-]*) die_usage "\"$w\" is no session id or folder name." ;; esac
-  ids="$(control_rows | jq -r --arg w "$w" '
+  ids="$( { if [ -n "${2:-}" ]; then printf '%s\n' "$2"; else control_rows; fi; } | jq -r --arg w "$w" '
     [ .[] | select(.session == $w) ] as $exact
     | if ($exact | length) > 0 then $exact
       else [ .[] | select(($w | length) >= 4 and (.session | startswith($w))) ] as $pre
@@ -309,7 +327,7 @@ control_end_tree() {
 }
 
 x_control_main() {
-  local csv=0 since="" sub="${1:-list}" min="" yes=0 minage=60 note="" stop=0 days=1 id="" row="" calls="" text="" n="" only=""
+  local csv=0 since="" sub="${1:-list}" min="" yes=0 minage=60 note="" stop=0 days=1 id="" row="" calls="" text="" n="" only="" all=""
   [ "$#" -eq 0 ] || shift
   case "$sub" in
     list|ls)
@@ -372,7 +390,8 @@ x_control_main() {
     show)
       [ "$#" -le 1 ] || die_usage "Usage: deploys control show <session> [--json]"
       # a session whose record was cleaned: its line in the history, if it has one
-      if ! id="$(control_resolve "${1:-}" 2>/dev/null)" && [ -n "${1:-}" ] && [ -f "$CONTROL_DIR/history.jsonl" ]; then
+      all="$(control_rows)"
+      if ! id="$(control_resolve "${1:-}" "$all" 2>/dev/null)" && [ -n "${1:-}" ] && [ -f "$CONTROL_DIR/history.jsonl" ]; then
         row="$(jq -c --arg w "$1" 'select(type == "object" and (.session == $w or (($w | length) >= 4 and (.session // "" | startswith($w)))))' \
           "$CONTROL_DIR/history.jsonl" 2>/dev/null | tail -n 1)"
         if [ -n "$row" ]; then
@@ -385,12 +404,12 @@ x_control_main() {
           return 0
         fi
       fi
-      id="$(control_resolve "${1:-}")"; shift || true
+      id="$(control_resolve "${1:-}" "$all")"; shift || true
       text="$CONTROL_DIR/inbox/$id.jsonl"; n=0; [ -f "$text" ] && n="$(grep -c . "$text" || true)"
       calls="$CONTROL_DIR/delivered-$id.log"
-      row="$(control_rows | jq -c --arg s "$id" --argjson n "${n:-0}" --arg last "$(if [ -f "$calls" ]; then tail -n 1 "$calls"; fi)" --argjson now "$(date +%s)" '
+      row="$(jq -c --arg s "$id" --argjson n "${n:-0}" --arg last "$(if [ -f "$calls" ]; then tail -n 1 "$calls"; fi)" --argjson now "$(date +%s)" '
         .[] | select(.session == $s) | . + {unread: $n, runS: ($now - (.startedAt // $now)),
-          lastHandover: ($last | if . == "" then null else split("\t") | {at: (.[0] | tonumber? // null), event: (.[1] // ""), text: (.[2:] | join(" "))} end)}')"
+          lastHandover: ($last | if . == "" then null else split("\t") | {at: (.[0] | tonumber? // null), event: (.[1] // ""), text: (.[2:] | join(" "))} end)}' <<<"$all")"
       [ -n "$row" ] || die "No session \"$id\". List: deploys control list"
       if [ "${json:-0}" = 1 ]; then printf '%s\n' "$row"; return 0; fi
       jq -r 'def m: . / 60 | floor | tostring + " min";
@@ -415,7 +434,8 @@ x_control_main() {
       else echo "Queued for ${id:0:8}: the session reads it at its next step (after a tool call, before the next one when it is a stop, or when it ends its turn)."; fi
       ;;
     abort)
-      id="$(control_resolve "${1:-}")"; shift || true
+      all="$(control_rows)"
+      id="$(control_resolve "${1:-}" "$all")"; shift || true
       while [ "$#" -gt 0 ]; do
         case "$1" in
           --yes|-y) yes=1 ;;
@@ -427,8 +447,8 @@ x_control_main() {
         esac; shift
       done
       case "$minage" in ''|*[!0-9]*) die_usage "--min-age takes seconds." ;; esac
-      calls="$(control_rows | jq -c --arg s "$id" --argjson m "$minage" --arg only "$only" '($only | split(" ") | map(select(. != ""))) as $o
-        | [.[] | select(.session == $s) | .calls[] | select(.ageS >= $m) | select(($o | length) == 0 or ((.pid | tostring) as $p | $o | index($p)))]')"
+      calls="$(jq -c --arg s "$id" --argjson m "$minage" --arg only "$only" '($only | split(" ") | map(select(. != ""))) as $o
+        | [.[] | select(.session == $s) | .calls[] | select(.ageS >= $m) | select(($o | length) == 0 or ((.pid | tostring) as $p | $o | index($p)))]' <<<"$all")"
       n="$(jq length <<<"$calls")"
       if [ "$n" = 0 ]; then
         if [ "${json:-0}" = 1 ]; then jq -cn --arg s "$id" '{session: $s, ended: [], note: "no Bash call runs that long"}'
