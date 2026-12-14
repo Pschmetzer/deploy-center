@@ -57,7 +57,7 @@ why_checks() {
     else why_row failed false "its newest deploy did not fail"; fi
   fi
   if declare -F deployat_load >/dev/null; then
-    t="$(deployat_load | jq -r --arg b "$bare" '[.[] | select(.name == $b)][0].at // empty')"
+    t="$(deployat_load | jq -r --arg b "$bare" '[.[]? | select(type == "object" and .name == $b)][0].at // empty' 2>/dev/null)" || t=""
     [ -z "$t" ] || why_row deploy-at false "a deploy is planned for $(deployat_fmt "$t") (deploys deploy-at list)"
   fi
   if declare -F claim_live >/dev/null; then

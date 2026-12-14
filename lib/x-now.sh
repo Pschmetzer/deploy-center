@@ -102,9 +102,9 @@ x_now_main() {
      speed:$s, disk:{freeKB:$free, daysUntilFull:($days | tonumber? // null)}}')"
   if [ "${json:-0}" = 1 ]; then echo "$out"; return 0; fi
   jq -r 'def names: if length == 0 then "" else " (" + (.[0:3] | join(", ")) + (if length > 3 then ", …" else "" end) + ")" end;
-    "Waiting: \(.waiting.projects) projects, \(.waiting.commits) commits\(.waiting.names | names)\(if .complete then "" else " – not everything could be read" end)",
+    "Waiting: \(.waiting.projects) project\(if .waiting.projects == 1 then "" else "s" end), \(.waiting.commits) commit\(if .waiting.commits == 1 then "" else "s" end)\(.waiting.names | names)\(if .complete then "" else " – not everything could be read" end)",
     "Failing: \(.failing.projects)\(.failing.names | names)",
     "Speed:   \(if .speed.on == true then "on" + (if .speed.deploy == true then ", ships after merges" else ", merges only" end) else "off" end)",
-    "Disk:    \(.disk.freeKB / 1048576 | floor) GB free\(if .disk.daysUntilFull != null then ", full in about \(.disk.daysUntilFull) days" else "" end)",
+    "Disk:    \(.disk.freeKB / 1048576 | floor) GB free\(if .disk.daysUntilFull != null then ", full in about \(.disk.daysUntilFull) day\(if .disk.daysUntilFull == 1 then "" else "s" end)" else "" end)",
     "Next:    \(if .failing.projects > 0 then "deploys logs \(.failing.names[0])" elif .waiting.projects > 0 then "deploys changed --why" else "nothing to do" end)"' <<<"$out"
 }

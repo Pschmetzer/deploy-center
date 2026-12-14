@@ -49,12 +49,12 @@ cpp_from() {
 cpp_print() {
   local w="$1" n; n="$(jq .pullRequests <<<"$w")"
   if [ "$n" = 0 ]; then
-    echo "No build in the last $(jq -r .days <<<"$w") days names a pull request (deploy and deploy-changed write them into the journal)."
+    echo "No build in $(jq -r 'if .days == 1 then "the last day" else "the last \(.days) days" end' <<<"$w") names a pull request (deploy and deploy-changed write them into the journal)."
     return 0
   fi
   jq -r '
     def money: if . == null then "" else " · $\(. * 100 | round / 100)" end;
-    "Builds behind \(.pullRequests) pull request\(if .pullRequests == 1 then "" else "s" end), last \(.days) days: \(.minutes) min\(.usd | money)",
+    "Builds behind \(.pullRequests) pull request\(if .pullRequests == 1 then "" else "s" end), \(if .days == 1 then "last day" else "last \(.days) days" end): \(.minutes) min\(.usd | money)",
     "  per pull request: \(.perPullRequest.minutes) min\(.perPullRequest.usd | money)",
     (if .withoutPullRequest.builds > 0 then "  builds that name no pull request: \(.withoutPullRequest.builds), \(.withoutPullRequest.minutes) min" else empty end),
     "",

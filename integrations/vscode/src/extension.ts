@@ -381,11 +381,11 @@ export class Controller implements vscode.TreeDataProvider<Project> {
     }
   }
 
-  private async startOne(run: Runner, p: Project): Promise<{ ok: boolean; text: string; url: string | null }> {
+  private async startOne(run: Runner, p: Project): Promise<{ ok: boolean; text: string; url: string | null; unsure?: boolean }> {
     const r = await run(deployArgs(p, false, p.headSha), DEPLOY_TIMEOUT_MS);
     const d = parseDeploy(r.stdout);
     if (r.code === 0 && d) return { ok: true, text: t("{0}: started ({1})", p.name, d.state ?? t("queued")), url: d.url };
-    return { ok: false, text: `${p.name}: ${deployFailure(r)}`, url: null };
+    return { ok: false, text: `${p.name}: ${deployFailure(r)}`, url: null, unsure: r.timedOut };
   }
 
   /** Projects whose deploy dialog or start is open: a second click does not open a second one. */
@@ -766,7 +766,11 @@ export class Controller implements vscode.TreeDataProvider<Project> {
     // A failed build of one of them is said at its end, as after a single deploy.
     results.forEach((r, i) => { if (r.ok) void this.follow(waiting[i]); });
     const bad = results.filter((r) => !r.ok);
-    const msg = t("{0} started, {1} failed to start.", results.length - bad.length, bad.length);
+    // No answer in time is not a failed start: it may have started, and is counted on its own.
+    const unsure = bad.filter((r) => r.unsure).length;
+    const msg = unsure
+      ? t("{0} started, {1} did not answer in time (may have started), {2} failed to start.", results.length - bad.length, unsure, bad.length - unsure)
+      : t("{0} started, {1} failed to start.", results.length - bad.length, bad.length);
     if (bad.length) void vscode.window.showErrorMessage(`${msg} ${bad.map((b) => b.text).join("; ")}`, t("Show output")).then((b) => { if (b) this.output.show(); });
     else void vscode.window.showInformationMessage(msg);
     this.refreshLater();

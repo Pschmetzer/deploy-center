@@ -11,4 +11,4 @@ JSON-Felder passen zur CLI. Status: **PR** = umgesetzt, **offen** = bleibt.
 - [Bug|S] integrations/raycast — `runJson` nahm das `{"error":…}` einer fehlgeschlagenen `--json`-Antwort als Daten (Listen-Ansichten liefen in einen JS-Fehler) → als Fehler mit der Meldung der CLI. Status: PR.
 - [Bug|S] integrations/mcp — eine Rollback-ID wie `--dry-run` ging durch das Muster; eine ungültige ID wird jetzt abgewiesen statt still zu „der davor“ zu werden. Status: PR.
 - [UX|S] Raycast, VS Code (mit Deutsch), MCP — „1 projects“, „1 days missing“, „1 entries“, „live on 0 of 1 projects“, „started 1 deploys or rollbacks“ → Einzahl. Status: PR.
-- [UX|S] integrations/vscode — „N projects deploy“: ein Start ohne Antwort zählt als „failed to start“, die Zeile sagt aber „may have started“ → getrennt zählen. Status: offen.
+- [UX|S] integrations/vscode — „N projects deploy“: ein Start ohne Antwort zählt als „failed to start“, die Zeile sagt aber „may have started“ → getrennt zählen. Status: PR (Runde 59).
