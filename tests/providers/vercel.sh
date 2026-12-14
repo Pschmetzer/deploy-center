@@ -126,6 +126,9 @@ fresh; out="$(lib 'vercel_cli_promote alpha --dry-run')"
 expect "promote --dry-run: names the build, sends nothing" "$(echo "$out" | grep -c dpl_alpha2):$(calls '--method POST')" "1:0"
 fresh; lib 'vercel_cli_promote alpha --yes' >/dev/null; rc=$?
 expect "promote --yes: one POST to the project id" "$rc:$(calls 'projects/prj_alpha/promote/dpl_alpha2.*--method POST')" "0:1"
+# Through the CLI: --yes reaches promote (it was taken away before, so promote always refused).
+fresh; PATH="$STUBPATH" DEPLOYS_CONFIG="$tmp/config" HOME="$tmp" /bin/bash ./deploys vercel promote alpha dpl_alpha2 --yes </dev/null >/dev/null 2>&1; rc=$?
+expect "deploys vercel promote --yes: sent" "$rc:$(calls 'projects/prj_alpha/promote/dpl_alpha2.*--method POST')" "0:1"
 printf '{"deployments":[]}\n200\n' > "$fx/$v7"
 fresh; lib 'vercel_cli_promote alpha --yes' >/dev/null; rc=$?
 expect "promote: nothing staged, nothing sent" "$rc:$(calls '--method POST')" "1:0"

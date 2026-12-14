@@ -66,7 +66,7 @@ x_notfound_check_main() {
     status="${code%% *}"; code="${code#* }"; redirects="${code%% *}"; final="${code#* }"
     case "$status" in ''|*[!0-9]*) status=0 ;; esac
     case "$redirects" in ''|*[!0-9]*) redirects=0 ;; esac
-    links=false; head -c 400000 "$b" | grep -qiE '<a[[:space:]][^>]*href' && links=true
+    links=false; grep -qiE '<a[[:space:]][^>]*href' < <(head -c 400000 "$b") && links=true  # no pipe: grep -q ends head
     rows="$(jq -c --arg p "$pl" --arg n "$nm" --arg u "$u" --arg pa "$path" --argjson s "$((10#$status))" --arg f "$final" --argjson r "$redirects" --argjson l "$links" \
       '. + [{platform: $p, name: $n, url: $u, path: $pa, status: $s, final: $f, redirects: $r, links: $l}]' <<<"$rows")"
   done <<<"$list"
