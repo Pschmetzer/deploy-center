@@ -788,7 +788,7 @@ struct ContentView: View {
         HStack(spacing: 12) {
             // Compact: the tabs move up into the window's toolbar (below).
             if !compactHeader { tabPicker }
-            AccountTags(platforms: scopes)
+            AccountTags(platforms: scopes, listed: store.listAccount)
 
             // Demo mode is easy to forget (⇧⌘D): say so where the names are.
             if demoMode {

@@ -15,11 +15,11 @@ enum ClaudeQuestions {
         let lines = items.filter { $0.hasNewCommits || $0.failed }.prefix(25).map { i -> String in
             var parts = [Demo.mask(i.name), i.platform.rawValue]
             if i.hasNewCommits { parts.append(L("changes wait", "Änderungen warten")) }
-            if i.failed { parts.append(L("last build failed", "letzter Build fehlgeschlagen")) }
+            if i.failed { parts.append(L("last deploy failed", "letzter Deploy fehlgeschlagen")) }
             return "- " + parts.joined(separator: ", ")
         }
         let list = lines.isEmpty ? L("- nothing waits and nothing failed", "- nichts wartet, nichts ist fehlgeschlagen") : lines.joined(separator: "\n")
-        return L("Here is what Deploy Center shows:\n\(list)\nUse the read-only commands `deploys changed --why` and `deploys history` and tell me why each one waits and what broke. Deploy and change nothing.",
-                 "Das zeigt Deploy Center:\n\(list)\nNutze die nur lesenden Befehle `deploys changed --why` und `deploys history` und sag mir, warum jedes wartet und was kaputtging. Nichts deployen, nichts ändern.")
+        return L("Here is what Deploy Center shows:\n\(list)\nUse the read-only commands `deploys changed --why` and `deploys history <project>` (for each one) and tell me why each one waits and what broke. Deploy and change nothing.",
+                 "Das zeigt Deploy Center:\n\(list)\nNutze die nur lesenden Befehle `deploys changed --why` und `deploys history <projekt>` (für jedes) und sag mir, warum jedes wartet und was kaputtging. Nichts deployen, nichts ändern.")
     }
 }

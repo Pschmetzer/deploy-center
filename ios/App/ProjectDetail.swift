@@ -54,7 +54,9 @@ struct ProjectDetail: View {
                     }))
                 }
                 // The Mac's rating of what waits (iPhone link); the phone cannot work it out itself.
-                if p.changed, let rated = store.autopilot?.autopilot.risks?["\(p.provider.rawValue)/\(p.id)"]?.split(separator: "|", maxSplits: 1), let level = rated.first {
+                if p.changed, !store.demo, !store.ignoreLink, let s = store.autopilot, Date().timeIntervalSince(s.at) < AutopilotCard.staleAfter,
+                   // The Mac names a Vercel project by its name, not by the API's id.
+                   let rated = s.autopilot.risks?["\(p.provider.rawValue)/\(p.provider == .vercel ? p.name : p.id)"]?.split(separator: "|", maxSplits: 1), let level = rated.first {
                     Label((level == "red" ? L("Risk: high", "Risiko: hoch") : L("Risk: medium", "Risiko: mittel")) + (rated.count > 1 ? " · " + rated[1] : ""),
                           systemImage: level == "red" ? "exclamationmark.octagon.fill" : "exclamationmark.triangle.fill")
                         .foregroundStyle(level == "red" ? Color.errorText : Color.warningText)

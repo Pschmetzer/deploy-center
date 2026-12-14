@@ -297,8 +297,13 @@ struct BackgroundJobsSettings: View {
         busy = true; switching = j.name; defer { busy = false; switching = nil }
         do {
             let out = try await Tool.run(args, timeout: 600)
-            message = String(decoding: out, as: UTF8.self).split(separator: "\n").suffix(3).joined(separator: "\n")
-        } catch { message = (error as? ToolError)?.message ?? error.localizedDescription }
+            // Reports name projects and repositories freely: nothing of it is shown in demo mode.
+            message = Demo.on ? L("Done. The output is hidden in demo mode.", "Fertig. Die Ausgabe ist im Demo-Modus ausgeblendet.")
+                : String(decoding: out, as: UTF8.self).split(separator: "\n").suffix(3).joined(separator: "\n")
+        } catch {
+            message = Demo.on ? L("It failed. The message is hidden in demo mode.", "Fehlgeschlagen. Die Meldung ist im Demo-Modus ausgeblendet.")
+                : (error as? ToolError)?.message ?? error.localizedDescription
+        }
         await reload()
     }
 

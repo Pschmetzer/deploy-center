@@ -704,6 +704,7 @@ final class Store: ObservableObject {
     /// When each list was last read, and which ones are still the copy from the last run.
     @Published var loadedAt: [Platform: Date] = [:]
     @Published var fromCache: Set<Platform> = []
+    @Published var listAccount: [Platform: String] = [:]   // AccountTags
 
     /// The last failed read of a list. Unlike `loadError` it stays while a reload runs and goes only
     /// when a read succeeds; the list in `items` is never dropped for it (it is the last good copy).
@@ -1051,7 +1052,7 @@ final class Store: ObservableObject {
     }
     private func read(_ p: Platform, gen: Int) async {
         guard loadGeneration[p] == gen else { return }   // a newer read takes over
-        loading.insert(p); loadError[p] = nil
+        loading.insert(p); loadError[p] = nil; let account = Accounts.active(p.cli)
         defer { if loadGeneration[p] == gen { loading.remove(p) } }
         do {
             // Big accounts (many projects, each with GitHub calls) take minutes; 120 s was too short.
@@ -1083,7 +1084,7 @@ final class Store: ObservableObject {
                 show(Toast(text: L("\(p.rawValue): \(dropped) rows could not be read and are hidden – details in the log.", "\(p.rawValue): \(dropped) Zeilen waren nicht lesbar und fehlen – Details im Log."), ok: false))
             }
             droppedRows[p] = dropped
-            fromCache.remove(p); loadedAt[p] = Date(); lastLoadError[p] = nil
+            fromCache.remove(p); loadedAt[p] = Date(); lastLoadError[p] = nil; listAccount[p] = account
             recordHistory()
             writeSnapshot()
             resumeWatches()

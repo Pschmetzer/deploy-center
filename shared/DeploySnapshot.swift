@@ -94,7 +94,7 @@ struct DeploySnapshot: Codable, Equatable {
         /// The Claude account the merges and fixes run with is at its limit.
         var claudeLimited: Bool? = nil
         var claudeResetsAt: Date? = nil
-        /// Projects whose waiting changes the Mac rates as risky, "Vercel/<id>" → "red|<why>" or "yellow|<why>".
+        /// Projects whose waiting changes the Mac rates as risky, "Vercel/<project name>" or "Render/<service id>" → "red|<why>" or "yellow|<why>".
         var risks: [String: String]? = nil
 
         func mergedToday(at date: Date, calendar: Calendar = .current) -> Int? {
