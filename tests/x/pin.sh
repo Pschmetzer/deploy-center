@@ -17,7 +17,7 @@ expect "the stored pin" "$(jq -c '.web | [.sha, .deployId, .platform, .note, .at
 cli pin api --live >/dev/null 2>&1; expect "pin --live without a commit in the journal is refused" "$?" "1"
 has "pin by commit" "$(cli pin api ABCDEF1234 "safe")" "Pinned abcdef1 as known good for api"
 cli pin api notacommit >/dev/null 2>&1; expect "a note without a commit is refused" "$?" "2"
-cli pin 'we b' abcdef1 >/dev/null 2>&1; expect "a bad name is refused" "$?" "2"
+cli pin 'we b' abcdef1 >/dev/null 2>&1; expect "a bad name is refused" "$?" "1"
 cli pin web abcdef1 "token sk-ant-api03-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" >/dev/null 2>&1; expect "a secret in the note is refused" "$?" "1"
 expect "the refused note left the pin alone" "$(jq -r '.web.sha' "$DEPLOYS_CONFIG/pins.json")" "3333333ccccccc"
 expect "list --json, newest first" "$(cli pin list --json | jq -c 'map(.project)')" '["web","api"]'

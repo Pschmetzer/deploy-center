@@ -26,6 +26,6 @@ x_render_scale_main() {
   case "$id" in *[!A-Za-z0-9_-]*) die "Not a service id: $id" ;; esac
   confirm_live "Run $s on $n instance$([ "$n" = 1 ] || echo s)? Render bills each instance." "$yes" "deploys render-scale $s $n" || return 1
   render_call POST "/services/$id/scale" "$(jq -nc --argjson n "$n" '{numInstances:$n}')" >/dev/null || return 1
-  journal_cli render "$s" live "Set to $n instance$([ "$n" = 1 ] || echo s) from the terminal"
+  journal_cli render "$s" live "Set to $n instances from the terminal"
   echo "$s is set to $n instance$([ "$n" = 1 ] || echo s) (ignored while autoscaling is on)."
 }

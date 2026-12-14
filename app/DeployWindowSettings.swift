@@ -8,6 +8,39 @@ struct DeployWindowSettings: View {
     @State private var saved = DeployWindowConfig.load()
     @State private var error: String?
     @State private var done = false
+    /// window.json's "tz" (one for all times, as `deploys window` reads it); "" is this Mac's.
+    @State private var zone = DeployWindowSettings.zone(in: try? Data(contentsOf: DeployWindowConfig.url))
+
+    static func zone(in data: Data?) -> String {
+        let root = data.flatMap { (try? JSONSerialization.jsonObject(with: $0)) as? [String: Any] }
+        return root?["tz"] as? String ?? ""
+    }
+
+    /// window.json with "tz" set, or removed when `tz` is empty; other keys stay. Nil for a file that is no
+    /// JSON object and for a zone this Mac does not know.
+    static func zoned(_ data: Data?, tz: String) -> Data? {
+        if DeployWindowConfig.unreadable(data) || (!tz.isEmpty && TimeZone(identifier: tz) == nil) { return nil }
+        var root = data.flatMap { (try? JSONSerialization.jsonObject(with: $0)) as? [String: Any] } ?? ["deny": [Any]()]
+        if tz.isEmpty { root.removeValue(forKey: "tz") } else { root["tz"] = tz }
+        guard var out = try? JSONSerialization.data(withJSONObject: root, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]) else { return nil }
+        out.append(0x0A)
+        return out
+    }
+
+    private func setZone(_ new: String) async {
+        let old = try? Data(contentsOf: DeployWindowConfig.url)
+        if new == Self.zone(in: old) { zone = new; return }
+        // Moving the zone can open a time that is closed now: like any loosening, the owner check.
+        if !DeployWindowConfig.parse(old).deny.isEmpty,
+           !(await OwnerCheck.confirm(L("change the time zone of the deploy window", "die Zeitzone des Deploy-Fensters ändern"))) { return }
+        guard let data = Self.zoned(old, tz: new) else {
+            self.error = L("window.json is not valid JSON; nothing was changed. Fix it by hand first.",
+                           "window.json ist kein gültiges JSON; es wurde nichts geändert. Erst von Hand korrigieren.")
+            return
+        }
+        do { try PrivateFile.write(data, to: DeployWindowConfig.url); zone = new; self.error = nil }
+        catch let failure { self.error = failure.localizedDescription }
+    }
 
     /// "2026-12-24", the day as the picker shows it.
     static func dateKey(_ date: Date, calendar: Calendar = Calendar.current) -> String {
@@ -27,6 +60,7 @@ struct DeployWindowSettings: View {
         content.onAppear {
             // Changed by the CLI or by hand while Settings was closed: read again, unless edits wait to be saved.
             if config == saved { let fresh = DeployWindowConfig.load(); config = fresh; saved = fresh }
+            zone = Self.zone(in: try? Data(contentsOf: DeployWindowConfig.url))
         }
     }
     @ViewBuilder private var content: some View {
@@ -85,6 +119,11 @@ struct DeployWindowSettings: View {
                 .disabled(config == saved || config.problem != nil)
             }
             if let p = config.problem ?? error { ErrorText(p) }
+            Picker(L("Time zone of these times", "Zeitzone dieser Zeiten"), selection: Binding(get: { zone }, set: { z in Task { await setZone(z) } })) {
+                Text(L("This Mac's", "Die dieses Macs")).tag("")
+                if !zone.isEmpty && !TimeZone.knownTimeZoneIdentifiers.contains(zone) { Text(zone).tag(zone) }
+                ForEach(TimeZone.knownTimeZoneIdentifiers, id: \.self) { Text($0).tag($0) }
+            }
         } header: {
             Text(L("Deploy window", "Deploy-Fenster"))
         } footer: {
