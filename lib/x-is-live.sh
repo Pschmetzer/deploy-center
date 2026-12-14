@@ -26,13 +26,16 @@ islive_compare() {
       elif .status == "behind" or .status == "diverged" then "waiting \($d) \(.behind_by // 0)" else "" end' <<<"$out" 2>/dev/null
 }
 
-# islive_since <project> <commit date ISO>: the first deploy of the project that went live at or after that time,
-# from the journal ("2026-12-10 14:02 UTC"), or nothing.
+# islive_since <project> <commit date ISO> [platform id]: the first deploy of the project that went live at or after
+# that time, from the journal ("2026-12-10 14:02 UTC"), or nothing. With a platform, only its lines (the journal
+# names it by label, "Vercel"; older lines by id): a project of the same name elsewhere does not count.
 islive_since() {
   local jf; jf="$(journal_file)"; [ -s "$jf" ] || return 0
-  jq -rRs --arg n "$1" --arg d "$2" '
+  jq -rRs --arg n "$1" --arg d "$2" --arg p "${3:-}" --arg l "$( [ -z "${3:-}" ] || meta_str "$3" label 2>/dev/null || true)" '
     def ts: (. // "" | tostring | sub("\\.[0-9]+"; "") | sub("\\+00:00$"; "Z") | try fromdateiso8601 catch null);
-    ($d | ts) as $c | [split("\n")[] | fromjson? | select(type == "object" and .name == $n and (.result == "live" or .result == "forced" or .result == "rollback"))
+    ($d | ts) as $c | [split("\n")[] | fromjson? | select(type == "object" and .name == $n
+        and ($p == "" or (((.platform // $p) | ascii_downcase) as $x | $x == ($p | ascii_downcase) or $x == ($l | ascii_downcase)))
+        and (.result == "live" or .result == "forced" or .result == "rollback"))
       | (.at | ts) as $t | select($t != null and $c != null and $t >= $c) | $t] | min // empty | strftime("%Y-%m-%d %H:%M UTC")' "$jf" 2>/dev/null
 }
 
@@ -91,7 +94,7 @@ x_is_live_main() {
         *) st="unknown" ;;
       esac
     fi
-    since=""; [ "$st" != live ] || since="$(islive_since "$nm" "$d")"
+    since=""; [ "$st" != live ] || since="$(islive_since "$nm" "$d" "$pl")"
     rows="$(jq -c --arg p "$pl" --arg n "$nm" --arg r "$r" --arg s "$st" --arg d "$d" --arg b "$behind" --arg since "$since" --arg l "$live" \
       '. + [{project:$n, platform:$p, repo:$r, state:$s, liveSha:(if $l == "" or $l == "null" then null else $l end),
              committedAt:(if $d == "" then null else $d end), behindBy:(if $b == "" then null else ($b | tonumber) end),

@@ -14,5 +14,5 @@ Status: **PR** = umgesetzt, **offen** = bleibt.
 - [Bug|S] lib/x-pin.sh — das Datum eines Pins war UTC (nach Mitternacht hieß es „gestern“) → Ortszeit. Status: PR.
 - [Bug|S] lib/x-actions-audit.sh — `${{ github.event.pull_request.base.ref }}` in `run:` galt als PROBLEM (Exit 1); den Zielzweig wählt aber das Repo, nicht der Autor → nicht mehr; `head.ref` bleibt eins. Status: PR.
 - [UX|S] lib/x-actions-audit.sh, x-access-check.sh, x-report.sh, x-runtimes.sh, x-sitemap-check.sh — „1 problems, 1 warnings“, „1 links, 1 buttons“, „1 deploys … 1 build minutes“, „1 days ago“, „of the first 1 addresses“ → Einzahl. Status: PR.
-- [UX|S] lib/x-runtimes.sh — am Tag vor dem Ende des Supports heißt es „in 0 days“ (abgerundet). Status: offen.
-- [Bug|S] lib/x-is-live.sh — „live since“ sucht im Journal nur nach dem Namen; ein gleichnamiges Projekt auf einer anderen Plattform kann das Datum liefern. Status: offen.
+- [UX|S] lib/x-runtimes.sh — am Tag vor dem Ende des Supports heißt es „in 0 days“ (abgerundet). Status: PR (Runde 61).
+- [Bug|S] lib/x-is-live.sh — „live since“ sucht im Journal nur nach dem Namen; ein gleichnamiges Projekt auf einer anderen Plattform kann das Datum liefern. Status: PR (Runde 61).

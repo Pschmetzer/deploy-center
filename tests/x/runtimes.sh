@@ -66,6 +66,11 @@ has "text: changes nothing" "$o" "nothing was changed here"
 run 1 --warn 0 >/dev/null 2>&1; expect "--warn 0 is refused" "$?" "2"
 run 1 --nope >/dev/null 2>&1; expect "an unknown option" "$?" "2"
 # without gh
+# Part days: half a day before the end is "in 1 day", half a day after it is "ended today" (round 61).
+expect "half a day before the end: 1 day, warn" "$(rm -f "$DEPLOYS_CONFIG/runtimes-cache.json"; DEPLOYS_NOW=1777464000 run 1 --exit-zero | jq -c '[.projects[] | select(.name == "shop") | .daysLeft, .state]')" '[1,"warn"]'
+o="$(rm -f "$DEPLOYS_CONFIG/runtimes-cache.json"; DEPLOYS_NOW=1777550000 run 0 --exit-zero)"
+has "half a day after: ended today" "$o" "SUPPORT ENDED 2026-04-30, today"
+rm -f "$DEPLOYS_CONFIG/runtimes-cache.json"
 cat > "$tmp/bin/gh" <<'G'
 #!/bin/bash
 exit 4
