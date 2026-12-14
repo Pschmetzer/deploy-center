@@ -76,7 +76,9 @@ railway_gql() {
 }
 
 # shellcheck disable=SC2016
-RAILWAY_LIST_Q='query($a: String) { projects(first: 50, after: $a) { pageInfo { hasNextPage endCursor } edges { node { id name environments { pageInfo { hasNextPage } edges { node { id name } } } services { pageInfo { hasNextPage } edges { node { id name serviceInstances { pageInfo { hasNextPage } edges { node { environmentId latestDeployment { id status createdAt staticUrl meta } } } } } } } } } } }'
+RAILWAY_LIST_Q='query($a: String) { projects(first: 50, after: $a) { pageInfo { hasNextPage endCursor } edges { node { id name environments { pageInfo { hasNextPage } edges { node { id name } } } services { pageInfo { hasNextPage endCursor } edges { node { id name serviceInstances { pageInfo { hasNextPage } edges { node { environmentId latestDeployment { id status createdAt staticUrl meta } } } } } } } } } } }'
+# The services after the first page of one project (the list query reads 50 or so per project).
+RAILWAY_SERVICES_Q='query($p: String!, $a: String) { project(id: $p) { services(first: 50, after: $a) { pageInfo { hasNextPage endCursor } edges { node { id name serviceInstances { pageInfo { hasNextPage } edges { node { environmentId latestDeployment { id status createdAt staticUrl meta } } } } } } } } }'
 RAILWAY_DEPLOYS_Q='query($s: String!, $e: String!) { deployments(first: 20, input: {serviceId: $s, environmentId: $e}) { edges { node { id status createdAt staticUrl meta canRollback } } } }'
 
 # jq helpers. The timestamps end in Z (with or without fractions).
@@ -120,7 +122,22 @@ railway_items() {
     after="$more"; n=$((n+1))
     [ "$n" -lt 20 ] || echo "Railway: more than 1000 projects; the list stops here" >&2
   done
-  # Only the first page of these lists is read: say so when a project has more.
+  # A project with more services than the first page: the rest page by page (at most 20 pages each).
+  local pid cur pd pn
+  for pid in $(printf '%s' "$all" | jq -r '(.projects.edges // [])[].node | select(.services.pageInfo.hasNextPage == true and (.services.pageInfo.endCursor // "") != "") | .id' 2>/dev/null); do
+    case "$pid" in ''|*[!A-Za-z0-9-]*) continue ;; esac
+    cur="$(printf '%s' "$all" | jq -r --arg p "$pid" '(.projects.edges // [])[].node | select(.id == $p) | .services.pageInfo.endCursor')"
+    pn=0
+    while [ -n "$cur" ] && [ "$pn" -lt 20 ]; do
+      pd="$(railway_gql "$RAILWAY_SERVICES_Q" "$(jq -nc --arg p "$pid" --arg a "$cur" '{p:$p, a:$a}')")" || break
+      all="$(jq -nc --argjson a "$all" --argjson b "$pd" --arg p "$pid" '$a | .projects.edges |= map(if .node.id == $p then
+          .node.services.edges += ($b.project.services.edges // []) | .node.services.pageInfo = ($b.project.services.pageInfo // {hasNextPage:false}) else . end)' 2>/dev/null)" || break
+      more="$(printf '%s' "$pd" | jq -r 'if .project.services.pageInfo.hasNextPage == true then (.project.services.pageInfo.endCursor // "") else "" end' 2>/dev/null)"
+      [ "$more" != "$cur" ] || break
+      cur="$more"; pn=$((pn+1))
+    done
+  done
+  # Environments and service instances: only the first page is read; say so when a project has more.
   local cut; cut="$(printf '%s' "$all" | jq -r '[(.projects.edges // [])[].node | select(.environments.pageInfo.hasNextPage == true or .services.pageInfo.hasNextPage == true
       or any((.services.edges // [])[]; .node.serviceInstances.pageInfo.hasNextPage == true)) | .name] | join(", ")' 2>/dev/null)" || cut=""
   [ -z "$cut" ] || echo "Railway: the services or environments of $cut are not listed completely" >&2

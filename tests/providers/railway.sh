@@ -27,6 +27,8 @@ echo "body $body" >> "$CALLS"; echo "args $*" >> "$CALLS"
 case "$body" in *serviceInstanceRedeploy*) [ ! -f "${SWAP:-/nonexistent}" ] || cp "$SWAP" "$FIXTURES/railway/POST_graphql_v2.json" ;; esac
 # PAGE2: the answer (body, newline, status) for a request that asks for the page after cursor c2.
 case "$body" in *'"a":"c2"'*) [ ! -f "${PAGE2:-/nonexistent}" ] || { cat "$PAGE2"; exit 0; } ;; esac
+# SVC2: the answer for the query that reads a project's services after the first page.
+case "$body" in *'project(id:'*) [ ! -f "${SVC2:-/nonexistent}" ] || { cat "$SVC2"; exit 0; } ;; esac
 printf '%s' "$cfg" | "$REAL_CURL" "$@"
 CURL
 cat > "$tmp/bin/security" <<'SEC'
@@ -68,6 +70,18 @@ mv "$p1.new" "$p1"
 : > "$CALLS"
 expect "items: both pages are read" "$(PAGE2="$tmp/page2.json" railway_items | jq -r 'map(.sname) | index("late") != null')" "true"
 expect "items: the second request carries the cursor" "$(bodies | grep -c '"a":"c2"')" "1"
+cp "$tmp/page1.orig" "$p1"
+
+# A project with more services than the first page: the rest is read for that project.
+{ jq -c '.data.projects.edges[0].node.services.pageInfo = {hasNextPage:true,endCursor:"s2"}' <(head -n 1 "$p1"); echo 200; } > "$p1.new"; mv "$p1.new" "$p1"
+pid0="$(head -n 1 "$tmp/page1.orig" | jq -r '.data.projects.edges[0].node.id')"
+e0="$(head -n 1 "$tmp/page1.orig" | jq -r '.data.projects.edges[0].node.environments.edges[] | select(.node.name == "production") | .node.id' | head -n 1)"
+{ echo '{"data":{"project":{"services":{"pageInfo":{"hasNextPage":false,"endCursor":null},"edges":[{"node":{"id":"a0000000-0000-4000-8000-000000000098","name":"later","serviceInstances":{"edges":[{"node":{"environmentId":"'"$e0"'","latestDeployment":null}}]}}}]}}}}'; echo 200; } > "$tmp/svc2.json"
+: > "$CALLS"
+items="$(SVC2="$tmp/svc2.json" railway_items 2>"$tmp/svc.err")"
+expect "items: the services after the first page of a project are read" "$(printf '%s' "$items" | jq -r 'map(.sname) | index("later") != null')" "true"
+expect "items: the page request names the project and the cursor" "$(bodies | grep 'project(id:' | jq -c '[.variables.p, .variables.a]')" "[\"$pid0\",\"s2\"]"
+expect "items: no warning once every service is read" "$(grep -c 'not listed completely' "$tmp/svc.err")" "0"
 cp "$tmp/page1.orig" "$p1"
 
 # One query goes out as a POST with variables in the body.
