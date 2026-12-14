@@ -1,0 +1,42 @@
+# Example only: copy to .github/workflows/ in your own repo and adjust.
+#
+# A comment `/deploy-center plan` on a pull request answers with the plan: what is waiting to go live and what a
+# deploy would start, in the same comment as pr-plan-comment.yml writes. It starts nothing: `dry-run: true` wins over
+# any `deploy` value. Only people with write access count (OWNER, MEMBER, COLLABORATOR): anyone else's comment is
+# ignored. A preview or a deploy stays a click in Deploy Center or `deploys deploy <project> --preview --yes`.
+name: deploy-center command on pull requests
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-command-${{ github.event.issue.number }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    if: >-
+      github.event.issue.pull_request &&
+      startsWith(github.event.comment.body, '/deploy-center plan') &&
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      # Pin to a release tag or a full commit SHA, not a branch: this step holds your tokens.
+      - uses: Pschmetzer/deploy-center/integrations/action@v0.17.1   # a release tag (scripts/bump.sh moves it) or a full commit SHA, never @main
+        with:
+          deploy: dry-run
+          dry-run: "true"
+          only-changed: "true"
+          comment-on-pr: "true"
+          vercel-token: ${{ secrets.VERCEL_TOKEN }}
+          vercel-team: ${{ vars.DEPLOYS_VERCEL_TEAM }}
+          render-api-key: ${{ secrets.RENDER_API_KEY }}
+          repos-json: ${{ vars.DEPLOYS_REPOS_JSON }}

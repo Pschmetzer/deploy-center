@@ -353,6 +353,13 @@
           "command": "deployCenter.deployProject",
           "when": "false"
         }
+      ],
+      "scm/title": [
+        {
+          "command": "deployCenter.deployRepo",
+          "when": "scmProvider == git && deployCenter.repoWaiting",
+          "group": "navigation"
+        }
       ]
     },
     "configuration": {

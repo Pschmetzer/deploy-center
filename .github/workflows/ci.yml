@@ -292,6 +292,16 @@ jobs:
         env:
           DEPLOYS_REQUIRE_INTENTS: "1"
         run: ./build.sh --widgets
+      # The artifact itself (IDEEN-12 E #68): its signature holds over every nested bundle (widgets, helpers), and
+      # each Info.plist parses, so a broken zip is found here and not by the person who downloads it.
+      - name: Check the built app (codesign --verify --deep, plutil -lint)
+        run: |
+          d="$RUNNER_TEMP/app-check"; rm -rf "$d"; mkdir -p "$d"
+          ditto -x -k build/DeployCenter-*-universal.zip "$d"
+          app="$(find "$d" -maxdepth 2 -name '*.app' -type d | head -n 1)"
+          [ -n "$app" ] || { echo "::error::no .app in the zip"; exit 1; }
+          codesign --verify --deep --strict --verbose=2 "$app"
+          find "$app" -name Info.plist -print0 | xargs -0 plutil -lint
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: DeployCenter-unsigned

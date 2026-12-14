@@ -309,7 +309,7 @@ Status: ✅ erledigt (mit Hinweis, wenn es schon gebaut war oder nur geprüft wu
 18. ✅ [UX] vscode/package.json:35-37 – `onStartupFinished` → `workspaceContains:.git` (prüfen).
 19. ✅ [CI] ci.yml:229-247 – .vsix-Dateiliste prüfen (`vsce ls`). – schon da (Allowlist der .vsix-Dateien in ci.yml)
 20. ✅ [CI] pages.yml:116 – Smoke-Test um sitemap.xml, robots.txt, llms.txt, feed.xml, IndexNow-Key. – schon da (Smoke-Test in pages.yml)
-21. [CI] ci.yml:36 – macOS-Job nur bei relevanten Pfaden (`paths`-Filter).
+21. ✅ [CI] ci.yml:36 – macOS-Job nur bei relevanten Pfaden (`paths`-Filter). – schon da (Job `changes`, scripts/ci-mac-needed.sh)
 22. ✅ [CI] ci.yml:366-380 – `external-links` legt Issue „Tote Links“ an.
 23. ✅ [CI] ci.yml:65-86 – macOS-Suiten explizit mit `/bin/bash` (3.2).
 24. ✅ [CI] ruff-/Node-Pins ohne dependabot; Wochen-Check. – schon da (.github/dependabot.yml: npm, pip, docker)
@@ -330,7 +330,7 @@ Status: ✅ erledigt (mit Hinweis, wenn es schon gebaut war oder nur geprüft wu
 39. [Feature] Agenten-Build-Budget pro Tag (digest/classify.sh, pre-push-Warnung).
 40. ✅ [Feature] Prognose „Budget erreicht am TT.MM.“ (prüfen `monthPace`).
 41. [Feature] Action: `cost-label` am PR.
-42. [Feature] Kostenstellen `costCenter`, `deploys cost --by center --csv`.
+42. ✅ [Feature] Kostenstellen `costCenter`, `deploys cost --by center --csv`. – als `deploys cost-centers` (cost-centers.json)
 43. [Feature] Branch-Hotspots im Digest und `plan`.
 44. [Feature] Erste-Woche-Bilanz-Mitteilung aus `ledger`.
 45. [Feature] Freigabe-Vertretung `deputies`.
@@ -346,22 +346,22 @@ Status: ✅ erledigt (mit Hinweis, wenn es schon gebaut war oder nur geprüft wu
 55. [Feature] Rechner „Mein Team“ mit teilbarem Link (calculator.js).
 56. ✅ [Feature] `deploys ledger --card out.png` ohne Projektnamen. – als SVG (`deploys ledger --card saved.svg`), PNG daraus mit jedem Browser
 57. ✅ [Feature] `deploys guard simulate` (Pre-Mortem; prüfen `guard status`). – schon da als `deploys guard --dry-run`
-58. [Feature] PR-Kommentarbefehl `/deploy-center plan|preview` plus Beispiel-Workflow.
+58. ✅ [Feature] PR-Kommentarbefehl `/deploy-center plan|preview` plus Beispiel-Workflow. – nur `plan`: Vorschau und Deploy bleiben ein Klick
 59. ✅ [Feature] statuspage.sh liest `notes/`-Datei je Projekt.
 60. ✅ [Feature] `deploys report --month --md`.
 61. ✅ [Doku] README(.de).md:142-162 – Roadmap um „Nicht geplant“.
 62. ✅ [Doku] GOOD-FIRST-ISSUES.md – Zeitrahmen, Datei, Prüfbefehl je Aufgabe.
 63. ✅ [Doku] integrations/README.md:5-6 – Spalte „Schreibt?“.
-64. [Doku] einheitlicher Kopf je Add-on-README, Prüfung in scripts/check-docs.py.
+64. ✅ [Doku] einheitlicher Kopf je Add-on-README, Prüfung in scripts/check-docs.py.
 65. ✅ [Doku] Teilübersetzungen (CLI.de.md 111 vs 362, GUARD.de.md 65 vs 112) kennzeichnen.
 66. ✅ [Doku] SECURITY.md – Abschnitt „Was du als Nutzer prüfen kannst“.
 67. ✅ [CI] ci.yml – `workflow_dispatch`. – schon da (`workflow_dispatch` in ci.yml)
-68. [CI] ci.yml:98-103 – `codesign --verify --deep` und `plutil -lint` am Artefakt.
-69. [CI] pages.yml:24 – Vorschau-Artefakt `site-preview` für PRs.
+68. ✅ [CI] ci.yml:98-103 – `codesign --verify --deep` und `plutil -lint` am Artefakt.
+69. ✅ [CI] pages.yml:24 – Vorschau-Artefakt `site-preview` für PRs. – schon da (Artefakt `site-preview`)
 70. ✅ [Test] check-site.py – CSP-Hash des Theme-Skripts prüfen (prüfen). – schon da (check-site.py vergleicht die CSP-Hashes)
 71. [Test] tests/release-tests.sh – Add-on-Versionen/CHANGELOG-Köpfe, `scripts/bump.sh`.
 72. [UX] raycast/package.json:41-47 – Intervall 1m bei laufendem Build (prüfen).
-73. [UX] vscode – Aktivitätsleiste/SCM-Titelsymbol (prüfen).
+73. ✅ [UX] vscode – Aktivitätsleiste/SCM-Titelsymbol (prüfen).
 74. ✅ [Security] claude-code/hooks/hooks.json:5-14 – Hook nur für `git push*` (prüfen `if`-Unterstützung). – geprüft: after-push.sh endet selbst sofort ohne git push
 75. ✅ [Feature] `deploys prompt` als `statusLine`-Beispiel in integrations/claude-code/README.md.
 76. ✅ [Feature] `deploys start` CLI-Onboarding (prüfen `deploys setup`). – schon da als `deploys setup`

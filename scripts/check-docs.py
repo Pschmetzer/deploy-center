@@ -174,6 +174,19 @@ if os.path.exists(mcp):
 # 8. release notes stay readable: they go into the update dialog and the GitHub release as they are
 LONG_ENTRY = 500
 warnings = []
+# One head for every add-on README (IDEEN-12 E #64): a "# " title, and where a German twin exists, each one links the
+# other within its first lines, so a reader finds the other language without scrolling.
+for readme in sorted(glob.glob(os.path.join(root, "integrations", "*", "README.md"))):
+    twin = readme[:-len("README.md")] + "README.de.md"
+    rel = os.path.relpath(readme, root)
+    head = read(rel).split("\n")
+    if not head or not head[0].startswith("# "):
+        problems.append(f"{rel}: the first line is not a '# ' title")
+    if os.path.exists(twin):
+        if not any("README.de.md" in ln for ln in head[:8]):
+            problems.append(f"{rel}: link the German twin in the first lines: [Deutsch](README.de.md)")
+        if not any("(README.md)" in ln for ln in read(os.path.relpath(twin, root)).split("\n")[:8]):
+            problems.append(f"{os.path.relpath(twin, root)}: link the English page in the first lines: [English](README.md)")
 for name in sorted(os.listdir(os.path.join(root, "changes")) if os.path.isdir(os.path.join(root, "changes")) else []):
     if name.endswith(".md") and name != "README.md":
         for n, line in enumerate(read("changes/" + name).splitlines(), 1):
