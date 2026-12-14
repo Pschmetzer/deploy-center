@@ -260,7 +260,7 @@ p.sub.center{margin:0 auto 20px}
 
 /* ---- window mocks: the dark app UI, fixed colours in both themes, scaled like a picture ---- */
 .mock{margin:0;container-type:inline-size;--u:46}
-.win{--wb:#1e2024;--wt:#26282d;--wr:#24262b;--wl:#34373e;--wx:#eceef2;--wm:#9b9fa8;--wd:#6d717a;--wbl:#3d8bfd;--wli:#5aa2ff;--wor:#f5a524;--wgr:#32d74b;--wre:#ff5449;--wpu:#bf5af2;
+.win{--wb:#1e2024;--wt:#26282d;--wr:#24262b;--wl:#34373e;--wx:#eceef2;--wm:#9b9fa8;--wd:#8b8f98;--wbl:#3d8bfd;--wbt:#2b70e0;--wli:#5aa2ff;--wor:#f5a524;--wgr:#32d74b;--wre:#ff5449;--wpu:#bf5af2;
   font:calc(100cqi / var(--u)) / 1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text","Inter","Segoe UI",sans-serif;
   background:var(--wb);color:var(--wx);border-radius:1em;overflow:hidden;text-align:left;
   box-shadow:0 0 0 1px rgba(255,255,255,.08) inset,0 0 0 1px rgba(0,0,0,.6),0 2.6em 6em -2em rgba(0,0,0,.65);-webkit-font-smoothing:antialiased;user-select:none}
@@ -285,10 +285,10 @@ p.sub.center{margin:0 auto 20px}
 /* controls */
 .win .seg{display:inline-flex;background:#2e3036;border-radius:.45em;padding:.15em;gap:.1em;flex:none;white-space:nowrap}
 .win .seg span{padding:.3em .8em;border-radius:.35em;color:var(--wx)}
-.win .seg .on{background:var(--wbl);color:#fff}
+.win .seg .on{background:var(--wbt);color:#fff}
 .win .seg.grey .on{background:#4a4d55}
 .win .btnm{display:inline-flex;align-items:center;gap:.4em;padding:.35em .8em;border-radius:.45em;background:#36383f;color:var(--wx);white-space:nowrap;flex:none}
-.win .btnm.blue{background:var(--wbl);color:#fff;font-weight:600}
+.win .btnm.blue{background:var(--wbt);color:#fff;font-weight:600}
 .win .btnm.green{background:color-mix(in srgb,var(--wgr) 22%,#24262b);color:#c7f7d0}
 .win .chipm{display:inline-flex;align-items:center;gap:.35em;padding:.25em .7em;border-radius:999px;background:#2c2e34;color:var(--wx);white-space:nowrap;flex:none}
 .win .chipm.out{background:none;box-shadow:inset 0 0 0 1px #45484f}
@@ -327,7 +327,7 @@ p.sub.center{margin:0 auto 20px}
 .win .meta .bl,.win .meta .or{font-weight:600}
 .win .info{margin-left:auto;width:1.3em;height:1.3em;border-radius:50%;box-shadow:inset 0 0 0 1.3px #6d717a;color:#8b8f98;font-size:.75em;display:grid;place-items:center;flex:none}
 .win .foot{display:flex;align-items:center;gap:.8em;padding:.75em 1em;border-top:1px solid #2f3238;background:#212327}
-.win .foot .go{display:inline-flex;align-items:center;gap:.45em;padding:.5em 1.2em;border-radius:.6em;background:var(--wbl);color:#fff;font-weight:650;box-shadow:0 .4em 1.2em -.4em rgba(61,139,253,.8)}
+.win .foot .go{display:inline-flex;align-items:center;gap:.45em;padding:.5em 1.2em;border-radius:.6em;background:var(--wbt);color:#fff;font-weight:650;box-shadow:0 .4em 1.2em -.4em rgba(61,139,253,.8)}
 /* sheet (deploy question) */
 .win.sheet{max-width:none}
 .win .q{font-size:1.3em;font-weight:700;margin:0 0 .3em}
