@@ -367,7 +367,7 @@ deploys team-budget set team_abc123 20 --name "Shop team"   # a monthly limit pe
 deploys project-budget set shop 10       # a monthly warning line per project, from the forecast of `deploys forecast`; `deploys project-budget [--warn 80] [--json]` shows each one, exit 1 when one is over (a warning: it stops nothing)
 deploys share [--project shop] [--demo]  # what is red and what waits as one masked Markdown block for a chat or a ticket; --demo puts made-up names in place of the projects, --offline reads only the journal
 deploys quiet-hours [--days 60]          # the hours of the week nobody deployed in, as `deploys freeze add` lines to copy (only shown, nothing is written)
-deploys deploy-diff shop 2 1             # two deploys of one project from the journal (1 = newest, or a commit prefix): time between, commits and files, migrations and lockfiles named
+deploys deploy-diff shop 2 1             # two deploys of one project from the journal (1 = newest, or a commit prefix): time between, commits and files, migrations and lockfiles named; --markdown for a ticket or pull request
 deploys double-builds [--days 30]        # the same commit of a repository built on two platforms or by two projects; exit 1 when there is one
 deploys issue-report [--out report.md]  # version, system, tools, platforms and doctor as one Markdown block for a bug report; keys masked, home folder as ~, no project names; sends nothing
 deploys asof 7d [--project shop]         # what was live 7 days ago (or 36h, or a date) and what went live since, per project, from the journal

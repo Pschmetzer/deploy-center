@@ -65,6 +65,8 @@ expect "deploy-diff: no such deploy" "$(d deploy-diff web 9 --offline >/dev/null
 v="$(lib deploy_diff_view '{"n":2,"at":"2026-12-10T10:00:00Z","sha":"a"}' '{"n":1,"at":"2026-12-10T11:00:00Z","sha":"b"}' '{"status":"ahead","commits":[{"sha":"cccccccc","commit":{"message":"Add table\nbody"}}],"files":[{"filename":"db/migrations/001_add.sql"},{"filename":"package-lock.json"},{"filename":"src/a.ts"}]}')"
 expect "deploy-diff: migrations and lockfiles named" "$(jq -c '[.commits[0].title, .migrations, .lockfiles, (.files | length)]' <<<"$v")" '["Add table",["db/migrations/001_add.sql"],["package-lock.json"],3]'
 has "deploy-diff: printed" "$(lib deploy_diff_print <<<"$v")" "Migrations: db/migrations/001_add.sql"
+has "deploy-diff: markdown" "$(lib deploy_diff_markdown <<<"$v")" '  - `db/migrations/001_add.sql`'
+has "deploy-diff --markdown" "$(d deploy-diff web --offline --markdown)" '### Deploy #2 `aaaaaaa` → #1 `bbbbbbb`'
 o="$(DEPLOYS_JOURNAL="$DEPLOYS_JOURNAL" d double-builds --days 36500 --json)"; rc=$?
 expect "double-builds: one commit on two platforms, exit 1" "$rc:$(jq -c '[.groups[0].sha, .groups[0].platforms]' <<<"$o")" '1:["aaaaaaa",["render","vercel"]]'
 

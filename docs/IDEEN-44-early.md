@@ -12,5 +12,5 @@ gefunden. Die meisten Punkte machen die neuen Befehle dieser Runden (`share`, `q
 6. ✅ **`deploys quiet-hours --apply --yes`**: die vorgeschlagenen Zeiten wirklich als Sperrzeiten eintragen (nur mit `--yes`, sonst nur zeigen). Eine Sperre macht Deploys seltener, nie häufiger.
 7. ✅ **Übergabe nennt Projekt-Budgets**: `deploys handover` sagt, welches Projekt über seiner Linie (`project-budget`) liegt.
 8. ✅ **MCP-Werkzeuge** (lesend): `deploys_share` (maskierter Status), `deploys_rollback_prs` (was ein Rollback zurücknimmt) und `deploys_error_kind` (Art eines Build-Fehlers).
-9. ⬜ **`deploys deploy-diff --markdown`** für einen Kommentar im Ticket.
+9. ✅ **`deploys deploy-diff --markdown`** für einen Kommentar im Ticket.
 10. ⬜ **Mac-App**: `share`, `rollback-prs` und `checklist --after` im Bestätigungsblatt und im Zeilenmenü (Swift, lokale Session).
