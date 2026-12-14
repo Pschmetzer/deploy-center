@@ -80,6 +80,15 @@ k="$(kinds '{"files":[{"filename":".github/workflows/ship.yml","patch":"@@\n+   
 has "844: a workflow that calls a deploy hook" "$k" selfdeploy
 k="$(kinds '{"files":[{"filename":".github/workflows/test.yml","patch":"@@\n+      - run: npm test"}]}')"
 hasnt "844: a test workflow is not" "$k" selfdeploy
+# IDEEN-44-big #3: one list of deploy commands for selfdeploy and `deploys triggers`.
+k="$(kinds '{"files":[{"filename":".github/workflows/ship.yml","patch":"@@\n+      - run: npx wrangler pages deploy dist"}]}')"
+has "44-3: wrangler (from the triggers list) is selfdeploy too" "$k" selfdeploy
+k="$(kinds '{"files":[{"filename":".github/workflows/ship.yml","patch":"@@\n+      - run: DOCTL apps create-deployment 123"}]}')"
+has "44-3: doctl, any case" "$k" selfdeploy
+wre() { ( DEPLOYS_LIB=1 . ./deploys; printf '%s\n' "$1" | grep -ciE "$WORKFLOW_DEPLOY_RE" ); }
+expect "44-3: triggers knows railway up (from the risk list)" "$(wre '        run: railway up --service web')" 1
+expect "44-3: triggers knows flyctl deploy" "$(wre '        run: flyctl deploy --remote-only')" 1
+expect "44-3: a plain build is no deploy" "$(wre '        run: npm run build')" 0
 expect "840: a lockfile alone" "$(kinds '{"files":[{"filename":"package-lock.json"}]}')" '["lockfile","lockonly"]'
 expect "840: lockfile and manifest" "$(kinds '{"files":[{"filename":"package-lock.json"},{"filename":"package.json"}]}')" '["lockfile"]'
 k="$(kinds '{"base_commit":{"sha":"abcdef1234"},"commits":[{"sha":"9999999aa","commit":{"message":"Revert\n\nThis reverts commit abcdef1234."}}],"files":[{"filename":"a.js"}]}')"
@@ -165,6 +174,15 @@ pc="$( (DEPLOYS_LIB=1 . ./deploys; . lib/x-provider-check.sh; echo '[{"name":"b"
 has "371: a missing key is named" "$pc" "b: missing id"
 has "371: a phase without latestId is named" "$pc" "a phase but no latestId"
 expect "371: a list that is no array" "$( (DEPLOYS_LIB=1 . ./deploys; . lib/x-provider-check.sh; echo '{}' | pc_check x | jq -r '.problems[0]') )" "the list is not a JSON array"
+
+# IDEEN-44-big #8: morning names the autofix PRs whose project is green again.
+printf '#!/bin/bash\necho '"'"'{"stale":[{"name":"shop","repo":"acme/shop","number":7,"url":"u7"}],"count":1}'"'"'\n' > "$tmp/fake-self"; chmod +x "$tmp/fake-self"
+printf '#!/bin/bash\nexit 0\n' > "$tmp/gh"; chmod +x "$tmp/gh"
+mas() { ( DEPLOYS_LIB=1 . ./deploys; SELF="$tmp/fake-self"; PATH="$tmp:$PATH"; echo '{}' | morning_autofix_stale "$1" ) 2>/dev/null; }
+expect "44-8: morning lists the stale autofix PR" "$(mas 0 | jq -c '.autofixStale')" '{"count":1,"prs":[{"name":"shop","repo":"acme/shop","number":7,"url":"u7"}]}'
+expect "44-8: offline it does not ask" "$(mas 1 | jq -c '.autofixStale')" null
+t="$( (DEPLOYS_LIB=1 . ./deploys; mas 0 | jq -c '. + {hours:24, until:"2026-12-01T08:00:00Z", deployed:[], failed:[], merged:[], autofix:{handedOver:0}, waiting:[]}' | morning_text) 2>/dev/null)"
+has "44-8: the report line" "$t" "Autofix PRs green again: 1 (shop #7), to close by hand  ->  deploys autofix-stale"
 
 echo
 [ "$fails" = 0 ] && echo "All passed." || { echo "$fails failed."; exit 1; }
