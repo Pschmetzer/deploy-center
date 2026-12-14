@@ -73,6 +73,7 @@ tests/morning-tests.sh
 tests/evening-tests.sh
 tests/autoship-tests.sh
 tests/tasks-tests.sh
+tests/buildcache-tests.sh
 tests/prscheck-merge-tests.sh
 tests/joblock-tests.sh
 tests/cli/claude-browser.sh

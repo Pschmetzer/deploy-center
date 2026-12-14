@@ -435,6 +435,7 @@ deploys scan status | list | log <id>   # installed and logged in, the newest sc
 deploys check start owner/repo [branch] # OSV-Scanner, gitleaks and Semgrep on a fresh copy, on this Mac (SCAN.md)
 deploys nightly history [--limit N]      # the last runs: when, repos, new findings, failures (--json too)
 deploys nightly schedule on [HH:MM]     # the check on every repo each night, only new findings count; `nightly fix on`: Claude opens fix PRs (SCAN.md)
+deploys build-cache setup vercel --team <slug>   # one Turborepo remote cache for this Mac, cloud sessions and night runs (Vercel's free one, or `setup self --url`); token: `pbpaste | deploys build-cache set-token` (keychain); on|off <owner/repo>, exec -- <cmd>, env, cloud, check, status (PERF.md)
 deploys check show <id>                 # the findings, secrets redacted
 deploys overview [--no-prs] [--json]    # what the checks found per repo and the fix pull requests (reads only)
 deploys config [--json] [--refresh]     # every setting in effect (shared files, this Mac) and where each came from
@@ -656,6 +657,7 @@ Examples for scripts: [Use deploys in scripts: exit codes and JSON](https://depl
 | `DEPLOYS_SCAN_MODEL` | the model of a scan (default `sonnet`) |
 | `DEPLOYS_SCAN_DIR` | where scan results are kept (default `scan/` in the config folder) |
 | `DEPLOYS_NIGHTLY_MAX_SCANS` | scans one nightly check may start (default 2) |
+| `DEPLOYS_BUILD_CACHE_TOKEN` | the token of `deploys build-cache` instead of the keychain (PERF.md) |
 | `DEPLOYS_AMPLIFY_LOG_BYTES` | bytes read from the end of each Amplify step log (default 262144) |
 | `DEPLOYS_AMPLIFY_PARALLEL` | Amplify apps read at once (default `DEPLOYS_PARALLEL`, else 4) |
 | `DEPLOYS_GHPAGES_SITES` | GitHub Pages sites, space separated: `owner/repo[:workflow.yml[@branch]]` |
