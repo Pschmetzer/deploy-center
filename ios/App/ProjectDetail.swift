@@ -24,7 +24,7 @@ struct ProjectDetail: View {
                     if let r = store.running[p.key] {
                         HStack(spacing: 6) {
                             ProgressView().controlSize(.small).accessibilityHidden(true)
-                            Text(r == "rollback" ? PhoneProject.stateWord(r) : L("deploying: ", "deployt: ") + PhoneProject.stateWord(r))
+                            Text(PhoneProject.runningText(r))
                         }.foregroundStyle(Color.activeText)
                     } else {
                         HStack(spacing: 6) { Image(systemName: p.icon).accessibilityHidden(true); Text(p.stateText) }.foregroundStyle(p.tint)
@@ -37,7 +37,8 @@ struct ProjectDetail: View {
                          : p.autoDeploy ? L("on: every push builds", "an: jeder Push baut") : L("off", "aus"))
                         .foregroundStyle(p.autoDeploy ? Color.warningText : .secondary)
                 }
-                if let r = p.repo { LabeledContent(L("Repository", "Repository"), value: r + (p.branch.map { " · \($0)" } ?? "")) }
+                // The repository names the project: not while "Hide names" is on.
+                if let r = p.repo, !NameMask.on { LabeledContent(L("Repository", "Repository"), value: r + (p.branch.map { " · \($0)" } ?? "")) }
                 if let h = p.otherHost { LabeledContent(L("Repository", "Repository"), value: L("on \(h) (only GitHub is read)", "auf \(h) (gelesen wird nur GitHub)")) }
                 if let d = p.shownDomain { LabeledContent(L("Domain", "Domain"), value: d) }
                 if let n = p.openPRs { LabeledContent(L("Open pull requests", "Offene Pull Requests"), value: "\(n)" + (p.openPRsCapped ? "+" : "")) }
@@ -128,7 +129,7 @@ struct ProjectDetail: View {
                 if p.building, store.running[p.key] == nil, p.latestId != nil, !store.offline {
                     Button { Task { await store.followBuild(p) } } label: { Label(L("Follow the build", "Build verfolgen"), systemImage: "eye") }
                 }
-                if store.buildId(p) != nil && (p.building || store.running[p.key].map { $0 != "rollback" && $0 != "starting" } == true) {
+                if store.buildId(p) != nil && (p.building || store.running[p.key].map { !["rollback", "starting", "service"].contains($0) } == true) {
                     Button(role: .destructive) { confirmCancel = true } label: {
                         Label(L("Cancel the build …", "Build abbrechen …"), systemImage: "stop.circle")
                     }
@@ -145,13 +146,13 @@ struct ProjectDetail: View {
                 if p.provider == .render {
                     ForEach(p.paused ? [RenderAction.resume] : [.restart, .suspend], id: \.self) { a in
                         Button(role: a == .suspend ? .destructive : nil) { renderAction = a } label: { Label(a.title, systemImage: a.icon) }
-                            .disabled(busy || p.building)
+                            .disabled(busy || p.building || store.offline)
                     }
                     Button { confirmAuto = true } label: {
                         Label(p.autoDeploy ? L("Turn off auto-deploy …", "Auto-Deploy abschalten …") : L("Turn on auto-deploy …", "Auto-Deploy einschalten …"),
                               systemImage: p.autoDeploy ? "bolt.slash" : "bolt")
                     }
-                    .disabled(busy || p.paused)
+                    .disabled(busy || p.paused || store.offline)
                 }
             } footer: {
                 let how = store.unlockName
