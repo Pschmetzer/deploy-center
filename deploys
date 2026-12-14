@@ -1277,8 +1277,9 @@ ci_of() {  # ci_of <owner/repo> <sha or branch>: the verdict as one line of JSON
   # Every page: a monorepo matrix can have more than 100 check runs, and a red one on page 2
   # must not read as green. --paginate prints one object per page; they are joined below.
   gh api --paginate "repos/$1/commits/$2/check-runs?per_page=100" > "$t/r" 2>/dev/null || rc=$((rc + 1))
-  # Neither answer: GitHub is down or gh is not logged in. That is not "no checks".
+  # Neither answer (GitHub down, gh not logged in) is not "no checks"; one answer alone could read a red run as green.
   if [ "$rc" = 2 ]; then echo '{"state":"unknown","reason":"GitHub could not be asked (is gh logged in?)"}'
+  elif [ "$rc" = 1 ]; then echo '{"state":"unknown","reason":"GitHub answered only part of the CI (statuses or check runs): try again"}'
   else
     # One object per page: the first one has the state, the statuses of every page are joined.
     jq -sc '(.[0] // {}) + {statuses:[.[] | (.statuses // [])[]]}' "$t/s" > "$t/s.t" 2>/dev/null && mv "$t/s.t" "$t/s" || : > "$t/s"
@@ -3053,7 +3054,7 @@ check_args() {  # check_args [--platform <p>] <args...>: every value that is not
   local skip=0   # --grep and --then take any text: a path, a question mark, a script
   for a in "$@"; do
     [ "$skip" = 0 ] || { skip=0; continue; }
-    case "$a" in --grep|--then) skip=1 ;; --*) ;; *) safe_name "$a" "$p";; esac
+    case "$a" in --grep|--then) skip=1 ;; --*|-[A-Za-z]) ;; *) safe_name "$a" "$p";; esac
   done
 }
 
@@ -3272,15 +3273,6 @@ provider_cmd() {
 # watch: only the shared phase decides that a deploy is over; and how long it took, for people.
 # watch_final, watch_took, watch_jitter, watch_json and watch_stop_all are in lib/verify.sh.
 
-# `deploy <group> --json`: the starts so far as one array (GROUP_STARTS), for a group only.
-group_json_out() { [ "$json" != 1 ] || [ "$1" -le 1 ] || echo "$GROUP_STARTS"; }
-# A start that failed has said why on stderr; that stays the last line for one project.
-group_stop() {  # group_stop <project> <members in the group>
-  group_json_out "$2"
-  [ "$2" -le 1 ] || echo "$1 did not start; the rest of the group was not started." >&2
-  exit 1
-}
-
 case "${1:-} ${2:-}" in
   "where "*)
     # Where things are and who is logged in, for a person (doctor is the same for the app).
@@ -3316,6 +3308,7 @@ case "${1:-} ${2:-}" in
     # Checked before anything starts: a wrong time used to fail in watch, after the build was paid for.
     [ -z "$wto" ] || duration_s "$wto" >/dev/null || die_usage "--timeout takes a time: 90s, 30m or 2h, not \"$wto\". Nothing was started."
     [ -z "$wto" ] || [ -n "$wait_" ] || echo "Note: --timeout only counts with --wait; ignored." >&2
+    [ -z "$sha" ] || [ -z "$ref" ] || die_usage "--sha or --ref, not both. Nothing was started."
     # "group:<name>" is always the group. A bare name that is a group and a project as well is
     # refused: the group used to win, and the project could not be deployed alone any more.
     gname="$name"; isgroup=""; case "$name" in group:*) gname="${name#group:}"; isgroup=1 ;; esac
@@ -3521,7 +3514,9 @@ case "${1:-} ${2:-}" in
   "rollback "*|"cancel "*)
     # rollback|cancel <project> [<deploy>]: the project on whichever platform it is on; the provider's own
     # command does the work (so the window, the journal and the observer rule are the same as there).
-    verb="$1"; name="$2"; r="$(lookup "$name")" || exit 1
+    # The words after the project are checked first (rollback_args): a dash word must not reach the host as an id.
+    verb="$1"; name="$2"; rollback_args "$verb" "${@:3}"; set -- "$verb" "$name" ${RB_ARGS[@]+"${RB_ARGS[@]}"}
+    r="$(lookup "$name")" || exit 1
     plat="${r%%$'\t'*}"; pid="${r#*$'\t'}"
     need_cap "$plat" "$verb" "$verb $name"
     if [ "$verb" = rollback ] && args_has --dry-run "${@:3}"; then rollback_dry "$plat" "$pid" "$name" "$(printf '%s\n' "${@:3}" | grep -v '^-' | head -n 1 || true)"; exit $?; fi
@@ -3933,10 +3928,10 @@ case "${1:-} ${2:-}" in
 
   "diff "*|"notes "*)
     # What is merged but not live for one project, from the same data the window shows.
-    p="${2:?project}"; nfmt=""
-    if [ "$1" = notes ] && [ "${3:-}" = --format ]; then
-      case "${4:-}" in slack|markdown|html) nfmt="$4" ;; *) die_usage "--format takes slack, markdown or html" ;; esac
-    fi
+    p="${2:?project}"; nfmt=""   # an unknown word is refused, not passed over (notes web --days 7 was ignored)
+    for _a in "${@:3}"; do case "$_a" in --format=*) nfmt="${_a#--format=}" ;; --format) nfmt=-;; *) [ "$nfmt" = - ] && nfmt="$_a" || die_usage "Unknown option $_a. Usage: deploys $1 <project>$([ "$1" = notes ] && echo " [--format slack|markdown|html]") [--json]";; esac; done
+    [ "$1" = notes ] || [ -z "$nfmt" ] || die_usage "Unknown option --format. Usage: deploys diff <project> [--json]"
+    case "$nfmt" in ""|slack|markdown|html) ;; *) die_usage "--format takes slack, markdown or html" ;; esac
     resolve "$p"; p="$PNAME"
     j="$(DEPLOYS_ONLY="$p" DEPLOYS_ONLY_ID="$PID" "$SELF" "$PLAT" json | jq -c --arg p "$p" --arg id "$PID" '[.[] | select(.id == $id or .name == $p)][0] // empty')"
     [ -n "$j" ] || die "$p not found"

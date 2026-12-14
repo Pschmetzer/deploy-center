@@ -83,9 +83,9 @@ completion:zsh bash fish
 self-update:--check --json
 exit-codes:"
     # The flags of a command or provider verb (third place on): "<verb>:<flags>". Offered after a word that starts with -.
-    flags_table="deploy:--preview --sha --wait --timeout --dry-run --force --no-cache --json
+    flags_table="deploy:--preview --sha --ref --wait --timeout --dry-run --force --no-cache --json
 deploy-changed:--yes --dry-run --when-green --wait --strict --by-rules --skip-failed --between --only --exclude --platform --max --wait-for-window --force --json
-watch:--preview --timeout --interval --quiet --json --and
+watch:--preview --timeout --interval --quiet --json --and --notify --then
 verify:--path --expect --follow --tries --every --need --max-time --match --header --cert-days --warmup --retry-connrefused --watch-timeout --rollback-after --no-rollback --url --json
 logs:--id --runtime --follow --grep --json
 rollback:--yes --dry-run --to --json
@@ -99,8 +99,8 @@ autodeploy-on:--yes --dry-run
 ai:--question --lang --json
 autofix:--dry-run --only --again --preview --json
 ci:--wait --exit-code --json
-changed:--json --platform --min-age --sort
-notes:--json --days
+changed:--why --platform --min-age --sort --json
+notes:--format --json
 diff:--json
 costs:--json
 scan:--findings --json
@@ -109,10 +109,6 @@ desktop-sessions:--json --idle-hours --yes --finished --status --prompt
 failing:--unacked --json
 flaky:--days --within --min --json
 pairs:--days --within --json
-changed:--why --platform --min-age --sort --json
-watch:--preview --timeout --interval --quiet --json --and --notify --then
-deploy:--preview --sha --ref --wait --timeout --dry-run
-notes:--format --json
 schedule:--name --weekdays --when-green --skip-failed --only-green-risk
 sessions:--hours --repo --summary --json
 clean:--root --days --worktrees --docker --min-free --yes --json

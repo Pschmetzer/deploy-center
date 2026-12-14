@@ -108,7 +108,7 @@ x_evening_main() {
     shift
   done
   log_rotate DeployCenter-evening
-  now="${DEPLOYS_NOW:-$(date +%s)}"
+  now="$(if [ -n "${DEPLOYS_NOW:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then echo "$DEPLOYS_NOW"; else date +%s; fi)"
   if [ -n "$hours" ]; then since=$((now - 10#$hours * 3600))
   # Midnight itself, not "now minus the clock": on the days the clocks change that is an hour off.
   else since="$(date -j -r "$now" -v0H -v0M -v0S +%s 2>/dev/null || date -d "$(date -d "@$now" +%Y-%m-%d) 00:00" +%s)"; fi

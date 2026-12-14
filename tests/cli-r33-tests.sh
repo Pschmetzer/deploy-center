@@ -89,5 +89,42 @@ cli window >/dev/null 2>&1; expect "window alone still works" "$?" 0
 miss=""; for c in $(grep -oE '^#   deploys [a-z][a-z-]+' deploys | awk '{print $3}' | sort -u); do grep -qE "deploys ([a-z-]+ \| )*$c([^a-z-]|$)|\`$c\`|deploys $c" docs/CLI.de.md || miss="$miss $c"; done
 expect "docs/CLI.de.md names every command of the help" "$miss" ""
 
+# --- Round 34 (docs/IDEEN-34.md, cli) ---
+cat > "$app/providers/zroll.sh" <<'FAKE'
+zroll_meta() { printf '%s\n' '{"id":"zroll","label":"Roll","noun":"project","defaultOn":false,"keyEnv":[],"keychain":"","caps":{"rollback":true,"cancel":true}}'; }
+zroll_ready() { return 0; }
+zroll_json() { echo '[{"id":"r1","name":"roll","auto":false}]'; }
+zroll_has() { [ "$1" = roll ] && echo r1; }
+zroll_rollback() { echo "rollback $*" >> "$ROLLLOG"; echo '{}'; }
+zroll_cancel() { echo "cancel $*" >> "$ROLLLOG"; echo '{}'; }
+FAKE
+printf '{"enabled":["zroll"]}' > "$DEPLOYS_CONFIG/providers.json"
+export ROLLLOG="$tmp/roll.log"; : > "$ROLLLOG"
+fake rollback roll --yes >/dev/null 2>&1; expect "rollback --yes: taken, never sent as a deploy id" "$?:$(cat "$ROLLLOG")" "0:rollback r1"
+: > "$ROLLLOG"; fake rollback roll --to dpl_1 >/dev/null 2>&1; expect "rollback --to <id>: the id goes along" "$(cat "$ROLLLOG")" "rollback r1 dpl_1"
+: > "$ROLLLOG"; fake rollback roll -n >/dev/null 2>&1; expect "rollback -n: refused, nothing sent" "$?:$(wc -l < "$ROLLLOG" | tr -d ' ')" "2:0"
+: > "$ROLLLOG"; fake cancel roll --dry-run >/dev/null 2>&1; expect "cancel --dry-run: refused, nothing sent" "$?:$(wc -l < "$ROLLLOG" | tr -d ' ')" "2:0"
+printf '{"enabled":["zfake"]}' > "$DEPLOYS_CONFIG/providers.json"
+fake notes shop --days 7 >/dev/null 2>&1; expect "notes: an unknown option is refused" "$?" 2
+fake diff shop --format slack >/dev/null 2>&1; expect "diff: --format is notes only" "$?" 2
+fake deploy shop --sha abcdef1 --ref main >/dev/null 2>&1; expect "deploy: --sha and --ref together are refused" "$?" 2
+fake logs shop -f >/dev/null 2>"$tmp/lf.err"; expect "logs -f: not read as a project name" "$(grep -c 'Invalid name' "$tmp/lf.err")" 0
+start=$(date +%s); fake lock shop >/dev/null 2>&1; fake lock shop "release" >/dev/null 2>&1
+expect "lock without a reason leaves no file lock behind (the next lock does not wait)" "$(( $(date +%s) - start < 4 ))" 1
+fake unlock shop >/dev/null 2>&1
+fake verify shop --path >/dev/null 2>&1; expect "verify: --path without a value is a wrong option (3)" "$?" 3
+# ci: one of the two GitHub answers missing is unknown, never green.
+cat > "$tmp/bin/gh" <<'GH'
+#!/bin/bash
+case "$*" in *check-runs*) exit 1 ;; *status*) echo '{"state":"success","statuses":[{"state":"success","context":"lint"}]}' ;; *) exit 1 ;; esac
+GH
+chmod +x "$tmp/bin/gh"
+expect "ci: check runs unreadable is unknown, not green" "$(cli ci acme/shop abc1234 --json 2>/dev/null | jq -r .state)" "unknown"
+rm -f "$tmp/bin/gh"
+# DEPLOYS_NOW counts only in tests: a stray one in a shell is not read.
+expect "DEPLOYS_NOW outside tests is not read" "$(DEPLOYS_TESTING= DEPLOYS_NOW="fri 15:30 2026-11-13" bash -c '. lib/prs.sh 2>/dev/null; prs_now' | grep -c '^[0-9][0-9]*$')" 1
+# completion: each command has one line in the flag table (a second one was never reached).
+expect "completion: no command twice in the flag table" "$(sed -n '/flags_table="/,/"$/p' lib/completion.sh | sed 's/^ *flags_table="//' | cut -d: -f1 | sort | uniq -d | tr '\n' ' ')" ""
+
 echo; [ "$fails" = 0 ] && echo "cli-r33: all passed" || echo "cli-r33: $fails failed"
 [ "$fails" = 0 ]

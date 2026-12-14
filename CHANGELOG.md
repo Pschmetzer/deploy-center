@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- CLI: a CI verdict with only one of GitHub's two answers is `unknown`, never green; `rollback`/`cancel` refuse unknown options (`--yes` and `--to <id>` are taken) instead of sending them to the host as a deploy id; `deploy --sha` with `--ref` is refused; `notes`/`diff` refuse unknown options; `logs <p> -f` works; `lock` without a reason leaves no file lock behind; `verify --path` without a value exits 3; `deploy-at` refuses a day that does not exist and finds tomorrow on the day the clocks go back; tab completion offers `deploy --ref`, `watch --then`, `changed --why`, `notes --format`.
 - Hosts: a sleeping Railway service counts as live (also for rollback); `logs <p> 0` no longer prints the whole Heroku or Railway log; Netlify and Render refuse a rollback when the live deploy is not among the newest 20; Cloudflare errors always name a cause; GitHub Pages refuses a short name two owners share; Render and Vercel check the `--sha` value.
 - `deploys calendar` writes the closed times of a window with a time zone in UTC (that zone's offset on each day), so calendars without the zone's definition and the change to summer or winter time read them right; without a zone they stay floating times.
 - Speed counts the deploys after a round from `deploy-changed --json` instead of reading "N started" from its text; the speed journal gets one line per project.
