@@ -20,6 +20,8 @@ vercel_ready() {
 # The team the commands act on. Detected once and remembered; a personal account has none.
 # A team id goes into every API query string: letters, digits, _ and - only.
 valid_team() { case "$1" in *[!A-Za-z0-9_-]*) return 1;; esac; }
+# A project name or id goes into a URL path: letters, digits, . _ - only (no ?, #, / or ..).
+valid_project() { case "$1" in ''|-*|.|..|*[!A-Za-z0-9._-]*) return 1;; esac; }
 vercel_team() {
   if [ -n "${DEPLOYS_VERCEL_TEAM:-}" ]; then
     valid_team "$DEPLOYS_VERCEL_TEAM" || die "DEPLOYS_VERCEL_TEAM is not a team id"
@@ -194,6 +196,7 @@ vercel_repos_edit() {
 
 vercel_off_one() {
   local p="$1" info e why
+  valid_project "$p" || die "Vercel: \"$p\" is not a project name"
   e="$(mktemp)"
   if ! info="$(vercel_call "/v9/projects/$p" 2>"$e")"; then
     why="$(tail -n 1 "$e")"; rm -f "$e"
@@ -235,6 +238,7 @@ vercel_off() {
 # Auto-deploy back on: Git connected again from the remembered repo. Every push builds (and costs) again.
 vercel_on_one() {
   local p="$1" r t=github body err e u
+  valid_project "$p" || die "Vercel: \"$p\" is not a project name"
   # A GitLab link is connected again in Vercel's dashboard: the body for it is not known here.
   if [ "$(jq -r --arg p "$p" '.[$p].type // ""' "$REPOS")" = gitlab ]; then
     die "Vercel: $p deploys from GitLab ($(jq -r --arg p "$p" '.[$p].repo' "$REPOS")); connect it again in the Vercel dashboard (Settings > Git). Deploys from here keep working without it."
@@ -372,8 +376,8 @@ vercel_start() {
   body="$(mktemp)"
   jq --arg p "$target" --arg prev "$preview" --arg sha "$sha" '.[$p] as $r | {name:$p, project:$p}
     + (if $prev == "" then {target:"production"} else {} end)
-    + {gitSource:(if $r.type == "gitlab" then {type:"gitlab", ref:$r.ref, projectId:$r.projectId}
-                  else {type:"github", ref:$r.ref} + (if $r.repoId then {repoId:$r.repoId} else {org:$r.org, repo:$r.repo} end) end
+    + {gitSource:(if $r.type == "gitlab" then {type:"gitlab", ref:($r.ref // "main"), projectId:$r.projectId}
+                  else {type:"github", ref:($r.ref // "main")} + (if $r.repoId then {repoId:$r.repoId} else {org:$r.org, repo:$r.repo} end) end
                   + (if $sha != "" then {sha:$sha} else {} end))}' <<< "$repos" > "$body"
   local errf u rc=0; u="$(with_team /v13/deployments)" || { rm -f "$lock" "$body"; exit 1; }
   errf="$(mktemp)"
@@ -490,6 +494,7 @@ vercel_json() {
 # Exit 1: no such project. Exit 2: Vercel could not be asked (the reason on stderr), which is not
 # "not found".
 vercel_has() {
+  valid_project "${1:-}" || return 1
   local e rc=0; e="$(mktemp)"
   vercel_call "/v9/projects/$1" >/dev/null 2>"$e" || rc=$?
   if [ "$rc" = 0 ]; then rm -f "$e"; echo "$1"; return 0; fi
@@ -516,21 +521,23 @@ vercel_env_ages() {
 vercel_status() {
   case "${2:-}" in ''|*[!A-Za-z0-9_-]*) die "Vercel: \"${2:-}\" is not a deployment id" ;; esac
   vercel_call "/v13/deployments/${2:?deployment id}" \
-    | jq -r "$VERCEL_PHASE"'"\(.id // .uid)\t\((.readyState // .status) | vphase // "")\t\(.readyState // .status // "?")"'
+    | jq -r "$VERCEL_PHASE"'if (.id // .uid) == null then error("Vercel: no deployment in the answer") else
+        "\(.id // .uid)\t\((.readyState // .status) | vphase // "")\t\(.readyState // .status // "?")" end'
 }
 
 # The newest deployment of a project: production, or any target with --preview. "none" if there is none.
 vercel_latest() {
   local tgt="&target=production"; [ "${2:-}" = --preview ] && tgt=""
   vercel_call "/v6/deployments?app=$(vuri "$1")&limit=1$tgt" \
-    | jq -r "$VERCEL_PHASE"'.deployments[0] // null | if . == null then "none\t\tnone" else "\(.uid)\t\(.state | vphase // "")\t\(.state // "?")" end'
+    | jq -r "$VERCEL_PHASE"'if (.deployments | type) != "array" then error("Vercel: no deployment list in the answer") else . end
+        | .deployments[0] // null | if . == null then "none\t\tnone" else "\(.uid)\t\(.state | vphase // "")\t\(.state // "?")" end'
 }
 
 # vercel_cli_previews <project>: the newest preview deployment per pull request (per branch when
 # no PR is named): [{id, pr, branch, url, state, phase, at}]. Vercel does not say whether the PR is
 # still open; the list is what the newest 50 deployments hold.
 vercel_cli_previews() {
-  vercel_call "/v6/deployments?app=$(vuri "${1:?project}")&limit=50" | jq "$VERCEL_PHASE$VERCEL_META"'[.deployments[]?
+  vercel_call "/v6/deployments?app=$(vuri "${1:?project}")&limit=50" | jq "$VERCEL_PHASE$VERCEL_META"'if (.deployments | type) != "array" then error("Vercel: no deployment list in the answer") else . end | [.deployments[]
       | select((.target // "preview") != "production")
       | {id:.uid, pr:(.meta.githubPrId // .meta.gitlabMergeRequestId // null), branch:(.meta.githubCommitRef // .meta.gitlabCommitRef // null),
          url:(if .url then "https://\(.url)" else null end), state, phase:(.state | vphase), at:((.created // 0) / 1000 | floor)}]
@@ -554,6 +561,7 @@ vercel_cancel() {
 # wasLive, liveId, projectId}; reads only. vercel_rollback uses it, so `deploys rollback <p> --dry-run` names the same one.
 vercel_rollback_target() {
   local p="${1:?project}" cur proj list t
+  valid_project "$p" || die "Vercel: \"$p\" is not a project name"
   # "Before" means before the deployment that is live now, which after an earlier rollback or a
   # promotion is not always the newest one. One read of the project gives that and its id.
   proj="$(vercel_call "/v9/projects/$p")" || die "Could not read the Vercel project $p"
@@ -568,18 +576,22 @@ vercel_rollback_target() {
         | ($d[$i].meta // {} | vsha) as $sha
         # An older deploy of the same commit (a redeploy) would change nothing: skip to a different one.
         | ($d | to_entries | map(select(.key > $i) | .value)
-           | map(select($sha == null or ((.meta // {} | vsha) // "") != $sha)) | .[0]) as $t
+           | map(select($sha == null or ((.meta // {} | vsha) // "") != $sha))
+           # Vercel says when a build was never live (staged, not promoted): not a target.
+           | map(select(.isRollbackCandidate != false)) | .[0]) as $t
         | if $t == null then empty else {id:$t.uid, sha:($t.meta // {} | vsha), createdAt:((($t.createdAt // $t.created // 0) / 1000) | floor),
-            wasLive:($t.isRollbackCandidate // null), liveId:$cur, projectId:$pid} end')"
+            wasLive:$t.isRollbackCandidate, liveId:$cur, projectId:$pid} end')"
   [ -n "$t" ] || die "No earlier production deployment of $p to roll back to"
   echo "$t"
 }
 
 vercel_rollback() {
   local p="${1:?project}" t prev pid err
+  valid_project "$p" || die "Vercel: \"$p\" is not a project name"
   if [ -n "${2:-}" ]; then
     case "$2" in *[!A-Za-z0-9_-]*) die "Not a deployment id: $2" ;; esac
     prev="$2"; pid="$(vercel_call "/v9/projects/$p" | jq -r '.id // empty')" || die "Could not read the Vercel project $p"
+    [ -n "$pid" ] || die "Could not read the Vercel project $p"   # its name would get a 404 on the rollback endpoint
   else
     t="$(vercel_rollback_target "$p")" || exit 1
     prev="$(jq -r .id <<<"$t")"
@@ -603,7 +615,9 @@ vercel_logs() {
   local p="$1" n="${2:-80}" d="${3:-}"
   # jq's .[-0:] is the whole array: 0 lines must not print the whole log.
   case "$n" in ''|*[!0-9]*|0) die "lines must be a number, 1 or more";; esac
-  [ -n "$d" ] || d="$(vercel_call "/v6/deployments?app=$(vuri "$p")&limit=1&target=production" | jq -r '.deployments[0].uid // empty')"
+  [ -n "$d" ] || d="$(vercel_call "/v6/deployments?app=$(vuri "$p")&limit=1&target=production" \
+    | jq -r 'if (.deployments | type) == "array" then .deployments[0].uid // empty else error("no list") end')" \
+    || die "Vercel: could not read the deployments of $p"
   [ -n "$d" ] || die "No deployment of $p"
   case "$d" in *[!A-Za-z0-9_-]*) die "Vercel: \"$d\" is not a deployment id" ;; esac
   vercel_call "/v3/deployments/$d/events?builds=1&direction=backward&limit=2000" \
@@ -613,6 +627,7 @@ vercel_logs() {
 # The site, or with --dashboard the project's page at Vercel.
 vercel_url() {
   local p="$1" slug
+  valid_project "$p" || die "Vercel: \"$p\" is not a project name"
   if [ "${2:-}" = "--dashboard" ]; then
     # A team's page is under its slug, a personal account's under the user name.
     if [ -n "$(vercel_team)" ]; then slug="$(vercel_call "/v2/teams/$(vercel_team)" | jq -r '.slug // empty' 2>/dev/null || true)"
