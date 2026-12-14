@@ -509,6 +509,13 @@ def german_pages(pages):
 
 # Hand-written descriptions of the German pages (what a search result shows); a page not listed here takes its first paragraph.
 DESC_DE = {
+    "extras": "deploys more listet die Zusatzbefehle aus lib/x-*.sh mit je einer Zeile und zeigt, wie man einen eigenen dazulegt.",
+    "prs": "deploys prs hält deine offenen Pull Requests in jedem Repo frei von Merge-Konflikten und mergt die grünen (opt-in).",
+    "repos": "deploys repos hält die lokalen Checkouts deiner Projekte auf dem Stand von origin/main und meldet die, die dich brauchen.",
+    "cloudflare-pages": "Cloudflare Pages in Deploy Center: ein API-Token, Push-Deploys abschalten, ein Selbsttest und Projekte von Hand deployen.",
+    "aws-amplify": "AWS Amplify Hosting in Deploy Center: ein AWS-Profil, Auto-Build je Branch aus und Deploys von Hand.",
+    "integrations": "Erweiterungen rund um die deploys-CLI: GitHub Action, Status-Badges, Tageszusammenfassung, Pre-Push-Hook, MCP-Server und Docker-Image.",
+    "verify": "Ein Release von Deploy Center prüfen, bevor du es öffnest: SHA-256, codesign und Gatekeeper.",
     "savings": "Mit deploys simulate die Kosten von Auto-Deploy schätzen und mit deploys ledger anzeigen, was bisher gespart wurde.",
     "integrations/hooks": "Ein git-pre-push-Hook, der warnt, wie viele Builds ein Push bei Projekten starten würde, die noch bei jedem Push deployen.",
     "integrations/vercel-shim": "Ein kleines vercel vor der echten CLI, das das Token aus dem Schlüsselbund weitergibt: Eine abgelaufene Anmeldung öffnet keinen Browser mehr.",
@@ -743,7 +750,7 @@ def build_pages(pages):
         if p.lang == "de":
             p.label = re.split(r"\s*[:(]", p.title)[0].strip() or p.title
         if not p.description:
-            paras = [re.sub(r"<[^>]+>", "", html.unescape(x)) for x in re.findall(r"<p>(.*?)</p>", p.body, re.S)]
+            paras = [re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", html.unescape(x))).strip() for x in re.findall(r"<p>(.*?)</p>", p.body, re.S)]
             if p.lang == "de":  # the first paragraph is the note that this is the German version
                 paras = [x for x in paras if not x.startswith("Die deutsche Fassung") and not x.startswith("Deutsche Fassung") and not x.startswith("Eine kurze deutsche")] or paras
             p.description = DESC_DE.get(p.slug) or (paras[0] if paras else p.title)
