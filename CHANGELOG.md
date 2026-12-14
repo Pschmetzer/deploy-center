@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- CLI: autofix also hands over failed builds on every host with build logs (Railway, Heroku, Amplify, Cloudflare …); `--json` errors also come as `{"error":…}` on stdout; `costs` and `github-budget` print a summary in a terminal; Vercel rows carry `dashboardUrl`; Linux notifications via `notify-send`; `explain` names Render cron jobs; `hook add … --body --json` keeps its body; the Netlify hint shows how to keep previews for one branch.
 - Journal views: `deploys share` (what is red and what waits as one masked Markdown block, `--demo` hides names), `deploys quiet-hours` (hours nobody deployed in, as `freeze add` lines), `deploys deploy-diff` (two deploys of one project: commits, migrations, lockfiles), `deploys asof 7d` (what was live then, what came since), `deploys double-builds` and `deploys spikes` (builds that cost twice or far more than usual).
 - Costs and help: `deploys project-budget` (a monthly warning line per project), a forecast over the budget names the project behind it, `deploys error-kind` (the kind of a build failure by fixed rules, offline), `deploys issue-report` (a masked Markdown block for a bug report), `deploys completion install` (only with --yes) and `scripts/import-strings.py` (German texts back from a TSV, dry run first).
 - Render: `deploys render restart` (no build), `resume` and `run-cron` (one cron run now), each only with `--yes`; the FAQ advises a Render key of its own.

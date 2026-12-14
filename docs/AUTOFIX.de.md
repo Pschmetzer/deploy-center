@@ -13,7 +13,7 @@ you merge ──> deploys autofix: notifies you; you deploy with a click
 
 ## Was es tut und was nicht
 
-- **Es feuert bei** Vercel-Produktions-Deploys mit `ERROR` und Render-Deploys mit `build_failed`. Nur diese zwei Plattformen: Ein fehlgeschlagener Build bei Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean oder Coolify wird noch nicht übergeben.
+- **Es feuert bei** Vercel-Produktions-Deploys mit `ERROR` und Render-Deploys mit `build_failed`. Bei jedem anderen Anbieter, dessen Provider Build-Logs lesen kann (Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean, Coolify und die übrigen), wird ein Deploy mit Phase `failed` ebenfalls übergeben; ein Anbieter ohne Logs bleibt draußen, weil es nichts gibt, woraus sich ein Fix ableiten ließe.
 - **Es meldet nur** Render `update_failed` und `pre_deploy_failed`. Das sind Laufzeit- oder Health-Check-Fehler, und das Build-Log zeigt ihre Ursache nicht. Abgebrochene Deploys zählen nie.
 - **Ein Feuern pro Lauf.** Jedes Projekt bekommt höchstens 2 Fires in 24 Stunden (`DEPLOYS_AUTOFIX_PER_PROJECT`), das Konto höchstens 6 (`DEPLOYS_AUTOFIX_PER_DAY`). Dauerhaft ändern: `deploys autofix limits perDay 20` und `deploys autofix limits perProject 5` (oder in der App Einstellungen > Claude > Autofix); das schreibt `~/.config/deploys/autofix-limits.json`, `0` heißt kein Limit. Die Umgebungsvariablen gehen der Datei vor.
 - **Keine Duplikate.** Derselbe fehlgeschlagene Deploy wird nie zweimal übergeben. Solange ein Autofix-PR für ein Projekt noch offen ist, wird das Projekt nicht erneut übergeben.
@@ -123,7 +123,7 @@ von keiner aufgehalten: Jeder Aufruf übergibt ihn, `codex-fixes.json` im Konfig
 ## Ein Fehler jetzt: `--only`
 
 ```bash
-deploys autofix --only vercel my-project     # or render; add --dry-run to only see what it would do
+deploys autofix --only vercel my-project     # or render, netlify, … (any host with build logs); add --dry-run to only see what it would do
 ```
 
 Übergibt genau diesen fehlgeschlagenen Build jetzt an die Routine, ohne auf den nächsten Lauf zu warten. Es gelten dieselben Obergrenzen, Duplikat-Regeln und Sperren. Exit-Codes:

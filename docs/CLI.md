@@ -502,9 +502,11 @@ group one array of the starts), `status`, `list`, `providers`, `config`, `team j
 `scan status`, `autofix status`, `ai explain|notes|ship|ask|slow|risk`, `plan`, `rules check`,
 `schedule status`, `history`, `notes`, `autofix --preview`, and `deploys <p> list|deploy`.
 `doctor`, `details`, `costs`, `triggers` and `github-budget` always answer JSON (the app reads
-them). `watch`, `logs`, `explain` and `diff` are text only. With `--json` an
-error still goes to stderr as text, with a non-zero exit code; stdout holds only what was done
-before it (a group that stopped halfway prints the array of the starts so far), else nothing.
+them); in a terminal without `--json`, `costs` and `github-budget` print a short summary instead.
+`watch`, `logs`, `explain` and `diff` are text only. With `--json` an error goes to stderr as text,
+with a non-zero exit code, and also to stdout as one line `{"error":{"code":"usage|auth|error","message":"…"}}`.
+`deploy` and `deploy-changed` leave that line out: their stdout holds only what was done before the error
+(a group that stopped halfway prints the array of the starts so far), else nothing.
 Everything after `--` is passed on as it is (a value `--json` stays a value).
 
 An example (made-up names), `deploys changed --json`: one object per project that has commits
@@ -824,6 +826,7 @@ Settings live in `~/.config/deploys/` (or `$DEPLOYS_CONFIG`):
 - `vercel-repos.json`: which repo and branch each Vercel project deploys from. Written when
   auto-deploy is turned off. Keep it: it is the only record of where a disconnected project came from.
 - `vercel-team`: the team id, detected automatically (empty for a personal account).
+- `vercel-slug`: the team's (or your user's) name in dashboard addresses, read once and kept with the team id it belongs to.
 - `providers.json`: which providers are on, once changed with `deploys providers`.
 - `window.json`: when deploys are closed ([SAFE-DEPLOY.md](SAFE-DEPLOY.md)).
 - `overrides.json`, `readonly`: this Mac's team settings ([TEAM.md](TEAM.md)).

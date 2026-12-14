@@ -403,9 +403,9 @@ Stand: origin/main aa128e9. Bereits bekannte Ideen (IDEEN 1–5, CHANGELOG) sind
 244. ✅ [Bug] **`deploy-changed --when-green` scheitert bei jedem Provider ohne `sha`-Fähigkeit.** `deploy_one` gibt immer `--sha` mit; Cloudflare stirbt damit („cannot deploy a given commit“), Netlify und DigitalOcean ebenso. Vorher `caps.sha` prüfen und dann ohne SHA starten (mit einer Warnung, dass ein neuerer Push mitkommen kann) oder sauber überspringen. (deploys:633, deploys:1975; providers/cloudflare.sh:255)
 245. ✅ [Test] **Vertragstests laufen für fünf Provider gar nicht.** `tests/fixtures/<p>/env` fehlt bei netlify, cloudflare, coolify, digitalocean und amplify; `contract.sh` überspringt sie, deshalb sind die drei Fehler oben unbemerkt. `env` anlegen und fehlende Fixtures im CI als Fehler werten statt als „skip“. (tests/providers/contract.sh:71)
 246. ✅ [Bug] **`doctor` erzeugt doppelte JSON-Schlüssel.** Netlify, Coolify und DigitalOcean liefern alle `provider`, `key`, `tokenOk` und `error`; `doctor` klebt die Objekte zusammen, also gewinnt still der letzte Provider. Schlüssel mit Präfix versehen (`netlifyTokenOk`) wie bei Vercel und Render, oder je Provider ein verschachteltes Objekt. (deploys:1485–1495; providers/netlify.sh:380, coolify.sh:405, digitalocean.sh:396)
-247. ◐ [Code] **`_meta`/`_doctor` brauchen jq, obwohl der Vertrag printf verlangt.** Netlify, Cloudflare, Amplify und Coolify bauen beides mit `jq -n`; ohne jq ist der Provider dann still „aus“, und `doctor` verliert genau dort seine Felder. (providers/netlify.sh:159/368, cloudflare.sh:147, amplify.sh:153; docs/PROVIDERS.md:48/61)
+247. ✅ [Code] **`_meta`/`_doctor` brauchen jq, obwohl der Vertrag printf verlangt.** Netlify, Cloudflare, Amplify und Coolify bauen beides mit `jq -n`; ohne jq ist der Provider dann still „aus“, und `doctor` verliert genau dort seine Felder. (providers/netlify.sh:159/368, cloudflare.sh:147, amplify.sh:153; docs/PROVIDERS.md:48/61)
 248. ◐ [Code] **Übrige Standalone-Teile in den neuen Providern.** Kommentare zu „A1 provider PR“ und „while the dispatcher does not route here yet“, eigene `die`/`mtime`/`CONFIG_DIR`/`USER`-Ersatzdefinitionen und `*_cmd`-Dispatcher sind jetzt toter Code; entfernen spart Abweichungen. (providers/cloudflare.sh:4–9/27–34, amplify.sh:4–9/26–33, netlify.sh:10/28–34)
-249. [Code] **Fünf Kopien desselben HTTP-Clients.** `render_call`, `netlify_call`, `cf_call`, `coolify_call` und `digitalocean_call` wiederholen Retry, Timeout, `-K -` und Fehlerhinweise; eine `lib/http.sh` mit `http_call <label> <keyfn> …` macht Korrekturen (z. B. `Retry-After`) an einer Stelle möglich. (providers/render.sh:27, netlify.sh:61, cloudflare.sh:67, coolify.sh:66)
+249. ◐ (teilweise: lib/http.sh http_call used by netlify/cf/coolify/do + new providers; render_call and vercel keep own curl/retry) [Code] **Fünf Kopien desselben HTTP-Clients.** `render_call`, `netlify_call`, `cf_call`, `coolify_call` und `digitalocean_call` wiederholen Retry, Timeout, `-K -` und Fehlerhinweise; eine `lib/http.sh` mit `http_call <label> <keyfn> …` macht Korrekturen (z. B. `Retry-After`) an einer Stelle möglich. (providers/render.sh:27, netlify.sh:61, cloudflare.sh:67, coolify.sh:66)
 250. ✅ [Code] **`meta_flag`/`meta_str` lesen `_meta` mit grep.** `"defaultOn": true` mit Leerzeichen wird schon nicht mehr erkannt; der Test prüft nur „eine Zeile“. Den Test auf genau `"key":value` ohne Leerzeichen erweitern oder mit jq lesen, wenn es da ist. (deploys:206/224/230)
 
 
@@ -434,7 +434,7 @@ Stand: origin/main aa128e9. Bereits bekannte Ideen (IDEEN 1–5, CHANGELOG) sind
 271. ✅ [Bug] **`guard schedule`/`status` zeigen „an“, auch wenn launchd den Job verloren hat.** `guard_scheduled` prüft nur die plist-Datei; bei autofix ist genau das mit `launchctl print` schon behoben (CHANGELOG Unreleased). Gleich lösen, mit `guard_reload`. (deploys:1030 vs. deploys:796–801)
 272. ✅ [Bug] **`ignore` gilt plattformübergreifend.** `ignored.json` speichert nur den Namen, also verschwinden `vercel:api` und `render:api` beide. `p:name`-Einträge erlauben und beim Filtern auswerten. (deploys:475, deploys:1574–1585)
 273. ✅ [Bug] **Mehrdeutigkeit auf derselben Plattform führt im Kreis.** Stehen zwei IDs desselben Providers in `names.json`, schlägt `lookup` `render:name` vor, das wieder mehrdeutig ist. Dann die IDs nennen („nutze srv-…“). (deploys:252)
-274. [Bug] **Veraltetes `names.json` führt auf gelöschte IDs.** Ein gelöschtes und gleichnamig neu angelegtes Projekt (neue `srv-`-ID) wird aus dem Cache mit der alten ID aufgelöst und endet in 404. Bei 404 den Cache-Eintrag verwerfen und den Provider neu fragen. (deploys:248–255)
+274. ✅ [Bug] **Veraltetes `names.json` führt auf gelöschte IDs.** Ein gelöschtes und gleichnamig neu angelegtes Projekt (neue `srv-`-ID) wird aus dem Cache mit der alten ID aufgelöst und endet in 404. Bei 404 den Cache-Eintrag verwerfen und den Provider neu fragen. (deploys:248–255)
 275. ✅ [Bug] **Der Namens-Cache wird nie kleiner.** `remember_names` behält alte Namen für immer (Kommentar „Old names stay“); gelöschte Projekte bleiben in der Vervollständigung, und `ignore` nimmt sie als gültig an. Beim vollständigen Lesen eines Providers dessen Namen ersetzen. (deploys:418–426)
 276. ✅ [Bug] **GNU-`xargs` startet bei leerer Eingabe einmal.** Unter Linux läuft `githost_head_of`/`open_prs_of`/`team_fetch_one` ohne Projekte einmal mit leeren Argumenten (`gh api repos//pulls`). `xargs -r` nutzen, wo verfügbar, oder vorher auf leere Eingabe prüfen. (deploys:388/396/397/1721/1771; lib/team.sh:75) (Vermutung zum Effekt bei gitlab)
 277. ✅ [Bug] **`column` fehlt, und die Tabellen sterben.** Die README nennt `column` optional, aber jede Tabelle pipt hart in `column -t`; unter pipefail endet z. B. `changed` mit 127 und ohne Ausgabe. Einen Rückfall (`cat` oder ein awk-Padding) einbauen, wenn `column` fehlt. (deploys:1434/1519/1790/2003; README-CLI.md:63)
@@ -471,9 +471,9 @@ Stand: origin/main aa128e9. Bereits bekannte Ideen (IDEEN 1–5, CHANGELOG) sind
 ### Kern: Exit-Codes und JSON-Ausgabe
 
 302. ✅ [UX] **`deploy --json` für Gruppen gibt NDJSON aus.** Alle anderen Befehle liefern ein Array oder ein Objekt; bei Gruppen kommt eine Zeile je Mitglied. Ein Array (oder ausdrücklich dokumentiertes NDJSON) ausgeben. (deploys:1408)
-303. [UX] **Fehler mit `--json` als JSON.** Heute kommt dann Klartext auf stderr und nichts auf stdout; `{"error":{"code":"auth","message":…}}` würde App, MCP und Skripte vereinfachen. (deploys:104)
-304. [Feature] **`--json` für `history`, `watch`, `costs`-Tabelle, `logs`.** `history` ist nur eine Tabelle, `watch` nur Text; `watch --json` als NDJSON-Strom (eine Zeile je Statuswechsel) eignet sich für Editor-Integrationen. (providers/vercel.sh:286, render.sh:278; deploys:1524)
-305. [UX] **`costs`, `triggers`, `details` und `github-budget` drucken immer JSON.** Für Menschen fehlt eine Tabelle; mit `--json` das JSON, sonst eine kurze Übersicht wie bei `changed`. (deploys:1713–1775)
+303. ✅ [UX] **Fehler mit `--json` als JSON.** Heute kommt dann Klartext auf stderr und nichts auf stdout; `{"error":{"code":"auth","message":…}}` würde App, MCP und Skripte vereinfachen. (deploys:104)
+304. ◐ (teilweise: history --json and logs --json exist; watch --json gives one final line only, no NDJSON stream; costs has no table) [Feature] **`--json` für `history`, `watch`, `costs`-Tabelle, `logs`.** `history` ist nur eine Tabelle, `watch` nur Text; `watch --json` als NDJSON-Strom (eine Zeile je Statuswechsel) eignet sich für Editor-Integrationen. (providers/vercel.sh:286, render.sh:278; deploys:1524)
+305. ✅ [UX] **`costs`, `triggers`, `details` und `github-budget` drucken immer JSON.** Für Menschen fehlt eine Tabelle; mit `--json` das JSON, sonst eine kurze Übersicht wie bei `changed`. (deploys:1713–1775)
 306. [Feature] **JSON-Schemas für `changed`, `status`, `list` und `deploy`.** docs/deploy-center.schema.json gibt es nur für die Team-Datei; ein `schemaVersion` im JSON und Schemas in docs/ schützen App, VS-Code-Erweiterung und MCP vor stillen Feldänderungen.
 307. ✅ [UX] **`window` endet bei kaputter Datei mit 1, wie „geschlossen“.** `die` und „geschlossen“ teilen sich Exit 1. Für Lesefehler einen anderen Code. (deploys:1813–1820)
 308. ✅ [UX] **Die Exit-Codes sind unvollständig dokumentiert.** docs/CLI.md und der Hilfekopf nennen nur 0/1/3; `ci` (2), `verify` (1/2), `autofix --only` (2–6) und `window` (1) fehlen. Eine Tabelle je Befehl. (docs/CLI.md:72–76; deploys:76–78)
@@ -483,7 +483,7 @@ Stand: origin/main aa128e9. Bereits bekannte Ideen (IDEEN 1–5, CHANGELOG) sind
 
 309. ✅ [UX] **Unbekannter Befehl ohne Hinweis.** Bei einem Tippfehler (`deploys chaged`) kommt die ganze Hilfe mit Exit 1, aber keine Zeile „Unknown command chaged; did you mean changed?“. (deploys:2184, deploys:1355)
 310. ✅ [UX] **Doppelte und ungeordnete Hilfe.** `vercel deploy` steht zweimal (Zeile 34 und 38), `deploy` auch (17 und 60), `render list`/`render deploy` stehen hinter `--help`. Nach Themen gruppieren (Alltag, Plattformen, Sicherheit, Team, Claude). (deploys:12–74)
-311. [Feature] **`deploys help <befehl>` und `<befehl> --help`.** `deploys deploy --help` endet heute mit „Unknown option --help“. Pro Befehl die Usage-Zeile aus `usage_if_short` wiederverwenden. (deploys:1386)
+311. ✅ [Feature] **`deploys help <befehl>` und `<befehl> --help`.** `deploys deploy --help` endet heute mit „Unknown option --help“. Pro Befehl die Usage-Zeile aus `usage_if_short` wiederverwenden. (deploys:1386)
 312. ✅ [UX] **Die Hilfe kennt die neuen Provider nicht.** Eigene Verben wie `cloudflare selftest/account`, `coolify set-url`, `netlify autodeploy-off --rule-added` und `amplify on` stehen nirgends; aus `declare -F <p>_cli_*` die Hilfe der eingeschalteten Provider erzeugen.
 313. ✅ [UX] **`watch` ohne Gesamt-Timeout, Dauer und Adresse.** Ein Deploy, der ewig „queued“ ist, lässt `watch` endlos laufen; `--timeout 30m`, eine Laufzeitanzeige und am Ende die URL. (deploys:1535–1554)
 314. ✅ [UX] **`deploy` ohne `--wait` sagt nicht, wie man folgt.** Nach „started“ die Zeile `deploys watch <p> <id>` ausgeben. (deploys:1409)
@@ -491,21 +491,21 @@ Stand: origin/main aa128e9. Bereits bekannte Ideen (IDEEN 1–5, CHANGELOG) sind
 316. ✅ [UX] **`vercel team <id>` und `vercel map` prüfen nichts.** Ein Tippfehler bei der Team-ID oder dem Projektnamen wird gespeichert; mit `/v2/teams/<id>` bzw. `/v9/projects/<p>` prüfen (und offline mit `--no-check` speichern). (providers/vercel.sh:342–366)
 317. ✅ [UX] **`render status` verlangt die srv-ID.** Andere Befehle nehmen den Namen; `render_cli_status` sollte `render_id_of` nutzen. (providers/render.sh:300)
 318. ✅ [UX] **Amplify-IDs mit `/` werden von `safe_arg` abgelehnt.** Die Doku sagt „commands take the id“ (`<appId>/<branch>`), aber `deploys amplify deploy app/main` scheitert an „no /“. Für amplify `/` genau einmal erlauben. (providers/amplify.sh:21; deploys:1323)
-319. [Feature] **Vervollständigung für Flags und `p:name`.** `--preview`, `--sha`, `--wait`, `--json`, `--platform <p>` und Namen mit Plattformpräfix (aus names.json) fehlen; außerdem fish. (deploys:1629–1670)
-320. ◐ [UX] **`deploy-changed` beachtet die Reihenfolge Backend vor Frontend nicht.** Die App startet das Backend eines Repos zuerst; die CLI startet in Namensreihenfolge. Dieselbe Regel (oder Team-`groups`) anwenden. (deploys:1962–1964)
+319. ◐ (teilweise: lib/completion.sh has flags table [deploy/watch/--platform...] and fish; names are plain, no p:name prefixes) [Feature] **Vervollständigung für Flags und `p:name`.** `--preview`, `--sha`, `--wait`, `--json`, `--platform <p>` und Namen mit Plattformpräfix (aus names.json) fehlen; außerdem fish. (deploys:1629–1670)
+320. ✅ [UX] **`deploy-changed` beachtet die Reihenfolge Backend vor Frontend nicht.** Die App startet das Backend eines Repos zuerst; die CLI startet in Namensreihenfolge. Dieselbe Regel (oder Team-`groups`) anwenden. (deploys:1962–1964)
 
 
 ### Kern: Performance
 
-321. [Perf] **`team_effective` läuft mehrmals pro Befehl.** `repos_json`, `team_ignored`, `team_observer_from`, `team_group` und `team_gate` rechnen jeweils `team_sources` plus die große jq-Zusammenführung neu. Das Ergebnis pro Prozess in einer Variablen merken. (lib/team.sh:148–185)
+321. ✅ [Perf] **`team_effective` läuft mehrmals pro Befehl.** `repos_json`, `team_ignored`, `team_observer_from`, `team_group` und `team_gate` rechnen jeweils `team_sources` plus die große jq-Zusammenführung neu. Das Ergebnis pro Prozess in einer Variablen merken. (lib/team.sh:148–185)
 322. ✅ [Perf] **`is_enabled` startet jq bei jedem Aufruf.** In `lookup` passiert das je Treffer, in `completion` je Provider; `enabled_providers` einmal pro Prozess cachen. (deploys:207–216)
-323. [Perf] **Netlify, DigitalOcean und Coolify lesen die Deploys je Site nacheinander.** Bei 30 Sites sind das 30 serielle Aufrufe plus O(n²) `jq '. + [$s]'`. Parallel wie `render_last_of` (xargs -P) und am Ende einmal `jq -s`. (providers/netlify.sh:186–194, digitalocean.sh:195–203, coolify.sh:170)
+323. ✅ [Perf] **Netlify, DigitalOcean und Coolify lesen die Deploys je Site nacheinander.** Bei 30 Sites sind das 30 serielle Aufrufe plus O(n²) `jq '. + [$s]'`. Parallel wie `render_last_of` (xargs -P) und am Ende einmal `jq -s`. (providers/netlify.sh:186–194, digitalocean.sh:195–203, coolify.sh:170)
 324. ◐ [Perf] **`*_id_of` liest bei jedem Aufruf die ganze Liste.** `netlify_latest`, `coolify_latest` und `digitalocean_status` lösen den Namen jedes Mal über alle Sites auf, auch wenn schon eine ID kommt; `watch` macht das alle 6 s. Eine ID direkt durchlassen (Muster erkennen wie `srv-`). (providers/netlify.sh:110/303, coolify.sh:119, digitalocean.sh:285)
-325. [Perf] **Amplify löst Projekte bei jedem Aufruf auf.** `amp_resolve` ruft `list-apps` und `list-branches` auf (je ein Start der Python-CLI, etwa 1 s); `watch` zahlt das alle 6 s. Die Auflösung in names.json bzw. im Prozess merken. (providers/amplify.sh:136–160)
+325. ◐ (teilweise: ids are appId/branch so a cached id skips list-apps [one get-app call]; name path still lists apps+branches each call) [Perf] **Amplify löst Projekte bei jedem Aufruf auf.** `amp_resolve` ruft `list-apps` und `list-branches` auf (je ein Start der Python-CLI, etwa 1 s); `watch` zahlt das alle 6 s. Die Auflösung in names.json bzw. im Prozess merken. (providers/amplify.sh:136–160)
 326. ✅ [Perf] **`vercel_rollback` liest das Projekt zweimal.** `/v9/projects/$p` für `targets.production.id` und dann für `.id`; ein Aufruf reicht. (providers/vercel.sh:231/240)
-327. ◐ [Perf] **`vercel_doctor` startet die vercel-CLI dreimal.** `command -v`, `vercel api --help` und `vercel whoami` sind jeweils ein Node-Start; `whoami` allein beantwortet beides. (providers/vercel.sh:271–276)
+327. ✅ [Perf] **`vercel_doctor` startet die vercel-CLI dreimal.** `command -v`, `vercel api --help` und `vercel whoami` sind jeweils ein Node-Start; `whoami` allein beantwortet beides. (providers/vercel.sh:271–276)
 328. [Perf] **`all_json` startet sich selbst je Provider neu.** `"$0" "$p" json` lädt alle Provider und lib/team.sh erneut und bricht bei `bash ./deploys` ohne x-Bit; eine Subshell mit `provider_json` reicht. (deploys:448)
-329. [Perf] **Autofix fragt jq je Feld einzeln.** In `af_sync_fires`/`autofix_run` laufen pro Eintrag 5–8 Aufrufe `echo | jq -r`; einmal `jq -r '[…] | @tsv'` und `read` sind deutlich schneller. (deploys:823–827, 883–885)
+329. ✅ [Perf] **Autofix fragt jq je Feld einzeln.** In `af_sync_fires`/`autofix_run` laufen pro Eintrag 5–8 Aufrufe `echo | jq -r`; einmal `jq -r '[…] | @tsv'` und `read` sind deutlich schneller. (deploys:823–827, 883–885)
 330. ✅ [Perf] **`render_logs` liest den Dienst für `ownerId` bei jedem Aufruf.** Die Owner-ID ändert sich nie und lässt sich in render-off.json oder names.json merken. (providers/render.sh:234)
 
 
@@ -524,75 +524,75 @@ Stand: origin/main aa128e9. Bereits bekannte Ideen (IDEEN 1–5, CHANGELOG) sind
 337. ✅ [Code] **`deploys_dir` ist zweimal definiert, dazu `script_dir` und `readlink -f`.** Drei Wege, den eigenen Ordner zu finden (deploys:128, :346, :156, :2177); `readlink -f` fehlt auf macOS vor 12.3, und dann findet `simulate` lib/savings.sh über einen Symlink nicht. Eine Funktion, einmal berechnet.
 338. ✅ [Code] **Toter `--force`-Zweig in `deploy`.** `--force` wird schon oben global entfernt; die Schleife in `deploy` erreicht ihn nie. (deploys:1385)
 339. ✅ [Code] **`act()` und `stop_group()` sind Funktionen in Funktionen.** Sie werden global definiert und überschreiben sich bei weiteren Aufrufen; als normale Hilfsfunktionen anlegen. (deploys:992, deploys:1400)
-340. [Code] **Das Skript hat 2184 Zeilen.** Autofix, ai, guard/allow und Savings in `lib/autofix.sh`, `lib/ai.sh`, `lib/guard.sh` auslagern (wie team/githost), damit Reviews und shellcheck-Ausnahmen kleiner werden.
-341. [Code] **Drei Regeln für „fehlgeschlagener Check“.** `CI_RULE` (deploys:497), `details.checks` (deploys:1686, ohne `action_required`/`startup_failure`) und die PR-`statusCheckRollup`-Auswertung (deploys:1691) urteilen verschieden; einmal als jq-def ablegen.
-342. [Code] **Zwei Listen für riskante Dateien.** `RISK_DEF` (deploys:603–606) und `details.risky`/`gitlab_details.risky` (deploys:1707, lib/githost.sh:218) weichen ab (z. B. `bun.lockb`, `uv.lock`, `.gitlab-ci.yml`); eine gemeinsame Regex.
-343. ◐ [Code] **Die `--json`/`--force`-Erkennung schluckt auch Werte.** `deploys hook add x - --body --json` verliert `--json` als Wert; das globale Parsen nach `--` beenden und Werte von Optionen auslassen. (deploys:180–188)
+340. ◐ (teilweise: savings, risk, githost, many libs split out [deploys 4974 lines]; autofix_run, ai_*, guard still in deploys) [Code] **Das Skript hat 2184 Zeilen.** Autofix, ai, guard/allow und Savings in `lib/autofix.sh`, `lib/ai.sh`, `lib/guard.sh` auslagern (wie team/githost), damit Reviews und shellcheck-Ausnahmen kleiner werden.
+341. ◐ (teilweise: CI_RULE single def; details.checks comment says same rule but has own jq; PR statusCheckRollup separate) [Code] **Drei Regeln für „fehlgeschlagener Check“.** `CI_RULE` (deploys:497), `details.checks` (deploys:1686, ohne `action_required`/`startup_failure`) und die PR-`statusCheckRollup`-Auswertung (deploys:1691) urteilen verschieden; einmal als jq-def ablegen.
+342. ✅ [Code] **Zwei Listen für riskante Dateien.** `RISK_DEF` (deploys:603–606) und `details.risky`/`gitlab_details.risky` (deploys:1707, lib/githost.sh:218) weichen ab (z. B. `bun.lockb`, `uv.lock`, `.gitlab-ci.yml`); eine gemeinsame Regex.
+343. ✅ [Code] **Die `--json`/`--force`-Erkennung schluckt auch Werte.** `deploys hook add x - --body --json` verliert `--json` als Wert; das globale Parsen nach `--` beenden und Werte von Optionen auslassen. (deploys:180–188)
 
 
 ### Guard, Autofix, Trigger: Abdeckung neuer Provider
 
 344. ✅ [Bug] **`guard` und `autodeploy allow` kennen nur Vercel und Render.** Netlify, Cloudflare, Coolify, DigitalOcean und Amplify haben alle ein `_off`, aber der Wächter prüft sie nie; wer dort im Dashboard Auto-Deploy wieder einschaltet, wird nicht bemerkt. Für jeden Provider mit `caps.off` ein `_auto`-Feld aus `_json` nutzen und `_off` aufrufen. (deploys:974–984, deploys:1059)
-345. [Feature] **Autofix für alle Provider.** `AUTOFIX_FAILED` und `--only` sind auf vercel|render beschränkt; mit `phase == "failed"` und `caps.logs` ginge es allgemein. (deploys:680–682, deploys:2129)
+345. ✅ [Feature] **Autofix für alle Provider.** `AUTOFIX_FAILED` und `--only` sind auf vercel|render beschränkt; mit `phase == "failed"` und `caps.logs` ginge es allgemein. (deploys:680–682, deploys:2129)
 346. ✅ [Bug] **`triggers` übersieht Workflows der neuen Provider.** Die Regex kennt `netlify deploy`, `wrangler pages deploy`, `doctl apps create-deployment`, `aws amplify start-job` und Coolify-Webhooks nicht, und nur Repos aus Vercel/Render werden geprüft. (deploys:659, deploys:1769–1770)
 347. [Feature] **`triggers` für GitLab.** Eine `.gitlab-ci.yml` mit Deploy-Jobs hebt das Abschalten genauso auf; dieselbe Suche über die GitLab-API. (deploys:654–662)
-348. [Feature] **Savings für GitLab-Repos.** `sv_pushes` liest nur GitHub-Activity; GitLab hat `/projects/:id/events?action=pushed`. Und das harte `gh`-Pflicht-`die` nur, wenn GitHub-Repos dabei sind. (lib/savings.sh:34–53, 226)
+348. ✅ [Feature] **Savings für GitLab-Repos.** `sv_pushes` liest nur GitHub-Activity; GitLab hat `/projects/:id/events?action=pushed`. Und das harte `gh`-Pflicht-`die` nur, wenn GitHub-Repos dabei sind. (lib/savings.sh:34–53, 226)
 
 
 ### Vercel
 
 349. [Feature] **Vercel Custom Environments (z. B. staging).** `vercel_start` kennt nur production und preview; `customEnvironmentSlugOrId` in `/v13/deployments` erlauben, `--env staging`. (providers/vercel.sh:156–160)
-350. [Feature] **`dashboardUrl` in `vercel_json` füllen.** Es ist immer null; aus Team-Slug und Projektname einmal pro Lauf berechnen, wie es `vercel_url --dashboard` schon tut. (providers/vercel.sh:192)
-351. [Feature] **Vercel-Rollback mit Ziel.** `deploys vercel rollback <p> --to <id|sha>` statt immer „der vorige“. (providers/vercel.sh:227–243)
+350. ✅ [Feature] **`dashboardUrl` in `vercel_json` füllen.** Es ist immer null; aus Team-Slug und Projektname einmal pro Lauf berechnen, wie es `vercel_url --dashboard` schon tut. (providers/vercel.sh:192)
+351. ✅ [Feature] **Vercel-Rollback mit Ziel.** `deploys vercel rollback <p> --to <id|sha>` statt immer „der vorige“. (providers/vercel.sh:227–243)
 
 
 ### Render
 
 352. [Feature] **Render-Preview-Environments und Pull-Request-Previews.** `caps.preview` ist false; Render hat Preview-Instanzen per PR, die man listen und abschalten könnte (sie kosten ebenfalls).
-353. [Feature] **Render-Cron-Jobs und Hintergrund-Worker kennzeichnen.** `type` steht schon im JSON; `changed` könnte z. B. „cron_job: deploy wirkt erst beim nächsten Lauf“ sagen. (providers/render.sh:170)
+353. ✅ [Feature] **Render-Cron-Jobs und Hintergrund-Worker kennzeichnen.** `type` steht schon im JSON; `changed` könnte z. B. „cron_job: deploy wirkt erst beim nächsten Lauf“ sagen. (providers/render.sh:170)
 
 
 ### Netlify
 
 354. [Feature] **Prüfung der ignore-Regel auch für GitLab.** `netlify_rule_in_repo` liest nur über `gh`; GitLab-Repos brauchen immer `--rule-added`. Über `gitlab_api …/repository/files` lesen. (providers/netlify.sh:140–153)
 355. ✅ [UX] **Die Regel wird nur auf dem Hauptbranch geprüft.** Ein `[context.production]`, das `ignore` überschreibt, oder ein falscher `base` wird nicht erkannt; die Doku-Zeile sollte das nennen.
-356. [Feature] **Netlify-Deploy-Previews ehrlich zählen.** Die ignore-Regel überspringt Previews ebenfalls; ein Hinweis bei `autodeploy-off`, wie man Previews für bestimmte Branches zulässt.
+356. ✅ [Feature] **Netlify-Deploy-Previews ehrlich zählen.** Die ignore-Regel überspringt Previews ebenfalls; ein Hinweis bei `autodeploy-off`, wie man Previews für bestimmte Branches zulässt.
 
 
 ### Cloudflare, Coolify, DigitalOcean, Amplify, Hook
 
 357. ✅ [UX] **`cloudflare_deploy_json` meldet `state:` die Phase.** Der Vertrag will dort den rohen Zustand (`latest_stage.status`); die App zeigt sonst „building“ statt „initialize/build“. (providers/cloudflare.sh:293)
 358. [Feature] **Mehrere Coolify-Instanzen.** Heute geht nur eine pro Setup (`coolify.json url`); viele betreiben getrennte Server für Staging und Produktion. Eine Liste `instances[]` mit Namenspräfix. (providers/coolify.sh:14)
-359. [Feature] **Hook mit Status-URL.** `hook add … --status-url <url> --status-jq '.state'` würde aus „triggered“ einen echten Status machen (viele CI-Dispatches liefern eine Run-ID).
-360. [UX] **Ein Hook bleibt nach 2xx für immer „ready“.** Für `changed` heißt das, er gilt als live, auch wenn der Build danach scheitert. Phase `queued` mit Hinweis „Status unbekannt“ wäre ehrlicher (der Vermerk steht nur in `meta.note`). (providers/hook.sh:223–229)
+359. ✅ [Feature] **Hook mit Status-URL.** `hook add … --status-url <url> --status-jq '.state'` würde aus „triggered“ einen echten Status machen (viele CI-Dispatches liefern eine Run-ID).
+360. ◐ (teilweise: hook shows "queued" for hook_queued_secs after trigger, then "ready" anyway without status URL) [UX] **Ein Hook bleibt nach 2xx für immer „ready“.** Für `changed` heißt das, er gilt als live, auch wenn der Build danach scheitert. Phase `queued` mit Hinweis „Status unbekannt“ wäre ehrlicher (der Vermerk steht nur in `meta.note`). (providers/hook.sh:223–229)
 
 
 ### Neue Provider (je ein Modul nach PROVIDERS.md)
 
-361. [Feature] **Heroku.** Die GitHub-Integration („Automatic deploys“) lässt sich per Platform-API abschalten, und ein Deploy geht per `POST /apps/:app/builds` mit Tarball-URL des Commits (mit `--sha`).
-362. [Feature] **Koyeb.** Auto-Deploy auf Push ist ein Dienst-Flag (`git.no_deploy_on_push`); Redeploy per API mit Commit.
+361. ✅ [Feature] **Heroku.** Die GitHub-Integration („Automatic deploys“) lässt sich per Platform-API abschalten, und ein Deploy geht per `POST /apps/:app/builds` mit Tarball-URL des Commits (mit `--sha`).
+362. ✅ [Feature] **Koyeb.** Auto-Deploy auf Push ist ein Dienst-Flag (`git.no_deploy_on_push`); Redeploy per API mit Commit.
 363. [Feature] **Dokploy.** Self-hosted wie Coolify, mit eigener API (`application.update autoDeploy`, `application.deploy`); hook.sh erwähnt Dokploy schon.
 364. [Feature] **Google Cloud Build/Cloud Run.** Trigger lassen sich über `gcloud builds triggers update --disabled` abschalten und mit `triggers run --sha` gezielt starten; Kosten pro Build-Minute.
 365. [Feature] **Azure Static Web Apps.** Sie bauen über einen GitHub-Workflow; ein Provider könnte den Workflow-Trigger (`on: push`) erkennen und per `workflow_dispatch` starten.
-366. [Feature] **GitHub Pages (Workflow-Builds).** `build_type: workflow` baut bei jedem Push und verbraucht Actions-Minuten; abschalten über die Pages-API bzw. den Workflow, starten per `workflow_dispatch`.
-367. [Feature] **Deno Deploy.** Projekte mit GitHub-Link bauen bei jedem Push; Deployments per API mit Commit.
-368. [Feature] **Northflank.** Build-Regeln je Branch per API abschaltbar, Builds mit SHA per API startbar.
+366. ✅ [Feature] **GitHub Pages (Workflow-Builds).** `build_type: workflow` baut bei jedem Push und verbraucht Actions-Minuten; abschalten über die Pages-API bzw. den Workflow, starten per `workflow_dispatch`.
+367. ✅ [Feature] **Deno Deploy.** Projekte mit GitHub-Link bauen bei jedem Push; Deployments per API mit Commit.
+368. ✅ [Feature] **Northflank.** Build-Regeln je Branch per API abschaltbar, Builds mit SHA per API startbar.
 369. [Feature] **Kinsta/Sevalla Application Hosting.** Automatic deployment ist ein App-Schalter; manueller Deploy per API mit Branch/Commit.
-370. [Feature] **`deploys providers new <id>`.** Erzeugt `providers/<id>.sh` mit allen Vertragsfunktionen als `die "… cannot …"` und `tests/fixtures/<id>/env`, damit neue Module nicht wieder ohne Vertragstest landen.
+370. ✅ [Feature] **`deploys providers new <id>`.** Erzeugt `providers/<id>.sh` mit allen Vertragsfunktionen als `die "… cannot …"` und `tests/fixtures/<id>/env`, damit neue Module nicht wieder ohne Vertragstest landen.
 371. [Feature] **`deploys providers test <p>`.** Ein nur lesender Live-Selbsttest gegen das echte Konto: `_has` gibt eine ID, `_latest` gibt TSV, `_json` hat alle Felder; das hätte die Vertragsfehler oben sofort gezeigt.
 
 
 ### Neue CLI-Funktionen
 
 372. [Feature] **`deploy-changed --wait` mit Abschlussbericht.** Heute bedeutet Exit 0 nur „gestartet“; mit `--wait` allen gestarteten Deploys folgen (parallel) und „8 live, 1 failed“ mit passendem Exit-Code melden, optional `--verify`.
-373. [Feature] **Globales `--dry-run`.** Jeder schreibende Befehl zeigt, welchen API-Aufruf er senden würde (Methode, Pfad, Body ohne Geheimnisse), ohne ihn zu senden; das hilft bei neuen Providern und Team-Freigaben.
-374. [Feature] **`DEPLOYS_DEBUG=1`.** Jeden HTTP-/CLI-Aufruf mit Dauer und Statuscode (Token maskiert) auf stderr loggen; heute muss man zur Fehlersuche Code lesen.
-375. [Feature] **`deploys backup` und `restore`.** vercel-repos.json ist laut Doku „the only record“ der getrennten Repos; ein Export aller lokalen Dateien (ohne Schlüssel) als ein JSON, optional in ein privates Repo oder Gist.
-376. [Feature] **Linux-Zeitplan für guard und autofix.** `job_on` kennt nur launchd; unter Linux eine systemd-User-Timer-Unit oder eine crontab-Zeile schreiben. (deploys:767–792)
-377. [Feature] **Benachrichtigungen unter Linux.** `af_notify` nutzt nur osascript; `notify-send`, falls vorhanden, sonst nur stdout. (deploys:692–696)
-378. [Feature] **`deploys self-update` für reine CLI-Installationen.** Prüft die neueste Release-Version mit dem SHA-256-Abgleich von install.sh und tauscht die Dateien in `<prefix>/lib/deploys`.
-379. [Feature] **`doctor` prüft alle Werkzeuge.** perl (für die Maskierung bei autofix/ai), curl, column, security bzw. secret-tool, aws, glab und die Bash-Version gegenüber 3.2-Fallen; dazu „bereit“ je eingeschaltetem Provider. (deploys:1480–1495)
-380. [Feature] **`ci` und `--when-green` für GitLab-Pipelines.** Siehe Bug oben; als echte Funktion mit `glab ci status` oder der Pipelines-API.
+373. ◐ (teilweise: --dry-run on deploy/rollback/off/deploy-changed etc. [onDryRun]; no global show-the-API-call mode) [Feature] **Globales `--dry-run`.** Jeder schreibende Befehl zeigt, welchen API-Aufruf er senden würde (Methode, Pfad, Body ohne Geheimnisse), ohne ihn zu senden; das hilft bei neuen Providern und Team-Freigaben.
+374. ✅ [Feature] **`DEPLOYS_DEBUG=1`.** Jeden HTTP-/CLI-Aufruf mit Dauer und Statuscode (Token maskiert) auf stderr loggen; heute muss man zur Fehlersuche Code lesen.
+375. ✅ [Feature] **`deploys backup` und `restore`.** vercel-repos.json ist laut Doku „the only record“ der getrennten Repos; ein Export aller lokalen Dateien (ohne Schlüssel) als ein JSON, optional in ein privates Repo oder Gist.
+376. ◐ (teilweise: without launchd job_on prints a crontab line to add; no systemd timer/crontab written) [Feature] **Linux-Zeitplan für guard und autofix.** `job_on` kennt nur launchd; unter Linux eine systemd-User-Timer-Unit oder eine crontab-Zeile schreiben. (deploys:767–792)
+377. ✅ [Feature] **Benachrichtigungen unter Linux.** `af_notify` nutzt nur osascript; `notify-send`, falls vorhanden, sonst nur stdout. (deploys:692–696)
+378. ◐ (teilweise: self-update --check exists [lib/selfupdate.sh] and prints update command; does not swap files itself) [Feature] **`deploys self-update` für reine CLI-Installationen.** Prüft die neueste Release-Version mit dem SHA-256-Abgleich von install.sh und tauscht die Dateien in `<prefix>/lib/deploys`.
+379. ✅ [Feature] **`doctor` prüft alle Werkzeuge.** perl (für die Maskierung bei autofix/ai), curl, column, security bzw. secret-tool, aws, glab und die Bash-Version gegenüber 3.2-Fallen; dazu „bereit“ je eingeschaltetem Provider. (deploys:1480–1495)
+380. ✅ [Feature] **`ci` und `--when-green` für GitLab-Pipelines.** Siehe Bug oben; als echte Funktion mit `glab ci status` oder der Pipelines-API.
 
 
 ### Doku (README-CLI.md, docs/CLI.md, docs/PROVIDERS.md)
@@ -611,10 +611,10 @@ Stand: origin/main aa128e9. Bereits bekannte Ideen (IDEEN 1–5, CHANGELOG) sind
 388. ✅ [Test] **Tabellentest für `safe_arg`.** Jeder Befehl, der einen Namen nimmt, bekommt `a/b`, `a?x` und `a%2F` und darf keinen API-Aufruf in `$CALLS` hinterlassen.
 389. ✅ [Test] **Deploy-Fenster für alle Startwege.** `deploy`, `deploy <gruppe>`, `<p> deploy`, `deploy-changed --yes` und autofix-Redeploys mit `DEPLOYS_NOW` in einem geschlossenen Fenster.
 390. ✅ [Test] **`doctor` auf eindeutige Schlüssel prüfen.** `jq` sieht doppelte Schlüssel nicht; mit `jq --stream` oder python `object_pairs_hook` testen, dass kein Schlüssel doppelt ist.
-391. [Test] **Linux-Lauf ohne `column`, `security` und mit GNU-xargs.** Ein CI-Job in einem schlanken Container (debian-slim) mit nur bash, curl, jq und gh fängt die Portabilitätsfehler oben.
+391. ◐ (teilweise: linux-cli CI job exists but installs column; deploys-slim Docker only runs --version; no bare-container suite) [Test] **Linux-Lauf ohne `column`, `security` und mit GNU-xargs.** Ein CI-Job in einem schlanken Container (debian-slim) mit nur bash, curl, jq und gh fängt die Portabilitätsfehler oben.
 392. ✅ [Test] **Hilfe gegen die case-Zweige prüfen.** Ein Test, der jeden `case`-Befehl in deploys sucht und verlangt, dass er in `--help` und in der Vervollständigung steht.
 393. ✅ [Test] **`--when-green` mit einem Provider ohne `caps.sha`.** Erwartung: kein `--sha` an `_deploy_json`, eine verständliche Meldung, kein Abbruch der anderen.
-394. ◐ [Test] **Projekte ohne Repo.** Ein Render-Image-Dienst und ein Bitbucket-Vercel-Projekt in den Fixtures dürfen `changed` nicht auf Exit 1 setzen.
+394. ✅ [Test] **Projekte ohne Repo.** Ein Render-Image-Dienst und ein Bitbucket-Vercel-Projekt in den Fixtures dürfen `changed` nicht auf Exit 1 setzen.
 
 ## 4. iOS-App, Widgets, shared (128)
 ### Bugs: Deploy, Rollback, Status
