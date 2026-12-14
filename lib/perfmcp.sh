@@ -45,32 +45,48 @@ perf_mcp_procs() {
 }
 
 # perf_mcp_usage <days>: TSV `server<TAB>project<TAB>calls` from the transcripts changed in the last <days> days.
+# Transcripts only grow: one that grew since the last run is read from where that run stopped (its size then), and
+# the new calls are added to the counts kept; one that shrank or is new is read whole.
 perf_mcp_usage() {
-  local days="${1:-7}" root cache f m line
+  local days="${1:-7}" root cache f m sz old line
   root="${DEPLOYS_CLAUDE_PROJECTS:-$HOME/.claude/projects}"; [ -d "$root" ] || return 0
   mkdir -p "$PERF_DIR" 2>/dev/null; cache="$PERF_DIR/mcp-usage.tsv"; [ -f "$cache" ] || : > "$cache"
-  # file<TAB>mtime of every transcript in the window (a cache of an older format is dropped)
-  awk -F'\t' 'NF != 5 {bad = 1} END {exit !bad}' "$cache" 2>/dev/null && : > "$cache"
+  # file<TAB>mtime<TAB>size of every transcript in the window (a cache of an older format is dropped)
+  awk -F'\t' 'NF != 6 {bad = 1} END {exit !bad}' "$cache" 2>/dev/null && : > "$cache"
   if [ "$(uname)" = Darwin ]; then
-    find "$root" -mindepth 2 -maxdepth 2 -name '*.jsonl' -type f -mtime -"$days" -exec stat -f '%N%t%m' {} + 2>/dev/null > "$cache.files"
+    find "$root" -mindepth 2 -maxdepth 2 -name '*.jsonl' -type f -mtime -"$days" -exec stat -f '%N%t%m%t%z' {} + 2>/dev/null > "$cache.files"
   else
-    find "$root" -mindepth 2 -maxdepth 2 -name '*.jsonl' -type f -mtime -"$days" -printf '%p\t%T@\n' 2>/dev/null | sed 's/\.[0-9]*$//' > "$cache.files"
+    find "$root" -mindepth 2 -maxdepth 2 -name '*.jsonl' -type f -mtime -"$days" -printf '%p\t%T@\t%s\n' 2>/dev/null | sed -E 's/\.[0-9]*(\t[0-9]+)$/\1/' > "$cache.files"
   fi
-  # cache lines: file<TAB>mtime<TAB>server<TAB>calls<TAB>project (a file with no calls has one line with server "-").
+  # cache lines: file<TAB>mtime<TAB>size<TAB>server<TAB>calls<TAB>project (a file with no calls has one line with server "-").
   # The project is the folder the session worked in (its first "cwd"), a worktree counted as its repo, by its name.
-  awk -F'\t' 'NR == FNR { want[$1] = $2; next } ($1 in want) && want[$1] == $2 { print; have[$1] = 1 } END { for (f in want) if (!(f in have)) print f "\t" want[f] > "/dev/stderr" }' \
+  # Unchanged files keep their lines; a changed one goes to the to-do list with the size read last time (0: none),
+  # and its old lines to $cache.old, to be added to.
+  awk -F'\t' -v old="$cache.old" 'NR == FNR { want[$1] = $2 "\t" $3; next }
+    ($1 in want) { if (want[$1] == $2 "\t" $3) { print; have[$1] = 1 } else { print > old; was[$1] = $3 } }
+    END { for (f in want) if (!(f in have)) print f "\t" want[f] "\t" (f in was ? was[f] : 0) > "/dev/stderr" }' \
     "$cache.files" "$cache" 2> "$cache.todo" > "$cache.keep"
+  [ -f "$cache.old" ] || : > "$cache.old"
   local proj
-  while IFS=$'\t' read -r f m; do
+  while IFS=$'\t' read -r f m sz old; do
     [ -n "$f" ] || continue
-    proj="$(grep -m1 -oE '"cwd":"[^"]*"' "$f" 2>/dev/null | sed -E 's/^"cwd":"//; s/"$//; s#/\.claude/worktrees/.*##; s#.*/##')"
+    case "$old" in ''|*[!0-9]*) old=0 ;; esac
+    case "$sz" in ''|*[!0-9]*) sz=0; old=0 ;; esac
+    [ "$sz" -ge "$old" ] || old=0
+    proj=""
+    [ "$old" = 0 ] || proj="$(awk -F'\t' -v f="$f" '$1 == f { print $6; exit }' "$cache.old")"
+    [ -n "$proj" ] || proj="$(grep -m1 -oE '"cwd":"[^"]*"' "$f" 2>/dev/null | sed -E 's/^"cwd":"//; s/"$//; s#/\.claude/worktrees/.*##; s#.*/##')"
     [ -n "$proj" ] || proj="?"
-    line="$(nice -n 19 grep -oE '"type":"tool_use","id":"[^"]*","name":"mcp__[A-Za-z0-9_.-]+' "$f" 2>/dev/null | sed -E 's/.*"name":"mcp__//; s/__.*//' | sort | uniq -c)"
-    if [ -z "$line" ]; then printf '%s\t%s\t-\t0\t%s\n' "$f" "$m" "$proj"
-    else printf '%s\n' "$line" | awk -v f="$f" -v m="$m" -v p="$proj" '{ printf "%s\t%s\t%s\t%d\t%s\n", f, m, $2, $1, p }'; fi
+    line="$( { if [ "$old" -gt 0 ]; then tail -c +"$((old + 1))" "$f"; else cat "$f"; fi; } 2>/dev/null \
+      | nice -n 19 grep -oE '"type":"tool_use","id":"[^"]*","name":"mcp__[A-Za-z0-9_.-]+' | sed -E 's/.*"name":"mcp__//; s/__.*//' | sort | uniq -c)"
+    # new counts plus the ones kept for this file (only when it was read from the old size on)
+    { [ "$old" = 0 ] || awk -F'\t' -v f="$f" '$1 == f && $4 != "-" { print $5 " " $4 }' "$cache.old"
+      [ -z "$line" ] || printf '%s\n' "$line"; } \
+      | awk -v f="$f" -v m="$m" -v z="$sz" -v p="$proj" '{ c[$2] += $1 } END { n = 0; for (s in c) { printf "%s\t%s\t%s\t%s\t%d\t%s\n", f, m, z, s, c[s], p; n++ }
+          if (!n) printf "%s\t%s\t%s\t-\t0\t%s\n", f, m, z, p }'
   done < "$cache.todo" >> "$cache.keep"
-  mv -f "$cache.keep" "$cache"; rm -f "$cache.files" "$cache.todo"
-  awk -F'\t' '$3 != "-" { c[$3 "\t" $5] += $4 } END { for (k in c) print k "\t" c[k] }' "$cache"
+  mv -f "$cache.keep" "$cache"; rm -f "$cache.files" "$cache.todo" "$cache.old"
+  awk -F'\t' '$4 != "-" { c[$4 "\t" $6] += $5 } END { for (k in c) print k "\t" c[k] }' "$cache"
 }
 
 # perf_mcp_config: JSON [{name, where}] of the servers in ~/.claude.json: where is "everywhere" or a project's folder

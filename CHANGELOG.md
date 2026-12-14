@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- `deploys perf mcp` reads a transcript that grew only from where the last run stopped and adds the new calls; one that shrank is read whole again.
+- `deploys control`: the session list reads every record with one jq instead of several per session (a damaged record is left out), and `show` and `abort` read the list once.
+- `deploys disk idle` keeps the answer of the byte-by-byte duplicate check by device, inode, size and mtime, so the next run does not read large weight files again.
 - `deploys calendar` writes the closed times of a window with a time zone in UTC (that zone's offset on each day), so calendars without the zone's definition and the change to summer or winter time read them right; without a zone they stay floating times.
 - Speed counts the deploys after a round from `deploy-changed --json` instead of reading "N started" from its text; the speed journal gets one line per project.
 - `deploys preview`: when the risk of waiting commits could not be judged, the verdict is "unknown" with that reason instead of "ok".

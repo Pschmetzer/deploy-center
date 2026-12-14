@@ -931,6 +931,11 @@ expect "idle: the checkpoints go, the final and the config stay" "$(echo "$idle"
 expect "idle: without a final the last step stays" "$(echo "$idle" | jq -c '.folders[] | select(.name == "lora-beta") | [.rating, [.goes[].path], [.stays[].path]]')" \
   '["green",["beta_000000500.safetensors"],["beta_000001000.safetensors"]]'
 expect "idle: weights identical to the Hugging Face cache are safe" "$(rating base-copy) $(echo "$idle" | jq -r '.folders[] | select(.name == "base-copy") | .reasons[0].code')" "green duplicates"
+expect "idle: the duplicate check keeps its answer (device, inode, size, mtime)" "$(grep -c "$(printf '\t1$')" "$DEPLOYS_CONFIG/disk/idle-same.tsv")" "1"
+# a kept answer is used: a made-up "not the same" for that pair makes the next run read no bytes and believe it
+sed -i.bak "s/$(printf '\t')1\$/$(printf '\t')0/" "$DEPLOYS_CONFIG/disk/idle-same.tsv"
+expect "idle: the next run uses the kept answer" "$(DEPLOYS_IDLE_MIN_MB=0 json=1 cli disk idle --json --refresh | jq -r '.folders[] | select(.name == "base-copy") | .reasons[0].code // "none"')" "models"
+mv -f "$DEPLOYS_CONFIG/disk/idle-same.tsv.bak" "$DEPLOYS_CONFIG/disk/idle-same.tsv"
 expect "idle: a folder named by an active project keeps" "$(rating shared-weights) $(echo "$idle" | jq -r '.folders[] | select(.name == "shared-weights") | .reasons[0].arg | split("/") | last')" "red train.py"
 expect "idle: commits on no remote keep" "$(rating unpushed-tool) $(echo "$idle" | jq -r '.folders[] | select(.name == "unpushed-tool") | .reasons[0].code')" "red git-unpushed"
 expect "idle: a finished benchmark drops its data, keeps doc and script" "$(echo "$idle" | jq -c '.folders[] | select(.name == "bench-sort") | [.rating, ([.goes[].path] | sort), ([.stays[].path] | sort)]')" \
