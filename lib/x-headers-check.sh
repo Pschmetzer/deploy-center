@@ -36,9 +36,12 @@ hdrc_eval() {
 # hdrc_fetch <url>: the response headers (all hops) of the home page; nothing when it does not answer.
 hdrc_fetch() {
   local h
-  h="$(curl -sSIL --max-time 15 -A 'deploys-headers-check' "$1" 2>/dev/null)"
-  # Some sites refuse HEAD: then GET, headers only.
-  case "$h" in *" 405"*|*" 403"*|*" 501"*|"") h="$(curl -sSL --max-time 15 -A 'deploys-headers-check' -D - -o /dev/null "$1" 2>/dev/null)" ;; esac
+  h="$(curl -sSIL --max-time 15 -A 'deploys-headers-check' "$1" 2>/dev/null)" || h=""
+  # Some sites refuse HEAD: then GET, headers only. Only the status of the last response counts,
+  # not " 405" in some header value (a Content-Length of 4051).
+  case "$(printf '%s' "$h" | awk '/^HTTP\//{c=$2} END{print c}')" in
+    405|403|501|"") h="$(curl -sSL --max-time 15 -A 'deploys-headers-check' -D - -o /dev/null "$1" 2>/dev/null)" || h="" ;;
+  esac
   printf '%s' "$h"
 }
 
