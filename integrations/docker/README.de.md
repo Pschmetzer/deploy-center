@@ -83,6 +83,9 @@ ein Job, der Minuten läuft, den Container nicht „unhealthy“.
 | `DEPLOYS_DIR` | der Ordner mit `providers/` (setzt das Image) |
 | `DEPLOYS_HEARTBEAT_FILE` | die Herzschlag-Datei (Standard `/tmp/scheduler.heartbeat`) |
 | `DEPLOYS_HEARTBEAT_MAX` | wie alt der Herzschlag für den Healthcheck sein darf, in Sekunden (Standard 300) |
+| `DEPLOYS_JOB_STATE` | wie jeder Job zuletzt lief (`rc`, `at`, Fehlschläge in Folge), als JSON; Standard: die Herzschlag-Datei plus `.jobs.json` |
+| `DEPLOYS_JOB_MAX_FAILS` | ein Job, der so oft in Folge scheiterte, macht den Healthcheck „unhealthy“ (Standard 3) |
+| `DEPLOYS_SCHEDULER_STAGGER` | Sekunden zwischen den ersten Läufen der `every`-Jobs nach einem Start, damit nicht alle zugleich GitHub fragen (Standard 60) |
 | `DEPLOYS_PING_URL` | eine `https://`-Adresse, die nach jedem erfolgreichen Job aufgerufen wird (healthchecks.io, Uptime Kuma push): ein Totmannschalter |
 
 Der Zeitplaner schreibt bei jedem Blick einen Herzschlag (`/tmp/scheduler.heartbeat`), und der Healthcheck sagt „unhealthy“,

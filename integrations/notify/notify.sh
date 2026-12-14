@@ -7,6 +7,7 @@
 #
 # Options may stand before or after the list: `notify.sh list.json --dry-run` is a dry run too.
 #   --dry-run  --quiet-when-empty  --link <url>   (--link: a button or link line, e.g. the status page)
+#   --only-changes           post the summary only when it differs from the last one posted (notify-last.json)
 #   --event <event.json|->   one finished deploy instead of the daily summary, as Slack blocks, a Discord embed or a
 #                            Teams Adaptive Card (other formats: the same facts as text). The event is
 #                            {"project":"web","status":"live|failed|building|rolledback","platform":"vercel",
@@ -28,6 +29,7 @@
 #   DEPLOYS_NOTIFY_URL_FILE a file (chmod 600) whose first line is the URL, for launchd and cron: the
 #                          secret stays out of a plist or crontab.
 #   DEPLOYS_NOTIFY_LINK    the same as --link.
+#   DEPLOYS_NOTIFY_FAILED_DAYS how long a failed newest build is named under "Failed" (default 7 days).
 #   DEPLOYS_NOTIFY_FORMAT  discord | slack | ntfy | telegram | teams | googlechat | matrix | pushover |
 #                          gotify | webex | feishu (also Lark) | dingtalk | signal | bark |
 #                          pagerduty (DEPLOYS_PAGERDUTY_KEY: a failed deploy opens an incident, live resolves it) |
@@ -58,11 +60,12 @@ tz="${DEPLOYS_NOTIFY_TZ:-${DEPLOYS_TZ:-UTC}}"
 # An unknown zone would silently be read as UTC while the heading names it: refused when the zone folder is there to ask.
 case "$tz" in *..*|/*) echo "DEPLOYS_NOTIFY_TZ / DEPLOYS_TZ must be a zone name like Europe/Berlin" >&2; exit 1 ;; esac
 if [ -d /usr/share/zoneinfo ] && [ "$tz" != UTC ] && [ ! -f "/usr/share/zoneinfo/$tz" ]; then echo "DEPLOYS_NOTIFY_TZ / DEPLOYS_TZ: \"$tz\" is not a time zone known here (like Europe/Berlin)" >&2; exit 1; fi
-dry=0 quiet=0 test=0 from="" event="" link="${DEPLOYS_NOTIFY_LINK:-}" digest=0 days=7 nosav="" ask=""
+dry=0 quiet=0 onlych=0 test=0 from="" event="" link="${DEPLOYS_NOTIFY_LINK:-}" digest=0 days=7 nosav="" ask=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --dry-run) dry=1 ;;
     --quiet-when-empty) quiet=1 ;;
+    --only-changes) onlych=1 ;;
     --link) link="${2:?--link <url>}"; shift ;;
     --event) event="${2:?--event <event.json|->}"; shift ;;
     --digest) digest=1 ;;
@@ -71,7 +74,7 @@ while [ $# -gt 0 ]; do
     --no-savings) nosav=--no-savings ;;
     --test) test=1 ;;
     -) from=- ;;
-    -*) echo "Unknown option $1 (--dry-run, --quiet-when-empty, --link <url>, --event <file|->, --digest [--days 7] [--no-savings], --ask <project>, --test)" >&2; exit 1 ;;
+    -*) echo "Unknown option $1 (--dry-run, --quiet-when-empty, --only-changes, --link <url>, --event <file|->, --digest [--days 7] [--no-savings], --ask <project>, --test)" >&2; exit 1 ;;
     *) [ -z "$from" ] || { echo "Only one list file, got $from and $1" >&2; exit 1; }; from="$1" ;;
   esac
   shift
@@ -193,7 +196,10 @@ elif [ "$from" = - ]; then list="$(cat)"
 else list="$(cat "$from")"
 fi
 
-res="$(echo "$list" | TZ="$tz" jq -c --argjson ign "$(ignored_names)" --argjson chg "$chg" --arg lang "$lang" --arg tz "$tz" '
+# A failed newest build counts for DEPLOYS_NOTIFY_FAILED_DAYS (default 7): a project that failed a year ago and was
+# never built again is not "Failed" in every summary since. Without a time (lastAt) it still counts.
+fdays="${DEPLOYS_NOTIFY_FAILED_DAYS:-7}"; case "$fdays" in ''|*[!0-9]*|0) echo "DEPLOYS_NOTIFY_FAILED_DAYS must be a number of days, 1 or more" >&2; exit 1 ;; esac
+res="$(echo "$list" | TZ="$tz" jq -c --argjson ign "$(ignored_names)" --argjson chg "$chg" --arg lang "$lang" --arg tz "$tz" --argjson fdays "$fdays" '
   # A name on two platforms is shown as platform:name, so "web" is one project, not two.
   def lbl($twice): if (.name as $n | $twice | index($n)) and .platform then "\(.platform):\(.name)" else .name end;
   (now | strflocaltime("%Y-%m-%d")) as $today
@@ -204,7 +210,9 @@ res="$(echo "$list" | TZ="$tz" jq -c --argjson ign "$(ignored_names)" --argjson 
   | ($all | map(select(((.liveAt // (if ((.lastState // "") | ascii_downcase | test("fail|error")) or (.phase // "") == "failed" then 0 else .lastAt end) // 0)
         | if . > 0 then strflocaltime("%Y-%m-%d") else "" end) == $today)) | map(lbl($twice))) as $live
   # The newest build failed (Render: an older one may still be live).
-  | ($all | map(select(((.lastState // "") | ascii_downcase | test("fail|error")) or (.phase // "") == "failed")) | map(lbl($twice))) as $failed
+  | ($all | map(select((((.lastState // "") | ascii_downcase | test("fail|error")) or (.phase // "") == "failed")
+        and ((.lastAt // 0) as $at | ($at | type) != "number" or $at <= 0 or $at >= (now - $fdays * 86400))))
+      | map(lbl($twice))) as $failed
   | ($all | map(select(.changed and ((.name as $n | $ign | index($n)) | not) and (if $chg == null then true else (.name as $n | $chg | index($n)) != null end)))
       | map(lbl($twice) + (if .pendingCommits then " (\(.pendingCommits) \(if $lang == "de" then "Commits" else "commits" end))" else "" end))) as $wait
   | (if $lang == "de" then {live: "Heute live", wait: "Wartend", fail: "Fehlgeschlagen", none: "keine"} else {live: "Live today", wait: "Waiting", fail: "Failed", none: "none"} end) as $t
@@ -218,6 +226,14 @@ text="$(jq -r '.text' <<<"$res")"
 failed_any=0; [ "$(jq '.failed' <<<"$res")" = 0 ] || failed_any=1
 if [ "$quiet" = 1 ] && [ "$failed_any" = 0 ] && [ "$(jq '.live + .wait' <<<"$res")" = 0 ]; then
   echo "Nothing to report; nothing posted."; exit 0
+fi
+# --only-changes: the same summary as the last one posted (the date line aside) is not posted again, for a cron
+# every 30 minutes. A hash of the text, kept in $DEPLOYS_CONFIG/notify-last.json; written only after a post went out.
+last_file="${DEPLOYS_CONFIG:-$HOME/.config/deploys}/notify-last.json"
+hash=""
+if [ "$onlych" = 1 ]; then
+  hash="$(printf '%s' "$text" | sed 1d | { shasum -a 256 2>/dev/null || sha256sum; } | cut -c1-64)"
+  if [ "$(jq -r '.hash // empty' "$last_file" 2>/dev/null)" = "$hash" ]; then echo "Nothing new since the last post; nothing posted."; exit 0; fi
 fi
 if [ "$failed_any" = 1 ]; then
   export DEPLOYS_NOTIFY_PRIORITY="${DEPLOYS_NOTIFY_PRIORITY:-high}" DEPLOYS_NOTIFY_TAGS="${DEPLOYS_NOTIFY_TAGS:-rotating_light}"
@@ -237,4 +253,8 @@ while IFS= read -r url; do
   # webhook_send and curl say why on stderr; one target failing does not stop the next.
   if webhook_send "$url" "$format"; then echo "Posted ($format)."; else rc=1; fi
 done <<<"$urls"
+if [ -n "$hash" ] && [ "$dry" = 0 ] && [ "$rc" = 0 ]; then
+  mkdir -p "$(dirname "$last_file")" 2>/dev/null
+  jq -nc --arg h "$hash" --argjson at "$(date +%s)" '{hash:$h, at:$at}' > "$last_file.tmp" 2>/dev/null && mv "$last_file.tmp" "$last_file" || rm -f "$last_file.tmp"
+fi
 exit "$rc"

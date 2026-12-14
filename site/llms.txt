@@ -9,6 +9,7 @@
 - Everywhere: window, menu bar, Dock badge, Mac widgets, command palette (Cmd-K); an iPhone and iPad app with Face ID is on its way to the App Store.
 - Teams: a shared deploy-center.json per repo, observer mode, and an optional two-person rule, without a server.
 - Integrations: VS Code/Cursor/Windsurf extension, Neovim plugin, Emacs package, Raycast, Alfred, SwiftBar and xbar, shell prompt and tmux segment, MCP server, Claude Code plugin, GitHub Action, badges, daily summary to Slack/Discord/Telegram/ntfy, agent digest, status page, pre-push hook, vercel shim, Docker image.
+- Not to be confused with: "Deployment Center" in Microsoft Azure App Service, AWS deployment tools, or the deploy dashboards of the hosts themselves. Deploy Center is an independent open-source project and runs on your own Mac or CI.
 - Requirements: macOS 15 or later (app, universal); the `deploys` CLI is bash and installs on macOS, Linux, WSL and CI (`curl -fsSL https://deploycenter.app/install.sh | sh`).
 - Privacy: no account, no telemetry, no server of its own. Your own logins and keys in the macOS keychain. Claude features are opt-in: Claude in the app uses your own Anthropic key; Autofix, bug scans, daily tasks and pull request conflict fixes use your Claude account and send masked text or code to Anthropic.
 - Not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.
@@ -255,6 +256,7 @@
 - [Deploy from CI](https://deploycenter.app/docs/ci/): Run the deploys CLI without a Mac: a daily deploy from GitHub Actions, the environment variables it needs.
 - [Uninstall](https://deploycenter.app/docs/uninstall/): Remove Deploy Center, its Render key, its settings and its scheduled jobs from your Mac.
 - [Moving from auto-deploy](https://deploycenter.app/docs/migrating/): A plan for moving from every-push deploys to one deploy a day: find what builds, agree a rule, turn it off, set up the daily deploy.
+- [Recipes](https://deploycenter.app/docs/recipes/): Short answers to how do I: one deploy a day when CI is green, no deploys on Fridays, is it safe to ship, go back, what did it save. Commands to copy.
 - [Security model](https://deploycenter.app/docs/security-model/): What Deploy Center reads, stores and sends: keys, config, journal, and every host it talks to, in plain language.
 - [Numbers explained](https://deploycenter.app/docs/numbers/): How Deploy Center counts changed projects, commits waiting, PRs waiting and open pull requests.
 - [Glossary](https://deploycenter.app/docs/glossary/): Auto-deploy, Git connection, Ignored Build Step, Blueprint, deploy hook and the other words used in Deploy Center.

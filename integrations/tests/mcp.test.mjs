@@ -204,6 +204,12 @@ check("read tools are marked read-only", (await s.tools()).every((t) => t.annota
 let r = await s.call("deploys_changed");
 check("changed returns the JSON list", !r.error && JSON.stringify(JSON.parse(r.text).map((p) => p.name)) === '["app-web","api"]', r.text);
 check("changed also returns structuredContent", JSON.stringify(r.structured?.result?.map((p) => p.name)) === '["app-web","api"]', JSON.stringify(r.structured));
+{
+  writeFileSync(calls, "");
+  await s.call("deploys_changed", {});
+  await s.call("deploys_changed", { platform: "vercel" });
+  check("changed twice within 20 s reads the CLI once (cached)", callLog().split("\n").filter((l) => l === "changed --json").length <= 1, callLog());
+}
 r = await s.call("deploys_changed", { platform: "render" });
 check("changed: platform narrows the list before it is cut", !r.error && JSON.stringify(JSON.parse(r.text).map((p) => p.name)) === '["api"]', r.text);
 r = await s.call("deploys_changed", { query: "WEB", limit: 1 });
@@ -1053,6 +1059,8 @@ check("an unknown project is not deployed", r.error && /No project or service na
 writeFileSync(calls, "");
 r = await s.call("deploys_rollback", { project: "nope" });
 check("an unknown project is not rolled back", r.error && /No project or service named "nope"/.test(r.text) && !/rollback/.test(callLog()), r.text + " | " + callLog());
+await new Promise((res) => setTimeout(res, 100));
+check("a refused write is also logged to the human (MCP logging)", s.notes.some((n) => n.method === "notifications/message" && n.params?.level === "warning" && /deploys_rollback: No project or service named "nope"/.test(String(n.params?.data))), JSON.stringify(s.notes.filter((n) => n.method === "notifications/message")));
 r = await s.call("deploys_deploy", { project: "app-web,api" });
 check("one project per call: a list is refused", r.error, r.text);
 r = await s.call("deploys_deploy", { project: ["app-web", "api"] });
@@ -1061,6 +1069,10 @@ r = await s.call("deploys_rollback", { project: "app-web" });
 d = r.error ? {} : JSON.parse(r.text);
 check("rollback returns the id", d.id === "dpl_0" && d.platform === "vercel", r.text);
 check("rollback asks the human too", /Roll back vercel:app-web/.test(s.asked.at(-1)?.message ?? ""), JSON.stringify(s.asked.at(-1)));
+r = await s.call("deploys_rollback", { project: "app-web", id: "dpl_old" });
+check("rollback to a named deploy passes its id and names it in the question", !r.error && JSON.parse(r.text).id === "dpl_old" && /production goes back to the deploy dpl_old/.test(s.asked.at(-1)?.message ?? ""), r.text);
+r = await s.call("deploys_rollback", { project: "app-web", id: "dpl;x" });
+check("rollback: an id with odd characters is refused", r.error, r.text);
 // Stopping a build: one id of one project, after the human's yes.
 writeFileSync(calls, "");
 r = await s.call("deploys_cancel", { project: "app-web", id: "dpl_1" });

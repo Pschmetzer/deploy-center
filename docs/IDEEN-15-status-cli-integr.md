@@ -46,6 +46,18 @@ Alle PRs gegen `main`, je Thema ein Branch, jeder mit Tests, `CHANGELOG.md` (`##
 | --- | --- |
 | C86, C88, C89, C90, C93, C94 (Raycast), C96, C98 (Teil), C101, C103 (Teil) | VS Code: lesende Aufgaben mit Problem-Matcher, Log-Kanal, Deploy-Fenster im Dialog ohne Vorschau, maskierte Notizen; Raycast und VS Code: klare Meldung bei zu viel Ausgabe, "Copy for AI" sagt, dass der Log Daten ist; Raycast liest das Journal nach Spaltennamen; Alfred meldet eine fehlende CLI; pre-push liest `caps.preview`; README-Tabelle und VERIFY für `.vsix`, Image und Action; MCP-Konfiguration für Codex, Gemini CLI und Zed. C85 und C104 waren schon gebaut. |
 
+### Block C, Runde 7 (MCP und Notify)
+
+| Punkte | Was |
+| --- | --- |
+| C11, C19, C21 (Teil), C64, C66, C69 | MCP: Rollback auf eine genannte Deploy-ID, Log-Nachrichten an den Menschen bei abgelehnten Schreibaufrufen, Zwischenspeicher für `changed` und Plan; Notify: Zustell-ID und Ereignisart in signierten Posts, Fehlschläge nur `DEPLOYS_NOTIFY_FAILED_DAYS` lang, `--only-changes`. C5, C6, C8, C10, C12, C14, C17, C20, C22, C23 waren schon gebaut; C7 bewusst nicht (siehe Punkt). |
+
+### Block C, Runde 8 (Docker-Scheduler und Action)
+
+| Punkte | Was |
+| --- | --- |
+| C45, C46, C47, C49, C55, C57, C59 | Action: Trockenlauf mit einem Aufruf, Zeitgrenzen, Tabelle "Started"; Freigabe-Beispiel mit grüner CI, Risiko-Stopp und Warten; Scheduler: Zustand je Job und Healthcheck nach Fehlschlägen in Folge, lesbares `--check`, Versatz nach dem Start. C48 und C54 waren schon so. |
+
 ## Schon erledigt oder nicht zutreffend
 
 - B88 (Hook-Provider ohne `caps`): `hook_meta` hat ein `caps`-Objekt.
@@ -57,7 +69,7 @@ Alle PRs gegen `main`, je Thema ein Branch, jeder mit Tests, `CHANGELOG.md` (`##
 
 - B80 bis B87, B91, B92 (Provider-Fähigkeiten, neue Anbieter): jede braucht die echte API zum Prüfen (die Punkte sagen "API prüfen"); ohne Konto und Netz wären es Vermutungen in Fixtures. Cloudflare Pages nennt in `cloudflare_cancel` ausdrücklich, dass es keinen dokumentierten Weg gibt.
 - B44 bis B48, B17, B19, B21, B23, B25, B30 bis B32, B49 bis B74, B89, B103 bis B113, B114 bis B150 (außer B127, B148): Features und größere Umbauten, jeweils eigene Entwürfe; `deploys` steht nah an seiner Zeilengrenze (`scripts/check-size.sh`), neue Befehle gehören in `lib/`.
-- C5 bis C12, C14, C17, C19 bis C23, C26 (Rest), C37, C38, C45 bis C49, C54 bis C59, C64, C66, C69, C73, C76, C80, C97, C99, C100, C102: nicht in dieser Runde; keine Abhängigkeit zu den umgesetzten Punkten.
+- C5 bis C12, C14, C17, C19 bis C23, C26 (Rest), C37, C38, C45 bis C49, C54 bis C59, C64, C66, C69, C73, C9, C26 (Rest), C37, C38, C56, C58, C73, C76, C80, C97, C99, C100, C102: nicht in dieser Runde; keine Abhängigkeit zu den umgesetzten Punkten.
 
 ## Zur CI
 

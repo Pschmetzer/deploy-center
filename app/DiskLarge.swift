@@ -296,6 +296,7 @@ struct DiskLargeSection: View {
     @State private var onlyFlagged = false
     @State private var search = ""
     @State private var oldestFirst = false
+    @State private var onlyOld = false
     /// Bundle paths of the apps that run now; kept current while the section is open.
     @State private var running: Set<String> = []
     @State private var fileToTrash: DiskLarge.File?
@@ -303,7 +304,8 @@ struct DiskLargeSection: View {
     @State private var extrasToTrash: DiskApps.App?
 
     private var files: [DiskLarge.File] {
-        DiskLargeText.arrange((model.large?.files ?? []).filter { (kind.isEmpty || $0.kind == kind) && (group.isEmpty || $0.group == group) },
+        DiskLargeText.arrange((model.large?.files ?? []).filter { (kind.isEmpty || $0.kind == kind) && (group.isEmpty || $0.group == group)
+            && (!onlyOld || ($0.lastTouched.map { $0 < Date().addingTimeInterval(-180 * 86400) } ?? false)) },
                               search: search, oldestFirst: oldestFirst)
     }
     private var apps: [DiskApps.App] {
@@ -392,6 +394,7 @@ struct DiskLargeSection: View {
                     ForEach(DiskLargeText.groups, id: \.self) { g in Text(DiskLargeText.group(g)).tag(g) }
                 }
                 .frame(maxWidth: 220)
+                Toggle(L("Untouched for 6 months", "6 Monate nicht angefasst"), isOn: $onlyOld)
                 Spacer()
             }
             HStack(spacing: 12) {
