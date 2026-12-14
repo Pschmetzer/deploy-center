@@ -2,9 +2,10 @@
 # deploys ci-rerun (lib/x-ci-rerun.sh), with a stand-in gh and project list.
 . "$(dirname "$0")/lib.sh"
 set +e
+export DEFRUNS='[{"databaseId":7,"displayTitle":"fix"}]'
 run() { DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; set +e
   all_json() { echo "[{\"platform\":\"vercel\",\"name\":\"shop\",\"repo\":\"o/shop\",\"ref\":\"main\"},{\"platform\":\"render\",\"name\":\"bare\"}]"; }
-  gh() { echo "gh $*" >> "$HOME/calls"; [ "$2" != list ] || echo "${RUNS:-[{\"databaseId\":7,\"displayTitle\":\"fix\"}]}"; }
+  gh() { echo "gh $*" >> "$HOME/calls"; [ "$2" != list ] || echo "${RUNS:-$DEFRUNS}"; }
   x_ci_rerun_main "$@"' _ "$@" 2>&1; }
 : > "$HOME/calls"; run shop >/dev/null; expect "no terminal, no --yes: refused" "$?:$(grep -c rerun "$HOME/calls")" "1:0"
 : > "$HOME/calls"; run shop --yes >/dev/null
