@@ -213,6 +213,8 @@ case "\$*" in
 "oncall --json") echo '{"today":"2026-12-12","name":"team-web","since":"2026-12-07","swap":false,"instead":null}' ;;
 "oncall at "*" --json") echo '{"date":"'"\$3"'","name":"sam","since":null,"swap":true,"instead":"team-web"}' ;;
 "oncall list --json") echo '[{"from":"2026-12-07","name":"team-web","now":true},{"from":"2026-12-14","name":"team-api"}]' ;;
+"deputies list --json") echo '[{"owner":"team-web","deputy":"sam","from":null,"until":"2099-01-01","state":"now"}]' ;;
+"deputies who "*" --json") echo '{"project":"vercel:shop","owner":"team-web","deputy":"sam","until":"2099-01-01","ask":"sam"}' ;;
 "owners list --json") printf '%s\n' '[{"name":"app-web","owner":"team-web\u001b[2J"},{"name":"app-api","owner":"-"}]' ;;
 "limit list --json") echo '[{"project":"app-web","max":3,"per":"h","now":1}]' ;;
 
