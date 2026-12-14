@@ -77,9 +77,10 @@ import Combine
         return all.first(where: { CloudCleaner.shared.signedIn($0.id) })?.id ?? all.first?.id
     }
 
-    private func makeWeb(_ configuration: WKWebViewConfiguration) -> WKWebView {
-        // Without a browser name in the user agent chatgpt.com can answer "unsupported browser".
-        configuration.applicationNameForUserAgent = "Version/18.0 Safari/605.1.15"
+    private func makeWeb(_ configuration: WKWebViewConfiguration, claude: Bool) -> WKWebView {
+        // Without a browser name in the user agent chatgpt.com can answer "unsupported browser". claude.ai tabs keep the
+        // default one: they share their cookie store with the Claude browser and the cleaner, so they look like them.
+        if !claude { configuration.applicationNameForUserAgent = "Version/18.0 Safari/605.1.15" }
         let v = WKWebView(frame: .zero, configuration: configuration)
         v.navigationDelegate = nav; v.uiDelegate = nav
         v.allowsBackForwardNavigationGestures = true
@@ -91,7 +92,7 @@ import Combine
         if id != nil, account == nil { account = id }
         let c = WKWebViewConfiguration()
         c.websiteDataStore = id.flatMap { CloudCleaner.store($0) } ?? WKWebsiteDataStore(forIdentifier: Self.storeID)
-        let t = BrowserTab(web: makeWeb(c), account: id)
+        let t = BrowserTab(web: makeWeb(c, claude: id != nil), account: id)
         t.web.load(URLRequest(url: url))
         tabs.append(t); current = t.id
         return t
@@ -99,7 +100,8 @@ import Combine
 
     /// A window the page opened (sign-in pop-ups need the one WebKit asks for, so the two can talk).
     func popup(_ configuration: WKWebViewConfiguration, from web: WKWebView) -> WKWebView {
-        let t = BrowserTab(web: makeWeb(configuration), account: tabs.first { $0.web === web }?.account)
+        let id = tabs.first { $0.web === web }?.account
+        let t = BrowserTab(web: makeWeb(configuration, claude: id != nil), account: id)
         tabs.append(t); current = t.id
         return t.web
     }
@@ -127,7 +129,8 @@ import Combine
     /// After a load on claude.ai: note whether that account is signed in there (the cleaner and `deploys claude` use it).
     func loaded(_ web: WKWebView) {
         guard Self.isClaude(web.url), let id = tabs.first(where: { $0.web === web })?.account else { return }
-        Task { @MainActor in CloudCleaner.shared.markSeen(id, account: await HiddenPage.account(in: web)) }
+        // Only a sign-in is noted: a tab on its way through the sign-in pages must not sign the account out.
+        Task { @MainActor in if let who = await HiddenPage.account(in: web) { CloudCleaner.shared.markSeen(id, account: who) } }
     }
 
     func open(_ url: URL? = nil) {

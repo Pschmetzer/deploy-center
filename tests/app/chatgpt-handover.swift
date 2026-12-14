@@ -27,6 +27,16 @@ func suite_chatgpt_handover() {
     for n in ["state_4.sqlite", "state_5.sqlite", "state_5.sqlite-wal"] { try? Data().write(to: dir.appendingPathComponent(n)) }
     expect("chatgpt: the newest database", CodexThreads.database("state", in: dir)?.lastPathComponent ?? "", "state_5.sqlite")
 
+    // The script for real, with a stand-in for claude that writes down what it got.
+    let fake = try! ChatGPTHandover.write("#!/bin/sh\nprintf '[%s]\\n' \"$@\" > \(ChatGPTHandover.quoted(dir.appendingPathComponent("got").path))\n", name: "fake", into: dir, mode: 0o700)
+    let p = try! ChatGPTHandover.write("Build it's $HOME `now`", name: "p", into: dir)
+    let run = try! ChatGPTHandover.write(ChatGPTHandover.script(folder: dir.path, claude: fake.path, promptFile: p.path, briefDir: "/b c"), name: "run", into: dir, mode: 0o700)
+    let zsh = Process()
+    zsh.executableURL = run
+    try? zsh.run(); zsh.waitUntilExit()
+    expect("chatgpt: claude gets the prompt as one word, then the folder of the brief",
+           (try? String(contentsOf: dir.appendingPathComponent("got"), encoding: .utf8)) ?? "", "[Build it's $HOME `now`]\n[--add-dir=/b c]\n")
+
     let db = dir.appendingPathComponent("state_9.sqlite")
     let make = Process()
     make.executableURL = URL(fileURLWithPath: "/usr/bin/sqlite3")
