@@ -75,6 +75,7 @@ struct CloudCleanerRow: Decodable, Equatable {
     init() { load() }
 
     func start() {
+        ClaudeBridge.shared.start()
         guard task == nil else { return }
         task = Task { [weak self] in
             try? await Task.sleep(nanoseconds: 120_000_000_000)   // let the app settle first
@@ -158,25 +159,74 @@ struct CloudCleanerRow: Decodable, Equatable {
         return m
     }
 
-    func run(_ id: String, test: Bool, cli: [String: String]) async {
-        guard let store = Self.store(id) else { return }
-        running = id
-        defer { running = nil }
+    /// Loads claude.ai/code for the account and reads the sidebar; records why when it cannot. The page stays open for
+    /// `body` and is closed afterwards.
+    private func withPage<T>(_ id: String, _ body: (HiddenPage, HiddenPage.Scan) async -> T?) async -> T? {
+        guard let store = Self.store(id) else { return nil }
         let page = HiddenPage(store: store)
         defer { page.close() }
         let now = Date().timeIntervalSince1970
         guard await page.load(URL(string: "https://claude.ai/code")!) else {
-            return update(id) { $0.lastError = L("claude.ai did not load", "claude.ai lud nicht"); $0.lastRun = now }
+            update(id) { $0.lastError = L("claude.ai did not load", "claude.ai lud nicht"); $0.lastRun = now }; return nil
         }
         guard let scan = await page.scan() else {
-            return update(id) { $0.lastError = L("the page could not be read", "die Seite ließ sich nicht lesen"); $0.lastRun = now }
+            update(id) { $0.lastError = L("the page could not be read", "die Seite ließ sich nicht lesen"); $0.lastRun = now }; return nil
         }
-        guard scan.account != nil else {
-            return update(id) { $0.signedIn = false; $0.lastError = L("signed out: sign in once more", "abgemeldet: noch einmal anmelden"); $0.lastRun = now }
+        Self.writeScan(id, scan)
+        if scan.challenge == true {
+            update(id) { $0.lastError = L("claude.ai asks for a check: open the Claude browser once", "claude.ai will eine Prüfung: Claude-Browser einmal öffnen"); $0.lastRun = now }
+            return nil
         }
-        guard scan.account?.lowercased() == id.lowercased() else {
-            return update(id) { $0.lastError = L("a different account is signed in there", "dort ist ein anderes Konto angemeldet"); $0.lastRun = now }
+        guard let who = scan.account else {
+            update(id) { $0.signedIn = false; $0.lastError = L("signed out: sign in once more", "abgemeldet: noch einmal anmelden"); $0.lastRun = now }; return nil
         }
+        guard who.lowercased() == id.lowercased() else {
+            update(id) { $0.lastError = L("a different account is signed in there", "dort ist ein anderes Konto angemeldet"); $0.lastRun = now }; return nil
+        }
+        return await body(page, scan)
+    }
+
+    /// The sidebar rows of one account, read only.
+    func scanOnly(_ id: String) async -> HiddenPage.Scan? { await withPage(id) { _, scan in scan } }
+
+    /// Archives one cloud session on request (`deploys claude archive`): "archived" or why not. Pinned ones stay.
+    func archiveOne(_ id: String, session: String) async -> String {
+        guard running == nil else { return "busy" }
+        running = id
+        defer { running = nil }
+        let res: String? = await withPage(id) { page, scan in
+            let title = scan.rows.first { $0.id == session }?.title ?? ""
+            return await page.archive(session, title: title)
+        }
+        if res == "archived" {
+            append([.init(at: Date().timeIntervalSince1970, account: id, session: session, title: "", action: "archived")])
+        }
+        return res ?? (state.accounts[id]?.lastError ?? "error")
+    }
+
+    /// What the last scan saw, for checking the page rules from the shell: cloud-cleaner-scan.json.
+    private static func writeScan(_ id: String, _ scan: HiddenPage.Scan) {
+        let o: [String: Any] = [
+            "at": Int(Date().timeIntervalSince1970), "accountMatches": scan.account?.lowercased() == id.lowercased(),
+            "signedIn": scan.account != nil, "challenge": scan.challenge ?? false, "rows": scan.rows.count,
+            "finished": scan.rows.filter(\.finished).count,
+            "sample": scan.rows.prefix(6).map { ["lines": $0.lines.dropFirst(), "flags": $0.flags] as [String: Any] }
+        ]
+        guard let d = try? JSONSerialization.data(withJSONObject: o, options: [.prettyPrinted, .sortedKeys]) else { return }
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try? d.write(to: dir.appendingPathComponent("cloud-cleaner-scan.json"), options: .atomic)
+    }
+
+    func run(_ id: String, test: Bool, cli: [String: String]) async {
+        running = id
+        defer { running = nil }
+        let _: Bool? = await withPage(id) { page, scan in
+            await self.clean(id, page: page, scan: scan, test: test, cli: cli); return true
+        }
+    }
+
+    private func clean(_ id: String, page: HiddenPage, scan: HiddenPage.Scan, test: Bool, cli: [String: String]) async {
+        let now = Date().timeIntervalSince1970
         var acct = state.accounts[id] ?? .init()
         acct.signedIn = true; acct.checkedAt = now; acct.lastError = nil
         let finished = scan.rows.filter { $0.finished && cli[$0.id] != "open" }
@@ -292,7 +342,7 @@ struct CloudCleanerRow: Decodable, Equatable {
 
 /// claude.ai/code in a web view far off screen (a web view in no window is throttled and draws nothing).
 @MainActor final class HiddenPage: NSObject, WKNavigationDelegate {
-    struct Scan: Decodable { let account: String?; let rows: [CloudCleanerRow] }
+    struct Scan: Decodable { let account: String?; let rows: [CloudCleanerRow]; let challenge: Bool? }
     private let web: WKWebView
     private let window: NSWindow
     private var done: CheckedContinuation<Bool, Never>?
@@ -339,6 +389,9 @@ struct CloudCleanerRow: Decodable, Equatable {
     func scan() async -> Scan? {
         let js = #"""
         const sleep = ms => new Promise(r => setTimeout(r, ms));
+        // A Cloudflare or "verify you are human" page: report it, never answer it.
+        if (/just a moment|einen moment|verify you are human|bestätigen sie, dass sie ein mensch sind/i.test(document.title + ' ' + (document.body ? document.body.innerText.slice(0, 400) : ''))
+            || document.querySelector('#challenge-form, iframe[src*="challenges.cloudflare.com"]')) return JSON.stringify({account: null, rows: [], challenge: true});
         let account = null;
         try { const r = await fetch('/api/account', {credentials: 'include'}); if (r.ok) { const j = await r.json(); account = typeof j.uuid === 'string' ? j.uuid : null } } catch (e) {}
         if (!account) return JSON.stringify({account: null, rows: []});
@@ -437,10 +490,13 @@ struct CloudCleanerSection: View {
                 }
             }
             HStack {
-                Button(L("Clean up now", "Jetzt aufräumen")) { Task { await cleaner.runAll(test: false) } }
-                Button(L("Test run (archives nothing)", "Testlauf (archiviert nichts)")) { Task { await cleaner.runAll(test: true) } }
+                Button(L("Open Claude browser", "Claude-Browser öffnen")) { ClaudeBrowser.shared.open() }
+                Group {
+                    Button(L("Clean up now", "Jetzt aufräumen")) { Task { await cleaner.runAll(test: false) } }
+                    Button(L("Test run (archives nothing)", "Testlauf (archiviert nichts)")) { Task { await cleaner.runAll(test: true) } }
+                }
+                .disabled(cleaner.running != nil || !cleaner.accounts.contains { cleaner.signedIn($0.id) })
             }
-            .disabled(cleaner.running != nil || !cleaner.accounts.contains { cleaner.signedIn($0.id) })
             .controlSize(.small)
             if let last = cleaner.journal.last {
                 Text(CloudCleanerText.entry(last)).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
