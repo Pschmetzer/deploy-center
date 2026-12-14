@@ -99,7 +99,13 @@ nt_rows() {
     | [$plan[] | . as $p | ($have[$p.id] // null) as $t
        | ([$st.fires[] | select(.task == $p.id)] | last) as $f
        | {repo, branch, id, at:(if $t then $t.schedule.at else $p.at end), synced:($t != null), on:(($t.on // false) == true),
-          model:($t.model // null), lastAt:($f.at // null), lastStatus:($f.status // null), lastSession:($f.session // $f.url // null)}]'
+          model:($t.model // null), lastAt:($f.at // null), lastStatus:($f.status // null), lastSession:($f.session // $f.url // null),
+          lastError:(if $f == null or $f.status == "fired" then null
+            elif ($f.error // null) != null then $f.error
+            elif $f.reason == "no-token" then "the routine \($f.routine) has no token"
+            elif $f.status == "needs-setup" then "no Claude account has a routine with a token"
+            elif $f.status == "ratelimited" then "rate limited"
+            else null end)}]'
 }
 
 nt_scheduled() { [ "$(json=1 tasks_schedule status 2>/dev/null | jq -r '.scheduled // false' 2>/dev/null)" = true ]; }
@@ -132,6 +138,7 @@ nt_list() {
   if [ "$(jq length <<<"$rows")" = 0 ]; then echo "No repo in the nightly check (deploys nightly list)."; return 0; fi
   jq -r '.[] | [.repo, .branch, .at, (if .on then "on" elif .synced then "off" else "-" end), (if .lastAt then "\(.lastStatus) \(.lastAt)" else "-" end)] | @tsv' <<<"$rows" \
     | (printf 'REPO\tBRANCH\tAT\tON\tLAST SEND\n'; cat) | table
+  jq -r '[.[] | select(.lastError != null)] | sort_by(.lastAt) | last // empty | "Last problem (\(.repo), \(.lastAt | todate)): \(.lastError)"' <<<"$rows"
   echo "Window $(nt_window). Switch one on: deploys nightly-tests on <owner/repo> (or --all)."
 }
 

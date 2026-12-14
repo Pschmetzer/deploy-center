@@ -145,7 +145,7 @@ tasks_clock() { if [ "${DEPLOYS_TESTING:-}" = 1 ] && [ -n "${DEPLOYS_TASKS_CLOCK
 # The tasks due now, one "<id>\t<slot>" each. A slot is one time a task is meant to run: the date (daily, weekly),
 # date and hour (hourly), date and time (once). Due: on, its slot passed by at most <late> minutes (50 for hourly, so a
 # late send never meets the next hour), and that slot not sent yet (a rate-limited, needs-setup or never-connected send
-# is tried again).
+# is tried again, a daily or weekly one for up to a day when it was noted as waiting).
 # Pure: tasks_due <date> <HH:MM> <weekday> <late minutes> <state>; stdin: tasks.json.
 tasks_due() {
   jq -r --arg d "$1" --arg hm "$2" --argjson wd "$3" --argjson late "$4" --argjson st "$5" '
@@ -161,7 +161,7 @@ tasks_due() {
            else empty end)
         elif $s.kind == "daily" or $s.kind == "weekly" then (if (($s.days // []) | index($w)) then {slot:$day, m:($s.at | mins), late:$late} else empty end)
         else empty end
-      | select(($now - .m) >= 0 and ($now - .m) <= .late) | .now = $now;
+      | select(($now - .m) >= 0) | .age = $now - .m;
     ($hm | mins) as $now
     # Yesterday too: a slot late in the evening is still due shortly after midnight (the Mac slept, a 429 retry).
     | (($d + "T12:00:00Z" | fromdateiso8601) - 86400 | strftime("%Y-%m-%d")) as $y
@@ -169,7 +169,9 @@ tasks_due() {
     | .tasks[] | select(.on == true) | . as $t | (.schedule // {}) as $s
     | ($s | slot($d; $wd; $now)), ($s | slot($y; $ywd; $now + 1440))
     | . as $x
-    | select([$st.fires[] | select(.task == $t.id and (.slot // "") == $x.slot and ((.status | IN("ratelimited", "needs-setup")) | not) and .retry != true)] | length == 0)
+    | [$st.fires[] | select(.task == $t.id and (.slot // "") == $x.slot)] as $f
+    | select($x.age <= $x.late or ($s.kind != "hourly" and ($f | length) > 0 and $x.age <= 1440))
+    | select([$f[] | select(((.status | IN("ratelimited", "needs-setup")) | not) and .retry != true)] | length == 0)
     | "\($t.id)\t\($x.slot)"'
 }
 
@@ -256,7 +258,7 @@ tasks_fire_inner() {
   code="${out##*$'\n'}"; out="${out%$'\n'*}"
   [ "$code" != 000 ] || [ -n "$out" ] || out="$(tail -n 1 "$errf")"
   # curl 5, 6, 7: no name or no connection, so nothing reached the API and sending again cannot send twice.
-  case "$rc" in 5|6|7) code=offline ;; esac
+  case "$rc" in 5|6|7) code=offline ;; 28) case "$out" in *"Resolving timed out"*|*"Connection timed out"*|*"Failed to connect"*) code=offline ;; esac ;; esac
   rm -f "$body" "$errf"; printf '%s\t%s' "$code" "$(echo "$out" | tr '\n' ' ' | cut -c1-300)"
 }
 
@@ -283,6 +285,8 @@ tasks_send() {
       done
     fi
   fi
+  local fellback=""
+  [ -z "${other:-}" ] || fellback="$(tasks_active_account)"
   # A routine without its token cannot send: noted as needs-setup (tried again), not as failed, with the routine named.
   local notoken=""
   if [ -n "$routine" ] && [ -z "${3:-}" ] && [ -z "$(tasks_token "$routine")" ]; then notoken="$routine"; routine=""; fi
@@ -292,6 +296,14 @@ tasks_send() {
     echo "tasks (dry run): would send \"$name\" for $repo to ${routine:-<no routine for this account>} ($model, account ${acct:-none}):"; echo; cat "$text"; rm -f "$text"; return 0
   fi
   now="$(date +%s)"; st="$(tasks_state)"
+  # The account in use cannot send by itself: said once a day, with what to type; the send goes through the other one.
+  if [ -n "$fellback" ] && [ "$fellback" != "$acct" ]; then
+    local day; day="$(tasks_clock)"; day="${day%% *}"
+    if [ "$(echo "$st" | jq -r --arg a "fallback:$fellback" '.notices[$a] // ""')" != "$day" ]; then
+      af_notify "Tasks: the Claude account $(tasks_account_label "$fellback") in use has no routine with a token, so tasks go through $(tasks_account_label "$acct"). To use this account: deploys tasks routine <trig_id>, then pbpaste | deploys tasks set-token --routine <trig_id>"
+      st="$(echo "$st" | jq -c --arg a "fallback:$fellback" --arg d "$day" '.notices[$a] = $d')"
+    fi
+  fi
   again="$(echo "$st" | jq --arg id "$1" --arg s "$2" '[.fires[] | select(.task == $id and .slot == $s and .retry == true)] | length')"
   st="$(echo "$st" | jq -c --arg id "$1" --arg s "$2" '.fires |= map(select((.task == $id and .slot == $s and ((.status | IN("ratelimited", "needs-setup")) or .retry == true)) | not))')"
   if [ -z "$routine" ]; then
@@ -326,14 +338,26 @@ tasks_send() {
     429) echo "$st" | tasks_mark "$1" "$2" '{"status":"ratelimited"}' | tasks_state_save
         echo "tasks: rate limited; \"$name\" is tried again on the next run."; return 0 ;;
     offline) echo "$st" | tasks_mark "$1" "$2" "$(jq -nc --arg e "no connection: $resp" '{status:"failed", error:$e, retry:true}')" | tasks_state_save
-        # Once per slot: the tick tries every 10 minutes while the Mac is offline.
-        [ "$again" != 0 ] || af_notify "Tasks: no connection, so \"$name\" for $repo is not sent yet."
-        echo "tasks: no connection; \"$name\" is tried again on the next run."; return 1 ;;
+        # Once a day: the tick tries every 10 minutes while the Mac is offline.
+        TASKS_OFFLINE="$resp"; local day; day="$(tasks_clock)"; day="${day%% *}"
+        if [ "$(tasks_state | jq -r '.notices.offline // ""')" != "$day" ]; then
+          af_notify "Tasks: no connection ($resp), so \"$name\" for $repo and the other due tasks are not sent yet; they are tried again."
+          tasks_state | jq -c --arg d "$day" '.notices.offline = $d' | tasks_state_save
+        fi
+        echo "tasks: no connection ($resp); \"$name\" is tried again on the next run."; return 1 ;;
     *)  echo "$st" | tasks_mark "$1" "$2" "$(jq -nc --arg e "HTTP $code: $resp" '{status:"failed", error:$e}')" | tasks_state_save
         # "other", not "failed": a send is not a deploy, and the digest, streak and morning report count failed lines as deploys.
         journal_add claude "$repo" other "Task \"$name\" could not be sent (HTTP $code)" 2>/dev/null || true
-        af_notify "Tasks: could not send \"$name\" for $repo (HTTP $code)."; return 1 ;;
+        af_notify "Tasks: could not send \"$name\" for $repo (HTTP $code: $resp)."; return 1 ;;
   esac
+}
+
+# Notes a due task as waiting without sending it: tasks_defer <task id> <slot> <why>.
+tasks_defer() {
+  local repo; repo="$(tasks_conf | jq -r --arg id "$1" '.tasks[] | select(.id == $id) | .repo')"
+  tasks_state | jq -c --arg id "$1" --arg s "$2" --arg r "$repo" --arg e "no connection: $3" --argjson t "$(date +%s)" \
+    '.fires |= map(select((.task == $id and .slot == $s and .retry == true) | not))
+     | .fires += [{task:$id, repo:$r, slot:$s, at:$t, status:"failed", error:$e, retry:true}]' | tasks_state_save
 }
 
 # Caps of sends a day: all tasks (DEPLOYS_TASKS_PER_DAY, else perDay in tasks.json) and one task
@@ -359,11 +383,14 @@ tasks_tick() {  # tasks_tick <dry>
   clk="$(tasks_clock)"; d="${clk%% *}"; hm="$(echo "$clk" | cut -d' ' -f2)"; wd="${clk##* }"
   mkdir -p "$CONFIG_DIR"; job_lock "$lock" || { echo "tasks: another run is busy; skipped."; return 0; }
   trap_fn job_unlock "$lock"
+  TASKS_OFFLINE=""
   due="$(tasks_conf | tasks_due "$d" "$hm" "$wd" "${DEPLOYS_TASKS_LATE:-360}" "$(tasks_state)")"
   if [ -z "$due" ]; then [ -z "$1" ] || echo "tasks (dry run): nothing is due at $hm."; job_unlock "$lock"; return 0; fi
   cap="$(tasks_cap "${DEPLOYS_TASKS_PER_DAY:-}" perDay 0)"; per="$(tasks_cap "${DEPLOYS_TASKS_PER_TASK:-}" perTask 0)"
   while IFS=$'\t' read -r id slot; do
     [ -n "$id" ] || continue
+    # No connection: one try says so; the rest is noted for later instead of timing out one by one.
+    if [ -n "$TASKS_OFFLINE" ]; then [ -n "$1" ] || tasks_defer "$id" "$slot" "$TASKS_OFFLINE"; continue; fi
     # A send that never connected used up nothing; any other may have started a session.
     read -r n nt <<< "$(tasks_state | jq -r --arg d "$d" --arg id "$id" '[.fires[] | select((.slot // "") | startswith($d))
       | select((.status | IN("fired", "pending", "failed")) and .retry != true)] | "\(length) \([.[] | select(.task == $id)] | length)"')"
