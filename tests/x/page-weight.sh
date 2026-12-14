@@ -44,7 +44,7 @@ expect "the history is kept, not for a site that did not answer" "$(jq -c 'keys'
 j="$(SHOP_JS=160000 run 1)"
 expect "the next run says how much it grew" "$(jq -c '.sites[0] | [.sincePrevious, .sinceFirst, .previous.total]' <<<"$j")" '[60000,60000,153395]'
 o="$(SHOP_JS=160000 run 0 --no-save)"
-has "text: a site" "$o" "vercel:shop  208.4 KB  (HTML 0.3 KB, JS 206.1 KB in 4 files, CSS 2 KB in 1)  unchanged since the last run, +58.6 KB since the first"
+has "text: a site" "$o" "vercel:shop  208.4 KB  (HTML 0.3 KB, JS 206.1 KB in 4 files, CSS 2 KB in 1 file)  unchanged since the last run, +58.6 KB since the first"
 has "text: no answer" "$o" "vercel:down  no answer"
 expect "--no-save left two runs" "$(jq '."vercel:shop" | length' "$DEPLOYS_CONFIG/page-weight.json")" "2"
 expect "named projects" "$(run 1 docs --no-save | jq -c '[.sites[].project]')" '["netlify:docs"]'

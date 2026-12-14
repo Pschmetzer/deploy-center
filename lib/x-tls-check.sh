@@ -20,7 +20,7 @@ tls_alt_h3() {
 tls_from() {
   jq -c '
     [ .[] | {project: "\(.platform):\(.name)", url, reached, http, h3, tls13, oldTls}
-      | . + {problems: (if .reached and .oldTls then ["accepts TLS 1.0 or 1.1, which browsers dropped in 2020"] else [] end),
+      | . + {problems: (if .oldTls and (.reached | not) then ["answers only over TLS 1.0 or 1.1, which browsers dropped in 2020"] elif .oldTls then ["accepts TLS 1.0 or 1.1, which browsers dropped in 2020"] else [] end),
              notes: (if .reached then
                        [(if .tls13 | not then "no TLS 1.3 (faster handshakes, stronger ciphers)" else empty end),
                         (if .http == "1.1" or .http == "1" or .http == "1.0" then "HTTP/1.1 only; HTTP/2 loads many files over one connection" else empty end)]
@@ -32,7 +32,7 @@ tls_from() {
 tls_print() {
   jq -r 'if (.sites | length) == 0 then "No production address to check." else
     "TLS and HTTP of the production sites, most problems first:",
-    (.sites[] | if .reached | not then "  \(.project)  \(.url)  no answer over TLS 1.2 or newer" else
+    (.sites[] | if .reached | not then "  \(.project)  \(.url)  no answer over TLS 1.2 or newer", (.problems[] | "    PROBLEM  \(.)") else
       "  \(.project)  HTTP/\(.http)\(if .h3 then " (HTTP/3 offered)" else "" end), TLS 1.3 \(if .tls13 then "yes" else "no" end), TLS 1.0/1.1 \(if .oldTls then "ACCEPTED" else "refused" end)",
       (.problems[] | "    PROBLEM  \(.)"), (.notes[] | "    note     \(.)") end),
     (if .problems > 0 then "Set the lowest TLS version to 1.2 in the host or CDN settings. Nothing was changed here." else empty end) end' <<<"$1"
@@ -71,9 +71,10 @@ x_tls_check_main() {
       h3="$(tls_alt_h3 "$(cat "$t")")"
       code="$(curl -sS --tlsv1.3 --max-time 15 -A 'deploys-tls-check' -o /dev/null -w '%{http_code}' "$u/" 2>/dev/null)" || code=000
       case "$code" in 000|'') ;; *) tls13=true ;; esac
-      code="$(curl -sS --tlsv1.0 --tls-max 1.1 --max-time 15 -A 'deploys-tls-check' -o /dev/null -w '%{http_code}' "$u/" 2>/dev/null)" || code=000
-      case "$code" in 000|'') ;; *) old=true ;; esac
     fi
+    # Also without an answer over 1.2: a host that speaks only TLS 1.0 or 1.1 is the worst case, not "no answer".
+    code="$(curl -sS --tlsv1.0 --tls-max 1.1 --max-time 15 -A 'deploys-tls-check' -o /dev/null -w '%{http_code}' "$u/" 2>/dev/null)" || code=000
+    case "$code" in 000|'') ;; *) old=true ;; esac
     rows="$(jq -c --arg p "$pl" --arg n "$nm" --arg u "$u" --argjson r "$reached" --arg v "$http" --argjson h "$h3" --argjson a "$tls13" --argjson o "$old" \
       '. + [{platform: $p, name: $n, url: $u, reached: $r, http: $v, h3: $h, tls13: $a, oldTls: $o}]' <<<"$rows")"
   done <<<"$list"
