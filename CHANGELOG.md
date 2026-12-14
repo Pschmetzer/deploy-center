@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+- Homebrew installs now carry the changelog and the shortcut list, so `deploys whatsnew` and `deploys shortcuts` work; the Mac load widget says "full in 1 day"; the lock-screen problems widget names the day of an older state, and "since" follows the widget language; `scripts/bump.sh` stops when jq cannot read the lockfile.
 - `schedule every` without launchd prints a cron line that keeps its interval (45m becomes every 30 minutes and says so; `*/45` ran at :00 and :45); `deploy-changed --dry-run --yes` exits 2.
 - CLI: a stopped `logs` read leaves no unmasked log in the temp folder; `logs` and `history` take `08`; no pointless wait after the last rate-limited try; `digest` counts local days; team and savings library overrides only in tests; `history --bogus`, `logs --id` without a value, `completion ksh` and bad `watch` values exit 2; `--dry-run=1` is a dry run when turning auto-deploy back on, and an unknown option is never taken as a site name; odd `DEPLOYS_TEAM_TTL` and `DEPLOYS_WATCH_EVERY` values fall back to the defaults.
 - iPhone: pulling to refresh a build log no longer cancels itself; "Cancel" on the Live Activity works after the app was closed; a Vercel token typed on the phone is no longer sent with the Mac's team; a deploy you started that fails notifies like any other failure; "Unlock on open" takes project names out of the widgets at once; "1 project", "1 day", "1 PR wartet", "1 baut".

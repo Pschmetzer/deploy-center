@@ -103,6 +103,8 @@ struct OutagesView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        // "since 5 min" in the widget's language, not the system's.
+        .environment(\.locale, w.locale)
     }
 }
 
@@ -117,7 +119,10 @@ struct ProblemsAccessoryView: View {
         let n = snap.failed
         // An old snapshot with no failure says since when it knows that, not a tick.
         let old = snap.failures(stale: snap.isStale(at: date)) == .unknown
-        let since = snap.at.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(w.locale))
+        // An older state names its day, or "State of 09:14" reads as this morning.
+        let since = Calendar.current.isDate(snap.at, inSameDayAs: date)
+            ? snap.at.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(w.locale))
+            : snap.at.formatted(Date.FormatStyle().day().month().hour().minute().locale(w.locale))
         let icon = old ? "clock.badge.exclamationmark" : n == 0 ? "checkmark.circle" : "xmark.octagon.fill"
         let spoken = old ? w("State of \(since)", "Stand von \(since)")
                          : n == 0 ? w("No failed deploys", "Keine fehlgeschlagenen Deploys")
