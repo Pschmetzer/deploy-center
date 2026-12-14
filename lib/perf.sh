@@ -289,7 +289,7 @@ perf_queue_ahead() {  # perf_queue_ahead <my ticket or nothing>: how many live t
   echo "$n"
 }
 
-# perf_wait_main [--max-wait 10m] [--fail-open] [--quiet] [--light]: 0 when a heavy command may start, 75 when the Mac stayed red
+# perf_wait_main [--max-wait 10m] [--fail-open] [--quiet] [--light|--pool]: 0 when a heavy command may start, 75 when the Mac stayed red
 # for the whole wait (and no --fail-open). Every error of the guard itself is 0: it never stops work on its own fault.
 # Herd protection: when the load dips, the waiting commands do not all start at once. They start one after the other,
 # oldest first (perf/queue), at least `stagger` seconds apart, and a command that had to wait needs `settle` readings
@@ -304,14 +304,15 @@ perf_wait_main() {
   return "$rc"
 }
 perf_wait_loop() {
-  local maxw="" failopen=0 quiet=0 light=0 conf start now snap prev="" raw last="" lastsay=0 stag poll settle lvl admit hold ok=0 need=1 head ahead
+  local maxw="" failopen=0 quiet=0 light=0 pool=0 conf start now snap prev="" raw last="" lastsay=0 stag poll settle lvl admit hold ok=0 need=1 head ahead
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --max-wait) maxw="${2:-}"; shift ;;
       --fail-open) failopen=1 ;;
       --quiet) quiet=1 ;;
       --light) light=1 ;;
-      *) echo "Unknown option $1. Usage: deploys perf wait [--max-wait 10m] [--fail-open] [--quiet] [--light]" >&2; return 2 ;;
+      --pool) pool=1 ;;
+      *) echo "Unknown option $1. Usage: deploys perf wait [--max-wait 10m] [--fail-open] [--quiet] [--light|--pool]" >&2; return 2 ;;
     esac
     shift
   done
@@ -330,7 +331,14 @@ perf_wait_loop() {
     snap="$(perf_judge "$raw" "$(perf_procs "$(echo "$raw" | awk '{print $5}')" 2>/dev/null || echo '{"sessions":0,"checks":0,"groups":[],"top":[]}')" "$conf" "$prev" 2>/dev/null)" || return 0
     [ -n "$snap" ] || return 0
     # One jq for the three fields this round needs (level, admit, the hold reasons), unit-separated.
-    IFS=$'\037' read -r lvl admit hold <<<"$(jq -r '[(.level // ""), (.admit == true | tostring), ((.hold // []) | join("; "))] | join("\u001f")' <<<"$snap" 2>/dev/null)"
+    # --pool: the command starts a worker pool (a full test run, a build), about (cores - 1) / 4: it starts only when that
+    # fits under the cap on top of what runs, or nothing heavy runs. Without it, a command counts as 1 and the cap holds.
+    IFS=$'\037' read -r lvl admit hold <<<"$(jq -r --argjson pool "$pool" '((.checks.weight // .checks.running // 0)) as $w
+      | (if $pool == 1 then ([1, (.load.cores - 1) / 4] | max) else 0 end) as $e
+      | (if .admit == true and $pool == 1 and $w > 0 and ($w + $e) > .checks.cap
+         then {a: false, h: ["a full run (weight \($e * 100 | round / 100)) does not fit next to heavy checks of weight \($w) (cap \(.checks.cap))"]}
+         else {a: (.admit == true), h: (.hold // [])} end) as $r
+      | [(.level // ""), ($r.a | tostring), ($r.h | join("; "))] | join("\u001f")' <<<"$snap" 2>/dev/null)"
     PERF_LAST_LEVEL="$lvl"
     # The next reading measures the swap rate against this one (at least 5 s apart).
     prev="${raw%% *} $(echo "$raw" | awk '{print $11}')"
@@ -418,12 +426,12 @@ perf_gate_main() {  # perf gate [options] -- <command…>: wait, then run it wit
     case "$1" in
       --) shift; break ;;
       --max-wait) opts+=("$1" "${2:-}"); shift ;;
-      --fail-open|--quiet|--light) opts+=("$1") ;;
+      --fail-open|--quiet|--light|--pool) opts+=("$1") ;;
       *) break ;;
     esac
     shift
   done
-  [ "$#" -gt 0 ] || { echo "Usage: deploys perf gate [--max-wait 10m] [--fail-open] [--quiet] [--light] -- <command…>" >&2; return 2; }
+  [ "$#" -gt 0 ] || { echo "Usage: deploys perf gate [--max-wait 10m] [--fail-open] [--quiet] [--light|--pool] -- <command…>" >&2; return 2; }
   PERF_LAST_LEVEL=""
   perf_wait_main ${opts[@]+"${opts[@]}"}; rc=$?
   [ "$rc" = 0 ] || return "$rc"

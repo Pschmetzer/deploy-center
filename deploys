@@ -126,7 +126,7 @@
 #   deploys is-live <commit>|'#<pr>' [--repo <owner/name>] [--json]   is it live yet, on which projects, since when; exit 1 while one waits
 #   deploys pr-lead '#<n>'|<owner/name>#<n> [--markdown] [--json]   one pull request's way: opened, merged, live on each project, the waits between
 #   deploys handover [--hours 24] [--no-budget]   for the next person on duty: still failing, notes, counts, when the window closes, a budget near its end
-#   deploys report [--week|--month] [--json|--csv]   the week or the month: deploys, failures, build minutes, savings (journal)
+#   deploys report [--week|--month] [--json|--csv|--md]   the week or the month: deploys, failures, build minutes, savings (journal)
 #   deploys dora [--days 30] [--project <p>] [--offline] [--markdown]   the four DORA metrics: deploy frequency, lead time, change failure rate, time to restore
 #   deploys flaky [--days 30] [--within 30m] [--min 2]   projects whose builds fail and pass again within minutes
 #   deploys besttime [--days 90] [--min 5] [--next]   when deploys went best and worst; the next good slot the window leaves open
@@ -217,7 +217,7 @@
 #   deploys control list|send|abort|clean|history [--days 7] [--summary]   Claude Code sessions on this Mac: stuck ones, a message, end a hung test
 #   deploys slowbuilds [--days 30] [--threshold 40]   projects whose newest builds are much slower than usual (journal)
 #   deploys settings export|import|list|backup|backups|diff   this Mac's settings in one file, without keys; dated backups
-#   deploys where                             config folder, version, key source, logins
+#   deploys where [--support]                 config folder, version, key source, logins; --support: a block for an issue
 #   deploys self-update --check [--json]      is a newer release out? only checks and prints (exit 10: yes)
 #   deploys completion zsh|bash|fish          tab completion (eval "$(deploys completion zsh)";
 #                                             fish: deploys completion fish | source; completion install [--yes]: into ~/.zshrc)
@@ -3282,6 +3282,8 @@ case "${1:-} ${2:-}" in
   "where "*)
     # Where things are and who is logged in, for a person (doctor is the same for the app).
     # Each provider that is on adds its own lines (<p>_where).
+    if [ "${2:-}" = --support ]; then shift 2; x_support_main "$@"; exit; fi   # a block for an issue (lib/x-support.sh)
+    [ -z "${2:-}" ] || die_usage "Usage: deploys where [--support]"
     ghu="$(gh api user --jq .login 2>/dev/null || echo "not logged in")"
     atok=none; [ -n "$(af_token)" ] && atok="set"
     printf '%-13s%s\n' version "$(deploys_version)" script "$SELF" config "$CONFIG_DIR" providers "$(enabled_providers | tr '\n' ' ' | sed 's/ $//')"

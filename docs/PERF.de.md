@@ -1,5 +1,7 @@
 # Leistungswächter
 
+> Gekürzte Fassung: Nicht jeder Abschnitt von [PERF.md](PERF.md) ist übersetzt. Vollständig und maßgeblich ist die englische Seite.
+
 Viele Claude-Code-Sitzungen auf einem Mac gehen gut, bis ein Dutzend davon gleichzeitig `tsc`, `vitest` oder
 `next build` startet: Der Speicher läuft voll, macOS swappt, und der ganze Mac hängt. Der Leistungswächter zeigt, wie
 voll der Mac ist, und hält schwere Befehle zurück, bis Platz ist. Er beendet nie eine laufende Sitzung.
@@ -42,7 +44,9 @@ Platz (`settle`, 10 s Abstand), damit ein kurzer Lastabfall nicht alle Wartenden
 Nach `--max-wait` startet ein gelber Mac den Befehl trotzdem, ein roter nicht (Exit 75), außer mit `--fail-open`. Ein Fehler
 der Bremse selbst lässt den Befehl laufen. Ein gezielter Lauf ist leicht und wartet nur bei Rot: `vitest`, `jest` oder
 `playwright test` mit benannten Testdateien oder einem Testnamen (`-t`, `--grep`) und `eslint` auf benannten Dateien,
-wenn sonst nichts Schweres im Befehl steht (`deploys perf wait --light` von Hand).
+wenn sonst nichts Schweres im Befehl steht (`deploys perf wait --light` von Hand). Ein voller Testlauf oder Build startet
+einen Worker-Pool: Der Hook übergibt `--pool`, und er startet erst, wenn sein erwartetes Gewicht ((Kerne - 1) / 4) zu den
+laufenden Prüfungen unter das Limit passt oder keine schwere Prüfung läuft.
 
 Eine Prüfung zählt nach ihrem Gewicht, in Einheiten einer gewöhnlichen Prüfung (etwa vier ausgelastete Kerne): ein Lauf
 mit Worker-Pool (`vitest`, `jest`, `playwright`, `next build`) wiegt Worker / 4, aus `--maxWorkers`, `--workers` oder
@@ -234,7 +238,7 @@ Bericht, mit `--clean` auch beenden). Protokoll: `~/.config/deploys/perf/clean.l
 macht die Stufe gelb, hält schwere Befehle aber nicht an: macOS hält Swap stundenlang belegt, nachdem der Druck weg ist.
 Angehalten wird erst durch die Swap-Ausgabe und den freien Swap.
 
-`worktreeDeps` (an, außer `false`): Jede Minute schaut der perf-Agent in die Git-Worktrees der Repos, in denen die
+`worktreeDeps` (an, außer `false`): Wenn sich eine Session-Datei ändert, sonst alle 30 Minuten, schaut der perf-Agent in die Git-Worktrees der Repos, in denen die
 laufenden Claude-Code-Sessions arbeiten. Ein Worktree vom letzten Tag ohne `node_modules` bekommt die des
 Haupt-Checkouts als APFS-Klon (`deploys worktree-deps`): kein eigenes `npm install`, kein zusätzlicher Platz. Nur bei
 byte-gleichen Lockfiles, nur auf macOS, nicht wenn der Mac rot ist, höchstens 5 pro Minute, jeder Worktree einmal.
