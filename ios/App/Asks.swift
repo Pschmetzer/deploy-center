@@ -29,7 +29,7 @@ final class Asks: ObservableObject {
     /// Offline: off, and the list says why (a banner), instead of a deploy that fails after the question.
     func canDeploy(_ p: PhoneProject, _ store: PhoneStore) -> Bool { p.deployable && !p.building && store.running[p.key] == nil && !store.offline }
     func canRollBack(_ p: PhoneProject, _ store: PhoneStore) -> Bool {
-        finding == nil && !p.paused && !p.building && store.running[p.key] == nil && !store.offline
+        finding == nil && !p.paused && !p.building && !p.neverDeployed && store.running[p.key] == nil && !store.offline
     }
 }
 

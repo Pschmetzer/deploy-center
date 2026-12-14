@@ -90,6 +90,7 @@ let t0 = Date(timeIntervalSince1970: 1000)
 func rec(_ sec: Double, _ st: String = "READY") -> DeployRecord { DeployRecord(id: "x", state: st, at: t0, finishedAt: t0.addingTimeInterval(sec)) }
 check(BuildTime.typical([rec(30), rec(40), rec(50), rec(900, "ERROR")]) == 40, "median of finished builds, failed ones left out")
 check(BuildTime.typical([rec(30), rec(40)]) == nil, "fewer than three builds: no typical time")
+check(BuildTime.typical([rec(30), rec(40), rec(50), rec(6, "canceled"), rec(7, "canceled")]) == 40, "canceled builds do not shorten the usual time")
 check(BuildTime.fraction(elapsed: 15, typical: 30) == 0.5, "progress follows the usual time")
 check(BuildTime.fraction(elapsed: 900, typical: 30) == 0.95, "progress stops below full")
 check(TokenShape.problem("rnd_abc\ndef", render: true) != nil, "a key with a line break inside is refused")
@@ -703,6 +704,13 @@ var masked = PhoneProject(provider: .vercel, id: "prj_1", name: "shop"); masked.
 check(masked.shownName != "shop" && !masked.shownName.contains("shop") && masked.shownDomain == nil, "hide names: name and domain are hidden")
 UserDefaults.standard.removeObject(forKey: "maskNames")
 check(masked.shownName == "shop" && masked.shownDomain == "shop.example.com", "hide names: off shows the real name")
+
+// Search finds what is on screen; a service action does not read as a deploy.
+var found = PhoneProject(provider: .vercel, id: "prj_9", name: "shop"); found.repo = "acme/shop"
+check(found.matches(" SHOP ", masked: false) && found.matches("acme", masked: false) && !found.matches("zebra", masked: false), "search: name and repository")
+check(found.matches(NameMask.alias(found.key), masked: true) && !found.matches("shop", masked: true) && !found.matches("acme", masked: true), "search with hidden names: the stand-in, not the hidden texts")
+check(PhoneProject.runningText("service") == PhoneProject.stateWord("service") && PhoneProject.runningText("building").hasSuffix(PhoneProject.stateWord("building"))
+      && PhoneProject.runningText("building") != PhoneProject.stateWord("building"), "running: a service action is no deploy")
 
 print(failures == 0 ? "All checks passed." : "\(failures) check(s) failed.")
 exit(failures == 0 ? 0 : 1)

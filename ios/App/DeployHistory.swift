@@ -15,6 +15,10 @@ struct DeployHistoryView: View {
     @State private var loadFailed = false
     /// The newest read: a pull to refresh during the first load must not be overwritten by the slower answer.
     @State private var generation = 0
+    /// The project as listed now (the one passed in is from when the view opened).
+    private var current: PhoneProject { store.projects.first { $0.key == project.key } ?? project }
+    /// As the detail's "Roll back": not while offline, paused, building or already working on it.
+    private var canGoBack: Bool { !current.paused && !current.building && store.running[project.key] == nil && !store.offline }
 
     var body: some View {
         List {
@@ -33,12 +37,12 @@ struct DeployHistoryView: View {
                 ForEach(records) { r in
                     NavigationLink { BuildLogView(store: store, project: project, record: r) } label: { row(r) }
                         .swipeActions {
-                            if r.reusable {
+                            if r.reusable && canGoBack {
                                 Button(L("Live again", "Wieder live")) { again = r }.tint(.orange)
                             }
                         }
                         .contextMenu {
-                            if r.reusable { Button(L("Make live again …", "Wieder live schalten …"), systemImage: "arrow.uturn.backward") { again = r } }
+                            if r.reusable && canGoBack {Button(L("Make live again …", "Wieder live schalten …"), systemImage: "arrow.uturn.backward") { again = r } }
                         }
                 }
             } else { HStack { Spacer(); ProgressView().accessibilityLabel(L("Loading history", "Verlauf wird geladen")); Spacer() } }
@@ -46,6 +50,8 @@ struct DeployHistoryView: View {
         .navigationTitle(L("History", "Verlauf"))
         .task { await load() }
         .refreshable { await load() }
+        // A rollback or deploy that ended moved "live now": read the list again.
+        .onChange(of: store.running[project.key] == nil) { _, done in if done { Task { await load() } } }
         .confirmationDialog(L("Make this deploy live again?", "Diesen Deploy wieder live schalten?"),
                             isPresented: Binding(get: { again != nil }, set: { if !$0 { again = nil } }), titleVisibility: .visible,
                             presenting: again) { r in
@@ -63,9 +69,11 @@ struct DeployHistoryView: View {
     private func load() async {
         generation += 1
         let g = generation
-        let answer = await store.history(project)
+        // A failed read can still answer with the saved list: that one is shown, and said to be old.
+        var failed = false
+        let answer = await store.history(project, failed: { failed = true })
         guard g == generation else { return }
-        if let r = answer { records = r; loadFailed = false }
+        if let r = answer { records = r; loadFailed = failed }
         else { loadFailed = true; if records == nil { records = [] } }
     }
 
@@ -99,7 +107,8 @@ struct BuildLogView: View {
     @State private var showAll = false
 
     private func shown(_ log: BuildLog) -> (lines: [String], errorAt: Int?) {
-        guard showAll, !log.full.isEmpty else { return (log.lines, log.errorAt) }
+        // A search looks through the whole log, not only the part around the error.
+        guard showAll || !find.isEmpty, !log.full.isEmpty else { return (log.lines, log.errorAt) }
         let lines = log.full.components(separatedBy: "\n")
         let first = log.errorAt.flatMap { i in log.lines.indices.contains(i) ? log.lines[i] : nil }
         return (lines, first.flatMap { lines.firstIndex(of: $0) })

@@ -117,9 +117,26 @@ struct PhoneProject: Identifiable, Equatable, Codable {
         case "canceled", "cancelled": L("canceled", "abgebrochen")
         case "deactivated": L("replaced", "abgelöst")
         case "starting": L("starting", "startet")
+        // A Render pause, resume, restart or auto-deploy switch: no deploy.
+        case "service": L("changing the service", "Dienst wird geändert")
         case "rollback", "rolling back": L("rolling back", "rollt zurück")
         default: raw.lowercased().replacingOccurrences(of: "_", with: " ")
         }
+    }
+
+    /// What the row and the status line say while this app works on the project: a deploy names itself,
+    /// a rollback and a service action must not read as one.
+    static func runningText(_ state: String) -> String {
+        ["rollback", "service"].contains(state) ? stateWord(state) : L("deploying: ", "deployt: ") + stateWord(state)
+    }
+
+    /// The search of the list: what is on screen. With "Hide names" the stand-in is found and the hidden
+    /// name, repository and domain are not.
+    func matches(_ query: String, masked: Bool = NameMask.on) -> Bool {
+        let q = query.trimmingCharacters(in: .whitespaces)
+        guard !q.isEmpty else { return true }
+        let texts = masked ? [NameMask.alias(key), provider.rawValue] : [name, repo ?? "", domain ?? "", provider.rawValue]
+        return texts.contains { $0.localizedCaseInsensitiveContains(q) }
     }
 
     enum Group: Int, CaseIterable { case attention, waiting, live

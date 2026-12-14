@@ -114,6 +114,15 @@ struct ProjectList: View {
                     } header: { Text(g.title) }
                 }
             }
+            // A search or a picked number with no hit says so instead of an empty list.
+            if !store.projects.isEmpty && !store.projects.contains(where: matches) {
+                if query.isEmpty {
+                    Text(L("No project matches this filter right now.", "Zu diesem Filter passt gerade kein Projekt."))
+                        .foregroundStyle(.secondary)
+                } else {
+                    ContentUnavailableView.search(text: query)
+                }
+            }
             let away = store.projects.filter { $0.group == .waiting && hidden[$0.key] != nil }.count
             if away > 0 {
                 Button(L("Show \(away) hidden until tomorrow", "\(away) bis morgen ausgeblendete zeigen")) { Snooze.clear(); hidden = [:] }
@@ -125,6 +134,7 @@ struct ProjectList: View {
         .searchScopes($scope) {
             Text(L("All", "Alle")).tag(Scope.all)
             Text(L("Waiting", "Wartend")).tag(Scope.waiting)
+            Text(L("Building", "Baut")).tag(Scope.building)
             Text(L("Failed", "Fehler")).tag(Scope.failed)
             Text("Vercel").tag(Scope.vercel)
             Text("Render").tag(Scope.render)
@@ -172,9 +182,7 @@ struct ProjectList: View {
         case .vercel: if p.provider != .vercel { return false }
         case .render: if p.provider != .render { return false }
         }
-        let q = query.trimmingCharacters(in: .whitespaces)
-        guard !q.isEmpty else { return true }
-        return [p.name, p.repo ?? "", p.domain ?? "", p.provider.rawValue].contains { $0.localizedCaseInsensitiveContains(q) }
+        return p.matches(query)
     }
 }
 

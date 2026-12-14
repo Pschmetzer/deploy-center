@@ -714,7 +714,7 @@ final class PhoneStore: ObservableObject {
     /// Render: pause, resume or restart, after Face ID.
     func serviceAction(_ p: PhoneProject, _ a: RenderAction) async {
         guard p.provider == .render, running[p.key] == nil else { return }
-        running[p.key] = "starting"; defer { running[p.key] = nil }
+        running[p.key] = "service"; defer { running[p.key] = nil }
         if demo { say("\(p.shownName): \(a.done) (demo)."); return }
         guard requireOnline() else { return }
         guard await authenticate(a.title.replacingOccurrences(of: " …", with: "") + ": " + p.shownName) else { return }
@@ -729,7 +729,7 @@ final class PhoneStore: ObservableObject {
     /// Vercel is not offered here: switching it off there disconnects Git, which the Mac app does and remembers the repo for.
     func setAutoDeploy(_ p: PhoneProject, on: Bool) async {
         guard p.provider == .render, running[p.key] == nil else { return }
-        running[p.key] = "starting"; defer { running[p.key] = nil }
+        running[p.key] = "service"; defer { running[p.key] = nil }
         let word = on ? L("on", "an") : L("off", "aus")
         if demo { say(L("\(p.shownName): auto-deploy \(word) (demo).", "\(p.shownName): Auto-Deploy \(word) (Demo).")); return }
         guard requireOnline() else { return }
