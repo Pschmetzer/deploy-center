@@ -36,8 +36,8 @@ struct DomainExpiryReport: Decodable, Equatable {
     static func line(_ d: Domain) -> String {
         let when: String
         if let n = d.daysLeft {
-            when = n < 0 ? L("ran out \(-n) days ago", "seit \(-n) Tagen abgelaufen")
-                         : L("\(n) days", "\(n) Tage") + (d.expires.map { " (\($0.prefix(10)))" } ?? "")
+            when = n < 0 ? L("ran out \(-n) \(n == -1 ? "day" : "days") ago", "seit \(-n) \(n == -1 ? "Tag" : "Tagen") abgelaufen")
+                         : L("\(n) \(n == 1 ? "day" : "days")", "\(n) \(n == 1 ? "Tag" : "Tage")") + (d.expires.map { " (\($0.prefix(10)))" } ?? "")
         } else { when = L("unknown", "unbekannt") }
         return "\(d.domain) – \(when)"
     }

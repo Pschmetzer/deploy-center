@@ -72,9 +72,12 @@ extension Store {
             let day = localDay()
             summaryBlockedUntil = now.addingTimeInterval(60)
             Task {
-                let all = await Task.detached { Journal.load(limit: 500) }.value, start = cal.startOfDay(for: now)
+                // Last week is Monday to Monday, also when catching up on a later day and in a week with 167 or
+                // 169 hours (the clocks changed): calendar weeks, not 7 × 24 hours back from today.
+                let all = await Task.detached { Journal.load(limit: 500) }.value, start = monday
                 summaryBlockedUntil = .distantPast
-                let week = JournalStats.periods(all, days: 7, now: start).recent
+                let weekStart = cal.date(byAdding: .weekOfYear, value: -1, to: start) ?? start.addingTimeInterval(-7 * 86_400)
+                let week = all.filter { $0.at >= weekStart && $0.at < start }
                 if var line = JournalStats.summaryLine(week) {
                     if let before = WeeklyCompare.beforeNote(all, now: start) { line += " (" + before + ")" }
                     Notify.remind(L("Last week", "Letzte Woche"), line, id: "week-summary") { [weak self] sent in

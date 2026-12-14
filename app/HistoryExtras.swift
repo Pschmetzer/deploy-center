@@ -15,7 +15,9 @@ enum DayLine {
     static func marks(_ entries: [JournalEntry], calendar: Calendar = .current, mask: (String) -> String = { $0 }) -> [Mark] {
         entries.map { e in
             let since = e.at.timeIntervalSince(calendar.startOfDay(for: e.at))
-            return Mark(position: min(1, max(0, since / 86_400)), failed: e.kind == .failed || e.kind == .rollback,
+            // The day's real length: 23 or 25 hours on the days the clocks change.
+            let length = calendar.dateInterval(of: .day, for: e.at)?.duration ?? 86_400
+            return Mark(position: min(1, max(0, since / max(length, 1))), failed: e.kind == .failed || e.kind == .rollback,
                         text: "\(mask(e.name)) – \(e.kind.title)")
         }.sorted { $0.position < $1.position }
     }
@@ -84,7 +86,7 @@ struct WeekCard: View {
             }
             Text(prs == 1 ? L("1 PR live", "1 PR live") : L("\(prs) PRs live", "\(prs) PRs live"))
                 .font(.system(size: 54, weight: .bold)).monospacedDigit().foregroundStyle(.white)
-            Text(L("in the last 7 days, \(deploys) deploys", "in den letzten 7 Tagen, \(deploys) Deploys"))
+            Text(L("in the last 7 days, \(deploys) \(deploys == 1 ? "deploy" : "deploys")", "in den letzten 7 Tagen, \(deploys) \(deploys == 1 ? "Deploy" : "Deploys")"))
                 .font(.title3).foregroundStyle(.white.opacity(0.8))
             Text("github.com/\(Updater.repo)").font(.caption).foregroundStyle(.white.opacity(0.6))
         }

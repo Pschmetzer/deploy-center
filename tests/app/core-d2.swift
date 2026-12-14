@@ -136,6 +136,9 @@ import AppKit
     let rs = JournalStats.recurrences([f(4, "Module not found: x 12"), f(3, "Module not found: x 77"), f(2, "Other"), f(1, "Module not found: x 5")])
     expect("recurrence: counts per project and cause", rs.values.sorted(), [1, 1, 2, 3])
     expect("recurrence: words from the third time", [JournalStats.recurrenceText(2) == nil, JournalStats.recurrenceText(4) != nil], [true, true])
+    expect("R37: English ordinals", [1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 111].map(JournalStats.ordinal),
+           ["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd", "23rd", "111th"])
+    expect("R37: one PR merged is singular", DoneTodayText.merged(1), L("1 PR merged", "1 PR gemergt"))
 
     // Task triggers.
     let tasks: [(id: String, repo: String, on: Bool)] = [("a", "Me/App", true), ("b", "me/other", true), ("c", "me/app", false)]

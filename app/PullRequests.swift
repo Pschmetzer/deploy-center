@@ -125,21 +125,26 @@ enum PRsNews {
     }
     private var lastPoll: Date?
     private var inFlight = false
+    private var rerun = false
 
     func refresh() async {
-        // One run at a time: the timer, the Settings page and every click ask for a refresh.
-        guard !inFlight else { return }
+        // One run at a time: the timer, the Settings page and every click ask for a refresh. One asked for while a run
+        // is going is not dropped: it runs again after, so a switch flipped during a poll does not snap back.
+        guard !inFlight else { rerun = true; return }
         inFlight = true; defer { inFlight = false }
-        lastPoll = Date()
-        do {
-            let r = try await Tool.json(["prs", "--json"], as: PRsReport.self, timeout: 60)
-            report = r
-            fetchError = nil
-            // One repository with an error must not silence the news of all the others.
-            tell(r)
-        } catch {
-            fetchError = (error as? ToolError)?.message ?? error.localizedDescription
-        }
+        repeat {
+            rerun = false
+            lastPoll = Date()
+            do {
+                let r = try await Tool.json(["prs", "--json"], as: PRsReport.self, timeout: 60)
+                report = r
+                fetchError = nil
+                // One repository with an error must not silence the news of all the others.
+                tell(r)
+            } catch {
+                fetchError = (error as? ToolError)?.message ?? error.localizedDescription
+            }
+        } while rerun
     }
 
     /// Without a GitHub login `deploys prs` has nothing to ask: no polling (an unknown answer still polls).
@@ -360,10 +365,16 @@ enum ClaudeLimitText {
             Task { @MainActor in guard !PollPace.screensAsleep else { return }; await ClaudeAccountWatch.shared.load(probe: false) }
         }
     }
+    /// Each read gets a number; an answer that is no longer the newest is dropped, so a slow read started before
+    /// `use` cannot put the account switched away from back.
+    private var generation = 0
     func load(probe: Bool) async {
         if probe { checking = true }
         defer { if probe { checking = false } }
+        generation += 1
+        let mine = generation
         if let c = try? await Tool.json(["prs", "claude", "--json"] + (probe ? [] : ["--cached"]), as: PRsReport.Claude.self, timeout: probe ? 120 : 20) {
+            guard mine == generation else { return }
             let wasDown = info?.down == true
             info = c
             if (c.down == true) != wasDown { await suggest(c.down == true) }

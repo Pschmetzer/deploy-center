@@ -56,7 +56,7 @@ enum DoneTodayText {
     static func header(_ n: Int) -> String {
         L("Done today: \(n) Claude \(n == 1 ? "session" : "sessions")", "Heute erledigt: \(n) Claude-\(n == 1 ? "Sitzung" : "Sitzungen")")
     }
-    static func merged(_ n: Int) -> String { L("\(n) PRs merged", "\(n) PRs gemergt") }
+    static func merged(_ n: Int) -> String { L("\(n) \(n == 1 ? "PR" : "PRs") merged", "\(n) \(n == 1 ? "PR" : "PRs") gemergt") }
     private static let clock: DateFormatter = { let f = DateFormatter(); f.dateFormat = "HH:mm"; return f }()
     static func time(_ t: Int) -> String { clock.string(from: Date(timeIntervalSince1970: TimeInterval(t))) }
     static func prs(_ p: [DoneTodaySnapshot.PR]) -> String { p.compactMap { $0.number.map { "#\($0)" } }.joined(separator: " ") }
