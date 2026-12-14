@@ -279,10 +279,11 @@ class Converter:
         codes = []
 
         def keep(m):
-            codes.append("<code>" + html.escape(m.group(2).strip() if m.group(2).strip() else m.group(2)) + "</code>")
+            code = m.group(2).replace("\n", " ")  # a code span may wrap onto the next line, as in CommonMark
+            codes.append("<code>" + html.escape(code.strip() if code.strip() else code) + "</code>")
             return f"\x00{len(codes) - 1}\x00"
 
-        s = re.sub(r"(`+)(.+?)\1", keep, s)
+        s = re.sub(r"(`+)(.+?)\1", keep, s, flags=re.S)
         s = html.escape(s, quote=False)
 
         def link(m):
@@ -297,9 +298,9 @@ class Converter:
             return f'<a href="{html.escape(href)}"{attrs}>{text}</a>'
 
         s = re.sub(r"\[([^\]]+)\]\(([^)\s]+)(?:\s+&quot;[^&]*&quot;)?\)", link, s)
-        s = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", s)
-        s = re.sub(r"(?<![\w*])\*(\S(?:.*?\S)?)\*(?![\w*])", r"<em>\1</em>", s)
-        s = re.sub(r"(?<![\w\x00])_(\S(?:.*?\S)?)_(?![\w\x00])", r"<em>\1</em>", s)
+        s = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", s, flags=re.S)
+        s = re.sub(r"(?<![\w*])\*(\S(?:.*?\S)?)\*(?![\w*])", r"<em>\1</em>", s, flags=re.S)
+        s = re.sub(r"(?<![\w\x00])_(\S(?:.*?\S)?)_(?![\w\x00])", r"<em>\1</em>", s, flags=re.S)
         s = s.replace("\\|", "|")
         return re.sub(r"\x00(\d+)\x00", lambda m: codes[int(m.group(1))], s)
 
