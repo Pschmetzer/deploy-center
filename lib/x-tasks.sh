@@ -439,15 +439,40 @@ tasks_accounts_json() {
        routines:(.value | del(.label)), tokens:[$has[] | select(startswith($a + "/")) | split("/")[1]]}]}'
 }
 
+# The weekly use of each saved account, by account id: {"<uuid>":{"week":0..1}}. From the limit probe's claude-usage.json,
+# which is keyed by email: the email is only read to join and never leaves. A week past its reset counts as 0.
+tasks_quota_json() {
+  local out='{}' u e f usage
+  usage="$(jq -c 'if type == "object" then . else {} end' "$CONFIG_DIR/claude-usage.json" 2>/dev/null)" || usage=""
+  [ -n "$usage" ] || { echo '{}'; return; }
+  for f in "$HOME/.claude.json" "${CLAUDE_PROFILES_DIR:-$CONFIG_DIR/claude-profiles}"/*/.claude.json; do
+    [ -f "$f" ] || continue
+    u="$(jq -r '.oauthAccount.accountUuid // ""' "$f" 2>/dev/null)"; e="$(jq -r '.oauthAccount.emailAddress // ""' "$f" 2>/dev/null)"
+    [ -n "$u" ] && [ -n "$e" ] || continue
+    out="$(jq -c --arg u "$u" --arg e "$e" --argjson all "$usage" --argjson now "$(date +%s)" '
+      ($all[$e] // null) as $x | if $x == null then . else .[$u] = {week: (if ($x.resetsAt // $now + 1) <= $now then 0 else ($x.week // 0) end)} end' <<<"$out")"
+  done
+  echo "$out"
+}
+
 # Everything the app shows: the file, the last send of each task, the schedule, the accounts, what needs setting up.
 tasks_status_json() {
   local sched acc; sched="$(json=1 tasks_schedule status | jq .scheduled)"; acc="$(tasks_accounts_json)"
-  tasks_conf | jq --argjson st "$(tasks_state)" --argjson acc "$acc" --argjson sched "$sched" --argjson now "$(date +%s)" \
+  tasks_conf | jq --argjson st "$(tasks_state)" --argjson acc "$acc" --argjson quota "$(tasks_quota_json)" --argjson sched "$sched" --argjson now "$(date +%s)" \
     --argjson cap "$(tasks_cap "${DEPLOYS_TASKS_PER_DAY:-}" perDay 0)" '
+    def routine($a; $m): [$acc.accounts[] | select(.id == $a)][0] as $x
+      | if $x == null or ($x.routines[$m] // $x.routines.sonnet) == null then false
+        else ($x.tokens | index(if $x.routines[$m] != null then $m else "sonnet" end)) != null end;
+    # The account a send goes through, as tasks_send picks it.
+    def runs: . as $t | (.model // "sonnet") as $m | (.account // $acc.active) as $want
+      | (if $want != null and routine($want; $m) then $want
+         elif .account == null then ([$acc.accounts[] | .id | select(routine(.; $m))][0]) else null end) as $id
+      | if $id == null then null else {id:$id, label:([$acc.accounts[] | select(.id == $id)][0].label // $id[0:8]),
+          signedIn:($id == $acc.active), week:($quota[$id].week // null)} end;
     . + {scheduled:$sched, perDay:$cap, active:$acc.active, accounts:$acc.accounts, logins:$acc.logins,
          needsSetup:(if [$acc.accounts[] | select((.tokens | length) > 0)] | length > 0 then []
            else [$st.fires[] | select(.status == "needs-setup" and (.at // 0) > ($now - 86400)) | .account // "none"] | unique end),
-         tasks:[.tasks[] | .id as $id | . + {last:([$st.fires[] | select(.task == $id)] | sort_by(.at) | last // null
+         tasks:[.tasks[] | .id as $id | . + {runsOn: runs, last:([$st.fires[] | select(.task == $id)] | sort_by(.at) | last // null
            # Still "pending" after curl gave up: the run broke off, and nobody knows whether it was sent.
            | if . != null and .status == "pending" and (.at // 0) < ($now - 300) then . + {unclear:true} else . end)}]}'
 }

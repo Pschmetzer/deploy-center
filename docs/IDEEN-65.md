@@ -15,4 +15,4 @@ Exit 2 bei falschem Aufruf; nichts nutzt bash 4. Status: **PR** = umgesetzt, **o
 - [Bug|S] lib/x-updates.sh — ein App-Store-Name mit Klammern („Xcode (Beta)“) wurde falsch zerlegt. Status: PR.
 - [UX|S] lib/x-traffic.sh — eine Projektseite, die sich nicht lesen ließ, hieß „has no live deploy“; das Datum war UTC → zwei Meldungen, Ortszeit. Status: PR.
 - [Bug|S] lib/x-notfound-check.sh, lib/x-redirect-check.sh — „keine Antwort“ zählt nicht als Problem (Exit 0); das sagt `dns-check`. Status: offen (gewollt?).
-- [Bug|S] lib/x-ci-rerun.sh — ohne `ref` gilt „main“; auf einem Repo mit `master` heißt es „No failed run“. Status: offen.
+- [Bug|S] lib/x-ci-rerun.sh — ohne `ref` gilt „main“; auf einem Repo mit `master` heißt es „No failed run“. Status: PR (Runde 66).
