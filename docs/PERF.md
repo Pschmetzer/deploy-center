@@ -39,7 +39,11 @@ A heavy command starts when all of these hold:
 - memory pressure is normal, or at "warn" with a swap-out rate under 20 MB/min and at least 2 GB swap free;
 - load is under 1 per core, now or over the last five minutes (a short spike from one build does not hold the next);
 - the heavy checks that run weigh less than the cap (`max(2, cores / 4)`, see below);
-- the last start through the gate was at least 20 s ago (so the new process shows up before the next one starts).
+- the last start through the gate was at least 20 s ago (so the new process shows up before the next one starts);
+- it is first in line: commands that had to wait start one after the other, oldest first (`perf/queue`), and a newcomer
+  does not jump ahead of them;
+- a command that had to wait saw room in two readings in a row (`settle`, 10 s apart), so a short dip in the load does
+  not release all waiting commands at once.
 
 A check counts by what it costs, in units of one ordinary check (about four busy cores): a run with a worker pool
 (`vitest`, `jest`, `playwright`, `next build`) weighs its workers / 4, taken from `--maxWorkers`, `--workers` or `-w`,
@@ -318,7 +322,7 @@ work in cloud sessions, are.
   "maxLoadPerCore": 1.0, "redLoadPerCore": 4, "maxSwapUsedMB": 3072,
   "maxSwapoutMBPerMin": 20, "redSwapoutMBPerMin": 50,
   "minSwapFreeMB": 2048, "redSwapFreeMB": 1536,
-  "maxChecks": 0, "maxWait": "10m", "stagger": 20, "pollEvery": 10,
+  "maxChecks": 0, "maxWait": "10m", "stagger": 20, "pollEvery": 10, "settle": 2,
   "clean": false, "lowPriority": "busy", "notifyAfterMin": 5, "notifyEveryMin": 30,
   "reap": { "enabled": false, "limitMin": 45, "hardLimitMin": 90, "stallMin": 15, "stallMB": 500,
             "devserverIdleMin": 120, "perCommand": { "playwright": 120 } },
