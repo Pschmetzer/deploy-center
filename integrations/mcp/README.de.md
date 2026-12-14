@@ -96,6 +96,45 @@ braucht `DEPLOYS_BIN`.
 }
 ```
 
+### Codex, Gemini CLI und Zed
+
+Codex, in `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.deploys]
+command = "node"
+args = ["/path/to/deploy-center/integrations/mcp/server.mjs"]
+```
+
+Gemini CLI, in `~/.gemini/settings.json` (alle Projekte) oder `.gemini/settings.json` (ein Projekt):
+
+```json
+{
+  "mcpServers": {
+    "deploys": {
+      "command": "node",
+      "args": ["/path/to/deploy-center/integrations/mcp/server.mjs"]
+    }
+  }
+}
+```
+
+Zed, in seiner `settings.json` (Zed: Open Settings):
+
+```json
+{
+  "context_servers": {
+    "deploys": {
+      "source": "custom",
+      "command": "node",
+      "args": ["/path/to/deploy-center/integrations/mcp/server.mjs"]
+    }
+  }
+}
+```
+
+Überall dieselben Werkzeuge; Deploys bleiben aus, solange `DEPLOYS_MCP_ALLOW_DEPLOY=1` nicht in der Umgebung des Servers steht.
+
 ## Werkzeuge
 
 Die Beschreibungen, die der Agent sieht, sind englisch. Diese Tabelle sagt auf Deutsch, was jedes Werkzeug tut.

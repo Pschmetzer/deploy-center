@@ -96,6 +96,45 @@ a different one needs `DEPLOYS_BIN`.
 }
 ```
 
+### Codex, Gemini CLI and Zed
+
+Codex, in `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.deploys]
+command = "node"
+args = ["/path/to/deploy-center/integrations/mcp/server.mjs"]
+```
+
+Gemini CLI, in `~/.gemini/settings.json` (all projects) or `.gemini/settings.json` (one project):
+
+```json
+{
+  "mcpServers": {
+    "deploys": {
+      "command": "node",
+      "args": ["/path/to/deploy-center/integrations/mcp/server.mjs"]
+    }
+  }
+}
+```
+
+Zed, in its `settings.json` (Zed: Open Settings):
+
+```json
+{
+  "context_servers": {
+    "deploys": {
+      "source": "custom",
+      "command": "node",
+      "args": ["/path/to/deploy-center/integrations/mcp/server.mjs"]
+    }
+  }
+}
+```
+
+The same tools in each; deploys stay off unless `DEPLOYS_MCP_ALLOW_DEPLOY=1` is in the server's environment.
+
 ## Tools
 
 | Tool | Runs | |

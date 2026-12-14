@@ -480,6 +480,50 @@
         ],
         "url": "https://deploycenter.app/schema/statuspage-status.schema.json"
       }
+    ],
+    "taskDefinitions": [
+      {
+        "type": "deploys",
+        "required": [
+          "command"
+        ],
+        "properties": {
+          "command": {
+            "type": "string",
+            "enum": [
+              "changed",
+              "status",
+              "logs",
+              "site-check",
+              "doctor"
+            ],
+            "description": "%task.command%"
+          },
+          "project": {
+            "type": "string",
+            "description": "%task.project%"
+          }
+        }
+      }
+    ],
+    "problemMatchers": [
+      {
+        "name": "deploys-build",
+        "owner": "deploys",
+        "source": "build",
+        "fileLocation": [
+          "relative",
+          "${workspaceFolder}"
+        ],
+        "pattern": {
+          "regexp": "^.*?((?:[\\w@.-]+/)*[\\w@.-]+\\.(?:ts|tsx|js|jsx|mjs|cjs|vue|svelte|astro|css|scss|py|go|rs|rb|php|java|kt))[:(](\\d+)[:,](\\d+)\\)?:?\\s*(?:-\\s*)?(?:(error|warning)\\b[^:]*:\\s*)?(.*)$",
+          "file": 1,
+          "line": 2,
+          "column": 3,
+          "severity": 4,
+          "message": 5
+        }
+      }
     ]
   },
   "scripts": {
