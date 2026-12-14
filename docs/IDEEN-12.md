@@ -331,7 +331,7 @@ Status: ✅ erledigt (mit Hinweis, wenn es schon gebaut war oder nur geprüft wu
 40. ✅ [Feature] Prognose „Budget erreicht am TT.MM.“ (prüfen `monthPace`).
 41. ✅ [Feature] Action: `cost-label` am PR. – Action-Eingabe cost-label
 42. ✅ [Feature] Kostenstellen `costCenter`, `deploys cost --by center --csv`. – als `deploys cost-centers` (cost-centers.json)
-43. [Feature] Branch-Hotspots im Digest und `plan`. (offen: das Journal kennt keinen Branch)
+43. ✅ [Feature] Branch-Hotspots im Digest und `plan`. (offen: das Journal kennt keinen Branch) – als „Branches“ im Digest (Journal-Feld ref); in plan nicht
 44. [Feature] Erste-Woche-Bilanz-Mitteilung aus `ledger`.
 45. ✅ [Feature] Freigabe-Vertretung `deputies`. – deploys deputies, im Notify-Watch als „away: …“
 46. ✅ [Feature] Wochenrotation `onCall`. – schon da als `deploys oncall`

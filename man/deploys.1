@@ -303,6 +303,9 @@ ask no git host (as status \-\-no\-github)
 .B DEPLOYS_MERGES_TTL, DEPLOYS_MERGES_PAUSE, DEPLOYS_MERGES_NO_CHECKOUTS
 deploys merges: seconds before today's count is asked again (900), seconds between two calls (2), 1 to leave the local checkouts out of the owners
 .TP
+.B DEPLOYS_MCP_ALLOW_DEPLOY, DEPLOYS_MCP_ALLOW_PROJECTS
+The MCP server (integrations/mcp), not the CLI: what an agent may deploy (see its README). deploys mcp\-policy narrows it for every client
+.TP
 .B DEPLOYS_JOURNAL
 the deploy journal file (default: the app's, on Linux in the config folder)
 .TP

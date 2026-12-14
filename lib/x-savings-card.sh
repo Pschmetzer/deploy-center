@@ -9,26 +9,19 @@
 # Sourced by deploys; uses SELF, die, die_usage.
 # x-command: savings-card | the builds skipped and money saved since auto-deploy is off as a shareable card (Markdown or --svg), totals only | deploys savings-card [--svg] [--out <file>]
 
-# savings_card_from <ledger json> <md|svg>: the card.
+# savings_card_from <ledger json> <md|svg>: the card. The SVG is the one of `deploys ledger --card` (sv_card in
+# lib/savings.sh, 1200×630): one card, not two drawn apart.
 savings_card_from() {
-  jq -r --arg kind "$2" '
+  if [ "$2" = svg ]; then load_savings; sv_card <<<"$1"; return; fi
+  jq -r '
     (.total // {}) as $t
     | ($t.skipped // 0) as $sk
     | (if ($t.usd // null) == null then null else ($t.usd | tostring | if test("\\.[0-9]$") then . + "0" else . end) end) as $usd
     | (((($t.vercelMinutes // 0) + ($t.renderMinutes // 0)) | round)) as $min
     | ("since " + (.since // "auto-deploy was turned off")) as $since
-    | if $kind == "svg" then
-        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"480\" height=\"200\" viewBox=\"0 0 480 200\" role=\"img\" aria-label=\"\($sk) builds skipped\(if $usd then ", about $\($usd) saved" else "" end) \($since)\">",
-        "  <rect width=\"480\" height=\"200\" rx=\"16\" fill=\"#0f172a\"/>",
-        "  <text x=\"32\" y=\"52\" font-family=\"-apple-system, Segoe UI, sans-serif\" font-size=\"18\" fill=\"#94a3b8\">Deploy Center, \($since)</text>",
-        "  <text x=\"32\" y=\"110\" font-family=\"-apple-system, Segoe UI, sans-serif\" font-size=\"44\" font-weight=\"700\" fill=\"#f8fafc\">\($sk) builds skipped</text>",
-        "  <text x=\"32\" y=\"156\" font-family=\"-apple-system, Segoe UI, sans-serif\" font-size=\"22\" fill=\"#4ade80\">\(if $usd then "about $\($usd) saved" else "money saved: not known yet" end)\(if $min > 0 then " · \($min) build minutes" else "" end)</text>",
-        "</svg>"
-      else
-        "**\($sk) builds skipped** \($since)\(if $usd then ", about **$\($usd)** saved" else "" end)\(if $min > 0 then " (\($min) build minutes)" else "" end).",
-        "",
-        "_Auto-deploy off, deploys by hand with Deploy Center. An estimate (deploys ledger)._"
-      end' <<<"$1"
+    | "**\($sk) builds skipped** \($since)\(if $usd then ", about **$\($usd)** saved" else "" end)\(if $min > 0 then " (\($min) build minutes)" else "" end).",
+      "",
+      "_Auto-deploy off, deploys by hand with Deploy Center. An estimate (deploys ledger)._"' <<<"$1"
 }
 
 x_savings_card_main() {

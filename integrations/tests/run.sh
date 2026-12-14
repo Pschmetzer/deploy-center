@@ -923,6 +923,14 @@ out="$(FAKE_DOCTOR_SLEEP=30.029 DEPLOYS_PREPUSH_TIMEOUT=1 push "refs/heads/main 
 contains "pre-push: a doctor that hangs lets the push go" "$out" "exit=0"
 [ $(( $(date +%s) - start )) -lt 6 ] && ok "pre-push: a hanging doctor is bounded by the timeout" || fail "pre-push: a hanging doctor is bounded by the timeout" "took too long"
 [ -n "$(stray_sleep 30.029)" ] && fail "pre-push: the hanging doctor is stopped" "still running" || ok "pre-push: the hanging doctor is stopped"
+# Every setting the hook reads is in both READMEs (IDEEN-44-5-12 #10). DEPLOYS_NO_GITHUB is one it sets for the CLI, not one it reads.
+for r in README.md README.de.md; do
+  miss=""
+  for k in $(grep -oE 'DEPLOYS_[A-Z_]+|deploys\.prepush\.[A-Za-z]+' "$here/hooks/pre-push" | sort -u | grep -v '^DEPLOYS_NO_GITHUB$'); do
+    grep -qF "$k" "$here/hooks/$r" || miss="$miss $k"
+  done
+  expect "pre-push: every setting it reads is in hooks/$r" "$miss" ""
+done
 # A build budget for agent branches (IDEEN-12 E #39): counted per day in the config folder, said when over, stopped only when asked.
 rm -f "$DEPLOYS_CONFIG/agent-builds.json"
 out="$(DEPLOYS_AGENT_BUILDS_PER_DAY=2 push "refs/heads/claude/fix-a $s1 refs/heads/claude/fix-a $z" https://github.com/me/site)"
@@ -1337,6 +1345,8 @@ GH
   contains "action cost-label: set on the pull request" "$(cat "$tmp/gl.log")" 'api -X POST repos/me/app/issues/7/labels -f labels[]=deploy-cost: $1-10'
   contains "action cost-label: the old cost label is taken off" "$(cat "$tmp/gl.log")" 'api -X DELETE repos/me/app/issues/7/labels/deploy-cost%3A%20%3C%241'
   expect "action cost-label: other labels stay" "$(grep -c 'labels/bug' "$tmp/gl.log")" 0
+  STEPS="0,1" costlabel; expect "action cost-label: steps of its own" "$(grep '^label=' "$tmp/out")" 'label=deploy-cost: >$1'
+  STEPS="5,2" costlabel; expect "action cost-label: steps the wrong way round warn, the default is used" "$(grep -c '::warning::cost-label-steps' "$tmp/gl.out"):$(grep '^label=' "$tmp/out")" '1:label=deploy-cost: $1-10'
   GH_FAIL=1 costlabel; expect "action cost-label: a label that cannot be set warns, does not fail" "$?:$(grep -c '::warning::cost-label' "$tmp/gl.out")" "0:1"
   DEPLOYS=/bin/false costlabel; expect "action cost-label: no estimate, no label" "$?:$(grep -c POST "$tmp/gl.log")" "0:0"
   PR_NUMBER=x costlabel; expect "action cost-label: no pull request number, no call" "$?:$(wc -l < "$tmp/gl.log" | tr -d ' ')" "0:0"

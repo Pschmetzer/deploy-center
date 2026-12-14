@@ -433,6 +433,7 @@ editing each one's config: `{"writes": "preview", "allowProjects": ["web", "verc
 The file only narrows what the environment allows. `writes` lowers the mode (`on` → `preview` → `off`) but cannot turn writes
 on, `allowProjects` keeps the names on both lists (none left: no writes), and the caps take the lower number. A file that is
 not such a policy turns writes off; `deploys_doctor` shows where the mode came from (`writesHow`, `policyFile`).
+`deploys mcp-policy set writes preview` (and `projects`, `max-deploys`, `max-per-hour`, `clear`) writes the file for you.
 
 ## Tests
 

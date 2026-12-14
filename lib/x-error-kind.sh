@@ -43,7 +43,8 @@ error_kind_of() {
 error_kind_failing() {
   local f names n log k rows='[]'
   f="$("$SELF" failing --json 2>/dev/null)" || true
-  names="$(jq -r '(.projects // [])[] | .name // empty' <<<"${f:-{\}}" 2>/dev/null | sort -u)" || names=""
+  local EK_EMPTY_OBJ='{}'   # a variable, not an escaped {} default: bash 3.2 reads that as the text {\} (CLI-057)
+  names="$(jq -r '(.projects // [])[] | .name // empty' <<<"${f:-$EK_EMPTY_OBJ}" 2>/dev/null | sort -u)" || names=""
   while IFS= read -r n; do
     [ -n "$n" ] || continue
     log="$("$SELF" logs "$n" "$1" 2>/dev/null)" || true

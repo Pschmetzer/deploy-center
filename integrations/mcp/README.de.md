@@ -429,7 +429,8 @@ ohne dass du jede Client-Konfiguration änderst: `{"writes": "preview", "allowPr
 "maxPerHour": 5}`. Die Datei engt nur ein, was die Umgebung erlaubt. `writes` senkt den Modus (`on` → `preview` → `off`), kann
 Schreiben aber nicht einschalten, `allowProjects` behält die Namen, die auf beiden Listen stehen (keiner übrig: kein Schreiben),
 und bei den Grenzen gilt die kleinere Zahl. Eine Datei, die keine solche Regel ist, schaltet das Schreiben ab; `deploys_doctor`
-zeigt, woher der Modus kommt (`writesHow`, `policyFile`).
+zeigt, woher der Modus kommt (`writesHow`, `policyFile`). `deploys mcp-policy set writes preview` (und `projects`, `max-deploys`,
+`max-per-hour`, `clear`) schreibt die Datei für dich.
 
 ## Tests
 

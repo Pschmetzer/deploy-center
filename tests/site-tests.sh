@@ -6,6 +6,8 @@
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 export NODE_PATH="${NODE_PATH:-$(npm root -g 2>/dev/null)}"
+# Isolated after NODE_PATH: the global npm folder may come from the real ~/.npmrc.
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 if ! command -v node >/dev/null || ! node -e "require('playwright')" >/dev/null 2>&1; then
   echo "skip site browser tests: node with Playwright is not installed"; exit 0
 fi

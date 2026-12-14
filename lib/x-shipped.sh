@@ -57,7 +57,8 @@ ship_for() {
   if [ -z "$to" ] && [ -n "$ref" ]; then to="$(gh api "repos/$repo/commits/$ref" --jq '.sha' 2>/dev/null)" || to=""; fi
   # A short sha (--sha abc1234) is made full, so the journal and the app compare like with like.
   local full; if [ -n "$to" ] && [ "${#to}" -lt 40 ] && full="$(gh api --cache 1h "repos/$repo/commits/$to" --jq '.sha' 2>/dev/null)" && [ -n "$full" ]; then to="$full"; fi
-  ship_compare "$repo" "$from" "$to"
+  # The branch it was built from goes into the journal too (IDEEN-44-5-12 #7): the digest counts deploys per branch.
+  ship_compare "$repo" "$from" "$to" | jq -c --arg ref "$ref" '. + (if $ref == "" then {} else {ref:$ref} end)' 2>/dev/null || true
 }
 
 # ship_note <extra JSON>: " · 3 PRs (#14, #13, #12)" for the journal's text; nothing without a list.

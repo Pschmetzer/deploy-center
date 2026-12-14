@@ -32,7 +32,7 @@ die in den `pre-push`-Hook dieses Werkzeugs gehört. Von Hand, ohne einen frühe
 |---|---|
 | (keine) | Warnen, dann pushen. |
 | `git config deploys.prepush.block true` | Den Push stoppen, wenn er Builds starten würde. `git push --no-verify` pusht trotzdem. |
-| `git config deploys.prepush.agentBuildsPerDay 10` | Ein tägliches Build-Budget für Agenten-Branches (`claude/`, `cursor/`, `codex/`, `copilot/`, `devin/`; andere Präfixe in `DEPLOYS_AGENT_BRANCHES`): Die Builds, die ihre Pushes starten, werden pro Tag in `<config>/agent-builds.json` gezählt, und ein Push sagt „3 of 10 build(s) today“ oder dass es überschritten ist. `DEPLOYS_AGENT_BUILDS_PER_DAY` tut dasselbe. |
+| `git config deploys.prepush.agentBuildsPerDay 10` | Ein tägliches Build-Budget für Agenten-Branches (`claude/`, `cursor/`, `codex/`, `copilot/`, `devin/`; andere Präfixe in `DEPLOYS_AGENT_BRANCHES`): Die Builds, die ihre Pushes starten, werden pro Tag in `<config>/agent-builds.json` gezählt (`DEPLOYS_CONFIG`, sonst `~/.config/deploys`), und ein Push sagt „3 of 10 build(s) today“ oder dass es überschritten ist. `DEPLOYS_AGENT_BUILDS_PER_DAY` tut dasselbe. |
 | `git config deploys.prepush.blockOverBudget true` | Einen Push eines Agenten-Branches über diesem Budget stoppen. `git push --no-verify` pusht trotzdem. |
 | `git config deploys.prepush.skip true` oder `DEPLOYS_PREPUSH=off` | Nicht prüfen. |
 
