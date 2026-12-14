@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- iPhone app: pin projects to the top of the list (swipe right, the row's menu or VoiceOver), as in the Mac app; the pins stay on the iPhone and go with "Remove all keys".
 - iPhone app: the detail says why "Deploy" is off (also after a widget or note asked for it) and shows "Live since" and when the last build started; rows show how old a failure or the oldest waiting commit is; the number that filters the list is marked and said by VoiceOver; a row in Recent deploys opens its log, or the project.
 - iPhone app: the deploy history says when it could not be refreshed and offers "Live again" only while a rollback can run; a Render pause, restart or auto-deploy switch no longer reads as a deploy and is off while offline; an empty search or filter says so, with a "Building" scope; with "Hide names" the search finds the stand-in and the repository line is hidden; the log search looks through the whole log; canceled builds no longer shorten the usual build time.
 - Integrations: the agent rules and the gh extension no longer claim that `deploys deploy` waits for `--yes` (it starts at once; look first with `--dry-run`); SwiftBar, the prompt and Waybar, fzf, rofi, Neovim, Emacs, the badge and the status page show CRASHED, UNHEALTHY, ABANDONED and rejected builds as failed; an empty answer with an error is "could not read", not "everything is live"; the approve-deploy example deploys on the label and reports a refused step; Neovim and Emacs call a start with no answer "may have started".
