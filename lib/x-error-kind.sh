@@ -32,7 +32,7 @@ error_kind_of() {
   log="$(cat)"
   while IFS=$'\t' read -r kind re fix; do
     [ -n "$kind" ] || continue
-    hit="$(printf '%s\n' "$log" | grep -n -i -E -m 1 -- "$re" 2>/dev/null)" || continue
+    hit="$(grep -n -i -E -m 1 -- "$re" <<<"$log" 2>/dev/null)" || continue  # no pipe: grep -m 1 would end printf with SIGPIPE
     jq -nc --arg k "$kind" --arg f "$fix" --arg l "${hit#*:}" --argjson n "${hit%%:*}" '{kind:$k, fix:$f, line:($l | .[0:300]), n:$n}'
     return 0
   done <<<"$ERROR_KIND_RULES"
