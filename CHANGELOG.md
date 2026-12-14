@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Load brake: a full test run or build (`npm test`, `vitest run`, `next build` ...) starts only when its worker pool fits under the cap next to the checks that already run, or when none runs. Two full runs no longer start side by side before the first has spawned its workers (`deploys perf wait --pool`).
 - Releases: `docs/RELEASING.md` describes the setup, the steps and what to do when one fails; `release.sh` keeps Apple's notarization log (`dist/notarization-<version>.json`), refuses debugging entitlements, and checks the uploaded zip with Gatekeeper while the release is still a draft; an ad hoc `./build.sh` signs inside out instead of with `--deep`. Site checks: an id used twice on a page fails, a page over 512 KB with its CSS and JS fails (200 KB warns), and an old "Last updated" on the calculator warns; ruff also runs the bugbear rules, pinned in `scripts/requirements.txt`.
 - Load brake: a targeted run (vitest, jest or playwright on named test files or one test name, eslint on named files) no longer queues behind full test runs: the Claude Code hook lets it start at once unless the Mac is red (`deploys perf wait --light`).
 - Lighter perf agent: the automatic `disk free` and the daily disk report start at background priority (efficiency cores, throttled disk), and the worktree check for `worktreeDeps` looks only after a session file changed (else every 30 minutes) instead of calling git every minute.

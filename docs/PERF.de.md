@@ -42,7 +42,9 @@ Platz (`settle`, 10 s Abstand), damit ein kurzer Lastabfall nicht alle Wartenden
 Nach `--max-wait` startet ein gelber Mac den Befehl trotzdem, ein roter nicht (Exit 75), außer mit `--fail-open`. Ein Fehler
 der Bremse selbst lässt den Befehl laufen. Ein gezielter Lauf ist leicht und wartet nur bei Rot: `vitest`, `jest` oder
 `playwright test` mit benannten Testdateien oder einem Testnamen (`-t`, `--grep`) und `eslint` auf benannten Dateien,
-wenn sonst nichts Schweres im Befehl steht (`deploys perf wait --light` von Hand).
+wenn sonst nichts Schweres im Befehl steht (`deploys perf wait --light` von Hand). Ein voller Testlauf oder Build startet
+einen Worker-Pool: Der Hook übergibt `--pool`, und er startet erst, wenn sein erwartetes Gewicht ((Kerne - 1) / 4) zu den
+laufenden Prüfungen unter das Limit passt oder keine schwere Prüfung läuft.
 
 Eine Prüfung zählt nach ihrem Gewicht, in Einheiten einer gewöhnlichen Prüfung (etwa vier ausgelastete Kerne): ein Lauf
 mit Worker-Pool (`vitest`, `jest`, `playwright`, `next build`) wiegt Worker / 4, aus `--maxWorkers`, `--workers` oder
