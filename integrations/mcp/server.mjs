@@ -868,6 +868,19 @@ function listFilter(a, { failed = false } = {}) {
 const JSON_OUT = { type: "object", description: "A JSON object, or an array under the key result.", additionalProperties: true };
 const READ = { readOnlyHint: true, destructiveHint: false, openWorldHint: true };
 
+// traffic, comments, crons, retention and vercel-budget take a Vercel project name, not platform:name or project/service.
+const BRANCH_RE = /^(?!-)[A-Za-z0-9._/-]{1,200}$/;
+function vercelName(v) {
+  const p = checkProject(v).replace(/^vercel:/, "");
+  if (!/^[A-Za-z0-9._][A-Za-z0-9._-]*$/.test(p)) throw new ToolError(`${JSON.stringify(p)} is not a Vercel project name.`);
+  return p;
+}
+function vercelNames(v) {
+  if (v === undefined || v === null) return [];
+  if (!Array.isArray(v) || v.length > 50) throw new ToolError("projects must be a list of up to 50 project names.");
+  return v.map(vercelName);
+}
+
 const tools = [
   {
     name: "deploys_changed",
@@ -1034,6 +1047,64 @@ const tools = [
     json: true,
     run: async (a) => JSON.stringify(await jsonOf(["env-age", ...(a.project !== undefined && a.project !== null ? [checkProject(a.project)] : []),
       "--days", String(checkRange(a.days, "days", 180, 3650)), ...(a.all === true ? ["--all"] : []), "--json"])),
+  },
+  {
+    name: "deploys_traffic",
+    description:
+      "Page views of one Vercel project since its live deploy and in the same length of time before it (deploys traffic, Vercel Web Analytics must be on). Look after a deploy to see whether visitors dropped. Read-only.",
+    inputSchema: { type: "object", properties: { project: projectProp }, required: ["project"], additionalProperties: false },
+    annotations: { title: "Views since the live deploy", ...READ },
+    run: async (a) => textOf(["traffic", vercelName(a.project)], { mask: true }),
+  },
+  {
+    name: "deploys_comments",
+    untrusted: true,
+    description:
+      "The unresolved Vercel preview comments of one project (deploys comments), of all branches or of `branch`. Read them before shipping. Read-only: nothing is resolved.",
+    inputSchema: { type: "object", properties: { project: projectProp, branch: { type: "string", pattern: BRANCH_RE.source, description: "Only the comments on this git branch." } }, required: ["project"], additionalProperties: false },
+    annotations: { title: "Open preview comments", ...READ },
+    run: async (a) => {
+      const args = ["comments", vercelName(a.project)];
+      if (a.branch !== undefined && a.branch !== null) {
+        if (typeof a.branch !== "string" || !BRANCH_RE.test(a.branch)) throw new ToolError("branch must be a git branch name.");
+        args.push("--branch", a.branch);
+      }
+      return untrusted("preview comments", await textOf(args, { mask: true }));
+    },
+  },
+  {
+    name: "deploys_crons",
+    description:
+      "The Vercel cron jobs of the projects (deploys crons --json): [{project, enabled, crons: [{path, schedule}]}], only projects that have any. Read-only: they are switched off at Vercel.",
+    inputSchema: { type: "object", properties: { projects: { type: "array", items: projectProp, maxItems: 50, description: "Only these projects (default: all)." } }, additionalProperties: false },
+    annotations: { title: "Cron jobs", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["crons", ...vercelNames(a.projects), "--json"])),
+  },
+  {
+    name: "deploys_retention",
+    description:
+      "How long Vercel keeps each project's deployments, in days by kind (deploys retention --json): [{project, production, preview, errored, canceled, keep}]; null is not set. It says how old a rollback target can be. Read-only.",
+    inputSchema: { type: "object", properties: { projects: { type: "array", items: projectProp, maxItems: 50, description: "Only these projects (default: all)." } }, additionalProperties: false },
+    annotations: { title: "How long deploys are kept", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["retention", ...vercelNames(a.projects), "--json"])),
+  },
+  {
+    name: "deploys_maintenance_status",
+    description:
+      "Whether a Render web service is in maintenance mode (deploys maintenance <service>). Read-only: this tool cannot switch it.",
+    inputSchema: { type: "object", properties: { project: projectProp }, required: ["project"], additionalProperties: false },
+    annotations: { title: "Maintenance mode", ...READ },
+    run: async (a) => textOf(["maintenance", checkProject(a.project).replace(/^render:/, "")], { mask: true }),
+  },
+  {
+    name: "deploys_vercel_budget",
+    description:
+      "Vercel's Spend Management budget and spend so far, for the team or for one project (deploys vercel-budget). Read-only: this tool cannot change the budget.",
+    inputSchema: { type: "object", properties: { project: { ...projectProp, description: "A project; without it the whole team." } }, additionalProperties: false },
+    annotations: { title: "Vercel spend budget", ...READ },
+    run: async (a) => textOf(["vercel-budget", ...(a.project !== undefined && a.project !== null ? [vercelName(a.project)] : [])], { mask: true }),
   },
   {
     name: "deploys_ci_minutes",
