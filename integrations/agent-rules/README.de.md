@@ -11,5 +11,6 @@ soll, und dass er nichts startet, solange du nicht darum bittest. Für Claude Co
 | [.cursor/rules/deploy-center.mdc](.cursor/rules/deploy-center.mdc) | Cursor | `.cursor/rules/deploy-center.mdc` in deinem Repo |
 | [AGENTS.snippet.md](AGENTS.snippet.md) | Codex, Windsurf, Zed, Jules und andere, die `AGENTS.md` lesen | ans Ende der `AGENTS.md` deines Repos |
 
-Die Regeln sind ein Rat an den Agenten, kein Schloss: Was einen Build am Start hindert, ist `deploys` selbst (kein
-Start ohne `--yes`), und beim MCP-Server `DEPLOYS_MCP_ALLOW_DEPLOY`.
+Die Regeln sind ein Rat an den Agenten, kein Schloss. `deploys deploy`, `rollback` und `cancel` handeln, sobald sie
+laufen; nur `deploy-changed`, Gruppenläufe und Wiederherstellungen warten auf `--yes`. Ein Schloss für einen Agenten
+ist der MCP-Server: nur lesend, außer mit `DEPLOYS_MCP_ALLOW_DEPLOY`, und dann fragt er bei jedem Start.

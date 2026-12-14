@@ -98,7 +98,7 @@ could not start."
       (let* ((out (generate-new-buffer " *deploys-out*"))
              (err (generate-new-buffer " *deploys-err*"))
              (process-environment (append '("NO_COLOR=1" "CLICOLOR_FORCE=") process-environment))
-             (proc nil) (timer nil))
+             (proc nil) (timer nil) (timed-out nil))
         (setq proc
               (make-process
                :name "deploys" :buffer out :stderr err :noquery t
@@ -108,9 +108,11 @@ could not start."
                (lambda (p _event)
                  (unless (process-live-p p)
                    (when timer (cancel-timer timer))
-                   (let ((code (process-exit-status p))
+                   ;; Stopped by the time limit: exit 124 (as timeout(1)), so a caller can tell "no answer" from "refused".
+                   (let ((code (if timed-out 124 (process-exit-status p)))
                          (o (with-current-buffer out (buffer-string)))
-                         (e (with-current-buffer err (buffer-string))))
+                         (e (if timed-out (deploy-center--L "no answer in time" "keine Antwort in der Zeit")
+                              (with-current-buffer err (buffer-string)))))
                      (kill-buffer out)
                      (let ((ep (get-buffer-process err))) (when ep (delete-process ep)))
                      (kill-buffer err)
@@ -118,7 +120,7 @@ could not start."
         ;; The CLI reads nothing; a fast one can be gone before this, which is fine.
         (ignore-errors (process-send-eof proc))
         (setq timer (run-at-time (or timeout deploy-center-timeout) nil
-                                 (lambda () (when (process-live-p proc) (kill-process proc)))))
+                                 (lambda () (when (process-live-p proc) (setq timed-out t) (kill-process proc)))))
         proc))))
 
 (defun deploy-center--json (s)
@@ -130,9 +132,12 @@ could not start."
     (error nil)))
 
 (defun deploy-center--failed-p (s)
-  "Non-nil when status S failed."
-  (let ((st (downcase (format "%s" (or (alist-get 'state s) "")))))
-    (or (string-match-p "error" st) (string-match-p "fail" st))))
+  "Non-nil when status S failed.
+The phase the CLI gives decides; else the raw state (CRASHED, UNHEALTHY, ABANDONED and rejected are failed too)."
+  (let ((ph (alist-get 'phase s)))
+    (if (stringp ph) (string= ph "failed")
+      (let ((st (downcase (format "%s" (or (alist-get 'state s) "")))))
+        (string-match-p "fail\\|error\\|crash\\|unhealthy\\|degraded\\|abandon\\|reject" st)))))
 
 (defun deploy-center--merge (status changed)
   "Rows from STATUS and CHANGED: failed, building, waiting, live; each by name."
@@ -296,12 +301,18 @@ Empty: HEAD of the repo in `default-directory'."
                 (deploy-center--run
                  (list (plist-get p :platform) "deploy" (plist-get p :name))
                  (lambda (code out err)
-                   (if (= code 0)
-                       (message "%s%s" (deploy-center--L "Started: " "Gestartet: ") (plist-get p :name))
+                   (cond
+                    ((= code 0) (message "%s%s" (deploy-center--L "Started: " "Gestartet: ") (plist-get p :name)))
+                    ;; Stopped after 300 s: the host may have started the build all the same. Not "did not start".
+                    ((= code 124)
+                     (message "%s: %s" (plist-get p :name)
+                              (deploy-center--L "no answer after 300 s; it may have started. Look at the list before you start it again."
+                                                "keine Antwort nach 300 s; vielleicht ist es gestartet. Schau in die Liste, bevor du es noch einmal startest.")))
+                    (t
                      (let* ((txt (string-trim (if (string-empty-p (string-trim err)) out err)))
                             (last (car (last (split-string txt "\n" t)))))
                        (message "%s: %s" (plist-get p :name)
-                                (or last (format (deploy-center--L "did not start (exit %d)" "nicht gestartet (Exit %d)") code)))))
+                                (or last (format (deploy-center--L "did not start (exit %d)" "nicht gestartet (Exit %d)") code))))))
                    (deploy-center-refresh #'deploy-center--redraw))
                  300)))))
     (let ((p (deploy-center--find ref)))

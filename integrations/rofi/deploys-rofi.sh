@@ -70,13 +70,13 @@ split() { platform="${1%%:*}"; name="${1#*:}"; }
 detach() { if command -v setsid >/dev/null 2>&1; then setsid "$@" >/dev/null 2>&1 </dev/null & else "$@" >/dev/null 2>&1 </dev/null & fi; }
 
 run_logs() {
-  local term=() b r
+  local term=()
   read -r -a term <<<"${DEPLOYS_TERMINAL:-${TERMINAL:-x-terminal-emulator}}"   # a command with its options
-  b="$(printf '%q' "$bin")"; r="$(printf '%q' "$1")"
   if [ ${#term[@]} -eq 0 ] || ! command -v "${term[0]}" >/dev/null 2>&1; then
     problem "$(say "No terminal found: set DEPLOYS_TERMINAL." "Kein Terminal gefunden: setze DEPLOYS_TERMINAL.")"; return 1
   fi
-  detach "${term[@]}" -e sh -c "$b logs $r 2>&1 | \${PAGER:-less -R}"
+  # The binary and the project as arguments of sh, never inside its script: no quoting that dash may not read.
+  detach "${term[@]}" -e sh -c '"$0" logs "$1" 2>&1 | ${PAGER:-less -R}' "$bin" "$1"
 }
 
 # Runs the deploy and tells how it ended. Only reached after the yes row was picked.

@@ -51,14 +51,16 @@ do_refresh() {
     [ -n "$bin" ] || bin="$(command -v deploys 2>/dev/null)"
   fi
   [ -n "$bin" ] && command -v "$bin" >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 || return 1
-  out="$("$bin" status --json --no-github </dev/null 2>/dev/null)"
-  jq -e 'type == "array"' >/dev/null 2>&1 <<<"$out" || return 1
+  local src=0; out="$("$bin" status --json --no-github </dev/null 2>/dev/null)" || src=$?
+  # An empty list with a failed exit is "nothing could be read" (an expired token), not "all live".
+  jq -e --argjson rc "$src" 'type == "array" and (length > 0 or $rc == 0)' >/dev/null 2>&1 <<<"$out" || return 1
   waiting="$("$bin" changed --json </dev/null 2>/dev/null)"
   known=true
   jq -e 'type == "array"' >/dev/null 2>&1 <<<"$waiting" || { waiting='[]'; known=false; }
   mkdir -p "$dir" || return 1
   jq -c --argjson waiting "$waiting" --argjson known "$known" --argjson now "$(date +%s)" '
-    def failed: (.state // "") | test("error|fail"; "i");
+    # The phase the CLI gives decides (CRASHED, UNHEALTHY, ABANDONED and rejected are failed too); else the raw state.
+    def failed: if (.phase | type) == "string" then .phase == "failed" else (.state // .lastState // "") | test("fail|error|crash|unhealthy|degraded|abandon|reject"; "i") end;
     def ref: "\(.platform):\(.name)";
     ($waiting | map(select(type == "object") | {key: ref, value: true}) | from_entries) as $w
     | map(select(type == "object"))

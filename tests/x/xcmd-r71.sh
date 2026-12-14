@@ -1,0 +1,63 @@
+#!/bin/bash
+# Round 71 (docs/IDEEN-71.md): the integrations. A stand-in `deploys` answers; nothing is deployed.
+. "$(dirname "$0")/lib.sh"
+set +e
+
+# A stand-in CLI: status --json from $FAKE_STATUS with exit $FAKE_RC, changed --json an empty list.
+mkdir -p "$tmp/bin"
+cat > "$tmp/bin/deploys" <<'SH'
+#!/bin/bash
+case "$1" in
+  status) printf '%s\n' "$FAKE_STATUS"; exit "${FAKE_RC:-0}" ;;
+  changed) echo '[]' ;;
+  *) echo '[]' ;;
+esac
+SH
+chmod +x "$tmp/bin/deploys"
+export DEPLOYS="$tmp/bin/deploys" DEPLOYS_PROMPT_DIR="$tmp/prompt"
+crashed='[{"platform":"railway","name":"api","phase":"failed","state":"CRASHED","building":false,"changed":false}]'
+live='[{"platform":"railway","name":"api","phase":"ready","state":"SUCCESS","building":false,"changed":false}]'
+
+# A failed build with a state that has no "fail" in it (CRASHED) is failed, not live.
+o="$(FAKE_STATUS="$crashed" bash integrations/swiftbar/deploys.5m.sh 2>&1)"
+has "swiftbar: CRASHED is failed" "$(head -n 1 <<<"$o")" "✗"
+o="$(FAKE_STATUS="$crashed" bash integrations/prompt/deploys-prompt.sh --refresh --waybar 2>&1)"
+expect "waybar: CRASHED is failed" "$(jq -r .class <<<"$o" 2>/dev/null)" "failed"
+o="$(FAKE_STATUS="$crashed" bash integrations/fzf/deploys-fzf.sh --list 2>&1)"
+has "fzf: CRASHED is failed" "$o" "✗"
+o="$(FAKE_STATUS="$live" bash integrations/swiftbar/deploys.5m.sh 2>&1)"
+has "swiftbar: a ready one is live" "$(head -n 1 <<<"$o")" "✓"
+
+# Nothing read (an empty list and exit 1, an expired token) is no "everything is live".
+o="$(FAKE_STATUS='[]' FAKE_RC=1 bash integrations/swiftbar/deploys.5m.sh 2>&1)"
+has "swiftbar: nothing read" "$o" "Could not read the projects"
+rm -rf "$tmp/prompt"
+o="$(FAKE_STATUS='[]' FAKE_RC=1 bash integrations/prompt/deploys-prompt.sh --refresh --waybar 2>&1)"
+expect "waybar: nothing read is not live" "$(jq -r .class <<<"$o" 2>/dev/null | grep -c '^live$')" "0"
+o="$(FAKE_STATUS='[]' FAKE_RC=1 bash integrations/fzf/deploys-fzf.sh --list 2>&1)"; rc=$?
+has "fzf: nothing read" "$o" "Could not read the projects"
+o="$(FAKE_STATUS='[]' FAKE_RC=1 bash integrations/alfred/deploys-filter.sh "" 2>&1)"
+has "alfred: nothing read" "$o" "Could not read the projects"
+o="$(FAKE_STATUS='[]' FAKE_RC=0 bash integrations/swiftbar/deploys.5m.sh 2>&1)"
+expect "swiftbar: an empty list that was read is fine" "$(grep -c 'Could not read' <<<"$o")" "0"
+
+# badge: a CRASHED newest build is "build failed", never a green "up to date".
+printf '%s' '[{"platform":"railway","name":"api","lastState":"CRASHED","phase":"failed","lastAt":1765700000,"liveAt":1765600000}]' > "$tmp/list.json"
+bash integrations/badge/badge.sh "$tmp/badges" "$tmp/list.json" >/dev/null 2>&1
+has "badge: CRASHED is a failed build" "$(cat "$tmp"/badges/*.svg 2>/dev/null)" "build failed"
+
+# approve-deploy.yml: both platforms of a name approved is fine; one of two is refused.
+both() { jq -nr --argjson req "$1" --argjson list "$2" "$(sed -n "/both=\"\$(echo \"\$list\" | jq -r --argjson req \"\$req\" '/,/' --argjson list/p" integrations/digest/examples/approve-deploy.yml | sed "1s/.*jq -r --argjson req \"\$req\" '//; \$s/' --argjson list.*//")"; }
+l='[{"name":"web","platform":"vercel"},{"name":"web","platform":"render"}]'
+expect "approve: both platforms approved" "$(both '["render:web","vercel:web"]' "$l")" ""
+expect "approve: one of two is refused" "$(both '["vercel:web"]' "$l")" "vercel:web"
+has "approve: the issue route allows the event it checked" "$(grep -c "allow-untrusted-event: \${{ github.event_name == 'issues'" integrations/digest/examples/approve-deploy.yml)" "1"
+has "approve: a failed deploy step is no 'nothing to deploy'" "$(grep -c 'OUTCOME: \${{ steps.dc.outcome }}' integrations/digest/examples/approve-deploy.yml)" "1"
+
+# Agent rules: no promise of a --yes lock that deploys does not have.
+expect "agent rules: no --yes promise" "$(grep -c 'Starting needs `--yes`\|no start$' integrations/agent-rules/.cursor/rules/deploy-center.mdc integrations/agent-rules/README.md | awk -F: '{s+=$2} END {print s}')" "0"
+
+# rofi: the log command gets the project as an argument, not inside a shell string.
+has "rofi: argv" "$(grep -c "sh -c '\"\$0\" logs \"\$1\"" integrations/rofi/deploys-rofi.sh)" "1"
+
+[ "$fails" -eq 0 ] && echo "All round 71 tests passed." || { echo "$fails failed"; exit 1; }

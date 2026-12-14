@@ -29,8 +29,9 @@ fi
 # ignored and snoozed projects out (status --json alone counts them as changed). Either exits 1 when some project could
 # not be read; the list it printed still counts. Without a waiting list, nothing is called waiting
 # or up to date.
-out="$("$bin" status --json --no-github </dev/null 2>/dev/null)"
-jq -e 'type == "array"' >/dev/null 2>&1 <<<"$out" || say "Could not read the projects" "Run deploys status in a terminal to see why"
+src=0; out="$("$bin" status --json --no-github </dev/null 2>/dev/null)" || src=$?
+# An empty list with a failed exit is "nothing could be read" (an expired token), not "all live".
+jq -e --argjson rc "$src" 'type == "array" and (length > 0 or $rc == 0)' >/dev/null 2>&1 <<<"$out" || say "Could not read the projects" "Run deploys status in a terminal to see why"
 waiting="$("$bin" changed --json </dev/null 2>/dev/null)"
 known=true
 jq -e 'type == "array"' >/dev/null 2>&1 <<<"$waiting" || { waiting='[]'; known=false; }

@@ -11,5 +11,6 @@ for the others.
 | [.cursor/rules/deploy-center.mdc](.cursor/rules/deploy-center.mdc) | Cursor | `.cursor/rules/deploy-center.mdc` in your repo |
 | [AGENTS.snippet.md](AGENTS.snippet.md) | Codex, Windsurf, Zed, Jules and others that read `AGENTS.md` | the end of your repo's `AGENTS.md` |
 
-The rules are advice to the agent, not a lock: what keeps a build from starting is `deploys` itself (no start
-without `--yes`), and for the MCP server `DEPLOYS_MCP_ALLOW_DEPLOY`.
+The rules are advice to the agent, not a lock. `deploys deploy`, `rollback` and `cancel` act as soon as they run;
+only `deploy-changed`, group runs and restores wait for `--yes`. A lock for an agent is the MCP server: read-only
+unless `DEPLOYS_MCP_ALLOW_DEPLOY` is set, and then it asks for each start.

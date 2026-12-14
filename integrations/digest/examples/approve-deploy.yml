@@ -147,9 +147,11 @@ jobs:
           req="$(printf '%s' "$PROJECTS" | jq -Rc 'split(",") | map(select(length > 0))')"
           # platform:name picks one platform. ignored.json leaves projects out by name, so a name
           # that is on two platforms cannot be deployed on one of them only: refused, not both.
+          # Refused only when some of the platforms with that name were not approved (all of them approved is fine).
           both="$(echo "$list" | jq -r --argjson req "$req" '
-            [ $req[] | select(contains(":")) | split(":") as [$p, $n]
-              | select([$list[] | select(.name == $n)] | length > 1 and (map(.platform) | unique | length) > 1) | "\($p):\($n)" ] | join(", ")' --argjson list "$list")"
+            [ $req | map(select(contains(":")) | split(":")) | group_by(.[1])[] | (map(.[0]) | unique) as $ps | .[0][1] as $n
+              | ([$list[] | select(.name == $n) | .platform] | unique) as $have
+              | select(($have | length) > 1 and (($have - $ps) | length) > 0) | $ps[] | "\(.):\($n)" ] | join(", ")' --argjson list "$list")"
           [ -z "$both" ] || { echo "::error::$both: that name is on more than one platform, and only one was approved; deploying would start all of them. Nothing was started."; exit 1; }
           bad="$(echo "$list" | jq -r --argjson req "$req" '[ $req[] | select(contains(":")) | split(":") as [$p, $n]
               | select([$list[] | select(.name == $n and .platform == $p)] | length == 0) | "\($p):\($n)" ] | join(", ")' --argjson list "$list")"
@@ -169,6 +171,9 @@ jobs:
           # The approved projects deploy from app repos, not from this one: what is not approved
           # is in ignored.json already (step keep), so every repo is allowed here.
           repo: "*"
+          # The action refuses deploy: true under `issues` (anyone can open one). This workflow checked the label route
+          # above itself (DEPLOYS_APPROVERS, no bots, the day's title, an unedited comment), so it allows that event only.
+          allow-untrusted-event: ${{ github.event_name == 'issues' && 'true' || 'false' }}
           # An approval is not a pass for red CI or red risk, which the digest showed: the same checks as a daily
           # deploy. The issue route always has them; a manual run can turn them off (checks: false).
           when-green: ${{ (github.event_name != 'workflow_dispatch' || inputs.checks) && 'true' || 'false' }}
@@ -194,10 +199,13 @@ jobs:
           STARTED: ${{ steps.dc.outputs.started }}
           FAILED: ${{ steps.dc.outputs.failed }}
           DEPLOYED: ${{ steps.dc.outputs.deployed }}
+          OUTCOME: ${{ steps.dc.outcome }}
         run: |
           set -uo pipefail
           if [ -n "$REASON" ]; then msg="Not deployed: $REASON"
           elif [ -z "$STARTED" ]; then msg="Not deployed: the run stopped before deploying."
+          # The outputs default to 0: a refused or failed deploy step is no "nothing to deploy".
+          elif [ "${OUTCOME:-}" != success ] && [ "$STARTED" = 0 ]; then msg="Not deployed: the deploy step ${OUTCOME:-did not run} before starting anything (see the run)."
           elif [ "$STARTED" = 0 ] && [ "${FAILED:-0}" = 0 ]; then msg="Nothing to deploy: none of the approved projects has changes now."
           else msg="Started ${STARTED} deploy(s)${NAMES:+ ($NAMES)}, ${FAILED:-0} failed to start."; fi
           [ -z "${GITHUB_STEP_SUMMARY:-}" ] || { echo "### Approved deploy"; echo; echo "$msg"; } >> "$GITHUB_STEP_SUMMARY"

@@ -31,7 +31,7 @@ Alles, was von außen kommt (Projektnamen, Commit-Nachrichten, Build-Logs, eine 
 
 | An | Was | Wann |
 |---|---|---|
-| Vercel, Render und die Hosts, die du zugeschaltet hast | die Aufrufe, die du auch im Dashboard machen würdest: Listen, Deploys, Logs, Starts und Rollbacks | immer, mit deinem Login; Starts nur per Klick oder `--yes` |
+| Vercel, Render und die Hosts, die du zugeschaltet hast | die Aufrufe, die du auch im Dashboard machen würdest: Listen, Deploys, Logs, Starts und Rollbacks | immer, mit deinem Login; Starts nur per Klick oder einem Start-Befehl, den du ausführst |
 | GitHub, GitLab | die Aufrufe für Commits, Pull Requests und Checks | mit deinem `gh`- oder `glab`-Login oder Token |
 | deine eigenen Domains | ein GET für das Icon und die Seitenprüfung | nach einem Deploy mit `verify` und für Icons |
 | die Statusseiten von Vercel, Render und GitHub | ein einfaches GET, nichts von dir | die App, um zu sagen, ob ein Host gestört ist |
@@ -46,7 +46,7 @@ Dazu kommen die GitHub- und GitLab-Aufrufe von `deploys prs` und `deploys repos 
 
 ## Was es nicht von selbst tut
 
-- Einen Build, einen Rollback oder einen Abbruch starten: nur ein Klick oder ein Befehl mit `--yes`, außer den Automatiken, die du selbst einschaltest: geplante Deploys (`deploys schedule`, `deploys deploy-at`), Autoship (`deploys autoship`) und der Speed-Modus, der nach jeder Runde deployt, was sich geändert hat. Ein `deploycenter://`-Link zeigt nur ein Projekt oder öffnet einen Einstellungs-Tab. [SECURITY.md](../SECURITY.md#what-starts-a-build-and-what-runs-on-its-own) listet jeden Job.
+- Einen Build, einen Rollback oder einen Abbruch starten: nur ein Klick oder ein Befehl, den du ausführst (`deploys deploy`, `rollback` und `cancel` handeln beim Ausführen; `deploy-changed`, Gruppenläufe und Wiederherstellungen warten auf `--yes`), außer den Automatiken, die du selbst einschaltest: geplante Deploys (`deploys schedule`, `deploys deploy-at`), Autoship (`deploys autoship`) und der Speed-Modus, der nach jeder Runde deployt, was sich geändert hat. Ein `deploycenter://`-Link zeigt nur ein Projekt oder öffnet einen Einstellungs-Tab. [SECURITY.md](../SECURITY.md#what-starts-a-build-and-what-runs-on-its-own) listet jeden Job.
 - Etwas mergen, es sei denn, du schaltest das Mergen grüner Pull Requests ein (`deploys prs set autoMerge on`, standardmäßig aus) oder den Speed-Modus, der in Runden mergt. Autofix und Scans öffnen Pull Requests und mergen sie nie; siehe [PRS.de.md](PRS.de.md).
 - Von einem KI-Agenten aus deployen: Der MCP-Server ist nur lesend, es sei denn, du startest ihn mit `DEPLOYS_MCP_ALLOW_DEPLOY=1`, und selbst dann fragt er dich standardmäßig bei jedem (mit `DEPLOYS_MCP_CONFIRM=client` ist die Freigabe des Clients das einzige Ja) ([integrations/mcp](../integrations/mcp/README.md#safety)).
 - Auto-Deploy wieder einschalten: Das kannst nur du, und der [Wächter](GUARD.de.md) schaltet es wieder aus.

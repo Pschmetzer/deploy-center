@@ -112,7 +112,7 @@ picked="$(all_projects | jq -c --argjson cfg "$cfg" '. as $all | [$cfg.projects[
             | if $x.building then "building"
               elif ($x.liveAt // $x.lastAt // 0) == 0 then "never"
               # Render: the newest attempt failed, the one before is still live.
-              elif ($s | test("fail|error")) then (if $x.liveAt then "live-failed" else "failed" end)
+              elif ($x.phase // "") == "failed" or ($s | test("fail|error|crash|unhealthy|degraded|abandon|reject")) then (if $x.liveAt then "live-failed" else "failed" end)
               else "live" end)} end]')"
 
 # What is merged but not live: `deploys notes` lines "- message (#12) – author".
