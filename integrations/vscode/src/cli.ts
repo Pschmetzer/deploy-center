@@ -468,11 +468,13 @@ export function snoozeUntil(stdout: string): string | null {
   return /until (\d{4}-\d{2}-\d{2} \d{2}:\d{2})/.exec(stdout)?.[1] ?? null;
 }
 
-/** What a started deploy says: {id, url?, state}. */
-export function parseDeploy(stdout: string): { id: string; url: string | null; state: string | null } | null {
+/** What a started deploy says: {id, url?, state}. The id is null when the host took the start but has not
+ * listed the new build yet (Netlify, GitHub Pages, Railway): that is still a start, not a failure. */
+export function parseDeploy(stdout: string): { id: string | null; url: string | null; state: string | null } | null {
   try {
     const v = JSON.parse(stdout.trim());
-    if (v && typeof v.id === "string") return { id: v.id, url: typeof v.url === "string" ? v.url : null, state: typeof v.state === "string" ? v.state : null };
+    if (v && typeof v === "object" && !Array.isArray(v) && (typeof v.id === "string" || (v.id === null && typeof v.state === "string")))
+      return { id: v.id, url: typeof v.url === "string" ? v.url : null, state: typeof v.state === "string" ? v.state : null };
   } catch { /* not JSON */ }
   return null;
 }

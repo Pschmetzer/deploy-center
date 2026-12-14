@@ -360,6 +360,7 @@ export function isLiveText(r: IsLive, asked: string): { message: string; detail:
   const live = r.projects.filter((p) => p.state === "live").length;
   const message = live === r.projects.length
     ? t("{0} is live on every project ({1}).", plain(asked, 20), r.projects.length)
+    : r.projects.length === 1 ? t("{0} is not live on its one project yet.", plain(asked, 20))
     : t("{0} is live on {1} of {2} projects.", plain(asked, 20), live, r.projects.length);
   const lines = r.projects.map((p) => {
     const who = `${plain(p.project, 60)}${p.platform ? ` (${plain(p.platform, 20)})` : ""}`;

@@ -685,7 +685,8 @@ export class Controller implements vscode.TreeDataProvider<Project> {
       this.output.warn(msg); void vscode.window.showWarningMessage(msg); this.refreshLater(3_000); return;
     }
     if (r.code !== 0 || !d) { const msg = `${p.name}: ${r.timedOut ? t("the rollback did not answer in time. Check its state (Refresh) before you try again.") : errorLine(r, "rollback")}`; this.output.error(msg); void vscode.window.showErrorMessage(msg); return; }
-    const text = d.state ? t("{0}: rolled back to {1} ({2})", p.name, d.id, d.state) : t("{0}: rolled back to {1}", p.name, d.id);
+    const to = d.id ?? t("the deploy before");
+    const text = d.state ? t("{0}: rolled back to {1} ({2})", p.name, to, d.state) : t("{0}: rolled back to {1}", p.name, to);
     this.output.appendLine(text);
     void vscode.window.showInformationMessage(text);
     // Already live (an instant rollback): nothing to follow. Otherwise it builds: say when it is done.
