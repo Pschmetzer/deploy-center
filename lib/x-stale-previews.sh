@@ -32,7 +32,7 @@ stale_from() {
 
 stale_print() {
   local n now="$2"; n="$(jq length <<<"$1")"
-  if [ "$n" = 0 ]; then echo "No stale preview: every one belongs to an open pull request or is newer than $3 days."; return 0; fi
+  if [ "$n" = 0 ]; then echo "No stale preview: every one belongs to an open pull request or is newer than $3 day$([ "$3" = 1 ] || echo s)."; return 0; fi
   echo "Previews to tidy up ($n):"
   local p pl pr br url at why line ago
   while IFS=$'\x1f' read -r p pl pr br url at why; do

@@ -27,7 +27,8 @@ ck_parse() {
 # ck_from <rows: [{platform, name, url, reached, cookies}]>: the report with problems and notes per cookie. Pure.
 ck_from() {
   jq -c '
-    def sessiony: .name | test("sess|^sid$|_sid$|auth|token|jwt|login"; "i");
+    # CSRF cookies (XSRF-TOKEN, csrftoken) are read by scripts on purpose: not session cookies.
+    def sessiony: .name | test("sess|^sid$|_sid$|auth|token|jwt|login"; "i") and (test("csrf|xsrf"; "i") | not);
     [ .[] | {project: "\(.platform):\(.name)", url, reached,
         cookies: [.cookies[]
           | . + {problems: ([if .secure | not then "not Secure" else empty end,

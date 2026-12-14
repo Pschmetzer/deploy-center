@@ -19,8 +19,8 @@ prlead_live() {
     def ts: (.at // "" | tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null);
     [split("\n")[] | fromjson? | select(type == "object") | . + {t: ts} | select(.t != null)] | sort_by(.t) as $all
     | [$all[] | select((.repo // "" | ascii_downcase) == ($r | ascii_downcase) and ((.prs // []) | any(.n == $n)))] as $starts
-    | [$starts | group_by(.name)[] | . as $g
-        | [ $g[] | . as $s | ($all | map(select(.name == $s.name and .t >= $s.t and (.result == "live" or .result == "forced" or .result == "failed" or .result == "cancelled"))) | .[0]) as $e
+    | [$starts | group_by([.name, (.platform // "" | ascii_downcase)])[] | . as $g
+        | [ $g[] | . as $s | ($all | map(select(.name == $s.name and (.platform // "" | ascii_downcase) == ($s.platform // "" | ascii_downcase) and .t >= $s.t and (.result == "live" or .result == "forced" or .result == "failed" or .result == "cancelled"))) | .[0]) as $e
             | select($e != null and ($e.result == "live" or $e.result == "forced")) | {project: $s.name, platform: ($s.platform // "" | ascii_downcase), startedAt: $s.t, liveAt: $e.t} ]
         | .[0] // empty]' "$jf" 2>/dev/null || echo '[]'
 }
@@ -62,12 +62,17 @@ x_pr_lead_main() {
   pr="$(gh api --cache 5m "repos/$repo/pulls/$n" --jq '{title: ((.title // "") | gsub("[\\x00-\\x1f]"; " ") | .[0:160]), state, createdAt: .created_at, mergedAt: .merged_at, author: .user.login}' 2>/dev/null)" || pr=""
   jq -e 'type == "object"' <<<"$pr" >/dev/null 2>&1 || die "GitHub did not answer for $repo#$n."
   live="$(prlead_live "$repo" "$n")"
-  out="$(jq -c --arg r "$repo" --arg n "$n" --argjson ps "$ps" --argjson live "$live" '
+  # The journal names a platform by its label ("Vercel", "Cloudflare Pages"), the list by its id: both are matched.
+  local labels='{}' q
+  for q in $(jq -r '[.[].platform // empty] | unique[]' <<<"$ps"); do
+    labels="$(jq -c --arg k "$q" --arg l "$(meta_str "$q" label 2>/dev/null || true)" '. + {($k): ($l | ascii_downcase)}' <<<"$labels")"
+  done
+  out="$(jq -c --arg r "$repo" --arg n "$n" --argjson ps "$ps" --argjson live "$live" --argjson labels "$labels" '
     def t: (. // "" | try fromdateiso8601 catch null);
     (.createdAt | t) as $o | (.mergedAt | t) as $m
     | {repo: $r, number: $n, title, author, opened: $o, merged: $m, mergeWait: (if $o and $m then $m - $o else null end),
        projects: [ $ps[] | select((.repo | ascii_downcase) == ($r | ascii_downcase)) | . as $p
-         | ($live | map(select(.project == $p.name)) | .[0]) as $l
+         | ($live | map(select(.project == $p.name and (.platform == ($p.platform | ascii_downcase) or .platform == ($labels[$p.platform] // "")))) | .[0]) as $l
          | {project: $p.name, platform: $p.platform, liveAt: ($l.liveAt // null),
             liveWait: (if $l and $m then $l.liveAt - $m else null end)} ]
        | sort_by(.liveAt // 9999999999)}' <<<"$pr")"
