@@ -187,6 +187,9 @@ case "\$*" in
   "handover --hours "*" --json") echo '{"hours":12,"open":[{"project":"vercel/app-web","failedAt":"2026-11-02T10:00:00Z","detail":"build"}],"notes":[],"deploys":3,"failures":1,"window":{"configured":false,"closed":false,"reason":null,"next":null},"budget":null}' ;;
   "timeline --days "*" --json") echo '{"days":3,"project":null,"total":2,"shown":2,"entries":[{"kind":"failed"},{"kind":"deploy"}]}' ;;
 "waiting") echo '# Waiting: app-web, 4 commits' ;;
+"share --offline") echo '**Deploy status** – 2026-12-14 10:00 UTC'; echo; echo '- Red: none' ;;
+"rollback-prs app-web --to 3 --json") echo '{"to":{"n":3,"sha":"aaaaaaa"},"from":{"n":1,"sha":"ccccccc"},"deploys":2,"prs":[{"n":12,"title":"Add login"}],"unknown":0}' ;;
+"error-kind app-web --json") echo '{"kind":"memory","fix":"The build ran out of memory.","line":"JavaScript heap out of memory","n":3}' ;;
 "env-check app-web --json") echo '{"project":"app-web","missing":["STRIPE_KEY_NAME"]}'; exit 1 ;;
 "failing --json"|"failing --unacked --json") echo '{"failing":1,"acknowledged":0,"projects":[{"name":"api"}]}'; exit 1 ;;
 "window next --json") echo '{"configured":true,"closed":false,"reason":null,"next":{"at":"fri 15:00 2026-12-11","closes":true,"reason":"weekend"}}' ;;

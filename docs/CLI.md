@@ -137,6 +137,7 @@ deploys settings diff <file> [--json]    # field by field, what importing an exp
 deploys weeks [--days 7] [--project <name> | --by-project] [--json]   # the last --days days against the same number before: deploys, failure rate, typical recovery, open failures (from the journal; reads only)
 deploys export [--format csv|json] [--what journal|costs|all] [--days 30] [--project <name>] [--out <file>]   # journal and Vercel costs with a fixed schema (below); secrets in details masked, files 0600
 deploys clean [--root <dir>] [--days 2] [--worktrees] [--docker] [--min-free <GB>] [--yes] [--json]   # free disk space in old git worktrees: ignored build output, with --worktrees merged worktrees without changes, with --docker Docker's old build cache and dangling images (a report without --yes)
+deploys updates [--json]                            # Homebrew and App Store updates that wait (nothing is installed)
 deploys clean schedule on|off|status [--min-free 60]   # daily at 04:30, build output and Docker's old build cache, when less than <GB> are free
 deploys clean schedule worktrees on|off             # merged, unchanged worktrees too: daily and every few hours (perf agent)
 deploys disk [--refresh] [--json]   # where the disk space goes: worktree build folders, Docker, package caches, Xcode, ~/Library/Caches, Trash, Claude folders (measured in parallel with a time limit, cached 6 hours)
@@ -368,7 +369,7 @@ deploys team-budget set team_abc123 20 --name "Shop team"   # a monthly limit pe
 deploys project-budget set shop 10       # a monthly warning line per project, from the forecast of `deploys forecast`; `deploys project-budget [--warn 80] [--json]` shows each one, exit 1 when one is over (a warning: it stops nothing)
 deploys share [--project shop] [--demo]  # what is red and what waits as one masked Markdown block for a chat or a ticket; --demo puts made-up names in place of the projects, --offline reads only the journal
 deploys quiet-hours [--days 60]          # the hours of the week nobody deployed in, as `deploys freeze add` lines to copy (only shown, nothing is written)
-deploys deploy-diff shop 2 1             # two deploys of one project from the journal (1 = newest, or a commit prefix): time between, commits and files, migrations and lockfiles named
+deploys deploy-diff shop 2 1             # two deploys of one project from the journal (1 = newest, or a commit prefix): time between, commits and files, migrations and lockfiles named; --markdown for a ticket or pull request
 deploys double-builds [--days 30]        # the same commit of a repository built on two platforms or by two projects; exit 1 when there is one
 deploys issue-report [--out report.md]  # version, system, tools, platforms and doctor as one Markdown block for a bug report; keys masked, home folder as ~, no project names; sends nothing
 deploys asof 7d [--project shop]         # what was live 7 days ago (or 36h, or a date) and what went live since, per project, from the journal
@@ -382,6 +383,9 @@ deploys error-watch shop [--minutes 10]  # after a deploy, count new error lines
 deploys new-projects [--peek]           # projects that appeared on a platform since the last look, and whether a push deploys them; exit 1 when one does
 deploys rollback-prs shop [--to 3]       # the pull requests a rollback would take out of production again, from the journal; rolls back nothing
 deploys checklist shop --after           # the points for after a deploy (add them as after:shop or after:*)
+deploys error-kind --failing             # the kind of failure for every project that fails now, one line each
+deploys share --copy                     # the same text, also in the clipboard (pbcopy, wl-copy or xclip); `issue-report --copy` too
+deploys quiet-hours --apply [--yes]      # write the suggested quiet hours as closed times of window.json (only with --yes; a closed time makes deploys rarer)
 deploys triggers                        # builds nobody started from here, deploying workflows, Blueprints
 deploys details <owner/repo> [<live sha>] [<branch>]  # one repo in depth: commits not live, their PRs and files, CI, open PRs (JSON)
 deploys github-budget                   # the GitHub API calls left this hour (JSON)

@@ -237,7 +237,7 @@ deploys team-budget set team_abc123 20 --name "Shop-Team"   # eine Monatsgrenze 
 deploys project-budget set shop 10       # eine monatliche Warnlinie je Projekt, aus der Prognose von `deploys forecast`; `deploys project-budget [--warn 80] [--json]` zeigt jede, Exit 1 darüber (nur eine Warnung: hält nichts an)
 deploys share [--project shop] [--demo]  # was rot ist und was wartet als ein maskierter Markdown-Block für Chat oder Ticket; --demo ersetzt die Projektnamen, --offline liest nur das Journal
 deploys quiet-hours [--days 60]          # die Stunden der Woche ohne Deploy, als `deploys freeze add`-Zeilen zum Kopieren (nur gezeigt, nichts wird geschrieben)
-deploys deploy-diff shop 2 1             # zwei Deploys eines Projekts aus dem Journal (1 = der neueste, oder ein Commit-Anfang): Abstand, Commits und Dateien, Migrationen und Lockfiles genannt
+deploys deploy-diff shop 2 1             # zwei Deploys eines Projekts aus dem Journal (1 = der neueste, oder ein Commit-Anfang): Abstand, Commits und Dateien, Migrationen und Lockfiles genannt; --markdown für ein Ticket oder einen Pull Request
 deploys double-builds [--days 30]        # derselbe Commit eines Repos auf zwei Plattformen oder von zwei Projekten gebaut; Exit 1, wenn es einen gibt
 deploys issue-report [--out report.md]  # Version, System, Werkzeuge, Plattformen und doctor als ein Markdown-Block für einen Fehlerbericht; Schlüssel maskiert, Home als ~, keine Projektnamen; sendet nichts
 deploys asof 7d [--project shop]         # was vor 7 Tagen (oder 36h, oder an einem Datum) live war und was seitdem live ging, je Projekt, aus dem Journal
@@ -251,6 +251,9 @@ deploys error-watch shop [--minutes 10]  # nach einem Deploy neue Fehlerzeilen i
 deploys new-projects [--peek]           # Projekte, die seit dem letzten Blick auf einer Plattform dazukamen, und ob ein Push sie deployt; Exit 1, wenn einer es tut
 deploys rollback-prs shop [--to 3]       # die Pull Requests, die ein Rollback wieder aus der Produktion nähme, aus dem Journal; rollt nichts zurück
 deploys checklist shop --after           # die Punkte für nach dem Deploy (anlegen als after:shop oder after:*)
+deploys error-kind --failing             # die Fehlerart für jedes Projekt, das gerade scheitert, eine Zeile je Projekt
+deploys share --copy                     # derselbe Text, zusätzlich in der Zwischenablage (pbcopy, wl-copy oder xclip); `issue-report --copy` ebenso
+deploys quiet-hours --apply [--yes]      # die vorgeschlagenen ruhigen Stunden als Sperrzeiten in window.json eintragen (nur mit --yes; eine Sperre macht Deploys seltener)
 deploys triggers                        # Builds, die niemand von hier gestartet hat, deployende Workflows, Blueprints
 deploys details <owner/repo> [<live sha>] [<branch>]  # ein Repo im Detail: Commits, die nicht live sind, ihre PRs und Dateien, CI, offene PRs (JSON)
 deploys github-budget                   # die GitHub-API-Aufrufe, die in dieser Stunde noch frei sind (JSON)
