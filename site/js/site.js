@@ -17,6 +17,8 @@
     metas[0].removeAttribute('media');
     metas[0].setAttribute('content', COLORS[theme]);
   };
+  // a choice saved on an earlier page: the bar follows it from the start, not only after the next click
+  if (root.getAttribute('data-theme')) paintBar(root.getAttribute('data-theme'));
   // another tab changed the theme: follow it without a reload
   window.addEventListener('storage', function (e) {
     if (e.key !== 'theme' || (e.newValue !== 'light' && e.newValue !== 'dark')) return;
@@ -93,7 +95,7 @@
   st.className = 'sr'; st.setAttribute('role', 'status'); st.setAttribute('aria-live', 'polite');
   list.parentNode.insertBefore(st, list);
   q.closest('.site-search').hidden = false;   // shown only when this script runs
-  var index = null, loading = null, offline = false;
+  var index = null, loading = null, offline = false, broken = false;
   // English and German pages share the index: the page's own language comes first, and the messages follow it
   var DE = document.documentElement.lang === 'de';
   function T(en, de) { return DE ? de : en; }
@@ -103,11 +105,12 @@
   function load() {
     if (!loading) {
       loading = fetch('/docs/search-index.json').then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (d) {
-        offline = false;
+        offline = false; broken = false;
         index = d.map(function (e) { return { e: e, k: norm(e.p + ' ' + e.h + ' ' + e.t), p: norm(e.p) }; });
-      }).catch(function () {
-        // a failure is not kept: the next focus asks again (offline, a changed network)
-        index = null; loading = null; offline = true;
+      }).catch(function (e) {
+        // a failure is not kept: the next focus asks again (offline, a changed network). Only a network error
+        // (TypeError from fetch) is "offline"; a missing or bad index is something else.
+        index = null; loading = null; offline = e instanceof TypeError; broken = !offline;
       });
     }
     return loading;
@@ -118,6 +121,10 @@
     if (terms.length && offline) {
       list.innerHTML = '<li class="empty">' + T('Search is not available offline. Try again when you are back online.', 'Die Suche geht offline nicht. Versuch es wieder, wenn du online bist.') + '</li>';
       list.hidden = false; st.textContent = T('Search is not available offline', 'Die Suche geht offline nicht'); return;
+    }
+    if (terms.length && broken) {
+      list.innerHTML = '<li class="empty">' + T('Search could not load. Try again later.', 'Die Suche ließ sich nicht laden. Versuch es später noch einmal.') + '</li>';
+      list.hidden = false; st.textContent = T('Search could not load', 'Die Suche ließ sich nicht laden'); return;
     }
     if (!terms.length || !index) { list.hidden = true; list.innerHTML = ''; st.textContent = ''; return; }
     index.forEach(function (x) {
@@ -164,6 +171,11 @@
     else if (e.key === 'ArrowUp') { e.preventDefault(); move(-1); }
     else if (e.key === 'Escape') { close(); q.focus(); }
   });
+  // Tab out of the box or the list: the list closes, as a click elsewhere does
+  q.closest('.site-search').addEventListener('focusout', function (e) {
+    var box = q.closest('.site-search');
+    if (!e.relatedTarget || !box.contains(e.relatedTarget)) { if (!list.hidden) close(); }
+  });
 })();
 
 // 404 page: "Did you mean ...?" with the address in the sitemap that shares the most words with the one asked for.
@@ -178,17 +190,31 @@
   if (!asked.length) return;
   // a German address (/de/…): a German page wins a tie, and the question is German
   var de = location.pathname.indexOf('/de/') === 0;
+  // one letter more, less or different counts as the same word (from five letters): "zeitleist" is "zeitleiste"
+  function near(a, b) {
+    if (a === b) return true;
+    if (Math.min(a.length, b.length) < 5 || Math.abs(a.length - b.length) > 1) return false;
+    var i = 0, j = 0, diff = 0;
+    while (i < a.length && j < b.length) {
+      if (a[i] === b[j]) { i++; j++; continue; }
+      if (++diff > 1) return false;
+      if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; }
+    }
+    return diff + (a.length - i) + (b.length - j) <= 1;
+  }
   fetch('/sitemap.xml').then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); }).then(function (xml) {
-    var best = null, top = 0;
+    var best = null, top = 0, topBase = 0;
     (xml.match(/<loc>[^<]+<\/loc>/g) || []).forEach(function (loc) {
       var path = loc.slice(5, -6).replace(/^https?:\/\/[^/]+/, '');
       var there = words(path);
-      var same = there.filter(function (w) { return asked.indexOf(w) >= 0; }).length;
-      // shared words against all words of both, so a short exact page wins over a long one
-      var score = same / (asked.length + there.length - same) + ((path.indexOf('/de/') === 0) === de ? 0.01 : 0);
-      if (score > top) { top = score; best = path; }
+      var same = asked.filter(function (x) { return there.some(function (w) { return near(x, w); }); }).length;
+      // shared words against all words of both, so a short exact page wins over a long one; the language only
+      // breaks a tie and never lifts a weak match over the bar
+      var base = same / (asked.length + there.length - same);
+      var score = base + ((path.indexOf('/de/') === 0) === de ? 0.01 : 0);
+      if (score > top) { top = score; topBase = base; best = path; }
     });
-    if (!best || top < 0.34) return;
+    if (!best || topBase < 0.34) return;
     var a = box.querySelector('a');
     a.href = best;
     a.textContent = best;
