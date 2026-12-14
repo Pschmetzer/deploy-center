@@ -14,7 +14,7 @@
 #
 # One job per line, `#` starts a comment. Times are UTC.
 #
-#   every 30m|6h|1d                       a first run at once, then after that long
+#   every 30m|6h|1d                       a first run soon after the start (spread out), then after that long
 #   daily 07:30                           once a day, from that minute on
 #   weekly mon 07:30                      once a week (mon tue wed thu fri sat sun)
 #
@@ -33,6 +33,8 @@
 # Env: DEPLOYS_INTEGRATIONS   where the integrations are (default /opt/deploy-center/integrations)
 #      DEPLOYS_HEARTBEAT_FILE the heartbeat file (default /tmp/scheduler.heartbeat)
 #      DEPLOYS_PING_URL       an https URL asked (GET) after each job that worked: a dead man's switch
+#      DEPLOYS_JOB_STATE      how each job did last ({rc, at, fails in a row}; default: the heartbeat file + .jobs.json)
+#      DEPLOYS_SCHEDULER_STAGGER  seconds between the first runs of the every-jobs after a start (default 60)
 #      SCHEDULER_NOW, SCHEDULER_STEP   a fixed clock and how far it moves per look (tests)
 set -eo pipefail   # no -u: bash 3.2 counts an empty array as unset
 integ="${DEPLOYS_INTEGRATIONS:-/opt/deploy-center/integrations}"
@@ -119,8 +121,22 @@ done < "$jobs"
 [ "$problems" = 0 ] || { echo "$problems problem(s) in $jobs; nothing was run." >&2; exit 1; }
 [ "$n" -gt 0 ] || { echo "No jobs in $jobs." >&2; exit 1; }
 
+# The schedule as people write it: "every 30 min", "daily 07:30 UTC", "weekly mon 08:00 UTC".
+when_text() {  # when_text <index>
+  local k="${kinds[$1]}" sp="${specs[$1]}" hm
+  case "$k" in
+    every)
+      if [ $((sp % 86400)) = 0 ]; then echo "every $((sp / 86400)) d"
+      elif [ $((sp % 3600)) = 0 ]; then echo "every $((sp / 3600)) h"
+      else echo "every $((sp / 60)) min"; fi ;;
+    daily) echo "daily ${sp:0:2}:${sp:2:2} UTC" ;;
+    weekly) hm="${sp#* }"
+      case "${sp%% *}" in 1) d=mon ;; 2) d=tue ;; 3) d=wed ;; 4) d=thu ;; 5) d=fri ;; 6) d=sat ;; *) d=sun ;; esac
+      echo "weekly $d ${hm:0:2}:${hm:2:2} UTC" ;;
+  esac
+}
 if [ "$check" = 1 ]; then
-  i=0; while [ "$i" -lt "$n" ]; do echo "job $((i + 1)): ${kinds[$i]} ${specs[$i]} -> ${cmds[$i]}${outs[$i]:+ (out=${outs[$i]})}"; i=$((i + 1)); done
+  i=0; while [ "$i" -lt "$n" ]; do echo "job $((i + 1)): $(when_text "$i") -> ${cmds[$i]}${outs[$i]:+ (out=${outs[$i]})}"; i=$((i + 1)); done
   exit 0
 fi
 
@@ -167,7 +183,19 @@ run_job() {  # run_job <index>
     esac
   fi
   if [ "$rc" = 0 ]; then echo "[$(stamp "$now")] job $((i + 1)) done"; else echo "[$(stamp "$now")] job $((i + 1)) failed (exit $rc); it runs again at its next time" >&2; fi
+  note_run "$i" "$rc"
   return "$rc"
+}
+
+# How each job did, for people and the healthcheck: $DEPLOYS_JOB_STATE (default: next to the heartbeat, .jobs.json),
+# {"<n>": {"job", "rc", "at", "fails"}}; fails counts failures in a row. Written through a temp file and mv.
+state="${DEPLOYS_JOB_STATE:-$hb.jobs.json}"
+note_run() {  # note_run <index> <rc>
+  local t="$state.$$" cur
+  cur="$(cat "$state" 2>/dev/null)"; jq -e 'type == "object"' >/dev/null 2>&1 <<<"$cur" || cur='{}'
+  jq -c --arg k "$(($1 + 1))" --arg job "${cmds[$1]}" --argjson rc "$2" --argjson at "$now" \
+    '.[$k] = {job: $job, rc: $rc, at: $at, fails: (if $rc == 0 then 0 else ((.[$k].fails // 0) + 1) end)}' <<<"$cur" > "$t" 2>/dev/null \
+    && mv -f "$t" "$state" 2>/dev/null || rm -f "$t" 2>/dev/null || true
 }
 
 # Is job i due? every: that long after the last run (the first look runs it). daily/weekly: from the minute on,
@@ -225,6 +253,17 @@ if [ "$once" = 1 ]; then
   [ "$failed" = 0 ]; exit $?
 fi
 echo "[$(stamp "$now")] scheduler: $n job(s) from $jobs (UTC)"
+# After a start, the every-jobs do not all run at once (a restart would send them together at GitHub): job 1 at
+# once, each next one DEPLOYS_SCHEDULER_STAGGER seconds later (default 60), at most half its interval.
+stagger="${DEPLOYS_SCHEDULER_STAGGER:-60}"; case "$stagger" in ''|*[!0-9]*) stagger=60 ;; esac
+i=0; k=0
+while [ "$i" -lt "$n" ]; do
+  if [ "${kinds[$i]}" = every ]; then
+    off=$((k * stagger)); [ "$off" -le $((specs[i] / 2)) ] || off=$((specs[i] / 2))
+    lasts[i]=$((now - specs[i] + off)); k=$((k + 1))
+  fi
+  i=$((i + 1))
+done
 # The heartbeat comes from a ticker of its own: a job that runs for minutes must not make the container look dead.
 if [ -z "$virtual" ]; then
   ( while :; do beat "$(date +%s)" ticker; sleep "$((tick > 30 ? 30 : (tick < 1 ? 1 : tick)))"; done ) & hb_pid=$!
