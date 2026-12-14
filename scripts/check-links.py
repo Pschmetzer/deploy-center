@@ -45,7 +45,7 @@ class Parser(html.parser.HTMLParser):
                     self.links.append(("srcset", cand.split()[0], self.getpos()[0]))
 
 
-def parse(path, cache={}):
+def parse(path, cache={}):  # noqa: B006 (the default dict is the cache on purpose)
     if path not in cache:
         p = Parser()
         with open(path, encoding="utf-8") as f:
@@ -149,7 +149,7 @@ def main():
     errors, checked = [], 0
     for page in sorted(pages):
         rel = os.path.relpath(page, site)
-        for key, url, line in parse(page).links:
+        for _key, url, line in parse(page).links:
             checked += 1
             if re.match(r"^(mailto|tel|javascript|data):", url):
                 continue

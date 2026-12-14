@@ -4,6 +4,10 @@ Gelesen: `deploys`, alle Dateien in `app/`, `build.sh`, `release.sh`, Tests, REA
 Nur was dort noch nicht steht. ★ = zuerst. Stellen im Code in Klammern.
 Hinweis: Das sind ~150 geprüfte Punkte, keine 1000. Mehr wäre Füllmaterial; die Liste ist aus dem Code und dem Screenshot abgeleitet.
 
+## Stand (Durchsicht)
+
+- Bei der Durchsicht der frühen Listen (Dezember 2026) geprüft und schon vorhanden: 20, 22–26, 28, 30, 32, 40, 42, 49, 54, 56, 57, 63, 68, 70, 71, 74, 112, 113, 115, 126, 129–132, 134, 137, 140, 144, 148, 149; GitLab aus 127. 45 und 146 sind in dieser Runde dazugekommen.
+
 ## A. Echte Fehler (beim Lesen aufgefallen)
 
 1. ✅ ★ **Rollback macht die Zeile „aktuell“, obwohl Live älter ist.** `rollback()` setzt `.done` mit `countsAsLive: true` → `set()` schreibt `lastSha = headSha`, `changed = false`. Nach einem Rollback zeigt die App „alles live“, obwohl der alte Stand läuft. (`Store.swift` rollback/set)
@@ -41,9 +45,9 @@ Hinweis: Das sind ~150 geprüfte Punkte, keine 1000. Mehr wäre Füllmaterial; d
 30. **Mit Commit/Branch deployen aus der Zeile:** `--sha` existiert; Branch-Auswahl fehlt.
 31. **„Nur Backend“ / „Nur Frontend“-Schnellwahl** pro Repo-Paar.
 32. **Bestätigung zeigt Commit-Nachrichten statt nur Anzahl** (nur das neueste `headMsg` ist da).
-33. **Deploy für Cron-Jobs/Worker anders benennen:** Render `cron_job` „Jetzt ausführen“ statt „deployen“.
-34. **Render „Dienst fortsetzen“** für pausierte Dienste direkt aus der Zeile (aktuell nur „pausiert“ + ausgegraut).
-35. **Render „Neu starten“ ohne Build** (kostet keine Build-Minuten).
+33. ✅ (`deploys render run-cron <job> --yes`) **Deploy für Cron-Jobs/Worker anders benennen:** Render `cron_job` „Jetzt ausführen“ statt „deployen“.
+34. ✅ (`deploys render resume <dienst> --yes`) **Render „Dienst fortsetzen“** für pausierte Dienste direkt aus der Zeile (aktuell nur „pausiert“ + ausgegraut).
+35. ✅ (`deploys render restart <dienst> --yes`) **Render „Neu starten“ ohne Build** (kostet keine Build-Minuten).
 36. **Erneut versuchen** soll bei Build-Fehler „mit leerem Cache“ anbieten (Render hat `--clear-cache`).
 37. **Doppelstart-Schutz sichtbar machen:** Wenn die 60-s-Sperre greift, Mitteilung erklären statt nur Fehler.
 38. ✅ **Queue-Anzeige:** „Platz 3 von 7“, geschätzte Wartezeit aus `usualMinutes`.
@@ -56,7 +60,7 @@ Hinweis: Das sind ~150 geprüfte Punkte, keine 1000. Mehr wäre Füllmaterial; d
 
 43. ✅ ★ **„Für Claude kopieren“:** Fehler + letzte 80 Log-Zeilen + Repo/Commit als fertiger Prompt in die Zwischenablage.
 44. ✅ ★ **Build-Log springt zur ersten Fehlerzeile**, markiert `error`/`ERR!`/`failed`, filtert Rauschen.
-45. **Fehler-Klassifikation** (Abhängigkeit fehlt, Node-Version, Speicher, Zeitlimit, Umgebungsvariable) mit Tipp.
+45. ✅ (`deploys error-kind`, feste Regeln, offline) **Fehler-Klassifikation** (Abhängigkeit fehlt, Node-Version, Speicher, Zeitlimit, Umgebungsvariable) mit Tipp.
 46. ✅ **Build-Dauer-Verlauf pro Projekt** (nur die letzten 5 werden gespeichert) als Mini-Diagramm; Warnung bei plötzlich doppelter Zeit.
 47. ✅ **Fehlerquote pro Projekt** („3 der letzten 10 Deploys schlugen fehl“).
 48. **Runtime-Fehler nach dem Deploy** (Vercel Runtime Logs/Render Logs) 5 Minuten beobachten und bei Anstieg warnen.
@@ -175,7 +179,7 @@ Hinweis: Das sind ~150 geprüfte Punkte, keine 1000. Mehr wäre Füllmaterial; d
 143. ✅ **Crash-/Fehlerprotokoll rotieren** (Größe begrenzen), Knopf „Diagnose kopieren“ (Version, macOS, Tool-Versionen, ohne Tokens).
 144. **Rate-Limit-Backoff** für GitHub (nicht nur Pause unter 300 Resten).
 145. **Offline-Banner** und Wiederholung mit Backoff statt Fehlerseite.
-146. **Token-Sicherheit:** Render-Key mit eigener Schlüsselbund-Zugriffssteuerung; Hinweis, einen eigenen Key nur für die App anzulegen (alte #91).
+146. ✅ (FAQ: eigener Render-Schlüssel nur für Deploy Center) **Token-Sicherheit:** Render-Key mit eigener Schlüsselbund-Zugriffssteuerung; Hinweis, einen eigenen Key nur für die App anzulegen (alte #91).
 147. ✅ **SBOM/Lizenzliste** und `SECURITY.md` (öffentliches Repo).
 148. **README mit Screenshot** (mit Demo-Modus aus Idee 77 erzeugt) und GIF des Ablaufs.
 149. **Landingpage + Kostenrechner** (alte #93).

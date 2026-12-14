@@ -180,7 +180,7 @@ railway_json() {
          dashboardUrl:("https://railway.com/project/" + $i.projectId + "/service/" + $i.sid + "?environmentId=" + $i.eid),
          lastAt:($d.createdAt | t), lastState:($d.status // null),
          lastSha:(if $ph == "ready" then ($m.commitHash // null) else null end),
-         lastMsg:(($m.commitMessage // null) | if . then split("\n")[0] else null end),
+         lastMsg:(if $ph == "ready" then (($m.commitMessage // null) | if . then split("\n")[0] else null end) else null end),
          # A redeploy needs a deployment to build again: a service without one is shown, not deployable.
          fetchError:null, phase:$ph, latestId:($d.id // null), environment:$i.env})
     | sort_by(.name | ascii_downcase)'

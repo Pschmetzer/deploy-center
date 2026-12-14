@@ -2,6 +2,8 @@
 
 Die deutsche Fassung von [GUARD.md](GUARD.md). Verlinkte Seiten ohne eigene deutsche Fassung sind englisch.
 
+> Gekürzte Fassung: Nicht jeder Abschnitt von [GUARD.md](GUARD.md) ist übersetzt. Vollständig und maßgeblich ist die englische Seite.
+
 Deploy Center schaltet Auto-Deploy aus, damit nichts ohne Klick baut. Es kann von selbst wiederkommen: jemand verbindet Git im Vercel-Dashboard neu, ein Render-Blueprint-Sync setzt `autoDeployTrigger` zurück, ein Teammitglied schaltet es um. Der Wächter bemerkt das und schaltet es wieder aus.
 
 Willst du, dass Pushes bauen (ein hektischer Nachmittag, ein Vorfall), gib eine **Freigabe**: Auto-Deploy für 1 bis 168 Stunden an. Der Wächter lässt es an, bis die Freigabe endet, und schaltet es dann aus.

@@ -40,6 +40,7 @@ Deutsch: [README.de.md](README.de.md).
 | `providers/*.md` | The opt-in hosts: [Netlify](providers/netlify.md), [Cloudflare Pages](providers/cloudflare.md), [AWS Amplify](providers/amplify.md), [DigitalOcean](providers/digitalocean.md), [Coolify](providers/coolify.md), [deploy hook](providers/hook.md) |
 | [IPHONE.md](IPHONE.md) | The iPhone app for users: connect it to the Mac, deploy and roll back with Face ID, notifications, widgets |
 | [WIDGETS-IOS.md](WIDGETS-IOS.md) | The Mac widgets and the iPhone app: how they get their data, building them |
+| [RELEASING.md](RELEASING.md) | Releasing the Mac app and the CLI: certificate, notarization, Sparkle, Homebrew, what to do when a step fails (maintainer) |
 | [APP-STORE.md](APP-STORE.md) | Releasing the iPhone app (maintainer) |
 | [PROVIDERS.md](PROVIDERS.md) | Adding a platform: one file in `providers/`, the contract, the tests |
 | [GITHOSTS.md](GITHOSTS.md) | Adding a git host (Bitbucket, Gitea, …): the repo slug, the functions, the tests |

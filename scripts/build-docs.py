@@ -694,7 +694,7 @@ def help_commands():
         out = subprocess.run(["bash", os.path.join(ROOT, "deploys"), "--help"], cwd=ROOT,
                              capture_output=True, text=True, timeout=30, check=True).stdout
     except (OSError, subprocess.SubprocessError) as e:
-        raise BuildError(f"deploys --help failed: {e}")
+        raise BuildError(f"deploys --help failed: {e}") from e
     m = re.search(r"^Commands:\n(.*?)(?=^\S|\Z)", out, re.S | re.M)
     if not m:
         raise BuildError("deploys --help: no Commands: section")
@@ -1511,7 +1511,7 @@ def sync_page_seo():
                 if f'property="{prop}"' in new:
                     new = re.sub(rf'<meta property="{prop}" content="[^"]*">\n', line, new, count=1)
                 else:
-                    new = re.sub(r'(<meta property="og:locale" content="[^"]*">\n)', lambda m: m.group(1) + line, new, count=1)
+                    new = re.sub(r'(<meta property="og:locale" content="[^"]*">\n)', lambda m, line=line: m.group(1) + line, new, count=1)
             # a HowTo from numbered <h2> steps (two or more), once
             steps = _howto_steps(new) if "/guides/" in path.replace(os.sep, "/") else []
             if len(steps) >= 2:
