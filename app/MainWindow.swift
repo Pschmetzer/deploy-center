@@ -2047,8 +2047,8 @@ struct ContentView: View {
                 if !item.selected { store.toggle(item.platform, item.id) }
                 confirming = true
             } : nil,
-            onUnpause: item.paused && item.platform == .vercel && !store.observer ? { store.unpause(item) } : nil,
             onPromote: item.staged != nil && !store.observer && !item.state.isActive ? { store.promote(item) } : nil,
+            onUnpause: item.paused && item.platform == .vercel && !store.observer ? { store.unpause(item) } : nil,
             onDismissAutofix: AgentChips.dismissable(fix) ? { store.dismissAutofix(item) } : nil,
             colorTag: store.projectColor(item), unread: SeenHeads.isNew(item), symbol: ProjectSymbol.of(item),
             slower: store.buildSlowdown(item), slowerTimes: store.buildSlowdownTimes(item)) { tick(item) }
