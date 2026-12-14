@@ -8,7 +8,7 @@ Aus einem Vergleich mit den Dashboards der Hoster, Status-Apps und Self-Hosting-
 - [x] 3 Hinweis „Env-Variablen seit dem Live-Deploy geändert“ (`env-age`)
 - [x] 4 Vercel: pausiertes Projekt erkennen und fortsetzen
 - [x] 5 Vercel-Budgets anzeigen und setzen
-- [ ] 6 Render: Wartungsmodus umschalten
+- [x] 6 Render: Wartungsmodus umschalten
 
 ## Deploy-Umfeld
 - [ ] 7 CDN- und Data-Cache leeren ohne Deploy
