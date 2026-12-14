@@ -72,3 +72,22 @@ hook_run() {  # hook_run <pre-deploy|post-deploy> <platform> <name> [<sha>] [<st
   done
   return 0
 }
+
+# Monorepos: a project that builds from a folder of its repo (rootDir: Vercel's root directory, Render's rootDir,
+# Netlify's base directory) waits only for commits that touch that folder, or shared code: a path under no project
+# folder of the repo (a package, the lockfile, CI). Used by pending_of (the paths of a compare) and with_heads.
+#   rootpaths        the changed paths of a compare (a rename at both); GitHub lists 300 files at most, so pathsAll says
+#                    whether the list is complete: an incomplete one leaves nobody out
+#   rootnorm         a root folder as a path prefix ("apps/web"), null for the top of the repo
+#   rootsof          over the project list: {repo: [root folders]}
+#   rootmark(x; r)   for one project and its compare record: {rootUntouched: true|false}, or {} when it cannot be told
+# shellcheck disable=SC2016  # jq text, not shell
+ROOT_DEF='def rootpaths: {paths:([(.files // [])[] | .filename, (.previous_filename // empty)] | unique | .[0:1000]),
+    pathsAll:(((.files // []) | length) < 300)};
+  def rootnorm: if type == "string" then sub("^(\\./|/)+"; "") | sub("/+$"; "") | if . == "" or . == "." then null else . end else null end;
+  def rootsof: [.[] | select(.repo and (.rootDir | rootnorm))] | group_by(.repo) | map({key:.[0].repo, value:map(.rootDir | rootnorm)}) | from_entries;
+  def rooted($paths; $r; $roots): any($paths[]; . as $f | ($f | startswith($r + "/")) or all($roots[]; . as $o | ($f | startswith($o + "/")) | not));
+  def rootmark($x; $roots): (.rootDir | rootnorm) as $r
+    | if $r and ($x.pathsAll == true) and (($x.paths // []) | length) > 0 and ($x.commits // 0) > 0
+      then {rootUntouched: (rooted($x.paths; $r; $roots[.repo] // []) | not)} else {} end;'
+export ROOT_DEF   # read by pending_of in the parallel readers (xargs)

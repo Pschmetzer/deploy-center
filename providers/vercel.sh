@@ -453,6 +453,8 @@ vercel_json() {
      # built from its live link (repoUnknown): write it down with `deploys vercel map` first.
      deployable:($known.repo != null), repoUnknown:($known.repo == null and $live != null),
      domain:$domain,
+     # The folder of a monorepo this project builds from: only commits that touch it (or shared code) wait for it.
+     rootDir:(.rootDirectory // "" | if . == "" then null else . end),
      url:(($domain // .targets.production.alias[0]?) // null | if . then "https://\(.)" else null end),
      dashboardUrl:null,
      lastAt:(.targets.production.createdAt // null | if . then (. / 1000 | floor) else null end),

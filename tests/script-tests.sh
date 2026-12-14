@@ -27,6 +27,8 @@ case "$args" in
       {"sha":"c1","commit":{"message":"fix: one (#11)","committer":{"date":"2026-01-01T00:00:00Z"}},"author":{"type":"User"}},
       {"sha":"c2","commit":{"message":"Merge pull request #12 from me/b","committer":{"date":"2026-01-01T01:00:00Z"}},"author":{"type":"User"}},
       {"sha":"c3","commit":{"message":"docs: rebase merged","committer":{"date":"2026-01-02T00:00:00Z"}},"author":{"type":"User"}}]}' ;;
+  *"repos/me/app/compare/mono...main"*) echo '{"ahead_by":1,"status":"ahead","commits":[{"sha":"m1","commit":{"message":"web: header (#30)","committer":{"date":"2026-01-01T00:00:00Z"}}}],"files":[{"filename":"apps/web/header.tsx"},{"filename":"apps/web/new.tsx","previous_filename":"apps/web/old.tsx"}]}' ;;
+  *"repos/me/app/compare/shared...main"*) echo '{"ahead_by":1,"status":"ahead","commits":[{"sha":"s1","commit":{"message":"ui: button (#31)","committer":{"date":"2026-01-01T00:00:00Z"}}}],"files":[{"filename":"packages/ui/button.tsx"}]}' ;;
   *"commits/c3/pulls"*) echo 13 ;;
   *"compare/dead...main"*) echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;
   *"compare/rate...main"*) echo "gh: API rate limit exceeded (HTTP 403)" >&2; exit 1 ;;
@@ -151,6 +153,15 @@ expect "compare status is kept" "$(jq -r .value.status "$pd"/me_app_aaaa_main.js
 out="$(with_heads '[{"name":"app","repo":"me/app","ref":"main","deployable":true,"lastSha":"aaaa"}]' | jq -c '.[0] | {changed, pendingCommits, pendingPRs, openPRs, openDrafts, openBots, pendingPartial}')"
 expect "with_heads counts commits and PRs, open PRs split" \
   "$out" '{"changed":true,"pendingCommits":3,"pendingPRs":3,"openPRs":4,"openDrafts":1,"openBots":2,"pendingPartial":false}'
+
+# --- monorepos: a project with a root folder waits only for commits under it, or for shared code ---
+mono() { with_heads "[{\"name\":\"web\",\"repo\":\"me/app\",\"ref\":\"main\",\"deployable\":true,\"lastSha\":\"$1\",\"rootDir\":\"apps/web/\"},{\"name\":\"api\",\"repo\":\"me/app\",\"ref\":\"main\",\"deployable\":true,\"lastSha\":\"$1\",\"rootDir\":\"./apps/api\"}]" | jq -c 'map({(.name): [.changed, (if has("rootUntouched") then .rootUntouched else null end)]}) | add'; }
+expect "monorepo: only the project whose folder the commits touch waits" "$(mono mono)" '{"web":[true,false],"api":[false,true]}'
+expect "monorepo: shared code (under no project's folder) counts for both" "$(mono shared)" '{"web":[true,false],"api":[true,false]}'
+expect "monorepo: without a root folder nothing changes" "$(with_heads '[{"name":"app","repo":"me/app","ref":"main","deployable":true,"lastSha":"mono"}]' | jq -c '.[0] | [.changed, has("rootUntouched")]')" '[true,false]'
+pending_of me/app mono main "$pd"
+expect "monorepo: the paths of the compare are kept, a rename at both" "$(jq -c '.value | [.paths, .pathsAll]' "$pd"/me_app_mono_main.json)" '[["apps/web/header.tsx","apps/web/new.tsx","apps/web/old.tsx"],true]'
+expect "monorepo: rootnorm" "$(jq -nc "$ROOT_DEF"'["apps/web/", "./x", "/", ".", null, ""] | map(rootnorm)')" '["apps/web","x",null,null,null,null]'
 
 # --- commands for a person: usage lines, help, version, ignore, costs, completion ---
 cli() { env -u DEPLOYS_LIB PATH="$tmp/bin:/usr/bin:/bin" HOME="$tmp" NO_COLOR=1 /bin/bash ./deploys "$@" 2>&1; }

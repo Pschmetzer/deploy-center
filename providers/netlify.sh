@@ -346,7 +346,7 @@ netlify_json() {
          # one: not deployable until autodeploy-off moves it.
          deployable:((repo_of != null) and ($hk.url != null) and ($hk.rule == true) and ($b.stop_builds != true)
            and (($hk.ref // null) == null or $hk.ref == ($b.repo_branch // "main"))),
-         repo:repo_of, ref:($b.repo_branch // null),
+         repo:repo_of, ref:($b.repo_branch // null), rootDir:($b.base // "" | if . == "" then null else . end),
          domain:(.custom_domain // ((.ssl_url // .url // "") | sub("^https?://";"") | if . == "" then null else . end)),
          url:(.ssl_url // .url // null), dashboardUrl:(.admin_url // null),
          lastAt:(($new.published_at // $new.created_at) | t), lastState:($new.state // null),
