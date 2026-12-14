@@ -1589,6 +1589,12 @@ def sync_schema_copy():
     os.makedirs(d, exist_ok=True)
     shutil.copy(src, os.path.join(d, "deploy-center.schema.json"))
     print("build-docs: schema/deploy-center.schema.json")
+    # The status page's config and its status.json, so editors validate statuspage.json and readers of status.json
+    # have a contract.
+    for name, out in (("statuspage.schema.json", "statuspage.schema.json"), ("status.schema.json", "statuspage-status.schema.json")):
+        src = os.path.join(ROOT, "integrations", "statuspage", name)
+        if os.path.isfile(src):
+            shutil.copy(src, os.path.join(d, out))
 
 
 if __name__ == "__main__":

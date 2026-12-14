@@ -171,7 +171,7 @@ echo "boot ok"; echo "0 errors so far"; echo "ERROR old one"
 exit 0
 SH
 chmod +x "$tmp/fakeself"
-ew="$( ( DEPLOYS_LIB=1 . ./deploys; SELF="$tmp/fakeself"; export CNT="$tmp/cnt"; sleep() { :; }; json=1 x_error_watch_main web --minutes 3 --every 60 --max 1 && echo rc=0 || echo "rc=$?" ) )"
+ew="$( ( DEPLOYS_LIB=1 . ./deploys; export SELF="$tmp/fakeself"; export CNT="$tmp/cnt"; sleep() { :; }; json=1 x_error_watch_main web --minutes 3 --every 60 --max 1 && echo rc=0 || echo "rc=$?" ) )"
 expect "error-watch: two new error lines, over --max" "$(head -n 1 <<<"$ew" | jq -c '[.errors, .over]'):$(tail -n 1 <<<"$ew")" '[2,true]:rc=1'
 
 echo

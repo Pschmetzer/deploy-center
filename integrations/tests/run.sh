@@ -374,6 +374,8 @@ case "$(cat "$tmp/ctl"/*.svg)" in *$'\001'*|*$'\037'*) fail "badge: control char
 contains "badge: ids are per badge" "$(cat "$tmp/c/vercel-web.svg")" 'clip-path="url(#r-vercel-web)"'
 expect "badge: the width counts characters, not bytes" "$(echo '[{"name":"x","changed":false,"lastAt":1}]' | LC_ALL=C badge/badge.sh "$tmp/w" - >/dev/null; sed -n 's/^<svg[^>]* width="\([0-9]*\)".*/\1/p' "$tmp/w/x.svg")" \
   "$(echo '[{"name":"x","changed":false,"lastAt":1}]' | badge/badge.sh "$tmp/w2" - >/dev/null; sed -n 's/^<svg[^>]* width="\([0-9]*\)".*/\1/p' "$tmp/w2/x.svg")"
+expect "badge: narrow and wide letters differ in width (svg.sh)" "$(. badge/svg.sh; [ "$(badge_width iiii)" -lt "$(badge_width abcd)" ] && [ "$(badge_width abcd)" -lt "$(badge_width WWWW)" ] && echo ok)" ok
+expect "badge: badge.sh draws with svg.sh (one template)" "$(grep -c '<svg' badge/badge.sh)" 0
 if command -v xmllint >/dev/null; then
   xmllint --noout "$tmp"/b/*.svg "$tmp"/e/*.svg && ok "badges are well-formed XML" || fail "badges are well-formed XML" xmllint
 else
@@ -961,7 +963,8 @@ cat > "$tmp/sp-bin/curl" <<'SH'
 #!/bin/bash
 for a in "$@"; do u="$a"; done
 echo "$u" >> "${SP_CURL_LOG:?}"
-case "$u" in *.up.test*) printf '200 0.123 ' ;; *.redir.test*) printf '302 0.010 http://127.0.0.1:8080/admin' ;; *.hop.test*) printf '301 0.010 https://next.up.test/' ;; *) printf '503 0.050 ' ;; esac
+prev=""; ofile=""; for a in "$@"; do [ "$prev" = -o ] && ofile="$a"; prev="$a"; done
+case "$u" in *.text.test*) [ -z "$ofile" ] || echo "<h1>Welcome home</h1>" > "$ofile"; printf '200 0.300 ' ;; *.slow.test*) printf '200 2.500 ' ;; *.teapot.test*) printf '418 0.100 ' ;; *.up.test*) printf '200 0.123 ' ;; *.redir.test*) printf '302 0.010 http://127.0.0.1:8080/admin' ;; *.hop.test*) printf '301 0.010 https://next.up.test/' ;; *) printf '503 0.050 ' ;; esac
 SH
 chmod +x "$tmp/sp-bin/curl"
 {
@@ -1021,6 +1024,27 @@ expect "statuspage: timeline is the last 30" "$(jq '.timeline | length' <<<"$st"
 expect "statuspage: timeline newest first, only listed, live and failed" "$(jq -r '.timeline[0] | "\(.name) \(.result)"' <<<"$st")" "API failed"
 case "$st$page$feed" in *SECRET*|*/Users/*|*"nothing to do"*|*abc1234*|*aaaa111*|*bbbb222*|*me/app*) fail "statuspage: no journal detail, SHA or repo" "found" ;; *) ok "statuspage: no journal detail, SHA or repo" ;; esac
 expect "statuspage: feed has an entry per deploy" "$(grep -c '<entry>' <<<"$feed")" 30
+# expect: status, contains and maxMs per project url; checks.jsonl keeps the checks for the uptime (IDEEN-15 C78/C79).
+cat > "$tmp/sp-exp.json" <<'JSON'
+{"projects":[{"name":"app-web","url":"https://a.text.test/","expect":{"contains":"Welcome home"}},
+ {"name":"api","platform":"render","label":"API","url":"https://b.text.test/","expect":{"contains":"Not on the page"}},
+ {"name":"x1","url":"https://c.slow.test/","expect":{"maxMs":1000}},
+ {"name":"x2","url":"https://d.teapot.test/","expect":{"status":418}}]}
+JSON
+mkdir -p "$tmp/sp-exp"
+printf '{"at":%s,"p":"app-web","up":false,"ms":0}\nnot json\n{"at":1,"p":"app-web","up":true,"ms":5}\n' "$((now - 86400))" > "$tmp/sp-exp/checks.jsonl"
+sp --config "$tmp/sp-exp.json" --out "$tmp/sp-exp" --no-notes >/dev/null 2>&1; expect "statuspage expect: runs" "$?" 0
+st="$(cat "$tmp/sp-exp/status.json")"
+expect "statuspage expect: the text is found, so up" "$(jq -c '.projects[0].check.up' <<<"$st")" true
+expect "statuspage expect: a missing text is down, with the reason" "$(jq -c '.projects[1].check | [.up, .reason]' <<<"$st")" '[false,"text"]'
+expect "statuspage expect: slower than maxMs is up but slow" "$(jq -c '.projects[2].check | [.up, .slow]' <<<"$st")" '[true,true]'
+expect "statuspage expect: the expected status counts as up" "$(jq -c '.projects[3].check.up' <<<"$st")" true
+contains "statuspage expect: the card says slow" "$(cat "$tmp/sp-exp/index.html")" "Site slow"
+expect "statuspage uptime: old and broken lines dropped, this run added" "$(wc -l < "$tmp/sp-exp/checks.jsonl" | tr -d ' ')" 5
+expect "statuspage uptime: 1 of 2 checks of app-web up" "$(jq -c '.projects[0].uptime | [.d30, .checks, .lastDown]' <<<"$st")" "[50,2,$((now - 86400))]"
+contains "statuspage uptime: on the card" "$(cat "$tmp/sp-exp/index.html")" "50 % up in 30 days"
+sp --config "$tmp/sp-exp.json" --out "$tmp/sp-exp" --no-notes --no-check >/dev/null 2>&1
+expect "statuspage uptime: --no-check adds no line" "$(wc -l < "$tmp/sp-exp/checks.jsonl" | tr -d ' ')" 5
 expect "statuspage: status.json says which schema it is" "$(jq -r .schema <<<"$st")" 1
 jq 'del(.timelinePerProject)' "$tmp/sp.json" > "$tmp/sp-cap.json"
 sp --config "$tmp/sp-cap.json" --out "$tmp/spcap" >/dev/null

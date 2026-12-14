@@ -61,6 +61,8 @@ cfg="$(jq -c '
      # After this many hours the page warns that it is old (it is made by a job that may have stopped).
      staleHours: ((.staleHours // 48) | if type == "number" and . > 0 then . else error("staleHours must be a positive number") end),
      journal: (.journal // null),
+     # Days of site checks kept in checks.jsonl beside the page, for the uptime on each card (0: none kept).
+     uptimeDays: ((.uptimeDays // 90) | if type == "number" and . >= 0 and . <= 365 then floor else error("uptimeDays must be a number from 0 to 365") end),
      # Planned maintenance: {title, start, end, id?, note?, projects?}. Times like 2027-01-05T22:00:00Z.
      # Without projects the window concerns every project. The id keeps the feed entry the same when
      # the title changes; without one it is made from the title and the start day.
@@ -78,6 +80,11 @@ cfg="$(jq -c '
         if type == "string" then
           (if test("^[a-z][a-z0-9]*/[^/]") then {platform: split("/")[0], name: (split("/")[1:] | join("/"))} else {name: .} end) + {components: []}
         elif type == "object" and (.name | type) == "string" then {name, platform: (.platform // null), label: (.label // null), url: (.url // null),
+          # What "up" means for its url beyond the HTTP code: {status: 200, contains: "Welcome", maxMs: 1500}.
+          expect: ((.expect // null) | if . == null then null
+            elif type == "object" and ((.status // 200) | type) == "number" and ((.contains // "") | type) == "string" and ((.maxMs // 0) | type) == "number"
+            then {status: (.status // null), contains: (.contains // null | if . == "" then null else . end), maxMs: (.maxMs // null)}
+            else error("expect must be {status?: number, contains?: text, maxMs?: number}") end),
           # Parts of one project (website, API, login ...), each with an address that is checked on its own.
           components: ((.components // []) | if type == "array" and all(.[]; type == "object" and (.name | type) == "string" and (.url | type) == "string") then map({name, url}) else error("components must be a list of {name, url}") end)}
         else error("each project is a name or an object with a name") end))}' "$config")" \
@@ -136,12 +143,12 @@ public_url() {
 }
 # One site check: HTTP code and seconds. 2xx and 3xx count as up, and 401/403 too (a login
 # wall answers, so the site is up). At most 5 redirects, followed by hand: http and https only, and only to public hosts.
-check_of() {
-  local r code try url hop out secs total
+check_of() {  # check_of <url> [file for the body]: the body only when the config asks to look for a text in it
+  local r code try url hop out secs total body="${2:-/dev/null}"
   for try in 1 2; do
     url="$1"; total=0; r="000 0"
     for hop in 1 2 3 4 5 6; do
-      out="$(curl -sS -o /dev/null -A 'deploy-center-statuspage' --proto '=http,https' --max-time 10 \
+      out="$(curl -sS -o "$body" --max-filesize 5000000 -A 'deploy-center-statuspage' --proto '=http,https' --max-time 10 \
         -w '%{http_code} %{time_total} %{redirect_url}' -- "$url" 2>/dev/null </dev/null)" || { r="000 $total"; break; }
       code="${out%% *}"; secs="${out#* }"; secs="${secs%% *}"
       total="$(awk -v a="$total" -v b="$secs" 'BEGIN { printf "%.3f", a + b }')"
@@ -175,8 +182,8 @@ extra='{}'
 # is left unchecked (no card line) and said on stderr, so the job still ends in time.
 check_start=$SECONDS; budget="${STATUSPAGE_CHECK_BUDGET:-480}"; case "$budget" in ''|*[!0-9]*) budget=480 ;; esac
 # One site check as JSON ({up, code, ms}), or null when nothing is checked: --no-check, no address, or the budget is used up.
-site_check() {  # site_check <what> <url>
-  local code secs
+site_check() {  # site_check <what> <url> [expect JSON]
+  local code secs found=null exp="${3:-null}" bodyf=""
   if [ "$check" != 1 ] || [ -z "$2" ]; then echo null; return 0; fi
   if [ $((SECONDS - check_start)) -ge "$budget" ]; then
     echo "Site check of $1 skipped: the ${budget}s budget for site checks is used up (STATUSPAGE_CHECK_BUDGET)." >&2
@@ -184,9 +191,20 @@ site_check() {  # site_check <what> <url>
   fi
   # The config's own address is checked anyway (an intranet page is fine), but a slipped-in localhost should be seen.
   public_url "$2" || echo "Site check of $1: its url points into this machine or a private network; checked anyway." >&2
-  read -r code secs <<<"$(check_of "$2")"
-  jq -n -c --arg code "$code" --arg s "$secs" '($code | tonumber? // 0) as $c
-    | {up: (($c >= 200 and $c < 400) or $c == 401 or $c == 403), code: $c, ms: (($s | tonumber? // 0) * 1000 | round)}'
+  [ "$exp" = null ] || [ "$(jq -r '.contains // empty' <<<"$exp")" = "" ] || bodyf="$(mktemp)"
+  read -r code secs <<<"$(check_of "$2" "${bodyf:-/dev/null}")"
+  if [ -n "$bodyf" ]; then
+    if grep -qF -- "$(jq -r .contains <<<"$exp")" "$bodyf" 2>/dev/null; then found=true; else found=false; fi
+    rm -f "$bodyf"
+  fi
+  # Up: 2xx, 3xx, 401, 403, or exactly the status the config expects; and the text, when one is expected. Slower
+  # than maxMs is still up, but "slow" on the card.
+  jq -n -c --arg code "$code" --arg s "$secs" --argjson e "$exp" --argjson found "$found" '($code | tonumber? // 0) as $c
+    | (($s | tonumber? // 0) * 1000 | round) as $ms
+    | (if $e != null and $e.status != null then $c == $e.status else (($c >= 200 and $c < 400) or $c == 401 or $c == 403) end) as $codeok
+    | {up: ($codeok and $found != false), code: $c, ms: $ms}
+    + (if $codeok and $found == false then {reason: "text"} elif ($codeok | not) and $e != null and $e.status != null and $c > 0 then {reason: "status"} else {} end)
+    + (if $e != null and $e.maxMs != null and $codeok and $found != false and $ms > $e.maxMs then {slow: true} else {} end)'
 }
 while IFS=$'\t' read -r i name changed plat url; do
   n='[]'; comps='[]'
@@ -201,7 +219,7 @@ while IFS=$'\t' read -r i name changed plat url; do
       n="$(notes_of "$ref" | jq -R -s -c 'split("\n") | map(select(length > 0) | split("\t") | {kind: .[0], text: (.[1:] | join("\t")), author: false})')"
     fi
   fi
-  c="$(site_check "$name" "$url")"
+  c="$(site_check "$name" "$url" "$(jq -c --argjson i "$i" '.projects[$i].expect // null' <<<"$cfg")")"
   # The components of this project (the config's list is in the order of the projects), each checked on its own.
   while IFS=$'\t' read -r cname curl_; do
     [ -n "$cname" ] || continue
@@ -253,7 +271,8 @@ fi
 texts='{
  "en": {"updated":"Updated","depUpdate":"Dependency update: ","never":"never","live":"Live","liveFailed":"Live · last deploy failed",
         "failed":"Failed","building":"Deploying","notYet":"Not deployed yet","unknown":"Unknown","feed":"Feed","projects":"Projects",
-        "unread":"Could not be read just now.","lastDeploy":"Last deploy","siteUp":"Site up","siteDown":"Site not reachable",
+        "unread":"Could not be read just now.","lastDeploy":"Last deploy","siteUp":"Site up","siteDown":"Site not reachable","siteSlow":"Site slow","siteNoText":"Site answers, but not with the expected page",
+        "uptime":"{p} % up in {n} days","lastDown":"last down",
         "maintenance":"Maintenance","maintScheduled":"Scheduled","maintActive":"In progress","maintCompleted":"Completed","maintAffects":"Affects",
         "maintAll":"all projects","siteMaint":"Not reachable during planned maintenance","maintVerb":"maintenance","jsonFeed":"JSON feed",
         "next":"Coming next","shipped":"Recently shipped","waiting":"Changes waiting to ship.","recent":"Recent deploys","noDeploys":"No deploys recorded yet.",
@@ -264,7 +283,8 @@ texts='{
         "dayDeploys":"deploys","dayFailed":"failed","dayNone":"no deploy"},
  "de": {"updated":"Aktualisiert","depUpdate":"Abhängigkeit aktualisiert: ","never":"nie","live":"Live","liveFailed":"Live · letzter Deploy fehlgeschlagen",
         "failed":"Fehlgeschlagen","building":"Wird deployt","notYet":"Noch nicht deployt","unknown":"Unbekannt","feed":"Feed","projects":"Projekte",
-        "unread":"Ließ sich gerade nicht lesen.","lastDeploy":"Letzter Deploy","siteUp":"Seite erreichbar","siteDown":"Seite nicht erreichbar",
+        "unread":"Ließ sich gerade nicht lesen.","lastDeploy":"Letzter Deploy","siteUp":"Seite erreichbar","siteDown":"Seite nicht erreichbar","siteSlow":"Seite langsam","siteNoText":"Seite antwortet, aber nicht mit der erwarteten Seite",
+        "uptime":"{p} % erreichbar in {n} Tagen","lastDown":"zuletzt nicht erreichbar",
         "maintenance":"Wartung","maintScheduled":"Geplant","maintActive":"Läuft","maintCompleted":"Abgeschlossen","maintAffects":"Betrifft",
         "maintAll":"alle Projekte","siteMaint":"Während der geplanten Wartung nicht erreichbar","maintVerb":"Wartung","jsonFeed":"JSON-Feed",
         "next":"Als Nächstes","shipped":"Zuletzt ausgeliefert","waiting":"Änderungen warten darauf, live zu gehen.","recent":"Letzte Deploys","noDeploys":"Noch keine Deploys aufgezeichnet.",
@@ -276,11 +296,28 @@ texts='{
 L="$(jq -c --arg l "$(jq -r .lang <<<"$cfg")" --argjson o "$(jq -c .texts <<<"$cfg")" '.[$l] + $o' <<<"$texts")"
 
 mkdir -p "$out"
+# Uptime: every run adds its site checks (one line per project with a url) to checks.jsonl beside the page and keeps
+# uptimeDays of them; each card then says how often its site was up over 30 and 90 days, and when it was last down.
+# A check during planned maintenance does not count against it. --no-check reads the file but adds nothing.
+udays="$(jq .uptimeDays <<<"$cfg")"; uhist='[]'; uptime='{}'
+if [ "$udays" -gt 0 ]; then
+  unew='[]'
+  [ "$check" != 1 ] || unew="$(jq -n -c --argjson p "$picked" --argjson x "$extra" --argjson now "$now" \
+    '[$p | to_entries[] | ($x[.key | tostring].check) as $c | select($c != null) | {at: $now, p: .value.label, up: $c.up, ms: $c.ms}]')"
+  uhist="$( { [ ! -f "$out/checks.jsonl" ] || jq -R -c 'fromjson? // empty' "$out/checks.jsonl"; jq -c '.[]' <<<"$unew"; } \
+    | jq -s -c --argjson now "$now" --argjson d "$udays" 'map(select(type == "object" and (.at | type) == "number" and (.p | type) == "string"
+        and (.up | type) == "boolean" and .at > $now - $d * 86400 and .at <= $now))')"
+  uptime="$(jq -c --argjson now "$now" 'def pct($n): if length == 0 then null else ((map(select(.up)) | length) * 1000 / length | round / 10) end;
+    group_by(.p) | map({key: .[0].p, value: {
+      d30: (map(select(.at > $now - 30 * 86400)) | pct(30)), d90: (map(select(.at > $now - 90 * 86400)) | pct(90)),
+      checks: length, lastDown: (map(select(.up | not) | .at) | max)}}) | from_entries' <<<"$uhist")"
+fi
 # The files are made in a folder of their own inside --out and moved over at the end, each with one mv: a web
 # server never serves a half-written page, and a step that fails leaves the old page as it was.
 stage="$(mktemp -d "$out/.statuspage.XXXXXX")"; trap 'rm -f "$tmp_hist"; rm -rf "$stage"' EXIT
+[ "$udays" = 0 ] || jq -c '.[]' <<<"$uhist" > "$stage/checks.jsonl"
 # status.json is the source for the page and the feed.
-jq -n --argjson cfg "$cfg" --argjson p "$picked" --argjson x "$extra" --argjson t "$timeline" --argjson all "$allrows" --argjson shipped "$shipped" --argjson L "$L" --argjson now "$now" '
+jq -n --argjson cfg "$cfg" --argjson p "$picked" --argjson x "$extra" --argjson t "$timeline" --argjson all "$allrows" --argjson shipped "$shipped" --argjson L "$L" --argjson now "$now" --argjson up "$uptime" '
   def updated: $L.updated;
   def slug: ascii_downcase | gsub("[^a-z0-9]+"; "-") | sub("^-+"; "") | sub("-+$"; "");
   # A window is scheduled, active or completed; a completed one stays for a week.
@@ -292,7 +329,7 @@ jq -n --argjson cfg "$cfg" --argjson p "$picked" --argjson x "$extra" --argjson 
   # author false: a Markdown line "msg – author" (an older CLI), cut at the last " – ".
   def strip_author($a): if $a == false then (if $cfg.showAuthors then . else sub(" – [^–]*$"; "") end)
                         elif $cfg.showAuthors and $a != null then . + " – " + $a else . end;
-  {schema: 1, title: $cfg.title, description: $cfg.description, generatedAt: $now, lang: $cfg.lang, staleHours: $cfg.staleHours,
+  {schema: 1, "$schema": "https://deploycenter.app/schema/statuspage-status.schema.json", title: $cfg.title, description: $cfg.description, generatedAt: $now, lang: $cfg.lang, staleHours: $cfg.staleHours,
    url: ($cfg.baseUrl | if . != "" and (endswith("/") | not) then . + "/" else . end),
    projects: [$p | to_entries[] | .value as $v | ($x[.key | tostring] // {notes: [], check: null}) as $e
      | {name: $v.label, platform: $v.platform, state: (if $v.found then $v.state else "unknown" end),
@@ -303,6 +340,8 @@ jq -n --argjson cfg "$cfg" --argjson p "$picked" --argjson x "$extra" --argjson 
         next: (if $cfg.hideMessages then (if ($e.notes | length) > 0 then [updated] else [] end)
                else ($e.notes | map(if .kind == "dep" then $L.depUpdate + (.author as $a | .text | strip_author($a)) else (.author as $a | .text | strip_author($a)) end)) end),
         check: during($v; $e.check),
+        # Share of site checks that were up (per cent, one decimal) over 30 and 90 days, from checks.jsonl.
+        uptime: ($up[$v.label] // null),
         # Parts of the project that are checked on their own.
         components: [($e.components // [])[] | {name, check: during($v; .check)}],
         maintenance: any($maint[]; .state == "active" and concerns($v)),
@@ -320,8 +359,10 @@ jq -n --argjson cfg "$cfg" --argjson p "$picked" --argjson x "$extra" --argjson 
    timeline: [$t[] | {name: .label, platform, result, at, seconds}]}' > "$stage/status.json"
 
 # --- index.html: one file, no external assets, light and dark, readable on a phone ---
-jq -r --arg css "$(cat "$here/page.css")" --argjson L "$L" '
+jq -r --arg css "$(cat "$here/page.css")" --argjson L "$L" --arg lang "$(jq -r .lang <<<"$cfg")" '
   def h: tostring | @html;
+  # 99.5 on an English page, 99,5 on a German one
+  def pct: tostring | if $lang == "de" then sub("\\."; ",") else . end;
   def iso: todate;
   def when: if . then "<time datetime=\"\(iso)\">\(strftime("%Y-%m-%d %H:%M UTC"))</time>" else $L.never end;
   def dur: if . == null then "" elif . < 60 then "\(.) s" else "\((. / 60) | floor) min \(. % 60) s" end;
@@ -362,8 +403,11 @@ jq -r --arg css "$(cat "$here/page.css")" --argjson L "$L" '
     (if .maintenance then "<p class=\"maintnote\"><span class=\"pill warn\">\($L.maintenance | h)</span></p>" else empty end),
     (if .state == "unknown" then "<p class=\"when\">\($L.unread | h)</p>" else "<p class=\"when\">\($L.lastDeploy | h) \(.at | when)</p>" end),
     (if .message then "<p class=\"msg\">\(.message | h)</p>" else empty end),
-    (if .check then "<p class=\"check \(if .check.up then "up" elif .check.maintenance then "maint" else "down" end)\">\(if .check.up then $L.siteUp elif .check.maintenance then $L.siteMaint else $L.siteDown end | h)"
+    (if .check then "<p class=\"check \(if .check.up and .check.slow then "slow" elif .check.up then "up" elif .check.maintenance then "maint" else "down" end)\">\(if .check.up and .check.slow then $L.siteSlow elif .check.up then $L.siteUp elif .check.maintenance then $L.siteMaint elif .check.reason == "text" then $L.siteNoText else $L.siteDown end | h)"
        + (if .check.code > 0 then " · HTTP \(.check.code)" + (if .check.up then " · \(.check.ms) ms" else "" end) else "" end) + "</p>" else empty end),
+    (if .uptime and .uptime.d30 != null then .uptime as $u | "<p class=\"uptime muted\">" + ($L.uptime | sub("\\{p\\}"; ($u.d30 | pct)) | sub("\\{n\\}"; "30") | h)
+       + (if $u.d90 != null and $u.d90 != $u.d30 then " · " + ($L.uptime | sub("\\{p\\}"; ($u.d90 | pct)) | sub("\\{n\\}"; "90") | h) else "" end)
+       + (if $u.lastDown then " · \($L.lastDown | h) \($u.lastDown | when)" else "" end) + "</p>" else empty end),
     (if (.components | length) > 0 then "<ul class=\"comps\">"
        + (.components | map(. as $k | "<li><span>\(.name | h)</span> <span class=\"check \(if $k.check == null then "unchecked" elif $k.check.up then "up" elif $k.check.maintenance then "maint" else "down" end)\">"
           + (if $k.check == null then "–" else (if $k.check.up then $L.siteUp elif $k.check.maintenance then $L.siteMaint else $L.siteDown end | h)
@@ -463,5 +507,5 @@ jq --argjson L "$L" "$entries_jq"'
        + (if $link != "" then {url: $link} else {} end)))}' "$stage/status.json" > "$stage/feed.json"
 
 # status.json first (the page's source), the page last; status.js before the page that loads it.
-for f in status.json feed.xml feed.json status.js index.html; do [ ! -f "$stage/$f" ] || mv -f "$stage/$f" "$out/$f"; done
+for f in checks.jsonl status.json feed.xml feed.json status.js index.html; do [ ! -f "$stage/$f" ] || mv -f "$stage/$f" "$out/$f"; done
 echo "$(jq '.projects | length' "$out/status.json") project(s), $(jq '.timeline | length' "$out/status.json") deploy(s) in $out/"

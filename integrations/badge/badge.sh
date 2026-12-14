@@ -68,16 +68,15 @@ lines="$(echo "$list" | jq -r --argjson de "$de" '
      (.platform // "")]
   | @tsv')"
 
-# Colours: white text on each one reaches 4.5:1 (WCAG AA); shields.io's yellow and green do not.
-# XML-safe text; a rough width per character (Verdana 11 averages about 6.5 px).
-esc() { printf '%s' "$1" | tr -d '\000-\010\013\014\016-\037\177' | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' -e 's/"/\&quot;/g'; }
-# Characters, not bytes, whatever the locale (Alpine and CI images often have no UTF-8 one).
-width() { local n; n="$(jq -rn --arg s "$1" '$s | length')"; echo $(( n * 65 / 10 + 12 )); }
+# Colours: white text on each one reaches 4.5:1 (WCAG AA); shields.io's yellow and green do not. The SVG, its width
+# and the shields.io endpoint come from svg.sh (write_badge), the same as stats.sh.
+# shellcheck source=svg.sh
+. "$(dirname "$0")/svg.sh"
 
 n=0 written=$'\n' stems=""
 while IFS=$'\t' read -r name text colour platform; do
   [ -n "$name" ] || continue
-  left="deployed"; [ "$de" = false ] || left="live"; lw="$(width "$left")"; rw="$(width "$text")"; w=$((lw + rw))
+  left="deployed"; [ "$de" = false ] || left="live"
   stem="$(printf '%s' "$name" | tr -c 'A-Za-z0-9._-' '_')"
   # Two projects that come out as the same file (a/b and a_b, or one name on two platforms):
   # the second one gets its platform in front, instead of overwriting the first.
@@ -86,33 +85,7 @@ while IFS=$'\t' read -r name text colour platform; do
   case "$written" in *$'\n'"$lc"$'\n'*) stem="$(printf '%s' "${platform:-other}" | tr -c 'A-Za-z0-9._-' '_')_$stem"; lc="$(printf '%s' "$stem" | tr 'A-Z' 'a-z')" ;; esac
   written="$written$lc"$'\n'
   stems="$stems$stem"$'\n'
-  file="$out/$stem.svg"
-  # IDs per badge: several badges inlined in one HTML page must not share a gradient or clip.
-  id="$(printf '%s' "$stem" | tr -c 'A-Za-z0-9_-' '_')"
-  # Each file through a temp file and mv: a web server never serves half a badge.
-  cat > "$file.tmp.$$" <<SVG
-<svg xmlns="http://www.w3.org/2000/svg" width="$w" height="20" role="img" aria-label="$(esc "$name"): $left $(esc "$text")">
-  <title>$(esc "$name"): $left $(esc "$text")</title>
-  <linearGradient id="s-$id" x2="0" y2="100%"><stop offset="0" stop-color="#bbb" stop-opacity=".1"/><stop offset="1" stop-opacity=".1"/></linearGradient>
-  <clipPath id="r-$id"><rect width="$w" height="20" rx="3" fill="#fff"/></clipPath>
-  <g clip-path="url(#r-$id)">
-    <rect width="$lw" height="20" fill="#555"/>
-    <rect x="$lw" width="$rw" height="20" fill="$colour"/>
-    <rect width="$w" height="20" fill="url(#s-$id)"/>
-  </g>
-  <g fill="#fff" text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="11">
-    <text x="$((lw / 2))" y="14">$left</text>
-    <text x="$((lw + rw / 2))" y="14">$(esc "$text")</text>
-  </g>
-</svg>
-SVG
-  mv -f "$file.tmp.$$" "$file"
-  # The same badge as a shields.io endpoint (schemaVersion 1): <stem>.json, for a dynamic README badge.
-  # isError turns a failed build red in shields.io; cacheSeconds is its minimum (300) so a README badge
-  # is not a day behind; labelColor matches the SVG's left half.
-  iserr=false; [ "$colour" != "#c0392b" ] || iserr=true
-  jq -n --arg l "$left" --arg m "$text" --arg c "${colour#\#}" --argjson e "$iserr" \
-    '{schemaVersion: 1, label: $l, message: $m, color: $c, labelColor: "555555", cacheSeconds: 300} + (if $e then {isError: true} else {} end)' > "$out/$stem.json.tmp.$$" && mv -f "$out/$stem.json.tmp.$$" "$out/$stem.json"
+  write_badge "$out" "$stem" "$left" "$text" "$colour" "$name: $left $text"
   n=$((n + 1))
 done <<< "$lines"
 # Badges this script wrote earlier for projects that are no longer listed would show their last state for ever:

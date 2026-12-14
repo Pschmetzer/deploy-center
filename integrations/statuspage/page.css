@@ -18,7 +18,7 @@ p{margin:.35rem 0}
 .bad{color:var(--bad);background:var(--badbg)}.busy{color:var(--busy);background:var(--busybg)}
 .muted.pill{color:var(--muted);background:var(--line)}
 .msg{overflow-wrap:anywhere}
-.check{font-size:.85rem}.check.up{color:var(--ok)}.check.down{color:var(--bad)}
+.check{font-size:.85rem}.check.up{color:var(--ok)}.check.down{color:var(--bad)}.check.slow{color:var(--warn,#b26b00)}.uptime{font-size:.85rem;margin:.2rem 0 0}
 details{margin-top:.5rem;font-size:.9rem}
 summary{cursor:pointer;color:var(--muted)}
 .next{margin:.4rem 0 0;padding-left:1.2rem}.next li{overflow-wrap:anywhere}

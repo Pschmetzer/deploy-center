@@ -22,7 +22,7 @@ x_support_main() {
   os="$(uname -sr 2>/dev/null)"
   ! command -v sw_vers >/dev/null 2>&1 || os="macOS $(sw_vers -productVersion 2>/dev/null) ($(uname -m))"
   ! gh auth status >/dev/null 2>&1 || gh_ok=yes
-  case "$CONFIG_DIR" in "$HOME"/*) cfg="~/${CONFIG_DIR#"$HOME"/}" ;; esac
+  case "$CONFIG_DIR" in "$HOME"/*) cfg='~'/"${CONFIG_DIR#"$HOME"/}" ;; esac
   printf '### Deploy Center\n\n```\n'
   printf '%-13s%s\n' version "$(deploys_version)" system "$os" bash "${BASH_VERSION%%(*}" jq "$(support_version jq --version)" \
     gh "$(support_version gh --version)" curl "$(support_version curl --version)" git "$(support_version git --version)" \

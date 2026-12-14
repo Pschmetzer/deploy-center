@@ -14,7 +14,7 @@ comment_live_todo() {
 }
 
 x_comment_live_main() {
-  local p="" yes=0 l done todo repo body n k f
+  local p="" yes=0 l seen todo repo body n k f
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --yes) yes=1 ;;
@@ -26,9 +26,9 @@ x_comment_live_main() {
   [ -n "$p" ] || die_usage "Usage: deploys comment-live <project> [--yes]"
   l="$(live_last_or_die "$p")" || exit 1
   f="$(cl_file)"
-  done="$(jq -c 'if type == "object" then . else {} end' "$f" 2>/dev/null)" || done='{}'
-  [ -n "$done" ] || done='{}'
-  todo="$(comment_live_todo "$l" "$done")"
+  seen="$(jq -c 'if type == "object" then . else {} end' "$f" 2>/dev/null)" || seen='{}'
+  [ -n "$seen" ] || seen='{}'
+  todo="$(comment_live_todo "$l" "$seen")"
   repo="$(jq -r .repo <<<"$l")"
   body="$(jq -r '"Live on \(.platform)/\(.name) since \(.at) (commit \(.sha[0:7])).\n\n---\n_Written by `deploys comment-live`._"' <<<"$l")"
   if [ "$(jq length <<<"$todo")" = 0 ]; then
@@ -46,11 +46,11 @@ x_comment_live_main() {
   command -v gh >/dev/null 2>&1 || die "comment-live needs the GitHub CLI (gh) and its login"
   while IFS=$'\t' read -r n k; do
     if gh api -X POST "repos/$repo/issues/$n/comments" -f "body=$body" >/dev/null 2>&1; then
-      done="$(jq -c --arg k "$k" --arg t "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '. + {($k): $t}' <<<"$done")"
+      seen="$(jq -c --arg k "$k" --arg t "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '. + {($k): $t}' <<<"$seen")"
       echo "Commented on #$n."
     else
       echo "Could not comment on #$n (may this login write to $repo?)." >&2
     fi
   done < <(jq -r '.[] | "\(.n)\t\(.key)"' <<<"$todo")
-  printf '%s\n' "$done" | atomic_write "$f" || die "Could not write $f"
+  printf '%s\n' "$seen" | atomic_write "$f" || die "Could not write $f"
 }

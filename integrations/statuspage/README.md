@@ -49,6 +49,23 @@ A project can list **components**: parts that are checked on their own, each wit
 The card lists each component with "Site up · HTTP 200" or "Site not reachable". The `url` of the project itself still
 works beside them. The components share the time budget (`STATUSPAGE_CHECK_BUDGET`) of the site checks.
 
+**What "up" means** for a project's `url` can be narrowed with `expect`: `status` (the exact HTTP code, e.g. 418 for
+a health check that answers so), `contains` (a text the page must hold, so a 200 error page counts as down: "Site
+answers, but not with the expected page") and `maxMs` (slower is still up, but the card says "Site slow").
+
+```json
+{ "name": "api", "url": "https://api.example.com/health", "expect": { "contains": "\"ok\":true", "maxMs": 1500 } }
+```
+
+**Uptime:** every run adds its checks to `checks.jsonl` beside the page and keeps `uptimeDays` of them (90 by default).
+Each card says "99.8 % up in 30 days", the 90-day share when it differs, and when the site was last down;
+`status.json` has it as `projects[].uptime` (`d30`, `d90`, `checks`, `lastDown`). Keep `checks.jsonl` between runs
+(the Docker cron image writes into the same folder each time); a fresh folder starts the count again.
+
+**Schemas:** `statuspage.schema.json` (the config; `"$schema": "https://deploycenter.app/schema/statuspage.schema.json"`
+gives editors completion and errors, and the VS Code extension sets it up for `statuspage.json`) and
+`status.schema.json` (what `status.json` holds, at `https://deploycenter.app/schema/statuspage-status.schema.json`).
+
 **Maintenance windows** are planned, so a failed check inside one is not an outage:
 
 ```json
@@ -113,6 +130,7 @@ The name in an id is the project's `label` when you set one: changing a label ch
 | `timeline` | `30` | How many deploys the timeline keeps. |
 | `timelinePerProject` | `10` | At most this many of them per project, so one busy project does not push the others out of the list. |
 | `historyDays` | `30` | Days in the bar of each project (0 to 90; 0: no bar). From the same journal, or the platforms' history without one. |
+| `uptimeDays` | `90` | Days of site checks kept in `checks.jsonl` for the uptime on each card (0 to 365; 0: none kept). |
 | `lang` | `en` | `en` or `de`: the page's texts, the feed's titles and "Updated" in `status.json`. |
 | `staleHours` | `48` | When the page is older than this (the job that makes it may have stopped), a red line on the page says how old it is. Needs scripts in the browser. |
 | `journal` | the app's | Path to a `journal.jsonl`. `DEPLOYS_JOURNAL` overrides it. Without a journal (in CI, on another machine) the timeline comes from each platform's history, when the CLI has `deploys history --json`. |
