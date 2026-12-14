@@ -242,6 +242,8 @@ jobs:
         run: /bin/bash tests/autoship-tests.sh
       - name: Task scheduler tests (deploys tasks)
         run: /bin/bash tests/tasks-tests.sh
+      - name: Nightly full test tests (deploys nightly-tests)
+        run: /bin/bash tests/nighttests-tests.sh
       - name: Preview tests (deploys preview)
         run: /bin/bash tests/preview-tests.sh
       - name: Performance guard tests (perf status, gate, clean, the hook)
@@ -545,6 +547,8 @@ jobs:
         run: bash tests/autoship-tests.sh
       - name: Task scheduler tests (deploys tasks)
         run: bash tests/tasks-tests.sh
+      - name: Nightly full test tests
+        run: bash tests/nighttests-tests.sh
       - name: Preview tests
         run: bash tests/preview-tests.sh
       - name: Performance guard tests

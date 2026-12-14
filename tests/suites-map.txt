@@ -293,6 +293,10 @@ tests/evening-tests.sh lib/x-jobs.sh
 tests/tasks-tests.sh deploys
 tests/tasks-tests.sh lib/*
 tests/tasks-tests.sh docs/*
+tests/nighttests-tests.sh lib/x-nightly-tests.sh
+tests/nighttests-tests.sh lib/x-tasks.sh
+tests/nighttests-tests.sh lib/nightly.sh
+tests/nighttests-tests.sh deploys
 tests/perf-shed-tests.sh lib/perf*.sh
 tests/perf-shed-tests.sh lib/desktopsessions.sh
 tests/perf-shed-tests.sh tests/fixtures/perf-shed/*
