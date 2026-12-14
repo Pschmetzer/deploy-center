@@ -302,14 +302,18 @@ speed_switched_off() { [ "$(speed_state | jq -r '.reason // ""' 2>/dev/null)" = 
 
 # speed_after <now>: what follows a round that merged something: live (deploy) and autofix, each when its setting is on.
 speed_after() {
-  local c out n; c="$(speed_conf)"
+  local c out n err; c="$(speed_conf)"
   # `speed off` during the round: it said nothing is deployed any more.
   ! speed_switched_off || return 0
   if jq -e .deploy <<<"$c" >/dev/null; then
     speed_put --argjson now "$1" '.deploying = {at: $now}'
-    out="$(bash "$SELF" deploy-changed --yes --skip-failed 2>&1)"; printf '%s\n' "$out" | sed 's/^/[deploy] /'
-    printf '%s\n' "$out" | grep -v '^[[:space:]]*$' | tail -n 20 | while IFS= read -r l; do speed_jlog deploy "$l"; done
-    n="$(printf '%s\n' "$out" | sed -n 's/^\([0-9][0-9]*\) started.*/\1/p' | tail -n 1)"
+    # --json: the count comes from the records, not from parsing "N started" out of the text.
+    err="$(mktemp)"; out="$(bash "$SELF" deploy-changed --yes --skip-failed --json 2>"$err")"
+    jq -e 'type == "array"' <<<"$out" >/dev/null 2>&1 || out='[]'
+    { jq -r '.[] | "\(.platform)/\(.name) \(.action)" + (if .reason then ": \(.reason)" else "" end) + (if .url then " -> \(.url)" else "" end)' <<<"$out"
+      grep -v '^[[:space:]]*$' "$err" 2>/dev/null; } | tail -n 40 | while IFS= read -r l; do echo "[deploy] $l"; speed_jlog deploy "$l"; done
+    rm -f "$err"
+    n="$(jq '[.[] | select(.action == "started")] | length' <<<"$out")"
     speed_put --argjson now "$1" --argjson n "${n:-0}" '.tally.deploys = ((.tally.deploys // 0) + $n) | .deploying = null | .deploys = (((.deploys // []) + [range(0; $n) | $now]) | map(select(. >= $now - 3600)))'
   fi
   if ! speed_switched_off && jq -e .autofix <<<"$c" >/dev/null && { [ "$(af_engine 2>/dev/null)" = local ] || [ -n "$(af_routine 2>/dev/null)" ]; }; then

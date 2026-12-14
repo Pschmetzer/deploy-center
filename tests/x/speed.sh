@@ -37,4 +37,12 @@ expect "local engine, no routine: autofix runs" "$(after local)" "autofix"
 expect "cloud engine, no routine: no autofix" "$(after cloud)" ""
 : > "$tmp/self.calls"; ( DEPLOYS_AUTOFIX_ENGINE=local; DEPLOYS_LIB=1 . ./deploys; SELF="$tmp/self.sh"; speed_put '.reason = "off"'; speed_after 0 ) >/dev/null 2>&1
 expect "switched off during the round: nothing follows it" "$(cat "$tmp/self.calls")" ""
+# deploy on: the count comes from the --json records of deploy-changed, not from its text
+cat > "$tmp/dc.sh" <<'DC'
+#!/bin/bash
+case "$*" in *"deploy-changed --yes --skip-failed --json"*) echo '[{"platform":"zfake","name":"shop","action":"started","reason":null,"url":"https://shop.example"},{"platform":"zfake","name":"blog","action":"skipped","reason":"failed at this commit"},{"platform":"zfake","name":"bare","action":"started"}]'; echo "3 started (text that must not count)" >&2 ;; esac
+DC
+out="$( ( DEPLOYS_LIB=1 . ./deploys; SELF="$tmp/dc.sh"; speed_conf() { echo '{"deploy":true,"autofix":false}'; }; speed_put '.reason = "on by hand" | .tally = null'; speed_after 100; speed_state | jq -r '.tally.deploys' ) 2>/dev/null)"
+expect "deploy on: two started, counted from the JSON" "$(tail -n 1 <<<"$out")" "2"
+has "deploy on: each record is a line" "$out" "[deploy] zfake/blog skipped: failed at this commit"
 echo; [ "$fails" = 0 ] && echo "speed tests: all ok" || { echo "speed tests: $fails failed"; exit 1; }

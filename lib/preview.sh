@@ -71,7 +71,8 @@ preview_main() {  # preview_main <project> [--json handled globally]
   local plat="$PLAT" name="$PNAME" notes risk rules win budget
   local unk=""
   notes="$("$SELF" notes "$p" --json 2>/dev/null)" && [ -n "$notes" ] || { notes='{"commits":[]}'; unk="the waiting commits could not be read"; }
-  risk="$("$SELF" risk "$p" --json 2>/dev/null)" && [ -n "$risk" ] || risk='{"level":"unknown","reasons":[]}'
+  # A risk that could not be judged is no "ok": the verdict says unknown, with the reason.
+  risk="$("$SELF" risk "$p" --json 2>/dev/null)" && [ -n "$risk" ] || { risk='{"level":"unknown","reasons":[]}'; unk="${unk:+$unk; }the risk could not be judged"; }
   # The rules, asked about this one project only. Output and exit code count apart: a platform that could not be read
   # ends "rules check" with an error, and what it did say (a hold rule) still counts.
   local raw rrc=0

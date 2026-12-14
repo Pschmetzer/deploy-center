@@ -1,6 +1,11 @@
 # Changelog
 
 ## Unreleased
+- `deploys calendar` writes the closed times of a window with a time zone in UTC (that zone's offset on each day), so calendars without the zone's definition and the change to summer or winter time read them right; without a zone they stay floating times.
+- Speed counts the deploys after a round from `deploy-changed --json` instead of reading "N started" from its text; the speed journal gets one line per project.
+- `deploys preview`: when the risk of waiting commits could not be judged, the verdict is "unknown" with that reason instead of "ok".
+- `deploy-changed` and `plan`: a mistyped `--only` or `--exclude` name is an error on a first run too, before names.json exists.
+- The load brake reads the level, admit and hold reasons of each check in one jq call instead of four.
 - Mac and iPhone: `file:` search, "What does this migration do?" and "Ask Claude about the state" (prepared questions, you send them), who did it in the history, "run now" for guard and reports, the risk of waiting changes on the iPhone, account name in the header, tabs in the toolbar in compact mode, "merged PRs not live".
 - Mac app: "Check with Codex …" in the footer's More menu and in the Deploy menu opens the Codex bug scan in Settings.
 
