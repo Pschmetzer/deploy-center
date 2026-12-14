@@ -178,7 +178,7 @@ expect "371: a list that is no array" "$( (DEPLOYS_LIB=1 . ./deploys; . lib/x-pr
 # IDEEN-44-big #8: morning names the autofix PRs whose project is green again.
 printf '#!/bin/bash\necho '"'"'{"stale":[{"name":"shop","repo":"acme/shop","number":7,"url":"u7"}],"count":1}'"'"'\n' > "$tmp/fake-self"; chmod +x "$tmp/fake-self"
 printf '#!/bin/bash\nexit 0\n' > "$tmp/gh"; chmod +x "$tmp/gh"
-mas() { ( DEPLOYS_LIB=1 . ./deploys; SELF="$tmp/fake-self"; PATH="$tmp:$PATH"; echo '{}' | morning_autofix_stale "$1" ) 2>/dev/null; }
+mas() { ( DEPLOYS_LIB=1 . ./deploys; export SELF="$tmp/fake-self"; PATH="$tmp:$PATH"; echo '{}' | morning_autofix_stale "$1" ) 2>/dev/null; }
 expect "44-8: morning lists the stale autofix PR" "$(mas 0 | jq -c '.autofixStale')" '{"count":1,"prs":[{"name":"shop","repo":"acme/shop","number":7,"url":"u7"}]}'
 expect "44-8: offline it does not ask" "$(mas 1 | jq -c '.autofixStale')" null
 t="$( (DEPLOYS_LIB=1 . ./deploys; mas 0 | jq -c '. + {hours:24, until:"2026-12-01T08:00:00Z", deployed:[], failed:[], merged:[], autofix:{handedOver:0}, waiting:[]}' | morning_text) 2>/dev/null)"

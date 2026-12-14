@@ -115,7 +115,7 @@ hook_run() {  # hook_run <pre-deploy|post-deploy|on-failure> <platform> <name> [
 #   rootnorm         a root folder as a path prefix ("apps/web"), null for the top of the repo
 #   rootsof          over the project list: {repo: [root folders]}
 #   rootmark(x; r)   for one project and its compare record: {rootUntouched: true|false}, or {} when it cannot be told
-# shellcheck disable=SC2016  # jq text, not shell
+# shellcheck disable=SC2016,SC2089  # jq text, not shell
 ROOT_DEF='def rootpaths: {paths:([(.files // [])[] | .filename, (.previous_filename // empty)] | unique | .[0:1000]),
     pathsAll:(((.files // []) | length) < 300)};
   def rootnorm: if type == "string" then sub("^(\\./|/)+"; "") | sub("/+$"; "") | if . == "" or . == "." then null else . end else null end;
@@ -124,4 +124,5 @@ ROOT_DEF='def rootpaths: {paths:([(.files // [])[] | .filename, (.previous_filen
   def rootmark($x; $roots): (.rootDir | rootnorm) as $r
     | if $r and ($x.pathsAll == true) and (($x.paths // []) | length) > 0 and ($x.commits // 0) > 0
       then {rootUntouched: (rooted($x.paths; $r; $roots[.repo] // []) | not)} else {} end;'
+# shellcheck disable=SC2090  # a jq program, handed to jq as one argument
 export ROOT_DEF   # read by pending_of in the parallel readers (xargs)
