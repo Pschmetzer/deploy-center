@@ -118,7 +118,7 @@ budget_spent() {
 # The budget as plan and deploy-changed see it: null without budget.json.
 budget_json() {  # budget_json <usd this run would add>
   [ -f "$BUDGET" ] || { echo null; return 0; }
-  local b s; b="$(jq -c '{monthlyUsd:(.monthlyUsd | numbers), strict:(.strict // false)}' "$BUDGET" 2>/dev/null)" \
+  local b s; b="$(jq -c '{monthlyUsd:(.monthlyUsd | numbers), strict:(.strict // false)}' "$BUDGET" 2>/dev/null)" && [ -n "$b" ] \
     || die "$BUDGET could not be read: it holds {\"monthlyUsd\": 50} (deploys budget set 50)."
   s="$(budget_spent)"
   jq -nc --argjson b "$b" --argjson s "$s" --argjson add "${1:-0}" \
