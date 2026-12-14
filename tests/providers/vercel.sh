@@ -133,6 +133,19 @@ fresh; out="$(PATH="$STUBPATH" DEPLOYS_CONFIG="$tmp/config" HOME="$tmp" DEPLOYS_
 expect "promote in observer mode: refused" "$rc:$(echo "$out" | grep -c 'Observer mode'):$(calls '--method POST')" "1:1:0"
 cp tests/fixtures/vercel/$list "$fx/"; rm -f "$fx/$v7" "$fx/POST_v10_projects_prj_alpha_promote_dpl_alpha2.json"
 
+# --- resume a paused project ---
+fresh
+printf '{"id":"prj_alpha","name":"alpha","paused":true}\n200\n' > "$fx/GET_v9_projects_alpha.json"
+printf '{}\n200\n' > "$fx/POST_v1_projects_prj_alpha_unpause.json"
+lib 'vercel_cli_unpause alpha' >/dev/null; rc=$?
+expect "unpause without a terminal and without --yes: nothing sent" "$rc:$(calls '--method POST')" "1:0"
+fresh; lib 'vercel_cli_unpause alpha --yes' >/dev/null; rc=$?
+expect "unpause --yes: one POST" "$rc:$(calls 'projects/prj_alpha/unpause.*--method POST')" "0:1"
+printf '{"id":"prj_alpha","name":"alpha","paused":false}\n200\n' > "$fx/GET_v9_projects_alpha.json"
+fresh; lib 'vercel_cli_unpause alpha --yes' >/dev/null
+expect "not paused: nothing sent" "$(calls '--method POST')" "0"
+cp tests/fixtures/vercel/GET_v9_projects_alpha.json "$fx/"
+
 # --- the team is never dropped ---
 fresh
 out="$(DEPLOYS_VERCEL_TEAM="" VFAIL=/v2/teams lib 'vercel_call /v9/projects/alpha')"; rc=$?

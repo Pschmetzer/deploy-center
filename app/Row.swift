@@ -47,6 +47,8 @@ struct Row: View {
     var onDeployMerged: (() -> Void)? = nil
     var onPromote: (() -> Void)? = nil
     @State private var confirmingPromote = false
+    var onUnpause: (() -> Void)? = nil
+    @State private var confirmingUnpause = false
     var onDismissAutofix: (() -> Void)? = nil
     var colorTag: String? = nil
     /// Commits came in since the app was last left (`SeenHeads`).
@@ -153,6 +155,21 @@ struct Row: View {
                     keyFigure
                     AgentChips(autofix: autofix, allowedUntil: allowedUntil, fire: autofixFire, busy: autofixBusy, onFix: onAutofix, onDeployMerged: onDeployMerged,
                                onDismiss: onDismissAutofix)
+                    if item.paused {
+                        Label(L("Paused", "Pausiert"), systemImage: "pause.circle.fill")
+                            .font(.caption.weight(.semibold)).foregroundStyle(Color.warningText).lineLimit(1)
+                            .help(L("Vercel paused this project: its production serves nothing.", "Vercel hat dieses Projekt pausiert: Die Live-Seite liefert nichts aus."))
+                        if onUnpause != nil {
+                            Button(L("Resume …", "Fortsetzen …")) { confirmingUnpause = true }
+                                .buttonStyle(.link).font(.caption)
+                                .alert(L("Resume the project?", "Projekt fortsetzen?"), isPresented: $confirmingUnpause) {
+                                    Button(L("Cancel", "Abbrechen"), role: .cancel) {}
+                                    Button(L("Resume", "Fortsetzen")) { onUnpause?() }
+                                } message: {
+                                    Text(L("\(Demo.mask(item.name)) serves its production again.", "\(Demo.mask(item.name)) liefert die Live-Seite wieder aus."))
+                                }
+                        }
+                    }
                     if item.staged != nil {
                         Label(L("Build not promoted", "Build nicht live geschaltet"), systemImage: "pause.circle")
                             .font(.caption.weight(.semibold)).foregroundStyle(Color.warningText).lineLimit(1)

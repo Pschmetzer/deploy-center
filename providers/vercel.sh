@@ -498,7 +498,7 @@ vercel_staged_of() {
 # (POST /v10/projects/{id}/promote/{deploymentId}). After an Instant Rollback this also turns the automatic domain
 # assignment back on. Asks first; without a terminal it needs --yes.
 vercel_cli_promote() {
-  local p="${1:?project}" d="" yes="" dry="" a pid ans err
+  local p="${1:?project}" d="" yes="" dry="" a pid err
   local usage="Usage: deploys vercel promote <project> [<deployment>] [--yes] [--dry-run]"
   shift
   for a in "$@"; do
@@ -522,12 +522,7 @@ vercel_cli_promote() {
     # Approvals asked for, but the build's commit is unknown: the gate would have checked the branch head instead.
     [ -n "$sha" ] || [ -z "$ok" ] || die "Vercel: could not read the commit of $d, so its approvals cannot be checked; nothing was promoted"
   fi
-  if [ -z "$yes" ]; then
-    [ -t 0 ] && [ -t 1 ] || die "Nothing was promoted. To promote: deploys vercel promote $p $d --yes"
-    printf 'Put %s live as %s? [y/N] ' "$d" "$p"
-    read -r ans || ans=""
-    case "$ans" in y|Y|yes|YES) ;; *) echo "Nothing was promoted."; return 1 ;; esac
-  fi
+  confirm_live "Put $d live as $p?" "$yes" "deploys vercel promote $p $d" || return 1
   err="$(vercel_call "/v10/projects/$pid/promote/$d" --method POST 2>&1 >/dev/null)" || die "Vercel: promote of $p failed${err:+ ($err)}"
   journal_cli vercel "$p" live "Promoted $d from the terminal"
   echo "Asked Vercel to put $d live as $p; production moves over in a moment."
@@ -541,6 +536,21 @@ vercel_has() {
   if [ "$rc" = 0 ]; then rm -f "$e"; echo "$1"; return 0; fi
   if grep -qiE 'not found|\(404\)' "$e"; then rm -f "$e"; return 1; fi
   cat "$e" >&2; rm -f "$e"; return 2
+}
+
+# `deploys vercel unpause <project>`: a paused project serves again (POST /v1/projects/{id}/unpause). Asks first.
+vercel_cli_unpause() {
+  local p="${1:?project}" yes="" a info pid err
+  shift
+  for a in "$@"; do case "$a" in --yes) yes=1 ;; "") ;; *) die "Unknown option $a. Usage: deploys vercel unpause <project> [--yes]" ;; esac; done
+  info="$(vercel_call "/v9/projects/$p")" || die "Could not read the Vercel project $p"
+  pid="$(jq -r '.id // empty' <<<"$info")"
+  [ -n "$pid" ] || die "Could not read the Vercel project $p"
+  [ "$(jq -r '.paused // false' <<<"$info")" = true ] || { echo "$p is not paused; nothing to do."; return 0; }
+  confirm_live "Resume $p, so its production serves again?" "$yes" "deploys vercel unpause $p" || return 1
+  err="$(vercel_call "/v1/projects/$pid/unpause" --method POST 2>&1 >/dev/null)" || die "Vercel: resuming $p failed${err:+ ($err)}"
+  journal_cli vercel "$p" live "Resumed the paused project from the terminal"
+  echo "Resumed $p."
 }
 
 # vercel_env_names <project id>: [{key, targets}] of the project's variables. The answer may carry values: only key and

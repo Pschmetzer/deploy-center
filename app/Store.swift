@@ -1249,6 +1249,7 @@ final class Store: ObservableObject {
                            : nil,
                        link: v.domain.map { "https://\($0)" }, latestState: v.latestState)
                 i.staged = v.staged
+                i.paused = v.paused ?? false
                 return i
             }
         case .render:
@@ -2112,6 +2113,21 @@ final class Store: ObservableObject {
                 await load(item.platform, fresh: true)
             } catch {
                 say(L("Could not put \(item.name) live", "\(item.name) ließ sich nicht live schalten"), error.localizedDescription, ok: false, project: Self.key(item))
+            }
+        }
+    }
+
+    /// Resumes a paused Vercel project (asked on the row first), after the owner check.
+    func unpause(_ asked: Item) {
+        Task {
+            if OwnerCheck.on, await !OwnerCheck.confirm(L("resume \(asked.name)", "\(asked.name) fortsetzen")) { return }
+            guard !refusedAsObserver(), let item = itemNow(asked), item.paused else { return }
+            do {
+                _ = try await Tool.run([item.platform.cli, "unpause", item.id, "--yes"], timeout: 120)
+                show(Toast(text: L("\(item.name) is resumed", "\(item.name) läuft wieder"), ok: true))
+                await load(item.platform, fresh: true)
+            } catch {
+                say(L("Could not resume \(item.name)", "\(item.name) ließ sich nicht fortsetzen"), error.localizedDescription, ok: false, project: Self.key(item))
             }
         }
     }
