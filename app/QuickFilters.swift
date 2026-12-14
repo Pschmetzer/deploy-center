@@ -86,7 +86,8 @@ struct FreezeNote: View {
                 Label(r.footerText(demo: Demo.on), systemImage: r.closed ? "lock.fill" : "lock.open")
                     .font(.caption.weight(r.closed ? .semibold : .regular))
                     .foregroundStyle(r.closed ? Color.warningText : Color.secondary)
-                    .help(Demo.on ? "" : r.help)
+                    .lineLimit(1)
+                    .help(r.footerText(demo: Demo.on) + (Demo.on ? "" : "\n" + r.help))
                     .accessibilityElement(children: .combine)
             }
         }
@@ -118,7 +119,7 @@ enum QuickFilter: CaseIterable {
     var symbol: String {
         switch self { case .failed: return "xmark.octagon"; case .waiting: return "arrow.up.circle"; case .running: return "arrow.triangle.2.circlepath"; case .migrations: return "cylinder.split.1x2" }
     }
-    /// ⌥⌘1, ⌥⌘2, ⌥⌘3 (⌥⌘4 cycles the platform).
+    /// ⌥⌘1, ⌥⌘2, ⌥⌘3, ⌥⌘5 (⌥⌘4 cycles the platform).
     var key: Character {
         switch self { case .failed: return "1"; case .waiting: return "2"; case .running: return "3"; case .migrations: return "5" }
     }
@@ -140,8 +141,8 @@ extension ContentView {
     static func triggerFix(_ k: String) -> String {
         switch k {
         case "workflow": return L("Where to switch off: the workflow file in .github/workflows (remove the push trigger).", "Wo abschalten: die Workflow-Datei in .github/workflows (den Push-Auslöser entfernen).")
-        case "vercel-build": return L("Where to switch off: the “Turn off auto-deploy” button above.", "Wo abschalten: der Knopf „Auto-Deploy ausschalten“ oben.")
-        case "render-build": return L("Where to switch off: the “Turn off auto-deploy” button above.", "Wo abschalten: der Knopf „Auto-Deploy ausschalten“ oben.")
+        case "vercel-build": return L("Where to switch off: “Turn off auto-deploy …” in the auto-deploy notice.", "Wo abschalten: „Auto-Deploy ausschalten …“ im Auto-Deploy-Hinweis.")
+        case "render-build": return L("Where to switch off: “Turn off auto-deploy …” in the auto-deploy notice.", "Wo abschalten: „Auto-Deploy ausschalten …“ im Auto-Deploy-Hinweis.")
         case "render-blueprint": return L("Where to switch off: Render dashboard → Blueprint → Auto-sync off.", "Wo abschalten: Render-Dashboard → Blueprint → Auto-Sync aus.")
         default: return L("Where to switch off: see the details of this trigger.", "Wo abschalten: siehe die Details dieses Auslösers.")
         }

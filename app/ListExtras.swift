@@ -4,12 +4,12 @@
 import SwiftUI
 
 enum GroupAge {
-    /// " · waiting 12 days" for the oldest waiting project of a repo; empty under a day.
+    /// " · oldest 12 days" for the oldest waiting project of a repo; empty under a day.
     static func text(_ items: [Item], now: Date = Date()) -> String {
         guard let since = items.filter(\.hasNewCommits).compactMap(\.oldestPendingAt).min() else { return "" }
         let days = Int(now.timeIntervalSince(since) / 86400)
         guard days >= 1, days < 100_000 else { return "" }
-        return " · " + (days == 1 ? L("waiting 1 day", "wartet seit 1 Tag") : L("waiting \(days) days", "wartet seit \(days) Tagen"))
+        return " · " + (days == 1 ? L("oldest 1 day", "älteste Änderung seit 1 Tag") : L("oldest \(days) days", "älteste Änderung seit \(days) Tagen"))
     }
 }
 
@@ -119,9 +119,46 @@ struct QueueLeftNote: View {
                 let running = items.filter { $0.state.isActive && $0.state != .queued }
                     .map { (usual: usual($0), elapsed: $0.startedAt.map { ctx.date.timeIntervalSince($0) } ?? 0) }
                 if let m = QueueLeft.minutes(queued: items.filter { $0.state == .queued }.map(usual), running: running, parallel: parallel) {
-                    Text(L("queue: about \(m) min left", "Warteschlange: noch etwa \(m) Min")).font(.caption).foregroundStyle(.secondary)
+                    let text = L("queue: about \(m) min left", "Warteschlange: noch etwa \(m) Min")
+                    Text(text).font(.caption).foregroundStyle(.secondary).lineLimit(1).help(text)
                 }
             }
         }
+    }
+}
+
+/// Sentences of the main window that depend on what is there.
+enum MainTexts {
+    static var incomplete: String {
+        L("Not everything is loaded – nothing waits in what is", "Stand unvollständig – im Geladenen wartet nichts")
+    }
+
+    /// The closed deploy window; the script may name no reason.
+    static func windowClosed(_ reason: String) -> String {
+        let r = reason.trimmingCharacters(in: .whitespacesAndNewlines)
+        let head = r.isEmpty ? L("No deploys now.", "Gerade keine Deploys.") : L("No deploys now: \(r).", "Gerade keine Deploys: \(r).")
+        return head + " " + L("The times are in Settings → Deploy → Deploy window.", "Die Zeiten stehen unter Einstellungen → Deploy → Deploy-Fenster.")
+    }
+
+    /// Every missing tool that matters, curl first.
+    static func missingTools(_ missing: [String]) -> String {
+        var out: [String] = []
+        if missing.contains("curl") {
+            out.append(L("curl is missing on this Mac, so deploys cannot reach the platforms. Install it (Xcode Command Line Tools or Homebrew).",
+                         "curl fehlt auf diesem Mac, darum erreicht deploys die Plattformen nicht. Installiere es (Xcode Command Line Tools oder Homebrew)."))
+        }
+        if missing.contains("perl") || out.isEmpty {
+            out.append(L("perl is missing on this Mac, so Claude and autofix send nothing: secrets in logs cannot be masked.",
+                         "perl fehlt auf diesem Mac, darum senden Claude und Autofix nichts: Geheimnisse in Logs lassen sich nicht maskieren."))
+        }
+        return out.joined(separator: "\n")
+    }
+
+    /// Above the question of a single deploy, when it repeats a commit or clears the build cache.
+    static func confirmNote(sha: String?, clearCache: Bool) -> String {
+        var out = ""
+        if let sha { out += L("Commit \(sha.prefix(7)) goes live again.", "Commit \(sha.prefix(7)) geht erneut live.") + "\n\n" }
+        if clearCache { out += L("The build cache is cleared first.", "Der Build-Cache wird vorher geleert.") + "\n\n" }
+        return out
     }
 }
