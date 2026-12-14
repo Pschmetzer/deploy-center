@@ -369,6 +369,9 @@ days a project must be untouched before deploys disk clear compress compresses i
 .B DEPLOYS_CONTROL_QUIET
 hours in which deploys control alert (and watch \-\-notify) tells nothing, e.g. 22\-7 (22:00 to 6:59) or 12\-13; a hang that lasts is told once they are over. The Mac app has its own hours for session notifications (Settings) and starts with this value when it is set
 .TP
+.B DEPLOYS_CONTROL_NUDGE_IDLE_MIN
+minutes after which deploys control nudge (and watch \-\-nudge) tells a session whose turn ended without a question to you to go on (default 10)
+.TP
 .B DEPLOYS_CONTROL_WAITING_MIN
 minutes after which deploys control alert (and watch \-\-notify) tells once that a session finished its turn and waits for you; off when not set (alert \-\-waiting\-min N sets it for one run)
 .TP
@@ -407,6 +410,9 @@ where scan results are kept (default scan/ in the config folder)
 .TP
 .B DEPLOYS_NIGHTLY_MAX_SCANS
 scans one nightly check may start (default 2)
+.TP
+.B DEPLOYS_BUILD_CACHE_TOKEN
+the token of deploys build\-cache instead of the keychain (PERF.md)
 .TP
 .B DEPLOYS_AMPLIFY_LOG_BYTES
 bytes read from the end of each Amplify step log (default 262144)

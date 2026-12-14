@@ -335,6 +335,7 @@ deploys local-sessions [--json]          # Claude-Code-Sitzungen auf diesem Mac,
 deploys desktop-sessions [--json|close]  # Claude-Desktop-Sitzungen: fertig, aber noch offen; close beendet sie mit --yes
 deploys desktop-sessions today [--json]  # heute fertig gewordene Claude-Sitzungen (auch archivierte): Zeit, Titel, Projekt, Kurzfassung, PRs; Leiste „Heute erledigt“ im Hauptfenster
 deploys control list|send|abort|clean    # hängende Sitzungen finden, eine Nachricht schicken, einen hängenden Test beenden
+deploys control nudge [--yes]            # Sitzungen anstoßen, die von selbst hängen: „weiter“ an eine, deren Zug ohne Frage an dich endete, „nicht wiederholen“ an eine, die sich im Kreis dreht, ein hängender Bash-Aufruf wird beendet; bei Stillstand Journal und Mitteilung. Nie eine, die auf deine Antwort wartet
 deploys sessions [--hours 6]             # Claude-Cloud-Sitzungen auf GitHub: gemergt, wartend, festgefahren
 deploys speed on|off|status              # Turbo für einen PR-Rückstand (standardmäßig aus)
 deploys worktree-deps <Worktree>         # ein Worktree bekommt node_modules des Haupt-Checkouts als APFS-Klon (macOS)
@@ -347,10 +348,12 @@ deploys ai explain|notes|ship|ask <p>    # Claude fragen (eigener Anthropic-Schl
 deploys scan start <owner/repo> | status # Claude Code auf diesem Mac sucht Fehler und öffnet eine Fix-PR (mergt nie)
 deploys check start <owner/repo>         # OSV-Scanner, gitleaks und Semgrep lokal, nur lesend
 deploys nightly schedule on [HH:MM]|off  # jede Nacht der Check über alle Repos, nur neue Funde zählen (standardmäßig aus)
+deploys nightly-tests on <owner/repo> | --all   # jede Nacht je Repo eine Cloud-Session: voller Test des Branches (Lint, Typecheck, Test, Build), echte Fehler fixen, ein PR; Zeiten verteilt über 00:00-06:00 (`window`), gesendet von `deploys tasks` mit dem gerade aktiven Claude-Account (list, sync, off, prompt, status --json; auch `deploys nightly tests`)
 deploys dispatch [list|tick --yes|schedule on]   # die IDEEN-, BACKLOG- und TODO-Listen deiner Repos als eine Warteschlange: die nächste gebündelte Claude-Sitzung (1 bis 3 Aufgaben) startet, sobald Platz ist – auf dem Mac nur, was ihn braucht, und nur bei grüner Lastbremse; alles andere in der Cloud (höchstens 25 gleichzeitig). Was schon in main oder in einem offenen PR steckt, bleibt draußen
 deploys tasks list|add|run|schedule      # deine Prompts nach Zeitplan an eine Claude-Routine für gewählte Repos
 deploys jobs [--json]                    # jeder Hintergrundjob mit seinem Schalter (alle standardmäßig aus)
 deploys more [<Befehl>]                  # die Zusatzbefehle und wie man sie aufruft
+deploys build-cache setup vercel --team <slug>   # ein Turborepo-Remote-Cache für Mac, Cloud-Sessions und Nachtläufe (Vercels kostenloser oder `setup self --url`); Token: `pbpaste | deploys build-cache set-token` (Schlüsselbund); on|off <owner/repo>, exec -- <befehl>, env, cloud, check, status (PERF.de.md)
 deploys evening [--hours N]              # der Tag: gemergte PRs, live, gescheitert, noch offen
 deploys prepare on [HH:MM] | off | status   # ein Morgenjob, der einen Deploy vorbereitet; er startet nur mit gespeichertem --yes
 deploys rules check                      # welche Regel aus rules.json auf welches wartende Projekt passt, und warum nicht

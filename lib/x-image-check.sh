@@ -15,7 +15,7 @@
 # img_parse <origin>: an HTML page on stdin to [{src, url, alt: "missing"|"empty"|"text", sized}], the first 20 <img>
 # with a src. Pure but for grep.
 img_parse() {
-  tr '\n\r\t' '   ' | head -c 800000 | { grep -oiE '<img[[:space:]][^>]*>' || true; } | jq -Rnc --arg o "$1" '
+  head -c 800000 | tr '\n\r\t' '   ' | { grep -oiE '<img[[:space:]][^>]*>' || true; } | jq -Rnc --arg o "$1" '
     def attrs: [scan("([A-Za-z:_-]+)\\s*=\\s*(\"[^\"]*\"|'"'"'[^'"'"']*'"'"'|[^\\s>\"'"'"']+)")
       | {key: (.[0] | ascii_downcase), value: (.[1] | sub("^[\"'"'"']"; "") | sub("[\"'"'"']$"; ""))}] | from_entries;
     def resolve: if test("^https?://") then . elif startswith("//") then "https:" + . elif startswith("/") then $o + .
