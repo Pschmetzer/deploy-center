@@ -36,7 +36,9 @@ ein, `deploys perf brake` zeigt den Stand. Dasselbe geht in Kurzbefehle („Last
 `deploys perf gate [--max-wait 10m] [--fail-open] [--quiet] -- <befehl>` und `deploys perf wait [--max-wait 10m] [--fail-open]`
 (ohne Befehl) starten einen schweren Befehl erst, wenn alle Bedingungen gelten: Speicherdruck normal oder „warn“ mit weniger
 als 20 MB/min Swap-Ausgabe und mindestens 2 GB freiem Swap; Last unter 1 je Kern (jetzt oder in den letzten fünf Minuten);
-die laufenden schweren Prüfungen wiegen weniger als das Limit (`max(2, Kerne / 4)`); der letzte Start durch die Bremse liegt mindestens 20 s zurück.
+die laufenden schweren Prüfungen wiegen weniger als das Limit (`max(2, Kerne / 4)`); der letzte Start durch die Bremse liegt mindestens 20 s zurück; wartende Befehle starten einer nach dem anderen, der älteste
+zuerst (`perf/queue`), ein neuer drängelt sich nicht vor; ein Befehl, der warten musste, braucht zwei Messungen in Folge mit
+Platz (`settle`, 10 s Abstand), damit ein kurzer Lastabfall nicht alle Wartenden auf einmal startet.
 Nach `--max-wait` startet ein gelber Mac den Befehl trotzdem, ein roter nicht (Exit 75), außer mit `--fail-open`. Ein Fehler
 der Bremse selbst lässt den Befehl laufen.
 
@@ -153,7 +155,11 @@ oder launchd-Jobs). Jede App kommt als Mitteilung mit Name und Speicher und ins 
 iTerm, Xcode, Simulator, Finder, Deploy Center. `deploys perf clean` zeigt, was beendet würde.
 
 `deploys perf gate` startet schwere Befehle bei Gelb oder Rot mit niedriger Priorität (`taskpolicy -b`);
-`"lowPriority": false` in `perf.json` schaltet das ab.
+`"lowPriority": false` in `perf.json` schaltet das ab. Der Agent (`deploys perf install`) stuft auch schon laufende
+Prüfungen herab, auch solche, die ohne Bremse gestartet wurden: bei Gelb oder Rot bekommt jeder Prozess eines Prüflaufs
+(Runner und Worker) jede Minute `taskpolicy -b -p <pid>`; bei Grün gibt `taskpolicy -B -p <pid>` die volle Priorität
+zurück. Wo `taskpolicy` einen laufenden Prozess nicht ändern kann, gilt `renice -n 10` (nur herab). `perf/lowered.tsv`
+merkt sich das, geprüft über die Startzeit; geschützte Prozesse (Claude, Xcode, Datenbanken) bleiben unberührt.
 
 ## Mac entlasten
 

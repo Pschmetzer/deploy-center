@@ -28,7 +28,7 @@ perf_conf() {
   local f='{}'
   [ -f "$PERF_CONF" ] && f="$(jq -c 'if type == "object" then . else {} end' "$PERF_CONF" 2>/dev/null || echo '{}')"
   jq -nc --argjson f "$f" '{maxLoadPerCore:1.0, redLoadPerCore:4, maxSwapUsedMB:3072, maxSwapoutMBPerMin:20, redSwapoutMBPerMin:50,
-    minSwapFreeMB:2048, redSwapFreeMB:1536, maxChecks:0, maxWait:"10m", stagger:20, pollEvery:10, clean:false, lowPriority:"busy",
+    minSwapFreeMB:2048, redSwapFreeMB:1536, maxChecks:0, maxWait:"10m", stagger:20, pollEvery:10, settle:2, clean:false, lowPriority:"busy",
     notifyAfterMin:5, notifyEveryMin:30} + $f'
 }
 
@@ -243,6 +243,7 @@ perf_print() {  # stdin: status JSON
     "  swap \(.swap.usedMB | mb) used, \(.swap.freeMB | mb) free · swapping out \(.swap.swapoutMBPerMin // "–") MB/min",
     "  load \(.load.one) / \(.load.five) / \(.load.fifteen) on \(.load.cores) cores (\(.load.perCore) per core)",
     "  \(.claudeSessions) Claude Code sessions · \(.checks.running) heavy checks running (weight \(.checks.weight // .checks.running), cap \(.checks.cap))",
+    (if (.cloudFit.fit // 0) > 0 then "  \(.cloudFit.fit) of \(.cloudFit.count) local sessions need nothing of this Mac (\(.cloudFit.mb | mb)): could run in the cloud (deploys cloud-fit)" else empty end),
     (.checks.runs // [] | .[:5][] | "    \(.name) pid \(.pid): weight \(.weight)" + (if .workers > 0 then ", \(.workers) workers" else "" end)),
     "  heavy command now: " + (if .admit then "may start" else "waits (" + (.hold | join("; ")) + ")" end),
     "", "  BIGGEST GROUPS",
@@ -267,10 +268,43 @@ perf_lock() {  # mkdir lock with pid and time; a lock of a dead process, or one 
 # Only our own lock: one that was broken and taken by another process stays theirs.
 perf_unlock() { [ "$(cat "$PERF_DIR/admit.lock/pid" 2>/dev/null || true)" = "$$" ] && rm -rf "$PERF_DIR/admit.lock"; return 0; }
 
+# The line of waiting heavy commands: perf/queue/<epoch>.<pid>, one file per command that had to wait. Only the oldest
+# live one may start; a newcomer does not jump the line while others wait. A file whose process is gone (a hook that
+# timed out, a killed shell) is removed by whoever looks next.
+perf_queue_head() {  # the oldest live ticket's name, or nothing; removes dead ones
+  local f p
+  for f in $(ls "$PERF_DIR/queue" 2>/dev/null | sort); do
+    p="${f#*.}"; case "$p" in ''|*[!0-9]*) rm -f "$PERF_DIR/queue/$f"; continue ;; esac
+    if kill -0 "$p" 2>/dev/null; then echo "$f"; return 0; fi
+    rm -f "$PERF_DIR/queue/$f"
+  done
+}
+perf_queue_ahead() {  # perf_queue_ahead <my ticket or nothing>: how many live tickets are older than mine
+  local f p n=0
+  for f in $(ls "$PERF_DIR/queue" 2>/dev/null | sort); do
+    [ "$f" != "$1" ] || break
+    p="${f#*.}"; case "$p" in ''|*[!0-9]*) continue ;; esac
+    ! kill -0 "$p" 2>/dev/null || n=$((n + 1))
+  done
+  echo "$n"
+}
+
 # perf_wait_main [--max-wait 10m] [--fail-open] [--quiet]: 0 when a heavy command may start, 75 when the Mac stayed red
 # for the whole wait (and no --fail-open). Every error of the guard itself is 0: it never stops work on its own fault.
+# Herd protection: when the load dips, the waiting commands do not all start at once. They start one after the other,
+# oldest first (perf/queue), at least `stagger` seconds apart, and a command that had to wait needs `settle` readings
+# in a row (default 2, `pollEvery` apart) with room before it starts, so a short dip lets none of them through.
+PERF_TICKET=""
 perf_wait_main() {
-  local maxw="" failopen=0 quiet=0 conf start now snap prev="" raw last="" lastsay=0 stag poll lvl admit hold
+  local rc
+  PERF_TICKET=""
+  perf_wait_loop "$@"; rc=$?
+  [ -z "$PERF_TICKET" ] || rm -f "$PERF_DIR/queue/$PERF_TICKET"
+  PERF_TICKET=""
+  return "$rc"
+}
+perf_wait_loop() {
+  local maxw="" failopen=0 quiet=0 conf start now snap prev="" raw last="" lastsay=0 stag poll settle lvl admit hold ok=0 need=1 head ahead
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --max-wait) maxw="${2:-}"; shift ;;
@@ -286,7 +320,8 @@ perf_wait_main() {
   conf="$(perf_conf 2>/dev/null)" || return 0
   [ -n "$maxw" ] || maxw="$(jq -r .maxWait <<<"$conf")"
   maxw="$(perf_dur "$maxw")"; case "$maxw" in ''|*[!0-9]*) maxw=600 ;; esac
-  IFS=' ' read -r stag poll <<<"$(jq -r '"\(.stagger | floor) \(.pollEvery | floor)"' <<<"$conf" 2>/dev/null || echo "20 10")"
+  IFS=' ' read -r stag poll settle <<<"$(jq -r '"\(.stagger | floor) \(.pollEvery | floor) \((.settle // 2) | floor)"' <<<"$conf" 2>/dev/null || echo "20 10 2")"
+  case "$settle" in ''|*[!0-9]*|0) settle=1 ;; esac
   start="$(date +%s)"
   while :; do
     raw="$(perf_raw 2>/dev/null)" || return 0
@@ -298,7 +333,15 @@ perf_wait_main() {
     PERF_LAST_LEVEL="$lvl"
     # The next reading measures the swap rate against this one (at least 5 s apart).
     prev="${raw%% *} $(echo "$raw" | awk '{print $11}')"
-    if [ "$admit" = true ]; then
+    if [ "$admit" = true ]; then ok=$((ok + 1)); else ok=0; need="$settle"; fi
+    head="$(perf_queue_head)"
+    if [ "$admit" = true ] && [ -n "$head" ] && [ "$head" != "$PERF_TICKET" ]; then
+      ahead="$(perf_queue_ahead "$PERF_TICKET")"
+      last="in line behind $ahead earlier heavy command(s)"
+      [ "$ahead" -gt 0 ] || last="waiting for its turn"
+    elif [ "$admit" = true ] && [ "$ok" -lt "$need" ]; then
+      last="room again, checking that it lasts ($ok of $need readings)"
+    elif [ "$admit" = true ]; then
       perf_lock || return 0
       now="$(date +%s)"
       if [ $(( now - $(perf_stamp last-admit) )) -ge "$stag" ]; then
@@ -310,6 +353,11 @@ perf_wait_main() {
       last="another heavy command started just now"
     else
       last="$hold"
+    fi
+    # Had to wait: take a place in the line (once).
+    if [ -z "$PERF_TICKET" ] && mkdir -p "$PERF_DIR/queue" 2>/dev/null; then
+      PERF_TICKET="$(printf '%010d.%s' "$start" "$$")"
+      : > "$PERF_DIR/queue/$PERF_TICKET" 2>/dev/null || PERF_TICKET=""
     fi
     now="$(date +%s)"
     if [ $(( now - start )) -ge "$maxw" ]; then
@@ -389,6 +437,9 @@ perf_status_main() {
   procs="$(perf_procs "$(echo "$raw" | awk '{print $5}')")" || return 1
   snap="$(perf_judge "$raw" "$procs" "$(perf_conf)" "$(perf_prev_sample "${raw%% *}" 30)")" || return 1
   [ "${DEPLOYS_PERF_NORECORD:-0}" = 1 ] || perf_record "${raw%% *}" "$(echo "$raw" | awk '{print $11}')"
+  # Which local sessions could run in the cloud (lib/x-cloud-fit.sh; only through deploys).
+  local cf; if declare -F cloudfit_summary >/dev/null && cf="$(cloudfit_summary)" && [ -n "$cf" ]; then
+    snap="$(jq -c --argjson cf "$cf" '. + {cloudFit: $cf}' <<<"$snap")"; fi
   if [ "${json:-0}" = 1 ]; then echo "$snap"; else perf_print <<<"$snap"; fi
 }
 
