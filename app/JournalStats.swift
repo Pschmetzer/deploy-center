@@ -23,6 +23,13 @@ enum JournalStats {
         return g
     }
 
+    /// Deploys that went somewhere since 00:00 `now` is in, and how many of them failed.
+    nonisolated static func today(_ list: [JournalEntry], now: Date = Date(), calendar: Calendar = .current) -> (all: Int, failed: Int) {
+        let start = calendar.startOfDay(for: now)
+        let o = outcomes(list).filter { $0.at >= start && $0.at <= now }
+        return (o.count, o.filter { $0.kind == .failed }.count)
+    }
+
     /// The share of good deploys (live or forced) among all that went somewhere; nil with none.
     nonisolated static func cleanShare(_ list: [JournalEntry]) -> Double? {
         let o = outcomes(list)
