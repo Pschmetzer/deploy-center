@@ -56,7 +56,8 @@ webhook_format() {
   local host
   [ -n "${DEPLOYS_NOTIFY_FORMAT:-}" ] && { echo "$DEPLOYS_NOTIFY_FORMAT"; return; }
   case "$1" in smtp://*|smtps://*) echo email; return ;; esac
-  host="$(printf '%s' "$1" | sed -E 's#^[a-zA-Z]+://([^/:?]+).*#\1#')"
+  # user:password@ before the host is not the host (https://user:pw@hooks.slack.com/... names Slack).
+  host="$(printf '%s' "$1" | sed -E 's#^[a-zA-Z]+://([^/?#@]*@)?([^/:?#]+).*#\2#')"
   case "$host" in
     discord.com|*.discord.com|discordapp.com|*.discordapp.com) echo discord ;;
     api.telegram.org) echo telegram ;;
@@ -130,10 +131,12 @@ webhook_body() {
               WEBHOOK_BODY="$(jq -nc --arg t "$text" --arg u "$link" --arg l "$label" '{type:"message", attachments:[{
                 contentType:"application/vnd.microsoft.card.adaptive", contentUrl:null, content:({
                   "$schema":"http://adaptivecards.io/schemas/adaptive-card.json", type:"AdaptiveCard", version:"1.4",
-                  body:[{type:"TextBlock", text:$t, wrap:true}]}
+                  # A TextBlock reads Markdown: [x](url) in a commit text would be a link next to the button.
+                  body:[{type:"TextBlock", text:($t | gsub("\\["; "(") | gsub("\\]"; ")")), wrap:true}]}
                   + (if $u != "" then {actions:[{type:"Action.OpenUrl", title:$l, url:$u}]} else {} end))}]}')" ;;
     googlechat) WEBHOOK_TYPE="application/json; charset=utf-8"
-              WEBHOOK_BODY="$(jq -nc --arg t "$text" --arg u "$link" --arg l "$label" '{text:($t + (if $u != "" then "\n<\($u)|\($l)>" else "" end))}')" ;;
+              # <url|text> is a link in Google Chat: angle brackets in the text itself are made harmless.
+              WEBHOOK_BODY="$(jq -nc --arg t "$text" --arg u "$link" --arg l "$label" '{text:(($t | gsub("<"; "\u2039") | gsub(">"; "\u203a")) + (if $u != "" then "\n<\($u)|\($l)>" else "" end))}')" ;;
     matrix)   WEBHOOK_TYPE="application/json"
               # A matrix-hookshot generic webhook: text, plus html for clients that show it.
               WEBHOOK_BODY="$(jq -nc --arg t "$text" --arg u "$link" --arg l "$label" '{text:($t + (if $u != "" then "\n\($l): \($u)" else "" end)), username:"Deploy Center"}')" ;;
@@ -269,7 +272,7 @@ mail_send() {
 #    "commit":"abc1234", "by":"dev-one", "url":"https://…"}   (project and status are required; duration in
 #    seconds; "by" is who started it: a login or a name; optional "failedInARow" (a count) and "usualDuration"
 #    (seconds) add the facts "In a row" and "Usually ... slower"; "failingMinutes" (an escalation of watch.sh) adds
-#    "Still failing after")
+#    "Still failing after"; "owner" (from owners.json) adds "Owner")
 #    Status "approval" (a deploy refused until someone approves it) takes "approvalsHave" and "approvalsNeeded"
 #    (the fact "Approvals: 0 of 1"); its url is the pull request to approve.
 # Its link ("url") wins over the link argument. Nothing here deploys or rolls back: for a live or failed deploy the
@@ -284,12 +287,12 @@ webhook_event_body() {
     (if $lang == "de" then {live:"Live", failed:"Fehlgeschlagen", building:"Baut", rolledback:"Zurückgerollt", waiting:"Wartet", approval:"Freigabe gesucht",
         waits:"wartet", waitfor:"Wartet seit", awaits:"wartet auf Freigabe", approvals:"Freigaben", approvalsv:"%s von %s", hours:"%s h", commits:"Commits",
         project:"Projekt", status:"Status", duration:"Dauer", commit:"Commit", platform:"Plattform", by:"Gestartet von",
-        row:"In Folge", rowv:"%s Fehlschläge", usual:"Sonst", slower:"langsamer", still:"Nicht behoben seit", stillv:"%s min",
+        row:"In Folge", rowv:"%s Fehlschläge", usual:"Sonst", slower:"langsamer", still:"Nicht behoben seit", stillv:"%s min", owner:"Zuständig",
         is:"ist", hint:"Rollback nur nach Prüfung: deploys history %s, dann deploys rollback %s --yes. Diese Nachricht rollt nichts zurück."}
      else {live:"Live", failed:"Failed", building:"Building", rolledback:"Rolled back", waiting:"Waiting", approval:"Approval wanted",
         waits:"is waiting", waitfor:"Waiting for", awaits:"waits for approval", approvals:"Approvals", approvalsv:"%s of %s", hours:"%s h", commits:"Commits",
         project:"Project", status:"Status", duration:"Duration", commit:"Commit", platform:"Platform", by:"Started by",
-        row:"In a row", rowv:"%s failures", usual:"Usually", slower:"slower", still:"Still failing after", stillv:"%s min",
+        row:"In a row", rowv:"%s failures", usual:"Usually", slower:"slower", still:"Still failing after", stillv:"%s min", owner:"Owner",
         is:"is", hint:"Roll back only after checking: deploys history %s, then deploys rollback %s --yes. This message rolls nothing back."} end) as $t
     | if type != "object" then error("the event must be a JSON object") else . end
     | if (.project | type) != "string" or (.project | test("^[A-Za-z0-9._:-]{1,100}$") | not) then error("event.project must be a project name") else . end
@@ -299,6 +302,7 @@ webhook_event_body() {
     | if .platform != null and ((.platform | type) != "string" or (.platform | test("^[a-z0-9]{1,30}$") | not)) then error("event.platform must be a platform id like vercel") else . end
     | if .by != null and ((.by | type) != "string" or (.by | test("^[A-Za-z0-9][A-Za-z0-9._@ +-]{0,63}$") | not)) then error("event.by must be a name or login (letters, digits, . _ @ + - and spaces)") else . end
     | if .failedInARow != null and ((.failedInARow | type) != "number" or .failedInARow < 1) then error("event.failedInARow must be a count") else . end
+    | if .owner != null and ((.owner | type) != "string" or (.owner | length) < 1 or (.owner | length) > 60 or (.owner | test("[\u0000-\u001f]"))) then error("event.owner must be a short name") else . end
     | if .failingMinutes != null and ((.failingMinutes | type) != "number" or .failingMinutes < 0) then error("event.failingMinutes must be a number") else . end
     | if .waitingHours != null and ((.waitingHours | type) != "number" or .waitingHours < 0) then error("event.waitingHours must be a number") else . end
     | if .pendingCommits != null and ((.pendingCommits | type) != "number" or .pendingCommits < 0) then error("event.pendingCommits must be a number") else . end
@@ -316,6 +320,7 @@ webhook_event_body() {
          + (if .duration != null then [[$t.duration, (.duration | dur)]] else [] end)
          + (if .commit then [[$t.commit, .commit[0:7]]] else [] end)
          + (if .by then [[$t.by, .by]] else [] end)
+         + (if .owner then [[$t.owner, .owner]] else [] end)
          + (if .waitingHours != null then (.waitingHours | floor | tostring) as $h | [[$t.waitfor, ($t.hours | sub("%s"; $h))]] else [] end)
          + (if .approvalsNeeded != null then ((.approvalsHave // 0) | floor | tostring) as $h | (.approvalsNeeded | floor | tostring) as $n
              | [[$t.approvals, ($t.approvalsv | sub("%s"; $h) | sub("%s"; $n))]] else [] end)

@@ -34,7 +34,7 @@ af_cfg_schedule() {  # af_cfg_schedule on [<interval>] | off | status [--json]
   case "${1:-status}" in
     on)
       if [ -n "${2:-}" ]; then
-        s="$(duration_s "$2" 2>/dev/null)" || die_usage "Usage: deploys autofix schedule on [10m|30m|1h|...] (5 minutes to 24 hours)"
+        s="$(duration_s "$2" 2>/dev/null)" || die "Usage: deploys autofix schedule on [10m|30m|1h|...] (5 minutes to 24 hours)"
         { [ "$s" -ge 300 ] && [ "$s" -le 86400 ]; } || die_usage "deploys autofix schedule on: 5m to 24h"
         jq -n --argjson m "$((s / 60))" '{minutes:$m}' | atomic_write "$(af_every_file)" || die "Could not write $(af_every_file)"
       fi
@@ -47,7 +47,7 @@ af_cfg_schedule() {  # af_cfg_schedule on [<interval>] | off | status [--json]
       if [ "${2:-}" = --json ] || [ "${json:-0}" = 1 ]; then
         jq -nc --argjson on "$(af_scheduled && echo true || echo false)" --argjson m "$(af_every_minutes)" '{scheduled:$on, everyMinutes:$m}'
       elif af_scheduled; then echo "on, every $(af_every_text "$(af_every_minutes)")"; else echo off; fi ;;
-    *) die_usage "Usage: deploys autofix schedule on [10m|30m|1h|...] | off | status [--json]" ;;
+    *) die "Usage: deploys autofix schedule on [10m|30m|1h|...] | off | status [--json]" ;;
   esac
 }
 
@@ -60,7 +60,7 @@ af_cfg_limits() {  # af_cfg_limits [--json] | perProject|perDay <n>
         "per project and 24 h: \(c(.perProject))\(if .perProjectFromEnv then " (DEPLOYS_AUTOFIX_PER_PROJECT)" else "" end)",
         "per account and 24 h: \(c(.perDay))\(if .perDayFromEnv then " (DEPLOYS_AUTOFIX_PER_DAY)" else "" end)"'; fi ;;
     perProject|perDay)
-      [[ "${2:-}" =~ ^[0-9]{1,4}$ ]] || die_usage "Usage: deploys autofix limits $1 <number, 0-9999 (0 = no cap)>"
+      [[ "${2:-}" =~ ^[0-9]{1,4}$ ]] || die "Usage: deploys autofix limits $1 <number, 0-9999 (0 = no cap)>"
       mkdir -p "$CONFIG_DIR"
       json_keep "$f"
       { [ -s "$f" ] && cat "$f" || echo '{}'; } \
@@ -70,7 +70,7 @@ af_cfg_limits() {  # af_cfg_limits [--json] | perProject|perDay <n>
         perProject) [ -z "${DEPLOYS_AUTOFIX_PER_PROJECT:-}" ] || echo "DEPLOYS_AUTOFIX_PER_PROJECT is set and wins over the file." ;;
         perDay) [ -z "${DEPLOYS_AUTOFIX_PER_DAY:-}" ] || echo "DEPLOYS_AUTOFIX_PER_DAY is set and wins over the file." ;;
       esac ;;
-    *) die_usage "Usage: deploys autofix limits [--json] | limits perProject|perDay <n> (0 = no cap)" ;;
+    *) die "Usage: deploys autofix limits [--json] | limits perProject|perDay <n> (0 = no cap)" ;;
   esac
 }
 
@@ -90,7 +90,7 @@ af_cfg_persist() {  # af_cfg_persist on|off|status [--json]
     status)
       if [ "${2:-}" = --json ] || [ "${json:-0}" = 1 ]; then jq -nc --argjson on "$(af_persist_on && echo true || echo false)" '{on:$on, afterMinutes:90}'
       elif af_persist_on; then echo "on: handed over again after 90 minutes without a fix PR"; else echo off; fi ;;
-    *) die_usage "Usage: deploys autofix persist on|off|status [--json]" ;;
+    *) die "Usage: deploys autofix persist on|off|status [--json]" ;;
   esac
 }
 

@@ -170,6 +170,14 @@ journal_by() {
   printf '%s' "$b"
 }
 
+# Where a start came from, for the journal (`source`): DEPLOYS_SOURCE (mcp, vscode, raycast, action, gh or a word of
+# your own script), one short word in lower case; nothing when unset or anything else.
+journal_source() {
+  case "${DEPLOYS_SOURCE:-}" in ''|[!a-z]*|*[!a-z0-9-]*) return 0 ;; esac
+  [ "${#DEPLOYS_SOURCE}" -le 32 ] || return 0
+  printf '%s' "$DEPLOYS_SOURCE"
+}
+
 # docs/deploy-center.schema.json, checked here (no schema library): one line per problem.
 TEAM_VALIDATE='
 def unknown($ok; $at): keys[] | select(. as $k | $ok | index([$k]) | not) | "\($at)\(.): unknown key";
@@ -230,6 +238,19 @@ team_validate() {
 }
 
 # team_doctor: every remembered repo, asked anew: who you are, whether the file can be read and what is wrong in it.
+# team_invite [owner/repo]: what to send a teammate, as text to paste (IDEEN-12 E #54). Without a repo, the shared repos
+# this Mac reads. It installs nothing, reads no key, and names no person: the teammate runs the lines themselves.
+team_invite() {
+  local repos r
+  if [ -n "${1:-}" ]; then repos="$(team_repo_arg "$1")" || exit 1; else repos="$(team_repo_list)"; fi
+  [ -n "$repos" ] || die "No shared repo yet. Usage: deploys team invite <owner/repo> (or deploys team add <owner/repo> first)"
+  echo "Deploy Center reads our shared deploy settings from GitHub. To join (nothing deploys until you click or type --yes):"
+  echo
+  echo "  curl -fsSL https://deploycenter.app/install.sh | sh     # the CLI (the Mac app: https://deploycenter.app)"
+  while IFS= read -r r; do [ -z "$r" ] || echo "  deploys team add $r"; done <<<"$repos"
+  echo "  deploys team doctor                                     # checks your GitHub login and the shared file"
+}
+
 team_doctor() {
   local me src r out bad=0
   me="$(team_me)"
@@ -480,7 +501,7 @@ team_expire() {
 # The branch head is the commit asked about; the ask is written to the team journal. Starts nothing.
 team_ask() {
   local p="$1" js="${2:-}" eff plat repo ref need sha me a
-  [ -n "$p" ] || die_usage "Usage: deploys team ask <project> [--json]"
+  [ -n "$p" ] || die "Usage: deploys team ask <project> [--json]"
   eff="$(team_effective)" || die "Could not work out the team config (see above)"
   jq -e --arg p "$p" '.projects | has($p)' <<< "$eff" >/dev/null || die "$p is not in the team config (deploys config lists the projects)"
   plat="$(jq -r --arg p "$p" '.projects[$p].platform.value // ""' <<< "$eff")"

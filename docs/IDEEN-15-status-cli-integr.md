@@ -34,6 +34,18 @@ Alle PRs gegen `main`, je Thema ein Branch, jeder mit Tests, `CHANGELOG.md` (`##
 | C63, C65, C67, C68, C70, C71, C72, C74, C75, C77, C82 | Notify/Post: abgelehnter Post nennt die Antwort, `--link` nur https, unbekannte Zone abgelehnt, Temp-Datei bei Signalen entfernt, GNU-`stat` zuerst, `DEPLOYS_NOTIFY_ALLOW_HTTP_HOSTS`, ntfy `Click`; Statusseite: Linux-Journal, User-Agent, README | #423 |
 | C15, C16, C18, C94 | MCP: Instruktionen nennen alle Untrusted-Werkzeuge (aus dem Code erzeugt), `offset` für die Journalsuche, Spalten nach Kopfzeile, Server-Titel | [#426](https://github.com/Pschmetzer/deploy-center/pull/426) |
 
+### Block C, Runde 5 (Statusseite und Badges)
+
+| Punkte | Was |
+| --- | --- |
+| C78, C79, C81, C83, C84, C91 (Teil) | Statusseite: `expect` (Status, Text, langsam), Verfügbarkeit aus `checks.jsonl`, JSON-Schemas für Konfiguration und `status.json`; Badges aus einer Vorlage mit Zeichenbreiten; VS Code validiert die Dateien. C75, C77, C82 waren schon gebaut. |
+
+### Block C, Runde 6 (Editoren und Übergreifendes)
+
+| Punkte | Was |
+| --- | --- |
+| C86, C88, C89, C90, C93, C94 (Raycast), C96, C98 (Teil), C101, C103 (Teil) | VS Code: lesende Aufgaben mit Problem-Matcher, Log-Kanal, Deploy-Fenster im Dialog ohne Vorschau, maskierte Notizen; Raycast und VS Code: klare Meldung bei zu viel Ausgabe, "Copy for AI" sagt, dass der Log Daten ist; Raycast liest das Journal nach Spaltennamen; Alfred meldet eine fehlende CLI; pre-push liest `caps.preview`; README-Tabelle und VERIFY für `.vsix`, Image und Action; MCP-Konfiguration für Codex, Gemini CLI und Zed. C85 und C104 waren schon gebaut. |
+
 ## Schon erledigt oder nicht zutreffend
 
 - B88 (Hook-Provider ohne `caps`): `hook_meta` hat ein `caps`-Objekt.
@@ -45,7 +57,7 @@ Alle PRs gegen `main`, je Thema ein Branch, jeder mit Tests, `CHANGELOG.md` (`##
 
 - B80 bis B87, B91, B92 (Provider-Fähigkeiten, neue Anbieter): jede braucht die echte API zum Prüfen (die Punkte sagen "API prüfen"); ohne Konto und Netz wären es Vermutungen in Fixtures. Cloudflare Pages nennt in `cloudflare_cancel` ausdrücklich, dass es keinen dokumentierten Weg gibt.
 - B44 bis B48, B17, B19, B21, B23, B25, B30 bis B32, B49 bis B74, B89, B103 bis B113, B114 bis B150 (außer B127, B148): Features und größere Umbauten, jeweils eigene Entwürfe; `deploys` steht nah an seiner Zeilengrenze (`scripts/check-size.sh`), neue Befehle gehören in `lib/`.
-- C5 bis C12, C14, C17, C19 bis C23, C26 (Rest), C37, C38, C45 bis C49, C54 bis C59, C64, C66, C69, C73, C76 bis C81, C83 bis C104: nicht in dieser Runde; keine Abhängigkeit zu den umgesetzten Punkten.
+- C5 bis C12, C14, C17, C19 bis C23, C26 (Rest), C37, C38, C45 bis C49, C54 bis C59, C64, C66, C69, C73, C76, C80, C97, C99, C100, C102: nicht in dieser Runde; keine Abhängigkeit zu den umgesetzten Punkten.
 
 ## Zur CI
 

@@ -30,7 +30,22 @@ enum Notify {
         // "Neutral notifications" holds for reminders, sessions and the day and week summaries too: they carry
         // project names, pull request titles and branches of private repos.
         let n = neutralText(title, body, failed: false, neutral: d.bool(forKey: "neutralNotifications"))
-        add(n.title, n.body, id: id, then: then)
+        // A note about a cloud session offers its pull request and muting the repo.
+        var category: String?, info: [String: String] = [:]
+        if let s = SessionNote.parse(id) {
+            guard !SessionMute.all(d).contains(s.repo) else { then?(false); return }
+            let row = SessionsWatch.shared.report?.sessions.first { "sessions-" + SessionsNews.key($0) == id }
+            category = NotifyRouter.sessionCategory
+            info = ["repo": s.repo, "url": row?.url ?? s.searchURL?.absoluteString ?? ""]
+        }
+        add(n.title, n.body, id: id, category: category, extra: info, then: then)
+    }
+    /// A note for later (the end of an allowance); the same id replaces the one that waits.
+    static func schedule(_ title: String, _ body: String, id: String, after: TimeInterval) {
+        let d = UserDefaults.standard
+        guard available, after > 0, d.object(forKey: "notifications") as? Bool ?? true else { return }
+        let n = neutralText(title, body, failed: false, neutral: d.bool(forKey: "neutralNotifications"))
+        add(n.title, n.body, id: id, after: after)
     }
     /// The lock-screen text: the real one, or (neutral) a note that something happened.
     static func neutralText(_ title: String, _ body: String, failed: Bool, neutral: Bool) -> (title: String, body: String) {
@@ -62,7 +77,7 @@ enum Notify {
     /// which open the window there; nothing runs by itself.
     /// `autoOn` with `key`: auto-deploy came back on; the notification offers "Turn off".
     /// With the window in front nothing is posted and no second reminder is made: the person sees the failure.
-    static func post(_ title: String, _ body: String, project: String? = nil, key: String? = nil, failed: Bool = false, rollBack: Bool = false, autoOn: Bool = false, silent: Bool = false) {
+    static func post(_ title: String, _ body: String, project: String? = nil, key: String? = nil, failed: Bool = false, rollBack: Bool = false, autoOn: Bool = false, silent: Bool = false, unknown: Bool = false) {
         let d = UserDefaults.standard
         guard available, !windowInFront, allowed(key: key, failed: failed, urgent: rollBack, d) else { return }
         // Quiet hours (Settings → Notifications): only failures still come.
@@ -84,7 +99,7 @@ enum Notify {
         let neutral = d.bool(forKey: "neutralNotifications")
         let (title, body) = neutralText(title, body, failed: failed, neutral: neutral)
         let category = autoOn && key != nil ? NotifyRouter.autoOnCategory
-            : failed && key != nil ? (rollBack ? NotifyRouter.brokenCategory : NotifyRouter.failedCategory)
+            : failed && key != nil ? (rollBack ? NotifyRouter.brokenCategory : unknown ? NotifyRouter.unknownCategory : NotifyRouter.failedCategory)
             : key != nil ? NotifyRouter.liveCategory : nil
         // A failure keeps one note per project (a newer one replaces it). Successes that follow each other (a queue,
         // a speed round) become one note that lists them; anything else stacks.
@@ -105,7 +120,7 @@ enum Notify {
             let wait = repeatWait(30 * 60, from: d.integer(forKey: "quietFrom"), to: d.integer(forKey: "quietTo"))
             // Neutral: "A deploy still needs a look", not "Still failing: A deploy needs a look".
             let again = neutral ? L("A deploy still needs a look", "Ein Deploy braucht noch einen Blick")
-                : L("Still failing: ", "Immer noch fehlgeschlagen: ") + title
+                : (unknown ? L("Still unclear: ", "Immer noch unklar: ") : L("Still failing: ", "Immer noch fehlgeschlagen: ")) + title
             add(again, body, id: escalationPrefix + key,
                 category: category, project: project, key: key, after: wait)
         }
@@ -207,7 +222,7 @@ enum Notify {
     }
     /// Asks first only when the person was never asked, so the first alarm of a run is not lost.
     private static func add(_ title: String, _ body: String, id: String, category: String? = nil, project: String? = nil,
-                            key: String? = nil, after: TimeInterval? = nil, silent: Bool = false,
+                            key: String? = nil, after: TimeInterval? = nil, silent: Bool = false, extra: [String: String] = [:],
                             then: (@MainActor (Bool) -> Void)? = nil) {
         guard available else { then?(false); return }
         withdrawn.remove(id)
@@ -217,11 +232,11 @@ enum Notify {
             let c = UNMutableNotificationContent()
             c.title = title; c.body = body
             // A deploy's end with the result sounds on already rang once.
-            c.sound = silent ? nil : .default
+            c.sound = silent || !NotifySound.on(category: category, id: id) ? nil : .default
             if let category { c.categoryIdentifier = category }
             // A broken production and the rollback countdown must get through a Focus mode.
             if category == NotifyRouter.brokenCategory || category == NotifyRouter.rollbackCategory { c.interruptionLevel = .timeSensitive }
-            var info: [String: String] = [:]
+            var info = extra
             if let project { info["project"] = project }
             if let key { info["key"] = key }
             c.userInfo = info
@@ -259,6 +274,8 @@ final class NotifyRouter: NSObject, UNUserNotificationCenterDelegate, @unchecked
     static let cancelAction = "cancel-rollback"
     static let failedCategory = "deploy-failed"
     static let brokenCategory = "live-broken"
+    /// The end of a run could not be read: the log and a later look, no "Retry" (it may be live).
+    static let unknownCategory = "deploy-unknown"
     static let logAction = "show-log"
     static let rollbackAction = "ask-rollback"
     static let autoOnCategory = "auto-on-again"
@@ -267,6 +284,9 @@ final class NotifyRouter: NSObject, UNUserNotificationCenterDelegate, @unchecked
     static let snoozeAction = "snooze"
     static let liveCategory = "deploy-live"
     static let openSiteAction = "open-site"
+    static let sessionCategory = "cloud-session"
+    static let openPRAction = "open-pr"
+    static let muteRepoAction = "mute-repo"
     /// "Retry …" (asks like the row's Deploy) and "Fix with Claude" of a failure.
     static let retryAction = "retry-deploy"
     static let fixAction = "fix-claude"
@@ -306,13 +326,19 @@ final class NotifyRouter: NSObject, UNUserNotificationCenterDelegate, @unchecked
         let site = UNNotificationAction(identifier: Self.openSiteAction, title: L("Open site", "Seite öffnen"), options: [.foreground])
         let retry = UNNotificationAction(identifier: Self.retryAction, title: L("Retry …", "Nochmal …"), options: [.foreground])
         let fix = UNNotificationAction(identifier: Self.fixAction, title: L("Fix with Claude", "Mit Claude beheben"), options: [.foreground])
-        center.setNotificationCategories([UNNotificationCategory(identifier: Self.liveCategory, actions: [site],
+        let pull = UNNotificationAction(identifier: Self.openPRAction, title: L("Open pull request", "Pull Request öffnen"), options: [.foreground])
+        let mute = UNNotificationAction(identifier: Self.muteRepoAction, title: L("Mute this repo", "Dieses Repo stumm"), options: [])
+        center.setNotificationCategories([UNNotificationCategory(identifier: Self.sessionCategory, actions: [pull, mute],
+                                                                 intentIdentifiers: [], options: []),
+                                          UNNotificationCategory(identifier: Self.liveCategory, actions: [site],
                                                                  intentIdentifiers: [], options: []),
                                           UNNotificationCategory(identifier: Self.rollbackCategory, actions: [cancel],
                                                                  intentIdentifiers: [], options: []),
                                           UNNotificationCategory(identifier: Self.failedCategory, actions: [log, retry, fix, later],
                                                                  intentIdentifiers: [], options: []),
                                           UNNotificationCategory(identifier: Self.brokenCategory, actions: [log, back, later],
+                                                                 intentIdentifiers: [], options: []),
+                                          UNNotificationCategory(identifier: Self.unknownCategory, actions: [log, later],
                                                                  intentIdentifiers: [], options: []),
                                           UNNotificationCategory(identifier: Self.autoOnCategory, actions: [off],
                                                                  intentIdentifiers: [], options: [])])
@@ -337,6 +363,10 @@ final class NotifyRouter: NSObject, UNUserNotificationCenterDelegate, @unchecked
         else if id == QuietDigest.id && response.actionIdentifier == UNNotificationDefaultActionIdentifier {
             // The bundle after the quiet hours: the list of the messages, each with its project.
             Task { @MainActor in self.route(.action(Self.digestAction, "")) }
+        }
+        else if response.actionIdentifier == Self.muteRepoAction, let repo = info["repo"] as? String { SessionMute.add(repo) }
+        else if response.actionIdentifier == Self.openPRAction, let s = info["url"] as? String, let url = URL(string: s) {
+            Task { @MainActor in SafeLink.open(url) }
         }
         else if [Self.logAction, Self.rollbackAction, Self.autoOffAction, Self.openSiteAction, Self.retryAction, Self.fixAction].contains(response.actionIdentifier), let key = info["key"] as? String {
             let a = response.actionIdentifier

@@ -42,7 +42,7 @@ prepare_main() {
       if [ ! -f "$PREPARE_FILE" ]; then if [ "${json:-0}" = 1 ]; then echo '{"scheduled":false}'; else echo "No prepared deploy is scheduled (deploys prepare on 08:30 --when-green --no-freeze)."; fi; return 0; fi
       if [ "${json:-0}" = 1 ]; then jq '. + {scheduled:true}' "$PREPARE_FILE"
       else jq -r '"Every \(if .weekdays then "weekday" else "day" end) at \(.at): get a deploy ready\(if .whenGreen then ", only green commits" else "" end)\(if .noFreeze then ", not in a closed window" else "" end); \(if .yes then "STARTS it (--yes stored)" else "starts nothing (you start it)" end)."' "$PREPARE_FILE"; fi ;;
-    *) die_usage "Usage: deploys prepare on [HH:MM] [--weekdays] [--when-green] [--no-freeze] [--yes] [--only <p>]... [--exclude <p>]... | off | status | show | run" ;;
+    *) die "Usage: deploys prepare on [HH:MM] [--weekdays] [--when-green] [--no-freeze] [--yes] [--only <p>]... [--exclude <p>]... | off | status | show | run" ;;
   esac
 }
 
@@ -56,7 +56,7 @@ prepare_on() {
       --only|--exclude) [ -n "${2:-}" ] || die_usage "$a takes a project name"; safe_name "$2"; args+=("$a" "$2"); shift ;;
       --platform) [ -n "${2:-}" ] || die_usage "--platform takes a platform"; is_provider "$2" || die_usage "--platform: \"$2\" is not a platform here"; args+=("$a" "$2"); shift ;;
       --max) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--max takes a number of projects, 1 or more" ;; esac; args+=("$a" "$2"); shift ;;
-      *) die_usage "Unknown option $a. Usage: deploys prepare on [HH:MM] [--weekdays] [--when-green] [--no-freeze] [--yes] [--only <p>]..." ;;
+      *) die "Unknown option $a. Usage: deploys prepare on [HH:MM] [--weekdays] [--when-green] [--no-freeze] [--yes] [--only <p>]..." ;;
     esac
     shift
   done

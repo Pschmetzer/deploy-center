@@ -254,6 +254,27 @@ if [ "$esc_min" -gt 0 ]; then
   found="$(jq -c --argjson e "$(jq -c .events <<<"$r")" '.events += $e' <<<"$found")"
 fi
 
+# Who looks after the project (`deploys owners`, owners.json; IDEEN-12 E #48): named in the message as "Owner". The most
+# exact entry wins: platform:name, then the name, then the longest prefix with *.
+owners='{}'; [ ! -s "$config/owners.json" ] || owners="$(jq -c '(.owners // {}) | if type == "object" then with_entries(select((.value | type) == "string"
+  and (.value | length) >= 1 and (.value | length) <= 60 and (.value | test("[\u0000-\u001f]") | not))) else {} end' "$config/owners.json" 2>/dev/null || echo '{}')"
+if [ "$owners" != '{}' ]; then
+  found="$(jq -c --argjson o "$owners" '.events |= map(. as $e
+    | ($o["\($e.platform // ""):\($e.project)"] // $o[$e.project]
+       // ([$o | to_entries[] | select(.key | endswith("*")) | select(.key[:-1] as $p | $e.project | startswith($p))] | max_by(.key | length) | .value?)) as $w
+    | if $w then . + {owner:$w} else . end)' <<<"$found")"
+  # An owner who is away (`deploys deputies`, deputies.json): the stand-in for today is named with them, "team-web (away: sam)".
+  if [ -s "$config/deputies.json" ]; then
+    found="$(TZ="$tz" jq -c --slurpfile d "$config/deputies.json" --argjson now "$now" '($now | strflocaltime("%Y-%m-%d")) as $t | (($d[0].deputies // {}) | if type == "object" then . else {} end) as $d
+      | .events |= map(if .owner and (($d[.owner] | type) == "object") and (($d[.owner].deputy | type) == "string") then
+          $d[.owner] as $x
+          | if (($x.from // "") != "" and $x.from > $t) or (($x.until // "") != "" and $x.until < $t)
+              or ($x.deputy | length) < 1 or ($x.deputy | length) > 60 or ($x.deputy | test("[\u0000-\u001f]")) then .
+            else .owner = "\(.owner) (away: \($x.deputy))" end
+        else . end)' <<<"$found" 2>/dev/null || printf '%s' "$found")"
+  fi
+fi
+
 # Each event with the routes it goes to, and whether it waits for the quiet hours to end. An event matches a
 # route's "events" by its status or by an alert (failed-twice, slower).
 plan="$(TZ="$tz" jq -c --argjson old "$old" --argjson routes "$routes" --argjson now "$now" '
@@ -287,7 +308,7 @@ title() {  # title <event json>: the one line of a list
     | "\(.project) \($w[.status])" + (if .status == "waiting" then " \(.waitingHours) h" + (if .pendingCommits then
         (if $lang == "de" then " (\(.pendingCommits) Commits)" else " (\(.pendingCommits) commits)" end) else "" end) else "" end) + (if .duration then " (\(.duration | dur))" else "" end)
       + (if .approvalsNeeded then " (\(.approvalsHave) / \(.approvalsNeeded))" else "" end)
-      + (if .commit then ", \(.commit[0:7])" else "" end) + (if .by then ", \(.by)" else "" end)
+      + (if .commit then ", \(.commit[0:7])" else "" end) + (if .by then ", \(.by)" else "" end) + (if .owner then " (\(.owner))" else "" end)
       + (if .failedInARow then (if $lang == "de" then " – \(.failedInARow) Mal in Folge" else " – \(.failedInARow) times in a row" end) else "" end)
       + (if .failingMinutes then (if $lang == "de" then " – seit \(.failingMinutes) min nicht behoben" else " – still failing after \(.failingMinutes) min" end) else "" end)
       + (if .usualDuration then (if $lang == "de" then " – langsamer, sonst \(.usualDuration | dur)" else " – slower, usually \(.usualDuration | dur)" end) else "" end)' <<<"$1"

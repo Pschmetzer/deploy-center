@@ -78,3 +78,19 @@ shasum -a 256 -c checksums.txt --ignore-missing
 (`curl -fsSL https://deploycenter.app/install.sh | sh`) macht dieselbe Prüfung, bevor es irgendetwas
 schreibt. Die Dateien sind reiner Text, lies sie also, bevor du sie ausführst; um sie mit dem Quelltext
 zu vergleichen: `git diff --no-index <entpackter Ordner>/deploys <Checkout beim Tag v<version>>/deploys`.
+
+## Die VS-Code-Erweiterung, das Docker-Image und die GitHub-Action
+
+- **Die `.vsix`.** Bau sie aus dem Tag und installiere diese Datei, oder vergleiche sie mit der
+  heruntergeladenen: Eine `.vsix` ist ein Zip, `unzip -l deploy-center-<version>.vsix` listet den
+  Inhalt, `unzip -p deploy-center-<version>.vsix extension/package.json | jq -r .version` nennt die Version.
+  Bauen: `git checkout v<version> && cd integrations/vscode && npm ci && npx vsce package --no-dependencies`.
+  Es gibt keine Laufzeit-Abhängigkeiten: Alles läuft aus `extension/dist/extension.js`.
+- **Das Docker-Image.** Es gibt kein veröffentlichtes Image: Bau es aus einem Checkout des Tags
+  (`docker build -f integrations/docker/Dockerfile …`, oder `Dockerfile.cron` für den Scheduler), dann
+  weißt du, was drin ist. `docker image inspect deploys --format '{{.Id}}'` nennt die ID zum Festhalten.
+- **Die GitHub-Action.** Pinne sie auf den vollen Commit-SHA eines Release-Tags, nicht auf den Tag:
+  `uses: Pschmetzer/deploy-center/integrations/action@<SHA mit 40 Zeichen>`. Prüfe, dass der SHA der
+  des Tags ist: `git ls-remote https://github.com/Pschmetzer/deploy-center refs/tags/v<version>` (bei
+  einem annotierten Tag ist die Zeile mit `^{}` der Commit). Dependabot (`github-actions`) schlägt
+  dann neue SHAs vor, mit dem Tag als Kommentar.

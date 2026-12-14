@@ -46,6 +46,8 @@ struct Setup: View {
     @Environment(\.openWindow) private var openWindow
     @State private var checking = false
     @State private var result: String?
+    /// The keyboard and VoiceOver start on the first command.
+    @FocusState private var focusedCommand: String?
 
     var body: some View {
         VStack(spacing: 14) {
@@ -56,6 +58,7 @@ struct Setup: View {
                 HStack {
                     Text(c).font(.system(.body, design: .monospaced)).textSelection(.enabled)
                     CopyButton(title: L("Copy \(c)", "\(c) kopieren"), systemImage: "doc.on.doc") { c }.buttonStyle(.borderless)
+                        .focused($focusedCommand, equals: c)
                     if TerminalRun.allowed.contains(c) {
                         Button(L("Run in Terminal", "Im Terminal ausführen")) { TerminalRun.open(c) }
                             .controlSize(.small)
@@ -63,6 +66,8 @@ struct Setup: View {
                     }
                 }
                 .padding(8).background(RoundedRectangle(cornerRadius: 6).fill(Color.secondary.opacity(0.12)))
+                // One group per command: VoiceOver reads the command with its buttons.
+                .accessibilityElement(children: .contain)
             }
             if let link { Button(link.0) { SafeLink.open(link.1) }.buttonStyle(.link) }
             if let details {
@@ -95,6 +100,7 @@ struct Setup: View {
             Text(ConnectNotes.readOnly).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
         }
         .padding(30).frame(maxWidth: 460).frame(maxWidth: .infinity, maxHeight: .infinity)
+        .defaultFocus($focusedCommand, commands.first)
         .overlay(alignment: .topTrailing) { HelpButton(topic: .setup).buttonStyle(.borderless).padding(12) }
     }
 }
@@ -187,6 +193,33 @@ struct CheckingAccessView: View {
     }
 }
 
+/// "Test key": one read at Render with the typed key. The key is only in the request's header,
+/// never in a log, on a command line or saved.
+enum RenderKeyTest {
+    static func request(_ key: String) -> URLRequest? {
+        guard let clean = Accounts.cleanKey(key), let url = URL(string: "https://api.render.com/v1/services?limit=1") else { return nil }
+        var r = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
+        r.setValue("Bearer " + clean, forHTTPHeaderField: "Authorization")
+        return r
+    }
+    /// The HTTP status, nil when nothing answered.
+    static func status(_ request: URLRequest) async -> Int? {
+        let session = URLSession(configuration: .ephemeral)
+        defer { session.finishTasksAndInvalidate() }
+        return ((try? await session.data(for: request, delegate: PublicRedirectDelegate()))?.1 as? HTTPURLResponse)?.statusCode
+    }
+    static func verdict(code: Int?) -> (ok: Bool, text: String) {
+        switch code {
+        case 200?: return (true, L("Render accepts this key. It is not saved yet.", "Render nimmt diesen Key an. Er ist noch nicht gespeichert."))
+        case 401?, 403?: return (false, KeyProblem.wrong.text)
+        case nil: return (false, KeyProblem.offline.text)
+        default:
+            let n = code ?? 0
+            return (false, L("Render answered \(n). The key was not checked.", "Render antwortet mit \(n). Der Key wurde nicht geprüft."))
+        }
+    }
+}
+
 struct RenderKeySetup: View {
     @ObservedObject var store: Store
     var onSaved: () -> Void = {}
@@ -194,6 +227,8 @@ struct RenderKeySetup: View {
     @State private var key = ""
     @State private var error: String?
     @State private var saving = false
+    @State private var testing = false
+    @State private var tested: (ok: Bool, text: String)?
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -206,6 +241,11 @@ struct RenderKeySetup: View {
             SecureField(L("Render API key", "Render-API-Key"), text: $key, prompt: Text("rnd_…"))
                 .textFieldStyle(.roundedBorder).frame(minWidth: 280, idealWidth: 320, maxWidth: 420)
                 .onSubmit { if canSave { save() } }
+                .onChange(of: key) { _, _ in tested = nil }
+            if let tested {
+                if tested.ok { Text(tested.text).font(.caption).foregroundStyle(.secondary) }
+                else { ErrorText(tested.text).multilineTextAlignment(.center) }
+            }
             if !key.isEmpty && !looksRight {
                 Text(L("A Render API key starts with rnd_.", "Ein Render-API-Key beginnt mit rnd_."))
                     .font(.caption).foregroundStyle(Color.warningText)
@@ -235,6 +275,9 @@ struct RenderKeySetup: View {
                 Button(L("Open Render", "Render öffnen")) {
                     NSWorkspace.shared.open(URL(string: "https://dashboard.render.com/u/settings#api-keys")!)
                 }
+                Button(testing ? L("Testing …", "Teste …") : L("Test key", "Key testen")) { test() }
+                    .disabled(!canSave || testing)
+                    .help(L("Asks Render whether it accepts the key. Nothing is saved.", "Fragt Render, ob der Key angenommen wird. Nichts wird gespeichert."))
                 Button(saving ? L("Saving …", "Speichere …") : L("Save key", "Key speichern")) { save() }
                     .buttonStyle(.borderedProminent).disabled(!canSave)
             }
@@ -248,6 +291,20 @@ struct RenderKeySetup: View {
     private var trimmed: String { key.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var looksRight: Bool { trimmed.hasPrefix("rnd_") && trimmed.count >= 10 }
     private var canSave: Bool { looksRight && !saving }
+    private func test() {
+        guard let request = RenderKeyTest.request(key) else { return }
+        testing = true; tested = nil
+        let asked = key
+        Task {
+            let code = await RenderKeyTest.status(request)
+            testing = false
+            // An answer about a key that was edited meanwhile says nothing about the new one.
+            guard asked == key else { return }
+            let r = RenderKeyTest.verdict(code: code)
+            tested = r
+            AccessibilityNotification.Announcement(r.text).post()
+        }
+    }
     private func save() {
         saving = true
         Task {

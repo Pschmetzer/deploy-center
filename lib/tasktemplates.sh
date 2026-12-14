@@ -46,7 +46,7 @@ tasktpl_lang() {  # tasktpl_lang <value>: sets TASKTPL_LANG or dies
 
 tasktpl_list() {
   local all
-  while [ "$#" -gt 0 ]; do case "$1" in --lang) tasktpl_lang "${2:-}"; shift ;; *) die_usage "Usage: deploys tasks templates [--lang en|de] [--json]" ;; esac; shift; done
+  while [ "$#" -gt 0 ]; do case "$1" in --lang) tasktpl_lang "${2:-}"; shift ;; *) die "Usage: deploys tasks templates [--lang en|de] [--json]" ;; esac; shift; done
   all="$(tasktpl_all)"
   if [ "${json:-0}" = 1 ]; then printf '%s\n' "$all"; return 0; fi
   printf '%s\n' "$all" | jq -r '.[] | "\(.id)\t\(.name)\t\(.text | .[0:60])…"' | table
@@ -69,13 +69,13 @@ tasktpl_add_json() {
 tasktpl_add() {
   local ids=() all=0 want known bad r
   while [ "$#" -gt 0 ]; do
-    case "$1" in --all) all=1 ;; --lang) tasktpl_lang "${2:-}"; shift ;; -*) die_usage "Usage: deploys tasks template add <id>... | --all [--lang en|de]" ;; *) ids+=("$1") ;; esac
+    case "$1" in --all) all=1 ;; --lang) tasktpl_lang "${2:-}"; shift ;; -*) die "Usage: deploys tasks template add <id>... | --all [--lang en|de]" ;; *) ids+=("$1") ;; esac
     shift
   done
   known="$(tasktpl_all | jq -c 'map(.id)')"
   if [ "$all" = 1 ]; then want="$known"
   else
-    [ "${#ids[@]}" -gt 0 ] || die_usage "Usage: deploys tasks template add <id>... | --all (the list: deploys tasks templates)"
+    [ "${#ids[@]}" -gt 0 ] || die "Usage: deploys tasks template add <id>... | --all (the list: deploys tasks templates)"
     want="$(printf '%s\n' "${ids[@]}" | jq -Rsc 'split("\n") | map(select(length > 0)) | unique')"
   fi
   bad="$(jq -r --argjson k "$known" 'map(select(. as $x | $k | index($x) | not)) | join(", ")' <<<"$want")"
@@ -105,7 +105,7 @@ tasktpl_preset_get() { tasktpl_presets_all | jq -c --arg id "$1" '.[] | select(.
 
 tasktpl_presets_list() {
   local p
-  while [ "$#" -gt 0 ]; do case "$1" in --lang) tasktpl_lang "${2:-}"; shift ;; *) die_usage "Usage: deploys tasks presets [--lang en|de] [--json]" ;; esac; shift; done
+  while [ "$#" -gt 0 ]; do case "$1" in --lang) tasktpl_lang "${2:-}"; shift ;; *) die "Usage: deploys tasks presets [--lang en|de] [--json]" ;; esac; shift; done
   # With the templates' texts, so the app needs one call.
   p="$(tasktpl_presets_all | jq -c --argjson t "$(tasktpl_all)" 'map(. as $p | . + {templates:[$p.blocks[] as $b | $t[] | select(.id == $b)]})')"
   if [ "${json:-0}" = 1 ]; then printf '%s\n' "$p"; return 0; fi

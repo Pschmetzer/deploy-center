@@ -92,7 +92,8 @@ export function childEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEn
   for (const [k, v] of Object.entries(env)) if (FOR_CLI.test(k) || pass.has(k)) out[k] = v;
   const parts = (out.PATH ?? "").split(path.delimiter).filter(Boolean);
   for (const d of ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"]) if (!parts.includes(d)) parts.push(d);
-  return { ...out, PATH: parts.join(path.delimiter), NO_COLOR: "1" };
+  // DEPLOYS_SOURCE: the journal notes where a start came from.
+  return { ...out, PATH: parts.join(path.delimiter), NO_COLOR: "1", DEPLOYS_SOURCE: out.DEPLOYS_SOURCE || "vscode" };
 }
 
 const MAX_OUTPUT = 32 * 1024 * 1024;
@@ -123,10 +124,10 @@ export function makeRunner(cli: string, env: NodeJS.ProcessEnv = childEnv()): Ru
         return;
       }
       const out: Buffer[] = [], err: Buffer[] = [];
-      let size = 0, timedOut = false, done = false, spawnError = "";
+      let size = 0, timedOut = false, done = false, spawnError = "", tooBig = false;
       const take = (into: Buffer[]) => (b: Buffer) => {
         size += b.length;
-        if (size > MAX_OUTPUT) { killGroup(child, "SIGKILL"); return; }
+        if (size > MAX_OUTPUT) { tooBig = true; killGroup(child, "SIGKILL"); return; }
         into.push(b);
       };
       child.stdout?.on("data", take(out));
@@ -144,6 +145,11 @@ export function makeRunner(cli: string, env: NodeJS.ProcessEnv = childEnv()): Ru
         if (hard) clearTimeout(hard);
         // Children that outlived a timed-out CLI (a sleep, a stuck curl) go too.
         if (timedOut) killGroup(child, "SIGKILL");
+        // Too much output: say so plainly instead of handing on a cut-off text that would not parse.
+        if (tooBig && !timedOut) {
+          resolve({ code: code || 1, stdout: "", stderr: `deploys ${args.join(" ")} printed more than ${MAX_OUTPUT / 1024 / 1024} MB and was stopped. Narrow it (a project, --since) or run it in a terminal.`, timedOut });
+          return;
+        }
         resolve({ code, stdout: Buffer.concat(out).toString(), stderr: Buffer.concat(err).toString() || spawnError, timedOut });
       };
       child.on("error", (e) => { spawnError = e.message; finish(1); });

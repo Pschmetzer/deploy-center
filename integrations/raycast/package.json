@@ -12,7 +12,13 @@
     "vercel",
     "render",
     "deploy",
-    "deployment"
+    "deployment",
+    "netlify",
+    "cloudflare-pages",
+    "amplify",
+    "digitalocean",
+    "coolify",
+    "auto-deploy"
   ],
   "license": "MIT",
   "platforms": [

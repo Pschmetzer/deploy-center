@@ -20,6 +20,8 @@ esac
 [[ "$new" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "not a version: $new"
 [ "$new" != "$cur" ] || die "VERSION is $cur already"
 grep -q '^## Unreleased' CHANGELOG.md || die "CHANGELOG.md has no \"## Unreleased\""
+# The lines of the pull requests (changes/*.md) go under it first.
+[ ! -f scripts/changelog.py ] || python3 scripts/changelog.py || die "changelog fragments could not be merged"
 grep -q "^## \[\{0,1\}${new//./\\.}\]\{0,1\}\( \|$\)" CHANGELOG.md && die "CHANGELOG.md has \"## $new\" already"
 awk '/^## Unreleased/{f=1;next} /^## /{f=0} f&&/^- /{n++} END{exit n?0:1}' CHANGELOG.md \
   || die "nothing under \"## Unreleased\" to release"

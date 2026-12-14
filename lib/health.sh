@@ -104,7 +104,7 @@ health_main() {
       --days) case "${2:-}" in ''|*[!0-9]*|0|???????*) die_usage "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
       --project) [ -n "${2:-}" ] || die_usage "--project takes a project name"; project="$2"; shift ;;
       --no-ci) ci=0 ;;
-      *) die_usage "Unknown option $1. Usage: deploys health [--days 30] [--project <name>] [--no-ci] [--json]" ;;
+      *) die "Unknown option $1. Usage: deploys health [--days 30] [--project <name>] [--no-ci] [--json]" ;;
     esac
     shift
   done
@@ -187,7 +187,7 @@ weeks_main() {
       --by-project) byproj=1 ;;
       --days) case "${2:-}" in ''|*[!0-9]*|0|???????*) die_usage "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
       --project) [ -n "${2:-}" ] || die_usage "--project takes a project name"; project="$2"; shift ;;
-      *) die_usage "Unknown option $1. Usage: deploys weeks [--days 7] [--project <name> | --by-project] [--json]" ;;
+      *) die "Unknown option $1. Usage: deploys weeks [--days 7] [--project <name> | --by-project] [--json]" ;;
     esac
     shift
   done

@@ -28,11 +28,35 @@ RISK_DEF='def re_mig: "(^|/)(migrations?|migrate|prisma|drizzle|alembic|flyway|l
   | ([(.files // [])[] | select(.filename | test(re_gen) | not) | (.additions // 0) + (.deletions // 0)] | add // 0) as $sized
   | ([(.files // [])[] | (.additions // 0) + (.deletions // 0)] | add // 0) as $lines
   | ($f | length) as $n
+  # Added lines of a patch (GitHub sends .patch per file, cut for very large files): what the diff itself says.
+  | def added: (.patch // "") | split("\n") | map(select(startswith("+") and (startswith("+++") | not)) | .[1:]);
+    def nocomment: map(select(test("^\\s*(--|#|//)") | not));
+  # Destructive SQL in a migration: data that a rollback does not bring back.
+  ([(.files // [])[] | select(.filename | test(re_mig)) | select(added | nocomment | any(.[];
+      test("\\b(DROP\\s+(TABLE|COLUMN|INDEX|SCHEMA|DATABASE|VIEW)|TRUNCATE(\\s+TABLE)?\\s+\\w|DELETE\\s+FROM\\s+\\w+\\s*;|remove_column|drop_table|dropColumn|dropTable|op\\.drop_(table|column))\\b"; "i")
+      or (test("ADD\\s+(COLUMN\\s+)?\\S+\\s+.*NOT\\s+NULL"; "i") and (test("DEFAULT"; "i") | not)))) | .filename]) as $drop
+  # A workflow that deploys by itself: a deploy from CI goes past the app (and past its deploy window).
+  | ([(.files // [])[] | select(.filename | test("^\\.github/workflows/|(^|/)\\.gitlab-ci\\.yml$")) | select(added | nocomment | any(.[];
+      test("vercel\\s+(deploy\\s+)?.*--prod|netlify\\s+deploy\\s+.*--prod|api\\.vercel\\.com/v1/integrations/deploy/|api\\.render\\.com/deploy/|api\\.netlify\\.com/build_hooks/|flyctl\\s+deploy|railway\\s+up|wrangler\\s+(pages\\s+)?deploy|amondnet/vercel-action|nwtgck/actions-netlify|johnbeynon/render-deploy-action"; "i"))) | .filename]) as $selfdeploy
+  # A lockfile that changed while no manifest did: a regenerated lockfile can move versions nobody asked for.
+  | ([$lock[] | select(test(re_gen))]) as $lockonly
+  | ([$lock[] | select(test(re_gen) | not)]) as $manifest
+  # A waiting commit that reverts the live commit: shipping it takes back what is live now.
+  # An API description that loses lines (a path, a field, a response): clients built against it may break.
+  | ([(.files // [])[] | select(.filename | test("(^|/)(openapi|swagger)[^/]*\\.(ya?ml|json)$|\\.graphqls?$|(^|/)[^/]+\\.proto$"; "i"))
+      | select((.deletions // 0) > 0) | .filename]) as $api
+  | ((.base_commit.sha // "") as $live | if $live == "" then [] else
+      [(.commits // [])[] | select((.commit.message // "") | test("This reverts commit " + $live[0:7])) | .sha[0:7]] end) as $revert
   | [ (if ($mig | length) > 0 then {kind:"migrations", level:"red", files:$mig[0:10], text:"database migrations: \(some($mig))"} else empty end),
+      (if ($drop | length) > 0 then {kind:"destructive", level:"red", files:$drop[0:10], text:"destructive database change (drops or empties data): \(some($drop))"} else empty end),
       (if ($lock | length) > 0 then {kind:"lockfile", level:"yellow", files:$lock[0:10], text:"dependencies changed: \(some($lock))"} else empty end),
       (if ($rt | length) > 0 then {kind:"runtime", level:"yellow", files:$rt[0:10], text:"runtime version changed: \(some($rt))"} else empty end),
       (if ($env | length) > 0 then {kind:"env", level:"yellow", files:$env[0:10], text:"environment files: \(some($env))"} else empty end),
       (if ($cfg | length) > 0 then {kind:"config", level:"yellow", files:$cfg[0:10], text:"build or platform config: \(some($cfg))"} else empty end),
+      (if ($selfdeploy | length) > 0 then {kind:"selfdeploy", level:"yellow", files:$selfdeploy[0:10], text:"a CI workflow that deploys by itself: \(some($selfdeploy))"} else empty end),
+      (if ($lockonly | length) > 0 and ($manifest | length) == 0 then {kind:"lockonly", level:"yellow", files:$lockonly[0:10], text:"a lockfile changed without its manifest: \(some($lockonly))"} else empty end),
+      (if ($api | length) > 0 then {kind:"api", level:"yellow", files:$api[0:10], text:"API description loses lines (clients may break): \(some($api))"} else empty end),
+      (if ($revert | length) > 0 then {kind:"revert", level:"yellow", files:[], text:"reverts the live commit: \($revert | join(", "))"} else empty end),
       (if $sized > 3000 or $n >= 100 then {kind:"size", level:"yellow", files:[], text:"a very large diff: \($n) files, \($sized) lines"}
        elif $sized > 500 or $n > 30 then {kind:"size", level:"yellow", files:[], text:"a large diff: \($n) files, \($sized) lines"} else empty end) ] as $r
   | {level:(if any($r[]; .level == "red") then "red" elif ($r | length) > 0 then "yellow" else "green" end),

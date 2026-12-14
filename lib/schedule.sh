@@ -9,6 +9,7 @@
 # known is left out too. The left-out rows go to $failskip (PREVIEW_ROWS, action "would-skip").
 failskip="[]"
 skip_failed() {
+  ! declare -F af_rule >/dev/null || af_rule
   local f="(($AUTOFIX_FAILED or $AUTOFIX_REPORT_ONLY) and ((.latestSha // null) == null or .latestSha == .headSha))"
   failskip="$(echo "$list" | jq -c "[.[] | select($f)] | map(.latestSha // null) as \$ls | ($PREVIEW_ROWS)"' | [to_entries[] | .key as $k
       | .value + {action:"would-skip", reason:(if $ls[$k] then "its last build failed at \($ls[$k][0:7]) and nothing is new since"
@@ -136,7 +137,7 @@ sched_named_on() {  # sched_named_on <name> <HH:MM> <weekdays: 1 or empty> [<dep
   ! command -v launchctl >/dev/null 2>&1 || echo "\"$n\": deploy-changed --yes${*:+ $*} runs every $([ -n "$wkd" ] && echo "weekday" || echo day) at $at. Off: deploys schedule off --name $n"
 }
 sched_named_off() {
-  [[ "$1" =~ ^[a-z0-9][a-z0-9-]{0,30}$ ]] || die_usage "Usage: deploys schedule off --name <name>"
+  [[ "$1" =~ ^[a-z0-9][a-z0-9-]{0,30}$ ]] || die "Usage: deploys schedule off --name <name>"
   jq -e --arg n "$1" 'has($n)' <<<"$(sched_named)" >/dev/null || die "No daily deploy named \"$1\" (deploys schedule status)."
   job_off "app.deploycenter.daily.$1"
   sched_named_save "$(jq -c --arg n "$1" 'del(.[$n])' <<<"$(sched_named)")"
@@ -195,7 +196,7 @@ schedule_main() {
     every) sched_every "${@:3}" ;;
     off)
       if [ "${3:-}" = --name ]; then sched_named_off "${4:-}"; return; fi
-      [ -z "${3:-}" ] || die_usage "Usage: deploys schedule off [--name <name>]"
+      [ -z "${3:-}" ] || die "Usage: deploys schedule off [--name <name>]"
       sched_named_all_off
       job_off "$DAILY_LABEL"; rm -f "$sf" "$(sched_skip_file)"
       # Off is off: the interval deploy goes too, so one word stops every automatic deploy of this command.
@@ -204,7 +205,7 @@ schedule_main() {
     skip-next)
       # skip-next [--days N]: the next N runs (1 by default) start nothing; the job stays.
       local n=1 dates
-      case "${3:-}" in "") ;; --days) case "${4:-}" in ''|*[!0-9]*|0) die_usage "--days takes a number of runs, 1 to 31" ;; esac; n="$4" ;; *) die_usage "Usage: deploys schedule skip-next [--days N] | skip-clear" ;; esac
+      case "${3:-}" in "") ;; --days) case "${4:-}" in ''|*[!0-9]*|0) die_usage "--days takes a number of runs, 1 to 31" ;; esac; n="$4" ;; *) die "Usage: deploys schedule skip-next [--days N] | skip-clear" ;; esac
       [ "$n" -le 31 ] || die_usage "--days takes a number of runs, 1 to 31"
       [ -f "$sf" ] || die "The daily deploy is off: there is nothing to skip (deploys schedule daily)"
       dates="$(sched_run_dates "$sf" "$n")" || die "$sf could not be read"
@@ -216,7 +217,7 @@ schedule_main() {
       # skip <YYYY-MM-DD>... [--undo]: fixed days (a holiday in three weeks) start nothing; the job stays (IDEEN-21-cli-b #4).
       local a undo="" want="" today bad=""
       for a in "${@:3}"; do case "$a" in --undo) undo=1 ;; *) want="$want$a"$'\n' ;; esac; done
-      [ -n "$want" ] || die_usage "Usage: deploys schedule skip <YYYY-MM-DD>... [--undo]"
+      [ -n "$want" ] || die "Usage: deploys schedule skip <YYYY-MM-DD>... [--undo]"
       today="$(now_parts)"; today="${today##* }"
       bad="$(printf '%s' "$want" | jq -Rr --arg t "$today" 'select(length > 0) | . as $d
         | if (test("^[0-9]{4}-[0-9]{2}-[0-9]{2}$") | not) or ((((. + "T12:00:00Z") | fromdateiso8601?) // 0 | strftime("%Y-%m-%d")) != $d) then "\($d) is no date (YYYY-MM-DD)"
@@ -241,6 +242,6 @@ schedule_main() {
       elif [ "$(jq -r '.every.scheduled // false' <<<"$st")" = true ] || [ "$(jq -r '.every.minutes // empty' <<<"$st")" != "" ]; then sched_every_text "$(jq -c .every <<<"$st")"
       else echo "$st" | jq -r 'if .at then "daily at \(.at)\(if (.args | length) > 0 then " (\(.args | join(" ")))" else "" end): \(if .scheduled then "on" else "set, but launchd has no job (deploys schedule daily again)" end)\(if (.skipped | length) > 0 then "; skips \(.skipped | join(", "))" else "" end)" else "off" end'
         jq -r '.named // {} | to_entries[] | "daily \"\(.key)\" at \(.value.at)\(if (.value.args | length) > 0 then " (\(.value.args | join(" ")))" else "" end)"' <<<"$st"; fi ;;
-    *) die_usage "Usage: deploys schedule daily [HH:MM] [--when-green] [--by-rules] [--strict] | every <15m|30m|1h> [--skip-failed] | every off | off | status [--json] | skip-next [--days N] | skip <YYYY-MM-DD>... [--undo] | skip-clear" ;;
+    *) die "Usage: deploys schedule daily [HH:MM] [--when-green] [--by-rules] [--strict] | every <15m|30m|1h> [--skip-failed] | every off | off | status [--json] | skip-next [--days N] | skip <YYYY-MM-DD>... [--undo] | skip-clear" ;;
   esac
 }

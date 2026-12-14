@@ -2,7 +2,10 @@
 # lib/clean.sh — `deploys clean`: free disk space that old git worktrees hold.
 #
 #   deploys clean [--root <dir>]... [--days 2] [--worktrees] [--min-free <GB>] [--yes] [--json]
-#   deploys clean schedule on|off|status [--min-free 60]   a daily LaunchAgent that runs `clean --yes --docker`
+#   deploys clean schedule on|off|status [--min-free 60] [--worktrees|--no-worktrees]
+#                  a daily LaunchAgent that runs `clean --yes --docker`
+#   deploys clean schedule worktrees on|off   merged worktrees go too, without a click: by the daily run and every
+#                  few hours by the perf agent ("worktrees" and "worktreesEveryHours", default 4, in clean.json)
 #   --docker       also Docker's build cache older than 3 days and dangling images (never containers, volumes or
 #                  tagged images); skipped when Docker does not run. Set "docker": false in clean.json to leave it.
 #
@@ -17,9 +20,10 @@
 #   worktrees      (--worktrees) the whole worktree, when it has no uncommitted change and everything on it is
 #                  in origin/main already (merged, squash merges too), so it went out with the next deploy.
 #                  Removed with `git worktree remove` (no --force: git itself refuses a worktree with changes);
-#                  the branch stays.
+#                  the branch stays. Left alone: locked worktrees, a folder a running process works in, and the folder
+#                  of a Claude app session that is not archived.
 #
-# clean.json in the config folder (optional): {"roots":["~/Code"],"days":2,"minFreeGB":60}
+# clean.json in the config folder (optional): {"roots":["~/Code"],"days":2,"minFreeGB":60,"worktrees":true}
 # minFreeGB is the default of `clean schedule on`; a run by hand cleans whatever the disk has free.
 # Sourced by deploys; uses die, journal_add and CONFIG_DIR.
 
@@ -71,7 +75,7 @@ clean_rm() {  # clean_rm <worktree> <relative dir>
 }
 
 clean_main() {
-  local roots=() days="" yes=0 wts=0 dock=0 minfree="" r
+  local roots=() days="" yes=0 wts=0 wtsonly=0 dock=0 minfree="" r
   # Looking must not count as use: git status would otherwise rewrite the index and make a worktree "recent".
   local GIT_OPTIONAL_LOCKS=0; export GIT_OPTIONAL_LOCKS
   [ "${1:-}" != schedule ] || { shift; clean_schedule "$@"; return; }
@@ -81,10 +85,12 @@ clean_main() {
       --days) [[ "${2:-}" =~ ^[0-9]+$ ]] || die_usage "--days needs a number"; days="$2"; shift 2 ;;
       --min-free) [[ "${2:-}" =~ ^[0-9]+$ ]] || die_usage "--min-free needs a number of GB"; minfree="$2"; shift 2 ;;
       --worktrees) wts=1; shift ;;
+      --auto-worktrees) [ "$(clean_cfg .worktrees)" != true ] || wts=1; shift ;;   # the daily run
+      --only-worktrees) wts=1; wtsonly=1; shift ;;                               # the perf agent's run
       --docker) dock=1; shift ;;
       --yes) yes=1; shift ;;
       --json) shift ;;
-      *) die_usage "Unknown option $1. Usage: deploys clean [--root <dir>]... [--days 2] [--worktrees] [--docker] [--min-free <GB>] [--yes] [--json]" ;;
+      *) die "Unknown option $1. Usage: deploys clean [--root <dir>]... [--days 2] [--worktrees] [--docker] [--min-free <GB>] [--yes] [--json]" ;;
     esac
   done
   if [ ${#roots[@]} -eq 0 ]; then
@@ -103,11 +109,25 @@ clean_main() {
     return 0
   fi
 
+  # One deleting run at a time: the daily one and the perf agent's may meet.
+  local lock="$CONFIG_DIR/locks/clean.lock"
+  if [ "$yes" = 1 ] && declare -F job_lock >/dev/null; then
+    mkdir -p "$CONFIG_DIR/locks"
+    job_lock "$lock" || { echo "A cleanup is running; try again in a few minutes." >&2; [ "${json:-0}" != 1 ] || echo '{"skipped":true,"busy":true,"items":[]}'; return 0; }
+    trap_fn job_unlock "$lock"
+  fi
+
   local items; items="$(mktemp)"
   # Folders that running processes work in (a dev server): their node_modules and build output stay.
   local cwds=""
   if declare -F disk_wt_cwds >/dev/null; then cwds="$(disk_wt_cwds)" || { rm -f "$items"; die "The running processes could not be listed (lsof); nothing was deleted."; }; fi
-  local repo wt br head main kb d n_kept=0
+  # The folders of the Claude app sessions that are not archived: their worktrees stay, with no process in them too.
+  local sessions=""
+  if [ "$wts" = 1 ] && declare -F disk_wt_sessions >/dev/null; then
+    # Both as written and with symlinks resolved, as git names a worktree.
+    sessions="$(disk_wt_sessions | while IFS= read -r d; do printf '%s\n' "$d"; (cd -P "$d" 2>/dev/null && pwd -P) || true; done)"
+  fi
+  local repo wt br lk head main kb d n_kept=0
   for r in "${roots[@]}"; do
     [ -d "$r" ] || { echo "Not a folder: $r" >&2; continue; }
     for repo in "$r"/*/; do
@@ -120,16 +140,18 @@ clean_main() {
         main="$(git -C "$repo" rev-parse -q --verify origin/main 2>/dev/null || git -C "$repo" rev-parse -q --verify origin/master 2>/dev/null || true)"
       fi
       # The first entry is the main checkout: never touched.
-      while IFS=$'\t' read -r wt br; do
+      while IFS=$'\t' read -r wt br lk; do
         [ -d "$wt" ] || continue
         if clean_recent "$wt" "$days"; then n_kept=$((n_kept+1)); continue; fi
         if declare -F disk_wt_used >/dev/null && disk_wt_used "$cwds" "$wt"; then n_kept=$((n_kept+1)); continue; fi
-        if [ "$wts" = 1 ] && [ -n "$main" ] && [ -z "$(git -C "$wt" status --porcelain 2>/dev/null | head -n 1)" ]; then
+        if [ "$wts" = 1 ] && [ -n "$main" ] && [ "$lk" != 1 ] && [ -z "$(git -C "$wt" status --porcelain 2>/dev/null | head -n 1)" ] \
+           && ! { declare -F disk_wt_used >/dev/null && disk_wt_used "$sessions" "$wt"; }; then
           head="$(git -C "$wt" rev-parse HEAD 2>/dev/null)"
           if [ -n "$head" ] && clean_merged "$repo" "$main" "$head"; then
             printf 'worktree\t%s\t%s\t%s\t%s\n' "$(clean_kb "$wt")" "$repo" "$wt" "$br" >> "$items"; continue
           fi
         fi
+        [ "$wtsonly" = 0 ] || continue
         for d in $CLEAN_DIRS; do
           [ -d "$wt/$d" ] && [ ! -L "$wt/$d" ] || continue
           git -C "$wt" check-ignore -q "$d" 2>/dev/null || continue
@@ -138,8 +160,8 @@ clean_main() {
           printf 'build\t%s\t%s\t%s\t%s\n' "$kb" "$repo" "$wt" "$d" >> "$items"
         done
       done < <(git -C "$repo" worktree list --porcelain 2>/dev/null | awk '
-        /^worktree /{p=substr($0,10); b="(detached)"} /^branch /{b=substr($0,19)}
-        /^$/{ if (n++) print p "\t" b; p="" } END{ if (p!="" && n++) print p "\t" b }')
+        /^worktree /{p=substr($0,10); b="(detached)"; l=0} /^branch /{b=substr($0,19)} /^locked/{l=1}
+        /^$/{ if (n++) print p "\t" b "\t" l; p="" } END{ if (p!="" && n++) print p "\t" b "\t" l }')
     done
   done
 
@@ -156,7 +178,7 @@ clean_main() {
         # .env and other ignored files go to the backup folder first (git worktree remove deletes them); a worktree whose
         # backup fails stays.
         if declare -F disk_retire_worktree >/dev/null; then
-          disk_retire_worktree "$p" "$rp" >/dev/null 2>&1 && done_kb=$((done_kb + kb2)) || failed=$((failed+1))
+          DISK_RETIRE_CLEAN=1 disk_retire_worktree "$p" "$rp" >/dev/null 2>&1 && done_kb=$((done_kb + kb2)) || failed=$((failed+1))
         else
           git -C "$rp" worktree remove "$p" 2>/dev/null && done_kb=$((done_kb + kb2)) || failed=$((failed+1))
         fi
@@ -198,16 +220,55 @@ clean_docker() {
 }
 
 CLEAN_LABEL="com.deploycenter.clean"
+# clean.json "worktrees", keeping the rest of the file.
+clean_set_worktrees() {  # clean_set_worktrees true|false
+  local f="$CONFIG_DIR/clean.json" cur='{}'
+  mkdir -p "$CONFIG_DIR"
+  [ ! -f "$f" ] || cur="$(jq -c 'if type == "object" then . else error("not an object") end' "$f" 2>/dev/null)" || die "$f is not valid JSON."
+  jq --argjson v "$1" '. + {worktrees: $v}' <<<"$cur" | atomic_write "$f"
+}
+
+clean_every_hours() { local h; h="$(clean_cfg .worktreesEveryHours)"; [[ "$h" =~ ^[1-9][0-9]*$ ]] || h=4; echo "$h"; }
+
+# From perf tick: with "worktrees" on, merged worktrees go every few hours, detached so the tick does not wait.
+clean_tick() {  # clean_tick <level green|yellow|red>
+  [ "${1:-}" != red ] && [ "$(clean_cfg .worktrees)" = true ] && [ -n "$(clean_cfg '.roots[]?')" ] || return 0
+  declare -F disk_detach >/dev/null || return 0
+  local stamp="$CONFIG_DIR/clean-worktrees.stamp" now last
+  now="$(date +%s)"; last="$(cat "$stamp" 2>/dev/null)" || last=0; [[ "$last" =~ ^[0-9]+$ ]] || last=0
+  [ $(( now - last )) -ge $(( $(clean_every_hours) * 3600 )) ] || return 0
+  echo "$now" | atomic_write "$stamp"
+  disk_detach "$CONFIG_DIR/clean.log" clean --yes --only-worktrees
+}
+
 clean_schedule() {
   local plist="$HOME/Library/LaunchAgents/$CLEAN_LABEL.plist" minfree me
   minfree="$(clean_cfg .minFreeGB)"; [ -n "$minfree" ] || minfree=60
   case "${1:-status}" in
+    worktrees)
+      case "${2:-}" in
+        on) [ -n "$(clean_cfg '.roots[]?')" ] || die "Set the folders first: $CONFIG_DIR/clean.json {\"roots\":[\"~/Code\"]}"
+            # A daily agent from before the switch does not look at it: install it again, with its own minimum.
+            if [ -f "$plist" ] && ! grep -q -- '--auto-worktrees' "$plist"; then
+              local oldmin; oldmin="$(sed -n 's#.*<string>--min-free</string><string>\([0-9]*\)</string>.*#\1#p' "$plist" | head -n 1)"
+              clean_schedule on --min-free "${oldmin:-$minfree}" >/dev/null
+            fi
+            clean_set_worktrees true; echo "Merged worktrees are removed by the daily cleanup and every $(clean_every_hours) h by the perf agent."
+            [ -f "$plist" ] || echo "The daily cleanup is off: deploys clean schedule on"
+            [ -f "$HOME/Library/LaunchAgents/app.deploycenter.perf.plist" ] || echo "The perf agent is off: deploys perf install --yes" ;;
+        off) clean_set_worktrees false; echo "Worktrees are not removed automatically." ;;
+        *) die "Usage: deploys clean schedule worktrees on|off" ;;
+      esac ;;
     on)
-      case "$#:${2:-}" in
-        1:) ;;
-        3:--min-free) [[ "$3" =~ ^[0-9]+$ ]] || die_usage "--min-free needs a number of GB"; minfree="$3" ;;
-        *) die_usage "Usage: deploys clean schedule on [--min-free 60]" ;;
-      esac
+      shift; local wtflag=""
+      while [ $# -gt 0 ]; do
+        case "$1" in
+          --min-free) [[ "${2:-}" =~ ^[0-9]+$ ]] || die_usage "--min-free needs a number of GB"; minfree="$2"; shift 2 ;;
+          --worktrees) wtflag=true; shift ;;
+          --no-worktrees) wtflag=false; shift ;;
+          *) die "Usage: deploys clean schedule on [--min-free 60] [--worktrees|--no-worktrees]" ;;
+        esac
+      done
       [ -n "$(clean_cfg '.roots[]?')" ] || die "Set the folders first: $CONFIG_DIR/clean.json {\"roots\":[\"~/Code\"]}"
       me="$(cd "$(dirname "${SELF:?}")" && pwd)/$(basename "$SELF")"
       mkdir -p "$HOME/Library/LaunchAgents" "$CONFIG_DIR"
@@ -216,7 +277,7 @@ clean_schedule() {
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>Label</key><string>$CLEAN_LABEL</string>
-  <key>ProgramArguments</key><array><string>/bin/bash</string><string>$me</string><string>clean</string><string>--yes</string><string>--docker</string><string>--min-free</string><string>$minfree</string></array>
+  <key>ProgramArguments</key><array><string>/bin/bash</string><string>$me</string><string>clean</string><string>--yes</string><string>--docker</string><string>--auto-worktrees</string><string>--min-free</string><string>$minfree</string></array>
   <key>StartCalendarInterval</key><dict><key>Hour</key><integer>4</integer><key>Minute</key><integer>30</integer></dict>
   <key>StandardOutPath</key><string>$CONFIG_DIR/clean.log</string>
   <key>StandardErrorPath</key><string>$CONFIG_DIR/clean.log</string>
@@ -224,12 +285,15 @@ clean_schedule() {
 P
       launchctl bootout "gui/$(id -u)/$CLEAN_LABEL" 2>/dev/null || true
       launchctl bootstrap "gui/$(id -u)" "$plist" 2>/dev/null || launchctl load "$plist"
-      echo "Daily at 04:30: build folders in old worktrees are deleted when less than $minfree GB are free. Log: $CONFIG_DIR/clean.log" ;;
+      [ -z "$wtflag" ] || clean_set_worktrees "$wtflag"
+      echo "Daily at 04:30: build folders in old worktrees are deleted when less than $minfree GB are free. Log: $CONFIG_DIR/clean.log"
+      [ "$(clean_cfg .worktrees)" != true ] || echo "Merged worktrees go too, also every $(clean_every_hours) h by the perf agent." ;;
     off)
       launchctl bootout "gui/$(id -u)/$CLEAN_LABEL" 2>/dev/null || launchctl unload "$plist" 2>/dev/null || true
       rm -f "$plist"; echo "The daily cleanup is off." ;;
     status)
-      if [ -f "$plist" ]; then echo "on: $(sed -n 's#.*<string>--min-free</string><string>\([0-9]*\)</string>.*#\1#p' "$plist" | head -n 1) GB minimum, log $CONFIG_DIR/clean.log"; else echo "off"; fi ;;
-    *) die_usage "Usage: deploys clean schedule on|off|status [--min-free 60]" ;;
+      if [ -f "$plist" ]; then echo "on: $(sed -n 's#.*<string>--min-free</string><string>\([0-9]*\)</string>.*#\1#p' "$plist" | head -n 1) GB minimum, log $CONFIG_DIR/clean.log"; else echo "off"; fi
+      if [ "$(clean_cfg .worktrees)" = true ]; then echo "merged worktrees: removed automatically (every $(clean_every_hours) h)"; fi ;;
+    *) die "Usage: deploys clean schedule on|off|status|worktrees on|off [--min-free 60]" ;;
   esac
 }

@@ -26,7 +26,13 @@
     "vercel",
     "render",
     "cursor",
-    "claude code"
+    "claude code",
+    "netlify",
+    "cloudflare pages",
+    "aws amplify",
+    "digitalocean",
+    "coolify",
+    "auto-deploy"
   ],
   "main": "./dist/extension.js",
   "extensionKind": [
@@ -34,7 +40,7 @@
     "workspace"
   ],
   "activationEvents": [
-    "onStartupFinished"
+    "workspaceContains:.git"
   ],
   "capabilities": {
     "untrustedWorkspaces": {
@@ -347,6 +353,13 @@
           "command": "deployCenter.deployProject",
           "when": "false"
         }
+      ],
+      "scm/title": [
+        {
+          "command": "deployCenter.deployRepo",
+          "when": "scmProvider == git && deployCenter.repoWaiting",
+          "group": "navigation"
+        }
       ]
     },
     "configuration": {
@@ -402,7 +415,116 @@
           "description": "%config.previewBeforeDeploy.description%"
         }
       }
-    }
+    },
+    "walkthroughs": [
+      {
+        "id": "deployCenter.start",
+        "title": "%walkthrough.title%",
+        "description": "%walkthrough.description%",
+        "steps": [
+          {
+            "id": "waiting",
+            "title": "%walkthrough.waiting.title%",
+            "description": "%walkthrough.waiting.description%",
+            "media": {
+              "markdown": "media/walkthrough/waiting.md"
+            },
+            "completionEvents": [
+              "onView:deployCenter.projects"
+            ]
+          },
+          {
+            "id": "deploy",
+            "title": "%walkthrough.deploy.title%",
+            "description": "%walkthrough.deploy.description%",
+            "media": {
+              "markdown": "media/walkthrough/deploy.md"
+            },
+            "completionEvents": [
+              "onCommand:deployCenter.deployRepo"
+            ]
+          },
+          {
+            "id": "failed",
+            "title": "%walkthrough.failed.title%",
+            "description": "%walkthrough.failed.description%",
+            "media": {
+              "markdown": "media/walkthrough/ai.md"
+            },
+            "completionEvents": [
+              "onCommand:deployCenter.showLog",
+              "onCommand:deployCenter.copyForAi"
+            ]
+          }
+        ]
+      }
+    ],
+    "jsonValidation": [
+      {
+        "fileMatch": [
+          "deploy-center.json",
+          ".deploy-center.json"
+        ],
+        "url": "https://deploycenter.app/schema/deploy-center.schema.json"
+      },
+      {
+        "fileMatch": [
+          "statuspage.json",
+          "statuspage.*.json"
+        ],
+        "url": "https://deploycenter.app/schema/statuspage.schema.json"
+      },
+      {
+        "fileMatch": [
+          "**/statuspage/status.json"
+        ],
+        "url": "https://deploycenter.app/schema/statuspage-status.schema.json"
+      }
+    ],
+    "taskDefinitions": [
+      {
+        "type": "deploys",
+        "required": [
+          "command"
+        ],
+        "properties": {
+          "command": {
+            "type": "string",
+            "enum": [
+              "changed",
+              "status",
+              "logs",
+              "site-check",
+              "doctor"
+            ],
+            "description": "%task.command%"
+          },
+          "project": {
+            "type": "string",
+            "description": "%task.project%"
+          }
+        }
+      }
+    ],
+    "problemMatchers": [
+      {
+        "name": "deploys-build",
+        "owner": "deploys",
+        "source": "build",
+        "fileLocation": [
+          "relative",
+          "${workspaceFolder}"
+        ],
+        "pattern": {
+          "regexp": "^.*?((?:[\\w@.-]+/)*[\\w@.-]+\\.(?:ts|tsx|js|jsx|mjs|cjs|vue|svelte|astro|css|scss|py|go|rs|rb|php|java|kt))[:(](\\d+)[:,](\\d+)\\)?:?\\s*(?:-\\s*)?(?:(error|warning)\\b[^:]*:\\s*)?(.*)$",
+          "file": 1,
+          "line": 2,
+          "column": 3,
+          "severity": 4,
+          "message": 5
+        }
+      }
+    ]
   },
   "scripts": {
     "build": "node esbuild.mjs",

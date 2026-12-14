@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { test } from "node:test";
@@ -97,6 +97,19 @@ test("a CLI that cannot start is an error, not a hang", async () => {
   assert.match(r.stderr, /ENOENT/);
 });
 
+test("a CLI that prints more than the limit is stopped with a plain message, not a cut text", async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "dc-big-"));
+  try {
+    const bin = path.join(dir, "deploys");
+    writeFileSync(bin, "#!/bin/sh\nexec yes 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n");
+    chmodSync(bin, 0o755);
+    const r = await makeRunner(bin)(["journal", "export"], 20000);
+    assert.notEqual(r.code, 0);
+    assert.equal(r.stdout, "");
+    assert.match(r.stderr, /printed more than 32 MB/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
 test("arguments are passed as they are, never through a shell", async () => {
   const dir = mkdtempSync(path.join(tmpdir(), "dc-"));
   try {
@@ -125,11 +138,12 @@ test("logs come back with stdin closed and NO_COLOR set", async () => {
   assert.equal(childEnv({ PATH: "/x" }).NO_COLOR, "1");
   // An allowlist: the editor's own tokens and programs-running variables stay out, the CLI's own keys go in.
   const e = childEnv({ PATH: "/x", HOME: "/h", NPM_TOKEN: "t", OPENAI_API_KEY: "k", GIT_ASKPASS: "/bin/evil", GIT_SSH_COMMAND: "x", VERCEL_TOKEN: "v", DEPLOYS_CONFIG: "/c", RENDER_API_KEY: "r" });
-  assert.deepEqual(Object.keys(e).sort(), ["DEPLOYS_CONFIG", "HOME", "NO_COLOR", "PATH", "RENDER_API_KEY", "VERCEL_TOKEN"]);
+  assert.deepEqual(Object.keys(e).sort(), ["DEPLOYS_CONFIG", "DEPLOYS_SOURCE", "HOME", "NO_COLOR", "PATH", "RENDER_API_KEY", "VERCEL_TOKEN"]);
+  assert.equal(e.DEPLOYS_SOURCE, "vscode");
   assert.ok(childEnv({ PATH: "/x" }).PATH?.startsWith("/x:"));
   // DEPLOYS_PASS_ENV adds names for a key command (op, Vault), never ones that make bash or git run code.
   const p = childEnv({ PATH: "/x", FLY_API_TOKEN: "f", OP_SERVICE_ACCOUNT_TOKEN: "o", OP_OTHER: "n", BASH_ENV: "/e", GIT_ASKPASS: "/a", DEPLOYS_PASS_ENV: "OP_SERVICE_ACCOUNT_TOKEN, BASH_ENV,GIT_ASKPASS" });
-  assert.deepEqual(Object.keys(p).sort(), ["DEPLOYS_PASS_ENV", "FLY_API_TOKEN", "NO_COLOR", "OP_SERVICE_ACCOUNT_TOKEN", "PATH"]);
+  assert.deepEqual(Object.keys(p).sort(), ["DEPLOYS_PASS_ENV", "DEPLOYS_SOURCE", "FLY_API_TOKEN", "NO_COLOR", "OP_SERVICE_ACCOUNT_TOKEN", "PATH"]);
 });
 
 test("urlIn and errorLine", () => {

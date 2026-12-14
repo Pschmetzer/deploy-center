@@ -47,12 +47,12 @@ x_changelog_main() {
     case "$1" in
       --authors) authors=1 ;;
       --format) case "${2:-}" in md|text) fmt="$2" ;; *) die_usage "--format takes md or text" ;; esac; shift ;;
-      -*) die_usage "Unknown option $1. Usage: deploys changelog <project> [--authors] [--format md|text] [--json]" ;;
-      *) [ -z "$p" ] || die_usage "Usage: deploys changelog <project> [--authors] [--format md|text] [--json]"; p="$1" ;;
+      -*) die "Unknown option $1. Usage: deploys changelog <project> [--authors] [--format md|text] [--json]" ;;
+      *) [ -z "$p" ] || die "Usage: deploys changelog <project> [--authors] [--format md|text] [--json]"; p="$1" ;;
     esac
     shift
   done
-  [ -n "$p" ] || die_usage "Usage: deploys changelog <project> [--authors] [--format md|text] [--json]"
+  [ -n "$p" ] || die "Usage: deploys changelog <project> [--authors] [--format md|text] [--json]"
   notes="$("$SELF" notes "$p" --json </dev/null)" || exit 1
   jq -e '.commits | type == "array"' >/dev/null 2>&1 <<<"$notes" || die "deploys notes did not answer with commits for $p"
   if [ "${json:-0}" = 1 ]; then changelog_from "$authors" <<<"$notes" | jq .

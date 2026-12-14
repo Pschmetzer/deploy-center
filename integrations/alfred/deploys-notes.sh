@@ -8,13 +8,9 @@ set -uo pipefail
 export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
 arg="${1:-}"; ref="${arg#notes }"
 [[ "$arg" == "notes "* && "$ref" =~ ^[A-Za-z0-9._:-]+$ ]] || { echo "Not a project: $arg" >&2; exit 1; }
-bin="${DEPLOYS:-}"
-if [ -z "$bin" ]; then
-  for c in "/Applications/Deploy Center.app/Contents/Resources/deploys" "$HOME/Applications/Deploy Center.app/Contents/Resources/deploys"; do
-    [ -x "$c" ] && { bin="$c"; break; }
-  done
-  [ -n "$bin" ] || bin="deploys"
-fi
+# shellcheck source=find-cli.sh
+. "$(dirname "$0")/find-cli.sh"
+bin="$(alfred_cli)"; [ -n "$bin" ] || bin="deploys"
 # A failed read may still print part of the notes: copying half of them would look complete, so it counts as failed.
 notes="$("$bin" notes "$ref" </dev/null 2>/dev/null)" || { echo "Could not read the release notes of $ref (deploys notes $ref)" >&2; exit 1; }
 notes="$(printf '%s\n' "$notes" | sed $'s/\x1b\\[[0-9;?]*[ -/]*[@-~]//g')"

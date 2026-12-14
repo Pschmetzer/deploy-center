@@ -11,7 +11,7 @@ integrations (`integrations/`), an iPhone app (`ios/`) and the website (`site/`)
 - Texts the user sees are English and German: `L("English", "Deutsch")` in Swift. `scripts/check-strings.py` checks the pairs.
 - The CLI stays bash 3.2 compatible (macOS). No `declare -A`, `mapfile` or `${x,,}`.
 - Secrets never go on a command line, into a log or into the journal. Keys come from the keychain or the environment.
-- Add a line under `## Unreleased` in `CHANGELOG.md` for anything a user would notice. Do not bump the version; `scripts/bump.sh` does.
+- For anything a user would notice, add `changes/<branch>.md` with a `- ` line (under 500 characters). Do not edit `CHANGELOG.md` in a pull request (parallel ones collide there) and do not bump the version; `scripts/bump.sh` does both.
 - Run `scripts/precheck.sh` (about two minutes: lint, docs, man page, texts) before you open a pull request. Pull requests here are often merged before their CI has run, so what it catches would otherwise turn `main` red for everyone.
 
 ## Build and test

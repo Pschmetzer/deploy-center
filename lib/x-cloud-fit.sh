@@ -95,7 +95,7 @@ cloudfit_summary() {
 
 x_cloud_fit_main() {
   local a s
-  for a in "$@"; do case "$a" in --json) json=1 ;; *) die_usage "Usage: deploys cloud-fit [--json]" ;; esac; done
+  for a in "$@"; do case "$a" in --json) json=1 ;; *) die "Usage: deploys cloud-fit [--json]" ;; esac; done
   s="$(cloudfit_snapshot)" || return 1
   if [ "${json:-0}" = 1 ]; then echo "$s"; else cloudfit_print <<<"$s"; fi
 }

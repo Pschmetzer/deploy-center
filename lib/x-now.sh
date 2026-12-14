@@ -13,6 +13,7 @@ changed_why() {
   [ -n "$win" ] || win='{}'
   ! declare -F speed_conf >/dev/null || ! speed_conf 2>/dev/null | jq -e '.on == true and .deploy == true' >/dev/null 2>&1 || sp=true
   ! declare -F rules_on >/dev/null || ! rules_on || list="$(with_rules "$list")"
+  ! declare -F af_rule >/dev/null || af_rule
   jq -c --argjson obs "$obs" --argjson w "$win" --argjson sp "$sp" "
     map(. + {why: (
       if \$obs then {code:\"observer\", text:\"this Mac only watches (observer mode)\", fix:\"deploys readonly off\"}
@@ -84,7 +85,7 @@ watch_then() {
 # `deploys now [--json]`: waiting, failing, speed, disk and what to do next.
 x_now_main() {
   local list rc=0 fail speed='{}' free days=""
-  [ $# = 0 ] || die_usage "Usage: deploys now [--json]"
+  [ $# = 0 ] || die "Usage: deploys now [--json]"
   list="$(changed_json 2>/dev/null)" || rc=$?
   nonblank "$list" || list="[]"
   fail="$("$SELF" failing --json 2>/dev/null)" || true

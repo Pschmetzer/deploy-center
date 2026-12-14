@@ -33,6 +33,13 @@ hooks_dir() {  # hooks_dir <repo>
 
 hooks_ours() { [ -f "$1" ] && grep -q "$HOOKS_MARK" "$1" 2>/dev/null; }
 
+# hooks_manager <repo>: lefthook, pre-commit or simple-git-hooks when one of them manages the repo's hooks; else nothing.
+hooks_manager() {
+  if [ -f "$1/lefthook.yml" ] || [ -f "$1/.lefthook.yml" ] || [ -f "$1/lefthook.yaml" ]; then echo lefthook
+  elif [ -f "$1/.pre-commit-config.yaml" ]; then echo pre-commit
+  elif [ -f "$1/.simple-git-hooks.json" ] || { [ -f "$1/package.json" ] && jq -e '."simple-git-hooks"' "$1/package.json" >/dev/null 2>&1; }; then echo simple-git-hooks
+  fi
+}
 hooks_husky() {  # hooks_husky <repo> <hooks dir>: Husky manages this repo's hooks
   case "$2" in */.husky|*/.husky/*) return 0 ;; esac
   [ -d "$1/.husky" ]
@@ -47,8 +54,8 @@ hooks_status_json() {  # hooks_status_json <repo>
   if [ -f "$d/pre-push.local" ]; then local_=true; if [ -x "$d/pre-push.local" ]; then lx=true; else lx=false; fi; fi
   [ -f "$d/pre-push.deploys" ] && copy=true
   hooks_husky "$repo" "$d" && husky=true
-  jq -nc --arg d "$d" --arg hp "$hp" --argjson o "$ours" --argjson l "$local_" --argjson c "$copy" --argjson h "$husky" --argjson lx "$lx" \
-    '{hooksDir:$d, hooksPath:(if $hp == "" then null else $hp end), installed:($o and $c), chained:($o and $l), husky:$h, localExecutable:$lx}'
+  jq -nc --arg mgr "$(hooks_manager "$repo")" --arg d "$d" --arg hp "$hp" --argjson o "$ours" --argjson l "$local_" --argjson c "$copy" --argjson h "$husky" --argjson lx "$lx" \
+    '{hooksDir:$d, hooksPath:(if $hp == "" then null else $hp end), installed:($o and $c), chained:($o and $l), husky:$h, manager:(if $mgr == "" then null else $mgr end), localExecutable:$lx}'
 }
 
 # The scope of core.hooksPath: a global or system one makes the hook run in every repo that uses it.
@@ -90,6 +97,21 @@ hooks_install() {  # hooks_install <repo> [pre-push|pre-commit]; HOOKS_YES=1 for
     echo "Husky manages the hooks here. Add this line to .husky/$kind$([ "$kind" = pre-push ] && echo " (it reads the refs git hands on stdin)"):"
     if [ "$kind" = pre-push ]; then echo "  DEPLOYS=\"$SELF\" \"$src\" \"\$@\""
     else echo "  git diff --cached -U0 --no-color | \"$SELF\" secrets --stdin >/dev/null || exit 1"; fi
+    return 0
+  fi
+  # lefthook, pre-commit and simple-git-hooks write git's hooks folder on their next install too: a hook put
+  # there would be overwritten. The line for their own config instead.
+  local mgr; mgr="$(hooks_manager "$repo")"
+  if [ -n "$mgr" ] && ! hooks_ours "$d/$kind"; then
+    local cmd
+    if [ "$kind" = pre-push ]; then cmd="DEPLOYS=\"$SELF\" \"$src\""; else cmd="git diff --cached -U0 --no-color | \"$SELF\" secrets --stdin >/dev/null"; fi
+    case "$mgr" in
+      lefthook) echo "lefthook manages the hooks here. Add to lefthook.yml:"; printf '  %s:\n    commands:\n      deploy-center:\n        run: %s\n' "$kind" "$cmd"
+                [ "$kind" != pre-push ] || echo "        use_stdin: true   # the pushed refs, as git hands them on" ;;
+      pre-commit) echo "pre-commit manages the hooks here. Add to .pre-commit-config.yaml (and install it with pre-commit install -t $kind):"
+        printf '  - repo: local\n    hooks:\n      - id: deploy-center\n        name: deploy-center\n        entry: bash -c %s\n        language: system\n        stages: [%s]\n        pass_filenames: false\n' "'$cmd'" "$kind" ;;
+      simple-git-hooks) echo "simple-git-hooks manages the hooks here. Add to \"simple-git-hooks\" in package.json:"; printf '  "%s": %s\n' "$kind" "$(jq -Rn --arg c "$cmd" '$c')" ;;
+    esac
     return 0
   fi
   mkdir -p "$d" || die "Could not make $d."

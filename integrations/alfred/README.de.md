@@ -68,7 +68,8 @@ Schlüsselwort und einer Aktion **Open URL** mit `{query}` für ↵ (die Einträ
 
 Die Skripte finden `deploys` in der App Deploy Center, dann im `PATH` (die Ordner von Homebrew werden ergänzt), oder in
 `DEPLOYS`, wenn du es in den Umgebungsvariablen des Workflows setzt. Ein Deploy bleibt in Deploy Center, im Terminal oder in
-Raycast, wo vorher gefragt wird.
+Raycast, wo vorher gefragt wird. Die Suche steht in `find-cli.sh`, das jedes Skript aus seinem eigenen Ordner liest: Ein in
+den Workflow-Ordner kopiertes Skript braucht `find-cli.sh` daneben.
 
 Hier getestet: das JSON des Filters gegen ein Stellvertreter-`deploys` (`integrations/tests/run.sh`) und die Filter für Kosten,
 Journal und Wächter mit `integrations/alfred/test.sh`. Nicht getestet: innerhalb von Alfred.

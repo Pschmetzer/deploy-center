@@ -46,7 +46,7 @@ groups_main() {
       groups_remove_json "$g" "$name" | atomic_write "$GROUPS_FILE" || die "Could not write $GROUPS_FILE."
       echo "Group $name removed." ;;
     run) groups_run "$@" ;;
-    *) die_usage "Usage: deploys group list [--json] | add <name> <project>... | remove <name> | run <name> [--preview] [--yes]" ;;
+    *) die "Usage: deploys group list [--json] | add <name> <project>... | remove <name> | run <name> [--preview] [--yes]" ;;
   esac
 }
 
@@ -55,8 +55,8 @@ groups_run() {
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --preview) pv=1 ;; --yes) yes=1 ;;
-      -*) die_usage "Unknown option $1. Usage: deploys group run <name> [--preview] [--yes]" ;;
-      *) [ -z "$name" ] || die_usage "Usage: deploys group run <name> [--preview] [--yes]"; name="$1" ;;
+      -*) die "Unknown option $1. Usage: deploys group run <name> [--preview] [--yes]" ;;
+      *) [ -z "$name" ] || die "Usage: deploys group run <name> [--preview] [--yes]"; name="$1" ;;
     esac
     shift
   done

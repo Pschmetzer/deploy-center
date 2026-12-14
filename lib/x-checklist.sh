@@ -4,12 +4,14 @@
 #   deploys checklist [<project>] [--json]          the points for a project (and the "*" points for all), or every list
 #   deploys checklist add <project|*> "text"        add a point (200 characters; a text that looks like a secret is refused)
 #   deploys checklist remove <project|*> <n>        take away point n (the numbers the list shows)
+#   deploys checklist <project> --after             the points for after a deploy (IDEEN-4 #122): added as after:<project>
+#                                                   or after:* ("look at the error rate", "tell support")
 #
 # It is a reminder, never a gate: nothing waits for a tick and no deploy command reads it, so it cannot hold anything back
 # or let anything through. checklists.json is {"<project>": ["point", ...], "*": ["point for every project"]}.
 # `add` and `remove` change that file (refused in observer mode). Sourced by deploys; uses CONFIG_DIR, atomic_write,
 # note_text (lib/notes.sh), require_write and die.
-# x-command: checklist | your own list of points to look at before deploying a project (a reminder, never a gate) | deploys checklist [<project>] [--json] | add <project|*> "text" | remove <project|*> <n>
+# x-command: checklist | your own list of points to look at before deploying a project, and after it (a reminder, never a gate) | deploys checklist [<project>] [--after] [--json] | add <project|*> "text" | remove <project|*> <n>
 
 checklist_file() { printf '%s' "$CONFIG_DIR/checklists.json"; }
 
@@ -49,7 +51,7 @@ x_checklist_main() {
       jq --arg p "$p" --arg t "$t" '.[$p] = ((.[$p] // []) + [$t])' <<<"$cur" | atomic_write "$f" || die "Could not write $f"
       echo "Added to the checklist for $p: $t"; return 0 ;;
     remove)
-      [ "$#" -eq 3 ] || die_usage "Usage: deploys checklist remove <project|*> <n>"
+      [ "$#" -eq 3 ] || die "Usage: deploys checklist remove <project|*> <n>"
       case "$3" in ''|*[!0-9]*|0) die_usage "<n> is a point number, 1 or more" ;; esac
       [ -s "$f" ] || die "There is no checklist yet."
       require_write "checklist remove"
@@ -57,11 +59,12 @@ x_checklist_main() {
       jq --arg p "$2" --argjson n "$3" '.[$p] |= (to_entries | map(select(.key != ($n - 1)) | .value)) | if (.[$p] | length) == 0 then del(.[$p]) else . end' "$f" | atomic_write "$f" || die "Could not write $f"
       echo "Removed point $3 of $2."; return 0 ;;
   esac
-  local p="" src=/dev/null out
+  local p="" src=/dev/null out after=0
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      -*) die_usage "Unknown option $1. Usage: deploys checklist [<project>] [--json] | add <project|*> \"text\" | remove <project|*> <n>" ;;
-      *) [ -z "$p" ] || die_usage "Usage: deploys checklist [<project>] [--json]"; p="$1" ;;
+      --after) after=1 ;;
+      -*) die "Unknown option $1. Usage: deploys checklist [<project>] [--json] | add <project|*> \"text\" | remove <project|*> <n>" ;;
+      *) [ -z "$p" ] || die "Usage: deploys checklist [<project>] [--json]"; p="$1" ;;
     esac
     shift
   done
@@ -70,6 +73,18 @@ x_checklist_main() {
     if [ "${json:-0}" = 1 ]; then if [ "$src" = /dev/null ]; then echo '{}'; else jq . "$src"; fi; return 0; fi
     [ "$src" != /dev/null ] || { echo "No checklists. Add a point: deploys checklist add <project|*> \"text\""; return 0; }
     jq -r 'to_entries[] | "\(.key):", (.value | to_entries[] | "  \(.key + 1). \(.value)")' "$src"; return 0
+  fi
+  if [ "$after" = 1 ]; then
+    # the after: points as their own list: the same reading, with the prefix taken off
+    out="$(jq -c 'if type == "object" then . else {} end | with_entries(select(.key | startswith("after:")) | .key |= ltrimstr("after:"))' "$src" 2>/dev/null)" || out='{}'
+    out="$(checklist_for "$p" <<<"${out:-{\}}")"
+    if [ "${json:-0}" = 1 ]; then jq '. + {after:true}' <<<"$out"
+    elif [ "$(jq '.points | length' <<<"$out")" = 0 ]; then echo "No points for after a deploy of $p. Add one: deploys checklist add after:$p \"text\""
+    else
+      echo "After you deploy $p (a reminder):"
+      jq -r '.points[] | "  [ ] \(.text)\(if .scope == "*" then "   (all projects)" else "" end)"' <<<"$out"
+    fi
+    return 0
   fi
   if [ "$src" = /dev/null ]; then out="$(echo '{}' | checklist_for "$p")"; else out="$(checklist_for "$p" < "$src")"; fi
   if [ "${json:-0}" = 1 ]; then jq . <<<"$out"

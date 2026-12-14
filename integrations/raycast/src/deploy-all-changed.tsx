@@ -1,7 +1,16 @@
 import { Action, ActionPanel, Alert, Color, Icon, List, Toast, confirmAlert, showToast } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { useState } from "react";
-import { ChangedProject, UNKNOWN_HINT, changed, deployChanged, mayHaveStarted, planCost, platformLabel, plural } from "./lib/deploys";
+import {
+  ChangedProject,
+  UNKNOWN_HINT,
+  changed,
+  deployChanged,
+  mayHaveStarted,
+  planCost,
+  platformLabel,
+  plural,
+} from "./lib/deploys";
 import { costText, planDrift } from "./lib/text";
 import { changedItemProps, commitsText, sortByAge } from "./lib/changed";
 import { ErrorView, ProjectActions, WarningItem, errorMessage } from "./lib/ui";
@@ -19,7 +28,7 @@ async function deployAll(list: ChangedProject[], onEach: (key: string, o: Outcom
     for (const r of data) {
       const started = r.action === "started";
       if (started) ok++;
-      else failed.push(r.name);
+      else failed.push(`${r.platform}/${r.name}`);
       onEach(`${r.platform}/${r.name}`, {
         ok: started,
         detail: started ? (r.url ?? r.id ?? "started") : (r.reason ?? warning ?? r.action),
@@ -130,7 +139,9 @@ export default function DeployAllChanged() {
             title={list.length ? "Would Deploy" : undefined}
             subtitle={
               list.length
-                ? `${plural(list.length, "project")}, ${plural(commits, "commit")} · ⌘⇧↵ to deploy all`
+                ? `${plural(list.length, "project")}, ${plural(commits, "commit")} · ${
+                    ran ? "run done: open the command again to deploy more" : "⌘⇧↵ to deploy all"
+                  }`
                 : undefined
             }
           >
@@ -142,6 +153,8 @@ export default function DeployAllChanged() {
                 <List.Item
                   key={key}
                   {...props}
+                  // Why a project did not start, where it can be read (not only in the tag's tooltip).
+                  subtitle={o && !o.ok ? `Not started: ${o.detail}` : props.subtitle}
                   accessories={
                     o
                       ? [

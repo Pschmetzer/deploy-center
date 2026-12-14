@@ -9,7 +9,7 @@
 # uses CONFIG_DIR and die.
 # x-command: lint | check the settings files (window, budget, slo, checklists, rules …) for syntax and the fields each expects | deploys lint [--json]
 
-LINT_FILES="window rules budget prices ignored groups guard providers clean nightly prepare autofix-limits slo checklists sessions schedule limits oncall owners claims team-budgets zones snoozed deploy-at project-locks autoship tasks prs speed merges"
+LINT_FILES="window rules budget prices ignored groups guard providers clean nightly prepare autofix-limits slo checklists sessions schedule limits oncall owners claims team-budgets zones snoozed deploy-at project-locks autoship tasks prs speed merges project-budgets seen-projects comment-live"
 
 # lint_check <name> <file>: the problems of one file, one per line (nothing when it is fine).
 lint_check() {
@@ -29,6 +29,9 @@ lint_check() {
               (["from", "to"][] as $k | select($r | has($k)) | select(($r[$k] | hm) | not) | "rule \($i + 1): \"\($k)\" must be HH:MM") ) end end' "$f" ;;
     budget) jq -r 'if type != "object" then "must be an object" elif (.monthlyUsd | type) != "number" or .monthlyUsd <= 0 then "\"monthlyUsd\" must be a number above 0" else empty end' "$f" ;;
     slo) jq -r 'if type != "object" then "must be an object" elif (.percent | type) != "number" or .percent < 1 or .percent > 100 then "\"percent\" must be a number from 1 to 100" else empty end' "$f" ;;
+    project-budgets) jq -r 'if type != "object" or ((.projects // {}) | type) != "object" then "must be an object: {\"projects\": {\"<name>\": {\"monthlyUsd\": 10}}}" else (.projects | to_entries[] | select((.value | type) != "object" or (.value.monthlyUsd | type) != "number" or .value.monthlyUsd <= 0) | "\"\(.key)\": \"monthlyUsd\" must be a number above 0") end' "$f" ;;
+    seen-projects) jq -r 'if type != "array" then "must be a list of platform:id texts" else (.[] | select(type != "string") | "every entry must be a text (platform:id)") end' "$f" | sort -u ;;
+    comment-live) jq -r 'if type != "object" then "must be an object: {\"owner/repo#12@<commit>\": \"<time>\"}" else empty end' "$f" ;;
     checklists) jq -r 'if type != "object" then "must be an object: {\"project\": [\"point\"]}" else to_entries[] | .key as $k | if (.value | type) != "array" then "\"\($k)\" must be a list of texts" else (.value[] | select((type == "string" and length > 0 and length <= 200) | not) | "\"\($k)\": a point must be a text of 1 to 200 characters") end end' "$f" ;;
     # IDEEN-23-cli-b #6: the fields of the files of limit, oncall, snooze, deploy-at and owners, not only the syntax.
     limits) jq -r 'if type != "object" then "must be an object: {\"project\": {\"max\": 3, \"per\": \"h\"}}" else to_entries[] | .key as $k | .value
@@ -81,7 +84,7 @@ lint_doctor_lines() {
 
 x_lint_main() {
   local name f probs rows="[]" bad=0 checked=0
-  [ "$#" -eq 0 ] || die_usage "Unknown option $1. Usage: deploys lint [--json]"
+  [ "$#" -eq 0 ] || die "Unknown option $1. Usage: deploys lint [--json]"
   for name in $LINT_FILES; do
     f="$CONFIG_DIR/$name.json"; [ -f "$f" ] || continue
     checked=$((checked + 1))

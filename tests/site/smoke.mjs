@@ -25,6 +25,12 @@ expect('calculator: auto-deploy cost from the address', await page.textContent('
 expect('calculator: cost by hand', await page.textContent('#after'), '$20');
 expect('calculator: saving', await page.textContent('#save'), '$80');
 // Under $10 the three results show cents, so they still add up.
+// Deploys by hand per week (?dw=1): one deploy a week is a fifth of one a day.
+await page.goto(`${base}/vercel-build-cost-calculator/?p=10&u=5&c=10&d=1&w=20&dw=1`);
+expect('calculator: one deploy a week costs a fifth', await page.textContent('#after'), '$4.00');
+expect('calculator: the week box is ticked from the address', String(await page.isChecked('#dweek')), 'true');
+await page.uncheck('#dweek');
+expect('calculator: unticked, back to per day', await page.textContent('#after'), '$20');
 await page.goto(`${base}/vercel-build-cost-calculator/?p=1&u=2&c=10&d=1&w=20`);
 expect('calculator: cents under $10', await page.textContent('#save'), '$2.00');
 
@@ -54,6 +60,10 @@ if (await theme.count()) {
   expect('theme: the choice is kept', await page.evaluate(() => localStorage.getItem('theme')), after);
   await page.reload();
   expect('theme: still there after a reload', await page.evaluate(() => document.documentElement.getAttribute('data-theme')), after);
+  // Clicking back to the system's appearance forgets the choice: the page follows the system again.
+  await page.locator('nav.top .theme').click();
+  expect('theme: back to the system forgets the choice', await page.evaluate(() => localStorage.getItem('theme')), null);
+  expect('theme: and follows the system', await page.evaluate(() => document.documentElement.getAttribute('data-theme')), null);
 } else fail('theme', 'no switch in the top navigation');
 if (await page.locator('pre').count()) {
   expect('copy: every code block has a button', await page.locator('pre button.copy, pre + button.copy, button.copy').count() >= 1, true);
@@ -92,6 +102,37 @@ if (count > 1) {
 }
 
 expect('no script errors on these pages', errors.join('; '), '');
+
+// WCAG in a real browser: axe-core (when installed) on a sample of pages in light and dark, which the static
+// check-a11y.py cannot see (contrast after the CSS, focus styles, names computed by the browser). The test page
+// lets axe in past the CSP; the site itself is unchanged.
+const sample = ['/', '/de/', '/guides/', '/vercel-build-cost-calculator/', '/compare/stop-push-builds-compared/', '/blog/'];
+let axePath = null;
+try { axePath = require.resolve('axe-core/axe.min.js'); } catch { console.log('skip axe: axe-core is not installed'); }
+if (axePath) {
+  const ctx = await browser.newContext({ bypassCSP: true });
+  const ap = await ctx.newPage();
+  for (const path of sample) {
+    for (const scheme of ['light', 'dark']) {
+      await ap.emulateMedia({ colorScheme: scheme });
+      await ap.goto(base + path);
+      await ap.addScriptTag({ path: axePath });
+      const found = await ap.evaluate(async () => (await window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'] }))
+        .violations.map((v) => `${v.id} at ${v.nodes[0].target}`));
+      expect(`axe: ${path} (${scheme}) has no WCAG violation`, found.join('; '), '');
+    }
+  }
+  await ctx.close();
+}
+
+// Reflow (WCAG 1.4.10): at 320 CSS pixels, as 1280 at 400 % zoom, no page scrolls sideways.
+const narrow = await browser.newPage({ viewport: { width: 320, height: 640 } });
+for (const path of sample) {
+  await narrow.goto(base + path);
+  const wide = await narrow.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(`reflow: ${path} fits 320 px without sideways scrolling`, wide <= 1, true);
+}
+await narrow.close();
 await browser.close();
 console.log(fails ? `${fails} failed` : 'All site browser tests passed.');
 process.exit(fails ? 1 : 0);

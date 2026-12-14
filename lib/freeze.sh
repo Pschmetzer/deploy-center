@@ -201,7 +201,7 @@ freeze_main() {
   [ "$#" -eq 0 ] || shift
   case "$sub" in
     status|show|list)
-      [ "$#" -eq 0 ] || die_usage "Usage: deploys freeze [status] [--json]"
+      [ "$#" -eq 0 ] || die "Usage: deploys freeze [status] [--json]"
       [ -f "$WINDOW" ] && { cur="$(jq -c . "$WINDOW" 2>/dev/null)" || die "$WINDOW could not be read (see docs/SAFE-DEPLOY.md for the format)"; }
       w="$(window_json)" || exit 2
       if [ "${json:-0}" = 1 ]; then freeze_view "$cur" "$w"; else freeze_view "$cur" "$w" | freeze_print; fi ;;
@@ -217,7 +217,7 @@ freeze_main() {
           --all-day) allday=1 ;;
           --reason) [ "$#" -ge 2 ] || die_usage "--reason needs the reason"; reason="$2"; shift ;;
           --reason=*) reason="${1#--reason=}" ;;
-          *) die_usage "Unknown option $1. $usage" ;;
+          *) die "Unknown option $1. $usage" ;;
         esac
         shift
       done
@@ -238,10 +238,10 @@ freeze_main() {
       freeze_main status ;;
     import)
       local ics="${1:-}" dry=0 tsv rules before
-      [ -n "$ics" ] || die_usage "Usage: deploys freeze import <calendar.ics> [--dry-run]"
+      [ -n "$ics" ] || die "Usage: deploys freeze import <calendar.ics> [--dry-run]"
       shift; [ "${1:-}" != --dry-run ] || { dry=1; shift; }
-      [ "$#" -eq 0 ] || die_usage "Usage: deploys freeze import <calendar.ics> [--dry-run]"
-      [ -f "$ics" ] && [ -r "$ics" ] || die_usage "Usage: deploys freeze import <calendar.ics>: $ics was not found"
+      [ "$#" -eq 0 ] || die "Usage: deploys freeze import <calendar.ics> [--dry-run]"
+      [ -f "$ics" ] && [ -r "$ics" ] || die "Usage: deploys freeze import <calendar.ics>: $ics was not found"
       [ "$(wc -c < "$ics")" -le 5000000 ] || die "$ics is too big for a calendar of closed days (5 MB at most)"
       grep -qi '^BEGIN:VCALENDAR' "$ics" || die "$ics is no calendar (.ics): no BEGIN:VCALENDAR. Nothing was changed."
       tsv="$(freeze_ics_localize "$(freeze_ics_events "$ics")" "$( [ -f "$WINDOW" ] && jq -r '.tz // "" | if type == "string" then . else "" end' "$WINDOW" 2>/dev/null || true)")"
@@ -257,7 +257,7 @@ freeze_main() {
     remove|rm)
       if [ "${1:-}" = --match ]; then
         local m="${2:-}" md mf=""
-        [ "$#" -eq 2 ] && [ -n "$m" ] || die_usage "Usage: deploys freeze remove --match \"fri 15:00\"  (the days or date, and the start if several rules share them)"
+        [ "$#" -eq 2 ] && [ -n "$m" ] || die "Usage: deploys freeze remove --match \"fri 15:00\"  (the days or date, and the start if several rules share them)"
         case "$m" in *\ *) mf="$(freeze_time "${m#* }")" || die "\"${m#* }\" is no time: use 15, 15:00 or 9:30" ;; esac
         case "${m%% *}" in
           [0-9][0-9][0-9][0-9]-*) md="$(freeze_dates "${m%% *}")" || die "\"${m%% *}\" is no date (YYYY-MM-DD)" ;;
@@ -267,16 +267,16 @@ freeze_main() {
         freeze_write match "$md" "$mf" "$m"
         freeze_main status; return 0
       fi
-      case "${1:-}" in ''|*[!0-9]*) die_usage "Usage: deploys freeze remove <n> | --match \"fri 15:00\"  (the numbers deploys freeze shows)" ;; esac
+      case "${1:-}" in ''|*[!0-9]*) die "Usage: deploys freeze remove <n> | --match \"fri 15:00\"  (the numbers deploys freeze shows)" ;; esac
       [ -f "$WINDOW" ] || die "No closed times set ($WINDOW)."
       freeze_write remove "$1"
       freeze_main status ;;
     clear)
-      [ "$#" -eq 0 ] || die_usage "Usage: deploys freeze clear"
+      [ "$#" -eq 0 ] || die "Usage: deploys freeze clear"
       if [ ! -f "$WINDOW" ]; then echo "No closed times set."; return 0; fi
       freeze_write clear
       freeze_main status ;;
-    *) die_usage "Usage: deploys freeze [status] [--json] | add <days|date> <from> [<to>] [--reason \"why\"] | import <calendar.ics> [--dry-run] | remove <n> | clear" ;;
+    *) die "Usage: deploys freeze [status] [--json] | add <days|date> <from> [<to>] [--reason \"why\"] | import <calendar.ics> [--dry-run] | remove <n> | clear" ;;
   esac
 }
 

@@ -1414,6 +1414,8 @@ def main():
     sync_home_faq()
     sync_page_seo()
     sync_blog_feed()
+    sync_blog_feed("de/blog", "Deploy Center Blog (Deutsch)", "de")
+    sync_changelog_feed()
     sync_schema_copy()
     sync_csp()
     print(f"build-docs: {len(pages) + 1} pages in site/docs/, {len(de_pages) + 1} in site/de/docs/")
@@ -1535,9 +1537,10 @@ def sync_page_seo():
             print(f"build-docs: head and JSON-LD updated in {os.path.relpath(path, ROOT)}")
 
 
-def sync_blog_feed():
-    """site/blog/feed.xml (Atom) from the posts, and the <link rel="alternate"> in the blog pages. Built, not committed."""
-    blog = os.path.join(SITE, "blog")
+def sync_blog_feed(sub="blog", title="Deploy Center blog", lang=None):
+    """site/blog/feed.xml (Atom) from the posts, and the <link rel="alternate"> in the blog pages. Built, not committed.
+    The German blog (site/de/blog) gets its feed the same way (IDEEN-12 E #31): one generator, no feed kept by hand."""
+    blog = os.path.join(SITE, *sub.split("/"))
     if not os.path.isdir(blog):
         return
     posts = []
@@ -1549,7 +1552,7 @@ def sync_blog_feed():
         article = next((it for _, items in _ld_blocks(text) for it in items if it.get("@type") in ("TechArticle", "BlogPosting", "Article")), None)
         if not article:
             continue
-        posts.append({"url": f"{BASE}/blog/{name}/", "title": article.get("headline", name), "summary": article.get("description", ""),
+        posts.append({"url": f"{BASE}/{sub}/{name}/", "title": article.get("headline", name), "summary": article.get("description", ""),
                       "published": article.get("datePublished", ""), "updated": article.get("dateModified") or article.get("datePublished", "")})
     if not posts:
         return
@@ -1559,12 +1562,13 @@ def sync_blog_feed():
         f"  <entry>\n    <title>{html.escape(p['title'])}</title>\n    <link href=\"{p['url']}\"/>\n    <id>{p['url']}</id>\n"
         f"    <published>{p['published']}T00:00:00Z</published>\n    <updated>{p['updated']}T00:00:00Z</updated>\n"
         f"    <summary>{html.escape(p['summary'])}</summary>\n  </entry>\n" for p in posts)
-    feed = ('<?xml version="1.0" encoding="utf-8"?>\n<feed xmlns="http://www.w3.org/2005/Atom">\n'
-            f'  <title>Deploy Center blog</title>\n  <link href="{BASE}/blog/feed.xml" rel="self"/>\n  <link href="{BASE}/blog/"/>\n'
-            f'  <id>{BASE}/blog/</id>\n  <updated>{updated}T00:00:00Z</updated>\n  <author><name>Deploy Center</name></author>\n{entries}</feed>\n')
+    xml_lang = f' xml:lang="{lang}"' if lang else ""
+    feed = (f'<?xml version="1.0" encoding="utf-8"?>\n<feed xmlns="http://www.w3.org/2005/Atom"{xml_lang}>\n'
+            f'  <title>{html.escape(title)}</title>\n  <link href="{BASE}/{sub}/feed.xml" rel="self"/>\n  <link href="{BASE}/{sub}/"/>\n'
+            f'  <id>{BASE}/{sub}/</id>\n  <updated>{updated}T00:00:00Z</updated>\n  <author><name>Deploy Center</name></author>\n{entries}</feed>\n')
     with open(os.path.join(blog, "feed.xml"), "w", encoding="utf-8") as f:
         f.write(feed)
-    link = '<link rel="alternate" type="application/atom+xml" title="Deploy Center blog" href="/blog/feed.xml">\n'
+    link = f'<link rel="alternate" type="application/atom+xml" title="{html.escape(title)}" href="/{sub}/feed.xml">\n'
     pages = [os.path.join(blog, "index.html")] + [os.path.join(blog, n, "index.html") for n in sorted(os.listdir(blog))]
     for path in pages:
         if not os.path.isfile(path):
@@ -1576,7 +1580,53 @@ def sync_blog_feed():
         if new != text:
             with open(path, "w", encoding="utf-8") as f:
                 f.write(new)
-    print(f"build-docs: blog/feed.xml with {len(posts)} post(s)")
+    print(f"build-docs: {sub}/feed.xml with {len(posts)} post(s)")
+
+
+def sync_changelog_feed(limit=20):
+    """site/docs/changelog/feed.xml (Atom): one entry per release of CHANGELOG.md, newest first, with its first lines.
+    Watching the repo tells of every commit; this feed tells of releases only. Built, not committed."""
+    src = os.path.join(ROOT, "CHANGELOG.md")
+    out_dir = os.path.join(SITE, "docs", "changelog")
+    if not os.path.isfile(src) or not os.path.isdir(out_dir):
+        return
+    releases, cur = [], None
+    for line in open(src, encoding="utf-8"):
+        m = re.match(r"^## (\d+\.\d+\.\d+) - (\d{4}-\d{2}-\d{2})\s*$", line)
+        if m:
+            cur = {"version": m.group(1), "date": m.group(2), "items": []}
+            releases.append(cur)
+        elif line.startswith("## "):
+            cur = None
+        elif cur is not None and line.startswith("- "):
+            # Markdown to plain text: links keep their words, code keeps its text.
+            t = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", line[2:].strip()).replace("`", "").replace("**", "")
+            cur["items"].append(t)
+    releases = releases[:limit]
+    if not releases:
+        return
+    def entry(r):
+        url = f"https://github.com/Pschmetzer/deploy-center/releases/tag/v{r['version']}"
+        body = "\n".join(f"<li>{html.escape(t)}</li>" for t in r["items"][:12])
+        more = f"<p>… and {len(r['items']) - 12} more: {BASE}/docs/changelog/</p>" if len(r["items"]) > 12 else ""
+        return (f"  <entry>\n    <title>Deploy Center {r['version']}</title>\n    <link href=\"{url}\"/>\n    <id>{url}</id>\n"
+                f"    <updated>{r['date']}T00:00:00Z</updated>\n"
+                f"    <content type=\"html\">{html.escape('<ul>' + body + '</ul>' + more)}</content>\n  </entry>\n")
+    feed = ('<?xml version="1.0" encoding="utf-8"?>\n<feed xmlns="http://www.w3.org/2005/Atom">\n'
+            f'  <title>Deploy Center releases</title>\n  <link href="{BASE}/docs/changelog/feed.xml" rel="self"/>\n  <link href="{BASE}/docs/changelog/"/>\n'
+            f'  <id>{BASE}/docs/changelog/</id>\n  <updated>{releases[0]["date"]}T00:00:00Z</updated>\n  <author><name>Deploy Center</name></author>\n'
+            + "".join(entry(r) for r in releases) + "</feed>\n")
+    with open(os.path.join(out_dir, "feed.xml"), "w", encoding="utf-8") as f:
+        f.write(feed)
+    page = os.path.join(out_dir, "index.html")
+    if os.path.isfile(page):
+        text = open(page, encoding="utf-8").read()
+        link = '<link rel="alternate" type="application/atom+xml" title="Deploy Center releases" href="/docs/changelog/feed.xml">\n'
+        if "/docs/changelog/feed.xml" not in text:
+            text = text.replace("</head>", link + "</head>", 1)
+            with open(page, "w", encoding="utf-8") as f:
+                f.write(text)
+    print(f"build-docs: docs/changelog/feed.xml with {len(releases)} release(s)")
 
 
 def sync_schema_copy():
@@ -1589,6 +1639,12 @@ def sync_schema_copy():
     os.makedirs(d, exist_ok=True)
     shutil.copy(src, os.path.join(d, "deploy-center.schema.json"))
     print("build-docs: schema/deploy-center.schema.json")
+    # The status page's config and its status.json, so editors validate statuspage.json and readers of status.json
+    # have a contract.
+    for name, out in (("statuspage.schema.json", "statuspage.schema.json"), ("status.schema.json", "statuspage-status.schema.json")):
+        src = os.path.join(ROOT, "integrations", "statuspage", name)
+        if os.path.isfile(src):
+            shutil.copy(src, os.path.join(d, out))
 
 
 if __name__ == "__main__":

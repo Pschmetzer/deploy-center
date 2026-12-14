@@ -160,7 +160,7 @@ af_cfg_engine() {  # af_cfg_engine [local|cloud|status]
   case "${1:-}" in
     local|cloud) printf '%s\n' "$1" > "$CONFIG_DIR/autofix-engine"; echo "autofix: failed builds go to $( [ "$1" = local ] && echo "Claude on this Mac" || echo "the cloud routine")." ;;
     ""|status) af_engine ;;
-    *) die_usage "Usage: deploys autofix engine [local|cloud]" ;;
+    *) die "Usage: deploys autofix engine [local|cloud]" ;;
   esac
 }
 

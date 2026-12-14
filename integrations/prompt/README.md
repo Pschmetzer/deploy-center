@@ -1,5 +1,7 @@
 # Shell prompt and tmux
 
+[Deutsch](README.de.md)
+
 A walk-through with examples: [Deploys in Raycast, Alfred, SwiftBar and your prompt](https://deploycenter.app/guides/deploys-in-raycast-alfred-swiftbar-and-your-prompt/). On Linux: [Deploy status on Linux: Waybar, rofi and tmux](https://deploycenter.app/guides/deploy-status-on-a-linux-desktop-waybar-rofi-and-tmux/).
 
 A short segment for your shell prompt or the tmux status line: `✗1 ⚙1 ⏳3` (newest deploy failed, building, commits
@@ -59,6 +61,25 @@ end
 # in config.nu: on the right of the prompt
 $env.PROMPT_COMMAND_RIGHT = {|| run-external $"($env.HOME)/.local/bin/deploys-prompt.sh" }
 ```
+
+## Claude Code status line
+
+Claude Code runs a command for its status line and shows the first line it prints; the session's details come in as
+JSON on stdin. Save this as `~/.claude/deploys-statusline.sh` (executable): the model's name, then the segment.
+
+```bash
+#!/bin/bash
+model="$(jq -r '.model.display_name // empty' 2>/dev/null)"
+printf '%s %s\n' "$model" "$(~/.local/bin/deploys-prompt.sh)"
+```
+
+and in `~/.claude/settings.json`:
+
+```json
+{ "statusLine": { "type": "command", "command": "~/.claude/deploys-statusline.sh" } }
+```
+
+The script answers from the cache at once, so the status line never waits for a platform.
 
 ## tmux
 

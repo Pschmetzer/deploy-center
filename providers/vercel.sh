@@ -448,7 +448,8 @@ vercel_json() {
   if [ -z "$recent" ] || ! printf '%s' "$recent" | jq -e 'type == "object"' >/dev/null 2>&1; then recent='{}'; partial=true; fi
   [ "$partial" = false ] || echo "vercel: the newest builds could not be read; the list shows the live deploys only" >&2
   local rows
-  rows="$(printf '%s' "$projects" | jq --slurpfile r <(repos_json) --argjson recent "$recent" --argjson partial "$partial" "$VERCEL_PHASE$VERCEL_META"'[.[] |
+  local slug; slug="$(vercel_slug)"
+  rows="$(printf '%s' "$projects" | jq --slurpfile r <(repos_json) --argjson recent "$recent" --argjson partial "$partial" --arg slug "$slug" "$VERCEL_PHASE$VERCEL_META"'[.[] |
     ((.link // null) | if . then {repo:'"$GITHOST_VERCEL_LINK_JQ"', ref:(.productionBranch // "main"),
       } else null end) as $live |
     ($r[0][.name] // null) as $known |
@@ -463,7 +464,8 @@ vercel_json() {
      # The folder of a monorepo this project builds from: only commits that touch it (or shared code) wait for it.
      rootDir:(.rootDirectory // "" | if . == "" then null else . end),
      url:(($domain // .targets.production.alias[0]?) // null | if . then "https://\(.)" else null end),
-     dashboardUrl:null,
+     # The project page at Vercel (null when the slug of the team could not be read).
+     dashboardUrl:(if $slug == "" then null else "https://vercel.com/\($slug)/\(.name)" end),
      lastAt:(.targets.production.createdAt // null | if . then (. / 1000 | floor) else null end),
      lastState:(.targets.production.readyState // null),
      lastSha:(.targets.production.meta // {} | vsha),
@@ -626,14 +628,25 @@ vercel_logs() {
     | jq -r --argjson n "$n" 'sort_by(.created) | map(.payload.text // .text // "" | select(test("\\S"))) | .[-$n:][]'
 }
 
+# The team's slug, or a personal account's user name: the path of the dashboard pages. Kept with the
+# team it belongs to in vercel-slug, so a list asks once and a team change asks again. Empty when unknown.
+vercel_slug() {
+  local team slug f="$CONFIG_DIR/vercel-slug"
+  team="$(vercel_team 2>/dev/null)" || team=""
+  if [ -s "$f" ] && [ "$(cut -f1 "$f")" = "$team" ]; then cut -f2 "$f"; return; fi
+  if [ -n "$team" ]; then slug="$(vercel_call "/v2/teams/$team" 2>/dev/null | jq -r '.slug // empty' 2>/dev/null || true)"
+  else slug="$(vercel_call "/v2/user" 2>/dev/null | jq -r '.user.username // empty' 2>/dev/null || true)"; fi
+  case "$slug" in ""|*[!A-Za-z0-9._-]*) return 0 ;; esac
+  printf '%s\t%s\n' "$team" "$slug" > "$f" 2>/dev/null || true
+  echo "$slug"
+}
+
 # The site, or with --dashboard the project's page at Vercel.
 vercel_url() {
   local p="$1" slug
   valid_project "$p" || die "Vercel: \"$p\" is not a project name"
   if [ "${2:-}" = "--dashboard" ]; then
-    # A team's page is under its slug, a personal account's under the user name.
-    if [ -n "$(vercel_team)" ]; then slug="$(vercel_call "/v2/teams/$(vercel_team)" | jq -r '.slug // empty' 2>/dev/null || true)"
-    else slug="$(vercel_call "/v2/user" | jq -r '.user.username // empty' 2>/dev/null || true)"; fi
+    slug="$(vercel_slug)"
     [ -n "$slug" ] || die "Could not read the Vercel team or user name for the dashboard address"
     echo "https://vercel.com/$slug/$p"
   else
@@ -653,7 +666,7 @@ vercel_set_key() {
   printf 'add-generic-password -U -a %s -s %s -w %s\n' "${USER:-$(id -un)}" "$VERCEL_KEYCHAIN" "$key" | security -i >/dev/null \
     || die "The token works, but could not be saved in the keychain"
   # The remembered team belongs to the old token's account: it is looked up again on the next call.
-  rm -f "$CONFIG_DIR/vercel-team"
+  rm -f "$CONFIG_DIR/vercel-team" "$CONFIG_DIR/vercel-slug"
   echo "Saved. Vercel commands now use this token instead of the CLI login."
 }
 
@@ -664,8 +677,13 @@ vercel_doctor() {
   if type -P vercel >/dev/null 2>&1; then
     cli=true
     # vercel_run: with the CLI time limit, so a hanging CLI cannot block doctor.
-    vercel_run api --help </dev/null >/dev/null 2>&1 && vapi=true
+    # Both at once: two Node starts side by side take the time of one.
+    local af; af="$(mktemp)"
+    ( vercel_run api --help </dev/null >/dev/null 2>&1 && echo ok > "$af" ) &
     vercel_run whoami </dev/null >/dev/null 2>&1 && vlogin=true
+    wait
+    [ ! -s "$af" ] || vapi=true
+    rm -f "$af"
   fi
   printf '{"vercelCli":%s,"vercelApi":%s,"vercelLoggedIn":%s}\n' "$cli" "$vapi" "$vlogin"
 }

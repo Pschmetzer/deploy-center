@@ -167,7 +167,7 @@ stranded_print() {
 
 stranded_main() {
   local cached=0 a
-  for a in "$@"; do case "$a" in --json) json=1 ;; --cached) cached=1 ;; *) die_usage "Usage: deploys repos stranded [--json] [--cached]" ;; esac; done
+  for a in "$@"; do case "$a" in --json) json=1 ;; --cached) cached=1 ;; *) die "Usage: deploys repos stranded [--json] [--cached]" ;; esac; done
   local res
   if [ "$cached" = 1 ]; then
     if [ -f "$CONFIG_DIR/stranded-last.json" ]; then res="$(cat "$CONFIG_DIR/stranded-last.json")"
@@ -252,8 +252,8 @@ stranded_paths() {  # stranded_paths <tree>
 
 stranded_rescue() {
   local yes=0 t="" a
-  for a in "$@"; do case "$a" in --yes) yes=1 ;; --json) json=1 ;; -*) die_usage "Unknown option $a" ;; *) t="$a" ;; esac; done
-  [ -n "$t" ] || die_usage "Usage: deploys repos rescue <folder> [--yes] [--json]"
+  for a in "$@"; do case "$a" in --yes) yes=1 ;; --json) json=1 ;; -*) die "Unknown option $a" ;; *) t="$a" ;; esac; done
+  [ -n "$t" ] || die "Usage: deploys repos rescue <folder> [--yes] [--json]"
   [ "$yes" != 1 ] || require_write "repos rescue --yes"   # pushes and opens pull requests
   t="${t%/}"; [ -d "$t" ] || die "No folder $t"
   t="$(cd "$t" && pwd -P)"
@@ -354,7 +354,7 @@ stranded_try() {  # stranded_try <folder> [--yes]
 
 stranded_auto() {
   local yes=0 a
-  for a in "$@"; do case "$a" in --auto) ;; --yes) yes=1 ;; --json) json=1 ;; *) die_usage "Usage: deploys repos rescue --auto [--yes] [--json]" ;; esac; done
+  for a in "$@"; do case "$a" in --auto) ;; --yes) yes=1 ;; --json) json=1 ;; *) die "Usage: deploys repos rescue --auto [--yes] [--json]" ;; esac; done
   if [ "$yes" = 1 ] && [ "$(stranded_cfg .auto)" != true ]; then
     if [ "${json:-0}" = 1 ]; then echo '{"ranAt":null,"off":true,"items":[]}'
     else echo "The automatic rescue is off. Turn it on: deploys repos rescue schedule on (deploys repos rescue --auto shows what it would do)."; fi
@@ -452,6 +452,6 @@ stranded_schedule() {
     status)
       if [ -f "$(job_plist "$RESCUE_LABEL")" ] && [ "$(stranded_cfg .auto)" = true ]; then echo "on (every hour)"; else echo "off"; fi
       [ ! -f "$CONFIG_DIR/rescue-last.json" ] || jq -r '"last run \(.ranAt): \(.summary.rescued) rescued, \(.summary.public) public, \(.summary.refused) refused"' "$CONFIG_DIR/rescue-last.json" 2>/dev/null || true ;;
-    *) die_usage "Usage: deploys repos rescue schedule on|off|status" ;;
+    *) die "Usage: deploys repos rescue schedule on|off|status" ;;
   esac
 }

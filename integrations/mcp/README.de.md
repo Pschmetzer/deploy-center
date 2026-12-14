@@ -63,7 +63,10 @@ Mit `--scope user` ist er in jedem Projekt da. `claude mcp list` zeigt ihn.
 
 Eine aus dem Dock gestartete App bekommt den `PATH` deiner Shell nicht. Kann Claude Desktop `node` nicht starten,
 gib den vollen Pfad an (`which node`). Das `deploys` aus dem App-Bundle wird ohne `PATH` gefunden; ein anderes
-braucht `DEPLOYS_BIN`.
+braucht `DEPLOYS_BIN`. Die Werkzeuge, die `deploys` selbst aufruft (`jq`, `gh`, `vercel`, `curl`), kommen ebenfalls
+aus dem `PATH`: Der Server ergänzt `/opt/homebrew/bin` und `/usr/local/bin`, alles andere braucht seinen Ordner im
+`PATH` unter `env` des Servers. Ein `DEPLOYS_MCP_ALLOW_DEPLOY` außer `1` oder `preview` (`true`, `yes`) lässt den
+Server nur lesen und sagt das einmal auf stderr.
 
 ### Cursor
 
@@ -96,6 +99,45 @@ braucht `DEPLOYS_BIN`.
 }
 ```
 
+### Codex, Gemini CLI und Zed
+
+Codex, in `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.deploys]
+command = "node"
+args = ["/path/to/deploy-center/integrations/mcp/server.mjs"]
+```
+
+Gemini CLI, in `~/.gemini/settings.json` (alle Projekte) oder `.gemini/settings.json` (ein Projekt):
+
+```json
+{
+  "mcpServers": {
+    "deploys": {
+      "command": "node",
+      "args": ["/path/to/deploy-center/integrations/mcp/server.mjs"]
+    }
+  }
+}
+```
+
+Zed, in seiner `settings.json` (Zed: Open Settings):
+
+```json
+{
+  "context_servers": {
+    "deploys": {
+      "source": "custom",
+      "command": "node",
+      "args": ["/path/to/deploy-center/integrations/mcp/server.mjs"]
+    }
+  }
+}
+```
+
+Überall dieselben Werkzeuge; Deploys bleiben aus, solange `DEPLOYS_MCP_ALLOW_DEPLOY=1` nicht in der Umgebung des Servers steht.
+
 ## Werkzeuge
 
 Die Beschreibungen, die der Agent sieht, sind englisch. Diese Tabelle sagt auf Deutsch, was jedes Werkzeug tut.
@@ -113,6 +155,7 @@ Die Beschreibungen, die der Agent sieht, sind englisch. Diese Tabelle sagt auf D
 | `deploys_pr_lead(pr)` | `deploys pr-lead <pr> --json` | Der Weg eines Pull Requests: geöffnet, gemergt, live auf jedem Projekt, mit den Wartezeiten dazwischen. `pr` ist `owner/name#42` oder `#42`. |
 | `deploys_cost_per_pr(days?, project?, top?)` | `deploys cost-per-pr --json` | Build-Minuten und Kosten hinter jedem Pull Request, die teuersten zuerst, aus dem Journal. |
 | `deploys_is_live(ref, repo?)` | `deploys is-live <ref> --exit-zero --json` | Ist ein Commit oder Pull Request (`#42`) schon live, auf welchen Projekten und seit wann. |
+| `deploys_wait(project, timeout_minutes?)` | `deploys watch <project> --json` | Folgt dem neuesten Deploy, bis er live, fehlgeschlagen oder abgebrochen ist, und antwortet einmal (höchstens 30 Minuten). Startet nichts. |
 | `deploys_review_queue(all?, no_drafts?)` | `deploys review-queue --json` | Offene Pull Requests mit fertiger Vorschau, neueste zuerst, mit jeder Vorschau-Adresse. |
 | `deploys_preview_links(pr?, branch?, all?)` | `deploys preview-links --json` | Die Vorschau-Adresse jedes Projekts, oder die eines Pull Requests oder Branches. |
 | `deploys_stale_previews(days?)` | `deploys stale-previews --json` | Vorschauen, deren Pull Request gemergt oder geschlossen ist oder die seit Tagen niemand anfasste. Löscht nichts. |
@@ -223,9 +266,11 @@ Die Beschreibungen, die der Agent sieht, sind englisch. Diese Tabelle sagt auf D
 | `deploys_team_budgets(warn?)` | `deploys team-budget status --warn N --json` | Das Monatslimit je Vercel-Team, die bisherigen Ausgaben und eine Prognose mit `near`/`over`. Nur lesend: kein Limit wird gesetzt. |
 | `deploys_rollback_preview(project)` | `deploys history <p> 5 --json`, `deploys rollback <p> --dry-run --json` | Was ein Rollback tun würde: der aktuelle Deploy und der, zu dem Produktion zurückginge (die eigene Wahl des Hosts, wo er sie nennen kann; `targetFrom` sagt, welche). Rollt nichts zurück; das Rollback bleibt ein eigener Schritt, den der Mensch bestätigt. |
 | `deploys_status(project?)` | `deploys status --json` | Was gerade baut, und der neueste Zustand jedes Projekts (auch fehlgeschlagene). Mit `project`: nur dieses, über `--no-github` (keine GitHub-Aufrufe), um einem Deploy zu folgen. |
+| `deploys_wait(project, timeout_minutes?)` | `deploys watch <p> --timeout <m>m --json` | Folgt dem neuesten Deploy eines Projekts, bis er live, fehlgeschlagen oder abgebrochen ist, und antwortet dann einmal (Standard 15 Minuten, höchstens 30). Startet nichts. |
 | `deploys_list(platform?, query?, limit?, repo?)` | `deploys list --json` | Jedes Projekt mit Plattform, Repo, Branch und Auto-Deploy-Schalter. Keine GitHub-Aufrufe. Die Filter verkleinern die Liste, bevor sie auf die passende Länge gekürzt wird (`deploys_changed` und `deploys_status` nehmen sie auch; `deploys_status` zusätzlich `only_failed`). |
 | `deploys_risk(project)` | `deploys risk <p> --json` | Grün, gelb oder rot für das, was wartet: Migrationen, Lockfiles, Konfiguration, Umfang. |
 | `deploys_diff(project)` | `deploys diff <p>` | Commits und Dateien zwischen dem, was live ist, und dem Branch. |
+| `deploys_wait(project, timeout_minutes?)` | `deploys watch <p> --timeout <m>m --quiet --json` | Folgt dem neuesten Deploy eines Projekts, bis er live, fehlgeschlagen oder abgebrochen ist, und antwortet dann einmal. Startet nichts. `timeout_minutes` 1–30, Standard 15; danach sagt die Antwort, dass der Build noch lief. Nach `deploys_deploy` statt `deploys_status` immer wieder zu fragen. |
 | `deploys_history(project, count?, failed?)` | `deploys history <p> <n> [--failed]` | Die letzten Deploys (Standard 10): wann, Zustand, Commit, Quelle. `failed`: nur die fehlgeschlagenen. Vor einem Rollback lesen. |
 | `deploys_explain(project)` | `deploys explain <p>` | Warum ein Projekt als geändert zählt oder nicht. |
 | `deploys_notes(project)` | `deploys notes <p>` | Release Notes (Markdown) zwischen dem, was live ist, und dem Branch. |
@@ -236,6 +281,9 @@ Die Beschreibungen, die der Agent sieht, sind englisch. Diese Tabelle sagt auf D
 | `deploys_window()` | `deploys window next --json` | Jetzt offen oder zu, und die nächste Änderung. Nur lesend. |
 | `deploys_outages(days?, project?, open?)` | `deploys outages --json` | Ausfälle mit Beginn, Ende und Dauer; `open` für die, die noch andauern. Nur lesend. |
 | `deploys_failing(unacked?)` | `deploys failing --json` | Was gerade fehlschlägt, aus dem Journal, offline. Nur lesend. |
+| `deploys_share(demo?, offline?)` | `deploys share` | Was scheitert und was wartet als ein maskierter Markdown-Block für Chat oder Ticket; `demo` ersetzt die Namen. Nur lesend. |
+| `deploys_rollback_prs(project, to?)` | `deploys rollback-prs <project> --json` | Die Pull Requests, die ein Rollback wieder herausnähme. PR-Titel, als Daten markiert. Nur lesend: rollt nichts zurück. |
+| `deploys_error_kind(project)` | `deploys error-kind <project> --json` | Die Art des neuesten Build-Fehlers nach festen Regeln, mit der üblichen Lösung. Die Logzeile, als Daten markiert. Nur lesend. |
 | `deploys_env_check(project)` | `deploys env-check <project> --json` | Variablen, die der wartende Code liest und die in Produktion fehlen. Namen, nie Werte. Nur lesend. |
 | `deploys_waiting()` | `deploys waiting` | Alles, was gemergt, aber nicht live ist, das riskanteste zuerst. Commit-Texte, als Daten markiert. Nur lesend. |
 | `deploys_guard_status()` | `deploys guard status --json` | Ist der Auto-Deploy-Wächter an, wann lief er zuletzt, was hat er abgeschaltet. Nur lesend. |

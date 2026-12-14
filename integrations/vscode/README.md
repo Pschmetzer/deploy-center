@@ -1,5 +1,7 @@
 # Deploy Center for VS Code, Cursor and Windsurf
 
+[Deutsch](README.de.md)
+
 See what is merged but not live on Vercel, Render and every other platform `deploys` knows, right where you code, and deploy it by hand
 in one click. It is the editor side of [Deploy Center](https://deploycenter.app): auto-deploy
 stays off, and nothing builds unless you click **Deploy** and confirm.
@@ -47,6 +49,13 @@ A walk-through: [Deploy from VS Code, Cursor or Windsurf](https://deploycenter.a
 Which platform can do what (preview, rollback, stopping a build, deploying the exact commit) comes from
 `deploys providers --json`, read once (a local read, no network). With a CLI too old for it, a built-in
 list of the platforms that ship with Deploy Center answers.
+
+## Tasks
+
+Terminal → Run Task → deploys lists read-only tasks: `changed`, `status`, `site-check` and `logs <platform:name>`
+for each project. A task runs the CLI as a process (no shell). In a build log, lines like `src/app.ts:42:7 - error …`
+become problems (problem matcher `$deploys-build`): a click opens the file at that line. In `tasks.json`:
+`{ "type": "deploys", "command": "logs", "project": "vercel:web" }`. No task deploys or rolls back.
 
 ## Languages
 

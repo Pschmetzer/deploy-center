@@ -796,6 +796,8 @@ Stand 2026-12-14: Disk*- und StoreAutofix-Punkte sind alle umgesetzt (PRs #1193,
 
 ## welle2
 
+Stand 2026-12-14 (Mac-App): 856, 886, 889, 946 (Teil), 947 (Teil), 957 erledigt. Offen: 833 (keine API für Bildschirmfreigabe), 854 (kein Ablaufdatum), 937, 948, 968, 971, 987 (brauchen CLI-, MCP- oder Anbieter-Daten).
+
 - [UX|M] app/WaitReason.swift:27 — Grund-Zeile kennt Speed-Fälle nicht (Build am selben Commit fehlgeschlagen und deshalb übersprungen; Deploy erst nach nächstem Merge) → Diese zwei Gründe in WaitReason ergänzen
 - [Feature|M] app/WaitReason.swift:6 — Grund-Zeile ohne Handlung → Grund bekommt passenden Knopf: Autofix starten, Regel öffnen, Fenster ansehen
 - [UX|S] app/Row.swift:716 — „riskant“ nennt den Anlass nicht → Chip zeigt den stärksten roten Grund („Migration“, „großer Diff“)

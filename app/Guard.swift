@@ -129,11 +129,16 @@ struct GuardSettings: View {
                 }
             }
 
-            GuardAllowForm(store: store, busy: busy) { platform, project, hours in
+            GuardAllowForm(store: store, busy: busy) { platform, project, hours, reason in
                 Task {
                     guard project == "--all" || Store.safeArg(project) else { job.message = L("The name starts with \"-\": not handed to the script.", "Der Name beginnt mit \"-\": nicht ans Skript übergeben."); job.failed = true; return }
                     guard await OwnerCheck.confirm(L("allow auto-deploy for \(hours) h", "Auto-Deploy für \(hours) h erlauben")) else { return }
                     await run(["autodeploy", "allow", platform, project, String(hours)], show: true)
+                    if !job.failed {
+                        AllowanceReason.set(reason, for: AllowanceReason.id(platform: platform, project: project))
+                        // Without a status that was read, nothing is reconciled: that would drop every reason.
+                        if readError == nil, let s = status { AllowanceReason.sync(s.allowances) }
+                    }
                 }
             }
         } header: {
@@ -143,8 +148,10 @@ struct GuardSettings: View {
 
     private func reload() async {
         do {
-            status = try await Tool.json(["guard", "status", "--json"], as: GuardStatus.self, timeout: 20)
+            let s = try await Tool.json(["guard", "status", "--json"], as: GuardStatus.self, timeout: 20)
+            status = s
             readError = nil
+            AllowanceReason.sync(s.allowances)
         } catch { readError = error.localizedDescription }
     }
 
@@ -204,7 +211,7 @@ private struct GuardLastRun: View {
                         Spacer()
                         let bad = a.action == "failed" || a.action == "error"
                         if bad { Image(systemName: "xmark.octagon.fill").foregroundStyle(.red).accessibilityHidden(true) }
-                        Text(label(a)).foregroundStyle(bad ? .red : .secondary)
+                        Text(label(a)).foregroundStyle(bad ? Color.dangerText : Color.secondary)
                     }
                     .font(.caption)
                     .help(a.error ?? "")
@@ -263,6 +270,15 @@ private struct GuardAllowances: View {
     }
 
     private func row(_ a: GuardStatus.Allowance, now: Date) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            line(a, now: now)
+            if let r = AllowanceReason.all()[a.id] {
+                Text(Demo.mask(r)).font(.caption2).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func line(_ a: GuardStatus.Allowance, now: Date) -> some View {
         HStack {
             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).accessibilityLabel(L("Warning", "Warnung"))
             Text(scope(a))
@@ -294,7 +310,8 @@ private struct GuardAllowances: View {
 private struct GuardAllowForm: View {
     @ObservedObject var store: Store
     let busy: Bool
-    let allow: (_ platform: String, _ project: String, _ hours: Int) -> Void
+    let allow: (_ platform: String, _ project: String, _ hours: Int, _ reason: String) -> Void
+    @State private var reason = ""
     @State private var target = "all"          // "all" or "<cli platform>\t<name>"
     @State private var hours = 1
     @State private var confirming = false
@@ -320,6 +337,7 @@ private struct GuardAllowForm: View {
             Text("24 h").tag(24)
         }
         .pickerStyle(.segmented)
+        TextField(L("Why (optional, shown with the allowance)", "Warum (optional, steht bei der Erlaubnis)"), text: $reason)
         Button(L("Allow auto-deploy …", "Auto-Deploy erlauben …"), role: .destructive) { confirming = true }
             .disabled(busy)
             .confirmationDialog(L("Allow auto-deploy for \(hours) h?", "Auto-Deploy für \(hours) h erlauben?"), isPresented: $confirming) {
@@ -361,10 +379,10 @@ private struct GuardAllowForm: View {
     }
 
     private func submit() {
-        if target == "all" { allow("all", "--all", hours); return }
+        if target == "all" { allow("all", "--all", hours, reason); reason = ""; return }
         let parts = target.split(separator: "\t", maxSplits: 1).map(String.init)
         guard parts.count == 2 else { return }
-        allow(parts[0], parts[1], hours)
+        allow(parts[0], parts[1], hours, reason); reason = ""
     }
 }
 

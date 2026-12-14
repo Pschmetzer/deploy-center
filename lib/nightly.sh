@@ -288,7 +288,7 @@ nightly_main() {  # nightly_main <run|status|schedule|fix|skip|unskip|list> ...
     schedule)
       case "${2:-}" in
         on) if [ -n "${3:-}" ]; then
-              [[ "$3" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]] || die_usage "Usage: deploys nightly schedule on [HH:MM]"
+              [[ "$3" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]] || die "Usage: deploys nightly schedule on [HH:MM]"
               ng_set --arg a "$3" '.at = $a'
             fi
             local at; at="$(ng_settings | jq -r .at)"
@@ -296,26 +296,26 @@ nightly_main() {  # nightly_main <run|status|schedule|fix|skip|unskip|list> ...
             echo "The nightly check runs every day at $at (log: ~/Library/Logs/DeployCenter-nightly.log). A Mac that sleeps then runs it when it wakes." ;;
         off) job_off "$NIGHTLY_LABEL"; echo "The nightly check no longer runs by itself." ;;
         "") if ng_scheduled; then echo on; else echo off; fi ;;
-        *) die_usage "Usage: deploys nightly schedule [on [HH:MM]|off]" ;;
+        *) die "Usage: deploys nightly schedule [on [HH:MM]|off]" ;;
       esac ;;
     fix)
       case "${2:-}" in
         on) ng_set '.fix = true'; echo "New findings go to a Claude bug scan (at most $NIGHTLY_MAX_SCANS a night). It opens PRs, never merges or deploys." ;;
         off) ng_set '.fix = false'; echo "The nightly check only reports; Claude fixes nothing by itself." ;;
         "") ng_settings | jq -r 'if .fix then "on" else "off" end' ;;
-        *) die_usage "Usage: deploys nightly fix [on|off]" ;;
+        *) die "Usage: deploys nightly fix [on|off]" ;;
       esac ;;
     review)
       case "${2:-}" in
-        on) if [ -n "${3:-}" ]; then case "$3" in [1-7]) ng_set --argjson d "$3" '.reviewDay = $d' ;; *) die_usage "Usage: deploys nightly review on [1-7] (1 Monday … 7 Sunday)" ;; esac; fi
+        on) if [ -n "${3:-}" ]; then case "$3" in [1-7]) ng_set --argjson d "$3" '.reviewDay = $d' ;; *) die "Usage: deploys nightly review on [1-7] (1 Monday … 7 Sunday)" ;; esac; fi
             ng_set '.review = true'
             echo "Once a week (day $(ng_settings | jq -r .reviewDay), 1 Monday … 7 Sunday) Claude reviews each repo's changes of the week. It shares the nightly limit of $NIGHTLY_MAX_SCANS scans with the fixes." ;;
         off) ng_set '.review = false'; echo "No weekly review." ;;
         "") ng_settings | jq -r 'if .review then "on (day \(.reviewDay))" else "off" end' ;;
-        *) die_usage "Usage: deploys nightly review [on [1-7]|off]" ;;
+        *) die "Usage: deploys nightly review [on [1-7]|off]" ;;
       esac ;;
     skip|unskip)
-      [ -n "${2:-}" ] || die_usage "Usage: deploys nightly $1 <owner/repo>"
+      [ -n "${2:-}" ] || die "Usage: deploys nightly $1 <owner/repo>"
       case "$2" in [A-Za-z0-9]*/[A-Za-z0-9._-]*) ;; *) die "not a repo: $2";; esac
       if [ "$1" = skip ]; then ng_set --arg r "$2" '.skip = ((.skip + [$r]) | unique)'; echo "$2 is left out of the nightly check."
       else ng_set --arg r "$2" '.skip -= [$r]'; echo "$2 is in the nightly check again."; fi ;;
@@ -323,8 +323,8 @@ nightly_main() {  # nightly_main <run|status|schedule|fix|skip|unskip|list> ...
       shift; local lim=14
       while [ "$#" -gt 0 ]; do
         case "$1" in
-          --limit) case "${2:-}" in ''|*[!0-9]*|0) die_usage "Usage: deploys nightly history [--limit N]" ;; esac; lim="$2"; shift ;;
-          *) die_usage "Usage: deploys nightly history [--limit N] [--json]" ;;
+          --limit) case "${2:-}" in ''|*[!0-9]*|0) die "Usage: deploys nightly history [--limit N]" ;; esac; lim="$2"; shift ;;
+          *) die "Usage: deploys nightly history [--limit N] [--json]" ;;
         esac
         shift
       done
@@ -332,6 +332,6 @@ nightly_main() {  # nightly_main <run|status|schedule|fix|skip|unskip|list> ...
       else ng_history | jq -c --argjson n "$lim" '.[0:$n]' | ng_history_print; fi ;;
     list)
       ng_repos | (printf 'REPO\tBRANCH\n'; cat) | table ;;
-    *) die_usage "Usage: deploys nightly run|start|status|schedule [on [HH:MM]|off]|fix [on|off]|review [on [1-7]|off]|skip|unskip <owner/repo>|list|history [--limit N]" ;;
+    *) die "Usage: deploys nightly run|start|status|schedule [on [HH:MM]|off]|fix [on|off]|review [on [1-7]|off]|skip|unskip <owner/repo>|list|history [--limit N]" ;;
   esac
 }

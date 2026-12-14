@@ -95,12 +95,12 @@ x_worktree_deps_main() {
   for a in "$@"; do
     case "$a" in
       --hook) hook=1 ;; --json) json=1 ;;
-      -*) die_usage "Usage: deploys worktree-deps <worktree> | --hook [--json]" ;;
+      -*) die "Usage: deploys worktree-deps <worktree> | --hook [--json]" ;;
       *) wt="$a" ;;
     esac
   done
   if [ "$hook" = 1 ]; then wt="$(jq -r '.cwd // empty' 2>/dev/null || true)"; [ -n "$wt" ] || wt="$PWD"; fi
-  [ -n "$wt" ] || die_usage "Usage: deploys worktree-deps <worktree> | --hook [--json]"
+  [ -n "$wt" ] || die "Usage: deploys worktree-deps <worktree> | --hook [--json]"
   r="$(wtdeps_one "$wt")"
   if [ "${json:-0}" = 1 ]; then jq -nc --arg w "$wt" --arg a "${r%%	*}" --arg t "${r#*	}" '{worktree:$w, action:$a, text:$t}'
   elif [ "$hook" = 0 ] || [ "${r%%	*}" != skipped ]; then printf 'worktree-deps: %s\n' "${r#*	}"; fi

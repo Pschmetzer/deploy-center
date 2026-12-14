@@ -81,7 +81,7 @@ taskshare_export_cmd() {
       --with-repo) withrepo=1 ;;
       --out) out="${2:-}"; [ -n "$out" ] || die "$usage"; shift ;;
       -h|--help) echo "$usage"; return 0 ;;
-      -*) die_usage "Unknown option $1. $usage" ;;
+      -*) die "Unknown option $1. $usage" ;;
       *) if [ "$blocks" = 1 ]; then ids="$(jq -c --arg i "$1" '(. // []) + [$i]' <<<"$ids")"
          else [ -z "$tid" ] || die "$usage"; tid="$1"; fi ;;
     esac
@@ -107,7 +107,7 @@ taskshare_import_cmd() {
       --dry-run) dry=1 ;;
       -h|--help) echo "$usage"; return 0 ;;
       -) [ -z "$src" ] || die "$usage"; src="-" ;;
-      -*) die_usage "Unknown option $1. $usage" ;;
+      -*) die "Unknown option $1. $usage" ;;
       *) [ -z "$src" ] || die "$usage"; src="$1" ;;
     esac
     shift

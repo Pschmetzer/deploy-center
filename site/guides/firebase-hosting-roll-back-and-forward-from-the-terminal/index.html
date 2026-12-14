@@ -197,7 +197,7 @@ deploys firebase doctor</code></pre><p>Only the sites of one project are listed 
 <h2 id="rollback">5. Roll back</h2>
 <pre tabindex="0" role="region" aria-label="Code example: Roll back"><code class="language-bash">deploys firebase rollback my-site --yes</code></pre><p>This releases the version that was live before the current one. Rolling back twice goes back and forth between two versions.</p>
 <h2 id="errors">Error patterns</h2>
-<div class="tablewrap" role="region" aria-label="Table" tabindex="0"><table>
+<div class="tablewrap" role="region" aria-label="Table: Error patterns" tabindex="0"><table>
   <thead><tr><th scope="col">Symptom</th><th scope="col">Cause</th><th scope="col">What to do</th></tr></thead>
   <tbody>
     <tr><th scope="row"><code>deploy</code> refuses and sends nothing</th><td>No finished version is newer than the live one</td><td>Nothing to roll forward. Upload new files with <code>firebase deploy</code> or your CI.</td></tr>

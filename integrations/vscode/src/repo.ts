@@ -24,7 +24,9 @@ export function repoKey(remote: string): string | null {
   }
   const parts = path.split("/").filter(Boolean);
   if (parts.length < 2) return null;
-  return `${host.replace(/^www\./i, "")}/${parts.join("/")}`.replace(/\.git$/i, "").toLowerCase();
+  // GitHub's ssh over port 443 (ssh://git@ssh.github.com:443/me/app) is GitHub too.
+  const h = host.replace(/^www\./i, "").toLowerCase() === "ssh.github.com" ? "github.com" : host.replace(/^www\./i, "");
+  return `${h}/${parts.join("/")}`.replace(/\.git$/i, "").toLowerCase();
 }
 
 /** "owner/name" of a remote whose host has no dot (an ssh alias such as github-work), else null. */

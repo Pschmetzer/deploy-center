@@ -16,13 +16,9 @@ set -uo pipefail
 export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
 query="$(printf '%s' "${1:-}" | tr '[:upper:]' '[:lower:]')"
 
-bin="${DEPLOYS:-}"
-if [ -z "$bin" ]; then
-  for c in "/Applications/Deploy Center.app/Contents/Resources/deploys" "$HOME/Applications/Deploy Center.app/Contents/Resources/deploys"; do
-    [ -x "$c" ] && { bin="$c"; break; }
-  done
-  [ -n "$bin" ] || bin="$(command -v deploys 2>/dev/null)"
-fi
+# shellcheck source=find-cli.sh
+. "$(dirname "$0")/find-cli.sh"
+bin="$(alfred_cli)"
 say() { jq -nc --arg t "$1" --arg s "$2" '{items:[{title:$t, subtitle:$s, valid:false}]}'; exit 0; }
 command -v jq >/dev/null 2>&1 || { printf '{"items":[{"title":"jq is missing","subtitle":"brew install jq","valid":false}]}\n'; exit 0; }
 if [ -z "$bin" ] || ! command -v "$bin" >/dev/null 2>&1; then
@@ -39,12 +35,15 @@ waiting="$("$bin" changed --json </dev/null 2>/dev/null)"
 known=true
 jq -e 'type == "array"' >/dev/null 2>&1 <<<"$waiting" || { waiting='[]'; known=false; }
 # Per waiting project the time of its oldest waiting commit (null when unknown).
-waiting="$(jq -c 'map(select(type == "object") | {key: "\(.platform)/\(.name)", value: (.oldestPendingAt // null)}) | from_entries' <<<"$waiting")"
+waiting="$(jq -c 'map(select(type == "object") | {key: "\(.platform)/\(.name)", value: {since: (.oldestPendingAt // null), commits: (.pendingCommits // null)}}) | from_entries' <<<"$waiting")"
 
 jq -c --arg q "$query" --argjson waiting "$waiting" --argjson known "$known" --argjson now "$(date +%s)" '
-  def failed: (.state // "") | test("error|fail"; "i");
-  map(select($q == "" or (.name | ascii_downcase | contains($q))))
-  | map("\(.platform)/\(.name)" as $k | .changed = ($waiting | has($k)) | .since = $waiting[$k])
+  # The shared phase first (IDEEN-12 E #7), the state text only where a CLI gives no phase.
+  def failed: if .phase then .phase == "failed" else (.state // "") | test("error|fail"; "i") end;
+  def busy: if .phase then .phase == "building" else .building == true end;
+  # The query matches the name or platform:name, as the rollback filter does (IDEEN-12 E #6).
+  map(select($q == "" or (.name | ascii_downcase | contains($q)) or ("\(.platform):\(.name)" | ascii_downcase | contains($q))))
+  | map("\(.platform)/\(.name)" as $k | .changed = ($waiting | has($k)) | .since = $waiting[$k].since | .commits = $waiting[$k].commits | .building = busy)
   | map(. + {rank: (if .building then 0 elif failed then 1 elif .changed then 2 else 3 end)})
   # Waiting ones: the longest wait first.
   | sort_by(.rank, (if .rank == 2 then .since // $now else 0 end), .name)
@@ -57,7 +56,7 @@ jq -c --arg q "$query" --argjson waiting "$waiting" --argjson known "$known" --a
       # skipknowledge: Alfred must not re-order by use; a failed build stays above a favourite.
       skipknowledge: true,
       title: .name,
-      subtitle: ((if .building then "Building" elif failed then "Newest deploy failed (\(.state))" elif .changed then "Changes waiting" + (if .since then (($now - .since) / 3600 | floor) as $h
+      subtitle: ((if .building then "Building" elif failed then "Newest deploy failed (\(.state))" elif .changed then (if .commits then "\(.commits) commit\(if .commits == 1 then "" else "s" end) waiting" else "Changes waiting" end) + (if .since then (($now - .since) / 3600 | floor) as $h
             | if $h >= 48 then " for \($h / 24 | floor) d" elif $h >= 1 then " for \($h) h" else "" end else "" end) elif $known then "Up to date" else "Waiting state unknown" end) + " · \(.platform)"),
       arg: "deploycenter://select?project=\("\(.platform):\(.name)" | @uri)",
       autocomplete: .name,

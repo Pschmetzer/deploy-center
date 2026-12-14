@@ -99,8 +99,19 @@ enum LogTools {
         return String(repeating: "`", count: Swift.max(3, longest + 1))
     }
 
+    /// The files changed since the last green deploy as a fenced list; "" without any.
+    static func filesBlock(_ files: [String], limit: Int = 50) -> String {
+        guard !files.isEmpty else { return "" }
+        var list = files.prefix(limit).map { maskPlaces(maskSecrets(clean($0))) }.joined(separator: "\n")
+        if files.count > limit { list += "\n… +\(files.count - limit)" }
+        let f = fence(for: list)
+        return "\(f)\n\(list)\n\(f)"
+    }
+
     /// A ready prompt: what failed, where, and the log's tail around the first error. Secrets masked.
-    static func claudePrompt(name: String, repo: String?, ref: String?, sha: String?, message: String?, log: String) -> String {
+    /// `files`: what changed since the last green deploy (`SinceGreen.files`, read before the call).
+    static func claudePrompt(name: String, repo: String?, ref: String?, sha: String?, message: String?, log: String,
+                             files: [String] = []) -> String {
         // Mask first, cut after: a slice that starts inside a private key block would leave the key unmasked.
         let lines = maskSecrets(log).components(separatedBy: "\n").map { clean($0) }
         let from = Swift.max(0, (firstErrorLine(lines) ?? Swift.max(0, lines.count - 40)) - 10)
@@ -111,18 +122,20 @@ enum LogTools {
         if let message, !message.isEmpty { head += " Status: \(maskPlaces(maskSecrets(message)))." }
         let f = fence(for: excerpt)
         let block = "\(f)\n\(excerpt)\n\(f)"
+        let changed = filesBlock(files)
         // Settings → Claude: a prompt of the person's own (FEA-028); the log is always masked.
         if let t = UserDefaults.standard.string(forKey: promptTemplateKey), !t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return fill(t, ["name": name, "repo": repo ?? "", "ref": ref ?? "", "sha": sha ?? "",
-                            "status": message.map { maskPlaces(maskSecrets($0)) } ?? "", "log": block])
+                            "status": message.map { maskPlaces(maskSecrets($0)) } ?? "", "log": block, "files": changed])
         }
+        if !changed.isEmpty { head += "\n\nFiles changed since the last green deploy:\n" + changed }
         return head + "\n\nBuild log (excerpt around the first error):\n" + block + "\n\nFind the cause and propose a fix."
     }
     static let promptTemplateKey = "claudePromptTemplate"
-    /// "{name}", "{repo}", "{ref}", "{sha}", "{status}", "{log}" replaced in one pass, so a value
+    /// "{name}", "{repo}", "{ref}", "{sha}", "{status}", "{log}", "{files}" replaced in one pass, so a value
     /// that holds "{log}" stays as it is. A placeholder it does not know stays too.
     static func fill(_ template: String, _ values: [String: String]) -> String {
-        guard let re = try? NSRegularExpression(pattern: #"\{(name|repo|ref|sha|status|log)\}"#) else { return template }
+        guard let re = try? NSRegularExpression(pattern: #"\{(name|repo|ref|sha|status|log|files)\}"#) else { return template }
         let ns = template as NSString
         var out = "", last = 0
         for m in re.matches(in: template, range: NSRange(location: 0, length: ns.length)) {

@@ -18,7 +18,7 @@ vercel_cli_promote() {
   local usage="Usage: deploys vercel promote <project> [<deployment>] [--yes] [--dry-run]"
   shift
   for a in "$@"; do
-    case "$a" in --yes) yes=1 ;; --dry-run) dry=1 ;; "") ;; -*) die_usage "Unknown option $a. $usage" ;; *) d="$a" ;; esac
+    case "$a" in --yes) yes=1 ;; --dry-run) dry=1 ;; "") ;; -*) die "Unknown option $a. $usage" ;; *) d="$a" ;; esac
   done
   if [ -z "$d" ]; then
     d="$(vercel_staged_of "$p")" || die "Vercel: could not read the deployments of $p"
@@ -48,7 +48,7 @@ vercel_cli_promote() {
 vercel_cli_unpause() {
   local p="${1:?project}" yes="" a info pid err
   shift
-  for a in "$@"; do case "$a" in --yes) yes=1 ;; "") ;; *) die_usage "Unknown option $a. Usage: deploys vercel unpause <project> [--yes]" ;; esac; done
+  for a in "$@"; do case "$a" in --yes) yes=1 ;; "") ;; *) die "Unknown option $a. Usage: deploys vercel unpause <project> [--yes]" ;; esac; done
   info="$(vercel_call "/v9/projects/$p")" || die "Could not read the Vercel project $p"
   pid="$(jq -r '.id // empty' <<<"$info")"
   [ -n "$pid" ] || die "Could not read the Vercel project $p"

@@ -18,7 +18,7 @@ p{margin:.35rem 0}
 .bad{color:var(--bad);background:var(--badbg)}.busy{color:var(--busy);background:var(--busybg)}
 .muted.pill{color:var(--muted);background:var(--line)}
 .msg{overflow-wrap:anywhere}
-.check{font-size:.85rem}.check.up{color:var(--ok)}.check.down{color:var(--bad)}
+.check{font-size:.85rem}.check.up{color:var(--ok)}.check.down{color:var(--bad)}.check.slow{color:var(--warn,#b26b00)}.uptime{font-size:.85rem;margin:.2rem 0 0}
 details{margin-top:.5rem;font-size:.9rem}
 summary{cursor:pointer;color:var(--muted)}
 .next{margin:.4rem 0 0;padding-left:1.2rem}.next li{overflow-wrap:anywhere}
@@ -42,3 +42,4 @@ footer{margin-top:2.5rem;border-top:1px solid var(--line);padding-top:1rem}
 /* Not by colour alone: a day with a failure is taller than the others. */
 .days li.ok,.days li:not(.bad){margin-top:.45rem}
 .days-note{margin:.25rem 0 0;font-size:.8rem}
+.notice{margin:.35rem 0 0;padding:.35rem .5rem;border-left:3px solid #b26a00;background:rgba(178,106,0,.08)}

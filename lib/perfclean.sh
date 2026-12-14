@@ -304,6 +304,7 @@ perf_tick_main() {
   ! declare -F perf_shed_tick >/dev/null || perf_shed_tick "$snap" || true
   ! declare -F perf_finished_tick >/dev/null || perf_finished_tick || true
   ! declare -F disk_tick >/dev/null || disk_tick || true
+  ! declare -F clean_tick >/dev/null || clean_tick "$lvl" || true
   ! declare -F perf_maint_tick >/dev/null || perf_maint_tick || true   # lib/perfmaint.sh: weekly upkeep, lowest priority
   ! declare -F wtdeps_tick >/dev/null || wtdeps_tick || true   # lib/x-worktree-deps.sh: new worktrees get node_modules as a clone
   [ ! -f "$(perf_relief_file)" ] || perf_relief_resume >/dev/null || true
@@ -365,7 +366,7 @@ perf_lower_checks() {
 $pid	"*) continue ;; esac
       ls="$(perf_relief_lstart "$pid")"; [ -n "$ls" ] || continue
       if [ -x "$tp" ] && "$tp" -b -p "$pid" >/dev/null 2>&1; then how=tp
-      elif renice -n 10 -p "$pid" >/dev/null 2>&1; then how=nice
+      elif renice -n 10 -p "$pid" >/dev/null 2>&1; then how="nice"
       else continue; fi
       new="$new$pid	$ls	$how
 "; n=$((n + 1))
@@ -403,7 +404,7 @@ perf_pause_cont() {  # perf_pause_cont <root> <reason>: SIGCONT for that run's p
   echo "$n"
 }
 perf_pause_checks() {
-  local snap="$1" conf on maxmin red lpc maxl f now r pid st a ls since name n oldest keep="" roots resumed=0
+  local snap="$1" conf on maxmin red lpc maxl f now r pid st a ls since name n oldest roots resumed=0
   conf="$(perf_conf)"; f="$(perf_paused_file)"
   IFS=' ' read -r on maxmin red maxl <<<"$(jq -r '"\((.pauseChecks // {}).enabled == true) \(((.pauseChecks // {}).maxMin // 10) | floor) \(.redLoadPerCore) \(.maxLoadPerCore)"' <<<"$conf")"
   lpc="$(jq -r '.load.perCore // 0' <<<"$snap")"; now="$(perf_now)"

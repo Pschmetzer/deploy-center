@@ -158,7 +158,7 @@ case "\$*" in
       | if \$lv != "" then map(if .name == "app-web" then . + {risk:{level:\$lv, reasons:[{level:\$lv, text:"touches a migration"}]}} else . + {risk:{level:"green", reasons:[]}} end) else . end
       | if env.FAKE_HEAD == "1" then map(if .name == "app-web" then . + {headSha:"cccc333333333333333333333333333333333333", headMsg:"Add the billing page\\nwith a body"} else . end) else . end' "$tmp/vercel.json" "$tmp/render.json"; exit "\${FAKE_RC:-0}" ;;
   # caps.sha per platform; FAKE_NO_PIN=1: Vercel cannot deploy a given commit.
-  "providers --json") if [ -n "\${FAKE_NO_PIN:-}" ]; then echo '[{"id":"vercel","caps":{"sha":false}}]'; else echo '[{"id":"vercel","caps":{"sha":true}},{"id":"netlify","caps":{"sha":false}}]'; fi ;;
+  "providers --json") if [ -n "\${FAKE_CAPS:-}" ]; then printf '%s\n' "\$FAKE_CAPS"; elif [ -n "\${FAKE_NO_PIN:-}" ]; then echo '[{"id":"vercel","caps":{"sha":false}}]'; else echo '[{"id":"vercel","caps":{"sha":true}},{"id":"netlify","caps":{"sha":false}}]'; fi ;;
   # The plain list, or (below) the deploy itself; both are logged for examples/daily-deploy.yml.
   "deploy-changed") echo "\$*" >> "$tmp/example.log"; echo "Would deploy: app-web, api (run with --yes)" ;;
   # Without --yes: what it would start, leaving out ignored.json as the real one does
@@ -187,6 +187,9 @@ case "\$*" in
   "handover --hours "*" --json") echo '{"hours":12,"open":[{"project":"vercel/app-web","failedAt":"2026-11-02T10:00:00Z","detail":"build"}],"notes":[],"deploys":3,"failures":1,"window":{"configured":false,"closed":false,"reason":null,"next":null},"budget":null}' ;;
   "timeline --days "*" --json") echo '{"days":3,"project":null,"total":2,"shown":2,"entries":[{"kind":"failed"},{"kind":"deploy"}]}' ;;
 "waiting") echo '# Waiting: app-web, 4 commits' ;;
+"share --offline") echo '**Deploy status** – 2026-12-14 10:00 UTC'; echo; echo '- Red: none' ;;
+"rollback-prs app-web --to 3 --json") echo '{"to":{"n":3,"sha":"aaaaaaa"},"from":{"n":1,"sha":"ccccccc"},"deploys":2,"prs":[{"n":12,"title":"Add login"}],"unknown":0}' ;;
+"error-kind app-web --json") echo '{"kind":"memory","fix":"The build ran out of memory.","line":"JavaScript heap out of memory","n":3}' ;;
 "env-check app-web --json") echo '{"project":"app-web","missing":["STRIPE_KEY_NAME"]}'; exit 1 ;;
 "failing --json"|"failing --unacked --json") echo '{"failing":1,"acknowledged":0,"projects":[{"name":"api"}]}'; exit 1 ;;
 "window next --json") echo '{"configured":true,"closed":false,"reason":null,"next":{"at":"fri 15:00 2026-12-11","closes":true,"reason":"weekend"}}' ;;
@@ -223,6 +226,7 @@ case "\$*" in
   "guard status --json") echo '{"on":true,"lastRun":"2026-01-01T00:00:00Z","turnedOff":[]}' ;;
   "autodeploy allowed --json") echo '[]' ;;
   "explain "*) echo "explain: \$2" ;;
+  "watch "*) echo '{"project":"'"\$2"'","phase":"ready","state":"READY","source":"'"\${DEPLOYS_SOURCE:-}"'"}' ;;
   "diff "*) echo "diff: \$2" ;;
   "history "*) echo "history \$2 \$3" ;;
   "rollback vercel:app-web --dry-run --json")
@@ -373,6 +377,8 @@ case "$(cat "$tmp/ctl"/*.svg)" in *$'\001'*|*$'\037'*) fail "badge: control char
 contains "badge: ids are per badge" "$(cat "$tmp/c/vercel-web.svg")" 'clip-path="url(#r-vercel-web)"'
 expect "badge: the width counts characters, not bytes" "$(echo '[{"name":"x","changed":false,"lastAt":1}]' | LC_ALL=C badge/badge.sh "$tmp/w" - >/dev/null; sed -n 's/^<svg[^>]* width="\([0-9]*\)".*/\1/p' "$tmp/w/x.svg")" \
   "$(echo '[{"name":"x","changed":false,"lastAt":1}]' | badge/badge.sh "$tmp/w2" - >/dev/null; sed -n 's/^<svg[^>]* width="\([0-9]*\)".*/\1/p' "$tmp/w2/x.svg")"
+expect "badge: narrow and wide letters differ in width (svg.sh)" "$(. badge/svg.sh; [ "$(badge_width iiii)" -lt "$(badge_width abcd)" ] && [ "$(badge_width abcd)" -lt "$(badge_width WWWW)" ] && echo ok)" ok
+expect "badge: badge.sh draws with svg.sh (one template)" "$(grep -c '<svg' badge/badge.sh)" 0
 if command -v xmllint >/dev/null; then
   xmllint --noout "$tmp"/b/*.svg "$tmp"/e/*.svg && ok "badges are well-formed XML" || fail "badges are well-formed XML" xmllint
 else
@@ -660,11 +666,18 @@ contains "plan comment: over budget" "$pc" 'would go over it'
 expect "plan comment: not a plan is refused" "$(../examples/plan-comment.sh <<<'[]' 2>&1; echo "rc=$?")" $'plan-comment: input is not the JSON of deploys plan --json\nrc=1'
 
 # --- Alfred script filter ---
+# find-cli.sh: one search for every Alfred script (IDEEN-12 E #8): DEPLOYS first, then the app in ~/Applications, then PATH.
+mkdir -p "$tmp/afhome/Applications/Deploy Center.app/Contents/Resources"; printf '#!/bin/bash\n' > "$tmp/afhome/Applications/Deploy Center.app/Contents/Resources/deploys"; chmod +x "$tmp/afhome/Applications/Deploy Center.app/Contents/Resources/deploys"
+expect "alfred find-cli: DEPLOYS wins" "$(DEPLOYS=/x/deploys bash -c '. alfred/find-cli.sh; alfred_cli')" "/x/deploys"
+expect "alfred find-cli: then the app in ~/Applications" "$(DEPLOYS='' HOME="$tmp/afhome" bash -c '. alfred/find-cli.sh; alfred_cli')" "$tmp/afhome/Applications/Deploy Center.app/Contents/Resources/deploys"
+expect "alfred: no script searches on its own" "$(grep -l 'Contents/Resources/deploys' alfred/deploys-*.sh | wc -l | tr -d ' ')" 0
 af="$(alfred/deploys-filter.sh)"
 expect "alfred: every project, as Alfred items" "$(jq -r '.items | length' <<<"$af")" 3
 expect "alfred: ↵ shows it in Deploy Center (with its platform), ⌘ opens the site" "$(jq -r '.items[] | select(.title == "app-web") | .arg + " " + .mods.cmd.arg' <<<"$af")" "deploycenter://select?project=vercel%3Aapp-web open vercel:app-web"
 expect "alfred: waiting before up to date" "$(jq -c '[.items[].title]' <<<"$af")" '["api","app-web","site"]'
 expect "alfred: the query filters by name" "$(alfred/deploys-filter.sh WEB | jq -c '[.items[].title]')" '["app-web"]'
+expect "alfred: the query also matches platform:name (IDEEN-12 E #6)" "$(alfred/deploys-filter.sh 'render:a' | jq -c '[.items[].title]')" '["api"]'
+expect "alfred: without a commit count the waiting line stays general (IDEEN-12 E #7)" "$(jq -r '.items[] | select(.title == "api") | .subtitle' <<<"$af" | cut -d' ' -f1-2)" "Changes waiting"
 expect "alfred: no match is one item" "$(alfred/deploys-filter.sh zzz | jq -r '.items[0].title')" "No project matches"
 expect "alfred: a CLI that gives no list says so" "$(DEPLOYS=/usr/bin/false alfred/deploys-filter.sh | jq -r '.items[0].title')" "Could not read the projects"
 aff="$(FAKE_FAILED=app-web alfred/deploys-filter.sh)"
@@ -852,6 +865,8 @@ expect "alfred plan: the sum first, then every project" "$(jq -c '[.items[].titl
 expect "alfred plan: a skipped project says so" "$(jq -r '.items[3].subtitle' <<<"$ap")" "Would not start · vercel"
 # Alfred rollback preview: a name and a space shows the current deploy and the one a rollback would restore. Read-only.
 : > "$tmp/ar.log"
+# The main filter and the rollback filter take the same spellings: a name, or platform:name (IDEEN-12 E #36).
+expect "alfred: both filters find vercel:app-web" "$(alfred/deploys-filter.sh 'vercel:app-web' | jq -r '.items[0].title'):$(alfred/deploys-rollback.sh 'vercel:app-web ' | jq -r '.items | length > 0')" "app-web:true"
 ar="$(FAKE_MCP_CALLS="$tmp/ar.log" alfred/deploys-rollback.sh "app-web ")"
 expect "alfred rollback: live is the newest production deploy that went live; the target another commit before it" "$(jq -c '[.items[0].title, .items[1].title]' <<<"$ar")" '["Live now: cccc333 · READY · c","Would go back to: aaaa111 · READY · a"]'
 expect "alfred rollback: every deploy listed after the two lines, a preview marked" "$(jq -c '[(.items | length), .items[2].subtitle]' <<<"$ar")" '[8,"Newest deploys · preview"]'
@@ -894,6 +909,8 @@ contains "pre-push: Vercel Git-connected production" "$out" "vercel  site  (prod
 contains "pre-push: names the command that turns it off" "$out" "deploys vercel autodeploy-off site"
 out="$(push "refs/heads/feature $s1 refs/heads/feature $z" https://github.com/me/site)"
 contains "pre-push: Vercel builds a preview of any branch" "$out" "(preview, branch feature)"
+out="$(FAKE_CAPS='[{"id":"vercel","caps":{"preview":false}},{"id":"cloudflare","caps":{"preview":true}}]' push "refs/heads/feature $s1 refs/heads/feature $z" https://github.com/me/site)"
+expect "pre-push: which platforms build every branch comes from providers --json (caps.preview)" "$out" "exit=0"
 out="$(push "refs/heads/feature $s1 refs/heads/feature $z" git@github.com:me/app.git)"
 expect "pre-push: Render ignores other branches" "$out" "exit=0"
 out="$(push "(delete) $z refs/heads/main $s1" git@github.com:me/site.git)"
@@ -960,7 +977,8 @@ cat > "$tmp/sp-bin/curl" <<'SH'
 #!/bin/bash
 for a in "$@"; do u="$a"; done
 echo "$u" >> "${SP_CURL_LOG:?}"
-case "$u" in *.up.test*) printf '200 0.123 ' ;; *.redir.test*) printf '302 0.010 http://127.0.0.1:8080/admin' ;; *.hop.test*) printf '301 0.010 https://next.up.test/' ;; *) printf '503 0.050 ' ;; esac
+prev=""; ofile=""; for a in "$@"; do [ "$prev" = -o ] && ofile="$a"; prev="$a"; done
+case "$u" in *.text.test*) [ -z "$ofile" ] || echo "<h1>Welcome home</h1>" > "$ofile"; printf '200 0.300 ' ;; *.slow.test*) printf '200 2.500 ' ;; *.teapot.test*) printf '418 0.100 ' ;; *.up.test*) printf '200 0.123 ' ;; *.redir.test*) printf '302 0.010 http://127.0.0.1:8080/admin' ;; *.hop.test*) printf '301 0.010 https://next.up.test/' ;; *) printf '503 0.050 ' ;; esac
 SH
 chmod +x "$tmp/sp-bin/curl"
 {
@@ -976,8 +994,11 @@ cat > "$tmp/sp.json" <<'JSON'
 JSON
 sp() { SP_CURL_LOG="$tmp/sp-curl.log" PATH="$tmp/sp-bin:$PATH" RENDER_API_KEY=x DEPLOYS_JOURNAL="$tmp/journal.jsonl" statuspage/statuspage.sh "$@"; }
 : > "$tmp/sp-curl.log"
+mkdir -p "$tmp/notes"; printf 'Known issue: <b>sign-in</b> is slow.\nA fix is on its way.\n' > "$tmp/notes/app-web.txt"; printf 'x' > "$tmp/notes/..txt"
 sp --config "$tmp/sp.json" --out "$tmp/sp" >/dev/null; expect "statuspage: runs" "$?" 0
 st="$(cat "$tmp/sp/status.json")"; page="$(cat "$tmp/sp/index.html")"; feed="$(cat "$tmp/sp/feed.xml")"
+expect "statuspage: a hand-written note per project" "$(jq -c '[.projects[].notice]' <<<"$st")" '["Known issue: <b>sign-in</b> is slow.\nA fix is on its way.",null,null]'
+contains "statuspage: the note on the page, escaped, its lines kept" "$page" '<p class="notice">Known issue: &lt;b&gt;sign-in&lt;/b&gt; is slow.<br>A fix is on its way.</p>'
 expect "statuspage: only allowlisted projects, in config order" "$(jq -c '[.projects[].name]' <<<"$st")" '["app-web","API","missing"]'
 expect "statuspage: history of 30 days per project" "$(jq -c '.projects[0].history | [.days, (.bars | length), ([.bars[].live] | add), .failedDays]' <<<"$st")" '[30,30,35,0]'
 expect "statuspage: today's failure is the last bar" "$(jq -c '.projects[1].history | [.failedDays, .bars[-1].failed, .bars[-1].day]' <<<"$st")" "[1,1,\"$(date -u +%Y-%m-%d)\"]"
@@ -1020,6 +1041,27 @@ expect "statuspage: timeline is the last 30" "$(jq '.timeline | length' <<<"$st"
 expect "statuspage: timeline newest first, only listed, live and failed" "$(jq -r '.timeline[0] | "\(.name) \(.result)"' <<<"$st")" "API failed"
 case "$st$page$feed" in *SECRET*|*/Users/*|*"nothing to do"*|*abc1234*|*aaaa111*|*bbbb222*|*me/app*) fail "statuspage: no journal detail, SHA or repo" "found" ;; *) ok "statuspage: no journal detail, SHA or repo" ;; esac
 expect "statuspage: feed has an entry per deploy" "$(grep -c '<entry>' <<<"$feed")" 30
+# expect: status, contains and maxMs per project url; checks.jsonl keeps the checks for the uptime (IDEEN-15 C78/C79).
+cat > "$tmp/sp-exp.json" <<'JSON'
+{"projects":[{"name":"app-web","url":"https://a.text.test/","expect":{"contains":"Welcome home"}},
+ {"name":"api","platform":"render","label":"API","url":"https://b.text.test/","expect":{"contains":"Not on the page"}},
+ {"name":"x1","url":"https://c.slow.test/","expect":{"maxMs":1000}},
+ {"name":"x2","url":"https://d.teapot.test/","expect":{"status":418}}]}
+JSON
+mkdir -p "$tmp/sp-exp"
+printf '{"at":%s,"p":"app-web","up":false,"ms":0}\nnot json\n{"at":1,"p":"app-web","up":true,"ms":5}\n' "$((now - 86400))" > "$tmp/sp-exp/checks.jsonl"
+sp --config "$tmp/sp-exp.json" --out "$tmp/sp-exp" --no-notes >/dev/null 2>&1; expect "statuspage expect: runs" "$?" 0
+st="$(cat "$tmp/sp-exp/status.json")"
+expect "statuspage expect: the text is found, so up" "$(jq -c '.projects[0].check.up' <<<"$st")" true
+expect "statuspage expect: a missing text is down, with the reason" "$(jq -c '.projects[1].check | [.up, .reason]' <<<"$st")" '[false,"text"]'
+expect "statuspage expect: slower than maxMs is up but slow" "$(jq -c '.projects[2].check | [.up, .slow]' <<<"$st")" '[true,true]'
+expect "statuspage expect: the expected status counts as up" "$(jq -c '.projects[3].check.up' <<<"$st")" true
+contains "statuspage expect: the card says slow" "$(cat "$tmp/sp-exp/index.html")" "Site slow"
+expect "statuspage uptime: old and broken lines dropped, this run added" "$(wc -l < "$tmp/sp-exp/checks.jsonl" | tr -d ' ')" 5
+expect "statuspage uptime: 1 of 2 checks of app-web up" "$(jq -c '.projects[0].uptime | [.d30, .checks, .lastDown]' <<<"$st")" "[50,2,$((now - 86400))]"
+contains "statuspage uptime: on the card" "$(cat "$tmp/sp-exp/index.html")" "50 % up in 30 days"
+sp --config "$tmp/sp-exp.json" --out "$tmp/sp-exp" --no-notes --no-check >/dev/null 2>&1
+expect "statuspage uptime: --no-check adds no line" "$(wc -l < "$tmp/sp-exp/checks.jsonl" | tr -d ' ')" 5
 expect "statuspage: status.json says which schema it is" "$(jq -r .schema <<<"$st")" 1
 jq 'del(.timelinePerProject)' "$tmp/sp.json" > "$tmp/sp-cap.json"
 sp --config "$tmp/sp-cap.json" --out "$tmp/spcap" >/dev/null
@@ -1260,6 +1302,29 @@ GH
   GH_FAIL=1 CHANGED='[]' comment; expect "action comment: a failed write warns, does not fail" "$?:$(grep -c '::warning::comment-on-pr' "$tmp/comment.out")" "0:1"
   PR_NUMBER=x CHANGED='[]' comment; expect "action comment: no pull request number writes nothing" "$?:$(grep -c POST "$tmp/gh.log")" "0:0"
   expect "action comment: only when asked, and not for setup" "$(step comment if)" "\${{ !cancelled() && inputs.comment-on-pr == 'true' && inputs.deploy != 'setup' && steps.changed.outputs.skipped != 'true' && (github.event.pull_request.number || github.event.issue.number) != '' }}"
+  # cost-label: one label from the plan's estimate; an older cost label goes first. A stand-in gh, no network.
+  step costlabel > "$tmp/costlabel.sh"
+  mkdir -p "$tmp/glbin"
+  cat > "$tmp/glbin/gh" <<'GH'
+#!/bin/bash
+echo "$*" >> "$GH_LOG"
+case "$*" in
+  *"--jq .[].name"*) printf '%s\n' "${GH_LABELS:-}" ;;
+  "api -X POST"*) [ -z "${GH_FAIL:-}" ] || exit 1 ;;
+esac
+exit 0
+GH
+  chmod +x "$tmp/glbin/gh"
+  costlabel() { : > "$tmp/gl.log"; : > "$tmp/out"; PATH="$tmp/glbin:$PATH" GH_LOG="$tmp/gl.log" GITHUB_OUTPUT="$tmp/out" REPO_SLUG=me/app PR_NUMBER="${PR_NUMBER-7}" bash "$tmp/costlabel.sh" >"$tmp/gl.out" 2>&1; }
+  GH_LABELS=$'bug\ndeploy-cost: <$1' costlabel
+  expect "action cost-label: the plan's \$1.2 is the \$1-10 label" "$?:$(grep '^label=' "$tmp/out")" '0:label=deploy-cost: $1-10'
+  contains "action cost-label: set on the pull request" "$(cat "$tmp/gl.log")" 'api -X POST repos/me/app/issues/7/labels -f labels[]=deploy-cost: $1-10'
+  contains "action cost-label: the old cost label is taken off" "$(cat "$tmp/gl.log")" 'api -X DELETE repos/me/app/issues/7/labels/deploy-cost%3A%20%3C%241'
+  expect "action cost-label: other labels stay" "$(grep -c 'labels/bug' "$tmp/gl.log")" 0
+  GH_FAIL=1 costlabel; expect "action cost-label: a label that cannot be set warns, does not fail" "$?:$(grep -c '::warning::cost-label' "$tmp/gl.out")" "0:1"
+  DEPLOYS=/bin/false costlabel; expect "action cost-label: no estimate, no label" "$?:$(grep -c POST "$tmp/gl.log")" "0:0"
+  PR_NUMBER=x costlabel; expect "action cost-label: no pull request number, no call" "$?:$(wc -l < "$tmp/gl.log" | tr -d ' ')" "0:0"
+  expect "action cost-label: only when asked" "$(step costlabel if)" "\${{ !cancelled() && inputs.cost-label == 'true' && inputs.deploy != 'setup' && (github.event.pull_request.number || github.event.issue.number) != '' }}"
   # notify-url: one message per started or failed project, to a stand-in curl that logs each call.
   step notify > "$tmp/notify-step.sh"
   mkdir -p "$tmp/nfbin" "$tmp/nfrt"
@@ -1323,7 +1388,7 @@ fi
 
 # --- Raycast copies the log rules of VS Code (no shared package): the two must not drift ---
 # Prettier wraps the Raycast copy differently: compared without whitespace and trailing commas.
-rules() { sed -n '/^const errorPattern/,$p' "$1" | grep -v 'eslint-disable' | tr -d ' \n' | sed -e 's/,\]/]/g' -e 's/,)/)/g'; }
+rules() { sed -n '/^const errorPattern/,$p' "$1" | grep -v 'eslint-disable' | tr -d ' \n' | sed -e 's/,\]/]/g' -e 's/,)/)/g' -e 's/,}/}/g'; }
 [ "$(rules vscode/src/log.ts)" = "$(rules raycast/src/lib/log.ts)" ] && ok "raycast log.ts has the same error and masking rules as vscode" || fail "raycast log.ts has the same error and masking rules as vscode" "they differ"
 
 # --- the environment the CLI gets: MCP, VS Code and Raycast keep one allowlist (no shared package) ---

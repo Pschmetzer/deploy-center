@@ -1339,7 +1339,7 @@ final class SessionControlStore: ObservableObject {
         let lineOn = UserDefaults.standard.object(forKey: LocalSessionsMonitor.key) as? Bool ?? true
         guard lineOn || windowOpen else { return }
         do {
-            let s = try await Tool.json(["control", "list", "--json"], as: [ControlSession].self, timeout: 30)
+            let s = try await Tool.json(["control", "list", "--json"], as: [ControlSession].self, timeout: 30, background: true)
             if s != sessions { sessions = s }
             failed = nil; loaded = true; loadedAt = Date()
             if lineOn {

@@ -25,7 +25,7 @@ domains_main() {
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --warn) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--warn takes a number of days, 1 or more" ;; esac; warn="$2"; shift ;;
-      *) die_usage "Unknown option $1. Usage: deploys domains [--warn 30] [--json]" ;;
+      *) die "Unknown option $1. Usage: deploys domains [--warn 30] [--json]" ;;
     esac
     shift
   done

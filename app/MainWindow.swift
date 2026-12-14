@@ -432,6 +432,7 @@ struct ContentView: View {
                             .transition(.opacity)
                     }
                 }
+            PauseBanner(store: store)
             Divider()
             footer
         }
@@ -2112,6 +2113,7 @@ struct ContentView: View {
             }
             FreezeNote(reply: $store.freezeReply)
             ThrottleNotice()
+            PollStamp(loadedAt: scopes.compactMap { store.loadedAt[$0] }.min(), refresh: reloadNow)
             // What these builds cost, before the button is pressed (an average build of the week each).
             let cost = Store.selectionCost(perBuild: selectedAll.map { $0.platform == .vercel ? store.costs?.perBuild($0.name) : nil })
             if count > 0, !cost.isEmpty {
@@ -2257,42 +2259,7 @@ struct ContentView: View {
         .accessibilityValue(store.unreadFailures > 0 ? L("\(plural(store.unreadFailures, "unread failure", "unread failures"))", "\(plural(store.unreadFailures, "ungelesener Fehler", "ungelesene Fehler"))") : "")
         .onChange(of: showMessages) { _, on in if on { store.markMessagesSeen() } }
         .popover(isPresented: $showMessages) {
-            VStack(alignment: .leading, spacing: 6) {
-                ScrollView {
-                VStack(alignment: .leading, spacing: 6) {
-                if store.messages.isEmpty { Text(L("No messages yet", "Noch keine Meldungen")).font(.caption).foregroundStyle(.secondary) }
-                ForEach(store.messages) { m in
-                    HStack(alignment: .top, spacing: 6) {
-                        Image(systemName: m.ok ? "checkmark.circle.fill" : "xmark.octagon.fill").foregroundStyle(m.ok ? Color.good : Color.dangerText)
-                            .accessibilityHidden(true)
-                        Text(uiTimeOrDay(m.date)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                        // The status as a word: the symbol alone says nothing to VoiceOver.
-                        Text(Demo.scrub(m.text, items: allItems)).font(.caption).textSelection(.enabled)
-                            .accessibilityLabel((m.ok ? L("Success: ", "Erfolg: ") : L("Error: ", "Fehler: ")) + Demo.scrub(m.text, items: allItems))
-                        Spacer(minLength: 0)
-                        // A line about one project opens its build log (failed ones first of all).
-                        if let item = messageItem(m) {
-                            Button(L("Log", "Log")) { showMessages = false; logItem = item }
-                                .buttonStyle(.link).font(.caption)
-                                .accessibilityLabel(L("Open the build log of \(Demo.mask(item.name))", "Build-Log von \(Demo.mask(item.name)) öffnen"))
-                        }
-                    }
-                }
-                }
-                }
-                .frame(maxHeight: 360)
-                Divider()
-                Button(L("Clear", "Leeren")) {
-                    // No modal: the list comes back with "Undo" while the note shows.
-                    let old = store.messages, n = old.count
-                    store.messages.removeAll(); showMessages = false
-                    store.show(Store.Toast(text: L(plural(n, "message", "messages") + " cleared", plural(n, "Meldung", "Meldungen") + " geleert"), ok: true,
-                                     undoLabel: L("Undo", "Rückgängig"), undo: { [weak store] in store?.messages = old }))
-                }
-                    .buttonStyle(.link).font(.caption)
-                    .disabled(store.messages.isEmpty)
-            }
-            .padding(12).frame(width: 460, alignment: .leading)
+            MessagesPopover(store: store, item: messageItem, openLog: { showMessages = false; logItem = $0 }, close: { showMessages = false })
         }
     }
 }

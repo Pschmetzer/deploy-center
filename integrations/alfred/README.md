@@ -1,5 +1,7 @@
 # Alfred
 
+[Deutsch](README.de.md)
+
 A walk-through with examples: [Deploys in Raycast, Alfred, SwiftBar and your prompt](https://deploycenter.app/guides/deploys-in-raycast-alfred-swiftbar-and-your-prompt/).
 
 A Script Filter for [Alfred](https://www.alfredapp.com) (Powerpack): type a keyword, see which
@@ -69,7 +71,8 @@ with its own keyword and an **Open URL** action with `{query}` for ↵ (the cost
 
 The scripts find `deploys` in the Deploy Center app, then on `PATH` (Homebrew's folders are
 added), or in `DEPLOYS` if you set it in the workflow's environment variables. A deploy stays in
-Deploy Center, the terminal or Raycast, where it asks first.
+Deploy Center, the terminal or Raycast, where it asks first. The search is in `find-cli.sh`, which every script reads
+from its own folder: a script copied into the workflow folder needs `find-cli.sh` next to it.
 
 Tested here: the filter's JSON against a stand-in `deploys` (`integrations/tests/run.sh`), and the costs, journal
 and guard filters with `integrations/alfred/test.sh`. Not tested: inside Alfred.

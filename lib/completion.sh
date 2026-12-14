@@ -2,7 +2,34 @@
 # lib/completion.sh - `deploys completion zsh|bash|fish`, moved out of the script. The commands are read from the case
 # labels of $SELF; the second words and the flags come from two tables below. Sourced by deploys.
 
+# completion_install [zsh|bash|fish] [--yes]: the one line that loads the completion, added to the shell's start file
+# (~/.zshrc, ~/.bashrc; fish gets its completions file). Without --yes it only says what it would add (IDEEN-4 #35).
+completion_install() {
+  local sh="" yes=0 rc line
+  while [ "$#" -gt 0 ]; do
+    case "$1" in zsh|bash|fish) sh="$1" ;; --yes) yes=1 ;; *) die_usage "Usage: deploys completion install [zsh|bash|fish] [--yes]" ;; esac
+    shift
+  done
+  [ -n "$sh" ] || case "${SHELL:-}" in */bash) sh=bash ;; */fish) sh=fish ;; *) sh=zsh ;; esac
+  case "$sh" in
+    zsh) rc="$HOME/.zshrc"; line='eval "$(deploys completion zsh)"' ;;
+    bash) rc="$HOME/.bashrc"; line='eval "$(deploys completion bash)"' ;;
+    fish) rc="${XDG_CONFIG_HOME:-$HOME/.config}/fish/completions/deploys.fish"; line='deploys completion fish | source' ;;
+  esac
+  if [ -f "$rc" ] && grep -qF "$line" "$rc" 2>/dev/null; then echo "Already there: $rc loads the completion."; return 0; fi
+  if [ "$yes" != 1 ]; then
+    echo "Would add to $rc:"
+    echo "  $line"
+    echo "Add it: deploys completion install $sh --yes  (then open a new terminal)"
+    return 0
+  fi
+  mkdir -p "$(dirname "$rc")" || die "Could not create $(dirname "$rc")"
+  { [ ! -s "$rc" ] || [ -z "$(tail -c 1 "$rc")" ] || echo; echo "# Tab completion of deploys (deploys completion install)"; echo "$line"; } >> "$rc" || die "Could not write $rc"
+  echo "Added to $rc. Open a new terminal to use it."
+}
+
 completion_main() {
+    if [ "${2:-}" = install ]; then completion_install "${@:3}"; return $?; fi
     # Tab completion: eval "$(deploys completion zsh)" in ~/.zshrc, or bash in ~/.bashrc.
     # Per provider: the verbs every provider has, plus its own commands (<p>_cli_<verb>).
     # The commands are read from the case labels of this script, every alternative of a label line (the same source as the typo hint), so a new
@@ -28,6 +55,8 @@ env-diff:warn
 evening:schedule last
 codex:last schedule
 autoship:on off status run
+project-budget:set off status
+completion:zsh bash fish install
 hooks:install uninstall status
 team:add remove list refresh journal init ask
 scan:start status list log
@@ -163,7 +192,7 @@ $zfl    compadd -- --json --quiet --debug --no-color --force; return
     for l in \${(f)"\$(cat $wq 2>/dev/null)"}; do w+=("\${l%%\$'\\t'*}"); wd+=("\${l%%\$'\\t'*} (\${l##*\$'\\t'} commits waiting)"); done
     compadd -V waiting -ld wd -a w; compadd -a names
   elif (( pos == 2 )); then compadd $cmds
-${zv}  elif [[ \$cmd == completion ]]; then compadd zsh bash fish
+${zv}  elif [[ \$cmd == completion ]]; then compadd zsh bash fish install
   else compadd -a names; fi
 }
 # compdef exists only after compinit; load it if ~/.zshrc has not.

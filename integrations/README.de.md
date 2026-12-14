@@ -10,7 +10,9 @@ bleibt aus: Nichts hier deployt, ohne dass ein Mensch darum bittet.
 |---|---|---|
 | [action/](action/) | Eine GitHub Action, die auflistet, was Änderungen hat (`deploys changed --json`), und nur mit `deploy: true` deployt. Dabei ist ein Beispiel-Workflow für eine `[deploy]`-Markierung im Commit. | deployt nur mit `deploy: true` |
 | [hooks/](hooks/) | Ein git-`pre-push`-Hook. Er warnt, wie viele Builds ein Push bei Projekten starten würde, die noch bei jedem Push deployen. | nein |
-| [badge/](badge/) | Ein SVG-Badge je Projekt, zum Beispiel `deployed · 3 d ago · 4 commits waiting`. Kein Server nötig. | SVG- und JSON-Dateien in einem Ordner deiner Wahl |
+| [gh-extension/](gh-extension/) | `gh deploys …`: das CLI als Erweiterung der GitHub CLI; jedes Argument geht unverändert an `deploys`. |
+| [agent-rules/](agent-rules/) | Regeln zum Kopieren für Cursor (`.cursor/rules`) und Agenten, die `AGENTS.md` lesen: was sie mit `deploys` lesen, und dass sie ungefragt nichts starten. |
+| [badge/](badge/) | Ein SVG-Badge je Projekt, zum Beispiel `live · 01.12.2026 · 4 Commits warten` (der Tag, an dem der Live-Commit live ging). Kein Server nötig. | SVG- und JSON-Dateien in einem Ordner deiner Wahl |
 | [statuspage/](statuspage/) | Eine statische Seite „was ging wann raus“ (`index.html`, ein Atom-Feed, `status.json`) für die Projekte, die du angibst, wahlweise mit einer Prüfung der Website. Jeder statische Host reicht. | die Seitendateien in einem Ordner deiner Wahl |
 | [notify/](notify/) | Eine tägliche Zusammenfassung („heute live / wartet“) an einen oder mehrere Webhooks: Discord, Slack-kompatibel (Mattermost, Rocket.Chat), ntfy, Telegram, Microsoft Teams, Google Chat, Matrix hookshot, Pushover oder dein eigenes jq-Template; `--event` meldet einen Deploy als Slack-Blöcke, Discord-Embed oder Teams Adaptive Card mit Status, Dauer, Link und einem Hinweis zum Rollback; E-Mail über SMTP; `watch.sh` meldet jeden Deploy, sobald er im Journal endet, je Projekt und Ereignis an das passende Ziel, mit Ruhezeiten und gebündelten Serien. | Nachrichten an deine Webhooks |
 | [claude-code/](claude-code/) | Ein Claude-Code-Plugin: vierzehn Skills (`/deploy-center:deploys-*`) und eine Erinnerung nach `git push`, die nur liest. Es deployt erst, wenn du ja sagst. Installieren: `/plugin marketplace add Pschmetzer/deploy-center`, dann `/plugin install deploy-center@deploy-center`. Siehe [docs/CLAUDE-CODE.de.md](../docs/CLAUDE-CODE.de.md). | deployt nach deinem Ja |
@@ -26,9 +28,11 @@ bleibt aus: Nichts hier deployt, ohne dass ein Mensch darum bittet.
 | [fzf/](fzf/) | Eine Projektauswahl fürs Terminal mit fzf: Fehlgeschlagenes, Bauendes, Wartendes und Live in einer Liste, `deploys why` in der Vorschau, Build-Log und Website auf einer Taste; Enter gibt `plattform:name` für andere Befehle aus. Strg-D deployt erst nach einer j/N-Frage. | deployt nach einer y/N-Frage |
 | [rofi/](rofi/) | Dieselbe Liste in rofi, wofi, fuzzel, bemenu oder dmenu unter Linux: Projekt wählen, dann warum es nicht live ist, die Seite, das Build-Log im Terminal oder ein Deploy hinter einem zweiten Menü, das auf „Nein“ steht. | deployt hinter einem zweiten Menü |
 | [digest/](digest/) | Ein täglicher Überblick über das, was wartet, Commits von Agenten und von Menschen getrennt, als Markdown, als Issue und als Webhook-Nachricht. Ein Mensch gibt mit einem Knopf oder dem Label `deploy-approved` frei; ein Beispiel-Workflow deployt dann nur die freigegebenen Projekte. | ein Issue und eine Nachricht; deployt nur, was ein Mensch freigab |
-| [docker/](docker/) | Ein Linux-Image mit `deploys` und seinen Werkzeugen, für CI. | nein |
+| [docker/](docker/) | Ein Linux-Image mit `deploys` und seinen Werkzeugen, für CI, und ein zweites (`Dockerfile.cron`), das lesende Aufgaben nach Zeitplan auf einem Server ausführt (Berichte, Statusseite, notify). | nein |
+| [lib/](lib/) | Gemeinsame Shell-Hilfen der Add-ons (an Webhooks senden, die Projektliste lesen). | - |
+| [tests/](tests/) | Die Tests der Add-ons (`tests/run.sh`), mit Stellvertretern für `deploys`, `curl` und `gh`. | - |
 | [vercel-shim/](vercel-shim/) | Ein kleines `vercel` vor der echten Vercel-CLI, das ihr den Token aus dem Schlüsselbund übergibt, den Deploy Center dort hält, damit ein einfaches `vercel` nicht erneut zum Anmelden auffordert. Es startet nie selbst einen Build. | keinen eigenen Build |
-| [VERIFY.de.md](VERIFY.de.md) | Wie du ein Release prüfst: SHA-256, `codesign`, `spctl`. | - |
+| [VERIFY.de.md](VERIFY.de.md) | Wie du ein Release prüfst: SHA-256, `codesign`, `spctl`; die `.vsix`, das Docker-Image und die Action auf einen Commit pinnen. | - |
 
 Anleitungen auf der Website, eine je Erweiterung:
 
@@ -61,13 +65,13 @@ und des Freigabe-Workflows `ruby` und die VS-Code-Tests `npm ci` in `vscode/`; j
 | MCP-Server | jedes Werkzeug, die eigene Bestätigung des Servers (ja, nein, abbrechen, kein Häkchen, keine Elicitation), Grenzen, Zeitlimits, Maskieren | ein echter Deploy über jeden Host (Claude Code, Claude Desktop, Cursor, VS Code) |
 | Action | die Skripte der Schritte (changed, only/exclude, Probelauf, Deploy, auf Builds warten, Risiko-Sperre, Prüfung der Einrichtung) | ein Lauf auf GitHubs Runnern gegen echte Konten |
 | Digest und Freigabe-Workflow | die Skripte, die Texte von Issue und Nachricht, die Prüfung der Freigabe | ein Lauf auf GitHub und eine echte Nachricht |
-| Notify, Badge, Statusseite | die Texte, Payloads, Dateien und Fehlerfälle | eine echte Nachricht, eine veröffentlichte Seite |
+| Notify, Badge, Statusseite | die Texte, Payloads, Dateien und Fehlerfälle; bei `watch.sh` Routen, Ruhezeiten, Bündel, Eskalation und Zuständige (`tests/notify-watch.sh`) | eine echte Nachricht, eine veröffentlichte Seite |
 | Claude-Code-Plugin | der Hook (welche Befehle zählen), die Dateien mit `claude plugin validate`, wenn installiert | eine Sitzung gegen echte Konten |
 | pre-push-Hook | welche Pushes Builds starten, die Zeitlimits | — |
 | VS-Code-Erweiterung | der CLI-Aufruf, das Modell, das Maskieren, die Eingrenzung; der Controller gegen ein Ersatz-`vscode` (Bestätigung, doppelter Start, ein Repo deployen, Fehler, Copy for AI) | in einem echten Editor (kein Lauf mit `@vscode/test-electron`) |
 | Neovim-Plugin | die Liste und ihre Reihenfolge, ein Name auf zwei Hosts, why, is-live, Abbrechen startet nichts, Deployen startet nur den Deploy des Anbieters, deutsche Texte, eine CLI, die fehlschlägt oder fehlt (Neovim ohne Oberfläche) | in deiner eigenen Neovim-Einrichtung |
 | Emacs-Paket | der Listen-Buffer und seine Reihenfolge, ein Name auf zwei Hosts, why, log, is-live, „nein“ startet nichts, „ja“ startet nur den Deploy des Anbieters, deutsche Texte, eine CLI, die fehlschlägt oder fehlt, der Modeline-Modus, das Kompilieren (Emacs im Batch-Modus, ERT) | in deiner eigenen Emacs-Einrichtung |
-| Raycast-Erweiterung | Typprüfung, Lint; die Log-Regeln sind dieselben wie bei VS Code | die Befehle in Raycast |
+| Raycast-Erweiterung | Typprüfung, Lint, Unit-Tests (`npm test`: die Listen, die Log-Regeln, die Abweichung vom Plan); die Log-Regeln sind dieselben wie bei VS Code | die Befehle in Raycast |
 | Alfred-Filter | die JSON-Einträge, die Sortierung, die Suche, eine CLI, die fehlschlägt, die Prüfung der Namen | in Alfred |
 | Prompt-Baustein und SketchyBar | die Zahlen, die tmux-Farben, das Waybar-JSON und die Tags für den Xfce-Generic-Monitor (auch auf Deutsch), die Aktualisierung im Hintergrund und ihre Sperre, ein frischer Cache, der nichts startet, eine CLI, die fehlschlägt; Beschriftung und Farben in SketchyBar | in einer echten Shell, in tmux, Waybar, im Xfce-Panel oder in SketchyBar |
 | IDE-Hülle (JetBrains, Zed, Sublime Text) | das Projekt aus den Remotes des Ordners (GitHub, GitLab, mehrere, `upstream` ausgenommen), why, logs, is-live und seine Commit-Prüfung, deutsche Texte, eine fehlende CLI; die Zed-Tasks und das Sublime-Build-System rufen nur bekannte Befehle auf | in den IDEs |

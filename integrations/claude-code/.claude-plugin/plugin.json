@@ -17,7 +17,12 @@
     "auto-deploy",
     "build-logs",
     "sessions",
-    "monitoring"
+    "monitoring",
+    "netlify",
+    "cloudflare-pages",
+    "amplify",
+    "digitalocean",
+    "coolify"
   ],
   "userConfig": {
     "push_reminder": {

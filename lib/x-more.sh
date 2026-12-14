@@ -22,8 +22,8 @@ x_more_main() {
   local rows want="" want_set=0
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      -*) die_usage "Unknown option $1. Usage: deploys more [<command>] [--json]" ;;
-      *) [ "$want_set" = 0 ] || die_usage "Usage: deploys more [<command>] [--json]"; want="$1"; want_set=1 ;;
+      -*) die "Unknown option $1. Usage: deploys more [<command>] [--json]" ;;
+      *) [ "$want_set" = 0 ] || die "Usage: deploys more [<command>] [--json]"; want="$1"; want_set=1 ;;
     esac
     shift
   done
