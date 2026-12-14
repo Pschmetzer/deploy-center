@@ -90,7 +90,7 @@ REQUIRE_ALL=1 bash integrations/tests/run.sh   # needs npm ci in integrations/mc
 
 The other CI jobs:
 
-- **ios:** the iPhone app and its widgets, built for the simulator without signing (`xcodebuild … -sdk iphonesimulator CODE_SIGNING_ALLOWED=NO build`), and `bash ios/Tests/run.sh` (the log masking against the script's, no simulator).
+- **ios:** the iPhone app and its widgets ([ios/README.md](ios/README.md)), built for the simulator without signing (`xcodebuild … -sdk iphonesimulator CODE_SIGNING_ALLOWED=NO build`), and `bash ios/Tests/run.sh` (the log masking against the script's, no simulator).
 - **linux-cli:** `script-tests.sh`, `team-tests.sh`, `release-tests.sh` and `ios-rule-tests.sh` on Ubuntu (GNU tools, bash 5).
 - **cli-install:** `tests/install-tests.sh` with `dash` and with bash as `sh`.
 - **integrations:** `REQUIRE_ALL=1 bash integrations/tests/run.sh` on Ubuntu (MCP server, Action, notify, digest, statuspage, badge, hooks, Claude Code plugin). A part that cannot run fails the job.
