@@ -428,8 +428,10 @@ vercel_json() {
     while [ "$page" -lt 5 ]; do
       next="$(printf '%s' "$raw" | jq -r '.pagination.next // empty' 2>/dev/null)"
       [ -n "$next" ] && [ "$(printf '%s' "$all" | jq 'length')" -ge $((page * 100)) ] || break
-      missing="$(jq -n --argjson p "$projects" --argjson d "$all" '[$p[] | select(.targets.production) | .name] - [$d[].name] | length')"
-      [ "$missing" -gt 0 ] || break
+      # Through files, not arguments: many projects and 500 deploys passed the argument limit.
+      missing="$(jq -n --slurpfile p <(printf '%s' "$projects") --slurpfile d <(printf '%s' "$all") '[$p[0][] | select(.targets.production) | .name] - [$d[0][].name] | length' 2>/dev/null)" \
+        || { partial=true; break; }
+      [ "${missing:-0}" -gt 0 ] || break
       # Into a variable of its own: a page that is not a list must not wipe the pages before it.
       local more
       if ! raw="$(vercel_call "/v6/deployments?limit=100&target=production&until=$next")" \
@@ -708,7 +710,7 @@ vercel_cli_deploy() {
   while [ $# -gt 0 ]; do
     case "$1" in
       --preview) pv=1;; --wait) wait_=1;;
-      --sha) [ -n "${2:-}" ] || die "Usage: deploys vercel deploy <project> --sha <commit>"; sha="$2"; shift;;
+      --sha) [[ "${2:-}" =~ ^[0-9a-fA-F]{4,40}$ ]] || die "--sha needs a commit hash (4 to 40 hex characters)"; sha="$2"; shift;;
       --timeout) case "${2:-}" in ''|*[!0-9]*) die "Usage: deploys vercel deploy <project> --wait --timeout <seconds>";; esac; tmo="$2"; shift;;
       *) die "Unknown option $1. Usage: deploys vercel deploy <project> [--preview] [--sha <commit>] [--wait [--timeout <seconds>]]";;
     esac; shift
