@@ -666,6 +666,8 @@ expect "alfred: every project, as Alfred items" "$(jq -r '.items | length' <<<"$
 expect "alfred: ↵ shows it in Deploy Center (with its platform), ⌘ opens the site" "$(jq -r '.items[] | select(.title == "app-web") | .arg + " " + .mods.cmd.arg' <<<"$af")" "deploycenter://select?project=vercel%3Aapp-web open vercel:app-web"
 expect "alfred: waiting before up to date" "$(jq -c '[.items[].title]' <<<"$af")" '["api","app-web","site"]'
 expect "alfred: the query filters by name" "$(alfred/deploys-filter.sh WEB | jq -c '[.items[].title]')" '["app-web"]'
+expect "alfred: the query also matches platform:name (IDEEN-12 E #6)" "$(alfred/deploys-filter.sh 'render:a' | jq -c '[.items[].title]')" '["api"]'
+expect "alfred: without a commit count the waiting line stays general (IDEEN-12 E #7)" "$(jq -r '.items[] | select(.title == "api") | .subtitle' <<<"$af" | cut -d' ' -f1-2)" "Changes waiting"
 expect "alfred: no match is one item" "$(alfred/deploys-filter.sh zzz | jq -r '.items[0].title')" "No project matches"
 expect "alfred: a CLI that gives no list says so" "$(DEPLOYS=/usr/bin/false alfred/deploys-filter.sh | jq -r '.items[0].title')" "Could not read the projects"
 aff="$(FAKE_FAILED=app-web alfred/deploys-filter.sh)"

@@ -39,12 +39,15 @@ waiting="$("$bin" changed --json </dev/null 2>/dev/null)"
 known=true
 jq -e 'type == "array"' >/dev/null 2>&1 <<<"$waiting" || { waiting='[]'; known=false; }
 # Per waiting project the time of its oldest waiting commit (null when unknown).
-waiting="$(jq -c 'map(select(type == "object") | {key: "\(.platform)/\(.name)", value: (.oldestPendingAt // null)}) | from_entries' <<<"$waiting")"
+waiting="$(jq -c 'map(select(type == "object") | {key: "\(.platform)/\(.name)", value: {since: (.oldestPendingAt // null), commits: (.pendingCommits // null)}}) | from_entries' <<<"$waiting")"
 
 jq -c --arg q "$query" --argjson waiting "$waiting" --argjson known "$known" --argjson now "$(date +%s)" '
-  def failed: (.state // "") | test("error|fail"; "i");
-  map(select($q == "" or (.name | ascii_downcase | contains($q))))
-  | map("\(.platform)/\(.name)" as $k | .changed = ($waiting | has($k)) | .since = $waiting[$k])
+  # The shared phase first (IDEEN-12 E #7), the state text only where a CLI gives no phase.
+  def failed: if .phase then .phase == "failed" else (.state // "") | test("error|fail"; "i") end;
+  def busy: if .phase then .phase == "building" else .building == true end;
+  # The query matches the name or platform:name, as the rollback filter does (IDEEN-12 E #6).
+  map(select($q == "" or (.name | ascii_downcase | contains($q)) or ("\(.platform):\(.name)" | ascii_downcase | contains($q))))
+  | map("\(.platform)/\(.name)" as $k | .changed = ($waiting | has($k)) | .since = $waiting[$k].since | .commits = $waiting[$k].commits | .building = busy)
   | map(. + {rank: (if .building then 0 elif failed then 1 elif .changed then 2 else 3 end)})
   # Waiting ones: the longest wait first.
   | sort_by(.rank, (if .rank == 2 then .since // $now else 0 end), .name)
@@ -57,7 +60,7 @@ jq -c --arg q "$query" --argjson waiting "$waiting" --argjson known "$known" --a
       # skipknowledge: Alfred must not re-order by use; a failed build stays above a favourite.
       skipknowledge: true,
       title: .name,
-      subtitle: ((if .building then "Building" elif failed then "Newest deploy failed (\(.state))" elif .changed then "Changes waiting" + (if .since then (($now - .since) / 3600 | floor) as $h
+      subtitle: ((if .building then "Building" elif failed then "Newest deploy failed (\(.state))" elif .changed then (if .commits then "\(.commits) commit\(if .commits == 1 then "" else "s" end) waiting" else "Changes waiting" end) + (if .since then (($now - .since) / 3600 | floor) as $h
             | if $h >= 48 then " for \($h / 24 | floor) d" elif $h >= 1 then " for \($h) h" else "" end else "" end) elif $known then "Up to date" else "Waiting state unknown" end) + " · \(.platform)"),
       arg: "deploycenter://select?project=\("\(.platform):\(.name)" | @uri)",
       autocomplete: .name,
