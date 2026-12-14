@@ -228,6 +228,7 @@ Die Beschreibungen, die der Agent sieht, sind englisch. Diese Tabelle sagt auf D
 | `deploys_zones(days?, at?, date?, zones?)` | `deploys zones --json` | Die Sperrzeiten des Deploy-Fensters für die nächsten 1–31 Tage in bis zu 6 Zeitzonen nebeneinander; mit `at` eine Uhrzeit in jeder Zone und ob das Fenster offen ist. |
 | `deploys_oncall(date?, list?)` | `deploys oncall [at <date>\|list] --json` | Wer heute, an einem Tag oder in den kommenden Einträgen Bereitschaft hat. Nur lesend: niemand wird eingetragen oder getauscht. |
 | `deploys_owners()` | `deploys owners list --json` | Wer sich um welches Projekt kümmert. Nur lesend. |
+| `deploys_deputies(project?)` | `deploys deputies list --json`, `deploys deputies who <p> --json` | Wer einen Besitzer vertritt, solange er weg ist; mit `project`, wen man heute fragt. Nur lesend. |
 | `deploys_limits()` | `deploys limit list --json` | Die Startgrenzen je Stunde oder Tag mit den jetzt gezählten Starts. Nur lesend: keine Grenze wird gesetzt. |
 | `deploys_window_test(when)` | `deploys window test "<when>" --json` | Wäre das Deploy-Fenster um `"fri 16:00"`, `"16:00"` oder `"2026-12-24 16:00"` offen, und welche Regel schließt es. |
 | `deploys_agenda(days?)` | `deploys agenda --days N --json` | Alles, was für die nächsten 1–31 Tage geplant ist (täglicher Deploy, prepare, deploy-at, nächtlich), markiert, wo das Fenster es ablehnen würde. Nur lesend. |
@@ -468,6 +469,14 @@ dir, du sollst in Deploy Center oder mit `deploys vercel deploy app-web` deploye
 | `DEPLOYS_MCP_MAX_DEPLOYS` | `3` | Deploys plus Rollbacks, die ein Serverprozess starten darf. |
 | `DEPLOYS_MCP_MAX_PER_HOUR` | `10` | Dasselbe über Neustarts des Servers hinweg (ein Client, der sich neu verbindet, startet einen neuen Prozess) und über gleichzeitig laufende Server (zwei Clients): Die Starts der letzten Stunde stehen in `<config>/mcp-starts.json` (Modus 0600), und ein Start nimmt dort unter einer Sperre seinen Platz ein, bevor er läuft. Ein Start, den die CLI abgelehnt hat, gibt seinen Platz zurück. Hält ein anderer Server die Sperre länger als etwa 2 s, wird der Start abgelehnt (nie ohne seinen Platz gestartet); eine Sperre, die älter als 10 s ist, wird übernommen. `0` schaltet es ab. |
 | `DEPLOYS_MCP_ALLOW_PROJECTS` | alle | Kommaliste (`web,vercel:api`): Nur diese dürfen deployt oder zurückgerollt werden. |
+
+Dieselben Regeln können in `<config>/mcp-policy.json` stehen, neben den Einstellungen der CLI, und gelten dann für jeden Client,
+ohne dass du jede Client-Konfiguration änderst: `{"writes": "preview", "allowProjects": ["web", "vercel:api"], "maxDeploys": 2,
+"maxPerHour": 5}`. Die Datei engt nur ein, was die Umgebung erlaubt. `writes` senkt den Modus (`on` → `preview` → `off`), kann
+Schreiben aber nicht einschalten, `allowProjects` behält die Namen, die auf beiden Listen stehen (keiner übrig: kein Schreiben),
+und bei den Grenzen gilt die kleinere Zahl. Eine Datei, die keine solche Regel ist, schaltet das Schreiben ab; `deploys_doctor`
+zeigt, woher der Modus kommt (`writesHow`, `policyFile`). `deploys mcp-policy set writes preview` (und `projects`, `max-deploys`,
+`max-per-hour`, `clear`) schreibt die Datei für dich.
 
 ## Tests
 

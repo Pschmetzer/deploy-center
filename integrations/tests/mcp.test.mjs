@@ -75,7 +75,7 @@ function start(env = {}, { elicit = null } = {}) {
   return s;
 }
 
-const READ = ["deploys_access_check", "deploys_actions_audit", "deploys_actions_secrets", "deploys_agenda", "deploys_allowed", "deploys_bot_prs", "deploys_branch_protection", "deploys_cache_check", "deploys_certs", "deploys_changed", "deploys_changelog", "deploys_checklist", "deploys_ci", "deploys_ci_health", "deploys_ci_minutes", "deploys_codex_last", "deploys_comments", "deploys_compare", "deploys_compress_check", "deploys_control_history", "deploys_control_list", "deploys_control_log", "deploys_cookie_check", "deploys_cost", "deploys_cost_per_pr", "deploys_costs", "deploys_creds", "deploys_crons", "deploys_deps_drift", "deploys_desktop_sessions", "deploys_desktop_today", "deploys_diff", "deploys_digest", "deploys_disk", "deploys_dns_check", "deploys_doctor", "deploys_domains", "deploys_domains_expiry", "deploys_dora", "deploys_env_age", "deploys_env_check", "deploys_env_diff", "deploys_error_kind", "deploys_eta", "deploys_evening", "deploys_explain", "deploys_failing", "deploys_flaky", "deploys_forecast", "deploys_freeze", "deploys_guard_status", "deploys_handover", "deploys_headers_check", "deploys_health", "deploys_history", "deploys_idle", "deploys_image_check", "deploys_insight", "deploys_is_live", "deploys_jobs", "deploys_journal_check", "deploys_journal_report", "deploys_journal_search", "deploys_journal_verify", "deploys_ledger", "deploys_limits", "deploys_link_check", "deploys_list", "deploys_local_sessions", "deploys_locks", "deploys_logs", "deploys_maintenance_status", "deploys_merges", "deploys_meta_check", "deploys_mixed_content", "deploys_morning", "deploys_notes", "deploys_notfound_check", "deploys_now", "deploys_oncall", "deploys_outages", "deploys_owners", "deploys_page_weight", "deploys_perf", "deploys_plan", "deploys_pr_lead", "deploys_pr_size", "deploys_preview", "deploys_preview_links", "deploys_providers", "deploys_prs", "deploys_prs_usage", "deploys_recovery", "deploys_redirect_check", "deploys_repo_check", "deploys_repo_hygiene", "deploys_repo_match", "deploys_report", "deploys_repos", "deploys_retention", "deploys_review_queue", "deploys_risk", "deploys_rollback_preview", "deploys_rollback_prs", "deploys_rules_check", "deploys_runtimes", "deploys_scan_alerts", "deploys_schedule", "deploys_secrets", "deploys_security_txt", "deploys_seo_check", "deploys_sessions", "deploys_share", "deploys_shipped", "deploys_simulate", "deploys_since", "deploys_site_check", "deploys_sitemap_check", "deploys_speed_status", "deploys_stale_branches", "deploys_stale_previews", "deploys_status", "deploys_streak", "deploys_team_budgets", "deploys_timeline", "deploys_tips", "deploys_tls_check", "deploys_traffic", "deploys_unreleased", "deploys_vercel_budget", "deploys_vulns", "deploys_wait", "deploys_waiting", "deploys_weeks", "deploys_whatsnew", "deploys_when", "deploys_why", "deploys_why_not_live", "deploys_window", "deploys_window_test", "deploys_wrapped", "deploys_zones"];
+const READ = ["deploys_access_check", "deploys_actions_audit", "deploys_actions_secrets", "deploys_agenda", "deploys_allowed", "deploys_bot_prs", "deploys_branch_protection", "deploys_cache_check", "deploys_certs", "deploys_changed", "deploys_changelog", "deploys_checklist", "deploys_ci", "deploys_ci_health", "deploys_ci_minutes", "deploys_codex_last", "deploys_comments", "deploys_compare", "deploys_compress_check", "deploys_control_history", "deploys_control_list", "deploys_control_log", "deploys_cookie_check", "deploys_cost", "deploys_cost_per_pr", "deploys_costs", "deploys_creds", "deploys_crons", "deploys_deps_drift", "deploys_deputies", "deploys_desktop_sessions", "deploys_desktop_today", "deploys_diff", "deploys_digest", "deploys_disk", "deploys_dns_check", "deploys_doctor", "deploys_domains", "deploys_domains_expiry", "deploys_dora", "deploys_env_age", "deploys_env_check", "deploys_env_diff", "deploys_error_kind", "deploys_eta", "deploys_evening", "deploys_explain", "deploys_failing", "deploys_flaky", "deploys_forecast", "deploys_freeze", "deploys_guard_status", "deploys_handover", "deploys_headers_check", "deploys_health", "deploys_history", "deploys_idle", "deploys_image_check", "deploys_insight", "deploys_is_live", "deploys_jobs", "deploys_journal_check", "deploys_journal_report", "deploys_journal_search", "deploys_journal_verify", "deploys_ledger", "deploys_limits", "deploys_link_check", "deploys_list", "deploys_local_sessions", "deploys_locks", "deploys_logs", "deploys_maintenance_status", "deploys_merges", "deploys_meta_check", "deploys_mixed_content", "deploys_morning", "deploys_notes", "deploys_notfound_check", "deploys_now", "deploys_oncall", "deploys_outages", "deploys_owners", "deploys_page_weight", "deploys_perf", "deploys_plan", "deploys_pr_lead", "deploys_pr_size", "deploys_preview", "deploys_preview_links", "deploys_providers", "deploys_prs", "deploys_prs_usage", "deploys_recovery", "deploys_redirect_check", "deploys_repo_check", "deploys_repo_hygiene", "deploys_repo_match", "deploys_report", "deploys_repos", "deploys_retention", "deploys_review_queue", "deploys_risk", "deploys_rollback_preview", "deploys_rollback_prs", "deploys_rules_check", "deploys_runtimes", "deploys_scan_alerts", "deploys_schedule", "deploys_secrets", "deploys_security_txt", "deploys_seo_check", "deploys_sessions", "deploys_share", "deploys_shipped", "deploys_simulate", "deploys_since", "deploys_site_check", "deploys_sitemap_check", "deploys_speed_status", "deploys_stale_branches", "deploys_stale_previews", "deploys_status", "deploys_streak", "deploys_team_budgets", "deploys_timeline", "deploys_tips", "deploys_tls_check", "deploys_traffic", "deploys_unreleased", "deploys_vercel_budget", "deploys_vulns", "deploys_wait", "deploys_waiting", "deploys_weeks", "deploys_whatsnew", "deploys_when", "deploys_why", "deploys_why_not_live", "deploys_window", "deploys_window_test", "deploys_wrapped", "deploys_zones"];
 
 // --- read-only by default ---
 let s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "" });
@@ -648,6 +648,11 @@ check("journal report passes the month", !r.error && /2026-03/.test(r.text) && c
   check("oncall: date and list together are refused", (await s.call("deploys_oncall", { date: "2026-12-24", list: true })).error === true);
   const ow = await s.call("deploys_owners");
   check("owners: the list, nothing set", !ow.error && /owners list --json/.test(callLog()) && ow.structured?.result?.[0]?.owner === "team-web [2J" && !/\u001b/.test(ow.text) && !/owners (set|remove)/.test(callLog()), ow.text);
+  const dp = await s.call("deploys_deputies");
+  check("deputies: the list, nothing set", !dp.error && /deputies list --json/.test(callLog()) && dp.structured?.result?.[0]?.deputy === "sam" && !/deputies (set|remove)/.test(callLog()), dp.text);
+  const dw = await s.call("deploys_deputies", { project: "vercel:shop" });
+  check("deputies: whom to ask for one project", !dw.error && /deputies who vercel:shop --json/.test(callLog()) && dw.structured?.ask === "sam", dw.text);
+  check("deputies: a project that is no name is refused", (await s.call("deploys_deputies", { project: "-x;rm" })).error === true && !/rm/.test(callLog()));
   const lim = await s.call("deploys_limits");
   check("limits: the list with counts, nothing set", !lim.error && /limit list --json/.test(callLog()) && lim.structured?.result?.[0]?.max === 3, lim.text);
 
@@ -1373,6 +1378,43 @@ r = await s.call("deploys_doctor");
   check("doctor shows the allow list and the starts used", me.writes === "on" && JSON.stringify(me.allowProjects) === '["app-web","netlify:shop"]' && me.startsThisProcess === 2 && me.maxDeploys === 2, JSON.stringify(me));
 }
 s.stop();
+
+// --- mcp-policy.json (IDEEN-12 E #38): it narrows what the env allows and never widens it ---
+{
+  const pdir = mkdtempSync(join(tmpdir(), "mcp-policy-"));
+  const policy = (p) => writeFileSync(join(pdir, "mcp-policy.json"), typeof p === "string" ? p : JSON.stringify(p));
+  const doctor = async (s2) => JSON.parse((await s2.call("deploys_doctor")).text).mcpServer ?? {};
+  policy({ writes: "preview", allowProjects: ["app-web", "site"], maxDeploys: 1 });
+  s = start({ DEPLOYS_CONFIG: pdir, DEPLOYS_MCP_ALLOW_DEPLOY: "1", DEPLOYS_MCP_ALLOW_PROJECTS: "app-web, netlify:shop" }, { elicit: yes });
+  await s.init();
+  let names = await s.names();
+  let me = await doctor(s);
+  check("policy: writes on in the env, preview in the file: preview", me.writes === "preview" && !names.includes("deploys_rollback") && /mcp-policy\.json/.test(me.writesHow), JSON.stringify(me));
+  check("policy: only the projects on both lists", JSON.stringify(me.allowProjects) === '["app-web"]', JSON.stringify(me.allowProjects));
+  check("policy: the lower cap wins", me.maxDeploys === 1, JSON.stringify(me));
+  r = await s.call("deploys_deploy", { project: "site", preview: true });
+  check("policy: a project only the file names is refused", r.error && /mcp-policy\.json/.test(r.text), r.text);
+  s.stop();
+  policy({ writes: "on", allowProjects: ["app-web"] });
+  s = start({ DEPLOYS_CONFIG: pdir }, { elicit: yes });
+  await s.init();
+  names = await s.names();
+  check("policy: the file cannot switch writes on", !names.includes("deploys_deploy") && (await doctor(s)).writes === "off", JSON.stringify(names.filter((n) => !n.startsWith("deploys_") || n.includes("deploy"))));
+  s.stop();
+  policy({ allowProjects: ["other"] });
+  s = start({ DEPLOYS_CONFIG: pdir, DEPLOYS_MCP_ALLOW_DEPLOY: "1", DEPLOYS_MCP_ALLOW_PROJECTS: "app-web" }, { elicit: yes });
+  await s.init();
+  me = await doctor(s);
+  check("policy: no project left on both lists, no writes", me.writes === "off" && /no project left/.test(me.writesHow) && !(await s.names()).includes("deploys_deploy"), JSON.stringify(me));
+  s.stop();
+  policy("{not json");
+  s = start({ DEPLOYS_CONFIG: pdir, DEPLOYS_MCP_ALLOW_DEPLOY: "1" }, { elicit: yes });
+  await s.init();
+  me = await doctor(s);
+  check("policy: a broken file turns writes off and says why", me.writes === "off" && /not JSON/.test(me.policyFile ?? ""), JSON.stringify(me));
+  s.stop();
+  rmSync(pdir, { recursive: true, force: true });
+}
 
 s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "1", DEPLOYS_MCP_WRITE_TIMEOUT: "1", FAKE_DEPLOY_SLEEP: "20.7", FAKE_BUILDING: "app-web" }, { elicit: yes });
 await s.init();

@@ -151,7 +151,7 @@ verify_main() {
     # --expect 200 (or 2xx): only that answer is healthy, so a 401 from deployment protection fails
     # too; an expected 3xx is asked without following. --follow is the default now (kept for scripts).
     die() { echo "${ERED}Error:${EPLAIN} $*" >&2; exit 3; }
-    p="$2"; path=""; after=10; norb=""; url=""; expect=""; follow=(-L --max-redirs 5); tries=3; every=5; need=1; mtime=20; wto=30m; vmatch=""; vheader=""; certdays=""; warmup=0; retryconn=""; shift 2
+    p="$2"; path=""; after=10; norb=""; url=""; expect=""; follow=(-L --max-redirs 5); tries=3; every=5; need=1; mtime=20; wto=30m; vmatch=""; vnot=""; vheader=""; certdays=""; warmup=0; retryconn=""; shift 2
     while [ $# -gt 0 ]; do
       case "$1" in
         --path) [ -n "${2:-}" ] || die "--path takes a path. Usage: deploys verify <project> --path /health"; path="$2"; shift ;;
@@ -171,6 +171,8 @@ verify_main() {
         # --cert-days N (the TLS certificate lasts N more days), --warmup 30s (a fresh service may need a moment: asked
         # every two seconds until it answers), --retry-connrefused (curl asks again while the connection is refused).
         --match) [ -n "${2:-}" ] || die "--match takes the text the answer must contain"; vmatch="$2"; shift ;;
+        # --not-contains <text>: the answer must not hold it (an error page that answers 200, "Application error").
+        --not-contains) [ -n "${2:-}" ] || die "--not-contains takes the text the answer must not contain"; vnot="$2"; shift ;;
         --header) vheader="${2:-}"; shift; case "$vheader" in *:*) ;; *) die "--header takes 'Name: part of the value'" ;; esac ;;
         --cert-days) certdays="${2:-}"; shift; case "$certdays" in ''|*[!0-9]*|0) die "--cert-days takes a number of days, 1 or more" ;; esac; certdays="$((10#$certdays))" ;;
         --warmup) warmup="$(duration_s "${2:-}")" || die "--warmup takes a time: 30s or 2m"; shift; [ "$warmup" -le 600 ] || die "--warmup is at most 10m" ;;
@@ -239,10 +241,11 @@ verify_main() {
         case "${c:-000}" in 000|5*) [ $((SECONDS - w + 2)) -le "$warmup" ] || break; sleep 2 ;; *) break ;; esac
       done
       # The body is kept only for --match, and then no more than 10 MB of it: a huge answer must not fill the disk.
-      local keep=(-o /dev/null); [ -z "$vmatch" ] || keep=(--max-filesize 10485760 -o "$vd/$n.body")
+      local keep=(-o /dev/null); [ -z "$vmatch$vnot" ] || keep=(--max-filesize 10485760 -o "$vd/$n.body")
       for ((i = 1; i <= tries; i++)); do
         rc=0; why=""; : > "$vd/$n.body"
-        c="$(curl -sS "${keep[@]}" -D "$vd/$n.hdr" -w '%{http_code}' --proto =http,https --proto-redir =https ${cfollow[@]+"${cfollow[@]}"} ${rcargs[@]+"${rcargs[@]}"} --connect-timeout 10 --max-time "$mtime" -A "DeployCenter (verify)" "$ctarget" 2>"$vd/$n.err")" || rc=$?
+        # no-cache: a CDN in front must ask the new deploy, not answer from what it kept of the old one.
+        c="$(curl -sS "${keep[@]}" -D "$vd/$n.hdr" -H 'Cache-Control: no-cache' -w '%{http_code}' --proto =http,https --proto-redir =https ${cfollow[@]+"${cfollow[@]}"} ${rcargs[@]+"${rcargs[@]}"} --connect-timeout 10 --max-time "$mtime" -A "DeployCenter (verify)" "$ctarget" 2>"$vd/$n.err")" || rc=$?
         [ -n "$c" ] || c=000
         # Why there was no answer, in words: not found, refused, timed out, a TLS problem.
         if [ "$c" = 000 ]; then case "$rc" in
@@ -255,6 +258,7 @@ verify_main() {
         else case "$c" in 000|5*) bad=1;; 4*) [ -z "$cpath" ] || bad=1;; esac; fi
         # --match <text>: the answer must hold it; --header 'Name: part': a header must have it.
         if [ "$bad" = 0 ] && [ -n "$vmatch" ] && ! head -c 1048576 "$vd/$n.body" 2>/dev/null | grep -qF -- "$vmatch"; then bad=1; why="the answer does not contain \"$vmatch\""; [ "$rc" != 63 ] || why="the answer is over 10 MB: --match could not read it"; fi
+        if [ "$bad" = 0 ] && [ -n "$vnot" ] && head -c 1048576 "$vd/$n.body" 2>/dev/null | grep -qF -- "$vnot"; then bad=1; why="the answer contains \"$vnot\""; fi
         if [ "$bad" = 0 ] && [ -n "$vheader" ]; then
           chdr="$(tr -d '\r' < "$vd/$n.hdr" 2>/dev/null | awk 'BEGIN { RS = ""; ORS = "\n" } { b = $0 } END { print b }')"
           printf '%s\n' "$chdr" | grep -iqF -- "${vheader%%:*}:" && printf '%s\n' "$chdr" | grep -i -- "^${vheader%%:*}:" | grep -iqF -- "$(printf '%s' "${vheader#*:}" | sed 's/^ *//')" \

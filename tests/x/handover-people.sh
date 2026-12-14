@@ -22,4 +22,12 @@ out="$(h)"
 has "the claims" "$out" "Claimed:"
 has "the claim and its note" "$out" "api: rolling back the config (until "
 expect "--json: the claim" "$(h --json | jq -r '.claims[0].name')" "api"
+# a project still failing names its owner, and the stand-in when the owner is away today (IDEEN-44-5-12 #3)
+printf '{"at":"%s","platform":"Vercel","name":"shop","result":"failed","detail":"boom"}\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$DEPLOYS_JOURNAL"
+expect "no owners: no owner field" "$(h --json | jq -c '[.open[] | select(.project == "Vercel/shop") | has("owner")]')" '[false]'
+cli owners set 'shop' team-web >/dev/null
+has "the owner of a failing project" "$(h)" "owner: team-web"
+cli deputies set team-web sam --until 2099-01-01 >/dev/null
+has "and whom to ask while the owner is away" "$(h)" "owner: team-web (away: ask sam)"
+expect "--json: owner and deputy" "$(h --json | jq -c '[.open[] | select(.project == "Vercel/shop") | [.owner, .deputy]]')" '[["team-web","sam"]]'
 exit "$fails"

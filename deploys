@@ -80,7 +80,7 @@
 #   deploys verify <p> [--path /health]       after a deploy: ask the site 3 times; on 5xx or no answer
 #     [--rollback-after 10] [--no-rollback] [--watch-timeout 30m]   count down, then roll back (Ctrl-C stops it)
 #     [--expect 200|2xx] [--follow]          only that status is healthy; redirects: up to 5 (the default)
-#     [--tries 3] [--every 5] [--need 1] [--max-time 20] [--warmup 30s] [--retry-connrefused] [--match <text>] [--header 'Name: part'] [--cert-days n] [--url <address>]
+#     [--tries 3] [--every 5] [--need 1] [--max-time 20] [--warmup 30s] [--retry-connrefused] [--match <text>] [--not-contains <text>] [--header 'Name: part'] [--cert-days n] [--url <address>]
 #   deploys secrets <project>|--stdin [--json]  added lines that look like a key or token (exit 1: a gate for scripts)
 #   deploys risk <project> [--json]           green/yellow/red for what waits: migrations, lockfiles, config, size
 #   deploys ci <owner/repo>|<project> [<ref>] [--wait 30m] [--exit-code]  the CI verdict of a commit: green, pending, red, none
@@ -686,7 +686,7 @@ while [ $# -gt 0 ]; do
     # "--" ends the options: what follows is taken as it is (a name from an API, for one).
     --) shift; args+=("$@"); endopts=1; break ;;
     --json) json=1 ;;
-    --question|--path|--expect|--note|--reason|--timeout|--sha|--grep|--body|--header|--method|--status-url) args+=("$1"); [ $# -lt 2 ] || { shift; args+=("$1"); } ;;   # their value is never a flag
+    --question|--path|--expect|--note|--reason|--timeout|--sha|--grep|--body|--header|--method|--status-url|--match|--not-contains) args+=("$1"); [ $# -lt 2 ] || { shift; args+=("$1"); } ;;   # their value is never a flag
     --color=always|--color=never|--color=auto|--no-color) ;;   # read above, before the colours are set
     # The next word is the reason, unless it is an option: --force --wait must not take "--wait" as its reason.
     --force) forced=1; case "${2:-}" in ""|-*) ;; *) force_reason="$2"; shift ;; esac ;;
@@ -1499,11 +1499,11 @@ deploy_one() {  # deploy_one <platform> <name> [<sha>] [<id>]: the start as JSON
   # By its id when known (Render: srv-…): a name may hold characters an API path cannot (safe_arg refuses them).
   local id="${4:--}" out; [ "$id" != "-" ] || id="$2"
   hook_run pre-deploy "$1" "$2" "${3:-}" || { echo "A pre-deploy hook refused $2: nothing was started." >&2; return 1; }
-  out="$( "${1}_deploy_json" "$id" ${3:+--sha "$3"} )" || { team_refused_take 2>/dev/null || journal_cli "$1" "$2" failed "deploy-changed: the start failed${3:+ (${3:0:7})}"; return 1; }
+  out="$( "${1}_deploy_json" "$id" ${3:+--sha "$3"} )" || { hook_run on-failure "$1" "$2" "${3:-}" failed || true; team_refused_take 2>/dev/null || journal_cli "$1" "$2" failed "deploy-changed: the start failed${3:+ (${3:0:7})}"; return 1; }
   local ex=""; ! declare -F ship_for >/dev/null || [ "${DEPLOYS_CALLER:-}" = app ] || ex="$(ship_for "$1" "$2" "${3:-}" 2>/dev/null)"   # the PRs it takes live (lib/x-shipped.sh)
   journal_cli "$1" "$2" other "Started by deploy-changed from the terminal${3:+ at ${3:0:7}} ($(printf '%s' "$out" | jq -r '.id // "no id"' 2>/dev/null))$(ship_note "$ex" 2>/dev/null)" "$(printf '%s' "$ex" | jq -c --arg d "$(printf '%s' "$out" | jq -r '.id // empty' 2>/dev/null)" '. + (if $d == "" then {} else {deployId:$d} end)' 2>/dev/null)"
   printf '%s\n' "$out"
-  hook_run post-deploy "$1" "$2" "${3:-}" "$(printf '%s' "$out" | jq -r '.state // empty' 2>/dev/null)" || true
+  hook_run post-deploy "$1" "$2" "${3:-}" "$(printf '%s' "$out" | jq -r '.state // empty' 2>/dev/null)" "$(printf '%s' "$out" | jq -r '.id // empty' 2>/dev/null)" || true
 }
 
 # Savings estimates and the plan, kept in lib/savings.sh and lib/plan.sh next to this script (or
@@ -3366,7 +3366,7 @@ case "${1:-} ${2:-}" in
       out="$(DEPLOYS_FORCE_REASON="$force" "${plat}_deploy_json" "$pid" ${pv:+--preview} ${sha:+--sha "$sha"})" || { journal_forced "$plat" "${p#*:}" failed; team_refused_take 2>/dev/null || journal_cli "$plat" "${p#*:}" failed "deploy: the start failed${sha:+ (${sha:0:7})}"; group_stop "$p" "$count"; }
       ex=""; [ -n "$pv" ] || ! declare -F ship_for >/dev/null || [ "${DEPLOYS_CALLER:-}" = app ] || ex="$(list="" ship_for "$plat" "${p#*:}" "$sha" 2>/dev/null)"
       journal_cli "$plat" "${p#*:}" "$([ -n "$pv" ] && echo preview || echo other)" "Started from the terminal${sha:+ at ${sha:0:7}} ($(echo "$out" | jq -r '.id // "no id"' 2>/dev/null))$(ship_note "$ex" 2>/dev/null)" "$(printf '%s' "$ex" | jq -c --arg d "$(echo "$out" | jq -r '.id // empty' 2>/dev/null)" '. + (if $d == "" then {} else {deployId:$d} end)' 2>/dev/null)"
-      hook_run post-deploy "$plat" "${p#*:}" "$sha" "$(echo "$out" | jq -r '.state // empty' 2>/dev/null)" || true
+      hook_run post-deploy "$plat" "${p#*:}" "$sha" "$(echo "$out" | jq -r '.state // empty' 2>/dev/null)" "$(echo "$out" | jq -r '.id // empty' 2>/dev/null)" || true
       journal_forced "$plat" "${p#*:}"
       did="$(echo "$out" | jq -r '.id // empty')"
       if [ "$json" = 1 ]; then
@@ -4557,7 +4557,7 @@ case "${1:-} ${2:-}" in
       done
     fi
     if [ "$json" = 1 ]; then jq -s '.' "$res"
-    else echo "$ok started, $bad failed to start$({ [ -n "$green" ] || [ "$skip" -gt 0 ]; } && echo ", $skip skipped")."; fi
+    else echo "$ok started, $bad failed to start$({ [ -n "$green" ] || [ "$skip" -gt 0 ]; } && echo ", $skip skipped")."; fi; ! declare -F run_notify >/dev/null || run_notify "$ok" "$bad"
     rm -f "$res"
     [ "$rc" = 0 ] || echo "Some projects could not be read and were left out (see above)." >&2
     [ "$bad" = "0" ] && [ "$rc" = 0 ] || exit 1

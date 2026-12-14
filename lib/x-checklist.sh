@@ -77,7 +77,7 @@ x_checklist_main() {
   if [ "$after" = 1 ]; then
     # the after: points as their own list: the same reading, with the prefix taken off
     out="$(jq -c 'if type == "object" then . else {} end | with_entries(select(.key | startswith("after:")) | .key |= ltrimstr("after:"))' "$src" 2>/dev/null)" || out='{}'
-    out="$(checklist_for "$p" <<<"${out:-{\}}")"
+    out="$(checklist_for "$p" <<<"$([ -n "$out" ] && printf '%s' "$out" || echo '{}')")"
     if [ "${json:-0}" = 1 ]; then jq '. + {after:true}' <<<"$out"
     elif [ "$(jq '.points | length' <<<"$out")" = 0 ]; then echo "No points for after a deploy of $p. Add one: deploys checklist add after:$p \"text\""
     else

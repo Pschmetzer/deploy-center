@@ -21,9 +21,11 @@ expect "netlify rollback: not another deploy of the live commit" "$(run netlify 
     *) echo "[{\"id\":\"d1b\",\"state\":\"ready\",\"commit_ref\":\"c1\",\"created_at\":\"2026-11-03T10:00:00.000Z\"},{\"id\":\"d1a\",\"state\":\"ready\",\"commit_ref\":\"c1\",\"created_at\":\"2026-11-02T10:00:00.000Z\"},{\"id\":\"d0\",\"state\":\"ready\",\"commit_ref\":\"c0\",\"created_at\":\"2026-11-01T10:00:00.000Z\"}]";; esac; }' netlify_rollback_target web | jq -r .id)" d0
 
 # Netlify: a page of "no content change" cancels is skipped, so the next page is read.
-expect "netlify latest: past a page of no-content-change cancels" "$(run netlify 'netlify_id_fast() { echo site-a; }
+# (in a variable: bash 3.2 brace-expands {a,b} written inside "$( )")
+defs='netlify_id_fast() { echo site-a; }
   netlify_call() { case "$2" in *"&page=2"*) echo "[{\"id\":\"d-live\",\"state\":\"ready\",\"commit_ref\":\"c1\",\"created_at\":\"2026-11-01T10:00:00Z\"}]";;
-     *) jq -nc "[range(20) | {id:\"d-s\\(.)\",state:\"canceled\",error_message:\"Canceled build due to no content change\",created_at:\"2026-11-02T10:00:00Z\"}]";; esac; }' netlify_latest shop | cut -f1)" d-live
+     *) jq -nc "[range(20) | {id:\"d-s\\(.)\",state:\"canceled\",error_message:\"Canceled build due to no content change\",created_at:\"2026-11-02T10:00:00Z\"}]";; esac; }'
+expect "netlify latest: past a page of no-content-change cancels" "$(run netlify "$defs" netlify_latest shop | cut -f1)" d-live
 
 # Netlify: a skipped newer preview does not hide the working one of the same PR.
 expect "netlify previews: the ready one, not the skipped one" "$(run netlify 'netlify_id_of() { echo site-a; }

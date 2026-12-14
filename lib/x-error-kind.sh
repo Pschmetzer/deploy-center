@@ -43,7 +43,7 @@ error_kind_of() {
 error_kind_failing() {
   local f names n log k rows='[]'
   f="$("$SELF" failing --json 2>/dev/null)" || true
-  names="$(jq -r '(.projects // [])[] | .name // empty' <<<"${f:-{\}}" 2>/dev/null | sort -u)" || names=""
+  names="$(jq -r '(.projects // [])[] | .name // empty' <<<"$([ -n "$f" ] && printf '%s' "$f" || echo '{}')" 2>/dev/null | sort -u)" || names=""
   while IFS= read -r n; do
     [ -n "$n" ] || continue
     log="$("$SELF" logs "$n" "$1" 2>/dev/null)" || true

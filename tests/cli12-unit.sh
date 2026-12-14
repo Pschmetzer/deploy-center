@@ -147,6 +147,11 @@ expect "digest_from: a fraction in the time is read" "$(printf '{"at":"%s","name
 # who started them, and the team journal (approved, forced, asked)
 bj="$(printf '{"at":"%s","name":"w","result":"live","by":"dev-one"}\n{"at":"%s","name":"w","result":"live","by":"dev-one"}\n{"at":"%s","name":"a","result":"failed","by":"dev-two"}\n{"at":"%s","name":"a","result":"live"}\n' "$d1" "$d1" "$d2" "$d2")"
 expect "digest_from: people, the most deploys first, lines without by left out" "$(digest_from "$now" 7 <<<"$bj" | jq -c '[.people[] | "\(.by) \(.deploys)/\(.failures)"]')" '["dev-one 2/0","dev-two 0/1"]'
+# the branches (the journal's "ref", IDEEN-44-5-12 #7): counted when there are some, shown when more than one
+rj="$(printf '{"at":"%s","name":"w","result":"live","ref":"main"}\n{"at":"%s","name":"w","result":"failed","ref":"release/1"}\n{"at":"%s","name":"w","result":"live","ref":"main"}\n{"at":"%s","name":"w","result":"live"}\n' "$d1" "$d1" "$d2" "$d2")"
+expect "digest_from: branches, lines without ref left out" "$(digest_from "$now" 7 <<<"$rj" | jq -c '[.branches[] | "\(.ref) \(.deploys)/\(.failures)"]')" '["main 2/0","release/1 0/1"]'
+expect "digest: the branches line" "$(digest_from "$now" 7 <<<"$rj" | digest_print | grep -c 'Branches: main (2), release/1 (0, 1 failed)')" "1"
+expect "digest: one branch only, no line" "$(digest_from "$now" 7 <<<"$(head -1 <<<"$rj")" | digest_print | grep -c Branches)" "0"
 tj="$(printf '{"at":%s,"kind":"approved","project":"w","approvals":[{"user":"dev-two"}]}\n{"at":%s,"kind":"approved","project":"w","approvals":[{"user":"dev-two"},{"user":"dev-three"}]}\n{"at":%s,"kind":"forced","project":"a"}\n{"at":%s,"kind":"asked","project":"a"}\n{"at":%s,"kind":"approved","project":"old","approvals":[{"user":"dev-four"}]}\nnot json\n' $((now - 60)) $((now - 120)) $((now - 180)) $((now - 240)) $((now - 86400 * 20)))"
 expect "digest_team: counts in the window, approvers by count" "$(digest_team "$now" 7 <<<"$tj")" '{"approved":2,"forced":1,"asked":1,"approvers":[{"user":"dev-two","count":2},{"user":"dev-three","count":1}]}'
 expect "digest_team: nothing in the window is null" "$(digest_team "$now" 7 </dev/null)" "null"

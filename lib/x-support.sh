@@ -30,5 +30,10 @@ x_support_main() {
   for p in $(enabled_providers); do
     if ( "${p}_ready" ) >/dev/null 2>&1; then printf '%-13s%s\n' "$p login" works; else printf '%-13s%s\n' "$p login" "does not work"; fi
   done
+  # Settings that change what an agent or a push may do: only whether they are set, never what they name.
+  local f
+  for f in mcp-policy.json deputies.json owners.json agent-builds.json; do
+    if [ -s "$CONFIG_DIR/$f" ]; then printf '%-13s%s\n' "${f%.json}" set; else printf '%-13s%s\n' "${f%.json}" "not set"; fi
+  done
   printf '```\n\nNo names, teams, projects or keys are in this block. Check it before you post it.\n'
 }

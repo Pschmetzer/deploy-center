@@ -226,6 +226,7 @@ The same tools in each; deploys stay off unless `DEPLOYS_MCP_ALLOW_DEPLOY=1` is 
 | `deploys_zones(days?, at?, date?, zones?)` | `deploys zones --json` | The deploy window's closed times for the next 1–31 days in up to 6 time zones side by side; with `at`, one time in every zone and whether the window is open. |
 | `deploys_oncall(date?, list?)` | `deploys oncall [at <date>\|list] --json` | Who is on call today, on a day, or the coming entries. Read-only: nobody is set or swapped. |
 | `deploys_owners()` | `deploys owners list --json` | Who looks after which project. Read-only. |
+| `deploys_deputies(project?)` | `deploys deputies list --json`, `deploys deputies who <p> --json` | Who stands in for an owner while they are away; with `project`, whom to ask today. Read-only. |
 | `deploys_limits()` | `deploys limit list --json` | The start limits per hour or day, with the starts counted now. Read-only: no limit is set. |
 | `deploys_window_test(when)` | `deploys window test "<when>" --json` | Would the deploy window be open at `"fri 16:00"`, `"16:00"` or `"2026-12-24 16:00"`, and which rule closes it. |
 | `deploys_agenda(days?)` | `deploys agenda --days N --json` | Everything planned for the next 1–31 days (daily deploy, prepare, deploy-at, nightly), marked where the window would refuse it. Read-only. |
@@ -472,6 +473,13 @@ and tells you to deploy in Deploy Center or with `deploys vercel deploy app-web`
 | `DEPLOYS_MCP_MAX_DEPLOYS` | `3` | Deploys plus rollbacks one server process may start. |
 | `DEPLOYS_MCP_MAX_PER_HOUR` | `10` | The same across restarts of the server (a client that reconnects starts a new process) and across servers running at once (two clients): the last hour's starts are kept in `<config>/mcp-starts.json` (mode 0600), and a start takes its place there under a lock before it runs. A start the CLI refused gives its place back. While another server holds the lock for more than about 2 s the start is refused (never started without its place); a lock older than 10 s is taken over. `0` turns it off. |
 | `DEPLOYS_MCP_ALLOW_PROJECTS` | any | Comma list (`web,vercel:api`): only these may be deployed or rolled back. |
+
+The same rules can live in `<config>/mcp-policy.json`, next to the CLI's settings, so they hold for every client without
+editing each one's config: `{"writes": "preview", "allowProjects": ["web", "vercel:api"], "maxDeploys": 2, "maxPerHour": 5}`.
+The file only narrows what the environment allows. `writes` lowers the mode (`on` → `preview` → `off`) but cannot turn writes
+on, `allowProjects` keeps the names on both lists (none left: no writes), and the caps take the lower number. A file that is
+not such a policy turns writes off; `deploys_doctor` shows where the mode came from (`writesHow`, `policyFile`).
+`deploys mcp-policy set writes preview` (and `projects`, `max-deploys`, `max-per-hour`, `clear`) writes the file for you.
 
 ## Tests
 

@@ -14,6 +14,15 @@ has "where --support: the config folder with ~" "$(DEPLOYS_CONFIG="$HOME/cfg" cl
 has "where --support: no GitHub login" "$out" "github login no"
 has "where --support: a version that cannot be read" "$out" "gh           unknown"
 case "$out" in *"$tmp"*) fail "where --support: no home path" "$out" ;; *) ok "where --support: no home path" ;; esac
+# The settings files: set or not, never their contents (IDEEN-44-5-12 #6, #13).
+printf '{"writes":"preview","allowProjects":["secret-shop"]}' > "$DEPLOYS_CONFIG/mcp-policy.json"
+printf '{"deputies":{"team-secret":{"deputy":"person-secret"}}}' > "$DEPLOYS_CONFIG/deputies.json"
+sup="$(cli where --support)"
+has "where --support: mcp-policy is set" "$sup" "mcp-policy   set"
+has "where --support: deputies is set" "$sup" "deputies     set"
+has "where --support: owners not set" "$sup" "owners       not set"
+expect "where --support: no name from those files" "$(grep -c 'secret' <<<"$sup")" 0
+rm -f "$DEPLOYS_CONFIG/mcp-policy.json" "$DEPLOYS_CONFIG/deputies.json"
 cli where --support extra >/dev/null 2>&1; expect "where --support extra: exit 2" "$?" 2
 expect "deploys support: the same block" "$(cli support)" "$out"
 cli where elsewhere >/dev/null 2>&1; expect "where with a stray word: exit 2" "$?" 2

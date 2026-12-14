@@ -533,7 +533,8 @@ plan="$(json=1 cli disk clear sim-runtimes --json)"
 expect "sim-runtimes: plan lists the older iOS ones" "$(echo "$plan" | jq -r '[.items[].id] | sort | join(",")') $(echo "$plan" | jq .kb)" "A1,A3 9437184"
 expect "sim-runtimes: plan deletes nothing" "$(grep -c 'runtime delete' "$calls")" 0
 expect "sim-runtimes: refused while xcodebuild runs" "$(cli disk clear sim-runtimes --yes >/dev/null 2>&1 && echo ran || echo refused) $(grep -c 'runtime delete' "$calls")" "refused 0"
-rm -f "${tmp:?}/bin/ps"
+# (a ps that shows nothing: a real xcodebuild on this Mac would refuse the delete)
+printf '#!/bin/bash\n' > "$tmp/bin/ps"
 res="$(json=1 cli disk clear sim-runtimes --yes --json)"
 expect "sim-runtimes: deleted A1 and A3 only" "$(grep '^xcrun simctl runtime delete' "$calls" | awk '{print $NF}' | sort | tr '\n' ' ')" "A1 A3 "
 expect "sim-runtimes: result" "$(echo "$res" | jq -c '{deleted, ok}')" '{"deleted":true,"ok":true}'

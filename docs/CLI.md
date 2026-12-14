@@ -23,6 +23,8 @@ deploys dns-check [--exit-zero] [--json]   # whether each custom domain's DNS po
 deploys seo-check [<project>...] [--exit-zero] [--json]   # whether a production site is hidden from search engines by accident: its home page (custom domain, else URL) and /robots.txt are fetched with curl; flagged are a noindex in the X-Robots-Tag header or a robots meta tag, and a robots.txt that disallows everything for every crawler (the staging setting that reached production). Also noted: no robots.txt, no sitemap in it. Previews are not checked. Hidden first; exit 1 on a hidden site (--exit-zero: 0 all the same). The Mac app checks it in Settings → Platforms, "Site checks". Reads only
 deploys health-paths [<project>...] [--path /x]... [--json]   # which health endpoints each production site answers: /health, /healthz, /api/health, /api/healthz, /status, /_health, /ping, /up and each --path, a GET each; one counts when it answers 2xx with a small body that is not an HTML page (a single-page app answers every path). Suggests the first as the address for verify and uptime checks. Reads only
 deploys autofix-stale [<project>...] [--json]   # open autofix pull requests whose project is green again: a later deploy is ready, so someone else fixed it. Each with the gh command that closes it; nothing is closed here. Reads only
+deploys follow [--since 15m] [--timeout 30m] [--json]   # what the journal says was started in the last --since (the newest start per project), each followed until it is live or failed, all at once; one summary line ("8 live, 1 failed"). Exit 1 when one failed or was canceled. After a batch: deploys deploy-changed --yes && deploys follow. Only watches
+deploys provider-check [<provider>...] [--json]   # each provider that is on, checked against its contract (docs/PROVIDERS.md) with your account: a JSON list, every key present, a known phase, a latestId with each phase, lastAt in seconds, repo as owner/name. Exit 1 on a problem. Reads only
 deploys headers-check [<project>...] [--exit-zero] [--json]   # the security headers of each production site (custom domain, else URL; curl, HEAD else GET, the last response after redirects): Strict-Transport-Security with a max-age of 180 days or more, Content-Security-Policy, X-Content-Type-Options: nosniff, frame protection (X-Frame-Options or CSP frame-ancestors), Referrer-Policy, Permissions-Policy; graded A (all six) to F. Also noted: a Server or X-Powered-By header naming a version. Worst first; exit 1 when a site has neither HSTS nor frame protection (--exit-zero: 0 all the same). The Mac app checks it in Settings → Platforms, "Site checks". Reads only
 deploys redirect-check [<project>...] [--exit-zero] [--json]   # whether http:// and the www/apex twin of each custom domain lead to one https address: curl follows http:// and https:// of the domain and of its twin (www.example.com for example.com, and back); "no https redirect" when http:// stays on http, "split" when the twin lands on another address. A twin that does not resolve is fine. Problems first; exit 1 on one (--exit-zero: 0 all the same). The Mac app runs it with dns-check, seo-check and headers-check under Settings → Platforms, "Site checks". Reads only
 deploys site-check [<project>...] [--exit-zero] [--json]   # dns-check, seo-check, headers-check, redirect-check, mixed-content, cookie-check, cache-check, compress-check, meta-check, tls-check, notfound-check, security-txt, image-check, sitemap-check and access-check side by side, one line each with what needs a look (--json: each check's own JSON, null for one that could not run, and the problems added up). Exit 1 when one found a problem (--exit-zero: 0 all the same). The same as the Mac app's "Site checks" card. Reads only
@@ -98,6 +100,7 @@ deploys oncall at 2026-12-24 [--json]    # who is on call that day, past or to c
 deploys digest --by-owner [--days 7] [--json]   # the same per owner of owners.json: deploys, failures and projects of each, "no owner" last
 deploys owners set shop team-web        # who looks after a project (free text; a name, platform:name, or a prefix like shop-*); `deploys owners` lists every project seen with its owner, `owners remove <p>`
 deploys deputies set team-web sam --until 2027-01-03   # who stands in for an owner while they are away (--from too); `deploys deputies` lists them, `deputies who <p>` names the one to ask today, `deputies remove <owner>`
+deploys mcp-policy set writes preview        # the MCP server's rule file for every client (writes off|preview|on, projects a,b, max-deploys, max-per-hour); it only narrows what the client's env allows; `mcp-policy` shows it, `mcp-policy clear [<rule>]`
 deploys preview <project> [--json]       # what a production deploy would do: commits, files, risk, rule, deploy window, budget, your checklist points, verdict (`unknown` when the commits or rules could not be read). Starts nothing
 deploys timeline [--days 3] [--project <name>] [--limit 50] [--platform <p>] [--tz <zone>] [--json]   # what happened, newest day first: deploys, failures, rollbacks, forced starts (from the journal; UTC, or --tz for the text; reads only)
 deploys timeline --cost                 # with an estimated cost per deploy: a build with its length in the journal at your price of a minute (deploys price), else this month's Vercel spend shared by its deploys (the share of `forecast`); a sum at the end
@@ -247,7 +250,7 @@ so after `dedupe` a category can look as large as before while `df` shows more f
 ```bash
 deploys verify my-project [--path /health] [--no-rollback]   # ask the site; roll back on 5xx
 deploys verify my-project --rollback-after 10 --watch-timeout 30m   # count down 10 seconds before the rollback (Ctrl-C stops it); wait at most 30 minutes for the newest deploy to finish before checking
-deploys verify my-project --match "ok" --header "Cache-Control: no-store" --cert-days 14 --warmup 30s   # body, header, certificate, a fresh service
+deploys verify my-project --match "ok" --not-contains "Application error" --header "Cache-Control: no-store" --cert-days 14 --warmup 30s   # body (must have, must not have), header, certificate, a fresh service; each request asks past a CDN cache (Cache-Control: no-cache)
 deploys risk my-project                 # green/yellow/red for what waits: red for migrations and destructive SQL in them (DROP, TRUNCATE, DELETE FROM, a NOT NULL column without a default); yellow for dependencies, a lockfile changed without its manifest, runtime, env files, config, an added CI step that deploys by itself (vercel --prod, a deploy hook URL), an API description that loses lines, a commit that reverts the live one, and a large diff
 deploys secrets my-project              # added lines that look like a key or token; exit 1 if any (a gate)
 git diff A..B | deploys secrets --stdin # the same on a diff you pipe in (for GitLab or any repo)
@@ -488,10 +491,11 @@ every waiting commit, and a wrong value deploys nothing instead of being ignored
 
 ## Hooks: scripts around a start (`hooks.d`)
 
-Executable files named `pre-deploy*` or `post-deploy*` in `~/.config/deploys/hooks.d` (the config
+Executable files named `pre-deploy*`, `post-deploy*` or `on-failure*` in `~/.config/deploys/hooks.d` (the config
 folder, see `DEPLOYS_CONFIG`) run around every start from the terminal, `deploy-changed` and the
-scheduled job. They get `DEPLOYS_HOOK` (`pre-deploy` or `post-deploy`), `DEPLOYS_PLATFORM`,
-`DEPLOYS_PROJECT`, `DEPLOYS_SHA` and, after the start, `DEPLOYS_STATE`. Their output goes to stderr.
+scheduled job. They get `DEPLOYS_HOOK` (`pre-deploy`, `post-deploy` or `on-failure`), `DEPLOYS_PLATFORM`,
+`DEPLOYS_PROJECT`, `DEPLOYS_SHA` and, after the start, `DEPLOYS_STATE` and `DEPLOYS_DEPLOY_ID` (the host's id of
+the deploy). `on-failure` runs when a start of `deploy-changed` itself failed, with `DEPLOYS_STATE=failed`. Their output goes to stderr.
 
 ```bash
 mkdir -p ~/.config/deploys/hooks.d
@@ -615,6 +619,7 @@ Examples for scripts: [Use deploys in scripts: exit codes and JSON](https://depl
 | `DEPLOYS_NO_GITHUB` | ask no git host (as `status --no-github`) |
 | `DEPLOYS_NO_SHIP` | `1`: a start writes no pull request list into the journal (`deploys shipped`) |
 | `DEPLOYS_MERGES_TTL`, `DEPLOYS_MERGES_PAUSE`, `DEPLOYS_MERGES_NO_CHECKOUTS` | `deploys merges`: seconds before today's count is asked again (900), seconds between two calls (2), `1` to leave the local checkouts out of the owners |
+| `DEPLOYS_MCP_ALLOW_DEPLOY`, `DEPLOYS_MCP_ALLOW_PROJECTS` | The MCP server (`integrations/mcp`), not the CLI: what an agent may deploy (see its README). `deploys mcp-policy` narrows it for every client |
 | `DEPLOYS_JOURNAL` | the deploy journal file (default: the app's, on Linux in the config folder) |
 | `DEPLOYS_NOTIFY` | `0`: no macOS notifications from autofix and guard |
 | `DEPLOYS_TEAM_TTL` | seconds a shared `deploy-center.json` is cached (default 600) |
@@ -709,7 +714,7 @@ Examples for scripts: [Use deploys in scripts: exit codes and JSON](https://depl
 | `DEPLOYS_COOLIFY_ALLOW_HTTP` | `1`: the Coolify token may go to a plain `http://` instance that is not this machine |
 | `DEPLOYS_NETLIFY_POLLS` | how often a Netlify start looks for its new build (default 15) |
 | `<NAME>_CMD` | a command that prints a key, asked after the variable `<NAME>` and before the keychain (`RENDER_API_KEY_CMD='op read op://vault/render/key'`; 1Password, pass, Vault, a company tool). First line of its output, 20 s limit. For CI and for Macs where the keychain is off limits. Started from the MCP server, VS Code or Raycast, `deploys` gets only an allowlist of their environment: name what the command needs in `DEPLOYS_PASS_ENV` (`OP_SERVICE_ACCOUNT_TOKEN`, `VAULT_ADDR,VAULT_TOKEN`) |
-| `DEPLOYS_NOTIFY_CMD` | your own command for notifications (ntfy, a webhook through `curl`, `notify-send` on Linux): the text is on its stdin and in `DEPLOYS_MESSAGE`, 20 s limit |
+| `DEPLOYS_NOTIFY_CMD` | your own command for notifications (ntfy, a webhook through `curl`, `notify-send` on Linux): the text is on its stdin and in `DEPLOYS_MESSAGE`, 20 s limit. `deploy-changed` sends one at its end when it started something and nobody watches the terminal (the scheduled job) |
 | `DEPLOYS_CODEX` | the Codex CLI `deploys codex` runs (default `codex` on the PATH) |
 | `DEPLOYS_CODEX_MODEL` | a model for `codex exec --model` in `deploys codex` (default: what Codex is set to) |
 | `DEPLOYS_CODEX_TIMEOUT` | seconds one Codex run of `deploys codex` may take (1800) |

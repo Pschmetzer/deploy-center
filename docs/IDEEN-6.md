@@ -579,12 +579,12 @@ Stand: origin/main aa128e9. Bereits bekannte Ideen (IDEEN 1–5, CHANGELOG) sind
 368. ✅ [Feature] **Northflank.** Build-Regeln je Branch per API abschaltbar, Builds mit SHA per API startbar.
 369. [Feature] **Kinsta/Sevalla Application Hosting.** Automatic deployment ist ein App-Schalter; manueller Deploy per API mit Branch/Commit.
 370. ✅ [Feature] **`deploys providers new <id>`.** Erzeugt `providers/<id>.sh` mit allen Vertragsfunktionen als `die "… cannot …"` und `tests/fixtures/<id>/env`, damit neue Module nicht wieder ohne Vertragstest landen.
-371. [Feature] **`deploys providers test <p>`.** Ein nur lesender Live-Selbsttest gegen das echte Konto: `_has` gibt eine ID, `_latest` gibt TSV, `_json` hat alle Felder; das hätte die Vertragsfehler oben sofort gezeigt.
+371. ✅ [Feature] **`deploys providers test <p>`.** Ein nur lesender Live-Selbsttest gegen das echte Konto: `_has` gibt eine ID, `_latest` gibt TSV, `_json` hat alle Felder; das hätte die Vertragsfehler oben sofort gezeigt.
 
 
 ### Neue CLI-Funktionen
 
-372. [Feature] **`deploy-changed --wait` mit Abschlussbericht.** Heute bedeutet Exit 0 nur „gestartet“; mit `--wait` allen gestarteten Deploys folgen (parallel) und „8 live, 1 failed“ mit passendem Exit-Code melden, optional `--verify`.
+372. ✅ [Feature] **`deploy-changed --wait` mit Abschlussbericht.** Heute bedeutet Exit 0 nur „gestartet“; mit `--wait` allen gestarteten Deploys folgen (parallel) und „8 live, 1 failed“ mit passendem Exit-Code melden, optional `--verify`.
 373. ◐ (teilweise: --dry-run on deploy/rollback/off/deploy-changed etc. [onDryRun]; no global show-the-API-call mode) [Feature] **Globales `--dry-run`.** Jeder schreibende Befehl zeigt, welchen API-Aufruf er senden würde (Methode, Pfad, Body ohne Geheimnisse), ohne ihn zu senden; das hilft bei neuen Providern und Team-Freigaben.
 374. ✅ [Feature] **`DEPLOYS_DEBUG=1`.** Jeden HTTP-/CLI-Aufruf mit Dauer und Statuscode (Token maskiert) auf stderr loggen; heute muss man zur Fehlersuche Code lesen.
 375. ✅ [Feature] **`deploys backup` und `restore`.** vercel-repos.json ist laut Doku „the only record“ der getrennten Repos; ein Export aller lokalen Dateien (ohne Schlüssel) als ein JSON, optional in ein privates Repo oder Gist.
@@ -1156,7 +1156,7 @@ Geprüft: `site/`, `README.md`, `README.de.md`, `README-CLI.md`, `CONTRIBUTING.m
 795. ✅ [Growth] **Ein CI-Status-Badge in der README.** Ein grünes CI-Abzeichen neben Release und Lizenz zeigt Pflege. (README.md:9-14)
 796. ◐ (teilweise: home shows version 0.17.1 at download; no "last updated" date) [Growth] **„Last updated“ auf der Startseite.** Die Guides zeigen ein Datum, die Startseite nicht. Mit Version und Datum („0.9.1 · 10 Nov 2026“) sieht man, dass das Projekt lebt. (site/index.html:298)
 797. ✅ [Growth] **Die Rechtsseiten sagen nichts über die Website-Skripte.** Die Datenschutzerklärung betont keine fremden Skripte, das ist ein Verkaufsargument. Einen Satz „no cookies, no trackers, no third-party scripts“ auch auf die Startseite in die Datenschutz-FAQ. (site/index.html:498)
-798. [Growth] **Ehrliche Grenzen auf der Startseite.** Die Guides haben „Honest limits“, die Startseite nicht. Zwei Zeilen „Wann Deploy Center nichts bringt“ (wenige Pushes, schnelle Builds, Previews als Review-Werkzeug) erhöhen die Glaubwürdigkeit. (site/index.html:477-491)
+798. ✅ [Growth] **Ehrliche Grenzen auf der Startseite.** Die Guides haben „Honest limits“, die Startseite nicht. Zwei Zeilen „Wann Deploy Center nichts bringt“ (wenige Pushes, schnelle Builds, Previews als Review-Werkzeug) erhöhen die Glaubwürdigkeit. (site/index.html:477-491)
 
 
 ### Wachstum und Community
@@ -1164,7 +1164,7 @@ Geprüft: `site/`, `README.md`, `README.de.md`, `README-CLI.md`, `CONTRIBUTING.m
 799. ✅ [Growth] **Vergleichsseiten mit Namen.** „Deploy Center vs. Vercel Ignored Build Step“, „vs. Disconnect Git“ und „vs. a GitHub Action that deploys on schedule“ als eigene URLs fangen „X vs Y“-Suchen ab. Die Tabelle der Startseite ist der Kern. (site/index.html:477-491)
 800. [Growth] **Good first issues als echte, gelabelte Issues anlegen.** Die Datei sagt „The owner can turn each one into an issue“, das ist nicht passiert. Ohne Label findet goodfirstissue.dev oder GitHubs Explore das Projekt nicht. (docs/GOOD-FIRST-ISSUES.md:3-4)
 801. ◐ (teilweise: GOOD-FIRST-ISSUES list renewed [10 tasks], suggested audit items already fixed, none taken from this audit) [Growth] **Neue Good first issues aus diesem Audit.** Kleine, klare Aufgaben aus dieser Liste: Footer-Markenhinweis vereinheitlichen, Netlify-Guide aktualisieren, Tabellen mit `th scope`, glab in install.sh. (docs/GOOD-FIRST-ISSUES.md)
-802. [Growth] **Showcase „Wer spart wie viel“.** Eine Seite mit anonymisierten Sparkarten („Share the saving“-Bild) von Nutzern, eingereicht per Issue-Vorlage. Das ist echter Social Proof ohne Tracking. (site/index.html:340)
+802. ✅ [Growth] **Showcase „Wer spart wie viel“.** Eine Seite mit anonymisierten Sparkarten („Share the saving“-Bild) von Nutzern, eingereicht per Issue-Vorlage. Das ist echter Social Proof ohne Tracking. (site/index.html:340)
 803. ✅ [Growth] **Kurzlinks für Erwähnungen.** `deploycenter.app/calc`, `/claude`, `/install` als Weiterleitungen (meta refresh oder 404-Trick bei Pages). Sie lassen sich in Videos, Talks und Posts gut sagen. (site/)
 804. ✅ [Growth] **Ein „Edit this page“-Link auf den Guides.** Die Docs haben „Edit on GitHub“, die Guides nicht. Korrekturen von Lesern (z. B. bei Änderungen in den Vercel-Menüs) kommen so schneller. (site/guides/*/index.html:139)
 805. ◐ (teilweise: CONTRIBUTING.md:129ff explains adding a guide [copy a close one]; no site/guides/_template/) [Growth] **Eine Beitragsvorlage für Gast-Guides.** Eine Vorlage `site/guides/_template/` und eine Anleitung in CONTRIBUTING, z. B. „Turn off auto-deploy on <Host>“ von Nutzern anderer Hosts. Das ist eine Wachstumsschleife für Inhalte und Backlinks. (CONTRIBUTING.md)
