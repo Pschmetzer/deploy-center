@@ -52,6 +52,8 @@ while [ $# -gt 0 ]; do
   shift
 done
 for v in "$tick" "$ticks"; do case "$v" in ''|*[!0-9]*) echo "--tick and --ticks take numbers." >&2; exit 1 ;; esac; done
+# --tick 0 would turn the main loop without a pause (sleep 0, a jq call per pass): one second at least.
+[ "$((10#$tick))" -ge 1 ] || { echo "--tick takes seconds, 1 or more." >&2; exit 1; }
 [ -f "$jobs" ] || { echo "No schedule at $jobs. Start from integrations/docker/jobs.example.conf." >&2; exit 1; }
 virtual="${SCHEDULER_NOW:-}"
 clock() { if [ -n "$virtual" ]; then echo "$virtual"; else date +%s; fi; }
