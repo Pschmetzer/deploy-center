@@ -148,8 +148,8 @@ Keine Projektnamen aus dem Screenshot, weil das Repo öffentlich ist.
 120. **Eingebaute Hilfe mit Beispielen:** Kleiner Abschnitt „Warum deployen von Hand?“ mit Rechnung, damit neue Nutzer die App verstehen, ohne das README zu lesen.
 121. **Sicherer Probelauf („Trockenübung“):** alles wie echt, nur dass die Start-Aufrufe durch eine Pause ersetzt werden; zum Einüben und für Screenshots (Demo-Modus gibt es, aber ohne Ablauf).
 122. **Merkzettel „nach dem Deploy“** pro Projekt: Checkliste („Cache leeren, Kunde informieren“), die nach dem Erfolg erscheint und abgehakt werden muss.
-123. **Auto-Kommentar im PR:** nach dem Deploy „Live seit 14:32“ als Kommentar an die enthaltenen PRs (GitHub-API; nur mit Zustimmung, Standard aus).
-124. **GitHub-Release/Tag automatisch setzen** nach erfolgreichem Production-Deploy (Version `2026-11-10.1`), mit den Release-Notes.
+123. ✅ (`deploys comment-live --yes`) **Auto-Kommentar im PR:** nach dem Deploy „Live seit 14:32“ als Kommentar an die enthaltenen PRs (GitHub-API; nur mit Zustimmung, Standard aus).
+124. ✅ (`deploys tag-live --yes`) **GitHub-Release/Tag automatisch setzen** nach erfolgreichem Production-Deploy (Version `2026-11-10.1`), mit den Release-Notes.
 125. **Rollback-Vorschau:** Vor dem Zurückrollen zeigen, welche PRs dadurch „wartend“ werden und welche Datenbank-Migrationen dabei hängen könnten (riskante Dateien kennt die App).
 126. **Verwandte Projekte:** App erkennt (gleiches Repo, gleiche Domain-Wurzel) „Frontend/Backend/Cron“ und baut Gruppen automatisch; manuell überschreibbar (alte #27 hatte nur das Repo).
 127. **Statusfarbe der Domain:** TLS-Ablauf in Tagen, DNS erreichbar? (Idee 129 alt nennt Ablauf; hier als Ampel in der Zeile, einmal am Tag geprüft).

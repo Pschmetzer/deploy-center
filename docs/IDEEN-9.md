@@ -34,6 +34,7 @@ Erledigte Punkte stehen unter „Stand“.
 - 62 Komplikation für die Apple Watch: bewusst nicht umgesetzt. Es braucht ein watchOS-App-Target mit Widget-Erweiterung in der von Hand gepflegten `project.pbxproj`, dazu WatchConnectivity (iPhone und Uhr teilen keine App Group) und Prüfung auf einer echten Uhr. Ein Fehler dort bricht den iPhone-Build für die Veröffentlichung. Dafür ist ein Mensch mit Xcode und Uhr nötig. (Nur Live Activities der iPhone-App erscheinen von selbst auf der Uhr, Widgets nicht.)
 - Barrierefreiheit und Dynamic Type der iPhone-App und der Widgets geprüft: Beschriftungen, `@ScaledMetric` und Skalierung sind vorhanden, Leer- und Veraltet-Zustände gibt es in allen Widgets.
 
+- 39 (Anbieter je Projekt vergleichen: `deploys host-compare`) und 44 (Git-Tag nach dem Deploy: `deploys tag-live --yes`) sind umgesetzt.
 - 42 (derselbe Commit auf zwei Anbietern) ist umgesetzt: `deploys double-builds` (Journal, Exit 1 bei Treffer).
 - Bei der Durchsicht der frühen Listen geprüft und schon vorhanden: 1 (`scripts/clean-worktrees.sh`), 12 (`deploys doctor` gibt JSON), 20 und 47 (`deploys group run`, `order` in deploy-center.json), 28 (`verify --rollback-after`), 43 (`window`, `freeze`, `agenda`, Feiertage), 55 (`preview-links --pr`, `review-queue`), 56 (`--clear-cache` bei Render).
 
