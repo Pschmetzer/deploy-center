@@ -239,6 +239,16 @@ final class DiskLargeModel: ObservableObject {
     }
 
     /// Only what lies outside the bundle: its cache and old updater downloads.
+    /// The app with what it keeps in ~/Library (`deploys disk apps trash --with-data`); `disk putback` brings it back.
+    func uninstall(_ a: DiskApps.App) async {
+        appsError = nil
+        if DiskLarge.isRunning(a.path, in: DiskLarge.runningBundles()) { appsError = L("Quit the app first.", "Beende die App zuerst."); return }
+        do { _ = try await Tool.run(["disk", "apps", "trash", a.path, "--with-data", "--yes"], timeout: 600) }
+        catch { appsError = error.localizedDescription }
+        DiskModel.shared.poll()
+        await loadApps(refresh: false)
+    }
+
     func trashExtras(_ a: DiskApps.App) async {
         appsError = nil; appsUndo = nil
         let before = apps
@@ -361,6 +371,7 @@ struct DiskLargeSection: View {
         .alert(L("Move this app to the Trash?", "Diese App in den Papierkorb legen?"),
                isPresented: Binding(get: { appToTrash != nil }, set: { if !$0 { appToTrash = nil } }), presenting: appToTrash) { a in
             Button(L("Move to Trash", "In den Papierkorb"), role: .destructive) { Task { await model.trash(a) } }
+            Button(L("Move with its settings and data", "Mit Einstellungen und Daten"), role: .destructive) { Task { await model.uninstall(a) } }
             Button(L("Cancel", "Abbrechen"), role: .cancel) {}
         } message: { a in
             Text(L("“\(a.name)” (\(DiskLargeText.size(a.kb))) in \(DiskMapText.short(a.path)) goes to the Trash as it is. Quit it first. Its settings stay; you can put it back until you empty the Trash.",
