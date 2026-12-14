@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Hosts: a sleeping Railway service counts as live (also for rollback); `logs <p> 0` no longer prints the whole Heroku or Railway log; Netlify and Render refuse a rollback when the live deploy is not among the newest 20; Cloudflare errors always name a cause; GitHub Pages refuses a short name two owners share; Render and Vercel check the `--sha` value.
 - Railway: projects with more services than the first page list all of them (the rest is read page by page) instead of warning that the list is incomplete.
 - Mac app: the weekly goals, the clean-week streak and the Monday review share one week start (Monday).
 

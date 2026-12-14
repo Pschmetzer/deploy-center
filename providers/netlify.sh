@@ -593,6 +593,10 @@ netlify_rollback_target() {
   list="$(netlify_call GET "/sites/$id/deploys?production=true&state=ready&per_page=20")" || die "Netlify: could not read the deploys of $1"
   # The list is newest first. Only deploys older than the live one count: a newer ready one is
   # what an earlier rollback went back from.
+  # The live deploy not among the newest 20: the newest ready one may be what an earlier rollback left; refuse.
+  if [ -n "$live" ] && ! echo "$list" | jq -e --arg live "$live" 'type == "array" and any(.[]; .id == $live)' >/dev/null 2>&1; then
+    die "Netlify: the live deploy of $1 is not among the newest 20; nothing was rolled back (name the deploy to go back to)"
+  fi
   t="$(echo "$list" | jq -c --arg live "$live" "$NETLIFY_JQ"'(map(.id) | index($live)) as $i
     | (if $i == null then . else .[($i + 1):] end)
     | [.[] | select(.state=="ready" and .id != $live)][0] // empty

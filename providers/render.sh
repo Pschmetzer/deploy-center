@@ -356,7 +356,7 @@ render_deploy_json() {
   local id sha="" cc="" lock body out
   local name="${1:?service}" svc
   id="$(render_id_of "$name")" || exit 1; shift || true
-  while [ $# -gt 0 ]; do case "$1" in --sha) sha="${2:?commit}"; shift;; --clear-cache|--no-cache) cc=1;; --preview) die "Render cannot deploy a preview";; "") ;; *) die "Unknown option $1. Usage: deploy-json <service> [--sha <commit>] [--no-cache]";; esac; shift; done
+  while [ $# -gt 0 ]; do case "$1" in --sha) sha="${2:-}"; [[ "$sha" =~ ^[0-9a-fA-F]{7,40}$ ]] || die "--sha needs a commit hash (7 to 40 hex characters)"; shift;; --clear-cache|--no-cache) cc=1;; --preview) die "Render cannot deploy a preview";; "") ;; *) die "Unknown option $1. Usage: deploy-json <service> [--sha <commit>] [--no-cache]";; esac; shift; done
   # Production waits for its approvals (two-person rule); the commit checked is the one deployed.
   # Render has no deploy for cron jobs (HTTP 400): they run the latest commit by themselves.
   svc="$(render_call GET "/services/$id")" || exit 1
@@ -390,6 +390,7 @@ render_status() {
 
 # The newest deploy. Render has no previews: --preview changes nothing (the newest is the only kind).
 render_latest() {
+  case "${1:-}" in ''|*[!A-Za-z0-9_-]*) echo "Render: \"${1:-}\" is not a service id" >&2; return 1 ;; esac
   local j; j="$(render_call GET "/services/${1:?service id}/deploys?limit=1")" || return 1
   echo "$j" | jq -e 'type == "array"' >/dev/null 2>&1 || { echo "Render: the answer is not a deploy list" >&2; return 1; }
   echo "$j" | jq -r "$RENDER_PHASE"'.[0].deploy // null | if . == null then "none\t\tnone" else "\(.id)\t\(.status | rphase // "")\t\(.status // "?")" end'
@@ -407,7 +408,11 @@ render_cancel() {
 render_rollback_target() {
   local id t
   id="$(render_id_of "${1:?service}")" || exit 1
-  t="$(render_call GET "/services/$id/deploys?limit=20" | jq -c '[.[].deploy | select(.status=="live")][0] as $live | ($live.commit.id // "") as $cur
+  local list; list="$(render_call GET "/services/$id/deploys?limit=20")" || exit 1
+  # No live deploy among the newest 20: the newest deactivated one may be what an earlier rollback left; refuse.
+  printf '%s' "$list" | jq -e 'any(.[]?; .deploy.status == "live")' >/dev/null 2>&1 \
+    || die "Render: the live deploy of ${1} is not among the newest 20; nothing was rolled back (name the deploy to go back to)"
+  t="$(printf '%s' "$list" | jq -c '[.[].deploy | select(.status=="live")][0] as $live | ($live.commit.id // "") as $cur
       # behind the oldest deploy of the live commit: after a rollback the newer, broken one is not a way back
       | [.[].deploy] as $all
       | ([$all | to_entries[] | select(if $cur == "" then .value.id == $live.id else (.value.commit.id // "") == $cur end) | .key] | last // 0) as $o
