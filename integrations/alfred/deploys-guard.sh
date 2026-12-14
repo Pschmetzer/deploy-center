@@ -10,13 +10,9 @@ set -uo pipefail
 export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
 query="$(printf '%s' "${1:-}" | tr '[:upper:]' '[:lower:]')"
 
-bin="${DEPLOYS:-}"
-if [ -z "$bin" ]; then
-  for c in "/Applications/Deploy Center.app/Contents/Resources/deploys" "$HOME/Applications/Deploy Center.app/Contents/Resources/deploys"; do
-    [ -x "$c" ] && { bin="$c"; break; }
-  done
-  [ -n "$bin" ] || bin="$(command -v deploys 2>/dev/null)"
-fi
+# shellcheck source=find-cli.sh
+. "$(dirname "$0")/find-cli.sh"
+bin="$(alfred_cli)"
 say() { jq -nc --arg t "$1" --arg s "$2" '{items:[{title:$t, subtitle:$s, valid:false}]}'; exit 0; }
 command -v jq >/dev/null 2>&1 || { printf '{"items":[{"title":"jq is missing","subtitle":"brew install jq","valid":false}]}\n'; exit 0; }
 if [ -z "$bin" ] || ! command -v "$bin" >/dev/null 2>&1; then

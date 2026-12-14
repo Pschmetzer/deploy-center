@@ -47,6 +47,7 @@ Renovate can keep the tag current. Give the job a `timeout-minutes`: with a wron
 | `dry-run` | `false` | `true`: nothing is started, even with `deploy: true`; the plan goes to the job summary and the `plan` output (like `deploy: dry-run`). One switch for a workflow that deploys on `main` and only plans on a pull request: `dry-run: ${{ github.event_name == 'pull_request' }}`. |
 | `only-changed` | `false` | `true`: a quiet run when nothing waits: one line in the summary, no pull request comment, and the output `skipped` is `true`. |
 | `comment-on-pr` | `false` | `true`: on a pull request, one comment with what waits, its highest risk and the plan (or what was started), updated on the next run instead of adding another. The job needs `pull-requests: write`; a comment that cannot be written warns and does not fail the run. Only names that look like project names go into it, in code spans. |
+| `cost-label` | `false` | `true`: on a pull request, one label with the estimated cost of the next deploy (`deploys plan --json`): `deploy-cost: none`, `deploy-cost: <$1`, `deploy-cost: $1-10` or `deploy-cost: >$10`. The label of an earlier run is replaced; the output `cost-label` names it. An estimate, not a bill; nothing is started. Needs `pull-requests: write`; a label that cannot be set warns and does not fail the run. |
 | `notify-url` | none | A chat webhook from a secret (`${{ secrets.DEPLOYS_NOTIFY_URL }}`), several comma-separated: after `deploy: true`, one message per started project (live, failed, or still building when there was no `wait`) and per failed start, with the commit, who ran the workflow and a link to the run. Same formats as [notify](../notify/README.md) (Slack, Discord, Teams, ntfy, Telegram ...); their extra settings (`DEPLOYS_NOTIFY_PRIORITY`, `DEPLOYS_SIGNAL_NUMBER` ...) come from the job's `env:`. The URL is masked in the log and goes to curl on stdin. A message that cannot be sent warns and does not fail the run. |
 | `notify-format` | guessed | The format of `notify-url` when its address does not say it (sets `DEPLOYS_NOTIFY_FORMAT`; `slack`, `discord`, `teams`, `ntfy`, `plain` ...). |
 | `vercel-cli-version` | `65.12.1` | Installed only when no `vercel` is on the runner, into the runner's temp folder (no global install), and kept in the Actions cache per version and runner type, so later runs skip the npm install. |
@@ -59,6 +60,7 @@ With `deploy: true`, write `true` and `false` in lower case. Any other value of 
 
 | Output | |
 |---|---|
+| `cost-label` | The cost label set with `cost-label: true` (like `deploy-cost: <$1`), or empty. |
 | `count` | How many projects have changes. |
 | `names` | Their names, comma-separated. |
 | `projects` | The JSON array from `deploys changed --json`. |

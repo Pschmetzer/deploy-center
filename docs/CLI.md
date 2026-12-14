@@ -95,6 +95,7 @@ deploys oncall swap 2026-12-24 sam       # one day with someone else, the rota s
 deploys oncall at 2026-12-24 [--json]    # who is on call that day, past or to come (a swap counted)
 deploys digest --by-owner [--days 7] [--json]   # the same per owner of owners.json: deploys, failures and projects of each, "no owner" last
 deploys owners set shop team-web        # who looks after a project (free text; a name, platform:name, or a prefix like shop-*); `deploys owners` lists every project seen with its owner, `owners remove <p>`
+deploys deputies set team-web sam --until 2027-01-03   # who stands in for an owner while they are away (--from too); `deploys deputies` lists them, `deputies who <p>` names the one to ask today, `deputies remove <owner>`
 deploys preview <project> [--json]       # what a production deploy would do: commits, files, risk, rule, deploy window, budget, your checklist points, verdict (`unknown` when the commits or rules could not be read). Starts nothing
 deploys timeline [--days 3] [--project <name>] [--limit 50] [--platform <p>] [--tz <zone>] [--json]   # what happened, newest day first: deploys, failures, rollbacks, forced starts (from the journal; UTC, or --tz for the text; reads only)
 deploys timeline --cost                 # with an estimated cost per deploy: a build with its length in the journal at your price of a minute (deploys price), else this month's Vercel spend shared by its deploys (the share of `forecast`); a sum at the end

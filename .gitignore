@@ -27,6 +27,7 @@ __pycache__/
 DerivedData/
 ios/build/
 site/blog/feed.xml
+site/de/blog/feed.xml
 site/schema/
 .build/
 .swiftpm/
