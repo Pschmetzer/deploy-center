@@ -1071,7 +1071,7 @@ def sync_hand_dates():
         return last_updated(rel) if os.path.isfile(os.path.join(ROOT, rel)) else None
 
     def fix(m):
-        if m.group(2).startswith("/docs/"):
+        if m.group(2).startswith(("/docs/", "/de/docs/")):  # written by this script, with the dates of their sources
             return m.group(0)
         d = date_of(m.group(2))
         if not d:
@@ -1079,10 +1079,13 @@ def sync_hand_dates():
         page = os.path.join(ROOT, "site", m.group(2).strip("/"), "index.html")
         html_text = open(page, encoding="utf-8").read()
         new = re.sub(r'("dateModified":\s*")\d{4}-\d\d-\d\d"', r"\g<1>" + d + '"', html_text)
-        # and the visible "Last updated", so it says the same as the JSON-LD
+        new = re.sub(r'(<meta property="article:modified_time" content=")\d{4}-\d\d-\d\d"', r"\g<1>" + d + '"', new)
+        # and the visible "Last updated" / "Zuletzt aktualisiert am", so it says the same as the JSON-LD
         day = datetime.date.fromisoformat(d)
         new = re.sub(r'(Last updated )<time datetime="[^"]*">[^<]*</time>',
                      lambda m: f'{m.group(1)}<time datetime="{d}">{day.day} {day:%B} {day.year}</time>', new)
+        new = re.sub(r'(Zuletzt aktualisiert am )<time datetime="[^"]*">[^<]*</time>',
+                     lambda m: f'{m.group(1)}<time datetime="{d}">{day.day}. {MONTHS_DE[day.month - 1]} {day.year}</time>', new)
         if new != html_text:
             with open(page, "w", encoding="utf-8") as f:
                 f.write(new)

@@ -182,7 +182,7 @@
 <p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
 <h1>Auto-Deploy bei Render abschalten</h1>
 <p class="answer">Öffne im Render-Dashboard den Service, geh zu <b>Settings → Build &amp; Deploy</b> und stelle <b>Auto-Deploy</b> auf <b>Off</b>. Bei Blueprints schreibst du <code>autoDeployTrigger: off</code> zu jedem Service in <code>render.yaml</code>, und über die API schickst du <code>PATCH /v1/services/{id}</code> mit <code>{"autoDeployTrigger":"off"}</code>.</p>
-<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-12">12. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-13">13. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
 <p class="langnote"><a href="/guides/render-auto-deploy-off/" hreflang="en" lang="en">English version</a></p>
 
 <p>Der Service bleibt in jedem Fall mit seinem Repo verbunden. Pushes starten einfach keine Deploys mehr, und du deployst mit einem Klick oder einem Aufruf.</p>

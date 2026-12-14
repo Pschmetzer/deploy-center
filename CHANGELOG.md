@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- German pages on the website show the right "Zuletzt aktualisiert" date, and German docs pages no longer claim to be updated on every build day.
 - `deploys-prompt.sh --prometheus` prints the failed, building and waiting counts as Prometheus metrics for node_exporter's textfile collector.
 - The Raycast, Alfred and SwiftBar guide names Hammerspoon, Übersicht, WezTerm, Zellij and Nushell and links to their snippets.
 - `ios/` has a README (English and German): the folders, how to build and test without an account, the rules.
