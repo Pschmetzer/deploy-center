@@ -28,6 +28,7 @@ ci-minutes
 claim
 clean
 cloud-fit
+cloud-move
 comments
 compare
 completion
