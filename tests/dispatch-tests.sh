@@ -135,4 +135,14 @@ expect "the account at its limit waits" "$("$D" dispatch status --json | jq -r '
 "$D" dispatch set perSession 4 >/dev/null 2>&1; expect "perSession above 3 is refused" "$?" 2
 expect "journal: one line per bundle" "$(jq -r 'select(.detail | startswith("Dispatched")) | .result' "$DEPLOYS_JOURNAL" | sort -u)" other
 
+# --- pull requests longer than the system allows as arguments (the first night: "Argument list too long") ---
+cp "$tmp/bin/gh" "$tmp/gh.small"
+cat > "$tmp/bin/gh" <<'SH'
+#!/bin/bash
+case "$*" in *pulls*) head -c 3000000 /dev/zero | tr '\0' 'x' | fold -w 100; printf '\nexport orders as csv for the accountant\n' ;; esac
+SH
+big="$("$D" dispatch list --json 2>"$tmp/big.err")"
+expect "queue: very long pull request texts" "$(jq '[.[] | select(.status == "pr")] | length' <<<"$big"):$(grep -c . "$tmp/big.err")" "1:0"
+cp "$tmp/gh.small" "$tmp/bin/gh"
+
 [ "$fails" = 0 ] && echo "dispatch: all passed" || { echo "dispatch: $fails failed"; exit 1; }

@@ -1,0 +1,1 @@
+- Dispatch: long backlogs or pull request texts no longer break a tick ("Argument list too long", then "invalid JSON text passed to --argjson").

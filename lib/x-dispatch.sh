@@ -121,7 +121,7 @@ dispatch_prs() {
 # dispatch_queue: JSON {items: [...], repos: n}. Each item: id, repo, dir, file, text, place, placeWhy, status (queued,
 # main, pr, running) and why.
 dispatch_queue() {
-  local st now ttl d ref slug items prs log macwhy out='[]' only="${1:-}"
+  local st now ttl d ref slug items prs log macwhy next out='[]' only="${1:-}"
   st="$(dispatch_state)"; now="$(dispatch_now)"; ttl="$(dispatch_conf | jq -r '.ttlHours')"
   while IFS= read -r d; do
     [ -n "$d" ] || continue
@@ -139,16 +139,18 @@ dispatch_queue() {
       place="$(dispatch_place "$d" "$slug" "$text" "$macwhy")"
       tsv="$tsv$id	${place%%	*}	${place#*	}"$'\n'
     done < <(jq -c '.[]' <<<"$items")
-    out="$(jq -c --argjson cur "$out" --argjson st "$st" --argjson now "$now" --argjson ttl "$ttl" --arg prs "$prs" --arg log "$log" --arg tsv "$tsv" '
+    # On pipes, not in the arguments: together they pass the system's limit ("Argument list too long").
+    next="$(jq -c --slurpfile cur <(printf '%s' "$out") --slurpfile st <(printf '%s' "$st") --argjson now "$now" --argjson ttl "$ttl" --rawfile prs <(printf '%s' "$prs") --rawfile log <(printf '%s' "$log") --rawfile tsv <(printf '%s' "$tsv") '
       ($tsv | split("\n") | map(select(length > 0) | split("\t") | {key: .[0], value: {place: .[1], placeWhy: .[2]}}) | from_entries) as $pl
-      | $cur + map(. as $i | $pl[$i.id] as $p
+      | $cur[0] + map(. as $i | $pl[$i.id] as $p
         | ($i.text | ascii_downcase | .[0:40]) as $head
-        | ($st.tasks[$i.id] // null) as $t
+        | ($st[0].tasks[$i.id] // null) as $t
         | . + $p + (
           if ($log | contains("dc-task:\($i.id)")) then {status: "main", why: "a commit on the default branch carries its marker"}
           elif ($prs | contains("dc-task:\($i.id)")) or (($head | length) >= 24 and ($prs | contains($head))) then {status: "pr", why: "an open pull request has it"}
           elif $t != null and ($now - ($t.at // 0)) < $ttl * 3600 then {status: "running", why: "handed out \(($now - $t.at) / 60 | floor) min ago (\($t.place))"}
-          else {status: "queued", why: ""} end))' <<<"$items")"
+          else {status: "queued", why: ""} end))' <<<"$items")" || { echo "dispatch: the backlog of ${slug:-${d##*/}} could not be read; skipped." >&2; continue; }
+    out="$next"
   done < <(dispatch_repos)
   printf '%s\n' "$out"
 }
@@ -294,8 +296,8 @@ dispatch_tick() {
     n=$((n + 1))
     if [ "$place" = cloud ]; then cfree=$((cfree - 1)); else lfree=$((lfree - 1)); fi
   done < <(jq -c '.[]' <<<"$bundles")
-  jq -cn --argjson s "$out" --argjson q "$q" --argjson run "$run" --argjson cmax "$cmax" --argjson lmax "$lmax" --arg g "$gwhy" --argjson dry "$([ -n "$dry" ] && echo true || echo false)" '
-    {dry: $dry, started: $s, queued: (([$q[] | select(.status == "queued")] | length) - ([$s[] | .items | length] | add // 0)),
+  jq -cn --argjson s "$out" --slurpfile q <(printf '%s' "$q") --argjson run "$run" --argjson cmax "$cmax" --argjson lmax "$lmax" --arg g "$gwhy" --argjson dry "$([ -n "$dry" ] && echo true || echo false)" '
+    {dry: $dry, started: $s, queued: (([$q[0][] | select(.status == "queued")] | length) - ([$s[] | .items | length] | add // 0)),
      running: $run, room: {cloud: $cmax, local: $lmax}, localHeld: (if $g == "" then null else $g end)}'
 }
 
