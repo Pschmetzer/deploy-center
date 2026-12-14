@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://deploycenter.app/schema/statuspage-status.schema.json",
+  "title": "Deploy Center status page data (status.json)",
+  "description": "What integrations/statuspage/statuspage.sh writes beside the page. \"schema\" counts breaking changes; new fields may appear in any version.",
+  "type": "object",
+  "required": ["schema", "title", "generatedAt", "projects", "timeline"],
+  "properties": {
+    "schema": {"const": 1},
+    "$schema": {"type": "string"},
+    "title": {"type": "string"},
+    "description": {"type": "string"},
+    "generatedAt": {"type": "integer", "description": "Seconds since 1970."},
+    "lang": {"enum": ["en", "de"]},
+    "url": {"type": "string"},
+    "projects": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "state"],
+        "properties": {
+          "name": {"type": "string"},
+          "platform": {"type": ["string", "null"]},
+          "state": {"enum": ["live", "live-failed", "failed", "building", "never", "unknown"]},
+          "at": {"type": ["integer", "null"]},
+          "message": {"type": ["string", "null"]},
+          "waiting": {"type": "boolean"},
+          "next": {"type": "array", "items": {"type": "string"}},
+          "check": {"$ref": "#/$defs/check"},
+          "uptime": {
+            "type": ["object", "null"],
+            "properties": {
+              "d30": {"type": ["number", "null"]}, "d90": {"type": ["number", "null"]},
+              "checks": {"type": "integer"}, "lastDown": {"type": ["integer", "null"]}
+            }
+          },
+          "components": {"type": "array", "items": {"type": "object", "properties": {"name": {"type": "string"}, "check": {"$ref": "#/$defs/check"}}}},
+          "maintenance": {"type": "boolean"}
+        }
+      }
+    },
+    "timeline": {"type": "array", "items": {"type": "object"}}
+  },
+  "$defs": {
+    "check": {
+      "type": ["object", "null"],
+      "properties": {
+        "up": {"type": "boolean"}, "code": {"type": "integer"}, "ms": {"type": "integer"},
+        "slow": {"type": "boolean"}, "reason": {"enum": ["text", "status"]}, "maintenance": {"type": "boolean"}
+      }
+    }
+  }
+}
