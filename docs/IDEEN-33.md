@@ -4,40 +4,42 @@ Aus dem Code gelesen (Stand 4e497daf), nicht ausgeführt: vor dem Bauen jeden Pu
 
 ## app-extras
 
-- [Code|S] app/StoreAutofix.swift:10 — „Neuester Fire je Zeile“ steht dreimal (auch Zeile 17, Store.swift:533) neben `AutofixReport.newest(for:)` → eine Funktion über `fireIndex`.
-- [Bug|S] app/DiskSpace.swift:372 — load() setzt error = nil und läuft direkt nach clear() (428) und free() (450): Fehlermeldungen vom Löschen verschwinden sofort → Fehler der Aktion getrennt vom Messfehler halten.
-- [Bug|S] app/DiskSpace.swift:623 — Speicher-Pille: schlägt prepare() oder free() fehl (auch „Plan älter als 2 Minuten“, 435), sieht man im Hauptfenster nichts → Fehler als Alert/Popover an der Pille zeigen.
-- [Perf|S] app/DiskSpace.swift:427 — Nach dem Löschen einer Kategorie laufen alle 20 Prüfungen neu (bis 900 s je Stück) → nur die betroffene Kategorie neu messen.
-- [UX|S] app/DiskSpace.swift:722 — Fortschritt sagt „Worktrees und Git-Packs“, läuft aber durch 20 Kategorien → „7 von 20: Alte Installer“ anzeigen.
-- [Bug|S] app/DiskSpace.swift:286 — Schalter „Jeden Tag automatisch aufräumen“ bleibt umgelegt, wenn der CLI-Aufruf fehlschlägt (ebenso Tage-Picker, 291) → alten Wert zurücksetzen.
-- [Bug|M] app/DiskSpace.swift:387 — Papierkorb-Details schlucken den Lesefehler (ohne Festplattenvollzugriff leer, „Keine“) (Verdacht) → Fehler erkennen und auf den Vollzugriff hinweisen.
-- [Perf|S] app/DiskSpace.swift:515 — Papierkorb-Details starten ein du je Eintrag nacheinander → ein du-Aufruf mit allen Pfaden, Liste schrittweise füllen.
-- [UX|S] app/DiskSpace.swift:495 — „Volume löschen“ bleibt während docker volume rm bedienbar und zeigt keinen Fortschritt → sperren und Spinner zeigen.
-- [A11y|S] app/DiskSpace.swift:606 — Trend-Pfeil der Speicher-Pille hat kein Label → accessibilityLabel „freier Platz sinkt/wächst“.
-- [A11y|S] app/DiskSpace.swift:792 — VoiceOver liest viele gleichlautende Knöpfe „Löschen …“ (auch Volumes, 486) → Kategorienamen ins Label aufnehmen.
-- [UX|S] app/DiskSpace.swift:775 — „⏱“ und „+“ hinter Größen sind nur per Tooltip verständlich → „mind.“ bzw. „alt“ ausschreiben.
-- [UX|S] app/DiskSpace.swift:443 — „1 Schritte fehlgeschlagen“ → Einzahl/Mehrzahl unterscheiden und die fehlgeschlagenen Schritte nennen.
-- [Bug|S] app/DiskClean.swift:97 — Umschalten von „gemergte Worktrees“ während eines laufenden Prüfens startet einen zweiten Lauf, das ältere Ergebnis kann gewinnen → Schalter sperren bzw. alten Task abbrechen.
-- [UX|S] app/DiskClean.swift:68 — Schalter „gemergte Worktrees“ steht bei jedem Öffnen wieder auf an → Wahl merken.
-- [UX|M] app/DiskClean.swift:111 — Liste in ScrollView (verschachteltes Scrollen), nur Repo-Summen, keine Pfade → aufklappbare Zeilen mit Ordnern und „Im Finder zeigen“.
-- [Perf|M] app/DiskClean.swift:132 — Fenster öffnen startet gleichzeitig Messung, 20 Prüfungen, Karte, ruhende Ordner und große Dateien (DiskSpace.swift:745, DiskMap.swift:205, DiskIdle.swift:150, DiskLarge.swift:257) → Abschnitte einklappbar, Scans erst bei Sichtbarkeit bzw. nacheinander.
-- [UX|S] app/DiskSpace.swift:183 — Rückfrage heißt „Mehrfach gepackte Git-Historie löschen?“, obwohl nur neu gepackt wird → eigener Titel/Knopf „Git-Packs verdichten“ (auch DiskMap.swift:207).
-- [UX|S] app/DiskMap.swift:192 — Fehler- und Erfolgsmeldung der Speicher-Aktionen erscheinen doppelt im selben Fenster (DiskSpace.swift:702) → nur einmal nahe der Aktion zeigen.
-- [Perf|M] app/DiskMap.swift:171 — Baum berechnet Wurzeln und Kinder bei jedem Neuzeichnen quadratisch/kubisch (auch 249, grown 255/260) → einmal nach dem Laden als Eltern-Kind-Index aufbauen.
-- [Bug|S] app/DiskMap.swift:144 — Nach „In den Papierkorb“ behalten Elternordner und Summen ihre alte Größe → Größen der Vorfahren abziehen.
-- [Bug|S] app/DiskIdle.swift:103 — Antwort moved=false oder failed>0 wird ignoriert: „In den Papierkorb gelegt“ und Ordner verschwindet aus der Liste → Ergebnis prüfen und Teilfehler melden.
-- [UX|S] app/DiskIdle.swift:179 — Vor dem Wegräumen sieht man nur 6 Pfade der Liste → „alle anzeigen“ in Karte und Rückfrage.
-- [Bug|S] app/DiskDupes.swift:119 — trash() leert error bei jedem Aufruf, bei „Eine behalten“ überdeckt ein späterer Erfolg frühere Fehlschläge → Fehler sammeln und am Ende zeigen.
-- [UX|M] app/DiskDupes.swift:100 — Dubletten und große Dateien haben kein „Rückgängig“, die Speicher-Karte schon (DiskMap.swift:126) → dieselbe Zurücklegen-Leiste überall.
-- [UX|M] app/DiskDupes.swift:149 — Lange Scans (Dubletten, Karte 15–30 Min., ruhende Ordner, große Dateien) lassen sich nicht abbrechen → Abbrechen-Knopf wie bei den Prüfungen.
-- [Feature|S] app/DiskMap.swift:151 — Ende langer Scans merkt man nur im offenen Fenster → optionale Mitteilung „Scan fertig“, wenn das Fenster nicht vorn ist.
-- [A11y|S] app/DiskDupes.swift:214 — Nur-Symbol-Knöpfe (Lupe, Auge, Papierkorb, Kopieren) haben nur Tooltips (auch 217, DiskLarge.swift:346/348/420/422, DiskJunk.swift:87, DiskMap.swift:308) → accessibilityLabel mit Dateiname.
-- [A11y|S] app/DiskMap.swift:344 — Aufklapp-Knopf im Baum ohne Label und Zustand → „Ordner X aufklappen/zuklappen“.
-- [UX|S] app/DiskSpace.swift:107 — Größen immer mit Dezimalpunkt und als „GB“ aus GiB-Werten (auch 349, DiskClean.swift:73, DiskLarge.swift:454) → gebietsabhängig formatieren und wie der Finder rechnen.
-- [UX|S] app/DiskLarge.swift:418 — „Vorher beenden“ steht nur im Text der Rückfrage (273) → laufende Apps erkennen, markieren und Löschen erst nach Beenden anbieten.
-- [UX|S] app/DiskLarge.swift:91 — Dateien- und Apps-Tab teilen error/done, Meldungen wandern mit und das Laden des einen löscht den Fehler des anderen → je Tab eigene Meldungen.
-- [Feature|S] app/DiskLarge.swift:294 — Große Dateien nur nach Art/Ordner filterbar → Suchfeld und Sortierung „am längsten nicht geöffnet“.
-- [UX|S] app/DiskLarge.swift:76 — Unbekanntes Öffnungsdatum wird als „nie geöffnet“ ausgewiesen → „unbekannt“, sonst verleitet es zum Löschen.
+Stand 2026-12-14: Disk*- und StoreAutofix-Punkte sind alle umgesetzt (PRs #1193, #1213, #1214, #1229); die übrigen Punkte dieses Abschnitts siehe PRs #1186–#1227 (IDEEN-33 app-extras 1–4). `IDEEN-33-app.md`: alle zehn Punkte umgesetzt.
+
+- [Code|S] app/StoreAutofix.swift:10 — „Neuester Fire je Zeile“ steht dreimal (auch Zeile 17, Store.swift:533) neben `AutofixReport.newest(for:)` → eine Funktion über `fireIndex`. Status: erledigt (eine Funktion `newestFire(for:)`).
+- [Bug|S] app/DiskSpace.swift:372 — load() setzt error = nil und läuft direkt nach clear() (428) und free() (450): Fehlermeldungen vom Löschen verschwinden sofort → Fehler der Aktion getrennt vom Messfehler halten. Status: PR #1193.
+- [Bug|S] app/DiskSpace.swift:623 — Speicher-Pille: schlägt prepare() oder free() fehl (auch „Plan älter als 2 Minuten“, 435), sieht man im Hauptfenster nichts → Fehler als Alert/Popover an der Pille zeigen. Status: PR #1193.
+- [Perf|S] app/DiskSpace.swift:427 — Nach dem Löschen einer Kategorie laufen alle 20 Prüfungen neu (bis 900 s je Stück) → nur die betroffene Kategorie neu messen. Status: PR #1213.
+- [UX|S] app/DiskSpace.swift:722 — Fortschritt sagt „Worktrees und Git-Packs“, läuft aber durch 20 Kategorien → „7 von 20: Alte Installer“ anzeigen. Status: PR #1214.
+- [Bug|S] app/DiskSpace.swift:286 — Schalter „Jeden Tag automatisch aufräumen“ bleibt umgelegt, wenn der CLI-Aufruf fehlschlägt (ebenso Tage-Picker, 291) → alten Wert zurücksetzen. Status: PR #1193.
+- [Bug|M] app/DiskSpace.swift:387 — Papierkorb-Details schlucken den Lesefehler (ohne Festplattenvollzugriff leer, „Keine“) (Verdacht) → Fehler erkennen und auf den Vollzugriff hinweisen. Status: PR #1193.
+- [Perf|S] app/DiskSpace.swift:515 — Papierkorb-Details starten ein du je Eintrag nacheinander → ein du-Aufruf mit allen Pfaden, Liste schrittweise füllen. Status: PR #1229.
+- [UX|S] app/DiskSpace.swift:495 — „Volume löschen“ bleibt während docker volume rm bedienbar und zeigt keinen Fortschritt → sperren und Spinner zeigen. Status: PR #1214.
+- [A11y|S] app/DiskSpace.swift:606 — Trend-Pfeil der Speicher-Pille hat kein Label → accessibilityLabel „freier Platz sinkt/wächst“. Status: PR #1214.
+- [A11y|S] app/DiskSpace.swift:792 — VoiceOver liest viele gleichlautende Knöpfe „Löschen …“ (auch Volumes, 486) → Kategorienamen ins Label aufnehmen. Status: PR #1214.
+- [UX|S] app/DiskSpace.swift:775 — „⏱“ und „+“ hinter Größen sind nur per Tooltip verständlich → „mind.“ bzw. „alt“ ausschreiben. Status: PR #1214.
+- [UX|S] app/DiskSpace.swift:443 — „1 Schritte fehlgeschlagen“ → Einzahl/Mehrzahl unterscheiden und die fehlgeschlagenen Schritte nennen. Status: PR #1214.
+- [Bug|S] app/DiskClean.swift:97 — Umschalten von „gemergte Worktrees“ während eines laufenden Prüfens startet einen zweiten Lauf, das ältere Ergebnis kann gewinnen → Schalter sperren bzw. alten Task abbrechen. Status: PR #1213.
+- [UX|S] app/DiskClean.swift:68 — Schalter „gemergte Worktrees“ steht bei jedem Öffnen wieder auf an → Wahl merken. Status: PR #1213.
+- [UX|M] app/DiskClean.swift:111 — Liste in ScrollView (verschachteltes Scrollen), nur Repo-Summen, keine Pfade → aufklappbare Zeilen mit Ordnern und „Im Finder zeigen“. Status: PR #1229.
+- [Perf|M] app/DiskClean.swift:132 — Fenster öffnen startet gleichzeitig Messung, 20 Prüfungen, Karte, ruhende Ordner und große Dateien (DiskSpace.swift:745, DiskMap.swift:205, DiskIdle.swift:150, DiskLarge.swift:257) → Abschnitte einklappbar, Scans erst bei Sichtbarkeit bzw. nacheinander. Status: PR #1229.
+- [UX|S] app/DiskSpace.swift:183 — Rückfrage heißt „Mehrfach gepackte Git-Historie löschen?“, obwohl nur neu gepackt wird → eigener Titel/Knopf „Git-Packs verdichten“ (auch DiskMap.swift:207). Status: PR #1214.
+- [UX|S] app/DiskMap.swift:192 — Fehler- und Erfolgsmeldung der Speicher-Aktionen erscheinen doppelt im selben Fenster (DiskSpace.swift:702) → nur einmal nahe der Aktion zeigen. Status: PR #1213.
+- [Perf|M] app/DiskMap.swift:171 — Baum berechnet Wurzeln und Kinder bei jedem Neuzeichnen quadratisch/kubisch (auch 249, grown 255/260) → einmal nach dem Laden als Eltern-Kind-Index aufbauen. Status: PR #1229.
+- [Bug|S] app/DiskMap.swift:144 — Nach „In den Papierkorb“ behalten Elternordner und Summen ihre alte Größe → Größen der Vorfahren abziehen. Status: PR #1213.
+- [Bug|S] app/DiskIdle.swift:103 — Antwort moved=false oder failed>0 wird ignoriert: „In den Papierkorb gelegt“ und Ordner verschwindet aus der Liste → Ergebnis prüfen und Teilfehler melden. Status: PR #1193.
+- [UX|S] app/DiskIdle.swift:179 — Vor dem Wegräumen sieht man nur 6 Pfade der Liste → „alle anzeigen“ in Karte und Rückfrage. Status: PR #1214.
+- [Bug|S] app/DiskDupes.swift:119 — trash() leert error bei jedem Aufruf, bei „Eine behalten“ überdeckt ein späterer Erfolg frühere Fehlschläge → Fehler sammeln und am Ende zeigen. Status: PR #1193.
+- [UX|M] app/DiskDupes.swift:100 — Dubletten und große Dateien haben kein „Rückgängig“, die Speicher-Karte schon (DiskMap.swift:126) → dieselbe Zurücklegen-Leiste überall. Status: PR #1229.
+- [UX|M] app/DiskDupes.swift:149 — Lange Scans (Dubletten, Karte 15–30 Min., ruhende Ordner, große Dateien) lassen sich nicht abbrechen → Abbrechen-Knopf wie bei den Prüfungen. Status: PR #1229.
+- [Feature|S] app/DiskMap.swift:151 — Ende langer Scans merkt man nur im offenen Fenster → optionale Mitteilung „Scan fertig“, wenn das Fenster nicht vorn ist. Status: PR #1229.
+- [A11y|S] app/DiskDupes.swift:214 — Nur-Symbol-Knöpfe (Lupe, Auge, Papierkorb, Kopieren) haben nur Tooltips (auch 217, DiskLarge.swift:346/348/420/422, DiskJunk.swift:87, DiskMap.swift:308) → accessibilityLabel mit Dateiname. Status: PR #1214, #1229.
+- [A11y|S] app/DiskMap.swift:344 — Aufklapp-Knopf im Baum ohne Label und Zustand → „Ordner X aufklappen/zuklappen“. Status: PR #1214.
+- [UX|S] app/DiskSpace.swift:107 — Größen immer mit Dezimalpunkt und als „GB“ aus GiB-Werten (auch 349, DiskClean.swift:73, DiskLarge.swift:454) → gebietsabhängig formatieren und wie der Finder rechnen. Status: PR #1214.
+- [UX|S] app/DiskLarge.swift:418 — „Vorher beenden“ steht nur im Text der Rückfrage (273) → laufende Apps erkennen, markieren und Löschen erst nach Beenden anbieten. Status: PR #1229.
+- [UX|S] app/DiskLarge.swift:91 — Dateien- und Apps-Tab teilen error/done, Meldungen wandern mit und das Laden des einen löscht den Fehler des anderen → je Tab eigene Meldungen. Status: PR #1213.
+- [Feature|S] app/DiskLarge.swift:294 — Große Dateien nur nach Art/Ordner filterbar → Suchfeld und Sortierung „am längsten nicht geöffnet“. Status: PR #1229.
+- [UX|S] app/DiskLarge.swift:76 — Unbekanntes Öffnungsdatum wird als „nie geöffnet“ ausgewiesen → „unbekannt“, sonst verleitet es zum Löschen. Status: PR #1213.
 - [UX|S] app/Savings.swift:314 — Bilanz-Leiste kann bis zu 7 Tage alt sein, ohne das zu zeigen → Stand („vor 5 Tagen“) an die Zahl hängen.
 - [Bug|S] app/CostForecast.swift:46 — Prognose je Projekt rechnet Woche/7 × Monatstage, die Kopfzeile darüber „schon ausgegeben + Tempo“ (CostsSheet.swift:130): zwei verschiedene Monatswerte → eine Rechnung für beide.
 - [UX|S] app/CostForecast.swift:141 — Nur die 6 teuersten Zeilen: ein kleineres Projekt über seinem Budget fehlt → Budget-Überschreitungen immer zuerst zeigen.
@@ -143,7 +145,7 @@ Aus dem Code gelesen (Stand 4e497daf), nicht ausgeführt: vor dem Bauen jeden Pu
 - [UX|S] app/Speed.swift:200 — 3) BESTÄTIGT: „0/h · 21“ = in der letzten Stunde 0 gemergt, 21 PRs im Rückstand; Erklärung nur im Tooltip → „21 offen · 0 gemergt/Std.“; bei 0 über längere Zeit die Ursache nennen.
 - [UX|S] app/PullRequests.swift:296 — 4) BESTÄTIGT: „Week 0 %“ ist der verbrauchte Anteil des Wochenlimits von Claude (vollstes Fenster), 0 % also gut; Richtung und Bezug fehlen → „Claude-Woche: 0 % verbraucht · Reset Di 11:00“.
 - [UX|S] app/PullRequests.swift:294 — 5) BESTÄTIGT: volle E-Mail-Adresse in der Fußzeile; maskiert wird nur im Demo-Modus (app/LogTools.swift:162) → Fußzeile zeigt Kontoname bzw. nur „Claude“, Adresse erst im Popover.
-- [Bug|S] app/DiskSpace.swift:107 — 8) BESTÄTIGT: String(format:) schreibt immer Punkt („289.1 GB“, auch Zeile 349 und app/Speed.swift:51), Geld folgt der Region („1,97 US$“, app/MainWindow.swift:1317) → ein gemeinsamer Formatierer mit Locale passend zur App-Sprache.
+- [Bug|S] app/DiskSpace.swift:107 — 8) BESTÄTIGT: String(format:) schreibt immer Punkt („289.1 GB“, auch Zeile 349 und app/Speed.swift:51), Geld folgt der Region („1,97 US$“, app/MainWindow.swift:1317) → ein gemeinsamer Formatierer mit Locale passend zur App-Sprache. Status: PR #1214.
 - [UX|S] app/Providers.swift:329 — 10) GEWOLLT, aber missverständlich: 17 = wartende Projekte (wie „17 waiting“ im Tab), 56 = alle angezeigten Projekte, 46 = gemergte, noch nicht ausgelieferte PRs (je Repo und Branch nur einmal); die 21 in der Speed-Pille sind eine dritte PR-Zahl → „17 von 56 Projekten warten · 46 gemergte PRs nicht live“.
 
 ## app-kern
