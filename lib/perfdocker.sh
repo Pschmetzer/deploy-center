@@ -58,7 +58,7 @@ perfdocker_list() {
 # The working folders of the live Claude Code sessions, one per line (lsof once).
 perf_session_cwds() {
   local pids
-  pids="$(perf_src ps ps -axo pid=,args= | awk '/claude-code\/[^ ]*\/claude( |$)|\/\.local\/bin\/claude( |$)/ && !/disclaimer/ {printf "%s,", $1}')"
+  pids="$(perf_src ps ps -axo pid=,args= | awk '/claude-code\/[^ ]*\/claude( |$)|\/claude\/versions\/[0-9][^ \/]*( |$)|@anthropic-ai\/claude-code\/cli\.js|\/bin\/claude( |$)/ && !/disclaimer/ {printf "%s,", $1}')"
   [ -n "$pids" ] || return 0
   perf_src sessioncwd lsof -a -d cwd -p "${pids%,}" -Fn | sed -n 's/^n//p'
 }

@@ -222,7 +222,7 @@ miss=""
 for s in $(grep -v '^#' tests/suites.txt | awk 'NF {print $1}'); do [ -f "$s" ] || miss="$miss $s"; done
 expect "suites.txt names only suites that exist" "$miss" ""
 expect "all.sh --changed: a changed lib file picks the CLI suites, not the app" "$(CHANGED_FILES='lib/clean.sh' bash tests/all.sh --changed --list | grep -c 'clean-tests\|script-tests')/$(CHANGED_FILES='lib/clean.sh' bash tests/all.sh --changed --list | grep -c 'app-tests')" "2/0"
-expect "all.sh --changed: only a site file picks the release suites" "$(CHANGED_FILES='site/index.html' bash tests/all.sh --changed --list | tr '\n' ' ')" "tests/release-tests.sh tests/welle10-tests.sh "
+expect "all.sh --changed: only a site file picks the release and site suites" "$(CHANGED_FILES='site/index.html' bash tests/all.sh --changed --list | tr '\n' ' ')" "tests/release-tests.sh tests/welle10-tests.sh tests/site-tests.sh "
 expect "all.sh --changed: a changed example picks the examples suite" "$(CHANGED_FILES='examples/config/budget.json' bash tests/all.sh --changed --list | tr '\n' ' ')" "tests/welle10-tests.sh tests/examples-tests.sh "
 expect "all.sh --changed: tests/cli-tests.sh picks script-tests.sh" "$(CHANGED_FILES='tests/cli-tests.sh' bash tests/all.sh --changed --list | tr '\n' ' ')" "tests/script-tests.sh "
 expect "all.sh --changed: no change, no suite" "$(CHANGED_FILES='' bash tests/all.sh --changed --list 2>/dev/null | wc -l | tr -d ' ')" "0"

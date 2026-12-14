@@ -38,7 +38,7 @@ behind the app are in `docs/WIDGETS-IOS.md`.
   privacy answer is "Data Not Collected".
 - **5.2 / 2.3.7 Intellectual property and metadata:**
   - there are no Vercel, Render or GitHub logos in the app or in the screenshots;
-  - the name, subtitle and keywords leave out third-party names; adding them there is the owner's call;
+  - the name, subtitle and keywords leave out third-party names (`scripts/check-appstore.py` checks it); the promotional text and the description name them, since the store does not search those; adding them to the name is the owner's call;
   - the names are used only to say what the app works with;
   - the store text says the app is not affiliated with them.
 - **2.5.1 Software requirements:** public APIs only, no private frameworks, no downloaded code.
@@ -126,7 +126,12 @@ second app.
 
 ## Before each release
 
-1. Raise `MARKETING_VERSION` in the project (the build number comes from `ios/build.sh --archive`).
+1. Raise `MARKETING_VERSION` in the project (the build number comes from `ios/build.sh --archive`). The iPhone app
+   counts its versions on its own (1.0, 1.1 …): App Store Connect wants a new version for each review, while the Mac
+   app and the CLI follow `VERSION`. `scripts/bump.sh` leaves `ios/` alone on purpose. Then write
+   `ios/AppStore/whatsnew.en.md` and `whatsnew.de.md` for that version (first line `# 1.2`, then the text for
+   "What's New"); `python3 -I scripts/check-appstore.py` fails until they match, and checks every store field
+   against Apple's limits (name and subtitle 30, promotional text 170, keywords 100, description 4000).
 2. Run `ios/test.sh` and `ios/build.sh`, and check the demo on an iPhone and an iPad simulator. `ios/smoke.sh <DeployCenter.app>` does the launch part at the standard and the largest text size on both and keeps a screenshot of each (CI runs it too).
 3. When a screen has changed, make new screenshots. Launch with `-demo`; `-open <project>` and
    `-settings` open a screen directly:

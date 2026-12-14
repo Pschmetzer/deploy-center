@@ -70,6 +70,21 @@ Cloud-Sitzungen, wie GitHub sie sieht (gemergt, wartend, hängend), zeigt `deplo
 die Dateien der Desktop-App sagen es, und GitHub sieht nur beobachtete Repos und nur Sitzungen, die schon gepusht haben.
 Deshalb steht im JSON „unbekannt“ statt einer geratenen Zahl. Details in [LOCAL-SESSIONS.md](LOCAL-SESSIONS.md).
 
+## Welche Sitzungen in die Cloud könnten
+
+```bash
+deploys cloud-fit [--json]    # lokale Sitzungen, die nichts von diesem Mac brauchen, und warum die anderen bleiben
+```
+
+Eine lokale Sitzung braucht diesen Mac, wenn ihr Repo ein Xcode-Projekt oder -Workspace oder ein `Package.swift` hat,
+eine lokale Datenbank (eine Compose-Datei mit einem `postgres`-, `mysql`-, `mariadb`-, `mongo`-, `redis`-Image ...,
+`supabase/config.toml` oder eine Datenbank-URL auf `localhost`, `127.0.0.1`, `host.docker.internal` oder `*.orb.local`
+in `.env`, `.env.local` oder `.env.development`; die Zeile wird nur geprüft, nie ausgegeben), wenn unter der Sitzung ein
+Simulator, `xcodebuild`, `xcrun`, ein Datenbankserver, `docker` oder OrbStack läuft, oder wenn das Repo kein
+GitHub-Remote hat (eine Cloud-Sitzung klont von GitHub). Alle anderen passen in die Cloud: Ihre Aufgabe kann eine
+Cloud-Sitzung (Claude Code im Web) übernehmen, die lokale schließt, und der Mac bekommt ihren Speicher zurück.
+`perf status` und `deploys morning` zeigen die Zahl als Hinweis. Nur lesend: nichts wird verschoben oder beendet.
+
 ## Desktop-Sitzungen aller Konten
 
 `deploys desktop-sessions [--json]` zeigt die Code-Sitzungen der Claude-Desktop-App für jedes auf diesem Mac
