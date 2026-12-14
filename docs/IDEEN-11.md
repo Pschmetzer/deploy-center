@@ -186,7 +186,7 @@ Hinweis: Zeilennummern beziehen sich auf den aktuellen Stand von `app/`. Mit "(p
 155. [Feature] Vorschau der Mitteilungen: in Einstellungen → Mitteilungen eine Beispielzeile je Art (live, fehlgeschlagen, Rollback) mit der gewählten Neutral-/Ruhemodus-Darstellung.
 156. [Feature] `Store.checkStale` (Z.119-135) warnt einmal täglich mit den ältesten fünf Namen; ein Klick auf die Mitteilung sollte die Liste "Wartet länger als n Tage" im Fenster filtern (`stale:`-Operator).
 157. [Feature] Jedem Projekt eine "Verantwortlich/Kunde"-Beschriftung geben (Etikett, frei wählbar) und danach gruppieren/filtern/Kosten summieren – ergänzt Farbmarken (Store.swift:1255-1262), die nur eine Farbe tragen.
-158. [Feature] "Heute schon deployt"-Anzeige in der Kopfzeile (Anzahl, Fehlerquote aus dem Journal) – Daten aus `JournalStats`, Platz: Untertitel (`waitingSubtitle`, MainWindow.swift:325).
+158. [Feature] (Status: PR) "Heute schon deployt"-Anzeige in der Kopfzeile (Anzahl, Fehlerquote aus dem Journal) – Daten aus `JournalStats`, Platz: Untertitel (`waitingSubtitle`, MainWindow.swift:325).
 159. [Feature] Deploy-Warteschlange pausieren, solange der Mac im Akkubetrieb unter 20 % ist oder eine VPN-Verbindung (Firmennetz) fehlt – `holdAwake()` (Store.swift:2206) hält den Mac wach, ohne den Akkustand zu bedenken.
 160. [Feature] Nach einem Rollback (Vercel) die Zeile mit dem Grund beschriften ("zurückgerollt um 14:03, weil Check 503") bis zum nächsten Deploy; `markBehind` (Store.swift:1642) setzt nur `changed`.
 
@@ -765,7 +765,7 @@ Geprüft gegen docs/IDEEN*.md (v. a. IDEEN-6 Abschnitt 4 "iOS-App, Widgets, shar
 648. ◐ (teilweise: Keywords add widget,siri but miss shortcut,lockscreen,face id,logs,pull request) [Store] **Stichwörter doppeln den Titel.** "deploy" steckt schon im Namen; Apple indexiert Name und Untertitel mit; das 100-Zeichen-Feld besser mit neuen Begriffen füllen (`shortcut,widget,lockscreen,siri,face id,rollback,logs,pull request,mobile`). (ios/AppStore/en.md:Keywords)
 649. ✅ [Doku] **WIDGETS-IOS.md "asks twice" gilt nicht für die Mitteilungsaktion.** Der Abschnitt nennt zwei Stufen (Bestätigung + Face ID); der Mitteilungspfad hat nur Face ID (siehe 2). Bis zur Behebung die Ausnahme dokumentieren. (docs/WIDGETS-IOS.md:119–121, 251)
 650. [Doku] **APP-STORE.md Status-Tabelle vom 2026-11-10.** "Checked on a device" nennt nur QR; die Punkte aus "Test list before the next version" sind alle offen und nicht datiert/abgehakt; Datum und Verantwortlichen je Punkt ergänzen. (docs/APP-STORE.md:46–60, docs/WIDGETS-IOS.md:324–340)
-651. [Store] **"Anthropic" im Distanzierungssatz ohne Bezug in der iOS-App.** Die App nennt keinen Anthropic-Dienst (nur Vercel, Render, GitHub); der Satz kann Review-Fragen erzeugen oder verwirren. (ios/AppStore/en.md, "not affiliated … Anthropic")
+651. [Store] (Status: PR) **"Anthropic" im Distanzierungssatz ohne Bezug in der iOS-App.** Die App nennt keinen Anthropic-Dienst (nur Vercel, Render, GitHub); der Satz kann Review-Fragen erzeugen oder verwirren. (ios/AppStore/en.md, "not affiliated … Anthropic")
 
 # Integrationen, CI, Release
 
