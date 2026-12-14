@@ -43,7 +43,7 @@ x_error_watch_main() {
   rounds=$(( minutes * 60 / every )); [ "$rounds" -ge 1 ] || rounds=1
   seen="$(mktemp)" || die "Could not make a temp file"
   while [ "$i" -le "$rounds" ]; do
-    log="$("$SELF" logs "$p" 200 --runtime 2>/dev/null | af_mask)" || log=""
+    log="$( { "$SELF" logs "$p" 200 --runtime 2>/dev/null || true; } | af_mask)" || log=""
     new="$(error_watch_new "$seen" "$log")"
     # The first read is what was there before: it only fills the seen lines.
     if [ "$first" = 1 ]; then first=0

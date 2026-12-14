@@ -97,6 +97,7 @@ deploys oncall swap 2026-12-24 sam       # one day with someone else, the rota s
 deploys oncall at 2026-12-24 [--json]    # who is on call that day, past or to come (a swap counted)
 deploys digest --by-owner [--days 7] [--json]   # the same per owner of owners.json: deploys, failures and projects of each, "no owner" last
 deploys owners set shop team-web        # who looks after a project (free text; a name, platform:name, or a prefix like shop-*); `deploys owners` lists every project seen with its owner, `owners remove <p>`
+deploys deputies set team-web sam --until 2027-01-03   # who stands in for an owner while they are away (--from too); `deploys deputies` lists them, `deputies who <p>` names the one to ask today, `deputies remove <owner>`
 deploys preview <project> [--json]       # what a production deploy would do: commits, files, risk, rule, deploy window, budget, your checklist points, verdict (`unknown` when the commits or rules could not be read). Starts nothing
 deploys timeline [--days 3] [--project <name>] [--limit 50] [--platform <p>] [--tz <zone>] [--json]   # what happened, newest day first: deploys, failures, rollbacks, forced starts (from the journal; UTC, or --tz for the text; reads only)
 deploys timeline --cost                 # with an estimated cost per deploy: a build with its length in the journal at your price of a minute (deploys price), else this month's Vercel spend shared by its deploys (the share of `forecast`); a sum at the end
@@ -138,7 +139,9 @@ deploys settings diff <file> [--json]    # field by field, what importing an exp
 deploys weeks [--days 7] [--project <name> | --by-project] [--json]   # the last --days days against the same number before: deploys, failure rate, typical recovery, open failures (from the journal; reads only)
 deploys export [--format csv|json] [--what journal|costs|all] [--days 30] [--project <name>] [--out <file>]   # journal and Vercel costs with a fixed schema (below); secrets in details masked, files 0600
 deploys clean [--root <dir>] [--days 2] [--worktrees] [--docker] [--min-free <GB>] [--yes] [--json]   # free disk space in old git worktrees: ignored build output, with --worktrees merged worktrees without changes, with --docker Docker's old build cache and dangling images (a report without --yes)
+deploys updates [--json]                            # Homebrew and App Store updates that wait (nothing is installed)
 deploys clean schedule on|off|status [--min-free 60]   # daily at 04:30, build output and Docker's old build cache, when less than <GB> are free
+deploys clean schedule worktrees on|off             # merged, unchanged worktrees too: daily and every few hours (perf agent)
 deploys disk [--refresh] [--json]   # where the disk space goes: worktree build folders, Docker, package caches, Xcode, ~/Library/Caches, Trash, Claude folders (measured in parallel with a time limit, cached 6 hours)
 deploys disk free [--yes] [--dry-run] [--top <n>] [--json]   # --dry-run never deletes (also with --yes), --top shows the n biggest steps of the preview; free only what comes back (clean --docker, npm/pnpm/yarn/brew caches, old DerivedData, unavailable simulators and Xcode's test devices); a report without --yes
 deploys disk dupes [--min-mb 500] [--refresh] [--json]   # big files under the home folder that are there more than once (same size, then same SHA-256), with the GB in extra copies; deletes nothing (APFS clones share blocks, so the real gain can be smaller)
@@ -368,7 +371,7 @@ deploys team-budget set team_abc123 20 --name "Shop team"   # a monthly limit pe
 deploys project-budget set shop 10       # a monthly warning line per project, from the forecast of `deploys forecast`; `deploys project-budget [--warn 80] [--json]` shows each one, exit 1 when one is over (a warning: it stops nothing)
 deploys share [--project shop] [--demo]  # what is red and what waits as one masked Markdown block for a chat or a ticket; --demo puts made-up names in place of the projects, --offline reads only the journal
 deploys quiet-hours [--days 60]          # the hours of the week nobody deployed in, as `deploys freeze add` lines to copy (only shown, nothing is written)
-deploys deploy-diff shop 2 1             # two deploys of one project from the journal (1 = newest, or a commit prefix): time between, commits and files, migrations and lockfiles named
+deploys deploy-diff shop 2 1             # two deploys of one project from the journal (1 = newest, or a commit prefix): time between, commits and files, migrations and lockfiles named; --markdown for a ticket or pull request
 deploys double-builds [--days 30]        # the same commit of a repository built on two platforms or by two projects; exit 1 when there is one
 deploys issue-report [--out report.md]  # version, system, tools, platforms and doctor as one Markdown block for a bug report; keys masked, home folder as ~, no project names; sends nothing
 deploys asof 7d [--project shop]         # what was live 7 days ago (or 36h, or a date) and what went live since, per project, from the journal
@@ -379,6 +382,12 @@ deploys tag-live shop [--yes]            # a Git tag on GitHub for the commit th
 deploys comment-live shop [--yes]        # "Live on … since …" on each pull request the newest deploy took live, once per pull request and commit; without --yes only lists them
 deploys savings-card [--svg]             # builds skipped and money saved since auto-deploy is off (deploys ledger) as a card to share; totals only, no names
 deploys error-watch shop [--minutes 10]  # after a deploy, count new error lines in the runtime log; exit 1 over --max 5 (rolls back nothing)
+deploys new-projects [--peek]           # projects that appeared on a platform since the last look, and whether a push deploys them; exit 1 when one does
+deploys rollback-prs shop [--to 3]       # the pull requests a rollback would take out of production again, from the journal; rolls back nothing
+deploys checklist shop --after           # the points for after a deploy (add them as after:shop or after:*)
+deploys error-kind --failing             # the kind of failure for every project that fails now, one line each
+deploys share --copy                     # the same text, also in the clipboard (pbcopy, wl-copy or xclip); `issue-report --copy` too
+deploys quiet-hours --apply [--yes]      # write the suggested quiet hours as closed times of window.json (only with --yes; a closed time makes deploys rarer)
 deploys triggers                        # builds nobody started from here, deploying workflows, Blueprints
 deploys details <owner/repo> [<live sha>] [<branch>]  # one repo in depth: commits not live, their PRs and files, CI, open PRs, issue keys (ENG-123) named in the commits (JSON)
 deploys github-budget                   # the GitHub API calls left this hour (JSON)

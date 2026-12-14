@@ -104,6 +104,19 @@ struct PerfHistoryCharts: View {
     @State private var points: [PerfHistoryPoint] = []
     /// When deploys of the last hour ended (this Mac's history).
     @State private var deploys: [Date] = []
+    /// When speed rounds of the last hour ended, and when the sessions still running were started.
+    @State private var rounds: [Date] = []
+    @State private var sessions: [Date] = []
+
+    /// Only inside the drawn span, so a marker never stretches the axis.
+    private func inSpan(_ dates: [Date]) -> [Date] {
+        guard let a = points.first?.date, let b = points.last?.date else { return [] }
+        return Set(dates.filter { $0 >= a && $0 <= b }).sorted()
+    }
+
+    static func speedRounds(_ entries: [SpeedJournalEntry], from: Date) -> [Date] {
+        entries.filter { $0.text?.hasPrefix("round done") ?? false }.map { Date(timeIntervalSince1970: $0.at) }.filter { $0 >= from }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -111,6 +124,16 @@ struct PerfHistoryCharts: View {
             if !deploys.isEmpty {
                 Text(deploys.count == 1 ? L("Grey line: 1 deploy ended", "Graue Linie: 1 Deploy beendet")
                                         : L("Grey lines: \(deploys.count) deploys ended", "Graue Linien: \(deploys.count) Deploys beendet"))
+                    .font(.caption2).foregroundStyle(.secondary)
+            }
+            if !rounds.isEmpty {
+                Text(L("Purple dashes: \(plural(rounds.count, "speed round", "speed rounds")) ended",
+                       "Lila gestrichelt: \(plural(rounds.count, "Speed-Runde", "Speed-Runden")) beendet"))
+                    .font(.caption2).foregroundStyle(.secondary)
+            }
+            if !sessions.isEmpty {
+                Text(L("Teal dots: \(plural(sessions.count, "session", "sessions")) started (only those still running)",
+                       "Türkis gepunktet: \(plural(sessions.count, "Sitzung", "Sitzungen")) gestartet (nur noch laufende)"))
                     .font(.caption2).foregroundStyle(.secondary)
             }
             if points.count < 2 {
@@ -138,6 +161,11 @@ struct PerfHistoryCharts: View {
             let recent = await Task.detached { Journal.load(limit: 100) }.value
             guard !Task.isCancelled else { return }
             deploys = recent.filter { $0.at >= from && [.live, .forced, .failed, .preview, .rollback].contains($0.kind) }.map(\.at)
+            let speed = await Task.detached { SpeedStats.entries(from: from) }.value
+            guard !Task.isCancelled else { return }
+            rounds = Self.speedRounds(speed, from: from)
+            sessions = (LocalSessionsMonitor.shared.snapshot?.sessions ?? [])
+                .compactMap { $0.created.map { Date(timeIntervalSince1970: $0) } }.filter { $0 >= from }
         }
     }
 
@@ -145,9 +173,16 @@ struct PerfHistoryCharts: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title).font(.caption2).foregroundStyle(.secondary)
             Chart {
-                // Only inside the drawn span, so a marker never stretches the axis.
-                ForEach(deploys.filter { d in (points.first.map { d >= $0.date } ?? false) && (points.last.map { d <= $0.date } ?? false) }, id: \.self) { d in
+                ForEach(inSpan(deploys), id: \.self) { d in
                     RuleMark(x: .value(L("Deploy", "Deploy"), d)).foregroundStyle(.gray.opacity(0.5))
+                }
+                ForEach(inSpan(rounds), id: \.self) { d in
+                    RuleMark(x: .value(L("Speed round", "Speed-Runde"), d)).foregroundStyle(.purple.opacity(0.5))
+                        .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 2]))
+                }
+                ForEach(inSpan(sessions), id: \.self) { d in
+                    RuleMark(x: .value(L("Session start", "Sitzungsstart"), d)).foregroundStyle(.teal.opacity(0.7))
+                        .lineStyle(StrokeStyle(lineWidth: 1, dash: [1, 2]))
                 }
                 ForEach(points) { p in
                     if let v = value(p) { LineMark(x: .value(L("Time", "Zeit"), p.date), y: .value(title, v)).foregroundStyle(color).interpolationMethod(.monotone) }

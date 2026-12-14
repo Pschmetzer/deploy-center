@@ -228,6 +228,7 @@ Die Beschreibungen, die der Agent sieht, sind englisch. Diese Tabelle sagt auf D
 | `deploys_list(platform?, query?, limit?, repo?)` | `deploys list --json` | Jedes Projekt mit Plattform, Repo, Branch und Auto-Deploy-Schalter. Keine GitHub-Aufrufe. Die Filter verkleinern die Liste, bevor sie auf die passende Länge gekürzt wird (`deploys_changed` und `deploys_status` nehmen sie auch; `deploys_status` zusätzlich `only_failed`). |
 | `deploys_risk(project)` | `deploys risk <p> --json` | Grün, gelb oder rot für das, was wartet: Migrationen, Lockfiles, Konfiguration, Umfang. |
 | `deploys_diff(project)` | `deploys diff <p>` | Commits und Dateien zwischen dem, was live ist, und dem Branch. |
+| `deploys_wait(project, timeout_minutes?)` | `deploys watch <p> --timeout <m>m --quiet --json` | Folgt dem neuesten Deploy eines Projekts, bis er live, fehlgeschlagen oder abgebrochen ist, und antwortet dann einmal. Startet nichts. `timeout_minutes` 1–30, Standard 15; danach sagt die Antwort, dass der Build noch lief. Nach `deploys_deploy` statt `deploys_status` immer wieder zu fragen. |
 | `deploys_history(project, count?, failed?)` | `deploys history <p> <n> [--failed]` | Die letzten Deploys (Standard 10): wann, Zustand, Commit, Quelle. `failed`: nur die fehlgeschlagenen. Vor einem Rollback lesen. |
 | `deploys_explain(project)` | `deploys explain <p>` | Warum ein Projekt als geändert zählt oder nicht. |
 | `deploys_notes(project)` | `deploys notes <p>` | Release Notes (Markdown) zwischen dem, was live ist, und dem Branch. |
@@ -238,6 +239,9 @@ Die Beschreibungen, die der Agent sieht, sind englisch. Diese Tabelle sagt auf D
 | `deploys_window()` | `deploys window next --json` | Jetzt offen oder zu, und die nächste Änderung. Nur lesend. |
 | `deploys_outages(days?, project?, open?)` | `deploys outages --json` | Ausfälle mit Beginn, Ende und Dauer; `open` für die, die noch andauern. Nur lesend. |
 | `deploys_failing(unacked?)` | `deploys failing --json` | Was gerade fehlschlägt, aus dem Journal, offline. Nur lesend. |
+| `deploys_share(demo?, offline?)` | `deploys share` | Was scheitert und was wartet als ein maskierter Markdown-Block für Chat oder Ticket; `demo` ersetzt die Namen. Nur lesend. |
+| `deploys_rollback_prs(project, to?)` | `deploys rollback-prs <project> --json` | Die Pull Requests, die ein Rollback wieder herausnähme. PR-Titel, als Daten markiert. Nur lesend: rollt nichts zurück. |
+| `deploys_error_kind(project)` | `deploys error-kind <project> --json` | Die Art des neuesten Build-Fehlers nach festen Regeln, mit der üblichen Lösung. Die Logzeile, als Daten markiert. Nur lesend. |
 | `deploys_env_check(project)` | `deploys env-check <project> --json` | Variablen, die der wartende Code liest und die in Produktion fehlen. Namen, nie Werte. Nur lesend. |
 | `deploys_waiting()` | `deploys waiting` | Alles, was gemergt, aber nicht live ist, das riskanteste zuerst. Commit-Texte, als Daten markiert. Nur lesend. |
 | `deploys_guard_status()` | `deploys guard status --json` | Ist der Auto-Deploy-Wächter an, wann lief er zuletzt, was hat er abgeschaltet. Nur lesend. |

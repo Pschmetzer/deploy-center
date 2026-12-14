@@ -1,5 +1,7 @@
 # MCP server for AI agents
 
+[Deutsch](README.de.md)
+
 An [MCP](https://modelcontextprotocol.io) server (stdio) that wraps the `deploys` CLI. A coding
 agent such as Claude Code, Cursor, Codex or VS Code Copilot can then ask "what is waiting to go
 live?", read release notes and build logs, and, only if you turn it on, deploy one project after
@@ -224,6 +226,7 @@ a different one needs `DEPLOYS_BIN`.
 | `deploys_list(platform?, query?, limit?, repo?)` | `deploys list --json` | Every project with its platform, repo, branch and auto-deploy flag. No GitHub calls. The filters narrow the list before it is cut to fit (`deploys_changed` and `deploys_status` take them too; `deploys_status` also `only_failed`). |
 | `deploys_risk(project)` | `deploys risk <p> --json` | Green, yellow or red for what waits: migrations, lockfiles, config, size. |
 | `deploys_diff(project)` | `deploys diff <p>` | Commits and files between what is live and the branch. |
+| `deploys_wait(project, timeout_minutes?)` | `deploys watch <p> --timeout <m>m --quiet --json` | Follows the newest deploy of one project until it is live, failed or cancelled, then answers once. Starts nothing. `timeout_minutes` 1–30, default 15; after it the answer says the build was still running. Use it after `deploys_deploy` instead of asking `deploys_status` again and again. |
 | `deploys_history(project, count?, failed?)` | `deploys history <p> <n> [--failed]` | The last deploys (default 10): when, state, commit, source. `failed`: only the failed ones. Read it before a rollback. |
 | `deploys_explain(project)` | `deploys explain <p>` | Why a project is, or is not, counted as changed. |
 | `deploys_notes(project)` | `deploys notes <p>` | Release notes (Markdown) between what is live and the branch. |
@@ -234,6 +237,9 @@ a different one needs `DEPLOYS_BIN`.
 | `deploys_window()` | `deploys window next --json` | Open or closed now, and the next change. Read-only. |
 | `deploys_outages(days?, project?, open?)` | `deploys outages --json` | Outages with start, end and length; `open` for those still going. Read-only. |
 | `deploys_failing(unacked?)` | `deploys failing --json` | What fails right now, from the journal, offline. Read-only. |
+| `deploys_share(demo?, offline?)` | `deploys share` | What fails and what waits as one masked Markdown block for a chat or a ticket; `demo` hides the names. Read-only. |
+| `deploys_rollback_prs(project, to?)` | `deploys rollback-prs <project> --json` | The pull requests a rollback would take out again. PR titles, framed as data. Read-only: rolls nothing back. |
+| `deploys_error_kind(project)` | `deploys error-kind <project> --json` | The kind of the newest build failure by fixed rules, with the usual fix. The log line, framed as data. Read-only. |
 | `deploys_env_check(project)` | `deploys env-check <project> --json` | Variables the waiting code reads that production lacks. Names, never values. Read-only. |
 | `deploys_waiting()` | `deploys waiting` | All that is merged but not live, riskiest first. Commit texts, framed as data. Read-only. |
 | `deploys_guard_status()` | `deploys guard status --json` | Is the auto-deploy guard on, when did it last run, what did it turn off. Read-only. |

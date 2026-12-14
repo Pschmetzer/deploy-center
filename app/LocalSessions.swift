@@ -42,7 +42,66 @@ struct LocalClaudeSession: Decodable, Equatable, Identifiable {
     let burst: Bool
     let burstExtra: Bool
     let idle: Bool
+    /// When the task was created (epoch seconds); older scripts do not send it.
+    var created: Double? = nil
     var id: Int { pid }
+}
+
+/// Which model each running session answers with, from the end of its transcript on this Mac. Read-only.
+enum LocalSessionModels {
+    /// The model of the newest answer of the session itself (not of a subagent) in a transcript's tail.
+    nonisolated static func model(inTail text: String) -> String? {
+        for line in text.split(separator: "\n").reversed() where line.contains("\"model\"") {
+            guard let o = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],
+                  o["type"] as? String == "assistant", o["isSidechain"] as? Bool != true,
+                  let m = (o["message"] as? [String: Any])?["model"] as? String, m.hasPrefix("claude-") else { continue }
+            return m
+        }
+        return nil
+    }
+
+    /// "claude-sonnet-4-5-20250929" → "Sonnet 4.5".
+    nonisolated static func name(_ id: String) -> String {
+        let parts = id.split(separator: "-").dropFirst().map(String.init)
+        let family = parts.first { $0.first?.isLetter ?? false } ?? id
+        let version = parts.filter { $0.count < 4 && $0.allSatisfy(\.isNumber) }.joined(separator: ".")
+        return family.capitalized + (version.isEmpty ? "" : " " + version)
+    }
+
+    /// "Models: Sonnet 5.5 ×3 · Opus 5.5 ×1"; nil when none is known.
+    nonisolated static func line(_ counts: [String: Int]) -> String? {
+        guard !counts.isEmpty else { return nil }
+        let list = counts.sorted { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }
+        return L("Models: ", "Modelle: ") + list.map { "\($0.key) ×\($0.value)" }.joined(separator: " · ")
+    }
+
+    nonisolated private static func transcript(session: String, cwd: String, projects: URL) -> URL? {
+        guard !session.isEmpty, !session.contains("/"), !session.contains("..") else { return nil }
+        let file = session + ".jsonl", fm = FileManager.default
+        let enc = String(cwd.map { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") ? $0 : "-" })
+        let direct = projects.appendingPathComponent(enc).appendingPathComponent(file)
+        if fm.fileExists(atPath: direct.path) { return direct }
+        let dirs = (try? fm.contentsOfDirectory(at: projects, includingPropertiesForKeys: nil)) ?? []
+        return dirs.map { $0.appendingPathComponent(file) }.first { fm.fileExists(atPath: $0.path) }
+    }
+
+    /// Sessions per model name.
+    nonisolated static func counts(_ sessions: [(id: String, cwd: String)]) -> [String: Int] {
+        let base = ProcessInfo.processInfo.environment["CLAUDE_CONFIG_DIR"].map { URL(fileURLWithPath: $0) }
+            ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude")
+        let projects = base.appendingPathComponent("projects")
+        var out: [String: Int] = [:]
+        for s in sessions {
+            guard let f = transcript(session: s.id, cwd: s.cwd, projects: projects),
+                  let h = try? FileHandle(forReadingFrom: f) else { continue }
+            defer { try? h.close() }
+            let size = (try? h.seekToEnd()) ?? 0
+            try? h.seek(toOffset: size - min(size, 262_144))
+            guard let data = try? h.readToEnd(), let m = model(inTail: String(decoding: data, as: UTF8.self)) else { continue }
+            out[name(m), default: 0] += 1
+        }
+        return out
+    }
 }
 
 enum LocalSessionsText {
@@ -113,6 +172,8 @@ final class LocalSessionsMonitor: ObservableObject {
     static let shared = LocalSessionsMonitor()
     static let key = "localSessionsIndicator"
     @Published private(set) var snapshot: LocalSessionsSnapshot?
+    /// Sessions per model, for the menu.
+    @Published private(set) var models: [String: Int] = [:]
     /// What the last click did. The title is kept raw and masked when shown, so turning demo mode on later still hides it.
     enum Outcome: Equatable { case ended(String), failed(String) }
     @Published private(set) var outcome: Outcome?
@@ -146,8 +207,12 @@ final class LocalSessionsMonitor: ObservableObject {
         do {
             let s = try await Tool.json(["local-sessions", "--json"], as: LocalSessionsSnapshot.self, timeout: 30)
             if s != snapshot { snapshot = s }
+            let ids = s.sessions.map { (id: $0.sessionId, cwd: $0.cwd) }
+            let m = await Task.detached(priority: .utility) { LocalSessionModels.counts(ids) }.value
+            if m != models { models = m }
         } catch {
             if snapshot != nil { snapshot = nil }
+            if !models.isEmpty { models = [:] }
         }
     }
 
@@ -187,6 +252,7 @@ struct LocalSessionsMenuSection: View {
             Divider()
             Label { Text(LocalSessionsText.summary(s)) } icon: { Image(nsImage: PerfMonitor.dot(lvl)) }
             Text(LocalSessionsText.threshold(s)).font(.caption)
+            if let m = LocalSessionModels.line(mon.models) { Text(m).font(.caption) }
             if !s.sessions.isEmpty {
                 Menu(L("Memory per session", "Speicher je Sitzung")) {
                     ForEach(LocalSessionsText.byMemory(s.sessions)) { c in

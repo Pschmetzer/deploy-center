@@ -1,5 +1,7 @@
 # Agent digest and approval
 
+[Deutsch](README.de.md)
+
 A walk-through with examples: [Approve agent deploys once a day from a digest](https://deploycenter.app/guides/approve-agent-deploys-once-a-day-from-a-digest/).
 
 Coding agents (Claude Code, Cursor, Codex, Devin, bots like Dependabot) push many times a day.

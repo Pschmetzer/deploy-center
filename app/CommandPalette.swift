@@ -66,6 +66,7 @@ enum PaletteAction: String, CaseIterable {
     case deployChanged, reload, stopAll, journal, settings, costs, logSearch
     case selectChanged, clearSelection, toggleFilter, showAll, demoMode, failedOnly
     case connectPlatform, shortcuts, firstStart, sampleProjects, previewLinks, reviewQueue, dora, depsDrift, staleBranches, ciHealth, unreleased, pageWeight, linkCheck, repoCheck, clearRecent, askState
+    case repeatRun, pauseHour, pauseTomorrow, resumeUpdates
 }
 enum PaletteVerb: String, CaseIterable {
     case deploy, log, open, dashboard, rollback, notes, preview, pin, hide, show
@@ -123,6 +124,12 @@ enum PaletteCommands {
         if !looksOnly { add(.deployChanged, "Deploy all changed …", "Alles mit Änderungen deployen …", "paperplane.fill",
             detail: w.projects > 0 ? (w.projects == 1 ? L("1 waiting", "1 wartet") : L("\(w.projects) waiting", "\(w.projects) warten")) + waitingSplit(store) : L("nothing waits", "nichts wartet")) }
         add(.reload, "Reload", "Neu laden", "arrow.clockwise")
+        if !looksOnly && !RunMemory.last.isEmpty { add(.repeatRun, "Repeat the last deploy run …", "Letzten Deploy-Lauf wiederholen …", "repeat") }
+        if RefreshPause.active { add(.resumeUpdates, "Resume updating", "Aktualisierung fortsetzen", "play.circle") }
+        else {
+            add(.pauseHour, "Pause updating for an hour", "Aktualisierung eine Stunde pausieren", "pause.circle")
+            add(.pauseTomorrow, "Pause updating until tomorrow", "Aktualisierung bis morgen pausieren", "moon.circle")
+        }
         let active = store.allItems.filter { $0.state.isActive }.count
         if active > 0 { add(.stopAll, "Stop all …", "Alles abbrechen …", "stop.circle", detail: active == 1 ? L("1 running", "1 läuft") : L("\(active) running", "\(active) laufen")) }
         add(.journal, "Open journal (deploy history)", "Journal öffnen (Deploy-Verlauf)", "clock.arrow.circlepath")
@@ -649,6 +656,10 @@ struct CommandPaletteHost: ViewModifier {
                 if store.waiting.projects > 0 { store.pendingDeployAll = true }
                 else { store.show(Store.Toast(text: L("Everything merged is live", "Alles Gemergte ist live"), ok: true)) }
             case .reload: Task { await store.autoRefresh() }
+            case .repeatRun: store.repeatLastRun()
+            case .pauseHour: store.pauseUpdating(untilTomorrow: false)
+            case .pauseTomorrow: store.pauseUpdating(untilTomorrow: true)
+            case .resumeUpdates: store.resumeUpdating()
             case .stopAll: stopping = true
             case .journal: sheet = .journal
             case .settings: NSApp.activate(ignoringOtherApps: true); openSettings()

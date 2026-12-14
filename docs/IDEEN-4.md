@@ -49,7 +49,7 @@ Keine Projektnamen aus dem Screenshot, weil das Repo öffentlich ist.
 33. **`costs` rechnet Tage in UTC,** die App zeigt sie als lokale Tage. Nach Mitternacht (Berlin) stimmen „heute“ und „gestern“ nicht. Zeitzone mitgeben oder beschriften.
 34. **`workflow_hits` liest Workflows ohne Seitenwechsel und ohne Unterordner** (`contents/.github/workflows` listet bis 1000, ok; aber `grep` auf Kommentarzeilen ignoriert Kommentarzeilen nur mit `#` am Zeilenanfang, nicht am Zeilenende). Vermutung, nicht getestet: kann Treffer in auskommentierten Zeilen melden.
 35. ✅ (`deploys completion install`) **`completion` verlangt `eval` im Profil,** `compadd` ohne Beschreibungen. `deploys completion --install` schreibt die Datei nach `~/.zsh/completions`.
-36. **`die` in `$(…)` beendet nur die Unterschale.** Es klappt heute, weil `set -e` auf der reinen Zuweisung (`id="$(render_id_of …)"`) greift. Sobald jemand `local x="$(…)"` oder `echo "$(…)"` schreibt, schluckt das den Fehler (so ein Muster gibt es im Skript noch nicht, geprüft per grep). Regel in CONTRIBUTING und `shellcheck`-Warnstufe (SC2155) als Schutz.
+36. ✅ (Regel in CONTRIBUTING.md) **`die` in `$(…)` beendet nur die Unterschale.** Es klappt heute, weil `set -e` auf der reinen Zuweisung (`id="$(render_id_of …)"`) greift. Sobald jemand `local x="$(…)"` oder `echo "$(…)"` schreibt, schluckt das den Fehler (so ein Muster gibt es im Skript noch nicht, geprüft per grep). Regel in CONTRIBUTING und `shellcheck`-Warnstufe (SC2155) als Schutz.
 37. **Fehlermeldungen sind englisch und kommen roh in die App** (`HTTP 401: {…}` als JSON-Text). Die App kennt keine Fehlernummern. Klartext-Mapping: 401 → „Anmeldung abgelaufen“, 404 → „gibt es nicht mehr“, 429 → „Limit erreicht, gleich nochmal“.
 38. **`DEPLOYS_CONFIG` ist nur eine Umgebungsvariable.** Für Tests praktisch, für zwei Konten (Privat/Firma) wäre `--profile work` bequemer; je Profil eigener Schlüsselbund-Eintrag und eigene Vercel-Team-ID.
 39. ◐ (nur --platform) **`deploys changed --since 6h`** und **`--platform render`** als Filter, damit Skripte nicht jq-Gymnastik brauchen.
@@ -141,16 +141,16 @@ Keine Projektnamen aus dem Screenshot, weil das Repo öffentlich ist.
 113. **Menüleiste mit Mini-Fortschritt:** statt Zahl ein Ring, der sich füllt, solange Deploys laufen.
 114. **`autodeploy-on` in der App** („Wieder verbinden“) für Projekte, die man doch automatisch haben will (alte #44 offen; hier als Knopf in der Zeile, ein Klick, mit Hinweis auf Kosten).
 115. **Projekt-Vorlagen:** Neues Vercel-Projekt in der Liste → App fragt „Auto-Deploy gleich ausschalten?“ (neue Projekte starten mit Git-Verbindung und kosten ab dem ersten Push).
-116. **Wächter für neue Projekte:** Die App merkt, wenn auf Vercel/Render ein neues Projekt mit Auto-Deploy erscheint, und meldet es („Neues Projekt `foo` baut bei jedem Push“).
+116. ✅ (`deploys new-projects`) **Wächter für neue Projekte:** Die App merkt, wenn auf Vercel/Render ein neues Projekt mit Auto-Deploy erscheint, und meldet es („Neues Projekt `foo` baut bei jedem Push“).
 117. **Einmal-Tour im Fenster („Was ist neu in 0.x“)** nach einem Update, mit den 3 wichtigsten Änderungen aus dem CHANGELOG.
 118. **Befehlspalette ⌘K:** „deploy x“, „rollback y“, „öffne Log von z“, „zeige Kosten“, Fuzzy-Suche, Verlauf. Ein Eingabefeld statt vieler Menüs.
 119. **Globaler Hotkey** für die Befehlspalette (Idee 98 alt, hier mit ⌘K als Ziel).
 120. **Eingebaute Hilfe mit Beispielen:** Kleiner Abschnitt „Warum deployen von Hand?“ mit Rechnung, damit neue Nutzer die App verstehen, ohne das README zu lesen.
 121. **Sicherer Probelauf („Trockenübung“):** alles wie echt, nur dass die Start-Aufrufe durch eine Pause ersetzt werden; zum Einüben und für Screenshots (Demo-Modus gibt es, aber ohne Ablauf).
-122. **Merkzettel „nach dem Deploy“** pro Projekt: Checkliste („Cache leeren, Kunde informieren“), die nach dem Erfolg erscheint und abgehakt werden muss.
+122. ✅ (`deploys checklist <p> --after`) **Merkzettel „nach dem Deploy“** pro Projekt: Checkliste („Cache leeren, Kunde informieren“), die nach dem Erfolg erscheint und abgehakt werden muss.
 123. ✅ (`deploys comment-live --yes`) **Auto-Kommentar im PR:** nach dem Deploy „Live seit 14:32“ als Kommentar an die enthaltenen PRs (GitHub-API; nur mit Zustimmung, Standard aus).
 124. ✅ (`deploys tag-live --yes`) **GitHub-Release/Tag automatisch setzen** nach erfolgreichem Production-Deploy (Version `2026-11-10.1`), mit den Release-Notes.
-125. **Rollback-Vorschau:** Vor dem Zurückrollen zeigen, welche PRs dadurch „wartend“ werden und welche Datenbank-Migrationen dabei hängen könnten (riskante Dateien kennt die App).
+125. ✅ (`deploys rollback-prs`) **Rollback-Vorschau:** Vor dem Zurückrollen zeigen, welche PRs dadurch „wartend“ werden und welche Datenbank-Migrationen dabei hängen könnten (riskante Dateien kennt die App).
 126. **Verwandte Projekte:** App erkennt (gleiches Repo, gleiche Domain-Wurzel) „Frontend/Backend/Cron“ und baut Gruppen automatisch; manuell überschreibbar (alte #27 hatte nur das Repo).
 127. **Statusfarbe der Domain:** TLS-Ablauf in Tagen, DNS erreichbar? (Idee 129 alt nennt Ablauf; hier als Ampel in der Zeile, einmal am Tag geprüft).
 128. **Echte Verfügbarkeit:** Der Live-Check läuft nicht nur nach dem Deploy, sondern einmal pro Stunde als Mini-Monitor; bei Ausfall eine Mitteilung. Ersetzt für kleine Projekte einen Uptime-Dienst.
@@ -179,7 +179,7 @@ Keine Projektnamen aus dem Screenshot, weil das Repo öffentlich ist.
 
 ## H. Qualität, Tests, Veröffentlichung
 
-148. ★ **Tests für die Fehler aus A/B:** `checkSite`-Wiederholungen (mit Mock-URLSession), `holdUntil`-Verhalten, `set()`-Texte bei Rollback/Vorschau, `waiting` mit gemischten Plattformen, `start_lock` unter Wettlauf (zwei Prozesse).
+148. ✅ (Test: zehn gleichzeitige Starts, einer bekommt die Sperre) ★ **Tests für die Fehler aus A/B:** `checkSite`-Wiederholungen (mit Mock-URLSession), `holdUntil`-Verhalten, `set()`-Texte bei Rollback/Vorschau, `waiting` mit gemischten Plattformen, `start_lock` unter Wettlauf (zwei Prozesse).
 149. **Fixtures für `pending_of`:** aufgezeichnete GitHub-Antworten mit Squash-, Merge-, Rebase-Merge, Force-Push, 250+ Commits. Test prüft Zählung exakt.
 150. **`tests/script-tests.sh` mit `shellcheck --severity=warning`** statt nur `error`; die Stellen aus 36 (`local x="$(…)"`) würden auffallen.
 151. **Swift-Tests ohne `main.swift`-Trick:** ein Swift-Paket mit Testtarget (`swift test`). Heute werden Quellen und Tests per `swiftc` zusammengesetzt; Neues in `App.swift` bleibt ungetestet.

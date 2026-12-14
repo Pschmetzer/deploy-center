@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://deploycenter.app/schema/statuspage.schema.json",
+  "title": "Deploy Center status page config (statuspage.json)",
+  "description": "The config of integrations/statuspage/statuspage.sh. Only the projects listed here are shown.",
+  "type": "object",
+  "required": ["projects"],
+  "properties": {
+    "$schema": {"type": "string"},
+    "title": {"type": "string", "default": "Deploys"},
+    "description": {"type": "string"},
+    "baseUrl": {"type": "string", "pattern": "^https?://[^\\s\"<>]+$", "description": "Where the page is published; used in the feeds."},
+    "strict": {"type": "boolean", "default": false, "description": "For a public page: hides messages, no inline script, noindex."},
+    "hideMessages": {"type": "boolean", "default": false},
+    "showAuthors": {"type": "boolean", "default": false},
+    "shipped": {"type": "boolean", "default": false},
+    "timeline": {"type": "integer", "minimum": 0, "default": 30},
+    "timelinePerProject": {"type": "integer", "minimum": 0, "default": 10},
+    "historyDays": {"type": "integer", "minimum": 0, "maximum": 90, "default": 30},
+    "uptimeDays": {"type": "integer", "minimum": 0, "maximum": 365, "default": 90, "description": "Days of site checks kept in checks.jsonl for the uptime; 0 keeps none."},
+    "lang": {"enum": ["en", "de"], "default": "en"},
+    "texts": {"type": "object", "additionalProperties": {"type": "string"}},
+    "staleHours": {"type": "number", "exclusiveMinimum": 0, "default": 48},
+    "journal": {"type": "string"},
+    "maintenance": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["title", "start", "end"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[A-Za-z0-9._-]+$"},
+          "title": {"type": "string"},
+          "note": {"type": "string"},
+          "start": {"type": "string", "description": "Like 2027-01-05T22:00:00Z"},
+          "end": {"type": "string", "description": "Like 2027-01-06T02:00:00Z"},
+          "projects": {"type": "array", "items": {"type": "string"}}
+        }
+      }
+    },
+    "projects": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "oneOf": [
+          {"type": "string", "description": "name, or platform/name"},
+          {
+            "type": "object",
+            "required": ["name"],
+            "properties": {
+              "name": {"type": "string"},
+              "platform": {"type": "string"},
+              "label": {"type": "string"},
+              "url": {"type": "string", "description": "Checked once per run."},
+              "expect": {
+                "type": "object",
+                "description": "What up means beyond the HTTP code.",
+                "properties": {
+                  "status": {"type": "integer", "description": "The exact HTTP status expected."},
+                  "contains": {"type": "string", "description": "A text the page must contain."},
+                  "maxMs": {"type": "number", "description": "Slower than this is shown as slow."}
+                },
+                "additionalProperties": false
+              },
+              "components": {
+                "type": "array",
+                "items": {"type": "object", "required": ["name", "url"], "properties": {"name": {"type": "string"}, "url": {"type": "string"}}}
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

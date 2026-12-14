@@ -38,5 +38,13 @@
   "config.showCosts.description": "Show this month's Vercel charges in the status bar (read from `deploys costs`, at most every 30 minutes).",
   "command.cancelBuild": "Stop a Running Build",
   "config.previewBeforeDeploy.description": "Before the deploy question, read `deploys preview` (it starts nothing) and add its risk, a closed deploy window, a hold rule, the budget and your checklist to the question.",
-  "command.recent": "Show Recent Deploys"
+  "command.recent": "Show Recent Deploys",
+  "walkthrough.title": "Get started with Deploy Center",
+  "walkthrough.description": "See what waits to go live and deploy it by hand.",
+  "walkthrough.waiting.title": "See what waits",
+  "walkthrough.waiting.description": "The projects of this repo, what builds and what is not live yet.\n[Open the view](command:deployCenter.projects.focus)",
+  "walkthrough.deploy.title": "Deploy by hand",
+  "walkthrough.deploy.description": "It asks first and names every project it would start.\n[Deploy waiting](command:deployCenter.deployRepo)",
+  "walkthrough.failed.title": "When a build fails",
+  "walkthrough.failed.description": "Open the build log and copy its errors for an AI.\n[Show build log](command:deployCenter.showLog)"
 }

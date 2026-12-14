@@ -1,5 +1,7 @@
 # Regeln für Coding-Agenten
 
+[English](README.md)
+
 Regeln zum Kopieren, die einem Coding-Agenten in deinem eigenen Repo sagen, wie er `deploys` nutzt: was er lesen
 soll, und dass er nichts startet, solange du nicht darum bittest. Für Claude Code gibt es das Plugin
 ([../claude-code](../claude-code/README.de.md)); diese hier sind für die anderen.

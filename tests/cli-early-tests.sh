@@ -65,6 +65,8 @@ expect "deploy-diff: no such deploy" "$(d deploy-diff web 9 --offline >/dev/null
 v="$(lib deploy_diff_view '{"n":2,"at":"2026-12-10T10:00:00Z","sha":"a"}' '{"n":1,"at":"2026-12-10T11:00:00Z","sha":"b"}' '{"status":"ahead","commits":[{"sha":"cccccccc","commit":{"message":"Add table\nbody"}}],"files":[{"filename":"db/migrations/001_add.sql"},{"filename":"package-lock.json"},{"filename":"src/a.ts"}]}')"
 expect "deploy-diff: migrations and lockfiles named" "$(jq -c '[.commits[0].title, .migrations, .lockfiles, (.files | length)]' <<<"$v")" '["Add table",["db/migrations/001_add.sql"],["package-lock.json"],3]'
 has "deploy-diff: printed" "$(lib deploy_diff_print <<<"$v")" "Migrations: db/migrations/001_add.sql"
+has "deploy-diff: markdown" "$(lib deploy_diff_markdown <<<"$v")" '  - `db/migrations/001_add.sql`'
+has "deploy-diff --markdown" "$(d deploy-diff web --offline --markdown)" '### Deploy #2 `aaaaaaa` → #1 `bbbbbbb`'
 o="$(DEPLOYS_JOURNAL="$DEPLOYS_JOURNAL" d double-builds --days 36500 --json)"; rc=$?
 expect "double-builds: one commit on two platforms, exit 1" "$rc:$(jq -c '[.groups[0].sha, .groups[0].platforms]' <<<"$o")" '1:["aaaaaaa",["render","vercel"]]'
 
@@ -171,8 +173,63 @@ echo "boot ok"; echo "0 errors so far"; echo "ERROR old one"
 exit 0
 SH
 chmod +x "$tmp/fakeself"
-ew="$( ( DEPLOYS_LIB=1 . ./deploys; SELF="$tmp/fakeself"; export CNT="$tmp/cnt"; sleep() { :; }; json=1 x_error_watch_main web --minutes 3 --every 60 --max 1 && echo rc=0 || echo "rc=$?" ) )"
+ew="$( ( DEPLOYS_LIB=1 . ./deploys; export SELF="$tmp/fakeself" CNT="$tmp/cnt"; sleep() { :; }; json=1 x_error_watch_main web --minutes 3 --every 60 --max 1 && echo rc=0 || echo "rc=$?" ) )"
 expect "error-watch: two new error lines, over --max" "$(head -n 1 <<<"$ew" | jq -c '[.errors, .over]'):$(tail -n 1 <<<"$ew")" '[2,true]:rc=1'
+
+# checklist --after: the after: points as their own list
+d checklist add 'after:*' "Look at the error rate" >/dev/null; d checklist add after:web "Tell support" >/dev/null; d checklist add web "Migration checked" >/dev/null
+expect "checklist --after: only the after points" "$(d checklist web --after --json | jq -c '[.points[].text]')" '["Look at the error rate","Tell support"]'
+expect "checklist: the before points stay apart" "$(d checklist web --json | jq -c '[.points[].text]')" '["Migration checked"]'
+
+# new-projects: the first look remembers, the next names what is new
+np="$(lib new_projects_from null '[{"platform":"vercel","name":"shop","id":"p1","auto":false}]')"
+expect "new-projects: first look" "$(jq -c '[.first, (.new | length), .seen]' <<<"$np")" '[true,0,["vercel:p1"]]'
+expect "new-projects: a new one with auto-deploy" "$(lib new_projects_from '["vercel:p1"]' '[{"platform":"vercel","name":"shop","id":"p1","auto":false},{"platform":"vercel","name":"blog","id":"p2","auto":true}]' | jq -c '[.new[] | [.name, .auto]]')" '[["blog",true]]'
+
+# rollback-prs: the pull requests of the deploys after the target
+printf '%s\n' '{"at":"2026-12-10T10:00:00Z","platform":"vercel","name":"web","result":"live","sha":"aaaaaaa1","prs":[{"n":10,"title":"Old"}]}' \
+  '{"at":"2026-12-11T10:00:00Z","platform":"vercel","name":"web","result":"live","sha":"bbbbbbb2","prs":[{"n":12,"title":"Add login"}]}' \
+  '{"at":"2026-12-12T10:00:00Z","platform":"vercel","name":"web","result":"live","sha":"ccccccc3"}' > "$tmp/rb.jsonl"
+rb="$(lib rollback_prs_from web "$(jq -nr '"2026-12-14T00:00:00Z" | fromdateiso8601')" aaaa < "$tmp/rb.jsonl")"
+expect "rollback-prs --to aaaa: two deploys, one PR, one unknown" "$(jq -c '[.deploys, [.prs[].n], .unknown]' <<<"$rb")" '[2,[12],1]'
+expect "rollback-prs: deploy 1 takes nothing out" "$(DEPLOYS_JOURNAL="$tmp/rb.jsonl" d rollback-prs web --to 1 >/dev/null 2>&1; echo $?)" "1"
+
+# start_lock: ten starts at the same moment, one gets the lock (IDEEN-4 #148)
+for i in 1 2 3 4 5 6 7 8 9 10; do ( lib start_lock race-web >/dev/null 2>&1 && echo got ) & done > "$tmp/race" ; wait
+expect "start_lock: one of ten parallel starts wins" "$(grep -c got "$tmp/race")" "1"
+
+# IDEEN-44-early: lint knows the new files, completion, error-kind --failing, --copy, quiet-hours --apply, handover
+mkdir -p "$tmp/lint"
+echo '{"projects":{"a":{"monthlyUsd":0}}}' > "$tmp/lint/project-budgets.json"; echo '[1]' > "$tmp/lint/seen-projects.json"
+has "lint: project-budgets.json" "$(DEPLOYS_CONFIG="$tmp/lint" d lint)" '"a": "monthlyUsd" must be a number above 0'
+has "lint: seen-projects.json" "$(DEPLOYS_CONFIG="$tmp/lint" d lint)" "every entry must be a text"
+has "completion: project-budget words" "$(d completion bash)" "set off status"
+cat > "$tmp/fk" <<'SH'
+#!/bin/bash
+case "$1" in failing) echo '{"failing":2,"projects":[{"name":"web"},{"name":"api"}]}' ;; logs) [ "$2" = web ] && echo "JavaScript heap out of memory"; [ "$2" = api ] && echo "all good";; esac
+exit 0
+SH
+chmod +x "$tmp/fk"
+expect "error-kind --failing: one row per failing project" "$( ( DEPLOYS_LIB=1 . ./deploys; SELF="$tmp/fk"; json=1 x_error_kind_main --failing ) | jq -c '[.projects[] | [.project, .kind]]')" '[["api",null],["web","memory"]]'
+mkdir -p "$tmp/clip"; printf '#!/bin/sh\ncat > "%s/clip/out"\n' "$tmp" > "$tmp/clip/pbcopy"; chmod +x "$tmp/clip/pbcopy"
+PATH="$tmp/clip:$PATH" d share --offline --copy >/dev/null 2>&1
+has "share --copy: the text in the clipboard" "$(cat "$tmp/clip/out")" "Deploy status"
+expect "share --copy: no tool, exit 1" "$(PATH=/usr/bin:/bin d share --offline --copy >/dev/null 2>&1; echo $?)" "1"
+mkdir -p "$tmp/qh"; : > "$tmp/qh.jsonl"
+for i in $(seq 0 39); do
+  t=$(( (now - i * 43200) / 86400 * 86400 + (9 + i % 8) * 3600 )); [ "$t" -le "$now" ] || continue
+  printf '{"at":"%s","platform":"vercel","name":"web","result":"live"}\n' "$(jq -nr --argjson t "$t" '$t | todate')" >> "$tmp/qh.jsonl"
+done
+q() { DEPLOYS_CONFIG="$tmp/qh" DEPLOYS_JOURNAL="$tmp/qh.jsonl" d quiet-hours "$@" 2>&1; }
+q --apply >/dev/null
+expect "quiet-hours --apply: nothing written without --yes" "$([ -e "$tmp/qh/window.json" ] && echo written || echo none)" "none"
+q --apply --yes >/dev/null
+n1="$(jq '.deny | length' "$tmp/qh/window.json")"
+q --apply --yes >/dev/null
+expect "quiet-hours --apply --yes: written once" "$n1:$(jq '.deny | length' "$tmp/qh/window.json"):$(jq -r '.deny[0].reason' "$tmp/qh/window.json")" "$n1:$n1:quiet hours"
+hb="$( ( DEPLOYS_LIB=1 . ./deploys; pbudget_status() { echo '{"projects":[{"project":"shop","warning":"over","projectedUsd":15,"monthlyUsd":10}]}'; return 1; }
+  echo '{"projects":{"shop":{"monthlyUsd":10}}}' > "$CONFIG_DIR/project-budgets.json"; x_handover_main; rm -f "$CONFIG_DIR/project-budgets.json" ) 2>&1)"
+has "handover: a project over its line" "$hb" "Project budget: shop OVER its line, about \$15 of \$10"
 
 echo
 [ "$fails" = 0 ] && echo "All passed." || { echo "$fails failed."; exit 1; }

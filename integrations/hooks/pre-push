@@ -34,7 +34,7 @@ command -v jq >/dev/null 2>&1 || exit 0
 
 # The repo as deploys names it: owner/name on GitHub (git@github.com:o/r.git, ssh://, https://),
 # host/group[/sub]/name elsewhere (GitLab: gitlab.com/group/name).
-hostpath="$(printf '%s' "$remote_url" | sed -E 's#^(ssh://)?([^@/]*@)?##; s#^https?://([^@/]*@)?##; s#^([^:/]+):([0-9]+/)?#\1/#; s#\.git$##; s#/$##')"
+hostpath="$(printf '%s' "$remote_url" | sed -E 's#^(ssh://)?([^@/]*@)?##; s#^https?://([^@/]*@)?##; s#^([^:/]+):([0-9]+/)?#\1/#; s#^ssh\.github\.com/#github.com/#; s#\.git$##; s#/$##')"
 case "$hostpath" in
   github.com/*/*) repo="${hostpath#github.com/}"; case "$repo" in */*/*) exit 0 ;; esac ;;
   */*/*)

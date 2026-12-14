@@ -185,6 +185,8 @@ disk_retire_worktree() {  # disk_retire_worktree <worktree> <repo>
   dest="$DISK_DIR/backup/$name"
   # Looked at before the copy: a file that appears during it is not stashed away, git keeps the worktree for it.
   local dirty; dirty="$(git -C "$wt" status --porcelain 2>/dev/null | head -n 1)"
+  # `deploys clean` takes only unchanged worktrees: one that changed since the scan stays, nothing is stashed.
+  if [ -n "$dirty" ] && [ "${DISK_RETIRE_CLEAN:-0}" = 1 ]; then rmdir "$dest" 2>/dev/null; return 1; fi
   ign="$(cd "$wt" && git -c core.quotePath=false ls-files --others --ignored --exclude-standard 2>/dev/null | disk_ignored_keep || true)"
   if [ -n "$ign" ]; then
     kb="$(cd "$wt" && printf '%s\n' "$ign" | tr '\n' '\0' | disk_du0_kb)"

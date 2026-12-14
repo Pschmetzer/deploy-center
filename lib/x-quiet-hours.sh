@@ -4,12 +4,13 @@
 # deploy at 2 a.m. Only shown: nothing is written to window.json.
 #
 #   deploys quiet-hours [--days 60] [--min-hours 3] [--json]
+#   deploys quiet-hours --apply [--yes]      write them as closed times (deploys freeze add); without --yes only shown
 #
 # From the journal: every start and failure is put in its weekday and hour, read in the clock of window.json (its "tz")
 # or this Mac's. Runs of at least --min-hours hours without one, per weekday (not across midnight), are the suggestions;
 # the same run on several days becomes one line (mon,tue,wed). Fewer than 20 starts in the window: too little history,
 # nothing is suggested. Sourced by deploys; uses journal_file, WINDOW, INSIGHTS_JQ (lib/insights.sh), die, die_usage, json.
-# x-command: quiet-hours | the hours nobody deployed in the last weeks, as freeze add lines to copy (only shown) | deploys quiet-hours [--days 60] [--min-hours 3] [--json]
+# x-command: quiet-hours | the hours nobody deployed in the last weeks, as freeze add lines to copy (only shown) | deploys quiet-hours [--days 60] [--min-hours 3] [--apply [--yes]] [--json]
 
 # quiet_hours_from <now> <days> <min hours>: stdin is the journal; times are read in the TZ of the environment.
 # {days, samples, enough, runs:[{days:["mon",…], from:"01:00", to:"06:00", hours}]}
@@ -45,12 +46,14 @@ quiet_hours_print() {  # stdin: quiet_hours_from's JSON; $1 the clock it was rea
 }
 
 x_quiet_hours_main() {
-  local days=60 min=3 tz="" j out
+  local days=60 min=3 tz="" j out apply=0 yes=0 d fr to added=0
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --days) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
       --min-hours) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--min-hours takes 1 to 24" ;; esac; [ "$2" -le 24 ] || die_usage "--min-hours takes 1 to 24"; min="$2"; shift ;;
-      *) die_usage "Usage: deploys quiet-hours [--days 60] [--min-hours 3] [--json]" ;;
+      --apply) apply=1 ;;
+      --yes) yes=1 ;;
+      *) die_usage "Usage: deploys quiet-hours [--days 60] [--min-hours 3] [--apply [--yes]] [--json]" ;;
     esac
     shift
   done
@@ -60,6 +63,24 @@ x_quiet_hours_main() {
   if [ -n "$tz" ]; then out="$(TZ="$tz" quiet_hours_from "$(date +%s)" "$days" "$min" < "$j")"
   else out="$(quiet_hours_from "$(date +%s)" "$days" "$min" < "$j")"; fi
   [ -n "$out" ] || die "Could not read the journal"
+  if [ "$apply" = 1 ]; then
+    [ "$(jq -r '.runs | length' <<<"$out")" != 0 ] || { quiet_hours_print "" <<<"$out"; return 0; }
+    if [ "$yes" != 1 ]; then
+      quiet_hours_print "$([ -n "$tz" ] && echo "the clock of window.json, $tz" || echo "this Mac's clock")" <<<"$out"
+      echo "Write them all: deploys quiet-hours --apply --yes (a closed time makes deploys rarer, never more frequent)"
+      return 0
+    fi
+    while IFS=$'\t' read -r d fr to; do
+      # the same rule twice would only clutter window.json
+      if [ -f "${WINDOW:-}" ] && jq -e --arg d "$d" --arg f "$fr" --arg t "$to" '(.deny // []) | any(((.days // []) | join(",")) == $d and .from == $f and (.to // "24:00") == $t)' "$WINDOW" >/dev/null 2>&1; then
+        echo "Already closed: $d $fr-$to"; continue
+      fi
+      "$SELF" freeze add "$d" "$fr" "$to" --reason "quiet hours" >/dev/null || die "deploys freeze add $d $fr $to did not work; nothing more was written"
+      echo "Closed: $d $fr-$to"; added=$((added + 1))
+    done < <(jq -r '.runs[] | [(.days | join(",")), .from, .to] | @tsv' <<<"$out")
+    echo "$added closed time(s) written to window.json (deploys freeze shows them, deploys freeze remove <n> takes one away)."
+    return 0
+  fi
   if [ "${json:-0}" = 1 ]; then jq -c --arg tz "$tz" '. + {tz:(if $tz == "" then null else $tz end)}' <<<"$out"
   else quiet_hours_print "$([ -n "$tz" ] && echo "the clock of window.json, $tz" || echo "this Mac's clock")" <<<"$out"; fi
 }

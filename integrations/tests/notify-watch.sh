@@ -300,7 +300,14 @@ add '{"at":"2026-12-11T11:00:00Z","platform":"Vercel","name":"own-web","result":
 w --now $((t0 + 3700)) >/dev/null
 contains "owner: by prefix" "$(posts | grep own-web)" 'Owner*\nteam-web'
 contains "owner: platform:name wins" "$(posts | grep own-api)" 'Owner*\nteam-api'
-rm -f "$DEPLOYS_CONFIG/owners.json"
+# A stand-in for today (deploys deputies) is named with the owner; one that starts later is not.
+printf '%s' '{"deputies":{"team-web":{"deputy":"sam","until":"2099-01-01"},"team-api":{"deputy":"kim","from":"2099-01-01"}}}' > "$DEPLOYS_CONFIG/deputies.json"; : > "$tmp/posts"
+add '{"at":"2026-12-11T12:00:00Z","platform":"Vercel","name":"own-web","result":"failed"}' '{"at":"2026-12-11T12:00:01Z","platform":"Render","name":"own-api","result":"live"}'
+w --now $((t0 + 7300)) >/dev/null
+contains "owner: the stand-in for today" "$(posts | grep own-web)" 'Owner*\nteam-web (away: sam)'
+contains "owner: a later stand-in is not named yet" "$(posts | grep own-api)" 'Owner*\nteam-api'
+expect "owner: no later stand-in in the text" "$(posts | grep -c 'away: kim')" 0
+rm -f "$DEPLOYS_CONFIG/owners.json" "$DEPLOYS_CONFIG/deputies.json"
 expect "escalate: a bad value is refused" "$(DEPLOYS_NOTIFY_ESCALATE_AFTER=x w --now $((t0 + 2700)) >/dev/null 2>&1; echo $?)" 1
 
 [ "$fails" = 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }

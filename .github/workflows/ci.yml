@@ -116,106 +116,108 @@ jobs:
           echo "$(grep -c 'warning:' fmt.txt) swift-format hints (see the run summary)"
       - name: Script tests
         timeout-minutes: 20
-        run: bash tests/script-tests.sh
+        run: /bin/bash tests/script-tests.sh
       - name: Savings tests
-        run: bash tests/savings-tests.sh
+        run: /bin/bash tests/savings-tests.sh
       - name: Library unit tests
-        run: bash tests/cli12-unit.sh
+        run: /bin/bash tests/cli12-unit.sh
       - name: Team mode tests
-        run: bash tests/team-tests.sh
+        run: /bin/bash tests/team-tests.sh
       - name: Install tests (install.sh, release tarball, Homebrew formula)
-        run: bash tests/install-tests.sh
+        run: /bin/bash tests/install-tests.sh
       - name: Release tests (release gate, bump.sh, site checks, check-public, Homebrew cask)
-        run: bash tests/release-tests.sh
+        run: /bin/bash tests/release-tests.sh
       - name: Check script tests (bash 3.2 and secrets checks)
-        run: bash tests/checks-tests.sh
+        run: /bin/bash tests/checks-tests.sh
       - name: Examples tests (config presets and hooks)
-        run: bash tests/examples-tests.sh
+        run: /bin/bash tests/examples-tests.sh
       - name: Small CLI command tests (where, help, unknown command)
-        run: bash tests/cli-misc-tests.sh
+        run: /bin/bash tests/cli-misc-tests.sh
+      - name: Early idea list tests (project-budget, share, quiet-hours, deploy-diff, double-builds)
+        run: /bin/bash tests/cli-early-tests.sh
       - name: App tests (English and German, with the deploys JSON contract)
         timeout-minutes: 15
-        run: bash tests/app-tests.sh
+        run: /bin/bash tests/app-tests.sh
       - name: The "waiting" rule in deploys and in the iPhone app agree
-        run: bash tests/ios-rule-tests.sh
+        run: /bin/bash tests/ios-rule-tests.sh
       - name: Round 8 tests (masker and small commands)
-        run: bash tests/round8-tests.sh
+        run: /bin/bash tests/round8-tests.sh
       - name: Round 9 tests (journal export and report)
-        run: bash tests/round9-tests.sh
+        run: /bin/bash tests/round9-tests.sh
       - name: Round 12 tests (locks, time limits, hooks.d, risk rules)
-        run: bash tests/round12-tests.sh
+        run: /bin/bash tests/round12-tests.sh
       - name: Round 10 tests (file modes, options, paging, hooks, traps, escapes)
-        run: bash tests/welle10-tests.sh
+        run: /bin/bash tests/welle10-tests.sh
       - name: CLI fixes tests (journal, launchd env, CI grace, request bodies)
-        run: bash tests/cli-fixes-tests.sh
+        run: /bin/bash tests/cli-fixes-tests.sh
       - name: CLI parses with the bash macOS ships (3.2)
         run: |
           /bin/bash --version | head -n 1
           scripts/check-bash32.sh
       - name: CLI round 12 B tests (http, hooks, watch, verify, completion, release)
-        run: bash tests/cli-r12b-tests.sh
+        run: /bin/bash tests/cli-r12b-tests.sh
       - name: CLI round 33 tests
-        run: bash tests/cli-r33-tests.sh
+        run: /bin/bash tests/cli-r33-tests.sh
       - name: CLI round 35 tests
-        run: bash tests/cli-r35-tests.sh
+        run: /bin/bash tests/cli-r35-tests.sh
       - name: CLI round 36 tests
-        run: bash tests/cli-r36-tests.sh
+        run: /bin/bash tests/cli-r36-tests.sh
       - name: CLI round 37 tests
-        run: bash tests/cli-r37-tests.sh
+        run: /bin/bash tests/cli-r37-tests.sh
       - name: CLI round 38 tests
-        run: bash tests/cli-r38-tests.sh
+        run: /bin/bash tests/cli-r38-tests.sh
       - name: CLI round 43 tests
-        run: bash tests/cli-r43-tests.sh
+        run: /bin/bash tests/cli-r43-tests.sh
       - name: CLI tests for docs/IDEEN-6 and IDEEN-11
-        run: bash tests/cli-i6-tests.sh
+        run: /bin/bash tests/cli-i6-tests.sh
       - name: CLI fixes from docs/IDEAS.md
-        run: bash tests/ideas-cli-tests.sh
+        run: /bin/bash tests/ideas-cli-tests.sh
       - name: CLI round 33 (locks, previews, damaged files)
-        run: bash tests/cli33-tests.sh
+        run: /bin/bash tests/cli33-tests.sh
       - name: CLI ideas, second group (secrets, locks, completion, certs, Anthropic retries)
-        run: bash tests/ideas-cli2-tests.sh
+        run: /bin/bash tests/ideas-cli2-tests.sh
       - name: CLI coverage (scan start --findings, nightly fix and review, prs check --install)
-        run: bash tests/cli-coverage-tests.sh
+        run: /bin/bash tests/cli-coverage-tests.sh
       - name: CLI smoke (every command bare and with --json, no bash or jq error)
-        run: bash tests/cli-smoke-tests.sh
+        run: /bin/bash tests/cli-smoke-tests.sh
       - name: CLI round 15 tests (locale, team window, exit codes, masking)
-        run: bash tests/cli-r15-tests.sh
+        run: /bin/bash tests/cli-r15-tests.sh
       - name: Insights tests (timeline, recovery, when)
-        run: bash tests/insights-tests.sh
+        run: /bin/bash tests/insights-tests.sh
       - name: Job lock tests
-        run: bash tests/joblock-tests.sh
+        run: /bin/bash tests/joblock-tests.sh
       - name: Claude browser tests (deploys claude, a made-up app answers the inbox)
-        run: bash tests/cli/claude-browser.sh
+        run: /bin/bash tests/cli/claude-browser.sh
       - name: Nightly check tests (new findings only, scan limit, leaks reported)
-        run: bash tests/nightly-tests.sh
+        run: /bin/bash tests/nightly-tests.sh
       - name: Bug hunt tests (regressions found by reading deploys and lib/)
-        run: bash tests/bughunt-tests.sh
+        run: /bin/bash tests/bughunt-tests.sh
       - name: Health, weeks and export tests
-        run: bash tests/health-tests.sh
+        run: /bin/bash tests/health-tests.sh
       - name: Cloud session tests (deploys sessions)
-        run: bash tests/sessions-tests.sh
+        run: /bin/bash tests/sessions-tests.sh
       - name: Local session counter tests (deploys local-sessions)
-        run: bash tests/localsessions-tests.sh
+        run: /bin/bash tests/localsessions-tests.sh
       - name: Cloud-fit tests (which local sessions could run in the cloud)
-        run: bash tests/cloudfit-tests.sh
+        run: /bin/bash tests/cloudfit-tests.sh
       - name: Desktop session monitor tests (deploys desktop-sessions)
-        run: bash tests/desktopsessions-tests.sh
+        run: /bin/bash tests/desktopsessions-tests.sh
       - name: Session control tests (deploys control, plugin hook session-beacon.sh)
-        run: bash tests/control-tests.sh
+        run: /bin/bash tests/control-tests.sh
       - name: Left-behind work and its rescue (deploys repos stranded|rescue)
-        run: bash tests/stranded-tests.sh
+        run: /bin/bash tests/stranded-tests.sh
       - name: Pull request conflict and merge tests (deploys prs)
-        run: bash tests/prs-tests.sh
+        run: /bin/bash tests/prs-tests.sh
       - name: Local check of pull requests without CI (deploys prs check)
-        run: bash tests/prscheck-tests.sh
+        run: /bin/bash tests/prscheck-tests.sh
       - name: PR check refusal tests
-        run: bash tests/prscheck-merge-tests.sh
+        run: /bin/bash tests/prscheck-merge-tests.sh
       - name: Local check in large groups, per base (deploys prs check)
-        run: bash tests/prscheck-groups-tests.sh
+        run: /bin/bash tests/prscheck-groups-tests.sh
       - name: Clean tests (deploys clean)
-        run: bash tests/clean-tests.sh
+        run: /bin/bash tests/clean-tests.sh
       - name: Disk tests (deploys disk)
-        run: bash tests/disk-tests.sh
+        run: /bin/bash tests/disk-tests.sh
       - name: Disk safety tests (hardening, lock, paths)
         run: |
           bash tests/disk-hardening-tests.sh
@@ -225,37 +227,37 @@ jobs:
           bash tests/disk-trash-tests.sh
           bash tests/disk-worktree-tests.sh
       - name: Evening report tests (deploys evening)
-        run: bash tests/evening-tests.sh
+        run: /bin/bash tests/evening-tests.sh
       - name: Extra commands (lib/x-*.sh, tests/x/)
-        run: bash tests/x-tests.sh
+        run: /bin/bash tests/x-tests.sh
       - name: Repo upkeep tests (deploys repos)
-        run: bash tests/repos-tests.sh
+        run: /bin/bash tests/repos-tests.sh
       - name: Weekly cleanup tests (deploys repos clean)
-        run: bash tests/repos-cleanup-tests.sh
+        run: /bin/bash tests/repos-cleanup-tests.sh
       - name: Nightly batch tests (deploy-changed --skip-failed, --between)
-        run: bash tests/nightbatch-tests.sh
+        run: /bin/bash tests/nightbatch-tests.sh
       - name: Morning report tests (deploys morning)
-        run: bash tests/morning-tests.sh
+        run: /bin/bash tests/morning-tests.sh
       - name: Autoship tests (deploys autoship)
-        run: bash tests/autoship-tests.sh
+        run: /bin/bash tests/autoship-tests.sh
       - name: Task scheduler tests (deploys tasks)
-        run: bash tests/tasks-tests.sh
+        run: /bin/bash tests/tasks-tests.sh
       - name: Preview tests (deploys preview)
-        run: bash tests/preview-tests.sh
+        run: /bin/bash tests/preview-tests.sh
       - name: Performance guard tests (perf status, gate, clean, the hook)
-        run: bash tests/perf-guard-tests.sh
+        run: /bin/bash tests/perf-guard-tests.sh
       - name: Perf agent maintenance tests (worktree clones, caches, logs)
-        run: bash tests/perf-maint-tests.sh
+        run: /bin/bash tests/perf-maint-tests.sh
       - name: Perf history tests (the charts' history)
-        run: bash tests/perf-history-tests.sh
+        run: /bin/bash tests/perf-history-tests.sh
       - name: Load shedding tests (perf shed, rule S, the sharper gate)
-        run: bash tests/perf-shed-tests.sh
+        run: /bin/bash tests/perf-shed-tests.sh
       - name: Finished-work tests (perf finished)
-        run: bash tests/perf-finished-tests.sh
+        run: /bin/bash tests/perf-finished-tests.sh
       - name: MCP report tests (perf mcp)
-        run: bash tests/perf-mcp-tests.sh
+        run: /bin/bash tests/perf-mcp-tests.sh
       - name: Speed tests (the list is printed as before the speed changes)
-        run: bash tests/perf-tests.sh
+        run: /bin/bash tests/perf-tests.sh
       - name: Benchmark, 200 projects (reports only, never fails the build)
         continue-on-error: true
         timeout-minutes: 10
@@ -292,6 +294,16 @@ jobs:
         env:
           DEPLOYS_REQUIRE_INTENTS: "1"
         run: ./build.sh --widgets
+      # The artifact itself (IDEEN-12 E #68): its signature holds over every nested bundle (widgets, helpers), and
+      # each Info.plist parses, so a broken zip is found here and not by the person who downloads it.
+      - name: Check the built app (codesign --verify --deep, plutil -lint)
+        run: |
+          d="$RUNNER_TEMP/app-check"; rm -rf "$d"; mkdir -p "$d"
+          ditto -x -k build/DeployCenter-*-universal.zip "$d"
+          app="$(find "$d" -maxdepth 2 -name '*.app' -type d | head -n 1)"
+          [ -n "$app" ] || { echo "::error::no .app in the zip"; exit 1; }
+          codesign --verify --deep --strict --verbose=2 "$app"
+          find "$app" -name Info.plist -print0 | xargs -0 plutil -lint
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: DeployCenter-unsigned
@@ -648,7 +660,8 @@ jobs:
         run: |
           unzip -Z1 deploy-center-*.vsix | sed '/\/$/d' | sort > "$RUNNER_TEMP/vsix.txt"
           printf '%s\n' '[Content_Types].xml' extension.vsixmanifest extension/LICENSE.txt extension/changelog.md \
-            extension/dist/extension.js extension/l10n/bundle.l10n.de.json extension/media/icon.png extension/package.json \
+            extension/dist/extension.js extension/l10n/bundle.l10n.de.json extension/media/icon.png extension/media/walkthrough/ai.md \
+            extension/media/walkthrough/deploy.md extension/media/walkthrough/waiting.md extension/package.json \
             extension/package.nls.de.json extension/package.nls.json extension/readme.md | sort | diff - "$RUNNER_TEMP/vsix.txt" \
             || { echo "::error::the .vsix content changed: update this list on purpose (and .vscodeignore)"; exit 1; }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -756,7 +769,7 @@ jobs:
           scripts/check-public.sh --commits "$BASE..$HEAD_SHA"
 
   changelog:
-    # A change to the CLI, its providers and lib/, the integrations, the app, the iPhone app and widgets, the install script, the scripts or the docs should say so in CHANGELOG.md. A warning, not a failure:
+    # A change to the CLI, its providers and lib/, the integrations, the app, the iPhone app and widgets, the website, the scripts or the docs should say so in CHANGELOG.md. A warning, not a failure:
     # the label "no-changelog" silences it.
     if: github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'no-changelog')
     runs-on: ubuntu-latest
@@ -771,8 +784,8 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
           files="$(git diff --name-only "$BASE"...HEAD)"
-          if grep -qE '^(deploys|app/|providers/|lib/|integrations/|shared/|widgets/|ios/|scripts/|site/install\.sh|docs/)' <<<"$files" && ! grep -qx CHANGELOG.md <<<"$files"; then
-            echo "::warning file=CHANGELOG.md::This PR changes something users see (deploys, providers/, lib/, integrations/, app/, shared/, widgets/, ios/, scripts/, docs/ or site/install.sh) but not CHANGELOG.md. Add a line under Unreleased, or the label no-changelog."
+          if grep -qE '^(deploys|app/|providers/|lib/|integrations/|shared/|widgets/|ios/|scripts/|site/|docs/)' <<<"$files" && ! grep -qE '^(CHANGELOG\.md|changes/.+\.md)$' <<<"$files"; then
+            echo "::warning file=CHANGELOG.md::This PR changes something users see (deploys, providers/, lib/, integrations/, app/, shared/, widgets/, ios/, scripts/, docs/ or site/) but not CHANGELOG.md. Add changes/<branch>.md, or the label no-changelog."
           fi
 
   external-links:
@@ -781,6 +794,9 @@ jobs:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
+      issues: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -789,7 +805,22 @@ jobs:
       - name: Build docs
         run: python3 scripts/build-docs.py
       - name: Ask every external link
-        run: python3 scripts/check-links.py --external site
+        id: links
+        run: |
+          set -o pipefail
+          python3 scripts/check-links.py --external site 2>&1 | tee "$RUNNER_TEMP/links.txt"
+      # Dead links go into one open issue "Dead links" (a new comment each week they are still there), so they are
+      # seen without anyone reading the run (IDEEN-12 E #22).
+      - name: Open or update the "Dead links" issue
+        if: failure() && steps.links.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          body="$(printf 'The weekly link check found dead links (run %s):\n\n~~~\n%s\n~~~\n' "$GITHUB_RUN_ID" "$(tail -n 60 "$RUNNER_TEMP/links.txt")")"
+          n="$(gh api "repos/$REPO/issues?state=open&per_page=100" --jq '[.[] | select(.title == "Dead links" and (.pull_request | not))][0].number // empty')"
+          if [ -n "$n" ]; then gh api "repos/$REPO/issues/$n/comments" -f body="$body" >/dev/null
+          else gh api "repos/$REPO/issues" -f title="Dead links" -f body="$body" >/dev/null; fi
 
   ci-ok:
     # The one check that is always there, whatever was skipped: green when every job below passed or was skipped on

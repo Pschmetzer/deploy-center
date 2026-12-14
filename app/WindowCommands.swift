@@ -134,6 +134,20 @@ struct WindowCommands: Commands {
             Button(L("Reload", "Neu laden")) { actions?.reload?() }.disabled(actions?.reload == nil)
             Button(L("Read the summary aloud", "Zusammenfassung vorlesen")) { actions?.speak?() }
                 .keyboardShortcut("u", modifiers: [.command, .shift]).disabled(actions?.speak == nil)
+            // Commands are not redrawn when a run ends or a pause starts, so these stay enabled and say why.
+            Group {
+                Divider()
+                Button(L("Repeat the last deploy run …", "Letzten Deploy-Lauf wiederholen …")) {
+                    Task { @MainActor in if let s = RunMemory.store { s.repeatLastRun() } else { NSSound.beep() } }
+                }
+                Button(L("Pause updating for an hour", "Aktualisierung eine Stunde pausieren")) {
+                    RefreshPause.pause(until: Date().addingTimeInterval(3600))
+                }
+                Button(L("Pause updating until tomorrow", "Aktualisierung bis morgen pausieren")) {
+                    RefreshPause.pause(until: RefreshPause.tomorrow(after: Date()))
+                }
+                Button(L("Resume updating", "Aktualisierung fortsetzen")) { RefreshPause.resume() }
+            }
         }
     }
 }
