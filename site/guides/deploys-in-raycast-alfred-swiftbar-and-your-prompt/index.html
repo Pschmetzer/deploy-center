@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="en_US">
 <meta property="article:author" content="https://deploycenter.app/">
-<meta property="article:modified_time" content="2026-12-13">
+<meta property="article:modified_time" content="2026-12-14">
 <meta property="article:published_time" content="2026-12-13">
 <meta property="og:title" content="Deploys in Raycast, Alfred, SwiftBar and your prompt · Deploy Center">
 <meta property="og:description" content="See what waits, builds and failed from a launcher, the menu bar or the prompt: Raycast deploys after a confirmation, Alfred, SwiftBar and the prompt segment only read.">
@@ -51,7 +51,7 @@
   "url": "https://deploycenter.app/guides/deploys-in-raycast-alfred-swiftbar-and-your-prompt/",
   "mainEntityOfPage": "https://deploycenter.app/guides/deploys-in-raycast-alfred-swiftbar-and-your-prompt/",
   "datePublished": "2026-12-13",
-  "dateModified": "2026-12-13",
+  "dateModified": "2026-12-14",
   "inLanguage": "en",
   "image": "https://deploycenter.app/img/og.png",
   "author": {
@@ -185,7 +185,7 @@ setopt PROMPT_SUBST
 RPROMPT='$(~/.local/bin/deploys-prompt.sh)'
 # tmux, in ~/.tmux.conf
 set -g status-right '#(~/.local/bin/deploys-prompt.sh --tmux) %H:%M'</code></pre>
-<p>The SwiftBar or xbar plugin is for people who use the CLI without the Mac app: <code>✗1 ⚙1 ⏳3</code> in the menu bar, the projects in its menu, <code>✓</code> when everything is live. The <code>5m</code> in the file name is how often it runs. The prompt segment never makes the prompt wait: it prints what the last refresh found and starts a new refresh in the background when that is older than 5 minutes. Both need <code>jq</code>. On Linux, <code>deploys-prompt.sh --waybar</code> prints the JSON a Waybar custom module reads (the counts, a tooltip in words and a class to colour it), and Polybar or i3blocks take the plain segment. On the Mac, <code>sketchybar-deploys.sh</code> puts the same counts into a SketchyBar item, coloured by the worst of them and hidden while everything is live. To pick a project instead of typing its name, <a href="/docs/integrations/fzf/"><code>deploys-fzf.sh</code></a> lists them in fzf with <code>deploys why</code> in the preview; Enter prints <code>platform:name</code> for <code>deploys logs "$(deploys-fzf.sh)"</code>, and ctrl-d deploys only after a y/N question. On a Linux desktop, <a href="/docs/integrations/rofi/"><code>deploys-rofi.sh</code></a> shows the same list in rofi, wofi, fuzzel or dmenu, with why, the site, the build log and a deploy behind a second menu that starts on No.</p>
+<p>The SwiftBar or xbar plugin is for people who use the CLI without the Mac app: <code>✗1 ⚙1 ⏳3</code> in the menu bar, the projects in its menu, <code>✓</code> when everything is live. The <code>5m</code> in the file name is how often it runs. The prompt segment never makes the prompt wait: it prints what the last refresh found and starts a new refresh in the background when that is older than 5 minutes. Both need <code>jq</code>. On Linux, <code>deploys-prompt.sh --waybar</code> prints the JSON a Waybar custom module reads (the counts, a tooltip in words and a class to colour it), and Polybar or i3blocks take the plain segment. On the Mac, <code>sketchybar-deploys.sh</code> puts the same counts into a SketchyBar item, coloured by the worst of them and hidden while everything is live. Hammerspoon and Übersicht show them as a menu bar item or a desktop widget, and WezTerm, Zellij and Nushell in their status line or prompt; the snippets are on the <a href="/docs/integrations/prompt/">prompt add-on page</a>. To pick a project instead of typing its name, <a href="/docs/integrations/fzf/"><code>deploys-fzf.sh</code></a> lists them in fzf with <code>deploys why</code> in the preview; Enter prints <code>platform:name</code> for <code>deploys logs "$(deploys-fzf.sh)"</code>, and ctrl-d deploys only after a y/N question. On a Linux desktop, <a href="/docs/integrations/rofi/"><code>deploys-rofi.sh</code></a> shows the same list in rofi, wofi, fuzzel or dmenu, with why, the site, the build log and a deploy behind a second menu that starts on No.</p>
 
 <h2 id="faq">Questions</h2>
   <details><summary>Can Alfred, SwiftBar or the prompt start a deploy?</summary><p>No. They only read. A deploy stays in Raycast, the Mac app or the terminal, which ask first.</p></details>

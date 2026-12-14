@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="de_DE">
 <meta property="article:author" content="https://deploycenter.app/">
-<meta property="article:modified_time" content="2026-12-13">
+<meta property="article:modified_time" content="2026-12-14">
 <meta property="article:published_time" content="2026-12-13">
 <meta property="og:title" content="Deploys in Raycast, Alfred, SwiftBar und im Prompt · Deploy Center">
 <meta property="og:description" content="Sehen, was wartet, baut und fehlschlug, im Launcher, in der Menüleiste oder im Prompt: Raycast deployt nach Rückfrage, Alfred, SwiftBar und das Prompt-Segment lesen nur.">
@@ -51,7 +51,7 @@
   "url": "https://deploycenter.app/de/anleitungen/deploys-in-raycast-alfred-swiftbar-und-im-prompt/",
   "mainEntityOfPage": "https://deploycenter.app/de/anleitungen/deploys-in-raycast-alfred-swiftbar-und-im-prompt/",
   "datePublished": "2026-12-13",
-  "dateModified": "2026-12-13",
+  "dateModified": "2026-12-14",
   "inLanguage": "de",
   "image": "https://deploycenter.app/img/og.png",
   "author": {
@@ -185,7 +185,7 @@ setopt PROMPT_SUBST
 RPROMPT='$(~/.local/bin/deploys-prompt.sh)'
 # tmux, in ~/.tmux.conf
 set -g status-right '#(~/.local/bin/deploys-prompt.sh --tmux) %H:%M'</code></pre>
-<p>Das SwiftBar- oder xbar-Plugin ist für alle, die die CLI ohne die Mac-App nutzen: <code>✗1 ⚙1 ⏳3</code> in der Menüleiste, die Projekte in seinem Menü, <code>✓</code>, wenn alles live ist. Das <code>5m</code> im Dateinamen sagt, wie oft es läuft. Das Prompt-Segment lässt den Prompt nie warten: Es gibt aus, was die letzte Aktualisierung fand, und startet im Hintergrund eine neue, wenn die älter als 5 Minuten ist. Beide brauchen <code>jq</code>. Unter Linux gibt <code>deploys-prompt.sh --waybar</code> das JSON aus, das ein Waybar-Modul liest (die Zahlen, einen Tooltip in Worten und eine Klasse zum Einfärben), und Polybar oder i3blocks nehmen den einfachen Baustein. Auf dem Mac setzt <code>sketchybar-deploys.sh</code> dieselben Zahlen in einen SketchyBar-Eintrag, gefärbt nach dem schlimmsten Zustand und ausgeblendet, solange alles live ist. Wer ein Projekt lieber auswählt, als den Namen zu tippen: <a href="/de/docs/integrations/fzf/"><code>deploys-fzf.sh</code></a> listet sie in fzf auf, mit <code>deploys why</code> in der Vorschau; Enter gibt <code>plattform:name</code> für <code>deploys logs "$(deploys-fzf.sh)"</code> aus, und Strg-D deployt erst nach einer j/N-Frage. Auf einem Linux-Desktop zeigt <a href="/de/docs/integrations/rofi/"><code>deploys-rofi.sh</code></a> dieselbe Liste in rofi, wofi, fuzzel oder dmenu, mit Warum, der Seite, dem Build-Log und einem Deploy hinter einem zweiten Menü, das auf Nein steht.</p>
+<p>Das SwiftBar- oder xbar-Plugin ist für alle, die die CLI ohne die Mac-App nutzen: <code>✗1 ⚙1 ⏳3</code> in der Menüleiste, die Projekte in seinem Menü, <code>✓</code>, wenn alles live ist. Das <code>5m</code> im Dateinamen sagt, wie oft es läuft. Das Prompt-Segment lässt den Prompt nie warten: Es gibt aus, was die letzte Aktualisierung fand, und startet im Hintergrund eine neue, wenn die älter als 5 Minuten ist. Beide brauchen <code>jq</code>. Unter Linux gibt <code>deploys-prompt.sh --waybar</code> das JSON aus, das ein Waybar-Modul liest (die Zahlen, einen Tooltip in Worten und eine Klasse zum Einfärben), und Polybar oder i3blocks nehmen den einfachen Baustein. Auf dem Mac setzt <code>sketchybar-deploys.sh</code> dieselben Zahlen in einen SketchyBar-Eintrag, gefärbt nach dem schlimmsten Zustand und ausgeblendet, solange alles live ist. Hammerspoon und Übersicht zeigen sie als Menüleisten-Eintrag oder Schreibtisch-Widget, WezTerm, Zellij und Nushell in ihrer Statuszeile oder im Prompt; die Schnipsel stehen auf der <a href="/de/docs/integrations/prompt/">Seite der Prompt-Erweiterung</a>. Wer ein Projekt lieber auswählt, als den Namen zu tippen: <a href="/de/docs/integrations/fzf/"><code>deploys-fzf.sh</code></a> listet sie in fzf auf, mit <code>deploys why</code> in der Vorschau; Enter gibt <code>plattform:name</code> für <code>deploys logs "$(deploys-fzf.sh)"</code> aus, und Strg-D deployt erst nach einer j/N-Frage. Auf einem Linux-Desktop zeigt <a href="/de/docs/integrations/rofi/"><code>deploys-rofi.sh</code></a> dieselbe Liste in rofi, wofi, fuzzel oder dmenu, mit Warum, der Seite, dem Build-Log und einem Deploy hinter einem zweiten Menü, das auf Nein steht.</p>
 
 <h2 id="faq">Fragen</h2>
   <details><summary>Können Alfred, SwiftBar oder der Prompt einen Deploy starten?</summary><p>Nein. Sie lesen nur. Ein Deploy bleibt in Raycast, der Mac-App oder dem Terminal, die vorher fragen.</p></details>
