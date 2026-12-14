@@ -4,6 +4,8 @@
 #   git config deploys.prepush.block true    stop the push when it would start builds
 #   git config deploys.prepush.skip true     do not check at all (or DEPLOYS_PREPUSH=off)
 #   DEPLOYS_PREPUSH_TIMEOUT=20               give up after this many seconds, and let the push go
+#   git config deploys.prepush.agentBuildsPerDay 10   count the builds pushes of agent branches start a day, say when over
+#   git config deploys.prepush.blockOverBudget true   and stop such a push over that budget
 #
 # Vercel, Cloudflare Pages and Amplify with Git connected build every branch pushed (a preview, or
 # production for the production branch). Render and the others build only their own branch. Any error in here lets the push go.
@@ -114,8 +116,41 @@ n="$(printf '%s\n' "$hits" | wc -l | tr -d ' ')"
   echo "  Turn it off (or use the auto-deploy switch in the app):"
   printf '%s\n' "$hits" | cut -f2 | sort -u | sed 's/^/    /'
 } >&2
+# A daily build budget for agent branches (IDEEN-12 E #39): an agent pushes after nearly every step, and with auto-deploy on
+# each push is a paid build. With `git config deploys.prepush.agentBuildsPerDay 10` (or DEPLOYS_AGENT_BUILDS_PER_DAY) the
+# builds that pushes of agent branches start are counted per day, on this Mac (<config>/agent-builds.json), and a push over the
+# budget says so. Agent branches start with a prefix of DEPLOYS_AGENT_BRANCHES (default: claude/ cursor/ codex/ copilot/ devin/).
+budget="${DEPLOYS_AGENT_BUILDS_PER_DAY:-$(git config --int deploys.prepush.agentBuildsPerDay 2>/dev/null)}"
+case "$budget" in ''|*[!0-9]*|0) budget="" ;; esac
+over=""
+if [ -n "$budget" ]; then
+  prefixes="${DEPLOYS_AGENT_BRANCHES:-claude/ cursor/ codex/ copilot/ devin/}"
+  agent=0; pfs=()
+  IFS=', ' read -r -a pfs <<<"$prefixes"
+  while IFS= read -r line; do
+    b="${line##*, branch }"; b="${b%%)*}"
+    for pf in "${pfs[@]}"; do case "$b" in "$pf"*) agent=$((agent + 1)); break ;; esac; done
+  done <<<"$(printf '%s\n' "$hits" | cut -f1)"
+  if [ "$agent" -gt 0 ]; then
+    cfg="${DEPLOYS_CONFIG:-$HOME/.config/deploys}"; f="$cfg/agent-builds.json"; today="$(date +%Y-%m-%d)"
+    was="$(jq -r --arg d "$today" 'if .day == $d and (.builds | type) == "number" then .builds else 0 end' "$f" 2>/dev/null)" || was=0
+    case "$was" in ''|*[!0-9]*) was=0 ;; esac
+    now=$((was + agent))
+    mkdir -p "$cfg" 2>/dev/null && jq -nc --arg d "$today" --argjson b "$now" '{day:$d, builds:$b}' > "$f.$$" 2>/dev/null && mv "$f.$$" "$f" 2>/dev/null || rm -f "$f.$$"
+    if [ "$now" -gt "$budget" ]; then
+      echo "deploys: agent branches have started $now build(s) today, over the budget of $budget (deploys.prepush.agentBuildsPerDay)." >&2
+      over=1
+    else
+      echo "deploys: agent branches: $now of $budget build(s) today." >&2
+    fi
+  fi
+fi
 if [ "$(git config --bool deploys.prepush.block 2>/dev/null)" = true ]; then
   echo "  Push stopped (deploys.prepush.block). Push anyway: git push --no-verify" >&2
+  exit 1
+fi
+if [ -n "$over" ] && [ "$(git config --bool deploys.prepush.blockOverBudget 2>/dev/null)" = true ]; then
+  echo "  Push stopped (deploys.prepush.blockOverBudget). Push anyway: git push --no-verify" >&2
   exit 1
 fi
 exit 0

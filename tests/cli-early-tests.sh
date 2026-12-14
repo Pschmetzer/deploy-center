@@ -162,6 +162,7 @@ has "tag-live --yes: observers are refused" "$(DEPLOYS_CONFIG="$tmp/roconf" g ta
 sc="$(lib savings_card_from "$(cat tests/fixtures/savings/ledger-report.json)" md)"
 has "savings-card: Markdown" "$sc" '**6 builds skipped** since 2026-01-20, about **$0.80** saved'
 expect "savings-card --svg: an svg" "$(lib savings_card_from "$(cat tests/fixtures/savings/ledger-report.json)" svg | head -c 4)" "<svg"
+expect "savings-card --svg is the card of ledger --card (one card)" "$(lib savings_card_from "$(cat tests/fixtures/savings/ledger-report.json)" svg | md5sum)" "$(lib eval 'load_savings; sv_card < tests/fixtures/savings/ledger-report.json' | md5sum)"
 
 # error-watch: the first read only fills what was there; new error lines are counted
 cat > "$tmp/fakeself" <<'SH'
