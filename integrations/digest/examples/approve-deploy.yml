@@ -15,6 +15,11 @@ on:
         description: 'Projects to deploy, comma-separated, as the digest lists them ("all": everything waiting)'
         required: true
         type: string
+      checks:
+        description: 'Deploy only green CI, stop on red risk and wait up to 20 minutes for the builds (off: start what was approved as it is)'
+        required: false
+        type: boolean
+        default: true
   issues:
     types: [labeled]
 
@@ -164,6 +169,11 @@ jobs:
           # The approved projects deploy from app repos, not from this one: what is not approved
           # is in ignored.json already (step keep), so every repo is allowed here.
           repo: "*"
+          # An approval is not a pass for red CI or red risk, which the digest showed: the same checks as a daily
+          # deploy. The issue route always has them; a manual run can turn them off (checks: false).
+          when-green: ${{ (github.event_name != 'workflow_dispatch' || inputs.checks) && 'true' || 'false' }}
+          fail-on-risk: ${{ (github.event_name != 'workflow_dispatch' || inputs.checks) && 'red' || '' }}
+          wait: ${{ (github.event_name != 'workflow_dispatch' || inputs.checks) && '20m' || '' }}
           vercel-token: ${{ secrets.VERCEL_TOKEN }}
           vercel-team: ${{ vars.DEPLOYS_VERCEL_TEAM }}
           render-api-key: ${{ secrets.RENDER_API_KEY }}

@@ -1193,7 +1193,9 @@ if command -v ruby >/dev/null; then
   expect "action: started-json lists the started deploys" "$(sed -n 's/^started-json=//p' "$tmp/out" | jq -c 'map(.name)')" '["app-web","api"]'
   expect "action: outputs after starting" "$(grep -v "^started-json=" "$tmp/out" | tr "\n" " ")" "started=2 failed=0 deployed=true "
   REPO='*' FAKE_RC=1 run_step deploy.sh; expect "action: a failed start fails the step" "$?" 1
+  contains "action: the summary lists what started and what failed" "$(cat "$tmp/sum")" '| api | render | failed: HTTP 500 |'
   expect "action: outputs are written before failing" "$(grep -v "^started-json=" "$tmp/out" | tr "\n" " ")" "started=1 failed=1 deployed=false "
+  REPO='*' run_step deploy.sh; contains "action: a started project links to its deploy in the summary" "$(cat "$tmp/sum")" '| app-web | vercel | started | [open](https://x) |'
   REPO='*' FAKE_TEXT=1 run_step deploy.sh; expect "action: an answer that is not JSON fails the step" "$?" 1
   expect "action: and says the counts are unknown" "$(grep -v "^started-json=" "$tmp/out" | tr "\n" " ")" "started=0 failed=0 deployed=false "
   expect "action: repo defaults to the workflow's repository" "$(ruby -ryaml -e 'puts YAML.load_file(ARGV[0])["inputs"]["repo"]["default"]' action/action.yml)" '${{ github.repository }}'
@@ -1241,7 +1243,8 @@ if command -v ruby >/dev/null; then
   EXCLUDE='api, x' run_step changed.sh; expect "action: exclude leaves projects out" "$(grep '^count=' "$tmp/out"):$(jq -c . "$DEPLOYS_CONFIG/ignored.json")" 'count=1:["api"]'
   ONLY='a;b' run_step changed.sh; expect "action: only refuses what is not a name" "$?" 1
   rm -f "$DEPLOYS_CONFIG/ignored.json"
-  run_step plan.sh; expect "action: dry-run shows the plan, starts nothing" "$?:$(grep -c 'Would deploy: app-web' "$tmp/sum")" "0:1"
+  : > "$tmp/ac.log"; FAKE_MCP_CALLS="$tmp/ac.log" run_step plan.sh; expect "action: dry-run shows the plan, starts nothing" "$?:$(grep -c 'vercel  app-web  would-deploy' "$tmp/sum")" "0:1"
+  expect "action: dry-run reads the plan once (JSON only)" "$(grep -c '^deploy-changed' "$tmp/ac.log")" 1
   expect "action: dry-run writes the plan as an output" "$(sed -n '/^plan<</,$p' "$tmp/out" | sed -n 2p | jq -c 'map(.name)')" '["app-web","api"]'
   : > "$tmp/ac.log"; BY_RULES=true WHEN_GREEN=true STRICT=true FAKE_MCP_CALLS="$tmp/ac.log" run_step plan.sh
   contains "action: by-rules, when-green and strict reach the CLI" "$(cat "$tmp/ac.log")" "deploy-changed --json --when-green --strict --by-rules"
@@ -1620,6 +1623,8 @@ contains "digest post: an incomplete list says so" "$(sed 1d <<<"$out" | jq -r .
 
 # post: Slack gets a button to the workflow; the URL goes to curl on stdin
 out="$(RENDER_API_KEY=x DEPLOYS_DIGEST_REPO=me/ops digest/digest.sh --post --dry-run)"
+grep -q "fail-on-risk: \${{ (github.event_name != 'workflow_dispatch' || inputs.checks) && 'red'" digest/examples/approve-deploy.yml && grep -q "when-green: \${{ (github.event_name" digest/examples/approve-deploy.yml \
+  && ok "approve example: green CI, red risk stops and a wait by default" || fail "approve example: green CI, red risk stops and a wait by default" "missing"
 expect "digest post: Slack button to workflow_dispatch" "$(sed 1d <<<"$out" | jq -r '.blocks[1].elements[0].url')" "https://github.com/me/ops/actions/workflows/approve-deploy.yml"
 contains "digest post: short text with counts and PRs" "$(sed 1d <<<"$out" | jq -r .text)" '• app-web: 3 agent, 1 human – #12 Login page; #13 New copy'
 contains "digest post: says nothing deploys without approval" "$(sed 1d <<<"$out" | jq -r .text)" 'Nothing deploys until a person approves (projects: app-web,api).'

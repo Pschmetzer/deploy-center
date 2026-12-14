@@ -261,7 +261,7 @@ DEPLOYS="$tmp/bin/deploys" DEPLOYS_INTEGRATIONS="$here" DEPLOYS_HEARTBEAT_FILE="
 expect "scheduler: the ping URL goes on curl's stdin" "$(cat "$tmp/ping.stdin" 2>/dev/null):$(grep -c pingsecret1 "$tmp/ping.args" 2>/dev/null)" 'url = "https://hc.example.test/ping/pingsecret1":0'
 # notify: the daily summary from the container. It posts and never deploys; stdin is empty there, so "-" is refused.
 printf 'daily 08:00 notify --dry-run\n' > "$tmp/nt.conf"
-expect "scheduler: a notify job is allowed" "$(sch --jobs "$tmp/nt.conf" --check 2>&1)" "job 1: daily 0800 -> notify --dry-run"
+expect "scheduler: a notify job is allowed" "$(sch --jobs "$tmp/nt.conf" --check 2>&1)" "job 1: daily 08:00 UTC -> notify --dry-run"
 : > "$tmp/calls.log"; out="$(sch --jobs "$tmp/nt.conf" --once 2>&1)"; rc=$?
 expect "scheduler: the notify job runs notify.sh, which reads the list" "$rc|$(grep -c '^list --json' "$tmp/calls.log")" "0|1"
 contains "scheduler: the notify job's output is logged" "$out" "format: slack"
@@ -273,6 +273,24 @@ grep -q '^COPY integrations/notify ' docker/Dockerfile.cron && grep -q '^!integr
   && ok "docker: the cron image has notify.sh" || fail "docker: the cron image has notify.sh" "COPY or .dockerignore line missing"
 printf 'every 5m deploys doctor\n' > "$tmp/fail.conf"
 sch --jobs "$tmp/fail.conf" --once >/dev/null 2>&1; expect "scheduler: a failing job is exit 1 with --once (the stand-in exits 2)" "$?" 1
+# Each job's last run, failures in a row, and the healthcheck that sees a job failing again and again.
+rm -f "$tmp/fs.hb.jobs.json"
+for _ in 1 2 3; do DEPLOYS="$tmp/bin/deploys" DEPLOYS_INTEGRATIONS="$here" DEPLOYS_HEARTBEAT_FILE="$tmp/fs.hb" PATH="$tmp/bin:$PATH" docker/scheduler.sh --jobs "$tmp/fail.conf" --once >/dev/null 2>&1; done
+expect "scheduler: the job state counts failures in a row" "$(jq -c '."1" | [.job, .rc, .fails]' "$tmp/fs.hb.jobs.json")" '["deploys doctor",2,3]'
+date +%s > "$tmp/fs.hb"
+hout="$(DEPLOYS="$tmp/bin/okcli" DEPLOYS_HEARTBEAT_FILE="$tmp/fs.hb" hc)"; expect "healthcheck: a job that failed 3 times in a row is unhealthy" "$?|$hout" "1|unhealthy: job 1 (deploys doctor) failed 3 times in a row"
+hout="$(DEPLOYS="$tmp/bin/okcli" DEPLOYS_HEARTBEAT_FILE="$tmp/fs.hb" DEPLOYS_JOB_MAX_FAILS=4 hc)"; expect "healthcheck: DEPLOYS_JOB_MAX_FAILS raises the bar" "$?" 0
+DEPLOYS="$tmp/bin/deploys" DEPLOYS_INTEGRATIONS="$here" DEPLOYS_HEARTBEAT_FILE="$tmp/fs.hb" PATH="$tmp/bin:$PATH" docker/scheduler.sh --jobs "$tmp/one.conf" --once >/dev/null 2>&1
+expect "scheduler: a run that worked sets the count back to 0" "$(jq -c '."1".fails' "$tmp/fs.hb.jobs.json")" 0
+# The schedule in words, and the every-jobs spread out after a start.
+printf 'every 30m deploys changed --json\nevery 6h deploys status --json\nweekly mon 08:00 report\n' > "$tmp/words.conf"
+expect "scheduler: --check says the schedule in words" "$(sch --jobs "$tmp/words.conf" --check 2>&1 | cut -d' ' -f3-6 | sed 's/ ->.*//' | tr '\n' '|')" "every 30 min|every 6 h|weekly mon 08:00 UTC|"
+: > "$tmp/calls.log"
+SCHEDULER_NOW="$t0" SCHEDULER_STEP=30 sch --jobs "$tmp/words.conf" --ticks 1 >/dev/null 2>&1
+expect "scheduler: after a start only the first every-job runs at once" "$(cat "$tmp/calls.log")" "changed --json"
+: > "$tmp/calls.log"
+SCHEDULER_NOW="$t0" SCHEDULER_STEP=30 sch --jobs "$tmp/words.conf" --ticks 3 >/dev/null 2>&1
+expect "scheduler: the second every-job follows a minute later" "$(grep -c '^status --json' "$tmp/calls.log")" 1
 expect "scheduler: the example schedule is valid" "$(DEPLOYS_INTEGRATIONS="$here" docker/scheduler.sh --jobs docker/jobs.example.conf --check >/dev/null 2>&1; echo $?)" 0
 echo 'every 08m report' > "$tmp/zero.conf"
 expect "scheduler: every 08m is eight minutes, not a bad octal number" "$(DEPLOYS_INTEGRATIONS="$here" docker/scheduler.sh --jobs "$tmp/zero.conf" --check 2>&1 | grep -c 'too great'; DEPLOYS_INTEGRATIONS="$here" docker/scheduler.sh --jobs "$tmp/zero.conf" --check >/dev/null 2>&1; echo $?)" $'0\n0'
