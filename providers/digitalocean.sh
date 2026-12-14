@@ -311,8 +311,8 @@ digitalocean_json() {
          domain:(.live_domain // ((url_of // "") | sub("^https?://";"") | sub("/.*$";"") | if . == "" then null else . end)),
          url:url_of, dashboardUrl:"'"$DIGITALOCEAN_DASHBOARD"'/\(.id)",
          lastAt:($new.created_at | t), lastState:($new.phase // null), liveAt:(($live.updated_at // $live.created_at) | t),
-         lastSha:(($live | sha_of) // ($new | sha_of)),
-         lastMsg:($live.cause // $new.cause // null),
+         lastSha:($live | sha_of),
+         lastMsg:($live.cause // null),
          fetchError:(._d.fetchError // null), phase:($new.phase // null | phase),
          latestId:($new.id // null), latestSha:($new | sha_of)} ]
     | sort_by((.name // "") | ascii_downcase)'
@@ -522,7 +522,7 @@ digitalocean_logs() {
   # `deploys logs` calls <app> <lines> <deployId>, positional; the flags work too.
   while [ $# -gt 0 ]; do case "$1" in
     --id) [ $# -ge 2 ] || die "--id needs a deploy id"; d="$2"; shift 2 ;;
-    --component) only="${2:-}"; shift 2 ;;
+    --component) [ $# -ge 2 ] || die "--component needs a name"; only="$2"; shift 2 ;;
     -*) die "Unknown option $1. Usage: digitalocean_logs <app> [lines] [deployId | --id <deployment>] [--component <name>]" ;;
     '') shift ;;
     *[!0-9]*) d="$1"; shift ;;

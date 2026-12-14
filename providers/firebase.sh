@@ -142,7 +142,7 @@ firebase_json() {
   done < <(printf '%s' "$sites" | jq -r "$FIREBASE_JQ"'(.sites // [])[] | sid')
   # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
   wait ${pids[@]+"${pids[@]}"}
-  rows="$(cat "$tmpd"/* 2>/dev/null)"; rm -rf "$tmpd"
+  rows="$(cat "$tmpd"/* 2>/dev/null)" || rows=""; rm -rf "$tmpd"
   jq -n --argjson sites "$sites" --arg p "$p" --slurpfile rows <(printf '%s' "$rows") "$FIREBASE_JQ"'
     ($rows | map({(.site): .}) | add // {}) as $by
     | [($sites.sites // [])[] | . as $s | ($s | sid) as $id | ($by[$id] // {rel:[]}) as $x | ($x.rel[0] // {}) as $new

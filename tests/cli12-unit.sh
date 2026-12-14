@@ -277,7 +277,7 @@ ics="$tmp/cal.ics"
 printf 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nDTSTART;VALUE=DATE:20261224\r\nDTEND;VALUE=DATE:20261227\r\nSUMMARY:Holiday\r\n  freeze\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nDTSTART:20261201T150000\r\nDTEND:20261201T170000\r\nSUMMARY:Launch\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nDTSTART:20261202T230000Z\r\nDTEND:20261203T010000Z\r\nSUMMARY:Night\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nDTSTART;VALUE=DATE:20200101\r\nSUMMARY:Past\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nDTSTART;VALUE=DATE:20261230\r\nRRULE:FREQ=YEARLY\r\nSUMMARY:Yearly\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n' > "$ics"
 rm -f "$WINDOW"; echo '{"tz":"Europe/Berlin","deny":[]}' > "$WINDOW"
 out="$(DEPLOYS_NOW="mon 10:00 2026-11-23" freeze_main import "$ics" 2>&1)"
-expect "import: rules written, past and repeating events left out" "$(jq -c '[.deny[] | [(.dates|join(",")), (.from // ""), (.to // ""), (.reason // "")]]' "$WINDOW")" '[["2026-12-24,2026-12-25,2026-12-26","","","Holiday freeze"],["2026-12-01","15:00","17:00","Launch"],["2026-12-02,2026-12-03","","","Night"]]'
+expect "import: rules written, past and repeating events left out, a UTC event in the window's zone" "$(jq -c '[.deny[] | [(.dates|join(",")), (.from // ""), (.to // ""), (.reason // "")]]' "$WINDOW")" '[["2026-12-24,2026-12-25,2026-12-26","","","Holiday freeze"],["2026-12-01","15:00","17:00","Launch"],["2026-12-03","00:00","02:00","Night"]]'
 expect "import: tz stays" "$(jq -r .tz "$WINDOW")" "Europe/Berlin"
 expect "import: says what it skipped" "$(echo "$out" | grep -c 'repeating')" "1"
 DEPLOYS_NOW="mon 10:00 2026-11-23" freeze_main import "$ics" >/dev/null 2>&1
@@ -293,6 +293,10 @@ rm -f "$WINDOW"
 # --- freeze import: an event that ends at midnight closes its own evening only ---
 printf 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nDTSTART:20261210T220000\r\nDTEND:20261211T000000\r\nSUMMARY:Late\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nDTSTART:20261212T220000\r\nDTEND:20261213T020000\r\nSUMMARY:Overnight\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n' > "$tmp/mid.ics"
 expect "ics: an end at midnight next day is the end of the day" "$(freeze_ics_rules "$(freeze_ics_events "$tmp/mid.ics")" 2026-11-23 | jq -c '[.[] | [(.dates|join(",")), .from, .to]]')" '[["2026-12-10","22:00","24:00"],["2026-12-12,2026-12-13",null,null]]'
+
+# --- freeze import: an event in another zone (TZID) closes its own hours in the window's zone ---
+printf 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nDTSTART;TZID=America/New_York:20271224T200000\r\nDTEND;TZID=America/New_York:20271224T230000\r\nSUMMARY:Launch NY\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nDTSTART;TZID=Europe/Berlin:20271223T100000\r\nDTEND;TZID=Europe/Berlin:20271223T120000\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n' > "$tmp/tz.ics"
+expect "ics: TZID New York into Berlin, the window's own zone as is" "$(freeze_ics_rules "$(freeze_ics_localize "$(freeze_ics_events "$tmp/tz.ics")" Europe/Berlin)" 2026-11-23 | jq -c '[.[] | [(.dates|join(",")), .from, .to]]')" '[["2027-12-25","02:00","05:00"],["2027-12-23","10:00","12:00"]]'
 
 # --- rules: per-project overrides tune a rule's numbers and can switch a rule off for one project ---
 nowt="$(date +%s)"

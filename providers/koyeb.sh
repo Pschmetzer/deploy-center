@@ -119,7 +119,7 @@ koyeb_json() {
   done < <(printf '%s' "$out" | jq -r '.services[].id // empty')
   # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
   wait ${pids[@]+"${pids[@]}"}
-  rows="$(cat "$tmpd"/* 2>/dev/null)"; rm -rf "$tmpd"
+  rows="$(cat "$tmpd"/* 2>/dev/null)" || rows=""; rm -rf "$tmpd"
   printf '%s' "$out" | jq --slurpfile rows <(printf '%s' "$rows") "$KOYEB_JQ"'
     ($rows | map({(.id): .}) | add // {}) as $by
     | [.services[] | . as $s | ($by[$s.id] // {}) as $x | ($x.dep // null) as $d

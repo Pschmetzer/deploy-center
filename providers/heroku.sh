@@ -186,7 +186,7 @@ heroku_json() {
   done < <(printf '%s' "$apps" | jq -r '.[].name')
   # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
   wait ${pids[@]+"${pids[@]}"}
-  rows="$(cat "$tmpd"/* 2>/dev/null)"; rm -rf "$tmpd"
+  rows="$(cat "$tmpd"/* 2>/dev/null)" || rows=""; rm -rf "$tmpd"
   # The app list through a file, not --argjson: a large account would pass the argument size limit.
   jq -n --slurpfile appsf <(printf '%s' "$apps") --slurpfile rows <(printf '%s' "$rows") "$HEROKU_JQ"'($appsf[0] // []) as $apps |
     ($rows | map({(.name): .}) | add // {}) as $by
