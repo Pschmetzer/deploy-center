@@ -12,18 +12,18 @@
 BUDGET="$CONFIG_DIR/budget.json"
 
 price_main() {  # price_main [set <p> <usd> | unset <p>]
-  local p="${2:-}" v="${3:-}" tmp
+  local p="${2:-}" v="${3:-}"
   case "${1:-}" in
     set|unset)
       case "$p" in vercel|render) ;; *) die "Usage: deploys price set <vercel|render> <usd per build minute> | unset <vercel|render>" ;; esac
       [ -f "$PRICES" ] || echo '{}' > "$PRICES"
-      tmp="$(mktemp "$CONFIG_DIR/prices.XXXXXX")" || die "Could not write $PRICES."
+      json_keep "$PRICES"
       if [ "$1" = set ]; then
         [[ "$v" =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "The price is dollars per build minute, a number like 0.008."
-        jq --arg k "${p}UsdPerMinute" --argjson v "$v" '.[$k] = $v' "$PRICES" > "$tmp" && mv "$tmp" "$PRICES"
+        jq --arg k "${p}UsdPerMinute" --argjson v "$v" '.[$k] = $v' "$PRICES" | atomic_write "$PRICES" || die "Could not write $PRICES."
         echo "One $p build minute costs \$$v here (for plan, simulate and ledger, where no billing says it)."
       else
-        jq --arg k "${p}UsdPerMinute" 'del(.[$k])' "$PRICES" > "$tmp" && mv "$tmp" "$PRICES"
+        jq --arg k "${p}UsdPerMinute" 'del(.[$k])' "$PRICES" | atomic_write "$PRICES" || die "Could not write $PRICES."
         echo "No price set for $p."
       fi ;;
     "")
@@ -80,7 +80,7 @@ plan_from() {  # plan_from <preview rows JSON> <facts JSON>  (rows as deploy-cha
 
 plan_print() {  # stdin: plan JSON
   jq -r 'def usd: if . == null then "?" else "$\(. * 100 | round / 100)" end;
-    (.projects[] | ("  \(.platform)  \(.name)  \(.action)\(if .commits then "  (\(.commits) commits)" else "" end)  ≈ \(.usd | usd)\(if .minutes then ", \(.minutes) min" else "" end)\(if .rule then "  rule: \(.rule.name // "#\(.rule.index + 1)") -> \(.rule.then)" else "" end)\(if .ci then "  checks: \(.ci.state)" else "" end)\(if .reason then "  (\(.reason))" else "" end)"),
+    (.projects[] | ("  \(.platform)  \(.name)  \(.action)\(if .commits then "  (\(.commits) commit\(if .commits == 1 then "" else "s" end))" else "" end)  ≈ \(.usd | usd)\(if .minutes then ", \(.minutes) min" else "" end)\(if .rule then "  rule: \(.rule.name // "#\(.rule.index + 1)") -> \(.rule.then)" else "" end)\(if .ci then "  checks: \(.ci.state)" else "" end)\(if .reason then "  (\(.reason))" else "" end)"),
       (if .envDiff then "      env names: production and preview differ" + ([(if (.envDiff.onlyProduction | length) > 0 then " — only in production: \(.envDiff.onlyProduction | join(", "))" else empty end),
          (if (.envDiff.onlyPreview | length) > 0 then " — only in preview: \(.envDiff.onlyPreview | join(", "))" else empty end)] | join("")) else empty end)),
     (if any(.projects[]; .envDiff != null) then "Variable names differ between production and preview in \([.projects[] | select(.envDiff != null)] | length) project(s): names only, see deploys env-diff <project>." else empty end),
@@ -90,7 +90,7 @@ plan_print() {  # stdin: plan JSON
          elif (.reason // "" | test("^risk is")) then "look at deploys diff \(.name), then deploys deploy \(.name)"
          elif .ci then "deploys deploy-changed --when-green --only \(.name) --yes once its checks pass"
          else "deploys deploy \(.name)" end)),
-    "Would start \(.total.builds) builds, ≈ \(.total.usd | usd)\(if .total.unpriced > 0 then " (\(.total.unpriced) without a price)" else "" end).",
+    "Would start \(.total.builds) build\(if .total.builds == 1 then "" else "s" end), ≈ \(.total.usd | usd)\(if .total.unpriced > 0 then " (\(.total.unpriced) without a price)" else "" end).",
     (if .window.denied then "The deploy window is closed now (\(.window.reason)): --yes needs --force \"why\"." else empty end),
     (if .budget then
        (if .budget.spentUsd == null then "Budget $\(.budget.monthlyUsd) a month: what was spent this month could not be read."

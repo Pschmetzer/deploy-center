@@ -116,7 +116,7 @@ morning_text() {
     "  Merged PRs: \(.merged | length)", (.merged[] | "    \(.repo)#\(.pr) \(.title)"),
     "  Handed to autofix: \(.autofix.handedOver)\(if .autofix.handedOver > 0 then " (\(.autofix.projects | join(", ")))" else "" end)",
     (if .waiting == null then "  Still waiting: not read (offline, or the platforms could not be asked)"
-     else "  Still waiting: \(.waiting | length)", (.waiting[] | "    \(.name) (\(.platform))\(if .commits then ", \(.commits) commits" else "" end)") end),
+     else "  Still waiting: \(.waiting | length)", (.waiting[] | "    \(.name) (\(.platform))\(if .commits then ", \(.commits) commit\(if .commits == 1 then "" else "s" end)" else "" end)") end),
     (if .codex then "  Codex bugs: \(.codex.findings)"
        + (if .codex.high > 0 then " (\(.codex.high) high)" else "" end)
        + (if (.codex.repos | length) > 0 then " in " + (.codex.repos | map("\(.repo) \(.findings)") | join(", ")) else "" end)
@@ -133,7 +133,7 @@ morning_text() {
 
 # morning_line: stdin is morning JSON; the one line of the notification.
 morning_line() {
-  jq -r '"\(.deployed | length) deployed, \(.failed | length) failed, \(.merged | length) PRs merged"
+  jq -r '"\(.deployed | length) deployed, \(.failed | length) failed, \(.merged | length) PR\(if (.merged | length) == 1 then "" else "s" end) merged"
     + (if .waiting == null then "" else ", \(.waiting | length) waiting" end)
     + (if .autofix.handedOver > 0 then ", \(.autofix.handedOver) to autofix" else "" end)
     + (if .codex and .codex.findings > 0 then ", \(.codex.findings) Codex finding\(if .codex.findings > 1 then "s" else "" end)" else "" end)'
@@ -145,7 +145,7 @@ morning_schedule() {
   case "${1:-status}" in
     on)
       local at="${2:-08:00}"
-      case "$at" in [0-2][0-9]:[0-5][0-9]) [ "$((10#${at%%:*}))" -le 23 ] || die "The time is HH:MM, 00:00 to 23:59." ;; *) die "The time is HH:MM, 00:00 to 23:59." ;; esac
+      case "$at" in [0-2][0-9]:[0-5][0-9]) [ "$((10#${at%%:*}))" -le 23 ] || die_usage "The time is HH:MM, 00:00 to 23:59." ;; *) die_usage "The time is HH:MM, 00:00 to 23:59." ;; esac
       require_write "morning schedule"
       job_on "$MORNING_LABEL" "@$at" DeployCenter-morning morning
       ! command -v launchctl >/dev/null 2>&1 || echo "The morning report runs every day at $at (file: $(morning_dir)/<date>.txt, log: ~/Library/Logs/DeployCenter-morning.log)." ;;
