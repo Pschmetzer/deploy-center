@@ -155,19 +155,19 @@
 </ul>
 <p>Und am Ende des Tages stehen dreißig Merges und, mit Auto-Deploy, dreißig Builds.</p>
 <h2 id="conflicts">1. Ein Durchlauf hält Pull Requests mergebar</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys prs                       # jeder offene Pull Request von dir und was ihn blockiert
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Ein Durchlauf hält Pull Requests mergebar"><code class="language-bash">deploys prs                       # jeder offene Pull Request von dir und was ihn blockiert
 deploys prs run --dry-run         # was ein Durchlauf tun würde
 deploys prs set autoResolve on    # Konflikte lösen (Standard: aus)
 deploys prs schedule on           # alle 5 Minuten ein Durchlauf</code></pre>
 <p>Ein Durchlauf mergt den Basis-Branch in jeden Pull Request mit Konflikt, in einem temporären Worktree. Schafft git das nicht allein, löst ein Claude ohne Oberfläche den Konflikt und lässt die Checks des Repos laufen; gepusht wird nur, wenn keine Markierung übrig ist und die Checks bestehen. Mit <code>autoMerge</code> mergt er die grünen. Beides bleibt aus, bis du es einschaltest. Mehr dazu: <a href="/de/anleitungen/pull-requests-konfliktfrei-halten-und-mergen/">viele Pull Requests konfliktfrei halten</a>.</p>
 <h2 id="checkouts">2. Checkouts auf origin halten und Liegengebliebenes retten</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">deploys repos status              # was jeder Checkout ist und was ein Sync täte
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Checkouts auf origin halten und Liegengebliebenes retten"><code class="language-bash">deploys repos status              # was jeder Checkout ist und was ein Sync täte
 deploys repos sync --yes          # zurück auf origin, nur wo nichts verloren geht
 deploys repos stranded            # Ordner mit Arbeit, die niemand committet oder gepusht hat
 deploys repos rescue shop-web-wt --yes   # ein neuer Branch und ein Entwurfs-PR</code></pre>
 <p><code>repos sync</code> bewegt einen Checkout nur, wenn dabei nichts verloren gehen kann; alles andere wird genannt und bleibt dir. <code>rescue</code> fasst den Ordner nie an: Es baut den Commit in einem temporären Index, pusht ihn als neuen Branch mit Entwurfs-PR und lehnt ab, wenn die Änderungen etwas enthalten, das wie ein Geheimnis aussieht. Mehr dazu: <a href="/de/anleitungen/checkouts-auf-origin-main-halten-und-arbeit-retten/">lokale Checkouts auf origin/main halten</a>.</p>
 <h2 id="deploy">3. Einmal deployen, nicht je Merge</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">deploys sessions --summary        # heutige Cloud-Sessions: gestartet, mit PR, gemergt, live
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Einmal deployen, nicht je Merge"><code class="language-bash">deploys sessions --summary        # heutige Cloud-Sessions: gestartet, mit PR, gemergt, live
 deploys deploy-changed            # was gemergt und nicht live ist; startet nichts
 deploys deploy-changed --when-green --yes   # ein Deploy je Projekt, CI grün</code></pre>
 <p>Mit Auto-Deploy aus kosten Merges nichts. Ein <code>deploy-changed</code> macht aus den Merges des Tages einen Build je Projekt, und <code>--when-green</code> nimmt nur Commits, deren CI bestanden hat. Nichts startet ohne <code>--yes</code> oder einen Klick.</p>
@@ -234,7 +234,7 @@ deploys deploy-changed --when-green --yes   # ein Deploy je Projekt, CI grün</c
       <li><a href="/datenschutz.html">Datenschutz</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
+  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

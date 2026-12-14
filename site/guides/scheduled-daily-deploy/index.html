@@ -192,11 +192,11 @@
 <p class="langnote"><a href="/de/anleitungen/taeglicher-deploy-nach-zeitplan/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="look">1. Look before you schedule</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys changed                       # what would go live
+<pre tabindex="0" role="region" aria-label="Code example: Look before you schedule"><code class="language-bash">deploys changed                       # what would go live
 deploys deploy-changed --when-green   # the list, with CI verdicts; starts nothing</code></pre>
 <p>Run these a few days by hand. If the list is what you expect, schedule it.</p>
 <h2 id="mac">2. On your Mac</h2>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">deploys schedule daily 09:00 --when-green   # once a day at 09:00, only green commits
+<pre tabindex="0" role="region" aria-label="Code example: On your Mac"><code class="language-bash">deploys schedule daily 09:00 --when-green   # once a day at 09:00, only green commits
 deploys schedule status                     # is it set up, and with which arguments
 deploys schedule off                        # remove it</code></pre>
 <p>The job runs <code>deploys deploy-changed --yes</code> with the options you gave, through launchd, or prints the cron line. The same rules apply as for a deploy by hand: the <a href="/guides/deploy-freeze-friday/">deploy window</a> can refuse it, your <code>pre-deploy</code> and <code>post-deploy</code> hooks run around it, and a budget set with <code>deploys budget set</code> stops it before going over.</p>
@@ -213,7 +213,7 @@ deploys schedule off                        # remove it</code></pre>
 
 <h2 id="prepare">5. Get it ready instead of starting it</h2>
 <p>Want the morning list without a deploy that starts on its own? <code>deploys prepare</code> runs at a set time, checks its conditions and saves what would go live. It starts nothing, unless the entry was saved with <code>--yes</code>; then it goes on to <code>deploy-changed --yes</code> with the same filters.</p>
-<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">deploys prepare on 08:30 --weekdays --when-green --no-freeze   # check each weekday morning, start nothing
+<pre tabindex="0" role="region" aria-label="Code example: Get it ready instead of starting it"><code class="language-bash">deploys prepare on 08:30 --weekdays --when-green --no-freeze   # check each weekday morning, start nothing
 deploys prepare show                                          # what it got ready, and the command that starts it
 deploys prepare status
 deploys prepare off</code></pre>
@@ -283,7 +283,7 @@ deploys prepare off</code></pre>
       <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

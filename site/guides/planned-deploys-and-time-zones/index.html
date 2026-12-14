@@ -178,24 +178,24 @@
 <p class="langnote"><a href="/de/anleitungen/geplante-deploys-und-zeitzonen/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="agenda">1. Everything planned</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys agenda                   # the next 7 days
+<pre tabindex="0" role="region" aria-label="Code example: Everything planned"><code class="language-bash">deploys agenda                   # the next 7 days
 deploys agenda --days 14 --zones America/New_York</code></pre>
 <p>The answer (made-up names):</p>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">Planned for the next 7 day(s):
+<pre tabindex="0" role="region" aria-label="Code example: Everything planned (2)"><code class="language-bash">Planned for the next 7 day(s):
   Mon 2026-12-14 03:00  nightly    security check of every repo
   Mon 2026-12-14 20:00  evening    evening report
   Fri 2026-12-18 16:00  deploy-at  vercel:shop-web   CLOSED: Friday afternoon (it would be refused)</code></pre>
 <p>Times are this machine's. Only runs that can deploy are checked against the window; the nightly check and the evening report do not deploy.</p>
 <h2 id="zones">2. The window in every zone</h2>
-<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">deploys zones --zones Europe/Berlin,America/New_York,Asia/Tokyo
+<pre tabindex="0" role="region" aria-label="Code example: The window in every zone"><code class="language-bash">deploys zones --zones Europe/Berlin,America/New_York,Asia/Tokyo
 deploys zones --at 18:00         # 18:00 here: what time for the others, window open?</code></pre>
-<pre tabindex="0" role="region" aria-label="Code example 4"><code class="language-bash">Closed times of the deploy window, next 7 days (window.json read in Europe/Berlin):
+<pre tabindex="0" role="region" aria-label="Code example: The window in every zone (2)"><code class="language-bash">Closed times of the deploy window, next 7 days (window.json read in Europe/Berlin):
   Europe/Berlin            America/New_York         Asia/Tokyo               reason
   Fri 12-18 15:00 - 24:00  Fri 12-18 09:00 - 18:00  Fri 12-18 23:00 - Sat 12-19 08:00  Friday afternoon</code></pre>
 <p>The window is read in its own <code>tz</code>, or this machine's zone, as <code>deploys window</code> reads it; a rule over midnight belongs to the day it starts.</p>
 <h2 id="save">3. Save the team's zones</h2>
 <p>Without <code>--zones</code> the list comes from <code>zones.json</code> in the config folder, at most six zones, else this machine's zone and UTC:</p>
-<pre tabindex="0" role="region" aria-label="Code example 5"><code class="language-json">{"zones": ["Europe/Berlin", "America/New_York", "Asia/Tokyo"]}</code></pre>
+<pre tabindex="0" role="region" aria-label="Code example: Save the team&#x27;s zones"><code class="language-json">{"zones": ["Europe/Berlin", "America/New_York", "Asia/Tokyo"]}</code></pre>
 <p><code>deploys agenda --zones</code> without names then adds each time in those zones too.</p>
 <h2 id="next">4. Set up what is planned</h2>
 <p>A daily deploy: <a href="/guides/scheduled-daily-deploy/">deploy once a day on a schedule</a>. The closed times: <a href="/guides/deploy-freeze-friday/">a deploy freeze for Friday afternoon</a> and <a href="/guides/deploy-freezes-in-your-calendar/">freezes in your calendar</a>. A slot that went well before: <a href="/guides/best-time-to-deploy/">the best time to deploy</a>.</p>
@@ -261,7 +261,7 @@ deploys zones --at 18:00         # 18:00 here: what time for the others, window 
       <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

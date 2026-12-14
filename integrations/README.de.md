@@ -1,9 +1,9 @@
 # Integrationen
 
-Die deutsche Fassung von [README.md](README.md). Die Seiten der einzelnen Integrationen sind englisch.
+Die deutsche Fassung von [README.md](README.md).
 
 Kleine Erweiterungen, die die `deploys`-CLI aufrufen. Jede liest nur. Ausnahmen sind die GitHub Action, wenn ein
-Workflow `deploy: true` setzt (auch der Freigabe-Workflow des Digests, nachdem ein Mensch freigegeben hat), der MCP-Server, wenn er mit `DEPLOYS_MCP_ALLOW_DEPLOY=1` gestartet wird, und die Raycast-Erweiterung, nachdem du einen Deploy bestätigt hast. Auto-Deploy
+Workflow `deploy: true` setzt (auch der Freigabe-Workflow des Digests, nachdem ein Mensch freigegeben hat), der MCP-Server, wenn er mit `DEPLOYS_MCP_ALLOW_DEPLOY=1` gestartet wird, und die Raycast-Erweiterung, die VS-Code-Erweiterung, das Neovim-Plugin und das Emacs-Paket, nachdem du einen Deploy bestätigt hast. Auto-Deploy
 bleibt aus: Nichts hier deployt, ohne dass ein Mensch darum bittet.
 
 | Ordner | Was er tut |
@@ -18,12 +18,36 @@ bleibt aus: Nichts hier deployt, ohne dass ein Mensch darum bittet.
 | [raycast/](raycast/) | Eine Raycast-Erweiterung mit 18 Befehlen: Waiting Deploys, Deploy Status, Search Projects, Timeline, Idle Projects, Certificates, Deploy Costs, Costs, Rollback Preview, Is It Live?, Site Checks, Repo Checks, Search Journal, Guard Status, Deploy All Changed, Deploy Project und zwei Einträge in der Menüleiste (die Zahl der wartenden Projekte und die Kosten). Sie deployt erst nach einer Bestätigung. Noch nicht im Raycast Store ([PUBLISHING.md](raycast/PUBLISHING.md)). |
 | [alfred/](alfred/) | Alfred-Script-Filter: Projekte, die bauen, fehlgeschlagen sind oder warten (↵ zeigt eines in Deploy Center, ⌘↵ öffnet seine Website), die Kosten des nächsten Deploys, eine Vorschau auf den Rollback, die Kosten des Monats, die Zeitleiste, eine Suche im Journal, der Zustand des Wächters und die fünfzehn Seiten-Checks. Nur lesend. |
 | [swiftbar/](swiftbar/) | Ein Menüleisten-Plugin für SwiftBar und xbar: `✗1 ⚙1 ⏳3` (fehlgeschlagen, baut, wartet) für alle, die die CLI ohne die Mac-App nutzen; ein Klick zeigt ein Projekt in Deploy Center, sein Untermenü öffnet das Build-Log oder die Website. Nur lesend. |
-| [prompt/](prompt/) | Ein Baustein für den Shell-Prompt (Starship, zsh, bash, fish) und die tmux-Statuszeile: `✗1 ⚙1 ⏳3`, aus einem Cache, der sich im Hintergrund aktualisiert, sodass der Prompt nie wartet. Nur lesend. |
+| [prompt/](prompt/) | Ein Baustein für den Shell-Prompt (Starship, zsh, bash, fish, Nushell), die Statuszeile von tmux oder Zellij, WezTerm, SketchyBar, Hammerspoon oder Übersicht auf dem Mac und Waybar, Polybar, i3blocks oder das Xfce-Panel unter Linux: `✗1 ⚙1 ⏳3`, aus einem Cache, der sich im Hintergrund aktualisiert, sodass der Prompt nie wartet. Nur lesend. |
 | [vscode/](vscode/) | Eine VS-Code-Erweiterung, auch für Cursor und Windsurf (Open VSX): `⏳ 3 waiting` in der Statusleiste für das Repo dieses Ordners, ein Projektbaum, Deploy mit Bestätigung, das Build-Log und „Copy for AI“, „Is This Commit Live Yet?“, „Why Is It Not Live?“, die Seiten- und Repo-Checks, die Kosten und eine Rollback-Vorschau. Deployt, macht einen Rollback oder stoppt einen Build erst nach einem Klick und einer Bestätigung. |
+| [neovim/](neovim/) | Ein Neovim-Plugin: `:Deploys` listet fehlgeschlagene, bauende und wartende Projekte, mit „Warum ist es nicht live?“, dem Build-Log, „Ist dieser Commit schon live?“ und `✗1 ⚙1 ⏳3` für die Statuszeile. `:DeploysDeploy` deployt erst nach deiner Bestätigung. |
+| [emacs/](emacs/) | Ein Emacs-Paket: `M-x deploy-center` listet fehlgeschlagene, bauende und wartende Projekte, mit „Warum ist es nicht live?“, dem Build-Log, „Ist dieser Commit schon live?“ und `✗1 ⚙1 ⏳3` in der Modeline. `deploy-center-deploy` deployt erst, wenn du yes tippst. |
+| [ide/](ide/) | External Tools für JetBrains-IDEs (IntelliJ IDEA, WebStorm, PyCharm und die übrigen) Tasks für Zed und ein Build-System für Sublime Text: was baut, fehlschlug und wartet, warum ein Projekt nicht live ist, sein Build-Log und „ist HEAD live?“, für das Projekt des offenen Ordners. Nur lesend. |
+| [fzf/](fzf/) | Eine Projektauswahl fürs Terminal mit fzf: Fehlgeschlagenes, Bauendes, Wartendes und Live in einer Liste, `deploys why` in der Vorschau, Build-Log und Website auf einer Taste; Enter gibt `plattform:name` für andere Befehle aus. Strg-D deployt erst nach einer j/N-Frage. |
+| [rofi/](rofi/) | Dieselbe Liste in rofi, wofi, fuzzel, bemenu oder dmenu unter Linux: Projekt wählen, dann warum es nicht live ist, die Seite, das Build-Log im Terminal oder ein Deploy hinter einem zweiten Menü, das auf „Nein“ steht. |
 | [digest/](digest/) | Ein täglicher Überblick über das, was wartet, Commits von Agenten und von Menschen getrennt, als Markdown, als Issue und als Webhook-Nachricht. Ein Mensch gibt mit einem Knopf oder dem Label `deploy-approved` frei; ein Beispiel-Workflow deployt dann nur die freigegebenen Projekte. |
 | [docker/](docker/) | Ein Linux-Image mit `deploys` und seinen Werkzeugen, für CI. |
 | [vercel-shim/](vercel-shim/) | Ein kleines `vercel` vor der echten Vercel-CLI, das ihr den Token aus dem Schlüsselbund übergibt, den Deploy Center dort hält, damit ein einfaches `vercel` nicht erneut zum Anmelden auffordert. Es startet nie selbst einen Build. |
 | [VERIFY.de.md](VERIFY.de.md) | Wie du ein Release prüfst: SHA-256, `codesign`, `spctl`. |
+
+Anleitungen auf der Website, eine je Erweiterung:
+
+- action: [Aus GitHub Actions auf Vercel deployen](https://deploycenter.app/de/anleitungen/vercel-aus-github-actions-deployen/)
+- hooks: [Vor dem Push sehen, wie viele Builds er startet](https://deploycenter.app/de/anleitungen/vor-dem-push-sehen-wie-viele-builds-er-startet/)
+- badge: [Ein Deploy-Status-Badge in der README](https://deploycenter.app/de/anleitungen/deploy-status-badge-in-der-readme/)
+- statuspage: [Eine Statusseite für deine Deploys einrichten](https://deploycenter.app/de/anleitungen/deploy-statusseite-einrichten/)
+- notify: [Jeden Deploy an Slack, Discord, Teams oder ntfy senden](https://deploycenter.app/de/anleitungen/jeden-deploy-an-slack-discord-teams-oder-ntfy-senden/)
+- claude-code: [Das Claude-Code-Plugin: deployen erst nach deinem Ja](https://deploycenter.app/de/anleitungen/claude-code-plugin-deployen-erst-nach-deinem-ja/)
+- raycast, alfred, swiftbar, prompt: [Deploys in Raycast, Alfred, SwiftBar und im Prompt](https://deploycenter.app/de/anleitungen/deploys-in-raycast-alfred-swiftbar-und-im-prompt/)
+- vscode: [Aus VS Code, Cursor oder Windsurf deployen](https://deploycenter.app/de/anleitungen/aus-vs-code-cursor-oder-windsurf-deployen/)
+- neovim: [Deploy-Status und Deploys von Hand in Neovim](https://deploycenter.app/de/anleitungen/deploy-status-und-deploys-in-neovim/)
+- emacs: [Deploy-Status und Deploys von Hand in Emacs](https://deploycenter.app/de/anleitungen/deploy-status-und-deploys-in-emacs/)
+- ide: [Deploy-Status in JetBrains-IDEs und Zed](https://deploycenter.app/de/anleitungen/deploy-status-in-jetbrains-ides-und-zed/)
+- fzf: [Ein Projekt mit fzf wählen und deployen](https://deploycenter.app/de/anleitungen/ein-projekt-mit-fzf-waehlen-und-deployen/)
+- rofi, prompt unter Linux: [Deploy-Status unter Linux: Waybar, rofi und tmux](https://deploycenter.app/de/anleitungen/deploy-status-auf-dem-linux-desktop-waybar-rofi-und-tmux/)
+- digest: [Agenten-Deploys einmal am Tag per Digest freigeben](https://deploycenter.app/de/anleitungen/agenten-deploys-einmal-am-tag-per-digest-freigeben/)
+- docker: [Deploy-Berichte mit Docker auf einem Server](https://deploycenter.app/de/anleitungen/deploy-berichte-mit-docker-auf-einem-server/)
+- vercel-shim: [Die Vercel-CLI nicht mehr ständig neu anmelden](https://deploycenter.app/de/anleitungen/vercel-cli-nicht-mehr-staendig-neu-anmelden/)
 
 Tests: `integrations/tests/run.sh`. Sie nutzen ein Ersatz-`deploys`, -`curl` und -`gh` und brauchen deshalb
 weder Netz noch Konten. Die MCP-Tests brauchen außerdem `node` und `npm ci` in `mcp/`, die Tests der Action
@@ -41,9 +65,14 @@ und des Freigabe-Workflows `ruby` und die VS-Code-Tests `npm ci` in `vscode/`; j
 | Claude-Code-Plugin | der Hook (welche Befehle zählen), die Dateien mit `claude plugin validate`, wenn installiert | eine Sitzung gegen echte Konten |
 | pre-push-Hook | welche Pushes Builds starten, die Zeitlimits | — |
 | VS-Code-Erweiterung | der CLI-Aufruf, das Modell, das Maskieren, die Eingrenzung; der Controller gegen ein Ersatz-`vscode` (Bestätigung, doppelter Start, ein Repo deployen, Fehler, Copy for AI) | in einem echten Editor (kein Lauf mit `@vscode/test-electron`) |
+| Neovim-Plugin | die Liste und ihre Reihenfolge, ein Name auf zwei Hosts, why, is-live, Abbrechen startet nichts, Deployen startet nur den Deploy des Anbieters, deutsche Texte, eine CLI, die fehlschlägt oder fehlt (Neovim ohne Oberfläche) | in deiner eigenen Neovim-Einrichtung |
+| Emacs-Paket | der Listen-Buffer und seine Reihenfolge, ein Name auf zwei Hosts, why, log, is-live, „nein“ startet nichts, „ja“ startet nur den Deploy des Anbieters, deutsche Texte, eine CLI, die fehlschlägt oder fehlt, der Modeline-Modus, das Kompilieren (Emacs im Batch-Modus, ERT) | in deiner eigenen Emacs-Einrichtung |
 | Raycast-Erweiterung | Typprüfung, Lint; die Log-Regeln sind dieselben wie bei VS Code | die Befehle in Raycast |
 | Alfred-Filter | die JSON-Einträge, die Sortierung, die Suche, eine CLI, die fehlschlägt, die Prüfung der Namen | in Alfred |
-| Prompt-Baustein | die Zahlen, die tmux-Farben, die Aktualisierung im Hintergrund und ihre Sperre, ein frischer Cache, der nichts startet, eine CLI, die fehlschlägt | in einer echten Shell oder tmux |
+| Prompt-Baustein und SketchyBar | die Zahlen, die tmux-Farben, das Waybar-JSON und die Tags für den Xfce-Generic-Monitor (auch auf Deutsch), die Aktualisierung im Hintergrund und ihre Sperre, ein frischer Cache, der nichts startet, eine CLI, die fehlschlägt; Beschriftung und Farben in SketchyBar | in einer echten Shell, in tmux, Waybar, im Xfce-Panel oder in SketchyBar |
+| IDE-Hülle (JetBrains, Zed, Sublime Text) | das Projekt aus den Remotes des Ordners (GitHub, GitLab, mehrere, `upstream` ausgenommen), why, logs, is-live und seine Commit-Prüfung, deutsche Texte, eine fehlende CLI; die Zed-Tasks und das Sublime-Build-System rufen nur bekannte Befehle auf | in den IDEs |
+| fzf-Auswahl | die Liste und ihre Reihenfolge, deutsche Texte, Deploy mit Nein oder Ja beantwortet, eine CLI, die keine Liste liefert | in fzf |
+| rofi- und dmenu-Menü | der Skript-Modus von rofi und `--menu` mit einem Ersatz-Menü: die Liste, die Aktionen, das zweite Menü mit Nein zuerst, Nein startet nichts, Ja startet nur den Deploy des Hosts, deutsche Texte, ein fehlendes `deploys-fzf.sh` | in rofi, wofi, fuzzel oder dmenu |
 | SwiftBar-Plugin | der Titel und die Menüzeilen, die Links, deutsche Texte, eine CLI, die fehlschlägt, kein Deploy-Punkt | in SwiftBar oder xbar |
 | vercel-Shim | welches `vercel` es startet (auch über einen Symlink und mit zwei Kopien im PATH), wann es das Token aus dem Schlüsselbund liest, kein Token für `build` und `dev`, keine Schleife, wenn es sich selbst aufrufen würde | auf einem Mac mit echtem Schlüsselbund und der echten Vercel-CLI |
 | Docker-Image | baut und führt `doctor` aus (von Hand) | ein Lauf gegen echte Konten |

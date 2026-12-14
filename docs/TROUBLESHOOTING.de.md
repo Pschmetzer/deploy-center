@@ -252,7 +252,7 @@ Der MCP-Server ist standardmäßig nur lesend. Deployen muss in der Umgebung des
 
 Er sucht in dieser Reihenfolge: `DEPLOYS_BIN`, die Kopie in `Deploy Center.app` (in `/Applications` oder `~/Applications`), dann `PATH`. Setze `DEPLOYS_BIN` auf die Datei, die du meinst, und prüfe, dass `deploys --version` im Terminal läuft.
 
-### "Find bugs with Claude" does nothing, or says it is not set up
+### „Mit Claude nach Bugs suchen“ tut nichts oder sagt, es sei nicht eingerichtet
 
 Der Bug-Scan führt die Claude-Code-CLI auf diesem Mac aus. Installiere sie und melde dich einmal an (`npm i -g @anthropic-ai/claude-code`, dann `claude login`) und melde `gh` an, weil es klont und den Pull Request öffnet. `deploys scan status --json` zeigt, was fehlt. Ein zweiter Scan eines Repos wird abgelehnt, solange einer läuft oder sein Scan-PR offen ist, und höchstens 4 Scans laufen pro 24 Stunden (`DEPLOYS_SCAN_PER_DAY`). Ein Scan, dessen Prozess weg ist (Neustart, Ruhezustand), wird als fehlgeschlagen markiert: Halte den Mac 10 bis 30 Minuten wach. Siehe [SCAN.de.md](SCAN.de.md).
 
@@ -260,9 +260,46 @@ Der Bug-Scan führt die Claude-Code-CLI auf diesem Mac aus. Installiere sie und 
 
 `deploys check` braucht `osv-scanner`, `gitleaks` und `semgrep` (`brew install osv-scanner gitleaks semgrep`). Ein fehlendes Werkzeug wird als fehlend angezeigt, die anderen laufen weiter. Gefundene Geheimnisse werden nie an Claude geschickt: Tausche sie aus.
 
-### Rollback did not do what I expected
+### Der Rollback tat nicht, was ich erwartet habe
 
 Ein Rollback geht auf das Deploy vor dem aktuellen zurück, bei jedem Host außer einem einfachen Deploy-Hook. Ist Auto-Deploy an, deployt der nächste Push wieder, schalte es also ab oder behebe den Fehler nach vorn. Er macht keine Datenbank-Migrationen und keine Änderungen an Umgebungsvariablen rückgängig. `deploys verify <project>` rollt bei einem 5xx von selbst zurück; `--no-rollback` meldet nur. Siehe [SAFE-DEPLOY.de.md](SAFE-DEPLOY.de.md).
+
+## Erweiterungen für Editor, Launcher und Menüleiste
+
+### VS Code, Cursor oder Windsurf sagt „deploys not found“
+
+Die Erweiterung sucht in der Einstellung `deployCenter.cliPath`, dann in `Deploy Center.app` unter `/Applications` oder
+`~/Applications`, dann im `PATH` (auch `/opt/homebrew/bin` und `/usr/local/bin`). Setz `deployCenter.cliPath` auf die Datei,
+die du meinst. In einem SSH-, WSL- oder Dev-Container-Fenster läuft die Erweiterung auf deinem eigenen Rechner und zeigt
+jedes Projekt, weil sie das Git-Remote des entfernten Ordners von dort nicht lesen kann. Siehe [integrations/vscode](../integrations/vscode/README.de.md).
+
+### Raycast findet `deploys`, aber nicht `vercel`, oder ein Schlüssel-Befehl scheitert
+
+Raycast startet Befehle mit einem kurzen `PATH`; die Ordner von Homebrew kommen dazu, andere nicht. Trag den Ordner von
+`vercel` (etwa einen globalen npm-Ordner) in den Einstellungen der Erweiterung unter **Extra PATH** ein. `deploys` bekommt
+nur einen Teil der Umgebung: Nenn die Namen, die ein Schlüssel-Befehl braucht (`OP_SERVICE_ACCOUNT_TOKEN`, `VAULT_ADDR`),
+in `DEPLOYS_PASS_ENV`, durch Kommas getrennt. Die VS-Code-Erweiterung macht es genauso. Siehe [integrations/raycast](../integrations/raycast/README.de.md).
+
+### Das SwiftBar-Plugin zeigt `Deploys ?`, oder das Prompt-Segment zeigt nichts
+
+`Deploys ?` heißt: Die CLI oder `jq` fehlt, oder kein Projekt ließ sich lesen; das Menü des Plugins sagt, was. Installier
+`jq` (`brew install jq`) und setz `DEPLOYS` in der Umgebung des Plugins, wenn die CLI woanders liegt. Das Prompt-Segment
+gibt nichts aus, solange alles live ist, und auch, bis seine erste Aktualisierung im Hintergrund fertig ist:
+`deploys-prompt.sh --refresh` liest die CLI sofort. Siehe [integrations/swiftbar](../integrations/swiftbar/README.de.md) und
+[integrations/prompt](../integrations/prompt/README.de.md).
+
+### Der pre-push-Hook sagt nichts
+
+Er schweigt absichtlich, wenn `deploys` oder `jq` fehlt, das Remote nicht auf GitHub liegt oder die Prüfung scheitert,
+und wenn kein Projekt dieses Repos noch bei jedem Push deployt. Nach `DEPLOYS_PREPUSH_TIMEOUT` Sekunden (Standard 20)
+meldet er „no answer“ und lässt den Push durch. Prüf, dass `git config deploys.prepush.skip` nicht `true` ist und
+`DEPLOYS_PREPUSH` nicht `off`. Siehe [integrations/hooks](../integrations/hooks/README.de.md).
+
+### Der vercel-Shim sagt „the real vercel CLI was not found“
+
+Installier die Vercel-CLI (`npm i -g vercel`) oder setz `VERCEL_REAL_BIN` auf sie. `command -v vercel` muss den Shim in
+`~/.local/bin` zeigen, vor der echten CLI im `PATH`. Ein Shim, der über eine zweite Kopie oder einen Symlink wieder auf
+sich selbst trifft, endet mit Exit 127. Siehe [integrations/vercel-shim](../integrations/vercel-shim/README.de.md).
 
 ## Ein Deploy wurde abgelehnt
 

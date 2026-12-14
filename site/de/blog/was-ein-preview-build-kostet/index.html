@@ -143,13 +143,13 @@
 <p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/blog/">Blog</a></p>
 <h1>Was ein Preview-Build kostet und wie du deine siehst</h1>
 <p class="answer">Eine Preview ist ein voller Build, keine günstige Kopie. Jeder Push auf einen Branch mit offenem Pull Request baut eine, und jedes verbundene Projekt baut seine eigene. Liste zuerst, was es gibt, und entscheide dann, welche ein Mensch öffnet.</p>
-<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-11">11. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-13">13. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
 <p class="langnote"><a href="/blog/what-a-preview-build-costs/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="same">Eine Preview kostet so viel wie ein Production-Build</h2>
 <p>Der Anbieter baut denselben Code mit denselben Schritten, eine Preview dauert also etwa so lange wie ein Production-Build. Der Unterschied ist nur, wer sie ansieht. Ein Production-Build bedient Besucher; eine Preview bedient einen Reviewer, und gibt es keinen, bedient sie niemanden.</p>
 <h2 id="see">Sieh, was es gibt</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys vercel previews web
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Sieh, was es gibt"><code class="language-bash">deploys vercel previews web
 deploys env-diff web</code></pre>
 <p><code>previews</code> listet die neueste Preview je Pull Request mit URL (Vercel, Netlify und Cloudflare Pages; es liest nur). <code>env-diff</code> gibt die Variablennamen aus, die es in Production, aber nicht in Preview gibt, und umgekehrt, nie die Werte. Eine Preview mit fehlender Variable scheitert oder sieht falsch aus, und das verschwendet Build und Review.</p>
 <h2 id="estimate">Warum die Schätzung sie auslässt</h2>
@@ -218,7 +218,7 @@ deploys env-diff web</code></pre>
       <li><a href="/datenschutz.html">Datenschutz</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
+  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

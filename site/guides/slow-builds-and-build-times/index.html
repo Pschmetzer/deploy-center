@@ -178,18 +178,18 @@
 <p class="langnote"><a href="/de/anleitungen/langsame-builds-und-build-zeiten/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="table">1. How long builds take</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys buildtimes
+<pre tabindex="0" role="region" aria-label="Code example: How long builds take"><code class="language-bash">deploys buildtimes
 deploys slowbuilds
 deploys slowbuilds --recent 5 --threshold 25 --project shop-web</code></pre>
 <p>The table (made-up projects):</p>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">Build times of the last 30 days (from the journal), the slowest p90 first
+<pre tabindex="0" role="region" aria-label="Code example: How long builds take (2)"><code class="language-bash">Build times of the last 30 days (from the journal), the slowest p90 first
   project    builds  p50      p90      longest
   shop-web   42      3.1 min  5.4 min  9.8 min
   docs-web   18      48 s     71 s     2.2 min
   blog-web   6       35 s     40 s     52 s</code></pre>
 <p>The p90 is the time nine in ten builds stay under; a long gap between p50 and p90 means some builds take much longer, often a cold cache.</p>
 <h2 id="alarm">2. Which got slower</h2>
-<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">Build times of the last 30 days: the newest 3 builds against the usual (median), alarm above +40%
+<pre tabindex="0" role="region" aria-label="Code example: Which got slower"><code class="language-bash">Build times of the last 30 days: the newest 3 builds against the usual (median), alarm above +40%
   SLOWER  shop-web (vercel): 290s against usually 186s (+56%)
   ok      docs-web (netlify): 50s against usually 48s (+4%)
   blog-web (render): too few builds to compare (2 older)
@@ -220,7 +220,7 @@ deploys slowbuilds --recent 5 --threshold 25 --project shop-web</code></pre>
   </div>
 </div>
 
-<p class="reference"><b>Reference:</b> <a href="/docs/cli/">CLI reference</a> · <a href="/docs/troubleshooting/">Troubleshooting</a></p>
+<p class="reference"><b>Reference:</b> <a href="/docs/extras/#buildtimes-how-long-builds-take">buildtimes: how long builds take</a> · <a href="/docs/cli/">CLI reference</a></p>
 
 <div class="related"><h2>Related</h2><ul>
   <li><a href="/guides/vercel-build-minutes-and-build-queue/">Vercel build minutes and the build queue</a></li>
@@ -267,7 +267,7 @@ deploys slowbuilds --recent 5 --threshold 25 --project shop-web</code></pre>
       <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

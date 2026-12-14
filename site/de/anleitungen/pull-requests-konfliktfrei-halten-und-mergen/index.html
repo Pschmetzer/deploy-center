@@ -192,11 +192,11 @@
 <p class="langnote"><a href="/guides/keep-pull-requests-free-of-conflicts-and-merged/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="look">1. Sehen, was jeden aufhält</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys prs                          # deine offenen Pull Requests und was jeden aufhält
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Sehen, was jeden aufhält"><code class="language-bash">deploys prs                          # deine offenen Pull Requests und was jeden aufhält
 deploys prs run --dry-run            # was ein Durchlauf täte; fasst nichts an</code></pre>
 <p>Jeder Pull Request bekommt einen Zustand (Konflikt, zurück, bereit, rot, läuft, Änderungen gewünscht, Entwurf) und die Risiko-Ampel eines Deploys aus den Dateien, die er ändert: Migrationen rot; Lockfiles, Env-Dateien und Build-Konfiguration gelb.</p>
 <h2 id="on">2. Einschalten, was es darf</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">deploys prs set autoResolve on       # Merge-Konflikte lösen (standardmäßig aus)
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Einschalten, was es darf"><code class="language-bash">deploys prs set autoResolve on       # Merge-Konflikte lösen (standardmäßig aus)
 deploys prs set autoMerge on         # grüne Pull Requests mergen (standardmäßig aus)
 deploys prs allow example-org/shop-web   # nur diese Repos (leer: alle)
 deploys prs schedule on              # ein Durchlauf alle 5 Minuten; der erste meldet nur</code></pre>
@@ -212,7 +212,7 @@ deploys prs schedule on              # ein Durchlauf alle 5 Minuten; der erste m
 <h2 id="cloud">4. Was dieser Mac nicht löst</h2>
 <p><code>deploys prs set cloudResolve on</code> gibt einen Konflikt, der hier scheiterte, an eine Claude-Code-Routine in der Cloud. Die Routine merged die Basis in den Branch und pusht; sie öffnet, schließt oder merged nie einen Pull Request, also merged ihn der nächste Durchlauf wie sonst.</p>
 <h2 id="speed">5. Ein Rückstau von Hunderten</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">deploys speed on                     # Runden ohne Pause, ein Worker je Repo
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Ein Rückstau von Hunderten"><code class="language-bash">deploys speed on                     # Runden ohne Pause, ein Worker je Repo
 deploys speed set deploy off         # die Deploys nach einer Runde dir überlassen
 deploys speed status                 # Merges pro Minute, Deploys, Last</code></pre>
 <p>Der Speed-Modus fährt Runden ohne Pause, mit einem Worker je Repo, so viele, wie der Mac Kerne hat, und wartet, solange Speicher oder Last hoch sind. Nach einer Runde, die etwas gemergt hat, deployt er, was sich geändert hat, außer du schaltest das ab. Er ist standardmäßig aus; <code>deploys speed off</code> beendet ihn.</p>
@@ -232,7 +232,7 @@ deploys speed status                 # Merges pro Minute, Deploys, Last</code></
   </div>
 </div>
 
-<p class="reference"><b>Nachschlagen:</b> <a href="/docs/cli/" lang="en">CLI reference</a> · <a href="/de/docs/troubleshooting/">Fehlerbehebung</a></p>
+<p class="reference"><b>Nachschlagen:</b> <a href="/de/docs/prs/">Pull Requests pflegen</a> · <a href="/de/docs/cli/">Kommandozeile (Kurzfassung)</a></p>
 
 <div class="related"><h2>Verwandt</h2><ul>
   <li><a href="/de/anleitungen/claude-code-nach-zeitplan-an-repos-arbeiten-lassen/">Claude Code nach Zeitplan an Repos arbeiten lassen</a></li>
@@ -281,7 +281,7 @@ deploys speed status                 # Merges pro Minute, Deploys, Last</code></
       <li><a href="/datenschutz.html">Datenschutz</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
+  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

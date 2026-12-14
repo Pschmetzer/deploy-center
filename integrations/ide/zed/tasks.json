@@ -1,0 +1,43 @@
+[
+  {
+    "label": "Deploy Center: status",
+    "command": "deploys-ide.sh",
+    "args": [
+      "status"
+    ],
+    "cwd": "$ZED_WORKTREE_ROOT"
+  },
+  {
+    "label": "Deploy Center: why is it not live",
+    "command": "deploys-ide.sh",
+    "args": [
+      "why"
+    ],
+    "cwd": "$ZED_WORKTREE_ROOT"
+  },
+  {
+    "label": "Deploy Center: build log",
+    "command": "deploys-ide.sh",
+    "args": [
+      "logs"
+    ],
+    "cwd": "$ZED_WORKTREE_ROOT"
+  },
+  {
+    "label": "Deploy Center: is HEAD live",
+    "command": "deploys-ide.sh",
+    "args": [
+      "is-live"
+    ],
+    "cwd": "$ZED_WORKTREE_ROOT"
+  },
+  {
+    "label": "Deploy Center: is the selected commit live",
+    "command": "deploys-ide.sh",
+    "args": [
+      "is-live",
+      "$ZED_SELECTED_TEXT"
+    ],
+    "cwd": "$ZED_WORKTREE_ROOT"
+  }
+]

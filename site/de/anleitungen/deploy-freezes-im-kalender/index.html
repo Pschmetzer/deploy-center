@@ -178,11 +178,11 @@
 <p class="langnote"><a href="/guides/deploy-freezes-in-your-calendar/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="export">1. Den Kalender exportieren</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys calendar                        # the next 30 days, to the terminal
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Den Kalender exportieren"><code class="language-bash">deploys calendar                        # the next 30 days, to the terminal
 deploys calendar --days 90 --out deploys.ics
 deploys calendar --freezes-only         # only the closed times</code></pre>
 <p>Ein Termin „Deploys closed“ je gesperrtem Zeitraum des Fensters, mit dem Grund als Text; ein Termin von 15 Minuten je geplantem Lauf, „Deploy Center: daily“ und so weiter. Ein mit <code>schedule skip-next</code> übersprungener Tag fehlt. Ein Ausschnitt (erfundene Daten):</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-text">BEGIN:VEVENT
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Den Kalender exportieren (2)"><code class="language-text">BEGIN:VEVENT
 SUMMARY:Deploys closed
 DTSTART;TZID=Europe/Berlin:20270108T150000
 DTEND;TZID=Europe/Berlin:20270109T000000
@@ -196,7 +196,7 @@ END:VEVENT</code></pre>
 <h2 id="zone">2. Zeiten und Zonen</h2>
 <p>Gesperrte Zeiten stehen in der lokalen Zeit des Fensters: Mit einem <code>tz</code> im Fenster tragen sie diese Zone, ohne sind es schwebende Zeiten, die jeder Kalender so zeigt, wie sie dastehen. Geplante Läufe stehen in UTC, wie der Planer sie startet. <code>--days</code> geht bis 366; geplante Läufe reichen höchstens 31 Tage voraus.</p>
 <h2 id="import">3. Feiertage ins Fenster</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">deploys freeze import holidays.ics --dry-run   # show the rules first
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Feiertage ins Fenster"><code class="language-bash">deploys freeze import holidays.ics --dry-run   # show the rules first
 deploys freeze import holidays.ics</code></pre>
 <p>Ganztägige Termine sperren ihre Tage; ein Termin mit Uhrzeit an einem Tag sperrt diese Stunden; ein längerer oder einer in UTC sperrt ganze Tage. Vergangene und wiederkehrende Termine bleiben außen vor (mit einer Zahl); die trägst du mit <code>deploys freeze add</code> ein.</p>
 <h2 id="share">4. Teilen</h2>
@@ -216,7 +216,7 @@ deploys freeze import holidays.ics</code></pre>
   </div>
 </div>
 
-<p class="reference"><b>Nachschlagen:</b> <a href="/docs/cli/" lang="en">CLI reference</a> · <a href="/de/docs/troubleshooting/">Fehlerbehebung</a></p>
+<p class="reference"><b>Nachschlagen:</b> <a href="/de/docs/extras/#calendar-sperrzeiten-und-geplante-läufe-im-kalender">calendar: Sperrzeiten und geplante Läufe im Kalender</a> · <a href="/de/docs/safe-deploy/">Sichere Deploys</a> · <a href="/de/docs/cli/">Kommandozeile (Kurzfassung)</a></p>
 
 <div class="related"><h2>Verwandt</h2><ul>
   <li><a href="/de/anleitungen/deploy-freeze-freitag/">Deploy-Freeze für Freitagnachmittag</a></li>
@@ -263,7 +263,7 @@ deploys freeze import holidays.ics</code></pre>
       <li><a href="/datenschutz.html">Datenschutz</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
+  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

@@ -1,5 +1,7 @@
 # Agent digest and approval
 
+A walk-through with examples: [Approve agent deploys once a day from a digest](https://deploycenter.app/guides/approve-agent-deploys-once-a-day-from-a-digest/).
+
 Coding agents (Claude Code, Cursor, Codex, Devin, bots like Dependabot) push many times a day.
 With auto-deploy off, their commits wait. Once a day this digest says what waits, per project:
 how many commits came from agents and how many from people, the pull requests, and what to check

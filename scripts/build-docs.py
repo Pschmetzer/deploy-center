@@ -170,13 +170,18 @@ INTEGRATIONS = {
     "digest": ("Agent digest", "Once a day, what coding agents pushed per project, with a one-click approval through a GitHub workflow."),
     "raycast": ("Raycast extension", "See which projects have commits waiting and deploy them by hand, from Raycast."),
     "vscode": ("VS Code extension", "What is merged but not live, and a deploy by hand, inside VS Code, Cursor and Windsurf."),
+    "neovim": ("Neovim plugin", "What failed, builds and waits, why it is not live and the build log, inside Neovim; a deploy only after you confirm."),
+    "emacs": ("Emacs package", "What failed, builds and waits, why it is not live and the build log, inside Emacs; a deploy only after you type yes."),
+    "ide": ("JetBrains IDEs and Zed", "What builds, failed and waits, why it is not live, the build log and is-live, from External Tools in JetBrains IDEs, Zed tasks and a Sublime Text build system. Read-only."),
+    "fzf": ("fzf picker", "Pick a project with fzf: failed, building, waiting and live in one list, why it is not live in the preview, the log, and a deploy that asks."),
+    "rofi": ("rofi, wofi and dmenu", "Your projects in a Linux launcher menu: why it is not live, the site, the build log, and a deploy behind a second menu that starts on No."),
     "alfred": ("Alfred workflow", "An Alfred Script Filter: type a keyword and see which projects are building, failed or waiting. It deploys nothing."),
-    "prompt": ("Shell prompt and tmux", "A segment for the shell prompt and the tmux status line: how many projects failed, build or wait, from a cache, never slowing the prompt."),
+    "prompt": ("Shell prompt and tmux", "Failed, building and waiting projects in your prompt, tmux, WezTerm, SketchyBar, Hammerspoon, Waybar or the Xfce panel, read from a cache so the prompt stays fast."),
     "swiftbar": ("SwiftBar and xbar", "A menu-bar plugin for SwiftBar and xbar: how many projects failed, build or wait, from the deploys CLI. It deploys nothing."),
     "vercel-shim": ("vercel shim", "A small vercel in front of the real CLI that passes on Deploy Center's keychain token, so an expired login stops opening the browser."),
 }
 INTEGRATION_ORDER = ["action", "badge", "statuspage", "notify", "hooks", "mcp", "claude-code", "digest",
-                     "raycast", "vscode", "alfred", "swiftbar", "prompt", "vercel-shim", "docker"]
+                     "raycast", "vscode", "neovim", "emacs", "ide", "fzf", "rofi", "alfred", "swiftbar", "prompt", "vercel-shim", "docker"]
 GROUPS = ["Start", "Using it", "Hosts", "Reference", "Integrations"]
 # CLI help lines without a description of their own.
 MISSING = {
@@ -274,10 +279,18 @@ class Converter:
         codes = []
 
         def keep(m):
-            codes.append("<code>" + html.escape(m.group(2).strip() if m.group(2).strip() else m.group(2)) + "</code>")
+            code = m.group(2).replace("\n", " ")  # a code span may wrap onto the next line, as in CommonMark
+            codes.append("<code>" + html.escape(code.strip() if code.strip() else code) + "</code>")
             return f"\x00{len(codes) - 1}\x00"
 
-        s = re.sub(r"(`+)(.+?)\1", keep, s)
+        s = re.sub(r"(`+)(.+?)\1", keep, s, flags=re.S)
+
+        def autolink(m):  # <https://…> as in CommonMark
+            url = m.group(1)
+            codes.append(f'<a href="{html.escape(url)}" rel="noopener">{html.escape(url, quote=False)}</a>')
+            return f"\x00{len(codes) - 1}\x00"
+
+        s = re.sub(r"<(https?://[^\s<>]+)>", autolink, s)
         s = html.escape(s, quote=False)
 
         def link(m):
@@ -292,9 +305,9 @@ class Converter:
             return f'<a href="{html.escape(href)}"{attrs}>{text}</a>'
 
         s = re.sub(r"\[([^\]]+)\]\(([^)\s]+)(?:\s+&quot;[^&]*&quot;)?\)", link, s)
-        s = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", s)
-        s = re.sub(r"(?<![\w*])\*(\S(?:.*?\S)?)\*(?![\w*])", r"<em>\1</em>", s)
-        s = re.sub(r"(?<![\w\x00])_(\S(?:.*?\S)?)_(?![\w\x00])", r"<em>\1</em>", s)
+        s = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", s, flags=re.S)
+        s = re.sub(r"(?<![\w*])\*(\S(?:.*?\S)?)\*(?![\w*])", r"<em>\1</em>", s, flags=re.S)
+        s = re.sub(r"(?<![\w\x00])_(\S(?:.*?\S)?)_(?![\w\x00])", r"<em>\1</em>", s, flags=re.S)
         s = s.replace("\\|", "|")
         return re.sub(r"\x00(\d+)\x00", lambda m: codes[int(m.group(1))], s)
 
@@ -376,8 +389,9 @@ class Converter:
         self.section = text
         if level in (2, 3):
             self.headings.append((level, hid, text))
+        label = "Link zum Abschnitt" if self.lang == "de" else "Link to section"
         return (f'<h{level} id="{hid}">{self.inline(md)}'
-                f'<a class="anchor" href="#{hid}" aria-label="Link to section: {html.escape(text)}">#</a></h{level}>')
+                f'<a class="anchor" href="#{hid}" aria-label="{label}: {html.escape(text)}">#</a></h{level}>')
 
     def region_name(self, kind):
         """A landmark name of its own: the kind, the section it stands in, and a number when repeated."""
@@ -503,15 +517,27 @@ def german_pages(pages):
 
 # Hand-written descriptions of the German pages (what a search result shows); a page not listed here takes its first paragraph.
 DESC_DE = {
+    "extras": "deploys more listet die Zusatzbefehle aus lib/x-*.sh mit je einer Zeile und zeigt, wie man einen eigenen dazulegt.",
+    "prs": "deploys prs hält deine offenen Pull Requests in jedem Repo frei von Merge-Konflikten und mergt die grünen (opt-in).",
+    "repos": "deploys repos hält die lokalen Checkouts deiner Projekte auf dem Stand von origin/main und meldet die, die dich brauchen.",
+    "cloudflare-pages": "Cloudflare Pages in Deploy Center: ein API-Token, Push-Deploys abschalten, ein Selbsttest und Projekte von Hand deployen.",
+    "aws-amplify": "AWS Amplify Hosting in Deploy Center: ein AWS-Profil, Auto-Build je Branch aus und Deploys von Hand.",
+    "integrations": "Erweiterungen rund um die deploys-CLI: GitHub Action, Status-Badges, Tageszusammenfassung, Pre-Push-Hook, MCP-Server und Docker-Image.",
+    "verify": "Ein Release von Deploy Center prüfen, bevor du es öffnest: SHA-256, codesign und Gatekeeper.",
     "savings": "Mit deploys simulate die Kosten von Auto-Deploy schätzen und mit deploys ledger anzeigen, was bisher gespart wurde.",
     "integrations/hooks": "Ein git-pre-push-Hook, der warnt, wie viele Builds ein Push bei Projekten starten würde, die noch bei jedem Push deployen.",
     "integrations/vercel-shim": "Ein kleines vercel vor der echten CLI, das das Token aus dem Schlüsselbund weitergibt: Eine abgelaufene Anmeldung öffnet keinen Browser mehr.",
     "integrations/badge": "SVG-Status-Badges je Projekt (deployt vor 3 Tagen, 4 Commits warten) und Badges für Fehlerquote, Ersparnis und letzten Deploy. Ohne Server.",
     "integrations/alfred": "Alfred-Script-Filter: Projekte, die bauen, fehlgeschlagen sind oder warten, dazu Kosten, Rollback-Vorschau, Journal und Wächter. Nur lesend.",
     "integrations/raycast": "Eine Raycast-Erweiterung: was wartet, baut und fehlschlug, Kosten, Journal und Zertifikate, und Deploys von Hand, die vorher fragen.",
-    "integrations/prompt": "Ein Baustein für den Shell-Prompt und die tmux-Statuszeile: wie viele Projekte fehlschlugen, bauen oder warten, aus einem Cache, ohne den Prompt zu bremsen.",
+    "integrations/prompt": "Ein Baustein für Shell-Prompt, tmux, WezTerm, SketchyBar, Hammerspoon, Waybar und das Xfce-Panel: wie viele Projekte fehlschlugen, bauen oder warten, aus einem Cache, ohne den Prompt zu bremsen.",
     "integrations/swiftbar": "Ein Menüleisten-Plugin für SwiftBar und xbar: wie viele Projekte fehlschlugen, bauen oder warten, aus der CLI deploys. Deployt nichts.",
     "integrations/action": "Eine GitHub Action, die mit deploys changed --json auflistet, was sich geändert hat, und nur mit deploy: true die Projekte dieses Repos deployt.",
+    "integrations/emacs": "Was fehlschlägt, baut und wartet, warum es nicht live ist und das Build-Log, in Emacs; ein Deploy erst, wenn du yes tippst.",
+    "integrations/ide": "Was baut, fehlschlug und wartet, warum es nicht live ist, das Build-Log und is-live, aus den External Tools der JetBrains-IDEs, aus Zed-Tasks und einem Build-System für Sublime Text. Nur lesend.",
+    "integrations/fzf": "Ein Projekt mit fzf auswählen: Fehlgeschlagenes, Bauendes, Wartendes und Live in einer Liste, warum es nicht live ist in der Vorschau, das Log und ein Deploy mit Frage.",
+    "integrations/rofi": "Deine Projekte in einem Launcher-Menü unter Linux: warum es nicht live ist, die Seite, das Build-Log und ein Deploy hinter einem zweiten Menü, das auf Nein steht.",
+    "integrations/neovim": "Was fehlschlägt, baut und wartet, warum es nicht live ist und das Build-Log, in Neovim; ein Deploy erst nach deiner Bestätigung.",
     "integrations/vscode": "Was gemergt, aber nicht live ist, und ein Deploy von Hand, in VS Code, Cursor und Windsurf. Auf Englisch und Deutsch.",
     "integrations/notify": "Eine tägliche Zusammenfassung (heute live, wartet) an Slack, Discord, Teams, ntfy, Telegram oder per E-Mail, und jeder Deploy, sobald er endet.",
     "integrations/statuspage": "Eine statische Seite „Was wurde wann ausgeliefert“ mit Atom- und JSON-Feed und status.json, für jeden statischen Host.",
@@ -732,7 +758,7 @@ def build_pages(pages):
         if p.lang == "de":
             p.label = re.split(r"\s*[:(]", p.title)[0].strip() or p.title
         if not p.description:
-            paras = [re.sub(r"<[^>]+>", "", html.unescape(x)) for x in re.findall(r"<p>(.*?)</p>", p.body, re.S)]
+            paras = [re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", html.unescape(x))).strip() for x in re.findall(r"<p>(.*?)</p>", p.body, re.S)]
             if p.lang == "de":  # the first paragraph is the note that this is the German version
                 paras = [x for x in paras if not x.startswith("Die deutsche Fassung") and not x.startswith("Deutsche Fassung") and not x.startswith("Eine kurze deutsche")] or paras
             p.description = DESC_DE.get(p.slug) or (paras[0] if paras else p.title)
@@ -1045,7 +1071,7 @@ def sync_hand_dates():
         return last_updated(rel) if os.path.isfile(os.path.join(ROOT, rel)) else None
 
     def fix(m):
-        if m.group(2).startswith("/docs/"):
+        if m.group(2).startswith(("/docs/", "/de/docs/")):  # written by this script, with the dates of their sources
             return m.group(0)
         d = date_of(m.group(2))
         if not d:
@@ -1053,10 +1079,13 @@ def sync_hand_dates():
         page = os.path.join(ROOT, "site", m.group(2).strip("/"), "index.html")
         html_text = open(page, encoding="utf-8").read()
         new = re.sub(r'("dateModified":\s*")\d{4}-\d\d-\d\d"', r"\g<1>" + d + '"', html_text)
-        # and the visible "Last updated", so it says the same as the JSON-LD
+        new = re.sub(r'(<meta property="article:modified_time" content=")\d{4}-\d\d-\d\d"', r"\g<1>" + d + '"', new)
+        # and the visible "Last updated" / "Zuletzt aktualisiert am", so it says the same as the JSON-LD
         day = datetime.date.fromisoformat(d)
         new = re.sub(r'(Last updated )<time datetime="[^"]*">[^<]*</time>',
                      lambda m: f'{m.group(1)}<time datetime="{d}">{day.day} {day:%B} {day.year}</time>', new)
+        new = re.sub(r'(Zuletzt aktualisiert am )<time datetime="[^"]*">[^<]*</time>',
+                     lambda m: f'{m.group(1)}<time datetime="{d}">{day.day}. {MONTHS_DE[day.month - 1]} {day.year}</time>', new)
         if new != html_text:
             with open(page, "w", encoding="utf-8") as f:
                 f.write(new)
@@ -1165,7 +1194,7 @@ def footer_de():
             '\n    <div><h2>Rechtliches</h2><ul>\n      <li><a href="/impressum.html">Impressum</a></li>'
             '\n      <li><a href="/datenschutz.html">Datenschutz</a></li>\n    </ul></div>\n  </div>'
             '\n  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, '
-            'Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>'
+            'Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>'
             '\n</div></footer>')
 
 

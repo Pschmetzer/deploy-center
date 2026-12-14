@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="en_US">
 <meta property="article:author" content="https://deploycenter.app/">
-<meta property="article:modified_time" content="2026-12-13">
+<meta property="article:modified_time" content="2026-12-14">
 <meta property="article:published_time" content="2026-12-13">
 <meta property="og:title" content="Deploys in Raycast, Alfred, SwiftBar and your prompt · Deploy Center">
 <meta property="og:description" content="See what waits, builds and failed from a launcher, the menu bar or the prompt: Raycast deploys after a confirmation, Alfred, SwiftBar and the prompt segment only read.">
@@ -51,7 +51,7 @@
   "url": "https://deploycenter.app/guides/deploys-in-raycast-alfred-swiftbar-and-your-prompt/",
   "mainEntityOfPage": "https://deploycenter.app/guides/deploys-in-raycast-alfred-swiftbar-and-your-prompt/",
   "datePublished": "2026-12-13",
-  "dateModified": "2026-12-13",
+  "dateModified": "2026-12-14",
   "inLanguage": "en",
   "image": "https://deploycenter.app/img/og.png",
   "author": {
@@ -168,24 +168,24 @@
 <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
 <h1>Deploys in Raycast, Alfred, SwiftBar and your shell prompt</h1>
 <p class="answer">Four small front ends read the same <code>deploys</code> CLI. The Raycast extension lists what waits and deploys, rolls back or stops a build after a confirmation. The Alfred workflow shows building, failed and waiting projects and copies a build error or release notes. The SwiftBar or xbar plugin and the prompt segment show <code>✗1 ⚙1 ⏳3</code>: failed, building, waiting. Only Raycast can start anything, and only when you confirm.</p>
-<p class="meta">Last updated <time datetime="2026-12-13">13 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="meta">Last updated <time datetime="2026-12-14">14 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
 <p class="langnote"><a href="/de/anleitungen/deploys-in-raycast-alfred-swiftbar-und-im-prompt/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="raycast">1. Raycast</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">cd deploy-center/integrations/raycast
+<pre tabindex="0" role="region" aria-label="Code example: Raycast"><code class="language-bash">cd deploy-center/integrations/raycast
 npm ci &amp;&amp; npm run dev              # loads it into Raycast</code></pre>
 <p><b>Waiting Deploys</b> lists the projects with commits or pull requests not live yet, with the age of the oldest; Deploy asks first. <b>Deploy All Changed</b> starts nothing until you press ↵ and confirm a list that names every project. <b>Deploy Center Menu Bar</b> shows how many projects wait, red when a newest build failed. Further commands only read: Timeline, Is It Live?, Site Checks, Repo Checks, Costs, Search Journal and Rollback Preview, whose own rollback asks first.</p>
 <h2 id="alfred">2. Alfred</h2>
 <p>Add a Script Filter with the keyword <code>dc</code> that runs <code>integrations/alfred/deploys-filter.sh</code> (the README lists each step). Building comes first, then failed, then waiting with its age. ↵ shows the project in Deploy Center, ⌘↵ opens its site, ⌥↵ copies the first error of a failed build as a prompt for Claude Code or Cursor, ⌃↵ copies the release notes of a waiting project. Further filters show what the next deploy costs (<code>dcp</code>) and what a rollback would go back to (<code>dcr</code>). Alfred deploys nothing.</p>
 <h2 id="bar">3. The menu bar and the prompt</h2>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">cp integrations/swiftbar/deploys.5m.sh ~/SwiftBar/ &amp;&amp; chmod +x ~/SwiftBar/deploys.5m.sh
+<pre tabindex="0" role="region" aria-label="Code example: The menu bar and the prompt"><code class="language-bash">cp integrations/swiftbar/deploys.5m.sh ~/SwiftBar/ &amp;&amp; chmod +x ~/SwiftBar/deploys.5m.sh
 cp integrations/prompt/deploys-prompt.sh ~/.local/bin/ &amp;&amp; chmod +x ~/.local/bin/deploys-prompt.sh
 # zsh, in ~/.zshrc
 setopt PROMPT_SUBST
 RPROMPT='$(~/.local/bin/deploys-prompt.sh)'
 # tmux, in ~/.tmux.conf
 set -g status-right '#(~/.local/bin/deploys-prompt.sh --tmux) %H:%M'</code></pre>
-<p>The SwiftBar or xbar plugin is for people who use the CLI without the Mac app: <code>✗1 ⚙1 ⏳3</code> in the menu bar, the projects in its menu, <code>✓</code> when everything is live. The <code>5m</code> in the file name is how often it runs. The prompt segment never makes the prompt wait: it prints what the last refresh found and starts a new refresh in the background when that is older than 5 minutes. Both need <code>jq</code>.</p>
+<p>The SwiftBar or xbar plugin is for people who use the CLI without the Mac app: <code>✗1 ⚙1 ⏳3</code> in the menu bar, the projects in its menu, <code>✓</code> when everything is live. The <code>5m</code> in the file name is how often it runs. The prompt segment never makes the prompt wait: it prints what the last refresh found and starts a new refresh in the background when that is older than 5 minutes. Both need <code>jq</code>. On Linux, <code>deploys-prompt.sh --waybar</code> prints the JSON a Waybar custom module reads (the counts, a tooltip in words and a class to colour it), and Polybar or i3blocks take the plain segment. On the Mac, <code>sketchybar-deploys.sh</code> puts the same counts into a SketchyBar item, coloured by the worst of them and hidden while everything is live. Hammerspoon and Übersicht show them as a menu bar item or a desktop widget, and WezTerm, Zellij and Nushell in their status line or prompt; the snippets are on the <a href="/docs/integrations/prompt/">prompt add-on page</a>. To pick a project instead of typing its name, <a href="/docs/integrations/fzf/"><code>deploys-fzf.sh</code></a> lists them in fzf with <code>deploys why</code> in the preview; Enter prints <code>platform:name</code> for <code>deploys logs "$(deploys-fzf.sh)"</code>, and ctrl-d deploys only after a y/N question. On a Linux desktop, <a href="/docs/integrations/rofi/"><code>deploys-rofi.sh</code></a> shows the same list in rofi, wofi, fuzzel or dmenu, with why, the site, the build log and a deploy behind a second menu that starts on No.</p>
 
 <h2 id="faq">Questions</h2>
   <details><summary>Can Alfred, SwiftBar or the prompt start a deploy?</summary><p>No. They only read. A deploy stays in Raycast, the Mac app or the terminal, which ask first.</p></details>
@@ -204,9 +204,11 @@ set -g status-right '#(~/.local/bin/deploys-prompt.sh --tmux) %H:%M'</code></pre
 <p class="reference"><b>Reference:</b> <a href="/docs/integrations/raycast/">Raycast</a> · <a href="/docs/integrations/alfred/">Alfred</a> · <a href="/docs/integrations/swiftbar/">SwiftBar</a> · <a href="/docs/integrations/prompt/">Shell prompt</a></p>
 
 <div class="related"><h2>Related</h2><ul>
+  <li><a href="/guides/deploy-status-on-a-linux-desktop-waybar-rofi-and-tmux/">Deploy status on a Linux desktop: a count in Waybar, projects in rofi, and tmux</a></li>
   <li><a href="/guides/see-and-deploy-from-vs-code-cursor-or-windsurf/">See what waits and deploy from VS Code, Cursor or Windsurf</a></li>
   <li><a href="/guides/deploy-status-widgets-on-mac-and-iphone/">Deploy status widgets on the Mac desktop and the iPhone home screen</a></li>
   <li><a href="/guides/find-your-way-around-the-deploys-cli/">Find your way around the deploys command line</a></li>
+  <li><a href="/guides/deploy-status-and-deploys-in-neovim/">Deploy status and deploys by hand in Neovim: what waits, why it is not live, and a statusline count</a></li>
 </ul></div>
 </article></main>
 
@@ -248,7 +250,7 @@ set -g status-right '#(~/.local/bin/deploys-prompt.sh --tmux) %H:%M'</code></pre
       <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

@@ -178,11 +178,11 @@
 <p class="langnote"><a href="/de/anleitungen/wackelige-deploy-builds-finden/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="run">1. Run it</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys flaky
+<pre tabindex="0" role="region" aria-label="Code example: Run it"><code class="language-bash">deploys flaky
 deploys flaky --days 90 --within 1h
 deploys flaky --min 1 --json</code></pre>
 <p>The answer looks like this (made-up projects):</p>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">Quick retries, the last 30 days: a failure and a start of the same project within 30 minutes (at least 2)
+<pre tabindex="0" role="region" aria-label="Code example: Run it (2)"><code class="language-bash">Quick retries, the last 30 days: a failure and a start of the same project within 30 minutes (at least 2)
   shop-web  5 quick retries of 7 failures (4 at the same commit)
   docs-web  2 quick retries of 2 failures
   A hint that a retry helped (a flaky test, a slow registry), not a verdict. A new commit in between is no retry.</code></pre>
@@ -215,7 +215,7 @@ deploys flaky --min 1 --json</code></pre>
   </div>
 </div>
 
-<p class="reference"><b>Reference:</b> <a href="/docs/cli/">CLI reference</a> · <a href="/docs/troubleshooting/">Troubleshooting</a></p>
+<p class="reference"><b>Reference:</b> <a href="/docs/extras/#flaky-a-retry-helped">flaky: a retry helped</a> · <a href="/docs/cli/">CLI reference</a></p>
 
 <div class="related"><h2>Related</h2><ul>
   <li><a href="/guides/how-long-do-failed-deploys-last/">How long do failed deploys last?</a></li>
@@ -262,7 +262,7 @@ deploys flaky --min 1 --json</code></pre>
       <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

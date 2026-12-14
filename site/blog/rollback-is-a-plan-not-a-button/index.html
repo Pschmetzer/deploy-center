@@ -149,12 +149,12 @@
 <h2 id="what">What a rollback does and does not do</h2>
 <p>It rebuilds nothing, so it takes seconds. It leaves database migrations and changed environment variables exactly as they are. On Render with auto-deploy on, the next push deploys again and replaces the rollback; on Vercel, check the dashboard after a rollback, because production domains may need a promotion before new deployments are assigned again.</p>
 <h2 id="which">Know what you are going back to</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys history web 5
+<pre tabindex="0" role="region" aria-label="Code example: Know what you are going back to"><code class="language-bash">deploys history web 5
 deploys risk web
 deploys diff web</code></pre>
 <p><code>history</code> shows the last deploys with time, state, commit and source: read it before a rollback, not during. <code>risk</code> gives green, yellow or red for what waits (migrations, lockfiles, config, size), and <code>diff</code> shows the commits and files between what is live and the branch.</p>
 <h2 id="who">Decide who, and when it happens by itself</h2>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">deploys verify web --path /health</code></pre>
+<pre tabindex="0" role="region" aria-label="Code example: Decide who, and when it happens by itself"><code class="language-bash">deploys verify web --path /health</code></pre>
 <p><code>verify</code> asks the site after a deploy. The check fails only when all three answers are 5xx or nothing at all; then it counts down 10 seconds and rolls back unless you press Ctrl-C or passed <code>--no-rollback</code>. Exit 0 is healthy, 1 rolled back, 2 failed and not rolled back, 3 nothing was checked. Decide which projects roll back by themselves and which ask a person first.</p>
 <h2 id="after">Afterwards</h2>
 <p>Check the site, not the dashboard: the home page, a path that touches the database and your health route. Then write one line in the journal with <code>deploys note web "rolled back, migration 42 still applied"</code>, so the next person sees it in <code>timeline</code>.</p>
@@ -220,7 +220,7 @@ deploys diff web</code></pre>
       <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

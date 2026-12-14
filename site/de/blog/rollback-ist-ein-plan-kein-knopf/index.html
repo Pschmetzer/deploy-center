@@ -143,18 +143,18 @@
 <p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/blog/">Blog</a></p>
 <h1>Ein Rollback ist ein Plan, kein Knopf</h1>
 <p class="answer">Der Rollback eines Anbieters zeigt Production auf einen Build, der schon existiert, und ist deshalb schnell. Er macht keine Migration und keine Umgebungsänderung rückgängig und sagt dir nicht, auf welchen Deploy du zurückgehst. Schreibe diese Antworten auf, bevor du sie brauchst.</p>
-<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-11">11. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-13">13. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
 <p class="langnote"><a href="/blog/rollback-is-a-plan-not-a-button/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="what">Was ein Rollback tut und was nicht</h2>
 <p>Er baut nichts neu und dauert deshalb Sekunden. Datenbank-Migrationen und geänderte Umgebungsvariablen lässt er, wie sie sind. Bei Render mit Auto-Deploy an deployt der nächste Push wieder und ersetzt den Rollback; bei Vercel prüfe nach einem Rollback das Dashboard, denn Production-Domains brauchen eventuell eine Promotion, bevor neue Deployments wieder zugewiesen werden.</p>
 <h2 id="which">Wisse, wohin du zurückgehst</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys history web 5
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Wisse, wohin du zurückgehst"><code class="language-bash">deploys history web 5
 deploys risk web
 deploys diff web</code></pre>
 <p><code>history</code> zeigt die letzten Deploys mit Zeit, Zustand, Commit und Quelle: Lies es vor einem Rollback, nicht währenddessen. <code>risk</code> gibt Grün, Gelb oder Rot für das, was wartet (Migrationen, Lockfiles, Konfiguration, Größe), und <code>diff</code> zeigt Commits und Dateien zwischen dem, was live ist, und dem Branch.</p>
 <h2 id="who">Entscheide, wer, und wann es von selbst geschieht</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">deploys verify web --path /health</code></pre>
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Entscheide, wer, und wann es von selbst geschieht"><code class="language-bash">deploys verify web --path /health</code></pre>
 <p><code>verify</code> fragt die Seite nach einem Deploy. Die Prüfung scheitert nur, wenn alle drei Antworten 5xx sind oder ausbleiben; dann zählt es 10 Sekunden herunter und rollt zurück, außer du drückst Strg-C oder gabst <code>--no-rollback</code> an. Exit 0 ist gesund, 1 zurückgerollt, 2 gescheitert und nicht zurückgerollt, 3 nichts geprüft. Entscheide, welche Projekte von selbst zurückrollen und bei welchen erst ein Mensch gefragt wird.</p>
 <h2 id="after">Danach</h2>
 <p>Prüfe die Seite, nicht das Dashboard: die Startseite, einen Pfad, der die Datenbank berührt, und deine Health-Route. Schreibe dann eine Zeile ins Journal mit <code>deploys note web "zurückgerollt, Migration 42 noch angewendet"</code>, damit die nächste Person sie in <code>timeline</code> sieht.</p>
@@ -220,7 +220,7 @@ deploys diff web</code></pre>
       <li><a href="/datenschutz.html">Datenschutz</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
+  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

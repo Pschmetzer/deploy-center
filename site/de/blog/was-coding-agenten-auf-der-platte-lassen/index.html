@@ -150,12 +150,12 @@
 <p>Ein Agent, der parallel zu anderen arbeitet, bekommt einen eigenen Git-Worktree, damit zwei Sitzungen nie dieselben Dateien bearbeiten. Jeder Worktree installiert dann seine Pakete und baut: <code>node_modules</code>, <code>.next</code>, <code>.turbo</code>, <code>dist</code>, <code>target</code>. Der Worktree eines Webprojekts hält nach einem Build leicht ein Gigabyte oder mehr. Zehn Sitzungen am Tag, eine Woche lang, und die Worktrees allein brauchen mehr als die Projekte je brauchten. Endet die Sitzung, bleibt der Ordner.</p>
 <h2 id="rest">Und der Rest</h2>
 <p>Um die Worktrees herum wachsen die Caches, die jedes Werkzeug hält: Dockers Build-Cache und alte Images, die Caches von npm, pnpm, Yarn und Homebrew, Xcodes DerivedData und Simulatoren, Modelle in <code>~/.cache</code>. Claude Code legt seine Verläufe in <code>~/.claude/projects</code> ab und entfernt sie nach 30 Tagen selbst. Nichts davon ist ein Leck; jedes Werkzeug behält, was seinen nächsten Lauf schneller macht. Nur rechnet es niemand zusammen.</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys disk                 # wohin der Platz ging, je Kategorie
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Und der Rest"><code class="language-bash">deploys disk                 # wohin der Platz ging, je Kategorie
 deploys clean                # Build-Ausgabe alter Worktrees: der Bericht
 deploys clean --worktrees    # auch gemergte Worktrees ohne Änderungen</code></pre>
 <h2 id="comes-back">Was wiederkommt und was nicht</h2>
 <p>Die Grenze, auf die es ankommt, ist nicht alt oder neu, sondern ob die nächste Installation oder der nächste Build es zurückbringt. Build-Ausgabe in einem Worktree, den zwei Tage niemand angefasst hat, kommt mit <code>npm install</code> zurück. Ein Worktree, dessen Branch gemergt ist und der keine offene Änderung hat, liegt schon auf GitHub. Ein Paket-Cache füllt sich bei der nächsten Installation neu. Das darf ohne viel Fragen gehen. Ein Docker-Volume hält eine Datenbank. Ein iPhone-Backup, ein Xcode-Archiv, ein trainiertes Modell oder ein ungemergter Branch ist Arbeit, die dir fehlen würde. Das geht nur, wenn du es sagst, eins nach dem anderen, mit Plan vorab.</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">deploys disk free            # der Plan; löscht nichts
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Was wiederkommt und was nicht"><code class="language-bash">deploys disk free            # der Plan; löscht nichts
 deploys disk free --yes      # nur, was von selbst wiederkommt
 deploys disk schedule on --min-free 100 --yes   # unter 100 GB frei, von selbst</code></pre>
 <p><code>deploys disk free --yes</code> führt nur Schritte aus der ersten Gruppe aus: <code>deploys clean --docker</code> für alte Worktrees und Dockers Build-Cache, die Paket-Caches, alte DerivedData, nicht mehr verfügbare Simulatoren. Alles aus der zweiten Gruppe ist ein eigener Befehl <code>deploys disk clear …</code>, der ohne <code>--yes</code> seinen Plan zeigt. Unter macOS kann ein Worktree, dessen <code>node_modules</code> eine volle Kopie ist, während seine Lockfiles denen des Haupt-Checkouts gleichen, die Pakete des Haupt-Checkouts als APFS-Klon teilen.</p>
@@ -222,7 +222,7 @@ deploys disk schedule on --min-free 100 --yes   # unter 100 GB frei, von selbst<
       <li><a href="/datenschutz.html">Datenschutz</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
+  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="de_DE">
 <meta property="article:author" content="https://deploycenter.app/">
-<meta property="article:modified_time" content="2026-12-13">
+<meta property="article:modified_time" content="2026-12-14">
 <meta property="article:published_time" content="2026-12-13">
 <meta property="og:title" content="Deploys in Raycast, Alfred, SwiftBar und im Prompt · Deploy Center">
 <meta property="og:description" content="Sehen, was wartet, baut und fehlschlug, im Launcher, in der Menüleiste oder im Prompt: Raycast deployt nach Rückfrage, Alfred, SwiftBar und das Prompt-Segment lesen nur.">
@@ -51,7 +51,7 @@
   "url": "https://deploycenter.app/de/anleitungen/deploys-in-raycast-alfred-swiftbar-und-im-prompt/",
   "mainEntityOfPage": "https://deploycenter.app/de/anleitungen/deploys-in-raycast-alfred-swiftbar-und-im-prompt/",
   "datePublished": "2026-12-13",
-  "dateModified": "2026-12-13",
+  "dateModified": "2026-12-14",
   "inLanguage": "de",
   "image": "https://deploycenter.app/img/og.png",
   "author": {
@@ -168,24 +168,24 @@
 <p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
 <h1>Deploys in Raycast, Alfred, SwiftBar und im Shell-Prompt</h1>
 <p class="answer">Vier kleine Oberflächen lesen dieselbe <code>deploys</code>-CLI. Die Raycast-Erweiterung listet, was wartet, und deployt, rollt zurück oder bricht einen Build ab, nach einer Rückfrage. Der Alfred-Workflow zeigt bauende, fehlgeschlagene und wartende Projekte und kopiert einen Build-Fehler oder Release Notes. Das SwiftBar- oder xbar-Plugin und das Prompt-Segment zeigen <code>✗1 ⚙1 ⏳3</code>: fehlgeschlagen, baut, wartet. Nur Raycast kann etwas starten, und nur, wenn du bestätigst.</p>
-<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-13">13. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-14">14. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
 <p class="langnote"><a href="/guides/deploys-in-raycast-alfred-swiftbar-and-your-prompt/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="raycast">1. Raycast</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">cd deploy-center/integrations/raycast
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Raycast"><code class="language-bash">cd deploy-center/integrations/raycast
 npm ci &amp;&amp; npm run dev              # lädt sie in Raycast</code></pre>
 <p><b>Waiting Deploys</b> listet die Projekte mit Commits oder Pull Requests, die noch nicht live sind, mit dem Alter des ältesten; Deploy fragt vorher. <b>Deploy All Changed</b> startet nichts, bevor du ↵ drückst und eine Liste bestätigst, die jedes Projekt nennt. <b>Deploy Center Menu Bar</b> zeigt, wie viele Projekte warten, rot, wenn ein neuester Build fehlschlug. Weitere Befehle lesen nur: Timeline, Is It Live?, Site Checks, Repo Checks, Costs, Search Journal und Rollback Preview, dessen eigener Rollback vorher fragt.</p>
 <h2 id="alfred">2. Alfred</h2>
 <p>Leg einen Script Filter mit dem Schlüsselwort <code>dc</code> an, der <code>integrations/alfred/deploys-filter.sh</code> ausführt (die README nennt jeden Schritt). Bauende Projekte kommen zuerst, dann fehlgeschlagene, dann wartende mit ihrem Alter. ↵ zeigt das Projekt in Deploy Center, ⌘↵ öffnet seine Seite, ⌥↵ kopiert den ersten Fehler eines fehlgeschlagenen Builds als Prompt für Claude Code oder Cursor, ⌃↵ kopiert die Release Notes eines wartenden Projekts. Weitere Filter zeigen, was der nächste Deploy kostet (<code>dcp</code>) und wohin ein Rollback zurückginge (<code>dcr</code>). Alfred deployt nichts.</p>
 <h2 id="bar">3. Die Menüleiste und der Prompt</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">cp integrations/swiftbar/deploys.5m.sh ~/SwiftBar/ &amp;&amp; chmod +x ~/SwiftBar/deploys.5m.sh
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Die Menüleiste und der Prompt"><code class="language-bash">cp integrations/swiftbar/deploys.5m.sh ~/SwiftBar/ &amp;&amp; chmod +x ~/SwiftBar/deploys.5m.sh
 cp integrations/prompt/deploys-prompt.sh ~/.local/bin/ &amp;&amp; chmod +x ~/.local/bin/deploys-prompt.sh
 # zsh, in ~/.zshrc
 setopt PROMPT_SUBST
 RPROMPT='$(~/.local/bin/deploys-prompt.sh)'
 # tmux, in ~/.tmux.conf
 set -g status-right '#(~/.local/bin/deploys-prompt.sh --tmux) %H:%M'</code></pre>
-<p>Das SwiftBar- oder xbar-Plugin ist für alle, die die CLI ohne die Mac-App nutzen: <code>✗1 ⚙1 ⏳3</code> in der Menüleiste, die Projekte in seinem Menü, <code>✓</code>, wenn alles live ist. Das <code>5m</code> im Dateinamen sagt, wie oft es läuft. Das Prompt-Segment lässt den Prompt nie warten: Es gibt aus, was die letzte Aktualisierung fand, und startet im Hintergrund eine neue, wenn die älter als 5 Minuten ist. Beide brauchen <code>jq</code>.</p>
+<p>Das SwiftBar- oder xbar-Plugin ist für alle, die die CLI ohne die Mac-App nutzen: <code>✗1 ⚙1 ⏳3</code> in der Menüleiste, die Projekte in seinem Menü, <code>✓</code>, wenn alles live ist. Das <code>5m</code> im Dateinamen sagt, wie oft es läuft. Das Prompt-Segment lässt den Prompt nie warten: Es gibt aus, was die letzte Aktualisierung fand, und startet im Hintergrund eine neue, wenn die älter als 5 Minuten ist. Beide brauchen <code>jq</code>. Unter Linux gibt <code>deploys-prompt.sh --waybar</code> das JSON aus, das ein Waybar-Modul liest (die Zahlen, einen Tooltip in Worten und eine Klasse zum Einfärben), und Polybar oder i3blocks nehmen den einfachen Baustein. Auf dem Mac setzt <code>sketchybar-deploys.sh</code> dieselben Zahlen in einen SketchyBar-Eintrag, gefärbt nach dem schlimmsten Zustand und ausgeblendet, solange alles live ist. Hammerspoon und Übersicht zeigen sie als Menüleisten-Eintrag oder Schreibtisch-Widget, WezTerm, Zellij und Nushell in ihrer Statuszeile oder im Prompt; die Schnipsel stehen auf der <a href="/de/docs/integrations/prompt/">Seite der Prompt-Erweiterung</a>. Wer ein Projekt lieber auswählt, als den Namen zu tippen: <a href="/de/docs/integrations/fzf/"><code>deploys-fzf.sh</code></a> listet sie in fzf auf, mit <code>deploys why</code> in der Vorschau; Enter gibt <code>plattform:name</code> für <code>deploys logs "$(deploys-fzf.sh)"</code> aus, und Strg-D deployt erst nach einer j/N-Frage. Auf einem Linux-Desktop zeigt <a href="/de/docs/integrations/rofi/"><code>deploys-rofi.sh</code></a> dieselbe Liste in rofi, wofi, fuzzel oder dmenu, mit Warum, der Seite, dem Build-Log und einem Deploy hinter einem zweiten Menü, das auf Nein steht.</p>
 
 <h2 id="faq">Fragen</h2>
   <details><summary>Können Alfred, SwiftBar oder der Prompt einen Deploy starten?</summary><p>Nein. Sie lesen nur. Ein Deploy bleibt in Raycast, der Mac-App oder dem Terminal, die vorher fragen.</p></details>
@@ -204,9 +204,11 @@ set -g status-right '#(~/.local/bin/deploys-prompt.sh --tmux) %H:%M'</code></pre
 <p class="reference"><b>Nachschlagen:</b> <a href="/de/docs/integrations/raycast/">Raycast</a> · <a href="/de/docs/integrations/alfred/">Alfred</a> · <a href="/de/docs/integrations/swiftbar/">SwiftBar</a> · <a href="/de/docs/integrations/prompt/">Shell-Prompt</a></p>
 
 <div class="related"><h2>Verwandt</h2><ul>
+  <li><a href="/de/anleitungen/deploy-status-auf-dem-linux-desktop-waybar-rofi-und-tmux/">Deploy-Status auf dem Linux-Desktop: eine Zahl in Waybar, Projekte in rofi, und tmux</a></li>
   <li><a href="/de/anleitungen/aus-vs-code-cursor-oder-windsurf-deployen/">Aus VS Code, Cursor oder Windsurf sehen, was wartet, und deployen</a></li>
   <li><a href="/de/anleitungen/deploy-widgets-auf-mac-und-iphone/">Deploy-Widgets auf dem Mac-Schreibtisch und dem iPhone-Home-Bildschirm</a></li>
   <li><a href="/de/anleitungen/zurechtfinden-in-der-deploys-cli/">Zurechtfinden in der deploys-Kommandozeile</a></li>
+  <li><a href="/de/anleitungen/deploy-status-und-deploys-in-neovim/">Deploy-Status und Deploys von Hand in Neovim: was wartet, warum es nicht live ist, und eine Zahl in der Statuszeile</a></li>
 </ul></div>
 </article></main>
 
@@ -248,7 +250,7 @@ set -g status-right '#(~/.local/bin/deploys-prompt.sh --tmux) %H:%M'</code></pre
       <li><a href="/datenschutz.html">Datenschutz</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
+  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

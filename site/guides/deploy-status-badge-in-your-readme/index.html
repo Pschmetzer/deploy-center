@@ -172,16 +172,16 @@
 <p class="langnote"><a href="/de/anleitungen/deploy-status-badge-in-der-readme/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="write">1. Write the badges</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">integrations/badge/badge.sh badges/            # one SVG and one JSON per project
+<pre tabindex="0" role="region" aria-label="Code example: Write the badges"><code class="language-bash">integrations/badge/badge.sh badges/            # one SVG and one JSON per project
 integrations/badge/badge.sh --lang de badges/  # German texts
 ls badges/                                     # shop-web.svg  shop-web.json  docs-web.svg …</code></pre>
 <p>Without a list the script reads both platform lists through <code>deploys</code>, so a project that is up to date gets a badge too. The date is that of the live deploy, in UTC, because the file is read long after it was written. A name on two platforms gets the platform in its file name (<code>vercel-web.svg</code>). Projects left out with <code>deploys ignore</code> still get a badge; filter the list first if you want none for them.</p>
 <h2 id="readme">2. Show it in a README</h2>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-markdown">![shop-web](https://img.shields.io/endpoint?url=https://status.example.com/badges/shop-web.json)
+<pre tabindex="0" role="region" aria-label="Code example: Show it in a README"><code class="language-markdown">![shop-web](https://img.shields.io/endpoint?url=https://status.example.com/badges/shop-web.json)
 ![shop-web](https://status.example.com/badges/shop-web.svg)</code></pre>
 <p>Serve the folder from any static host. The first line asks shields.io to draw the badge from the JSON (<code>schemaVersion</code> 1: label, message, colour), so it follows shields.io's style and cache; the second shows your own SVG. The colours keep 4.5:1 contrast with white text.</p>
 <h2 id="stats">3. Badges for all projects, kept current</h2>
-<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">integrations/badge/stats.sh badges/              # failure-rate, savings, last-deploy (last 30 days)
+<pre tabindex="0" role="region" aria-label="Code example: Badges for all projects, kept current"><code class="language-bash">integrations/badge/stats.sh badges/              # failure-rate, savings, last-deploy (last 30 days)
 integrations/badge/stats.sh badges/ --days 7     # another period
 # crontab: refresh every hour into the folder you serve
 0 * * * * $HOME/deploy-center/integrations/badge/badge.sh $HOME/status/badges &amp;&amp; $HOME/deploy-center/integrations/badge/stats.sh $HOME/status/badges</code></pre>
@@ -248,7 +248,7 @@ integrations/badge/stats.sh badges/ --days 7     # another period
       <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

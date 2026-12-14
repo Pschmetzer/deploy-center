@@ -181,16 +181,16 @@
 <p>Running many Claude Code sessions on one Mac works until a dozen of them start <code>tsc</code>, <code>vitest</code> or <code>next build</code> at the same moment. Memory fills up, macOS starts swapping, and the whole Mac hangs, the sessions you are watching included. The cause is not one build but all of them at once.</p>
 <h2 id="status">1. See how full the Mac is</h2>
 <p><code>deploys perf status</code> prints a level, the reasons and the biggest groups of processes (Claude Code sessions, MCP servers, checks and builds, dev servers, Xcode, Chrome, Docker). It is read-only.</p>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys perf status
+<pre tabindex="0" role="region" aria-label="Code example: See how full the Mac is"><code class="language-bash">deploys perf status
 deploys perf status --json   # the same for scripts</code></pre>
 <p>Green means memory pressure is normal, nothing swaps and the load is under one per core. Yellow means busy. Red means overloaded: critical memory pressure, swap almost full and still growing, or a very high load.</p>
 <h2 id="gate">2. Make heavy commands wait</h2>
 <p>The gate holds a command until there is room, then runs it:</p>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">deploys perf gate --max-wait 10m -- npm run verify</code></pre>
+<pre tabindex="0" role="region" aria-label="Code example: Make heavy commands wait"><code class="language-bash">deploys perf gate --max-wait 10m -- npm run verify</code></pre>
 <p>A command starts when memory pressure is normal (or at "warn" with little swapping), the load is under 1 per core (now and over five minutes), fewer heavy checks run than the cap, and the last start through the gate was at least 20 seconds ago, so the new process shows up before the next one starts. After <code>--max-wait</code> a yellow Mac starts the command anyway; a red one does not (exit code 75) unless you add <code>--fail-open</code>. If the guard itself fails, the command runs.</p>
 <h2 id="hook">3. Let Claude Code use the gate</h2>
 <p>A <code>PreToolUse</code> hook for the Bash tool recognises heavy commands such as <code>tsc</code>, <code>vitest</code>, <code>eslint</code>, <code>next build</code>, <code>npm run verify</code> or <code>docker build</code>, and lets light ones through at once. A heavy one waits for room; when the Mac stays red, the command is not started and Claude is told to wait or to use a cloud session.</p>
-<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">deploys perf hook    # prints the entry for ~/.claude/settings.json; nothing is changed</code></pre>
+<pre tabindex="0" role="region" aria-label="Code example: Let Claude Code use the gate"><code class="language-bash">deploys perf hook    # prints the entry for ~/.claude/settings.json; nothing is changed</code></pre>
 <p>Copy <code>perf-gate.sh</code> from the plugin's <code>hooks</code> folder to <code>~/.claude/hooks/</code> and add the printed entry under <code>hooks.PreToolUse</code>. <code>DEPLOYS_PERF_GATE=0</code> turns the hook off for one session.</p>
 <div class="note"><p><b>Trade-offs.</b> A gate makes the second and third build slower, on purpose. It never stops a live session, and it does not make one build faster. If a Mac is red all day, run fewer sessions or move some to the cloud.</p></div>
 <h2>In the Mac app</h2>
@@ -259,7 +259,7 @@ deploys perf status --json   # the same for scripts</code></pre>
       <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

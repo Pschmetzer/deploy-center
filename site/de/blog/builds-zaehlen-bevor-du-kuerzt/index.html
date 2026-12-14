@@ -151,14 +151,14 @@
 <p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/blog/">Blog</a></p>
 <h1>Zähle deine Builds, bevor du sie kürzt</h1>
 <p class="answer">Fang nicht bei der Einstellung an. Fang beim Zählen an: Builds sind Pushes mal verbundene Projekte, und wenige Quellen machen meist den größten Teil aus. Finde sie, kürze sie der Reihe nach und miss erneut, mit deinen eigenen Zahlen.</p>
-<p class="meta">Zuletzt aktualisiert am <time datetime="2026-11-20">20. November 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-13">13. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
 <p class="langnote"><a href="/blog/count-your-builds-before-you-cut/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="formula">Die Formel</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-text">Builds pro Tag = Pushes x Projekte, die mit dem Repository verbunden sind</code></pre>
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Die Formel"><code class="language-text">Builds pro Tag = Pushes x Projekte, die mit dem Repository verbunden sind</code></pre>
 <p>Die Zahlen unten sind ausgedacht, um die Rechnung zu zeigen, keine Messwerte. Bekommt ein Repository mit 3 verbundenen Projekten 10 Pushes am Tag, sind das 30 Builds. Zwei dieser 10 Pushes kommen von einem Bot, und das sind trotzdem 6 der 30 Builds. Hat sich in jedem Push nur ein Projekt geändert, waren 2 der 3 Builds umsonst.</p>
 <h2 id="measure">Finde heraus, woher deine kommen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">deploys history web 20     # die letzten 20 Deploys eines Projekts
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Finde heraus, woher deine kommen"><code class="language-bash">deploys history web 20     # die letzten 20 Deploys eines Projekts
 deploys costs 14           # Vercel: Kosten pro Tag der letzten 14 Tage
 deploys triggers           # Builds, die niemand von hier gestartet hat, letzte 24 Stunden
 deploys simulate --days 30 # eine Schätzung gegen einen Deploy am Tag</code></pre>
@@ -238,7 +238,7 @@ deploys simulate --days 30 # eine Schätzung gegen einen Deploy am Tag</code></p
       <li><a href="/datenschutz.html">Datenschutz</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
+  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

@@ -172,7 +172,7 @@
 <p class="langnote"><a href="/de/anleitungen/deploys-in-skripten-exit-codes-und-json/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="branch">1. Branch on the result</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys window || { echo "window closed"; exit 0; }
+<pre tabindex="0" role="region" aria-label="Code example: Branch on the result"><code class="language-bash">deploys window || { echo "window closed"; exit 0; }
 deploys ci example-org/shop-web || exit 1      # 0 green, 1 red, 2 pending
 deploys deploy shop-web --wait
 case $? in
@@ -183,12 +183,12 @@ case $? in
 esac</code></pre>
 <p>A project whose state could not be read is named and counts as an error (<code>1</code>), never as current. "Nothing to deploy" is <code>0</code>.</p>
 <h2 id="json">2. Read the details with --json</h2>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">deploys watch shop-web --timeout 20m --json | jq -r '.phase'   # ready, failed, canceled, timeout, unreachable
+<pre tabindex="0" role="region" aria-label="Code example: Read the details with --json"><code class="language-bash">deploys watch shop-web --timeout 20m --json | jq -r '.phase'   # ready, failed, canceled, timeout, unreachable
 deploys certs --days 14 --json | jq '.'
 deploys ci example-org/shop-web --json --exit-code     # JSON and the exit code</code></pre>
 <p><code>watch --json</code> prints one line at the end with <code>project</code>, <code>id</code>, <code>phase</code>, <code>state</code> and <code>url</code>. With <code>--json</code>, <code>ci</code> and <code>window</code> end with <code>0</code> (<code>ci --exit-code</code> keeps its codes), so the script reads the verdict from the JSON.</p>
 <h2 id="checks">3. Checks that fail on purpose</h2>
-<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">deploys certs --days 14 || echo "a certificate ends soon"
+<pre tabindex="0" role="region" aria-label="Code example: Checks that fail on purpose"><code class="language-bash">deploys certs --days 14 || echo "a certificate ends soon"
 deploys creds || echo "a key is not accepted"
 deploys journal verify || echo "the journal chain is broken"
 deploys doctor --text --strict || echo "a line says FIX"</code></pre>
@@ -256,7 +256,7 @@ deploys doctor --text --strict || echo "a line says FIX"</code></pre>
       <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

@@ -186,12 +186,12 @@
 <p class="langnote"><a href="/de/anleitungen/build-minuten-pro-pull-request/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="run">1. Run it</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys cost-per-pr                  # the last 30 days, the ten dearest
+<pre tabindex="0" role="region" aria-label="Code example: Run it"><code class="language-bash">deploys cost-per-pr                  # the last 30 days, the ten dearest
 deploys cost-per-pr --days 90 --top 0  # every pull request
 deploys cost-per-pr --project shop-web
 deploys cost-per-pr --json</code></pre>
 <p>The answer looks like this (made-up pull requests):</p>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">Builds behind 12 pull requests, last 30 days: 84 min · $0.67
+<pre tabindex="0" role="region" aria-label="Code example: Run it (2)"><code class="language-bash">Builds behind 12 pull requests, last 30 days: 84 min · $0.67
   per pull request: 7 min · $0.06
   builds that name no pull request: 3, 11 min
 
@@ -207,7 +207,7 @@ deploys cost-per-pr --json</code></pre>
 </ul>
 <h2 id="price">3. Put a price on it</h2>
 <p>Minutes become money with your price of a build minute. Set it once per host:</p>
-<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">deploys price set vercel 0.008
+<pre tabindex="0" role="region" aria-label="Code example: Put a price on it"><code class="language-bash">deploys price set vercel 0.008
 deploys price set render 0.01</code></pre>
 <p>The environment variable <code>DEPLOYS_VERCEL_USD_PER_MIN</code> does the same for one run. Vercel and Render can carry a price. When a build ran on a host without a price, the list is sorted by minutes instead, and the answer says how to set one.</p>
 <h2 id="act">4. Act on the dearest</h2>
@@ -280,7 +280,7 @@ deploys price set render 0.01</code></pre>
       <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

@@ -178,12 +178,12 @@
 <p class="langnote"><a href="/guides/comment-what-a-pull-request-ships-with-claude/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="copy">1. Den Workflow hinzufügen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">mkdir -p .github/workflows
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Den Workflow hinzufügen"><code class="language-bash">mkdir -p .github/workflows
 curl -fsSL https://raw.githubusercontent.com/Pschmetzer/deploy-center/main/examples/claude-pr-ship-check.yml \
   -o .github/workflows/claude-pr-ship-check.yml</code></pre>
 <p>Oder kopier ihn von Hand aus <a href="https://github.com/Pschmetzer/deploy-center/blob/main/examples/claude-pr-ship-check.yml" rel="noopener">examples/claude-pr-ship-check.yml</a>. Er pinnt seine Actions auf ein Release-Tag oder einen Commit.</p>
 <h2 id="secrets">2. Die Secrets hinzufügen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-text">ANTHROPIC_API_KEY   dein eigener Anthropic-API-Schlüssel
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Die Secrets hinzufügen"><code class="language-text">ANTHROPIC_API_KEY   dein eigener Anthropic-API-Schlüssel
 VERCEL_TOKEN        ein Vercel-Zugriffstoken (weglassen bei nur Render)
 RENDER_API_KEY      ein Render-API-Schlüssel (weglassen bei nur Vercel)</code></pre>
 <p>Im Repo: Settings → Secrets and variables → Actions. Hast du die Git-Verbindung eines Vercel-Projekts abgeschaltet, setz auch die Variable <code>DEPLOYS_REPOS_JSON</code> auf den Inhalt von <code>~/.config/deploys/vercel-repos.json</code>, damit der Workflow das Repo dieses Projekts weiter kennt.</p>
@@ -258,7 +258,7 @@ RENDER_API_KEY      ein Render-API-Schlüssel (weglassen bei nur Vercel)</code><
       <li><a href="/datenschutz.html">Datenschutz</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
+  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

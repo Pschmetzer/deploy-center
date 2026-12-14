@@ -186,13 +186,13 @@
 <p class="langnote"><a href="/de/anleitungen/vorschau-links-fuer-pull-requests/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="links">1. The previews of one pull request</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys preview-links --pr 42
+<pre tabindex="0" role="region" aria-label="Code example: The previews of one pull request"><code class="language-bash">deploys preview-links --pr 42
 deploys preview-links --branch feature/checkout
 deploys preview-links --pr 42 --markdown   # to paste into the pull request
 deploys preview-links                      # newest ready preview per project
 deploys preview-links --all                # every preview a host keeps</code></pre>
 <p>A frontend on Vercel and docs on Netlify built from the same pull request show up together (made-up projects and addresses):</p>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">Previews of PR #42 (2):
+<pre tabindex="0" role="region" aria-label="Code example: The previews of one pull request (2)"><code class="language-bash">Previews of PR #42 (2):
   shop-web (vercel)  PR #42  feature/checkout  2h ago
     https://preview-42.shop-web.example
   shop-docs (netlify)  PR #42  feature/checkout  2h ago
@@ -200,11 +200,11 @@ deploys preview-links --all                # every preview a host keeps</code></
 <p>The hosts with previews are asked: Vercel, Netlify, Cloudflare Pages and Firebase preview channels.</p>
 <h2 id="queue">2. What is ready to review</h2>
 <p><code>deploys review-queue</code> asks GitHub for the open pull requests of your projects' repos and puts the ready previews under each, newest first:</p>
-<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">deploys review-queue
+<pre tabindex="0" role="region" aria-label="Code example: What is ready to review"><code class="language-bash">deploys review-queue
 deploys review-queue --no-drafts
 deploys review-queue --all        # also pull requests without a ready preview
 deploys review-queue --markdown</code></pre>
-<pre tabindex="0" role="region" aria-label="Code example 4"><code class="language-bash">Review queue (2):
+<pre tabindex="0" role="region" aria-label="Code example: What is ready to review (2)"><code class="language-bash">Review queue (2):
   acme/shop#42  Checkout: new payment form  by dev-one
     shop-web (vercel)  https://preview-42.shop-web.example
   acme/shop#40  Search: faster filters  [draft]  by dev-two
@@ -212,9 +212,9 @@ deploys review-queue --markdown</code></pre>
 <p>Paste the Markdown version into the chat where reviews are asked for, and whoever reviews clicks through.</p>
 <h2 id="stale">3. Previews to tidy up</h2>
 <p>A preview whose pull request is merged or closed, or that nobody touched for 14 days while its pull request is not open, is a candidate to remove:</p>
-<pre tabindex="0" role="region" aria-label="Code example 5"><code class="language-bash">deploys stale-previews
+<pre tabindex="0" role="region" aria-label="Code example: Previews to tidy up"><code class="language-bash">deploys stale-previews
 deploys stale-previews --days 30</code></pre>
-<pre tabindex="0" role="region" aria-label="Code example 6"><code class="language-bash">Previews to tidy up (2):
+<pre tabindex="0" role="region" aria-label="Code example: Previews to tidy up (2)"><code class="language-bash">Previews to tidy up (2):
   shop-web (vercel)  feature/old-banner  PR #31 is merged
     https://preview-31.shop-web.example
   shop-docs (netlify)  untouched since 23d ago
@@ -287,7 +287,7 @@ Nothing was deleted: tidy them up in each host's dashboard (Firebase: firebase h
       <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

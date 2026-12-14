@@ -178,12 +178,12 @@
 <p class="langnote"><a href="/guides/every-background-job-and-its-switch/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="list">1. Alle sehen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys jobs                     # jeder Job: an oder aus, was er kann, letzter Lauf, was er tut
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Alle sehen"><code class="language-bash">deploys jobs                     # jeder Job: an oder aus, was er kann, letzter Lauf, was er tut
 deploys jobs morning on          # dasselbe wie deploys morning schedule on
 deploys jobs prs off
 deploys jobs --json</code></pre>
 <p>Die Antwort (gekürzt; die Ausgabe ist englisch):</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">JOB            STATE  CAN      LAST    WHAT
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Alle sehen (2)"><code class="language-bash">JOB            STATE  CAN      LAST    WHAT
 deploy-every   off                     deploy-changed --yes every 15 min to 24 h (deploys schedule every)
 deploy-daily   on     deploys  14 h    deploy-changed --yes once a day (deploys schedule daily)
 prs            on     merges   3 min   resolves conflicts and merges your pull requests every 5 minutes (as prs.json allows)
@@ -213,7 +213,7 @@ All are off until turned on. Switch one: deploys jobs &lt;name&gt; on|off</code>
   </div>
 </div>
 
-<p class="reference"><b>Nachschlagen:</b> <a href="/docs/cli/" lang="en">CLI reference</a> · <a href="/de/docs/troubleshooting/">Fehlerbehebung</a></p>
+<p class="reference"><b>Nachschlagen:</b> <a href="/de/docs/uninstall/">Deinstallieren</a> · <a href="/de/docs/security-model/">Sicherheitsmodell: was Deploy Center liest, speichert und sendet</a> · <a href="/de/docs/cli/">Kommandozeile (Kurzfassung)</a></p>
 
 <div class="related"><h2>Verwandt</h2><ul>
   <li><a href="/de/anleitungen/geplante-deploys-und-zeitzonen/">Alles Geplante und das Deploy-Fenster je Zeitzone</a></li>
@@ -260,7 +260,7 @@ All are off until turned on. Switch one: deploys jobs &lt;name&gt; on|off</code>
       <li><a href="/datenschutz.html">Datenschutz</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
+  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

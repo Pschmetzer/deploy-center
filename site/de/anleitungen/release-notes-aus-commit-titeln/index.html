@@ -178,12 +178,12 @@
 <p class="langnote"><a href="/guides/release-notes-from-commit-titles/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="run">1. Aufrufen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys changelog shop-web
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Aufrufen"><code class="language-bash">deploys changelog shop-web
 deploys changelog shop-web --format text
 deploys changelog shop-web --authors
 deploys changelog shop-web --json</code></pre>
 <p>Die Antwort sieht so aus (ein erfundenes Projekt; die Überschriften sind englisch):</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-markdown"># shop-web
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Aufrufen (2)"><code class="language-markdown"># shop-web
 
 ## Breaking changes
 - drop the old /api/v1 routes (api)
@@ -203,7 +203,7 @@ deploys changelog shop-web --json</code></pre>
 <p><code>--format text</code> lässt die Markdown-Überschriften weg, <code>--authors</code> nennt, wer jede Änderung schrieb (sonst weggelassen), <code>--json</code> liefert die Gruppen.</p>
 <h2 id="titles">2. Titel, die es versteht</h2>
 <p>Der Conventional-Commit-Stil: ein Typ, ein optionaler Bereich in Klammern, ein optionales <code>!</code>, ein Doppelpunkt und der Text.</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-text">feat: gift cards at checkout
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Titel, die es versteht"><code class="language-text">feat: gift cards at checkout
 fix(cart): total rounds to two decimals
 feat(api)!: drop the old /api/v1 routes
 docs: how to run the shop locally</code></pre>
@@ -232,7 +232,7 @@ docs: how to run the shop locally</code></pre>
   </div>
 </div>
 
-<p class="reference"><b>Nachschlagen:</b> <a href="/docs/cli/" lang="en">CLI reference</a> · <a href="/de/docs/troubleshooting/">Fehlerbehebung</a></p>
+<p class="reference"><b>Nachschlagen:</b> <a href="/de/docs/extras/#changelog-release-notizen-nach-art">changelog: Release-Notizen nach Art</a> · <a href="/de/docs/cli/">Kommandozeile (Kurzfassung)</a></p>
 
 <div class="related"><h2>Verwandt</h2><ul>
   <li><a href="/de/anleitungen/vor-dem-deploy-pruefen/">Prüfen, was ein Deploy ausliefern würde</a></li>
@@ -280,7 +280,7 @@ docs: how to run the shop locally</code></pre>
       <li><a href="/datenschutz.html">Datenschutz</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
+  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

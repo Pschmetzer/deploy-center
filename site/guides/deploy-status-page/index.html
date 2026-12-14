@@ -203,7 +203,7 @@
 </table></div>
 <p>For each project the page shows the state and time of the live deploy (Live, Deploying, Failed), what is merged but not live yet ("Coming next"), an optional site check, and below that the recent deploys from the app's journal.</p>
 <h2 id="config">2. Write the config</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-json">{
+<pre tabindex="0" role="region" aria-label="Code example: Write the config"><code class="language-json">{
   "title": "Acme deploys",
   "description": "What shipped when.",
   "baseUrl": "https://status.example.com/",
@@ -218,7 +218,7 @@
 }</code></pre>
 <p><code>projects</code> is an allowlist: only these are shown, in this order, and without it the script stops and writes nothing. <code>hideMessages: true</code> shows "Updated" instead of commit messages, in the page, the feed and <code>status.json</code>.</p>
 <h2 id="run">3. Generate the page</h2>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">cp integrations/statuspage/statuspage.example.json statuspage.json   # then edit it
+<pre tabindex="0" role="region" aria-label="Code example: Generate the page"><code class="language-bash">cp integrations/statuspage/statuspage.example.json statuspage.json   # then edit it
 integrations/statuspage/statuspage.sh                  # reads ./statuspage.json, writes ./public/</code></pre>
 <p>Open <code>public/index.html</code> locally first. Then upload <code>public/</code> to any static host: S3, Cloudflare Pages, a web server with <code>rsync -a public/ host:/var/www/status/</code>, or drag the folder onto Netlify Drop. Nothing runs on the server.</p>
 <h2 id="public">4. Before anyone outside sees it</h2>
@@ -255,6 +255,8 @@ integrations/statuspage/statuspage.sh                  # reads ./statuspage.json
   <li><a href="/blog/count-your-builds-before-you-cut/">Count your builds before you cut them</a></li>
   <li><a href="/guides/deploy-status-widgets-on-mac-and-iphone/">Deploy status widgets on the Mac desktop and the iPhone home screen</a></li>
   <li><a href="/guides/prometheus-metrics-for-deploys/">Deploy metrics in Grafana, without a server</a></li>
+  <li><a href="/guides/read-only-deploy-reports-on-a-server-with-docker/">Read-only deploy reports, badges and a status page on a server with Docker</a></li>
+  <li><a href="/guides/deploy-status-badge-in-your-readme/">A deploy status badge in your README</a></li>
 </ul></div>
 </article></main>
 
@@ -296,7 +298,7 @@ integrations/statuspage/statuspage.sh                  # reads ./statuspage.json
       <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

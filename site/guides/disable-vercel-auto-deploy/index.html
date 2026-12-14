@@ -210,7 +210,7 @@
   <li>Under <b>Connected Git Repository</b>, click <b>Disconnect</b> and confirm.</li>
   <li>Deploy by hand from a checkout of the branch:</li>
 </ol>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash"><span class="c"># production deploy of the folder you are in (the build runs on Vercel)</span>
+<pre tabindex="0" role="region" aria-label="Code example: Disconnect the Git repository"><code class="language-bash"><span class="c"># production deploy of the folder you are in (the build runs on Vercel)</span>
 vercel deploy --prod
 
 <span class="c"># or build on your machine or in CI and upload the result</span>
@@ -221,13 +221,13 @@ vercel deploy --prebuilt --prod</code></pre>
 <h2 id="deployment-enabled">2. <code>git.deploymentEnabled</code> in vercel.json</h2>
 <p>The repository stays connected, but Vercel skips Git deployments for the branches you turn off. Put <code>vercel.json</code> in the project's root directory.</p>
 <p>Off for every branch:</p>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-json">{
+<pre tabindex="0" role="region" aria-label="Code example: git.deploymentEnabled in vercel.json"><code class="language-json">{
   "git": {
     "deploymentEnabled": false
   }
 }</code></pre>
 <p>Off for production only, previews keep working:</p>
-<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-json">{
+<pre tabindex="0" role="region" aria-label="Code example: git.deploymentEnabled in vercel.json (2)"><code class="language-json">{
   "git": {
     "deploymentEnabled": {
       "main": false
@@ -239,7 +239,7 @@ vercel deploy --prebuilt --prod</code></pre>
 
 <h2 id="ignored-build-step">3. Ignored Build Step</h2>
 <p>Vercel runs a command before each Git build. Exit code <b>0 cancels</b> the build, exit code <b>1 lets it run</b>. Set it in <b>Settings → Git → Ignored Build Step</b> (choose <b>Custom</b>), or in <code>vercel.json</code>:</p>
-<pre tabindex="0" role="region" aria-label="Code example 4"><code class="language-json">{
+<pre tabindex="0" role="region" aria-label="Code example: Ignored Build Step"><code class="language-json">{
   "ignoreCommand": "git diff --quiet HEAD^ HEAD -- ."
 }</code></pre>
 <p>This example builds only when the last commit changed something in the project's folder. To cancel every Git build, the command is simply <code>exit 0</code>.</p>
@@ -251,7 +251,7 @@ vercel deploy --prebuilt --prod</code></pre>
   <li>Install the app and connect with your <code>vercel</code> CLI login.</li>
   <li>Click <b>Turn off auto-deploy</b> on the banner. Or in the terminal:</li>
 </ol>
-<pre tabindex="0" role="region" aria-label="Code example 5"><code class="language-bash">deploys vercel autodeploy-off --all   # disconnect Git, remember repo and branch
+<pre tabindex="0" role="region" aria-label="Code example: All projects in one click: Deploy Center"><code class="language-bash">deploys vercel autodeploy-off --all   # disconnect Git, remember repo and branch
 deploys changed                        # what is waiting to go live
 deploys deploy-changed --yes           # ship the newest commit of each</code></pre>
 <p>The repositories are recorded in <code>~/.config/deploys/vercel-repos.json</code>, so you can reconnect any project later.</p>
@@ -264,7 +264,7 @@ deploys deploy-changed --yes           # ship the newest commit of each</code></
 </ul>
 
 <p>Only for a while? With the guard on, <code>deploys autodeploy allow</code> turns auto-deploy on for a number of hours, and the guard turns it off again when the time is up:</p>
-<pre tabindex="0" role="region" aria-label="Code example 6"><code class="language-bash">deploys autodeploy allow vercel shop-web 4   # on for 4 hours, then the guard turns it off
+<pre tabindex="0" role="region" aria-label="Code example: Turn auto-deploy back on"><code class="language-bash">deploys autodeploy allow vercel shop-web 4   # on for 4 hours, then the guard turns it off
 deploys autodeploy allowed                  # the running allowances
 deploys autodeploy revoke vercel shop-web   # withdraw now</code></pre>
 
@@ -300,6 +300,8 @@ deploys autodeploy revoke vercel shop-web   # withdraw now</code></pre>
   <li><a href="/guides/coolify-auto-deploy-off/">Coolify: Auto Deploy off</a></li>
   <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deploy</a></li>
   <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
+  <li><a href="/guides/see-how-many-builds-a-push-starts-before-you-push/">See how many builds a git push starts, before it does</a></li>
+  <li><a href="/guides/stop-the-vercel-cli-asking-you-to-log-in-again/">Stop the Vercel CLI asking you to log in again</a></li>
 </ul></div>
 </article></main>
 
@@ -341,7 +343,7 @@ deploys autodeploy revoke vercel shop-web   # withdraw now</code></pre>
       <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

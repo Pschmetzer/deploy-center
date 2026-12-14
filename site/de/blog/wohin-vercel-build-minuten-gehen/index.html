@@ -143,14 +143,14 @@
 <p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/blog/">Blog</a></p>
 <h1>Wohin deine Vercel-Build-Minuten gehen</h1>
 <p class="answer">Build-Minuten verbrauchen nicht die Deploys, die du entscheidest. Sie verbrauchen Pushes: Jeder Push in ein verbundenes Repository baut jedes damit verbundene Projekt. Drei Zahlen erklären die Rechnung, drei Befehle zeigen sie.</p>
-<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-11">11. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-13">13. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
 <p class="langnote"><a href="/blog/where-vercel-build-minutes-go/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="multipliers">Drei Faktoren</h2>
 <p>Ein Monat Build-Zeit ist Projekte × Pushes × Dauer eines durchschnittlichen Builds. Ein Repository mit drei verbundenen Projekten baut dreimal pro Push. Ein Push auf einen Feature-Branch baut eine Preview, also zählen Previews mit. Ein Coding-Agent, der nach jedem Schritt pusht, vervielfacht die mittlere Zahl, ohne dass das jemand entscheidet.</p>
 <p>Der <a href="/de/vercel-build-kosten-rechner/">Rechner</a> nutzt dieselbe Formel mit deinen Zahlen. Es lohnt sich, ihn einmal zu starten, denn das Ergebnis zeigt, wo das Kürzen sich auszahlt.</p>
 <h2 id="measure">Messen, bevor du etwas änderst</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys simulate --days 30
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Messen, bevor du etwas änderst"><code class="language-bash">deploys simulate --days 30
 deploys costs 7
 deploys forecast</code></pre>
 <p><code>simulate</code> zählt die Pushes auf den Deploy-Branch jedes Projekts bei GitHub und multipliziert sie mit dem Durchschnitt der letzten 20 fertigen Builds. Es zeigt, was Auto-Deploy im Monat kosten würde, neben einem Deploy pro Tag. <code>costs</code> listet Vercels Kosten pro Tag, <code>forecast</code> rechnet die Build-Kosten dieses Monats bis zum Monatsende hoch. Alle drei lesen nur, und jede Zahl ist eine Schätzung.</p>
@@ -221,7 +221,7 @@ deploys forecast</code></pre>
       <li><a href="/datenschutz.html">Datenschutz</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
+  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

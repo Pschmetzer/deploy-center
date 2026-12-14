@@ -172,7 +172,7 @@
 <p class="langnote"><a href="/guides/use-deploys-in-scripts-exit-codes-and-json/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="branch">1. Auf das Ergebnis verzweigen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys window || { echo "Fenster zu"; exit 0; }
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Auf das Ergebnis verzweigen"><code class="language-bash">deploys window || { echo "Fenster zu"; exit 0; }
 deploys ci example-org/shop-web || exit 1      # 0 grün, 1 rot, 2 läuft noch
 deploys deploy shop-web --wait
 case $? in
@@ -183,12 +183,12 @@ case $? in
 esac</code></pre>
 <p>Ein Projekt, dessen Stand sich nicht lesen ließ, wird genannt und zählt als Fehler (<code>1</code>), nie als aktuell. „Nichts zu deployen“ ist <code>0</code>.</p>
 <h2 id="json">2. Details mit --json lesen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">deploys watch shop-web --timeout 20m --json | jq -r '.phase'   # ready, failed, canceled, timeout, unreachable
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Details mit --json lesen"><code class="language-bash">deploys watch shop-web --timeout 20m --json | jq -r '.phase'   # ready, failed, canceled, timeout, unreachable
 deploys certs --days 14 --json | jq '.'
 deploys ci example-org/shop-web --json --exit-code     # JSON und der Exit-Code</code></pre>
 <p><code>watch --json</code> gibt am Ende eine Zeile mit <code>project</code>, <code>id</code>, <code>phase</code>, <code>state</code> und <code>url</code> aus. Mit <code>--json</code> enden <code>ci</code> und <code>window</code> mit <code>0</code> (<code>ci --exit-code</code> behält seine Codes), das Skript liest das Ergebnis also aus dem JSON.</p>
 <h2 id="checks">3. Prüfungen, die absichtlich scheitern</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">deploys certs --days 14 || echo "ein Zertifikat läuft bald ab"
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Prüfungen, die absichtlich scheitern"><code class="language-bash">deploys certs --days 14 || echo "ein Zertifikat läuft bald ab"
 deploys creds || echo "ein Schlüssel wird nicht angenommen"
 deploys journal verify || echo "die Journal-Kette ist gebrochen"
 deploys doctor --text --strict || echo "eine Zeile sagt FIX"</code></pre>
@@ -256,7 +256,7 @@ deploys doctor --text --strict || echo "eine Zeile sagt FIX"</code></pre>
       <li><a href="/datenschutz.html">Datenschutz</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
+  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

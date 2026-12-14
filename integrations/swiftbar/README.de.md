@@ -1,5 +1,7 @@
 # SwiftBar und xbar
 
+Eine Anleitung mit Beispielen: [Deploys in Raycast, Alfred, SwiftBar und im Prompt](https://deploycenter.app/de/anleitungen/deploys-in-raycast-alfred-swiftbar-und-im-prompt/).
+
 Ein Menüleisten-Plugin für [SwiftBar](https://swiftbar.app) und [xbar](https://xbarapp.com): die Zahl der Projekte,
 die fehlgeschlagen sind, bauen oder warten, in der Menüleiste, für alle, die die CLI `deploys` ohne die Mac-App nutzen.
 Es liest `deploys status --json --no-github` (keine GitHub-Aufrufe) und `deploys changed --json` (was wartet, ohne

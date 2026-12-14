@@ -178,18 +178,18 @@
 <p class="langnote"><a href="/guides/deploy-history-trend-heatmap-and-storms/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="trend">1. Eine Sparkline je Projekt</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys trend                    # jedes Projekt, die letzten 30 Tage
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Eine Sparkline je Projekt"><code class="language-bash">deploys trend                    # jedes Projekt, die letzten 30 Tage
 deploys trend shop-web --days 60</code></pre>
 <p>Die Antwort (erfundene Namen und Zahlen; die Ausgabe ist englisch):</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">Deploys a day, the last 14 days (UTC), oldest first
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Eine Sparkline je Projekt (2)"><code class="language-bash">Deploys a day, the last 14 days (UTC), oldest first
   vercel/shop-web  ▂▄·▄█▂··▄▆▂▄··  26 deploys, 2 failed
                        !      !
   render/shop-api  ··▂·▄··▂··▄·▂·  9 deploys, 0 failed</code></pre>
 <p>Die 20 Projekte mit den meisten Deploys werden gezeigt; nenn eines, um ein ausgelassenes zu sehen.</p>
 <h2 id="heatmap">2. Der Kalender</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">deploys heatmap                  # die letzten 12 Wochen
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Der Kalender"><code class="language-bash">deploys heatmap                  # die letzten 12 Wochen
 deploys heatmap --weeks 26 --project shop-web</code></pre>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 4"><code class="language-bash">Deploys per day, 2026-10-19 to 2026-12-13 (UTC)
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Der Kalender (2)"><code class="language-bash">Deploys per day, 2026-10-19 to 2026-12-13 (UTC)
   Mon ░ ▒ ░ ▓ ▒ ░ ▒ ░
   Tue ▒ ▓ ! ▒ █ ▒ ▓ ▒
   Wed ░ ▒ ▒ ░ ▓ ! ▒ ░
@@ -201,9 +201,9 @@ deploys heatmap --weeks 26 --project shop-web</code></pre>
   143 deploys, 4 failures in 8 weeks</code></pre>
 <p>Dunkler heißt mehr Deploys, <code>!</code> markiert einen Tag mit Fehlschlag. Standard sind 12 Wochen.</p>
 <h2 id="bursts">3. Deploy-Stürme</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 5"><code class="language-bash">deploys bursts                   # die letzten 90 Tage: 3x der übliche Tag, mindestens 5 Deploys
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Deploy-Stürme"><code class="language-bash">deploys bursts                   # die letzten 90 Tage: 3x der übliche Tag, mindestens 5 Deploys
 deploys bursts --factor 4 --min 8 --json</code></pre>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 6"><code class="language-bash">Deploy storms of the last 90 days (UTC): 3x the usual day or more, at least 5 deploys
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Deploy-Stürme (2)"><code class="language-bash">Deploy storms of the last 90 days (UTC): 3x the usual day or more, at least 5 deploys
   Usually 3 deploy(s) on a day with any (61 such days).
   2026-11-27  14 deploys, 3 failures, 4 project(s): shop-web, shop-api, shop-admin, docs-web</code></pre>
 <p>Der übliche Tag ist der Median der Tage, an denen überhaupt deployt wurde. Ein Tag ist ein Sturm, wenn er mindestens <code>--factor</code>-mal so viele und mindestens <code>--min</code> Deploys hatte, damit ein voller Tag in einem ruhigen Monat kein Sturm aus zweien ist.</p>
@@ -224,7 +224,7 @@ deploys bursts --factor 4 --min 8 --json</code></pre>
   </div>
 </div>
 
-<p class="reference"><b>Nachschlagen:</b> <a href="/docs/cli/" lang="en">CLI reference</a> · <a href="/de/docs/troubleshooting/">Fehlerbehebung</a></p>
+<p class="reference"><b>Nachschlagen:</b> <a href="/de/docs/extras/#trend-eine-sparkline-je-projekt">trend: eine Sparkline je Projekt</a> · <a href="/de/docs/extras/#heatmap-das-journal-als-kalender">heatmap: das Journal als Kalender</a> · <a href="/de/docs/extras/#bursts-deploy-stürme">bursts: Deploy-Stürme</a> · <a href="/de/docs/cli/">Kommandozeile (Kurzfassung)</a></p>
 
 <div class="related"><h2>Verwandt</h2><ul>
   <li><a href="/de/anleitungen/an-welchem-tag-scheitern-deploys/">Wann scheitern deine Deploys am häufigsten?</a></li>
@@ -272,7 +272,7 @@ deploys bursts --factor 4 --min 8 --json</code></pre>
       <li><a href="/datenschutz.html">Datenschutz</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
+  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

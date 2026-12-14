@@ -278,7 +278,7 @@ Kennzeichnung:
 70. [Feature][I] Unterschiedliche Konten je Anbieter (zwei Vercel-Teams, zwei Render-Konten): `profile` (8 Treffer, meist App) - im CLI: `DEPLOYS_PROFILE=work` wählt `deploy-center-<p>-<profile>` im Schlüsselbund und `vercel-team`.
 71. [Feature][I] `deploys alias add api vercel:my-long-api-name` für kurze eigene Namen (0 Treffer für "deploys alias"), nützlich mit Completion.
 72. [Feature][I] `deploys prompt` (Starship/PS1): eine Zeile, aus dem Cache, ohne Netz (`starship` 1 Treffer, kein Befehl).
-73. [Feature][I] `fzf`-Auswahl: `deploys deploy --pick` bei fehlendem Namen (0 Treffer für fzf).
+73. [Feature][I] `fzf`-Auswahl: `deploys deploy --pick` bei fehlendem Namen (0 Treffer für fzf). ✅ als Integration `integrations/fzf/deploys-fzf.sh` (#1578): Enter gibt `plattform:name` aus, Strg-D deployt nach j/N-Frage.
 74. [Feature][I] `deploys completion powershell|nushell|elvish` (0 Treffer); und `completion --install` (steht in #35, aber nur für zsh).
 
 ## D. Completion (verifiziert)

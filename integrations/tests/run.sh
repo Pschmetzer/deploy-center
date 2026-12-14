@@ -684,8 +684,138 @@ expect "prompt: a CLI that fails keeps the cache" "$(DEPLOYS=/usr/bin/false DEPL
 1"
 expect "prompt: nothing waits prints nothing" "$(FAKE_NOTHING=1 DEPLOYS_PROMPT_DIR="$pd" prompt/deploys-prompt.sh --refresh)" ""
 expect "prompt: building counts apart" "$(FAKE_BUILDING=site DEPLOYS_PROMPT_DIR="$pd" prompt/deploys-prompt.sh --refresh)" "⚙1 ⏳2"
+expect "prompt: --waybar gives one JSON line with a class" "$(FAKE_FAILED=app-web DEPLOYS_PROMPT_DIR="$pd" prompt/deploys-prompt.sh --refresh --waybar)" '{"text":"✗1 ⏳1","tooltip":"Deploy Center: 1 failed, 1 waiting","class":"failed"}'
+expect "prompt: --waybar in German" "$(DEPLOYS_LANG=de DEPLOYS_PROMPT_DIR="$pd" prompt/deploys-prompt.sh --waybar)" '{"text":"✗1 ⏳1","tooltip":"Deploy Center: 1 fehlgeschlagen, 1 warten","class":"failed"}'
+expect "prompt: --waybar while everything is live hides the module" "$(FAKE_NOTHING=1 DEPLOYS_PROMPT_DIR="$pd" prompt/deploys-prompt.sh --refresh --waybar)" '{"text":"","tooltip":"Deploy Center: everything is live","class":"live"}'
+expect "prompt: --waybar before the first read" "$(DEPLOYS=/usr/bin/false DEPLOYS_PROMPT_DIR="$tmp/prompt-none" prompt/deploys-prompt.sh --waybar)" '{"text":"","tooltip":"Deploy Center: not read yet","class":"unknown"}'
+expect "prompt: --genmon gives red counts and a tooltip" "$(FAKE_FAILED=app-web DEPLOYS_PROMPT_DIR="$pd" prompt/deploys-prompt.sh --refresh --genmon)" '<txt><span foreground="#e5534b">✗1 ⏳1</span></txt><tool>Deploy Center: 1 failed, 1 waiting</tool>'
+expect "prompt: --genmon in German, with a click command" "$(DEPLOYS_LANG=de DEPLOYS_GENMON_CLICK='deploys-rofi.sh --menu' DEPLOYS_PROMPT_DIR="$pd" prompt/deploys-prompt.sh --genmon)" '<txt><span foreground="#e5534b">✗1 ⏳1</span></txt><tool>Deploy Center: 1 fehlgeschlagen, 1 warten</tool><txtclick>deploys-rofi.sh --menu</txtclick>'
+expect "prompt: --genmon while everything is live leaves the text empty" "$(FAKE_NOTHING=1 DEPLOYS_PROMPT_DIR="$pd" prompt/deploys-prompt.sh --refresh --genmon)" '<txt></txt><tool>Deploy Center: everything is live</tool>'
+expect "prompt: --genmon before the first read" "$(DEPLOYS=/usr/bin/false DEPLOYS_PROMPT_DIR="$tmp/prompt-none" prompt/deploys-prompt.sh --genmon)" '<txt></txt><tool>Deploy Center: not read yet</tool>'
+prom="$(FAKE_FAILED=app-web DEPLOYS_PROMPT_DIR="$pd" prompt/deploys-prompt.sh --refresh --prometheus)"
+expect "prompt: --prometheus gives the counts by state" "$(printf '%s\n' "$prom" | grep '^deploycenter_prompt_projects')" 'deploycenter_prompt_projects{state="failed"} 1
+deploycenter_prompt_projects{state="building"} 0
+deploycenter_prompt_projects{state="waiting"} 1'
+expect "prompt: --prometheus says the waiting count was read" "$(printf '%s\n' "$prom" | grep '^deploycenter_prompt_waiting_known')" "deploycenter_prompt_waiting_known 1"
+expect "prompt: --prometheus has HELP and TYPE for each metric" "$(printf '%s\n' "$prom" | grep -c '^# \(HELP\|TYPE\) ')" "6"
+case "$(printf '%s\n' "$prom" | sed -n 's/^deploycenter_prompt_read_timestamp_seconds //p')" in
+  ''|*[!0-9]*|0) fail "prompt: --prometheus has the read time" "$prom" ;;
+  *) ok "prompt: --prometheus has the read time" ;;
+esac
+expect "prompt: --prometheus before the first read prints nothing" "$(DEPLOYS=/usr/bin/false DEPLOYS_PROMPT_DIR="$tmp/prompt-none" prompt/deploys-prompt.sh --prometheus)" ""
+FAKE_NOTHING=1 DEPLOYS_PROMPT_DIR="$pd" prompt/deploys-prompt.sh --refresh >/dev/null   # back to "everything live" for the tests below
 expect "prompt: an unknown option" "$(prompt/deploys-prompt.sh --x 2>&1; echo "rc=$?")" "deploys-prompt: unknown option --x
 rc=2"
+# --- SketchyBar plugin (a stand-in sketchybar prints its arguments) ---
+printf '#!/bin/bash\nprintf "%%s|" "$@"\n' > "$tmp/sketchybar"; chmod +x "$tmp/sketchybar"
+expect "sketchybar: everything live hides the item" "$(NAME=deploys SKETCHYBAR="$tmp/sketchybar" DEPLOYS_PROMPT_DIR="$pd" prompt/sketchybar-deploys.sh)" "--set|deploys|drawing=off|"
+FAKE_FAILED=app-web DEPLOYS_PROMPT_DIR="$pd" prompt/deploys-prompt.sh --refresh >/dev/null
+expect "sketchybar: a failed build shows the counts in red" "$(NAME=dc SKETCHYBAR="$tmp/sketchybar" DEPLOYS_PROMPT_DIR="$pd" prompt/sketchybar-deploys.sh)" "--set|dc|drawing=on|label=✗1 ⏳1|label.color=0xffe5534b|"
+expect "sketchybar: only waiting uses the waiting colour" "$(DEPLOYS_PROMPT_DIR="$pd" prompt/deploys-prompt.sh --refresh >/dev/null; NAME=dc SKETCHYBAR="$tmp/sketchybar" DEPLOYS_SKETCHYBAR_COLOR_WAITING=0xff00ff00 DEPLOYS_PROMPT_DIR="$pd" prompt/sketchybar-deploys.sh)" "--set|dc|drawing=on|label=⏳2|label.color=0xff00ff00|"
+expect "sketchybar: before the first read the item stays hidden" "$(SKETCHYBAR="$tmp/sketchybar" DEPLOYS=/usr/bin/false DEPLOYS_PROMPT_DIR="$tmp/sketchy-none" prompt/sketchybar-deploys.sh)" "--set|deploys|drawing=off|"
+
+# --- IDE wrapper (JetBrains External Tools, Zed tasks): finds the folder's project from its remotes ---
+ide="$tmp/ide"; mkdir -p "$ide/repo"
+cat > "$ide/deploys" <<'SH'
+#!/bin/bash
+case "$*" in
+  "status --json --no-github") echo '[{"platform":"vercel","name":"shop-web","repo":"example-org/shop"},{"platform":"render","name":"shop-api","repo":"example-org/shop-api"},{"platform":"vercel","name":"docs-web","repo":"gitlab.com/example-org/docs"}]' ;;
+  *) echo "ran: $*" ;;
+esac
+SH
+chmod +x "$ide/deploys"
+( cd "$ide/repo" && git init -q && git -c user.email=t@example.invalid -c user.name=t commit -q --allow-empty -m x && git remote add origin git@github.com:Example-Org/shop.git )
+idec() { ( cd "$ide/repo" && DEPLOYS="$ide/deploys" "$here/ide/deploys-ide.sh" "$@" 2>&1; echo "rc=$?" ); }
+expect "ide: why without a name takes the repo's one project" "$(idec why)" "ran: why vercel:shop-web
+rc=0"
+expect "ide: a name given is used as it is" "$(idec logs docs-web)" "ran: logs docs-web
+rc=0"
+contains "ide: is-live without a commit takes HEAD" "$(idec is-live)" "ran: is-live $(git -C "$ide/repo" rev-parse HEAD)"
+expect "ide: is-live takes #42" "$(idec is-live '#42')" "ran: is-live #42
+rc=0"
+expect "ide: is-live refuses what is no commit" "$(idec is-live 'x;y')" "A commit (7 to 40 hex characters) or #42.
+rc=2"
+git -C "$ide/repo" remote set-url origin https://gitlab.com/example-org/docs.git
+expect "ide: a GitLab remote matches the host-first repo" "$(idec why)" "ran: why vercel:docs-web
+rc=0"
+git -C "$ide/repo" remote set-url origin git@github.com:example-org/shop.git; git -C "$ide/repo" remote add second ssh://git@github.com/example-org/shop-api
+expect "ide: several projects are listed, in German too" "$(DEPLOYS_LANG=de idec why)" "Mehrere Projekte deployen aus diesem Repo; nenne eins:
+  vercel:shop-web
+  render:shop-api
+rc=2"
+git -C "$ide/repo" remote remove second; git -C "$ide/repo" remote rename origin upstream
+expect "ide: an upstream remote is not this folder's repo" "$(idec why)" "No project deploys from this folder's repo; name one (deploys list shows them).
+rc=2"
+expect "ide: status reads both lists" "$(idec status)" "ran: status --no-github
+
+ran: changed
+rc=0"
+# The editor files call the wrapper with what it knows, and are valid JSON.
+expect "ide: the Zed tasks and the Sublime build system are JSON that call known commands" "$( { jq -r '.[] | .args[0]' ide/zed/tasks.json; jq -r '.shell_cmd, .variants[].shell_cmd' ide/sublime/deploy-center.sublime-build | sed 's#.*deploys-ide.sh ##'; } | sort -u | tr '\n' ' ')" "is-live logs status why "
+expect "ide: no CLI says how to get one" "$( cd "$ide/repo" && DEPLOYS="$ide/none" "$here/ide/deploys-ide.sh" status 2>&1; echo "rc=$?")" "The deploys CLI was not found. Install Deploy Center, or set DEPLOYS to the CLI.
+rc=127"
+
+# --- fzf picker ---
+fz="$tmp/fzf-t"; mkdir -p "$fz"
+cat > "$fz/deploys" <<SH
+#!/bin/bash
+case "\$*" in
+  "status --json --no-github") echo '[{"platform":"vercel","name":"shop-web","state":"READY"},{"platform":"render","name":"shop-api","state":"build_failed"},{"platform":"vercel","name":"docs-web","state":"BUILDING","building":true},{"platform":"vercel","name":"site","state":"READY"},{"platform":"render","name":"jobs","state":"live"}]' ;;
+  "changed --json") echo '[{"platform":"vercel","name":"shop-web","pendingCommits":4},{"platform":"render","name":"jobs"}]' ;;
+  *) echo "\$*" >> "$fz/calls"; echo "ran: \$*" ;;
+esac
+SH
+chmod +x "$fz/deploys"
+expect "fzf: the list puts failed, building, waiting, live in that order" "$(DEPLOYS="$fz/deploys" fzf/deploys-fzf.sh --list | cut -f2)" "✗ shop-api  render  failed
+⚙ docs-web  vercel  building
+⏳ jobs  render  changes waiting
+⏳ shop-web  vercel  4 commit(s) waiting
+✓ site  vercel  live"
+expect "fzf: each line starts with platform:name" "$(DEPLOYS="$fz/deploys" fzf/deploys-fzf.sh --list | cut -f1 | tr '\n' ' ')" "render:shop-api vercel:docs-web render:jobs vercel:shop-web vercel:site "
+contains "fzf: the list in German" "$(DEPLOYS="$fz/deploys" DEPLOYS_LANG=de fzf/deploys-fzf.sh --list)" "⏳ shop-web  vercel  4 Commit(s) warten"
+printf 'n\n' > "$fz/no"; printf 'yes\n' > "$fz/yes"
+expect "fzf: deploy answered no starts nothing" "$(DEPLOYS="$fz/deploys" DEPLOYS_FZF_TTY="$fz/no" fzf/deploys-fzf.sh --deploy vercel:shop-web 2>&1; [ -f "$fz/calls" ] && cat "$fz/calls")" "Deploy shop-web (vercel) to production now? [y/N] Nothing was started.
+Press Enter to go back."
+expect "fzf: deploy answered yes runs the host's deploy" "$(DEPLOYS="$fz/deploys" DEPLOYS_FZF_TTY="$fz/yes" fzf/deploys-fzf.sh --deploy vercel:shop-web >/dev/null 2>&1; cat "$fz/calls")" "vercel deploy shop-web"
+expect "fzf: a CLI that gives no list says so" "$(DEPLOYS=/usr/bin/false fzf/deploys-fzf.sh --list 2>&1; echo "rc=$?")" "Could not read the projects (run deploys status in a terminal to see why).
+rc=1"
+if command -v fzf >/dev/null 2>&1; then
+  expect "fzf: a pick prints platform:name" "$(DEPLOYS="$fz/deploys" DEPLOYS_FZF_OPTS="--filter=docs" fzf/deploys-fzf.sh)" "vercel:docs-web"
+else
+  skip "fzf: a pick prints platform:name" "fzf is not installed"
+fi
+
+# --- rofi / dmenu menus ---
+# The rofi mode answers with rows ("label\0info\x1f..."); --menu runs a stand-in menu that picks by word.
+rr() { DEPLOYS="$fz/deploys" DEPLOYS_ROFI_QUIET=1 "$@" | tr '\000\037' '|^'; }
+rm -f "$fz/calls"
+expect "rofi: the first list is the projects, failed first" "$(rr rofi/deploys-rofi.sh | sed -n '4,5p')" "✗ shop-api  render  failed|info^project	render:shop-api
+⚙ docs-web  vercel  building|info^project	vercel:docs-web"
+contains "rofi: a project leads to its actions" "$(ROFI_RETV=1 ROFI_INFO="project	vercel:shop-web" rr rofi/deploys-rofi.sh x)" "Deploy to production …|info^action	vercel:shop-web	deploy"
+expect "rofi: deploy asks again, No first" "$(ROFI_RETV=1 ROFI_INFO="action	vercel:shop-web	deploy" rr rofi/deploys-rofi.sh x | sed -n '4,5p' | cut -d'|' -f1)" "No, do not deploy
+Yes, deploy shop-web (vercel) to production now"
+ROFI_RETV=1 ROFI_INFO="confirm	vercel:shop-web	no" rr rofi/deploys-rofi.sh x >/dev/null
+expect "rofi: no starts nothing" "$([ -f "$fz/calls" ] && cat "$fz/calls")" ""
+ROFI_RETV=1 ROFI_INFO="confirm	vercel:shop-web	yes" rr rofi/deploys-rofi.sh x >/dev/null
+for _ in 1 2 3 4 5 6 7 8 9 10; do [ -s "$fz/calls" ] && break; sleep 0.2; done
+expect "rofi: yes runs the host's deploy" "$(cat "$fz/calls" 2>/dev/null)" "vercel deploy shop-web"
+contains "rofi: the menus in German" "$(ROFI_RETV=1 ROFI_INFO="project	vercel:shop-web" DEPLOYS_LANG=de rr rofi/deploys-rofi.sh x)" "In Produktion deployen …"
+cat > "$fz/menu" <<'SH'
+#!/bin/bash
+n=$(cat "$MENU_STATE" 2>/dev/null || echo 0); n=$((n+1)); echo "$n" > "$MENU_STATE"
+w=$(printf '%s\n' $MENU_PICKS | sed -n "${n}p")
+[ -n "$w" ] || exit 1
+grep -m1 -F -- "$w"
+SH
+chmod +x "$fz/menu"
+rm -f "$fz/calls" "$fz/mst"
+MENU_PICKS="shop-web Deploy No" MENU_STATE="$fz/mst" DEPLOYS_MENU="$fz/menu" rr rofi/deploys-rofi.sh --menu >/dev/null 2>&1
+expect "rofi --menu: No starts nothing" "$([ -f "$fz/calls" ] && cat "$fz/calls")" ""
+rm -f "$fz/mst"
+MENU_PICKS="shop-web Deploy Yes" MENU_STATE="$fz/mst" DEPLOYS_MENU="$fz/menu" rr rofi/deploys-rofi.sh --menu >/dev/null 2>&1
+expect "rofi --menu: Yes runs the host's deploy" "$(cat "$fz/calls" 2>/dev/null)" "vercel deploy shop-web"
+expect "rofi: without deploys-fzf.sh it says where to get it" "$(DEPLOYS="$fz/deploys" DEPLOYS_ROFI_QUIET=1 DEPLOYS_FZF_SCRIPT="$fz/no-such-script" rofi/deploys-rofi.sh --menu 2>&1; echo "rc=$?")" "deploys-rofi: deploys-fzf.sh was not found. Copy integrations/fzf/deploys-fzf.sh next to this script.
+rc=127"
 
 # --- SwiftBar / xbar plugin ---
 sb="$(LANG=en_US.UTF-8 swiftbar/deploys.5m.sh)"
@@ -1589,6 +1719,16 @@ else fail "notify watch: routes, quiet hours, bursts" "$(grep '^FAIL' <<<"$nw_ou
 # --- vercel-shim: which vercel it runs, the keychain token, no loop (tests/vercel-shim.sh) ---
 if vs_out="$(tests/vercel-shim.sh 2>&1)"; then ok "vercel shim: $(grep -c '^ok' <<<"$vs_out") checks (real CLI, keychain token, no loop)"
 else fail "vercel shim: real CLI, keychain token, no loop" "$(grep '^FAIL' <<<"$vs_out" | head -8)"; fi
+
+# --- Neovim plugin: the list, why, is-live, a deploy that asks first (tests/neovim.sh) ---
+if ! command -v nvim >/dev/null 2>&1; then skip "neovim: nvim is not installed"
+elif nv_out="$(tests/neovim.sh 2>&1)"; then ok "neovim: $(grep -c '^ok' <<<"$nv_out") checks (list, why, is-live, deploy asks first)"
+else fail "neovim: list, why, is-live, deploy" "$(grep '^FAIL' <<<"$nv_out" | head -8)"; fi
+
+# --- Emacs package: the list, why, is-live, a deploy that asks first, byte-compile (tests/emacs.sh) ---
+if ! command -v emacs >/dev/null 2>&1; then skip "emacs: emacs is not installed"
+elif em_out="$(tests/emacs.sh 2>&1)"; then ok "emacs: $(grep -c '^ok' <<<"$em_out") checks (list, why, is-live, deploy asks first, byte-compile)"
+else fail "emacs: list, why, is-live, deploy" "$(grep '^FAIL' <<<"$em_out" | head -8)"; fi
 
 # --- the Alfred scripts for costs, journal and guard (alfred/test.sh) ---
 if al_out="$(alfred/test.sh 2>&1)"; then ok "alfred scripts: $(grep -c '^ok' <<<"$al_out") checks (costs, journal, guard, site checks)"

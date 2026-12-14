@@ -178,7 +178,7 @@
 <p class="langnote"><a href="/guides/keep-checkouts-on-origin-main-and-rescue-left-behind-work/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="sync">1. Die Checkouts aufholen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys repos status            # fetch, dann was jeder Checkout ist und was ein Sync täte
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Die Checkouts aufholen"><code class="language-bash">deploys repos status            # fetch, dann was jeder Checkout ist und was ein Sync täte
 deploys repos sync --yes        # machen (ohne --yes: derselbe Bericht)
 deploys repos schedule on       # alle 30 Minuten und beim Anmelden, mit niedriger Priorität</code></pre>
 <p>In der Mac-App: Deploy-Menü → <b>Repo-Pflege …</b>, mit <b>Jetzt pflegen</b> und dem Schalter für den Zeitplan. Die Repos kommen aus <code>~/.config/deploys/repos.json</code> (Wurzeln, weitere Repos, Namen zum Auslassen).</p>
@@ -190,12 +190,12 @@ deploys repos schedule on       # alle 30 Minuten und beim Anmelden, mit niedrig
   <li>Auch in Ruhe gelassen: ein Checkout, der in der letzten Stunde benutzt wurde, und ein Update, das eine ignorierte Datei wie eine lokale <code>.env</code> überschreiben würde. Git-Hooks bleiben aus, also startet nichts <code>npm install</code>.</li>
 </ul>
 <h2 id="rescue">3. Liegengebliebene Arbeit retten</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">deploys repos stranded                  # Ordner mit nicht committeter Arbeit oder Commits auf keinem Remote
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Liegengebliebene Arbeit retten"><code class="language-bash">deploys repos stranded                  # Ordner mit nicht committeter Arbeit oder Commits auf keinem Remote
 deploys repos rescue ~/Code/shop-web     # was eine Rettung pushen würde
 deploys repos rescue ~/Code/shop-web --yes   # ein neuer Branch und ein Draft-Pull-Request</code></pre>
 <p>Eine Rettung baut den Commit in einem temporären Index und pusht ihn als neuen Branch, nie mit Force; der Ordner selbst wird nicht geändert. Sie lehnt ab und nennt die Dateien, wenn die Änderungen eine geheim aussehende Datei, etwas wie ein Token, eine Datei über 5 MB oder mehr als 300 Dateien enthalten. Sie sagt, wenn das Repo öffentlich ist. In der Menüleiste listet „Liegengebliebene Arbeit“ die Ordner und fragt vor jedem Push.</p>
 <h2 id="clean">4. Das wöchentliche Aufräumen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">deploys repos clean              # was ginge und wie viel Platz es frei macht
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Das wöchentliche Aufräumen"><code class="language-bash">deploys repos clean              # was ginge und wie viel Platz es frei macht
 deploys repos clean schedule on  # sonntags um 04:00</code></pre>
 <p>Es entfernt Worktrees, deren Branch gemergt oder weg ist, ohne <code>--force</code>. Ist die automatische Rettung an, läuft sie zuerst, damit nichts Liegengebliebenes verloren geht.</p>
 
@@ -213,7 +213,7 @@ deploys repos clean schedule on  # sonntags um 04:00</code></pre>
   </div>
 </div>
 
-<p class="reference"><b>Nachschlagen:</b> <a href="/docs/cli/" lang="en">CLI reference</a> · <a href="/de/docs/troubleshooting/">Fehlerbehebung</a></p>
+<p class="reference"><b>Nachschlagen:</b> <a href="/de/docs/repos/">Repo-Pflege</a> · <a href="/de/docs/cli/">Kommandozeile (Kurzfassung)</a></p>
 
 <div class="related"><h2>Verwandt</h2><ul>
   <li><a href="/de/anleitungen/pull-requests-konfliktfrei-halten-und-mergen/">Pull Requests konfliktfrei halten</a></li>
@@ -260,7 +260,7 @@ deploys repos clean schedule on  # sonntags um 04:00</code></pre>
       <li><a href="/datenschutz.html">Datenschutz</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
+  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

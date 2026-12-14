@@ -178,20 +178,20 @@
 <p class="langnote"><a href="/de/anleitungen/projekte-markieren-pausieren-ausblenden/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="star">1. Star the ones that matter</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys star shop-web shop-api           # first in changed, plan and deploy-changed
+<pre tabindex="0" role="region" aria-label="Code example: Star the ones that matter"><code class="language-bash">deploys star shop-web shop-api           # first in changed, plan and deploy-changed
 deploys star vercel:docs-web            # one platform only
 deploys changed --starred               # only the starred ones
 deploys star shop-api --off
 deploys star                            # every star</code></pre>
 <p>Starred projects come first in the order they had otherwise, and <code>--json</code> marks them <code>"starred": true</code>. <code>--starred</code> on <code>changed</code>, <code>plan</code> and <code>deploy-changed</code> looks at only them. Pinning a project in the Mac app stars it too.</p>
 <h2 id="snooze">2. Snooze one for a while</h2>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">deploys snooze old-landing 2d           # out of changed for two days, back by itself
+<pre tabindex="0" role="region" aria-label="Code example: Snooze one for a while"><code class="language-bash">deploys snooze old-landing 2d           # out of changed for two days, back by itself
 deploys snooze old-landing --until 2026-12-21
 deploys snooze --list
 deploys snooze old-landing --undo</code></pre>
 <p>A snooze lasts 30 minutes to 30 days. A name the list has never shown is refused, so a typo is not snoozed in silence.</p>
 <h2 id="ignore">3. Ignore one for good</h2>
-<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">deploys ignore playground               # out of changed and deploy-changed for good
+<pre tabindex="0" role="region" aria-label="Code example: Ignore one for good"><code class="language-bash">deploys ignore playground               # out of changed and deploy-changed for good
 deploys ignore playground --undo
 deploys why playground                  # names the ignore, the snooze or the lock</code></pre>
 <p>An ignored project is also left out of <code>deploys failing</code>, unless <code>--all</code> asks for it. <code>deploys why</code> names the reason a project does not show up and the command that undoes it.</p>
@@ -259,7 +259,7 @@ deploys why playground                  # names the ignore, the snooze or the lo
       <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

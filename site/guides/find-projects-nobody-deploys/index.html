@@ -186,7 +186,7 @@
 <p class="langnote"><a href="/de/anleitungen/projekte-ohne-deploy-finden/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="run">1. Run it</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys idle                 # no deploy for 90 days
+<pre tabindex="0" role="region" aria-label="Code example: Run it"><code class="language-bash">deploys idle                 # no deploy for 90 days
 deploys idle --days 180
 deploys idle --json</code></pre>
 <p>The result is sorted, and the list is empty when every project had a deploy in the period. <code>--days 0</code> is refused.</p>
@@ -204,7 +204,7 @@ deploys idle --json</code></pre>
 </ol>
 <div class="note"><p><b>Limit.</b> A project that serves traffic but is not redeployed is idle in this sense, so "idle" is not "unused". The list is a prompt to look, not a verdict.</p></div>
 <h2 id="pace">4. Off its own pace</h2>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">deploys overdue                      # each project against its own pace
+<pre tabindex="0" role="region" aria-label="Code example: Off its own pace"><code class="language-bash">deploys overdue                      # each project against its own pace
 deploys overdue --factor 5 --min 6 --json</code></pre>
 <p><code>deploys idle</code> uses one limit for every project. <code>deploys overdue</code> asks each project against its own pace: the usual gap is the median time between its deploys in the last 180 days (<code>--days</code>), and a project with at least four deploys (<code>--min</code>) is overdue when its newest deploy is more than three times that gap ago (<code>--factor</code>). A shop that deploys daily shows up after a few quiet days, long before 90. It exits with 1 when one is overdue, so a script can act on it, and it only reads.</p>
 
@@ -224,7 +224,7 @@ deploys overdue --factor 5 --min 6 --json</code></pre>
   </div>
 </div>
 
-<p class="reference"><b>Reference:</b> <a href="/docs/cli/">CLI reference</a> · <a href="/docs/troubleshooting/">Troubleshooting</a></p>
+<p class="reference"><b>Reference:</b> <a href="/docs/extras/#overdue-off-its-own-pace">overdue: off its own pace</a> · <a href="/docs/cli/">CLI reference</a></p>
 
 <div class="related"><h2>Related</h2><ul>
   <li><a href="/guides/check-before-you-deploy/">Check what a deploy would ship: risk, diff and secrets</a></li>
@@ -272,7 +272,7 @@ deploys overdue --factor 5 --min 6 --json</code></pre>
       <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

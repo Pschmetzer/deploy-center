@@ -150,7 +150,7 @@
 <p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
 <h1>Einen schlechten Deploy bei Vercel oder Render zurückrollen</h1>
 <p class="answer">Bei Vercel öffnest du <b>Deployments</b>, wählst das letzte gute Produktions-Deployment und nimmst <b>Instant Rollback</b>, oder du führst <code>vercel rollback</code> aus. Bei Render öffnest du den Service, suchst den letzten guten Deploy und rollst auf ihn zurück. Danach prüfst du die Seite.</p>
-<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-12">12. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-13">13. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
 <p class="langnote"><a href="/guides/roll-back-vercel-render-deployment/" hreflang="en" lang="en">English version</a></p>
 
 <p>Ein Rollback lässt Produktion auf ein Deployment zeigen, das schon gebaut ist; es wird also nichts neu gebaut, und es geht schnell. Datenbank-Migrationen und Änderungen an Umgebungsvariablen macht es nicht rückgängig.</p>
@@ -170,7 +170,7 @@
 <p>Ein Rollback, den du nicht getestet hast, ist eine Vermutung. Frag die Seite, nicht das Dashboard: die Startseite, einen Pfad, der deine Datenbank berührt, und deine Health-Route.</p>
 <h2 id="deploy-center">Zurückrollen mit Deploy Center</h2>
 <p><a href="/de/">Deploy Center</a> hat in der App einen Rollback-Knopf. In der CLI geht <code>deploys rollback &lt;projekt&gt;</code> auf den Deploy vor dem Live-Deploy zurück, auf welcher Plattform das Projekt auch liegt; <code>--dry-run</code> zeigt vorher, welcher Deploy das wäre (ID, Commit, Alter) und was jetzt live ist, und rollt nichts zurück. <code>deploys verify &lt;projekt&gt; --path /health</code> fragt die Seite nach einem Deploy und rollt bei einem 5xx von selbst zurück; <code>--no-rollback</code> meldet nur. Siehe <a href="/de/docs/safe-deploy/">sichere Deploys</a> und die <a href="/de/anleitungen/automatischer-rollback-nach-deploy/">Anleitung zum automatischen Rollback</a>.</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys rollback mein-projekt --dry-run   # wohin es zurückginge; startet nichts
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Zurückrollen mit Deploy Center"><code class="language-bash">deploys rollback mein-projekt --dry-run   # wohin es zurückginge; startet nichts
 deploys rollback mein-projekt             # fragt vorher (--yes in Skripten)
 deploys verify mein-projekt --path /health --no-rollback   # danach die Seite fragen</code></pre>
 
@@ -242,7 +242,7 @@ deploys verify mein-projekt --path /health --no-rollback   # danach die Seite fr
       <li><a href="/datenschutz.html">Datenschutz</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
+  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

@@ -172,16 +172,16 @@
 <p class="langnote"><a href="/guides/see-how-many-builds-a-push-starts-before-you-push/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="install">1. Den Hook installieren</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">integrations/hooks/install.sh ~/code/shop-web              # oder im Repo ohne Pfad
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Den Hook installieren"><code class="language-bash">integrations/hooks/install.sh ~/code/shop-web              # oder im Repo ohne Pfad
 integrations/hooks/install.sh ~/code/shop-web --uninstall  # entfernen, den alten Hook zurücklegen</code></pre>
 <p>Ein <code>pre-push</code>-Hook, den das Repo schon hat, bleibt als <code>pre-push.local</code> erhalten und läuft zuerst, mit denselben Refs; sagt er nein, stoppt der Push wie bisher. Ein Repo, das seine Hooks aus <code>core.hooksPath</code> startet (husky, lefthook, ein gemeinsamer Ordner), bleibt, wie es ist, und das Skript gibt die eine Zeile aus, die in den <code>pre-push</code>-Hook dieses Werkzeugs gehört.</p>
 <h2 id="read">2. Was er sagt</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-text">deploys: this push starts 2 build(s), auto-deploy is still on for:
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Was er sagt"><code class="language-text">deploys: this push starts 2 build(s), auto-deploy is still on for:
   vercel  shop-web  (production, branch main)
   render  shop-api  (production, branch main)</code></pre>
 <p>Ein Projekt zählt, wenn sein Repo das Remote ist, auf das du pushst, und Auto-Deploy dort noch an ist. Die Prüfung liest beide Plattformen ohne GitHub-Aufruf und braucht ein paar Sekunden; nach <code>DEPLOYS_PREPUSH_TIMEOUT</code> Sekunden (20) gibt sie auf und lässt den Push durch. Fehlt <code>deploys</code> oder <code>jq</code>, liegt das Remote nicht auf GitHub oder geht etwas schief, geht der Push ohne ein Wort durch.</p>
 <h2 id="block">3. Warnen oder den Push stoppen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">git config deploys.prepush.block true   # den Push stoppen, wenn er Builds starten würde
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Warnen oder den Push stoppen"><code class="language-bash">git config deploys.prepush.block true   # den Push stoppen, wenn er Builds starten würde
 git push --no-verify                     # trotzdem pushen, dieses eine Mal
 git config deploys.prepush.skip true    # in diesem Repo nicht prüfen</code></pre>
 <p>Warnen ist der Standard. Mit <code>deploys.prepush.block</code> stoppt der Push, wenn er Builds starten würde, und <code>--no-verify</code> pusht trotzdem. <code>DEPLOYS_PREPUSH=off</code> in der Umgebung überspringt die Prüfung für einen Push. Die dauerhafte Lösung ist, Auto-Deploy für diese Projekte abzuschalten, damit ein Push gar nicht mehr baut.</p>
@@ -247,7 +247,7 @@ git config deploys.prepush.skip true    # in diesem Repo nicht prüfen</code></p
       <li><a href="/datenschutz.html">Datenschutz</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
+  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

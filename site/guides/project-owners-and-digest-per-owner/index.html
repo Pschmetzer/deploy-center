@@ -178,17 +178,17 @@
 <p class="langnote"><a href="/de/anleitungen/projekt-besitzer-und-digest-je-besitzer/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="set">1. Set the owners</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys owners set shop-web team-web
+<pre tabindex="0" role="region" aria-label="Code example: Set the owners"><code class="language-bash">deploys owners set shop-web team-web
 deploys owners set 'shop-*' team-web          # every project that starts with shop-
 deploys owners set render:shop-api "Kim (backend)"
 deploys owners                                  # every project seen, with its owner
 deploys owners remove shop-web</code></pre>
 <p>A project is a name, <code>platform:name</code>, or a prefix with <code>*</code>. The most exact entry wins: <code>platform:name</code>, then the name, then the longest prefix. An owner is one line of text, 80 characters at most; put one with spaces in quotes.</p>
 <h2 id="digest">2. The digest per owner</h2>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">deploys digest --by-owner                      # the last 7 days
+<pre tabindex="0" role="region" aria-label="Code example: The digest per owner"><code class="language-bash">deploys digest --by-owner                      # the last 7 days
 deploys digest --by-owner --days 30 --json</code></pre>
 <p>The answer (made-up names):</p>
-<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">Digest of the last 7 day(s) by owner (owners.json):
+<pre tabindex="0" role="region" aria-label="Code example: The digest per owner (2)"><code class="language-bash">Digest of the last 7 day(s) by owner (owners.json):
   team-web: 23 deploys, 2 failed (shop-web, shop-admin, docs-web)
   Kim (backend): 9 deploys, 0 failed (shop-api)
   no owner: 4 deploys, 1 failed (old-landing)
@@ -219,6 +219,7 @@ Give a project an owner: deploys owners set &lt;project&gt; &lt;owner&gt;</code>
   <li><a href="/guides/weekly-deploy-digest/">A weekly deploy digest</a></li>
   <li><a href="/guides/on-call-rota-and-handover-for-deploys/">On-call rota and handover for deploys</a></li>
   <li><a href="/guides/find-projects-nobody-deploys/">Find projects that nobody deploys</a></li>
+  <li><a href="/guides/same-deploy-rules-for-the-whole-team/">The same deploy rules for the whole team: a file in the repo, observers and a two-person rule</a></li>
 </ul></div>
 </article></main>
 
@@ -260,7 +261,7 @@ Give a project an owner: deploys owners set &lt;project&gt; &lt;owner&gt;</code>
       <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

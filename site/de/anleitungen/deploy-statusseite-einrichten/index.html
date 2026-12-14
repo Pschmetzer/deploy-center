@@ -150,7 +150,7 @@
 <p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
 <h1>Eine Statusseite für deine Deploys einrichten</h1>
 <p class="answer">Kopiere <code>statuspage.example.json</code> nach <code>statuspage.json</code>, trage die anzuzeigenden Projekte ein und führe <code>integrations/statuspage/statuspage.sh</code> aus. Es schreibt <code>index.html</code>, <code>feed.xml</code> und <code>status.json</code> nach <code>public/</code> und deployt nichts: Den Ordner lädst du bei einem beliebigen statischen Host hoch.</p>
-<p class="meta">Zuletzt aktualisiert am <time datetime="2026-11-20">20. November 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-13">13. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
 <p class="langnote"><a href="/guides/deploy-status-page/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="what">1. Was du bekommst</h2>
@@ -165,7 +165,7 @@
 </table></div>
 <p>Für jedes Projekt zeigt die Seite Zustand und Zeit des Live-Deploys (Live, Deploying, Failed), was gemergt, aber noch nicht live ist („Coming next“), eine optionale Seitenprüfung und darunter die letzten Deploys aus dem Journal der App.</p>
 <h2 id="config">2. Schreibe die Konfiguration</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-json">{
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Schreibe die Konfiguration"><code class="language-json">{
   "title": "Acme deploys",
   "description": "What shipped when.",
   "baseUrl": "https://status.example.com/",
@@ -180,7 +180,7 @@
 }</code></pre>
 <p><code>projects</code> ist eine Allowlist: Nur diese werden angezeigt, in dieser Reihenfolge, und ohne sie hält das Skript an und schreibt nichts. <code>hideMessages: true</code> zeigt „Updated“ statt der Commit-Nachrichten, in der Seite, im Feed und in <code>status.json</code>.</p>
 <h2 id="run">3. Erzeuge die Seite</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">cp integrations/statuspage/statuspage.example.json statuspage.json   # dann bearbeiten
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Erzeuge die Seite"><code class="language-bash">cp integrations/statuspage/statuspage.example.json statuspage.json   # dann bearbeiten
 integrations/statuspage/statuspage.sh                  # liest ./statuspage.json, schreibt ./public/</code></pre>
 <p>Öffne <code>public/index.html</code> zuerst lokal. Lade <code>public/</code> dann bei einem beliebigen statischen Host hoch: S3, Cloudflare Pages, einen Webserver mit <code>rsync -a public/ host:/var/www/status/</code> oder ziehe den Ordner auf Netlify Drop. Auf dem Server läuft nichts.</p>
 <h2 id="public">4. Bevor Fremde sie sehen</h2>
@@ -217,6 +217,8 @@ integrations/statuspage/statuspage.sh                  # liest ./statuspage.json
   <li><a href="/de/blog/builds-zaehlen-bevor-du-kuerzt/">Zähle deine Builds, bevor du sie kürzt</a></li>
   <li><a href="/de/anleitungen/deploy-widgets-auf-mac-und-iphone/">Deploy-Widgets auf dem Mac-Schreibtisch und dem iPhone-Home-Bildschirm</a></li>
   <li><a href="/de/anleitungen/prometheus-metriken-fuer-deploys/">Deploy-Metriken in Grafana, ohne Server</a></li>
+  <li><a href="/de/anleitungen/deploy-berichte-mit-docker-auf-einem-server/">Deploy-Berichte, Badges und eine Statusseite mit Docker auf einem Server, nur lesend</a></li>
+  <li><a href="/de/anleitungen/deploy-status-badge-in-der-readme/">Ein Deploy-Status-Badge in der README</a></li>
 </ul></div>
 </article></main>
 
@@ -258,7 +260,7 @@ integrations/statuspage/statuspage.sh                  # liest ./statuspage.json
       <li><a href="/datenschutz.html">Datenschutz</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
+  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

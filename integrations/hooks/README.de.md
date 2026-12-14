@@ -2,6 +2,8 @@
 
 Die deutsche Fassung von [README.md](README.md).
 
+Eine Anleitung mit Beispielen: [Vor dem Push sehen, wie viele Builds er startet](https://deploycenter.app/de/anleitungen/vor-dem-push-sehen-wie-viele-builds-er-startet/).
+
 Vor einem Push sagt der Hook, wie viele Builds der Push bei Projekten starten würde, die noch bei jedem
 Push deployen:
 

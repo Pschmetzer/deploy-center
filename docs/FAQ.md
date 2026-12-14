@@ -32,7 +32,7 @@ Settings → General → **Language**: English, Deutsch, or the Mac's language (
 The app checks once a day (Settings → General → **Check for updates automatically**) and on **Check for Updates …** in the app menu. Sparkle shows what is new and installs once no deploy is running. With Homebrew: `brew upgrade --cask --greedy deploy-center`.
 
 ## Windows or Linux?
-The app needs macOS 15 or newer. The `deploys` script is bash and runs on Linux and in WSL (install it inside the Linux distribution): `curl -fsSL https://deploycenter.app/install.sh | sh`. In CI the key comes from `RENDER_API_KEY` instead of the keychain. See [examples/](../examples/).
+The app needs macOS 15 or newer. The `deploys` script is bash and runs on Linux and in WSL (install it inside the Linux distribution): `curl -fsSL https://deploycenter.app/install.sh | sh`. In CI the key comes from `RENDER_API_KEY` instead of the keychain. See [examples/](../examples/). On a Linux desktop, a [Waybar module](../integrations/prompt/README.md) shows the counts in the bar and a [rofi or dmenu menu](../integrations/rofi/README.md) lists the projects, where a Mac has the menu bar. A walk-through: [Deploy status on Linux: Waybar, rofi and tmux](https://deploycenter.app/guides/deploy-status-on-a-linux-desktop-waybar-rofi-and-tmux/).
 
 ## I disconnected a Vercel project before I used Deploy Center. It says "repo unknown".
 Tell it where the project deploys from: `deploys vercel map my-project me/my-repo main`.
@@ -168,3 +168,6 @@ Yes. Every command ends with 0 when done, 2 on a wrong call and 1 on an error; `
 
 ## What happens to work a Claude Code session left behind?
 `deploys repos stranded` lists folders with changes nobody committed or pushed, and `deploys repos rescue <folder> --yes` pushes them to a new branch with a draft pull request without touching the folder. [Repos](REPOS.md)
+
+## Which editors and launchers can show it?
+VS Code, Cursor and Windsurf (an extension), Neovim (a plugin), Emacs (a package), JetBrains IDEs and Zed (External Tools and tasks), Raycast and Alfred, SwiftBar or xbar in the menu bar, and your shell prompt or tmux. Each one calls the same `deploys` CLI, holds no keys, and deploys only after you confirm; JetBrains, Zed, Alfred, SwiftBar and the prompt only read. [Integrations](../integrations/README.md)

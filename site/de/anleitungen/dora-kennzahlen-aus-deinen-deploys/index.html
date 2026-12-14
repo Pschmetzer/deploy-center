@@ -186,13 +186,13 @@
 <p class="langnote"><a href="/guides/dora-metrics-from-your-deploys/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="run">1. Aufrufen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys dora                    # die letzten 30 Tage, alle Projekte
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Aufrufen"><code class="language-bash">deploys dora                    # die letzten 30 Tage, alle Projekte
 deploys dora --days 90
 deploys dora --project web      # ein Projekt
 deploys dora --markdown         # eine Liste für Notizen oder einen Pull Request
 deploys dora --json</code></pre>
 <p>Die Antwort sieht so aus (erfundene Zahlen; die Ausgabe ist englisch):</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">DORA metrics, last 30 days:
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Aufrufen (2)"><code class="language-bash">DORA metrics, last 30 days:
   deployment frequency: 41 live, 1.37 a day  [elite]
   lead time for changes: 5.5h median, 37 pull requests  [elite]
   change failure rate: 4.9% (2 rolled back)  [elite]
@@ -208,11 +208,11 @@ deploys dora --json</code></pre>
 <p>Die Zahlen kommen aus dem Journal auf deinem Mac: den Deploys, die Deploy Center gestartet hat, und den Ergebnissen, die es festgehalten hat. Ein Deploy, den ein Host ohne Deploy Center selbst gestartet hat, steht nicht darin.</p>
 <h2 id="lead">3. Die Vorlaufzeit braucht die Pull Requests</h2>
 <p>Startet Deploy Center einen Deploy, schreibt es die Pull Requests, die dieser Deploy live bringt, ins Journal (<code>deploys shipped</code> listet sie). <code>deploys dora</code> fragt GitHub über <code>gh</code>, wann jeder davon gemergt wurde, und merkt sich die Antwort in <code>dora-cache.json</code>, denn eine Merge-Zeit ändert sich nie.</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">deploys dora --offline    # kein GitHub: Vorlaufzeit unbekannt</code></pre>
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Die Vorlaufzeit braucht die Pull Requests"><code class="language-bash">deploys dora --offline    # kein GitHub: Vorlaufzeit unbekannt</code></pre>
 <p>Die Vorlaufzeit ist <b>unbekannt</b>, wenn kein Deploy im Zeitraum einen Pull Request nannte, oder mit <code>--offline</code>.</p>
 <h2 id="one">4. Einem Pull Request folgen</h2>
 <p>Der Median versteckt die langsamen. <code>deploys pr-lead</code> zeigt den Weg eines Pull Requests: geöffnet, gemergt und live auf jedem Projekt, mit den Wartezeiten dazwischen. <a href="/de/anleitungen/ist-mein-commit-schon-live/"><code>deploys is-live</code></a> beantwortet die kurze Frage:</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 4"><code class="language-bash">deploys pr-lead '#42'
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Einem Pull Request folgen"><code class="language-bash">deploys pr-lead '#42'
 deploys is-live '#42'</code></pre>
 <p>In der Mac-App tippst du <code>#42</code> in die Befehlspalette (⌘K). Die Palette kopiert auch die DORA-Kennzahlen.</p>
 
@@ -278,7 +278,7 @@ deploys is-live '#42'</code></pre>
       <li><a href="/datenschutz.html">Datenschutz</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
+  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

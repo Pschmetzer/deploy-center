@@ -186,13 +186,13 @@
 <p class="langnote"><a href="/guides/flaky-and-red-github-actions-workflows/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="run">1. Aufrufen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys ci-health
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Aufrufen"><code class="language-bash">deploys ci-health
 deploys ci-health --days 30
 deploys ci-health --repo acme/shop
 deploys ci-health --markdown     # eine Tabelle für ein Issue oder einen Chat
 deploys ci-health --json</code></pre>
 <p>Die Antwort sieht so aus (erfundene Repos und Workflows; die Ausgabe ist englisch):</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">CI on the default branches, last 14 days: 1 red now, 6 flaky runs
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Aufrufen (2)"><code class="language-bash">CI on the default branches, last 14 days: 1 red now, 6 flaky runs
   acme/shop (main)
     RED    E2E  71.4% of 28 passed, 5 flaky, red for 9h: https://github.com/acme/shop/actions/runs/1234
     green  Tests  96.4% of 56 passed, 1 flaky
@@ -275,7 +275,7 @@ deploys ci-health --json</code></pre>
       <li><a href="/datenschutz.html">Datenschutz</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
+  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

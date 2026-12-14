@@ -178,17 +178,17 @@
 <p class="langnote"><a href="/de/anleitungen/claude-code-sessions-im-blick/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="cloud">1. Cloud sessions</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys sessions add example-org/shop   # watch the claude/ branches of a repo
+<pre tabindex="0" role="region" aria-label="Code example: Cloud sessions"><code class="language-bash">deploys sessions add example-org/shop   # watch the claude/ branches of a repo
 deploys sessions                       # merged, open, waiting, stuck, pushed: the last 6 hours
 deploys sessions --summary             # today: started, with a pull request, merged, live</code></pre>
 <p>A session counts as waiting when its pull request has been open for a few minutes, and as stuck when its branch did not change for a while; both times are settings (<code>deploys sessions set wait|idle</code>). The watched repos and settings are in <code>sessions.json</code>.</p>
 <h2 id="local">2. Sessions on this Mac</h2>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">deploys control list                   # sessions on this Mac: stuck, waiting for you, asking (?)
+<pre tabindex="0" role="region" aria-label="Code example: Sessions on this Mac"><code class="language-bash">deploys control list                   # sessions on this Mac: stuck, waiting for you, asking (?)
 deploys control watch --every 5        # the same list again every few seconds
 deploys control alert --waiting-min 30 # one notification when a finished turn waits for you</code></pre>
 <p>A session that waits for your answer to a permission question is marked with <code>?</code>; Deploy Center never answers it for you. <code>deploys control send</code> leaves a message for a session's next step.</p>
 <h2 id="tidy">3. Twins and idle ones</h2>
-<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">deploys local-sessions                 # every session: idle time, CPU, RAM, twins, tasks started together
+<pre tabindex="0" role="region" aria-label="Code example: Twins and idle ones"><code class="language-bash">deploys local-sessions                 # every session: idle time, CPU, RAM, twins, tasks started together
 deploys local-sessions stop 4242       # what ending that session would do
 deploys desktop-sessions today         # the desktop sessions that finished today, with their pull requests</code></pre>
 <p>Two sessions with the same title are most likely the same task started twice; many tasks started at the same moment on one repo could have been one session working them in turn. Ending one needs <code>--yes</code>, and its transcript stays.</p>
@@ -209,12 +209,13 @@ deploys desktop-sessions today         # the desktop sessions that finished toda
   </div>
 </div>
 
-<p class="reference"><b>Reference:</b> <a href="/docs/cli/">CLI reference</a> · <a href="/docs/troubleshooting/">Troubleshooting</a></p>
+<p class="reference"><b>Reference:</b> <a href="/docs/local-sessions/">Session counter</a> · <a href="/docs/cli/">CLI reference</a></p>
 
 <div class="related"><h2>Related</h2><ul>
   <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
   <li><a href="/guides/daily-bug-scan-with-codex/">A daily bug scan with Codex</a></li>
   <li><a href="/guides/every-background-job-and-its-switch/">Every background job and its switch</a></li>
+  <li><a href="/guides/claude-code-plugin-deploy-only-after-your-yes/">The Claude Code plugin: Claude says what waits, fixes failed builds and deploys only after your yes</a></li>
 </ul></div>
 </article></main>
 
@@ -256,7 +257,7 @@ deploys desktop-sessions today         # the desktop sessions that finished toda
       <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

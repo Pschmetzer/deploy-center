@@ -178,11 +178,11 @@
 <p class="langnote"><a href="/de/anleitungen/domain-registrierung-ablauf-pruefen/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="run">1. Run it</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys domains-expiry
+<pre tabindex="0" role="region" aria-label="Code example: Run it"><code class="language-bash">deploys domains-expiry
 deploys domains-expiry --warn 60
 deploys domains-expiry --json</code></pre>
 <p>The answer looks like this (made-up domains and projects):</p>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">Domain registrations, soonest first:
+<pre tabindex="0" role="region" aria-label="Code example: Run it (2)"><code class="language-bash">Domain registrations, soonest first:
   old-shop.example  RAN OUT 3 days ago  RENEW SOON
     vercel:shop-legacy
   shop.example  12 days, until 2027-01-04  RENEW SOON
@@ -201,7 +201,7 @@ Renew at your registrar; nothing was changed here.</code></pre>
 </ul>
 <p>A registration is not the TLS certificate: the host renews the certificate by itself, but only while the domain is yours. For the certificates, see <a href="/guides/tls-certificate-expiry-check/">TLS certificates that run out soon</a>.</p>
 <h2 id="watch">3. Be told in time</h2>
-<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash"># every Monday at 08:00: a mail from cron when a domain runs out within 45 days
+<pre tabindex="0" role="region" aria-label="Code example: Be told in time"><code class="language-bash"># every Monday at 08:00: a mail from cron when a domain runs out within 45 days
 0 8 * * 1  deploys domains-expiry --warn 45 &gt;/dev/null || echo "renew a domain" | mail -s "domain expiry" you@example.com</code></pre>
 <p>A longer <code>--warn</code> than the registrar's own reminder gives you time when the reminder goes to an old address. Nothing renews by itself from here.</p>
 <h2 id="app">4. In the Mac app and for agents</h2>
@@ -268,7 +268,7 @@ Renew at your registrar; nothing was changed here.</code></pre>
       <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

@@ -188,11 +188,11 @@
 <h2 id="errors">2. Nur Fehler, und springen</h2>
 <p><b>Nur Fehler</b> behält die Zeilen um Fehler. <b>Zum ersten Fehler</b> scrollt dorthin, und die Pfeile daneben gehen zum vorigen und nächsten Fehler. Bei einem fehlgeschlagenen Build nennt eine Karte über dem Log bekannte Ursachen und den Befehl, der sie behebt. Für eine Meldung, die sie nicht kennt, speichert <b>Als Muster merken …</b> den Text, was er bedeutet und einen optionalen Befehl, damit das nächste Log mit diesem Text den Hinweis zeigt.</p>
 <h2 id="new">3. Neu seit letztem Erfolg</h2>
-<p><b>Neu seit letztem Erfolg</b> nimmt den neuesten früheren Build des Projekts, der live ging, liest sein Log und zeigt nur die Warn- und Fehlerzeilen, die dieser Build nicht hatte. Zeiten, Dauern und Hashes zählen nicht, dieselbe Meldung mit einer anderen Zahl ist also nicht neu. Den Knopf gibt es nur, wenn das Journal dieses Macs den früheren Deploy kennt.</p><pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys logs shop-web 2000 --id dpl_7Hq2xK  # das Log eines früheren Deploys, zum Vergleichen</code></pre>
+<p><b>Neu seit letztem Erfolg</b> nimmt den neuesten früheren Build des Projekts, der live ging, liest sein Log und zeigt nur die Warn- und Fehlerzeilen, die dieser Build nicht hatte. Zeiten, Dauern und Hashes zählen nicht, dieselbe Meldung mit einer anderen Zahl ist also nicht neu. Den Knopf gibt es nur, wenn das Journal dieses Macs den früheren Deploy kennt.</p><pre tabindex="0" role="region" aria-label="Codebeispiel: Neu seit letztem Erfolg"><code class="language-bash">deploys logs shop-web 2000 --id dpl_7Hq2xK  # das Log eines früheren Deploys, zum Vergleichen</code></pre>
 <h2 id="claude">4. Für Claude kopieren</h2>
 <p><b>Kopieren</b> → <b>Für Claude kopieren</b> kopiert ein Prompt mit Projekt, Commit, Fehler und dem Log drumherum, fertig zum Einfügen in Claude Code. <b>Nochmal bauen …</b> fragt, bevor etwas gebaut wird.</p>
 <h2 id="cli">5. Im Terminal</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">deploys logs shop-web                      # das Ende des neuesten Build-Logs, Schlüssel maskiert
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Im Terminal"><code class="language-bash">deploys logs shop-web                      # das Ende des neuesten Build-Logs, Schlüssel maskiert
 deploys logs shop-web 2000 --grep error     # nur die Zeilen mit error (Exit 1: keine)
 deploys logs shop-web --follow             # während es baut: was neu ist, bis der Build endet</code></pre>
 <p><code>--grep</code> achtet nicht auf Groß- und Kleinschreibung und durchsucht, was jetzt da ist, geht also nicht mit <code>--follow</code>. Für das laufende Log eines Dienstes statt des Build-Logs häng <code>--runtime</code> an, wo der Host das anbietet.</p>
@@ -217,6 +217,7 @@ deploys logs shop-web --follow             # während es baut: was neu ist, bis 
   <li><a href="/de/anleitungen/claude-zu-build-und-release-fragen/">Claude zu Build und Release fragen</a></li>
   <li><a href="/de/anleitungen/wackelige-deploy-builds-finden/">Wackelige Deploy-Builds finden</a></li>
   <li><a href="/de/anleitungen/warum-ist-mein-projekt-nicht-live/">Warum ist mein Projekt nicht live?</a></li>
+  <li><a href="/de/anleitungen/aus-vs-code-cursor-oder-windsurf-deployen/">Aus VS Code, Cursor oder Windsurf sehen, was wartet, und deployen</a></li>
 </ul></div>
 </article></main>
 
@@ -258,7 +259,7 @@ deploys logs shop-web --follow             # während es baut: was neu ist, bis 
       <li><a href="/datenschutz.html">Datenschutz</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
+  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

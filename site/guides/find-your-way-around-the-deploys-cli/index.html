@@ -178,9 +178,9 @@
 <p class="langnote"><a href="/de/anleitungen/zurechtfinden-in-der-deploys-cli/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="setup">1. The first-run checklist</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys setup
+<pre tabindex="0" role="region" aria-label="Code example: The first-run checklist"><code class="language-bash">deploys setup
 deploys setup --offline          # without asking the platforms</code></pre>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">Setting up Deploy Center:
+<pre tabindex="0" role="region" aria-label="Code example: The first-run checklist (2)"><code class="language-bash">Setting up Deploy Center:
   ✓ 1. Tools: jq and the GitHub CLI are there and logged in
   ✓ 2. A platform: connected: Vercel, Render
   ✗ 3. Auto-deploy off: 4 project(s) still build on every push
@@ -194,20 +194,20 @@ deploys setup --offline          # without asking the platforms</code></pre>
 Next: deploys vercel autodeploy-off --all   (each platform: deploys &lt;platform&gt; autodeploy-off --all)</code></pre>
 <p>Seven steps, in the order a new user takes them. ○ marks the two that are up to you: a deploy window and a daily deploy. In the Mac app the same list is Settings &gt; Help &gt; Setting up; see the <a href="/docs/first-start/">first start</a>.</p>
 <h2 id="learn">2. Learn one command at a time</h2>
-<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">deploys tips                     # one hint on something this Mac has never used
+<pre tabindex="0" role="region" aria-label="Code example: Learn one command at a time"><code class="language-bash">deploys tips                     # one hint on something this Mac has never used
 deploys tips --all               # every such hint
 deploys more                     # the extra commands, one line each
 deploys more besttime            # one of them: what it does and its usage
 deploys besttime --help          # every command answers --help</code></pre>
 <p>A tip is shown once before any comes again, and only for what the settings files and the journal say you have not used yet.</p>
 <h2 id="news">3. What is new, and the shortcuts</h2>
-<pre tabindex="0" role="region" aria-label="Code example 4"><code class="language-bash">deploys whatsnew                 # what changed in the installed version
+<pre tabindex="0" role="region" aria-label="Code example: What is new, and the shortcuts"><code class="language-bash">deploys whatsnew                 # what changed in the installed version
 deploys whatsnew --since 1.40.0  # everything an update brought
 deploys shortcuts deploy         # the Mac app's keyboard shortcuts with that word
 deploys shortcuts --lang de --markdown</code></pre>
 <p><code>whatsnew</code> reads the changelog next to the script, or the one of this version on GitHub. <code>shortcuts</code> reads the same list the app shows on ⌘/, so the two always agree. <code>deploys self-update --check</code> says whether a newer release is out, prints the command to update and what changed since yours; it installs nothing.</p>
 <h2 id="complete">4. Tab completion</h2>
-<pre tabindex="0" role="region" aria-label="Code example 5"><code class="language-bash">eval "$(deploys completion zsh)"     # in ~/.zshrc; also bash, and: deploys completion fish | source</code></pre>
+<pre tabindex="0" role="region" aria-label="Code example: Tab completion"><code class="language-bash">eval "$(deploys completion zsh)"     # in ~/.zshrc; also bash, and: deploys completion fish | source</code></pre>
 <p>Project names complete from the last list read. The full list of commands is the <a href="/docs/cli/">CLI reference</a>; installing it: <a href="/docs/install-cli/">install the CLI</a>.</p>
 
 <h2 id="faq">Questions</h2>
@@ -227,8 +227,10 @@ deploys shortcuts --lang de --markdown</code></pre>
 <p class="reference"><b>Reference:</b> <a href="/docs/cli/">CLI reference</a> · <a href="/docs/troubleshooting/">Troubleshooting</a></p>
 
 <div class="related"><h2>Related</h2><ul>
+  <li><a href="/guides/pick-and-deploy-a-project-with-fzf/">Pick and deploy a project with fzf: failed first, why in the preview, a deploy that asks</a></li>
   <li><a href="/guides/every-background-job-and-its-switch/">Every background job and its switch</a></li>
   <li><a href="/guides/what-waits-and-how-long-it-takes/">What waits to go live, and how long it will take</a></li>
+  <li><a href="/guides/deploys-in-raycast-alfred-swiftbar-and-your-prompt/">Deploys in Raycast, Alfred, SwiftBar and your shell prompt</a></li>
 </ul></div>
 </article></main>
 
@@ -270,7 +272,7 @@ deploys shortcuts --lang de --markdown</code></pre>
       <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

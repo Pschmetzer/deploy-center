@@ -159,7 +159,7 @@
 <p class="crumbs"><a href="/de/">Startseite</a></p>
 <h1>Vercel-Build-Kosten-Rechner</h1>
 <p class="answer">Auto-Deploy kostet im Monat ungefähr <b>Projekte × Pushes pro Tag × Kosten pro Build × Arbeitstage</b>. Deploy von Hand kostet dieselbe Formel mit deiner Zahl an Deploys statt deiner Zahl an Pushes; verschiebe die Regler, um beides mit deinen Zahlen zu sehen.</p>
-<p class="meta">Zuletzt aktualisiert am <time datetime="2026-11-16">16. November 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-13">13. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
 
 <div class="calc">
   <div class="card">
@@ -188,7 +188,7 @@
 </div>
 
 <h2>So wird gerechnet</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code>mit Auto-Deploy    = Projekte × Pushes pro Tag × Kosten pro Build × Arbeitstage
+<pre tabindex="0" role="region" aria-label="Codebeispiel: So wird gerechnet"><code>mit Auto-Deploy    = Projekte × Pushes pro Tag × Kosten pro Build × Arbeitstage
 Deploy von Hand    = Projekte × min(Deploys, Pushes) × Kosten pro Build × Arbeitstage
 Ersparnis          = mit Auto-Deploy − Deploy von Hand</code></pre>
 <ul>
@@ -212,7 +212,7 @@ Ersparnis          = mit Auto-Deploy − Deploy von Hand</code></pre>
 
 <h2 id="embed">Den Rechner auf der eigenen Seite einbauen</h2>
 <p>Kopiere das in eine Seite, einen Blogbeitrag oder ein Newsletter-Archiv. Der Rechner läuft im Frame, im Browser der Leserin oder des Lesers, und verlinkt hierher zurück.</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code>&lt;iframe id="dc-calc" src="https://deploycenter.app/de/vercel-build-kosten-rechner/?embed=1"
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Den Rechner auf der eigenen Seite einbauen"><code>&lt;iframe id="dc-calc" src="https://deploycenter.app/de/vercel-build-kosten-rechner/?embed=1"
   title="Vercel-Build-Kosten-Rechner" width="100%" height="620"
   loading="lazy" style="border:0"&gt;&lt;/iframe&gt;
 &lt;script&gt;
@@ -223,7 +223,7 @@ addEventListener("message", function (e) {
 &lt;/script&gt;</code></pre>
 <p>Der Frame meldet seine Höhe, braucht also bei keiner Breite Scrollbalken; ohne das Skript bleibt er 620 Pixel hoch. Hänge <code>&amp;p=12&amp;u=8&amp;c=6&amp;d=1&amp;w=22</code> an, um mit deinen eigenen Zahlen zu starten (Projekte, Pushes, Cent je Build, Deploys von Hand, Arbeitstage).
 Manche Seiten entfernen Frames (Newsletter-Archive zum Beispiel). Diese Fassung behält einen Link zum Rechner:</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code>&lt;iframe src="https://deploycenter.app/de/vercel-build-kosten-rechner/?embed=1"
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Den Rechner auf der eigenen Seite einbauen (2)"><code>&lt;iframe src="https://deploycenter.app/de/vercel-build-kosten-rechner/?embed=1"
   title="Vercel-Build-Kosten-Rechner" width="100%" height="620"
   loading="lazy" style="border:0"&gt;&lt;/iframe&gt;
 &lt;p&gt;Quelle: &lt;a href="https://deploycenter.app/de/vercel-build-kosten-rechner/"&gt;Deploy-Center-Kostenrechner&lt;/a&gt;&lt;/p&gt;</code></pre>
@@ -300,7 +300,7 @@ Manche Seiten entfernen Frames (Newsletter-Archive zum Beispiel). Diese Fassung 
       <li><a href="/datenschutz.html">Datenschutz</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
+  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
 </div></footer>
 <script src="/js/calculator.js" defer></script>
 <script src="/js/site.js" defer></script>

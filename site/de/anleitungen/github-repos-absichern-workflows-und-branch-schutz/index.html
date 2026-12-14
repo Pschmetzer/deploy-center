@@ -186,7 +186,7 @@
 <p class="langnote"><a href="/guides/github-repo-security-workflows-and-branch-protection/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="run">1. Aufrufen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys actions-audit
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Aufrufen"><code class="language-bash">deploys actions-audit
 deploys branch-protection
 deploys actions-audit --repo acme/shop
 deploys branch-protection --json
@@ -196,7 +196,7 @@ deploys repo-check               # alle sieben Repo-Checks in einem Lauf</code><
 <p>Ohne <code>--repo</code> prüfen sie das GitHub-Repo jedes Projekts. Bei einem Problem oder einem ungeschützten Branch enden sie mit Exit 1, passen also in ein Skript; <code>--exit-zero</code> behält 0.</p>
 <h2 id="workflows">2. Riskante Workflows</h2>
 <p><code>deploys actions-audit</code> liest je Repo bis zu 30 Dateien in <code>.github/workflows</code> mit <code>gh</code> und durchsucht sie Zeile für Zeile (erfundene Repos; die Ausgabe ist englisch):</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">GitHub Actions workflows, most problems first: 2 problems, 3 warnings
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Riskante Workflows"><code class="language-bash">GitHub Actions workflows, most problems first: 2 problems, 3 warnings
   acme/shop  4 workflows, 2 problems, 2 warnings
     label.yml
       PROBLEM  pull_request_target checks out the pull request code: it runs with the repo secrets
@@ -214,7 +214,7 @@ deploys repo-check               # alle sieben Repo-Checks in einem Lauf</code><
 <p>Die Funde einer Datei werden behalten, solange sich ihr Inhalt nicht ändert; ein zweiter Lauf ist also schnell.</p>
 <h2 id="branches">3. Ungeschützte Branches</h2>
 <p><code>deploys branch-protection</code> liest den klassischen Branch-Schutz und die Rulesets, die für den Standard-Branch gelten:</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">Default branches of the repos, unprotected first:
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Ungeschützte Branches"><code class="language-bash">Default branches of the repos, unprotected first:
   acme/docs  main  UNPROTECTED  (docs-site)
     https://github.com/acme/docs/settings/branches
   acme/api  main  protected  (api)
@@ -292,7 +292,7 @@ deploys repo-check               # alle sieben Repo-Checks in einem Lauf</code><
       <li><a href="/datenschutz.html">Datenschutz</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
+  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

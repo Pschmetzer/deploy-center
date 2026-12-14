@@ -184,21 +184,21 @@
 <p class="langnote"><a href="/de/anleitungen/deploy-center-vollstaendig-entfernen/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="auto">1. Decide about auto-deploy first</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys vercel autodeploy-on --all     # only if you want every push to deploy again
+<pre tabindex="0" role="region" aria-label="Code example: Decide about auto-deploy first"><code class="language-bash">deploys vercel autodeploy-on --all     # only if you want every push to deploy again
 deploys render autodeploy-on --all</code></pre>
 <p>Leave this out to keep deploying by hand. The remembered repos are the only record of where a disconnected Vercel project deployed from, so do it before you delete the config folder.</p>
 <h2 id="jobs">2. Stop what runs on its own</h2>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">deploys jobs                           # every background job and whether it is on
+<pre tabindex="0" role="region" aria-label="Code example: Stop what runs on its own"><code class="language-bash">deploys jobs                           # every background job and whether it is on
 deploys guard schedule off             # for example; each line names its own off command</code></pre>
 <p>Turn off Settings → General → Open at login, cancel planned one-off deploys (<code>deploys deploy-at list</code>), remove the pre-push hook where you installed it (<code>deploys hooks uninstall &lt;folder&gt;</code>), and turn off Settings → iPhone, which removes the keys from your iCloud Keychain on every device.</p>
 <h2 id="addons">3. Disconnect Claude and the add-ons</h2>
 <p>Disconnect Claude Desktop and Claude Code in Settings → Claude, or run <code>claude mcp remove deploy-center --scope user</code>. Uninstall the Claude Code plugin, the VS Code and Raycast extensions and the widgets where you added them.</p>
 <h2 id="app">4. Remove the app and the CLI</h2>
-<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">brew uninstall --zap --cask deploy-center   # the app, its settings and its error log
+<pre tabindex="0" role="region" aria-label="Code example: Remove the app and the CLI"><code class="language-bash">brew uninstall --zap --cask deploy-center   # the app, its settings and its error log
 curl -fsSL https://deploycenter.app/install.sh | sh -s -- --uninstall   # the CLI, if installed with the script</code></pre>
 <p>Installed by hand: move Deploy Center to the Trash. The CLI from Homebrew: <code>brew uninstall deploys</code>.</p>
 <h2 id="data">5. Remove the keys and the data</h2>
-<pre tabindex="0" role="region" aria-label="Code example 4"><code class="language-bash">deploys ai forget-key                  # each key you saved, before the CLI is gone
+<pre tabindex="0" role="region" aria-label="Code example: Remove the keys and the data"><code class="language-bash">deploys ai forget-key                  # each key you saved, before the CLI is gone
 security delete-generic-password -a "$USER" -s deploy-center-render
 rm -rf ~/.config/deploys               # remembered repos, journal, state</code></pre>
 <p>Every keychain item starts with <code>deploy-center-</code>; the <a href="/docs/uninstall/">uninstall page</a> lists each one with its command, and the caches and preferences in <code>~/Library</code>. To revoke access as well, delete the tokens you made at each host.</p>
@@ -217,7 +217,7 @@ rm -rf ~/.config/deploys               # remembered repos, journal, state</code>
   </div>
 </div>
 
-<p class="reference"><b>Reference:</b> <a href="/docs/cli/">CLI reference</a> · <a href="/docs/troubleshooting/">Troubleshooting</a></p>
+<p class="reference"><b>Reference:</b> <a href="/docs/uninstall/">Uninstall</a> · <a href="/docs/cli/">CLI reference</a></p>
 
 <div class="related"><h2>Related</h2><ul>
   <li><a href="/guides/turn-auto-deploy-back-on/">Turn auto-deploy back on</a></li>
@@ -265,7 +265,7 @@ rm -rf ~/.config/deploys               # remembered repos, journal, state</code>
       <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

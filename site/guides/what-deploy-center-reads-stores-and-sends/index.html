@@ -202,7 +202,7 @@
   <li>Switch auto-deploy back on.</li>
 </ul>
 <h2 id="tight">5. Keep it tight</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys where      # where each key comes from (never the key)
+<pre tabindex="0" role="region" aria-label="Code example: Keep it tight"><code class="language-bash">deploys where      # where each key comes from (never the key)
 deploys creds      # whether each key works, and how old it is
 deploys readonly on   # observer mode: this Mac only looks</code></pre>
 <p>Make keys just for Deploy Center and revoke them when you uninstall. Verify a download before you open it. Observer mode stops slips; it is not access control. The full threat model is in <a href="https://github.com/Pschmetzer/deploy-center/blob/main/SECURITY.md" rel="noopener">SECURITY.md</a>, and the <a href="/docs/security-model/">security model</a> page lists every destination.</p>
@@ -221,7 +221,7 @@ deploys readonly on   # observer mode: this Mac only looks</code></pre>
   </div>
 </div>
 
-<p class="reference"><b>Reference:</b> <a href="/docs/cli/">CLI reference</a> · <a href="/docs/troubleshooting/">Troubleshooting</a></p>
+<p class="reference"><b>Reference:</b> <a href="/docs/security-model/">Security model: what Deploy Center reads, stores and sends</a> · <a href="/docs/cli/">CLI reference</a></p>
 
 <div class="related"><h2>Related</h2><ul>
   <li><a href="/guides/move-deploy-center-to-a-new-mac/">Move Deploy Center to a new Mac</a></li>
@@ -269,7 +269,7 @@ deploys readonly on   # observer mode: this Mac only looks</code></pre>
       <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

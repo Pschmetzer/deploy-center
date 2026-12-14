@@ -151,7 +151,7 @@
 <p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/blog/">Blog</a></p>
 <h1>Previews sind für Menschen: eine Regel für Bots und Agenten</h1>
 <p class="answer">Ein Preview-Build ist nützlich, wenn ihn ein Mensch öffnet. Der Branch eines Bots und die Zwischen-Pushes eines Agenten bauen Previews, die niemand ansieht. Behalte Previews für die Pull Requests, die Menschen prüfen, und lass sie für alles andere weg.</p>
-<p class="meta">Zuletzt aktualisiert am <time datetime="2026-11-20">20. November 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-13">13. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
 <p class="langnote"><a href="/blog/previews-are-for-people/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="value">Wofür eine Preview da ist</h2>
@@ -166,7 +166,7 @@
 </ol>
 <p>Jeder Anbieter hat seinen eigenen Weg, die Regel zu schreiben: einen Ignored Build Step bei <a href="/de/anleitungen/vercel-vorschauen-fuer-bots-und-agenten-ueberspringen/">Vercel</a>, ein <code>ignore</code>-Skript bei Netlify, eine Preview-Einstellung bei Cloudflare Pages und Render. Siehe <a href="/de/anleitungen/preview-builds-fuer-bots-vermeiden/">die Anleitung für Netlify, Cloudflare und Render</a>.</p>
 <h2 id="check">Sieh, was existiert</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys vercel previews web    # neueste Preview je Pull Request, mit ihrer URL
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Sieh, was existiert"><code class="language-bash">deploys vercel previews web    # neueste Preview je Pull Request, mit ihrer URL
 deploys hooks install          # vor einem Push: welche Builds er starten würde</code></pre>
 <p><code>previews</code> liest nur und funktioniert bei Vercel, Netlify und Cloudflare Pages. Der Pre-Push-Hook ist eine Möglichkeit, einen Build zu bemerken, bevor er startet.</p>
 <h2 id="cost">Was die Regel kostet</h2>
@@ -235,7 +235,7 @@ deploys hooks install          # vor einem Push: welche Builds er starten würde
       <li><a href="/datenschutz.html">Datenschutz</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
+  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>
