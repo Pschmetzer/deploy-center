@@ -35,6 +35,7 @@ repos-clean|com.deploycenter.repos-clean||repos clean schedule on|repos clean sc
 rescue|com.deploycenter.rescue||repos rescue schedule on|repos rescue schedule off|rescues left-behind work to draft pull requests every hour
 clean|com.deploycenter.clean||clean schedule on|clean schedule off|deletes build folders in old worktrees at 04:30 when the disk is low
 cloud-move|cfg:desktop-sessions.json:cloudMove||cloud-move on|cloud-move off|asks sessions that need nothing of this Mac to continue in the cloud (perf agent)
+claude-auto|cfg:claude.json:auto||prs claude auto on|prs claude auto off|switches to the Claude account with room whose week resets soonest (perf agent)
 idle-archive|cfg:desktop-sessions.json:idleArchive||idle-archive on|idle-archive off|ends Claude sessions that only wait and queues them for archiving (perf agent)
 clean-worktrees|cfg:clean.json:worktrees||clean schedule worktrees on|clean schedule worktrees off|removes merged worktrees without changes, every few hours (perf agent)
 perf|app.deploycenter.perf||perf install --yes|perf uninstall|the perf agent: Mac status every minute, notifications, cleanup report

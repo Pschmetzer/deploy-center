@@ -45,6 +45,7 @@ struct BackgroundJob: Decodable, Identifiable, Equatable {
         case "rescue": return L("Rescue left-behind work to draft pull requests", "Liegengebliebene Arbeit in Entwurfs-PRs retten")
         case "clean": return L("Delete build folders when the disk is low", "Build-Ordner löschen, wenn die Platte voll wird")
         case "cloud-move": return L("Ask sessions that do not need this Mac to continue in the cloud", "Sitzungen, die den Mac nicht brauchen, bitten, in der Cloud weiterzumachen")
+        case "claude-auto": return L("Switch Claude accounts by itself", "Claude-Konto selbst wechseln")
         case "idle-archive": return L("End waiting Claude sessions and queue them for archiving", "Wartende Claude-Sitzungen beenden und zum Archivieren vormerken")
         case "clean-worktrees": return L("Remove merged worktrees automatically", "Gemergte Worktrees automatisch entfernen")
         case "perf": return L("Perf agent (Mac status every minute)", "Perf-Agent (Mac-Status jede Minute)")

@@ -247,7 +247,7 @@ prs_main() {
   case "${1:-}" in
     set) prs_set "${2:-}" "${3:-}"; return ;;
     claude)  # the Claude account and its limits, asked now; accounts|add|use|remove: saved accounts (lib/claudeprofiles.sh)
-      case "${2:-}" in accounts|add|use|remove|login) shift; prs_profiles_main "$@"; return ;; esac
+      case "${2:-}" in accounts|add|use|remove|login|auto) shift; prs_profiles_main "$@"; return ;; esac
       local cj="${json:-0}" cached="" a
       for a in "${@:2}"; do case "$a" in --json) cj=1 ;; --cached) cached=1 ;; *) die_usage "deploys prs claude [--json] [--cached]" ;; esac; done
       [ -n "$cached" ] || prs_claude_probe
