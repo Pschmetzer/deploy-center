@@ -1058,9 +1058,12 @@ rm -f "$DEPLOYS_CONFIG/ai-usage.json" "$DEPLOYS_CONFIG/ai-cap" "$DEPLOYS_CONFIG/
 expect "ai explain: prints the text blocks only" "$out" $'Cause: x.\nLikely fix: y.'
 expect "ai: the key is never in argv" "$(grep '^argv ' "$CALLS" | grep -c TESTKEY)" "0"
 expect "ai: the key goes in on stdin as x-api-key" "$(grep -c '^stdin header = "x-api-key: sk-ant-api03-TESTKEY"' "$CALLS")" "1"
-expect "ai: current API version and model, low effort, fallback on" \
+expect "ai: current API version and model, low effort" \
   "$(grep -c 'anthropic-version: 2026-10-21' "$CALLS"):$(grep -c 'stdin header = "anthropic-beta: server-side-fallback-2026-07-01"' "$CALLS"):$(jq -r '"\(.model) \(.output_config.effort) \(.fallbacks) \(.max_tokens)"' "$AIBODY")" \
-  "1:1:claude-haiku-5-5 low default 4000"
+  "1:0:claude-haiku-5-5 low null 4000"
+echo claude-opus-5-5 > "$DEPLOYS_CONFIG/ai-model"; : > "$CALLS"; airun ai_run explain web >/dev/null
+expect "ai: Opus goes with the server-side fallback" "$(grep -c 'anthropic-beta: server-side-fallback-2026-07-01' "$CALLS"):$(jq -r .fallbacks "$AIBODY")" "1:default"
+rm -f "$DEPLOYS_CONFIG/ai-model" "$DEPLOYS_CONFIG/ai-usage.json"; : > "$CALLS"; airun ai_run explain web >/dev/null
 body="$(cat "$AIBODY")"
 expect "ai masking: tokens, keys, passwords, JWTs and emails never reach the body" \
   "$(echo "$body" | grep -c 'ghp_abcdef\|LEAKED-KEY\|AKIAABCDEF\|hunter2\|eyJhbGci\|dev@example.com')" "0"
