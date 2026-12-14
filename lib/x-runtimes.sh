@@ -83,7 +83,7 @@ rt_print() {
 }
 
 x_runtimes_main() {
-  local warn=90 refresh=0 zero=0 fetched=" " all rows="[]" cache cf now r pl nm pins out usage="Usage: deploys runtimes [--warn 90] [--refresh] [--exit-zero] [--json]"
+  local again warn=90 refresh=0 zero=0 fetched=" " all rows="[]" cache cf now r pl nm pins out usage="Usage: deploys runtimes [--warn 90] [--refresh] [--exit-zero] [--json]"
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --warn) warn="${2:-}"; [[ "$warn" =~ ^[0-9]+$ ]] && [ "$warn" -ge 1 ] || die_usage "--warn takes a number of days, 1 or more"; shift ;;
@@ -107,7 +107,9 @@ x_runtimes_main() {
     [ -n "$nm" ] || continue
     pins='{"node":null,"python":null}'
     if [[ "$r" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; then
-      pins="$(jq -c --arg r "$r" --argjson now "$now" --arg re "$(case "$fetched" in *" $r "*) echo 0 ;; *) echo "$refresh" ;; esac)" '.[$r] | select(. != null and $re == "0" and ($now - (.at // 0)) < 86400) | {node, python}' <<<"$cache")"
+      # not a case inside "$(…)": bash 3.2 ends the substitution at the pattern's ")"
+      again="$refresh"; case "$fetched" in *" $r "*) again=0 ;; esac
+      pins="$(jq -c --arg r "$r" --argjson now "$now" --arg re "$again" '.[$r] | select(. != null and $re == "0" and ($now - (.at // 0)) < 86400) | {node, python}' <<<"$cache")"
       if [ -z "$pins" ]; then
         pins="$(rt_fetch "$r")"; fetched="$fetched$r "
         cache="$(jq -c --arg r "$r" --argjson p "$pins" --argjson now "$now" '. + {($r): ($p + {at: $now})}' <<<"$cache")"

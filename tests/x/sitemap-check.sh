@@ -32,7 +32,8 @@ chmod +x "$tmp/bin/curl"
 export CURL_LOG="$tmp/curl.log"
 run() {
   PATH="$tmp/bin:$PATH" DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; set +e
-    all_json() { printf "[%s]" "$(for h in shop docs blog bare down; do printf "{\"platform\":\"vercel\",\"name\":\"%s\",\"domain\":\"%s.example.com\",\"url\":null}," "$h" "$h"; done | sed "s/,$//")"; }
+    # not printf "{…}" inside "$(…)": bash 3.2 brace-expands the JSON there
+    all_json() { local h o=""; for h in shop docs blog bare down; do o="$o,{\"platform\":\"vercel\",\"name\":\"$h\",\"domain\":\"$h.example.com\",\"url\":null}"; done; printf "[%s]" "${o#,}"; }
     json="$1"; shift; x_sitemap_check_main "$@"' _ "$@"
 }
 j="$(run 1)"; rc=$?

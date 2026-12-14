@@ -30,6 +30,9 @@ names="$( { grep -E '^  "[a-z]' deploys | sed 's/).*//' | grep -oE '"[a-z][a-z-]
 n="$(wc -w <<<"$names" | tr -d ' ')"
 [ "$n" -ge 100 ] && ok "found $n commands" || fail "the command list" "only $n found"
 
+# macOS has no `timeout`: perl's alarm does the same (exit 142).
+command -v timeout >/dev/null 2>&1 || timeout() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+
 crash='unbound variable|syntax error|command not found|jq: error|parse error|bad substitution|integer expression expected'
 bad=""
 for c in $names; do
@@ -38,7 +41,7 @@ for c in $names; do
     out="$(cd "$tmp/cwd" && timeout 20 env PATH="$tmp/bin:/usr/bin:/bin" HOME="$tmp/home" DEPLOYS_CONFIG="$tmp/config" \
       DEPLOYS_JOURNAL="$tmp/journal.jsonl" DEPLOYS_TESTING=1 DEPLOYS_NO_GITHUB=1 NO_COLOR=1 bash "$root/deploys" "$c" $a 2>&1)"
     rc=$?
-    if [ "$rc" -ge 124 ] && [ "$rc" -le 127 ] || grep -qiE "$crash" <<<"$out"; then
+    if [ "$rc" -ge 124 ] && [ "$rc" -le 127 ] || [ "$rc" = 142 ] || grep -qiE "$crash" <<<"$out"; then
       bad="$bad"$'\n'"  deploys $c $a (exit $rc): $(grep -iE "$crash" <<<"$out" | head -n 1)"
     fi
   done
