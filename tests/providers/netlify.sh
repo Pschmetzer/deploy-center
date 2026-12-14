@@ -167,7 +167,7 @@ expect "rule: a reversed test does not count" "$(rule '[build]\n  ignore = "[ -n
 # --all: each site, one failing does not stop the next, and the exit code says so.
 out="$( netlify_sites() { echo '[{"id":"s-a"},{"id":"s-b"}]'; }; netlify_off_one() { echo "off $1"; [ "$1" = s-b ]; }
         netlify_off --all 2>&1 )"; rc=$?
-expect "off --all: every site, the failure counted" "$rc:$(grep -c '^off s-' <<< "$out"):$(grep -c '1 Netlify sites could not' <<< "$out")" "1:2:1"
+expect "off --all: every site, the failure counted" "$rc:$(grep -c '^off s-' <<< "$out"):$(grep -c '1 Netlify site could not' <<< "$out")" "1:2:1"
 jq '."site-blog".rule = false' "$hf" > "$tmp/h" && mv "$tmp/h" "$hf"
 # json re-checks unconfirmed sites on GitHub; blog still has no rule there.
 reset

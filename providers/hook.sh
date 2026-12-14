@@ -145,8 +145,9 @@ hook_private_host() {
 # The addresses a name has, one per line (nothing when there is no resolver or no answer). A seam
 # for the tests.
 hook_resolve() {  # hook_resolve <host>
-  if command -v getent >/dev/null 2>&1; then getent ahosts "$1" 2>/dev/null | awk '{ print $1 }' | sort -u
-  elif command -v dscacheutil >/dev/null 2>&1; then dscacheutil -q host -a name "$1" 2>/dev/null | awk '/^ip(v6)?_address:/ { print $2 }' | sort -u
+  # getent exits 2 for a name with no answer: that is "nothing", which hook_pin explains, not the end of the command.
+  if command -v getent >/dev/null 2>&1; then getent ahosts "$1" 2>/dev/null | awk '{ print $1 }' | sort -u || true
+  elif command -v dscacheutil >/dev/null 2>&1; then dscacheutil -q host -a name "$1" 2>/dev/null | awk '/^ip(v6)?_address:/ { print $2 }' | sort -u || true
   fi
 }
 
@@ -558,11 +559,17 @@ hook_remove() {
   local n="${1:-}"; [ -n "$n" ] || die "Usage: deploys hook remove <name>"
   hook_known "$n" || die "No hook named \"$n\""
   hook_list_raw | jq --arg n "$n" 'map(select(.name != $n))' | hook_write "$(hook_config)"
-  # Under the lock hook_record takes: a trigger at this moment must not bring the removed entry back.
-  local sf lk=""; sf="$(hook_state_file)"; if file_lock "$sf" 60; then lk=1; fi
-  hook_state | jq --arg n "$n" 'del(.[$n])' | hook_write "$sf"
-  [ -z "$lk" ] || file_unlock "$sf"
+  # The secret URL goes first: whatever happens to the state below, a removed hook keeps no URL here.
   hook_url_forget "$n"
+  # Under the lock hook_record takes: a trigger at this moment must not bring the removed entry back.
+  local sf lk="" st; sf="$(hook_state_file)"; if file_lock "$sf" 60; then lk=1; fi
+  # A broken state file is kept aside and started anew (as hook_record does), never written over with nothing.
+  if ! st="$(hook_state | jq -c --arg n "$n" 'del(.[$n])' 2>/dev/null)" || [ -z "$st" ]; then
+    cp "$sf" "$sf.bak" 2>/dev/null || true
+    echo "Warning: $sf was not readable; kept as $sf.bak and started anew" >&2; st='{}'
+  fi
+  echo "$st" | hook_write "$sf" || echo "Warning: could not write $sf" >&2
+  [ -z "$lk" ] || file_unlock "$sf"
   echo "Hook $n removed. The URL still works at the host until you delete or rotate it there."
 }
 

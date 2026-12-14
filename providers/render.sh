@@ -173,7 +173,13 @@ render_off_one() {  # <id> <name> [<trigger it has now>]
 # Auto-deploy "On Commit" again.
 render_on_one() {
   # What it was before (On Commit, or only after the CI checks passed); On Commit when not known.
-  local mode; mode="$(jq -r --arg id "$1" '.[$id] // empty' "$CONFIG_DIR/render-off-mode.json" 2>/dev/null)" || mode=""
+  # A file that is there but cannot be read is no "On Commit": that would deploy commits whose CI failed. The
+  # service stays off and the files stay, so the setting it had is not lost.
+  local mode mf="$CONFIG_DIR/render-off-mode.json"; mode=""
+  if [ -s "$mf" ]; then
+    mode="$(jq -re --arg id "$1" 'if type == "object" then (.[$id] // "") else error("no object") end' "$mf" 2>/dev/null)" \
+      || { echo "Render: $mf is damaged, so how $2 deployed before is unknown; it stays off (fix or remove the file)" >&2; return 1; }
+  fi
   [ "$mode" = checksPass ] || mode=commit
   render_call PATCH "/services/$1" "{\"autoDeployTrigger\":\"$mode\"}" >/dev/null || return 1
   # On again: forget when and how it was switched off.
@@ -218,7 +224,7 @@ render_on() {
     while IFS=$'\t' read -r id name; do
       [ -n "$id" ] || continue; ( render_on_one "$id" "$name" ) || bad=$((bad + 1))
     done <<< "$todo"
-    [ "$bad" = 0 ] || die "$bad Render services could not be switched on (see above); the others are done"
+    [ "$bad" = 0 ] || die "$bad Render service$([ "$bad" = 1 ] || echo s) could not be switched on (see above); the others are done"
     echo "Done. What this tool had turned off deploys on push again."
   else
     id="$(render_id_of "$target")" || exit 1
@@ -232,10 +238,11 @@ render_on_dry() {  # <service>|--all [--json]
   [ -n "$target" ] || die "Give a service name or --all"
   if [ "$target" = --all ]; then list="$(render_services)" || exit 1
   else id="$(render_id_of "$target")" || exit 1; list="$(render_call GET "/services/$id" | jq -c '[.]')" || exit 1; fi
-  local mine; mine="$(cat "$CONFIG_DIR/render-off.json" 2>/dev/null)"; [ -n "$mine" ] || mine='{}'
-  echo "$list" | jq -r --arg all "$target" --argjson m "$mine" '.[] | ('"$(render_auto)"') as $a
+  local mine modes; mine="$(cat "$CONFIG_DIR/render-off.json" 2>/dev/null)"; [ -n "$mine" ] || mine='{}'
+  modes="$(jq -c 'objects' "$CONFIG_DIR/render-off-mode.json" 2>/dev/null)" || modes=""; [ -n "$modes" ] || modes='{}'
+  echo "$list" | jq -r --arg all "$target" --argjson m "$mine" --argjson md "$modes" '.[] | ('"$(render_auto)"') as $a
     | if $a == "off" and $all == "--all" and $m[.id] == null then [.name, .id, "skip", "not turned off by this tool"]
-      elif $a == "off" then [.name, .id, "on", "auto-deploy On Commit"]
+      elif $a == "off" then [.name, .id, "on", (if $md[.id] == "checksPass" then "auto-deploy After CI checks pass" else "auto-deploy On Commit" end)]
       elif $all == "--all" then empty else [.name, .id, "already", "auto-deploy is \($a)"] end | @tsv' \
     | render_on_plan "${2:-}"
 }
@@ -249,7 +256,7 @@ render_off() {
     while IFS=$'\t' read -r id mode name; do
       [ -n "$id" ] || continue; ( render_off_one "$id" "$name" "$mode" ) || bad=$((bad + 1))
     done <<< "$todo"
-    [ "$bad" = 0 ] || die "$bad Render services could not be switched off (see above); the others are done"
+    [ "$bad" = 0 ] || die "$bad Render service$([ "$bad" = 1 ] || echo s) could not be switched off (see above); the others are done"
     echo "Done. No Render service deploys on push any more."
   else
     id="$(render_id_of "$target")" || exit 1

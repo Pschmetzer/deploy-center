@@ -228,7 +228,7 @@ vercel_off() {
     # The list first, on its own line: a failed read must stop here (set -e), not look like "none left".
     bad=0; names="$(vercel_projects | jq -r '.[] | select(.link) | .name')"
     for p in $names; do ( vercel_off_one "$p" ) || bad=$((bad + 1)); done
-    [ "$bad" = 0 ] || die "$bad Vercel projects could not be disconnected (see above); the others are done"
+    [ "$bad" = 0 ] || die "$bad Vercel project$([ "$bad" = 1 ] || echo s) could not be disconnected (see above); the others are done"
     echo "Done. No Vercel project deploys on push any more."
   else
     vercel_off_one "$target"
@@ -288,7 +288,7 @@ vercel_on() {
       if ! jq -e --arg n "$p" '.[$n].repo != null' "$REPOS" >/dev/null; then skipped=$((skipped + 1)); echo "Vercel: $p skipped, its repo is not known (deploys vercel map)"; continue; fi
       ( vercel_on_one "$p" ) || bad=$((bad + 1))
     done
-    [ "$bad" = 0 ] || die "$bad Vercel projects could not be connected (see above); the others are done"
+    [ "$bad" = 0 ] || die "$bad Vercel project$([ "$bad" = 1 ] || echo s) could not be connected (see above); the others are done"
     echo "Done. Every remembered Vercel project deploys on push again."
   else
     vercel_on_one "$target"

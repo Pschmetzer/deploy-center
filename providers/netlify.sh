@@ -296,7 +296,7 @@ netlify_site_deploys() {
     d="$(jq -nc --arg e "$d" '{fetchError:$e}')"
   fi
   # The deploys through stdin: up to 250 of them as one argument passed the argument limit.
-  printf '%s' "$d" | jq -c --argjson s "$s" '$s + {_d:.}'
+  printf '%s\n%s\n' "$s" "$d" | jq -sc '.[0] + {_d:.[1]}'   # the site on stdin too: it can carry build env values
 }
 
 netlify_json() {
@@ -327,7 +327,7 @@ netlify_json() {
     [ -n "$s" ] || continue
     n=$((n + 1))
     ( netlify_site_deploys "$s" > "$tmpd/$n.json" \
-        || jq -nc --argjson s "$s" '$s + {_d:{fetchError:"could not read the deploys of this site"}}' > "$tmpd/$n.json" ) &
+        || printf '%s' "$s" | jq -c '. + {_d:{fetchError:"could not read the deploys of this site"}}' > "$tmpd/$n.json" ) &
     pids+=("$!")
     # Only these jobs are waited for (not others of the calling shell).
     par_room "$lim"
@@ -395,7 +395,7 @@ netlify_off() {
       [ -n "$_n" ] || continue
       ( netlify_off_one "$_n" ) || _bad=$((_bad + 1))
     done <<< "$_names"
-    [ "$_bad" = 0 ] || die "$_bad Netlify sites could not be switched off (see above); the others are done"
+    [ "$_bad" = 0 ] || die "$_bad Netlify site$([ "$_bad" = 1 ] || echo s) could not be switched off (see above); the others are done"
     echo "Done. No Netlify site deploys on push any more."
     return 0
   fi
