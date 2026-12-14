@@ -146,6 +146,7 @@ deploys clean [--root <dir>] [--days 2] [--worktrees] [--docker] [--min-free <GB
 deploys startup [--json]                            # launch agents and daemons: what starts by itself
 deploys startup off|on <label> [--yes] [--force]    # launchctl disable and back; daemons: shows the sudo command
 deploys updates [--json]                            # Homebrew and App Store updates that wait (nothing is installed)
+deploys prs claude auto on|off|status               # switch to the Claude account with room whose week resets soonest
 deploys cloud-move [--yes] | on|off                   # ask sessions that need nothing of this Mac to continue in the cloud
 deploys idle-archive [--yes] [--minutes 60] | on|off   # end Claude sessions that only wait and queue them for archiving
 deploys memhog [--mb <MB>] [--json]                 # processes over memAlertMB (6144); the perf agent notifies once a day
