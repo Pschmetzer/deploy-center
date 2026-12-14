@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Large and old files: `deploys disk large --older-than <days>` and "Untouched for 6 months" in the app.
+
 - Repos and CI: `actions-audit` no longer ends silently on a workflow without `uses:`, nor `stale-previews` on one unreadable pull request, nor `repo-check` on one unclean check; `stale-branches` sees a branch merged later, dates long branches by their tip and ignores forks' pull requests; `Acme/Web` and `acme/web` are one repo in eight checks; `deps-drift` skips `owner/repo#tag` specs; singular texts ("1 run", "1 day ago").
 - Team: `deploys calendar` shows this evening's freeze west of UTC and reads day names like the window (`Sat`, an empty list is no day); `owners set Vercel:api` and `vercel:shop-*` now match; a damaged deploy-at.json no longer ends `deploys agenda` silently; `review-queue` reads every page and treats `Acme/Web` and `acme/web` as one repo; `pairs --within 00m` is refused and `1440m` accepted; wrong calls of pairs, overdue and checklist exit 2.
 - Stats: `deploys wrapped` no longer exits 1 when no build has a duration and keeps a project name with spaces; `dora` rates 1 deploy in 30 days "medium", matches projects by host as well as name; `00` is refused where a count of 1 or more is asked (and `bursts --factor 01`), and `since --hours` no longer overflows; `after-hours --hours 08-9` works; `eta` takes the true median; "1 deploy", "1 failure", "1 week". App: a `pr:` search no longer reads the journal archives on every redraw.
