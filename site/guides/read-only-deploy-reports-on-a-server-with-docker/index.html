@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="en_US">
 <meta property="article:author" content="https://deploycenter.app/">
-<meta property="article:modified_time" content="2026-12-13">
+<meta property="article:modified_time" content="2026-12-14">
 <meta property="article:published_time" content="2026-12-13">
 <meta property="og:title" content="Read-only deploy reports on a server with Docker · Deploy Center">
 <meta property="og:description" content="Run the deploys CLI in a container, or a scheduler image that refreshes the status page, badges, reports and the daily summary on a schedule and cannot deploy.">
@@ -51,7 +51,7 @@
   "url": "https://deploycenter.app/guides/read-only-deploy-reports-on-a-server-with-docker/",
   "mainEntityOfPage": "https://deploycenter.app/guides/read-only-deploy-reports-on-a-server-with-docker/",
   "datePublished": "2026-12-13",
-  "dateModified": "2026-12-13",
+  "dateModified": "2026-12-14",
   "inLanguage": "en",
   "image": "https://deploycenter.app/img/og.png",
   "author": {
@@ -168,7 +168,7 @@
 <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
 <h1>Read-only deploy reports, badges and a status page on a server with Docker</h1>
 <p class="answer"><code>integrations/docker</code> has two images. The CLI image holds <code>deploys</code> and what it needs on Linux, so any read works in a container: <code>deploys changed --json</code>, <code>deploys digest</code>. The cron image adds a small scheduler that runs read-only jobs from <code>jobs.conf</code>, such as the status page, badges, the weekly report and the daily summary. It cannot deploy: a line with <code>--yes</code>, <code>deploy</code> or <code>rollback</code> is refused before any job runs.</p>
-<p class="meta">Last updated <time datetime="2026-12-13">13 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="meta">Last updated <time datetime="2026-12-14">14 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
 <p class="langnote"><a href="/de/anleitungen/deploy-berichte-mit-docker-auf-einem-server/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="cli">1. Build the CLI image and read</h2>

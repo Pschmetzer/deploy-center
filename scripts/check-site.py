@@ -6,8 +6,11 @@
 - every page in sitemap.xml exists, and every indexable page is in sitemap.xml
 - every page has <html lang>, every <img> an alt (alt="" for decoration) and (a warning) a width and height,
   every indexable page one <h1>, every role="region" a name of its own, no <th> empty; no image in site/ is larger than MAX_IMAGE (webp: MAX_WEBP) bytes
+- no id twice on a page; a page with its CSS and JS stays under 512 KB (warning over 200 KB); the calculator's
+  "Last updated" is under 90 days old (warning)
 - .well-known/security.txt, when there, has Contact and an Expires date still in the future
-- every indexable German page under de/ names its English version (hreflang), and llms.txt counts the providers right
+- every indexable German page under de/ names its English version (hreflang), has as many FAQ questions and HowTo
+  steps as it (JSON-LD), and (a warning) no paragraph that reads as English; llms.txt counts the providers right
   and lists every English docs page, guide, comparison and post
     scripts/check-site.py [site]   exits 1 and lists the problems (default: site/ of this repo)
 """
@@ -34,11 +37,15 @@ class Page(HTMLParser):
         self.lang, self.h1, self.imgs = None, 0, []
         self.csp, self.inline_scripts, self._in_inline, self.inline_style = None, [], False, 0
         self.alts = {}   # hreflang -> href of <link rel="alternate" hreflang=...>
+        self.dup_ids = set()   # an id given twice: the second #anchor and every label for= go to the first
+        self.paras, self._p, self._code = [], None, 0   # the text of each <p> and <li>, code left out
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
         rels = set((a.get("rel") or "").lower().split())  # rel="shortcut icon", "preload stylesheet"
         if "id" in a:
+            if a["id"] in self.ids:
+                self.dup_ids.add(a["id"])
             self.ids.add(a["id"])
         if a.get("role") == "region":
             self.regions.append(a.get("aria-label") or "")
@@ -72,12 +79,21 @@ class Page(HTMLParser):
                 self.meta[key] = a.get("content", "")
         if tag == "title":
             self._in_title = True
+        if tag in ("p", "li"):
+            self._p = ""
+        if tag in ("code", "pre", "kbd", "samp"):
+            self._code += 1
         if tag == "script" and a.get("type") == "application/ld+json":
             self._in_ld, self._buf = True, ""
 
     def handle_endtag(self, tag):
         if tag == "title":
             self._in_title = False
+        if tag in ("p", "li") and self._p is not None:
+            self.paras.append(self._p.strip())
+            self._p = None
+        if tag in ("code", "pre", "kbd", "samp") and self._code:
+            self._code -= 1
         if tag == "script" and self._in_ld:
             self._in_ld = False
             self.ld.append(self._buf)
@@ -88,6 +104,8 @@ class Page(HTMLParser):
     def handle_data(self, data):
         if self._in_title:
             self.title += data
+        if self._p is not None and not self._code:
+            self._p += data
         if self._in_ld:
             self._buf += data
         if self._in_inline:
@@ -246,6 +264,85 @@ for p, pg in pages.items():
     if rel(p).startswith("de" + os.sep) and not pg.meta.get("robots", "").startswith("noindex") and "en" not in pg.alts:
         problems.append(f"{rel(p)}: no hreflang=\"en\" link to the English page")
 
+# A German page and its English twin hold the same FAQ questions and HowTo steps: a translation that drifts (a
+# question added to one only) is otherwise not noticed. JSON-LD carries the count.
+def ld_counts(pg):
+    faq = steps = 0
+    for block in pg.ld:
+        try:
+            data = json.loads(block)
+        except ValueError:
+            continue
+        for item in data if isinstance(data, list) else [data]:
+            if not isinstance(item, dict):
+                continue
+            if item.get("@type") == "FAQPage":
+                faq += len(item.get("mainEntity") or [])
+            if item.get("@type") == "HowTo":
+                steps += len(item.get("step") or [])
+    return faq, steps
+
+
+EN_WORDS = set("the and of to is are with for you your this that it not be can when from what on or".split())
+DE_WORDS = set("der die das und ist sind mit für du dein nicht ein eine zu den auf oder wenn was im vom".split())
+
+
+def english_paragraphs(pg):
+    """The paragraphs of a German page that read as English: at least 12 words, 4 of them common English ones and
+    more than twice as many English as German ones. Code is left out; product and host names are neither."""
+    out = []
+    for text in pg.paras:
+        words = re.findall(r"[a-zäöüß]+", text.lower())
+        en = sum(w in EN_WORDS for w in words)
+        de = sum(w in DE_WORDS for w in words)
+        if len(words) >= 12 and en >= 4 and en > 2 * de:
+            out.append(text)
+    return out
+
+
+for p, pg in pages.items():
+    if not rel(p).startswith("de" + os.sep) or pg.meta.get("robots", "").startswith("noindex"):
+        continue
+    en = by_canonical.get(pg.alts.get("en"))
+    if en:
+        (df, ds), (ef, es) = ld_counts(pg), ld_counts(en[1])
+        # Both pages have the block and count differently: a drifted translation. Only one has it: a gap in the
+        # structured data (a warning until the older German guides have theirs).
+        for what, d, e in (("FAQ questions", df, ef), ("HowTo steps", ds, es)):
+            if d != e:
+                (problems if d and e else warnings).append(f"{rel(p)}: {d} {what}, the English page {rel(en[0])} has {e}")
+    for text in english_paragraphs(pg)[:2]:
+        warnings.append(f"{rel(p)}: reads as English, not translated? {text[:80]!r}")
+
+# One id once per page, and a page weight budget: the HTML with its own stylesheets and scripts, before gzip. The
+# changelog grows with every release and only warns.
+PAGE_BUDGET, PAGE_WARN = 512 * 1024, 200 * 1024
+for p, pg in pages.items():
+    for i in sorted(pg.dup_ids):
+        problems.append(f"{rel(p)}: id=\"{i}\" is used twice")
+    weight = os.path.getsize(p)
+    for url in set(pg.links):
+        if url.endswith((".css", ".js")):
+            target, _ = resolve(p, url)
+            if target and os.path.isfile(target):
+                weight += os.path.getsize(target)
+    changelog = rel(p).replace(os.sep, "/").endswith("docs/changelog/index.html")
+    if weight > PAGE_BUDGET and not changelog:
+        problems.append(f"{rel(p)}: {weight // 1024} KB of HTML, CSS and JS, more than {PAGE_BUDGET // 1024} KB")
+    elif weight > PAGE_WARN and not changelog:
+        warnings.append(f"{rel(p)}: {weight // 1024} KB of HTML, CSS and JS (over {PAGE_WARN // 1024} KB reads slowly on a phone)")
+
+# The calculator's "Last updated" date: its defaults and advice follow the hosts' pricing pages, which change. Older
+# than 90 days is a reminder to look at them again.
+import datetime
+for page in ("vercel-build-cost-calculator/index.html", "de/vercel-build-kosten-rechner/index.html"):
+    pg = pages.get(os.path.normpath(os.path.join(ROOT, page)))
+    m = re.search(r'class="meta">[^<]*<time datetime="(\d{4}-\d{2}-\d{2})"', pg.raw) if pg else None
+    if pg and not m:
+        warnings.append(f"{page}: no \"Last updated\" date")
+    elif m and (datetime.date.today() - datetime.date.fromisoformat(m.group(1))).days > 90:
+        warnings.append(f"{page}: last updated {m.group(1)}, over 90 days ago: check the hosts' build prices and update the date")
+
 # llms.txt says how many providers there are; the number comes from providers/*.sh, not from memory
 PROVIDERS = os.path.join(os.path.dirname(ROOT), "providers")
 llms = os.path.join(ROOT, "llms.txt")
@@ -277,7 +374,7 @@ if os.path.isfile(hints):
 # llms.txt is written by hand: every English docs page, guide, comparison and post is in it (section indexes excepted)
 if os.path.isfile(llms):
     listed = set(re.findall(r"\]\((https://deploycenter\.app/[^)\s]*)\)", open(llms, encoding="utf-8").read()))
-    for p, pg in pages.items():
+    for pg in pages.values():
         url = pg.meta.get("canonical") or ""
         m = re.match(re.escape(SITE) + r"/(docs|guides|compare|blog)/(.+)$", url)
         if m and not pg.meta.get("robots", "").startswith("noindex") and url not in listed:

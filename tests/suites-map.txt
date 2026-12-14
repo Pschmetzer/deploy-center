@@ -78,6 +78,9 @@ tests/cli-r38-tests.sh lib/*
 tests/cli-r43-tests.sh deploys
 tests/cli-r43-tests.sh lib/*
 tests/cli-r43-tests.sh providers/*
+tests/cli-i6-tests.sh deploys
+tests/cli-i6-tests.sh lib/*
+tests/cli-i6-tests.sh providers/*
 tests/ideas-cli-tests.sh deploys
 tests/ideas-cli-tests.sh lib/*
 tests/cli-r15-tests.sh deploys
@@ -348,3 +351,11 @@ tests/disk-worktree-tests.sh providers/*
 tests/disk-worktree-tests.sh tests/fixtures/*
 tests/disk-worktree-tests.sh tests/cli/*
 tests/disk-worktree-tests.sh tests/providers/*
+tests/cli/claude-browser.sh lib/x-claude.sh
+tests/cli/claude-browser.sh deploys
+tests/cli-early-tests.sh deploys
+tests/cli-early-tests.sh lib/*
+tests/cli-early-tests.sh scripts/import-strings.py
+tests/cli-early-tests.sh scripts/swiftstrings.py
+tests/site-tests.sh site/*
+tests/site-tests.sh tests/site/*

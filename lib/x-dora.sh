@@ -27,14 +27,14 @@ dora_from() {
     | [$all[] | select(.t >= $since)] as $in
     | [$in[] | select(islive)] as $live
     # change failure: a live deploy whose project saw a rollback before its next live deploy
-    | ([$live[] | . as $d | ($all | map(select(.name == $d.name and .t > $d.t and (islive or .result == "rollback"))) | .[0]) as $next
+    | ([$live[] | . as $d | ($all | map(select(.name == $d.name and (.platform // "") == ($d.platform // "") and .t > $d.t and (islive or .result == "rollback"))) | .[0]) as $next
         | select($next != null and $next.result == "rollback")] | length) as $rolled
     # time to restore: failed → next live of that project
-    | [$in[] | select(.result == "failed") | . as $f | ($all | map(select(.name == $f.name and .t > $f.t and islive)) | .[0]) as $ok
+    | [$in[] | select(.result == "failed") | . as $f | ($all | map(select(.name == $f.name and (.platform // "") == ($f.platform // "") and .t > $f.t and islive)) | .[0]) as $ok
         | select($ok != null) | [$f.name, $f.t, ($ok.t - $f.t)]] | unique | map(.[2]) as $restores
     # lead time: each start with pull requests → the next result of that project; when it went live, merge → live
     | [$in[] | select((.prs | type) == "array" and (.prs | length) > 0 and (.repo // "") != "") | . as $s
-        | ($all | map(select(.name == $s.name and .t >= $s.t and (islive or .result == "failed" or .result == "cancelled"))) | .[0]) as $end
+        | ($all | map(select(.name == $s.name and (.platform // "") == ($s.platform // "") and .t >= $s.t and (islive or .result == "failed" or .result == "cancelled"))) | .[0]) as $end
         | select($end != null and ($end | islive))
         | $s.prs[] | ($merged["\($s.repo)#\(.n)"] // null) as $m | select($m != null and $m <= $end.t) | ($end.t - $m)] as $leads
     | ($live | length) as $nl
@@ -44,7 +44,7 @@ dora_from() {
        changeFailureRate: (if $nl == 0 then null else (($rolled / $nl) * 1000 | round / 10) end), rolledBack: $rolled,
        timeToRestore: ($restores | median | if . == null then null else round end), restores: ($restores | length)}
     | . + {bands: {
-        frequency: (if .deploys == 0 then null elif .perDay >= 1 then "elite" elif .perDay >= (1 / 7) then "high" elif .perDay >= (1 / 30) then "medium" else "low" end),
+        frequency: ((.deploys / .days) as $f | if .deploys == 0 then null elif $f >= 1 then "elite" elif $f >= (1 / 7) then "high" elif $f >= (1 / 30) then "medium" else "low" end),
         leadTime: (if .leadTime == null then null elif .leadTime < 86400 then "elite" elif .leadTime < 7 * 86400 then "high" elif .leadTime < 30 * 86400 then "medium" else "low" end),
         changeFailureRate: (if .changeFailureRate == null then null elif .changeFailureRate <= 5 then "elite" elif .changeFailureRate <= 10 then "high" elif .changeFailureRate <= 15 then "medium" else "low" end),
         timeToRestore: (if .timeToRestore == null then null elif .timeToRestore < 3600 then "elite" elif .timeToRestore < 86400 then "high" elif .timeToRestore < 7 * 86400 then "medium" else "low" end)}}'
@@ -52,7 +52,7 @@ dora_from() {
 
 # dora_dur <seconds>: "42m", "5.5h", "3.2d". Pure.
 dora_dur() {
-  if [ "$1" -lt 3600 ]; then echo "$(( ($1 + 30) / 60 ))m"
+  if [ "$1" -lt 3570 ]; then echo "$(( ($1 + 30) / 60 ))m"
   elif [ "$1" -lt 172800 ]; then awk -v s="$1" 'BEGIN { printf "%.1fh\n", s / 3600 }'
   else awk -v s="$1" 'BEGIN { printf "%.1fd\n", s / 86400 }'; fi
 }
@@ -89,10 +89,11 @@ dora_print() {
   else echo "DORA metrics, last $(jq -r .days <<<"$w") days$(jq -r 'if .project then " (\(.project))" else "" end' <<<"$w"):"; fi
   jq -r --arg b "$b" --arg lt "$lt" --arg tr "$tr" '
     def band($x): if $x == null then "" else "  [\($x)]" end;
+    def plural($n; $w): "\($n) \($w)\(if $n == 1 then "" else "s" end)";
     "\($b)deployment frequency: \(.deploys) live, \(.perDay) a day\(band(.bands.frequency))",
-    "\($b)lead time for changes: \(if $lt == "" then "unknown (no pull request with a merge time in the journal)" else "\($lt) median, \(.leadSamples) pull requests" end)\(band(.bands.leadTime))",
+    "\($b)lead time for changes: \(if $lt == "" then "unknown (no pull request with a merge time in the journal)" else "\($lt) median, \(plural(.leadSamples; "pull request"))" end)\(band(.bands.leadTime))",
     "\($b)change failure rate: \(if .changeFailureRate == null then "unknown (nothing went live)" else "\(.changeFailureRate)% (\(.rolledBack) rolled back)" end)\(band(.bands.changeFailureRate))",
-    "\($b)time to restore: \(if $tr == "" then "no failure was restored" else "\($tr) median, \(.restores) failures" end)\(band(.bands.timeToRestore))"' <<<"$w"
+    "\($b)time to restore: \(if $tr == "" then "no failure was restored" else "\($tr) median, \(plural(.restores; "failure"))" end)\(band(.bands.timeToRestore))"' <<<"$w"
 }
 
 x_dora_main() {

@@ -411,7 +411,7 @@ hook_remote_phase() {  # hook_remote_phase <statusUrl>
   local u="$1" pin body v
   pin="$(hook_pin "$u" 2>/dev/null)" || return 0
   body="$({ printf 'url = %s\n' "$(hook_cq "$u")"; [ -z "$pin" ] || printf '%s\n' "$pin"
-    printf 'silent\nmax-time = 20\nproto = "=https,http"\nheader = "Accept: application/json"\n'; } | curl -K - 2>/dev/null)" || return 0
+    printf 'silent\nfail\nmax-time = 20\nproto = "=https,http"\nheader = "Accept: application/json"\n'; } | curl -K - 2>/dev/null)" || return 0
   v="$(printf '%s' "$body" | jq -r '(.phase // .status // .state // .deployment.status // "") | tostring | ascii_downcase' 2>/dev/null)" || return 0
   case "$v" in
     ready|success|succeeded|live|deployed|completed|passed|ok) echo ready ;;

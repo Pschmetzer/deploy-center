@@ -5,6 +5,14 @@ import AppKit
 import Charts
 import UserNotifications
 import ServiceManagement
+import CryptoKit
+
+extension View {
+    /// Right click: the link itself, for a browser of your choice. Not in demo mode: it names the repo.
+    @ViewBuilder func copyLinkMenu(_ url: URL) -> some View {
+        if Demo.on { self } else { contextMenu { Button(L("Copy link", "Link kopieren")) { Pasteboard.copy(url.absoluteString) } } }
+    }
+}
 
 // MARK: - Where a repo lives
 
@@ -96,14 +104,14 @@ struct BuildLog: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(L("Build log: ", "Build-Log: ") + Demo.mask(live.name)).font(.headline)
                     // Which deploy this is: the commit and when, or that it is still running.
-                    Text(subtitle(live)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    Text([subtitle(live), cutNote].filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
                 if live.state.isActive { ProgressView().controlSize(.small) }
                 Spacer()
                 if let text {
-                    if lines.count >= lineCount - 1 && lineCount < 2000 {
-                        Button(L("Load more", "Mehr laden")) { lineCount = 2000 }
-                            .help(L("Up to 2000 lines instead of the last 200", "Bis zu 2000 Zeilen statt der letzten 200"))
+                    if lines.count >= lineCount - 1, let more = Self.nextLineCount(after: lineCount) {
+                        Button(L("Load more (\(more))", "Mehr laden (\(more))")) { lineCount = more }
+                            .help(L("Up to \(more) lines instead of the last \(lineCount)", "Bis zu \(more) Zeilen statt der letzten \(lineCount)"))
                     }
                     Toggle(L("Errors only", "Nur Fehler"), isOn: $onlyErrors).toggleStyle(.button)
                         .disabled(firstError == nil)
@@ -193,9 +201,11 @@ struct BuildLog: View {
                     HStack(spacing: 6) {
                         Spacer()
                         Button { prevError += 1 } label: { Image(systemName: "chevron.up") }
-                            .help(L("Previous error", "Voriger Fehler")).accessibilityLabel(L("Previous error", "Voriger Fehler"))
+                            .keyboardShortcut(.upArrow, modifiers: [.command, .option])
+                            .help(L("Previous error (⌥⌘↑)", "Voriger Fehler (⌥⌘↑)")).accessibilityLabel(L("Previous error", "Voriger Fehler"))
                         Button { nextError += 1 } label: { Image(systemName: "chevron.down") }
-                            .help(L("Next error", "Nächster Fehler")).accessibilityLabel(L("Next error", "Nächster Fehler"))
+                            .keyboardShortcut(.downArrow, modifiers: [.command, .option])
+                            .help(L("Next error (⌥⌘↓)", "Nächster Fehler (⌥⌘↓)")).accessibilityLabel(L("Next error", "Nächster Fehler"))
                         Button(L("Jump to the first error", "Zum ersten Fehler")) { jump += 1 }
                             .buttonStyle(.borderedProminent)
                     }
@@ -246,6 +256,14 @@ struct BuildLog: View {
         copy(s)
         AccessibilityNotification.Announcement(L("Copied", "Kopiert")).post()
         store.show(Store.Toast(text: L("Copied", "Kopiert"), ok: true))
+    }
+
+    /// The steps of "Load more". 2000 is the most Vercel hands out for one build.
+    nonisolated static func nextLineCount(after n: Int) -> Int? { n < 1000 ? 1000 : (n < 2000 ? 2000 : nil) }
+
+    /// Says in the header that the log on screen is only its end.
+    private var cutNote: String {
+        lines.count >= lineCount - 1 ? L("only the last \(lineCount) lines", "nur die letzten \(lineCount) Zeilen") : ""
     }
 
     private func subtitle(_ i: Item) -> String {
@@ -677,7 +695,7 @@ struct ProjectDetail: View {
                     case "clean": Text(L("Last scan: nothing to fix", "Letzter Scan: nichts zu beheben")).font(.caption).foregroundStyle(Color.good)
                     case "pr":
                         if let u = run.prUrl.flatMap(URL.init(string:)) {
-                            Button(L("Fix PR with \(plural(run.fixes ?? 0, "fix", "fixes"))", "Fix-PR mit \(plural(run.fixes ?? 0, "Fix", "Fixes"))")) { SafeLink.open(u) }.buttonStyle(.link).font(.caption)
+                            Button(L("Fix PR with \(plural(run.fixes ?? 0, "fix", "fixes"))", "Fix-PR mit \(plural(run.fixes ?? 0, "Fix", "Fixes"))")) { SafeLink.open(u) }.buttonStyle(.link).font(.caption).copyLinkMenu(u)
                         }
                     default: Text(scrub(run.error ?? L("Scan failed", "Scan fehlgeschlagen"))).font(.caption).foregroundStyle(Color.dangerText).lineLimit(2)
                         .help(scrub(run.error ?? ""))
@@ -756,14 +774,18 @@ struct ProjectDetail: View {
 
     /// How risky what waits is (`deploys risk`): the level and every reason, from the list read.
     @ViewBuilder private func risk(_ item: Item) -> some View {
-        if item.hasNewCommits, let r = item.risk, !r.reasons.isEmpty {
+        let title = Self.riskHeadline(item.risk, hasNewCommits: item.hasNewCommits, budgetLow: item.budgetLow)
+        if item.hasNewCommits, let r = item.risk, let title {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
                     // A shape per level, so the colour is not the only sign.
                     Image(systemName: r.isRed ? "exclamationmark.octagon.fill" : (r.level == "yellow" ? "exclamationmark.triangle.fill" : "checkmark.circle.fill"))
                         .foregroundStyle(r.isRed ? Color.red : (r.level == "yellow" ? Color.orange : Color.good))
                         .accessibilityHidden(true)
-                    Text(r.isRed ? L("Risk: high", "Risiko: hoch") : L("Risk: medium", "Risiko: mittel")).font(.headline)
+                    Text(title).font(.headline)
+                }
+                if r.reasons.isEmpty {
+                    Text(L("No risk found in the waiting changes.", "In den wartenden Änderungen wurde kein Risiko erkannt.")).font(.caption).foregroundStyle(.secondary)
                 }
                 ForEach(Array(r.reasons.enumerated()), id: \.offset) { _, reason in
                     Label(r.text(reason), systemImage: reason.level == "red" ? "exclamationmark.octagon.fill" : "exclamationmark.triangle")
@@ -773,6 +795,7 @@ struct ProjectDetail: View {
                             if let u = MigrationFile.url(repo: repo, at: at, file: f) {
                                 Button(f) { SafeLink.open(u) }.buttonStyle(.link).font(.caption.monospaced())
                                     .help(L("Open the migration file", "Migrationsdatei öffnen"))
+                                    .copyLinkMenu(u)
                             }
                         }
                         if let fs = reason.files, !fs.isEmpty {
@@ -785,7 +808,26 @@ struct ProjectDetail: View {
                     }
                 }
             }
+        } else if let title {
+            Label(title, systemImage: "questionmark.circle").font(.caption).foregroundStyle(.secondary)
         }
+    }
+
+    /// Low, medium or high, or why there is no answer; nil when there is nothing to rate.
+    static func riskHeadline(_ r: Risk?, hasNewCommits: Bool, budgetLow: Bool) -> String? {
+        if hasNewCommits, let r {
+            if r.isRed { return L("Risk: high", "Risiko: hoch") }
+            return r.level == "yellow" ? L("Risk: medium", "Risiko: mittel") : L("Risk: low", "Risiko: niedrig")
+        }
+        if budgetLow { return L("Risk not checked: GitHub's budget is low", "Risiko nicht geprüft: GitHub-Budget knapp") }
+        return hasNewCommits ? L("Risk not checked", "Risiko nicht geprüft") : nil
+    }
+
+    /// The file inside the comparison: GitHub marks each with the SHA-256 of its path. GitLab: the comparison itself.
+    nonisolated static func fileDiffURL(compare: URL, file: String, github: Bool) -> URL {
+        guard github else { return compare }
+        let hash = SHA256.hash(data: Data(file.utf8)).map { String(format: "%02x", $0) }.joined()
+        return URL(string: compare.absoluteString + "#diff-" + hash) ?? compare
     }
 
     @ViewBuilder private func waiting(_ d: Details) -> some View {
@@ -801,7 +843,7 @@ struct ProjectDetail: View {
                     }
                     Spacer()
                     if let u = d.compareUrl.flatMap(URL.init(string:)) {
-                        Button(L("On \(GitHost(item).name)", "Auf \(GitHost(item).name)")) { SafeLink.open(u) }.buttonStyle(.link)
+                        Button(L("On \(GitHost(item).name)", "Auf \(GitHost(item).name)")) { SafeLink.open(u) }.buttonStyle(.link).copyLinkMenu(u)
                     }
                 }
                 Text(L(plural(d.files, "file", "files") + ", +\(d.additions) −\(d.deletions) lines",
@@ -816,9 +858,22 @@ struct ProjectDetail: View {
                 if !d.risky.isEmpty {
                     HStack(alignment: .top, spacing: 6) {
                         Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).accessibilityHidden(true)
-                        Text(L("Worth a look before it goes live: ", "Vor dem Live-Gang ansehen: ") + d.risky.prefix(8).joined(separator: ", ")
-                             + (d.risky.count > 8 ? " …" : ""))
-                            .font(.caption).textSelection(.enabled)
+                        if !Demo.on, let compare = d.compareUrl.flatMap(URL.init(string:)) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(L("Worth a look before it goes live:", "Vor dem Live-Gang ansehen:")).font(.caption)
+                                ForEach(d.risky.prefix(8), id: \.self) { f in
+                                    let u = Self.fileDiffURL(compare: compare, file: f, github: GitHost(item) == .github)
+                                    Button(f) { SafeLink.open(u) }.buttonStyle(.link).font(.caption.monospaced())
+                                        .help(L("Show this file in the comparison", "Diese Datei im Vergleich zeigen"))
+                                        .copyLinkMenu(u)
+                                }
+                                if d.risky.count > 8 { Text("…").font(.caption) }
+                            }
+                        } else {
+                            Text(L("Worth a look before it goes live: ", "Vor dem Live-Gang ansehen: ") + d.risky.prefix(8).joined(separator: ", ")
+                                 + (d.risky.count > 8 ? " …" : ""))
+                                .font(.caption).textSelection(.enabled)
+                        }
                     }
                 }
                 if d.commits.contains(where: { $0.bot == true }) && !d.onlyBots {
@@ -832,8 +887,9 @@ struct ProjectDetail: View {
                         if let pr = c.pr, let repo = item.repo, let u = GitHost.prURL(repo, pr) {
                             Button(GitHost.prLabel(repo, pr)) { SafeLink.open(u) }.buttonStyle(.link).font(.caption.monospacedDigit())
                                 .accessibilityLabel(L("Open pull request \(pr): \(scrub(c.msg))", "Pull Request \(pr) öffnen: \(scrub(c.msg))"))
+                                .copyLinkMenu(u)
                         } else if let u = c.url.flatMap(URL.init(string:)) {
-                            Button(c.sha) { SafeLink.open(u) }.buttonStyle(.link).font(.caption.monospaced())
+                            Button(c.sha) { SafeLink.open(u) }.buttonStyle(.link).font(.caption.monospaced()).copyLinkMenu(u)
                                 .accessibilityLabel(L("Open commit \(c.sha): \(scrub(c.msg))", "Commit \(c.sha) öffnen: \(scrub(c.msg))"))
                         }
                         Text(scrub(c.msg)).font(.callout).lineLimit(2).help(scrub(c.msg))
@@ -914,6 +970,9 @@ struct ProjectDetail: View {
                     Button(GitHost.prLabel(live.repo, pr.number)) { if let u = URL(string: pr.url) { SafeLink.open(u) } }
                         .buttonStyle(.link).font(.caption.monospacedDigit())
                         .accessibilityLabel(L("Open pull request \(pr.number): \(scrub(pr.title))", "Pull Request \(pr.number) öffnen: \(scrub(pr.title))"))
+                        .contextMenu {
+                            if !Demo.on { Button(L("Copy link", "Link kopieren")) { Pasteboard.copy(pr.url) } }
+                        }
                     Text(scrub(pr.title)).font(.callout).lineLimit(2).help(scrub(pr.title))
                         .contextMenu {
                             Button(L("Copy line", "Zeile kopieren")) { Pasteboard.copy("\(GitHost.prLabel(live.repo, pr.number)) \(scrub(pr.title))") }

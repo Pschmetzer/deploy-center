@@ -1,0 +1,54 @@
+title: "[Number] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Share what hand deploys saved you, in one fixed shape, so numbers from different people can be compared and,
+        with your consent, quoted in the guides. `deploys savings` (or the Savings card in the app) shows them.
+        Round the numbers, use no project names, team IDs or domains. This category needs to exist in the repo's
+        Discussions settings with the slug `show-your-number`.
+  - type: input
+    id: period
+    attributes:
+      label: Period
+      placeholder: "e.g. 30 days"
+    validations:
+      required: true
+  - type: input
+    id: builds
+    attributes:
+      label: Builds before and after turning off auto-deploy
+      placeholder: "e.g. about 240 before, 35 after"
+    validations:
+      required: true
+  - type: input
+    id: minutes
+    attributes:
+      label: Build minutes or money saved (rounded)
+      placeholder: "e.g. 610 build minutes, about 25 dollars"
+  - type: dropdown
+    id: hosts
+    attributes:
+      label: Hosts
+      multiple: true
+      options:
+        - Vercel
+        - Render
+        - Netlify
+        - Cloudflare Pages
+        - Fly.io
+        - Railway
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: setup
+    attributes:
+      label: How you work (optional)
+      description: "Solo or team, how many projects, whether agents like Claude Code push for you."
+  - type: checkboxes
+    id: consent
+    attributes:
+      label: May the numbers be quoted?
+      options:
+        - label: Yes, without my name, in the guides and on the website

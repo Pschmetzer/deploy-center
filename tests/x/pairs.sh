@@ -21,7 +21,7 @@ has "text: a pair" "$txt" "api + docs  4 times together (100% of the rounds of t
 has "text: the group hint" "$txt" "deploys group add <name> api docs"
 has "text: none" "$(pairs_from "$now" 90 600 3 </dev/null | pairs_print)" "none"
 cli pairs --within 0m >/dev/null 2>&1; expect "cli: --within 0m refused" "$?" "2"
-cli pairs --within 25h >/dev/null 2>&1; expect "cli: --within 25h refused" "$?" "1"
+cli pairs --within 25h >/dev/null 2>&1; expect "cli: --within 25h refused" "$?" "2"
 cli pairs --min 1 >/dev/null 2>&1; expect "cli: --min 1 refused" "$?" "2"
 cli pairs --bad >/dev/null 2>&1; expect "cli: unknown option, usage" "$?" "2"
 expect "cli: --json, 1h" "$(cli pairs --within 1h --json | jq -c '[.withinSeconds, .pairs]')" "[3600,[]]"

@@ -280,6 +280,8 @@ suite_ideen33_autopilot()
     insightsAppTests(expect); insightsAppTests2(expect)
     suite_demo_text()
     suite_pr_links()
+    suite_ideen15_b1()
+    suite_ideen15_b2()
 }
 
 if fails == 0 { print("All app tests passed.") } else { print("\(fails) failed."); exit(1) }

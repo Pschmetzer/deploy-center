@@ -4,6 +4,16 @@ What you see the first time Deploy Center opens, and what each step does. Nothin
 
 The tour has three steps: **Skip** closes it, **Back** and **Next** move between steps, and you can show it again with **Show the first-start guide again** in Settings → Help.
 
+## Pick by goal
+
+| You want to | Start here |
+|---|---|
+| look first, change nothing | [1. Only look](#1-only-look), or the [sample projects](#without-an-account-sample-projects) without an account |
+| know what auto-deploy costs you | [2. A dry run](#2-a-dry-run) |
+| stop paying for builds nobody asked for | [3. One project first](#3-one-project-first), then [After the tour](#after-the-tour) |
+| see what is still missing | [the setup checklist](#where-you-are-the-setup-checklist) |
+| close the weekend, cap the cost, let small fixes ship | [When you want more than the tour](#when-you-want-more-than-the-tour) |
+
 ## Without an account: sample projects
 
 **Help → Try with sample projects …** (also a link on the setup screen) opens a window with made-up projects next to a short guide in four steps: connect a host, find your projects, what auto-deploy off changes, and what "waiting" means. You can tick sample projects and press **Deploy ticked (simulated)**: they build for a moment and go live, in that window alone. Nothing is read from an account and nothing is deployed.

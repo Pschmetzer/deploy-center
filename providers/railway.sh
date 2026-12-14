@@ -75,7 +75,6 @@ railway_gql() {
   printf '%s' "$out" | jq -ce '.data | select(type == "object")' || { echo "Railway answered without data" >&2; return 1; }
 }
 
-# shellcheck disable=SC2016
 RAILWAY_LIST_Q='query($a: String) { projects(first: 50, after: $a) { pageInfo { hasNextPage endCursor } edges { node { id name environments { pageInfo { hasNextPage } edges { node { id name } } } services { pageInfo { hasNextPage endCursor } edges { node { id name serviceInstances { pageInfo { hasNextPage } edges { node { environmentId latestDeployment { id status createdAt staticUrl meta } } } } } } } } } } }'
 # The services after the first page of one project (the list query reads 50 or so per project).
 RAILWAY_SERVICES_Q='query($p: String!, $a: String) { project(id: $p) { services(first: 50, after: $a) { pageInfo { hasNextPage endCursor } edges { node { id name serviceInstances { pageInfo { hasNextPage } edges { node { environmentId latestDeployment { id status createdAt staticUrl meta } } } } } } } } }'
@@ -181,7 +180,7 @@ railway_json() {
          dashboardUrl:("https://railway.com/project/" + $i.projectId + "/service/" + $i.sid + "?environmentId=" + $i.eid),
          lastAt:($d.createdAt | t), lastState:($d.status // null),
          lastSha:(if $ph == "ready" then ($m.commitHash // null) else null end),
-         lastMsg:(($m.commitMessage // null) | if . then split("\n")[0] else null end),
+         lastMsg:(if $ph == "ready" then (($m.commitMessage // null) | if . then split("\n")[0] else null end) else null end),
          # A redeploy needs a deployment to build again: a service without one is shown, not deployable.
          fetchError:null, phase:$ph, latestId:($d.id // null), environment:$i.env})
     | sort_by(.name | ascii_downcase)'

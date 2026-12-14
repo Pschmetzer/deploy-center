@@ -250,7 +250,36 @@ struct KeepAwakeMenu: View {
     @ObservedObject private var awake = KeepAwake.shared
 
     var body: some View {
-        Menu((awake.on ? "☀︎ " : "") + L("Keep awake", "Wach halten") + " – " + awake.statusLine) {
+        Menu((awake.on ? "☀︎ " : "") + L("Keep awake", "Wach halten") + " – " + awake.statusLine) { KeepAwakeMenuItems() }
+    }
+}
+
+/// In the main window's top bar, next to "Mac: …": whether the Mac is kept awake, and the same menu.
+struct KeepAwakePill: View {
+    @ObservedObject private var awake = KeepAwake.shared
+
+    var body: some View {
+        Menu {
+            KeepAwakeMenuItems()
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: awake.on ? "sun.max.fill" : "moon.zzz").foregroundStyle(awake.on ? .yellow : .secondary)
+                Text(L("Awake: ", "Wach: ") + awake.statusLine)
+            }
+        }
+        .menuStyle(.borderlessButton).fixedSize().font(.callout)
+        .help(awake.on ? L("Deploy Center keeps this Mac awake and unlocked.", "Deploy Center hält diesen Mac wach und entsperrt.")
+                       : L("Sleep and the automatic lock are as macOS sets them.", "Ruhezustand und automatische Sperre wie in macOS eingestellt."))
+        .accessibilityLabel(L("Keep awake: ", "Wach halten: ") + awake.statusLine)
+        .padding(.trailing, 8)
+    }
+}
+
+/// The items of both menus.
+struct KeepAwakeMenuItems: View {
+    @ObservedObject private var awake = KeepAwake.shared
+
+    var body: some View {
             if awake.on {
                 Text(awake.statusLine)
                 Menu(L("Extend by", "Verlängern um")) {
@@ -288,9 +317,10 @@ struct KeepAwakeMenu: View {
                 Text(L("Never", "Nie")).tag(0)
                 ForEach([5, 10, 15, 30, 45, 60], id: \.self) { Text(L("\($0) min idle", "\($0) Min. Inaktivität")).tag($0) }
             }
-        }
     }
+}
 
+extension KeepAwakeMenuItems {
     /// The next twelve full hours.
     static func fullHours() -> [Date] {
         let cal = Calendar.current

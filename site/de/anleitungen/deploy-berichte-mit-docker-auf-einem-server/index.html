@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="de_DE">
 <meta property="article:author" content="https://deploycenter.app/">
-<meta property="article:modified_time" content="2026-12-13">
+<meta property="article:modified_time" content="2026-12-14">
 <meta property="article:published_time" content="2026-12-13">
 <meta property="og:title" content="Deploy-Berichte mit Docker auf einem Server · Deploy Center">
 <meta property="og:description" content="Die deploys-CLI im Container, oder ein Scheduler-Image, das Statusseite, Badges, Berichte und die Tageszusammenfassung nach Plan erneuert und nicht deployen kann.">
@@ -51,7 +51,7 @@
   "url": "https://deploycenter.app/de/anleitungen/deploy-berichte-mit-docker-auf-einem-server/",
   "mainEntityOfPage": "https://deploycenter.app/de/anleitungen/deploy-berichte-mit-docker-auf-einem-server/",
   "datePublished": "2026-12-13",
-  "dateModified": "2026-12-13",
+  "dateModified": "2026-12-14",
   "inLanguage": "de",
   "image": "https://deploycenter.app/img/og.png",
   "author": {
@@ -168,7 +168,7 @@
 <p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
 <h1>Deploy-Berichte, Badges und eine Statusseite mit Docker auf einem Server, nur lesend</h1>
 <p class="answer"><code>integrations/docker</code> hat zwei Images. Das CLI-Image enthält <code>deploys</code> und was es unter Linux braucht, also klappt jedes Lesen im Container: <code>deploys changed --json</code>, <code>deploys digest</code>. Das Cron-Image ergänzt einen kleinen Scheduler, der Nur-Lese-Jobs aus <code>jobs.conf</code> ausführt, etwa die Statusseite, Badges, den Wochenbericht und die Tageszusammenfassung. Deployen kann es nicht: Eine Zeile mit <code>--yes</code>, <code>deploy</code> oder <code>rollback</code> wird abgelehnt, bevor ein Job läuft.</p>
-<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-13">13. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-14">14. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
 <p class="langnote"><a href="/guides/read-only-deploy-reports-on-a-server-with-docker/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="cli">1. Das CLI-Image bauen und lesen</h2>

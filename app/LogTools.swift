@@ -46,6 +46,9 @@ enum LogTools {
         (#"\b((vcp|vck|cfut|cfat|fo1|nfp|ntn|gsk|r8|napi)_[A-Za-z0-9_-]{8,}|HRKU-[A-Za-z0-9_-]{8,}|hf_[A-Za-z0-9]{20,}|sntrys_[A-Za-z0-9+/=_-]{16,})"#, "[API KEY]"),
         (#"\b(shp(at|ss|ca|pa)_[A-Fa-f0-9]{16,}|pscale_(tkn|pw|oauth)_[A-Za-z0-9_-]{8,})"#, "[API KEY]"),
         (#"\bsecret_[A-Za-z0-9]{30,}"#, "[NOTION KEY]"),
+        // Twilio (account and API key SIDs) and Mailgun; Datadog keys have no prefix, the NAME=value rule covers them.
+        (#"\b(SK|AC)[0-9a-f]{32}\b"#, "[TWILIO KEY]"),
+        (#"\bkey-[0-9a-f]{32}\b"#, "[MAILGUN KEY]"),
         (#"\b\d{8,10}:[A-Za-z0-9_-]{35}\b"#, "[TELEGRAM TOKEN]"),
         (#"(https?://hooks\.slack\.com/(?:services|workflows|triggers)/)[A-Za-z0-9/_-]+"#, "$1[HIDDEN]"),
         (#"(https?://(?:[a-z]+\.)?discord(?:app)?\.com/api/(?:v\d+/)?webhooks/)\d+/[A-Za-z0-9._-]+"#, "$1[HIDDEN]"),
@@ -65,6 +68,20 @@ enum LogTools {
 
     static func maskSecrets(_ text: String) -> String {
         secrets.reduce(text) { t, s in s.0.stringByReplacingMatches(in: t, range: NSRange(t.startIndex..., in: t), withTemplate: s.1) }
+    }
+
+    /// Who and where, for text that goes to Claude: the name of the home folder and IP addresses (loopback stays).
+    /// Not part of `maskSecrets`, which also decides "looks like a secret" for messages a person types.
+    private static let places: [(NSRegularExpression, String)] = [
+        (#"(?<![\w.~-])(/(?:Users|home)/)(?!Shared\b)[^/\s"':;,()\[\]]+"#, "$1[USER]"),
+        // Not after "name/": "Chrome/120.0.0.0" is a version.
+        (#"(?<![\w.-])(?<![A-Za-z]/)(?!127\.0\.0\.1(?!\d))(?!0\.0\.0\.0(?!\d))(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?![\w-]|\.\d)"#, "[IP]"),
+        // IPv6, written out or with "::"; a digit is required, so a "bad::face" symbol stays.
+        (#"(?<![\w:.])(?=[0-9A-Fa-f:]*\d)(?:(?:[0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}|(?:[0-9A-Fa-f]{1,4}:){1,6}:(?:[0-9A-Fa-f]{1,4}(?::[0-9A-Fa-f]{1,4}){0,5})?)(?![\w:])"#, "[IP]"),
+    ].map { (try! NSRegularExpression(pattern: $0.0), $0.1) }
+
+    static func maskPlaces(_ text: String) -> String {
+        places.reduce(text) { t, s in s.0.stringByReplacingMatches(in: t, range: NSRange(t.startIndex..., in: t), withTemplate: s.1) }
     }
 
     /// Colour and cursor codes (CSI) and operating-system commands (OSC: hidden hyperlinks, window titles, IDEEN-11 212).
@@ -87,17 +104,17 @@ enum LogTools {
         // Mask first, cut after: a slice that starts inside a private key block would leave the key unmasked.
         let lines = maskSecrets(log).components(separatedBy: "\n").map { clean($0) }
         let from = Swift.max(0, (firstErrorLine(lines) ?? Swift.max(0, lines.count - 40)) - 10)
-        let excerpt = maskSecrets(lines[from..<Swift.min(lines.count, from + 80)].joined(separator: "\n"))
+        let excerpt = maskPlaces(maskSecrets(lines[from..<Swift.min(lines.count, from + 80)].joined(separator: "\n")))
         var head = "The deploy of \"\(name)\" failed."
         if let repo { head += " Repo: \(repo)" + (ref.map { " (\($0))" } ?? "") + "." }
         if let sha { head += " Commit: \(sha)." }
-        if let message, !message.isEmpty { head += " Status: \(maskSecrets(message))." }
+        if let message, !message.isEmpty { head += " Status: \(maskPlaces(maskSecrets(message)))." }
         let f = fence(for: excerpt)
         let block = "\(f)\n\(excerpt)\n\(f)"
         // Settings → Claude: a prompt of the person's own (FEA-028); the log is always masked.
         if let t = UserDefaults.standard.string(forKey: promptTemplateKey), !t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return fill(t, ["name": name, "repo": repo ?? "", "ref": ref ?? "", "sha": sha ?? "",
-                            "status": message.map(maskSecrets) ?? "", "log": block])
+                            "status": message.map { maskPlaces(maskSecrets($0)) } ?? "", "log": block])
         }
         return head + "\n\nBuild log (excerpt around the first error):\n" + block + "\n\nFind the cause and propose a fix."
     }
@@ -153,7 +170,22 @@ extension LogTools {
 /// Demo mode: names, repos and domains are replaced by stable stand-ins, so a screenshot or a
 /// screen recording can be shared without showing real projects (the repo is public).
 enum Demo {
-    static var on: Bool { UserDefaults.standard.bool(forKey: "demoMode") }
+    static var on: Bool { flag.value }
+    private static let flag = Flag()
+    /// "demoMode", read once and kept current by KVO: `mask` runs several times in every row's body.
+    /// KVO calls back at once on the thread that writes, and also for a change from outside the app.
+    private final class Flag: @unchecked Sendable {
+        private let lock = NSLock()
+        private var cached = false
+        private var watch: NSKeyValueObservation?
+        init() {
+            watch = UserDefaults.standard.observe(\.demoMode, options: [.initial, .new]) { [weak self] d, _ in
+                self?.set(d.bool(forKey: "demoMode"))
+            }
+        }
+        private func set(_ v: Bool) { lock.lock(); defer { lock.unlock() }; cached = v }
+        var value: Bool { lock.lock(); defer { lock.unlock() }; return cached }
+    }
     private static let words = ["Atlas", "Birch", "Cedar", "Delta", "Ember", "Fjord", "Garnet", "Harbor", "Iris", "Juno",
                                 "Kite", "Lumen", "Maple", "Nova", "Onyx", "Pixel", "Quartz", "River", "Sage", "Tundra",
                                 "Umber", "Vale", "Willow", "Xenon", "Yarrow", "Zephyr", "Alder", "Basalt", "Comet", "Dune",

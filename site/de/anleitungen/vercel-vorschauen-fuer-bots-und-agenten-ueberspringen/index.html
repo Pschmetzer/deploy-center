@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="de_DE">
 <meta property="article:author" content="https://deploycenter.app/">
-<meta property="article:modified_time" content="2026-12-13">
+<meta property="article:modified_time" content="2026-12-14">
 <meta property="article:published_time" content="2026-11-16">
 <meta property="og:title" content="Vercel-Vorschauen für Bots überspringen · Deploy Center">
 <meta property="og:description" content="Ein Ignored Build Step, der Vorschau-Builds für Bot- und Agenten-Branches überspringt, damit automatische Pushes keine Build-Minuten mehr kosten.">
@@ -51,7 +51,7 @@
   "url": "https://deploycenter.app/de/anleitungen/vercel-vorschauen-fuer-bots-und-agenten-ueberspringen/",
   "mainEntityOfPage": "https://deploycenter.app/de/anleitungen/vercel-vorschauen-fuer-bots-und-agenten-ueberspringen/",
   "datePublished": "2026-11-16",
-  "dateModified": "2026-12-13",
+  "dateModified": "2026-12-14",
   "inLanguage": "de",
   "image": "https://deploycenter.app/img/og.png",
   "author": {
@@ -176,7 +176,7 @@
 <p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
 <h1>Vercel-Vorschauen für Dependabot und KI-Agenten überspringen</h1>
 <p class="answer">Setze Folgendes als Ignored Build Step: <code>bash -c 'case "$VERCEL_GIT_COMMIT_REF" in dependabot/*|renovate/*|claude/*|cursor/*) exit 0;; *) exit 1;; esac'</code>. Exit-Code 0 überspringt den Build, Exit-Code 1 baut ihn. Ersetze die Präfixe durch die deiner Werkzeuge.</p>
-<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-13">13. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-14">14. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
 <p class="langnote"><a href="/guides/skip-vercel-previews-for-bots-and-agents/" hreflang="en" lang="en">English version</a></p>
 
 <p>Dependabot, Renovate und Coding-Agenten pushen auf eigene Branches, und jeder Push baut eine Vorschau in jedem verbundenen Projekt. Die meisten sieht sich niemand an. Ein übersprungener Build wird abgebrochen, bevor der Build-Befehl läuft.</p>
