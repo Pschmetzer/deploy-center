@@ -8,4 +8,5 @@ l="$(jq -sc . <<<"$(row a true '{"week":1,"resetsAt":1500}') $(row b false '{"we
 expect "full and blocked are out, soonest reset first" "$(rank "$l")" c,b
 ( DEPLOYS_LIB=1; . ./deploys; cp_set auto true; cp_set active b )
 expect "settings are kept side by side" "$(jq -c '[.active,.auto]' "$DEPLOYS_CONFIG/claude.json")" '["b",true]'
+expect "plan: next is the soonest reset with room" "$( ( DEPLOYS_LIB=1; . ./deploys; CP_NOW=1000 cp_rank <<<"$l" | cp_plan | jq -r .next ) )" c
 exit "$fails"
