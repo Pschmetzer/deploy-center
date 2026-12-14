@@ -63,7 +63,10 @@ Add `--scope user` to have it in every project. `claude mcp list` shows it.
 
 An app started from the Dock does not get your shell's `PATH`. If Claude Desktop cannot start
 `node`, give its full path (`which node`). The `deploys` from the app bundle is found without `PATH`;
-a different one needs `DEPLOYS_BIN`.
+a different one needs `DEPLOYS_BIN`. The tools `deploys` itself calls (`jq`, `gh`, `vercel`, `curl`) come from
+`PATH` too: the server adds `/opt/homebrew/bin` and `/usr/local/bin` to it, and anything elsewhere needs
+its folder in the `PATH` of the server's `env`. A `DEPLOYS_MCP_ALLOW_DEPLOY` other than `1` or `preview`
+(`true`, `yes`) keeps the server read-only and says so once on stderr.
 
 ### Cursor
 

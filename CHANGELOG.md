@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add-ons: the MCP server removes invisible tag characters from what it hands on, masks more key formats, names a `DEPLOYS_BIN` that is no program, warns about a `DEPLOYS_MCP_ALLOW_DEPLOY` that is neither 1 nor preview, and finds jq and gh in Homebrew; Teams and Google Chat messages and the digest no longer turn commit texts into links; more coding agents count as agents in the digest.
+- CLI: `deploys ci <project>` reads the repo of a project; `where`, `readonly` and `ai model` answer with `--json`; `<command> --help` shows the lines that continue a command; the cron line escapes `%`; hooks install prints the lines for lefthook, pre-commit and simple-git-hooks; more key formats are masked in logs (Fly, Groq, xAI, Notion, Vault, a URL password with no user); listing writes no ignored.json.
 - Risk: `deploys risk` and the overview read the added lines of what waits: destructive SQL in a migration (DROP, TRUNCATE, a NOT NULL column without a default) is red; a CI step that deploys by itself, a lockfile changed without its manifest, an API description that loses lines and a commit that reverts the live one are yellow. `deploys details` names issue keys (ENG-123) from the commits.
 - CLI: `deploys health-paths` finds the health endpoint each production site answers; `deploys autofix-stale` lists open autofix pull requests whose project is green again; `deploys streak` names the round number reached; a host-move checklist in the migration guide.
 - Repo checks: `tests/cli-early-tests.sh` is in CI's list and `perf-maint` and `cloudfit` have rows for `tests/all.sh --changed`, so the suite-list test is green again.

@@ -69,3 +69,16 @@ af_notify() {
     printf '%s\n' "$1" | DEPLOYS_MESSAGE="$1" with_timeout 20 bash -c "$DEPLOYS_NOTIFY_CMD" >/dev/null 2>&1 || true
   fi
 }
+
+# where_json: `deploys where --json`, the same facts as the text for a script: version, paths, providers, logins.
+where_json() {
+  local ghu glu r
+  ghu="$(gh api user --jq .login 2>/dev/null || true)"
+  glu="$(gitlab_user 2>/dev/null || true)"
+  r="$(af_routine 2>/dev/null || true)"
+  jq -nc --arg v "$(deploys_version)" --arg s "$SELF" --arg c "$CONFIG_DIR" --arg p "$(enabled_providers | tr '\n' ' ')" \
+    --arg gh "$ghu" --arg gl "$glu" --arg r "$r" --argjson tok "$([ -n "$(af_token 2>/dev/null)" ] && echo true || echo false)" \
+    '{version:$v, script:$s, config:$c, providers:($p | split(" ") | map(select(length > 0))),
+      githubUser:(if $gh == "" then null else $gh end), gitlabUser:(if $gl == "" then null else $gl end),
+      autofix:{routine:(if $r == "" then null else $r end), token:$tok}}'
+}

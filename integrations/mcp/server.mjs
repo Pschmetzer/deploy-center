@@ -55,6 +55,10 @@ const ID_RE = /^[A-Za-z0-9._][A-Za-z0-9._-]{0,127}$/;
 const ALLOW_MODE = process.env.DEPLOYS_MCP_ALLOW_DEPLOY;
 const ALLOW_DEPLOY = ALLOW_MODE === "1" || ALLOW_MODE === "preview";
 const PREVIEW_ONLY = ALLOW_MODE === "preview";
+// A value that is neither (true, yes, on): read-only, said once on stderr so a typo is not silent.
+if (ALLOW_MODE !== undefined && ALLOW_MODE !== "" && !ALLOW_DEPLOY && ALLOW_MODE !== "0") {
+  process.stderr.write(`deploys MCP: DEPLOYS_MCP_ALLOW_DEPLOY=${JSON.stringify(String(ALLOW_MODE).slice(0, 20))} is not 1 or preview: the server stays read-only.\n`);
+}
 const TIMEOUT_MS = posInt(process.env.DEPLOYS_MCP_TIMEOUT, 90) * 1000;
 const MAX_OUTPUT = posInt(process.env.DEPLOYS_MCP_MAX_OUTPUT, 20000);
 // simulate and ledger read pushes and builds of every project: often a minute or two.
@@ -133,6 +137,10 @@ function childEnv(env = process.env) {
   out.NO_COLOR = "1";
   // Where a start came from, for the journal (`source`): set by the client, else "mcp".
   if (!out.DEPLOYS_SOURCE) out.DEPLOYS_SOURCE = "mcp";
+  // A client started from the Dock often has a PATH without Homebrew: jq, gh and vercel live there.
+  const dirs = String(out.PATH ?? "").split(delimiter).filter(Boolean);
+  for (const d of ["/opt/homebrew/bin", "/usr/local/bin"]) if (!dirs.includes(d)) dirs.push(d);
+  out.PATH = dirs.join(delimiter);
   return out;
 }
 
@@ -196,6 +204,9 @@ function endTurn() {
 async function runDeploys(args, { timeoutMs = TIMEOUT_MS, keep = "head", queue = true } = {}) {
   const bin = findDeploys();
   if (!bin) {
+    if (process.env.DEPLOYS_BIN) {
+      throw new ToolError(`DEPLOYS_BIN is ${oneLine(process.env.DEPLOYS_BIN, 200)}, and that is not an executable file. Fix the path (or chmod +x it), or unset DEPLOYS_BIN to use the app's copy or PATH.`);
+    }
     throw new ToolError(
       "The deploys CLI was not found. Set DEPLOYS_BIN (DEPLOYS is not read here), put deploys on PATH, or install Deploy Center in /Applications or ~/Applications.",
     );
@@ -302,7 +313,7 @@ const SECRET_RULES = [
   // Known prefixes: Anthropic/OpenAI, Stripe, GitHub, GitLab, Slack, AWS, Google, npm, Render, JWT,
   // and the platforms the app deploys to (DigitalOcean, Netlify, Supabase, Hugging Face,
   // SendGrid, Resend, Sentry) plus Coolify's Sanctum tokens and Telegram bot tokens.
-  [/\b(?:sk-[A-Za-z0-9_-]{8,}|(?:sk|rk|pk)_(?:live|test)_[A-Za-z0-9]{8,}|whsec_[A-Za-z0-9]{8,}|gh[pousr]_[A-Za-z0-9]{8,}|github_pat_[A-Za-z0-9_]{8,}|glpat-[A-Za-z0-9_-]{8,}|xox[abprs]-[A-Za-z0-9-]{8,}|(?:AKIA|ASIA)[A-Z0-9]{12,}|AIza[A-Za-z0-9_-]{20,}|npm_[A-Za-z0-9]{20,}|rnd_[A-Za-z0-9]{8,}|dop_v1_[A-Za-z0-9]{16,}|nfp_[A-Za-z0-9]{16,}|sbp_[A-Za-z0-9]{16,}|sb_secret_[A-Za-z0-9_-]{8,}|hf_[A-Za-z0-9]{20,}|SG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}|re_[A-Za-z0-9]{20,}|sntrys_[A-Za-z0-9+/=_-]{20,}|[0-9]{1,9}\|[A-Za-z0-9]{40}|[0-9]{8,10}:[A-Za-z0-9_-]{35}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_.-]+)/g, "[masked]"],
+  [/\b(?:sk-[A-Za-z0-9_-]{8,}|(?:sk|rk|pk)_(?:live|test)_[A-Za-z0-9]{8,}|whsec_[A-Za-z0-9]{8,}|gh[pousr]_[A-Za-z0-9]{8,}|github_pat_[A-Za-z0-9_]{8,}|glpat-[A-Za-z0-9_-]{8,}|xox[abprs]-[A-Za-z0-9-]{8,}|(?:AKIA|ASIA)[A-Z0-9]{12,}|AIza[A-Za-z0-9_-]{20,}|npm_[A-Za-z0-9]{20,}|rnd_[A-Za-z0-9]{8,}|dop_v1_[A-Za-z0-9]{16,}|nfp_[A-Za-z0-9]{16,}|sbp_[A-Za-z0-9]{16,}|sb_secret_[A-Za-z0-9_-]{8,}|hf_[A-Za-z0-9]{20,}|SG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}|re_[A-Za-z0-9]{20,}|sntrys_[A-Za-z0-9+/=_-]{20,}|[0-9]{1,9}\|[A-Za-z0-9]{40}|[0-9]{8,10}:[A-Za-z0-9_-]{35}|(?:vc[pkira]|cfut|cfat)_[A-Za-z0-9_-]{16,}|doo_v1_[A-Fa-f0-9]{16,}|xapp-[A-Za-z0-9-]{16,}|napi_[A-Za-z0-9]{16,}|fm2_[A-Za-z0-9+/=_-]{20,}|glc_[A-Za-z0-9+/=_-]{20,}|gsk_[A-Za-z0-9]{20,}|xai-[A-Za-z0-9]{20,}|pplx-[A-Za-z0-9]{20,}|ntn_[A-Za-z0-9]{20,}|hvs\.[A-Za-z0-9_-]{20,}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_.-]+)/g, "[masked]"],
   // The newer prefixes of af_mask.
   [/\b(?:(?:vcp|vck|cfut|cfat|fo1)_[A-Za-z0-9_-]{8,}|HRKU-[A-Za-z0-9_-]{8,}|dp\.st\.[A-Za-z0-9._-]{8,}|lin_api_[A-Za-z0-9]{16,}|ya29\.[A-Za-z0-9_-]{20,}|GOCSPX-[A-Za-z0-9_-]{16,}|shp(?:at|ca|pa|ss)_[A-Za-z0-9]{16,}|pypi-[A-Za-z0-9_-]{16,}|dckr_pat_[A-Za-z0-9_-]{8,}|SK[0-9a-f]{32}|key-[0-9a-f]{32}|ops_eyJ[A-Za-z0-9+\/=_-]{10,}|nfp_[A-Za-z0-9]{8,}|dop_v1_[A-Fa-f0-9]{16,}|re_[A-Za-z0-9]{16,}|sntrys_[A-Za-z0-9+\/=_-]{16,})/g, "[masked]"],
   // Webhook URLs are secrets by themselves: Slack (services, workflows, triggers), Discord, Teams, Google Chat,
@@ -359,7 +370,7 @@ function untrusted(source, text) {
 // (they would end the quote the question puts it in), masked, and short.
 function oneLine(text, max = 100) {
   const t = maskSecrets(String(text))
-    .replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, " ")
+    .replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff\u{E0000}-\u{E007F}]/gu, " ")
     .replace(/"/g, "'")
     .replace(/\s+/g, " ")
     .trim();
@@ -466,7 +477,8 @@ const HIDDEN_CHARS = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u200b
 // A key that names a secret (VERCEL_TOKEN, apiKey, password, sentryDsn, …): its string value is masked whole, whatever
 // it looks like. Only names that END in the secret word, so tokenSource or keyEnv keep their values.
 const SECRET_KEY = /(?:token|secret|passw(?:or)?d|pwd|api[_-]?key|access[_-]?key|private[_-]?key|[_-]key|credentials?|dsn|cookie|authorization)$/i;
-const SCRUB_CHARS = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g;
+// Also U+2060 (word joiner) and the tag characters U+E0000-U+E007F, which hide text a model reads but a person does not see.
+const SCRUB_CHARS = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]|\u{E0000}|[\u{E0001}-\u{E007F}]/gu;
 function scrub(v, key = "") {
   if (typeof v === "string") {
     if (v && key && SECRET_KEY.test(key) && !/^\[masked[^\]]*\]$/.test(v)) return "[masked]";

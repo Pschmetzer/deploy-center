@@ -391,7 +391,7 @@ coolify_deploy_json() {
     pinned="$(echo "$info" | jq -r '.git_commit_sha // "HEAD" | if . == "" then "HEAD" else . end')"
     # Interrupted between pin and unpin: put the commit back before going, or every later push
     # would build the pinned one.
-    trap 'coolify_unpin "$id" "$pinned" "$sha" "$app"; rm -f "$lock"; eval "trap - INT TERM HUP; $saved_traps"; exit 130' INT TERM
+    trap 'coolify_unpin "$id" "$pinned" "$sha" "$app"; rm -f "$lock"; eval "trap - INT TERM HUP; $saved_traps"; exit 130' INT TERM HUP
     coolify_call PATCH "/applications/$id" "$(jq -nc --arg s "$sha" '{git_commit_sha:$s}')" >/dev/null \
       || { eval "trap - INT TERM HUP; $saved_traps"; rm -f "$lock"; die "Coolify: could not pin $app to $sha"; }
   fi

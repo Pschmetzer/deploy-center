@@ -341,7 +341,7 @@ render_json() {
   else RENDER_TMP="$tmp"; trap 'rm -rf "$RENDER_TMP"' EXIT; fi
   # The key file goes on every way out: a failed key read or xargs must not leave it behind.
   if ! (umask 077; render_key_safe > "$kf"); then rm -rf "$tmp"; exit 1; fi
-  echo "$list" | jq -r '.[].id' | xargs_par -P "$(parallel_limit 8)" -n 1 bash -c 'render_last_of "$2" "$0" "$1"' "$tmp" "$kf" || true
+  echo "$list" | jq -r '.[].id' | xargs_par -r -P "$(parallel_limit 8)" -n 1 bash -c 'render_last_of "$2" "$0" "$1"' "$tmp" "$kf" || true
   rm -f "$kf"
   lasts="$(cat_all "$tmp"/*.json | jq -s 'from_entries' 2>/dev/null)" || lasts=""
   rm -rf "$tmp"

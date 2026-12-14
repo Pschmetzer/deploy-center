@@ -251,7 +251,7 @@ deploys verify my-project --match "ok" --header "Cache-Control: no-store" --cert
 deploys risk my-project                 # green/yellow/red for what waits: red for migrations and destructive SQL in them (DROP, TRUNCATE, DELETE FROM, a NOT NULL column without a default); yellow for dependencies, a lockfile changed without its manifest, runtime, env files, config, an added CI step that deploys by itself (vercel --prod, a deploy hook URL), an API description that loses lines, a commit that reverts the live one, and a large diff
 deploys secrets my-project              # added lines that look like a key or token; exit 1 if any (a gate)
 git diff A..B | deploys secrets --stdin # the same on a diff you pipe in (for GitLab or any repo)
-deploys ci owner/repo [<ref>] [--wait 30m]   # the CI verdict of a commit
+deploys ci owner/repo [<ref>] [--wait 30m]   # the CI verdict of a commit (a project name instead of owner/repo reads its repo)
 deploys window                          # is the deploy window (window.json) open now?
 deploys zones --zones Europe/Berlin,America/New_York,Asia/Tokyo   # the closed times of the deploy window for the next 7 days (--days) in each zone side by side; the team's zones can live in zones.json {"zones":[...]} (--json)
 deploys zones --at 18:00 [--date 2026-12-14]   # one time of this machine in every zone, and whether the deploy window is open then (--json)
@@ -316,7 +316,7 @@ deploys team invite [me/my-repo]            # the lines to send a teammate: inst
 deploys journal verify | export [--since D] [--project p] | report [--month YYYY-MM]   # see JOURNAL.md
 deploys journal backup [--keep 30] [--dir <folder>]   # a copy of the journal in config/backups (0600), checked first like verify: a broken chain is copied all the same, named "-broken" and said (exit 1); no copy when nothing changed; the oldest over --keep go
 deploys journal restore <file|name|latest> [--yes] [--allow-broken]   # a copy back in place: without --yes only what would change (lines, how many would be gone); the chain must hold; --yes backs up the journal now first
-deploys readonly [on|off]               # observer mode: every command that changes something is refused
+deploys readonly [on|off]               # observer mode: every command that changes something is refused (readonly --json: {readonly, from})
 ```
 
 ## More
@@ -393,7 +393,7 @@ deploys quiet-hours --apply [--yes]      # write the suggested quiet hours as cl
 deploys triggers                        # builds nobody started from here, deploying workflows, Blueprints
 deploys details <owner/repo> [<live sha>] [<branch>]  # one repo in depth: commits not live, their PRs and files, CI, open PRs, issue keys (ENG-123) named in the commits (JSON)
 deploys github-budget                   # the GitHub API calls left this hour (JSON)
-deploys where                           # config folder, version, key source, logins
+deploys where                           # config folder, version, key source, logins (--json: version, paths, providers, logins as one object)
 deploys where --support                 # a Markdown block for an issue: versions, system, which logins work; no names or keys
 deploys autofix [--dry-run]             # see AUTOFIX.md
 deploys autofix engine [local|cloud]    # where the fix runs: this Mac (default) or the cloud routine
@@ -746,7 +746,7 @@ sums per month (`months`).
 `deploys hooks install` puts a small `pre-push` into the repo's hooks folder (git's own, or
 `core.hooksPath`). A `pre-push` that was there is kept as `pre-push.local` and runs first; its
 "no" still stops the push. `deploys hooks uninstall` puts it back. With Husky it prints the line
-to add to `.husky/pre-push` instead. The check itself reads GitHub remotes only.
+to add to `.husky/pre-push` instead; with lefthook, pre-commit or simple-git-hooks the lines for their own config. The check itself reads GitHub remotes only.
 
 `window.json` may name a time zone: `{"tz":"Europe/Berlin","deny":[…]}`. `deploys window` warns
 about keys and times it does not understand. A rule over midnight (`"from":"22:00","to":"06:00"`)

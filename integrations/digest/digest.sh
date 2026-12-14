@@ -185,7 +185,9 @@ if [ "$json" = 1 ]; then echo "$digest"; [ -n "$out" ] && echo "$digest" > "$out
 markdown="$(jq -r --argjson de "$de" '
   def L($e; $d): if $de then $d else $e end;
   # A bare address would still become a link (GitHub links https://… and www.…): a zero-width space breaks it.
+  # Bare links and #12 / owner/repo#12 in a title would link (and notify) on GitHub: a zero-width space breaks them.
   def safe: tostring | gsub("<"; "&lt;") | gsub(">"; "&gt;") | gsub("@"; "@\u200b") | gsub("!\\["; "!\u200b[") | gsub("(?<c>[\\[\\]`])"; "\\\(.c)")
+    | gsub("://"; ":\u200b//") | gsub("#(?<n>[0-9])"; "#\u200b\(.n)")
     | gsub("://"; ":\u200b//") | gsub("(?<w>[Ww][Ww][Ww])\\."; "\(.w)\u200b.");
   def kindtxt: if .kind == "agent" then "agent" + (if (.why | type) == "array" and (.why | length) > 0 then " (" + (.why | map(safe) | join(", ")) + ")" elif (.why | type) == "string" then " (\(.why | safe))" else "" end) else .kind end;
   "# \(.title)", "",
@@ -292,9 +294,9 @@ if [ "$post" = 1 ]; then
     (if (.projects | length) == 0 then L("Nothing waiting."; "Nichts wartet.") else
       L("\(.agent) agent and \(.human) human commit\(if .human == 1 then "" else "s" end) in \(.projects | length) project\(if (.projects | length) == 1 then "" else "s" end).";
         "\(.agent) Agenten- und \(.human) menschliche\(if .human == 1 then "r Commit" else " Commits" end) in \(.projects | length) Projekt\(if (.projects | length) == 1 then "" else "en" end)."),
-      (.projects[] | "• \(.name): " + (if .known then L("\(.agent) agent, \(.human) human"; "\(.agent) Agent, \(.human) Mensch") else L("changes waiting"; "Änderungen warten") end)
+      (.projects[] | "• \(.name | safe): " + (if .known then L("\(.agent) agent, \(.human) human"; "\(.agent) Agent, \(.human) Mensch") else L("changes waiting"; "Änderungen warten") end)
         + (if (.prs | length) > 0 then " – " + (.prs[0:5] | map("#\(.number) \(.title | safe)") | join("; ")) + (if (.prs | length) > 5 then "; …" else "" end) else "" end)
-        + (if (.risk | length) > 0 then L(" – check: "; " – prüfen: ") + (.risk[0:3] | join(", ")) else "" end)) end)' <<<"$digest")"
+        + (if (.risk | length) > 0 then L(" – check: "; " – prüfen: ") + (.risk[0:3] | map(safe) | join(", ")) else "" end)) end)' <<<"$digest")"
   link="" label=""
   if [ -n "$names_csv" ]; then
     text="$text

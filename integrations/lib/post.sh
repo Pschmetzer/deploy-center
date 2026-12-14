@@ -56,7 +56,8 @@ webhook_format() {
   local host
   [ -n "${DEPLOYS_NOTIFY_FORMAT:-}" ] && { echo "$DEPLOYS_NOTIFY_FORMAT"; return; }
   case "$1" in smtp://*|smtps://*) echo email; return ;; esac
-  host="$(printf '%s' "$1" | sed -E 's#^[a-zA-Z]+://([^/:?]+).*#\1#')"
+  # user:password@ before the host is not the host (https://user:pw@hooks.slack.com/... names Slack).
+  host="$(printf '%s' "$1" | sed -E 's#^[a-zA-Z]+://([^/?#@]*@)?([^/:?#]+).*#\2#')"
   case "$host" in
     discord.com|*.discord.com|discordapp.com|*.discordapp.com) echo discord ;;
     api.telegram.org) echo telegram ;;
@@ -130,10 +131,12 @@ webhook_body() {
               WEBHOOK_BODY="$(jq -nc --arg t "$text" --arg u "$link" --arg l "$label" '{type:"message", attachments:[{
                 contentType:"application/vnd.microsoft.card.adaptive", contentUrl:null, content:({
                   "$schema":"http://adaptivecards.io/schemas/adaptive-card.json", type:"AdaptiveCard", version:"1.4",
-                  body:[{type:"TextBlock", text:$t, wrap:true}]}
+                  # A TextBlock reads Markdown: [x](url) in a commit text would be a link next to the button.
+                  body:[{type:"TextBlock", text:($t | gsub("\\["; "(") | gsub("\\]"; ")")), wrap:true}]}
                   + (if $u != "" then {actions:[{type:"Action.OpenUrl", title:$l, url:$u}]} else {} end))}]}')" ;;
     googlechat) WEBHOOK_TYPE="application/json; charset=utf-8"
-              WEBHOOK_BODY="$(jq -nc --arg t "$text" --arg u "$link" --arg l "$label" '{text:($t + (if $u != "" then "\n<\($u)|\($l)>" else "" end))}')" ;;
+              # <url|text> is a link in Google Chat: angle brackets in the text itself are made harmless.
+              WEBHOOK_BODY="$(jq -nc --arg t "$text" --arg u "$link" --arg l "$label" '{text:(($t | gsub("<"; "\u2039") | gsub(">"; "\u203a")) + (if $u != "" then "\n<\($u)|\($l)>" else "" end))}')" ;;
     matrix)   WEBHOOK_TYPE="application/json"
               # A matrix-hookshot generic webhook: text, plus html for clients that show it.
               WEBHOOK_BODY="$(jq -nc --arg t "$text" --arg u "$link" --arg l "$label" '{text:($t + (if $u != "" then "\n\($l): \($u)" else "" end)), username:"Deploy Center"}')" ;;
