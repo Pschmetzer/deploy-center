@@ -60,7 +60,7 @@ list() {
         | if failed then {o: 0, i: "✗", s: w("failed"; "fehlgeschlagen")}
           elif .building then {o: 1, i: "⚙", s: w("building"; "baut")}
           elif ($w | has($r)) then {o: 2, i: "⏳",
-            s: (if ($w[$r] | type) == "number" then "\($w[$r]) " + w("commit(s) waiting"; "Commit(s) warten") else w("changes waiting"; "Änderungen warten") end)}
+            s: (if ($w[$r] | type) == "number" then "\($w[$r]) " + (if $w[$r] == 1 then w("commit waiting"; "Commit wartet") else w("commits waiting"; "Commits warten") end) else w("changes waiting"; "Änderungen warten") end)}
           else {o: 3, i: "✓", s: "live"} end
         | . + {r: $r, n: $p.name, p: $p.platform})
     | sort_by(.o, .n) | .[]
@@ -80,7 +80,7 @@ deploy_one() {
 }
 
 case "${1:-}" in
-  -h|--help) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  -h|--help) sed -n '2,/^set /p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit 0 ;;
   --list) need_cli; list; exit $? ;;
   # Run from inside fzf, whose own output is the pick: these talk to the terminal through stderr.
   --deploy) exec 1>&2; need_cli; deploy_one "${2:-}"; exit $? ;;

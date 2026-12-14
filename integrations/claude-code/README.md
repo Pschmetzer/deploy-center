@@ -82,8 +82,8 @@ user says so".
 - **At session start too, if you want.** The plugin option `session_hint` (off by default, since it
   asks GitHub at every start) prints the same line when a session opens in a repository with
   waiting commits. `DEPLOYS_SESSION_HINT=off` turns it off for one shell.
-- It finds `deploys` in `DEPLOYS`, then on `PATH`, then in `/Applications/Deploy Center.app` and
-  `~/Applications/Deploy Center.app`. The plugin's `bin/deploys` puts a small wrapper on Claude Code's
+- It finds `deploys` in `DEPLOYS`, then in `/Applications/Deploy Center.app` and
+  `~/Applications/Deploy Center.app`, then on `PATH`. The plugin's `bin/deploys` puts a small wrapper on Claude Code's
   PATH that does the same for the skills, so someone who installed only the Mac app (the CLI is inside it)
   needs no PATH entry. A `deploys` you installed yourself is used when the app is not there.
 - After a push, the line names a project whose newest build failed (`/deploy-center:deploys-fix <project>`), and

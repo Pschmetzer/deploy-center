@@ -55,6 +55,7 @@ if [ "$DC_SUB" = write ]; then
 fi
 
 what="a deploy to production"
+[ "${DC_PREVIEW:-0}" != 1 ] || what="a preview deploy"
 [ "$DC_SUB" != rollback ] || what="a rollback"
 if [ "$DC_SUB" = deploy-changed ]; then what="a deploy of every project that has changes waiting"
 elif [ -n "$DC_PROJECT" ]; then what="$what of $DC_PROJECT"; fi
@@ -91,7 +92,8 @@ if [ -n "$bin" ] && [ "$DC_SUB" != rollback ]; then
           else empty end' "$tmp/risk" 2>/dev/null)"
       [ -z "$r" ] || note="$note $r"
     fi
-    if run_limited "$limit" "$tmp/window" "$bin" window --json; then
+    # The CLI does not hold a preview to the deploy window.
+    if [ "${DC_PREVIEW:-0}" != 1 ] && run_limited "$limit" "$tmp/window" "$bin" window --json; then
       w="$(jq -r 'if type == "object" and .configured == true then
             (if .denied == true then "Deploy window: closed (\(.reason // "closed" | tostring | gsub("[\\x00-\\x1f\\x7f]"; " ") | .[0:120]))." else "Deploy window: open." end)
           else empty end' "$tmp/window" 2>/dev/null)"

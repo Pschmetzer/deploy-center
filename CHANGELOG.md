@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Integrations: the Claude Code deploy question calls `--preview` a preview and leaves out the deploy window; the after-push hint works with `git push -o …`; rofi's "why" stays one message line; `deploys-fzf.sh --help` ends before the code; "1 commit waiting", "1 project", "1 wartet", "3 bauen" in the Action, fzf and status bars; the MCP "CLI not found" message names `DEPLOYS_BIN` and `~/Applications`.
 - Homebrew installs now carry the changelog and the shortcut list, so `deploys whatsnew` and `deploys shortcuts` work; the Mac load widget says "full in 1 day"; the lock-screen problems widget names the day of an older state, and "since" follows the widget language; `scripts/bump.sh` stops when jq cannot read the lockfile.
 - `schedule every` without launchd prints a cron line that keeps its interval (45m becomes every 30 minutes and says so; `*/45` ran at :00 and :45); `deploy-changed --dry-run --yes` exits 2.
 - CLI: a stopped `logs` read leaves no unmasked log in the temp folder; `logs` and `history` take `08`; no pointless wait after the last rate-limited try; `digest` counts local days; team and savings library overrides only in tests; `history --bogus`, `logs --id` without a value, `completion ksh` and bad `watch` values exit 2; `--dry-run=1` is a dry run when turning auto-deploy back on, and an unknown option is never taken as a site name; odd `DEPLOYS_TEAM_TTL` and `DEPLOYS_WATCH_EVERY` values fall back to the defaults.
