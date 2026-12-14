@@ -300,6 +300,7 @@ deploys disk large | apps | idle         # die größten Dateien, die Apps, unge
 deploys clean [--worktrees] [--yes]      # Platz in alten Worktrees freigeben (ohne --yes nur ein Bericht)
 deploys repos status | sync [--yes] | unpushed | stranded   # Checkouts auf origin/main, liegen gebliebene Arbeit (REPOS.md)
 deploys perf status|gate|brake|clean     # wie voll der Mac ist; schwere Befehle zurückhalten (PERF.md)
+deploys cloud-fit [--json]               # lokale Claude-Code-Sitzungen, die nichts von diesem Mac brauchen (kein Xcode, Simulator, lokale DB): könnten in die Cloud
 deploys perf maint [--yes]               # wöchentliche Pflege im perf-Agent: eigene Logs, Docker/OrbStack, DerivedData, pnpm/npm/brew (PERF.md)
 deploys local-sessions [--json]          # Claude-Code-Sitzungen auf diesem Mac, gleichzeitig gestartete und doppelte
 deploys desktop-sessions [--json|close]  # Claude-Desktop-Sitzungen: fertig, aber noch offen; close beendet sie mit --yes

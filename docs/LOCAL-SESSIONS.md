@@ -87,6 +87,21 @@ JSON says `"cloud": {"count": null, "status": "unknown"}`. What was checked:
 Counting any of these as "running" would be a guess, so the tool does not do it. The `max-cloud` threshold is kept
 for the day a reliable source exists.
 
+## Which sessions could run in the cloud
+
+```bash
+deploys cloud-fit [--json]    # the local sessions that need nothing of this Mac, and why the others stay
+```
+
+A local session needs this Mac when its repo has an Xcode project or workspace or a `Package.swift`, a local database
+(a compose file with a `postgres`, `mysql`, `mariadb`, `mongo`, `redis`, ... image, `supabase/config.toml`, or a
+database URL to `localhost`, `127.0.0.1`, `host.docker.internal` or `*.orb.local` in `.env`, `.env.local` or
+`.env.development`; the line is only matched, never printed), when a simulator, `xcodebuild`, `xcrun`, a database
+server, `docker` or OrbStack runs under the session, or when the repo has no GitHub remote (a cloud session clones from
+GitHub). Every other session is a cloud fit: its task can go to a cloud session (Claude Code on the web) and the
+local one can close, which gives the Mac back its memory (the MB are those of the session and what runs under it).
+`perf status` and `deploys morning` show the count as a hint. Read-only: nothing is moved or ended.
+
 ## Desktop sessions across accounts
 
 `deploys desktop-sessions [--json]` looks at the Code sessions of the Claude desktop app, for every account signed in

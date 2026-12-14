@@ -1,0 +1,3 @@
+# Known false alarms of the weekly external link check (python3 scripts/check-links.py --external site).
+# One line per address: <https url prefix> <YYYY-MM-DD> <reason>. After the date the line no longer counts and the
+# check reports it, so every entry is looked at again. Keep the list short: a dead link belongs fixed, not listed.

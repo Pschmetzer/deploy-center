@@ -56,6 +56,14 @@ morning_sessions() {
   jq -c --argjson c "${c:-null}" '. + {sessions: $c}'
 }
 
+# morning_cloudfit: stdin is morning JSON; adds cloudFit {count, fit, mb, titles}: the local Claude Code sessions that
+# need nothing of this Mac and could run in the cloud (lib/x-cloud-fit.sh); null when none fits or it is not there.
+morning_cloudfit() {
+  local c="null"
+  if declare -F cloudfit_summary >/dev/null; then c="$(cloudfit_summary 2>/dev/null)" || c="null"; fi
+  jq -c --argjson c "${c:-null}" '. + {cloudFit: (if $c != null and ($c.fit // 0) > 0 then $c else null end)}'
+}
+
 # morning_codex: stdin is morning JSON; adds codex: the newest bug scan of `deploys codex` (its newest codex/<date>.json,
 # however old: `at` says when) as {at, findings, high, medium, low, repos: [{repo, findings}], errors}; null when
 # there is no scan or lib/x-codex.sh is not there.
@@ -115,6 +123,7 @@ morning_text() {
        + (if .codex.errors > 0 then ", \(.codex.errors) repo(s) not scanned" else "" end)
        + ", scan of \((.codex.at // "?")[0:16] | sub("T"; " ")) UTC"
        + (if .codex.findings > 0 then "  ->  deploys codex last" else "" end) else empty end),
+    (if .cloudFit then "  Could run in the cloud: \(.cloudFit.fit) of \(.cloudFit.count) local Claude sessions need nothing of this Mac (\(.cloudFit.titles | join(", "))\(if .cloudFit.fit > 3 then " ..." else "" end))  ->  deploys cloud-fit" else empty end),
     (if .onCall then "  On call today: \(.onCall)" else empty end),
     (if (.claims // []) | length > 0 then "  Claimed: \(.claims | length)", (.claims[] | "    \(.name): \(.note) (until \(.until | strflocaltime("%H:%M")))") else empty end),
     (if .sessions then "  Claude Code: " + ([(if (.sessions.stuck | length) > 0 then "\(.sessions.stuck | length) stuck (\(.sessions.stuck | join(", ")))" else empty end),
@@ -179,6 +188,7 @@ morning_main() {
   out="$(morning_people <<<"$out")"
   out="$(morning_sessions <<<"$out")"
   out="$(morning_codex <<<"$out")"
+  out="$(morning_cloudfit <<<"$out")"
   out="$(morning_todo <<<"$out")"
   txt="$(morning_text <<<"$out")"
   if [ "$file" = 1 ]; then

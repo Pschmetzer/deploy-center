@@ -330,7 +330,15 @@ Never quit, whatever the file says: Claude, Terminal, iTerm, Xcode, the Simulato
 ### Lower priority for heavy checks
 
 `deploys perf gate` starts the command through `taskpolicy -b` (background QoS: efficiency cores, low disk priority,
-no admin needed) while the Mac is yellow or red. `"lowPriority": "always"` does it always, `false` never. The Claude
+no admin needed) while the Mac is yellow or red. `"lowPriority": "always"` does it always, `false` never.
+
+The agent (`deploys perf install`) does the same for check runs that are already running, also those started without
+the gate: every minute while the Mac is yellow or red, each process of a check run of your user (the runner and its
+workers) gets `taskpolicy -b -p <pid>`. Children started later inherit it. When the Mac is green again, it gets
+`taskpolicy -B -p <pid>`, so a check runs at full speed on an idle Mac. Where `taskpolicy` cannot change a running
+process, `renice -n 10` is used instead (only lowered, never raised again). `perf/lowered.tsv` remembers what was
+lowered, checked by start time so a reused pid is never touched; `clean.log` notes each round. Protected processes
+(Claude, Xcode, databases, deploys itself) are never changed. The Claude
 Code hook only waits: changing the command it runs would need `updatedInput` with `permissionDecision: "allow"`,
 which skips your permission rules.
 
