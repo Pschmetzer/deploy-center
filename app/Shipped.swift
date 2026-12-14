@@ -85,6 +85,8 @@ struct ShippedSection: View {
     @State private var entries: [JournalEntry] = []
     /// The load in flight: a newer one cancels it, so an older answer (another project) never lands last.
     @State private var loading: Task<Void, Never>?
+    /// Which load is the newest: an older answer that slips past the cancel is dropped.
+    @State private var generation = 0
 
     var body: some View {
         let waiting = item.pendingList ?? []
@@ -122,10 +124,12 @@ struct ShippedSection: View {
     private func load() {
         let it = item
         loading?.cancel()
+        generation += 1
+        let g = generation
         loading = Task.detached(priority: .utility) {
             let list = Shipped.entries(it, in: Journal.load(limit: .max))
             guard !Task.isCancelled else { return }
-            await MainActor.run { if it.id == item.id { entries = list } }
+            await MainActor.run { if g == generation { entries = list } }
         }
     }
 

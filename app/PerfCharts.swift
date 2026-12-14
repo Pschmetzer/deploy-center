@@ -134,7 +134,10 @@ struct PerfHistoryCharts: View {
             let file = PerfHistory.file
             points = await Task.detached { PerfHistory.read(file, minutes: 60) }.value
             let from = Date().addingTimeInterval(-3600)
-            deploys = Journal.load(limit: 100).filter { $0.at >= from && [.live, .forced, .failed, .preview, .rollback].contains($0.kind) }.map(\.at)
+            // Read off the main thread too: this runs at every perf sample.
+            let recent = await Task.detached { Journal.load(limit: 100) }.value
+            guard !Task.isCancelled else { return }
+            deploys = recent.filter { $0.at >= from && [.live, .forced, .failed, .preview, .rollback].contains($0.kind) }.map(\.at)
         }
     }
 

@@ -59,7 +59,7 @@ cat > "$tmp/test.el" <<'EL'
     (should (eq major-mode 'deploy-center-list-mode))
     (goto-char (point-min))
     (should (equal (tabulated-list-get-id) "api"))
-    (should (string-match-p "4 commit(s) waiting" (buffer-string)))
+    (should (string-match-p "4 commits waiting" (buffer-string)))
     (should (string-match-p "✗1 ⚙1 ⏳1" (format "%s" header-line-format)))))
 
 (ert-deftest dc-why-log-is-live ()

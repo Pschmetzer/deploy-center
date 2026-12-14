@@ -32,6 +32,8 @@ struct WhyNotLiveSection: View {
     let item: Item
     @State private var report: WhyReport?
     @State private var loading: Task<Void, Never>?
+    /// Which load is the newest: an older answer that slips past the cancel is dropped.
+    @State private var generation = 0
 
     var body: some View {
         Group {
@@ -66,10 +68,12 @@ struct WhyNotLiveSection: View {
     private func load() {
         let it = item
         loading?.cancel()
+        generation += 1
+        let g = generation
         loading = Task {
             let data = try? await Tool.run(["why", "\(it.platform.cli):\(it.name)", "--offline", "--json"], timeout: 30)
             guard !Task.isCancelled else { return }
-            if it.id == item.id { report = data.flatMap(WhyReport.parse) }
+            if g == generation { report = data.flatMap(WhyReport.parse) }
         }
     }
 }
