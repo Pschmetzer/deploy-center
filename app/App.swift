@@ -798,6 +798,7 @@ struct DeployCenterApp: App {
             CommandGroup(after: .toolbar) {
                 Toggle(L("Demo Mode", "Demo-Modus"), isOn: $demoMode).keyboardShortcut("d", modifiers: [.command, .shift])
                 Button(L("Claude Browser", "Claude-Browser")) { ClaudeBrowser.shared.open() }
+                Button("ChatGPT") { ChatGPTBrowser.shared.open() }
             }
             CommandGroup(after: .appInfo) {
                 if let since = updates.waitingSince {
@@ -1038,6 +1039,7 @@ struct MenuBarContent: View {
         }
         .keyboardShortcut("o")
         Button(sessions.menuTitle) { openWindow(id: "sessions"); NSApp.activate(ignoringOtherApps: true) }
+        Button("ChatGPT …") { ChatGPTBrowser.shared.open() }
         if w.projects > 0 && !store.observer {
             Button(L("Deploy everything with changes …", "Alles mit Änderungen deployen …")) {
                 openMain()
