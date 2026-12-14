@@ -112,7 +112,7 @@ struct WindowCommands: Commands {
             Button(L("Check with Codex …", "Mit Codex prüfen …")) { actions?.codex?() }.disabled(actions?.codex == nil)
             Divider()
             // ⌘A and ⌘R stay with the window (⌘A selects text in the search field); here without a key.
-            Button(L("Select all changed", "Alle mit Änderungen anhaken")) { actions?.selectChanged?() }.disabled(actions?.selectChanged == nil)
+            Button(L("Tick all changed", "Alle mit Änderungen anhaken")) { actions?.selectChanged?() }.disabled(actions?.selectChanged == nil)
             // ⇧⌘A: every tick off (IDEEN-21 10); only unticks, nothing starts.
             Button(L("Clear the selection", "Auswahl leeren")) { actions?.clearSelection?() }
                 .keyboardShortcut("a", modifiers: [.command, .shift]).disabled(actions?.clearSelection == nil)

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Wording: "1 of 1 project waiting"; the menu, the command palette, the docs and the website say "Tick all changed" and "Tick N failed" like the main window; the first-start hint points to the auto-deploy notice.
 - MCP: `deploys_pr_lead` reads only the projects' repos (or `DEPLOYS_MCP_ALLOW_REPOS`), list arguments are checked (a bad session id refuses the call), `deploys_window_test` takes `next fri 16:00`. Raycast: a deploy, rollback or deploy-all that runs into its time limit says the result is not known instead of "not started". The Docker scheduler refuses `--tick 0`. Website: German pages link back to the German home page, the German guides link is marked German, the home page's structured data has no duplicate key.
 - `deploys perf mcp` reads a transcript that grew only from where the last run stopped and adds the new calls; one that shrank is read whole again.
 - `deploys control`: the session list reads every record with one jq instead of several per session (a damaged record is left out), and `show` and `abort` read the list once.

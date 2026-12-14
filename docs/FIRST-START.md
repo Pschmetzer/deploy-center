@@ -26,7 +26,7 @@ To undo it, see [AUTO-DEPLOY.md](AUTO-DEPLOY.md#back-to-auto-deploy).
 
 ## After the tour
 
-- Turn off auto-deploy for a whole platform with the button above the list.
+- Turn off auto-deploy for a whole platform with **Turn off auto-deploy …** in the notice at the top of the main window (unfold the notices if it is hidden).
 - Read [SAFE-START.md](SAFE-START.md) for the same three steps in Terminal.
 - If a connection is missing or an error appears, look it up word for word in [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
 - All settings, with an example each: [SETTINGS.md](SETTINGS.md).

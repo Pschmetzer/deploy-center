@@ -327,7 +327,9 @@ func waitingSummary(_ w: Store.Waiting, saved: Double?, elsewhere: Int = 0, here
     } else {
         let p = L("\(w.projects) \(w.projects == 1 ? "project" : "projects")", "\(w.projects) \(w.projects == 1 ? "Projekt" : "Projekte")")
         if let total, total >= w.projects {
-            let of = w.projects == 1
+            let of = total == 1
+                ? L("1 of 1 project waiting", "1 von 1 Projekt wartet")
+                : w.projects == 1
                 ? L("\(w.projects) of \(total) projects waiting", "\(w.projects) von \(total) Projekten wartet")
                 : L("\(w.projects) of \(total) projects waiting", "\(w.projects) von \(total) Projekten warten")
             waiting = w.prs > 0
