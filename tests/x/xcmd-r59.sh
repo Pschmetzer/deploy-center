@@ -20,7 +20,10 @@ expect "domains-expiry: and is asked again" "$(jq -r '.domains[0].expires[0:10]'
 out="$(lib 'all_json() { return 1; }; x_domains_expiry_main' 2>&1)"; rc=$?
 expect "domains-expiry: an unreadable list is an error" "$rc" 1
 has "domains-expiry: and says so" "$out" "Could not read the projects"
-expect "domains-expiry: one day" "$(lib 'dexp_print "{\"domains\":[{\"domain\":\"a.dev\",\"daysLeft\":1,\"expires\":\"2026-12-16\",\"state\":\"warn\",\"projects\":[]}],\"problems\":1}"' | sed -n 2p)" "  a.dev  1 day, until 2026-12-16  RENEW SOON"
+# (the JSON in a variable: bash 3.2 brace-expands {a,b} written inside "$( )")
+day='{"domains":[{"domain":"a.dev","daysLeft":1,"expires":"2026-12-16","state":"warn","projects":[]}],"problems":1}'
+export DAY="$day"
+expect "domains-expiry: one day" "$(lib 'dexp_print "$DAY"' | sed -n 2p)" "  a.dev  1 day, until 2026-12-16  RENEW SOON"
 
 # project-budget: a line set as platform:name matches the forecast.
 r="$(lib 'pbudget_rows "{\"projects\":{\"vercel:web\":{\"monthlyUsd\":10}}}" "{\"spentUsd\":30,\"projects\":[{\"platform\":\"vercel\",\"name\":\"web\",\"deploys\":1,\"estimateUsd\":30}]}" 80')"

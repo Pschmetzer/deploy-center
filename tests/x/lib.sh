@@ -6,7 +6,8 @@ exec </dev/null
 fails=0
 ok()   { echo "ok   $1"; }
 fail() { echo "FAIL $1: $2"; fails=$((fails+1)); }
-expect() { [ "$2" = "$3" ] && ok "$1" || fail "$1" "expected [$3], got [$2]"; }
+# More than three arguments means the shell split the call (bash 3.2 brace-expands {a,b} inside "$( )"): never a pass.
+expect() { [ $# -eq 3 ] || { fail "$1" "$# arguments instead of 3"; return; }; [ "$2" = "$3" ] && ok "$1" || fail "$1" "expected [$3], got [$2]"; }
 has() { case "$2" in *"$3"*) ok "$1" ;; *) fail "$1" "no [$3] in [$2]" ;; esac; }
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 export DEPLOYS_CONFIG="$tmp/config" HOME="$tmp/home" NO_COLOR=1 DEPLOYS_TESTING=1
