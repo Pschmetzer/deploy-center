@@ -122,6 +122,13 @@ northflank_newest_build() {
   printf '%s' "$out" | jq -c '.data.builds[0] // null'
 }
 
+# northflank_live_build <project/service>: the newest build that succeeded among the last 10, null without one.
+northflank_live_build() {
+  local out
+  out="$(northflank_call GET "/projects/$(northflank_proj "$1")/services/$(northflank_svc "$1")/builds?per_page=10")" || return 1
+  printf '%s' "$out" | jq -ce '.data.builds | select(type == "array") | first(.[] | select(.status == "SUCCESS")) // null' 2>/dev/null || echo null
+}
+
 northflank_has() {
   local l id
   case "$1" in ''|*[!A-Za-z0-9._/-]*) return 1 ;; esac
@@ -135,7 +142,7 @@ northflank_has() {
 }
 
 northflank_json() {
-  local svcs rows s id b tmpd lim n=0 pids=()
+  local svcs rows s id b lv tmpd lim n=0 pids=()
   local _NORTHFLANK_KEY=""; _NORTHFLANK_KEY="$(northflank_key 2>/dev/null)" || _NORTHFLANK_KEY=""
   svcs="$(northflank_services)" || die "Could not list Northflank services"
   # One call per service, four at a time (DEPLOYS_PARALLEL), as the other providers do: a file each, read once at the end.
@@ -151,10 +158,12 @@ northflank_json() {
           repo:null, ref:null, domain:null, url:null, dashboardUrl:("https://app.northflank.com/t/" + (.project) + "/services"),
           lastAt:null, lastState:null, lastSha:null, lastMsg:null, fetchError:null, phase:null, latestId:null}'
       elif b="$(northflank_newest_build "$id" 2>&1)"; then
-        printf '%s' "$s" | jq -c --arg id "$id" --argjson b "$b" "$NORTHFLANK_JQ"'
+        # What is live: the newest build if it succeeded, else the newest that did (one more read).
+        lv="$b"; [ "$(printf '%s' "$b" | jq -r '.status // ""' 2>/dev/null)" = SUCCESS ] || lv="$(northflank_live_build "$id" 2>/dev/null)" || lv=null
+        printf '%s' "$s" | jq -c --arg id "$id" --argjson b "$b" --argjson lv "${lv:-null}" "$NORTHFLANK_JQ"'
           {name:(.name // .id), id:$id, auto:(.disabledCI == false), deployable:true, paused:(.status.deployment.status == "PAUSED"),
            repo:null, ref:($b.branch // null), domain:null, url:null, dashboardUrl:("https://app.northflank.com/t/" + (.project) + "/services"),
-           lastAt:(($b.buildConcludedAt // $b.createdAt // null) | at), lastState:($b.status // null), lastSha:($b.sha // null), lastMsg:($b.message // null),
+           lastAt:(($b.buildConcludedAt // $b.createdAt // null) | at), lastState:($b.status // null), lastSha:($lv.sha // null), lastMsg:($lv.message // null),
            fetchError:null, phase:(($b.status // null) | phase), latestId:($b.id // null)}'
       else
         printf '%s' "$s" | jq -c --arg id "$id" --arg e "$b" '{name:(.name // .id), id:$id, auto:false, deployable:true, paused:false,
