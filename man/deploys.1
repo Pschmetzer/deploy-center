@@ -226,7 +226,7 @@ No key is ever printed.
   deploys where [\-\-support]                 config folder, version, key source, logins; \-\-support: a block for an issue
   deploys self\-update \-\-check [\-\-json]      is a newer release out? only checks and prints (exit 10: yes)
   deploys completion zsh|bash|fish          tab completion (eval "$(deploys completion zsh)";
-                                            fish: deploys completion fish | source)
+                                            fish: deploys completion fish | source; completion install [\-\-yes]: into ~/.zshrc)
   deploys <command> \-\-help                  the help lines of one command
   deploys exit\-codes [<code>]               what the exit codes mean (the table of docs/CLI.md); with a number: that code only
   deploys \-\-help | \-\-version
@@ -279,7 +279,7 @@ In the config folder (DEPLOYS_CONFIG, default ~/.config/deploys):
   netlify      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on previews
   northflank   list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
   railway      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
-  render       list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on forget\-key
+  render       list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on forget\-key restart resume run\-cron
   vercel       list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on map previews promote team unpause
 .fi
 .SH ENVIRONMENT

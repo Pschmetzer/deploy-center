@@ -220,7 +220,7 @@
 #   deploys where [--support]                 config folder, version, key source, logins; --support: a block for an issue
 #   deploys self-update --check [--json]      is a newer release out? only checks and prints (exit 10: yes)
 #   deploys completion zsh|bash|fish          tab completion (eval "$(deploys completion zsh)";
-#                                             fish: deploys completion fish | source)
+#                                             fish: deploys completion fish | source; completion install [--yes]: into ~/.zshrc)
 #   deploys <command> --help                  the help lines of one command
 #   deploys exit-codes [<code>]               what the exit codes mean (the table of docs/CLI.md); with a number: that code only
 #   deploys --help | --version
