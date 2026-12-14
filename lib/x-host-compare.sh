@@ -30,8 +30,8 @@ host_compare_prices() {  # [<platform>=<usd>…]: the prices JSON, the given one
   local p='{}' v x
   v="$(jq -c '{vercel: (.vercelUsdPerMinute // empty), render: (.renderUsdPerMinute // empty)} | with_entries(select((.value | type) == "number" and .value > 0))' "$CONFIG_DIR/prices.json" 2>/dev/null)" || v=""
   [ -z "$v" ] || p="$v"
-  [ -z "${DEPLOYS_VERCEL_USD_PER_MIN:-}" ] || p="$(jq -c --arg v "$DEPLOYS_VERCEL_USD_PER_MIN" '. + {vercel: ($v | tonumber? // empty)}' <<<"$p")"
-  [ -z "${DEPLOYS_RENDER_USD_PER_MIN:-}" ] || p="$(jq -c --arg v "$DEPLOYS_RENDER_USD_PER_MIN" '. + {render: ($v | tonumber? // empty)}' <<<"$p")"
+  [ -z "${DEPLOYS_VERCEL_USD_PER_MIN:-}" ] || p="$(jq -c --arg v "$DEPLOYS_VERCEL_USD_PER_MIN" '. + ({vercel: ($v | tonumber)}? // {})' <<<"$p")"
+  [ -z "${DEPLOYS_RENDER_USD_PER_MIN:-}" ] || p="$(jq -c --arg v "$DEPLOYS_RENDER_USD_PER_MIN" '. + ({render: ($v | tonumber)}? // {})' <<<"$p")"
   for x in "$@"; do p="$(jq -c --arg k "${x%%=*}" --argjson v "${x#*=}" '. + {($k): $v}' <<<"$p")"; done
   echo "$p"
 }
