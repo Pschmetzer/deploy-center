@@ -503,6 +503,7 @@ struct ContentView: View {
                                            history: { showJournal = true },
                                            costs: store.costs == nil ? nil : { showCosts = true },
                                            messages: store.messages.isEmpty ? nil : { showMessages = true },
+                                           codex: { store.openSettings(.claude, anchor: "codex") },
                                            selectChanged: waitsForFreshList ? nil : { selectAllCommand() },
                                            clearSelection: selectedAll.isEmpty ? nil : { scopes.forEach { store.clearSelection($0) } },
                                            reload: { reloadNow() }, speak: { Speech.say(store.spokenSummary) },
@@ -2348,6 +2349,8 @@ struct ContentView: View {
             Button(L("Deploy history …", "Deploy-Verlauf …")) { showJournal = true }
             Button(L("Latest messages …", "Letzte Meldungen …")) { showMessages = true }
                 .disabled(store.messages.isEmpty)
+            // The Codex bug scan lives in Settings > Claude (CodexScan.swift): pick a repo there and run it.
+            Button(L("Check with Codex …", "Mit Codex prüfen …")) { store.openSettings(.claude, anchor: "codex") }
         } label: {
             Text(Self.moreTitle(unread: store.unreadFailures))
                 .foregroundStyle(store.unreadFailures > 0 ? Color.dangerText : Color.primary)

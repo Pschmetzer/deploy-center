@@ -2,7 +2,9 @@
 
 ## Unreleased
 - Mac and iPhone: `file:` search, "What does this migration do?" and "Ask Claude about the state" (prepared questions, you send them), who did it in the history, "run now" for guard and reports, the risk of waiting changes on the iPhone, account name in the header, tabs in the toolbar in compact mode, "merged PRs not live".
+- Mac app: "Check with Codex …" in the footer's More menu and in the Deploy menu opens the Codex bug scan in Settings.
 
+- The Prometheus guide mentions the lighter `deploys-prompt.sh --prometheus` totals.
 - German pages on the website show the right "Zuletzt aktualisiert" date, and German docs pages no longer claim to be updated on every build day.
 - `deploys-prompt.sh --prometheus` prints the failed, building and waiting counts as Prometheus metrics for node_exporter's textfile collector.
 - The Raycast, Alfred and SwiftBar guide names Hammerspoon, Übersicht, WezTerm, Zellij and Nushell and links to their snippets.

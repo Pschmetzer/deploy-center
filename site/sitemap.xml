@@ -255,8 +255,8 @@
   <url><loc>https://deploycenter.app/de/anleitungen/zurueckrollen-netlify-cloudflare-digitalocean-coolify-amplify/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/guides/find-projects-nobody-deploys/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/projekte-ohne-deploy-finden/</loc><lastmod>2026-12-13</lastmod></url>
-  <url><loc>https://deploycenter.app/guides/prometheus-metrics-for-deploys/</loc><lastmod>2026-12-13</lastmod></url>
-  <url><loc>https://deploycenter.app/de/anleitungen/prometheus-metriken-fuer-deploys/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/prometheus-metrics-for-deploys/</loc><lastmod>2026-12-14</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/prometheus-metriken-fuer-deploys/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://deploycenter.app/guides/check-your-setup-deploys-doctor/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/einrichtung-pruefen-deploys-doctor/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://deploycenter.app/guides/mac-hangs-when-agents-build-together/</loc><lastmod>2026-12-13</lastmod></url>
