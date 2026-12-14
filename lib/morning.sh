@@ -56,6 +56,18 @@ morning_sessions() {
   jq -c --argjson c "${c:-null}" '. + {sessions: $c}'
 }
 
+# morning_autofix_stale <offline>: stdin is morning JSON; adds autofixStale {count, prs}: open autofix pull requests
+# whose project is green again (lib/x-autofix-stale.sh, IDEEN-44-big #8); null offline, without gh or when none.
+morning_autofix_stale() {
+  local a="null"
+  if [ "${1:-0}" = 0 ] && declare -F x_autofix_stale_main >/dev/null && command -v gh >/dev/null 2>&1; then
+    a="$("$SELF" autofix-stale --json 2>/dev/null </dev/null)" || a="null"
+    jq -e 'type == "object"' <<<"${a:-x}" >/dev/null 2>&1 || a="null"
+  fi
+  jq -c --argjson a "$a" '. + {autofixStale: (if $a != null and ($a.count // 0) > 0
+    then {count:$a.count, prs:[$a.stale[0:5][] | {name, repo, number, url}]} else null end)}'
+}
+
 # morning_cloudfit: stdin is morning JSON; adds cloudFit {count, fit, mb, titles}: the local Claude Code sessions that
 # need nothing of this Mac and could run in the cloud (lib/x-cloud-fit.sh); null when none fits or it is not there.
 morning_cloudfit() {
@@ -124,6 +136,7 @@ morning_text() {
        + ", scan of \((.codex.at // "?")[0:16] | sub("T"; " ")) UTC"
        + (if .codex.findings > 0 then "  ->  deploys codex last" else "" end) else empty end),
     (if .cloudFit then "  Could run in the cloud: \(.cloudFit.fit) of \(.cloudFit.count) local Claude sessions need nothing of this Mac (\(.cloudFit.titles | join(", "))\(if .cloudFit.fit > 3 then " ..." else "" end))  ->  deploys cloud-fit" else empty end),
+    (if .autofixStale then "  Autofix PRs green again: \(.autofixStale.count) (\(.autofixStale.prs | map("\(.name) #\(.number)") | join(", "))\(if .autofixStale.count > 5 then " ..." else "" end)), to close by hand  ->  deploys autofix-stale" else empty end),
     (if .onCall then "  On call today: \(.onCall)" else empty end),
     (if (.claims // []) | length > 0 then "  Claimed: \(.claims | length)", (.claims[] | "    \(.name): \(.note) (until \(.until | strflocaltime("%H:%M")))") else empty end),
     (if .sessions then "  Claude Code: " + ([(if (.sessions.stuck | length) > 0 then "\(.sessions.stuck | length) stuck (\(.sessions.stuck | join(", ")))" else empty end),
@@ -189,6 +202,7 @@ morning_main() {
   out="$(morning_sessions <<<"$out")"
   out="$(morning_codex <<<"$out")"
   out="$(morning_cloudfit <<<"$out")"
+  out="$(morning_autofix_stale "$offline" <<<"$out")"
   out="$(morning_todo <<<"$out")"
   txt="$(morning_text <<<"$out")"
   if [ "$file" = 1 ]; then

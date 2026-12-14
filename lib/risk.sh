@@ -3,6 +3,12 @@
 # hook_run (the hooks.d scripts around a deploy), moved out of the script. Sourced by deploys; hook_run uses its
 # helpers (with_timeout, journal_add) and CONFIG_DIR.
 
+# One list of the commands and actions that deploy from CI (Vercel, Render, Netlify, Cloudflare, DigitalOcean, Amplify,
+# Fly, Railway, Coolify, any deploy hook): `deploys triggers` greps workflows with it and the risk reason selfdeploy
+# tests added workflow lines with it (IDEEN-44-big #3). POSIX ERE that jq (Oniguruma) reads the same; matched ignoring case.
+WORKFLOW_DEPLOY_RE='vercel[[:space:]]+(deploy|--prod)|vercel[[:space:]].*--prod|vercel-action|api\.vercel\.com/v1/integrations/deploy/|api\.render\.com/deploy|render-deploy|deploy[-_]hook|netlify[[:space:]]+(deploy|api[[:space:]]+createSiteDeploy)|netlify-cli|actions-netlify|api\.netlify\.com/build_hooks/|wrangler[[:space:]]+(pages[[:space:]]+)?deploy|wrangler-action|cloudflare/pages-action|doctl[[:space:]]+apps[[:space:]]+(create-deployment|update)|digitalocean/app_action|aws[[:space:]]+amplify[[:space:]]+start-job|amplify[[:space:]]+publish|fly(ctl)?[[:space:]]+deploy|railway[[:space:]]+up|coolify[^ ]*/api/v1/deploy|/api/v1/deploy\?uuid=|COOLIFY_(WEBHOOK|TOKEN)'
+export WORKFLOW_DEPLOY_RE
+
 # One list of "files that change how it runs" (re_*), used by risk and by details .risky.
 # What a pending diff touches, from a GitHub comparison (its .files): migrations are red, lockfiles,
 # environment files, config and a large diff yellow. The worst wins: only migrations are red, size alone never is.
@@ -37,7 +43,7 @@ RISK_DEF='def re_mig: "(^|/)(migrations?|migrate|prisma|drizzle|alembic|flyway|l
       or (test("ADD\\s+(COLUMN\\s+)?\\S+\\s+.*NOT\\s+NULL"; "i") and (test("DEFAULT"; "i") | not)))) | .filename]) as $drop
   # A workflow that deploys by itself: a deploy from CI goes past the app (and past its deploy window).
   | ([(.files // [])[] | select(.filename | test("^\\.github/workflows/|(^|/)\\.gitlab-ci\\.yml$")) | select(added | nocomment | any(.[];
-      test("vercel\\s+(deploy\\s+)?.*--prod|netlify\\s+deploy\\s+.*--prod|api\\.vercel\\.com/v1/integrations/deploy/|api\\.render\\.com/deploy/|api\\.netlify\\.com/build_hooks/|flyctl\\s+deploy|railway\\s+up|wrangler\\s+(pages\\s+)?deploy|amondnet/vercel-action|nwtgck/actions-netlify|johnbeynon/render-deploy-action"; "i"))) | .filename]) as $selfdeploy
+      test("__DEPLOY_RE__"; "i"))) | .filename]) as $selfdeploy
   # A lockfile that changed while no manifest did: a regenerated lockfile can move versions nobody asked for.
   | ([$lock[] | select(test(re_gen))]) as $lockonly
   | ([$lock[] | select(test(re_gen) | not)]) as $manifest
@@ -63,6 +69,9 @@ RISK_DEF='def re_mig: "(^|/)(migrations?|migrate|prisma|drizzle|alembic|flyway|l
      reasons:$r, files:$n, lines:$lines,
      # GitHub lists 300 files of a comparison at most: from there the picture is a floor, not the whole diff.
      partial:($n >= 300)};'
+# The deploy commands go into the program as a jq string (backslashes and quotes escaped), once at load.
+_risk_re="$(printf '%s' "$WORKFLOW_DEPLOY_RE" | sed 's/\\/\\\\/g; s/"/\\"/g')"
+RISK_DEF="${RISK_DEF%%__DEPLOY_RE__*}${_risk_re}${RISK_DEF#*__DEPLOY_RE__}"; unset _risk_re
 # shellcheck disable=SC2090
 export RISK_DEF
 
@@ -106,7 +115,7 @@ hook_run() {  # hook_run <pre-deploy|post-deploy|on-failure> <platform> <name> [
 #   rootnorm         a root folder as a path prefix ("apps/web"), null for the top of the repo
 #   rootsof          over the project list: {repo: [root folders]}
 #   rootmark(x; r)   for one project and its compare record: {rootUntouched: true|false}, or {} when it cannot be told
-# shellcheck disable=SC2016  # jq text, not shell
+# shellcheck disable=SC2016,SC2089  # jq text, not shell
 ROOT_DEF='def rootpaths: {paths:([(.files // [])[] | .filename, (.previous_filename // empty)] | unique | .[0:1000]),
     pathsAll:(((.files // []) | length) < 300)};
   def rootnorm: if type == "string" then sub("^(\\./|/)+"; "") | sub("/+$"; "") | if . == "" or . == "." then null else . end else null end;
@@ -115,4 +124,5 @@ ROOT_DEF='def rootpaths: {paths:([(.files // [])[] | .filename, (.previous_filen
   def rootmark($x; $roots): (.rootDir | rootnorm) as $r
     | if $r and ($x.pathsAll == true) and (($x.paths // []) | length) > 0 and ($x.commits // 0) > 0
       then {rootUntouched: (rooted($x.paths; $r; $roots[.repo] // []) | not)} else {} end;'
+# shellcheck disable=SC2090  # a jq program, handed to jq as one argument
 export ROOT_DEF   # read by pending_of in the parallel readers (xargs)

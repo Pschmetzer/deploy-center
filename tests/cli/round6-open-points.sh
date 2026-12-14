@@ -103,7 +103,7 @@ r6="$tmp/r6"; mkdir -p "$r6"
   # 346: the workflow check knows the deploy commands of the new providers.
   for w in "npx netlify deploy --prod" "npx wrangler pages deploy dist" "doctl apps create-deployment 123" "aws amplify start-job --app-id x" \
            "curl -X GET https://coolify.example.test/api/v1/deploy?uuid=abc"; do
-    expect "346: a workflow running \"$w\" deploys by itself" "$(echo "$w" | grep -cE "$WORKFLOW_DEPLOY_RE")" "1"
+    expect "346: a workflow running \"$w\" deploys by itself" "$(echo "$w" | grep -ciE "$WORKFLOW_DEPLOY_RE")" "1"
   done
 
   # 255: the shared deploy window (an allowed time, in its own zone) closes a project outside it.
