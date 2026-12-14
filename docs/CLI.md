@@ -421,6 +421,7 @@ deploys perf finished [--yes]           # dev servers of archived or done sessio
 deploys perf maint [--yes] [--json]     # weekly upkeep the perf agent runs: own logs, Docker/OrbStack images and cache, DerivedData, pnpm/npm/brew (PERF.md)
 deploys perf install [--clean] [--docker] [--shed] [--stop-finished] [--pause-checks] --yes | uninstall | hook   # the launchd agent; the Claude Code hook entry
 deploys cloud-fit [--json]              # local Claude Code sessions that need nothing of this Mac (no Xcode, simulator, local database): could run in the cloud (LOCAL-SESSIONS.md)
+deploys build-cache setup vercel --team <slug>   # one Turborepo remote cache for this Mac, cloud sessions and night runs (Vercel's free one, or `setup self --url`); token: `pbpaste | deploys build-cache set-token` (keychain); on|off <owner/repo>, exec -- <cmd>, env, cloud, check, status (PERF.md)
 deploys local-sessions [--json]         # Claude Code sessions on this Mac: tasks started together on one repo, twins, idle ones (LOCAL-SESSIONS.md)
 deploys local-sessions stop <pid> --yes # end one session (its transcript file stays); without --yes only what it would do
 deploys desktop-sessions [--json]       # the desktop app's Code sessions per account: done but not archived yet (LOCAL-SESSIONS.md)
@@ -660,6 +661,7 @@ Examples for scripts: [Use deploys in scripts: exit codes and JSON](https://depl
 | `DEPLOYS_SCAN_MODEL` | the model of a scan (default `sonnet`) |
 | `DEPLOYS_SCAN_DIR` | where scan results are kept (default `scan/` in the config folder) |
 | `DEPLOYS_NIGHTLY_MAX_SCANS` | scans one nightly check may start (default 2) |
+| `DEPLOYS_BUILD_CACHE_TOKEN` | the token of `deploys build-cache` instead of the keychain (PERF.md) |
 | `DEPLOYS_AMPLIFY_LOG_BYTES` | bytes read from the end of each Amplify step log (default 262144) |
 | `DEPLOYS_AMPLIFY_PARALLEL` | Amplify apps read at once (default `DEPLOYS_PARALLEL`, else 4) |
 | `DEPLOYS_GHPAGES_SITES` | GitHub Pages sites, space separated: `owner/repo[:workflow.yml[@branch]]` |

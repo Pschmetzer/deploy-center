@@ -68,7 +68,7 @@ jq -c 'with_entries(.value.at -= 1860)' "$DEPLOYS_CONFIG/control/nudged.json" > 
 jq -c --argjson at "$((now + 1))" '.lastAt = $at' "$S/loop4444.json" > "$tmp/b" && mv "$tmp/b" "$S/loop4444.json"
 j="$("$D" control nudge --yes --json)"
 expect "standstill after the nudge, not for one that moved" "$(jq -r '[.nudges[] | select(.action == "standstill") | .session] | sort | join(" ")' <<<"$j")" "idle1111 ping5555"
-expect "the standstill is in the journal" "$(cat $(find "$DEPLOYS_CONFIG" -name '*.jsonl' ! -path '*/control/*') 2>/dev/null | jq -s '[.[] | select(.result == "stalled")] | length')" "2"
+expect "the standstill is in the journal" "$(find "$DEPLOYS_CONFIG" -name '*.jsonl' ! -path '*/control/*' -exec cat {} + 2>/dev/null | jq -s '[.[] | select(.result == "stalled")] | length')" "2"
 expect "a standstill only once" "$("$D" control nudge --json | jq '[.nudges[] | select(.action == "standstill")] | length')" "0"
 
 expect "--loop below 2 is refused" "$("$D" control nudge --loop 1 >/dev/null 2>&1; echo $?)" "2"

@@ -373,3 +373,5 @@ tests/cloudfit-tests.sh lib/x-cloud-fit.sh
 tests/cloudfit-tests.sh lib/perf*
 tests/cloudfit-tests.sh lib/morning*
 tests/cloudfit-tests.sh deploys
+tests/buildcache-tests.sh lib/x-build-cache.sh
+tests/buildcache-tests.sh deploys

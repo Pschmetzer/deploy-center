@@ -3,6 +3,7 @@
 ## Unreleased
 
 - CLI: `health-paths` finds health endpoints again (the fields of curl's answer were not split); `meta-check` and `image-check` no longer stop silently on a home page over 800 KB; `error-kind` knows the kind in a big log; `env-age` says when a project is not found or the list cannot be read; `issue-report` keeps the journal lines before a cut-off one; `host-compare` skips a price that is no number; `whatsnew` keeps a literal `\n`; `repo-match` exits 2 on a bad name.
+- Tests: the newest control-nudge and nightly-test suites pass shellcheck (a quoted `find -exec`, an explicit empty `LC_ALL`), so lint is green again.
 - CLI: `follow` follows starts again (the journal names platforms by label); a watch without an answer counts as unknown; `asof 99999d` is a wrong call with a message; `share` keeps the projects it could read; `error-watch` says when the runtime log cannot be read and shows local times; `runtimes` never says "in 0 days"; `is-live` takes "live since" from its own platform only.
 - CLI: `access-check` and `sitemap-check` no longer stop silently on a big home page or sitemap; `page-weight` finds the live commit in the journal again; `is-live` exits the same with `--json` and `--exit-zero` when no repo holds the commit; `deputies set … --until` without a date says so; `pin` shows a pin without a time and dates in local time; `actions-audit` no longer flags `pull_request.base.ref`; singular texts.
 - Mac app: the "Awake" pill in the top bar now shows (it had no width); a click opens the keep-awake switch and the sessions.
