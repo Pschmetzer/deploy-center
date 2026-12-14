@@ -334,7 +334,7 @@ enum ClaudeLimitText {
     }
 }
 
-/// The account on its own, apart from the slow pull request report: `deploys prs claude --cached --json` every 30 s
+/// The account on its own, apart from the slow pull request report: `deploys prs claude --cached --json` every 2 min
 /// (local, no Claude call) so a sign-in to another account shows at once, and `deploys prs claude --json` (one short
 /// Claude call for the limits) when the refresh button is clicked.
 @MainActor final class ClaudeAccountWatch: ObservableObject {
@@ -360,7 +360,7 @@ enum ClaudeLimitText {
     func start() {
         guard timer == nil else { return }
         Task { await load(probe: false) }
-        timer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { _ in
+        timer = Timer.scheduledTimer(withTimeInterval: 120, repeats: true) { _ in
             // Not while the screens sleep: nobody sees the account then, and the next look after waking catches up.
             Task { @MainActor in guard !PollPace.screensAsleep else { return }; await ClaudeAccountWatch.shared.load(probe: false) }
         }
@@ -376,7 +376,7 @@ enum ClaudeLimitText {
         if let c = try? await Tool.json(["prs", "claude", "--json"] + (probe ? [] : ["--cached"]), as: PRsReport.Claude.self, timeout: probe ? 120 : 20) {
             guard mine == generation else { return }
             let wasDown = info?.down == true
-            info = c
+            if info != c { info = c }
             if (c.down == true) != wasDown { await suggest(c.down == true) }
             // The cached use is only renewed when a pass asks Claude; with no pass for a while it stayed at an old value
             // (0 % for hours). Older than 30 minutes: ask again once.
