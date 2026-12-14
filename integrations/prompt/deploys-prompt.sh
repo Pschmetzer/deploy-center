@@ -7,6 +7,7 @@
 #   integrations/prompt/deploys-prompt.sh --tmux      the same with tmux colours (#[fg=red] when something failed)
 #   integrations/prompt/deploys-prompt.sh --waybar    one JSON line for a Waybar custom module: text, tooltip, class
 #   integrations/prompt/deploys-prompt.sh --genmon    for the Xfce Generic Monitor: <txt> (red when failed) and <tool>
+#   integrations/prompt/deploys-prompt.sh --prometheus  the counts as Prometheus metrics (node_exporter's textfile collector)
 #
 # A prompt runs this at every Enter, so it never waits for the network: it prints what the last refresh found and, when
 # that is older than DEPLOYS_PROMPT_TTL seconds (default 300), starts one refresh in the background. The refresh reads
@@ -27,7 +28,8 @@ for a in "$@"; do
     --tmux) mode=tmux ;;
     --waybar) mode=waybar ;;
     --genmon) mode=genmon ;;
-    -h|--help) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --prometheus) mode=prometheus ;;
+    -h|--help) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "deploys-prompt: unknown option $a" >&2; exit 2 ;;
   esac
 done
@@ -69,6 +71,7 @@ do_refresh() {
 segment() {
   if [ "$mode" = waybar ]; then waybar; return 0; fi
   if [ "$mode" = genmon ]; then genmon; return 0; fi
+  if [ "$mode" = prometheus ]; then prometheus; return 0; fi
   [ -f "$cache" ] || return 0
   jq -r --arg mode "$mode" '
     . as $c
@@ -129,6 +132,24 @@ genmon() {
       + (if .known == false then w(" (waiting not read)"; " (Wartendes nicht gelesen)") else "" end) + "</tool>"
       + (if $click == "" then "" else "<txtclick>\($click)</txtclick>" end)' "$cache" 2>/dev/null \
     || printf '<txt></txt>\n'
+}
+
+# Prometheus text format, for node_exporter's textfile collector (a cron job writes it into a .prom file). Before the
+# first read there is nothing to report, so nothing is printed. No project names: only the counts and the time.
+prometheus() {
+  [ -f "$cache" ] || return 0
+  jq -r '
+    "# HELP deploys_projects Projects by state, as Deploy Center counts them (failed, building, waiting).",
+    "# TYPE deploys_projects gauge",
+    "deploys_projects{state=\"failed\"} \(.failed // 0)",
+    "deploys_projects{state=\"building\"} \(.building // 0)",
+    "deploys_projects{state=\"waiting\"} \(.waiting // 0)",
+    "# HELP deploys_waiting_known 1 when the waiting count could be read, 0 when it could not.",
+    "# TYPE deploys_waiting_known gauge",
+    "deploys_waiting_known \(if .known == false then 0 else 1 end)",
+    "# HELP deploys_read_timestamp_seconds When the counts were read, in Unix time.",
+    "# TYPE deploys_read_timestamp_seconds gauge",
+    "deploys_read_timestamp_seconds \(.at // 0)"' "$cache" 2>/dev/null
 }
 
 if $refresh; then

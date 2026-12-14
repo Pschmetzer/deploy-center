@@ -16,6 +16,7 @@ same as the SwiftBar plugin and the Alfred filter.
 integrations/prompt/deploys-prompt.sh             # the segment from the cache; refreshes it in the background when old
 integrations/prompt/deploys-prompt.sh --refresh   # read the CLI now (a few seconds), then print
 integrations/prompt/deploys-prompt.sh --tmux      # with tmux colours: red when something failed
+integrations/prompt/deploys-prompt.sh --prometheus  # the counts as Prometheus metrics (see below)
 ```
 
 Copy the file somewhere on your machine first, for example `~/.local/bin/deploys-prompt.sh`, and make it executable.
@@ -174,6 +175,29 @@ export const className = `
 `
 export const render = ({ output }) => <div>{(output || "").trim() || "✓"}</div>
 ```
+
+## Prometheus (node_exporter)
+
+`--prometheus` prints the counts as Prometheus metrics for node_exporter's
+[textfile collector](https://github.com/prometheus/node_exporter#textfile-collector): one gauge per state, whether the
+waiting count could be read, and when the counts were read. No project names. Before the first read it prints nothing.
+Point node_exporter at the folder with `--collector.textfile.directory`.
+
+```bash
+# crontab -e: every 5 minutes, written atomically so node_exporter never reads half a file
+*/5 * * * * ~/.local/bin/deploys-prompt.sh --refresh --prometheus > /var/lib/node_exporter/deploys.prom.tmp && mv /var/lib/node_exporter/deploys.prom.tmp /var/lib/node_exporter/deploys.prom
+```
+
+```text
+deploys_projects{state="failed"} 1
+deploys_projects{state="building"} 0
+deploys_projects{state="waiting"} 3
+deploys_waiting_known 1
+deploys_read_timestamp_seconds 1765700000
+```
+
+An alert on `deploys_projects{state="failed"} > 0`, or on `time() - deploys_read_timestamp_seconds > 1800` when the
+reads stop, goes wherever your Alertmanager sends.
 
 ## Settings
 

@@ -16,6 +16,7 @@ genau wie das SwiftBar-Plugin und der Alfred-Filter.
 integrations/prompt/deploys-prompt.sh             # der Baustein aus dem Cache; aktualisiert ihn im Hintergrund, wenn er alt ist
 integrations/prompt/deploys-prompt.sh --refresh   # die CLI jetzt lesen (ein paar Sekunden), dann zeigen
 integrations/prompt/deploys-prompt.sh --tmux      # mit tmux-Farben: rot, wenn etwas fehlschlug
+integrations/prompt/deploys-prompt.sh --prometheus  # die Zahlen als Prometheus-Metriken (siehe unten)
 ```
 
 Kopier die Datei zuerst an einen Ort auf deinem Rechner, zum Beispiel `~/.local/bin/deploys-prompt.sh`, und mach sie
@@ -176,6 +177,29 @@ export const className = `
 `
 export const render = ({ output }) => <div>{(output || "").trim() || "✓"}</div>
 ```
+
+## Prometheus (node_exporter)
+
+`--prometheus` gibt die Zahlen als Prometheus-Metriken für den
+[Textfile-Collector](https://github.com/prometheus/node_exporter#textfile-collector) von node_exporter aus: ein Gauge je
+Zustand, ob die wartenden Projekte gelesen werden konnten, und wann gelesen wurde. Keine Projektnamen. Vor dem ersten
+Lesen gibt es nichts aus. node_exporter liest den Ordner mit `--collector.textfile.directory`.
+
+```bash
+# crontab -e: alle 5 Minuten, atomar geschrieben, damit node_exporter nie eine halbe Datei liest
+*/5 * * * * ~/.local/bin/deploys-prompt.sh --refresh --prometheus > /var/lib/node_exporter/deploys.prom.tmp && mv /var/lib/node_exporter/deploys.prom.tmp /var/lib/node_exporter/deploys.prom
+```
+
+```text
+deploys_projects{state="failed"} 1
+deploys_projects{state="building"} 0
+deploys_projects{state="waiting"} 3
+deploys_waiting_known 1
+deploys_read_timestamp_seconds 1765700000
+```
+
+Ein Alarm auf `deploys_projects{state="failed"} > 0` oder auf `time() - deploys_read_timestamp_seconds > 1800`, wenn
+das Lesen aufhört, geht dorthin, wohin dein Alertmanager schickt.
 
 ## Einstellungen
 
