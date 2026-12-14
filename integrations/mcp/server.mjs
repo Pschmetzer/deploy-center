@@ -633,6 +633,18 @@ function checkArgs(tool, args) {
       }
     } else if (p.type === "boolean") {
       if (typeof v !== "boolean") throw new ToolError(`${k} must be true or false.`);
+    } else if (p.type === "array") {
+      // A list (deploys_desktop_archive's ids): its length and every item, refused as a whole, not filtered quietly.
+      if (!Array.isArray(v)) throw new ToolError(`${k} must be a list.`);
+      if (p.minItems !== undefined && v.length < p.minItems) throw new ToolError(`${k} needs at least ${p.minItems} entries.`);
+      if (p.maxItems !== undefined && v.length > p.maxItems) throw new ToolError(`${k} takes at most ${p.maxItems} entries. Nothing was run.`);
+      const it = p.items ?? {};
+      for (const x of v) {
+        if (it.type === "string" && typeof x !== "string") throw new ToolError(`Every entry of ${k} must be a string. Nothing was run.`);
+        if (it.pattern && !new RegExp(it.pattern).test(String(x))) {
+          throw new ToolError(`Invalid entry ${JSON.stringify(String(x).slice(0, 120))} in ${k}: it must match ${it.pattern}. Nothing was run.`);
+        }
+      }
     }
   }
   return args;
@@ -1666,6 +1678,8 @@ const tools = [
     json: true,
     run: async (a) => {
       if (typeof a.pr !== "string" || !/^([A-Za-z0-9._-]+\/[A-Za-z0-9._-]+)?#[0-9]{1,7}$/.test(a.pr)) throw new ToolError("pr must look like owner/name#42 or #42.");
+      // owner/name#42 reads that repo's pull request through the human's token: only the allowed repos, like deploys_ci.
+      if (a.pr.includes("/")) await checkRepoAllowed(a.pr.split("#")[0]);
       return JSON.stringify(await jsonOf(["pr-lead", a.pr, "--json"]));
     },
   },
@@ -2409,7 +2423,7 @@ const tools = [
     name: "deploys_window_test",
     description:
       "Would the deploy window (window.json) be open at a given time, and which rule closes it (deploys window test <when> --json). Read-only. " +
-      "`when` is \"fri 16:00\" (the next Friday, today included), \"16:00\" (today) or \"2026-12-24 16:00\", read in the window's own time zone. " +
+      "`when` is \"fri 16:00\" (the next Friday, today included), \"next fri 16:00\" (a week later when today is Friday), \"16:00\" (today) or \"2026-12-24 16:00\", read in the window's own time zone. " +
       "Returns {configured, denied, reason, at, tz}. Use it before proposing a deploy time.",
     inputSchema: {
       type: "object",
@@ -2421,7 +2435,8 @@ const tools = [
     json: true,
     run: (a) => {
       const when = String(a.when ?? "").trim();
-      if (!/^(?:\d{4}-\d{2}-\d{2} |[A-Za-z]{3,9} )?\d{1,2}:\d{2}$/.test(when)) throw new ToolError("when is \"fri 16:00\", \"16:00\" or \"2026-12-24 16:00\".");
+      // "next fri 16:00" (a week on when today is Friday), "today", "tomorrow": the CLI reads them too.
+      if (!/^(?:\d{4}-\d{2}-\d{2} |(?:next )?[A-Za-z]{3,9} )?\d{1,2}:\d{2}$/i.test(when)) throw new ToolError("when is \"fri 16:00\", \"next fri 16:00\", \"16:00\" or \"2026-12-24 16:00\".");
       return jsonListOf(["window", "test", when, "--json"]);
     },
   },

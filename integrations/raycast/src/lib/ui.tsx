@@ -20,11 +20,13 @@ import { deployPreviewLines, followStep, snoozeUntil } from "./text";
 import {
   DeploysError,
   DeploysErrorKind,
+  UNKNOWN_HINT,
   buildLog,
   cancelBuild,
   deploy,
   deployCenterURL,
   deployPreview,
+  mayHaveStarted,
   openProject,
   pinsCommit,
   platformLabel,
@@ -253,8 +255,8 @@ export async function deployOne(
     void followBuild(p, toast, onDone);
   } catch (e) {
     toast.style = Toast.Style.Failure;
-    toast.title = `${p.name}: deploy did not start`;
-    toast.message = errorMessage(e);
+    toast.title = mayHaveStarted(e) ? `${p.name}: result not known` : `${p.name}: deploy did not start`;
+    toast.message = mayHaveStarted(e) ? UNKNOWN_HINT : errorMessage(e);
   } finally {
     onDone?.();
   }
@@ -332,8 +334,8 @@ async function askAndRollback(
     };
   } catch (e) {
     toast.style = Toast.Style.Failure;
-    toast.title = `${p.name}: not rolled back`;
-    toast.message = errorMessage(e);
+    toast.title = mayHaveStarted(e) ? `${p.name}: result not known` : `${p.name}: not rolled back`;
+    toast.message = mayHaveStarted(e) ? UNKNOWN_HINT : errorMessage(e);
   } finally {
     onDone?.();
   }

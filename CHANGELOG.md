@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- MCP: `deploys_pr_lead` reads only the projects' repos (or `DEPLOYS_MCP_ALLOW_REPOS`), list arguments are checked (a bad session id refuses the call), `deploys_window_test` takes `next fri 16:00`. Raycast: a deploy, rollback or deploy-all that runs into its time limit says the result is not known instead of "not started". The Docker scheduler refuses `--tick 0`. Website: German pages link back to the German home page, the German guides link is marked German, the home page's structured data has no duplicate key.
 - Hosts: a sleeping Railway service counts as live (also for rollback); `logs <p> 0` no longer prints the whole Heroku or Railway log; Netlify and Render refuse a rollback when the live deploy is not among the newest 20; Cloudflare errors always name a cause; GitHub Pages refuses a short name two owners share; Render and Vercel check the `--sha` value.
 - `deploys calendar` writes the closed times of a window with a time zone in UTC (that zone's offset on each day), so calendars without the zone's definition and the change to summer or winter time read them right; without a zone they stay floating times.
 - Speed counts the deploys after a round from `deploy-changed --json` instead of reading "N started" from its text; the speed journal gets one line per project.

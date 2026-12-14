@@ -243,6 +243,7 @@ for i in 1 2 3 4 5 6 7 8 9 10 11; do
   [ "$rc" = 1 ] && [ ! -s "$tmp/calls.log" ] && ok "scheduler: refuses $(tr '\n' '/' < "$tmp/bad$i.conf")" || fail "scheduler: refuses bad$i.conf" "rc=$rc calls=$(cat "$tmp/calls.log")"
 done
 printf 'every 5m deploys changed --json\n' > "$tmp/one.conf"
+SCHEDULER_NOW="$t0" sch --jobs "$tmp/one.conf" --tick 0 --ticks 1 >/dev/null 2>&1; expect "scheduler: --tick 0 is refused (the loop would spin)" "$?|$(cat "$tmp/calls.log")" "1|"
 : > "$tmp/calls.log"; sch --jobs "$tmp/one.conf" --once >/dev/null 2>&1; expect "scheduler: --once runs each job and exits" "$?|$(cat "$tmp/calls.log")" "0|changed --json"
 printf 'every 5m deploys freeze --json\nevery 5m deploys freeze status --json\nevery 5m deploys freeze list\n' > "$tmp/fr.conf"
 expect "scheduler: freeze, freeze status and freeze list stay allowed" "$(sch --jobs "$tmp/fr.conf" --check 2>&1 | wc -l | tr -d ' ')" 3
