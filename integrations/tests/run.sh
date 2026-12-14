@@ -940,6 +940,32 @@ out="$(FAKE_DOCTOR_SLEEP=30.029 DEPLOYS_PREPUSH_TIMEOUT=1 push "refs/heads/main 
 contains "pre-push: a doctor that hangs lets the push go" "$out" "exit=0"
 [ $(( $(date +%s) - start )) -lt 6 ] && ok "pre-push: a hanging doctor is bounded by the timeout" || fail "pre-push: a hanging doctor is bounded by the timeout" "took too long"
 [ -n "$(stray_sleep 30.029)" ] && fail "pre-push: the hanging doctor is stopped" "still running" || ok "pre-push: the hanging doctor is stopped"
+# Every setting the hook reads is in both READMEs (IDEEN-44-5-12 #10). DEPLOYS_NO_GITHUB is one it sets for the CLI, not one it reads.
+for r in README.md README.de.md; do
+  miss=""
+  for k in $(grep -oE 'DEPLOYS_[A-Z_]+|deploys\.prepush\.[A-Za-z]+' "$here/hooks/pre-push" | sort -u | grep -v '^DEPLOYS_NO_GITHUB$'); do
+    grep -qF "$k" "$here/hooks/$r" || miss="$miss $k"
+  done
+  expect "pre-push: every setting it reads is in hooks/$r" "$miss" ""
+done
+# A build budget for agent branches (IDEEN-12 E #39): counted per day in the config folder, said when over, stopped only when asked.
+rm -f "$DEPLOYS_CONFIG/agent-builds.json"
+out="$(DEPLOYS_AGENT_BUILDS_PER_DAY=2 push "refs/heads/claude/fix-a $s1 refs/heads/claude/fix-a $z" https://github.com/me/site)"
+contains "pre-push agent budget: an agent branch's build is counted" "$out" "agent branches: 1 of 2 build(s) today."
+out="$(DEPLOYS_AGENT_BUILDS_PER_DAY=2 push "refs/heads/feature $s1 refs/heads/feature $z" https://github.com/me/site)"
+expect "pre-push agent budget: a person's branch is not counted" "$(jq -r .builds "$DEPLOYS_CONFIG/agent-builds.json"):$(grep -c 'agent branches' <<<"$out")" "1:0"
+DEPLOYS_AGENT_BUILDS_PER_DAY=2 push "refs/heads/cursor/x $s1 refs/heads/cursor/x $z" https://github.com/me/site >/dev/null
+out="$(DEPLOYS_AGENT_BUILDS_PER_DAY=2 push "refs/heads/claude/fix-b $s1 refs/heads/claude/fix-b $z" https://github.com/me/site)"
+contains "pre-push agent budget: over it, said" "$out" "agent branches have started 3 build(s) today, over the budget of 2"
+contains "pre-push agent budget: warns only, by default" "$out" "exit=0"
+git -C "$tmp/repo" config deploys.prepush.blockOverBudget true
+out="$(DEPLOYS_AGENT_BUILDS_PER_DAY=2 push "refs/heads/claude/fix-c $s1 refs/heads/claude/fix-c $z" https://github.com/me/site)"
+contains "pre-push agent budget: blockOverBudget stops it" "$out" "Push stopped (deploys.prepush.blockOverBudget)"
+git -C "$tmp/repo" config --unset deploys.prepush.blockOverBudget
+printf '{"day":"2000-01-01","builds":99}' > "$DEPLOYS_CONFIG/agent-builds.json"
+out="$(DEPLOYS_AGENT_BUILDS_PER_DAY=2 push "refs/heads/claude/fix-d $s1 refs/heads/claude/fix-d $z" https://github.com/me/site)"
+contains "pre-push agent budget: a new day starts at zero" "$out" "agent branches: 1 of 2 build(s) today."
+rm -f "$DEPLOYS_CONFIG/agent-builds.json"
 git -C "$tmp/repo" config deploys.prepush.block true
 out="$(push "refs/heads/main $s1 refs/heads/main $z" git@github.com:me/site.git)"
 contains "pre-push: blocks only when configured" "$out" "exit=1"
@@ -1339,6 +1365,8 @@ GH
   contains "action cost-label: set on the pull request" "$(cat "$tmp/gl.log")" 'api -X POST repos/me/app/issues/7/labels -f labels[]=deploy-cost: $1-10'
   contains "action cost-label: the old cost label is taken off" "$(cat "$tmp/gl.log")" 'api -X DELETE repos/me/app/issues/7/labels/deploy-cost%3A%20%3C%241'
   expect "action cost-label: other labels stay" "$(grep -c 'labels/bug' "$tmp/gl.log")" 0
+  STEPS="0,1" costlabel; expect "action cost-label: steps of its own" "$(grep '^label=' "$tmp/out")" 'label=deploy-cost: >$1'
+  STEPS="5,2" costlabel; expect "action cost-label: steps the wrong way round warn, the default is used" "$(grep -c '::warning::cost-label-steps' "$tmp/gl.out"):$(grep '^label=' "$tmp/out")" '1:label=deploy-cost: $1-10'
   GH_FAIL=1 costlabel; expect "action cost-label: a label that cannot be set warns, does not fail" "$?:$(grep -c '::warning::cost-label' "$tmp/gl.out")" "0:1"
   DEPLOYS=/bin/false costlabel; expect "action cost-label: no estimate, no label" "$?:$(grep -c POST "$tmp/gl.log")" "0:0"
   PR_NUMBER=x costlabel; expect "action cost-label: no pull request number, no call" "$?:$(wc -l < "$tmp/gl.log" | tr -d ' ')" "0:0"

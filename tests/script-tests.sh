@@ -426,6 +426,7 @@ fresh; : > "$DEPLOYS_JOURNAL"
 expect "shipped: deploy-changed writes the PRs it takes live into the journal" \
   "$(CI=none run "$O" "$E" deploy-changed --yes --when-green; jq -sc 'map(select(.prs) | [.name, .repo, .fromSha, .sha, [.prs[].n]]) | sort' "$DEPLOYS_JOURNAL")" \
   $'0\n[["api","me/app","aaaa","bbbb",[22,21]],["web","me/app","aaaa","bbbb",[22,21]]]'
+expect "shipped: the branch it was built from is in the journal" "$(jq -sc 'map(select(.prs) | .ref) | unique' "$DEPLOYS_JOURNAL")" '["main"]'
 expect "shipped: the journal text names them" "$(grep -c 'Started by deploy-changed from the terminal at bbbb (.*) · 2 PRs (#22, #21)' "$DEPLOYS_JOURNAL")" "2"
 expect "shipped: the titles" "$(jq -sc 'map(select(.name == "api") | .prs[].title)' "$DEPLOYS_JOURNAL")" '["Fix the footer","Add the login page"]'
 expect "shipped: deploys shipped reads them" "$(run "$O" "$E" shipped api; head -n 1 "$O")" $'0\nPull requests taken live, the last 7 days: 2'

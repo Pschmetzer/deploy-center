@@ -54,9 +54,15 @@ owners_list() {
   printf '%s\n' "$names" | jq -Rn --argjson o "$o" "$OWNERS_JQ"'
     [inputs | select(length > 0) | {name:., owner:({name:.} | owner($o))}] as $seen
     | $seen + [$o | to_entries[] | select(.key as $k | $seen | map(.name) | index($k) | not) | {name:.key, owner:.value, entry:true}]' > "$CONFIG_DIR/.owners.$$" || { rm -f "$CONFIG_DIR/.owners.$$"; die "Could not read owners.json"; }
+  # An owner who is away today (deploys deputies): the stand-in goes next to them, as "deputy".
+  if [ -s "$CONFIG_DIR/deputies.json" ]; then
+    declare -F deputies_load >/dev/null || . "$(dirname "${BASH_SOURCE[0]}")/x-deputies.sh"
+    jq -c --argjson d "$(deputies_load)" --arg t "$(deputies_today)" "$DEPUTIES_JQ"'map(if .owner and $d[.owner] and ($d[.owner] | dstate($t)) == "now" then . + {deputy:$d[.owner].deputy} else . end)' \
+      "$CONFIG_DIR/.owners.$$" > "$CONFIG_DIR/.owners.$$.d" 2>/dev/null && mv "$CONFIG_DIR/.owners.$$.d" "$CONFIG_DIR/.owners.$$" || rm -f "$CONFIG_DIR/.owners.$$.d"
+  fi
   if [ "${json:-0}" = 1 ]; then jq -c . "$CONFIG_DIR/.owners.$$"
   elif [ "$(jq length "$CONFIG_DIR/.owners.$$")" = 0 ]; then echo "No owners yet, and no project seen (deploys changed reads the names). Set one: deploys owners set <project> <owner>"
-  else jq -r '.[] | [.name + (if .entry then " (entry)" else "" end), (.owner // "-")] | @tsv' "$CONFIG_DIR/.owners.$$" | awk -F'\t' '{ printf "  %-32s %s\n", $1, $2 }'; fi
+  else jq -r '.[] | [.name + (if .entry then " (entry)" else "" end), (.owner // "-") + (if .deputy then " (away: \(.deputy))" else "" end)] | @tsv' "$CONFIG_DIR/.owners.$$" | awk -F'\t' '{ printf "  %-32s %s\n", $1, $2 }'; fi
   rm -f "$CONFIG_DIR/.owners.$$"
 }
 

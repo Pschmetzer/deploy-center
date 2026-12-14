@@ -36,7 +36,11 @@ digest_from() {
        # Who started them (the journal says "by" since who-deployed-what); lines without it are left out.
        people:($l | map(select((started or .result == "failed") and ((.by // "") | tostring | length) > 0)) | group_by(.by | tostring)
          | map({by:(.[0].by | clean | .[0:64]), deploys:(map(select(started)) | length), failures:(map(select(.result == "failed")) | length)})
-         | sort_by(-.deploys, -.failures, .by) | .[0:5])}'
+         | sort_by(-.deploys, -.failures, .by) | .[0:5]),
+       # The branches deploys were built from (the journal has "ref" since IDEEN-44-5-12 #7); lines without it are left out.
+       branches:($l | map(select((started or .result == "failed") and ((.ref // "") | tostring | length) > 0)) | group_by(.ref | tostring)
+         | map({ref:(.[0].ref | clean | .[0:80]), deploys:(map(select(started)) | length), failures:(map(select(.result == "failed")) | length)})
+         | sort_by(-.deploys, -.failures, .ref) | .[0:5])}'
 }
 
 # digest_team <now epoch> <days>: stdin is the team journal (lib/team.sh); the approvals of those days as
@@ -66,11 +70,13 @@ digest_print() {
     def plural($n; $w): "\($n) \($w)\(if $n == 1 then "" else "s" end)";
     "Digest of the last \(plural(.days; "day")) (\(.since | fromdateiso8601 | strflocaltime("%Y-%m-%d")) to \(.until | fromdateiso8601 | strflocaltime("%Y-%m-%d")))",
     (if .onCall then "  On call: \(.onCall)" else empty end),
+    (if .agentBuildsToday then "  Agent branches today: \(.agentBuildsToday) build(s) (pre-push count)" else empty end),
     (if .entries == 0 then "  Nothing in the journal for this time."
      else
        "  \(plural(.deploys; "deploy")), \(.failures) failed\(if .failureRate != null then " (\(.failureRate)%)" else "" end), \(.rollbacks) rolled back, \(.forced) forced",
        (if .busiestDay then "  Busiest day: \(.busiestDay.day) (\(.busiestDay.deploys))" else empty end),
        (if ((.people // []) | length) > 0 then "  By: " + ([.people[] | "\(.by) (\(.deploys)\(if .failures > 0 then ", \(.failures) failed" else "" end))"] | join(", ")) else empty end),
+       (if ((.branches // []) | length) > 1 then "  Branches: " + ([.branches[] | "\(.ref) (\(.deploys)\(if .failures > 0 then ", \(.failures) failed" else "" end))"] | join(", ")) else empty end),
        (if .team then "  Team: \(.team.approved) approved\(if (.team.approvers | length) > 0 then " (by " + ([.team.approvers[] | "\(.user) \(.count)"] | join(", ")) + ")" else "" end), \(.team.forced) forced past their approvals, \(plural(.team.asked; "ask"))" else empty end),
        (if (.projects | length) > 0 then "  Projects:", (.projects[] | "    \(.name) (\(.platform)): \(.deploys) deploys, \(.failures) failed") else empty end),
        (if (.lastFailures | length) > 0 then "  Latest failures:", (.lastFailures[] | "    \(.at[0:16] | sub("T"; " ")) \(.name): \(.detail)") else empty end)
@@ -87,12 +93,14 @@ digest_markdown() {
     "## Deploys of the last \(.days) day\(if .days == 1 then "" else "s" end) (\(.since | fromdateiso8601 | strflocaltime("%Y-%m-%d")) to \(.until | fromdateiso8601 | strflocaltime("%Y-%m-%d")))",
     "",
     (if .onCall then "On call: **\(.onCall | cell)**", "" else empty end),
+    (if .agentBuildsToday then "Agent branches today: **\(.agentBuildsToday)** build(s) (pre-push count)", "" else empty end),
     (if .entries == 0 then "Nothing in the journal for this time."
      else
        "- Deploys: **\(.deploys)**, failed: **\(.failures)**\(if .failureRate != null then " (\(.failureRate)%)" else "" end)",
        "- Rolled back: \(.rollbacks), forced: \(.forced)",
        (if .busiestDay then "- Busiest day: \(.busiestDay.day) (\(.busiestDay.deploys))" else empty end),
        (if ((.people // []) | length) > 0 then "- By: " + ([.people[] | "\(.by | cell) (\(.deploys))"] | join(", ")) else empty end),
+       (if ((.branches // []) | length) > 1 then "- Branches: " + ([.branches[] | "`\(.ref | cell | gsub("`"; ""))` (\(.deploys))"] | join(", ")) else empty end),
        (if .team then "- Approved: \(.team.approved)\(if (.team.approvers | length) > 0 then " (by " + ([.team.approvers[] | "\(.user | cell) \(.count)"] | join(", ")) + ")" else "" end), forced past their approvals: \(.team.forced), asks: \(.team.asked)" else empty end),
        (if (.projects | length) > 0 then "", "| Project | Platform | Deploys | Failed |", "|---|---|---:|---:|",
           (.projects[] | "| \(.name | cell) | \(.platform | cell) | \(.deploys) | \(.failures) |") else empty end),
@@ -144,6 +152,11 @@ digest_main() {
   out="$(jq -c --argjson s "${sv:-null}" --argjson a "$([ "$savings" = 1 ] && echo true || echo false)" '. + {savings:$s, savingsAsked:$a}' <<<"$out")"
   # Who is on call now (lib/x-oncall.sh), when someone is.
   if declare -F oncall_now_name >/dev/null; then out="$(jq -c --arg o "$(oncall_now_name 2>/dev/null)" '. + {onCall:(if $o == "" then null else $o end)}' <<<"$out")"; fi
+  # The builds that pushes of agent branches started today (the pre-push hook's budget, agent-builds.json): only when counted today.
+  if [ -s "$CONFIG_DIR/agent-builds.json" ]; then
+    out="$(jq -c --slurpfile a "$CONFIG_DIR/agent-builds.json" --arg t "$(date +%Y-%m-%d)" \
+      '. + (($a[0] // {}) | if type == "object" and .day == $t and (.builds | type) == "number" then {agentBuildsToday:.builds} else {} end)' <<<"$out" 2>/dev/null || printf '%s' "$out")"
+  fi
   local hl='[]'
   [ ! -s "$jf" ] || hl="$(digest_highlights "$now" "$days" < "$jf" 2>/dev/null)" || hl='[]'
   [ -n "$hl" ] || hl='[]'

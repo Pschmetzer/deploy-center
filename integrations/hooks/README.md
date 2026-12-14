@@ -34,6 +34,8 @@ tool's `pre-push` hook. By hand, without keeping an earlier hook:
 |---|---|
 | (none) | Warn, then push. |
 | `git config deploys.prepush.block true` | Stop the push when it would start builds. `git push --no-verify` goes anyway. |
+| `git config deploys.prepush.agentBuildsPerDay 10` | A daily build budget for agent branches (`claude/`, `cursor/`, `codex/`, `copilot/`, `devin/`; other prefixes in `DEPLOYS_AGENT_BRANCHES`): the builds their pushes start are counted per day in `<config>/agent-builds.json` (`DEPLOYS_CONFIG`, else `~/.config/deploys`), and a push says "3 of 10 build(s) today" or that it is over. `DEPLOYS_AGENT_BUILDS_PER_DAY` does the same. |
+| `git config deploys.prepush.blockOverBudget true` | Stop a push of an agent branch over that budget. `git push --no-verify` goes anyway. |
 | `git config deploys.prepush.skip true` or `DEPLOYS_PREPUSH=off` | Do not check. |
 
 If `deploys` or `jq` is missing, the remote is not on GitHub, or something fails, the push goes
