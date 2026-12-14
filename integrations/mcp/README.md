@@ -224,6 +224,7 @@ a different one needs `DEPLOYS_BIN`.
 | `deploys_list(platform?, query?, limit?, repo?)` | `deploys list --json` | Every project with its platform, repo, branch and auto-deploy flag. No GitHub calls. The filters narrow the list before it is cut to fit (`deploys_changed` and `deploys_status` take them too; `deploys_status` also `only_failed`). |
 | `deploys_risk(project)` | `deploys risk <p> --json` | Green, yellow or red for what waits: migrations, lockfiles, config, size. |
 | `deploys_diff(project)` | `deploys diff <p>` | Commits and files between what is live and the branch. |
+| `deploys_wait(project, timeout_minutes?)` | `deploys watch <p> --timeout <m>m --quiet --json` | Follows the newest deploy of one project until it is live, failed or cancelled, then answers once. Starts nothing. `timeout_minutes` 1–30, default 15; after it the answer says the build was still running. Use it after `deploys_deploy` instead of asking `deploys_status` again and again. |
 | `deploys_history(project, count?, failed?)` | `deploys history <p> <n> [--failed]` | The last deploys (default 10): when, state, commit, source. `failed`: only the failed ones. Read it before a rollback. |
 | `deploys_explain(project)` | `deploys explain <p>` | Why a project is, or is not, counted as changed. |
 | `deploys_notes(project)` | `deploys notes <p>` | Release notes (Markdown) between what is live and the branch. |
