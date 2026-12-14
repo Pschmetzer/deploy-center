@@ -54,8 +54,12 @@ hooks_status_json() {  # hooks_status_json <repo>
   if [ -f "$d/pre-push.local" ]; then local_=true; if [ -x "$d/pre-push.local" ]; then lx=true; else lx=false; fi; fi
   [ -f "$d/pre-push.deploys" ] && copy=true
   hooks_husky "$repo" "$d" && husky=true
-  jq -nc --arg mgr "$(hooks_manager "$repo")" --arg d "$d" --arg hp "$hp" --argjson o "$ours" --argjson l "$local_" --argjson c "$copy" --argjson h "$husky" --argjson lx "$lx" \
-    '{hooksDir:$d, hooksPath:(if $hp == "" then null else $hp end), installed:($o and $c), chained:($o and $l), husky:$h, manager:(if $mgr == "" then null else $mgr end), localExecutable:$lx}'
+  # outdated: the copy differs from integrations/hooks/pre-push of this deploys (an update came since the install);
+  # null when there is no copy or the source cannot be found.
+  local src out=null; src="$(hooks_source 2>/dev/null)" || src=""
+  if [ "$copy" = true ] && [ -n "$src" ]; then if cmp -s "$src" "$d/pre-push.deploys"; then out=false; else out=true; fi; fi
+  jq -nc --argjson out "$out" --arg mgr "$(hooks_manager "$repo")" --arg d "$d" --arg hp "$hp" --argjson o "$ours" --argjson l "$local_" --argjson c "$copy" --argjson h "$husky" --argjson lx "$lx" \
+    '{hooksDir:$d, hooksPath:(if $hp == "" then null else $hp end), installed:($o and $c), chained:($o and $l), husky:$h, manager:(if $mgr == "" then null else $mgr end), localExecutable:$lx, outdated:$out}'
 }
 
 # The scope of core.hooksPath: a global or system one makes the hook run in every repo that uses it.

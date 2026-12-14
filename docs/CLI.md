@@ -189,6 +189,7 @@ deploys list --platform render --manual   # narrow it: one platform; --auto (a p
 deploys list --repo acme/shop            # only the projects that deploy from that repository
 deploys idle [--days 90] [--json]       # projects with no deploy for N days: candidates to pause (read only)
 deploys now [--json]                    # five lines: what waits, what fails, speed mode, disk and the next command
+deploys prompt [--hours 24] [--json]     # one short line for a shell prompt (PS1, Starship, tmux): failed deploys of the last 24 h, a closed window, observer or speed mode; nothing when all is well. No network, so it can run before every prompt
 deploys changed --why                   # per project why it waits (observer, closed window, rule, running or failed build, speed mode) and the command that moves it on; `--json` adds `why` {code, text, fix}
 deploys prs-usage [--days 7] [--json]   # Claude runs, tokens and cost of the conflict fixes of `prs`, per repo
 deploys speed deploy-now [--yes]        # ship what is merged and not live without waiting for a speed round (without --yes only the list)
@@ -254,7 +255,7 @@ deploys verify my-project [--path /health] [--no-rollback]   # ask the site; rol
 deploys verify my-project --rollback-after 10 --watch-timeout 30m   # count down 10 seconds before the rollback (Ctrl-C stops it); wait at most 30 minutes for the newest deploy to finish before checking
 deploys verify my-project --match "ok" --not-contains "Application error" --header "Cache-Control: no-store" --cert-days 14 --warmup 30s   # body (must have, must not have), header, certificate, a fresh service; each request asks past a CDN cache (Cache-Control: no-cache)
 deploys risk my-project                 # green/yellow/red for what waits: red for migrations and destructive SQL in them (DROP, TRUNCATE, DELETE FROM, a NOT NULL column without a default); yellow for dependencies, a lockfile changed without its manifest, runtime, env files, config, an added CI step that deploys by itself (vercel --prod, a deploy hook URL), an API description that loses lines, a commit that reverts the live one, and a large diff
-deploys secrets my-project              # added lines that look like a key or token; exit 1 if any (a gate)
+deploys secrets my-project              # added lines that look like a key or token; exit 1 if any (a gate), 3 when GitHub sent no patch for a file (not scanned)
 git diff A..B | deploys secrets --stdin # the same on a diff you pipe in (for GitLab or any repo)
 deploys ci owner/repo [<ref>] [--wait 30m]   # the CI verdict of a commit (a project name instead of owner/repo reads its repo)
 deploys window                          # is the deploy window (window.json) open now?
@@ -605,7 +606,7 @@ Examples for scripts: [Use deploys in scripts: exit codes and JSON](https://depl
 | `env-check` | `1` a name is missing in production; `3` none is, but not every file could be searched |
 | `certs` | `1` a certificate ends soon |
 | `creds` | `1` a key is not accepted |
-| `secrets` | `1` something that looks like a secret was found |
+| `secrets` | `1` something that looks like a secret was found, `3` none, but GitHub sent no patch for some file (too large, binary, or past 300 files), so it was not scanned |
 | `journal verify` | `1` the hash chain is broken |
 | `doctor --text --strict` | `1` when a line says `FIX`; without `--strict` (and with the JSON) always `0` |
 | `idle` | always `0` |

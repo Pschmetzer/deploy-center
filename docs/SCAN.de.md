@@ -50,6 +50,10 @@ deploys scan list               the same as a table
 deploys scan log <id>           Claude's report of one scan
 ```
 
+Ohne Branch nehmen `scan start` und `check start` den Standard-Branch des Repos (`main`, wenn GitHub nicht antwortet).
+Die Fix-PR enthält nie Änderungen unter `.github/`, `.gitlab-ci.yml`, `.circleci/` oder `.husky/`: CI und Git-Hooks
+bleiben, wie sie sind, auch wenn Claude sie angefasst hat.
+
 ## Sicherheits-Check: OSV-Scanner, gitleaks und Semgrep
 
 „Sicherheits-Check“ (Rechtsklick auf eine Zeile oder in den Details des Projekts) führt drei kostenlose Werkzeuge auf einer frischen Kopie des Repos aus, auf diesem Mac:

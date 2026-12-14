@@ -29,7 +29,7 @@ team_get() {  # team_get <cache dir> <path>: like `gh api <path>`
 }
 team_fetch_one() {
   local repo="$1" dir="$2" ttl="$3" only="${4:-}" f now age p out err raw
-  f="$dir/$(printf '%s' "$repo" | sed 's#/#__#').json"; now="$(date +%s)"
+  f="$dir/$(cache_name "$repo").json"; now="$(date +%s)"
   if [ -f "$f" ]; then
     age=$(( now - $(mtime "$f") ))
     [ "$age" -lt "$ttl" ] && return 0
@@ -77,7 +77,7 @@ team_fetch_one() {
   fi
   rm -f "$err"
 }
-par_fn team_fetch_one team_get
+par_fn team_fetch_one team_get cache_name cache_name_v
 
 # The repos whose shared file counts here: every remembered Vercel repo, the repos added with
 # `deploys team add`, and any given as arguments (a Render service's repo, for one deploy).
@@ -122,7 +122,7 @@ team_sources() {
   {
     while IFS= read -r r; do
       [ -n "$r" ] || continue
-      f="$TEAM_CACHE/$(printf '%s' "$r" | sed 's#/#__#').json"
+      f="$TEAM_CACHE/$(cache_name "$r").json"
       if [ -s "$f" ]; then cat "$f"; echo
       elif [ -s "$f.err" ]; then jq -nc --arg r "$r" --rawfile e "$f.err" '{repo:$r, error:("could not read: " + ($e | rtrimstr("\n")))}'; fi
     done <<< "$list"

@@ -132,10 +132,10 @@ printf 'acme/tools\nacme/empty\n' > "$DEPLOYS_CONFIG/team-repos"; unset GH_HIDDE
 # The cache: read once in ten minutes; a failure keeps the old copy, marked stale.
 : > "$CALLS"; "${D[@]}" config --json >/dev/null
 expect "the shared files are cached (no second read)" "$(grep -c 'contents/' "$CALLS")" "0"
-c="$DEPLOYS_CONFIG/team-cache/acme__shop.json"; jq -c '.fetchedAt = 1577836800' "$c" > "$c.t" && mv "$c.t" "$c"; touch -t 202001010000 "$c"
+c="$DEPLOYS_CONFIG/team-cache/acme_shop.json"; jq -c '.fetchedAt = 1577836800' "$c" > "$c.t" && mv "$c.t" "$c"; touch -t 202001010000 "$c"
 cfg="$(GH_DOWN=acme/shop "${D[@]}" config --json)"
 expect "GitHub down: the old copy is used, marked stale" "$(q '.sources[] | select(.repo=="acme/shop") | "\(.found) \(.stale)"'):$(q '.projects.web.approvals.value')" "true true:1"
-rm -f "$DEPLOYS_CONFIG/team-cache/acme__tools.json"
+rm -f "$DEPLOYS_CONFIG/team-cache/acme_tools.json"
 cfg="$(GH_DOWN=acme/tools "${D[@]}" config --json)"
 has "GitHub down and no copy: the error is named" "$(q '.sources[] | select(.repo=="acme/tools") | .error')" "HTTP 500"
 cfg="$(DEPLOYS_NO_GITHUB=1 "${D[@]}" config --json)"
