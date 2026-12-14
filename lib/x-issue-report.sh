@@ -31,7 +31,7 @@ x_issue_report_main() {
   prov="$( { "$SELF" providers --json 2>/dev/null || true; } | jq -r '(if type == "array" then . else [] end)[] | select(.enabled == true) | "- \(.id // "?"): on\(if .ready == true then ", set up" else ", not set up" end)"' 2>/dev/null)" || prov=""
   os="$(uname -sr 2>/dev/null)"; ! command -v sw_vers >/dev/null 2>&1 || os="macOS $(sw_vers -productVersion 2>/dev/null) ($(uname -m 2>/dev/null))"
   files="$(cd "$CONFIG_DIR" 2>/dev/null && find . -maxdepth 1 -type f -name '*.json' 2>/dev/null | sed 's|^\./||' | sort | paste -sd, - | sed 's/,/, /g')"
-  jr="$(tail -n 5 "$(journal_file 2>/dev/null)" 2>/dev/null | jq -r 'select(type == "object") | "- \(.at // "?") \(.platform // "?") \(.result // "?")"' 2>/dev/null)" || jr=""
+  jr="$(tail -n 5 "$(journal_file 2>/dev/null)" 2>/dev/null | jq -rR 'fromjson? | select(type == "object") | "- \(.at // "?") \(.platform // "?") \(.result // "?")"' 2>/dev/null)" || jr=""  # a cut-off line hides only itself
   tmpf="$(mktemp)" || die "Could not make a temp file"
   {
     echo "### Deploy Center"

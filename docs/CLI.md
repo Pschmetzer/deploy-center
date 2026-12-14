@@ -189,6 +189,7 @@ deploys list --platform render --manual   # narrow it: one platform; --auto (a p
 deploys list --repo acme/shop            # only the projects that deploy from that repository
 deploys idle [--days 90] [--json]       # projects with no deploy for N days: candidates to pause (read only)
 deploys now [--json]                    # five lines: what waits, what fails, speed mode, disk and the next command
+deploys prompt [--hours 24] [--json]     # one short line for a shell prompt (PS1, Starship, tmux): failed deploys of the last 24 h, a closed window, observer or speed mode; nothing when all is well. No network, so it can run before every prompt
 deploys changed --why                   # per project why it waits (observer, closed window, rule, running or failed build, speed mode) and the command that moves it on; `--json` adds `why` {code, text, fix}
 deploys prs-usage [--days 7] [--json]   # Claude runs, tokens and cost of the conflict fixes of `prs`, per repo
 deploys speed deploy-now [--yes]        # ship what is merged and not live without waiting for a speed round (without --yes only the list)
@@ -254,7 +255,7 @@ deploys verify my-project [--path /health] [--no-rollback]   # ask the site; rol
 deploys verify my-project --rollback-after 10 --watch-timeout 30m   # count down 10 seconds before the rollback (Ctrl-C stops it); wait at most 30 minutes for the newest deploy to finish before checking
 deploys verify my-project --match "ok" --not-contains "Application error" --header "Cache-Control: no-store" --cert-days 14 --warmup 30s   # body (must have, must not have), header, certificate, a fresh service; each request asks past a CDN cache (Cache-Control: no-cache)
 deploys risk my-project                 # green/yellow/red for what waits: red for migrations and destructive SQL in them (DROP, TRUNCATE, DELETE FROM, a NOT NULL column without a default); yellow for dependencies, a lockfile changed without its manifest, runtime, env files, config, an added CI step that deploys by itself (vercel --prod, a deploy hook URL), an API description that loses lines, a commit that reverts the live one, and a large diff
-deploys secrets my-project              # added lines that look like a key or token; exit 1 if any (a gate)
+deploys secrets my-project              # added lines that look like a key or token; exit 1 if any (a gate), 3 when GitHub sent no patch for a file (not scanned)
 git diff A..B | deploys secrets --stdin # the same on a diff you pipe in (for GitLab or any repo)
 deploys ci owner/repo [<ref>] [--wait 30m]   # the CI verdict of a commit (a project name instead of owner/repo reads its repo)
 deploys window                          # is the deploy window (window.json) open now?
@@ -343,6 +344,8 @@ deploys control alert --asking-min 10  # also once per permission question open 
 deploys control history --days 7 [--summary] [--csv]   # only what ended in the last 7 days; --csv: a table for a spreadsheet; --summary ends with a total
 deploys control history [--last N] [--folder shop]   # the sessions that ended and were cleaned: folder, start, how long, tool calls and prompts (read only)
 deploys control history --summary --last 200   # per folder: sessions, time, tool calls and failed ones, the most time first
+deploys control nudge [--yes]          # act on sessions that hang on their own: "go on" to one whose turn ended 10 min ago without a question to you, "stop repeating" to one that makes the same call 4 times, a Bash call over its limit ended; still no step 30 min later: journal (stalled) and a notification. Never one that waits for your answer. Without --yes it only shows
+deploys control watch --nudge          # the same each round; nudge --on-stop on: the plugin hook lets a turn that ends right after announcing its next step go on once
 deploys control show <session>         # everything about one session: folder, state, steps, Bash calls with pid and age, its limit, unread messages, the last handover (read only)
 deploys control log <session> [--last N]   # what Deploy Center handed that session, when and at which step (read only)
 deploys control unsend <session>       # withdraw the messages that session has not read yet (list shows how long one waits: pendingS)
@@ -409,6 +412,7 @@ deploys autodeploy allowed | revoke vercel my-project
 deploys guard [--dry-run] | status | schedule on|off   # auto-deploy off where it came back on
 deploys perf status [--json]            # how full the Mac is: green, yellow, red, and the biggest consumers (PERF.md)
 deploys perf gate -- npm run verify     # start a heavy command only when there is room (perf wait: without a command)
+deploys night-queue add -- xcodebuild -scheme MyApp test   # heavy local runs wait for the night window (01:00-06:00) and run one after the other at full load (`schedule on`, `run --yes`); results in the journal, a failure becomes a fix task (list, remove, clear, window, autofix; PERF.md)
 deploys perf brake pause 30m            # let heavy commands start at once for a while (perf brake on: now)
 deploys perf clean [--yes] [--dev]      # orphaned dev processes and test browsers; a dry run without --yes
 deploys perf reap [--all] [--yes] [--pid N]   # hung and orphaned process trees by class (PERF.md)
@@ -419,6 +423,7 @@ deploys perf finished [--yes]           # dev servers of archived or done sessio
 deploys perf maint [--yes] [--json]     # weekly upkeep the perf agent runs: own logs, Docker/OrbStack images and cache, DerivedData, pnpm/npm/brew (PERF.md)
 deploys perf install [--clean] [--docker] [--shed] [--stop-finished] [--pause-checks] --yes | uninstall | hook   # the launchd agent; the Claude Code hook entry
 deploys cloud-fit [--json]              # local Claude Code sessions that need nothing of this Mac (no Xcode, simulator, local database): could run in the cloud (LOCAL-SESSIONS.md)
+deploys build-cache setup vercel --team <slug>   # one Turborepo remote cache for this Mac, cloud sessions and night runs (Vercel's free one, or `setup self --url`); token: `pbpaste | deploys build-cache set-token` (keychain); on|off <owner/repo>, exec -- <cmd>, env, cloud, check, status (PERF.md)
 deploys local-sessions [--json]         # Claude Code sessions on this Mac: tasks started together on one repo, twins, idle ones (LOCAL-SESSIONS.md)
 deploys local-sessions stop <pid> --yes # end one session (its transcript file stays); without --yes only what it would do
 deploys desktop-sessions [--json]       # the desktop app's Code sessions per account: done but not archived yet (LOCAL-SESSIONS.md)
@@ -601,7 +606,7 @@ Examples for scripts: [Use deploys in scripts: exit codes and JSON](https://depl
 | `env-check` | `1` a name is missing in production; `3` none is, but not every file could be searched |
 | `certs` | `1` a certificate ends soon |
 | `creds` | `1` a key is not accepted |
-| `secrets` | `1` something that looks like a secret was found |
+| `secrets` | `1` something that looks like a secret was found, `3` none, but GitHub sent no patch for some file (too large, binary, or past 300 files), so it was not scanned |
 | `journal verify` | `1` the hash chain is broken |
 | `doctor --text --strict` | `1` when a line says `FIX`; without `--strict` (and with the JSON) always `0` |
 | `idle` | always `0` |
@@ -644,9 +649,12 @@ Examples for scripts: [Use deploys in scripts: exit codes and JSON](https://depl
 | `DEPLOYS_COPIES_DAYS` | days an extra clone or a folder of app copies must be untouched before `repo-copies` or `app-copies` offers it (default 14) |
 | `DEPLOYS_COMPRESS_DAYS` | days a project must be untouched before `deploys disk clear compress` compresses its files (default 30) |
 | `DEPLOYS_CONTROL_QUIET` | hours in which `deploys control alert` (and `watch --notify`) tells nothing, e.g. `22-7` (22:00 to 6:59) or `12-13`; a hang that lasts is told once they are over. The Mac app has its own hours for session notifications (Settings) and starts with this value when it is set |
+| `DEPLOYS_CONTROL_NUDGE_IDLE_MIN` | minutes after which `deploys control nudge` (and `watch --nudge`) tells a session whose turn ended without a question to you to go on (default 10) |
 | `DEPLOYS_CONTROL_WAITING_MIN` | minutes after which `deploys control alert` (and `watch --notify`) tells once that a session finished its turn and waits for you; off when not set (`alert --waiting-min N` sets it for one run) |
 | `DEPLOYS_CONTROL_STUCK_MIN` | minutes after which `deploys control list` calls a session stuck (default 20; a command with its own rule in `deploys control limit` gets that) |
 | `DEPLOYS_PRSCHECK_MERGE_RETRY` | `deploys prs check`: seconds a pull request GitHub refused to merge (a required review, a rule, a merge queue) waits before it is built again, unless a new push comes (default 21600) |
+| `DEPLOYS_PRS_TRAIN_WAIT` | `deploys prs` merge train: seconds between the tries of a merge GitHub refuses right after the push of the base into the branch (default 5) |
+| `DEPLOYS_PRS_TRAIN_TRIES` | `deploys prs` merge train: how often such a merge is tried (default 4) |
 | `DEPLOYS_PRSCHECK_FIXES` | how often a day `deploys prs check` tries to fix the same red pull request (default 3) |
 | `DEPLOYS_WATCH_EVERY` | seconds between the redraws of `status --watch` (default 10) |
 | `DEPLOYS_CHECK_TIMEOUT` | seconds a `check` may run (default 900) |
@@ -657,6 +665,7 @@ Examples for scripts: [Use deploys in scripts: exit codes and JSON](https://depl
 | `DEPLOYS_SCAN_MODEL` | the model of a scan (default Haiku); runs that repair code (autofix, conflicts, red checks) default to Sonnet. Per kind: `models.json` in the config folder, `{"scan":…,"autofix":…,"conflicts":…,"checkfix":…}` |
 | `DEPLOYS_SCAN_DIR` | where scan results are kept (default `scan/` in the config folder) |
 | `DEPLOYS_NIGHTLY_MAX_SCANS` | scans one nightly check may start (default 2) |
+| `DEPLOYS_BUILD_CACHE_TOKEN` | the token of `deploys build-cache` instead of the keychain (PERF.md) |
 | `DEPLOYS_AMPLIFY_LOG_BYTES` | bytes read from the end of each Amplify step log (default 262144) |
 | `DEPLOYS_AMPLIFY_PARALLEL` | Amplify apps read at once (default `DEPLOYS_PARALLEL`, else 4) |
 | `DEPLOYS_GHPAGES_SITES` | GitHub Pages sites, space separated: `owner/repo[:workflow.yml[@branch]]` |

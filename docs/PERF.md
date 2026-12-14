@@ -384,6 +384,19 @@ which skips your permission rules.
 Shedding helps a Mac over a peak. It is no answer to a Mac that is full all day: then fewer local sessions, and more
 work in cloud sessions, are.
 
+## Shared build cache (Turborepo remote cache)
+
+`deploys build-cache` sets up one remote cache that this Mac, the Claude Code cloud sessions and the night runs share: a build or test that ran once anywhere is a cache hit everywhere else. There are two options that cost nothing:
+
+- **Vercel Remote Cache**: free on every Vercel plan, fair use (on Hobby about 100 GB of uploads a month), also for repos not hosted on Vercel. `deploys build-cache setup vercel --team <slug>` (on Hobby the slug of your own account), then a Vercel access token: `pbpaste | deploys build-cache set-token`.
+- **A server of your own**, e.g. the open-source `ducktors/turborepo-remote-cache` (Docker, local disk or S3), on a machine you have anyway: `deploys build-cache setup self --url https://cache.example.com [--team <name>]`, then its token the same way.
+
+Per repo: `deploys build-cache on <owner/repo>` (or `--all` for the repos of the nightly check), `off` the same way. `deploys build-cache check [<dir>]` says whether a repo can use it: Turborepo with a `turbo.json` whose tasks name their `outputs`; a plain Next.js app gets a `turbo.json` to add (`next build` has no remote cache of its own; Turborepo caches `.next/**` without `.next/cache/**`).
+
+- **On this Mac**: `deploys build-cache exec -- npx turbo run build` (the repo from the folder's `origin`, or `--repo`). The token goes from the keychain into that one command's environment only.
+- **In cloud sessions**: `deploys build-cache cloud` lists what to set in the environment: `TURBO_TEAM` (and `TURBO_API`) as variables, `TURBO_TOKEN` only as a stand-in, and the real token as a network secret for the cache's host (`api.vercel.com`), which the proxy puts into the requests. The nightly full tests (`deploys nightly-tests`) use it when these are set.
+- **The token** is in the keychain (service `deploy-center-build-cache`) or in `DEPLOYS_BUILD_CACHE_TOKEN`; it is never printed, never in the repo, never in the journal. `deploys build-cache env <owner/repo>` prints the variables without it.
+
 ## Settings
 
 `~/.config/deploys/perf.json`, every key optional:
@@ -417,6 +430,15 @@ in the last day without `node_modules` gets the main checkout's as an APFS clone
 session's `npm install` finds everything there and the worktree takes no extra space. Only when the lockfiles are
 byte for byte the main checkout's, macOS only, not while the Mac is red, at most 5 a minute, each worktree once
 (`perf/wtdeps-seen`); what it cloned goes to `perf/clean.log`.
+
+## Night window for heavy local runs
+
+What the gate holds back by day and only this Mac can run (Xcode builds, the full tests of the Mac apps) can wait for the night: `deploys night-queue add -- xcodebuild -scheme MyApp test` in the project's folder (or `--dir`, `--name`, `--timeout <minutes>`, 180 by default) puts it in a queue. `deploys night-queue schedule on` starts the queue every night when the window opens (01:00-06:00, `window` changes it); `deploys night-queue run --yes` runs it by hand (`--now` also outside the window).
+
+- **One after the other, with the whole Mac**: the gate is off for these runs (`DEPLOYS_PERF_GATE=0`), the Mac stays awake (`caffeinate`), and a run that is on for the build cache (`deploys build-cache`) uses it. A new run starts only while the window is open; the rest waits for the next night. A run is ended after its time limit.
+- **Results in the journal**: one line per run (platform `local`, the run's name, `ok` or `failed`); its output is a log under `night-queue/logs/` in the config folder. `deploys night-queue` lists the queue and the last results. A notification only when a run failed.
+- **A failure becomes a fix order**: a prompt with the command and the end of its log (secrets masked) under `night-queue/fixes/`, and, for a folder on GitHub, a one-time task of `deploys tasks` that the tasks job sends to Claude with the account in use. `deploys night-queue autofix off` keeps only the file.
+- The same command in the same folder is queued once. Nothing is deployed, merged or pushed by the queue.
 
 ## The app
 

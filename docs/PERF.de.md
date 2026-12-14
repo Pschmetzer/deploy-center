@@ -231,6 +231,19 @@ Worktrees), `--yes` beendet sie. `deploys perf install --yes` richtet einen laun
 bei mehr als 5 Minuten Rot eine Mitteilung mit den größten Verbrauchern schickt und alle 10 Minuten aufräumt (nur
 Bericht, mit `--clean` auch beenden). Protokoll: `~/.config/deploys/perf/clean.log`.
 
+## Gemeinsamer Build-Cache (Turborepo Remote Cache)
+
+`deploys build-cache` richtet einen Remote-Cache ein, den dieser Mac, die Claude-Code-Cloud-Sessions und die Nachtläufe teilen: ein Build oder Test, der einmal irgendwo lief, ist überall sonst ein Treffer. Zwei Wege kosten nichts:
+
+- **Vercel Remote Cache**: auf jedem Vercel-Tarif kostenlos, mit Fair Use (Hobby etwa 100 GB Uploads im Monat), auch für Repos, die nicht bei Vercel laufen. `deploys build-cache setup vercel --team <slug>` (bei Hobby der Slug des eigenen Kontos), dann ein Vercel-Zugangstoken: `pbpaste | deploys build-cache set-token`.
+- **Ein eigener Server**, z. B. das quelloffene `ducktors/turborepo-remote-cache` (Docker, lokale Platte oder S3) auf einem Rechner, den du ohnehin hast: `deploys build-cache setup self --url https://cache.example.com [--team <name>]`, dann sein Token genauso.
+
+Je Repo: `deploys build-cache on <owner/repo>` (oder `--all` für die Repos der nächtlichen Prüfung), `off` genauso. `deploys build-cache check [<ordner>]` sagt, ob ein Repo ihn nutzen kann: Turborepo mit einer `turbo.json`, deren Tasks ihre `outputs` nennen; eine reine Next.js-App bekommt eine `turbo.json` zum Einfügen (`next build` hat keinen eigenen Remote-Cache; Turborepo cacht `.next/**` ohne `.next/cache/**`).
+
+- **Auf diesem Mac**: `deploys build-cache exec -- npx turbo run build` (das Repo aus dem `origin` des Ordners, oder `--repo`). Das Token kommt aus dem Schlüsselbund nur in die Umgebung dieses einen Befehls.
+- **In Cloud-Sessions**: `deploys build-cache cloud` listet, was in der Umgebung zu setzen ist: `TURBO_TEAM` (und `TURBO_API`) als Variablen, `TURBO_TOKEN` nur als Platzhalter, und das echte Token als Netzwerk-Secret für den Host des Caches (`api.vercel.com`), das der Proxy in die Anfragen setzt. Die nächtlichen Volltests (`deploys nightly-tests`) nutzen ihn, wenn das gesetzt ist.
+- **Das Token** liegt im Schlüsselbund (Dienst `deploy-center-build-cache`) oder in `DEPLOYS_BUILD_CACHE_TOKEN`; es wird nie ausgegeben, nie ins Repo geschrieben, nie ins Journal. `deploys build-cache env <owner/repo>` gibt die Variablen ohne es aus.
+
 ## Einstellungen
 
 `~/.config/deploys/perf.json`, jeder Schlüssel ist optional. Die Werte stehen in der englischen Fassung
@@ -242,6 +255,15 @@ Angehalten wird erst durch die Swap-Ausgabe und den freien Swap.
 laufenden Claude-Code-Sessions arbeiten. Ein Worktree vom letzten Tag ohne `node_modules` bekommt die des
 Haupt-Checkouts als APFS-Klon (`deploys worktree-deps`): kein eigenes `npm install`, kein zusätzlicher Platz. Nur bei
 byte-gleichen Lockfiles, nur auf macOS, nicht wenn der Mac rot ist, höchstens 5 pro Minute, jeder Worktree einmal.
+
+## Nachtfenster für schwere lokale Läufe
+
+Was die Lastbremse tagsüber zurückhält und nur dieser Mac kann (Xcode-Builds, volle Tests der Mac-Apps), kann auf die Nacht warten: `deploys night-queue add -- xcodebuild -scheme MyApp test` im Ordner des Projekts (oder `--dir`, `--name`, `--timeout <minuten>`, Standard 180) stellt es in eine Warteschlange. `deploys night-queue schedule on` startet sie jede Nacht, wenn das Fenster aufgeht (01:00-06:00, `window` ändert es); `deploys night-queue run --yes` startet sie von Hand (`--now` auch außerhalb des Fensters).
+
+- **Nacheinander, mit dem ganzen Mac**: die Lastbremse ist für diese Läufe aus (`DEPLOYS_PERF_GATE=0`), der Mac bleibt wach (`caffeinate`), und ein Lauf, für dessen Repo der Build-Cache an ist (`deploys build-cache`), nutzt ihn. Ein neuer Lauf startet nur, solange das Fenster offen ist; der Rest wartet auf die nächste Nacht. Ein Lauf endet nach seinem Zeitlimit.
+- **Ergebnisse im Journal**: eine Zeile je Lauf (Plattform `local`, der Name des Laufs, `ok` oder `failed`); die Ausgabe liegt als Log unter `night-queue/logs/` im Konfigurationsordner. `deploys night-queue` listet die Warteschlange und die letzten Ergebnisse. Eine Mitteilung nur, wenn ein Lauf fehlschlug.
+- **Ein Fehler wird zum Fix-Auftrag**: ein Prompt mit dem Befehl und dem Ende seines Logs (Secrets maskiert) unter `night-queue/fixes/`, und für einen Ordner auf GitHub eine einmalige Aufgabe von `deploys tasks`, die der Aufgaben-Job mit dem gerade aktiven Account an Claude schickt. `deploys night-queue autofix off` lässt nur die Datei.
+- Derselbe Befehl im selben Ordner steht nur einmal in der Warteschlange. Die Warteschlange deployt, mergt und pusht nichts.
 
 ## Testbrowser
 

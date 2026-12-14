@@ -268,7 +268,7 @@ prs_cache_unlock() { declare -F sc_repo_unlock >/dev/null && sc_repo_unlock "prs
 prs_resolve() {  # prs_resolve <row json>
   local repo base head oid slug cache tmp wt files f bad report sha how dups
   repo="$(jq -r .repo <<<"$1")"; base="$(jq -r .base <<<"$1")"; head="$(jq -r .head <<<"$1")"; oid="$(jq -r .headOid <<<"$1")"
-  slug="$(sc_slug "$repo")"; cache="$PRS_CACHE/$slug.git"; PRS_R=failed; PRS_D=""
+  slug="$(sc_slug "$repo")"; cache="$PRS_CACHE/$slug.git"; PRS_R=failed; PRS_D=""; PRS_SHA=""
   mkdir -p "$PRS_CACHE"
   # Shards of one repo share this clone: clone, fetch and worktree add/remove one at a time (git's own lock files).
   prs_cache_lock "$repo"
@@ -360,10 +360,15 @@ The check that has to pass before the merge: $run (run its parts one at a time, 
     [ "$how" != "clean merge" ] || [ -z "$PRS_D" ] || { prs_cache_lock "$repo"; git -C "$cache" worktree remove --force "$wt" >/dev/null 2>&1; prs_cache_unlock "$repo"; rm -rf "$tmp"; return; }
   fi
   sha="$(git -C "$wt" rev-parse HEAD)"
+  # The base was in the branch already (a merge train asks before every merge): nothing to push.
+  if [ "$sha" = "$oid" ]; then
+    PRS_R=current; PRS_SHA="$oid"; PRS_D="$base is in $head already"
+    prs_cache_lock "$repo"; git -C "$cache" worktree remove --force "$wt" >/dev/null 2>&1; prs_cache_unlock "$repo" || true; rm -rf "$tmp"; return
+  fi
   # A normal push: when someone pushed in the meantime it is refused, and the next pass tries the new head.
   # A second try after a moment: a resolve by Claude is not thrown away for one network error.
   if prs_git -C "$wt" push -q origin "HEAD:refs/heads/$head" </dev/null >/dev/null 2>&1 \
-     || { sleep 10; prs_git -C "$wt" push -q origin "HEAD:refs/heads/$head" </dev/null >/dev/null 2>&1; }; then PRS_R=pushed; PRS_D="merged $base into $head ($how), pushed ${sha:0:7}"
+     || { sleep 10; prs_git -C "$wt" push -q origin "HEAD:refs/heads/$head" </dev/null >/dev/null 2>&1; }; then PRS_R=pushed; PRS_SHA="$sha"; PRS_D="merged $base into $head ($how), pushed ${sha:0:7}"
   else PRS_D="the push was refused (the branch moved?)"; fi
   prs_cache_lock "$repo"; git -C "$cache" worktree remove --force "$wt" >/dev/null 2>&1; prs_cache_unlock "$repo" || true; rm -rf "$tmp"
 }
@@ -382,6 +387,33 @@ prs_gh_merge() {  # <row json> <repo>
       fi ;;
   esac
   printf '%s' "$out"; return 1
+}
+
+# A merge train (prs set train on, the default): several pull requests of one base merged one after the other in a pass.
+# Before each merge the base is merged into the branch (a merge commit, never a rebase or a force push; conflicts as
+# in any resolve), then the pull request is merged at exactly that commit. GitHub may take a moment to see the push:
+# the merge is asked again a few times (DEPLOYS_PRS_TRAIN_WAIT seconds apart, default 5).
+prs_train_merge() {  # <row json> <repo> <sha>: merges the row at <sha>; 0 when merged
+  local row out i=0 tries="${DEPLOYS_PRS_TRAIN_TRIES:-4}" wait="${DEPLOYS_PRS_TRAIN_WAIT:-5}"
+  row="$(jq -c --arg s "$3" '.headOid = $s' <<<"$1")"
+  while :; do
+    if out="$(prs_gh_merge "$row" "$2")"; then
+      prs_event merge "$1" merged "merged into $(jq -r .base <<<"$1") at ${3:0:7} ($out, merge train)"; return 0
+    fi
+    i=$((i + 1)); [ "$i" -lt "$tries" ] || break
+    sleep "$wait"
+  done
+  prs_event merge "$1" failed "gh pr merge: $(printf '%s' "$out" | head -1 | cut -c1-160) (merge train)"; return 1
+}
+# prs_train_prepare <row json> <repo>: the base merged into the branch (pushed when it changed); the head to merge is
+# PRS_SHA, or it fails with PRS_R/PRS_D saying why. Not in $( ): it writes the run state (PRS_RUN_STATE).
+prs_train_prepare() {
+  PRS_USAGE_REPO="$2" prs_resolve "$1"
+  case "$PRS_R" in
+    current) return 0 ;;
+    pushed) prs_event resolve "$1" pushed "$PRS_D (merge train)"; return 0 ;;
+    *) return 1 ;;
+  esac
 }
 
 prs_run() {  # prs_run <dry: 1 or "">
@@ -450,6 +482,10 @@ prs_run() {  # prs_run <dry: 1 or "">
   busy="$(prs_busy)"
   perRun="$(jq -r .perRun <<<"$conf")"; perDay="$(jq -r .perDay <<<"$conf")"; perMerge="$(jq -r .mergesPerRun <<<"$conf")"
   [ -z "$speed" ] || { perRun=0; perDay=0; perMerge=0; }
+  # The merge train: several merges per base in one pass, the base merged into each branch first. Merged right after
+  # its resolve, too, when checks are ignored (ignoreChecks): nothing to wait for.
+  local train=0 trainall=0
+  if [ -z "$speed" ] && jq -e '.train' <<<"$conf" >/dev/null; then train=1; jq -e '.autoMerge and .ignoreChecks' <<<"$conf" >/dev/null && trainall=1; fi
   echo "deploys prs$([ -n "$dry" ] && echo " (dry run$([ -n "$first" ] && echo ", the first pass after turning it on"))"): $(jq -r '"\(.summary.open) open, \(.summary.conflicts) with conflicts, \(.summary.behind) behind, \(.summary.ready) ready"' <<<"$report")"
 
   # Drafts, when readyDrafts is on: marked ready (not one a session on this Mac works on); the next pass takes them.
@@ -467,7 +503,7 @@ prs_run() {  # prs_run <dry: 1 or "">
     key="$(jq -r .key <<<"$row")"; repo="$(jq -r .repo <<<"$row")"; pr="$(jq -r .pr <<<"$row")"
     if [ -z "$dry" ] && ! jq -e '.autoMerge' <<<"$conf" >/dev/null; then prs_skip "$row" "autoMerge is off"; continue; fi
     case " $pushed " in *" $key "*) continue ;; esac
-    [ -n "$speed" ] || case " $bases " in *" $repo:$(jq -r .base <<<"$row") "*) prs_skip "$row" "another pull request was merged into $(jq -r .base <<<"$row") in this pass"; continue ;; esac
+    [ -n "$speed" ] || [ "$train" = 1 ] || case " $bases " in *" $repo:$(jq -r .base <<<"$row") "*) prs_skip "$row" "another pull request was merged into $(jq -r .base <<<"$row") in this pass"; continue ;; esac
     if printf '%s\n' "$busy" | grep -qxF "$(printf '%s' "$repo" | tr '[:upper:]' '[:lower:]')$(printf '\t')$(jq -r .head <<<"$row")"; then prs_skip "$row" "a Claude Code session on this Mac is working on this branch"; continue; fi
     if prs_tried merge "$key" "$([ -n "$speed" ] && echo 120 || echo 21600)"; then prs_skip "$row" "tried once at this commit"; continue; fi
     if [ "$perMerge" -gt 0 ] && [ "$merges" -ge "$perMerge" ]; then prs_skip "$row" "cap of $perMerge merges per pass reached"; continue; fi
@@ -476,6 +512,16 @@ prs_run() {  # prs_run <dry: 1 or "">
     merges=$((merges + 1)); bases="$bases $repo:$(jq -r .base <<<"$row")"
     if [ -n "$dry" ]; then prs_put --argjson r "$row" '.run.actions += [{kind: "merge", repo: $r.repo, pr: $r.pr, key: $r.key, result: "would", detail: ""}]'
       echo "  would merge $repo#$pr"; continue; fi
+    if [ "$train" = 1 ]; then
+      # the base into the branch first; a branch that moved or a conflict that could not be resolved waits
+      prs_put --argjson r "$row" --argjson now "$(prs_now)" '.running = {key: $r.key, repo: $r.repo, pr: $r.pr, at: $now}'
+      if prs_train_prepare "$row" "$repo"; then prs_put '.running = null'; prs_train_merge "$row" "$repo" "$PRS_SHA" || true
+      else prs_put '.running = null'
+        if [ "$PRS_R" = moved ] || [ "$PRS_R" = claudedown ]; then prs_skip "$row" "$PRS_D"; merges=$((merges - 1))
+        else prs_event resolve "$row" failed "$PRS_D (merge train)"; fi
+      fi
+      continue
+    fi
     if why="$(prs_gh_merge "$row" "$repo")"; then m="$why"
       prs_event merge "$row" merged "merged into $(jq -r .base <<<"$row") ($m)"
     else prs_event merge "$row" failed "gh pr merge: $(printf '%s' "$why" | head -1 | cut -c1-160)"; fi
@@ -519,7 +565,7 @@ prs_run() {  # prs_run <dry: 1 or "">
     if [ -n "$offload" ] && [ "$kind" = resolve ] && prs_cloud_handover "$row" "the Mac is overloaded (load guard)"; then
       prs_skip "$row" "with the Claude routine (the Mac is overloaded)"; n=$((n - 1)); continue
     fi
-    if [ "$kind" = update ]; then
+    if [ "$kind" = update ] && [ "$trainall" != 1 ]; then
       if gh api -X PUT "repos/$repo/pulls/$pr/update-branch" -f expected_head_sha="$(jq -r .headOid <<<"$row")" </dev/null >/dev/null 2>&1; then
         prs_event update "$row" pushed "GitHub merged $(jq -r .base <<<"$row") into the branch"
       else prs_event update "$row" failed "GitHub did not update the branch"; fi
@@ -534,8 +580,14 @@ prs_run() {  # prs_run <dry: 1 or "">
       fi
       # A branch that moved is not an attempt: the next pass reads the new head.
       if [ "$PRS_R" = moved ]; then prs_skip "$row" "$PRS_D"; n=$((n - 1)); continue; fi
+      if [ "$PRS_R" = current ]; then PRS_R=pushed; PRS_D="$PRS_D (nothing to push)"; fi
       prs_event resolve "$row" "$PRS_R" "$PRS_D"
       [ "$PRS_R" != failed ] || prs_cloud_handover "$row" "$PRS_D" || true
+      # In the train with checks ignored: merged at the commit just pushed, in this pass.
+      if [ "$trainall" = 1 ] && [ "$PRS_R" = pushed ] && [ -n "$PRS_SHA" ] && [ "$(jq -r .cross <<<"$row")" != true ] \
+         && { [ "$perMerge" = 0 ] || [ "$merges" -lt "$perMerge" ]; } && [ -n "$(prs_merge_method "$row")" ]; then
+        merges=$((merges + 1)); prs_train_merge "$row" "$repo" "$PRS_SHA" || true
+      fi
     fi
     pushed="$pushed $key"
   done 3< <(jq -c '.prs[] | select(.state == "conflict" or .state == "behind")' <<<"$report")

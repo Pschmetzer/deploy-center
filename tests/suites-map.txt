@@ -101,6 +101,9 @@ tests/nightly-tests.sh providers/*
 tests/nightly-tests.sh tests/fixtures/*
 tests/nightly-tests.sh tests/cli/*
 tests/nightly-tests.sh tests/providers/*
+tests/nightqueue-tests.sh lib/x-night-queue.sh
+tests/nightqueue-tests.sh lib/x-tasks.sh
+tests/nightqueue-tests.sh deploys
 tests/bughunt-tests.sh deploys
 tests/bughunt-tests.sh lib/*
 tests/bughunt-tests.sh providers/*
@@ -166,6 +169,8 @@ tests/localsessions-tests.sh tests/providers/*
 tests/control-tests.sh deploys
 tests/control-tests.sh lib/x-control.sh
 tests/control-tests.sh integrations/claude-code/scripts/*
+tests/control-nudge-tests.sh lib/x-control.sh
+tests/control-nudge-tests.sh integrations/claude-code/scripts/session-beacon.sh
 tests/desktopsessions-tests.sh deploys
 tests/desktopsessions-tests.sh lib/*
 tests/desktopsessions-tests.sh tests/fixtures/*
@@ -371,3 +376,5 @@ tests/cloudfit-tests.sh lib/x-cloud-fit.sh
 tests/cloudfit-tests.sh lib/perf*
 tests/cloudfit-tests.sh lib/morning*
 tests/cloudfit-tests.sh deploys
+tests/buildcache-tests.sh lib/x-build-cache.sh
+tests/buildcache-tests.sh deploys

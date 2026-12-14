@@ -29,7 +29,7 @@ guard|file:guard.json|deploys guard status|Auto-deploy back on somewhere? The gu
 nightly|file:nightly.json|deploys nightly schedule on 03:00|A security check on every repo each night; only new findings count.
 team|file:team-repos|deploys team add <owner/repo>|Share the window, groups and ignored projects with your team in a deploy-center.json.
 rollback|journal:rollback|deploys rollback <project>|Production back to the deploy before, on whichever platform it is on.
-verify|journal:verif|deploys verify <project> --path /health|After a deploy: ask the site three times; on a 5xx or no answer it says so.
+verify|file:health-paths.json+journal:Check failed|deploys verify <project> --path /health|After a deploy: ask the site three times; on a 5xx or no answer it says so.
 outages|-|deploys outages --days 30|Every outage of the last days with start, end and length, longest first.
 health|-|deploys health|A score from 0 to 100 per project from failures, recovery and the age of what is live.
 preview|-|deploys preview <project>|What a production deploy would do (commits, files, risk, rules, window, budget) before it starts.

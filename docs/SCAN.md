@@ -48,6 +48,10 @@ deploys scan list               the same as a table
 deploys scan log <id>           Claude's report of one scan
 ```
 
+Without a branch, `scan start` and `check start` take the repo's default branch (`main` when GitHub cannot be asked).
+The fix PR never carries changes under `.github/`, `.gitlab-ci.yml`, `.circleci/` or `.husky/`: CI and git hooks stay
+as they are, even when Claude touched them.
+
 ## Security check: OSV-Scanner, gitleaks and Semgrep
 
 "Security check" (right-click a row, or the project's details) runs three free tools on a fresh copy of the repo, on this Mac:

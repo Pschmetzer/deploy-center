@@ -255,7 +255,10 @@ deno_latest() {
 }
 deno_cli_latest() {
   deno_valid "${1:-}" || die "Deno Deploy: \"${1:-}\" is not a project name"
-  deno_deployments "$1" || die "Deno Deploy: could not read the deployments of $1"
+  local ds
+  ds="$(deno_deployments_prod "$1")" || die "Deno Deploy: could not read the deployments of $1"
+  # Like the list: the production branch only, never a preview branch's (deploys deno history shows all).
+  printf '%s' "$ds" | jq -c --argjson br "$(deno_branches)" --arg p "$1" "$DENO_JQ"'prod($br[$p])'
 }
 
 deno_url() {

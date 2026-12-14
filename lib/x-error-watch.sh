@@ -43,7 +43,12 @@ x_error_watch_main() {
   rounds=$(( minutes * 60 / every )); [ "$rounds" -ge 1 ] || rounds=1
   seen="$(mktemp)" || die "Could not make a temp file"
   while [ "$i" -le "$rounds" ]; do
-    log="$( { "$SELF" logs "$p" 200 --runtime 2>/dev/null || true; } | af_mask)" || log=""
+    if log="$("$SELF" logs "$p" 200 --runtime 2>/dev/null)"; then log="$(printf '%s\n' "$log" | af_mask)" || log=""
+    else
+      # A log that cannot be read at the start is no all clear (a platform without runtime logs, a wrong name).
+      [ "$first" = 0 ] || { rm -f "$seen"; die "Could not read the runtime log of $p (deploys logs $p --runtime)"; }
+      log=""
+    fi
     new="$(error_watch_new "$seen" "$log")"
     # The first read is what was there before: it only fills the seen lines.
     if [ "$first" = 1 ]; then first=0
@@ -52,7 +57,7 @@ x_error_watch_main() {
       n=0; [ -z "$errs" ] || n="$(printf '%s\n' "$errs" | wc -l | tr -d ' ')"
       total=$((total + n))
       [ -n "$sample" ] || sample="$(printf '%s\n' "$errs" | head -n 1 | cut -c1-200)"
-      [ "${json:-0}" = 1 ] || [ "$n" = 0 ] || echo "$(date -u +%H:%M:%S) $n new error line(s), $total in all${sample:+ (first: $sample)}"
+      [ "${json:-0}" = 1 ] || [ "$n" = 0 ] || echo "$(date +%H:%M:%S) $n new error line(s), $total in all${sample:+ (first: $sample)}"
     fi
     i=$((i + 1))
     [ "$i" -gt "$rounds" ] || sleep "$every"

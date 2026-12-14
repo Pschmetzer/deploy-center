@@ -50,7 +50,7 @@ x_asof_main() {
   done
   [ -n "$spec" ] || die_usage "Usage: deploys asof <7d|36h|YYYY-MM-DD> [--project <p>] [--json]"
   now="$(date +%s)"
-  t="$(asof_when "$spec" "$now")"
+  t="$(asof_when "$spec" "$now")" || t=""   # 99999d or 2026-13-45: no moment, said below (set -e would end it silently)
   [ -n "$t" ] || die_usage "\"$spec\" is no moment: use 7d, 36h or a date (YYYY-MM-DD, the end of that day, UTC)"
   [ "$t" -le "$now" ] || die_usage "$spec is in the future"
   j="$(journal_file)"; [ -f "$j" ] || j=/dev/null

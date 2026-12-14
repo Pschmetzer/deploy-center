@@ -79,6 +79,22 @@ sched_every_status() {
       pathMissing:($miss | split(" ") | map(select(. != "")))}' "$f" 2>/dev/null \
     || echo '{"minutes":null,"args":[],"scheduled":false,"pathMissing":[]}'
 }
+# sched_last <launchd label> <log name>: {lastExit, log, logAt, logTail} of a scheduled job (IDEEN-11 #491): the exit code
+# launchd keeps of the last run, the job's log, when it was last written and its last three lines. null where unknown.
+sched_last() {
+  local ex="" f="" at="" tail=""
+  if command -v launchctl >/dev/null 2>&1; then
+    ex="$(launchctl print "gui/$(id -u)/$1" 2>/dev/null | sed -n 's/^[[:space:]]*last exit code = \([0-9-][0-9]*\).*/\1/p' | head -n 1)"
+  fi
+  for f in "$HOME/Library/Logs/$2.log" "$HOME/.local/state/deploys-$2.log" ""; do [ -z "$f" ] || [ ! -f "$f" ] || break; done
+  if [ -n "$f" ]; then at="$(mtime "$f" 2>/dev/null)" || at=""; tail="$(tail -n 3 "$f" 2>/dev/null | cut -c1-200)"; fi
+  jq -nc --arg ex "$ex" --arg f "$f" --arg at "$at" --arg t "$tail" '{lastExit:(if $ex == "" then null else ($ex | tonumber? // null) end),
+    log:(if $f == "" then null else $f end), logAt:(if $at == "" then null else ($at | tonumber? // null) end),
+    logTail:(if $t == "" then [] else ($t | split("\n")) end)}'
+}
+sched_last_text() {  # <the JSON of sched_last>: one line, or nothing when the job never ran
+  jq -r 'select(.logAt != null or .lastExit != null) | "  last run: \(if .logAt then (.logAt | strflocaltime("%Y-%m-%d %H:%M")) else "?" end)\(if .lastExit != null then ", exit \(.lastExit)" else "" end)\(if .log then " (log: \(.log))" else "" end)", (.logTail[] | "    " + .)' <<<"$1"
+}
 sched_every_text() {  # <the JSON of sched_every_status>
   jq -r 'if .minutes == null then "off"
     else "every \(if .minutes % 60 == 0 then "\(.minutes / 60) h" else "\(.minutes) min" end)\(if (.args | length) > 0 then " (\(.args | join(" ")))" else "" end): \(if .scheduled then "on" else "set, but launchd has no job (deploys schedule every again)" end)" end' <<<"$1"
@@ -237,11 +253,13 @@ schedule_main() {
       on=false; [ -f "$(job_plist "$DAILY_LABEL")" ] && command -v launchctl >/dev/null 2>&1 && launchctl print "gui/$(id -u)/$DAILY_LABEL" >/dev/null 2>&1 && on=true
       st="$(jq -c --argjson on "$on" --arg miss "$(job_missing "$DAILY_LABEL")" --argjson sk "$(sched_skip_load)" '.daily + {scheduled:$on, pathMissing:($miss | split(" ") | map(select(. != ""))), skipped:$sk}' "$sf" 2>/dev/null \
         || echo '{"at":null,"args":[],"scheduled":false,"pathMissing":[],"skipped":[]}')"
-      st="$(jq -c --argjson e "$(sched_every_status)" --argjson n "$(sched_named)" '. + {every:$e, named:$n}' <<<"$st")"
+      st="$(jq -c --argjson e "$(sched_every_status)" --argjson n "$(sched_named)" --argjson ld "$(sched_last "$DAILY_LABEL" DeployCenter-daily)" \
+        --argjson le "$(sched_last "$EVERY_LABEL" DeployCenter-every)" '. + {every:($e + {last:$le}), named:$n, last:$ld}' <<<"$st")"
       if [ "${json:-0}" = 1 ]; then echo "$st"
-      elif [ "$(jq -r '.every.scheduled // false' <<<"$st")" = true ] || [ "$(jq -r '.every.minutes // empty' <<<"$st")" != "" ]; then sched_every_text "$(jq -c .every <<<"$st")"
+      elif [ "$(jq -r '.every.scheduled // false' <<<"$st")" = true ] || [ "$(jq -r '.every.minutes // empty' <<<"$st")" != "" ]; then sched_every_text "$(jq -c .every <<<"$st")"; sched_last_text "$(jq -c .every.last <<<"$st")"
         jq -r '.named // {} | to_entries[] | "daily \"\(.key)\" at \(.value.at)\(if (.value.args | length) > 0 then " (\(.value.args | join(" ")))" else "" end)"' <<<"$st"
       else echo "$st" | jq -r 'if .at then "daily at \(.at)\(if (.args | length) > 0 then " (\(.args | join(" ")))" else "" end): \(if .scheduled then "on" else "set, but launchd has no job (deploys schedule daily again)" end)\(if (.skipped | length) > 0 then "; skips \(.skipped | join(", "))" else "" end)" else "off" end'
+        [ "$(jq -r '.at // empty' <<<"$st")" = "" ] || sched_last_text "$(jq -c .last <<<"$st")"
         jq -r '.named // {} | to_entries[] | "daily \"\(.key)\" at \(.value.at)\(if (.value.args | length) > 0 then " (\(.value.args | join(" ")))" else "" end)"' <<<"$st"; fi ;;
     *) die "Usage: deploys schedule daily [HH:MM] [--when-green] [--by-rules] [--strict] | every <15m|30m|1h> [--skip-failed] | every off | off | status [--json] | skip-next [--days N] | skip <YYYY-MM-DD>... [--undo] | skip-clear" ;;
   esac
