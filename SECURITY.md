@@ -274,6 +274,16 @@ does not match, checked before the archive is unpacked (`SUVerifyUpdateBeforeExt
 Sparkle also checks the new app's code signature against the running one. Nothing is installed
 while deploys are running. A self-built (ad hoc signed) app is still checked against the EdDSA key.
 
+## What you can check yourself
+
+- **The download.** `integrations/VERIFY.md` shows the SHA-256, `codesign` and `spctl` checks for the app and the CLI.
+- **That nothing deploys on its own.** `deploys guard status` and `deploys list --auto` show where auto-deploy is on;
+  `deploys journal` lists every start, rollback and forced start with where it came from (app, CLI, MCP, Action).
+- **Where your keys are.** `deploys creds` names the source of each key (environment, keychain, the platform's login),
+  whether it is accepted and how old it is; `deploys secrets <project>` looks for keys in the lines about to go live.
+- **What an agent may do.** `deploys config` shows the effective settings, `DEPLOYS_MCP_ALLOW_*` included.
+- **What a bug report shows.** `deploys where --support` prints only versions, the system and which logins work.
+
 ## Known limits
 
 - Project icons: the app follows icon links in the project's own page, which may point at another
