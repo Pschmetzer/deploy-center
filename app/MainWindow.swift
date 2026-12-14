@@ -329,12 +329,10 @@ struct ContentView: View {
         .accessibilityLabel(L("Sort", "Sortieren"))
     }
 
-    private var changedCount: Int { scopes.map { Self.changedShown(store, $0) }.reduce(0, +) }
-
     private var changedToggle: some View {
         Toggle(isOn: Binding(get: { onlyChanged }, set: { onlyChanged = $0 })) {
             // On or off is seen by the symbol, not only by the button's ground.
-            Label(HeaderFold.changedOnlyTitle(changedCount), systemImage: onlyChanged ? "checkmark.circle.fill" : "circle")
+            Label(HeaderFold.changedOnlyTitle, systemImage: onlyChanged ? "checkmark.circle.fill" : "circle")
                 .labelStyle(.titleAndIcon)
         }
         .toggleStyle(.button)
@@ -346,7 +344,7 @@ struct ContentView: View {
     /// The header's tools as one menu, for a narrow window.
     private var foldedTools: some View {
         Menu {
-            Toggle(HeaderFold.changedOnlyTitle(changedCount), isOn: Binding(get: { onlyChanged }, set: { onlyChanged = $0 }))
+            Toggle(HeaderFold.changedOnlyTitle, isOn: Binding(get: { onlyChanged }, set: { onlyChanged = $0 }))
             Picker(L("Sort", "Sortieren"), selection: $sortOrder) { sortChoices }
             Menu(L("Saved searches", "Gespeicherte Suchen")) { savedSearchItems }
         } label: {
@@ -419,7 +417,8 @@ struct ContentView: View {
                 VStack(spacing: 0) { summaryBar; quickFilters }
             }
             if !allItems.isEmpty {
-                ActiveFilterChips(search: $search, onlyChanged: Binding(get: { onlyChanged }, set: { onlyChanged = $0 }))
+                ActiveFilterChips(search: $search, onlyChanged: Binding(get: { onlyChanged }, set: { onlyChanged = $0 }),
+                                  platformChip: chipPlatforms.count > 1)
             }
             if !nothingConnected { SavingsEntry(store: store) }
             content
@@ -1237,13 +1236,15 @@ struct ContentView: View {
         }
     }
 
+    /// The platforms the platform chip cycles through; only under "All": on one tab it would empty the list.
+    private var chipPlatforms: [String] { showsAll ? providers.compactMap(\.platform).map(\.cli) : [] }
+
     /// One line over the list: what waits to go live (and the saving, when known), and the build costs
     /// as one number that opens the chart.
     @ViewBuilder private var quickFilters: some View {
         if !allItems.isEmpty {
             QuickFilterBar(search: $search, items: scopes.flatMap { store.items[$0] ?? [] }.filter { !store.isHidden($0) },
-                           // Only under "All": on one tab the chip would empty the list.
-                           platforms: showsAll ? providers.compactMap(\.platform).map(\.cli) : [])
+                           platforms: chipPlatforms)
         }
     }
 
