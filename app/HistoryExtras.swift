@@ -48,12 +48,13 @@ struct DayTimeline: View {
 
 struct JournalPRList: View {
     let prs: [ShippedPR]
+    var repo: String? = nil
     var mask: (String) -> String = Demo.mask
 
     var body: some View {
         DisclosureGroup(prs.count == 1 ? L("1 pull request", "1 Pull Request") : L("\(prs.count) pull requests", "\(prs.count) Pull Requests")) {
             ForEach(prs) { p in
-                Text("#\(p.n) " + (Demo.on ? mask(p.title) : p.title)).font(.caption).lineLimit(2)
+                Text(GitHost.prLabel(repo, p.n) + " " + (Demo.on ? mask(p.title) : p.title)).font(.caption).lineLimit(2)
                     .frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
             }
         }

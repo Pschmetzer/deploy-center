@@ -78,7 +78,7 @@ struct ConfirmExtras: View {
                         VStack(alignment: .leading, spacing: 4) {
                             ForEach(withPRs, id: \.id) { i in
                                 Text(Demo.mask(i.name)).font(.caption.weight(.semibold))
-                                ForEach(i.pendingList ?? []) { p in Text("#\(p.n) " + title(p.title)).font(.caption).lineLimit(1) }
+                                ForEach(i.pendingList ?? []) { p in Text(GitHost.prLabel(i.repo, p.n) + " " + title(p.title)).font(.caption).lineLimit(1) }
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)

@@ -654,7 +654,7 @@ struct JournalView: View {
                 Text(t).font(.caption).foregroundStyle(Color.warningText).padding(.leading, 26)
             }
             if let prs = e.prs, !prs.isEmpty {
-                JournalPRList(prs: prs).padding(.leading, 26)
+                JournalPRList(prs: prs, repo: e.repo).padding(.leading, 26)
             }
             if let n = e.note {
                 Label(n, systemImage: "text.bubble").font(.caption).lineLimit(2).padding(.leading, 26)

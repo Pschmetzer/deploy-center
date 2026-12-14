@@ -18,6 +18,8 @@
 - Providers: a Railway rollback reports the new deployment (or no id), not the old one it goes back to, so watching it no longer ends as "canceled"; a Cloudflare rollback stops at a refused project name instead of calling the API with half a path.
 - Docs: the German CLI page now lists `traffic`, `comments`, `crons`, `retention`, `purge`, `maintenance`, `attack-mode`, `ci-rerun`, `render-scale`, `render-job`, `vercel-budget` and the platforms’ own commands.
 - Providers: Deno Deploy's list and `latest` show the production branch, not a preview branch's newer deployment (as a deploy already did); a Northflank list reads the key once instead of for every page and build; Heroku names a rollback by release id "release …"; a Firebase deploy with an unusable answer frees its start lock.
+- Mac app: the pull request lines of a project link to GitLab merge requests too and write them "!12", as GitLab does. The "M live" count in the header follows the project lists (it could show too few until the next 15-minute check).
+
 - Homebrew installs now carry the changelog and the shortcut list, so `deploys whatsnew` and `deploys shortcuts` work; the Mac load widget says "full in 1 day"; the lock-screen problems widget names the day of an older state, and "since" follows the widget language; `scripts/bump.sh` stops when jq cannot read the lockfile.
 - `schedule every` without launchd prints a cron line that keeps its interval (45m becomes every 30 minutes and says so; `*/45` ran at :00 and :45); `deploy-changed --dry-run --yes` exits 2.
 - Info Center (Check > Info Center, `deploys overview`): per repo what Codex, gitleaks, Semgrep and OSV-Scanner found and which fix pull requests followed.
