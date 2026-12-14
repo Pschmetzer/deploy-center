@@ -1250,8 +1250,11 @@ rm -rf "$glabcfg"
 expect "githost_of: Bitbucket is neither" "$(githost_of https://bitbucket.org/me/app)" "unknown"
 expect "slug: GitHub stays owner/name, GitLab keeps its host" \
   "$(jq -nc "[\"https://github.com/me/app.git\", \"https://gitlab.com/g/s/app.git\"] | map($GITHOST_SLUG_JQ)")" '["me/app","gitlab.com/g/s/app"]'
+# The input is piped in: bash 3.2 brace-expands {a,b} inside "$(…)", so jq got broken programs and both
+# sides came out empty.
+links='[{"type":"github","org":"me","repo":"app"},{"type":"gitlab","projectUrl":"https://gitlab.com/g/app"}]'
 expect "slug of a Vercel link: GitHub and GitLab" \
-  "$(jq -nc "[{type:\"github\",org:\"me\",repo:\"app\"},{type:\"gitlab\",projectUrl:\"https://gitlab.com/g/app\"}] | map($GITHOST_VERCEL_LINK_JQ)")" '["me/app","gitlab.com/g/app"]'
+  "$(jq -c "map($GITHOST_VERCEL_LINK_JQ)" <<<"$links")" '["me/app","gitlab.com/g/app"]'
 expect "GitLab dates with fractions and offsets" \
   "$(jq -nc "$GITLAB_JQ"'["2026-01-02T01:00:00.000+01:00","2026-01-01T18:30:00-05:30","2026-01-02T00:00:00Z"] | map(gldate)')" '[1767312000,1767312000,1767312000]'
 

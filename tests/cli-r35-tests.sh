@@ -14,7 +14,16 @@ tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 export DEPLOYS_CONFIG="$tmp/config" HOME="$tmp/home" NO_COLOR=1 DEPLOYS_TESTING=1 DEPLOYS_JOURNAL="$tmp/journal.jsonl" TZ=UTC
 mkdir -p "$HOME" "$DEPLOYS_CONFIG" "$tmp/bin"
 # No launchctl here (as on Linux): the schedules write their files and say how to run them from cron.
-pathnolc=""; IFS=: read -ra parts <<<"$PATH"; for d in "${parts[@]}"; do [ -x "$d/launchctl" ] || pathnolc="$pathnolc${pathnolc:+:}$d"; done
+# A folder that has one (on macOS /bin, which also holds bash) is replaced by links to everything else in it.
+pathnolc="" i=0; IFS=: read -ra parts <<<"$PATH"
+for d in "${parts[@]}"; do
+  if [ -x "$d/launchctl" ]; then
+    m="$tmp/nolc$((i += 1))"; mkdir -p "$m"
+    for f in "$d"/*; do [ "${f##*/}" = launchctl ] || ln -s "$f" "$m/"; done
+    d="$m"
+  fi
+  pathnolc="$pathnolc${pathnolc:+:}$d"
+done
 cli() { PATH="$pathnolc" bash ./deploys "$@"; }
 
 cli schedule daily 03:00 >/dev/null 2>&1; expect "schedule daily without launchctl: exit 0" "$?" 0

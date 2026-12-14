@@ -13,9 +13,10 @@ has "Tokyo: into Saturday" "$out" "Fri 12-11 23:00 - Sat 08:00"
 has "over midnight in Berlin" "$out" "Fri 12-11 22:00 - Sat 06:00"
 has "the reason" "$out" "night"
 j="$(cli zones --zones Europe/Berlin,America/New_York --days 1 --json)"
-expect "json: two closed times on day one" "$(jq '.closed | length' <<<"$j")" "2"
-expect "json: New York of the first" "$(jq -c '.closed[0].local["America/New_York"]' <<<"$j")" '{"from":"2026-12-11T09:00","to":"2026-12-11T18:00"}'
-expect "json: the epochs" "$(jq -c '.closed[0] | [.start, .end]' <<<"$j")" '[1796997600,1797030000]'
+expect "json: day one, and the night that began the evening before" "$(jq '.closed | length' <<<"$j")" "3"
+expect "json: that night, Thursday 22:00 to Friday 06:00 in Berlin" "$(jq -c '.closed[0] | [.start, .end]' <<<"$j")" '[1796936400,1796965200]'
+expect "json: New York of the first" "$(jq -c '.closed[1].local["America/New_York"]' <<<"$j")" '{"from":"2026-12-11T09:00","to":"2026-12-11T18:00"}'
+expect "json: the epochs" "$(jq -c '.closed[1] | [.start, .end]' <<<"$j")" '[1796997600,1797030000]'
 expect "a date rule only on its day" "$(cli zones --zones UTC --days 14 --json | jq '[.closed[] | select(.reason | test("2026-12-24"))] | length')" "1"
 # zones.json names the team's zones
 echo '{"zones":["Asia/Kolkata","UTC"]}' > "$DEPLOYS_CONFIG/zones.json"
@@ -23,7 +24,7 @@ has "zones.json is read" "$(cli zones --days 1)" "Asia/Kolkata"
 has "a half-hour zone" "$(cli zones --days 1)" "Fri 12-11 19:30 - Sat 04:30"
 # summer time: a window in Berlin reads one hour closer to UTC in July
 export DEPLOYS_NOW="fri 10:00 2027-07-02"
-expect "summer time is kept" "$(cli zones --zones UTC --days 1 --json | jq -r '.closed[0].local.UTC.from')" "2027-07-02T13:00"
+expect "summer time is kept" "$(cli zones --zones UTC --days 1 --json | jq -r '.closed[1].local.UTC.from')" "2027-07-02T13:00"
 cli zones --zones ../etc/passwd >/dev/null 2>&1; expect "a path is no zone: exit 2" "$?" "2"
 cli zones --zones Mars/Olympus >/dev/null 2>&1; expect "an unknown zone: exit 2" "$?" "2"
 cli zones --days 0 >/dev/null 2>&1; expect "--days 0: exit 2" "$?" "2"

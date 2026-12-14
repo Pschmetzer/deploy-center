@@ -35,7 +35,7 @@ struct ContentView: View {
     @ObservedObject var store: Store
     @ObservedObject private var sessionsMon = DesktopSessionsMonitor.shared   // the finished-sessions capsule keeps the bar
     @AppStorage(LocalSessionsMonitor.key) private var sessionsOn = true
-    @Environment(\.openWindow) private var openWindow
+    @Environment(\.openWindow) var openWindow
     // The tab and the filter are remembered between launches. The tab is a provider id ("vercel");
     // older versions kept "Vercel", which reads the same lowercased.
     @AppStorage("lastPlatform") private var platformRaw = "vercel"
@@ -73,41 +73,41 @@ struct ContentView: View {
         get { showAllNow ?? savedShowAll }
         nonmutating set { savedShowAll = newValue; showAllNow = nil }
     }
-    @State private var rollbackItem: Item?
+    @State var rollbackItem: Item?
     @FocusState private var searchFocused: Bool
-    @State private var unchangedItem: Item?
-    @State private var detailItem: Item?
+    @State var unchangedItem: Item?
+    @State var detailItem: Item?
     @AppStorage("showAll") private var savedShowAll = false
     @State private var showCosts = false
-    @State private var linkRepoItem: Item?
-    @State private var linkRepoText = ""
-    @State private var linkRepoError: String?
+    @State var linkRepoItem: Item?
+    @State var linkRepoText = ""
+    @State var linkRepoError: String?
     @State private var showShortcuts = false
-    @State private var pathItem: Item?
-    @State private var budgetItem: Item?
-    @State private var budgetText = ""
+    @State var pathItem: Item?
+    @State var budgetItem: Item?
+    @State var budgetText = ""
     @State private var showMessages = false
     @State private var showJournal = false
     @State private var showFirstStart = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(FirstStart.key) private var firstStartDone = false
-    @State private var pathText = ""
-    @State private var siteText = ""
-    @State private var noteItem: Item?
-    @State private var noteText = ""
-    @State private var logItem: Item?
+    @State var pathText = ""
+    @State var siteText = ""
+    @State var noteItem: Item?
+    @State var noteText = ""
+    @State var logItem: Item?
     @Environment(\.openSettings) private var openSettings
     @Environment(\.colorSchemeContrast) private var contrast
     /// A single deploy from the row menu, asked first like from the palette.
-    @State private var askDeployItem: Item?
+    @State var askDeployItem: Item?
     /// Deploy was clicked in the question: started once its sheet is gone.
     @State private var confirmedItem: Item?
     /// "Try again" of a failed run that had options (a commit, a cleared cache): kept over the question.
-    @State private var retryJob: Store.Job?
+    @State var retryJob: Store.Job?
     @State private var confirmedAll = false
     /// The rows that were ticked when "Deploy" was clicked in the confirmation: exactly these go out.
     @State private var confirmedKeys: Set<String> = []
-    @AppStorage("confirmSingleDeploy") private var confirmSingle = true
+    @AppStorage("confirmSingleDeploy") var confirmSingle = true
     @State private var confirmingStop = false
     /// The project a menu-bar click or a link asked for: the list shows exactly that one (by its
     /// `Store.key`, so "app" on Vercel is not shown with "app" on Render), or every one of that name.
@@ -172,7 +172,7 @@ struct ContentView: View {
         return providers.contains { $0.id == last } ? last : (providers.first?.id ?? "vercel")
     }
     /// The app's loader for that provider; nil for one the app cannot list yet.
-    private var platform: Platform? { Platform.allCases.first { $0.cli == currentId } }
+    var platform: Platform? { Platform.allCases.first { $0.cli == currentId } }
     private var currentLabel: String { providers.first { $0.id == currentId }?.label ?? currentId }
 
     /// Projects with changes on a platform, without the hidden ones: the list leaves them out too.
@@ -1153,7 +1153,7 @@ struct ContentView: View {
     /// One project (row menu, retry, palette, a commit in the details): the same way as the ticked
     /// ones – a closed deploy window asks first. A red CI never holds it back. A preview
     /// is not live, the script lets it through the window as well.
-    private func deployOne(_ item: Item, preview: Bool = false, sha: String? = nil, clearCache: Bool = false) {
+    func deployOne(_ item: Item, preview: Bool = false, sha: String? = nil, clearCache: Bool = false) {
         guard !preview else { store.deployOne(item, preview: true); return }
         Task {
             if let w = await store.deployWindow(), w.denied {
@@ -1838,7 +1838,7 @@ struct ContentView: View {
     }
     /// Repeats what failed: a preview stays a preview, a rollback goes to its question, a deploy keeps
     /// its commit and cache setting.
-    private func retryRow(_ item: Item, ask: Bool) {
+    func retryRow(_ item: Item, ask: Bool) {
         switch store.failedAttempt(item) {
         case .rollback: rollbackItem = item
         case .deploy(let job) where job.preview: store.retry([job])
@@ -2059,163 +2059,6 @@ struct ContentView: View {
             // From a list that could not be loaded again: grey (no colour, the text keeps its contrast).
             .saturation(StaleList.greyed(item.platform, failed: failedLists, loadedAt: store.loadedAt) ? 0 : 1)
             .tag(Store.key(item))
-    }
-
-    /// Again or stop: what the row offers VoiceOver, for the mouse too.
-    @ViewBuilder private func attemptMenu(_ item: Item) -> some View {
-        if ListKeys.canRetry(item, observer: store.observer) {
-            Button(L("Try again", "Nochmal versuchen")) { retryRow(item, ask: confirmSingle) }
-        }
-        if ListKeys.canCancel(item) && !store.observer {
-            Button(L("Cancel the deploy", "Deploy abbrechen")) { store.cancel(item) }
-        }
-    }
-
-    @ViewBuilder private func copyMenu(_ item: Item) -> some View {
-        if let text = ListKeys.errorText(item) {
-            Button(L("Copy the error", "Fehler kopieren")) { Pasteboard.copy(text) }
-        }
-        if let text = Row.waitingCopy(item) {
-            Button(L("Copy the waiting commits", "Wartende Commits kopieren")) { Pasteboard.copy(text) }
-        }
-        Button(L("Copy the name", "Namen kopieren")) { Pasteboard.copy(ListKeys.nameCopy(item, demo: Demo.on)) }
-    }
-
-    /// Deploy, Log, Open site; the rest under More.
-    @ViewBuilder private func rowMenu(_ item: Item) -> some View {
-        let canDeploy = item.deployable && !item.state.isActive && !store.observer
-        let caps = store.provider(item.platform)?.caps ?? ProviderCaps()
-        LocalCheckoutMenu(repo: item.repo)
-        attemptMenu(item)
-        if store.canFixWithClaude(item) {
-            Button(L("Fix with Claude", "Mit Claude beheben")) { Task { await store.fixWithClaude(item) } }
-                .disabled(store.autofixBusy(item))
-        }
-        if item.repo != nil, !store.observer {
-            Button(store.scanRun(item)?.running == true ? L("Claude is looking for bugs …", "Claude sucht nach Bugs …")
-                                                        : L("Find bugs with Claude", "Mit Claude nach Bugs suchen")) {
-                Task { await store.scanForBugs(item) }
-            }
-            .disabled(!store.canScan(item))
-        }
-        if item.repo != nil, store.scan?.tools?.any == true {
-            Button(store.checkRun(item)?.running == true ? L("Security check running …", "Sicherheits-Check läuft …")
-                                                         : L("Security check", "Sicherheits-Check")) {
-                Task { await store.securityCheck(item) }
-            }
-            .disabled(!store.canCheck(item))
-        }
-        if canDeploy {
-            // Asks first, like the palette: with no wait set, a slip of the mouse would start a paid build.
-            // Settings → Deploy can turn that off for single deploys (both ways at once).
-            Button(confirmSingle ? Wording.goLiveEllipsis : Wording.goLive) {
-                if item.hasNewCommits || item.headSha == nil { if confirmSingle { askDeployItem = item } else { deployOne(item) } }
-                else { unchangedItem = item }
-            }
-        }
-        if let linked = store.linkedRepo(item), !store.observer {
-            Button(L("Change or remove the repo link …", "Repo-Verknüpfung ändern oder entfernen …")) { linkRepoText = linked; linkRepoError = nil; linkRepoItem = item }
-        }
-        if store.provider(item.platform)?.caps.logs ?? true {   // unknown: offered, as before
-            Button(L("Build log …", "Build-Log …")) { logItem = item }
-        }
-        if let a = store.autofixState(item), let u = AgentChips.link(a), !Demo.on {
-            Button(L("Open the fix on GitHub / claude.ai", "Fix auf GitHub / claude.ai öffnen")) { SafeLink.open(u) }
-        }
-        if let l = item.link, let u = URL(string: l) {
-            Button(L("Open site", "Seite öffnen")) { SafeLink.open(u) }
-            // One request, nothing rolled back.
-            Button(L("Check the site now", "Seite jetzt prüfen")) { Task { await store.checkSiteNow(item) } }
-        }
-        Divider()
-        Menu(L("More for this project", "Mehr zu diesem Projekt")) {
-            // One line for a chat or a ticket: name, platform, what waits (names masked in demo mode).
-            Button(L("Copy summary", "Zusammenfassung kopieren")) { Pasteboard.copy(DeployConfirm.line(item, platform: true)) }
-            copyMenu(item)
-            if let repo = item.repo, !Demo.on {
-                Button(L("Open the repo on \(GitHost(item).name)", "Repo auf \(GitHost(item).name) öffnen")) {
-                    if let u = URL(string: GitHost.web(repo)) { SafeLink.open(u) }
-                }
-                Button(L("Copy the repo address", "Repo-Adresse kopieren")) {
-                    Pasteboard.copy(GitHost.web(repo))
-                }
-            }
-            if let l = item.link, !Demo.on {
-                Button(L("Copy the site address", "Seiten-Adresse kopieren")) {
-                    Pasteboard.copy(l)
-                }
-            }
-            if let sha = item.lastSha, !sha.isEmpty, !item.triggered, !Demo.on {
-                Button(L("Copy the live commit (SHA)", "Live-Commit (SHA) kopieren")) { Pasteboard.copy(sha) }
-            }
-            if item.repo != nil {
-                Button(L("Details …", "Details …")) { detailItem = item }
-                Button(L("Open in its own window", "In eigenem Fenster öffnen")) { openWindow(id: "project", value: Store.key(item)) }
-            }
-            if canDeploy {
-                if caps.preview {
-                    Button(L("Preview deploy (not live)", "Vorschau-Deploy (nicht live)")) { deployOne(item, preview: true) }
-                }
-                if item.platform == .render {
-                    Button(L("Deploy with a cleared build cache", "Mit geleertem Build-Cache deployen") + (confirmSingle ? " …" : "")) {
-                        if confirmSingle { retryJob = Store.Job(item: item, clearCache: true); askDeployItem = item }
-                        else { deployOne(item, clearCache: true) }
-                    }
-                }
-                if store.provider(item.platform)?.caps.rollback ?? true {
-                    Button(L("Roll back production …", "Live zurückrollen …")) { rollbackItem = item }
-                }
-                if item.lastSha != nil {
-                    // `deploys pin`: the live commit is remembered as known good; the rollback question names it.
-                    Button(L("Remember the live commit as known good", "Live-Commit als bekannt gut merken")) {
-                        Task {
-                            let err = await Pins.pinLive(item)
-                            store.show(Store.Toast(text: err ?? Pins.pinnedText(item), ok: err == nil))
-                        }
-                    }
-                }
-            }
-            if let u = item.compareURL {
-                let host = GitHost(item).name
-                Button(L("Show the waiting commits on \(host)", "Wartende Commits auf \(host) ansehen")) { SafeLink.open(u) }
-            }
-            if let u = item.dashboardURL {
-                Button(L("Open in the Render dashboard", "Im Render-Dashboard öffnen")) { SafeLink.open(u) }
-            } else if item.platform == .vercel {
-                // Vercel's address needs the team's slug; the script knows it, as in the palette.
-                Button(L("Open in the Vercel dashboard", "Im Vercel-Dashboard öffnen")) {
-                    Task {
-                        do { _ = try await Tool.run(["open", item.id, "--dashboard"], timeout: 30) }
-                        catch { store.show(Store.Toast(text: Tool.shorten(error.localizedDescription), ok: false)) }
-                    }
-                }
-            }
-            Divider()
-            Button(store.isPinned(item) ? L("Unpin", "Nicht mehr anheften") : L("Pin to the top", "Oben anheften")) { store.togglePin(item) }
-            RowOrderMenu(store: store, item: item)
-            Picker(L("Colour", "Farbe"), selection: Binding(get: { store.projectColor(item) ?? "" }, set: { store.setProjectColor(item, $0.isEmpty ? nil : $0) })) {
-                Text(L("None", "Keine")).tag("")
-                ForEach(Store.projectColorNames, id: \.self) { Text(Row.tagName($0)).tag($0) }
-            }
-            Button(store.note(item) == nil ? L("Add a note …", "Notiz hinzufügen …") : L("Edit the note …", "Notiz ändern …")) {
-                noteText = store.note(item) ?? ""; noteItem = item
-            }
-            Button(L("Pages to check after deploy …", "Seiten für die Prüfung nach dem Deploy …")) {
-                pathText = store.healthPath(item); siteText = store.siteText(item); pathItem = item
-            }
-            if item.platform == .vercel {
-                Button(L("Monthly budget …", "Monatsbudget …")) {
-                    budgetText = ListKeys.budgetDraft(store.projectBudget(item)); budgetItem = item
-                }
-            }
-            Toggle(L("Critical: type the name to go live", "Kritisch: zum Live-Schalten Namen tippen"),
-                   isOn: Binding(get: { store.isCritical(item) }, set: { _ in store.toggleCritical(item) }))
-            Button(L("Hide", "Ausblenden")) {
-                // A hidden project must not go out with the next deploy.
-                if item.selected { store.toggle(item.platform, item.id) }
-                store.hideWithUndo(item)
-            }
-        }
     }
 
     /// The saved copy may be hours old; tick from what is true now. If reading it again failed,
