@@ -103,7 +103,7 @@ perf_procs() {
       if (a ~ /claude-code\/[^ ]*\/claude( |$)|\/claude\/versions\/[0-9][^ \/]*( |$)|@anthropic-ai\/claude-code\/cli\.js|\/bin\/claude( |$)|^claude( |$)|^claude-[0-9][^ ]*( |$)/) return "claude"
       if (a ~ /Claude\.app\//) return "claudeapp"
       if (a ~ /Google Chrome|Chromium/) return "chrome"
-      if (a ~ /com\.docker|Docker\.app|Virtualization\.VirtualMachine|qemu/) return "docker"
+      if (a ~ /com\.docker|Docker\.app|OrbStack|orbstack|Virtualization\.VirtualMachine|qemu|colima|limactl/) return "docker"
       if (ischeck(a)) return "checks"
       if (a ~ /[Mm][Cc][Pp]/ && a ~ /node|python|uvx?( |$)|npm|npx|bun|deno/) return "mcp"
       if (a ~ /next dev|next-server|vite( |$)|webpack-dev|nodemon|esbuild/) return "dev"
@@ -116,7 +116,7 @@ perf_procs() {
     END {
       for (p in G) if (G[p] == "claude" && G[par[p]] != "claude") ses++
       for (p in sf) if (!(p in G) && sf[p]) ses++
-      lab["claude"] = "Claude Code sessions"; lab["claudeapp"] = "Claude app"; lab["chrome"] = "Chrome"; lab["docker"] = "Docker and VMs"
+      lab["claude"] = "Claude Code sessions"; lab["claudeapp"] = "Claude app"; lab["chrome"] = "Chrome"; lab["docker"] = "Docker, OrbStack and VMs"
       lab["mcp"] = "MCP servers"; lab["checks"] = "Checks and builds"; lab["dev"] = "Dev servers"; lab["xcode"] = "Xcode and Swift"; lab["other"] = "Other"
       # A run counts once: the topmost check of its tree (a shell or npm between two checks does not split it).
       for (p in G) { r = ""; q = p; for (d = 0; d < 40 && (q in G); d++) { if (G[q] == "checks") r = q; if (!(q in par) || par[q] == q) break; q = par[q] }
@@ -459,6 +459,9 @@ perf_main() {
     mcp)
       declare -F perf_mcp_main >/dev/null || { echo "perf mcp needs lib/perfmcp.sh next to perf.sh" >&2; return 1; }
       perf_mcp_main ${rest[@]+"${rest[@]}"} ;;
+    maint)
+      declare -F perf_maint_main >/dev/null || { echo "perf maint needs lib/perfmaint.sh next to perf.sh" >&2; return 1; }
+      perf_maint_main ${rest[@]+"${rest[@]}"} ;;
     finished)
       declare -F perf_finished_main >/dev/null || { echo "perf finished needs lib/perffinished.sh next to perf.sh" >&2; return 1; }
       perf_finished_main ${rest[@]+"${rest[@]}"} ;;
@@ -468,7 +471,7 @@ perf_main() {
     clean|reap|tick|resume|install|uninstall|hook)
       declare -F perfclean_main >/dev/null || { echo "perf $sub needs lib/perfclean.sh next to perf.sh" >&2; return 1; }
       perfclean_main "$sub" ${rest[@]+"${rest[@]}"} ;;
-    *) echo "Usage: deploys perf status|wait|gate|brake|clean|reap|shed|finished|mcp|consumers|docker|stop|wake|resume|install|uninstall|hook [--json]" >&2; return 2 ;;
+    *) echo "Usage: deploys perf status|wait|gate|brake|clean|reap|shed|finished|maint|mcp|consumers|docker|stop|wake|resume|install|uninstall|hook [--json]" >&2; return 2 ;;
   esac
 }
 
