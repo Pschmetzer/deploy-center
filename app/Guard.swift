@@ -136,7 +136,8 @@ struct GuardSettings: View {
                     await run(["autodeploy", "allow", platform, project, String(hours)], show: true)
                     if !job.failed {
                         AllowanceReason.set(reason, for: AllowanceReason.id(platform: platform, project: project))
-                        AllowanceReason.sync(status?.allowances ?? [])
+                        // Without a status that was read, nothing is reconciled: that would drop every reason.
+                        if readError == nil, let s = status { AllowanceReason.sync(s.allowances) }
                     }
                 }
             }

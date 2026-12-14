@@ -205,7 +205,7 @@ final class LocalSessionsMonitor: ObservableObject {
     func refresh() async {
         guard UserDefaults.standard.object(forKey: Self.key) as? Bool ?? true else { return }
         do {
-            let s = try await Tool.json(["local-sessions", "--json"], as: LocalSessionsSnapshot.self, timeout: 30)
+            let s = try await Tool.json(["local-sessions", "--json"], as: LocalSessionsSnapshot.self, timeout: 30, background: true)
             if s != snapshot { snapshot = s }
             let ids = s.sessions.map { (id: $0.sessionId, cwd: $0.cwd) }
             let m = await Task.detached(priority: .utility) { LocalSessionModels.counts(ids) }.value

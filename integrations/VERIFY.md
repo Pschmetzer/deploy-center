@@ -77,3 +77,19 @@ shasum -a 256 -c checksums.txt --ignore-missing
 (`curl -fsSL https://deploycenter.app/install.sh | sh`) runs the same check before it writes
 anything. The files are plain text, so read them before you run them; to compare them with the
 source, `git diff --no-index <unpacked folder>/deploys <checkout at tag v<version>>/deploys`.
+
+## The VS Code extension, the Docker image and the GitHub Action
+
+- **The `.vsix`.** Build it from the tag and install that file, or compare it with the one you
+  downloaded: a `.vsix` is a zip, so `unzip -l deploy-center-<version>.vsix` lists what is in it and
+  `unzip -p deploy-center-<version>.vsix extension/package.json | jq -r .version` names its version.
+  Build: `git checkout v<version> && cd integrations/vscode && npm ci && npx vsce package --no-dependencies`.
+  There are no runtime dependencies: everything runs from `extension/dist/extension.js`.
+- **The Docker image.** There is no published image: build it from a checkout of the tag
+  (`docker build -f integrations/docker/Dockerfile …`, or `Dockerfile.cron` for the scheduler), so
+  you know what is in it. `docker image inspect deploys --format '{{.Id}}'` gives the ID to pin.
+- **The GitHub Action.** Pin it to the full commit SHA of a release tag, not to the tag:
+  `uses: Pschmetzer/deploy-center/integrations/action@<40-character SHA>`. Check that the SHA is the
+  tag's: `git ls-remote https://github.com/Pschmetzer/deploy-center refs/tags/v<version>` (for an
+  annotated tag, the line ending in `^{}` is the commit). Dependabot (`github-actions`) then
+  proposes new SHAs with the tag as a comment.

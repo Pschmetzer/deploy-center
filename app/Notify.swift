@@ -77,7 +77,7 @@ enum Notify {
     /// which open the window there; nothing runs by itself.
     /// `autoOn` with `key`: auto-deploy came back on; the notification offers "Turn off".
     /// With the window in front nothing is posted and no second reminder is made: the person sees the failure.
-    static func post(_ title: String, _ body: String, project: String? = nil, key: String? = nil, failed: Bool = false, rollBack: Bool = false, autoOn: Bool = false, silent: Bool = false) {
+    static func post(_ title: String, _ body: String, project: String? = nil, key: String? = nil, failed: Bool = false, rollBack: Bool = false, autoOn: Bool = false, silent: Bool = false, unknown: Bool = false) {
         let d = UserDefaults.standard
         guard available, !windowInFront, allowed(key: key, failed: failed, urgent: rollBack, d) else { return }
         // Quiet hours (Settings → Notifications): only failures still come.
@@ -99,7 +99,7 @@ enum Notify {
         let neutral = d.bool(forKey: "neutralNotifications")
         let (title, body) = neutralText(title, body, failed: failed, neutral: neutral)
         let category = autoOn && key != nil ? NotifyRouter.autoOnCategory
-            : failed && key != nil ? (rollBack ? NotifyRouter.brokenCategory : NotifyRouter.failedCategory)
+            : failed && key != nil ? (rollBack ? NotifyRouter.brokenCategory : unknown ? NotifyRouter.unknownCategory : NotifyRouter.failedCategory)
             : key != nil ? NotifyRouter.liveCategory : nil
         // A failure keeps one note per project (a newer one replaces it). Successes that follow each other (a queue,
         // a speed round) become one note that lists them; anything else stacks.
@@ -120,7 +120,7 @@ enum Notify {
             let wait = repeatWait(30 * 60, from: d.integer(forKey: "quietFrom"), to: d.integer(forKey: "quietTo"))
             // Neutral: "A deploy still needs a look", not "Still failing: A deploy needs a look".
             let again = neutral ? L("A deploy still needs a look", "Ein Deploy braucht noch einen Blick")
-                : L("Still failing: ", "Immer noch fehlgeschlagen: ") + title
+                : (unknown ? L("Still unclear: ", "Immer noch unklar: ") : L("Still failing: ", "Immer noch fehlgeschlagen: ")) + title
             add(again, body, id: escalationPrefix + key,
                 category: category, project: project, key: key, after: wait)
         }
@@ -274,6 +274,8 @@ final class NotifyRouter: NSObject, UNUserNotificationCenterDelegate, @unchecked
     static let cancelAction = "cancel-rollback"
     static let failedCategory = "deploy-failed"
     static let brokenCategory = "live-broken"
+    /// The end of a run could not be read: the log and a later look, no "Retry" (it may be live).
+    static let unknownCategory = "deploy-unknown"
     static let logAction = "show-log"
     static let rollbackAction = "ask-rollback"
     static let autoOnCategory = "auto-on-again"
@@ -335,6 +337,8 @@ final class NotifyRouter: NSObject, UNUserNotificationCenterDelegate, @unchecked
                                           UNNotificationCategory(identifier: Self.failedCategory, actions: [log, retry, fix, later],
                                                                  intentIdentifiers: [], options: []),
                                           UNNotificationCategory(identifier: Self.brokenCategory, actions: [log, back, later],
+                                                                 intentIdentifiers: [], options: []),
+                                          UNNotificationCategory(identifier: Self.unknownCategory, actions: [log, later],
                                                                  intentIdentifiers: [], options: []),
                                           UNNotificationCategory(identifier: Self.autoOnCategory, actions: [off],
                                                                  intentIdentifiers: [], options: [])])

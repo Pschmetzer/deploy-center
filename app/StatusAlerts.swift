@@ -90,10 +90,10 @@ enum StatusAlerts {
         let old = d.stringArray(forKey: key) ?? []
         let seen = Set(old)
         var news: [StatusAlerts.Note] = []
-        if let g = try? await Tool.json(["guard", "status", "--json"], as: GuardStatus.self, timeout: 20), g.enabled || !g.allowances.isEmpty {
+        if let g = try? await Tool.json(["guard", "status", "--json"], as: GuardStatus.self, timeout: 20, background: true), g.enabled || !g.allowances.isEmpty {
             news += StatusAlerts.guardFailures(g, seen: seen) + StatusAlerts.expiring(g, seen: seen)
         }
-        if let n = try? await Tool.json(["nightly", "status"], as: NightlyReport.self, timeout: 20), n.scheduled || n.lastRun != nil {
+        if let n = try? await Tool.json(["nightly", "status"], as: NightlyReport.self, timeout: 20, background: true), n.scheduled || n.lastRun != nil {
             news += StatusAlerts.nightly(n, seen: seen)
         }
         guard !news.isEmpty || first else { return }

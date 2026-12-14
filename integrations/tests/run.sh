@@ -158,7 +158,7 @@ case "\$*" in
       | if \$lv != "" then map(if .name == "app-web" then . + {risk:{level:\$lv, reasons:[{level:\$lv, text:"touches a migration"}]}} else . + {risk:{level:"green", reasons:[]}} end) else . end
       | if env.FAKE_HEAD == "1" then map(if .name == "app-web" then . + {headSha:"cccc333333333333333333333333333333333333", headMsg:"Add the billing page\\nwith a body"} else . end) else . end' "$tmp/vercel.json" "$tmp/render.json"; exit "\${FAKE_RC:-0}" ;;
   # caps.sha per platform; FAKE_NO_PIN=1: Vercel cannot deploy a given commit.
-  "providers --json") if [ -n "\${FAKE_NO_PIN:-}" ]; then echo '[{"id":"vercel","caps":{"sha":false}}]'; else echo '[{"id":"vercel","caps":{"sha":true}},{"id":"netlify","caps":{"sha":false}}]'; fi ;;
+  "providers --json") if [ -n "\${FAKE_CAPS:-}" ]; then printf '%s\n' "\$FAKE_CAPS"; elif [ -n "\${FAKE_NO_PIN:-}" ]; then echo '[{"id":"vercel","caps":{"sha":false}}]'; else echo '[{"id":"vercel","caps":{"sha":true}},{"id":"netlify","caps":{"sha":false}}]'; fi ;;
   # The plain list, or (below) the deploy itself; both are logged for examples/daily-deploy.yml.
   "deploy-changed") echo "\$*" >> "$tmp/example.log"; echo "Would deploy: app-web, api (run with --yes)" ;;
   # Without --yes: what it would start, leaving out ignored.json as the real one does
@@ -909,6 +909,8 @@ contains "pre-push: Vercel Git-connected production" "$out" "vercel  site  (prod
 contains "pre-push: names the command that turns it off" "$out" "deploys vercel autodeploy-off site"
 out="$(push "refs/heads/feature $s1 refs/heads/feature $z" https://github.com/me/site)"
 contains "pre-push: Vercel builds a preview of any branch" "$out" "(preview, branch feature)"
+out="$(FAKE_CAPS='[{"id":"vercel","caps":{"preview":false}},{"id":"cloudflare","caps":{"preview":true}}]' push "refs/heads/feature $s1 refs/heads/feature $z" https://github.com/me/site)"
+expect "pre-push: which platforms build every branch comes from providers --json (caps.preview)" "$out" "exit=0"
 out="$(push "refs/heads/feature $s1 refs/heads/feature $z" git@github.com:me/app.git)"
 expect "pre-push: Render ignores other branches" "$out" "exit=0"
 out="$(push "(delete) $z refs/heads/main $s1" git@github.com:me/site.git)"
@@ -1386,7 +1388,7 @@ fi
 
 # --- Raycast copies the log rules of VS Code (no shared package): the two must not drift ---
 # Prettier wraps the Raycast copy differently: compared without whitespace and trailing commas.
-rules() { sed -n '/^const errorPattern/,$p' "$1" | grep -v 'eslint-disable' | tr -d ' \n' | sed -e 's/,\]/]/g' -e 's/,)/)/g'; }
+rules() { sed -n '/^const errorPattern/,$p' "$1" | grep -v 'eslint-disable' | tr -d ' \n' | sed -e 's/,\]/]/g' -e 's/,)/)/g' -e 's/,}/}/g'; }
 [ "$(rules vscode/src/log.ts)" = "$(rules raycast/src/lib/log.ts)" ] && ok "raycast log.ts has the same error and masking rules as vscode" || fail "raycast log.ts has the same error and masking rules as vscode" "they differ"
 
 # --- the environment the CLI gets: MCP, VS Code and Raycast keep one allowlist (no shared package) ---

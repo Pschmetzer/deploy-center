@@ -166,9 +166,12 @@ extension Store {
         }
         seen[k] = target; d.set(seen, forKey: Self.landingKey)
         guard !repeated else { return }
+        // A notice, not a failure: no key, so no failure note, no reminder and no task trigger.
         say(L("\(item.name) is live, but redirects elsewhere", "\(item.name) ist live, leitet aber woandershin"),
-            url.absoluteString + " → " + target, ok: false, project: item.name, key: Self.key(item))
+            Self.landingText(asked: url, target: target), ok: true, project: item.name, row: Self.key(item))
     }
+    /// "asked → where it ended"; in demo mode the foreign target is a stand-in.
+    nonisolated static func landingText(asked: URL, target: String) -> String { asked.absoluteString + " → " + Demo.mask(target) }
 
     /// "Check the site now" from a row's menu: one request, the answer in a note. Looks only: it never rolls back.
     func checkSiteNow(_ item: Item) async {
@@ -378,15 +381,19 @@ extension Store {
         let req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 8)
         do {
             let (data, resp) = try await probeSession.data(for: req, delegate: PublicRedirectDelegate())
-            return captiveAnswerIsOpen(code: (resp as? HTTPURLResponse)?.statusCode, body: String(decoding: data.prefix(4096), as: UTF8.self))
+            return captiveAnswerIsOpen(code: (resp as? HTTPURLResponse)?.statusCode, body: String(decoding: data.prefix(4096), as: UTF8.self),
+                                       redirected: resp.url?.host != url.host)
         } catch {
-            // A DNS filter that blocks the name says nothing about the network. Anything else (no
-            // connection, a portal's certificate) counts as offline, so nothing is rolled back.
-            let code = (error as? URLError)?.code
-            return code == .cannotFindHost || code == .dnsLookupFailed
+            // An error or a timeout says nothing about a portal: "production broken" is not silenced by it.
+            return true
         }
     }
-    nonisolated static func captiveAnswerIsOpen(code: Int?, body: String) -> Bool { code == 200 && body.contains("Success") }
+    /// False only for what a captive portal answers: a redirect, or a 200 that is not Apple's "Success".
+    nonisolated static func captiveAnswerIsOpen(code: Int?, body: String, redirected: Bool = false) -> Bool {
+        guard let code else { return true }
+        if redirected || (300..<400).contains(code) { return false }
+        return code != 200 || body.contains("Success")
+    }
     /// The path monitor's first answer. When it gives none within two seconds, the path counts as fine.
     nonisolated private static func pathSatisfied() async -> Bool {
         await withCheckedContinuation { cont in

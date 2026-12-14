@@ -4,10 +4,11 @@
 import { execFile } from "node:child_process";
 import * as vscode from "vscode";
 import { cancelArgs, canCancel, canPreview, canRollback, deployArgs, deployFailure, errorLine, findCli, loadFreeze, loadOutages, loadDeployPreview, loadHistory, loadIsLive, loadSiteChecks, loadTimeline, loadWhy, loadRepoChecks, loadCaps, loadMonthCost, loadRollbackDry, loadStates, parseRollbackDry, rollbackDryArgs, loadPlanTotal, loadProjects, makeRunner, parseDeploy, projectArgs, rollbackArgs, Runner, setCaps, snoozeArgs, snoozeUntil, urlIn } from "./cli";
-import { costStatusText, costTooltip, deployPreviewLines, Freeze, freezeStatusText, freezeTooltip, isLiveRef, isLiveText, MonthCost, OpenOutage, outageStatusText, outageTooltip, pendingDetails, pendingLabel, pendingRows, PendingRow, pendingSummary, rollbackDryText, rollbackPreview, rollbackPreviewText, siteCheckText, whyText, repoCheckText, projectOf, localTime, timelineFor, timelineIcon, timelineWhen } from "./insights";
+import { costStatusText, costTooltip, deployPreviewLines, Freeze, freezeStatusText, freezeTooltip, isLiveRef, isLiveText, MonthCost, OpenOutage, outageStatusText, outageTooltip, pendingDetails, plain, pendingLabel, pendingRows, PendingRow, pendingSummary, rollbackDryText, rollbackPreview, rollbackPreviewText, siteCheckText, whyText, repoCheckText, projectOf, localTime, timelineFor, timelineIcon, timelineWhen } from "./insights";
 import { count, setTranslator, t } from "./i18n";
 import { coalesce } from "./coalesce";
 import { aiPrompt, maskSecrets } from "./log";
+import { taskProvider } from "./tasks";
 import { costLine, describe, platformLabel, Project, statusText, summarize, followStep, safeExternalUrl } from "./model";
 import { parseRemotes, Scope, scopeProjects } from "./repo";
 
@@ -59,10 +60,13 @@ function workspaceHead(): Promise<string> {
 export class Controller implements vscode.TreeDataProvider<Project> {
   private readonly changed = new vscode.EventEmitter<Project | undefined>();
   readonly onDidChangeTreeData = this.changed.event;
-  readonly output = vscode.window.createOutputChannel("Deploy Center");
+  readonly output = vscode.window.createOutputChannel("Deploy Center", { log: true }); // a log channel: time stamps, levels, "Set Log Level"
   readonly status = vscode.window.createStatusBarItem("deployCenter.status", vscode.StatusBarAlignment.Left, 50);
 
   private cli: string | null = null;
+  /** For the task provider: the CLI found, and the projects of this repo by reference. */
+  cliPath(): string | null { return this.cli; }
+  refs(): string[] { return this.all.map((p) => p.ref); }
   private run: Runner | null = null;
   /** The CLI whose `providers --json` was read (what each platform can do); read again when the CLI changes. */
   private capsFor: string | null = null;
@@ -167,7 +171,7 @@ export class Controller implements vscode.TreeDataProvider<Project> {
     const [loaded, remotes] = await Promise.all([loadProjects(this.run, cfg().timeoutMs), workspaceRemotes(), this.loadCapsOnce()]);
     this.all = loaded.projects;
     this.warning = loaded.warning;
-    if (loaded.warning) this.output.appendLine(`[${new Date().toLocaleTimeString()}] ${loaded.warning}`);
+    if (loaded.warning) this.output.warn(loaded.warning);
     const scoped = scopeProjects(this.all, remotes, cfg().scope);
     this.shown = scoped.projects;
     this.matched = scoped.matched;
@@ -403,8 +407,11 @@ export class Controller implements vscode.TreeDataProvider<Project> {
         () => loadDeployPreview(run, p, Math.min(cfg().timeoutMs, 30_000)).catch(() => null))
       : null;
     const go = t("Deploy");
+    // Without a preview (turned off, slow), the deploy window already read for the status bar still says "closed".
+    const closed = !pv && this.freeze?.configured && this.freeze.closedNow
+      ? [t("The deploy window is closed ({0}): the start will be refused.", this.freeze.reason ? plain(this.freeze.reason, 80) : t("closed time"))] : [];
     const ok = await vscode.window.showWarningMessage(t("Deploy {0} to production on {1}?", p.name, platformLabel(p.platform)),
-      { modal: true, detail: [what, ...deployPreviewLines(pv)].join("\n") }, go);
+      { modal: true, detail: [what, ...closed, ...deployPreviewLines(pv)].join("\n") }, go);
     if (ok !== go) return;
     const res = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: t("Starting {0}…", p.name) }, () => this.startOne(run, p));
     this.output.appendLine(res.text);
@@ -491,7 +498,7 @@ export class Controller implements vscode.TreeDataProvider<Project> {
     const r = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: t("Starting a preview of {0}…", p.name) },
       () => run(deployArgs(p, true), DEPLOY_TIMEOUT_MS));
     const d = parseDeploy(r.stdout);
-    if (r.code !== 0 || !d) { const msg = `${p.name}: ${deployFailure(r)}`; this.output.appendLine(msg); void vscode.window.showErrorMessage(msg); return; }
+    if (r.code !== 0 || !d) { const msg = `${p.name}: ${deployFailure(r)}`; this.output.error(msg); void vscode.window.showErrorMessage(msg); return; }
     const text = t("{0}: preview started ({1})", p.name, d.state ?? t("queued"));
     this.output.appendLine(text);
     const openIt = t("Open preview");
@@ -675,9 +682,9 @@ export class Controller implements vscode.TreeDataProvider<Project> {
     // invite a second rollback, which goes back one more deploy.
     if (r.code === 0 && !d) {
       const msg = t("{0}: the rollback ran, but its answer could not be read. Check its state (Refresh) before you roll back again.", p.name);
-      this.output.appendLine(msg); void vscode.window.showWarningMessage(msg); this.refreshLater(3_000); return;
+      this.output.warn(msg); void vscode.window.showWarningMessage(msg); this.refreshLater(3_000); return;
     }
-    if (r.code !== 0 || !d) { const msg = `${p.name}: ${r.timedOut ? t("the rollback did not answer in time. Check its state (Refresh) before you try again.") : errorLine(r, "rollback")}`; this.output.appendLine(msg); void vscode.window.showErrorMessage(msg); return; }
+    if (r.code !== 0 || !d) { const msg = `${p.name}: ${r.timedOut ? t("the rollback did not answer in time. Check its state (Refresh) before you try again.") : errorLine(r, "rollback")}`; this.output.error(msg); void vscode.window.showErrorMessage(msg); return; }
     const text = d.state ? t("{0}: rolled back to {1} ({2})", p.name, d.id, d.state) : t("{0}: rolled back to {1}", p.name, d.id);
     this.output.appendLine(text);
     void vscode.window.showInformationMessage(text);
@@ -698,7 +705,7 @@ export class Controller implements vscode.TreeDataProvider<Project> {
       () => run(cancelArgs(p), 60_000));
     if (r.code !== 0) {
       const msg = `${p.name}: ${r.timedOut ? t("stopping did not answer in time. Check its state (Refresh).") : errorLine(r, "cancel")}`;
-      this.output.appendLine(msg); void vscode.window.showErrorMessage(msg); this.refreshLater(3_000); return;
+      this.output.error(msg); void vscode.window.showErrorMessage(msg); this.refreshLater(3_000); return;
     }
     const text = t("{0}: the build was stopped.", p.name);
     this.output.appendLine(text);
@@ -719,7 +726,7 @@ export class Controller implements vscode.TreeDataProvider<Project> {
     if (r.code !== 0) { void vscode.window.showErrorMessage(`${p.name}: ${errorLine(r, "deploys snooze")}`); return; }
     const until = snoozeUntil(r.stdout);
     const text = until ? t("{0} is snoozed until {1}.", p.name, until) : t("{0} is snoozed.", p.name);
-    this.output.appendLine(`[${new Date().toLocaleTimeString()}] ${text}`);
+    this.output.info(text);
     void this.refresh();
     const undo = t("Undo");
     if (await vscode.window.showInformationMessage(text, undo) !== undo) return;
@@ -783,7 +790,7 @@ export class Controller implements vscode.TreeDataProvider<Project> {
     this.logChanged.fire(uri);
     const doc = await vscode.workspace.openTextDocument(uri);
     await vscode.window.showTextDocument(doc, { preview: true, preserveFocus: true });
-    this.output.appendLine(`[${new Date().toLocaleTimeString()}] ${t("Opened the build log of {0}.", p.name)}`);
+    this.output.info(`${t("Opened the build log of {0}.", p.name)}`);
     if (p.failed) {
       const b = await vscode.window.showWarningMessage(t("The newest build of {0} failed.", p.name), t("Copy for AI"));
       if (b) await this.copyForAi(p, log);
@@ -831,7 +838,8 @@ export class Controller implements vscode.TreeDataProvider<Project> {
     const run = this.need(); if (!run) return;
     const r = await run(projectArgs("notes", p), cfg().timeoutMs);
     if (r.code !== 0 || !r.stdout.trim()) { void vscode.window.showErrorMessage(`${p.name}: ${errorLine(r, "deploys notes")}`); return; }
-    await vscode.env.clipboard.writeText(r.stdout.trim() + "\n");
+    // Commit texts can hold a pasted token: masked like the build log and the MCP server's notes.
+    await vscode.env.clipboard.writeText(maskSecrets(r.stdout.trim()) + "\n");
     void vscode.window.showInformationMessage(t("Copied the release notes of {0}.", p.name));
   }
 
@@ -889,6 +897,7 @@ export class PendingProvider implements vscode.TreeDataProvider<PendingNode> {
 
 export function activate(context: vscode.ExtensionContext): void {
   const c = new Controller();
+  if (vscode.tasks?.registerTaskProvider) context.subscriptions.push(vscode.tasks.registerTaskProvider("deploys", taskProvider(() => c.cliPath(), () => c.refs())));
   const reg = (id: string, fn: (...a: unknown[]) => unknown) => context.subscriptions.push(vscode.commands.registerCommand(id, fn));
   reg("deployCenter.refresh", () => c.refresh());
   reg("deployCenter.menu", (p) => c.menu(p as Project | undefined));
