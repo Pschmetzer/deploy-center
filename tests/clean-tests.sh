@@ -97,6 +97,12 @@ expect "docker: nothing without --yes" "$(wc -l < "$DOCKER_CALLS" | tr -d ' ')" 
 out="$(DEPLOYS_DOCKER_BIN="$tmp/nope" cli clean --root "$tmp/root" --docker --yes 2>&1)"
 expect "docker missing: left alone" "$(echo "$out" | grep -c 'Docker does not run')" 1
 
+# A merged worktree whose ignored files are too big to back up is not offered (it could not be removed).
+printf 'blob/\n' >> "$r/.git/info/exclude"
+git -C "$r" worktree add -q -b big "$tmp/root/shop-big" origin/main; mkdir -p "$tmp/root/shop-big/blob"
+dd if=/dev/zero of="$tmp/root/shop-big/blob/db" bs=1024 count=52000 2>/dev/null; old "$tmp/root/shop-big"
+expect "big ignored files: not a candidate" "$(cli clean --root "$tmp/root" --worktrees --json | jq '[.items[]|select(.path|test("shop-big"))|select(.kind=="worktree")]|length')" 0
+
 # Automatic worktree cleanup: the switch, open Claude sessions, locked worktrees, the perf agent's run.
 for w in done1 open1 lock1; do git -C "$r" worktree add -q -b "$w" "$tmp/root/shop-$w" origin/main; old "$tmp/root/shop-$w"; done
 git -C "$r" worktree lock "$tmp/root/shop-lock1"; old "$tmp/root/shop-lock1"
