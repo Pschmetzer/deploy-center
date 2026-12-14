@@ -36,6 +36,7 @@ tests/nightly-tests.sh
 tests/bughunt-tests.sh
 tests/preview-tests.sh
 tests/perf-guard-tests.sh
+tests/perf-maint-tests.sh
 tests/perf-history-tests.sh
 tests/perf-shed-tests.sh
 tests/perf-finished-tests.sh
@@ -49,6 +50,7 @@ tests/health-tests.sh
 tests/examples-tests.sh
 tests/sessions-tests.sh
 tests/localsessions-tests.sh
+tests/cloudfit-tests.sh
 tests/desktopsessions-tests.sh
 tests/control-tests.sh
 tests/stranded-tests.sh
@@ -74,3 +76,4 @@ tests/tasks-tests.sh
 tests/prscheck-merge-tests.sh
 tests/joblock-tests.sh
 tests/cli/claude-browser.sh
+tests/site-tests.sh full

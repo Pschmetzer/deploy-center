@@ -240,6 +240,8 @@ expect "merges: the text" "$(mcli merges --days 1 --owner octo-org | sed -n 2p)"
 m="$(mcli merges --days 3 --owner octo-org --json 2>"$tmp/m.err")"
 expect "merges: on the rate limit, it stops asking and says so" "$(jq -c '[.rateLimited, .rows[2].total, .rows[0].total]' <<<"$m"):$(grep -c "api graphql" "$tmp/m.log"):$(grep -c "rate limit" "$tmp/m.err")" '[true,null,47]:1:1'
 rm -f "$tmp/m.limit"
+: > "$tmp/m.log"; m="$(TZ=Pacific/Auckland mcli merges --days 1 --owner octo-org --refresh --json)"
+expect "merges: today is the local day, asked with its zone (IDEEN-54)" "$(jq -r '.today.date' <<<"$m"):$(grep -c 'user:acme merged:2027-01-14T00:00:00+13:00..2027-01-14T23:59:59+13:00' "$tmp/m.log")" "2027-01-14:1"
 expect "merges: --days is checked" "$(mcli merges --days 0 2>&1 | head -c 40)" "Error: --days takes a number of days, 1 "
 rm -f "$DEPLOYS_CONFIG/vercel-repos.json"
 expect "merges: no owner known says how to name one" "$(mcli merges 2>&1 | grep -c -- '--owner <o>')" "1"

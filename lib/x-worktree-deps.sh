@@ -12,6 +12,8 @@
 # checkout's, and there must be at least one. Nothing happens when the worktree has node_modules already, the main
 # checkout has none, or this is not macOS (APFS clones). The clone goes to a temp name first, then is moved in place.
 # `disk free` does the same for existing Claude worktrees whose node_modules is a real copy (lib/diskapps.sh).
+# The perf agent (`deploys perf tick`, lib/perfclean.sh) runs wtdeps_tick every minute: new worktrees of the running
+# Claude Code sessions get the clone before their first install (perf.json "worktreeDeps": false turns it off).
 # Sourced by deploys; uses die, json.
 # x-command: worktree-deps | a worktree gets the main checkout's node_modules as an APFS clone when the lockfiles match (macOS) | deploys worktree-deps <worktree>|--hook [--json]
 
@@ -48,7 +50,12 @@ wtdeps_clone() (  # wtdeps_clone <main> <worktree>; its own shell, so a stop rem
   rm -rf -- "$tmp"
   # DEPLOYS_WTDEPS_CP (tests only) stands in for cp: never a program named from outside a test.
   local cpb=cp; if [ "${DEPLOYS_TESTING:-}" = 1 ] && [ -n "${DEPLOYS_WTDEPS_CP:-}" ]; then cpb="$DEPLOYS_WTDEPS_CP"; fi
-  if "$cpb" -c -R "$1/node_modules" "$tmp" 2>/dev/null && mv "$tmp" "$2/node_modules"; then return 0; fi
+  # An install that made node_modules meanwhile wins: the clone is not moved into it.
+  if "$cpb" -c -R "$1/node_modules" "$tmp" 2>/dev/null && [ ! -e "$2/node_modules" ] && [ ! -L "$2/node_modules" ] \
+     && mv "$tmp" "$2/node_modules"; then
+    rm -rf -- "$2/node_modules/${tmp##*/}"   # mv put it inside a node_modules that appeared in the last instant
+    return 0
+  fi
   return 1
 )
 
@@ -99,4 +106,46 @@ x_worktree_deps_main() {
   elif [ "$hook" = 0 ] || [ "${r%%	*}" != skipped ]; then printf 'worktree-deps: %s\n' "${r#*	}"; fi
   # A hook never fails the session; a direct call says when the clone failed.
   [ "$hook" = 1 ] || [ "${r%%	*}" != failed ]
+}
+
+# wtdeps_tick: for the perf agent. The worktrees of the repos the running Claude Code sessions are in (their cwd in
+# ~/.claude/sessions/*.json, then `git worktree list` of the main checkout), made in the last day and not looked at
+# before (perf/wtdeps-seen), each go through wtdeps_one once; at most 5 a run, not while the Mac is red. What it
+# cloned or failed goes to perf/clean.log. Never fails.
+wtdeps_tick() {
+  local tab=$'\t' pd="${PERF_DIR:-${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}/perf}" sd seen cwds mains m wt r n=0 now
+  sd="${DEPLOYS_LOCAL_SESSIONS_DIR:-$HOME/.claude/sessions}"
+  [ "$(jq -r 'if .worktreeDeps == false then "off" else "on" end' "${PERF_CONF:-/dev/null}" 2>/dev/null || echo on)" != off ] || return 0
+  [ "$(jq -r '.level // ""' "$pd/status.json" 2>/dev/null)" != red ] || return 0
+  [ "$(wtdeps_os)" = Darwin ] || return 0
+  ls "$sd"/*.json >/dev/null 2>&1 || return 0
+  mkdir -p "$pd" 2>/dev/null || return 0
+  seen="$pd/wtdeps-seen"; touch "$seen" 2>/dev/null || return 0
+  cwds="$(jq -r '.cwd // empty | select(type == "string" and startswith("/"))' "$sd"/*.json 2>/dev/null | sort -u)"
+  mains="$(printf '%s\n' "$cwds" | while IFS= read -r wt; do
+      [ -d "$wt" ] || continue
+      m="$(wtdeps_main_of "$wt")"; [ -n "$m" ] || m="$(git -C "$wt" rev-parse --show-toplevel 2>/dev/null)"
+      [ -z "$m" ] || printf '%s\n' "$m"
+    done | sort -u)"
+  now="$(date +%s)"
+  while IFS= read -r wt; do
+    [ -n "$wt" ] && [ -d "$wt" ] && ! grep -qxF "$wt" "$seen" || continue
+    [ ! -e "$wt/node_modules" ] && [ ! -L "$wt/node_modules" ] || { printf '%s\n' "$wt" >> "$seen"; continue; }
+    [ $(( now - $(stat -c %Y "$wt" 2>/dev/null || stat -f %m "$wt" 2>/dev/null || echo 0) )) -le 86400 ] || { printf '%s\n' "$wt" >> "$seen"; continue; }
+    r="$(wtdeps_one "$wt")"
+    case "${r%%	*}" in
+      # the main checkout has no node_modules yet: try again on a later run
+      skipped) case "$r" in *"has no node_modules"*) ;; *) printf '%s\n' "$wt" >> "$seen" ;; esac ;;
+      *) printf '%s\n' "$wt" >> "$seen"
+         # The clone takes no space here, but a backup would copy it in full: Time Machine leaves it out.
+         [ "${r%%"$tab"*}" != cloned ] || [ ! -d "$wt/node_modules" ] || tmutil addexclusion "$wt/node_modules" >/dev/null 2>&1 || true
+         printf '%s worktree-deps %s: %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$wt" "${r#*	}" >> "$pd/clean.log" 2>/dev/null ;;
+    esac
+    n=$((n + 1)); [ "$n" -lt 5 ] || break
+  done < <(printf '%s\n' "$mains" | while IFS= read -r m; do
+      [ -n "$m" ] || continue
+      git -C "$m" worktree list --porcelain 2>/dev/null | sed -n 's/^worktree //p'
+    done)
+  if [ "$(wc -l < "$seen" | tr -d ' ')" -gt 600 ]; then tail -n 400 "$seen" > "$seen.$$" && mv -f "$seen.$$" "$seen"; fi
+  return 0
 }

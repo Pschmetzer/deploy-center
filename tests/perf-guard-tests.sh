@@ -24,7 +24,39 @@ setsys() { printf '%s\n%s\n51539607552\n14\n{ %s 2.50 2.00 }\ntotal = 8192.00M  
 j="$(perf status --json)"
 expect "green on a quiet Mac" "$(jq -c '[.level, .admit]' <<<"$j")" '["green",true]'
 expect "one Claude session (the disclaimer wrapper is not one)" "$(jq -r .claudeSessions <<<"$j")" "1"
-expect "two heavy checks: tsc and next build, not its worker or the shell" "$(jq -c '.checks' <<<"$j")" '{"running":2,"cap":3}'
+expect "two heavy checks: tsc and next build, not its worker or the shell" "$(jq -c '.checks | [.running, .weight, .cap]' <<<"$j")" '[2,2,3]'
+# Weight: a check run costs what its worker pool costs (workers / 4), a big-heap tsc 2, a plain eslint 1.
+cp "$fx/ps" "$fx/ps.keep"
+cat > "$fx/ps" <<'ROWS'
+  501     1 100000 /bin/zsh -c npm run test
+  502   501  50000 npm run test
+  503   502  10000 sh -c vitest run
+  504   503 300000 node /w/a/node_modules/.bin/vitest run
+  505   504 200000 node /w/a/node_modules/vitest/dist/workers/forks.js
+  506   504 200000 node /w/a/node_modules/vitest/dist/workers/forks.js
+  507   504 200000 node /w/a/node_modules/vitest/dist/workers/forks.js
+  508   504 200000 node /w/a/node_modules/vitest/dist/workers/forks.js
+  509   504 200000 node /w/a/node_modules/vitest/dist/workers/forks.js
+  510   504 200000 node /w/a/node_modules/vitest/dist/workers/forks.js
+  511   504 200000 node /w/a/node_modules/vitest/dist/workers/forks.js
+  512   504 200000 node /w/a/node_modules/vitest/dist/workers/forks.js
+  520     1 100000 node --max-old-space-size=8192 /w/b/node_modules/.bin/tsc -b
+  530     1 100000 node /w/c/node_modules/.bin/vitest run --maxWorkers=50%
+  540     1 100000 node /w/d/node_modules/.bin/jest -w 2
+  550     1 100000 node /w/e/node_modules/.bin/vitest run
+  560     1 100000 node /w/f/node_modules/.bin/eslint .
+ROWS
+jw="$(DEPLOYS_PERF_NORECORD=1 perf status --json)"
+w() { jq -r --argjson p "$1" '.checks.runs[] | select(.pid == $p) | "\(.weight) \(.workers)"' <<<"$jw"; }
+expect "weight: npm run test with 8 vitest workers is one run of weight 2" "$(w 502)" "2 8"
+expect "weight: tsc -b with an 8 GB heap is 2" "$(w 520)" "2 0"
+expect "weight: --maxWorkers=50% on 14 cores is 7 workers" "$(w 530)" "1.75 7"
+expect "weight: jest -w 2 is one ordinary check" "$(w 540)" "1 2"
+expect "weight: vitest without a flag or workers seen: cores - 1" "$(w 550)" "3.25 13"
+expect "weight: eslint is 1" "$(w 560)" "1 0"
+expect "weight: six runs, weight 11 over the cap holds" "$(jq -c '[.checks.running, .checks.weight, .admit]' <<<"$jw")" '[6,11,false]'
+expect "weight: the hold names it" "$(jq -r '.hold[]' <<<"$jw" | grep -c 'weight 11, cap 3')" "1"
+mv "$fx/ps.keep" "$fx/ps"
 expect "groups by memory" "$(jq -r '.groups[0].key' <<<"$j")" "checks"
 expect "the MCP server is grouped" "$(jq -r '[.groups[] | select(.key == "mcp") | .count][0]' <<<"$j")" "1"
 expect "swap free in MB" "$(jq -r .swap.freeMB <<<"$j")" "7168"
@@ -98,6 +130,32 @@ expect "a second heavy start within the stagger waits" "$(perf wait --max-wait 0
 echo '{"stagger":0,"pollEvery":1}' > "$DEPLOYS_CONFIG/perf.json"
 mkdir -p "$DEPLOYS_CONFIG/perf/admit.lock"; echo 999999 > "$DEPLOYS_CONFIG/perf/admit.lock/pid"
 expect "a lock of a dead process is broken" "$(perf wait --max-wait 0 2>/dev/null; echo $?)" "0"
+# Herd protection: the oldest waiting command goes first; a newcomer does not jump the line.
+q="$DEPLOYS_CONFIG/perf/queue"; mkdir -p "$q"
+sleep 30 & older=$!
+: > "$q/$(printf '%010d' 1000).$older"
+out="$(perf wait --max-wait 0 2>&1)"; rc=$?
+expect "herd: a live earlier waiter is first (after the wait: starts anyway)" "$rc $(grep -c 'in line behind 1 earlier' <<<"$out")" "0 1"
+expect "herd: the newcomer's place is given back" "$(ls "$q" | grep -vc "\.$older\$")" "0"
+kill "$older" 2>/dev/null; wait "$older" 2>/dev/null
+out="$(perf wait --max-wait 0 2>&1)"; rc=$?
+expect "herd: the place of a gone process is removed and does not hold" "$rc [$out] $(ls "$q" | wc -l | tr -d ' ')" "0 [] 0"
+# Held while red, then room: it needs two readings in a row (settle) before it starts.
+setsys 4 40 3.10 1024.00M
+( perf wait --max-wait 20 > "$tmp/settle.out" 2>&1; echo "rc $?" >> "$tmp/settle.out" ) &
+bg=$!
+for _ in $(seq 1 40); do [ -n "$(ls "$q" 2>/dev/null)" ] && break; sleep 0.1; done
+expect "herd: a held command takes a place in the line" "$(ls "$q" | wc -l | tr -d ' ')" "1"
+setsys 1 61 3.10 1024.00M
+wait "$bg"
+expect "herd: room twice in a row, then it starts" "$(grep -c 'room now, starting' "$tmp/settle.out") $(tail -n 1 "$tmp/settle.out")" "1 rc 0"
+expect "herd: the line is empty afterwards" "$(ls "$q" | wc -l | tr -d ' ')" "0"
+echo '{"stagger":0,"pollEvery":1,"settle":5}' > "$DEPLOYS_CONFIG/perf.json"
+setsys 4 40 3.10 1024.00M
+( perf wait --max-wait 3 > "$tmp/settle.out" 2>&1; echo "rc $?" >> "$tmp/settle.out" ) &
+bg=$!; sleep 0.5; setsys 1 61 3.10 1024.00M; wait "$bg"
+expect "herd: a short dip is not enough (settle 5 within 3 s)" "$(grep -c 'checking that it lasts' "$tmp/settle.out")" "1"
+echo '{"stagger":0,"pollEvery":1}' > "$DEPLOYS_CONFIG/perf.json"
 mv "$fx/sysctl" "$fx/sysctl.off"
 expect "the guard fails open when it cannot read the system" "$(perf gate --max-wait 0 echo ran 2>/dev/null)" "ran"
 mv "$fx/sysctl.off" "$fx/sysctl"
@@ -224,6 +282,83 @@ setsys 1 61 3.10 1024.00M
 perf tick
 expect "green again: red-since is cleared" "$([ -f "$DEPLOYS_CONFIG/perf/red-since" ] && echo there || echo gone)" "gone"
 
+# --- the agent lowers the priority of running checks (a fake taskpolicy that records its calls; real dummies) ---
+c1="$(bash -c '(exec -a "node /w/a/node_modules/.bin/vitest run" sleep 300) >/dev/null 2>&1 & echo $!')"
+c2="$(bash -c '(exec -a "node /w/a/node_modules/vitest/dist/workers/forks.js" sleep 300) >/dev/null 2>&1 & echo $!')"
+d1="$(bash -c '(exec -a "node /w/a/server.js" sleep 300) >/dev/null 2>&1 & echo $!')"
+for p in "$c1" "$c2" "$d1"; do for _ in $(seq 1 100); do case "$(ps -o args= -p "$p" 2>/dev/null)" in node*) break ;; esac; sleep 0.05; done; done
+me="$(id -u)"
+printf '%s 1 %s S node /w/a/node_modules/.bin/vitest run\n%s %s %s S node /w/a/node_modules/vitest/dist/workers/forks.js\n%s 1 %s S node /w/a/server.js\n%s 1 0 S node /w/b/node_modules/.bin/tsc\n' \
+  "$c1" "$me" "$c2" "$c1" "$me" "$d1" "$me" 4242 > "$fx/psl"
+printf '#!/bin/bash\necho "$*" >> "%s"\n' "$tmp/tp.calls" > "$tmp/tp"; chmod +x "$tmp/tp"
+export DEPLOYS_PERF_TASKPOLICY="$tmp/tp"
+echo '{"stagger":0}' > "$DEPLOYS_CONFIG/perf.json"
+setsys 2 40 3.10 1024.00M
+printf '%s 0\n' "$(( $(date +%s) - 60 ))" > "$DEPLOYS_CONFIG/perf/samples.tsv"
+DEPLOYS_PERF_NOTIFY_CMD=true perf tick
+expect "priority: busy Mac, every process of the check run goes to background QoS" "$(sort "$tmp/tp.calls" | tr '\n' ' ')" "$(printf -- '-b -p %s\n-b -p %s\n' "$c1" "$c2" | sort | tr '\n' ' ')"
+expect "priority: not a dev server, not another user's check" "$(grep -cE -- "-p ($d1|4242)\$" "$tmp/tp.calls")" "0"
+DEPLOYS_PERF_NOTIFY_CMD=true perf tick
+expect "priority: lowered once, not every minute" "$(wc -l < "$tmp/tp.calls" | tr -d ' ')" "2"
+setsys 1 61 3.10 1024.00M; rm -f "$DEPLOYS_CONFIG/perf/samples.tsv"
+DEPLOYS_PERF_NOTIFY_CMD=true perf tick
+expect "priority: green again, the QoS is given back" "$(grep -c -- '^-B -p' "$tmp/tp.calls") $([ -f "$DEPLOYS_CONFIG/perf/lowered.tsv" ] && echo kept || echo gone)" "2 gone"
+expect "priority: logged" "$(grep -c 'moved to background priority' "$DEPLOYS_CONFIG/perf/clean.log")" "1"
+printf '#!/bin/bash\nexit 1\n' > "$tmp/tp"
+echo '{"stagger":0,"lowPriority":"always"}' > "$DEPLOYS_CONFIG/perf.json"
+DEPLOYS_PERF_NOTIFY_CMD=true perf tick
+expect "priority: no taskpolicy for a running process: renice +10" "$(ps -o ni= -p "$c2" | tr -d ' ') $(cut -f3 "$DEPLOYS_CONFIG/perf/lowered.tsv" | sort -u)" "10 nice"
+DEPLOYS_PERF_NOTIFY_CMD=true perf tick
+expect "priority: renice only once" "$(ps -o ni= -p "$c2" | tr -d ' ')" "10"
+kill "$c1" "$c2" "$d1" 2>/dev/null; rm -f "$fx/psl" "$DEPLOYS_CONFIG/perf/lowered.tsv"; unset DEPLOYS_PERF_TASKPOLICY
+echo '{"stagger":0,"pollEvery":1}' > "$DEPLOYS_CONFIG/perf.json"
+
+# --- the agent pauses check runs while the load is over 4 per core (real dummies, through deploys for the journal) ---
+mkcheck() { bash -c '(exec -a "$1" sleep 300) >/dev/null 2>&1 & echo $!' _ "$1"; }
+r1="$(mkcheck "node /w/a/node_modules/.bin/vitest run")"; sleep 1.2
+r2="$(mkcheck "node /w/b/node_modules/.bin/vitest run")"; w2="$(mkcheck "node /w/b/node_modules/vitest/dist/workers/forks.js")"
+r3="$(mkcheck "node /w/c/node_modules/.bin/eslint .")"
+for p in "$r1" "$r2" "$w2" "$r3"; do for _ in $(seq 1 100); do case "$(ps -o args= -p "$p" 2>/dev/null)" in node*) break ;; esac; sleep 0.05; done; done
+me="$(id -u)"
+printf '%s 1 %s S node /w/a/node_modules/.bin/vitest run\n%s 1 %s S node /w/b/node_modules/.bin/vitest run\n%s %s %s S node /w/b/node_modules/vitest/dist/workers/forks.js\n%s 1 %s S node /w/c/node_modules/.bin/eslint .\n' \
+  "$r1" "$me" "$r2" "$me" "$w2" "$r2" "$me" "$r3" "$me" > "$fx/psl"
+st() { ps -o stat= -p "$1" 2>/dev/null | cut -c1; }
+export DEPLOYS_JOURNAL="$tmp/journal.jsonl"
+tk() { DEPLOYS_PERF_NOTIFY_CMD=true ./deploys perf tick >/dev/null 2>&1; }
+echo '{"stagger":0,"lowPriority":false,"notifyAfterMin":999}' > "$DEPLOYS_CONFIG/perf.json"
+setsys 1 61 60.00 1024.00M
+tk
+expect "pause: off by default" "$(st "$r2")$([ -f "$DEPLOYS_CONFIG/perf/checks-paused.tsv" ] && echo file)" "S"
+echo '{"stagger":0,"lowPriority":false,"notifyAfterMin":999,"pauseChecks":{"enabled":true,"maxMin":10}}' > "$DEPLOYS_CONFIG/perf.json"
+t0="$(date +%s)"
+DEPLOYS_PERF_NOW=$t0 tk
+expect "pause: over 4 per core every run but the oldest is stopped, the workers too" "$(st "$r1")$(st "$r2")$(st "$w2")$(st "$r3")" "STTT"
+expect "pause: in the journal" "$(grep -c 'Paused a check run' "$DEPLOYS_JOURNAL")" "2"
+DEPLOYS_PERF_NOW=$((t0 + 60)) tk
+expect "pause: not paused twice" "$(wc -l < "$DEPLOYS_CONFIG/perf/checks-paused.tsv" | tr -d ' ') $(grep -c 'Paused a check run' "$DEPLOYS_JOURNAL")" "3 2"
+expect "pause: perf resume lists them" "$(./deploys perf resume | grep -c 'by the load brake')" "2"
+setsys 1 61 35.00 1024.00M
+DEPLOYS_PERF_NOW=$((t0 + 120)) tk
+expect "pause: load falling (2.5 per core): one run a minute continues" "$(wc -l < "$DEPLOYS_CONFIG/perf/checks-paused.tsv" | tr -d ' ' | sed 's/^[12]$/one-left/')" "one-left"
+setsys 1 61 3.10 1024.00M
+DEPLOYS_PERF_NOW=$((t0 + 180)) tk
+expect "pause: load low, all continue" "$(st "$r2")$(st "$w2")$(st "$r3")$([ -f "$DEPLOYS_CONFIG/perf/checks-paused.tsv" ] && echo file)" "SSS"
+setsys 1 61 60.00 1024.00M
+DEPLOYS_PERF_NOW=$((t0 + 240)) tk
+expect "pause: red again, paused again" "$(st "$r2")$(st "$r3")" "TT"
+DEPLOYS_PERF_NOW=$((t0 + 240 + 601)) tk
+expect "pause: after maxMin always continued, even while red" "$(st "$r2")$(st "$w2")$(st "$r3")" "SSS"
+expect "pause: the forced continue is in the journal" "$(grep -c 'paused for 10 min under load' "$DEPLOYS_JOURNAL")" "2"
+expect "pause: and the log" "$(grep -c 'past the 10 min limit' "$DEPLOYS_CONFIG/perf/clean.log")" "2"
+DEPLOYS_PERF_NOW=$((t0 + 900)) tk
+expect "pause: a run continued after maxMin is not paused again" "$(st "$r2")$(st "$r3")" "SS"
+rm -f "$DEPLOYS_CONFIG/perf/checks-nopause.tsv"
+DEPLOYS_PERF_NOW=$((t0 + 960)) tk
+expect "pause: resume --yes continues them" "$(./deploys perf resume --yes | head -n 1) $(st "$r2")$(st "$r3")" "perf resume: 3 check processes continued. SS"
+kill -CONT "$r2" "$w2" "$r3" 2>/dev/null; kill "$r1" "$r2" "$w2" "$r3" 2>/dev/null
+rm -f "$fx/psl" "$DEPLOYS_CONFIG/perf/checks-paused.tsv"; unset DEPLOYS_JOURNAL
+echo '{"stagger":0,"pollEvery":1}' > "$DEPLOYS_CONFIG/perf.json"; setsys 1 61 3.10 1024.00M
+
 # --- the hook ---
 hook=integrations/claude-code/hooks/perf-gate.sh
 hk() { jq -nc --arg c "$1" '{tool_input:{command:$c}}' | DEPLOYS_PERF_LIB="$PWD/lib/perf.sh" DEPLOYS_PERF_MAX_WAIT=0 bash "$hook" 2>"$tmp/hook.err"; echo $?; }
@@ -238,6 +373,23 @@ expect "hook: no lib, no block" "$(jq -nc '{tool_input:{command:"npx vitest run"
 expect "hook: broken input, no block" "$(echo 'not json' | bash "$hook"; echo $?)" "0"
 setsys 1 61 3.10 1024.00M
 expect "hook: heavy command on a green Mac passes" "$(hk 'npm test')" "0"
+# Targeted runs are light: they wait only while red (a fake lib records how the hook calls it).
+printf '#!/bin/bash\necho "$*" > "%s"\n' "$tmp/lib.args" > "$tmp/fakelib.sh"
+hl() { rm -f "$tmp/lib.args"; jq -nc --arg c "$1" '{tool_input:{command:$c}}' | DEPLOYS_PERF_LIB="$tmp/fakelib.sh" bash "$hook" 2>/dev/null; [ -f "$tmp/lib.args" ] && grep -c -- '--light' "$tmp/lib.args" || true; }
+expect "hook: one test file is light" "$(hl 'npx vitest run src/cart.test.ts')" "1"
+expect "hook: jest with a test name is light" "$(hl 'cd app && npx jest -t "adds an item"')" "1"
+expect "hook: eslint on two files is light" "$(hl 'npx eslint src/a.ts src/b.tsx')" "1"
+expect "hook: a full vitest run is not" "$(hl 'npx vitest run')" "0"
+expect "hook: eslint on a folder is not" "$(hl 'npx eslint .')" "0"
+expect "hook: one test file, then a full build, is not" "$(hl 'npx vitest run a.test.ts && npm run build')" "0"
+expect "hook: npm test is not" "$(hl 'npm test')" "0"
+setsys 1 61 3.10 1024.00M
+echo '{"stagger":0,"pollEvery":1,"maxChecks":2}' > "$DEPLOYS_CONFIG/perf.json"
+expect "wait --light: held by the cap, it starts at once" "$(perf wait --light --max-wait 0 2>&1)" ""
+setsys 4 40 3.10 1024.00M
+expect "wait --light: red still holds it" "$(perf wait --light --max-wait 0 2>/dev/null; echo $?)" "75"
+setsys 1 61 3.10 1024.00M
+echo '{"stagger":0,"pollEvery":1}' > "$DEPLOYS_CONFIG/perf.json"
 
 # --- through deploys ---
 expect "deploys perf status --json" "$(DEPLOYS_PERF_NORECORD=1 ./deploys perf status --json | jq -r .level)" "green"

@@ -36,9 +36,19 @@ ein, `deploys perf brake` zeigt den Stand. Dasselbe geht in Kurzbefehle („Last
 `deploys perf gate [--max-wait 10m] [--fail-open] [--quiet] -- <befehl>` und `deploys perf wait [--max-wait 10m] [--fail-open]`
 (ohne Befehl) starten einen schweren Befehl erst, wenn alle Bedingungen gelten: Speicherdruck normal oder „warn“ mit weniger
 als 20 MB/min Swap-Ausgabe und mindestens 2 GB freiem Swap; Last unter 1 je Kern (jetzt oder in den letzten fünf Minuten);
-weniger schwere Prüfungen als das Limit (`max(2, Kerne / 4)`); der letzte Start durch die Bremse liegt mindestens 20 s zurück.
+die laufenden schweren Prüfungen wiegen weniger als das Limit (`max(2, Kerne / 4)`); der letzte Start durch die Bremse liegt mindestens 20 s zurück; wartende Befehle starten einer nach dem anderen, der älteste
+zuerst (`perf/queue`), ein neuer drängelt sich nicht vor; ein Befehl, der warten musste, braucht zwei Messungen in Folge mit
+Platz (`settle`, 10 s Abstand), damit ein kurzer Lastabfall nicht alle Wartenden auf einmal startet.
 Nach `--max-wait` startet ein gelber Mac den Befehl trotzdem, ein roter nicht (Exit 75), außer mit `--fail-open`. Ein Fehler
-der Bremse selbst lässt den Befehl laufen.
+der Bremse selbst lässt den Befehl laufen. Ein gezielter Lauf ist leicht und wartet nur bei Rot: `vitest`, `jest` oder
+`playwright test` mit benannten Testdateien oder einem Testnamen (`-t`, `--grep`) und `eslint` auf benannten Dateien,
+wenn sonst nichts Schweres im Befehl steht (`deploys perf wait --light` von Hand).
+
+Eine Prüfung zählt nach ihrem Gewicht, in Einheiten einer gewöhnlichen Prüfung (etwa vier ausgelastete Kerne): ein Lauf
+mit Worker-Pool (`vitest`, `jest`, `playwright`, `next build`) wiegt Worker / 4, aus `--maxWorkers`, `--workers` oder
+`-w`, sonst aus den Node-Prozessen darunter, sonst aus der Vorgabe des Runners (Kerne - 1, bei playwright Kerne / 2); ein
+`tsc` mit 4 GB Heap oder mehr und jeder Lauf über 4 GB Speicher wiegen mindestens 2, alles andere 1. Ein Lauf ist der
+ganze Baum: `npm run test` mit Shell und vitest zählt einmal. `deploys perf status` zeigt die Läufe mit Gewicht.
 
 Der Hook (`integrations/claude-code/hooks/perf-gate.sh`) ist ein `PreToolUse`-Hook für das Bash-Werkzeug und erkennt schwere
 Befehle nur als eigene Befehle, sodass `grep tsc` durchgeht. `deploys perf hook` druckt den Eintrag für
@@ -112,6 +122,25 @@ wie viel dorthin ging (`trashedKB`). Mit `deploys disk auto-all on` nimmt der t�
 Backups und KI-Modelle öffnen eine Liste („… zeigen“), und jedes Backup fragt vor dem Löschen noch einmal.
 [PERF.md](PERF.md#installers-app-leftovers-mail-ios-logs-ai-models) hat die Einzelheiten.
 
+### Routinepflege (wöchentlich)
+
+```bash
+deploys perf maint [--json]     # was die wöchentliche Pflege auf diesem Mac täte
+deploys perf maint --yes        # jetzt ausführen
+```
+
+Einmal pro Woche, wenn der Mac grün ist, erledigt der perf-Agent die Pflege, für die man sonst eine Aufräum-App
+nimmt, abgekoppelt und mit niedrigster Priorität (`taskpolicy -b`, sonst `nice 19`). Nur was von selbst wiederkommt:
+eigene Logs über 1 MB werden zu `<Name>.log.1`; bei Docker oder OrbStack, nur wenn die Engine schon läuft (OrbStack
+wird dafür nie gestartet, `docker context` wählt die Engine), Build-Cache älter als 7 Tage, hängende Images und
+Images, die kein Container nutzt, älter als `dockerImageDays` (30), nie Container oder Volumes; Xcode-DerivedData,
+die 7 Tage unverändert sind, und `xcrun simctl delete unavailable` (nicht während Xcode, ein Build oder der Simulator
+läuft); `pnpm store prune`, `npm cache verify`, `brew cleanup --prune=30`; Time Machine lässt aus, was von selbst
+wiederkommt (`tmutil addexclusion`, ohne Administrator; die Ordner bleiben): `node_modules`, `.next`, `.turbo` und
+`.build` in den Clean-Wurzeln und den Repos laufender Sessions, DerivedData, Simulator-Caches, `~/.npm`, der
+pnpm-Store und `~/.cache`. Ein per `worktreeDeps` geklontes `node_modules` wird sofort ausgelassen. Ergebnis in `perf/maint.json` und
+`perf/maint.log`. `"maintenance": {"enabled": false}` in `perf.json` schaltet sie ab.
+
 ## Entlasten bei Speicherdruck
 
 `deploys perf install --clean --shed --yes` schaltet es ein (Standard: aus), `deploys perf shed` zeigt, was gerade
@@ -147,7 +176,19 @@ oder launchd-Jobs). Jede App kommt als Mitteilung mit Name und Speicher und ins 
 iTerm, Xcode, Simulator, Finder, Deploy Center. `deploys perf clean` zeigt, was beendet würde.
 
 `deploys perf gate` startet schwere Befehle bei Gelb oder Rot mit niedriger Priorität (`taskpolicy -b`);
-`"lowPriority": false` in `perf.json` schaltet das ab.
+`"lowPriority": false` in `perf.json` schaltet das ab. Der Agent (`deploys perf install`) stuft auch schon laufende
+Prüfungen herab, auch solche, die ohne Bremse gestartet wurden: bei Gelb oder Rot bekommt jeder Prozess eines Prüflaufs
+(Runner und Worker) jede Minute `taskpolicy -b -p <pid>`; bei Grün gibt `taskpolicy -B -p <pid>` die volle Priorität
+zurück. Wo `taskpolicy` einen laufenden Prozess nicht ändern kann, gilt `renice -n 10` (nur herab). `perf/lowered.tsv`
+merkt sich das, geprüft über die Startzeit; geschützte Prozesse (Claude, Xcode, Datenbanken) bleiben unberührt.
+
+Mit `deploys perf install --pause-checks --yes` (oder `"pauseChecks": {"enabled": true, "maxMin": 10}`) hält der Agent
+Prüfläufe an (SIGSTOP für jeden Prozess des Laufs), solange die Last über `redLoadPerCore` (4 je Kern) liegt; der älteste
+Lauf läuft weiter. Fällt die Last unter 3/4 davon, geht jede Minute ein angehaltener Lauf weiter (SIGCONT), unter
+`maxLoadPerCore` alle. Nach `maxMin` (10) Minuten geht ein Lauf immer weiter und wird nicht noch einmal angehalten; jede
+Pause und jedes Fortsetzen nach `maxMin` steht im Journal und in `clean.log`. `deploys perf resume --yes` setzt alle sofort
+fort. Eine Pause spart CPU, keinen Speicher, und hält auch die Claude-Code-Sitzung an, die auf den Check wartet: `maxMin`
+unter dem Timeout des Bash-Werkzeugs halten oder es aus lassen.
 
 ## Mac entlasten
 
@@ -189,9 +230,14 @@ Bericht, mit `--clean` auch beenden). Protokoll: `~/.config/deploys/perf/clean.l
 ## Einstellungen
 
 `~/.config/deploys/perf.json`, jeder Schlüssel ist optional. Die Werte stehen in der englischen Fassung
-([PERF.md](PERF.md#settings)). Wichtig: `maxChecks: 0` heißt `max(2, Kerne / 4)`. Ein Swap-Verbrauch ab `maxSwapUsedMB`
+([PERF.md](PERF.md#settings)). Wichtig: `maxChecks: 0` heißt `max(2, Kerne / 4)`, gemessen als Gewicht, nicht als Zahl der Prozesse. Ein Swap-Verbrauch ab `maxSwapUsedMB`
 macht die Stufe gelb, hält schwere Befehle aber nicht an: macOS hält Swap stundenlang belegt, nachdem der Druck weg ist.
 Angehalten wird erst durch die Swap-Ausgabe und den freien Swap.
+
+`worktreeDeps` (an, außer `false`): Jede Minute schaut der perf-Agent in die Git-Worktrees der Repos, in denen die
+laufenden Claude-Code-Sessions arbeiten. Ein Worktree vom letzten Tag ohne `node_modules` bekommt die des
+Haupt-Checkouts als APFS-Klon (`deploys worktree-deps`): kein eigenes `npm install`, kein zusätzlicher Platz. Nur bei
+byte-gleichen Lockfiles, nur auf macOS, nicht wenn der Mac rot ist, höchstens 5 pro Minute, jeder Worktree einmal.
 
 ## Testbrowser
 
