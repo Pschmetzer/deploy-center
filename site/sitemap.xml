@@ -418,6 +418,8 @@
   <url><loc>https://deploycenter.app/docs/integrations/prompt/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://deploycenter.app/docs/integrations/vercel-shim/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://deploycenter.app/docs/integrations/docker/</loc><lastmod>2026-12-14</lastmod></url>
+  <url><loc>https://deploycenter.app/docs/integrations/agent-rules/</loc><lastmod>2026-12-14</lastmod></url>
+  <url><loc>https://deploycenter.app/docs/integrations/gh-extension/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/getting-started/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/safe-start/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/first-start/</loc><lastmod>2026-12-14</lastmod></url>
@@ -494,5 +496,7 @@
   <url><loc>https://deploycenter.app/de/docs/integrations/prompt/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/integrations/vercel-shim/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/integrations/docker/</loc><lastmod>2026-12-14</lastmod></url>
+  <url><loc>https://deploycenter.app/de/docs/integrations/agent-rules/</loc><lastmod>2026-12-14</lastmod></url>
+  <url><loc>https://deploycenter.app/de/docs/integrations/gh-extension/</loc><lastmod>2026-12-14</lastmod></url>
   <!-- /docs -->
 </urlset>

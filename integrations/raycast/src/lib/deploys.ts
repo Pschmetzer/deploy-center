@@ -222,7 +222,7 @@ export function run(args: string[], timeout = TIMEOUT.read): Promise<RunResult> 
       child = spawn(bin, args, {
         detached: true,
         stdio: ["ignore", "pipe", "pipe"],
-        env: { ...cliEnv(process.env), PATH: searchPath(), NO_COLOR: "1", TERM: "dumb" },
+        env: { ...cliEnv(process.env), PATH: searchPath(), NO_COLOR: "1", TERM: "dumb", DEPLOYS_SOURCE: "raycast" },
       });
     } catch (e) {
       reject(new DeploysError("missing", `Could not start ${bin}: ${(e as Error).message}`));

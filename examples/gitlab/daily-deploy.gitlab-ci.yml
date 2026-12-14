@@ -1,0 +1,44 @@
+# Example: the daily deploy from GitLab CI, without a Mac. The same as daily-deploy.yml for GitHub Actions.
+# Copy into .gitlab-ci.yml of a project of your own (a private "ops" project is a good place), then add a
+# pipeline schedule (Build → Pipeline schedules, e.g. "0 17 * * 1-5", your time zone) with the variable
+# DEPLOY=yes. A pipeline started by hand without DEPLOY=yes only shows what would be deployed.
+#
+# CI/CD variables (Settings → CI/CD → Variables, masked and protected):
+#   VERCEL_TOKEN     a Vercel access token
+#   RENDER_API_KEY   a Render API key (leave it out if you use only Vercel)
+#   GITLAB_TOKEN     a token that can read your app projects on GitLab (read_api), if they live there
+#   GH_TOKEN         a GitHub token that can read your app repos, if they live on GitHub
+# Commit deploys-config/vercel-repos.json to this project (from ~/.config/deploys/ on the computer where you
+# turned auto-deploy off).
+daily-deploy:
+  image: debian:bookworm-slim
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web"'
+  resource_group: daily-deploy   # never two at once
+  timeout: 60m
+  variables:
+    DEPLOYS_CONFIG: "$CI_PROJECT_DIR/deploys-config"
+    DEPLOYS_SOURCE: "gitlab-ci"
+    DEPLOYS_VERSION: "0.17.1"        # pin a release; update it by hand
+    VERCEL_CLI_VERSION: "65.12.1"
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq --no-install-recommends bash curl jq ca-certificates git nodejs npm >/dev/null
+    - npm install -g --no-fund --no-audit "vercel@${VERCEL_CLI_VERSION}" >/dev/null
+    - |
+      set -euo pipefail
+      base="https://github.com/Pschmetzer/deploy-center/releases/download/v${DEPLOYS_VERSION}"
+      file="deploys-cli-${DEPLOYS_VERSION}.tar.gz"
+      mkdir -p /tmp/deploys-dl && cd /tmp/deploys-dl
+      curl -fsSL "$base/$file" -o "$file"
+      curl -fsSL "$base/checksums.txt" -o checksums.txt
+      awk -v f="$file" '$2 == f' checksums.txt | sha256sum -c -
+      tar -xzf "$file"
+  script:
+    - export PATH="/tmp/deploys-dl/deploys-cli-${DEPLOYS_VERSION}:$PATH"
+    - deploys doctor
+    - |
+      if [ "${DEPLOY:-}" = "yes" ]; then
+        deploys deploy-changed --yes
+      else
+        deploys deploy-changed
+      fi

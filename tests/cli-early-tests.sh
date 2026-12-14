@@ -130,5 +130,49 @@ expect "render: the three POSTs" "$(grep POST "$tmp/rcalls" | sed 's|.*/v1/||' |
 : > "$tmp/rconf/readonly"
 has "render restart --yes: observers are refused" "$(rd restart web --yes)" "Observer mode"
 
+# host-compare: minutes from the journal, priced per platform
+day="$(date -u +%Y-%m-%dT00:00:00Z)"
+printf '{"at":"%s","platform":"vercel","name":"web","result":"live","seconds":120}\n{"at":"%s","platform":"vercel","name":"web","result":"live","seconds":180}\n' "$day" "$day" > "$tmp/hc.jsonl"
+hc="$(lib host_compare_from "$(date +%s)" 30 '{"render":0.01,"netlify":0.007}' < "$tmp/hc.jsonl")"
+expect "host-compare: minutes, costs, cheapest" "$(jq -c '.projects[0] | [.minutesPerMonth, .costs.render, .cheapest]' <<<"$hc")" '[5,0.05,"netlify"]'
+expect "host-compare: a bad --price" "$(d host-compare --price x >/dev/null 2>&1; echo $?)" "2"
+has "host-compare: no price known" "$(DEPLOYS_JOURNAL="$tmp/hc.jsonl" d host-compare)" "No price of a build minute"
+
+# tag-live and comment-live: nothing without --yes, a fake gh with it, a comment once
+mkdir -p "$tmp/ghbin"
+printf '#!/bin/bash\necho "gh $*" >> "%s/gh.log"\ncase "$*" in *commits/*) echo 0123456789abcdef0123456789abcdef01234567 ;; esac\n' "$tmp" > "$tmp/ghbin/gh"; chmod +x "$tmp/ghbin/gh"
+echo '{"at":"2026-12-12T12:30:00Z","platform":"vercel","name":"web","result":"live","sha":"0123456","repo":"example/web","prs":[{"n":12,"title":"Add login"},{"n":14,"title":"Fix"}]}' > "$tmp/tl.jsonl"
+g() { DEPLOYS_JOURNAL="$tmp/tl.jsonl" PATH="$tmp/ghbin:$PATH" d "$@" 2>&1; }
+: > "$tmp/gh.log"
+has "tag-live: only says what it would do" "$(g tag-live web)" "Would tag example/web at 0123456"
+has "comment-live: lists the pull requests" "$(g comment-live web)" "#12 Add login"
+expect "tag-live, comment-live: no GitHub call without --yes" "$(wc -l < "$tmp/gh.log" | tr -d ' ')" "0"
+has "tag-live --yes" "$(g tag-live web --yes)" "as deploy-web-20261212-1230"
+has "tag-live: the full commit" "$(cat "$tmp/gh.log")" "git/refs -f ref=refs/tags/deploy-web-20261212-1230 -f sha=0123456789abcdef0123456789abcdef01234567"
+g comment-live web --yes >/dev/null
+has "comment-live --yes: a second run adds none" "$(g comment-live web --yes)" "every pull request of this deploy has its comment"
+expect "comment-live: two comments in all" "$(grep -c 'issues/1[24]/comments' "$tmp/gh.log")" "2"
+expect "tag-live: a bad name" "$(g tag-live web --name '../x' --yes >/dev/null; echo $?)" "2"
+mkdir -p "$tmp/roconf"; : > "$tmp/roconf/readonly"
+has "tag-live --yes: observers are refused" "$(DEPLOYS_CONFIG="$tmp/roconf" g tag-live web --yes)" "Observer mode"
+
+# savings-card: totals only
+sc="$(lib savings_card_from "$(cat tests/fixtures/savings/ledger-report.json)" md)"
+has "savings-card: Markdown" "$sc" '**6 builds skipped** since 2026-01-20, about **$0.80** saved'
+expect "savings-card --svg: an svg" "$(lib savings_card_from "$(cat tests/fixtures/savings/ledger-report.json)" svg | head -c 4)" "<svg"
+
+# error-watch: the first read only fills what was there; new error lines are counted
+cat > "$tmp/fakeself" <<'SH'
+#!/bin/bash
+n=$(cat "$CNT" 2>/dev/null || echo 0); echo $((n+1)) > "$CNT"
+echo "boot ok"; echo "0 errors so far"; echo "ERROR old one"
+[ "$n" -ge 1 ] && { echo "GET /a 200"; echo "ERROR db timeout"; }
+[ "$n" -ge 2 ] && echo 'Unhandled rejection: x'
+exit 0
+SH
+chmod +x "$tmp/fakeself"
+ew="$( ( DEPLOYS_LIB=1 . ./deploys; SELF="$tmp/fakeself"; export CNT="$tmp/cnt"; sleep() { :; }; json=1 x_error_watch_main web --minutes 3 --every 60 --max 1 && echo rc=0 || echo "rc=$?" ) )"
+expect "error-watch: two new error lines, over --max" "$(head -n 1 <<<"$ew" | jq -c '[.errors, .over]'):$(tail -n 1 <<<"$ew")" '[2,true]:rc=1'
+
 echo
 [ "$fails" = 0 ] && echo "All passed." || { echo "$fails failed."; exit 1; }

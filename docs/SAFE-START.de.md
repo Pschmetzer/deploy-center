@@ -16,6 +16,7 @@ deploys vercel list       # AUTO (owner/repo) oder manual, je Projekt
 deploys render list       # Auto-Deploy-Einstellung je Service
 deploys changed           # was auf GitHub gemergt und nicht live ist
 deploys triggers          # Builds der letzten 24 h, die niemand von hier gestartet hat, Workflows, die deployen
+deploys simulate          # was Auto-Deploy in 30 Tagen gekostet hat, gegen einen Deploy am Tag (eine Schätzung)
 deploys deploy-changed    # ohne --yes: zeigt nur, was es deployen würde
 ```
 

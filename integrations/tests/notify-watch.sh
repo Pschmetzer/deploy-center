@@ -294,6 +294,13 @@ ONCALL_URL=https://oncall.example.test/h DEPLOYS_NOTIFY_ESCALATE_AFTER=30 w --no
 expect "escalate: a route for escalations skips the first failure" "$(posts | wc -l | tr -d ' ')" 0
 ONCALL_URL=https://oncall.example.test/h DEPLOYS_NOTIFY_ESCALATE_AFTER=30 w --now $((t0 + 4500)) --routes "$tmp/r-esc.json" >/dev/null
 expect "escalate: and gets the escalation" "$(posts | grep -c 'oncall.example.test.*esc-two')" 1
+# The owner from owners.json (deploys owners) is named in the message (IDEEN-12 E #48).
+printf '%s' '{"owners":{"own-*":"team-web","render:own-api":"team-api"}}' > "$DEPLOYS_CONFIG/owners.json"; : > "$tmp/posts"
+add '{"at":"2026-12-11T11:00:00Z","platform":"Vercel","name":"own-web","result":"live"}' '{"at":"2026-12-11T11:00:01Z","platform":"Render","name":"own-api","result":"failed"}'
+w --now $((t0 + 3700)) >/dev/null
+contains "owner: by prefix" "$(posts | grep own-web)" 'Owner*\nteam-web'
+contains "owner: platform:name wins" "$(posts | grep own-api)" 'Owner*\nteam-api'
+rm -f "$DEPLOYS_CONFIG/owners.json"
 expect "escalate: a bad value is refused" "$(DEPLOYS_NOTIFY_ESCALATE_AFTER=x w --now $((t0 + 2700)) >/dev/null 2>&1; echo $?)" 1
 
 [ "$fails" = 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }

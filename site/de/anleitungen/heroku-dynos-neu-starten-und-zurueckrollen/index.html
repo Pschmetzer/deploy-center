@@ -158,7 +158,7 @@ pbpaste | deploys heroku set-key</code></pre><p>Der Key wird probiert (<code>GET
 <pre tabindex="0" role="region" aria-label="Codebeispiel: Zurückrollen und Build-Log lesen"><code class="language-bash">deploys heroku rollback my-app
 deploys heroku logs my-app 100</code></pre><p><code>rollback</code> macht das nächstältere Release, das erfolgreich war und Code hat, wieder live. Heroku tut das als <strong>neues Release</strong> (neue Versionsnummer) und bringt auch die Config-Variablen jenes Releases zurück. <code>logs</code> gibt das Ende des Logs des neuesten Builds aus, für Builds über die Build API: <code>git push</code>, GitHub-Integration, CI.</p>
 <h2 id="errors">Fehlerbilder</h2>
-<div class="tablewrap" role="region" aria-label="Tabelle" tabindex="0"><table>
+<div class="tablewrap" role="region" aria-label="Tabelle: Fehlerbilder" tabindex="0"><table>
   <thead><tr><th scope="col">Symptom</th><th scope="col">Ursache</th><th scope="col">Was tun</th></tr></thead>
   <tbody>
     <tr><th scope="row"><code>deploys heroku autodeploy-off</code> wird abgelehnt</th><td>Die GitHub-Verbindung steckt nicht in der Platform API</td><td>GitHub im Deploy-Tab der App trennen.</td></tr>

@@ -1,5 +1,6 @@
 #!/bin/bash
-# The website's scripts in a real browser (tests/site/smoke.mjs): calculator, theme, copy, search, tabs. Serves site/
+# The website's scripts in a real browser (tests/site/smoke.mjs): calculator, theme, copy, search, tabs, reflow at
+# 320 px, and axe-core's WCAG rules when axe-core is installed (npm install axe-core). Serves site/
 # on 127.0.0.1 with python3; needs node and Playwright with Chromium (skipped without them). Nothing leaves the machine.
 #   bash tests/site-tests.sh
 set -uo pipefail

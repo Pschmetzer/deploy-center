@@ -611,38 +611,38 @@ Tags: [Bug] [SEO] [A11y] [Perf] [Doku] [CI] [Feature] [Test]
 
 ## E. Internationalisierung (DE/EN)
 
-74. [i18n] Die DE-Fußzeile ist englisch (`site/de/blog/index.html`, `<footer class="site" lang="en">`) und verlinkt nur englische Guides; die 21 deutschen Anleitungen sind dort nicht verlinkt.
-75. [A11y] Hauptnavigation auf DE-Seiten führt "Docs" englisch (`lang="en"`, `de/anleitungen/*/index.html`); mit DE-Docs (30 `.de.md`) wäre ein deutscher Link möglich.
-76. [i18n] Die 30 `docs/*.de.md` erscheinen nicht auf der Website: `site/docs/` hat kein `de/` und `build-docs.py` kennt `.de.md` nicht; `docs/README.md:62` verweist DE-Leser auf GitHub. `/de/docs/<seite>/` mit hreflang erzeugen.
-77. [i18n] DE-Hubseiten (`de/anleitungen/index.html`, `de/blog/index.html`) haben kein Suchfeld (`data-site-search` nur auf EN-Seiten und 404), und `search-index.json` hat 640 englische Einträge. Zweiter Index aus DE-Seiten und Docs.
-78. [i18n] Für jeden EN-Guide ohne DE-Zwilling fehlt eine Ausnahmeliste: `check-site.py:202` prüft hreflang-Gegenseitigkeit, nicht Vollständigkeit.
-79. [i18n] Der Appcast kennt nur `<language>en</language>` (`scripts/appcast.py:27-28`); Sparkle zeigt deutschen Nutzern englische Release-Notes. Zweite `<description xml:lang="de">`.
-80. [i18n] `marketing/` ist komplett deutsch/englisch gemischt ohne Kennzeichnung (Launch-Plan deutsch, Reddit-Texte englisch); eine Spalte "Sprache der Zielcommunity" im Launch-Plan verhindert falsche Sprache bei Posts in r/de oder Heise-Foren.
-81. [i18n] Keine deutschsprachigen Marketingtexte für heise.de-Forum, t3n, Golem, entwickler.de oder Reddit r/de_EDV; `marketing/newsletters.md` nennt keinen deutschen Entwickler-Newsletter.
+74. [i18n] Die DE-Fußzeile ist englisch (`site/de/blog/index.html`, `<footer class="site" lang="en">`) und verlinkt nur englische Guides; die 21 deutschen Anleitungen sind dort nicht verlinkt. ✅ schon gebaut: deutsche Fußzeile.
+75. [A11y] Hauptnavigation auf DE-Seiten führt "Docs" englisch (`lang="en"`, `de/anleitungen/*/index.html`); mit DE-Docs (30 `.de.md`) wäre ein deutscher Link möglich. ✅ schon gebaut: „Doku“ → `/de/docs/`.
+76. [i18n] Die 30 `docs/*.de.md` erscheinen nicht auf der Website: `site/docs/` hat kein `de/` und `build-docs.py` kennt `.de.md` nicht; `docs/README.md:62` verweist DE-Leser auf GitHub. `/de/docs/<seite>/` mit hreflang erzeugen. ✅ schon gebaut: `/de/docs/`.
+77. [i18n] DE-Hubseiten (`de/anleitungen/index.html`, `de/blog/index.html`) haben kein Suchfeld (`data-site-search` nur auf EN-Seiten und 404), und `search-index.json` hat 640 englische Einträge. Zweiter Index aus DE-Seiten und Docs. ✅ schon gebaut: Suchfeld auf DE-Hubseiten.
+78. [i18n] Für jeden EN-Guide ohne DE-Zwilling fehlt eine Ausnahmeliste: `check-site.py:202` prüft hreflang-Gegenseitigkeit, nicht Vollständigkeit. ✅ Alle 133 Guides, 9 Vergleiche und 20 Posts haben einen deutschen Zwilling; `check-site.py` verlangt ihn künftig (Ausnahmen in `EN_ONLY`).
+79. [i18n] Der Appcast kennt nur `<language>en</language>` (`scripts/appcast.py:27-28`); Sparkle zeigt deutschen Nutzern englische Release-Notes. Zweite `<description xml:lang="de">`. ⏭ Es gibt keine deutschen Release-Notes als Quelle (CHANGELOG ist englisch).
+80. [i18n] `marketing/` ist komplett deutsch/englisch gemischt ohne Kennzeichnung (Launch-Plan deutsch, Reddit-Texte englisch); eine Spalte "Sprache der Zielcommunity" im Launch-Plan verhindert falsche Sprache bei Posts in r/de oder Heise-Foren. ⏭ `marketing/` liegt nicht im öffentlichen Repo.
+81. [i18n] Keine deutschsprachigen Marketingtexte für heise.de-Forum, t3n, Golem, entwickler.de oder Reddit r/de_EDV; `marketing/newsletters.md` nennt keinen deutschen Entwickler-Newsletter. ⏭ `marketing/` liegt nicht im öffentlichen Repo.
 
 ## F. Barrierefreiheit, Dark Mode, Bedienung
 
-82. [Bug] `<meta name="theme-color">` (`site/index.html:12-13`) folgt nur `prefers-color-scheme`; nach manuellem Themenwechsel bleibt die Browserleiste in der Systemfarbe. Meta per JS in `home.js:19-24` / `site.js:17-25` aktualisieren.
-83. [UX] Themenschalter hat nur Hell/Dunkel (`site.js:17-25`, `home.js:19-24`); nach dem ersten Klick steht der Wert dauerhaft in localStorage, ein Weg zurück zu "System" fehlt.
-84. [UX] Kein `storage`-Listener: Themenwechsel in einem Tab erreicht andere offene Tabs erst nach Neuladen.
-85. [Perf] Theme-, Copy-Button- und Suchlogik existieren doppelt in `home.js` und `site.js` (rund 40 Zeilen identisch); ein gemeinsames `core.js` spart Wartung und ein Request-Duplikat.
-86. [Bug] `home.js:41` und `site.js:44`: `setTimeout` zum Zurücksetzen von "Copied" wird nie gelöscht; zwei Klicks in 1,6 s lassen die Beschriftung zu früh zurückspringen.
-87. [A11y] `site.js` (Copy-Knopf) setzt nur `textContent` des Knopfes, hat anders als `home.js:39` keine Live-Region; Screenreader hören "Copied" auf Guide-Seiten nicht.
-88. [Bug] `site.js` beendet den Copy-Block mit `if (!navigator.clipboard) return;` und bietet keinen Fallback; `home.js` hat `document.execCommand`. Auf Guide-Seiten im älteren Safari oder in unsicheren Frames fehlt der Knopf ersatzlos.
-89. [A11y] Keine Prüfung mit echtem Browser: `check-a11y.py` ist statisch (HTML/CSS). Axe-core über Playwright fängt Kontrast bei Hover/Fokus, Reflow bei 400 % Zoom und Textabstände (WCAG 1.4.12) ab.
-90. [A11y] Tabellen der Vergleiche haben `scope`, aber keine `<caption>` (`compare/stop-push-builds-compared/index.html:157`); Screenreader nennen die Tabelle ohne Namen.
-91. [Perf] `site/index.html:36` lädt `app-dark-1800.webp` per `<link rel=preload>` für alle Besucher; wer hell bevorzugt, bekommt das Hell-Bild zusätzlich (Wechsel per `data-light` in `home.js`). Preload mit `media="(prefers-color-scheme: dark)"` einschränken.
+82. [Bug] `<meta name="theme-color">` (`site/index.html:12-13`) folgt nur `prefers-color-scheme`; nach manuellem Themenwechsel bleibt die Browserleiste in der Systemfarbe. Meta per JS in `home.js:19-24` / `site.js:17-25` aktualisieren. ✅ schon gebaut: `paintBar`.
+83. [UX] Themenschalter hat nur Hell/Dunkel (`site.js:17-25`, `home.js:19-24`); nach dem ersten Klick steht der Wert dauerhaft in localStorage, ein Weg zurück zu "System" fehlt. ✅ Wer per Klick wieder das Aussehen des Systems wählt, dessen Wahl wird gelöscht: die Seite folgt wieder dem System (beide Skripte, Browser-Test).
+84. [UX] Kein `storage`-Listener: Themenwechsel in einem Tab erreicht andere offene Tabs erst nach Neuladen. ✅ schon gebaut: `storage`-Listener; folgt jetzt auch der Rückkehr zum System.
+85. [Perf] Theme-, Copy-Button- und Suchlogik existieren doppelt in `home.js` und `site.js` (rund 40 Zeilen identisch); ein gemeinsames `core.js` spart Wartung und ein Request-Duplikat. ⏭ Die Startseite lädt nur home.js, die übrigen nur site.js; eine gemeinsame Datei wäre ein Request mehr je Seite.
+86. [Bug] `home.js:41` und `site.js:44`: `setTimeout` zum Zurücksetzen von "Copied" wird nie gelöscht; zwei Klicks in 1,6 s lassen die Beschriftung zu früh zurückspringen. ✅ schon gebaut: `clearTimeout` in beiden Skripten.
+87. [A11y] `site.js` (Copy-Knopf) setzt nur `textContent` des Knopfes, hat anders als `home.js:39` keine Live-Region; Screenreader hören "Copied" auf Guide-Seiten nicht. ✅ schon gebaut: Live-Region in site.js.
+88. [Bug] `site.js` beendet den Copy-Block mit `if (!navigator.clipboard) return;` und bietet keinen Fallback; `home.js` hat `document.execCommand`. Auf Guide-Seiten im älteren Safari oder in unsicheren Frames fehlt der Knopf ersatzlos. ✅ schon gebaut: `execCommand`-Fallback in site.js.
+89. [A11y] Keine Prüfung mit echtem Browser: `check-a11y.py` ist statisch (HTML/CSS). Axe-core über Playwright fängt Kontrast bei Hover/Fokus, Reflow bei 400 % Zoom und Textabstände (WCAG 1.4.12) ab. ✅ `tests/site/smoke.mjs`: axe-core (WCAG 2.2 AA) hell und dunkel auf sechs Seiten, Reflow bei 320 px; fand und behob einen Überlauf der deutschen Startseite.
+90. [A11y] Tabellen der Vergleiche haben `scope`, aber keine `<caption>` (`compare/stop-push-builds-compared/index.html:157`); Screenreader nennen die Tabelle ohne Namen. ✅ 56 handgeschriebene Seiten: Tabellen heißen „Table: <Abschnitt>“ bzw. `aria-labelledby` der Überschrift; `check-a11y.py` verlangt einen eigenen Namen je Tabelle.
+91. [Perf] `site/index.html:36` lädt `app-dark-1800.webp` per `<link rel=preload>` für alle Besucher; wer hell bevorzugt, bekommt das Hell-Bild zusätzlich (Wechsel per `data-light` in `home.js`). Preload mit `media="(prefers-color-scheme: dark)"` einschränken. ✅ schon gebaut: kein Preload des Dunkel-Bilds mehr.
 
 ## G. Performance
 
-92. [Perf] `site/css/site.css:3` und `site/css/home.css:2` nutzen `@import url("/css/tokens.css")`: HTML, dann CSS, dann tokens.css; zwei serielle Roundtrips vor dem ersten Rendern. Tokens beim Build einsetzen.
-93. [Perf] `docs/search-index.json` (≈316 KB, 640 Einträge) wird beim ersten Fokus komplett geladen (`site.js:66`); die Guides-Suche braucht keine Docs-Volltexte. Nach Bereichen teilen oder Texte kürzen (`t` auf 120 Zeichen).
-94. [Perf] Speculation Rules (`<script type="speculationrules">`) für Guides-Verlinkung fehlen; mit CSP `script-src 'self'` bräuchte es einen externen Regelsatz (`.json` mit `Content-Type: application/speculationrules+json`).
-95. [Perf] `content-visibility: auto` fehlt für lange Abschnitte der Startseite (`home.css`, 0 Treffer); FAQ und Footer rendern sofort.
-96. [Perf] Seitenübergänge per `@view-transition { navigation: auto; }` (2 Zeilen CSS) lassen Guides-Navigation weich wirken, ohne JS; 0 Treffer in Ideen.
-97. [Perf] CSS wird nicht minimiert (`home.css` 16 KB, `site.css` 14 KB, `home.js` 7,7 KB); ein Build-Schritt in `build-docs.py` ohne Abhängigkeit (Regex-Minifier) spart 20 bis 30 % vor gzip.
-98. [Perf] Kein `favicon.ico` im Wurzelordner und kein SVG-Favicon: Browser fragen `/favicon.ico` an, GitHub Pages antwortet 404 bei jedem Erstbesuch. Ein SVG-Icon mit `<link rel="icon" type="image/svg+xml">` spart den Fehler und passt sich dem Dunkelmodus an.
-99. [Perf] `docs/images/` führt PNG und WebP derselben Bilder nebeneinander (z. B. `main-dark.png` 270 KB und `.webp` 98 KB); die PNG nur im Repo zu halten, aber nicht nach `site/` zu kopieren, prüft kein Skript (`check-size.sh` nur Obergrenzen).
+92. [Perf] `site/css/site.css:3` und `site/css/home.css:2` nutzen `@import url("/css/tokens.css")`: HTML, dann CSS, dann tokens.css; zwei serielle Roundtrips vor dem ersten Rendern. Tokens beim Build einsetzen. ✅ schon gebaut: kein `@import` mehr.
+93. [Perf] `docs/search-index.json` (≈316 KB, 640 Einträge) wird beim ersten Fokus komplett geladen (`site.js:66`); die Guides-Suche braucht keine Docs-Volltexte. Nach Bereichen teilen oder Texte kürzen (`t` auf 120 Zeichen). ⏭ Gzip bringt den Index auf rund 300 KB, geladen erst beim ersten Fokus; der Volltext ist die Suche (der Docs-Suche dient dieselbe Datei).
+94. [Perf] Speculation Rules (`<script type="speculationrules">`) für Guides-Verlinkung fehlen; mit CSP `script-src 'self'` bräuchte es einen externen Regelsatz (`.json` mit `Content-Type: application/speculationrules+json`). ⏭ Externe Regelsätze gehen nur per HTTP-Header `Speculation-Rules`, den GitHub Pages nicht setzen kann; inline verbietet die CSP.
+95. [Perf] `content-visibility: auto` fehlt für lange Abschnitte der Startseite (`home.css`, 0 Treffer); FAQ und Footer rendern sofort. ✅ `content-visibility: auto` für vier lange Abschnitte der Startseite (FAQ und Fußzeile bleiben normal für Anker und Seitensuche).
+96. [Perf] Seitenübergänge per `@view-transition { navigation: auto; }` (2 Zeilen CSS) lassen Guides-Navigation weich wirken, ohne JS; 0 Treffer in Ideen. ✅ `@view-transition { navigation: auto }` in site.css und home.css, nur ohne reduzierte Bewegung.
+97. [Perf] CSS wird nicht minimiert (`home.css` 16 KB, `site.css` 14 KB, `home.js` 7,7 KB); ein Build-Schritt in `build-docs.py` ohne Abhängigkeit (Regex-Minifier) spart 20 bis 30 % vor gzip. ⏭ GitHub Pages liefert gzip; ein Regex-Minifier spart danach wenige KB und macht CSS-Diffs und Fehlersuche schwerer.
+98. [Perf] Kein `favicon.ico` im Wurzelordner und kein SVG-Favicon: Browser fragen `/favicon.ico` an, GitHub Pages antwortet 404 bei jedem Erstbesuch. Ein SVG-Icon mit `<link rel="icon" type="image/svg+xml">` spart den Fehler und passt sich dem Dunkelmodus an. ✅ schon gebaut: `site/favicon.ico`.
+99. [Perf] `docs/images/` führt PNG und WebP derselben Bilder nebeneinander (z. B. `main-dark.png` 270 KB und `.webp` 98 KB); die PNG nur im Repo zu halten, aber nicht nach `site/` zu kopieren, prüft kein Skript (`check-size.sh` nur Obergrenzen). ✅ `check-site.py` lehnt eine PNG in site/ ab, neben der ihre WebP liegt (heute keine).
 
 ## H. Release, Signierung, Notarisierung
 
