@@ -99,8 +99,8 @@ waybar() {
       (if .building > 0 then "⚙\(.building)" else empty end),
       (if .waiting > 0 then "⏳\(.waiting)" else empty end) ] as $p
     | [ (if .failed > 0 then "\(.failed) " + w("failed"; "fehlgeschlagen") else empty end),
-        (if .building > 0 then "\(.building) " + w("building"; "baut") else empty end),
-        (if .waiting > 0 then "\(.waiting) " + w("waiting"; "warten") else empty end) ] as $t
+        (if .building > 0 then "\(.building) " + w("building"; if .building == 1 then "baut" else "bauen" end) else empty end),
+        (if .waiting > 0 then "\(.waiting) " + w("waiting"; if .waiting == 1 then "wartet" else "warten" end) else empty end) ] as $t
     | {text: ($p | join(" ")),
        tooltip: ("Deploy Center: " + (if ($t | length) == 0 then w("everything is live"; "alles ist live") else ($t | join(", ")) end)
                  + (if .known == false then w(" (waiting not read)"; " (Wartendes nicht gelesen)") else "" end)),
@@ -125,8 +125,8 @@ genmon() {
        (if .building > 0 then "⚙\(.building)" else empty end),
        (if .waiting > 0 then "⏳\(.waiting)" else empty end) ] | join(" ")) as $s
     | [ (if .failed > 0 then "\(.failed) " + w("failed"; "fehlgeschlagen") else empty end),
-        (if .building > 0 then "\(.building) " + w("building"; "baut") else empty end),
-        (if .waiting > 0 then "\(.waiting) " + w("waiting"; "warten") else empty end) ] as $t
+        (if .building > 0 then "\(.building) " + w("building"; if .building == 1 then "baut" else "bauen" end) else empty end),
+        (if .waiting > 0 then "\(.waiting) " + w("waiting"; if .waiting == 1 then "wartet" else "warten" end) else empty end) ] as $t
     | "<txt>" + (if .failed > 0 then "<span foreground=\"#e5534b\">\($s)</span>" else $s end) + "</txt>"
       + "<tool>Deploy Center: " + (if ($t | length) == 0 then w("everything is live"; "alles ist live") else ($t | join(", ")) end)
       + (if .known == false then w(" (waiting not read)"; " (Wartendes nicht gelesen)") else "" end) + "</tool>"

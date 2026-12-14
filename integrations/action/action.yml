@@ -326,7 +326,7 @@ runs:
         } >> "$GITHUB_OUTPUT"
         {
           if [ "${ONLY_CHANGED:-}" = true ] && [ "$count" = 0 ]; then echo "### Nothing waiting (only-changed: no report)"; else echo "### Projects with changes: $count"; fi
-          echo "$list" | jq -r '.[] | "- \(.platform) **\(.name)**: \(.pendingCommits // "?") commit(s) waiting\(if .risk.level then ", risk \(.risk.level)\(if (.risk.reasons // []) | map(select(.level != "green")) | length > 0 then ": " + ((.risk.reasons | map(select(.level != "green") | .text)) | join("; ")) else "" end)" else "" end)"'
+          echo "$list" | jq -r '.[] | "- \(.platform) **\(.name)**: \(.pendingCommits // "?") commit\(if .pendingCommits == 1 then "" else "s" end) waiting\(if .risk.level then ", risk \(.risk.level)\(if (.risk.reasons // []) | map(select(.level != "green")) | length > 0 then ": " + ((.risk.reasons | map(select(.level != "green") | .text)) | join("; ")) else "" end)" else "" end)"'
         } >> "$GITHUB_STEP_SUMMARY"
         # fail-on-risk: the gate. Fails before the deploy step, so nothing starts.
         case "${FAIL_ON_RISK:-}" in
@@ -565,7 +565,8 @@ runs:
           echo "### Deploy Center"
           if [ "${n:-0}" = 0 ]; then echo "Nothing is waiting to go live."
           else
-            echo "$n project(s) with commits that are not live yet: ${waiting:-?}."
+            if [ "$n" = 1 ]; then pw="project"; else pw="projects"; fi
+            echo "$n $pw with commits that are not live yet: ${waiting:-?}."
             [ -z "${RISK:-}" ] || echo "Highest risk: **$RISK**."
           fi
           plan="$(names 'map(select(.action == "would-deploy"))' "${PLAN:-}")" || plan=""

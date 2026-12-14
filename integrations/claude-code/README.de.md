@@ -82,8 +82,8 @@ an dich als Hinweis (`systemMessage`) und an Claude als Kontext, mit „do not d
 - **Auf Wunsch auch beim Sitzungsstart.** Die Plugin-Option `session_hint` (standardmäßig aus, weil sie bei
   jedem Start GitHub fragt) gibt dieselbe Zeile aus, wenn eine Sitzung in einem Repository mit wartenden
   Commits beginnt. `DEPLOYS_SESSION_HINT=off` schaltet sie für eine Shell ab.
-- Es sucht `deploys` in `DEPLOYS`, dann im `PATH`, dann in `/Applications/Deploy Center.app` und
-  `~/Applications/Deploy Center.app`. Das `bin/deploys` des Plugins legt einen kleinen Wrapper in den PATH von
+- Es sucht `deploys` in `DEPLOYS`, dann in `/Applications/Deploy Center.app` und
+  `~/Applications/Deploy Center.app`, dann im `PATH`. Das `bin/deploys` des Plugins legt einen kleinen Wrapper in den PATH von
   Claude Code, der für die Skills dasselbe tut. Wer nur die Mac-App installiert hat (die CLI steckt darin),
   braucht also keinen PATH-Eintrag. Ein selbst installiertes `deploys` wird genommen, wenn die App fehlt.
 - Nach einem Push nennt die Zeile ein Projekt, dessen neuester Build fehlschlug (`/deploy-center:deploys-fix <projekt>`),

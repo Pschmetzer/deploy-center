@@ -684,11 +684,11 @@ expect "prompt: a CLI that fails keeps the cache" "$(DEPLOYS=/usr/bin/false DEPL
 expect "prompt: nothing waits prints nothing" "$(FAKE_NOTHING=1 DEPLOYS_PROMPT_DIR="$pd" prompt/deploys-prompt.sh --refresh)" ""
 expect "prompt: building counts apart" "$(FAKE_BUILDING=site DEPLOYS_PROMPT_DIR="$pd" prompt/deploys-prompt.sh --refresh)" "⚙1 ⏳2"
 expect "prompt: --waybar gives one JSON line with a class" "$(FAKE_FAILED=app-web DEPLOYS_PROMPT_DIR="$pd" prompt/deploys-prompt.sh --refresh --waybar)" '{"text":"✗1 ⏳1","tooltip":"Deploy Center: 1 failed, 1 waiting","class":"failed"}'
-expect "prompt: --waybar in German" "$(DEPLOYS_LANG=de DEPLOYS_PROMPT_DIR="$pd" prompt/deploys-prompt.sh --waybar)" '{"text":"✗1 ⏳1","tooltip":"Deploy Center: 1 fehlgeschlagen, 1 warten","class":"failed"}'
+expect "prompt: --waybar in German" "$(DEPLOYS_LANG=de DEPLOYS_PROMPT_DIR="$pd" prompt/deploys-prompt.sh --waybar)" '{"text":"✗1 ⏳1","tooltip":"Deploy Center: 1 fehlgeschlagen, 1 wartet","class":"failed"}'
 expect "prompt: --waybar while everything is live hides the module" "$(FAKE_NOTHING=1 DEPLOYS_PROMPT_DIR="$pd" prompt/deploys-prompt.sh --refresh --waybar)" '{"text":"","tooltip":"Deploy Center: everything is live","class":"live"}'
 expect "prompt: --waybar before the first read" "$(DEPLOYS=/usr/bin/false DEPLOYS_PROMPT_DIR="$tmp/prompt-none" prompt/deploys-prompt.sh --waybar)" '{"text":"","tooltip":"Deploy Center: not read yet","class":"unknown"}'
 expect "prompt: --genmon gives red counts and a tooltip" "$(FAKE_FAILED=app-web DEPLOYS_PROMPT_DIR="$pd" prompt/deploys-prompt.sh --refresh --genmon)" '<txt><span foreground="#e5534b">✗1 ⏳1</span></txt><tool>Deploy Center: 1 failed, 1 waiting</tool>'
-expect "prompt: --genmon in German, with a click command" "$(DEPLOYS_LANG=de DEPLOYS_GENMON_CLICK='deploys-rofi.sh --menu' DEPLOYS_PROMPT_DIR="$pd" prompt/deploys-prompt.sh --genmon)" '<txt><span foreground="#e5534b">✗1 ⏳1</span></txt><tool>Deploy Center: 1 fehlgeschlagen, 1 warten</tool><txtclick>deploys-rofi.sh --menu</txtclick>'
+expect "prompt: --genmon in German, with a click command" "$(DEPLOYS_LANG=de DEPLOYS_GENMON_CLICK='deploys-rofi.sh --menu' DEPLOYS_PROMPT_DIR="$pd" prompt/deploys-prompt.sh --genmon)" '<txt><span foreground="#e5534b">✗1 ⏳1</span></txt><tool>Deploy Center: 1 fehlgeschlagen, 1 wartet</tool><txtclick>deploys-rofi.sh --menu</txtclick>'
 expect "prompt: --genmon while everything is live leaves the text empty" "$(FAKE_NOTHING=1 DEPLOYS_PROMPT_DIR="$pd" prompt/deploys-prompt.sh --refresh --genmon)" '<txt></txt><tool>Deploy Center: everything is live</tool>'
 expect "prompt: --genmon before the first read" "$(DEPLOYS=/usr/bin/false DEPLOYS_PROMPT_DIR="$tmp/prompt-none" prompt/deploys-prompt.sh --genmon)" '<txt></txt><tool>Deploy Center: not read yet</tool>'
 prom="$(FAKE_FAILED=app-web DEPLOYS_PROMPT_DIR="$pd" prompt/deploys-prompt.sh --refresh --prometheus)"
@@ -761,6 +761,7 @@ cat > "$fz/deploys" <<SH
 case "\$*" in
   "status --json --no-github") echo '[{"platform":"vercel","name":"shop-web","state":"READY"},{"platform":"render","name":"shop-api","state":"build_failed"},{"platform":"vercel","name":"docs-web","state":"BUILDING","building":true},{"platform":"vercel","name":"site","state":"READY"},{"platform":"render","name":"jobs","state":"live"}]' ;;
   "changed --json") echo '[{"platform":"vercel","name":"shop-web","pendingCommits":4},{"platform":"render","name":"jobs"}]' ;;
+  "why "*) printf 'Not live: 4 commits wait.\nAuto-deploy is off.\n' ;;
   *) echo "\$*" >> "$fz/calls"; echo "ran: \$*" ;;
 esac
 SH
@@ -768,10 +769,11 @@ chmod +x "$fz/deploys"
 expect "fzf: the list puts failed, building, waiting, live in that order" "$(DEPLOYS="$fz/deploys" fzf/deploys-fzf.sh --list | cut -f2)" "✗ shop-api  render  failed
 ⚙ docs-web  vercel  building
 ⏳ jobs  render  changes waiting
-⏳ shop-web  vercel  4 commit(s) waiting
+⏳ shop-web  vercel  4 commits waiting
 ✓ site  vercel  live"
 expect "fzf: each line starts with platform:name" "$(DEPLOYS="$fz/deploys" fzf/deploys-fzf.sh --list | cut -f1 | tr '\n' ' ')" "render:shop-api vercel:docs-web render:jobs vercel:shop-web vercel:site "
-contains "fzf: the list in German" "$(DEPLOYS="$fz/deploys" DEPLOYS_LANG=de fzf/deploys-fzf.sh --list)" "⏳ shop-web  vercel  4 Commit(s) warten"
+expect "fzf: --help ends before the code (R40)" "$(fzf/deploys-fzf.sh --help | grep -c 'set -uo')" 0
+contains "fzf: the list in German" "$(DEPLOYS="$fz/deploys" DEPLOYS_LANG=de fzf/deploys-fzf.sh --list)" "⏳ shop-web  vercel  4 Commits warten"
 printf 'n\n' > "$fz/no"; printf 'yes\n' > "$fz/yes"
 expect "fzf: deploy answered no starts nothing" "$(DEPLOYS="$fz/deploys" DEPLOYS_FZF_TTY="$fz/no" fzf/deploys-fzf.sh --deploy vercel:shop-web 2>&1; [ -f "$fz/calls" ] && cat "$fz/calls")" "Deploy shop-web (vercel) to production now? [y/N] Nothing was started.
 Press Enter to go back."
@@ -798,6 +800,9 @@ expect "rofi: no starts nothing" "$([ -f "$fz/calls" ] && cat "$fz/calls")" ""
 ROFI_RETV=1 ROFI_INFO="confirm	vercel:shop-web	yes" rr rofi/deploys-rofi.sh x >/dev/null
 for _ in 1 2 3 4 5 6 7 8 9 10; do [ -s "$fz/calls" ] && break; sleep 0.2; done
 expect "rofi: yes runs the host's deploy" "$(cat "$fz/calls" 2>/dev/null)" "vercel deploy shop-web"
+w="$(ROFI_RETV=1 ROFI_INFO="action	vercel:shop-web	why" rr rofi/deploys-rofi.sh x)"
+contains "rofi: why is one message line (R40)" "$w" "|message^Not live: 4 commits wait. · Auto-deploy is off."
+expect "rofi: no line of why becomes a row (R40)" "$(grep -c '^Auto-deploy is off' <<<"$w")" 0
 contains "rofi: the menus in German" "$(ROFI_RETV=1 ROFI_INFO="project	vercel:shop-web" DEPLOYS_LANG=de rr rofi/deploys-rofi.sh x)" "In Produktion deployen …"
 cat > "$fz/menu" <<'SH'
 #!/bin/bash
@@ -1204,7 +1209,7 @@ if command -v ruby >/dev/null; then
   # fail-on-risk: the risk of what waits, and a gate before anything starts.
   FAKE_LEVEL=red run_step changed.sh
   expect "action risk: highest risk and who has it" "$(grep -E '^risk(y)?=' "$tmp/out" | tr '\n' ' ')" "risk=red risky=app-web "
-  expect "action risk: in the summary" "$(grep -c 'app-web\*\*: 4 commit(s) waiting, risk red: touches a migration' "$tmp/sum")" 1
+  expect "action risk: in the summary" "$(grep -c 'app-web\*\*: 4 commits waiting, risk red: touches a migration' "$tmp/sum")" 1
   FAKE_LEVEL=red FAIL_ON_RISK=red run_step changed.sh; expect "action risk: red fails fail-on-risk: red" "$?" 1
   FAKE_LEVEL=yellow FAIL_ON_RISK=red run_step changed.sh; expect "action risk: yellow passes fail-on-risk: red" "$?" 0
   FAKE_LEVEL=yellow FAIL_ON_RISK=yellow run_step changed.sh; expect "action risk: yellow fails fail-on-risk: yellow" "$?" 1
@@ -1245,7 +1250,7 @@ GH
   CHANGED='[{"name":"app-web"},{"name":"api"},{"name":"bad`name"}]' RISK=yellow PLAN='[{"name":"app-web","action":"would-deploy"}]' comment
   expect "action comment: posts one new comment" "$?:$(grep -c 'POST repos/me/app/issues/7/comments' "$tmp/gh.log")" "0:1"
   contains "action comment: the marker, the names and the risk" "$(cat "$tmp/gh.body")" '<!-- deploy-center-action -->'
-  contains "action comment: waiting projects in code spans" "$(cat "$tmp/gh.body")" '2 project(s) with commits that are not live yet: `app-web`, `api`.'
+  contains "action comment: waiting projects in code spans" "$(cat "$tmp/gh.body")" '2 projects with commits that are not live yet: `app-web`, `api`.'
   contains "action comment: the highest risk" "$(cat "$tmp/gh.body")" 'Highest risk: **yellow**'
   contains "action comment: the plan says nothing was started" "$(cat "$tmp/gh.body")" 'Dry run, nothing was started. Would deploy: `app-web`.'
   case "$(cat "$tmp/gh.body")" in *'bad`name'*) fail "action comment: a name with a backtick is left out" "found" ;; *) ok "action comment: a name with a backtick is left out" ;; esac
@@ -1389,6 +1394,9 @@ expect "claude-code hook: a commit message about git push is no push" "$(hk 'git
 contains "claude-code hook: HEAD:main counts" "$(hk "git push origin HEAD:main" | head -1)" "app-web"
 expect "claude-code hook: a feature branch is not what the projects deploy" "$(hk "git push -u origin feature/x")" "exit=0"
 expect "claude-code hook: git stash push is not a push" "$(hk "git stash push -m wip")" "exit=0"
+contains "claude-code hook: the value of -o is no refspec (R40)" "$(hk "git push -o ci.skip origin main" | head -1)" "app-web"
+contains "claude-code hook: --push-option value is skipped too (R40)" "$(hk "git push --push-option=x origin main" | head -1)" "app-web"
+contains "claude-code hook: --repo value is skipped (R40)" "$(hk "git push --repo origin main" | head -1)" "app-web"
 expect "claude-code hook: --dry-run is not a push" "$(hk "git push --dry-run origin main")" "exit=0"
 expect "claude-code hook: -n is not a push" "$(hk "git push -n")" "exit=0"
 contains "claude-code hook: cd dir && git push reads that repo" "$(hk "cd $tmp/cc && git push" "$tmp/cc-other" | head -1)" "app-web"

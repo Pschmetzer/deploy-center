@@ -16,7 +16,7 @@
 
 deploys_call() {
   local words="$1" sep w seg=() dry_sub="" dry_project="" dry_yes=0
-  DC_SUB="" DC_PROJECT="" DC_YES=0 DC_DRY=0 DC_WEAKEN=""
+  DC_SUB="" DC_PROJECT="" DC_YES=0 DC_DRY=0 DC_WEAKEN="" DC_PREVIEW=0
   # The app bundle's path has a space: as one word, it is still `deploys` behind it.
   words="${words//Deploy\\ Center.app/DeployCenter.app}"
   words="${words//Deploy Center.app/DeployCenter.app}"
@@ -40,7 +40,7 @@ deploys_call() {
         # A dry run does not end the search: `deploys deploy web -n && deploys deploy web` deploys.
         dry_sub="$DC_SUB"; dry_project="$DC_PROJECT"; dry_yes="$DC_YES"
       fi
-      DC_SUB="" DC_PROJECT="" DC_YES=0 DC_DRY=0 DC_WEAKEN=""
+      DC_SUB="" DC_PROJECT="" DC_YES=0 DC_DRY=0 DC_WEAKEN="" DC_PREVIEW=0
       seg=(); comment=0; q=""; continue
     fi
     quoted=0; [ -z "$q" ] || quoted=1
@@ -204,6 +204,7 @@ deploys_verbs() {
       prev=""; continue ;; esac
     case "$a" in
       --yes|-y) DC_YES=1 ;;
+      --preview) DC_PREVIEW=1 ;;   # a preview: no production, no deploy window
       --help|-h) DC_DRY=1 ;;   # the CLI prints help and stops
       --dry-run) [ "$platform" = 1 ] || DC_DRY=1 ;;
       -n) [ "$platform" = 1 ] || [ "$sub" = rollback ] || DC_DRY=1 ;;

@@ -109,9 +109,11 @@ fi
 # Which branch: the refspec after it ("main", "HEAD:main", "+x:main"), else the current branch.
 # Unknown (--all, --tags, a detached HEAD): every branch counts.
 git -C "$cwd" rev-parse --git-dir >/dev/null 2>&1 || exit 0
-remote=origin branch="" spec="" nonopt=0 all=0
+remote=origin branch="" spec="" nonopt=0 all=0 skip=0
 for w in ${pushargs[@]+"${pushargs[@]}"}; do
-  case "$w" in --all|--mirror|--tags) all=1; continue ;; -*) continue ;; esac
+  # The value of `-o ci.skip`, `--repo x` and the like is no remote and no refspec.
+  [ "$skip" = 0 ] || { skip=0; continue; }
+  case "$w" in --all|--mirror|--tags) all=1; continue ;; -o|--push-option|--repo|--receive-pack|--exec) skip=1; continue ;; -*) continue ;; esac
   nonopt=$((nonopt + 1))
   if [ "$nonopt" = 1 ] && git -C "$cwd" remote get-url "$w" >/dev/null 2>&1; then remote="$w"; continue; fi
   [ "$nonopt" -le 2 ] && [ -z "$spec" ] && spec="$w"

@@ -195,7 +195,7 @@ async function runDeploys(args, { timeoutMs = TIMEOUT_MS, keep = "head", queue =
   const bin = findDeploys();
   if (!bin) {
     throw new ToolError(
-      "The deploys CLI was not found. Set DEPLOYS_BIN, put deploys on PATH, or install Deploy Center in /Applications.",
+      "The deploys CLI was not found. Set DEPLOYS_BIN (DEPLOYS is not read here), put deploys on PATH, or install Deploy Center in /Applications or ~/Applications.",
     );
   }
   if (!queue) return spawnDeploys(bin, args, timeoutMs, keep);

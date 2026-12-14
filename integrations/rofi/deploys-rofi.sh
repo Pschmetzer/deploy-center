@@ -118,7 +118,8 @@ rofi_mode() {
       split "$ref"
       case "$what" in
         why)
-          opt message "$(esc "$("$bin" why "$ref" </dev/null 2>&1 | head -n 20)")"
+          # One line: rofi reads every further line of a script as a row of its own.
+          opt message "$(esc "$("$bin" why "$ref" </dev/null 2>&1 | head -n 20 | awk 'NR > 1 { printf " · " } { printf "%s", $0 }')")"
           rofi_actions "$ref" ;;
         open) detach "$bin" open "$ref" ;;          # no rows: rofi closes
         logs) run_logs "$ref" ;;

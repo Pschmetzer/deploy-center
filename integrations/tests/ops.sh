@@ -318,6 +318,9 @@ done
 for c in 'deploys deploy app-web --dry-run' 'deploys deploy-changed' 'deploys deploy-changed --json' 'deploys changed --json' 'deploys status' 'echo deploys deploy app-web' 'git commit -m "deploys deploy x"' 'ls' 'deploys logs app-web' 'deploys verify app-web --no-rollback'; do
   [ -z "$(pre "$c")" ] && ok "hook before: silent for [$c]" || fail "hook before: silent for [$c]" "$(pre "$c")"
 done
+o="$(pre 'deploys deploy app-web --preview')"; r="$(jq -r .hookSpecificOutput.permissionDecisionReason <<<"$o")"
+contains "hook before: a preview is not called production (R40)" "$r" 'a preview deploy of app-web'
+lacks "hook before: a preview reads no deploy window (R40)" "$r" 'Deploy window'
 o="$(pre 'deploys deploy-changed --yes')"; contains "hook before: deploy-changed says every project" "$(jq -r .hookSpecificOutput.permissionDecisionReason <<<"$o")" 'every project that has changes waiting'
 o="$(pre 'deploys deploy "x; rm -rf ~"')"
 lacks "hook before: a project word that is not a plain name is not repeated" "$o" 'rm -rf'

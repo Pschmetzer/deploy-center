@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Integrations: the Claude Code deploy question calls `--preview` a preview and leaves out the deploy window; the after-push hint works with `git push -o …`; rofi's "why" stays one message line; `deploys-fzf.sh --help` ends before the code; "1 commit waiting", "1 project", "1 wartet", "3 bauen" in the Action, fzf and status bars; the MCP "CLI not found" message names `DEPLOYS_BIN` and `~/Applications`.
 - Providers: Northflank shows when a build ended and how long it took (`concluded` is only true/false, the time is `buildConcludedAt`), and its build states cloning, uploading, unschedulable, submission failure and crashed are no longer shown as unknown.
 - MCP server: read-only tools `deploys_traffic`, `deploys_comments`, `deploys_crons`, `deploys_retention`, `deploys_maintenance_status` and `deploys_vercel_budget`.
 - Providers: a Railway rollback reports the new deployment (or no id), not the old one it goes back to, so watching it no longer ends as "canceled"; a Cloudflare rollback stops at a refused project name instead of calling the API with half a path.
