@@ -38,8 +38,16 @@ A heavy command starts when all of these hold:
 
 - memory pressure is normal, or at "warn" with a swap-out rate under 20 MB/min and at least 2 GB swap free;
 - load is under 1 per core, now or over the last five minutes (a short spike from one build does not hold the next);
-- fewer heavy checks run than the cap (`max(2, cores / 4)`);
+- the heavy checks that run weigh less than the cap (`max(2, cores / 4)`, see below);
 - the last start through the gate was at least 20 s ago (so the new process shows up before the next one starts).
+
+A check counts by what it costs, in units of one ordinary check (about four busy cores): a run with a worker pool
+(`vitest`, `jest`, `playwright`, `next build`) weighs its workers / 4, taken from `--maxWorkers`, `--workers` or `-w`,
+else from the node processes below it, else from the runner's default (cores - 1, for playwright cores / 2); a `tsc`
+with a heap of 4 GB or more (`--max-old-space-size`) and any run over 4 GB of memory weigh at least 2; everything else
+weighs 1. A run is the whole tree, so `npm run test` with its shell and its vitest counts once. On 14 cores a
+`vitest run` with 13 workers weighs 3.25 and holds the next heavy command until it is done; three `eslint` runs fit
+side by side. `deploys perf status` lists the runs with their weight.
 
 It polls every 10 s and prints one status line a minute. After `--max-wait` a yellow Mac starts the command anyway; a
 red one does not (exit 75) unless `--fail-open` is given. Any error of the guard itself lets the command run.
@@ -321,7 +329,7 @@ work in cloud sessions, are.
 }
 ```
 
-`maxChecks: 0` means `max(2, cores / 4)`. `maxSwapUsedMB`: swap in use at or over it makes the level yellow, but does
+`maxChecks: 0` means `max(2, cores / 4)`; it is a weight, not a number of processes (see the gate above). `maxSwapUsedMB`: swap in use at or over it makes the level yellow, but does
 not hold heavy commands (macOS keeps swap in use for hours after the pressure is gone; the swap rate and free swap
 hold them).
 
