@@ -21,21 +21,32 @@ enum ReportOwners {
 enum ReportAuto {
     static let folderKey = "reportAutoFolder", weeklyKey = "reportAutoWeekly", monthlyKey = "reportAutoMonthly"
 
-    struct Due: Equatable { let days: Int; let name: String; let key: String; let stamp: String }
+    struct Due: Equatable { let days: Int; let end: Date; let name: String; let key: String; let stamp: String }
 
     /// What is due now: once per ISO week (from Monday) and once per month.
     static func due(weekly: Bool, monthly: Bool, done: (String) -> String?, now: Date = Date(), calendar: Calendar = .current) -> [Due] {
         var iso = Calendar(identifier: .iso8601); iso.timeZone = calendar.timeZone
         var out: [Due] = []
-        let w = iso.dateComponents([.yearForWeekOfYear, .weekOfYear], from: now)
-        let week = String(format: "%04d-W%02d", w.yearForWeekOfYear ?? 0, w.weekOfYear ?? 0)
-        let m = calendar.dateComponents([.year, .month], from: now)
-        let month = String(format: "%04d-%02d", m.year ?? 0, m.month ?? 0)
-        if weekly, done("reportAutoLastWeek") != week { out.append(Due(days: 7, name: "deploy-report-week-\(week).pdf", key: "reportAutoLastWeek", stamp: week)) }
-        // The file is named after the month its 30 days mostly cover: the one before.
-        let before = calendar.dateComponents([.year, .month], from: calendar.date(byAdding: .month, value: -1, to: now) ?? now)
-        let covered = String(format: "%04d-%02d", before.year ?? 0, before.month ?? 0)
-        if monthly, done("reportAutoLastMonth") != month { out.append(Due(days: 30, name: "deploy-report-month-\(covered).pdf", key: "reportAutoLastMonth", stamp: month)) }
+        // The files cover the whole period before: last week Monday to Monday, last month 1st to 1st.
+        let weekStart = iso.dateInterval(of: .weekOfYear, for: now)?.start ?? now
+        let monthStart = calendar.dateInterval(of: .month, for: now)?.start ?? now
+        let lastWeek = iso.date(byAdding: .day, value: -7, to: weekStart) ?? weekStart
+        let lastMonth = calendar.date(byAdding: .month, value: -1, to: monthStart) ?? monthStart
+        func week(_ d: Date) -> String {
+            let w = iso.dateComponents([.yearForWeekOfYear, .weekOfYear], from: d)
+            return String(format: "%04d-W%02d", w.yearForWeekOfYear ?? 0, w.weekOfYear ?? 0)
+        }
+        func month(_ d: Date) -> String {
+            let m = calendar.dateComponents([.year, .month], from: d)
+            return String(format: "%04d-%02d", m.year ?? 0, m.month ?? 0)
+        }
+        if weekly, done("reportAutoLastWeek") != week(now) {
+            out.append(Due(days: 7, end: weekStart, name: "deploy-report-week-\(week(lastWeek)).pdf", key: "reportAutoLastWeek", stamp: week(now)))
+        }
+        if monthly, done("reportAutoLastMonth") != month(now) {
+            let days = calendar.dateComponents([.day], from: lastMonth, to: monthStart).day ?? 30
+            out.append(Due(days: days, end: monthStart, name: "deploy-report-month-\(month(lastMonth)).pdf", key: "reportAutoLastMonth", stamp: month(now)))
+        }
         return out
     }
 
@@ -59,7 +70,7 @@ enum ReportAuto {
         guard !todo.isEmpty else { return }
         let entries = Journal.load(limit: .max)
         for t in todo {
-            let report = PeriodReport.make(entries, days: t.days, ledger: SavingsModel.shared.ledger)
+            let report = PeriodReport.make(entries, days: t.days, now: t.end, ledger: SavingsModel.shared.ledger)
             guard let pdf = ReportPDF.make(report) else { continue }
             do {
                 try pdf.write(to: URL(fileURLWithPath: folder).appendingPathComponent(t.name), options: .atomic)

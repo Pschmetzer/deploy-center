@@ -8,5 +8,5 @@ func suite_vulns() {
     expect("vulns: a broken answer is nil", VulnsReport.parse(Data("[]".utf8)) == nil, true)
     expect("vulns: counts", VulnsReport.counts(r!.repos[0].counts), L("1 critical, 2 high", "1 kritisch, 2 hoch"))
     expect("vulns: the link", VulnsReport.url("acme/api")?.absoluteString ?? "", "https://github.com/acme/api/security/dependabot")
-    expect("vulns: the headline", r!.summary, L("3 open security alerts in 1 repos.", "3 offene Sicherheitswarnungen in 1 Repos."))
+    expect("vulns: the headline", r!.summary, L("3 open security alerts in 1 repo.", "3 offene Sicherheitswarnungen in 1 Repo."))
 }

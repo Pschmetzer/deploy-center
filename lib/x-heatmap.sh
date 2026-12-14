@@ -38,14 +38,14 @@ heatmap_print() {
     | "Deploys per day, \($h.from) to \($h.to) (UTC)\(if $h.project then ", project \($h.project)" else "" end)",
       ( range(0; 7) as $r | "  \($names[$r]) " + ([$h.grid[$r][] | if . == null then " " elif .failures > 0 then "!" else glyph(.; $h.max) end] | join(" ")) ),
       "  · none  ░ few  ▒ some  ▓ many  █ most  ! a failure that day",
-      "  \($h.total) deploys, \($h.failures) failures in \($h.weeks) weeks"'
+      "  \($h.total) deploy\(if $h.total == 1 then "" else "s" end), \($h.failures) failure\(if $h.failures == 1 then "" else "s" end) in \($h.weeks) week\(if $h.weeks == 1 then "" else "s" end)"'
 }
 
 x_heatmap_main() {
   local weeks=12 project="" jf now
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --weeks) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--weeks takes a number of weeks, 1 or more" ;; esac; weeks="$2"; shift ;;
+      --weeks) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--weeks takes a number of weeks, 1 or more" ;; esac; [ -n "${2//0/}" ] || die_usage "--weeks takes a number of weeks, 1 or more"; weeks="$2"; shift ;;
       --project) [ -n "${2:-}" ] || die_usage "--project takes a project name"; project="$2"; shift ;;
       *) die_usage "Unknown option $1. Usage: deploys heatmap [--weeks 12] [--project <name>] [--json]" ;;
     esac

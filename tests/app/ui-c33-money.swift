@@ -20,4 +20,6 @@ func suite_ui_c33_money() {
     expect("report owners: from the repo, filtered", "\(ReportOwners.all([a, c])) \(ReportOwners.filter([a, c], owner: "acme").count)", "[\"acme\"] 1")
     let due = ReportAuto.due(weekly: true, monthly: true, done: { _ in nil }, now: now, calendar: cal)
     expect("auto report: week and month, once", "\(due.map(\.days)) \(ReportAuto.due(weekly: true, monthly: false, done: { _ in due.first?.stamp }, now: now, calendar: cal).count)", "[7, 30] 0")
+    expect("auto report: the whole period before", "\(due.map { $0.name })", "[\"deploy-report-week-1970-W29.pdf\", \"deploy-report-month-1970-06.pdf\"]")
+    expect("auto report: ends at Monday and the 1st", "\(due.map { cal.component(.day, from: $0.end) })", "[20, 1]")
 }
