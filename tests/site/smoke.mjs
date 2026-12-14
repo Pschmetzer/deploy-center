@@ -25,6 +25,12 @@ expect('calculator: auto-deploy cost from the address', await page.textContent('
 expect('calculator: cost by hand', await page.textContent('#after'), '$20');
 expect('calculator: saving', await page.textContent('#save'), '$80');
 // Under $10 the three results show cents, so they still add up.
+// Deploys by hand per week (?dw=1): one deploy a week is a fifth of one a day.
+await page.goto(`${base}/vercel-build-cost-calculator/?p=10&u=5&c=10&d=1&w=20&dw=1`);
+expect('calculator: one deploy a week costs a fifth', await page.textContent('#after'), '$4.00');
+expect('calculator: the week box is ticked from the address', String(await page.isChecked('#dweek')), 'true');
+await page.uncheck('#dweek');
+expect('calculator: unticked, back to per day', await page.textContent('#after'), '$20');
 await page.goto(`${base}/vercel-build-cost-calculator/?p=1&u=2&c=10&d=1&w=20`);
 expect('calculator: cents under $10', await page.textContent('#save'), '$2.00');
 
