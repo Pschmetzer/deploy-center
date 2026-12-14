@@ -97,6 +97,8 @@ final class PhoneStore: ObservableObject {
     var hasAccount: Bool { token(.vercel) != nil || token(.render) != nil }
     /// A key typed (or scanned) on this phone wins; otherwise the one from the Mac.
     func token(_ k: TokenKey) -> String? { ownToken(k) ?? linkedToken(k) }
+    /// The Vercel team goes with the token it belongs to: a token typed here never goes out with the Mac's team.
+    func vercelTeamToken() -> String? { ownToken(.vercel) != nil ? ownToken(.vercelTeam) : linkedToken(.vercelTeam) }
 
     /// The keychain is read once per key, not on every redraw. A failed read (the device still locked
     /// after a restart) is not kept, so it does not count as "no key" until the app quits.
@@ -312,7 +314,7 @@ final class PhoneStore: ObservableObject {
     /// The resolved Vercel team, per token: asked once, not on every status poll.
     private var teamCache: (token: String, team: String?, teams: Int)?
     private func vercelTeam(_ v: String) async throws -> (id: String?, teams: Int) {
-        if let t = token(.vercelTeam) { return (t, 1) }
+        if let t = vercelTeamToken() { return (t, 1) }
         if let c = teamCache, c.token == v { return (c.team, c.teams) }
         let r = try await Vercel.resolveTeam(token: v)
         teamCache = (v, r.id, r.teams)
@@ -534,7 +536,7 @@ final class PhoneStore: ObservableObject {
         guard !todo.isEmpty else { return }
         if !demo {
             guard requireOnline() else { return }
-            guard await authenticate(L("Deploy \(todo.count) projects", "\(todo.count) Projekte deployen")) else { return }
+            guard await authenticate(L("Deploy \(plural(todo.count, ("project", "Projekt"), ("projects", "Projekte")))", "\(plural(todo.count, ("project", "Projekt"), ("projects", "Projekte"))) deployen")) else { return }
         }
         // One Live Activity for the batch; each project still follows its own build.
         if todo.count > 1 {
@@ -633,7 +635,8 @@ final class PhoneStore: ObservableObject {
 
     /// "Cancel" on the Live Activity; after a cold start the list may still be on its way.
     func cancelFromActivity(_ key: String) async {
-        if !projects.contains(where: { $0.key == key }) { await reload() }
+        // A saved list from before the deploy does not know it runs yet: read again when no build id is known.
+        if !projects.contains(where: { $0.key == key }) || projects.first(where: { $0.key == key }).map({ buildId($0) == nil }) == true { await reload() }
         guard let p = projects.first(where: { $0.key == key }), buildId(p) != nil else {
             say(L("No running build to cancel.", "Kein laufender Build zum Abbrechen.")); return
         }
@@ -898,7 +901,7 @@ final class PhoneStore: ObservableObject {
         // One note per project replaces the last good news; an end that is not good stays (it has its own id).
         // A cancel the person made themselves needs none.
         if UIApplication.shared.applicationState != .active && !canceledByUser {
-            await Notes.post(text, project: p.key, projectName: p.shownName, id: ok || replaced || canceledByOthers ? nil : "deploy-\(p.key)-\(Int(Date().timeIntervalSince1970))")
+            await Notes.post(text, project: p.key, projectName: p.shownName, id: ok || replaced || canceledByOthers ? nil : (failed ? "failed:" : "deploy-") + "\(p.key)-\(Int(Date().timeIntervalSince1970))")
         }
         await reload()
     }
