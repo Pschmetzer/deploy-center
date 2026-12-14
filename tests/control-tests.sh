@@ -125,6 +125,11 @@ expect "cpu and mb: in the text list" "$("$D" control list | grep -c '% CPU, [0-
 expect "resolve by folder" "$("$D" control send shop 'kurz Status bitte' --json | jq -r .session)" "$sid"
 box="$DEPLOYS_CONFIG/control/inbox/$sid.jsonl"
 expect "pending: a message waits" "$("$D" control list --json | jq -r '.[0] | [.pending, (.pendingS < 5)] | map(tostring) | join(" ")')" "true true"
+# a damaged record and one that is no object are left out; the others are still read (one jq for all of them)
+printf '{"cut' > "$DEPLOYS_CONFIG/control/sessions/broken99.json"; echo '[1]' > "$DEPLOYS_CONFIG/control/sessions/list9999.json"
+expect "a damaged record is left out, the live one stays" "$("$D" control list --json | jq -c '[.[] | [.session, .alive, .pending]]')" "[[\"$sid\",true,true]]"
+rm -f "$DEPLOYS_CONFIG/control/sessions/broken99.json" "$DEPLOYS_CONFIG/control/sessions/list9999.json"
+expect "show: the row with its unread message" "$("$D" control show shop --json | jq -c '[.session, .unread, .alive]')" "[\"$sid\",1,true]"
 "$D" control send "$sid" 'noch etwas' >/dev/null
 expect "unsend: takes back both unread messages" "$("$D" control unsend shop --json | jq -r .withdrawn)" "2"
 expect "unsend: nothing waits any more" "$("$D" control list --json | jq -r '.[0] | [.pending, .pendingS] | map(tostring) | join(" ")')" "false null"

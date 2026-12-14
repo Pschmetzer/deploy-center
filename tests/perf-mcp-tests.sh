@@ -38,6 +38,17 @@ expect "used where it is on everywhere: no suggestion" "$(jq -r '.servers[] | se
 expect "the Claude app's own tools are not listed as idle servers" "$(jq -r '[.idleTools[].server] | map(select(startswith("ccd_"))) | length' <<<"$r")" "0"
 expect "no command or env of ~/.claude.json in the report" "$(grep -c secret <<<"$r")" "0"
 expect "a second run reads only changed files (cache)" "$(perf_mcp_usage 7 >/dev/null; wc -l < "$DEPLOYS_CONFIG/perf/mcp-usage.tsv" | tr -d ' ')" "5"
+# a transcript that grew is read from where the last run stopped: only the new calls are added
+cache="$DEPLOYS_CONFIG/perf/mcp-usage.tsv"
+tu /work/shop seo-tool >> "$tmp/projects/-work-shop/a.jsonl"; touch -t 203001010000 "$tmp/projects/-work-shop/a.jsonl"
+u="$(perf_mcp_usage 7)"
+expect "grown transcript: the new call is added to the ones kept" "$(awk -F'\t' '$1 == "seo-tool" && $2 == "shop" {print $3}' <<<"$u")" "3"
+expect "grown transcript: the other server keeps its count" "$(awk -F'\t' '$1 == "example-hub" {s += $3} END {print s}' <<<"$u")" "3"
+expect "grown transcript: its size is the new one" "$(awk -F'\t' -v f="$tmp/projects/-work-shop/a.jsonl" '$1 == f {print $3; exit}' "$cache")" "$(wc -c < "$tmp/projects/-work-shop/a.jsonl" | tr -d ' ')"
+# a transcript that shrank (rewritten) is read whole again
+{ tu /work/shop seo-tool; tu /work/shop seo-tool; tu /work/shop example-hub; } > "$tmp/projects/-work-shop/a.jsonl"; touch -t 203001020000 "$tmp/projects/-work-shop/a.jsonl"
+u="$(perf_mcp_usage 7)"
+expect "shrunk transcript: read whole, not added to the old counts" "$(awk -F'\t' '$2 == "shop" {print $1 "=" $3}' <<<"$u" | sort | paste -sd, -)" "ccd_session_mgmt=1,example-hub=2,seo-tool=2"
 out="$(json=0 perf_mcp_main)"
 expect "text: the suggestion and that nothing was changed" "$(grep -c 'suggestion: off in blog, shop\|Nothing was changed' <<<"$out")" "2"
 expect "--json" "$(json=1 perf_mcp_main | jq -r .days)" "7"
