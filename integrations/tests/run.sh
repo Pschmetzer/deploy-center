@@ -693,12 +693,12 @@ expect "prompt: --genmon in German, with a click command" "$(DEPLOYS_LANG=de DEP
 expect "prompt: --genmon while everything is live leaves the text empty" "$(FAKE_NOTHING=1 DEPLOYS_PROMPT_DIR="$pd" prompt/deploys-prompt.sh --refresh --genmon)" '<txt></txt><tool>Deploy Center: everything is live</tool>'
 expect "prompt: --genmon before the first read" "$(DEPLOYS=/usr/bin/false DEPLOYS_PROMPT_DIR="$tmp/prompt-none" prompt/deploys-prompt.sh --genmon)" '<txt></txt><tool>Deploy Center: not read yet</tool>'
 prom="$(FAKE_FAILED=app-web DEPLOYS_PROMPT_DIR="$pd" prompt/deploys-prompt.sh --refresh --prometheus)"
-expect "prompt: --prometheus gives the counts by state" "$(printf '%s\n' "$prom" | grep '^deploys_projects')" 'deploys_projects{state="failed"} 1
-deploys_projects{state="building"} 0
-deploys_projects{state="waiting"} 1'
-expect "prompt: --prometheus says the waiting count was read" "$(printf '%s\n' "$prom" | grep '^deploys_waiting_known')" "deploys_waiting_known 1"
+expect "prompt: --prometheus gives the counts by state" "$(printf '%s\n' "$prom" | grep '^deploycenter_prompt_projects')" 'deploycenter_prompt_projects{state="failed"} 1
+deploycenter_prompt_projects{state="building"} 0
+deploycenter_prompt_projects{state="waiting"} 1'
+expect "prompt: --prometheus says the waiting count was read" "$(printf '%s\n' "$prom" | grep '^deploycenter_prompt_waiting_known')" "deploycenter_prompt_waiting_known 1"
 expect "prompt: --prometheus has HELP and TYPE for each metric" "$(printf '%s\n' "$prom" | grep -c '^# \(HELP\|TYPE\) ')" "6"
-case "$(printf '%s\n' "$prom" | sed -n 's/^deploys_read_timestamp_seconds //p')" in
+case "$(printf '%s\n' "$prom" | sed -n 's/^deploycenter_prompt_read_timestamp_seconds //p')" in
   ''|*[!0-9]*|0) fail "prompt: --prometheus has the read time" "$prom" ;;
   *) ok "prompt: --prometheus has the read time" ;;
 esac

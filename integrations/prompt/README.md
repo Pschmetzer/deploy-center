@@ -178,7 +178,8 @@ export const render = ({ output }) => <div>{(output || "").trim() || "✓"}</div
 
 ## Prometheus (node_exporter)
 
-`--prometheus` prints the counts as Prometheus metrics for node_exporter's
+For the full set per project (waiting commits and their age, failures, auto-deploy) use `deploys metrics --out <file>`,
+see [Deploy metrics in Grafana](https://deploycenter.app/guides/prometheus-metrics-for-deploys/). `--prometheus` is the lighter one: it prints the counts as Prometheus metrics for node_exporter's
 [textfile collector](https://github.com/prometheus/node_exporter#textfile-collector): one gauge per state, whether the
 waiting count could be read, and when the counts were read. No project names. Before the first read it prints nothing.
 Point node_exporter at the folder with `--collector.textfile.directory`.
@@ -189,14 +190,14 @@ Point node_exporter at the folder with `--collector.textfile.directory`.
 ```
 
 ```text
-deploys_projects{state="failed"} 1
-deploys_projects{state="building"} 0
-deploys_projects{state="waiting"} 3
-deploys_waiting_known 1
-deploys_read_timestamp_seconds 1765700000
+deploycenter_prompt_projects{state="failed"} 1
+deploycenter_prompt_projects{state="building"} 0
+deploycenter_prompt_projects{state="waiting"} 3
+deploycenter_prompt_waiting_known 1
+deploycenter_prompt_read_timestamp_seconds 1765700000
 ```
 
-An alert on `deploys_projects{state="failed"} > 0`, or on `time() - deploys_read_timestamp_seconds > 1800` when the
+An alert on `deploycenter_prompt_projects{state="failed"} > 0`, or on `time() - deploycenter_prompt_read_timestamp_seconds > 1800` when the
 reads stop, goes wherever your Alertmanager sends.
 
 ## Settings
