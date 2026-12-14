@@ -99,7 +99,9 @@ struct BuildLogView: View {
         return (lines, first.flatMap { lines.firstIndex(of: $0) })
     }
 
-    private func load() async { log = nil; log = await store.buildLog(project, record) }
+    /// A pull to refresh keeps the log on screen: clearing it swaps out the view that owns `.refreshable`, and
+    /// SwiftUI then cancels the refresh ("Canceled." instead of a fresh log).
+    private func load(clear: Bool = true) async { if clear { log = nil }; log = await store.buildLog(project, record) }
 
     var body: some View {
         Group {
@@ -138,7 +140,7 @@ struct BuildLogView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding()
                     }
-                    .refreshable { await load() }
+                    .refreshable { await load(clear: false) }
                     .searchable(text: $find, prompt: L("Find in the log", "Im Log suchen"))
                     .safeAreaInset(edge: .bottom) {
                         VStack(spacing: 4) {
@@ -202,7 +204,7 @@ extension PhoneStore {
     /// The state as text, for a chat or a ticket.
     var shareText: String {
         var lines = [L("Deploy Center: \(plural(waitingPRs, ("PR", "PR"), ("PRs", "PRs"))) waiting in \(plural(waiting.count, ("project", "Projekt"), ("projects", "Projekten")))",
-                       "Deploy Center: \(plural(waitingPRs, ("PR", "PR"), ("PRs", "PRs"))) warten in \(plural(waiting.count, ("project", "Projekt"), ("projects", "Projekten")))")]
+                       "Deploy Center: \(plural(waitingPRs, ("PR", "PR"), ("PRs", "PRs"))) \(waitingPRs == 1 ? "wartet" : "warten") in \(plural(waiting.count, ("project", "Projekt"), ("projects", "Projekten")))")]
         for p in projects where p.group != .live { lines.append("• \(p.shownName) (\(p.provider.rawValue)): \(p.stateText)") }
         if demo { lines.append(L("(demo data)", "(Demodaten)")) }
         return lines.joined(separator: "\n")

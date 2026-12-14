@@ -14,7 +14,8 @@ struct Summary: View {
         let n = store.waitingPRs, w = store.waiting.count
         let prs = pick(.waiting, Stat(value: n, label: n == 1 ? L("PR waiting", "PR wartet") : L("PRs waiting", "PRs warten"), tint: .accentColor))
         let projects = pick(.waiting, Stat(value: w, label: w == 1 ? L("project", "Projekt") : L("projects", "Projekte"), tint: .primary))
-        let building = pick(.building, Stat(value: store.projects.filter(\.building).count, label: L("building", "bauen"), tint: .blue))
+        let nb = store.projects.filter(\.building).count
+        let building = pick(.building, Stat(value: nb, label: L("building", nb == 1 ? "baut" : "bauen"), tint: .blue))
         let failed = pick(.failed, Stat(value: store.projects.filter(\.failed).count, label: L("failed", "Fehler"), tint: .red))
         Group {
             // The steps are AdaptiveLayout.summary's (checked in ios/Tests).

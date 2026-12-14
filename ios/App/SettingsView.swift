@@ -93,6 +93,7 @@ struct SettingsView: View {
                     Toggle(L("Unlock on open", "Beim Öffnen entsperren"), isOn: guarded($lockOnOpen, L("Turn off the lock", "Sperre ausschalten")))
                         .onChange(of: lockOnOpen) { _, _ in
                             Spotlight.index(store.projects, demo: store.demo); QuickActions.update(store.projects)
+                            store.writeSnapshot()               // the widget catalog drops the names at once
                         }
                     if lockOnOpen {
                         // A longer wait protects less: it asks first, like switching the lock off.
@@ -273,7 +274,11 @@ struct SettingsView: View {
             let typed = (fields[k] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             return typed.isEmpty ? store.linkedToken(k) : typed
         }
-        let v = pick(.vercel), t = pick(.vercelTeam), r = pick(.render), g = pick(.github)
+        let v = pick(.vercel), r = pick(.render), g = pick(.github)
+        // The team of the token tested: a typed token goes with the typed team only, never with the Mac's.
+        let typedVercel = !(fields[.vercel] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let typedTeam = (fields[.vercelTeam] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let t: String? = typedVercel ? (typedTeam.isEmpty ? nil : typedTeam) : pick(.vercelTeam)
         if let v {
             testResults.append("Vercel: " + (await result {
                 // No team typed: the one team the token sees, as the list does; with several, say so.

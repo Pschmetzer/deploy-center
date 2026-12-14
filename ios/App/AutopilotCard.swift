@@ -19,7 +19,7 @@ struct AutopilotCard: View {
                       L("\(live) live today", "\(live) heute live")].compactMap { $0 }.joined(separator: " · "))
                 if let on = a.speedOn { Text(on ? L("Speed mode on", "Speed-Modus an") : L("Speed mode off", "Speed-Modus aus")).font(.footnote).foregroundStyle(.secondary) }
                 if let c = a.conflicts, c > 0 { Text(L("Conflicts: \(c)", "Konflikte: \(c)")).font(.footnote).foregroundStyle(Color.warningText) }
-                if let d = a.diskFullInDays { Text(L("Mac disk full in \(d) days", "Mac-Platte voll in \(d) Tagen")).font(.footnote).foregroundStyle(Color.warningText) }
+                if let d = a.diskFullInDays { Text(L("Mac disk full in \(plural(d, ("day", "Tag"), ("days", "Tagen")))", "Mac-Platte voll in \(plural(d, ("day", "Tag"), ("days", "Tagen")))")).font(.footnote).foregroundStyle(Color.warningText) }
                 if a.claudeLimited == true {
                     Text(a.claudeResetsAt.map { L("Claude at its limit until ", "Claude am Limit bis ") + $0.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(appLocale)) }
                          ?? L("Claude at its limit", "Claude am Limit")).font(.footnote).foregroundStyle(Color.warningText)
