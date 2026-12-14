@@ -90,7 +90,7 @@ expect "perf maint: dockerImageDays" "$(grep -c 'until=336h' "$tmp/mcalls")" 1
 B="$tmp/code"; mkdir -p "$B/one/node_modules/x/node_modules" "$B/one/.next" "$B/one/src" "$B/two/apps/web/.turbo"
 echo "{\"roots\":[\"$B\"]}" > "$DEPLOYS_CONFIG/clean.json"
 mp perf maint --yes >/dev/null
-expect "perf maint backup: node_modules, .next, .turbo left out, nested not" "$(grep '^tmutil addexclusion' "$tmp/mcalls" | cut -d' ' -f3 | sed "s|^$B/||" | sort | tr '\n' ' ')" "$W/.claude/worktrees/c/node_modules $W/.claude/worktrees/d/node_modules $W/.claude/worktrees/e/node_modules $W/node_modules one/.next one/node_modules two/apps/web/.turbo "
+expect "perf maint backup: node_modules, .next, .turbo left out, nested not" "$(grep '^tmutil addexclusion' "$tmp/mcalls" | cut -d' ' -f3 | sed "s|^/private/var/|/var/|;s|^$B/||" | sort | tr '\n' ' ')" "$W/.claude/worktrees/c/node_modules $W/.claude/worktrees/d/node_modules $W/.claude/worktrees/e/node_modules $W/node_modules one/.next one/node_modules two/apps/web/.turbo "
 printf '#!/bin/bash\necho "tmutil $*" >> "%s/mcalls"\n[ "$1" != isexcluded ] || echo "[Excluded]    $2"\n' "$tmp" > "$tmp/mbin/tmutil"
 : > "$tmp/mcalls"; mp perf maint --yes >/dev/null
 expect "perf maint backup: already left out, not again" "$(grep -c '^tmutil addexclusion' "$tmp/mcalls")" 0
@@ -98,7 +98,10 @@ rm -f "$DEPLOYS_CONFIG/clean.json"
 
 # claude: Claude Code's leftovers older than 30 days, never those of a running session
 C="$HOME/.claude"; mkdir -p "$C/debug" "$C/todos" "$C/shell-snapshots" "$C/file-history/old-sess" "$C/file-history/s1" "$C/file-history/mixed"
-old() { touch -d '@'$(( $(date +%s) - 40 * 86400 )) "$@"; }
+old() {  # 40 days ago: BSD touch (macOS) takes no -d @epoch
+  local at; at=$(( $(date +%s) - 40 * 86400 ))
+  touch -d "@$at" "$@" 2>/dev/null || touch -t "$(date -r "$at" +%Y%m%d%H%M)" "$@"
+}
 echo x > "$C/debug/old-sess.txt"; echo x > "$C/debug/s1.txt"; echo x > "$C/debug/new.txt"
 echo x > "$C/todos/old-sess-agent-old-sess.json"; echo x > "$C/shell-snapshots/snapshot-zsh-1.sh"
 echo x > "$C/file-history/old-sess/a@v1"; echo x > "$C/file-history/s1/a@v1"; echo x > "$C/file-history/mixed/a@v1"; echo x > "$C/file-history/mixed/b@v2"
