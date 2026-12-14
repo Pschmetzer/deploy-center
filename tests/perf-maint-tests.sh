@@ -124,7 +124,7 @@ rm -f "$DEPLOYS_CONFIG/perf.json"
 mkdir -p "$tmp/tp"; printf '#!/bin/bash\necho "taskpolicy $*" > "%s/tp/called"\nshift\nexec "$@"\n' "$tmp" > "$tmp/tp/taskpolicy"; chmod +x "$tmp/tp/taskpolicy"
 printf '#!/bin/bash\necho "ran $*" > "%s/tp/ran"\n' "$tmp" > "$tmp/tp/self"
 env PATH="$tmp/tp:$PATH" SELF="$tmp/tp/self" bash -c '. lib/disk.sh 2>/dev/null; disk_detach /dev/null disk free --yes --auto; wait'
-for i in 1 2 3 4 5 6 7 8 9 10; do [ -f "$tmp/tp/ran" ] && break; sleep 0.2; done
+for _ in 1 2 3 4 5 6 7 8 9 10; do [ -f "$tmp/tp/ran" ] && break; sleep 0.2; done
 expect "disk_detach: under taskpolicy -b" "$(cut -d' ' -f1-2 "$tmp/tp/called" 2>/dev/null) / $(cat "$tmp/tp/ran" 2>/dev/null)" "taskpolicy -b / ran disk free --yes --auto"
 
 [ "$fails" = 0 ] && echo "perf-maint: all passed" || { echo "perf-maint: $fails failed"; exit 1; }
