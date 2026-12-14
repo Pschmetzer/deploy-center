@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Deploys: `deploy --wait` exits 3 when the platform named no deploy id instead of reporting the previous deploy as live; rollback and cancel write the project name to the journal, not the host's id; a forced `deploy-changed` start that fails is journaled; `deploy --dry-run` works in a closed window; `cancel --yes` no longer reaches the host; "1 check passed", "1 entry" and other singulars.
 - `perf maint` also clears Claude Code's own leftovers older than 30 days (`~/.claude/debug` logs, shell snapshots, todos and `/rewind` checkpoints of ended sessions; never a running session's); `"claudeDays"` sets the age.
 - CLI and add-ons: `deploys where --support` prints a Markdown block for a bug report (versions, system, which logins work; no names, teams or keys); `deploys report --md` gives the week or month as Markdown tables; `integrations/notify/watch.sh` escalates a failure still not fixed after `DEPLOYS_NOTIFY_ESCALATE_AFTER` minutes (event `escalated`); `stale-branches` leaves out merge-queue branches.
 - Docs: a Claude Code status line example, "Pick by goal" in First start, a "Writes?" column for the add-ons, "What you can check yourself" in SECURITY.md, "Not planned" in the roadmap, time and check command for each good first issue, shortened German pages marked.
