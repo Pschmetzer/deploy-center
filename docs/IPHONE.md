@@ -29,6 +29,8 @@ troubleshooting guide" opens the matching section of [TROUBLESHOOTING.md](TROUBL
 the host's dashboard, the repository and "Note an idea as a GitHub issue", which is GitHub's own form: the app sends
 nothing itself.
 
+To pin a project to the top, swipe it to the right (or long-press it, or use VoiceOver's actions) and choose "Pin to top"; pinned projects sit in a "Pinned" section above the groups.
+
 "Recent deploys" (the clock at the top) is the timeline of all projects. It starts with "Today at a glance": how many
 deploys went live and failed today, and which projects wait.
 
