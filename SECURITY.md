@@ -164,7 +164,8 @@ no fixed prefix: it is masked only next to a telling name (`VERCEL_TOKEN=`, `--t
 help, not a guarantee. If a build can print secrets in another shape, do not turn Autofix on.
 
 The routine's prompt tells it that the payload is untrusted data and never to merge; a person
-merges the fix PR, and a merged fix is only announced, never deployed by itself.
+merges the fix PR. A merged fix is deployed once, at its merge commit, only while the build
+it fixes is still failed; otherwise it is only announced.
 
 ## iPhone link
 
