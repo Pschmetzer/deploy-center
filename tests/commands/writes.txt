@@ -8,6 +8,7 @@ ci-rerun
 claude
 codex
 comment-live
+comment-next
 config
 deploy
 deploy-at
