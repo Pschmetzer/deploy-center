@@ -73,6 +73,12 @@ struct DeploySnapshot: Codable, Equatable {
     /// apps and with "Unlock on open". Last and optional.
     var catalog: [Ref]? = nil
 
+    /// Projects whose live deploy is the newest commit and healthy ("12 projects up to date"). Nil from the Mac, from
+    /// older apps and when not counted. Last and optional.
+    var upToDate: Int? = nil
+    /// When the most recent project went live ("Last deployed 2 h ago"). Nil when unknown. Last and optional.
+    var liveAt: Date? = nil
+
     struct Ref: Codable, Equatable {
         let key: String, name: String, platform: String
     }

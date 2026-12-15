@@ -956,7 +956,8 @@ final class PhoneStore: ObservableObject {
                               building: rows.filter { $0.status == .building }.count,
                               failed: rows.filter { $0.status == .failed }.count, byPlatform: DeploySnapshot.platformCounts(rows), saving: saving, projects: Array(sorted.prefix(10)),
                               language: appLanguage, connected: demo || hasAccount,
-                              catalog: Self.hideNames ? nil : projects.map { .init(key: $0.key, name: $0.name, platform: $0.provider.rawValue) })
+                              catalog: Self.hideNames ? nil : projects.map { .init(key: $0.key, name: $0.name, platform: $0.provider.rawValue) },
+                              upToDate: projects.filter(\.upToDate).count, liveAt: projects.compactMap(\.liveAt).max())
     }
 
     /// The widget is reloaded only when what it shows changed, or its time is 15 minutes old:
