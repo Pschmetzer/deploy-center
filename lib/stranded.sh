@@ -188,7 +188,7 @@ stranded_main() {
     res="$(stranded_scan)" || return 1
     if [ -z "$(jq -r '.skipped // empty' <<<"$res")" ]; then
       mkdir -p "$CONFIG_DIR"
-      printf '%s\n' "$res" > "$CONFIG_DIR/stranded-last.json.tmp" && mv -f "$CONFIG_DIR/stranded-last.json.tmp" "$CONFIG_DIR/stranded-last.json"
+      printf '%s\n' "$res" | atomic_write "$CONFIG_DIR/stranded-last.json"
     fi
   fi
   if [ "${json:-0}" = 1 ]; then printf '%s\n' "$res"; else stranded_print <<<"$res"; fi
@@ -401,7 +401,7 @@ stranded_auto() {
     if [ "${json:-0}" = 1 ]; then jq -c '{ranAt: null, skipped, items: []}' <<<"$scan"; else echo "Not now: $(jq -r .skipped <<<"$scan")."; fi
     return 0
   fi
-  printf '%s\n' "$scan" > "$CONFIG_DIR/stranded-last.json.tmp" && mv -f "$CONFIG_DIR/stranded-last.json.tmp" "$CONFIG_DIR/stranded-last.json"   # for --max-age and --cached
+  printf '%s\n' "$scan" | atomic_write "$CONFIG_DIR/stranded-last.json"   # for --max-age and --cached
   local rows; rows="$(mktemp)"
   local item p plan state vis r done_now=0 note
   while IFS= read -r item; do
