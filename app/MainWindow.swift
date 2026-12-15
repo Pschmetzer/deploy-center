@@ -247,7 +247,11 @@ struct ContentView: View {
         let failed = store.failedCount()
         let waits = n == 0 ? "" : L("\(n) \(n == 1 ? "project waits" : "projects wait")", "\(n) \(n == 1 ? "Projekt wartet" : "Projekte warten")")
         let bad = failed == 0 ? "" : L("\(failed) failed", "\(failed) fehlgeschlagen")
-        return [waits, bad].filter { !$0.isEmpty }.joined(separator: " · ")
+        let t = JournalStats.today(SearchJournal.recent())
+        let pct = t.all == 0 ? 0 : Int((Double(t.failed) / Double(t.all) * 100).rounded())
+        let did = t.all == 0 ? "" : L("\(t.all) deployed today", "\(t.all) heute deployt")
+            + (t.failed == 0 ? "" : L(" (\(t.failed) failed, \(pct) %)", " (\(t.failed) fehlgeschlagen, \(pct) %)"))
+        return [waits, bad, did].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     private static func tabLabel(_ store: Store, _ p: Platform) -> String {

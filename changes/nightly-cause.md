@@ -1,0 +1,1 @@
+- Tasks and nightly tests: a send that times out while connecting (DNS) is tried again, for up to a day; one notice with the reason instead of one failure per task, `deploys nightly-tests` shows the last cause, and it is said once a day when tasks go through another account's routine.

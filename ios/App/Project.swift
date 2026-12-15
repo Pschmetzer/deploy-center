@@ -117,9 +117,38 @@ struct PhoneProject: Identifiable, Equatable, Codable {
         case "canceled", "cancelled": L("canceled", "abgebrochen")
         case "deactivated": L("replaced", "abgelöst")
         case "starting": L("starting", "startet")
+        // A Render pause, resume, restart or auto-deploy switch: no deploy.
+        case "service": L("changing the service", "Dienst wird geändert")
         case "rollback", "rolling back": L("rolling back", "rollt zurück")
         default: raw.lowercased().replacingOccurrences(of: "_", with: " ")
         }
+    }
+
+    /// What the row and the status line say while this app works on the project: a deploy names itself,
+    /// a rollback and a service action must not read as one.
+    static func runningText(_ state: String) -> String {
+        ["rollback", "service"].contains(state) ? stateWord(state) : L("deploying: ", "deployt: ") + stateWord(state)
+    }
+
+    /// Why "Deploy" is off, in one sentence; nil when it can start. The order is the order of what to do first.
+    func deployBlocked(running: Bool, offline: Bool) -> String? {
+        if offline { return L("You are offline.", "Du bist offline.") }
+        if running { return L("Deploy Center is already working on this project.", "Deploy Center arbeitet schon an diesem Projekt.") }
+        if building { return L("A build is running.", "Ein Build läuft.") }
+        if deployable { return nil }
+        if paused { return L("The service is paused: resume it first.", "Der Dienst ist pausiert: erst fortsetzen.") }
+        if kind == "cron_job" { return L("A cron job runs the newest commit at its next schedule.", "Ein Cron-Job läuft mit dem neuesten Commit zum nächsten Termin.") }
+        if let h = otherHost { return L("The repository is on \(h): deploy it there.", "Das Repository liegt auf \(h): dort deployen.") }
+        return L("No Git repository and branch are known for it.", "Dafür sind weder Git-Repository noch Branch bekannt.")
+    }
+
+    /// The search of the list: what is on screen. With "Hide names" the stand-in is found and the hidden
+    /// name, repository and domain are not.
+    func matches(_ query: String, masked: Bool = NameMask.on) -> Bool {
+        let q = query.trimmingCharacters(in: .whitespaces)
+        guard !q.isEmpty else { return true }
+        let texts = masked ? [NameMask.alias(key), provider.rawValue] : [name, repo ?? "", domain ?? "", provider.rawValue]
+        return texts.contains { $0.localizedCaseInsensitiveContains(q) }
     }
 
     enum Group: Int, CaseIterable { case attention, waiting, live

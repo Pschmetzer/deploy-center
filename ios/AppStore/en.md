@@ -47,7 +47,7 @@ A Vercel access token or a Render API key. A GitHub token is optional and only n
 
 Deploy Center is open source (MIT) and has a companion app for the Mac.
 
-Deploy Center is not affiliated with, endorsed by or sponsored by Vercel, Render, GitHub or Anthropic.
+Deploy Center is not affiliated with, endorsed by or sponsored by Vercel, Render or GitHub.
 
 ## Keywords (100)
 deployment,devops,ci,cd,rollback,build,hosting,serverless,developer,release,ship,web,api,widget,siri

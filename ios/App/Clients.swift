@@ -326,7 +326,8 @@ enum PollEvery {
 enum BuildTime {
     static func typical(_ records: [DeployRecord]) -> TimeInterval? {
         let d = records.compactMap { r -> TimeInterval? in
-            guard !r.failed, let a = r.at, let b = r.finishedAt else { return nil }
+            // Only builds that came through: a canceled one stopped early and would shorten the usual time.
+            guard ["ready", "live", "deactivated"].contains(r.state.lowercased()), let a = r.at, let b = r.finishedAt else { return nil }
             let t = b.timeIntervalSince(a)
             return t >= 5 && t <= 3600 ? t : nil
         }.sorted()

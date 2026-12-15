@@ -20,6 +20,7 @@ struct ProjectList: View {
     enum Scope: Hashable { case all, waiting, building, failed, vercel, render }
     /// Projects hidden until tomorrow on this iPhone (their keys and the end of the pause).
     @State private var hidden = Snooze.active()
+    @State private var pins = Pins.all()
 
     var body: some View {
         // Also offline at the first start: nothing was ever read, and an empty list says nothing (IDEEN-12 C7).
@@ -38,7 +39,7 @@ struct ProjectList: View {
                             "Offline. Du kannst die Liste lesen; Deployen und Zurückrollen sind aus, bis die Verbindung wieder da ist."),
                           systemImage: "wifi.slash").font(.footnote).foregroundStyle(.secondary)
                 }
-                Summary(store: store) { scope = $0 }
+                Summary(store: store, active: scope) { scope = scope == $0 ? .all : $0 }
                 // A filter picked on a number is visible and undone here: the scope bar shows only while searching.
                 if scope != .all {
                     Button { scope = .all } label: { Label(L("Show all projects", "Alle Projekte zeigen"), systemImage: "line.3.horizontal.decrease.circle.fill") }
@@ -81,37 +82,33 @@ struct ProjectList: View {
                     }
                 }
             }
+            // A search shows hidden ones too.
+            let visible = store.projects.filter { matches($0) && !($0.group == .waiting && query.isEmpty && hidden[$0.key] != nil) }
+            let pinned = visible.filter { pins.contains($0.key) }
+            if !pinned.isEmpty {
+                Section { ForEach(pinned) { row($0) } } header: { Text(L("Pinned", "Angeheftet")) }
+            }
             ForEach(PhoneProject.Group.allCases, id: \.self) { g in
-                // A search shows hidden ones too.
-                let all = store.projects.filter { $0.group == g && matches($0) && !(g == .waiting && query.isEmpty && hidden[$0.key] != nil) }
+                let all = visible.filter { $0.group == g && !pins.contains($0.key) }
                 // A long "Up to date" list is cut to its first rows until asked for (IDEEN-12 C52); a search shows everything it finds.
                 let cut = g == .live && all.count > Self.collapseAbove && !showAllLive && query.isEmpty
                 let rows = cut ? Array(all.prefix(Self.collapseTo)) : all
                 if !rows.isEmpty {
                     Section {
-                        ForEach(rows) { p in
-                            Row(p: p, running: store.running[p.key]).tag(p.key)
-                                .contextMenu { menu(p) }
-                                .swipeActions(edge: .trailing) {
-                                    if asks.canDeploy(p, store) {
-                                        Button { asks.deploy = p } label: { Label(L("Deploy", "Deployen"), systemImage: "paperplane") }
-                                            .tint(.accentColor)
-                                            .accessibilityInputLabels([L("Deploy", "Deployen")])
-                                    }
-                                }
-                                // VoiceOver: the same actions as the detail view, without opening it.
-                                .accessibilityActions {
-                                    if asks.canDeploy(p, store) { Button(L("Deploy …", "Deployen …")) { asks.deploy = p } }
-                                    if asks.canRollBack(p, store) { Button(L("Roll back …", "Zurückrollen …")) { asks.askRollback(p, store) } }
-                                    if let d = p.shownDomain, let url = URL(string: "https://" + d) {
-                                        Button(L("Open domain", "Domain öffnen")) { openURL(url) }
-                                    }
-                                }
-                        }
+                        ForEach(rows) { row($0) }
                         if cut {
                             Button(L("Show all \(all.count)", "Alle \(all.count) zeigen")) { showAllLive = true }
                         }
                     } header: { Text(g.title) }
+                }
+            }
+            // A search or a picked number with no hit says so instead of an empty list.
+            if !store.projects.isEmpty && !store.projects.contains(where: matches) {
+                if query.isEmpty {
+                    Text(L("No project matches this filter right now.", "Zu diesem Filter passt gerade kein Projekt."))
+                        .foregroundStyle(.secondary)
+                } else {
+                    ContentUnavailableView.search(text: query)
                 }
             }
             let away = store.projects.filter { $0.group == .waiting && hidden[$0.key] != nil }.count
@@ -120,11 +117,12 @@ struct ProjectList: View {
                     .font(.footnote)
             }
         }
-        .onAppear { hidden = Snooze.active() }
+        .onAppear { hidden = Snooze.active(); pins = Pins.all() }
         .searchable(text: $query, prompt: L("Projects", "Projekte"))
         .searchScopes($scope) {
             Text(L("All", "Alle")).tag(Scope.all)
             Text(L("Waiting", "Wartend")).tag(Scope.waiting)
+            Text(L("Building", "Baut")).tag(Scope.building)
             Text(L("Failed", "Fehler")).tag(Scope.failed)
             Text("Vercel").tag(Scope.vercel)
             Text("Render").tag(Scope.render)
@@ -142,6 +140,35 @@ struct ProjectList: View {
         }
     }
 
+    /// One row with its menu, swipes and VoiceOver actions: the same in "Pinned" and in its group.
+    private func row(_ p: PhoneProject) -> some View {
+        Row(p: p, running: store.running[p.key]).tag(p.key)
+            .contextMenu { menu(p) }
+            .swipeActions(edge: .leading) {
+                Button { togglePin(p) } label: { Label(pinTitle(p), systemImage: pins.contains(p.key) ? "pin.slash" : "pin") }
+                    .tint(.orange)
+            }
+            .swipeActions(edge: .trailing) {
+                if asks.canDeploy(p, store) {
+                    Button { asks.deploy = p } label: { Label(L("Deploy", "Deployen"), systemImage: "paperplane") }
+                        .tint(.accentColor)
+                        .accessibilityInputLabels([L("Deploy", "Deployen")])
+                }
+            }
+            // VoiceOver: the same actions as the detail view, without opening it.
+            .accessibilityActions {
+                Button(pinTitle(p)) { togglePin(p) }
+                if asks.canDeploy(p, store) { Button(L("Deploy …", "Deployen …")) { asks.deploy = p } }
+                if asks.canRollBack(p, store) { Button(L("Roll back …", "Zurückrollen …")) { asks.askRollback(p, store) } }
+                if let d = p.shownDomain, let url = URL(string: "https://" + d) {
+                    Button(L("Open domain", "Domain öffnen")) { openURL(url) }
+                }
+            }
+    }
+
+    private func pinTitle(_ p: PhoneProject) -> String { pins.contains(p.key) ? L("Unpin", "Lösen") : L("Pin to top", "Oben anheften") }
+    private func togglePin(_ p: PhoneProject) { Pins.toggle(p.key); pins = Pins.all() }
+
     @ViewBuilder private func menu(_ p: PhoneProject) -> some View {
         Button { asks.deploy = p } label: { Label(L("Deploy …", "Deployen …"), systemImage: "paperplane") }
             .disabled(!asks.canDeploy(p, store))
@@ -152,6 +179,7 @@ struct ProjectList: View {
         if let d = p.shownDomain, let url = URL(string: "https://" + d) {
             Button { openURL(url) } label: { Label(L("Open domain", "Domain öffnen"), systemImage: "safari") }
         }
+        Button { togglePin(p) } label: { Label(pinTitle(p), systemImage: pins.contains(p.key) ? "pin.slash" : "pin") }
         if p.group == .waiting {
             Button { Snooze.hide(p.key); hidden = Snooze.active() } label: { Label(L("Hide until tomorrow", "Bis morgen ausblenden"), systemImage: "moon.zzz") }
         }
@@ -172,9 +200,7 @@ struct ProjectList: View {
         case .vercel: if p.provider != .vercel { return false }
         case .render: if p.provider != .render { return false }
         }
-        let q = query.trimmingCharacters(in: .whitespaces)
-        guard !q.isEmpty else { return true }
-        return [p.name, p.repo ?? "", p.domain ?? "", p.provider.rawValue].contains { $0.localizedCaseInsensitiveContains(q) }
+        return p.matches(query)
     }
 }
 

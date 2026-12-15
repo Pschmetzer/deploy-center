@@ -40,7 +40,7 @@ waiting="$(jq -c 'map(select(type == "object") | {key: "\(.platform)/\(.name)", 
 
 jq -c --arg q "$query" --argjson waiting "$waiting" --argjson known "$known" --argjson now "$(date +%s)" '
   # The shared phase first (IDEEN-12 E #7), the state text only where a CLI gives no phase.
-  def failed: if .phase then .phase == "failed" else (.state // "") | test("error|fail"; "i") end;
+  def failed: if .failed != null then .failed elif .phase then .phase == "failed" else (.state // "") | test("error|fail"; "i") end;
   def busy: if .phase then .phase == "building" else .building == true end;
   # The query matches the name or platform:name, as the rollback filter does (IDEEN-12 E #6).
   map(select($q == "" or (.name | ascii_downcase | contains($q)) or ("\(.platform):\(.name)" | ascii_downcase | contains($q))))

@@ -104,9 +104,10 @@ enum ClaudeAI {
     }
     /// Kept per question, project and `version` (the commit of the failed build, or the branch
     /// head for release notes): asking again about the same thing costs no tokens.
-    static func ask(_ what: Ask, project: String, version: String) async throws -> ClaudeAnswer {
+    /// `fresh` skips the kept answer ("Ask again") and keeps the new one instead.
+    static func ask(_ what: Ask, project: String, version: String, fresh: Bool = false) async throws -> ClaudeAnswer {
         let key = what.id + "|" + project + "@" + version
-        if let a = answers.get(key) { return a }
+        if !fresh, let a = answers.get(key) { return a }
         let a = try await askNow(what, project: project)
         answers.set(key, a)
         return a
@@ -421,6 +422,8 @@ struct ClaudeAnswerSheet: View {
             HStack {
                 if let answer {
                     CopyButton(title: L("Copy", "Kopieren")) { answer.text }
+                    Button(L("Ask again", "Neu fragen")) { attempt += 1 }
+                        .help(L("Asks Claude anew and costs tokens; without it the kept answer is shown", "Fragt Claude neu und kostet Tokens; sonst bleibt die gemerkte Antwort"))
                     if case .notes = ask {
                         ShareLink(item: answer.text) { Label(L("Share", "Teilen"), systemImage: "square.and.arrow.up") }
                     }
@@ -439,11 +442,11 @@ struct ClaudeAnswerSheet: View {
             if preset { return }
             answer = nil; error = nil
             // The same question about the same build is answered from the cache (no tokens);
-            // "Try again" asks anew.
+            // "Ask again" / "Try again" asks anew and keeps the new answer.
             let version = item.latestSha ?? item.headSha ?? ""
             do {
-                answer = attempt == 0 && !version.isEmpty
-                    ? try await ClaudeAI.ask(ask, project: item.id, version: version)
+                answer = !version.isEmpty
+                    ? try await ClaudeAI.ask(ask, project: item.id, version: version, fresh: attempt > 0)
                     : try await ClaudeAI.ask(ask, project: item.id)
             } catch { self.error = error.localizedDescription }
         }

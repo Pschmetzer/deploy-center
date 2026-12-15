@@ -105,6 +105,15 @@ txt="$(echo "$conf" | tasks_payload web 2026-11-30)"
 expect "payload: repo, blocks in order, rules" "$(echo "$txt" | grep -cE -e '^repo: acme/web$' -e '^## Ideas & improvements$' -e '^## Fix bugs$' -e '^## Rules \(always\)$' -e 'gh pr list' -e 'never force-push')" "6"
 expect "payload: the docs show the routine prompt as it is" "$(tasks_prompt | while IFS= read -r l; do grep -qxF -- "$l" docs/TASKS.md || echo "missing: $l"; done)" ""
 
+S='{"fires":[{"task":"web","slot":"2026-11-30","status":"failed","retry":true}]}'
+expect "due: a waiting daily run stays due after the late window" "$(due 2026-11-30 20:00 1 360 "$S" | grep -c '^web=')" "1"
+expect "due: a slot that was never noted expires with the window" "$(due 2026-11-30 20:00 1 360 '{"fires":[]}' | grep -c '^web=')" "0"
+got=""; for m in "Resolving timed out after 10031 milliseconds" "Operation timed out after 60000 milliseconds with 0 bytes received"; do
+  printf '#!/bin/bash\necho "curl: (28) %s" >&2\nexit 28\n' "$m" > "$tmp/curl28"; mkdir -p "$tmp/b28"; cp "$tmp/curl28" "$tmp/b28/curl"; chmod +x "$tmp/b28/curl"
+  got="$got$(PATH="$tmp/b28:$PATH"; tasks_fire trig_01Sonnet /dev/null | cut -f1) "
+done
+expect "fire: a timeout while connecting is offline, one after sending is not" "$got" "offline 000 "
+
 # --- run: needs --yes; no routine for the account: needs-setup, one notice a day ---
 rc=0; d run web >/dev/null 2>&1 || rc=$?
 expect "run: without --yes nothing goes out" "$rc:$(calls)" "1:0"
@@ -164,8 +173,8 @@ expect "tick: a failed send is not a failed deploy for the morning report" \
 reset; : > "$tmp/notices"
 CODE=offline DEPLOYS_TASKS_PER_DAY=1 DEPLOYS_TASKS_CLOCK="2026-11-30 01:40 1" d tick --yes >/dev/null 2>&1
 CODE=offline DEPLOYS_TASKS_PER_DAY=1 DEPLOYS_TASKS_CLOCK="2026-11-30 01:50 1" d tick --yes >/dev/null 2>&1
-expect "tick: no connection does not use up the cap and is tried again" "$(calls):$(st '[.fires[] | select(.retry)] | length')" "4:2"
-expect "tick: notified once per slot" "$(grep -c 'no connection' "$tmp/notices")" "2"
+expect "tick: no connection does not use up the cap and is tried again" "$(calls):$(st '[.fires[] | select(.retry)] | length')" "2:2"
+expect "tick: one try a run, one notice a day" "$(grep -c 'no connection' "$tmp/notices")" "1"
 DEPLOYS_TASKS_CLOCK="2026-11-30 02:00 1" d tick --yes >/dev/null 2>&1
 expect "tick: sent once the connection is back" "$(st '[.fires[].status] | unique | join(",")')" "fired"
 jq '.fires[-1] |= (.status = "pending" | .at = 1)' "$DEPLOYS_CONFIG/tasks-state.json" > "$tmp/s" && cp "$tmp/s" "$DEPLOYS_CONFIG/tasks-state.json"
@@ -174,7 +183,7 @@ expect "fire: a routine id that is none goes nowhere" "$(tasks_fire '../../x' /d
 reset
 DEPLOYS_TASKS_ACCOUNT=nobody-0000 DEPLOYS_TASKS_CLOCK="2026-11-30 01:40 1" d tick --yes >/dev/null 2>&1
 DEPLOYS_TASKS_ACCOUNT=nobody-0000 DEPLOYS_TASKS_CLOCK="2026-11-30 01:50 1" d tick --yes >/dev/null 2>&1
-expect "tick: an account without routine takes a set-up account's routine" "$(calls):$(grep -sc 'Claude account' "$tmp/notices" || true):$(st '.fires[-1].account')" "2::acct-one-0001"
+expect "tick: an account without routine takes a set-up account's routine" "$(calls):$(grep -sc 'Claude account' "$tmp/notices" || true):$(st '.fires[-1].account')" "2:1:acct-one-0001"
 reset
 rc=0; DEPLOYS_TASKS_TOKEN="" DEPLOYS_TASKS_ACCOUNT=nobody-0000 d run web --yes >/dev/null 2>&1 || rc=$?
 expect "run: a routine without token is needs-setup, not failed" "$rc:$(calls):$(st '.fires[-1].status')" "3:0:needs-setup"
