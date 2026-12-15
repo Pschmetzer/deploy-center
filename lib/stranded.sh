@@ -1,7 +1,8 @@
 # shellcheck shell=bash
 # lib/stranded.sh — work left behind in local checkouts, and a rescue to a draft pull request.
 #
-#   deploys repos stranded [--json] [--cached]      checkouts and worktrees with uncommitted changes or commits that
+#   deploys repos stranded [--json] [--cached] [--max-age <minutes>]
+#                                                   checkouts and worktrees with uncommitted changes or commits that
 #                                                   are on no remote; read-only. --cached: the last result, no git.
 #   deploys repos rescue <folder> [--yes] [--json]  without --yes what it would do; with --yes the changes go to a new
 #                                                   branch rescue/<folder>-<time> on origin and a draft pull request.
@@ -166,9 +167,20 @@ stranded_print() {
 }
 
 stranded_main() {
-  local cached=0 a
-  for a in "$@"; do case "$a" in --json) json=1 ;; --cached) cached=1 ;; *) die "Usage: deploys repos stranded [--json] [--cached]" ;; esac; done
+  local cached=0 age=0 usage="Usage: deploys repos stranded [--json] [--cached] [--max-age <minutes>]"
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --json) json=1 ;;
+      --cached) cached=1 ;;
+      --max-age) [[ "${2:-}" =~ ^[0-9]{1,5}$ ]] || die "$usage"; age=$((10#$2)); shift ;;
+      *) die "$usage" ;;
+    esac
+    shift
+  done
   local res
+  # A scan young enough (the app's hourly look after the hourly rescue made one): no second round of git over every folder.
+  if [ "$age" -gt 0 ] && [ -f "$CONFIG_DIR/stranded-last.json" ] \
+     && jq -e --argjson s "$((age * 60))" '.ranAt != null and (now - (.ranAt | fromdateiso8601)) < $s' "$CONFIG_DIR/stranded-last.json" >/dev/null 2>&1; then cached=1; fi
   if [ "$cached" = 1 ]; then
     if [ -f "$CONFIG_DIR/stranded-last.json" ]; then res="$(cat "$CONFIG_DIR/stranded-last.json")"
     else res='{"ranAt":null,"items":[],"summary":{"folders":0,"archived":0,"noSession":0,"files":0,"unpushed":0}}'; fi
@@ -389,6 +401,7 @@ stranded_auto() {
     if [ "${json:-0}" = 1 ]; then jq -c '{ranAt: null, skipped, items: []}' <<<"$scan"; else echo "Not now: $(jq -r .skipped <<<"$scan")."; fi
     return 0
   fi
+  printf '%s\n' "$scan" > "$CONFIG_DIR/stranded-last.json.tmp" && mv -f "$CONFIG_DIR/stranded-last.json.tmp" "$CONFIG_DIR/stranded-last.json"   # for --max-age and --cached
   local rows; rows="$(mktemp)"
   local item p plan state vis r done_now=0 note
   while IFS= read -r item; do

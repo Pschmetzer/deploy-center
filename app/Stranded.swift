@@ -91,18 +91,19 @@ final class StrandedMonitor: ObservableObject {
         task = Task { [weak self] in
             if let r = try? await Tool.json(["repos", "stranded", "--cached", "--json"], as: StrandedReport.self, timeout: 30) { self?.report = r }
             while !Task.isCancelled {
-                await self?.scan()
+                await self?.scan(maxAge: 50)
                 await LocalCheckouts.shared.loadIfOld()
                 try? await Task.sleep(nanoseconds: 3_600_000_000_000)
             }
         }
     }
 
-    func scan() async {
+    func scan(maxAge: Int = 0) async {
         guard !scanning else { return }
         scanning = true; defer { scanning = false }
         let r: StrandedReport
-        do { r = try await Tool.json(["repos", "stranded", "--json"], as: StrandedReport.self, timeout: 900) }
+        let reuse = maxAge > 0 ? ["--max-age", String(maxAge)] : []
+        do { r = try await Tool.json(["repos", "stranded", "--json"] + reuse, as: StrandedReport.self, timeout: 900) }
         catch {
             scanError = L("Could not check for left-behind work: ", "Liegengebliebene Arbeit ließ sich nicht prüfen: ")
                 + LogTools.maskSecrets((error as? ToolError)?.message ?? error.localizedDescription)
