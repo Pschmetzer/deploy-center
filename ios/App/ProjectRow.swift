@@ -100,7 +100,9 @@ extension PhoneProject {
         }
         let branch = branch ?? L("the branch", "dem Branch")
         let what = s.isEmpty ? L("The newest commit of \(branch) ", "Der neueste Commit von \(branch) ") : s
-        return what + L("goes live on \(provider.rawValue). This can cost build minutes.", "geht auf \(provider.rawValue) live. Das kann Build-Minuten kosten.")
+        var out = what + L("goes live on \(provider.rawValue). This can cost build minutes.", "geht auf \(provider.rawValue) live. Das kann Build-Minuten kosten.")
+        if let t = latestAt { out += L(" Last deploy \(relative(t)).", " Letzter Deploy \(relative(t)).") }
+        return out
     }
 }
 
