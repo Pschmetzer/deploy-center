@@ -395,7 +395,7 @@ par_fn cache_name cache_name_v
 # starting a native program, a wrapper script has children) gets TERM, what is left two seconds later KILL; exit 124,
 # with <text> on stderr if there is one. A TERM or HUP to the waiting perl is passed on the same way.
 limit_run() {
-  perl -e 'my ($t, $say) = splice @ARGV, 0, 2; my $pid = fork(); die "fork: $!\n" unless defined $pid;
+  ${LIMIT_EXEC:-command} perl -e 'my ($t, $say) = splice @ARGV, 0, 2; my $pid = fork(); die "fork: $!\n" unless defined $pid;
     if ($pid == 0) { exec { $ARGV[0] } @ARGV; print STDERR "$ARGV[0]: $!\n"; exit 127; }
     sub stop { my %kids; for (`ps -A -o pid= -o ppid= 2>/dev/null`) { my ($c, $p) = split; push @{$kids{$p}}, $c }
       my @all = ($pid); for (my $i = 0; $i < @all; $i++) { push @all, @{$kids{$all[$i]} || []} }

@@ -190,6 +190,8 @@ jobs:
         run: /bin/bash tests/joblock-tests.sh
       - name: Unused Postgres servers tests
         run: /bin/bash tests/pgidle-tests.sh
+      - name: One run per agent tests
+        run: /bin/bash tests/single-tests.sh
       - name: Claude browser tests (deploys claude, a made-up app answers the inbox)
         run: /bin/bash tests/cli/claude-browser.sh
       - name: Nightly check tests (new findings only, scan limit, leaks reported)
