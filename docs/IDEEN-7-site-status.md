@@ -14,7 +14,7 @@ Nummern aus dem Website/Doku/Tests-Audit. Branch `feat/site-docs-round-7`.
 
 - **54:** `deploys check` und `deploys config [--refresh]` in `docs/CLI.md`. [x] (auf main geprüft) [dc-task:0358243673]
 - **61:** MCP, Bug-Scan, Sicherheits-Check und Rollback in `docs/TROUBLESHOOTING.md`. [x] (auf main geprüft) [dc-task:1978528437]
-- **74:** `scripts/check-docs.py` gleicht die Zahl und Namen der Einstellungs-Tabs mit `app/SettingsSupport.swift` ab.
+- **74:** `scripts/check-docs.py` gleicht die Zahl und Namen der Einstellungs-Tabs mit `app/SettingsSupport.swift` ab. [x] (auf main geprüft: `scripts/check-docs.py`, Prüfung 4) [dc-task:0504414653]
 - **11 bis 13:** drei Guides (Build-Minuten und Queue, Deploy aus GitHub Actions, Previews für Bots und Agenten überspringen), ohne erfundene Zahlen. [x] (auf main geprüft: `vercel-build-minutes-and-build-queue`, `deploy-to-vercel-from-github-actions`, `skip-vercel-previews-for-bots-and-agents`) [dc-task:2825464692]
 - **14:** Hostseiten `docs/providers/vercel.md` und `render.md`, in `PAGES`, Matrix und `llms.txt`. [x] (auf main geprüft) [dc-task:2190106110]
 - **28:** Theme-Schalter und Kopier-Knöpfe auf Guides, Blog, Rechner und 404 (`site/js/site.js`). [x] (auf main geprüft) [dc-task:0018517060]
