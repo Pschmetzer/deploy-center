@@ -52,7 +52,7 @@ behind the app are in `docs/WIDGETS-IOS.md`.
 | Store page, English (U.S.) and German | done: subtitle, promotional text, description, keywords, support and marketing URL, copyright, 3 screenshots each for the 6.3" iPhone and the 13" iPad (the German page uses the English ones). Developer Tools, secondary Productivity. Age rating 4+ (all "None"). Free, in all 175 countries. "Sign-in required" off |
 | App Privacy | privacy policy URL for each language; answer "Data Not Collected" |
 | Builds | 1.0 (1) uploaded; 1.0 (2), with the Mac connection, uploaded and submitted for review (see [Submissions](#submissions)). The project is now at 1.1, so new builds reach TestFlight again; 1.1 is not submitted yet |
-| Checked on a device | the QR connection, on a real iPhone (TestFlight build 2). Not yet: the iCloud Keychain connection, VoiceOver |
+| Checked on a device | the QR connection, on a real iPhone (TestFlight build 2, 2026-11-10, owner: maintainer). Not yet: the iCloud Keychain connection, VoiceOver, and every point of the test list in [WIDGETS-IOS.md](WIDGETS-IOS.md#test-list-before-the-next-version) (open since 2026-11-10, owner: maintainer; tick a point with the date when it was tried) |
 
 These owner steps were open before the first submission. Check in App Store Connect that they are
 saved:

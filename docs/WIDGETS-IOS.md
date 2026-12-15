@@ -328,7 +328,8 @@ Not verified:
 
 ### Test list before the next version
 
-With one throwaway project on Vercel and one on Render (nothing anyone relies on), on a real iPhone:
+With one throwaway project on Vercel and one on Render (nothing anyone relies on), on a real iPhone. Every point is open since 2026-11-10; owner: the maintainer. When you try one, tick it and
+write the date and the build behind it (for example `[x] 2026-12-01, build 3`):
 
 - [ ] Deploy from the list (context menu) and from the details; Face ID asks once, the row follows the
       build to "live", and the phone gives a success tap.
