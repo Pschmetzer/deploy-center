@@ -14,6 +14,8 @@ is "" repos rescue --auto
 is "" repos rescue /some/folder --yes
 is "900 idle-archive" idle-archive --yes
 is "900 perf-tick" perf tick
+is "3600 disk-refresh" disk --refresh
+is "" disk --refresh --json
 is "600 -" changed --json
 is "21600 autofix" autofix
 is "" autofix status
