@@ -1011,6 +1011,38 @@ final class Store: ObservableObject {
         await task.value
         if inflight[p]?.gen == gen { inflight[p] = nil }
     }
+    /// "Reload this project": asks the git host about one row only (`<p> json --one <name>`) instead of the whole list,
+    /// and replaces just that row. A whole read under way brings the row anyway, so it is left alone then.
+    func reloadOne(_ item: Item) async {
+        let p = item.platform
+        guard inflight[p] == nil, !loading.contains(p) else { return }
+        // A full read (or a newer reload) that starts meanwhile counts a new generation; this answer is then stale.
+        let gen = (loadGeneration[p] ?? 0) + 1
+        loadGeneration[p] = gen
+        do {
+            let data = try await Tool.run([p.cli, "json", "--one", item.id], timeout: 120, background: true)
+            let rows = try await Task.detached(priority: .userInitiated) { try Self.decode(p, data) }.value
+            // The list was read meanwhile, or the project is gone: nothing to put the row into.
+            guard loadGeneration[p] == gen, let n = rows.first(where: { $0.id == item.id }), var list = items[p],
+                  let at = list.firstIndex(where: { $0.id == item.id }) else { return }
+            var row = n
+            let o = list[at]
+            row.selected = o.selected && n.deployable
+            if row.repo == nil, let linked = repoLinks[Self.key(row)] { row.repo = linked }
+            if Self.keepsState(old: o, fresh: n) {
+                row.state = o.state; row.deployId = o.deployId; row.startedAt = o.startedAt; row.previewId = o.previewId; row.rolledBack = o.rolledBack
+            }
+            // Auto-deploy turned on since the last read: the same warning as after a full read.
+            let again = Self.autoOnAgain(old: [o], fresh: [row]).filter { allowance($0) == nil }
+            list[at] = row
+            items[p] = list
+            for i in again { autoBackOn(i) }
+            writeSnapshot()
+        } catch {
+            show(Toast(text: L("\(item.name): could not be reloaded – \(error.localizedDescription)", "\(item.name): ließ sich nicht neu laden – \(error.localizedDescription)"), ok: false))
+        }
+    }
+
     private func read(_ p: Platform, gen: Int) async {
         guard loadGeneration[p] == gen else { return }   // a newer read takes over
         loading.insert(p); loadError[p] = nil; let account = Accounts.active(p.cli)

@@ -97,6 +97,8 @@ struct VercelProject: Decodable {
     let building: Bool?; let pendingPartial: Bool?; let oldestPendingAt: Double?; let rewritten: Bool?
     let openDrafts: Int?; let openBots: Int?
     let lastMsg: String?
+    /// Who started the live deploy (Vercel user or the commit's author) and how (git, cli, hook); nil where the host does not say.
+    let lastBy: String?; let lastSource: String?
     let risk: Risk?
     /// The newest attempt (any outcome); `lastState` is what production serves.
     let latestState: String?; let latestId: String?; let latestSha: String?
@@ -139,6 +141,7 @@ struct VercelProject: Decodable {
         openDrafts = Item.int(l.num("openDrafts"))
         openBots = Item.int(l.num("openBots"))
         lastMsg = l.str("lastMsg")
+        lastBy = l.str("lastBy"); lastSource = l.str("lastSource")
         risk = l.obj("risk")
         latestState = l.str("latestState")
         latestId = l.str("latestId")
@@ -218,6 +221,7 @@ protocol ProjectRow {
     var changed: Bool? { get }; var pendingCommits: Int? { get }; var pendingPRs: Int? { get }; var openPRs: Int? { get }; var pendingList: [ShippedPR]? { get }
     var building: Bool? { get }; var pendingPartial: Bool? { get }; var oldestPendingAt: Double? { get }; var rewritten: Bool? { get }
     var openDrafts: Int? { get }; var openBots: Int? { get }; var lastMsg: String? { get }; var risk: Risk? { get }
+    var lastBy: String? { get }; var lastSource: String? { get }
     var latestId: String? { get }; var latestSha: String? { get }
     var openPRsPartial: Bool? { get }; var budgetLow: Bool? { get }; var partial: Bool? { get }
     var fetchWarn: String? { get }
@@ -226,13 +230,15 @@ protocol ProjectRow {
 extension VercelProject: ProjectRow {}
 extension RenderService: ProjectRow {}
 extension ProjectRow {
+    var lastBy: String? { nil }
+    var lastSource: String? { nil }
     /// The row; what differs per platform comes in as arguments.
     func item(id: String, platform: Platform, detail: String, note: String?, link: String?, latestState: String?) -> Item {
         Item(id: id, name: name, detail: detail, platform: platform, deployable: deployable, auto: auto, note: note, link: link,
              domain: domain, lastAt: date(lastAt), lastState: phase?.lowercased() == "queued" && triggeredSha != nil ? "queued" : lastState,
              headAt: date(headAt), headMsg: headMsg, lastSha: lastSha, headSha: headSha,
              repo: repo, ref: ref, changed: changed, pendingCommits: pendingCommits,
-             pendingPRs: pendingPRs, pendingList: pendingList, openPRs: openPRs, lastMsg: lastMsg, openDrafts: openDrafts, openBots: openBots,
+             pendingPRs: pendingPRs, pendingList: pendingList, openPRs: openPRs, lastMsg: lastMsg, lastBy: lastBy, lastSource: lastSource, openDrafts: openDrafts, openBots: openBots,
              building: building ?? false, pendingPartial: pendingPartial ?? false,
              oldestPendingAt: date(oldestPendingAt), rewritten: rewritten ?? false, risk: risk,
              latestState: latestState, latestId: latestId, latestSha: latestSha,
@@ -340,6 +346,8 @@ struct Item: Identifiable {
     var pendingList: [ShippedPR]? = nil
     var openPRs: Int? = nil
     var lastMsg: String? = nil
+    var lastBy: String? = nil
+    var lastSource: String? = nil
     var openDrafts: Int? = nil
     var openBots: Int? = nil
     var building = false

@@ -184,6 +184,7 @@ lastSha, lastMsg, fetchError, phase}`. Every key is present; unknown values are 
 - `latestId`: the id of the newest attempt (what `_status` and `_logs` take), `latestSha` its commit where the host
   says. A row with a `phase` has a `latestId` (`contract.sh` checks it; the hook has no ids): the app and autofix
   read them.
+- `lastBy`, `lastSource` (optional; Vercel): who started the live deploy (the Vercel user, else the commit author) and how (`git`, `cli`, hook). The app shows them as "Last deployed by".
 - `fetchWarn` (optional): something that could not be read but does not make the row wrong
   enough for `fetchError`, for example Amplify's custom domains (the address shown may be the
   default one). The app shows it quietly at the row.

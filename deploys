@@ -691,6 +691,8 @@ while [ $# -gt 0 ]; do
     --color=always|--color=never|--color=auto|--no-color) ;;   # read above, before the colours are set
     # The next word is the reason, unless it is an option: --force --wait must not take "--wait" as its reason.
     --force) forced=1; case "${2:-}" in ""|-*) ;; *) force_reason="$2"; shift ;; esac ;;
+    # --one <project>: `<p> json` asks the git host about that one project only (the app's "Reload this project"); not --only (a filter of other commands).
+    --one) [ -n "${2:-}" ] && case "$2" in -*) false ;; *) true ;; esac || die_usage "--one takes a project name"; export DEPLOYS_ONLY="$2"; shift ;;
     # --quiet: only the result, no progress. --debug: each platform call (DEPLOYS_HTTP_TRACE) and decision, secrets masked.
     --quiet) export DEPLOYS_QUIET=1 ;;
     --debug) export DEPLOYS_DEBUG=1 DEPLOYS_HTTP_TRACE=1 ;;

@@ -562,6 +562,8 @@ which are not live. The fields are those of [PROVIDERS.md](PROVIDERS.md) (`_json
 
 `jq -r '.[] | "\(.platform)/\(.name): \(.pendingCommits) waiting"'` turns it into one line per project.
 
+`deploys <platform> json --one <project>` asks the git host about that one project only (the app's "Reload this project"); the answer holds only that project (the app keeps its other rows).
+
 Global options, before or after the command: `--json` (the answer as JSON), `--quiet` (progress lines off: only the result),
 `--debug` (the calls to the platforms as a trace, secrets masked), `--force "why"` (a deploy inside a closed window).
 `deploys exit-codes` prints the table below in short; `deploys exit-codes 3` explains one code and the commands that use it.
