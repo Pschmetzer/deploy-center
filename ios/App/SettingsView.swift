@@ -21,6 +21,7 @@ struct SettingsView: View {
     @State private var connect = false
     @State private var notesDenied = false
     @AppStorage(NoteChoice.failuresOnlyKey) private var failuresOnly = false
+    @AppStorage("badgeFailed") private var badgeFailed = false
     @State private var mutedUntil = Notes.muted ? UserDefaults.standard.object(forKey: Notes.mutedKey) as? Date : nil
     @State private var testResults: [String] = []
     @State private var saveFailed = false
@@ -148,6 +149,11 @@ struct SettingsView: View {
                             Text(L("Everything", "Alles")).tag(false)
                             Text(L("Failures only", "Nur Fehler")).tag(true)
                         }
+                        Picker(L("Icon badge counts", "Symbol-Badge zählt"), selection: $badgeFailed) {
+                            Text(L("Waiting PRs", "Wartende PRs")).tag(false)
+                            Text(L("Failed projects", "Fehlgeschlagene Projekte")).tag(true)
+                        }
+                        .onChange(of: badgeFailed) { _, _ in Task { await store.updateBadge() } }
                     }
                     // "Mute for today" from a note: visible here, and undone here.
                     if let until = mutedUntil {

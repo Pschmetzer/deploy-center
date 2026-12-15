@@ -1,0 +1,1 @@
+- iPhone: In den Einstellungen wählbar, ob das Symbol-Badge wartende PRs oder fehlgeschlagene Projekte zählt; die Deploy-Frage nennt die Zeit des letzten Deploys.

@@ -985,7 +985,8 @@ final class PhoneStore: ObservableObject {
     /// The number on the app icon: waiting PRs, when notifications are on.
     func updateBadge() async {
         let on = UserDefaults.standard.bool(forKey: "notify")
-        try? await UNUserNotificationCenter.current().setBadgeCount(on && !demo ? waitingPRs : 0)
+        let n = UserDefaults.standard.bool(forKey: "badgeFailed") ? projects.filter(\.failed).count : waitingPRs
+        try? await UNUserNotificationCenter.current().setBadgeCount(on && !demo ? n : 0)
     }
 
     /// After a background refresh: a note for what newly failed or newly waits. Only local notifications.
