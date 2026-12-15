@@ -394,6 +394,20 @@ rollback_args() {
   done
 }
 
+# cancel_pick <name> <platform> <id> <words after the project>: without a deploy id among them, RB_ARGS gets the newest
+# deploy of the project when it is queued or building (the hosts' cancel endpoints take a deploy id, not a project id);
+# a finished one is refused. A host that cannot say leaves the words as they were.
+cancel_pick() {
+  local name="$1" plat="$2" pid="$3" lt lid lph; shift 3
+  [ -z "$(printf '%s\n' "$@" | grep -v '^-' | head -n 1 || true)" ] || return 0
+  lt="$("$SELF" "$plat" latest "$pid" 2>/dev/null | head -n 1)" || lt=""; [ -n "$lt" ] || return 0
+  lid="${lt%%$'\t'*}"; lph="${lt#*$'\t'}"; lph="${lph%%$'\t'*}"
+  case "$lph" in
+    queued|building) RB_ARGS=("$lid" ${RB_ARGS[@]+"${RB_ARGS[@]}"}) ;;
+    *) die "$name: no deploy is running (the newest one is ${lph:-none}); nothing was canceled." ;;
+  esac
+}
+
 rollback_dry() {
   local plat="$1" pid="$2" name="$3" want="${4:-}" label t now
   label="$(meta_str "$plat" label 2>/dev/null)"; [ -n "$label" ] || label="$plat"

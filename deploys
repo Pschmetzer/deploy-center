@@ -3539,7 +3539,7 @@ case "${1:-} ${2:-}" in
     verb="$1"; name="$2"; rollback_args "$verb" "${@:3}"; set -- "$verb" "$name" ${RB_ARGS[@]+"${RB_ARGS[@]}"}
     r="$(lookup "$name")" || exit 1
     plat="${r%%$'\t'*}"; pid="${r#*$'\t'}"
-    need_cap "$plat" "$verb" "$verb $name"
+    need_cap "$plat" "$verb" "$verb $name"; [ "$verb" != cancel ] || cancel_pick "$name" "$plat" "$pid" "${@:3}"; set -- "$verb" "$name" ${RB_ARGS[@]+"${RB_ARGS[@]}"}
     if [ "$verb" = rollback ] && args_has --dry-run "${@:3}"; then rollback_dry "$plat" "$pid" "$name" "$(printf '%s\n' "${@:3}" | grep -v '^-' | head -n 1 || true)"; exit $?; fi
     # The global flags the parser took (--json, --force "why", --color) go along: the provider run reads its own command line.
     gfl=(); [ "$json" != 1 ] || gfl+=(--json); [ "$forced" != 1 ] || gfl+=(--force "$force_reason")
