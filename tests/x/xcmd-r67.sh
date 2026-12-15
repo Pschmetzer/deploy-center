@@ -19,7 +19,9 @@ expect "forecast: a damaged budget is an error (exit 1)" "$rc" "1"
 has "forecast: and names the file" "$o" "budget.json could not be read"
 
 # forecast: one deploy is "deploy".
-expect "forecast: plural" "$(strict 'jq -n "{spentUsd:null, projectedUsd:null, limitUsd:null, warning:null, day:3, uncertain:true, projects:[{platform:\"Vercel\", name:\"web\", deploys:1, estimateUsd:null}]}" | forecast_print' | grep -c 'web: 1 deploy$')" "1"
+# (the JSON in a variable: bash 3.2 brace-expands {a,b} written inside "$( )")
+export FC='{"spentUsd":null,"projectedUsd":null,"limitUsd":null,"warning":null,"day":3,"uncertain":true,"projects":[{"platform":"Vercel","name":"web","deploys":1,"estimateUsd":null}]}'
+expect "forecast: plural" "$(strict 'forecast_print <<<"$FC"' | grep -c 'web: 1 deploy$')" "1"
 
 # recovery: only the T of the time goes, not the first T of the line.
 r='{"days":30,"project":null,"outages":1,"recovered":0,"open":1,"medianSeconds":null,"projects":[{"name":"Tracker","platform":"Vercel","recovered":0,"open":1,"medianSeconds":null,"longestSeconds":null,"openSince":"2026-12-14T14:00:00Z"}]}'
