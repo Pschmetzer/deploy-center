@@ -732,3 +732,10 @@ check(PhoneProject.runningText("service") == PhoneProject.stateWord("service") &
 
 print(failures == 0 ? "All checks passed." : "\(failures) check(s) failed.")
 exit(failures == 0 ? 0 : 1)
+
+// Healthy projects in the snapshot: the count and the newest go-live round-trip, and an old snapshot has neither.
+var healthy = DeploySnapshot.sample
+healthy.upToDate = 12; healthy.liveAt = Date(timeIntervalSince1970: 1_800_000_000)
+let healthyBack = try? DeploySnapshot.decoder.decode(DeploySnapshot.self, from: DeploySnapshot.encoder.encode(healthy))
+check(healthyBack?.upToDate == 12 && healthyBack?.liveAt == healthy.liveAt, "upToDate and liveAt survive the snapshot file")
+check(oldSnap?.upToDate == nil && oldSnap?.liveAt == nil, "an old snapshot has no healthy count")
