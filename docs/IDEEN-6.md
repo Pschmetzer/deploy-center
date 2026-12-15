@@ -193,7 +193,7 @@ In den Abschnitten 1–7: ✅ = gebaut, ◐ = teilweise (Branch `fix/welle-2`). 
 
 ### Details und Build-Log
 
-107. [Feature] **Im Log von Fehler zu Fehler springen.** „Nächster/voriger Fehler“ (⌘G / ⇧⌘G) statt nur „Zum ersten Fehler“; Build-Logs haben oft die eigentliche Ursache beim dritten Treffer. (DetailViews.swift:72–75, 136–139)
+107. ✅ [Feature] **Im Log von Fehler zu Fehler springen.** (Status: PR; schon da: ⌥⌘↑/⌥⌘↓ und Schaltflächen im Log, DetailViews.swift:206–209) „Nächster/voriger Fehler“ (⌘G / ⇧⌘G) statt nur „Zum ersten Fehler“; Build-Logs haben oft die eigentliche Ursache beim dritten Treffer. (DetailViews.swift:72–75, 136–139)
 108. [Feature] **Dateipfade im Log anklickbar.** `src/app/page.tsx:42` erkennen und die Datei beim Live-Commit im Repo öffnen. (DetailViews.swift:109, 124–132)
 109. [Feature] **Log sichern oder im Editor öffnen.** „Als Datei sichern …“ bzw. „In Konsole/Editor öffnen“ für lange Logs, die man durchsuchen oder anhängen will. (DetailViews.swift:48)
 110. [Feature] **Agent- und Mensch-Commits in den Details.** Die Co-Authored-By-Trailer liegen in `details`; ein kleines „Agent“-Abzeichen an Commits zeigt, was ein Coding-Agent geliefert hat. (DetailViews.swift:337–351)
