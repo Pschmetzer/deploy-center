@@ -12,6 +12,7 @@
 #   pnpm        `pnpm store prune` (packages no project links to)
 #   npm         `npm cache verify` (garbage-collects the cache, keeps what is valid; not a full clean)
 #   brew        `brew cleanup --prune=30` (old versions and downloads; no update)
+#   git         core.untrackedCache and index version 4 for repos over 200 MB that lack them (lib/x-gittune.sh)
 #   claude      Claude Code's own leftovers older than 30 days (claudeDays): ~/.claude/debug logs, shell-snapshots,
 #               todos and file-history (the /rewind checkpoints) of sessions that ended long ago. Nothing whose name
 #               holds the id of a running session; shell snapshots only from before the oldest running session.
@@ -86,6 +87,7 @@ perf_maint_plan() {
   ! perf_maint_has pnpm || printf 'pnpm\tpnpm store prune\n'
   ! perf_maint_has npm || printf 'npm\tnpm cache verify\n'
   ! perf_maint_has brew || printf 'brew\tbrew cleanup --prune=30\n'
+  ! declare -F gittune_list >/dev/null || [ -z "$(gittune_list)" ] || printf 'git\tfaster git status in big repos (core.untrackedCache, index version 4)\n'
   ! perf_maint_has tmutil || printf 'backup\tTime Machine leaves out node_modules, build folders and caches\n'
   return 0
 }
@@ -112,6 +114,7 @@ perf_maint_step() {  # perf_maint_step <id>
     claude) while IFS= read -r f; do rm -rf -- "$f" || rc=1; done < <(perf_maint_claude_old) ;;
     pnpm) pnpm store prune || rc=1 ;;
     npm) npm cache verify >/dev/null || rc=1 ;;
+    git) gittune_apply <<<"$(gittune_list)" || rc=1 ;;
     backup) perf_maint_backup ;;
     brew) HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew cleanup --prune=30 >/dev/null || rc=1 ;;
     *) return 2 ;;

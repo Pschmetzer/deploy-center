@@ -188,6 +188,8 @@ jobs:
         run: /bin/bash tests/insights-tests.sh
       - name: Job lock tests
         run: /bin/bash tests/joblock-tests.sh
+      - name: Git tuning tests
+        run: /bin/bash tests/gittune-tests.sh
       - name: Busy core report tests
         run: /bin/bash tests/cpuhog-tests.sh
       - name: Unused Postgres servers tests
