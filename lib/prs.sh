@@ -27,7 +27,7 @@
 # Claude, pushing, merging) is lib/prsfix.sh. docs/PRS.md has the whole story.
 #
 # A row's state, in this order:
-#   draft     a draft: left alone
+#   draft     a draft: left alone; so is every rescue/ branch, draft or not (merged by hand only)
 #   conflict  GitHub says CONFLICTING: the base is merged into the branch (with Claude when git cannot do it alone)
 #   unknown   GitHub has not computed it yet (normal on a first read): neither conflict nor clean, never told
 #   changes   a reviewer asked for changes: not merged
@@ -136,7 +136,9 @@ prs_rows_jq() {
    | ($repo | ascii_downcase) as $low
    | select((($c.allow | length) == 0 or any($c.allow[]; ascii_downcase == $low)) and (any($c.deny[]; ascii_downcase == $low) | not))
    | (.commits.nodes[0].commit.statusCheckRollup.state // null) as $ci
-   | (if .isDraft then ["draft", "a draft"]
+   # A rescue (deploys repos rescue) holds work nobody has looked at: merged by hand only.
+   | (if (.headRefName // "" | startswith("rescue/")) then ["draft", "a rescue: merge it yourself after a look"]
+      elif .isDraft then ["draft", "a draft"]
       elif .mergeable == "CONFLICTING" then ["conflict", "merge conflict with \(.baseRefName)"]
       elif .mergeable != "MERGEABLE" then ["unknown", "GitHub is still computing whether it merges"]
       elif .reviewDecision == "CHANGES_REQUESTED" then ["changes", "changes requested"]

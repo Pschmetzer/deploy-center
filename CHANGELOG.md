@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `deploys prs` never merges or readies a `rescue/` branch: a rescue holds work nobody has looked at, so you merge it yourself
+
 - CLI: `deploys comment-next <project>` comments on each pull request that waits to go live, before you deploy; only with `--yes`, once per pull request. No deploy calls it by itself.
 - iPhone app: pin projects to the top of the list (swipe right, the row's menu or VoiceOver), as in the Mac app; the pins stay on the iPhone and go with "Remove all keys".
 - iPhone app: the detail says why "Deploy" is off (also after a widget or note asked for it) and shows "Live since" and when the last build started; rows show how old a failure or the oldest waiting commit is; the number that filters the list is marked and said by VoiceOver; a row in Recent deploys opens its log, or the project.
