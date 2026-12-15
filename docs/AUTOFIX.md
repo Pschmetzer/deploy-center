@@ -1,6 +1,6 @@
 # Autofix: a failed build fixes itself (almost)
 
-`deploys autofix` watches for builds that failed. It hands each one to Claude: on this Mac by default, or to a Claude Code routine in the cloud ([where the fix runs](#where-the-fix-runs-this-mac-or-the-cloud)). Claude fixes the build and a pull request opens. After you merge it, the next run sends a notification; you deploy the fix yourself, in the app or with `deploys`. Autofix never deploys: that would bring back the automatic builds Deploy Center turns off.
+`deploys autofix` watches for builds that failed. It hands each one to Claude: on this Mac by default, or to a Claude Code routine in the cloud ([where the fix runs](#where-the-fix-runs-this-mac-or-the-cloud)). Claude fixes the build and a pull request opens. Once the PR is merged, the next run (or `deploys autofix sync`) deploys the fix at its own merge commit, so nothing merged after it goes live, but only while the project's newest build is still failed and the PR is the project's own autofix branch (`claude/autofix-<project>-…`). Every other merged fix is only announced; you deploy it yourself, in the app or with `deploys`. Green projects are never deployed by autofix.
 
 ```
 build fails ──> deploys autofix (this Mac, every 10 min)
@@ -18,7 +18,7 @@ you merge ──> deploys autofix: notifies you; you deploy with a click
 - **One attempt per fix.** If the fix, once you deploy it, fails to build too, it is not handed over again. You get a notification instead.
 - **Until it is green (optional).** `deploys autofix persist on` (or the switch "Hand over again until it is green" in Settings > Claude > Autofix) hands a build over again when its Claude session opened no fix PR within 90 minutes, on every run, as often as it takes, and also hands over a fix that fails to build. A build whose session opened a PR (open, closed or merged) is not repeated. Off by default; by hand, the same is `deploys autofix --only <platform> <project> --again`. The app shows the try ("3. try").
 - **The real error line.** The hand-over carries an `error line:` above the log: the line that names the cause (`error TS6133 …`, `ESLint found too many warnings`, `✖ …`, `Error: …`), not the first `npm warn ERESOLVE` and not the closing `Command "npm run build" exited with 1`. The same line is the reason the app shows next to the kind of failure.
-- **It never merges.** A person merges, or the repo's own GitHub auto-merge does. It never deploys either; the merge is only announced.
+- **It never merges.** A person merges, or the repo's own GitHub auto-merge does. It deploys only a merged fix for a build that is still failed, once, at the fix commit; otherwise the merge is only announced.
 - **Retries.** A 429 from the routines API is tried again on the next run. Any other error is recorded and not retried.
 
 ## Where the fix runs: this Mac or the cloud

@@ -692,6 +692,8 @@ af_prs() { echo "prs $3" >> "$CALLS"; [ "$3" = open ] && echo "$OPENPRS" || echo
 af_reset() { rm -f "$AUTOFIX_STATE"; : > "$CALLS"; }
 mkdir -p "$DEPLOYS_CONFIG"; printf 'trig_test' > "$DEPLOYS_CONFIG/autofix-routine"
 fired() { grep -c '^argv ' "$CALLS" 2>/dev/null || true; }
+# No real deploy in tests: a merged fix's redeploy is written to $CALLS instead.
+redeployed() { grep -c '^deploy ' "$CALLS" 2>/dev/null || true; }
 
 af_reset
 ALL='[{"platform":"vercel","name":"web","repo":"me/web","ref":"main","latestState":"CANCELED","latestId":"d1","latestSha":"aaaa111"},
@@ -799,12 +801,12 @@ jq -n --argjson t "$now" '{fires:[{deployId:"o1",project:"web",status:"fired",at
 ( AUTOFIX_PER_PROJECT=0; AUTOFIX_PER_DAY=0; afrun | grep -c 'already had' ) > "$af/nocap.out"
 expect "autofix: cap 0 never stops a fire" "$(cat "$af/nocap.out")" "0"
 
-# Merged fix: never deployed, only recorded and announced; its own failure does not fire again.
+# Merged fix of a still-failed build: deployed at its merge commit and recorded; its own failure does not fire again.
 af_reset
 jq -n --argjson t "$((now - 600))" '{fires:[{deployId:"d1",project:"web",platform:"vercel",repo:"me/web",sha:"aaaa111",status:"fired",at:$t}]}' > "$AUTOFIX_STATE"
 CLOSEDPRS="[{\"number\":8,\"merged_at\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\",\"merge_commit_sha\":\"ffff999\",\"ref\":\"claude/autofix-web-aaaa111\"}]"
 afrun >/dev/null
-expect "autofix: a merged fix is never deployed" "$(grep -c '^deploy ' "$CALLS"):$(jq -r '.fires[0].mergedSha' "$AUTOFIX_STATE")" "0:ffff999"
+expect "autofix: a merged fix of a still-failed build is deployed at its merge commit" "$(grep '^deploy ' "$CALLS"):$(jq -r '.fires[0].mergedSha' "$AUTOFIX_STATE")" "deploy vercel web ffff999:ffff999"
 : > "$CALLS"; afrun >/dev/null
 expect "autofix: a merged fix stays undeployed on the next run" "$(grep -c '^deploy ' "$CALLS")" "0"
 ALL='[{"platform":"vercel","name":"web","repo":"me/web","latestState":"ERROR","latestId":"d2","latestSha":"ffff999"}]'
@@ -899,6 +901,21 @@ ALL='[{"platform":"vercel","name":"web","repo":"me/web","latestState":"ERROR","l
 # shellcheck disable=SC2034  # all/dry are read by af_sync_fires (dynamic scope)
 expect "autofix sync: a merged fix PR is recorded, nothing fired" \
   "$( ( st="$(af_state)"; all="$ALL"; dry=""; rc=0; DEPLOYS_NOTIFY=0 af_sync_fires >/dev/null; echo "$st" | jq -c '.fires[0] | [.prState, .mergedSha]' ) ):$(fired)" '["merged","ffff999"]:0'
+expect "autofix sync: a merged fix of a still-failed build is deployed once, at the fix commit" \
+  "$(grep '^deploy ' "$CALLS")" "deploy vercel web ffff999"
+# A second sync does not deploy again (mergedSha ends it).
+( st="$(af_state)"; all="$ALL"; dry=""; rc=0; DEPLOYS_NOTIFY=0 af_sync_fires >/dev/null; echo "$st" | af_save )
+expect "autofix sync: a redeployed fix is not deployed twice" "$(redeployed)" "1"
+# Green by now, or a PR not on the project's autofix branch: only announced.
+af_reset
+jq -n --argjson t "$((now - 600))" '{fires:[{deployId:"d1",project:"web",platform:"vercel",repo:"me/web",sha:"aaaa111",status:"fired",at:$t}]}' > "$AUTOFIX_STATE"
+expect "autofix sync: a project that is green again is not deployed" \
+  "$( ( st="$(af_state)"; all='[{"platform":"vercel","name":"web","repo":"me/web","latestState":"READY","latestId":"d2","latestSha":"bbbb222"}]'; dry=""; rc=0; DEPLOYS_NOTIFY=0 af_sync_fires >/dev/null ); redeployed)" "0"
+OTHERPRS="$(echo "$CLOSEDPRS" | jq -c 'map(.ref = "fix-by-hand")')"
+expect "autofix sync: a fix PR on another branch is only announced" \
+  "$( ( st="$(af_state)"; all="$ALL"; dry=""; rc=0; CLOSEDPRS="$OTHERPRS"; DEPLOYS_NOTIFY=0 af_sync_fires >/dev/null; echo "$st" | jq -c '.fires[0] | [.mergedSha, .redeployedSha]' ) ):$(redeployed)" '["ffff999",null]:0'
+af_reset
+jq -n --argjson t "$((now - 600))" '{fires:[{deployId:"d1",project:"web",platform:"vercel",repo:"me/web",sha:"aaaa111",status:"fired",at:$t}]}' > "$AUTOFIX_STATE"
 expect "autofix --only: syncs that project's PR first (merged, so not handed over again)" \
   "$(afonly vercel web):$(fired):$(jq -c '.fires[0].prState' "$AUTOFIX_STATE")" '3:0:"merged"'
 # On means loaded: a job file launchd dropped is not "scheduled".

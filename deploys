@@ -181,7 +181,7 @@
 #   deploys readonly [on|off]                 observer mode: commands that change something are refused
 #                                             (a guard against slips, not access control: docs/TEAM.md)
 #
-#   deploys autofix [--dry-run] [--only <platform> <p> [--again]]   a failed build goes to Claude on this Mac (or a cloud routine), which opens a fix PR (never deploys)
+#   deploys autofix [--dry-run] [--only <platform> <p> [--again]]   a failed build goes to Claude on this Mac (or a cloud routine), which opens a fix PR; once merged, a still-failed build is deployed at the fix commit
 #   deploys autofix engine [local|cloud]   where the fix runs: local (default, the claude CLI) or cloud (needs routine and set-token)
 #   deploys autofix --preview --only <platform> <p> [--json]   what a fire would send (masked log, prompt, routine id); sends nothing
 #   deploys autofix set-token | routine <id> | list | forget-token | prompt | status | sync | schedule on [10m|1h]|off | limits [perProject|perDay <n>] | persist on|off
@@ -1671,6 +1671,8 @@ AUTOFIX_REPORT_ONLY='(.platform == "render" and ((.lastState == "update_failed")
 
 af_state() { [ -s "$AUTOFIX_STATE" ] || { echo '{"fires":[]}'; return 0; }; jq -e 'type == "object"' "$AUTOFIX_STATE" >/dev/null 2>&1 || die "$AUTOFIX_STATE is damaged (no JSON object): fix it or move it away"; cat "$AUTOFIX_STATE"; }
 af_save() { atomic_write "$AUTOFIX_STATE"; }
+# A merged fix for a build that is still failed goes live at its own merge commit (af_sync_fires).
+af_deploy() { "$SELF" "$1" deploy-json "$2" --sha "$3"; }
 af_token() {
   if [ -n "${DEPLOYS_ROUTINE_TOKEN:-}" ]; then printf '%s' "$DEPLOYS_ROUTINE_TOKEN"; return; fi
   security find-generic-password -a "$USER" -s "$AUTOFIX_KEYCHAIN" -w 2>/dev/null || true
@@ -2038,7 +2040,9 @@ AF_SYNC_SEL='.status == "fired" and (.mergedSha == null) and (.kind // "") != "c
 # Works on the caller's st, all, now, dry and rc (bash scoping), so it never fires anything.
 af_sync_fires() {  # af_sync_fires [<platform> <project>]  (the two: only that one)
   af_rule
-  # 1. A merged fix is only announced, never deployed: deploying stays a click in the app (or `deploys … deploy`).
+  # 1. A merged fix goes live at once, at its own merge commit (nothing merged after it), once, and only
+  #    while the project's newest build is still failed and the PR is the autofix branch of this project
+  #    (claude/autofix-<project>-…). Anything else is only announced; deploying stays a click in the app.
   #    Each fire also gets the state of its PR (prNumber, prState, prUrl) for the app.
   local open_fires f p plat repo did prs m msha fsha fb isdone
   open_fires="$(echo "$st" | jq -c --arg pl "${1:-}" --arg n "${2:-}" --argjson t "$now" ".fires[] | select($AF_SYNC_SEL)
@@ -2079,10 +2083,24 @@ af_sync_fires() {  # af_sync_fires [<platform> <project>]  (the two: only that o
       st="$(echo "$st" | jq --arg d "$did" --argjson m "$m" '(.fires[] | select(.deployId == $d)) |= . + {prNumber:$m.number, prState:"merged", prUrl:($m.url // null)}')"
       continue
     fi
-    if [ -n "$dry" ]; then echo "autofix (dry run): would announce the merged fix for $p ($msha, PR #$(echo "$m" | jq .number))"; continue; fi
-    st="$(echo "$st" | jq --arg d "$did" --arg s "$msha" --argjson m "$m" --argjson t "$now" \
-      '(.fires[] | select(.deployId == $d)) |= . + {mergedSha:$s, pr:$m.number, prNumber:$m.number, prState:"merged", prUrl:($m.url // null), mergedSeenAt:$t}')"
-    af_notify "Autofix: the fix for $p (PR #$(echo "$m" | jq .number)) is merged. Deploy it in Deploy Center when you want it live."
+    local redeploy=""
+    # Still failed (read now, not guessed), the project's own autofix branch, a real merge commit.
+    if [ -n "$cur" ] && [ "$(echo "$cur" | jq "$AUTOFIX_FAILED")" = true ] \
+       && [ "$(echo "$m" | jq -r --arg b "claude/autofix-$p-" '.ref | startswith($b)')" = true ] \
+       && [[ "$msha" =~ ^[0-9a-f]{7,40}$ ]]; then redeploy=1; fi
+    if [ -n "$dry" ]; then echo "autofix (dry run): would $([ -n "$redeploy" ] && echo deploy || echo announce) the merged fix for $p ($msha, PR #$(echo "$m" | jq .number))"; continue; fi
+    # Written down before the deploy starts: a crash after this must not deploy twice (mergedSha ends the sync of this fire).
+    st="$(echo "$st" | jq --arg d "$did" --arg s "$msha" --argjson m "$m" --argjson t "$now" --arg r "$redeploy" \
+      '(.fires[] | select(.deployId == $d)) |= . + {mergedSha:$s, pr:$m.number, prNumber:$m.number, prState:"merged", prUrl:($m.url // null), mergedSeenAt:$t}
+        + (if $r == "" then {} else {redeployedSha:$s, redeployedAt:$t} end)')"
+    if [ -n "$redeploy" ]; then
+      echo "$st" | af_save
+      if af_deploy "$plat" "$p" "$msha" >/dev/null; then
+        af_notify "Autofix: $p was broken; deploying the fix from PR #$(echo "$m" | jq .number) at ${msha:0:7} (nothing merged after it)."
+      else af_notify "Autofix: the deploy of the fix for $p at ${msha:0:7} did not start."; rc=1; fi
+    else
+      af_notify "Autofix: the fix for $p (PR #$(echo "$m" | jq .number)) is merged. Deploy it in Deploy Center when you want it live."
+    fi
   done <<< "$open_fires"
 }
 
@@ -4698,7 +4716,7 @@ case "${1:-} ${2:-}" in
   "autofix status") af_status_json ;;
   "autofix list")
     if [ "$json" = 1 ]; then af_state | jq -c '[.fires[] | {at:(.at | todate), project, status, sha:(.sha // null), session:(.session // null), error:(.error // null), reason:(.reason // null), pr:(.pr // null), mergedSha:(.mergedSha // null), redeployedSha:(.redeployedSha // null)}]'; exit 0; fi
-    af_state | jq -r '.fires[] | [(.at | strflocaltime("%Y-%m-%d %H:%M")), .project, .status, ((.sha // "")[0:7]), (.session // .error // .reason // ""), (if .mergedSha then "merged \(.mergedSha[0:7]) (PR #\(.pr)), deploy by hand" elif .redeployedSha then "redeployed \(.redeployedSha[0:7]) (PR #\(.pr))" else "" end)] | @tsv' \
+    af_state | jq -r '.fires[] | [(.at | strflocaltime("%Y-%m-%d %H:%M")), .project, .status, ((.sha // "")[0:7]), (.session // .error // .reason // ""), (if .redeployedSha then "redeployed \(.redeployedSha[0:7]) (PR #\(.pr))" elif .mergedSha then "merged \(.mergedSha[0:7]) (PR #\(.pr)), deploy by hand" else "" end)] | @tsv' \
       | (printf 'WHEN\tPROJECT\tSTATUS\tCOMMIT\tSESSION\tREDEPLOY\n'; cat) | table ;;
   "scan start")
     # scan start <owner/repo> [branch] [--findings <check id>]
