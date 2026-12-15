@@ -6,11 +6,13 @@ set +e
 strict() { DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; set -euo pipefail; '"$1" _ "${@:2}"; }
 
 # cert_days_left: a certificate that expired an hour ago is -1 day, not 0 ("expires soon").
+# at_utc <epoch> <format>: GNU date -d or BSD date -r (the same portable form as the other tests/x files).
+at_utc() { date -u -d "@$1" "$2" 2>/dev/null || date -u -r "$1" "$2"; }
 mkdir -p "$tmp/bin"
 printf '#!/bin/sh\n[ "$1" = x509 ] && echo "notAfter=$END"\nexit 0\n' > "$tmp/bin/openssl"; chmod +x "$tmp/bin/openssl"
-end="$(LC_ALL=C date -u -d "@$(( $(date +%s) - 3600 ))" '+%b %e %T %Y GMT')"
+end="$(LC_ALL=C at_utc "$(( $(date +%s) - 3600 ))" '+%b %e %T %Y GMT')"
 expect "cert: expired an hour ago" "$(END="$end" PATH="$tmp/bin:$PATH" strict 'cert_days_left example.invalid')" "-1"
-end="$(LC_ALL=C date -u -d "@$(( $(date +%s) + 86400 * 3 + 3600 ))" '+%b %e %T %Y GMT')"
+end="$(LC_ALL=C at_utc "$(( $(date +%s) + 86400 * 3 + 3600 ))" '+%b %e %T %Y GMT')"
 expect "cert: three days left" "$(END="$end" PATH="$tmp/bin:$PATH" strict 'cert_days_left example.invalid')" "3"
 
 # autofix: a damaged state file is named, not a raw jq error (and sync no longer reports success).
