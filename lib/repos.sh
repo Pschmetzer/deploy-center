@@ -224,8 +224,8 @@ repos_one() {  # repos_one <repo> <apply 0|1> <fetch 0|1>
   elif [ -z "$br" ]; then
     st=detached; note="${note:+$note; }detached HEAD"
   elif [ "$br" = "$def" ]; then
-    if [ "$behind" = 0 ]; then st=current; [ "$ahead" = 0 ] || { st=diverged; note="${note:+$note; }$ahead commits not on origin"; }
-    elif [ "$ahead" != 0 ]; then st=diverged; note="${note:+$note; }$ahead own commits, $behind behind: merge or rebase by hand"
+    if [ "$behind" = 0 ]; then st=current; [ "$ahead" = 0 ] || { st=diverged; note="${note:+$note; }$ahead commit$([ "$ahead" = 1 ] || echo s) not on origin"; }
+    elif [ "$ahead" != 0 ]; then st=diverged; note="${note:+$note; }$ahead own commit$([ "$ahead" = 1 ] || echo s), $behind behind: merge or rebase by hand"
     elif repos_clobbers "$repo" "$base"; then st=needs-hand; note="${note:+$note; }an ignored local file would be overwritten by $base"
     elif [ "$apply" = 1 ]; then
       if repos_git -C "$repo" merge -q --ff-only "$base" >/dev/null 2>&1; then st=updated; act="fast-forward $behind"; behind=0
@@ -261,7 +261,7 @@ repos_one() {  # repos_one <repo> <apply 0|1> <fetch 0|1>
         else act="switch to $def"; note="${note:+$note; }$br is gone on origin, every commit was pushed (kept)"; fi
       fi
     else
-      st=unmerged; note="${note:+$note; }$br: $ahead own commits, $behind behind $base"
+      st=unmerged; note="${note:+$note; }$br: $ahead own commit$([ "$ahead" = 1 ] || echo s), $behind behind $base"
     fi
   fi
   # A checkout in the middle of a merge or with conflicts is left completely alone, its worktrees too.
