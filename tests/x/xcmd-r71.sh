@@ -60,4 +60,11 @@ expect "agent rules: no --yes promise" "$(grep -c 'Starting needs `--yes`\|no st
 # rofi: the log command gets the project as an argument, not inside a shell string.
 has "rofi: argv" "$(grep -c "sh -c '\"\$0\" logs \"\$1\"" integrations/rofi/deploys-rofi.sh)" "1"
 
+# prompt: an old cache says how old in the tooltip (Waybar, genmon); a fresh one does not.
+mkdir -p "$tmp/pold" && echo '{"failed":1,"building":0,"waiting":0,"known":true,"at":1000}' > "$tmp/pold/prompt.json"
+has "prompt: old cache shows its age" "$(DEPLOYS_PROMPT_DIR="$tmp/pold" bash integrations/prompt/deploys-prompt.sh --waybar | jq -r .tooltip)" "as of"
+has "prompt: old cache shows its age (de)" "$(DEPLOYS_LANG=de DEPLOYS_PROMPT_DIR="$tmp/pold" bash integrations/prompt/deploys-prompt.sh --genmon)" "Stand vor"
+echo "{\"failed\":1,\"building\":0,\"waiting\":0,\"known\":true,\"at\":$(date +%s)}" > "$tmp/pold/prompt.json"
+expect "prompt: fresh cache has no age" "$(DEPLOYS_PROMPT_DIR="$tmp/pold" bash integrations/prompt/deploys-prompt.sh --waybar | jq -r .tooltip)" "Deploy Center: 1 failed"
+
 [ "$fails" -eq 0 ] && echo "All round 71 tests passed." || { echo "$fails failed"; exit 1; }
