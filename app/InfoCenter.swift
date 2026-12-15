@@ -147,6 +147,14 @@ struct InfoCenterView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(12)
             }
+        } else if data == nil, let failed {
+            Text(failed).foregroundStyle(Color.dangerText).padding()
+        } else if data == nil {
+            // The first read joins all repos and takes about half a minute; say so instead of an empty window.
+            VStack(spacing: 8) {
+                ProgressView()
+                Text(L("Reading all repos – takes about 30 seconds …", "Lese alle Repos – dauert etwa 30 Sekunden …")).foregroundStyle(.secondary)
+            }
         } else {
             Text(L("Pick a repo.", "Ein Repo auswählen.")).foregroundStyle(.secondary)
         }
