@@ -84,6 +84,8 @@ INTERNAL = {"DEPLOYS_MEMHOG_PS", "DEPLOYS_IDLEARCH_GH", "DEPLOYS_IDLEARCH_PS", "
             "DEPLOYS_DISK_FREE_KB", "DEPLOYS_NETLIFY_HOOK",
             # test seams of deploys disk: the process list and the open files a scan reads instead of ps and lsof
             "DEPLOYS_DISK_PS", "DEPLOYS_DISK_LSOF",
+            # lib/x-single.sh: off switch, test limit and the marker of the run itself
+            "DEPLOYS_SINGLE", "DEPLOYS_SINGLE_KEY", "DEPLOYS_SINGLE_LIMIT",
             # a test seam of deploys tasks: the saved Claude logins instead of reading the profile folders
             "DEPLOYS_TASKS_LOGINS",
             # a test seam of deploys disk apps trash: launchctl, so a test never unloads a real launch agent
