@@ -1550,4 +1550,46 @@ r = await s.call("deploys_locks");
 check("locks: plain text instead of JSON is masked, the exit is said", !r.error && /did not print JSON/.test(r.text) && /lock file unreadable/.test(r.text) && !/ghp_abcdefghijklmnop1234/.test(r.text) && /\[exit 1/.test(r.text), r.text);
 s.stop();
 
+// --- the shared mode (--http): one server for several clients, only with the token ---
+{
+  const sdk = (f) => import(join(here, "..", "mcp", "node_modules", "@modelcontextprotocol", "sdk", "dist", "esm", ...f.split("/")));
+  const { Client } = await sdk("client/index.js");
+  const { StreamableHTTPClientTransport } = await sdk("client/streamableHttp.js");
+  const { ElicitRequestSchema } = await sdk("types.js");
+  const { request } = await import("node:http");
+  const dir = mkdtempSync(join(tmpdir(), "mcp-http-"));
+  const token = "t".repeat(48), port = 20000 + (process.pid % 20000);
+  writeFileSync(join(dir, "mcp-token"), `${token}\n`, { mode: 0o600 });
+  const child = spawn(process.execPath, [server, "--http"], { stdio: ["ignore", "ignore", "pipe"], env: { ...process.env, DEPLOYS_CONFIG: dir, DEPLOYS_MCP_PORT: String(port),
+    DEPLOYS_MCP_ALLOW_DEPLOY: "1", DEPLOYS_MCP_MAX_PER_HOUR: "0", DEPLOYS_MCP_TEST: "1", DEPLOYS_MCP_ALLOW_REPOS: "*", FAKE_RENDER_KEY: "true", FAKE_MORE: "1" } });
+  await new Promise((resolve, reject) => { child.stderr.on("data", (d) => /shared server on/.test(d) && resolve()); child.on("exit", (c) => reject(new Error(`exit ${c}`))); });
+  const status = (headers) => new Promise((resolve) => {
+    const q = request({ host: "127.0.0.1", port, path: "/mcp", method: "POST", headers: { "content-type": "application/json", accept: "application/json, text/event-stream", ...headers } }, (res) => { res.resume(); resolve(res.statusCode); });
+    q.end(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }));
+  });
+  const auth = { authorization: `Bearer ${token}` };
+  check("http: no token is refused", (await status({})) === 401);
+  check("http: a wrong token is refused", (await status({ authorization: "Bearer nope" })) === 401);
+  check("http: another Host is refused (DNS rebinding)", (await status({ ...auth, host: "evil.example" })) === 403);
+  check("http: a web page is refused", (await status({ ...auth, origin: "https://evil.example" })) === 403);
+  check("http: an unknown session is told to start again", (await status({ ...auth, "mcp-session-id": "gone" })) === 404);
+  const connect = async (answer) => {
+    const asked = [];
+    const c = new Client({ name: "t", version: "1" }, { capabilities: answer ? { elicitation: {} } : {} });
+    if (answer) c.setRequestHandler(ElicitRequestSchema, async (r) => { asked.push(r.params); return answer; });
+    await c.connect(new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${port}/mcp`), { requestInit: { headers: auth } }));
+    return { c, asked, text: async (name, args = {}) => { const r = await c.callTool({ name, arguments: args }); return { error: r.isError === true, text: r.content[0].text }; } };
+  };
+  const a = await connect({ action: "accept", content: { confirm: true } });
+  const b = await connect(null);
+  check("http: two clients get the tools", (await a.c.listTools()).tools.length === (await b.c.listTools()).tools.length && (await a.c.listTools()).tools.some((t) => t.name === "deploys_deploy"));
+  let r = await a.text("deploys_deploy", { project: "app-web" });
+  check("http: the human is asked through the caller's own connection, and the deploy starts", !r.error && a.asked.length === 1 && /dpl_1/.test(r.text), r.text);
+  r = await b.text("deploys_deploy", { project: "app-web" });
+  check("http: a client that cannot ask is refused", r.error && /cannot ask the human/.test(r.text) && a.asked.length === 1, r.text);
+  await a.c.close(); await b.c.close();
+  child.kill("SIGTERM");
+  rmSync(dir, { recursive: true, force: true });
+}
+
 process.exit(fails ? 1 : 0);

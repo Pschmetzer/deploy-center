@@ -28,6 +28,9 @@
 //   DEPLOYS_MCP_SLOW_TIMEOUT    seconds for simulate and ledger, which make many GitHub calls (default 300)
 //   DEPLOYS_MCP_PROGRESS_MS     with a progressToken: how often a running call reports it still runs (default 10000)
 //   DEPLOYS_MCP_MAX_OUTPUT      characters returned per call (default 20000)
+//
+// --http: one shared Streamable HTTP server on 127.0.0.1 (http.mjs; DEPLOYS_MCP_PORT, DEPLOYS_MCP_TOKEN_FILE).
+// The limits "per server process" then count per client session; MAX_PARALLEL is shared by all (default 8).
 //   DEPLOYS_MCP_MAX_PARALLEL    reading `deploys` runs at once; more wait their turn (default 3)
 
 import { spawn } from "node:child_process";
@@ -35,6 +38,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { accessSync, constants, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, dirname, join, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import {
@@ -108,6 +112,14 @@ const MAX_DEPLOYS = Math.min(posInt(process.env.DEPLOYS_MCP_MAX_DEPLOYS, 3), POL
 // Starting a deploy can take long (a Vercel upload); stopping it half-way may still leave it started.
 const WRITE_TIMEOUT_MS = posInt(process.env.DEPLOYS_MCP_WRITE_TIMEOUT, 300) * 1000;
 const CONFIRM = process.env.DEPLOYS_MCP_CONFIRM === "client" ? "client" : "ask";
+
+// --http: one shared server for every client on this Mac (http.mjs) instead of one process per client.
+const HTTP = process.argv.includes("--http");
+// What belongs to one client: its server (the human is asked through it), its count of starts, its write in progress.
+const sessions = new AsyncLocalStorage();
+const newState = () => ({ server: null, started: 0, writing: false, asking: null, startedIds: new Set() });
+const soleState = newState();
+const sess = () => sessions.getStore()?.state ?? soleState;
 
 function posInt(v, dflt) {
   const n = Number.parseInt(v ?? "", 10);
@@ -201,8 +213,11 @@ function shutdown(code = 0) {
 for (const sig of ["SIGTERM", "SIGINT", "SIGHUP"]) process.on(sig, () => shutdown(0));
 process.on("exit", killAll);
 // The client closing stdin is the usual way an MCP host ends a stdio server.
-process.stdin.on("end", () => shutdown(0));
-process.stdin.on("close", () => shutdown(0));
+// Not for the shared server: launchd gives it no stdin.
+if (!HTTP) {
+  process.stdin.on("end", () => shutdown(0));
+  process.stdin.on("close", () => shutdown(0));
+}
 
 // Runs `deploys <args>`. Resolves with { code, stdout, stderr, cut }; a non-zero exit is not a throw
 // (changed/status exit 1 when one project could not be read, and still print the rest).
@@ -214,7 +229,7 @@ const callSignal = new AsyncLocalStorage();
 // At most DEPLOYS_MCP_MAX_PARALLEL (default 3) reading `deploys` at once: an agent that calls ten tools together
 // would otherwise start ten CLIs, each with jq, gh and curl. The others wait their turn; the timeout starts with
 // the run. A deploy, rollback or cancel does not wait behind reads (queue: false); writes are one at a time anyway.
-const MAX_PARALLEL = posInt(process.env.DEPLOYS_MCP_MAX_PARALLEL, 3);
+const MAX_PARALLEL = posInt(process.env.DEPLOYS_MCP_MAX_PARALLEL, HTTP ? 8 : 3);
 // How long output may still arrive after `deploys` exited (from a child it waited for), before the pipes are let go.
 const EXIT_GRACE_MS = 1500;
 let active = 0;
@@ -882,11 +897,11 @@ function serverPolicy() {
     policyFile: POLICY ? (POLICY.broken ? `mcp-policy.json: ${POLICY.broken}, so writes are off` : "mcp-policy.json") : null,
     confirm: CONFIRM,
     allowProjects: ALLOW_PROJECTS.length ? ALLOW_PROJECTS : "any",
-    startsThisProcess: started,
+    startsThisProcess: sess().started,
     maxDeploys: MAX_DEPLOYS,
     startsLastHour: MAX_PER_HOUR ? recent : null,
     maxPerHour: MAX_PER_HOUR || "off",
-    writeInProgress: writing,
+    writeInProgress: sess().writing,
     sessionControl: tools.some((t) => t.name === "deploys_control_send"),
   };
 }
@@ -3224,7 +3239,6 @@ const tools = [
 
 // ---------- before a deploy or rollback: asked for by the server, one at a time, a few per run ----------
 
-let started = 0, writing = false;
 
 // A reconnect of the client starts a new server process; a small file in the config folder keeps the
 // count of the last hour, so "3 per process" is not "3 per reconnect". 0 turns it off.
@@ -3314,7 +3328,6 @@ function releaseStart(stamp) {
   } catch { /* counted once too often for an hour: the safe side */ }
 }
 // Builds this process started (platform:name:id): in preview-only mode the only ones deploys_cancel may stop.
-const startedIds = new Set();
 // Projects whose start timed out: it may be running, so the next try reads the status first.
 const unsure = new Set();
 
@@ -3331,9 +3344,9 @@ function underCap() {
         "Nothing was started. Ask the human to deploy in Deploy Center.",
     );
   }
-  if (started < MAX_DEPLOYS) return;
+  if (sess().started < MAX_DEPLOYS) return;
   throw new ToolError(
-    `This server has started ${started} ${started === 1 ? "deploy or rollback" : "deploys or rollbacks"}, its limit (DEPLOYS_MCP_MAX_DEPLOYS=${MAX_DEPLOYS}). ` +
+    `This server has started ${sess().started} ${sess().started === 1 ? "deploy or rollback" : "deploys or rollbacks"}, its limit (DEPLOYS_MCP_MAX_DEPLOYS=${MAX_DEPLOYS}). ` +
       "Nothing was started. Ask the human to deploy in Deploy Center, or to restart the server.",
   );
 }
@@ -3398,10 +3411,9 @@ async function canPreview(platform) {
 // the client's own tool approval is the only yes).
 // The question the human has not answered yet (its first line), so a second write call is told it waits for
 // that answer, not that something runs.
-let asking = null;
 async function confirmWithHuman(summary, tail = "This starts a real build or changes a live site. Confirm?") {
   if (CONFIRM === "client") return;
-  if (!server.getClientCapabilities()?.elicitation) {
+  if (!sess().server.getClientCapabilities()?.elicitation) {
     throw new ToolError(
       "This client cannot ask the human to confirm (no MCP elicitation), so the server does not deploy or roll back. Nothing was started. " +
         "Deploy in Deploy Center or with `deploys`. If your client asks before every tool call (Claude Desktop does), " +
@@ -3409,9 +3421,10 @@ async function confirmWithHuman(summary, tail = "This starts a real build or cha
     );
   }
   let r;
-  asking = oneLine(summary.split("\n")[0], 120);
+  const state = sess();
+  state.asking = oneLine(summary.split("\n")[0], 120);
   try {
-    r = await server.elicitInput(
+    r = await state.server.elicitInput(
       {
         message: `${summary}\n\n${tail}`,
         requestedSchema: {
@@ -3420,12 +3433,12 @@ async function confirmWithHuman(summary, tail = "This starts a real build or cha
           required: ["confirm"],
         },
       },
-      { timeout: 10 * 60 * 1000, signal: callSignal.getStore() },
+      { timeout: 10 * 60 * 1000, signal: callSignal.getStore(), relatedRequestId: sessions.getStore()?.requestId },
     );
   } catch (e) {
     throw new ToolError(`No answer from the human (${e?.message ?? e}). Nothing was started.`);
   } finally {
-    asking = null;
+    state.asking = null;
   }
   // The client canceled the call while the human was being asked: a late yes starts nothing.
   if (callSignal.getStore()?.aborted) throw new ToolError("The call was canceled by the client while the human was asked. Nothing was started.");
@@ -3439,18 +3452,19 @@ async function confirmWithHuman(summary, tail = "This starts a real build or cha
 
 // One write at a time: a second call while one runs is refused, not queued.
 async function oneAtATime(fn) {
-  if (writing && asking) {
+  if (sess().writing && sess().asking) {
     throw new ToolError(
-      `Nothing runs yet: the server is waiting for the human's answer to "${asking}". Nothing was started for this call. ` +
+      `Nothing runs yet: the server is waiting for the human's answer to "${sess().asking}". Nothing was started for this call. ` +
         "Wait until they answered that question, then try again if it is still wanted.",
     );
   }
-  if (writing) throw new ToolError("A deploy or rollback is already in progress. One at a time: wait for it, then check deploys_status.");
-  writing = true;
+  if (sess().writing) throw new ToolError("A deploy or rollback is already in progress. One at a time: wait for it, then check deploys_status.");
+  const state = sess();
+  state.writing = true;
   try {
     return await fn();
   } finally {
-    writing = false;
+    state.writing = false;
   }
 }
 
@@ -3482,7 +3496,7 @@ async function startOne(args, platform, name) {
   }
   if (r.timedOut) unsure.add(`${platform}:${name}`);
   // A start that did not time out and failed started nothing (the CLI says so); one that timed out may have.
-  if (r.timedOut || r.code === 0) started++;
+  if (r.timedOut || r.code === 0) sess().started++;
   else releaseStart(stamp);
   if (r.timedOut || r.code !== 0) throw new ToolError(describeFailure(args, r, WRITE_TIMEOUT_MS));
   try {
@@ -3707,7 +3721,7 @@ if (ALLOW_DEPLOY) {
           await confirmWithHuman(`Deploy ${platform}:${name} now: ${what}.${said}`);
           // <platform> deploy-json works for every platform; the CLI checks the deploy window and approvals.
           const d = await startOne([platform, "deploy-json", name, ...(preview ? ["--preview"] : []), ...(sha ? ["--sha", sha] : [])], platform, name);
-          if (typeof d.id === "string") startedIds.add(`${platform}:${name}:${d.id}`);
+          if (typeof d.id === "string") sess().startedIds.add(`${platform}:${name}:${d.id}`);
           return JSON.stringify(
             { project: name, platform, target: preview ? "preview" : "production", sha, id: d.id ?? null, url: d.url ?? null, state: d.state ?? null },
             null,
@@ -3782,7 +3796,7 @@ if (ALLOW_DEPLOY) {
           if ((await capsOf(platform))?.cancel === false) throw new ToolError(`${platform} cannot stop a build from here. Nothing was changed; stop it in the platform's dashboard.`);
           allowed(platform, name);
           // Preview-only: a build this server started (a preview), never a production build someone else started.
-          if (PREVIEW_ONLY && !startedIds.has(`${platform}:${name}:${id}`)) {
+          if (PREVIEW_ONLY && !sess().startedIds.has(`${platform}:${name}:${id}`)) {
             throw new ToolError(`This server deploys previews only (DEPLOYS_MCP_ALLOW_DEPLOY=preview), so it stops only builds it started itself; ${id} is not one of them. Nothing was changed.`);
           }
           await confirmWithHuman(`Stop the build ${id} of ${platform}:${name} now.`, "The build ends; what is live now stays live. Confirm?");
@@ -3807,6 +3821,8 @@ if (PREVIEW_ONLY) tools.splice(tools.findIndex((t) => t.name === "deploys_rollba
 
 // ---------- the server ----------
 
+// Every client gets its own Server: the handlers below, its capabilities and its questions.
+function makeServer(state) {
 const server = new Server(
   { name: "deploys", title: "Deploy Center", version: VERSION },
   {
@@ -4091,12 +4107,12 @@ server.setRequestHandler(ReadResourceRequestSchema, async (req) => {
   }
   if (m[2] === "status") {
     const t = tools.find((x) => x.name === "deploys_status");
-    return { contents: [{ uri, mimeType: "application/json", text: await t.run({ project: name }) }] };
+    return { contents: [{ uri, mimeType: "application/json", text: await sessions.run({ state }, () => t.run({ project: name })) }] };
   }
   // risk and logs: the tool's own run (masking, untrusted frame, the log's tail), with its defaults.
   if (m[2] === "risk" || m[2] === "logs") {
     const t = tools.find((x) => x.name === `deploys_${m[2]}`);
-    return { contents: [{ uri, mimeType: "text/plain", text: await t.run({ project: name }) }] };
+    return { contents: [{ uri, mimeType: "text/plain", text: await sessions.run({ state }, () => t.run({ project: name })) }] };
   }
   const text = untrusted(m[2] === "notes" ? "commits and PRs" : "deploy history", await textOf([m[2], name], { mask: true }));
   return { contents: [{ uri, mimeType: "text/plain", text }] };
@@ -4128,7 +4144,7 @@ server.setRequestHandler(CallToolRequestSchema, async (req, extra) => {
     }, PROGRESS_MS);
     let text;
     try {
-      text = await callSignal.run(extra?.signal, () => tool.run(checkArgs(tool, req.params.arguments ?? {})));
+      text = await sessions.run({ state, requestId: extra?.requestId }, () => callSignal.run(extra?.signal, () => tool.run(checkArgs(tool, req.params.arguments ?? {}))));
     } finally {
       if (beat) clearInterval(beat);
     }
@@ -4168,4 +4184,13 @@ function humanLog(level, text) {
   server.sendLoggingMessage({ level, logger: "deploys", data: maskSecrets(String(text)).slice(0, 2000) }).catch(() => {});
 }
 
-await server.connect(new StdioServerTransport());
+state.server = server;
+return server;
+}
+
+if (HTTP) {
+  const { serveHttp } = await import("./http.mjs");
+  await serveHttp({ newState, makeServer, watch: [POLICY_FILE, fileURLToPath(import.meta.url)], stop: () => shutdown(0) });
+} else {
+  await makeServer(soleState).connect(new StdioServerTransport());
+}

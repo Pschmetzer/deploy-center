@@ -188,6 +188,8 @@ jobs:
         run: /bin/bash tests/insights-tests.sh
       - name: Job lock tests
         run: /bin/bash tests/joblock-tests.sh
+      - name: Shared MCP server setup tests
+        run: /bin/bash tests/mcpshared-tests.sh
       - name: Busy core report tests
         run: /bin/bash tests/cpuhog-tests.sh
       - name: Unused Postgres servers tests
