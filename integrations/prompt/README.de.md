@@ -238,7 +238,8 @@ das Lesen aufhört, geht dorthin, wohin dein Alertmanager schickt.
 
 Der Cache enthält nur die drei Zahlen und die Zeit, keine Projektnamen. Eine Aktualisierung, die die Projekte nicht
 lesen kann, schreibt nichts: Der Prompt behält die letzten Zahlen und versucht es beim nächsten Prompt wieder. Zwei
-Prompts gleichzeitig starten eine Aktualisierung (ein Sperrordner neben dem Cache).
+Prompts gleichzeitig starten eine Aktualisierung (ein Sperrordner neben dem Cache). Ist der Cache älter als das Dreifache von `DEPLOYS_PROMPT_TTL`, nennen die
+Tooltips von Waybar und Xfce-Genmon das Alter der Zahlen.
 
 ## Sicherheit
 

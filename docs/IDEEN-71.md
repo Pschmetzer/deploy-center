@@ -15,4 +15,4 @@ fzf, rofi, Neovim und Emacs fragen vor einem Start, mit Nein als Vorgabe. Status
 - [Bug|M] integrations/neovim, integrations/emacs — ein Start, der nach 300 s abgebrochen wurde, hieß „did not start“ → „keine Antwort, vielleicht gestartet; erst nachsehen“. Status: PR.
 - [Bug|S] integrations/digest/examples/approve-deploy.yml — ein Name auf zwei Plattformen, beide freigegeben, wurde verweigert → nur, wenn nicht alle freigegeben sind. Status: PR.
 - [Bug|S] integrations/rofi — das Log öffnete über eine Shell-Zeichenkette mit `printf %q` (`$'…'` versteht dash nicht) → Binary und Projekt als Argumente von `sh`. Status: PR.
-- [Tweak|S] integrations/prompt — der Cache behält seine Zahlen, wenn später jedes Lesen scheitert; nichts zeigt sein Alter. Status: offen.
+- [Tweak|S] integrations/prompt — der Cache behält seine Zahlen, wenn später jedes Lesen scheitert; nichts zeigt sein Alter → die Tooltips von Waybar und genmon nennen es ab dem Dreifachen der TTL. Status: PR.

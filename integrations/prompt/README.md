@@ -235,7 +235,8 @@ reads stop, goes wherever your Alertmanager sends.
 
 The cache holds only the three counts and the time; no project names. A refresh that cannot read the projects writes
 nothing, so the prompt keeps the last counts and tries again at the next prompt. Two prompts at once start one refresh
-(a lock folder next to the cache).
+(a lock folder next to the cache). When the cache is older than three times `DEPLOYS_PROMPT_TTL`, the Waybar and Xfce
+genmon tooltips say how old the numbers are.
 
 ## Safety
 
