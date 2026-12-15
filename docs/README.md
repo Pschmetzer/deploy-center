@@ -20,6 +20,7 @@ Deutsch: [README.de.md](README.de.md).
 | [FAQ.md](FAQ.md) | Short answers |
 | [GLOSSARY.md](GLOSSARY.md) | Ignored Build Step, preview, Blueprint and other words |
 | [NUMBERS.md](NUMBERS.md) | How commits and PRs waiting are counted |
+| [INFO-CENTER-V2.md](INFO-CENTER-V2.md) | Info Center v2: the data contract between the CLI (`overview`, `findings`) and the app |
 | [SAVINGS.md](SAVINGS.md) | `deploys simulate` and `deploys ledger`: what auto-deploy costs, what turning it off saved (estimates) |
 | [TEAM.md](TEAM.md) | Team mode: a shared `deploy-center.json`, observers, the two-person rule |
 | [GUARD.md](GUARD.md) | The guard that turns auto-deploy off again, and allowing it for a few hours |
