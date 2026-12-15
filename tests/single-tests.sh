@@ -25,6 +25,7 @@ sleep 30 & holder=$!
 mkdir "$DEPLOYS_CONFIG/locks/agent-idle-archive"; echo "$holder" > "$DEPLOYS_CONFIG/locks/agent-idle-archive/pid"
 out="$(bash "$ROOT/deploys" idle-archive --yes 2>&1)"; rc=$?
 case "$rc:$out" in "0:deploys: idle-archive runs already"*) ok "a second start is skipped" ;; *) bad "second start: rc $rc, $out" ;; esac
+out="$(DEPLOYS_CALLER=app bash "$ROOT/deploys" idle-archive --yes 2>&1)"; [ $? = 1 ] && ok "for the app a skipped start is an error" || bad "app skip: $out"
 kill "$holder" 2>/dev/null
 
 # A holder that is gone does not block; the run happens and keeps the exit code.

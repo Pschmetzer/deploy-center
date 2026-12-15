@@ -37,7 +37,11 @@ single_guard() {
     d="$CONFIG_DIR/locks/agent-$name"; mkdir -p "$CONFIG_DIR/locks" 2>/dev/null || return 0
     # Older than its time limit: the holder is gone and its number may belong to another program by now.
     age="$(job_lock_age "$d")" && [ "$age" -gt $((secs + 300)) ] && rm -rf "$d"
-    if ! job_lock "$d"; then echo "deploys: $name runs already; this start is skipped." >&2; exit 0; fi
+    if ! job_lock "$d"; then
+      echo "deploys: $name runs already; this start is skipped." >&2
+      [ "${DEPLOYS_CALLER:-}" != app ] || exit 1   # a click in the app must not look done
+      exit 0
+    fi
   fi
   export DEPLOYS_SINGLE_KEY="$name:$*"
   LIMIT_EXEC='exec' limit_run "$secs" "stopped after $secs s (hung)" /bin/bash "$SELF" "$@"
