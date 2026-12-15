@@ -219,7 +219,7 @@ cp CHANGELOG.md "$BUILD/Contents/Resources/CHANGELOG.md"
 # so two builds of one commit do not ship different apps.
 if [ -f integrations/mcp/server.mjs ] && [ -d "$MCP_STAGE/node_modules/@modelcontextprotocol" ]; then
   mkdir -p "$BUILD/Contents/Resources/mcp"
-  cp integrations/mcp/server.mjs integrations/mcp/package.json "$BUILD/Contents/Resources/mcp/"
+  cp integrations/mcp/server.mjs integrations/mcp/http.mjs integrations/mcp/package.json "$BUILD/Contents/Resources/mcp/"
   ditto "$MCP_STAGE/node_modules" "$BUILD/Contents/Resources/mcp/node_modules"
 elif [ "${DEPLOYS_REQUIRE_MCP:-}" = 1 ]; then
   die "the MCP server's packages could not be installed into $MCP_STAGE (npm)"

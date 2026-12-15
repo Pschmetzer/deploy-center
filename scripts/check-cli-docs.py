@@ -86,6 +86,8 @@ INTERNAL = {"DEPLOYS_MEMHOG_PS", "DEPLOYS_IDLEARCH_GH", "DEPLOYS_IDLEARCH_PS", "
             "DEPLOYS_DISK_PS", "DEPLOYS_DISK_LSOF",
             # lib/x-single.sh: off switch, test limit and the marker of the run itself
             "DEPLOYS_SINGLE", "DEPLOYS_SINGLE_KEY", "DEPLOYS_SINGLE_LIMIT",
+            # the shared MCP server (integrations/mcp/http.mjs, lib/x-mcp-shared.sh)
+            "DEPLOYS_MCP_PORT", "DEPLOYS_MCP_TOKEN_FILE", "DEPLOYS_MCP_WATCH_MS", "DEPLOYS_MCPSHARED_JSON",
             # a test seam of deploys tasks: the saved Claude logins instead of reading the profile folders
             "DEPLOYS_TASKS_LOGINS",
             # a test seam of deploys disk apps trash: launchctl, so a test never unloads a real launch agent
