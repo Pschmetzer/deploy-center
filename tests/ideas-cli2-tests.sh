@@ -135,6 +135,13 @@ printf '{"enabled":["zfake"]}' > "$DEPLOYS_CONFIG/providers.json"
 fake() { env -u DEPLOYS_LIB bash "$app/deploys" "$@"; }
 expect "rollback: --json and --force go to the provider" "$(fake rollback shop --json --force "hotfix" 2>&1)" "rollback p1 json=1 forced=1 reason=hotfix"
 expect "cancel: --json goes to the provider" "$(fake cancel shop --json 2>&1)" "cancel p1 json=1"
+# cancel without an id looks up the running deploy; a finished one is not canceled
+cat >> "$app/providers/zfake.sh" <<'FAKE'
+zfake_latest() { printf '%b\n' "${ZLATEST:-none\t\tnone}"; }
+FAKE
+expect "cancel without an id: the building deploy is canceled" "$(ZLATEST='d9\tbuilding\tBUILDING' fake cancel shop 2>&1)" "cancel p1 d9 json=0"
+expect "cancel without an id: a finished deploy is refused" "$(ZLATEST='d9\tready\tREADY' fake cancel shop 2>&1; echo rc=$?)" "Error: shop: no deploy is running (the newest one is ready); nothing was canceled.
+rc=1"
 
 # --- 69, 70: GitLab details: the shared risky list, and a failed compare says so ---
 gitlab_api() {
