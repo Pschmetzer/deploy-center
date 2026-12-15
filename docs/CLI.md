@@ -150,6 +150,7 @@ deploys prs claude plan [--probe] [--json]          # every account: week used, 
 deploys prs claude auto on|off|status               # switch to the Claude account with room whose week resets soonest
 deploys cloud-move [--yes] | on|off                   # ask sessions that need nothing of this Mac to continue in the cloud
 deploys idle-archive [--yes] [--minutes 60] | on|off   # end Claude sessions that only wait and queue them for archiving
+deploys git-tune [--yes]                             # faster git status in repos over 200 MB (also done by the weekly upkeep)
 deploys cpuhog [--json]                              # processes that keep a core busy for 15 min or more (also in perf status)
 deploys pg-idle [--yes] | on|off                      # stop local Postgres servers nobody used for 60 min (data stays)
 deploys memhog [--mb <MB>] [--json]                 # processes over memAlertMB (6144); the perf agent notifies once a day
