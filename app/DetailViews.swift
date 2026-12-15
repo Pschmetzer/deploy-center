@@ -720,7 +720,7 @@ struct ProjectDetail: View {
                 labelled(item.triggered ? L("Last triggered", "Zuletzt ausgelöst") : L("Live now", "Jetzt live"), scrub(live) + (item.lastSha.map { "  (\($0.prefix(7)))" } ?? ""))
             }
             if let by = item.lastBy, !item.triggered {
-                labelled(L("Last deployed by", "Zuletzt deployt von"), by + (item.lastSource.map { "  (\(deploySourceLabel($0)))" } ?? ""))
+                labelled(L("Last deployed by", "Zuletzt deployt von"), (Demo.person(by) ?? by) + (item.lastSource.map { "  (\(deploySourceLabel($0)))" } ?? ""))
             }
             if let checks = d.checks, checks.total > 0 {
                 HStack(spacing: 6) {

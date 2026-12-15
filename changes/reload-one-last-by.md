@@ -1,1 +1,1 @@
-- Row menu: "Reload this project" asks about one project only (`deploys vercel json --one <name>`) instead of the whole list. The detail sheet shows "Last deployed by" (user and how: Git push, deploy hook, command line) for Vercel.
+- Row menu: "Reload this project" reloads one row and asks the git host about that one project (`deploys vercel json --one <name>`); the platform lists are still read in full. The detail sheet shows "Last deployed by" (user and how: Git push, deploy hook, command line) for Vercel.

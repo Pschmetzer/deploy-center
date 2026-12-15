@@ -1016,11 +1016,14 @@ final class Store: ObservableObject {
     func reloadOne(_ item: Item) async {
         let p = item.platform
         guard inflight[p] == nil, !loading.contains(p) else { return }
+        // A full read (or a newer reload) that starts meanwhile counts a new generation; this answer is then stale.
+        let gen = (loadGeneration[p] ?? 0) + 1
+        loadGeneration[p] = gen
         do {
             let data = try await Tool.run([p.cli, "json", "--one", item.id], timeout: 120, background: true)
             let rows = try await Task.detached(priority: .userInitiated) { try Self.decode(p, data) }.value
             // The list was read meanwhile, or the project is gone: nothing to put the row into.
-            guard let n = rows.first(where: { $0.id == item.id }), var list = items[p],
+            guard loadGeneration[p] == gen, let n = rows.first(where: { $0.id == item.id }), var list = items[p],
                   let at = list.firstIndex(where: { $0.id == item.id }) else { return }
             var row = n
             let o = list[at]
@@ -1029,8 +1032,11 @@ final class Store: ObservableObject {
             if Self.keepsState(old: o, fresh: n) {
                 row.state = o.state; row.deployId = o.deployId; row.startedAt = o.startedAt; row.previewId = o.previewId; row.rolledBack = o.rolledBack
             }
+            // Auto-deploy turned on since the last read: the same warning as after a full read.
+            let again = Self.autoOnAgain(old: [o], fresh: [row]).filter { allowance($0) == nil }
             list[at] = row
             items[p] = list
+            for i in again { autoBackOn(i) }
             writeSnapshot()
         } catch {
             show(Toast(text: L("\(item.name): could not be reloaded – \(error.localizedDescription)", "\(item.name): ließ sich nicht neu laden – \(error.localizedDescription)"), ok: false))

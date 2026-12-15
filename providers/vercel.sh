@@ -470,8 +470,8 @@ vercel_json() {
      lastState:(.targets.production.readyState // null),
      lastSha:(.targets.production.meta // {} | vsha),
      lastMsg:(.targets.production.meta // {} | vmsg | if . then split("\n")[0] else null end),
-     # Who started the live deploy: the Vercel user, else the commit author GitHub names; and how (git, cli, hook).
-     lastBy:((.targets.production.creator.username // .targets.production.meta.githubCommitAuthorLogin // null)
+     # Who started the live deploy (the Vercel user only: a commit author may not be the one who deployed); and how (git, cli, hook).
+     lastBy:((.targets.production.creator.username // null)
              | if . == null then null else (tostring | gsub("[^A-Za-z0-9._@+-]"; "") | if . == "" then null else . end) end),
      lastSource:(.targets.production.source // null | if . == null then null else (tostring | gsub("[^A-Za-z0-9._-]"; "") | if . == "" then null else . end) end),
      latestState:($recent[.name].state // null),
