@@ -1023,7 +1023,7 @@ struct ProjectDetail: View {
 func deploySourceLabel(_ s: String) -> String {
     let k = s.lowercased()
     if k.contains("hook") { return L("deploy hook", "Deploy-Hook") }
-    if k == "git" || k.contains("git") { return L("Git push", "Git-Push") }
+    if k == "git" { return L("Git push", "Git-Push") }
     if k == "cli" { return L("command line or app", "Kommandozeile oder App") }
     return k
 }
