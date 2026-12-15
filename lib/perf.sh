@@ -248,7 +248,9 @@ perf_print() {  # stdin: status JSON
     "  heavy command now: " + (if .admit then "may start" else "waits (" + (.hold | join("; ")) + ")" end),
     "", "  BIGGEST GROUPS",
     (.groups[:6][] | "    \(.mb | mb | . + "        " | .[:9]) \(.label) (\(.count))"),
-    "", "  TOP PROCESSES", (.top[] | "    \(.mb | mb | . + "        " | .[:9]) \(.name) [\(.group)] pid \(.pid)")'
+    "", "  TOP PROCESSES", (.top[] | "    \(.mb | mb | . + "        " | .[:9]) \(.name) [\(.group)] pid \(.pid)"),
+    (if .agents then "", "  Deploy Center: \(.agents.runs) runs, \(.agents.processes) bash processes" else empty end),
+    (if (.runaways // [] | length) > 0 then "", "  KEEPING A CORE BUSY", (.runaways[] | "    \(.min) min  \(.name) pid \(.pid)") else empty end)'
 }
 
 perf_dur() {  # perf_dur 10m|90s|1h|90 → seconds; anything else (1.5h) fails instead of ending deploys in $(( ))
@@ -456,6 +458,9 @@ perf_status_main() {
   # Which local sessions could run in the cloud (lib/x-cloud-fit.sh; only through deploys).
   local cf; if declare -F cloudfit_summary >/dev/null && cf="$(cloudfit_summary)" && [ -n "$cf" ]; then
     snap="$(jq -c --argjson cf "$cf" '. + {cloudFit: $cf}' <<<"$snap")"; fi
+  # Processes that keep a core busy for long, and the deploys runs going on (lib/x-cpuhog.sh).
+  if declare -F cpuhog_json >/dev/null; then
+    snap="$(jq -c --argjson h "$(cpuhog_json)" --argjson a "$(cpuhog_agents)" '. + {runaways: $h, agents: $a}' <<<"$snap" 2>/dev/null || echo "$snap")"; fi
   if [ "${json:-0}" = 1 ]; then echo "$snap"; else perf_print <<<"$snap"; fi
 }
 
