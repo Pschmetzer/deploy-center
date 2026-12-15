@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- CLI: `deploys comment-next <project>` comments on each pull request that waits to go live, before you deploy; only with `--yes`, once per pull request. No deploy calls it by itself.
 - iPhone app: pin projects to the top of the list (swipe right, the row's menu or VoiceOver), as in the Mac app; the pins stay on the iPhone and go with "Remove all keys".
 - iPhone app: the detail says why "Deploy" is off (also after a widget or note asked for it) and shows "Live since" and when the last build started; rows show how old a failure or the oldest waiting commit is; the number that filters the list is marked and said by VoiceOver; a row in Recent deploys opens its log, or the project.
 - iPhone app: the deploy history says when it could not be refreshed and offers "Live again" only while a rollback can run; a Render pause, restart or auto-deploy switch no longer reads as a deploy and is off while offline; an empty search or filter says so, with a "Building" scope; with "Hide names" the search finds the stand-in and the repository line is hidden; the log search looks through the whole log; canceled builds no longer shorten the usual build time.
