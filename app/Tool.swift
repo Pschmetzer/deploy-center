@@ -208,6 +208,19 @@ enum Tool {
     /// once the other fills its pipe), and a command that hangs is ended after `timeout` seconds.
     static func run(_ args: [String], stdin: String? = nil, timeout: Double = 120, background: Bool = false) async throws -> Data {
         if let fake = testRunner { return try await fake(args) }
+        // The same read already running: wait for it instead of starting it again.
+        if ToolShare.shareable(args, stdin: stdin) {
+            return try await ToolShare.shared.join("\(background) \(timeout) \(args.joined(separator: " "))") {
+                try await start(args, stdin: nil, timeout: timeout, background: background)
+            }
+        }
+        let changes = ToolShare.changes(args, stdin: stdin)
+        if changes { ToolShare.shared.outdate() }
+        defer { if changes { ToolShare.shared.outdate() } }
+        return try await start(args, stdin: stdin, timeout: timeout, background: background)
+    }
+
+    private static func start(_ args: [String], stdin: String?, timeout: Double, background: Bool) async throws -> Data {
         // Background reads wait for one of a few slots; their timeout starts once they run.
         var held = false
         if background, let rank = ToolGate.rank(args) { held = try await ToolGate.shared.acquire(rank: rank) }
