@@ -196,7 +196,7 @@ prev=""; for a in "$@"; do [ "$prev" = --input ] && cat "$a" >> "$E2E/bodies.log
 [ "${VSTUB:-}" = down ] && { echo "Error: You are not logged in" >&2; exit 1; }
 case "$*" in
   "api /v13/deployments"*POST*) echo '{"id":"dpl_new","url":"web-new.vercel.app","readyState":"QUEUED"}' ;;
-  "api /v10/projects"*) echo '{"projects":[{"name":"web","link":null,"targets":{"production":{"id":"dpl_old","alias":'"${ALIAS:-[]}"',"createdAt":1000,"readyState":"READY","meta":{"githubCommitSha":"'"${LIVE:-aaaa}"'"}}}}],"pagination":{}}' ;;
+  "api /v10/projects"*) echo '{"projects":[{"name":"web","link":null,"targets":{"production":{"id":"dpl_old","alias":'"${ALIAS:-[]}"',"createdAt":1000,"readyState":"READY","creator":{"username":"ada"},"source":"git","meta":{"githubCommitSha":"'"${LIVE:-aaaa}"'"}}}}],"pagination":{}}' ;;
   "api /v9/projects/web"*) echo '{"id":"prj_web","name":"web","targets":{"production":{"id":"dpl_old","alias":["web.example.test"]}}}' ;;
   "api /v6/deployments?projectId=web"*) echo '{"deployments":[{"uid":"dpl_old","meta":{"githubCommitSha":"bbbb"}},{"uid":"dpl_prev","meta":{"githubCommitSha":"aaaa"}}]}' ;;
   "api /v1/projects/prj_web/rollback/dpl_prev"*POST*) echo '{}' ;;
@@ -308,6 +308,8 @@ expect "changed --sort bogus is refused" "$(run "$O" "$E" changed --sort bogus; 
 # Everything live: `vercel json` must still answer (with nothing to compare, it used to fail).
 fresh; unset RENDER_API_KEY
 expect "all current: vercel json answers" "$(LIVE=bbbb run "$O" "$E" vercel json; jq -c 'map(.changed)' "$O")" $'0\n[false]'
+expect "vercel json: who started the live deploy, and how" "$(LIVE=bbbb run "$O" "$E" vercel json; jq -c 'map([.lastBy, .lastSource])' "$O")" $'0\n[["ada","git"]]'
+expect "vercel json --one keeps the answer for that project" "$(LIVE=bbbb run "$O" "$E" vercel json --one web; jq -c 'map(.name)' "$O")" $'0\n["web"]'
 expect "all current: Nothing to deploy" "$(LIVE=bbbb run "$O" "$E" changed; cat "$O")" $'0\nNothing to deploy: every project is on its newest commit.'
 export RENDER_API_KEY=rnd_test
 

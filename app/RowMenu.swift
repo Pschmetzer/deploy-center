@@ -45,6 +45,8 @@ extension ContentView {
         let caps = store.provider(item.platform)?.caps ?? ProviderCaps()
         LocalCheckoutMenu(repo: item.repo)
         attemptMenu(item)
+        Button(L("Reload this project", "Dieses Projekt neu laden")) { Task { await store.reloadOne(item) } }
+            .disabled(store.loading.contains(item.platform))
         if store.canFixWithClaude(item) {
             Button(L("Fix with Claude", "Mit Claude beheben")) { Task { await store.fixWithClaude(item) } }
                 .disabled(store.autofixBusy(item))

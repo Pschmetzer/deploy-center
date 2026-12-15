@@ -719,6 +719,9 @@ struct ProjectDetail: View {
             if let live = item.lastMsg {
                 labelled(item.triggered ? L("Last triggered", "Zuletzt ausgelöst") : L("Live now", "Jetzt live"), scrub(live) + (item.lastSha.map { "  (\($0.prefix(7)))" } ?? ""))
             }
+            if let by = item.lastBy, !item.triggered {
+                labelled(L("Last deployed by", "Zuletzt deployt von"), by + (item.lastSource.map { "  (\(deploySourceLabel($0)))" } ?? ""))
+            }
             if let checks = d.checks, checks.total > 0 {
                 HStack(spacing: 6) {
                     Image(systemName: checks.failed > 0 ? "xmark.octagon.fill" : (checks.running > 0 ? "clock.fill" : "checkmark.seal.fill"))
@@ -1014,4 +1017,13 @@ struct ProjectDetail: View {
         Text(s).font(.caption2).padding(.horizontal, 5).padding(.vertical, 1)
             .background(Capsule().fill(Color.secondary.opacity(0.15)))
     }
+}
+
+/// How a deploy was started, in words: the host's own `source` ("git", "cli", "api-trigger-git-deploy-hook" ...).
+func deploySourceLabel(_ s: String) -> String {
+    let k = s.lowercased()
+    if k.contains("hook") { return L("deploy hook", "Deploy-Hook") }
+    if k == "git" || k.contains("git") { return L("Git push", "Git-Push") }
+    if k == "cli" { return L("command line or app", "Kommandozeile oder App") }
+    return k
 }

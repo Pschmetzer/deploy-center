@@ -156,7 +156,7 @@ Hinweis: Zeilennummern beziehen sich auf den aktuellen Stand von `app/`. Mit "(p
 ## Features
 
 127. [Feature] Adaptiver Refresh: 5 min bei aktivem Fenster, 15 min im Hintergrund, 60 min bei gesperrtem Bildschirm; beim Aktivieren der App sofort, wenn die Liste älter als 3 min ist. Heute nur ein fester Takt (Store.swift:652-661) plus Low-Power-Verdopplung.
-128. [Feature] "Dieses Projekt neu laden" im Zeilenmenü (`deploys vercel json <name>`): ein Projekt aktualisieren statt eines 240-s-Gesamtlaufs; auch nach Deploy-Ende nur die betroffenen Zeilen.
+128. [Feature] "Dieses Projekt neu laden" im Zeilenmenü (`deploys vercel json <name>`): ein Projekt aktualisieren statt eines 240-s-Gesamtlaufs; auch nach Deploy-Ende nur die betroffenen Zeilen. Status: PR. [dc-task:3584454573]
 129. [Feature] Eigene Reihenfolge-Regeln "A vor B" pro Projektpaar (Datenbank-Migration vor API) als Erweiterung von `waitsFor` (Store.swift:1522), das heute fest Vercel-Frontend nach Render-Backend desselben Repos kennt.
 130. [Feature] Statuspage-Komponenten (`components.json`/Incidents) auswerten: Banner "Vercel Builds: eingeschränkt" nur, wenn eine Komponente betroffen ist, die das Projekt nutzt; Link direkt zum Incident.
 131. [Feature] Prüfung nach dem Deploy mit erwartetem JSON-Pfad (`/health` → `status == "ok"`), Mindest-Antwortzeit und Content-Type; heute Statuscode plus Textsuche (Store.swift:1895-1932).
@@ -175,7 +175,7 @@ Hinweis: Zeilennummern beziehen sich auf den aktuellen Stand von `app/`. Mit "(p
 144. [Feature] Warnung "Skript-Fallback aktiv": nutzt die App `~/bin/deploys` statt des gebündelten Skripts (Tool.swift:85-87, bisher nur im Log, `scriptVersion` nur für Diagnose), zeigt die Oberfläche ein Banner mit Versionsvergleich.
 145. [Feature] Notizen mehrzeilig mit Markdown-Links und Zeitstempel ("Montag: Kunde wartet auf Release"); der Alert-Dialog (MainWindow.swift:624-630) hat ein einzeiliges Feld.
 146. [Feature] Notizen, Pins, Farben, Budgets und Prüfpfade über iCloud (`NSUbiquitousKeyValueStore`) zwischen zwei Macs abgleichen; sie liegen heute nur in UserDefaults (Store.swift:1228-1262).
-147. [Feature] "Zuletzt deployt von" in der Zeile (App, Git-Push, Deploy-Hook, anderer Nutzer) aus den Plattformdaten; hilft bei "wer hat das live gestellt?".
+147. [Feature] "Zuletzt deployt von" in der Zeile (App, Git-Push, Deploy-Hook, anderer Nutzer) aus den Plattformdaten; hilft bei "wer hat das live gestellt?". Status: PR. [dc-task:3487317494]
 148. [Feature] Der Deploy-Verlauf je Projekt in den Details aus dem Journal (die letzten 10: Ergebnis, Dauer, Commit) – die Daten liegen lokal vor (`Journal.load`), nur die Ansicht fehlt.
 149. [Feature] Zeilenmenü "Nur dieses Projekt in der Menüleiste zeigen/ausblenden" bzw. "Projekt für die Menüleiste stummschalten": Menüleiste und Dock-Badge zählen alle sichtbaren Projekte, auch solche, die man nie von Hand deployt.
 150. [Feature] Update-Hinweis im Hauptfenster: Sparkle-Dialog ist modal und leicht wegzuklicken; eine Zeile im Notice-Bereich "Version 1.x verfügbar – installiert, wenn kein Deploy läuft" (SoftwareUpdate.swift:38).
