@@ -673,7 +673,7 @@ Geprüft gegen docs/IDEEN*.md (v. a. IDEEN-6 Abschnitt 4 "iOS-App, Widgets, shar
 577. [Code] **Der iCloud-Eintrag hat keine Schemaversion.** `LinkedKeys` wird ohne `version` geschrieben (der QR-Text hat `:1:`); ein späteres inkompatibles Format kann nur über "neue Felder" laufen. Feld `v` ergänzen, ältere Telefone sagen "Mac-App ist neuer". (shared/PhoneLink.swift:12–34, 60–69)
 578. [UX] **Kopplungs-Assistent statt Textblock.** Der Dialog erklärt 3 Schritte als Fließtext; ein Schritt-für-Schritt-Bildschirm mit Statuspunkten (Mac an, iCloud-Keychain an, Eintrag angekommen) und Prüfung "Gleiche Apple-ID?" wäre klarer. (ios/App/ConnectMac.swift:54–76)
 579. ✅ [Feature] **Mac übernimmt Handoff vom iPhone.** Die iPhone-App sendet `NSUserActivity` mit Projektschlüssel; die Mac-App hat keinen `onContinueUserActivity` (Doku: "does not take it yet"). (docs/WIDGETS-IOS.md:246–247, ios/App/Views.swift:652)
-580. [UX] **Anzeige, welche Schlüssel gerade aktiv sind.** "Vercel: vom Mac · Render: eingetippt · GitHub: keiner" in einer Zeile in den Einstellungen; die Platzhalter sagen nur "(vom Mac)". (ios/App/Views.swift:868–870)
+580. [UX] **Anzeige, welche Schlüssel gerade aktiv sind.** "Vercel: vom Mac · Render: eingetippt · GitHub: keiner" in einer Zeile in den Einstellungen; die Platzhalter sagen nur "(vom Mac)". (ios/App/Views.swift:868–870) Status: PR.
 
 ## Widgets, Live Activities, Steuerelemente
 

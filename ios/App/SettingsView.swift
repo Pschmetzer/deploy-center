@@ -41,6 +41,15 @@ struct SettingsView: View {
         store.linkedToken(k) != nil && (fields[k] ?? "").isEmpty ? L(en, de) + L(" (from the Mac)", " (vom Mac)") : L(en, de)
     }
 
+    /// One line: where each key comes from right now ("Vercel: from the Mac · Render: typed · GitHub: none").
+    private var activeKeys: String {
+        func src(_ k: Key) -> String {
+            if let own = store.ownToken(k), !own.isEmpty { return L("typed", "eingetippt") }
+            return store.linkedToken(k) != nil ? L("from the Mac", "vom Mac") : L("none", "keiner")
+        }
+        return "Vercel: \(src(.vercel)) · Render: \(src(.render)) · GitHub: \(src(.github))"
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -80,8 +89,11 @@ struct SettingsView: View {
                     .disabled(testing)
                     ForEach(testResults, id: \.self) { Text($0).font(.footnote) }
                 } header: { Text(L("Accounts", "Konten")) } footer: {
+                    VStack(alignment: .leading, spacing: 6) {
+                    Text(activeKeys).accessibilityIdentifier("activeKeys")
                     Text(L("Keys typed here stay in this device's keychain, never synced. Sent only to api.vercel.com, api.render.com and api.github.com. Use the smallest scope and a short lifetime: a Vercel token for one team that expires, a read-only GitHub token.",
                            "Hier eingetragene Schlüssel bleiben im Schlüsselbund dieses Geräts, nie synchronisiert. Gesendet nur an api.vercel.com, api.render.com und api.github.com. Nimm den kleinsten Bereich und eine kurze Laufzeit: ein Vercel-Token für ein Team, das abläuft, ein Nur-Lese-GitHub-Token."))
+                    }
                 }
                 Section {
                     // For showing the phone to others: stand-ins everywhere. Showing the names again asks first.
