@@ -14,6 +14,8 @@ is "" repos rescue --auto
 is "" repos rescue /some/folder --yes
 is "900 idle-archive" idle-archive --yes
 is "900 perf-tick" perf tick
+is "3600 disk-refresh" disk --refresh
+is "" disk --refresh --json
 is "600 -" changed --json
 is "21600 autofix" autofix
 is "" autofix status
@@ -32,7 +34,7 @@ case "$rc:$out" in 2:*Usage*) ok "a dead holder is taken over; the exit code is 
 # A run over its time is ended with its whole tree.
 printf '#!/bin/bash\nsleep 30\n' > "$T/slow"; chmod +x "$T/slow"
 start=$(date +%s)
-( export SELF="$T/slow" CONFIG_DIR="$DEPLOYS_CONFIG" . "$ROOT/lib/x-joblock.sh"
+( export SELF="$T/slow" CONFIG_DIR="$DEPLOYS_CONFIG"; . "$ROOT/lib/x-joblock.sh"
   eval "$(sed -n '/^limit_run() {$/,/^}$/p' "$ROOT/deploys")"
   DEPLOYS_SINGLE_LIMIT=1 single_guard cloud-move --yes ) >/dev/null 2>&1; rc=$?
 [ "$rc" = 124 ] && [ $(( $(date +%s) - start )) -lt 15 ] && ok "a hung run is ended" || bad "time limit: rc $rc"
