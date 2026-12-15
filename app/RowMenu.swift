@@ -14,6 +14,21 @@ extension ContentView {
         }
     }
 
+    /// "Open in Vercel" / "Open in Render": the project's page at its host, to read and copy the whole log there.
+    @ViewBuilder private func hostMenu(_ item: Item) -> some View {
+        if let u = item.dashboardURL {
+            Button(L("Open in Render", "In Render öffnen")) { SafeLink.open(u) }
+        } else if item.platform == .vercel {
+            // Vercel's address needs the team's slug; the script knows it, as in the palette.
+            Button(L("Open in Vercel", "In Vercel öffnen")) {
+                Task {
+                    do { _ = try await Tool.run(["open", item.id, "--dashboard"], timeout: 30) }
+                    catch { store.show(Store.Toast(text: Tool.shorten(error.localizedDescription), ok: false)) }
+                }
+            }
+        }
+    }
+
     @ViewBuilder private func copyMenu(_ item: Item) -> some View {
         if let text = ListKeys.errorText(item) {
             Button(L("Copy the error", "Fehler kopieren")) { Pasteboard.copy(text) }
@@ -62,6 +77,7 @@ extension ContentView {
         if store.provider(item.platform)?.caps.logs ?? true {   // unknown: offered, as before
             Button(L("Build log …", "Build-Log …")) { logItem = item }
         }
+        hostMenu(item)
         if let a = store.autofixState(item), let u = AgentChips.link(a), !Demo.on {
             Button(L("Open the fix on GitHub / claude.ai", "Fix auf GitHub / claude.ai öffnen")) { SafeLink.open(u) }
         }
@@ -127,17 +143,6 @@ extension ContentView {
             if let u = item.compareURL {
                 let host = GitHost(item).name
                 Button(L("Show the waiting commits on \(host)", "Wartende Commits auf \(host) ansehen")) { SafeLink.open(u) }
-            }
-            if let u = item.dashboardURL {
-                Button(L("Open in the Render dashboard", "Im Render-Dashboard öffnen")) { SafeLink.open(u) }
-            } else if item.platform == .vercel {
-                // Vercel's address needs the team's slug; the script knows it, as in the palette.
-                Button(L("Open in the Vercel dashboard", "Im Vercel-Dashboard öffnen")) {
-                    Task {
-                        do { _ = try await Tool.run(["open", item.id, "--dashboard"], timeout: 30) }
-                        catch { store.show(Store.Toast(text: Tool.shorten(error.localizedDescription), ok: false)) }
-                    }
-                }
             }
             Divider()
             Button(store.isPinned(item) ? L("Unpin", "Nicht mehr anheften") : L("Pin to the top", "Oben anheften")) { store.togglePin(item) }
