@@ -42,7 +42,7 @@ expect "bursts --factor 1000: exit 2" "$(cli bursts --factor 1000 >/dev/null 2>&
 
 # by-platform: the first column is not as wide as the title.
 o="$(strict 'by_platform_print' <<<'{"days":30,"platforms":[{"platform":"Vercel","projects":1,"deploys":2,"failures":0,"failureRate":0,"medianSeconds":60}]}')"
-expect "by-platform: a narrow first column" "$(sed -n 3p <<<"$o" | awk '{print length($0) < 60}')" 1
+expect "by-platform: a narrow first column" "$(sed -n 3p <<<"$o" | awk '{print (length($0) < 60)}')" 1
 
 # savings-card: one build.
 has "savings-card: 1 build" "$(strict 'savings_card_from "$1" md' '{"total":{"skipped":1},"since":"2026-12-01"}')" "**1 build skipped**"
