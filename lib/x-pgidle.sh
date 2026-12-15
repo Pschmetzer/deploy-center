@@ -6,8 +6,8 @@
 #   deploys pg-idle on|off|status      do it by itself, every 5 minutes from the perf agent
 #                                      ("postgres": {"autoStop": true, "idleMin": 60} in perf.json)
 #
-# "Used" is seen at each look: a client connected, work in the session scratchpad the data folder lies in, or a data
-# folder inside the folder of a live Claude session. A server seen for the first time counts as used. Never touched:
+# "Used" is seen at each look: a client connected, work in the session scratchpad the data folder lies in, a data
+# folder inside the folder of a live Claude session, or a live session whose commands named it. A server seen for the first time counts as used. Never touched:
 # servers of Homebrew, Postgres.app and the system (their data folders are not throwaway ones).
 # Sourced by deploys; uses die_usage, journal_add, lib/perf.sh and lib/perfdocker.sh (perf_session_cwds).
 # x-command: pg-idle | local Postgres servers nobody uses: list or stop them | deploys pg-idle [--yes] | on|off|status
@@ -43,6 +43,36 @@ pgidle_session_uses() {  # pgidle_session_uses <data folder> <minutes> <session 
   return 1
 }
 
+# A live Claude Code session ran a command that names the server's scratchpad or data folder: it is that session's
+# database. Looked at only for a server about to be stopped (transcripts are big).
+pgidle_owned() {  # pgidle_owned <data folder>
+  local dir="$1" key f sid pid t
+  case "$dir" in
+    */s/*/scratchpad/*) key="${dir%%/scratchpad/*}"; key="s/${key##*/s/}/" ;;
+    "$HOME"/*) key="${dir#"$HOME"/}" ;;
+    *) key="${dir#/private}" ;;
+  esac
+  key="$(printf '%s' "$key" | sed 's/[][\\.*^$+?(){}|]/\\&/g')"
+  for f in "$HOME"/.claude/sessions/*.json "$CONFIG_DIR"/claude-profiles/*/sessions/*.json; do
+    [ -f "$f" ] || continue
+    pid="$(jq -r '.pid // empty' "$f" 2>/dev/null)"; sid="$(jq -r '.sessionId // empty' "$f" 2>/dev/null)"
+    [[ "$pid" =~ ^[0-9]+$ && "$sid" =~ ^[A-Za-z0-9-]+$ ]] && kill -0 "$pid" 2>/dev/null || continue
+    for t in "${f%/sessions/*}"/projects/*/"$sid".jsonl; do
+      [ -f "$t" ] || continue
+      # Only the commands it ran: a session that merely listed all servers does not own them.
+      ! grep -qE "\"command\":\"([^\"\\\\]|\\\\.)*$key" "$t" || return 0
+    done
+  done
+  return 1
+}
+
+# The command that starts it again as it ran (postmaster.opts holds its options).
+pgidle_restart() {  # pgidle_restart <data folder>
+  local opts=""
+  [ ! -f "$1/postmaster.opts" ] || opts="$(head -n 1 "$1/postmaster.opts" | sed 's/^[^"]*//; s/"-D" "[^"]*" *//')"
+  printf "pg_ctl -D '%s'%s start" "$1" "${opts:+ -o '$opts'}"
+}
+
 pgidle_run() {  # pgidle_run <yes 0|1>
   local min now state new cwds pid n dir last idle rows="" out='[]' stopped=0
   min="$(pgidle_minutes)"; now="$(perf_now)"; mkdir -p "$PERF_DIR"
@@ -55,6 +85,7 @@ pgidle_run() {  # pgidle_run <yes 0|1>
     last="$(jq -r --arg d "$dir" '.[$d] // empty' <<<"$state")"
     [[ "$last" =~ ^[0-9]+$ ]] || last="$now"
     if [ "$n" -gt 0 ] || pgidle_session_uses "$dir" "$min" "$cwds"; then last="$now"; fi
+    if [ $(( now - last )) -ge $(( min * 60 )) ] && pgidle_owned "$dir"; then last="$now"; fi
     idle=$(( (now - last) / 60 ))
     new="$(jq -c --arg d "$dir" --argjson t "$last" '.[$d] = $t' <<<"$new")"
     out="$(jq -c --argjson p "$pid" --argjson n "$n" --arg d "$dir" --argjson i "$idle" '. + [{pid: $p, clients: $n, dataDir: $d, idleMin: $i}]' <<<"$out")"
@@ -72,8 +103,8 @@ pgidle_run() {  # pgidle_run <yes 0|1>
     # SIGINT is Postgres's fast shutdown: clients are closed, everything is written, nothing is lost.
     [ -n "${DEPLOYS_PERF_FIXTURE:-}" ] || kill -INT "$pid" 2>/dev/null || continue
     stopped=$((stopped + 1))
-    perf_log "postgres: stopped, unused $idle min: $dir (start again: pg_ctl -D '$dir' start)"
-    journal_add local "$(basename "$dir")" shed "Stopped a Postgres server unused for $idle min. pg_ctl -D '$dir' start runs it again" 2>/dev/null || true
+    perf_log "postgres: stopped, unused $idle min: $dir (start again: $(pgidle_restart "$dir"))"
+    journal_add local "$(basename "$dir")" shed "Stopped a Postgres server unused for $idle min. $(pgidle_restart "$dir") runs it again" 2>/dev/null || true
     [ "${json:-0}" = 1 ] || echo "  stopped: $dir"
   done <<<"$rows"
   [ "$stopped" = 0 ] || perf_notify "Postgres stopped" "$stopped server(s) unused for $min min stopped; the data stays."
