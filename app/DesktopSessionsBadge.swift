@@ -178,7 +178,7 @@ struct DesktopSessionsPanel: View {
                 }.frame(maxHeight: 320)
                 Text(DesktopSessionsBadgeText.archiveHint).font(.caption).foregroundStyle(.secondary)
                 let mine = (s.accounts.first { $0.active }?.sessions ?? []).filter { $0.state == "done" }.map(\.id)
-                Button(L("Archive finished of this account (\(mine.count)) …", "Fertige dieses Kontos archivieren (\(mine.count)) …")) {
+                Button(L("Archive finished local sessions of this account (\(mine.count)) …", "Fertige lokale Sitzungen dieses Kontos archivieren (\(mine.count)) …")) {
                     Task { await DesktopArchive.queue(mine, count: mine.count) }
                 }.disabled(mine.isEmpty)
                 let n = DesktopSessionsText.closable(s).count

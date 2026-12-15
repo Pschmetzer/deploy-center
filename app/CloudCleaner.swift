@@ -51,6 +51,15 @@ struct CloudCleanerRow: Decodable, Equatable {
     var finished: Bool {
         lines.count == 2 && lines[0] == title && Self.doneStatus.contains(lines[1]) && flags.isEmpty
     }
+    /// Running, busy or waiting for input: never archived, not even on request. An unread answer alone does not count.
+    var active: Bool {
+        flags.contains { !$0.localizedCaseInsensitiveContains("unread") && !$0.localizedCaseInsensitiveContains("ungelesen") }
+    }
+    /// Finished by the page's own status, or by GitHub: `deploys desktop-sessions cloud` says every pull request of it
+    /// is merged or closed ("done"). Never one with an open pull request or one that is running or waiting.
+    func finished(cli: String?) -> Bool {
+        cli != "open" && (finished || (cli == "done" && !active))
+    }
 }
 
 @MainActor final class CloudCleaner: ObservableObject {
@@ -66,6 +75,10 @@ struct CloudCleanerRow: Decodable, Equatable {
     @Published private(set) var state = CloudCleanerState()
     @Published private(set) var journal: [CloudCleanerJournalEntry] = []
     @Published private(set) var running: String?     // account id being cleaned now
+    /// Per account id: finished cloud sessions (every PR merged or closed) and those without a PR, from the CLI.
+    @Published private(set) var cloudDone: [String: Int] = [:]
+    @Published private(set) var cloudNoPR: [String: Int] = [:]
+    @Published private(set) var lastNow: String?      // what the last "archive now" did, one line
     private var task: Task<Void, Never>?
     private var signIn: [String: SignInWindow] = [:]
 
@@ -159,13 +172,55 @@ struct CloudCleanerRow: Decodable, Equatable {
     }
 
     /// session id → "open" | "done" | "nopr" from `deploys desktop-sessions cloud --json` (empty when it fails).
-    private func cliStates() async -> [String: String] {
+    /// Also refreshes the per-account counts the panel shows.
+    @discardableResult
+    func cliStates() async -> [String: String] {
         guard let d = try? await Tool.run(["desktop-sessions", "cloud", "--json"], timeout: 120),
               let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
               let s = o["sessions"] as? [[String: Any]] else { return [:] }
-        var m: [String: String] = [:]
-        for x in s { if let i = x["id"] as? String, let st = x["state"] as? String { m[i] = st } }
+        var m: [String: String] = [:], done: [String: Int] = [:], nopr: [String: Int] = [:]
+        for x in s {
+            guard let i = x["id"] as? String, let st = x["state"] as? String else { continue }
+            m[i] = st
+            if (x["gone"] as? Bool) == true { continue }
+            let a = (x["account"] as? String ?? "").lowercased()
+            if st == "done" { done[a, default: 0] += 1 } else if st == "nopr" { nopr[a, default: 0] += 1 }
+        }
+        cloudDone = done; cloudNoPR = nopr
         return m
+    }
+    func doneCount(_ id: String) -> Int { cloudDone[id.lowercased()] ?? 0 }
+    func noPRCount(_ id: String) -> Int { cloudNoPR[id.lowercased()] ?? 0 }
+
+    /// On request, after the person confirmed: archives every finished cloud session of this account now, without the
+    /// 24-hour wait and even when an answer is unread. Pinned, running, waiting and open-PR sessions stay.
+    func archiveNow(_ id: String) async {
+        guard running == nil else { return }
+        let cli = await cliStates()
+        running = id
+        defer { running = nil }
+        let res: (Int, Int, Int)? = await withPage(id) { page, scan in
+            let due = scan.rows.filter { $0.finished(cli: cli[$0.id]) }
+            var ok = 0, pinned = 0, failed = 0, entries: [CloudCleanerJournalEntry] = []
+            for r in due {
+                let x = await page.archive(r.id, title: r.title)
+                if x == "archived" {
+                    ok += 1
+                    entries.append(.init(at: Date().timeIntervalSince1970, account: id, session: r.id, title: r.title, action: "archived"))
+                } else if x == "pinned" { pinned += 1 } else { failed += 1 }
+            }
+            self.append(entries)
+            self.update(id) { a in for e in entries { a.firstSeenDone[e.session] = nil }; a.lastRun = Date().timeIntervalSince1970
+                a.lastError = failed > 0 ? L("\(failed) could not be archived", "\(failed) ließen sich nicht archivieren") : nil }
+            return (ok, pinned, failed)
+        }
+        if let (ok, pinned, failed) = res {
+            lastNow = L("Archived \(ok)", "\(ok) archiviert") + (pinned > 0 ? L(" · \(pinned) pinned, kept", " · \(pinned) angeheftet, behalten") : "")
+                + (failed > 0 ? L(" · \(failed) failed", " · \(failed) fehlgeschlagen") : "")
+        } else {
+            lastNow = state.accounts[id]?.lastError ?? L("claude.ai could not be read", "claude.ai ließ sich nicht lesen")
+        }
+        await cliStates()
     }
 
     /// Loads claude.ai/code for the account and reads the sidebar; records why when it cannot. The page stays open for
@@ -218,6 +273,7 @@ struct CloudCleanerRow: Decodable, Equatable {
             "at": Int(Date().timeIntervalSince1970), "accountMatches": scan.account?.lowercased() == id.lowercased(),
             "signedIn": scan.account != nil, "challenge": scan.challenge ?? false, "rows": scan.rows.count,
             "finished": scan.rows.filter(\.finished).count,
+            "notActive": scan.rows.filter { !$0.active }.count,
             "sample": scan.rows.prefix(6).map { ["lines": Array($0.lines.dropFirst()), "flags": $0.flags] as [String: Any] },
             "seenAccount": scan.account.map { $0.lowercased() == id.lowercased() ? "same" : $0 } ?? "none",
             "hints": scan.hints.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) } ?? NSNull()
@@ -239,7 +295,7 @@ struct CloudCleanerRow: Decodable, Equatable {
         let now = Date().timeIntervalSince1970
         var acct = state.accounts[id] ?? .init()
         acct.signedIn = true; acct.checkedAt = now; acct.lastError = nil
-        let finished = scan.rows.filter { $0.finished && cli[$0.id] != "open" }
+        let finished = scan.rows.filter { $0.finished(cli: cli[$0.id]) }
         // Forget rows that are no longer finished (or gone), remember when each finished one was first seen.
         var seen: [String: Double] = [:]
         for r in finished { seen[r.id] = acct.firstSeenDone[r.id] ?? now }
@@ -500,6 +556,16 @@ struct CloudCleanerSection: View {
                     Spacer(minLength: 8)
                     if cleaner.running == a.id { ProgressView().controlSize(.small) }
                     Text(CloudCleanerText.status(s)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    let n = cleaner.doneCount(a.id)
+                    if n > 0 {
+                        Text(L("\(n) finished", "\(n) fertig")).font(.caption.weight(.semibold)).monospacedDigit()
+                            .help(L("Cloud sessions of this account whose pull requests are all merged or closed (\(cleaner.noPRCount(a.id)) more have no PR and are left alone).",
+                                    "Cloud-Sitzungen dieses Kontos, deren PRs alle gemergt oder geschlossen sind (\(cleaner.noPRCount(a.id)) weitere ohne PR bleiben unberührt)."))
+                    }
+                    if cleaner.signedIn(a.id) && n > 0 {
+                        Button(L("Archive \(n) now …", "\(n) jetzt archivieren …")) { confirmNow(a, n) }
+                            .buttonStyle(.link).font(.caption).disabled(cleaner.running != nil)
+                    }
                     if cleaner.signedIn(a.id) {
                         Button(L("Sign out", "Abmelden")) { Task { await cleaner.signOut(a.id) } }.buttonStyle(.link).font(.caption)
                     } else {
@@ -519,6 +585,13 @@ struct CloudCleanerSection: View {
                 .disabled(cleaner.running != nil || !cleaner.accounts.contains { cleaner.signedIn($0.id) })
             }
             .controlSize(.small)
+            if let t = cleaner.lastNow { Text(t).font(.caption) }
+            let waiting = cleaner.accounts.filter { !cleaner.signedIn($0.id) }.map { cleaner.doneCount($0.id) }.reduce(0, +)
+            if waiting > 0 {
+                Text(L("\(waiting) finished cloud sessions wait on accounts whose Deploy Center browser is not signed in. Sign in once per account (“Continue with email”); after that they are archived.",
+                       "\(waiting) fertige Cloud-Sitzungen warten auf Konten, deren Deploy-Center-Browser nicht angemeldet ist. Je Konto einmal anmelden („Mit E-Mail fortfahren“); danach werden sie archiviert."))
+                    .font(.caption).foregroundStyle(.orange)
+            }
             if let last = cleaner.journal.last {
                 Text(CloudCleanerText.entry(last)).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
             }
@@ -526,6 +599,19 @@ struct CloudCleanerSection: View {
                    "Stündlich: nur Cloud-Sitzungen mit gemergtem oder geschlossenem PR, die nicht laufen, nicht angeheftet sind, nichts Ungelesenes haben und 24 h unverändert sind. Nie gelöscht. Rückgängig: Archiv-Liste in Claude → Wiederherstellen."))
                 .font(.caption).foregroundStyle(.secondary)
         }
+        .task { await cleaner.cliStates() }
+    }
+
+    private func confirmNow(_ a: DesktopSessionsSnapshot.ClaudeAccount, _ n: Int) {
+        let x = NSAlert()
+        x.messageText = L("Archive \(n) finished cloud sessions of \(Demo.mask(a.label))?", "\(n) fertige Cloud-Sitzungen von \(Demo.mask(a.label)) archivieren?")
+        x.informativeText = L("Now, without the 24-hour wait, also when an answer is unread. Only sessions whose pull requests are all merged or closed; pinned, running or waiting ones and those with an open PR stay. Never deleted. Undo: Claude's Archived list → Restore.",
+                              "Jetzt, ohne 24-Stunden-Wartezeit, auch mit ungelesener Antwort. Nur Sitzungen, deren PRs alle gemergt oder geschlossen sind; angeheftete, laufende, wartende und solche mit offenem PR bleiben. Nie gelöscht. Rückgängig: Archiv-Liste in Claude → Wiederherstellen.")
+        x.addButton(withTitle: L("Not now", "Jetzt nicht"))
+        x.addButton(withTitle: L("Archive", "Archivieren"))
+        NSApp.activate(ignoringOtherApps: true)
+        guard x.runModal() == .alertSecondButtonReturn else { return }
+        Task { await cleaner.archiveNow(a.id) }
     }
 }
 
