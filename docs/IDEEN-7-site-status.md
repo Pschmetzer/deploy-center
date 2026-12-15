@@ -16,11 +16,11 @@ Nummern aus dem Website/Doku/Tests-Audit. Branch `feat/site-docs-round-7`.
 - **61:** MCP, Bug-Scan, Sicherheits-Check und Rollback in `docs/TROUBLESHOOTING.md`.
 - **74:** `scripts/check-docs.py` gleicht die Zahl und Namen der Einstellungs-Tabs mit `app/SettingsSupport.swift` ab.
 - **11 bis 13:** drei Guides (Build-Minuten und Queue, Deploy aus GitHub Actions, Previews für Bots und Agenten überspringen), ohne erfundene Zahlen.
-- **14:** Hostseiten `docs/providers/vercel.md` und `render.md`, in `PAGES`, Matrix und `llms.txt`.
-- **28:** Theme-Schalter und Kopier-Knöpfe auf Guides, Blog, Rechner und 404 (`site/js/site.js`).
+- **14:** Hostseiten `docs/providers/vercel.md` und `render.md`, in `PAGES`, Matrix und `llms.txt`. [x] (auf main geprüft) [dc-task:2190106110]
+- **28:** Theme-Schalter und Kopier-Knöpfe auf Guides, Blog, Rechner und 404 (`site/js/site.js`). [x] (auf main geprüft) [dc-task:0018517060]
 - **30, 31, 32:** Rechner mit Zahlenfeldern, "Link kopieren" und Share-Sheet, Hinweis zu 22 Tagen gegen `deploys simulate`.
 - **68:** deutsche Fassungen `docs/FAQ.de.md` und `docs/SAFE-START.de.md`. Die README ist schon auf Deutsch (`README.de.md`).
-- **140:** CI-Badge in beiden READMEs.
+- **140:** CI-Badge in beiden READMEs. [x] (auf main geprüft) [dc-task:3546549174]
 - **65:** `docs/CLAUDE.md` heißt jetzt `docs/CLAUDE-IN-APP.md` (eigener Commit).
 
 ## Für den Merge von 65 (andere Forks)
