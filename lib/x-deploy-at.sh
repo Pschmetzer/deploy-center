@@ -93,6 +93,8 @@ deployat_plan() {
   done
   [ -n "$p" ] && [ -n "$when" ] || die_usage "Usage: deploys deploy-at <project> <18:00|YYYY-MM-DD HH:MM> [--grace 30m] [--any-commit] [--yes]"
   [ "$grace" -ge 300 ] && [ "$grace" -le 21600 ] || die_usage "--grace is 5m at least and 6h at most"
+  # An observer is refused before anything is looked up or asked of a host (the preview without --yes stays open to look at).
+  [ "$yes" = 0 ] || require_write "deploy-at $p"
   now="$(deployat_now)"
   at="$(deployat_parse "$when" "$now")" || die_usage "\"$when\" is no time. Use 18:00 or \"2026-12-24 18:00\" (local time)."
   [ "$at" -gt "$now" ] || die "$(deployat_fmt "$at") is over; plan a time to come"
@@ -106,7 +108,6 @@ deployat_plan() {
     echo "Nothing was planned. To agree: deploys deploy-at $p \"$(deployat_fmt "$at")\"$([ "$anyc" = 0 ] || echo " --any-commit") --yes"
     return 0
   fi
-  require_write "deploy-at $p"
   deployat_edit '[.[] | select(.platform != $r.platform or .name != $r.name)] + [$r + {at:$at, sha:(if $s == "" then null else $s end), grace:$g, agreedAt:$now}] | sort_by(.at)' \
     --argjson r "$row" --argjson at "$at" --arg s "$sha" --argjson g "$grace" --argjson now "$now" || die "Could not write $(deployat_file)"
   echo "Planned: $(jq -r '"\(.platform):\(.name)"' <<<"$row") deploys at $(deployat_fmt "$at")$([ -n "$sha" ] && echo " if the branch is still at ${sha:0:7}"). Cancel: deploys deploy-at cancel $p"
