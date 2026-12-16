@@ -245,7 +245,7 @@ final class FakeReliefSignals: ReliefSignals {
     try? FileManager.default.removeItem(at: dir)
 
     // --- the never list lives in perf.json next to quitApps and survives a save ---
-    var c = QuitAppsConfig(); c.neverSuggest = ["com.example.keep"]
+    var c = QuitAppsConfig(); c.neverSuggest = ["com.example.keep"]; c.neverQuitOnLoad = ["com.example.sender"]
     expect("relief: never list in the config", c.neverSuggest, ["com.example.keep"])
     let s = ReliefSuggestion(kind: .background, action: .pause, target: "1", name: "x", detail: "", mb: 1024, cpu: 35)
     expect("relief: pause says it frees CPU, not memory", s.frees.contains("35 % CPU") && s.action.freesMemory == false, true)

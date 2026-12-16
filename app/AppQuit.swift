@@ -2,9 +2,10 @@ import AppKit
 import SwiftUI
 
 /// Quitting apps the person picked when the Mac is full (docs/PERF.md, "Quitting apps"). Off unless switched on in
-/// Settings → General; perf.json "quitApps": {"enabled", "apps": [bundle ids], "idleMin": 30, "helpers": false, "loadPerCore": 1.0}.
+/// Settings → General; perf.json "quitApps": {"enabled", "apps": [bundle ids], "idleMin": 30, "helpers": false, "loadPerCore": 1.0,
+/// "neverQuitOnLoad": [bundle ids]}.
 /// Also when the load per core stays at "loadPerCore" or more (0: off) for 5 minutes: then only idle apps that use
-/// CPU, busiest first.
+/// CPU, busiest first, and never one on "neverQuitOnLoad" (apps whose work in the background is their purpose).
 /// Only while the Mac is red with memory pressure for 5 minutes (dev-server and Docker shedding, lib/perfshed.sh, had
 /// their turn), one app at a time, biggest first, at most one every 2 minutes; only apps in the background that were
 /// not active for idleMin minutes. Only `terminate()`, the same as ⌘Q: an app with unsaved documents asks and stays
@@ -19,6 +20,7 @@ struct QuitAppsConfig: Equatable {
     var loadPerCore = 1.0
     /// Never offered in "Relieve the Mac" (app/Relief.swift), bundle ids; the person edits it there.
     var neverSuggest: [String] = []
+    var neverQuitOnLoad: [String] = []
 }
 
 enum QuitApps {
@@ -66,6 +68,7 @@ enum QuitApps {
         c.helpers = q["helpers"] as? Bool ?? false
         c.loadPerCore = max(0, (q["loadPerCore"] as? NSNumber)?.doubleValue ?? 1.0)
         c.neverSuggest = q["neverSuggest"] as? [String] ?? []
+        c.neverQuitOnLoad = q["neverQuitOnLoad"] as? [String] ?? []
         return c
     }
 
@@ -79,7 +82,8 @@ enum QuitApps {
             o = x
         }
         o["quitApps"] = ["enabled": c.enabled, "apps": c.apps.filter(allowed), "idleMin": c.idleMin, "helpers": c.helpers,
-                         "loadPerCore": c.loadPerCore, "neverSuggest": c.neverSuggest]
+                         "loadPerCore": c.loadPerCore, "neverSuggest": c.neverSuggest,
+                         "neverQuitOnLoad": c.neverQuitOnLoad]
         guard let d = try? JSONSerialization.data(withJSONObject: o, options: [.sortedKeys]) else { return false }
         return (try? PrivateFile.write(d, to: file)) != nil
     }
@@ -291,8 +295,8 @@ final class AppQuitter: ObservableObject {
     }
 
     /// Under load alone an app that uses no CPU frees nothing: only those from 3 %, busiest first. Pure.
-    static func busiest(_ c: [RunningAppInfo]) -> [RunningAppInfo] {
-        c.filter { $0.cpu >= 3 }.sorted { $0.cpu > $1.cpu }
+    static func busiest(_ c: [RunningAppInfo], never: [String] = []) -> [RunningAppInfo] {
+        c.filter { $0.cpu >= 3 && !never.contains($0.id) }.sorted { $0.cpu > $1.cpu }
     }
 
     /// Every 30 s from PerfMonitor.refresh.
@@ -325,7 +329,7 @@ final class AppQuitter: ObservableObject {
         guard config.enabled, pending.isEmpty, now.timeIntervalSince(lastQuit) >= 120 else { return }
         if pressed, let since = tightSince, now.timeIntervalSince(since) >= 300, shedSettled(now), let c = candidates().first {
             if quitNow(c, why: "red with memory pressure for \(Int(now.timeIntervalSince(since) / 60)) min") { lastQuit = now }
-        } else if busy, let since = busySince, now.timeIntervalSince(since) >= 300, let c = Self.busiest(candidates()).first {
+        } else if busy, let since = busySince, now.timeIntervalSince(since) >= 300, let c = Self.busiest(candidates(), never: config.neverQuitOnLoad).first {
             if quitNow(c, why: "load per core over \(config.loadPerCore) for \(Int(now.timeIntervalSince(since) / 60)) min") { lastQuit = now }
         }
     }

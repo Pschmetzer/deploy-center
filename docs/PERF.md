@@ -346,7 +346,7 @@ background that were not active for `idleMin` minutes. Only like ⌘Q (`terminat
 documents asks and stays open, and is left alone until the pressure is over. With `helpers`, windowless helper
 processes inside the quit app's bundle get a TERM (never login items, XPC services, launchd jobs or system services,
 nothing with sudo). Each quit sends a notification with the app's name and the memory it held and goes to the journal.
-The same quit also runs when the load per core stays at `"loadPerCore"` (1.0; 0 turns it off) or more for 5 minutes, without memory pressure or shedding: then only picked, idle apps that use at least 3 % CPU, busiest first. The `memhog` and `cpuhog` notifications about an agent that starts with the Mac also name the switch for it (`deploys login-items off <label> --yes`).
+The same quit also runs when the load per core stays at `"loadPerCore"` (1.0; 0 turns it off) or more for 5 minutes, without memory pressure or shedding: then only picked, idle apps that use at least 3 % CPU, busiest first. An app whose work in the background is its purpose (a sender, a sync, a recorder) is idle for this trigger too: list its bundle id under `"neverQuitOnLoad"` in `quitApps` and the load trigger never quits it. The `memhog` and `cpuhog` notifications about an agent that starts with the Mac also name the switch for it (`deploys login-items off <label> --yes`).
 Never quit, whatever the file says: Claude, Terminal, iTerm, Xcode, the Simulator, Finder, Deploy Center.
 `deploys perf clean` shows which apps would be quit now (from `perf/quit-plan.json`, which the app writes).
 
