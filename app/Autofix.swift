@@ -6,6 +6,7 @@ import SwiftUI
 import AppKit
 
 struct AutofixSettings: View {
+    @State private var showAllFires = false
     /// The rows read the same status: after a run here they are brought up to date at once.
     @ObservedObject var store: Store
     /// The projects, so demo mode can replace their names in the script's output.
@@ -131,7 +132,10 @@ struct AutofixSettings: View {
                 let shown = min(fires.count, 10)
                 DisclosureGroup(shown < fires.count ? L("Last hand-overs (\(shown) of \(fires.count))", "Letzte Übergaben (\(shown) von \(fires.count))")
                                                     : L("Last hand-overs (\(fires.count))", "Letzte Übergaben (\(fires.count))")) {
-                    ForEach(fires.sorted { $0.at > $1.at }.prefix(10)) { f in
+                    if fires.count > 10 {
+                        Button(showAllFires ? L("Show fewer", "Weniger zeigen") : L("Show all \(fires.count)", "Alle \(fires.count) zeigen")) { showAllFires.toggle() }.buttonStyle(.link)
+                    }
+                    ForEach(fires.sorted { $0.at > $1.at }.prefix(showAllFires ? fires.count : 10)) { f in
                         HStack {
                             Text(uiDate(Date(timeIntervalSince1970: f.at), date: .abbreviated, time: .shortened))
                                 .foregroundStyle(.secondary)

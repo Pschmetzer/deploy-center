@@ -78,7 +78,7 @@ struct CheckMenu: View {
         } label: {
             HStack(spacing: 4) {
                 Image(systemName: "ladybug").accessibilityHidden(true)
-                Text(L("Check", "Prüfen")).font(.caption.weight(.semibold))
+                Text(L("Code checks", "Code-Prüfungen")).font(.caption.weight(.semibold))
             }
             .padding(.horizontal, 6).padding(.vertical, 2)
             .foregroundStyle(Color.secondary)
