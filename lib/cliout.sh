@@ -96,6 +96,7 @@ af_rule() {
     case "$p" in vercel|render) continue ;; esac
     meta_flag "$p" logs && l="$l,\"$p\""
   done
+  ! declare -F af_hang_rule >/dev/null || af_hang_rule
   [ -z "$l" ] || AUTOFIX_FAILED="($AUTOFIX_FAILED or ((.platform | IN(${l#,})) and .phase == \"failed\"))"
   AF_RULE_DONE=1
 }
