@@ -276,6 +276,14 @@ reset
 out="$(digitalocean_logs shop --id d-shop-3 --component web 2>&1)"
 expect "logs --component: only that one" "$(calls 'components/.*/logs')" 1
 
+reset
+out="$(digitalocean_logs shop --id d-shop-3 --component web --type run 2>&1)"; rc=$?
+expect "logs --type run: exit 0, RUN asked for" "$rc:$(calls 'components/web/logs?type=RUN&follow=false')" "0:1"
+out="$(digitalocean_logs shop --id d-shop-3 --component api --type deploy 2>&1)"
+expect "logs --type deploy: DEPLOY asked for" "$(calls 'components/api/logs?type=DEPLOY&follow=false')" 1
+out="$(digitalocean_logs shop --type nonsense 2>&1)"; rc=$?
+expect "logs --type nonsense: refused" "$rc" 1
+
 # --- 401: a wrong token is an error with a reason, never an empty list ---
 reset
 out="$(FAKE_STATUS=401 digitalocean_json 2>&1)"; rc=$?
