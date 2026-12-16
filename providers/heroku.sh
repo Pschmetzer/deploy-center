@@ -411,5 +411,6 @@ heroku_doctor() {
     rl="$(heroku_ratelimit "$h")"; rm -f "$e" "$h"
   fi
   jq -n --arg src "$src" --argjson ok "$ok" --arg err "$err" --argjson n "${n:-null}" --argjson rl "${rl:-null}" \
-    '{provider:"heroku", key:$src, keyOk:$ok, error:(if $err == "" then null else $err end), apps:$n, expiresAt:null, rateLimit:$rl}'
+    '{provider:"heroku", key:$src, keyOk:$ok, error:(if $err == "" then null else $err end), apps:$n, expiresAt:null, rateLimit:$rl,
+      warning:(if ($rl != null and $rl.remaining < 450) then "rate limit nearly used up: \($rl.remaining) of about 4500 requests left this hour" else null end)}'
 }
