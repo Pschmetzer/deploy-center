@@ -182,6 +182,7 @@
 #                                             (a guard against slips, not access control: docs/TEAM.md)
 #
 #   deploys autofix [--dry-run] [--only <platform> <p> [--again]]   a failed build goes to Claude on this Mac (or a cloud routine), which opens a fix PR; once merged, a still-failed build is deployed at the fix commit
+#   deploys autofix dismiss <platform> <project>   no more automatic hand-overs until it is green
 #   deploys autofix engine [local|cloud]   where the fix runs: local (default, the claude CLI) or cloud (needs routine and set-token)
 #   deploys autofix --preview --only <platform> <p> [--json]   what a fire would send (masked log, prompt, routine id); sends nothing
 #   deploys autofix set-token | routine <id> | list | forget-token | prompt | status | sync | schedule on [10m|1h]|off | limits [perProject|perDay <n>] | persist on|off
@@ -1894,6 +1895,7 @@ If there is no payload (a scheduled or manual run), do nothing and stop.
    Never paste raw log lines, tokens or environment values into the PR or your report.
 7. Do not merge.
 PROMPT
+  af_bisect_prompt
   ! declare -F codex_scan_af_prompt >/dev/null || codex_scan_af_prompt   # a Codex finding (lib/x-codex.sh)
 }
 
@@ -2142,7 +2144,7 @@ autofix_run() {  # autofix_run [dry] [<platform> <project> [again]]  (the two: -
   st="$(af_state)"
 
   af_sync_fires "$oplat" "$oname"
-
+  af_green_sweep
   # 2. Report what a build log cannot fix.
   [ -n "$oname" ] || echo "$all" | jq -r ".[] | select($AUTOFIX_REPORT_ONLY) | \"autofix: \(.platform) \(.name) is \(.lastState): not a build failure, left to you.\""
 
@@ -2176,11 +2178,7 @@ autofix_run() {  # autofix_run [dry] [<platform> <project> [again]]  (the two: -
           elif [ $(( now - pat )) -ge 900 ]; then echo "autofix: the hand-over of $p never finished. To try again: deploys autofix --only $plat $p"; fi
           continue
         fi ;;
-      *) # --again (with --only): a session that ended without a fix PR may, 90 minutes on, get the
-         # same build once more. The caps and the open-PR check below still apply.
-         # Persist (deploys autofix persist on): the same without --again, on every run, as often as it takes: a
-         # hand-over whose session opened no PR in 90 minutes goes out again while the build is still red.
-         # A PR that was opened (open, closed or merged) is never followed by another hand-over of the same build.
+      *) # --again (with --only): 90 minutes on, the same build once more. Persist: by itself, until green (af_due).
          local pst; pst="$(echo "$st" | jq -r --arg d "$did" '[.fires[] | select(.deployId == $d)][0].prState // ""')"
          local peng; peng="$(echo "$st" | jq -r --arg d "$did" '[.fires[] | select(.deployId == $d)][0].engine // "cloud"')"
          if [ -n "$again" ] && [ "$prev" = fired ] && [ $(( now - pat )) -ge 5400 ]; then echo "autofix: handing $p over again (--again)."
@@ -2188,14 +2186,14 @@ autofix_run() {  # autofix_run [dry] [<platform> <project> [again]]  (the two: -
            echo "autofix: $p was with the cloud routine, which opened no PR; Claude on this Mac takes it over."
          elif [ -n "$oname" ] && [ "$prev" = fired ] && [ -z "$pst" ] && [ "$peng" = local ] && [ "$(echo "$af_run" | jq --arg d "$did" 'index($d)')" = null ]; then
            echo "autofix: the last local run for $p ended without a PR; trying again."
-         elif [ -z "$oname" ] && [ "$prev" = fired ] && [ -z "$pst" ] && [ $(( now - pat )) -ge 5400 ] && af_persist_on \
-              && [ "$(echo "$af_run" | jq --arg d "$did" 'index($d)')" = null ]; then
-           echo "autofix: no fix PR for $p after $(( (now - pat) / 60 )) min; handing it over again (persist)."
+         elif [ -z "$oname" ] && [ "$prev" = fired ] && af_persist_on && [ "$(echo "$af_run" | jq --arg d "$did" 'index($d)')" = null ] && echo "$st" | af_due "$did" "$now"; then
+           echo "autofix: no working fix for $p yet; handing it over again (persist)."
          else
            [ -z "$oname" ] || { echo "autofix: this failed build of $p was handed over already ($prev, $(af_clock "$pat")); not again.$(af_again_hint "$prev" "$pat" "$now" "$again")"; out="$AF_BUSY"; }
            continue
          fi ;;
     esac
+    [ -n "$oname" ] || ! af_stopped "$plat" "$p" || continue   # dismissed by hand
     # Fix PRs are opened on GitHub only. Said once (recorded), not every ten minutes.
     if [ "$(githost_of "$repo")" != github ]; then
       echo "autofix: $p deploys from $repo; autofix opens fixes on GitHub repos only. Left to you."
@@ -2210,8 +2208,8 @@ autofix_run() {  # autofix_run [dry] [<platform> <project> [again]]  (the two: -
       [ -z "$oname" ] || out="$AF_BUSY"; continue
     fi
     # One session per project at a time: while the last hand-over of this project still works (no PR, under 90 min), a newer failure waits.
-    if [ -z "$again" ] && [ "$(echo "$st" | jq --arg p "$p" --arg pl "$plat" --argjson t "$now" --argjson run "$af_run" --arg eng "$eng" '[.fires[] | select(.project == $p and .platform == $pl and .status == "fired" and (.done | not) and .prState == null and .mergedSha == null
-        and (if .engine == "local" then (.deployId as $d | $run | index($d)) != null else ($eng == "cloud" and .at > ($t - 5400)) end))] | length')" != 0 ]; then echo "autofix: a Claude session still works on the last failure of $p; this one waits."; [ -z "$oname" ] || out="$AF_BUSY"; continue; fi
+    if [ -z "$again" ] && [ "$(echo "$st" | jq --arg p "$p" --arg pl "$plat" --arg d "$did" --argjson t "$now" --argjson run "$af_run" --arg eng "$eng" '[.fires[] | select(.project == $p and .platform == $pl and .status == "fired" and (.done | not) and .prState == null and .mergedSha == null
+        and (if .engine == "local" then (.deployId as $d | $run | index($d)) != null else ((.deployId != $d or $eng == "cloud") and .at > ($t - (if .bisect then 21600 else 5400 end))) end))] | length')" != 0 ]; then echo "autofix: a Claude session still works on the last failure of $p; this one waits."; [ -z "$oname" ] || out="$AF_BUSY"; continue; fi
     proj_count="$(echo "$st" | jq --arg p "$p" --argjson t "$now" '[.fires[] | select(.project == $p and (.platform // $pl) == $pl and (.status == "fired" or .status == "failed") and (.kind // "") != "codex" and .at > ($t - 86400))] | length' --arg pl "$plat")"
     if [ "$AUTOFIX_PER_PROJECT" -gt 0 ] && [ "$proj_count" -ge "$AUTOFIX_PER_PROJECT" ]; then echo "autofix: $p already had $proj_count fix$([ "$proj_count" = 1 ] || echo es) today; skipped."; [ -z "$oname" ] || out="$AF_CAP"; continue; fi
     if [ "$AUTOFIX_PER_DAY" -gt 0 ] && [ "$day_count" -ge "$AUTOFIX_PER_DAY" ]; then echo "autofix: the daily cap ($AUTOFIX_PER_DAY) is reached."; [ -z "$oname" ] || out="$AF_CAP"; break; fi
@@ -2225,7 +2223,8 @@ autofix_run() {  # autofix_run [dry] [<platform> <project> [again]]  (the two: -
     [ "$eng" = local ] || [ -n "$trig" ] || { echo "autofix: no routine set. Run: deploys autofix routine <trig_id>" >&2; rc=1; [ -z "$oname" ] || out="$AF_NO_ROUTINE"; break; }
     text="$(mktemp)"
     trap_fn exit_rm "$text"
-    af_payload "$c" > "$text"
+    local att; att="$(echo "$st" | af_attempt "$plat" "$p")"
+    { af_payload "$c"; echo "$st" | af_escalation "$plat" "$p" "$att" "$sha"; } > "$text"
     # FEA-017: what kind of failure it looks like, from the masked log (a hint for the app, not a gate).
     local cls; cls="$(sed -n '/^```$/,/^```$/p' "$text" | af_classify)"
     # Recorded before the call: the API has no idempotency, a crash must not fire twice.
@@ -2235,7 +2234,7 @@ autofix_run() {  # autofix_run [dry] [<platform> <project> [again]]  (the two: -
       | jq --arg d "$did" --arg p "$p" --arg pl "$plat" --arg r "$repo" --arg s "$sha" --argjson t "$now" \
         --arg k "${cls%%$'\t'*}" --arg why "${cls#*$'\t'}" \
         --arg br "$(echo "$c" | jq -r '.ref // "main"')" --arg eng "$eng" \
-        '.prev as $v | del(.prev) | .fires += [{deployId:$d, project:$p, platform:$pl, repo:$r, sha:$s, branch:$br, engine:$eng, at:$t, status:"pending", class:$k, classReason:(if $why == "" then null else $why end), tries:$v.tries, firstAt:$v.firstAt}]')"
+        '.prev as $v | del(.prev) | .fires += [{deployId:$d, project:$p, platform:$pl, repo:$r, sha:$s, branch:$br, engine:$eng, at:$t, status:"pending", class:$k, classReason:(if $why == "" then null else $why end), tries:$v.tries, firstAt:$v.firstAt}]' | jq --arg d "$did" --argjson n "$att" '(.fires[] | select(.deployId == $d and $n > 1)).bisect = true')"
     echo "$st" | af_save
     # Local: every failed project in this run, not one per run (the memory brake above is checked before each).
     if [ "$eng" = local ]; then st="$(af_local_fire "$st" "$did" "$text" "$p" "$now")"; rm -f "$text"; day_count=$((day_count + 1)); continue; fi
@@ -4698,7 +4697,7 @@ case "${1:-} ${2:-}" in
     else r="$(af_routine)"; echo "${r:-none}"; fi ;;
   "autofix prompt")
     af_prompt ;;
-  "autofix persist") declare -F af_cfg_persist >/dev/null || die "lib/autofixcfg.sh is not next to deploys."; af_cfg_persist "${@:3}" ;;
+  "autofix persist"|"autofix dismiss") declare -F af_cfg_persist >/dev/null || die "lib/autofixcfg.sh is not next to deploys."; if [ "$2" = dismiss ]; then af_cfg_dismiss "${@:3}"; else af_cfg_persist "${@:3}"; fi ;;
   "autofix schedule"|"autofix limits") declare -F af_cfg_limits >/dev/null || die "lib/autofixcfg.sh is not next to deploys."; if [ "$2" = schedule ]; then af_cfg_schedule "${@:3}"; else af_cfg_limits "${@:3}"; fi ;;
   "autofix sync")
     # For the app: bring the fires up to date with their PRs (merged, closed, open) without firing,

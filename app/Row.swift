@@ -880,7 +880,7 @@ struct AgentChips: View {
             // A word, not a bare ×: it says what happens to the note.
             Button(L("Dismiss", "Verwerfen"), action: onDismiss)
                 .buttonStyle(.link).font(.caption)
-                .help(L("Dismiss until the next hand-over", "Ausblenden bis zur nächsten Übergabe"))
+                .help(L("Stop Autofix for this project until its build is green", "Autofix für dieses Projekt anhalten, bis der Build grün ist"))
         }
     }
 }

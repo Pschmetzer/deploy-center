@@ -773,6 +773,31 @@ expect "autofix persist: a build whose session opened a PR is not handed over ag
 expect "autofix persist status --json" "$( (af_cfg_persist status --json) )" '{"on":true,"afterMinutes":90}'
 rm -f "$DEPLOYS_CONFIG/autofix-persist.json"
 
+# Until green: a red streak escalates to a bisect with both commits; dismiss stops it until green.
+all_before="$ALL"
+af_history() { echo '[{"state":"ERROR","commit":"ccc3333","platform":"vercel","target":"production"},{"state":"ERROR","commit":"bbb2222","platform":"vercel","target":"production"},{"state":"READY","commit":"prev000","platform":"vercel","target":"preview"},{"state":"READY","commit":"aaa1111","platform":"vercel","target":"production"}]'; }
+ALL='[{"platform":"vercel","name":"web","repo":"me/web","latestState":"ERROR","latestId":"d2","latestSha":"ccc3333"}]'
+old="$(( $(date +%s) - 6000))"
+af_reset; printf '{"on":true}' > "$DEPLOYS_CONFIG/autofix-persist.json"
+jq -n --argjson t "$old" '{fires:[{deployId:"d1",project:"web",platform:"vercel",status:"fired",at:$t,prState:"merged",mergedSha:"bbb2222"}]}' > "$AUTOFIX_STATE"
+afrun >/dev/null
+expect "autofix until green: still red after a merged fix is a bisect" "$(fired) $(jq -r '.fires[-1].bisect' "$AUTOFIX_STATE")" "1 true"
+pay="$(echo '{"fires":[]}' | af_escalation vercel web 2 ccc3333)"
+expect "autofix until green: last green and first red go along" "$(echo "$pay" | grep -c -e '^last green commit: aaa1111$' -e '^first red commit: bbb2222$')" "2"
+expect "autofix until green: no green in the history is said" "$( (af_history() { echo '[]'; }; echo '{"fires":[]}' | af_escalation vercel web 2 ccc3333) | grep -c '^last green commit: unknown')" "1"
+expect "autofix until green: the first hand-over is the normal one" "$(echo '{"fires":[]}' | af_escalation vercel web 1 ccc3333)" ""
+local_due() { echo '{"fires":[{"deployId":"d","engine":"local","at":100}]}' | af_due d 101 && echo yes || echo no; }
+expect "autofix until green: an ended local run goes out again at once" "$(local_due)" "yes"
+: > "$CALLS"; ( af_cfg_dismiss vercel web ) >/dev/null
+jq -n --argjson t "$old" '{fires:[{deployId:"d2",project:"web",platform:"vercel",status:"fired",at:$t}]}' > "$AUTOFIX_STATE"
+afrun >/dev/null
+expect "autofix until green: a dismissed project gets no session" "$(fired)" "0"
+ALL='[{"platform":"vercel","name":"web","repo":"me/web","latestState":"READY","latestId":"d3","latestSha":"ddd4444"}]'
+afrun >/dev/null
+expect "autofix until green: green lifts the stop and ends the streak" "$(af_stopped vercel web && echo stopped || echo free) $(jq -r '.fires[0].green' "$AUTOFIX_STATE")" "free true"
+rm -f "$DEPLOYS_CONFIG/autofix-persist.json" "$DEPLOYS_CONFIG/autofix-stopped.json"
+ALL="$all_before"
+
 # 429 is retried next run; any other error is recorded and not retried.
 af_reset; AFCODE=429 afrun >/dev/null
 expect "autofix: 429 leaves it for the next run" "$(jq -r '.fires[0].status' "$AUTOFIX_STATE")" "ratelimited"

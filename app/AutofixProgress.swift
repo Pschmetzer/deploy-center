@@ -208,3 +208,11 @@ struct AutofixMenuSection: View {
         return parts.joined(separator: " · ")
     }
 }
+
+extension Store {
+    /// "Dismiss" is also the hand stop: the script hands nothing over again until the build is green.
+    func stopAutofix(_ i: Item) {
+        guard !observer else { return }
+        Task { _ = try? await Tool.run(["autofix", "dismiss", i.platform.cli, i.name], timeout: 30) }
+    }
+}
