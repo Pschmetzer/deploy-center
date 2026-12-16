@@ -30,9 +30,20 @@ extension Store {
         watchToday()
         // Free space for the autopilot part: the disk model's own timer only runs once a disk view was open.
         DiskModel.shared.poll()
-        let snap = makeSnapshot()
+        var snap = makeSnapshot()
+        snap.validUntil = Date().addingTimeInterval(Self.validity)
         AutopilotPhone.push(snap.autopilot)
-        if let last = Self.lastSnapshot, last.sameContent(as: snap) { return }
+        if Self.validTimer == nil {
+            Self.validTimer = Timer.scheduledTimer(withTimeInterval: 600, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated { self?.writeSnapshot() }
+            }
+        }
+        // Nothing new: the file is written again only to move "valid until" on, and no widget is reloaded.
+        var extendOnly = false
+        if let last = Self.lastSnapshot, last.sameContent(as: snap) {
+            guard (last.validUntil ?? .distantPast).timeIntervalSinceNow < Self.validity / 2 else { return }
+            extendOnly = true
+        }
         // Only the "Today" part changed (a session, the free memory): reload only that widget.
         let onlyToday = Self.lastSnapshot.map { var a = $0; a.today = snap.today; a.autopilot = snap.autopilot; return a.sameContent(as: snap) } ?? false
         guard let data = try? DeploySnapshot.encoder.encode(snap) else { return }
@@ -42,6 +53,7 @@ extension Store {
             do {
                 try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try PrivateFile.write(data, to: url)
+                if extendOnly { return }
                 if onlyToday {
                     WidgetCenter.shared.reloadTimelines(ofKind: DeploySnapshot.todayKind)
                     WidgetCenter.shared.reloadTimelines(ofKind: DeploySnapshot.macKind)
@@ -55,6 +67,9 @@ extension Store {
             }
         }
     }
+    /// How long a written snapshot counts: longer than the widgets' own half-hour reload, so a running app never looks gone.
+    nonisolated static let validity: TimeInterval = 90 * 60
+    private static var validTimer: Timer?
     nonisolated private static let snapshotQueue = DispatchQueue(label: "snapshot", qos: .utility)
 
     func makeSnapshot() -> DeploySnapshot {
@@ -137,7 +152,7 @@ extension Store {
 extension DeploySnapshot {
     /// Everything but `at`: a new language or platform split must reach the widgets too.
     /// A copy of every field (the "Today" part too), so a new field cannot be forgotten here.
-    func sameContent(as o: DeploySnapshot) -> Bool { var c = o; c.at = at; return c == self }
+    func sameContent(as o: DeploySnapshot) -> Bool { var c = o; c.at = at; c.validUntil = validUntil; return c == self }
 }
 
 extension UserDefaults {

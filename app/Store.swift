@@ -693,7 +693,12 @@ final class Store: ObservableObject {
         // Not the copy of a platform switched off at the last start (the provider list comes later).
         let off = Set(UserDefaults.standard.stringArray(forKey: "disabledProviders") ?? [])
         for p in Platform.allCases where !off.contains(p.cli) {
-            guard let data = try? Data(contentsOf: cacheURL(p)), let list = try? Self.decode(p, data) else { continue }
+            guard let data = try? Data(contentsOf: cacheURL(p)) else { continue }
+            guard let list = try? Self.decode(p, data) else {
+                Log.write("cache of \(p.rawValue) unreadable, removed")
+                try? FileManager.default.removeItem(at: cacheURL(p))
+                continue
+            }
             items[p] = SelectionMemory.restore(list, remembered: SelectionMemory.load(p))
             fromCache.insert(p)
             loadedAt[p] = (try? FileManager.default.attributesOfItem(atPath: cacheURL(p).path)[.modificationDate]) as? Date
@@ -1787,7 +1792,13 @@ final class Store: ObservableObject {
 
     /// Whether the deploy window (window.json) is closed now. Nil when the script could not say.
     func deployWindow() async -> WindowReply? {
-        try? await Tool.json(["window", "--json"], as: WindowReply.self, timeout: 30)
+        do { return try await Tool.json(["window", "--json"], as: WindowReply.self, timeout: 30) }
+        catch {
+            // The script still refuses inside a closed window; say why no question came up.
+            show(Toast(text: L("The deploy window could not be checked.", "Das Deploy-Fenster konnte nicht geprüft werden."), ok: false))
+            Log.write("deploy window: \(error.localizedDescription)")
+            return nil
+        }
     }
 
     /// One row. `force` (a reason) goes out inside a closed deploy window, as the footer's dialog does.

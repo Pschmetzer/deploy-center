@@ -527,7 +527,8 @@ enum Tool {
 
     /// At most about 300 characters, keeping the end.
     static func shorten(_ text: String, max: Int = 300) -> String {
-        text.count <= max ? text : "… " + String(text.suffix(max))
+        // Both ends: the cause often stands first, the summary last.
+        text.count <= max ? text : String(text.prefix(max / 3)) + " …" + String(text.suffix(max - max / 3))
     }
 }
 
