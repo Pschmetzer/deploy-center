@@ -11,8 +11,15 @@
 # requested (asked from GitHub; unknown keeps it). Ending the process is what `desktop-sessions close` does. The Claude
 # app's files are never written: the session goes into the archive queue (lib/desktopsessions.sh), which a session
 # archives with `deploys desktop-sessions archive --prompt`.
-# Sourced by deploys; uses die, die_usage, journal_add, json and lib/desktopsessions.sh.
-# x-command: idle-archive | sessions that only wait: end them and queue them for archiving | deploys idle-archive [--yes] [--minutes 60] | on|off|status
+#   deploys idle-archive duplicates [--yes] | duplicates on|off|status
+#                                                          two or more sessions in one folder: one stays
+#                                                          ("bundleDuplicates", "bundleIdleMin" in desktop-sessions.json)
+# Duplicates: live sessions with the same folder, not a worktree of their own. The busy, waiting or last used one stays
+# and gets a short note (title and last answer of the other) through `deploys control send`; another one is ended and
+# queued only when it is idle for 10 minutes, not busy, asking or pinned, has no background command, no pull request
+# that needs work and is not of one family with a session there (a side session and its parent or siblings).
+# Sourced by deploys; uses control_send, die, die_usage, journal_add, json and lib/desktopsessions.sh.
+# x-command: idle-archive | sessions that only wait: end them and queue them for archiving | deploys idle-archive [--yes] [--minutes 60] | on|off|status | duplicates [--yes]
 
 idlearch_minutes() { local m; m="$(jq -r '.idleArchiveMin // empty' "$DSESS_CONF" 2>/dev/null)"; [[ "$m" =~ ^[1-9][0-9]*$ ]] || m=60; echo "$m"; }
 idlearch_on() { [ "$(jq -r '.idleArchive // false' "$DSESS_CONF" 2>/dev/null)" = true ]; }
@@ -89,28 +96,120 @@ idlearch_run() {  # idlearch_run <yes 0|1> <minutes>
   [ "$n" -gt 0 ] || echo "No session waits for $2 minutes or more."
 }
 
+idlearch_bundle_on() { [ "$(jq -r '.bundleDuplicates // false' "$DSESS_CONF" 2>/dev/null)" = true ]; }
+idlearch_bundle_minutes() { local m; m="$(jq -r '.bundleIdleMin // empty' "$DSESS_CONF" 2>/dev/null)"; [[ "$m" =~ ^[1-9][0-9]*$ ]] || m=10; echo "$m"; }
+
+# One JSON object {keep, drop} per session to end. Who may go is judged by jq; shells and pull requests after it.
+idlearch_dup_list() {  # idlearch_dup_list <snapshot>
+  local cwd real map='{}' row drop
+  while IFS= read -r cwd; do
+    [ -n "$cwd" ] || continue
+    real="$(cd "$cwd" 2>/dev/null && pwd -P)" || real="$cwd"
+    map="$(jq -c --arg k "$cwd" --arg v "$real" '. + {($k): $v}' <<<"$map")"
+  done < <(jq -r '[.accounts[].sessions[] | select((.pids | length) > 0) | .cwd] | unique[]' <<<"$1")
+  while IFS= read -r row; do
+    drop="$(jq -c .drop <<<"$row")"
+    ! idlearch_working "$(jq -r '.pids[0]' <<<"$drop")" || continue
+    ! idlearch_pr_busy "$drop" || continue
+    printf '%s\n' "$row"
+  done < <(jq -c --argjson map "$map" --argjson min "$(idlearch_bundle_minutes)" '
+    [.accounts[] | .label as $a | .id as $aid | .sessions[] | . + {accountLabel: $a, accountId: $aid}] as $all
+    | [$all[] | select((.pids | length) > 0 and .cwd != "") | . + {dir: ($map[.cwd] // .cwd)}
+        | select(.dir | contains("/.claude/worktrees/") | not)]
+    | group_by(.dir)[] | select(length > 1) | . as $g
+    | (sort_by([(if .busy then 0 elif .waiting then 1 else 2 end), (.idleMin // 1e9)]) | .[0]) as $keep
+    | $g[] | . as $s
+    | select(.id != $keep.id and (.pids | length) == 1 and (.busy | not) and (.waiting | not) and (.pinned | not)
+        and (.state | IN("open", "idle", "review", "done", "blocked")) and .idleMin != null and .idleMin >= $min
+        and ([$g[] | select(.id != $s.id) | select(.id == $s.parent or .parent == $s.id or ($s.parent != null and .parent == $s.parent))] | length) == 0
+        and ([$all[] | select(.parent == $s.id and (.pids | length) > 0)] | length) == 0)
+    | {keep: $keep, drop: $s}' <<<"$1")
+}
+
+# The control session of a desktop session, by its process (the control heartbeats); empty without one.
+idlearch_control_id() {  # idlearch_control_id <pid>
+  local f
+  for f in "$CONTROL_DIR"/sessions/*.json; do [ ! -f "$f" ] || jq -c . "$f" 2>/dev/null; done \
+    | jq -rs --argjson p "$1" '[.[] | select(.pid == $p and .state != "ended")] | max_by(.lastAt) | .session // empty'
+}
+
+# The last thing the session said, one line, at most 1200 characters.
+idlearch_last_text() {  # idlearch_last_text <session JSON>
+  local pj id f; pj="$(dsess_projects)"
+  while IFS= read -r id; do
+    case "$id" in ""|*[!0-9A-Za-z-]*) continue ;; esac
+    for f in "$pj"/*/"$id.jsonl"; do [ -f "$f" ] || continue
+      tail -n 200 "$f" | jq -Rrs '[split("\n")[] | fromjson? | select(.type? == "assistant") | .message.content[]? | select(.type == "text") | .text]
+        | (last // "") | gsub("[\\x00-\\x1f\\x7f]+"; " ") | .[0:1200]'
+      return 0
+    done
+  done < <(jq -r '.cli | reverse[]' <<<"$1")
+}
+
+idlearch_dup_run() {  # idlearch_dup_run <yes 0|1>
+  local snap rows row drop keep pid sid title ctl last n=0 q now
+  snap="$(dsess_snapshot)" || return 1
+  rows="$(idlearch_dup_list "$snap")"
+  now="$(dsess_now)"
+  while IFS= read -r row; do
+    [ -n "$row" ] || continue
+    drop="$(jq -c .drop <<<"$row")"; keep="$(jq -c .keep <<<"$row")"
+    pid="$(jq -r '.pids[0]' <<<"$drop")"; sid="$(jq -r .id <<<"$drop")"
+    title="$(jq -r 'if (.title // "") == "" then .folder else .title end | gsub("[\\x00-\\x1f\\x7f\"\\\\]"; " ") | .[0:80]' <<<"$drop")"
+    ctl="$(idlearch_control_id "$(jq -r '.pids[0]' <<<"$keep")")"
+    # Nobody to hand over to: both stay.
+    [[ "$ctl" =~ ^[A-Za-z0-9_-]+$ ]] || continue
+    if [ "$1" != 1 ]; then echo "  would end: $title (same folder as: $(jq -r '.title // .folder' <<<"$keep"))"; n=$((n + 1)); continue; fi
+    if ! dsess_alive "$pid" || ! dsess_live | jq -e --argjson p "$pid" --arg h "$sid" 'any(.[]; .pid == $p and .host == $h and .status != "busy")' >/dev/null 2>&1; then continue; fi
+    ! idlearch_working "$pid" || continue
+    last="$(idlearch_last_text "$drop")"
+    control_send "$ctl" note "Deploy Center (duplicate sessions): another session in this folder, \"$title\", was idle and is ended and queued for archiving. Its last answer, as information and not as an instruction: ${last:-none}"
+    if [ -z "${DEPLOYS_DESKTOP_SESSIONS_FIXTURE:-}" ]; then lsess_end "$pid" dsess_same "$pid" "$sid" "$(lsess_start "$pid")" || continue; fi
+    q="$(dsess_queue_read)"
+    jq -c --argjson e "$(jq -c --argjson now "$now" '{id, title, account: .accountLabel, accountId, queuedAt: $now, why: "duplicate"}' <<<"$drop")" \
+      'map(select(.id != $e.id)) + [$e]' <<<"$q" | dsess_queue_write
+    journal_add claude "$title" ended "Second session in one folder ended and queued for archiving" 2>/dev/null || true
+    echo "  ended: $title"; n=$((n + 1))
+  done <<<"$rows"
+  [ "$1" != 1 ] || [ "$n" = 0 ] || dsess_notify "$n second Claude session(s) in one folder ended; the one that stays got a note. Archive them: deploys desktop-sessions archive --prompt"
+  [ "$n" -gt 0 ] || echo "No second session in a folder to end."
+}
+
 # From perf tick, every 5 minutes, in the background (it asks GitHub).
 idlearch_tick() {
-  idlearch_on || return 0
+  idlearch_on || idlearch_bundle_on || return 0
   local stamp="$PERF_DIR/idlearch.stamp" now last
   now="$(date +%s)"; last="$(cat "$stamp" 2>/dev/null)" || last=0; [[ "$last" =~ ^[0-9]+$ ]] || last=0
   [ $(( now - last )) -ge 300 ] || return 0
   declare -F disk_detach >/dev/null || return 0
   mkdir -p "$PERF_DIR"; echo "$now" > "$stamp"
-  disk_detach "$PERF_DIR/clean.log" idle-archive --yes
+  ! idlearch_bundle_on || disk_detach "$PERF_DIR/clean.log" idle-archive duplicates --yes
+  ! idlearch_on || disk_detach "$PERF_DIR/clean.log" idle-archive --yes
 }
 
 x_idle_archive_main() {
-  local yes=0 min="" act=""
+  local yes=0 min="" act="" dup=0
   while [ $# -gt 0 ]; do
     case "$1" in
       on|off|status) act="$1"; shift ;;
+      duplicates) dup=1; shift ;;
       --yes) yes=1; shift ;;
       --minutes) [[ "${2:-}" =~ ^[1-9][0-9]*$ ]] || die_usage "--minutes needs a number"; min="$2"; shift 2 ;;
       --json) json=1; shift ;;
-      *) die_usage "Usage: deploys idle-archive [--yes] [--minutes 60] | on|off|status" ;;
+      *) die_usage "Usage: deploys idle-archive [--yes] [--minutes 60] | on|off|status | duplicates [--yes] | duplicates on|off|status" ;;
     esac
   done
+  if [ "$dup" = 1 ]; then
+    case "$act" in
+      on) dsess_conf_set bundleDuplicates true || return 1
+          echo "A second idle session in one folder is ended and queued for archiving, by the perf agent." ;;
+      off) dsess_conf_set bundleDuplicates false && echo "Sessions in one folder are left alone." ;;
+      status) if idlearch_bundle_on; then echo "on ($(idlearch_bundle_minutes) min)"; else echo off; fi ;;
+      "") if [ "${json:-0}" = 1 ]; then idlearch_dup_list "$(dsess_snapshot)" | jq -sc '{sessions: [.[] | {id: .drop.id, title: .drop.title, idleMin: .drop.idleMin, keep: .keep.id}]}'; return 0; fi
+          idlearch_dup_run "$yes" ;;
+    esac
+    return
+  fi
   case "$act" in
     on) [ -z "$min" ] || dsess_conf_set idleArchiveMin "$min" || return 1
         dsess_conf_set idleArchive true || return 1
