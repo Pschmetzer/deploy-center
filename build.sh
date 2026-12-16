@@ -5,6 +5,7 @@
 #   ./build.sh --install  also copy the app to ~/Applications (quits a running copy first); with a
 #                         signing identity it always builds the widgets too
 #   ./build.sh --widgets  also build the widget extension (widgets/) into the app, see docs/WIDGETS-IOS.md
+#   ./build.sh --strict   Swift warnings are errors (to see new warnings before they pile up; not on in a release)
 # Only the app and its zip in build/ are replaced; other files there stay.
 #
 # Environment (all optional):
@@ -19,12 +20,13 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 usage() { sed -n '2,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; }
-fast=0 install=0 widgets=0
+fast=0 install=0 widgets=0 strict=0
 for arg in "$@"; do
   case "$arg" in
     --fast) fast=1 ;;
     --install) install=1 ;;
     --widgets) widgets=1 ;;
+    --strict) strict=1 ;;
     -h|--help) usage; exit 0 ;;
     *) usage >&2; echo "build.sh: unknown argument: $arg" >&2; exit 2 ;;
   esac
@@ -105,10 +107,11 @@ mkdir -p "$MODULES" 2>/dev/null && [ -w "$MODULES" ] || MODULES="build"
 # waited for on its own (a bare `wait` returns 0 and would hide a failed slice). The output of
 # each comes after, in order, so warnings do not interleave.
 slices=()
+STRICT_FLAGS=(); [ "$strict" = 0 ] || STRICT_FLAGS=(-warnings-as-errors)
 build_slices() {  # build_slices <name> <swiftc args...>: build/<name>-<arch> for every arch, into slices
   local name="$1" arch pids=() i=0 bad=""; shift; slices=()
   for arch in $archs; do
-    swiftc "$@" -target "$arch-apple-macosx$MIN_OS" -module-cache-path "$MODULES/ModuleCache-$arch" \
+    swiftc "$@" ${STRICT_FLAGS[@]+"${STRICT_FLAGS[@]}"} -target "$arch-apple-macosx$MIN_OS" -module-cache-path "$MODULES/ModuleCache-$arch" \
       -o "build/$name-$arch" > "build/$name-$arch.log" 2>&1 &
     pids+=("$!"); slices+=("build/$name-$arch")
   done
@@ -391,6 +394,15 @@ if [ -n "${DEVELOPER_ID:-}" ] && [ "${DEVELOPER_ID:-}" != "-" ]; then
   # Read whole first: with pipefail, grep -q closing the pipe early fails codesign (SIGPIPE).
   sig="$(codesign -dvv "$BUILD" 2>&1 || true)"
   [[ "$sig" == *flags=*runtime* ]] || die "the app is signed without the Hardened Runtime flag (codesign -dvv shows it); not packing"
+fi
+# No library of this Mac's tool chain or of Homebrew may be linked: on another Mac the app would not start. Said, not stopped
+# (an unusual path can be on purpose). Every Mach-O in the app is read, the nested ones too.
+if command -v otool >/dev/null; then
+  while IFS= read -r -d '' f; do
+    case "$(file -b "$f" 2>/dev/null)" in *Mach-O*) ;; *) continue ;; esac
+    bad_ref="$(otool -L "$f" 2>/dev/null | sed 1d | awk '{print $1}' | grep -E '^(/usr/local/|/opt/homebrew/|/Applications/Xcode|/Library/Developer/)' || true)"
+    [ -z "$bad_ref" ] || echo "build.sh: ${f#"$BUILD"/} links $(printf '%s' "$bad_ref" | tr '\n' ' ')(not on every Mac)" >&2
+  done < <(find "$BUILD" -type f -print0)
 fi
 (cd build && ditto -c -k --keepParent "Deploy Center.app" "$(basename "$ZIP")")
 echo "Built: $BUILD and $ZIP"

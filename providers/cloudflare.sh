@@ -419,7 +419,20 @@ cloudflare_deploy_json() {
   cf_toggle_on && toggle=1
   info="$(cf_call GET "$(cf_proj "$p")")" || exit 1
   cfg="$(echo "$info" | jq -c '.source.config // null')"
-  [ "$cfg" != null ] || die "Cloudflare: $p is not connected to Git; deploy it with wrangler instead"
+  if [ "$cfg" = null ]; then
+    # Direct Upload: no Git to build from. Cloudflare's own "retry a deployment" starts the newest one again with the
+    # same files (POST …/deployments/{id}/retry): a redeploy, not a new version. --branch and --sha mean nothing here.
+    [ -z "$branch" ] || die "Cloudflare: $p is a Direct Upload project; it has no branches to deploy. A redeploy runs the newest deployment again (no --branch)"
+    local env="production" last did
+    [ "$preview" = 0 ] || env="preview"
+    last="$(cf_call GET "$(cf_proj "$p")/deployments?per_page=1&env=$env")" || exit 1
+    did="$(echo "$last" | jq -r '.[0].id // empty')"
+    [ -n "$did" ] || die "Cloudflare: $p has no $env deployment to run again; upload it with wrangler first"
+    lock="$(start_lock "cloudflare-$p")" || exit 1
+    out="$(cf_call POST "$(cf_proj "$p")/deployments/$did/retry")" || { rm -f "$lock"; exit 1; }
+    echo "$out" | jq "$CF_PHASE"' cf_dep | {id, url, state:cf_raw, phase, branch, toggled:false, retriedFrom:"'"$did"'"}'
+    return 0
+  fi
   prod="$(echo "$cfg" | jq -r '.production_branch // empty')"; prod="${prod:-$(echo "$info" | jq -r '.production_branch // "main"')}"
   [ -n "$branch" ] || { [ "$preview" = 1 ] && die "A preview needs a branch other than $prod: --branch <b>"; branch="$prod"; }
   [ "$preview" = 1 ] && [ "$branch" = "$prod" ] && die "$prod is the production branch; a preview needs another branch"
