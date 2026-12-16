@@ -1,0 +1,1 @@
+- Speed mode: choose which repos are merged first (`deploys speed set priority owner/name,…` or `none`; in Speed Mode Live the star on a job or "Add repo", in the settings the "First:" row). Priority repos start first, in their order; workers left over go to their conflicts. Nothing else waits.

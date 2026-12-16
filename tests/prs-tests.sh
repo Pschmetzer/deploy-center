@@ -381,6 +381,17 @@ expect "shards: each conflict is tried once, not once per shard" \
   "$(jq '[.events[] | select(.kind == "resolve") | .key] | (length == (unique | length))' <<<"$st")" true
 expect "shards: no clone errors" "$(grep -cE 'could not (fetch|check out|clone)' <<<"$out")" 0
 cli speed set shards 1 >/dev/null; cli speed off >/dev/null
+# --- priority: these repos first, in this order; workers left over go to their conflicts (speed set priority) ---
+rep='{"prs":[{"repo":"acme/old","state":"ready","createdAt":"2026-01-01"},{"repo":"acme/web","state":"conflict","createdAt":"2026-02-01"},{"repo":"acme/web","state":"conflict","createdAt":"2026-02-02"},{"repo":"acme/web","state":"conflict","createdAt":"2026-02-03"},{"repo":"acme/api","state":"behind","createdAt":"2026-03-01"}]}'
+expect "priority: none by default" "$(cli speed status --json | jq -c .priority)" '[]'
+expect "priority: without it, oldest first" "$(cli speed jobs 3 1 <<<"$rep" | paste -sd, -)" "acme/old,acme/web,acme/api"
+cli speed set priority foo >/dev/null 2>&1; expect "priority: not owner/name is refused" "$?" 2
+cli speed set priority acme/api,ACME/Web >/dev/null
+expect "priority: kept in order" "$(cli speed status --json | jq -c .priority)" '["acme/api","ACME/Web"]'
+expect "priority: those repos first, case ignored" "$(cli speed jobs 3 1 <<<"$rep" | paste -sd, -)" "acme/api,acme/web,acme/old"
+expect "priority: free workers go to its conflicts" "$(cli speed jobs 6 1 <<<"$rep" | paste -sd, -)" "acme/api,acme/web@0/3,acme/web@1/3,acme/web@2/3,acme/old"
+expect "priority: no extra shards while stepped back" "$(cli speed jobs 6 0 <<<"$rep" | paste -sd, -)" "acme/api,acme/web,acme/old"
+cli speed set priority none >/dev/null; expect "priority: none clears it" "$(cli speed status --json | jq -c .priority)" '[]'
 # --- the load guard (lib/loadguard.sh): off by default; RED: a quarter of the workers, conflicts and checks leave this Mac ---
 answer; rm -rf "$DEPLOYS_CONFIG/locks"; rm -f "$DEPLOYS_CONFIG/prs-state.json" "$DEPLOYS_CONFIG/speed-state.json" "$DEPLOYS_CONFIG/loadguard-state.json"
 : > "$tmp/gh.log"; : > "$tmp/claude.log"

@@ -221,6 +221,7 @@ struct SpeedLiveView: View {
             VStack(alignment: .leading, spacing: 4) {
                 if let store { SpeedDeployWaiting(store: store) }
                 SpeedHistory(status: watch.status)
+                SpeedPriorityRow(journal: model.entries.compactMap(\.repo), words: words)
             }
             .padding(.horizontal, 12).padding(.bottom, 8)
             if let n = watch.status?.now, n.at != nil || !(n.clones ?? []).isEmpty {
@@ -357,6 +358,13 @@ struct SpeedLiveView: View {
                         Image(systemName: j.pr != nil ? (stuck ? "exclamationmark.triangle.fill" : "gearshape.2.fill")
                                                      : (j.started == true ? "checkmark.circle" : "hourglass"))
                             .foregroundStyle(j.pr != nil ? (stuck ? Color.orange : Color.blue) : Color.secondary).frame(width: 16)
+                        let prio = SpeedPriority.has(watch.status, j.repo)
+                        Button { Task { await watch.run(SpeedPriority.args(SpeedPriority.toggled(watch.status, j.repo))) } } label: {
+                            Image(systemName: prio ? "star.fill" : "star").foregroundStyle(prio ? Color.yellow : Color.secondary)
+                        }
+                        .buttonStyle(.borderless).disabled(watch.busy)
+                        .help(prio ? L("Remove from the priority", "Aus der Priorität nehmen") : L("Merge this repo first", "Dieses Repo zuerst mergen"))
+                        .accessibilityLabel(prio ? L("Remove \(j.repo) from the priority", "\(j.repo) aus der Priorität nehmen") : L("Prioritize \(j.repo)", "\(j.repo) priorisieren"))
                         Text(Demo.text(j.repo, words: words) + (j.shard.map { " " + $0 } ?? "")).font(.callout.monospaced())
                         if let pr = j.pr {
                             if Demo.on { Text("#\(pr)") }
