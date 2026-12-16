@@ -37,6 +37,8 @@ If there is no payload (a scheduled or manual run), do nothing and stop.
 2. Fetch and check out the head branch. If its newest commit is not the given head commit, stop: someone pushed since.
 3. Merge the base into it: git merge origin/<base> (a merge, never a rebase). If git stops without conflicts, find out
    why and make the merge happen anyway, as a merge.
+   When the payload says a preview build failed, the base is merged already: skip 3 and 4, fix that build error on the
+   head branch, then go on with 5.
 4. Resolve every conflict: remove all conflict markers and keep the intent of both sides. Where both sides changed the
    same thing, combine them. Lists such as a changelog keep the lines of both sides.
 5. Find the repo's checks (AGENTS.md, CONTRIBUTING.md, package.json scripts, Makefile, tests/) and run the fast ones
@@ -85,6 +87,7 @@ prs_cloud_handover() {
   case "$code" in
     2*) url="$(jq -r '.claude_code_session_url // empty' <<<"$resp" 2>/dev/null)"
         prs_put --arg k "$key" --arg u "$url" '.cloud[$k] += {status: "fired", session: (if $u == "" then null else $u end)}'
+        [ -n "${PRS_TC_RED:-}" ] || prs_tc_await "$row"
         prs_event cloud "$row" handed "handed to the Claude routine$([ "$due" = again ] && echo " again (try $tries)")${url:+: $url}" ;;
     429) prs_put --arg k "$key" '.cloud[$k].status = "ratelimited"'; echo "  cloud: rate limited; tried again in the next pass" ;;
     *) prs_put --arg k "$key" --arg e "HTTP $code: $resp" '.cloud[$k] += {status: "failed", error: $e}'

@@ -21,6 +21,8 @@ declare -F job_lock >/dev/null || . "${BASH_SOURCE[0]%/*}/x-joblock.sh"
 PRS_CACHE="${CONFIG_DIR:-$HOME/.config/deploys}/prs-cache"
 # Without lib/prscloud.sh (sourced after this file) nothing goes to the cloud.
 declare -F prs_cloud_handover >/dev/null || prs_cloud_handover() { return 1; }
+# Without lib/prstypecheck.sh nothing is held for a preview build.
+declare -F prs_tc_gate >/dev/null || { prs_tc_gate() { return 0; }; prs_tc_mark() { :; }; prs_tc_await() { :; }; }
 PRS_TIMEOUT="${DEPLOYS_PRS_TIMEOUT:-1800}"
 
 # Seams: the address of a repo (only tests point it elsewhere), git with the gh login, the load brake.
@@ -384,6 +386,8 @@ The check that has to pass before the merge: $run (run its parts one at a time, 
   # A second try after a moment: a resolve by Claude is not thrown away for one network error.
   if prs_git -C "$wt" push -q origin "HEAD:refs/heads/$head" </dev/null >/dev/null 2>&1 \
      || { sleep 10; prs_git -C "$wt" push -q origin "HEAD:refs/heads/$head" </dev/null >/dev/null 2>&1; }; then PRS_R=pushed; PRS_SHA="$sha"; PRS_D="merged $base into $head ($how), pushed ${sha:0:7}"
+    # A resolved conflict is built as a preview before it is merged (a repo with a local check was just checked).
+    [ "$how" = "clean merge" ] || [ -n "$cfg" ] || prs_tc_mark "$1" "$sha"
   else PRS_D="the push was refused (the branch moved?)"; fi
   prs_cache_lock "$repo"; git -C "$cache" worktree remove --force "$wt" >/dev/null 2>&1; prs_cache_unlock "$repo" || true; rm -rf "$tmp"
 }
@@ -524,13 +528,17 @@ prs_run() {  # prs_run <dry: 1 or "">
     if [ "$perMerge" -gt 0 ] && [ "$merges" -ge "$perMerge" ]; then prs_skip "$row" "cap of $perMerge merges per pass reached"; continue; fi
     local m; m="$(prs_merge_method "$row")"
     if [ -z "$m" ]; then prs_skip "$row" "the repo allows neither merge commits nor squash"; continue; fi
+    if ! prs_tc_gate "$row" "$dry"; then prs_skip "$row" "$PRS_TC_WHY"; continue; fi
     merges=$((merges + 1)); bases="$bases $repo:$(jq -r .base <<<"$row")"
     if [ -n "$dry" ]; then prs_put --argjson r "$row" '.run.actions += [{kind: "merge", repo: $r.repo, pr: $r.pr, key: $r.key, result: "would", detail: ""}]'
       echo "  would merge $repo#$pr"; continue; fi
     if [ "$train" = 1 ]; then
       # the base into the branch first; a branch that moved or a conflict that could not be resolved waits
       prs_put --argjson r "$row" --argjson now "$(prs_now)" '.running = {key: $r.key, repo: $r.repo, pr: $r.pr, at: $now}'
-      if prs_train_prepare "$row" "$repo"; then prs_put '.running = null'; prs_train_merge "$row" "$repo" "$PRS_SHA" || true
+      if prs_train_prepare "$row" "$repo"; then prs_put '.running = null'
+        # The base may have conflicted only now: built first, then merged by a later pass.
+        if prs_tc_gate "$(jq -c --arg s "$PRS_SHA" '.headOid = $s' <<<"$row")"; then prs_train_merge "$row" "$repo" "$PRS_SHA" || true
+        else prs_skip "$row" "$PRS_TC_WHY"; merges=$((merges - 1)); fi
       else prs_put '.running = null'
         if [ "$PRS_R" = moved ] || [ "$PRS_R" = claudedown ]; then prs_skip "$row" "$PRS_D"; merges=$((merges - 1))
         else prs_event resolve "$row" failed "$PRS_D (merge train)"; fi
@@ -567,6 +575,7 @@ prs_run() {  # prs_run <dry: 1 or "">
       fi
       prs_skip "$row" "tried once at this commit"; continue
     fi
+    if [ "$kind" = update ] && ! prs_tc_gate "$row" "$dry"; then prs_skip "$row" "$PRS_TC_WHY"; continue; fi
     day="$(prs_day_count)"
     if [ "$perRun" -gt 0 ] && [ "$n" -ge "$perRun" ]; then prs_skip "$row" "cap of $perRun per pass reached"; continue; fi
     if [ "$perDay" -gt 0 ] && [ "$day" -ge "$perDay" ]; then prs_skip "$row" "cap of $perDay per day reached"; continue; fi
@@ -600,7 +609,8 @@ prs_run() {  # prs_run <dry: 1 or "">
       [ "$PRS_R" != failed ] || prs_cloud_handover "$row" "$PRS_D" || true
       # In the train with checks ignored: merged at the commit just pushed, in this pass.
       if [ "$trainall" = 1 ] && [ "$PRS_R" = pushed ] && [ -n "$PRS_SHA" ] && [ "$(jq -r .cross <<<"$row")" != true ] \
-         && { [ "$perMerge" = 0 ] || [ "$merges" -lt "$perMerge" ]; } && [ -n "$(prs_merge_method "$row")" ]; then
+         && { [ "$perMerge" = 0 ] || [ "$merges" -lt "$perMerge" ]; } && [ -n "$(prs_merge_method "$row")" ] \
+         && prs_tc_gate "$(jq -c --arg s "$PRS_SHA" '.headOid = $s' <<<"$row")"; then
         merges=$((merges + 1)); prs_train_merge "$row" "$repo" "$PRS_SHA" || true
       fi
     fi
