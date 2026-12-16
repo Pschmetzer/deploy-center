@@ -104,6 +104,15 @@ if os.path.exists(os.path.join(root, "app", "SettingsSupport.swift")):
             if not any(c.startswith(t) for c in first_cells):
                 problems.append(f"docs/README.md: the Settings table has no row for the tab '{t}'")
 
+# 4b. numbers in the iPhone docs come from the code: the QR code is refused after PhoneLink.qrMaxAge seconds
+pl = os.path.join(root, "shared", "PhoneLink.swift")
+if os.path.exists(pl):
+    m = re.search(r"static let qrMaxAge: TimeInterval = (\d+)", read("shared/PhoneLink.swift"))
+    if m:
+        for doc, word in (("docs/IPHONE.md", "seconds"), ("docs/IPHONE.de.md", "Sekunden")):
+            if os.path.exists(os.path.join(root, doc)) and f"{m.group(1)} {word}" not in read(doc):
+                problems.append(f"{doc}: does not say {m.group(1)} {word}; shared/PhoneLink.swift refuses a QR code older than qrMaxAge = {m.group(1)}")
+
 # 5. man/deploys.1 is what scripts/build-man.py writes from `deploys --help` and docs/CLI.md now
 builder = os.path.join(root, "scripts", "build-man.py")
 if os.path.exists(builder) and os.path.exists(os.path.join(root, "man", "deploys.1")):

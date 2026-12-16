@@ -15,7 +15,7 @@ Die Mac-App gibt ihre Schlüssel ans Telefon weiter. Zwei Wege:
   dann „Mit dem Mac verbunden (iCloud-Schlüsselbund)“. Schaltest du den Schalter am Mac aus, sind sie überall weg.
 - **QR-Code.** Am Mac: Einstellungen → iPhone → „QR-Code fürs iPhone zeigen …“. Am iPhone: „Mit dem Mac verbinden …“
   → „Code scannen …“, prüfen, was er enthält, dann „Verbinden“. Der Code steht 60 Sekunden da, enthält die Schlüssel
-  unverschlüsselt und wird von der App nach fünf Minuten abgelehnt. Zeig ihn niemandem, auch nicht in einer
+  unverschlüsselt und wird von der App nach 90 Sekunden abgelehnt. Zeig ihn niemandem, auch nicht in einer
   geteilten Bildschirmansicht.
 
 Ohne Mac zeigt „Demo ausprobieren“ erfundene Projekte; im Demo-Modus erreicht nichts einen Host.
@@ -118,7 +118,7 @@ zeigen fragt nach Face ID.
 |---|---|---|
 | Vom Mac kommt nichts an | iCloud-Schlüsselbund (Passwörter) ist aus, oder Mac und iPhone nutzen verschiedene Apple Accounts | Passwörter in iCloud auf beiden einschalten, oder den QR-Code nehmen |
 | „Der Schlüssel vom Mac wurde abgelehnt“ | das Vercel-Token des Macs fürs Telefon wurde gelöscht oder ist abgelaufen | in der Mac-App ein neues machen (Einstellungen → iPhone) |
-| Der QR-Code wird abgelehnt | er ist älter als fünf Minuten | am Mac einen neuen zeigen |
+| Der QR-Code wird abgelehnt | er ist älter als 90 Sekunden | am Mac einen neuen zeigen |
 | Keine Mitteilungen | sie sind für Deploy Center aus | die App sagt „Mitteilungen sind für Deploy Center aus. Einstellungen öffnen …“ |
 
 Mehr in [TROUBLESHOOTING.de.md](TROUBLESHOOTING.de.md) und den [FAQ](FAQ.de.md).
