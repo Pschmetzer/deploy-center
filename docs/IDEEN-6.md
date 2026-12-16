@@ -228,7 +228,7 @@ In den Abschnitten 1–7: ✅ = gebaut, ◐ = teilweise (Branch `fix/welle-2`). 
 127. [Feature] **Zeile zeigt, wer wartet.** Ein kleines Avatar-Paar der Autoren wartender Commits (mit Demo-Platzhaltern), damit man sieht, wessen Arbeit noch nicht live ist. (MainWindow.swift:1349–1355)
 128. [Feature] **„Seit dem letzten Öffnen neu“-Markierung.** Ein Punkt an Zeilen, deren wartende Commits seit dem letzten Fensterbesuch dazukamen, wie ungelesen in Mail. (MainWindow.swift:1333–1346)
 129. [Feature] **Schnellvorschau beim Drüberfahren über die Zahl.** Ein Popover auf „3 Commits · 2 PRs warten“ zeigt die PR-Titel, ohne das Detail-Sheet zu öffnen. (MainWindow.swift:1416–1418)
-130. [Feature] **Deploy-Fenster sichtbar machen.** Ist laut `window.json` gerade zu, zeigt die Fußzeile „Deploy-Fenster zu bis Mo 8:00“, bevor man klickt, nicht erst im Dialog. (MainWindow.swift:947–981)
+130. [x] [Feature] **Deploy-Fenster sichtbar machen.** Ist laut `window.json` gerade zu, zeigt die Fußzeile „Deploy-Fenster zu bis Mo 8:00“, bevor man klickt, nicht erst im Dialog. (MainWindow.swift:947–981)
 131. [Feature] **Fortschritt der Sammelauswahl in der Fußzeile.** Während eines Sammel-Deploys „3 von 7 live · 1 Fehler“ mit Mini-Balken; heute muss man die Zeilen absuchen. (MainWindow.swift:947–953)
 132. [Feature] **Notiz mit Ablaufdatum direkt im Notiz-Dialog.** „Gilt bis …“-Datum im bestehenden Alert, danach verschwindet die Notiz von selbst. (MainWindow.swift:298–304)
 133. [Feature] **Prüfseite testen.** Im Dialog „Seite für die Prüfung nach dem Deploy“ ein Knopf „Jetzt prüfen“, der die Seite einmal abruft und Status und Zeit zeigt. (MainWindow.swift:290–297)
@@ -350,7 +350,7 @@ Gelesen gegen den Arbeitsstand von `feat/settings-tabs` (auf `origin/main` aa128
 
 211. [Feature] **Laufende Deploys nach Neustart weiter verfolgen.** Nach Update, Sprachwechsel oder Absturz sind `queue`, `deployId` und `unsureStarts` weg; die Zeile zeigt nur noch „building“ aus der Liste. `latestId`/`latestSha` (liefert das Skript seit 0.8, `VercelProject`/`RenderService` dekodieren es nicht) nutzen, um gebaute Zeilen beim Start wieder an `follow` zu hängen, und `unsureStarts` kurz sichern. (app/Model.swift:50–70, app/Store.swift:670)
 212. [Feature] **Journal mit Commit, Deploy-ID und Auslöser.** Ein Eintrag sagt nicht, welcher Stand live ging; Felder `sha`, `deployId` und `trigger` (Klick, Menüleiste, Palette, Auto-Rollback, `whenGreen`). (app/Store.swift:535–537, app/Journal.swift:6–17)
-213. [Feature] **Deploys aus dem Terminal im Verlauf zeigen.** Das App-Journal kennt nur App-Deploys, `JournalView` behandelt `forced`, das die App nie schreibt. `deploys history --json` einlesen und mit Quelle „CLI/App“ zusammenführen. (app/Journal.swift:130–134)
+213. [x] [Feature] **Deploys aus dem Terminal im Verlauf zeigen.** Das App-Journal kennt nur App-Deploys, `JournalView` behandelt `forced`, das die App nie schreibt. `deploys history --json` einlesen und mit Quelle „CLI/App“ zusammenführen. (app/Journal.swift:130–134)
 
 
 ### Code-Struktur

@@ -17,6 +17,8 @@ final class PhoneStore: ObservableObject {
     /// Providers whose newest read failed: their rows are the last ones read successfully.
     @Published var stale: Set<ProviderKind> = []
     @Published var running: [String: String] = [:]      // project key → state of the deploy being followed
+    /// The end of the last deploy started here, per project key: stays in the detail after the message has gone.
+    @Published var lastOwn: [String: (text: String, ok: Bool, at: Date)] = [:]
     @Published var message: String?
     @Published var messageIsError = false
     /// Counts every message, so the same text twice in a row is announced and felt twice.
@@ -892,6 +894,7 @@ final class PhoneStore: ObservableObject {
                                 "\(p.shownName): nach \(Int(limit / 60)) Minuten kein Endstand. Prüfe es bei \(p.provider.rawValue).")
             + (lastError.map { " (\($0))" } ?? "")
         say(text, error: !ok && !replaced && !canceledByUser && !canceledByOthers, project: p.key)
+        lastOwn[p.key] = (text.replacingOccurrences(of: "\(p.shownName): ", with: ""), ok, Date())
         keep.finish(success: ok || canceledByUser || canceledByOthers)
         batchEnded(p.key, ok: ok)
         live?.finish(ok ? .live : canceledByUser || canceledByOthers ? .unknown : failed ? .failed : .unknown,

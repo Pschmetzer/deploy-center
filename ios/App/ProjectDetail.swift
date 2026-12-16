@@ -115,6 +115,12 @@ struct ProjectDetail: View {
                 }
             }
             Section(L("Deploys", "Deploys")) {
+                if let o = store.lastOwn[p.key] {
+                    Label(L("Last own deploy: ", "Letzter eigener Deploy: ") + o.text + " · "
+                          + o.at.formatted(.relative(presentation: .named, unitsStyle: .abbreviated)),
+                          systemImage: o.ok ? "checkmark.circle" : "exclamationmark.triangle")
+                        .font(.footnote).foregroundStyle(o.ok ? Color.secondary : Color.red)
+                }
                 if p.failed {
                     NavigationLink { BuildLogView(store: store, project: p, record: nil) } label: {
                         Label(L("Why it failed (log)", "Warum es fehlschlug (Log)"), systemImage: "exclamationmark.bubble")
