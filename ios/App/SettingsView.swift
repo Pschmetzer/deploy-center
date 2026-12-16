@@ -154,6 +154,7 @@ struct SettingsView: View {
                                                  "Mitteilungen sind für Deploy Center in den iOS-Einstellungen aus."))
                                 }
                                 await checkNotes(); await store.updateBadge(); Background.schedule()
+                                await MorningSummaryNote.schedule(store.projects, demo: store.demo)
                             }
                         }
                     if notify {

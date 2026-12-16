@@ -943,19 +943,18 @@ final class PhoneStore: ObservableObject {
         lastOwn[p.key] = (text.replacingOccurrences(of: "\(p.shownName): ", with: ""), ok, Date())
         keep.finish(success: ok || canceledByUser || canceledByOthers)
         let away = UIApplication.shared.applicationState != .active
-        // A failed build lights up the lock screen; its note then stays silent, not to ring twice.
-        let alerted = live?.finish(ok ? .live : canceledByUser || canceledByOthers ? .unknown : failed ? .failed : .unknown,
+        // A failed build lights up the lock screen.
+        live?.finish(ok ? .live : canceledByUser || canceledByOthers ? .unknown : failed ? .failed : .unknown,
                     ok ? (rollback ? ActivityWords.rolledBack(to: sha) : L("Live", "Live")) : canceledByUser || canceledByOthers ? L("Canceled", "Abgebrochen")
                        : failed ? text.replacingOccurrences(of: "\(p.shownName): ", with: "")
                        : L("No final state", "Kein Endstand"),
-                    alert: failed && away, about: p.shownName) ?? false
+                    alert: failed && away, about: p.shownName)
         batchEnded(p.key, ok: ok)
         // One note per project replaces the last good news; an end that is not good stays (it has its own id).
         // A cancel the person made themselves needs none.
         if away && !canceledByUser {
             let cause = failed && !rollback ? await noteCause(p, DeployRecord(id: id, state: "ERROR", at: start, finishedAt: Date()), until: Date().addingTimeInterval(5)) : nil
-            await Notes.post(text, project: p.key, projectName: p.shownName, id: ok || replaced || canceledByOthers ? nil : (failed ? "failed:" : "deploy-") + "\(p.key)-\(Int(Date().timeIntervalSince1970))",
-                             detail: cause, silent: alerted)
+            await Notes.post(text, project: p.key, projectName: p.shownName, id: ok || replaced || canceledByOthers ? nil : (failed ? "failed:" : "deploy-") + "\(p.key)-\(Int(Date().timeIntervalSince1970))", detail: cause)
         }
         await reload()
     }
@@ -1091,7 +1090,7 @@ final class PhoneStore: ObservableObject {
         let muted = d.stringArray(forKey: NoteChoice.mutedKey) ?? [], hidden = Snooze.active(), quiet = QuietHours.active()
         events.removeAll { !NoteChoice.wanted(id: $0.id, key: $0.key, failuresOnly: failuresOnly, muted: muted, hidden: hidden[$0.key] != nil, quiet: quiet) }
         // Once per deploy, marked only when it is really told.
-        events.removeAll { e in e.id.hasPrefix("queued:") && !QueueAlarm.take(projects.first { $0.key == e.key }?.latestId ?? e.key) }
+        events.removeAll { e in e.id.hasPrefix("queued:") && (Notes.muted || !QueueAlarm.take(projects.first { $0.key == e.key }?.latestId ?? e.key)) }
         guard !events.isEmpty else { return }
         // A few: one note each, with a fixed id, so the same news replaces itself instead of piling up.
         // Many: one summary that says how many more there are.

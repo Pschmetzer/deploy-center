@@ -104,10 +104,9 @@ final class LiveDeploy {
     }
 
     /// The end: shown for a quarter of an hour on the lock screen, then gone. With `alert` it lights up and
-    /// sounds; true when there was an activity to do that.
-    @discardableResult
-    func finish(_ phase: DeployActivity.ContentState.Phase, _ words: String, alert: Bool = false, about name: String? = nil) -> Bool {
-        guard let a = activity else { return false }
+    /// sounds.
+    func finish(_ phase: DeployActivity.ContentState.Phase, _ words: String, alert: Bool = false, about name: String? = nil) {
+        guard let a = activity else { return }
         activity = nil
         func text(_ s: String) -> LocalizedStringResource { LocalizedStringResource(String.LocalizationValue(s)) }
         // The lock screen names no project when names are hidden.
@@ -116,9 +115,11 @@ final class LiveDeploy {
                                                 body: text(body ?? L("Open Deploy Center.", "Deploy Center öffnen.")), sound: .default) : nil
         Task {
             let content = Self.content(phase, words, final: true)
-            if let config { await a.update(content, alertConfiguration: config) }
+            if let config {
+                await a.update(content, alertConfiguration: config)
+                try? await Task.sleep(for: .seconds(2))    // an ended activity leaves the Dynamic Island: let the alert show
+            }
             await a.end(content, dismissalPolicy: .after(Date().addingTimeInterval(15 * 60)))
         }
-        return alert
     }
 }

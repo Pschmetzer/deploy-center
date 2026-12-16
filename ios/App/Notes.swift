@@ -56,13 +56,13 @@ enum Notes {
     }
 
     static func post(_ body: String, project: String?, projectName: String? = nil, id: String? = nil, news: Bool = false,
-                     detail: String? = nil, silent: Bool = false) async {
+                     detail: String? = nil) async {
         if news && muted { return }
         // With "Unlock on open" the lock screen must not name projects either (IDEEN-12 C23).
         let hide = UserDefaults.standard.bool(forKey: "lockOnOpen") || NameMask.on
         let plan = NotePlan.make(id: id, project: project, projectName: projectName, hideNames: hide)
         let c = UNMutableNotificationContent()
-        c.title = "Deploy Center"; c.sound = silent ? nil : .default
+        c.title = "Deploy Center"; c.sound = .default
         c.body = hide ? L("A project has news. Open the app.", "Ein Projekt hat Neuigkeiten. App öffnen.") : detail.map { body + "\n" + $0 } ?? body
         // One thread per project groups its history; failures rise in the notification summary, news falls.
         c.threadIdentifier = plan.thread

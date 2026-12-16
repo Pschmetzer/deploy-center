@@ -55,8 +55,9 @@ enum MorningSummary {
     /// Nil when there is nothing to tell. Counts only: no project names.
     static func text(waiting: Int, failed: Int, asOf: String) -> String? {
         var parts: [String] = []
-        if waiting > 0 { parts.append(L("\(waiting) waiting", "\(waiting) warten")) }
-        if failed > 0 { parts.append(L("\(failed) failed", "\(failed) fehlgeschlagen")) }
+        // "Waiting: 1" reads right for every number.
+        if waiting > 0 { parts.append(L("Waiting: \(waiting)", "Wartend: \(waiting)")) }
+        if failed > 0 { parts.append(L("Failed: \(failed)", "Fehlgeschlagen: \(failed)")) }
         guard !parts.isEmpty else { return nil }
         return parts.joined(separator: ", ") + " " + L("(as of \(asOf))", "(Stand \(asOf))")
     }
