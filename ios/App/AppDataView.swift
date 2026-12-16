@@ -56,8 +56,8 @@ struct AppDataView: View {
                     }
                 if let outcome { Text(outcome).font(.footnote) }
             } header: { Text(L("Settings file", "Einstellungsdatei")) } footer: {
-                Text(L("Pins, muted projects, your notes, sorting and alert settings. Never a key or token, and no lock or privacy protection. The file names your projects.",
-                       "Angeheftete und stumme Projekte, deine Notizen, Sortierung und Mitteilungs-Einstellungen. Nie ein Schlüssel oder Token und keine Sperre oder Datenschutz-Schalter. Die Datei nennt deine Projekte."))
+                Text(L("Pins, muted projects, your notes, sorting and alert settings. Never a key or token; a file can switch Spotlight off, never a lock or a protection. The file names your projects.",
+                       "Angeheftete und stumme Projekte, deine Notizen, Sortierung und Mitteilungs-Einstellungen. Nie ein Schlüssel oder Token; eine Datei kann Spotlight ausschalten, aber nie eine Sperre oder einen Schutz. Die Datei nennt deine Projekte."))
             }
             Section {
                 Button(L("Clear the cache …", "Zwischenspeicher leeren …"), role: .destructive) { confirm = true }

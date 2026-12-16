@@ -91,6 +91,8 @@ for kind in ${SMOKE_DEVICES:-iPhone iPhone-small iPad iPad-large}; do
   if [ -n "$record$compare" ]; then
     within 60 xcrun simctl status_bar "$udid" override --time 9:41 --batteryState charged --batteryLevel 100 || echo "     $kind: could not fix the status bar"
   fi
+  # Compared runs start from a fresh app: what an earlier run left behind would show as a difference.
+  if [ -n "$record$compare" ]; then within 60 xcrun simctl uninstall "$udid" "$bundle" 2>/dev/null || true; fi
   within 180 xcrun simctl install "$udid" "$app"
   for size in large accessibility-extra-extra-extra-large; do
     within 60 xcrun simctl ui "$udid" content_size "$size"
