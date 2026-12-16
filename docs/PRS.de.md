@@ -108,6 +108,18 @@ Requests, die scheiterten, bevor der Schalter an war, werden auch übergeben. Ei
 sich der Head nach 90 Minuten nicht bewegt, geht er wieder hinaus, so oft es nötig ist (keine Grenze). Mit
 `cloudResolve` an und `autoResolve` aus gehen Konflikte direkt an die Routine, und auf diesem Mac läuft nichts.
 
+## Gelöste Konflikte: erst ein Preview-Build
+
+`deploys prs set cloudTypecheck on|off` (Standard: an). Ein Pull Request, dessen Konflikt gelöst wurde (von Claude auf
+diesem Mac oder von der Routine), wird nicht sofort gemergt: erst ein Vercel-Preview-Build seines Heads, für jedes
+Vercel-Projekt aus dem Repo. Er wird nur per Befehl gestartet (keine Claude-Session, kein lokaler Typecheck, keine GitHub
+Actions) und kostet Build-Minuten. Grün: gemergt wie gewohnt. Rot: der Build-Fehler geht an die Claude-Routine
+(`cloudResolve`; alle 90 Minuten erneut, solange sich der Head nicht bewegt), sonst behebt ihn Claude auf diesem Mac auf
+dem Branch (`autoResolve`), und der neue Head wird wieder gebaut. Gemergt wie bisher, wenn es kein Vercel-Projekt gibt,
+der Build nicht startet oder abgebrochen wird, nach 2 Stunden kein Ergebnis da ist, main des Projekts schon rot ist oder
+keiner der beiden Wege an ist. Saubere Merges und Repos mit lokalem Check werden nicht gebaut. Eine früher eingerichtete
+Routine behält ihren alten Prompt: `deploys prs cloud prompt` neu einfügen.
+
 ## Speed-Modus (ein Rückstau)
 
 Kürzer erklärt: [Rückstau von Hunderten Pull Requests abarbeiten](https://deploycenter.app/de/anleitungen/rueckstau-von-hunderten-pull-requests-abarbeiten/).

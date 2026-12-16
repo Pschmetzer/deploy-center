@@ -39,6 +39,7 @@ Alles, was von außen kommt (Projektnamen, Commit-Nachrichten, Build-Logs, eine 
 | Anthropic | ein maskierter Log-Ausschnitt oder Commit-Titel, nur mit deinem eigenen Key oder deiner Routine | erst nachdem du Claude in der App, Autofix oder einen Scan eingerichtet hast, und nur wenn du fragst ([CLAUDE-IN-APP.md](CLAUDE-IN-APP.md#privacy), [AUTOFIX.de.md](AUTOFIX.de.md)) |
 | Anthropic, für Konflikte in Pull Requests | der Code eines PR-Branches mit Konflikt, über die `claude`-CLI mit deinem Login | erst nachdem du die Konfliktlösung von `deploys prs` eingeschaltet hast, die standardmäßig aus ist ([PRS.de.md](PRS.de.md)) |
 | deine Claude-Routine, für Konflikte in Pull Requests | Repo, PR-Nummer und -Link, Base- und Head-Branch, Head-Commit und der Grund des Fehlschlags; die Routine holt den Code selbst | nur mit `cloudResolve` an (standardmäßig aus); ist dann `autoResolve` aus, geht ein Konflikt direkt an die Routine, ohne die `claude`-CLI auf dem Mac ([PRS.de.md](PRS.de.md)) |
+| deine Claude-Routine, für einen roten Preview-Build nach einem Konflikt | dieselben Angaben und das Ende des Build-Logs, maskiert | nur mit `cloudResolve` an; `deploys prs set cloudTypecheck off` stoppt die Preview-Builds ([PRS.de.md](PRS.de.md)) |
 | OSV und Semgrep | Paketnamen und -versionen; das Regelwerk wird heruntergeladen | nur für den Sicherheitscheck ([SCAN.de.md](SCAN.de.md)) |
 | ein Webhook deiner Wahl | Projektnamen und Zahlen | nur wenn du die tägliche Zusammenfassung startest |
 

@@ -102,6 +102,17 @@ handed over too. One hand-over per `repo#pr:headOid`; when the head has not move
 often as it takes (no cap). With `cloudResolve` on and `autoResolve` off, conflicts go straight to the routine and nothing
 runs on this Mac.
 
+## Resolved conflicts: a preview build first
+
+`deploys prs set cloudTypecheck on|off` (on by default). A pull request whose conflict was resolved (by Claude on this
+Mac or by the routine) is not merged at once: first a Vercel preview build of its head, for every Vercel project built
+from the repo. It is started by plain commands (no Claude session, no local type check, no GitHub Actions) and costs
+build minutes. Green: merged as usual. Red: the build error goes to the Claude routine (`cloudResolve`; asked again every
+90 minutes while the head has not moved), else Claude on this Mac fixes it on the branch (`autoResolve`), and the new head
+is built again. Merged as before when there is no Vercel project, the build cannot be started or is canceled, there is no
+result after 2 hours, the project's main is red already, or neither way to fix it is on. Clean merges and repos with a
+local check are not built. A routine you set up earlier keeps its old prompt: paste `deploys prs cloud prompt` again.
+
 ## Speed mode (a backlog)
 
 A shorter walk-through: [Clear a backlog of hundreds of pull requests](https://deploycenter.app/guides/clear-a-backlog-of-hundreds-of-pull-requests/).

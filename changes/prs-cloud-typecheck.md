@@ -1,0 +1,1 @@
+- `deploys prs`: a pull request whose merge conflict was resolved is merged only after a Vercel preview build of it is green; a red one goes to the fix path. On by default (`deploys prs set cloudTypecheck off`); it costs build minutes.

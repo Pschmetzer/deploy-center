@@ -13,6 +13,7 @@
 #                                                         no force push); with ignoreChecks also right after a resolve
 #   deploys prs set readyDrafts on|off                    drafts are marked ready, then checked and merged like the rest
 #   deploys prs set cloudResolve on|off                   conflicts this Mac cannot resolve go to a Claude routine (lib/prscloud.sh)
+#   deploys prs set cloudTypecheck on|off                 resolved conflicts: a Vercel preview build first (lib/prstypecheck.sh)
 #   deploys prs cloud routine <trig_id> | set-token | prompt | status [--json]   that routine (off by default)
 #   deploys prs claude [--json] [--cached]                the Claude account (e-mail, plan) and its usage limits, asked now
 #                                                         (--cached: the account now, the limits of the last check)
@@ -49,13 +50,13 @@ prs_conf() {  # the settings with their defaults; a number that is not one falls
     | def n($k; $d): ($f[$k] | if type == "number" and . >= 0 then floor else $d end);
       def b($k): ($f[$k] == true);
       {autoResolve: b("autoResolve"), autoMerge: b("autoMerge"), mergeWithoutChecks: b("mergeWithoutChecks"), ignoreChecks: b("ignoreChecks"), readyDrafts: b("readyDrafts"),
-       train: ($f.train != false),
+       train: ($f.train != false), cloudTypecheck: ($f.cloudTypecheck != false),
        cloudResolve: b("cloudResolve"), last: ($f.last | if type == "string" then . else "" end),
        model: ($f.model | if type == "string" and test("^[A-Za-z0-9._-]+$") then . else "" end),
        perRun: n("perRun"; 2), perDay: n("perDay"; 8), mergesPerRun: n("mergesPerRun"; 10),
        allow: ([$f.allow[]? | strings] | unique), deny: ([$f.deny[]? | strings] | unique),
        localCheck: ($f.localCheck | if type == "object" then with_entries(select(.value | type == "object" and (.run | type == "string"))) else {} end)}' 2>/dev/null \
-    || echo '{"autoResolve":false,"autoMerge":false,"mergeWithoutChecks":false,"perRun":2,"perDay":8,"mergesPerRun":10,"train":true,"allow":[],"deny":[],"localCheck":{}}'
+    || echo '{"autoResolve":false,"autoMerge":false,"mergeWithoutChecks":false,"perRun":2,"perDay":8,"mergesPerRun":10,"train":true,"cloudTypecheck":true,"allow":[],"deny":[],"localCheck":{}}'
 }
 prs_save() { json_keep "$PRS_FILE"; jq . | atomic_write "$PRS_FILE"; }
 prs_state() { { [ -s "$PRS_STATE" ] && jq -c 'if type == "object" then . else {} end' "$PRS_STATE" 2>/dev/null; } || echo '{}'; }
@@ -228,7 +229,7 @@ prs_print() {  # stdin: the JSON of prs_report
 prs_set() {  # prs_set <key> <value>
   local v
   case "$1" in
-    autoResolve|autoMerge|mergeWithoutChecks|ignoreChecks|readyDrafts|cloudResolve|train)
+    autoResolve|autoMerge|mergeWithoutChecks|ignoreChecks|readyDrafts|cloudResolve|cloudTypecheck|train)
       case "${2:-}" in on|true|1) v=true ;; off|false|0) v=false ;; *) die_usage "deploys prs set $1 on|off" ;; esac
       prs_conf | jq --arg k "$1" --argjson v "$v" '.[$k] = $v' | prs_save ;;
     model)  # the Claude model that resolves conflicts (haiku, sonnet, opus or a full id); "" = the default (sonnet)
@@ -240,9 +241,9 @@ prs_set() {  # prs_set <key> <value>
     perRun|perDay|mergesPerRun)
       [[ "${2:-}" =~ ^[0-9]{1,4}$ ]] || die_usage "deploys prs set $1 <number, 0-9999 (0 = no cap)>"
       prs_conf | jq --arg k "$1" --argjson v "$((10#$2))" '.[$k] = $v' | prs_save ;;
-    *) die_usage "deploys prs set autoResolve|autoMerge|mergeWithoutChecks|ignoreChecks|readyDrafts|cloudResolve|train on|off | perRun|perDay|mergesPerRun <n> | last <regex> | model <name>" ;;
+    *) die_usage "deploys prs set autoResolve|autoMerge|mergeWithoutChecks|ignoreChecks|readyDrafts|cloudResolve|cloudTypecheck|train on|off | perRun|perDay|mergesPerRun <n> | last <regex> | model <name>" ;;
   esac
-  prs_conf | jq -r '"Resolve: \(if .autoResolve then "on" else "off" end)\(if .cloudResolve then " (what fails here goes to the Claude routine)" else "" end), merge: \(if .autoMerge then "on" else "off" end), without checks: \(if .mergeWithoutChecks then "yes" else "no" end), merge train: \(if .train then "on" else "off" end), caps: \(.perRun) per pass, \(.perDay) per day, \(.mergesPerRun) merges per pass"'
+  prs_conf | jq -r '"Resolve: \(if .autoResolve then "on" else "off" end)\(if .cloudResolve then " (what fails here goes to the Claude routine)" else "" end), merge: \(if .autoMerge then "on" else "off" end), without checks: \(if .mergeWithoutChecks then "yes" else "no" end), merge train: \(if .train then "on" else "off" end), preview check of resolved conflicts: \(if .cloudTypecheck then "on" else "off" end), caps: \(.perRun) per pass, \(.perDay) per day, \(.mergesPerRun) merges per pass"'
 }
 
 prs_main() {
