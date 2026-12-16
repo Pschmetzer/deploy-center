@@ -173,8 +173,9 @@ af_history() { "$SELF" history "$2" 100 --json; }  # <platform> <project>
 
 # A build log with no error line (a hang, a timeout) starts at the bisect level at once.
 af_level() {  # <attempt> <payload file> <candidate row json>
-  if [ "$1" = 1 ] && ! grep -q '^error line:' "$2" \
-     && jq -e '.lastState != "pre_deploy_failed" and .lastState != "update_failed"' <<<"$3" >/dev/null; then echo 2
+  ! declare -F af_hang_note >/dev/null || af_hang_note "$(jq -r .latestId <<<"$3" 2>/dev/null)" "$2"
+  if [ "$1" = 1 ] && { grep -q '^failure: hang/timeout' "$2" || { ! grep -q '^error line:' "$2" \
+     && jq -e '.lastState != "pre_deploy_failed" and .lastState != "update_failed"' <<<"$3" >/dev/null; }; }; then echo 2
   else echo "$1"; fi
 }
 
