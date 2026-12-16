@@ -145,6 +145,19 @@ Zeitraum, und der Bericht sagt das.
 Tests: `integrations/tests/ops.sh` führt ihn gegen ein Stellvertreter-`deploys` und Testdaten aus (`tests/fixtures/ops/`), samt der
 Mail-Datei und der abgelehnten Adressen.
 
+## Eine Kalenderdatei
+
+[`ics.sh`](ics.sh) macht aus `deploys timeline --json` eine iCalendar-Datei, damit, was live ging, fehlschlug oder
+zurückgerollt wurde, in jeder Kalender-App steht:
+
+```bash
+integrations/digest/ics.sh --days 30 --out deploys.ics
+integrations/digest/ics.sh --project web --result failed
+```
+
+Jeder Eintrag ist ein 15-Minuten-Termin zur Uhrzeit (UTC) mit stabiler UID; ein erneuter Import verdoppelt nichts.
+Der Detailtext (Commit-Text, Fehler) bleibt ohne `--details` weg. Das Skript liest nur.
+
 ## Grenzen
 
 - GitHub kann Workflow-Eingaben nicht aus einem Link füllen, also öffnet der Knopf die Seite des Workflows, und die Projekte werden

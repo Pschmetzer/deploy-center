@@ -149,6 +149,19 @@ period, and the report says so.
 Tests: `integrations/tests/ops.sh` runs it against a stand-in `deploys` and a fixture (`tests/fixtures/ops/`), including the
 mail file and the refused addresses.
 
+## A calendar file
+
+[`ics.sh`](ics.sh) turns `deploys timeline --json` into an iCalendar file, so what went live, failed or was rolled back
+shows in any calendar app:
+
+```bash
+integrations/digest/ics.sh --days 30 --out deploys.ics
+integrations/digest/ics.sh --project web --result failed
+```
+
+Each entry is a 15-minute event at its time (UTC) with a stable UID, so importing the file again does not double events.
+The detail text (a commit message, an error) is left out unless you add `--details`. It only reads.
+
 ## Limits
 
 - GitHub cannot fill in workflow inputs from a link, so the button opens the workflow page and
