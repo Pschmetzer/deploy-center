@@ -21,6 +21,14 @@ struct ProjectList: View {
     /// Projects hidden until tomorrow on this iPhone (their keys and the end of the pause).
     @State private var hidden = Snooze.active()
     @State private var pins = Pins.all()
+    @AppStorage(ListSort.defaultsKey) private var sort = ListSort.standard
+    /// When the list was seen before this visit; nil at the very first one.
+    @State private var since = UserDefaults.standard.object(forKey: SinceVisit.defaultsKey) as? Date
+    @State private var sheet: ListSheet?
+    /// Picked in the selection sheet: the deploy question opens once the sheet is gone.
+    @State private var picked: [PhoneProject]?
+    @Environment(\.scenePhase) private var scenePhase
+    private enum ListSheet: String, Identifiable { case select, today, buildTime; var id: String { rawValue } }
 
     var body: some View {
         // Also offline at the first start: nothing was ever read, and an empty list says nothing (IDEEN-12 C7).
@@ -38,6 +46,14 @@ struct ProjectList: View {
                     Label(L("Offline. You can read the list; deploying and rolling back are off until the connection is back.",
                             "Offline. Du kannst die Liste lesen; Deployen und Zurückrollen sind aus, bis die Verbindung wieder da ist."),
                           systemImage: "wifi.slash").font(.footnote).foregroundStyle(.secondary)
+                }
+                if let s = since, let news = SinceVisit.line(store.projects, since: s) {
+                    HStack {
+                        Label(news, systemImage: "sparkles").font(.footnote)
+                        Spacer()
+                        Button { since = nil } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
+                            .buttonStyle(.plain).accessibilityLabel(L("Dismiss", "Ausblenden"))
+                    }
                 }
                 Summary(store: store, active: scope) { scope = scope == $0 ? .all : $0 }
                 // A filter picked on a number is visible and undone here: the scope bar shows only while searching.
@@ -84,12 +100,12 @@ struct ProjectList: View {
             }
             // A search shows hidden ones too.
             let visible = store.projects.filter { matches($0) && !($0.group == .waiting && query.isEmpty && hidden[$0.key] != nil) }
-            let pinned = visible.filter { pins.contains($0.key) }
+            let pinned = sort.sorted(visible.filter { pins.contains($0.key) })
             if !pinned.isEmpty {
                 Section { ForEach(pinned) { row($0) } } header: { Text(L("Pinned", "Angeheftet")) }
             }
             ForEach(PhoneProject.Group.allCases, id: \.self) { g in
-                let all = visible.filter { $0.group == g && !pins.contains($0.key) }
+                let all = sort.sorted(visible.filter { $0.group == g && !pins.contains($0.key) })
                 // A long "Up to date" list is cut to its first rows until asked for (IDEEN-12 C52); a search shows everything it finds.
                 let cut = g == .live && all.count > Self.collapseAbove && !showAllLive && query.isEmpty
                 let rows = cut ? Array(all.prefix(Self.collapseTo)) : all
@@ -137,6 +153,37 @@ struct ProjectList: View {
                 ShareLink(item: store.shareText) { Image(systemName: "square.and.arrow.up") }
                     .accessibilityLabel(L("Share the state", "Stand teilen"))
             }
+            ToolbarItem(placement: .topBarLeading) {
+                Menu {
+                    Picker(L("Sort", "Sortierung"), selection: $sort) {
+                        ForEach(ListSort.allCases, id: \.self) { Text($0.title).tag($0) }
+                    }
+                    Divider()
+                    Button { sheet = .select } label: { Label(L("Select projects …", "Projekte auswählen …"), systemImage: "checklist") }
+                    Button { sheet = .today } label: { Label(L("Today card …", "Heute-Karte …"), systemImage: "rectangle.on.rectangle") }
+                    if store.demo || store.token(.vercel) != nil {
+                        Button { sheet = .buildTime } label: { Label(L("Build time …", "Build-Zeit …"), systemImage: "gauge.with.needle") }
+                    }
+                } label: { Image(systemName: "ellipsis.circle") }
+                .accessibilityLabel(L("More", "Mehr"))
+            }
+        }
+        .sheet(item: $sheet, onDismiss: {
+            hidden = Snooze.active(); pins = Pins.all()
+            // One project gets its own question, with its summary and warnings.
+            if let p = picked, let first = p.first { if p.count == 1 { asks.deploy = first } else { asks.deployAll = p } }
+            picked = nil
+        }) { s in
+            switch s {
+            case .select: SelectProjectsView(store: store, asks: asks) { picked = $0 }
+            case .today: TodayCardView(store: store)
+            case .buildTime: BuildTimeView(store: store)
+            }
+        }
+        .onChange(of: scenePhase) { old, phase in
+            // Written when the app is left, read again when it comes back: opening a project is no new visit.
+            if phase == .background && store.loadedAt != nil { UserDefaults.standard.set(Date(), forKey: SinceVisit.defaultsKey) }
+            else if old == .background { since = UserDefaults.standard.object(forKey: SinceVisit.defaultsKey) as? Date }
         }
     }
 

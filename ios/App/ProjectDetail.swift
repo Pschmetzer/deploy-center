@@ -129,7 +129,18 @@ struct ProjectDetail: View {
                 NavigationLink { DeployHistoryView(store: store, project: p) } label: {
                     Label(L("History", "Verlauf"), systemImage: "clock.arrow.circlepath")
                 }
+                if p.repo != nil && p.branch != nil {
+                    NavigationLink { PullListView(store: store, project: p) } label: {
+                        Label(L("Pull requests", "Pull Requests"), systemImage: "arrow.triangle.pull")
+                    }
+                }
+                if p.provider == .vercel {
+                    NavigationLink { PreviewListView(store: store, project: p) } label: {
+                        Label(L("Previews", "Vorschauen"), systemImage: "eye.square")
+                    }
+                }
             }
+            NoteSection(key: p.key).id(p.key)
             if !store.demo, let links = links(p), !links.isEmpty {
                 Section(L("Open", "Öffnen")) { ForEach(links, id: \.1) { Link($0.0, destination: $0.1) } }
             }

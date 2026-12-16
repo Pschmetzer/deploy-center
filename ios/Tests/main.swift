@@ -770,6 +770,61 @@ check(Spoken.isLive(unread).live == nil, "is live: a read error is not a yes")
 check(Spoken.cardRows([up, behind, broken]).map(\.group) == [.attention, .waiting], "card: failed first, live left out")
 check(Spoken.cardRows([broken], hideNames: true).isEmpty, "card: no rows with hidden names")
 
+// MARK: Sorting, last visit, notes, warnings, saved logs, pull requests, previews, build time
+
+let listT = Date(timeIntervalSince1970: 1_800_000_000)
+func row(_ name: String, live: Double, commits: Int) -> PhoneProject {
+    var x = PhoneProject(provider: .vercel, id: name, name: name)
+    x.liveAt = listT.addingTimeInterval(live); x.pendingCommits = commits
+    return x
+}
+let three = [row("b", live: 10, commits: 1), row("a", live: -10, commits: 5), row("c", live: 20, commits: 0)]
+check(ListSort.standard.sorted(three).map(\.name) == ["b", "a", "c"], "sort: default keeps the order")
+check(ListSort.name.sorted(three).map(\.name) == ["a", "b", "c"] && ListSort.recent.sorted(three).map(\.name) == ["c", "b", "a"]
+      && ListSort.waiting.sorted(three).map(\.name) == ["a", "b", "c"], "sort: name, last active, most waiting")
+var redOne = row("d", live: 30, commits: 0); redOne.latestState = "ERROR"; redOne.latestAt = listT.addingTimeInterval(5)
+let visit = SinceVisit.count(three + [redOne], since: listT)
+check(visit.live == 2 && visit.failed == 1, "since last visit: new live and failed, a failed one is not live news")
+check(SinceVisit.line(three, since: listT.addingTimeInterval(100)) == nil, "since last visit: nothing new, no line")
+let noteStore = UserDefaults(suiteName: "deploycenter-tests-notes")!
+ProjectNotes.set("not on Fridays", for: "k", noteStore)
+check(ProjectNotes.get("k", noteStore) == "not on Fridays", "note saved")
+ProjectNotes.set("  ", for: "k", noteStore)
+check(ProjectNotes.get("k", noteStore) == "", "an empty note is removed")
+var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC")!
+func at(_ day: Int, _ hour: Int) -> Date { cal.date(from: DateComponents(year: 2026, month: 12, day: day, hour: hour))! }
+check(DeployWarnings.window(now: at(18, 16), calendar: cal) != nil && DeployWarnings.window(now: at(18, 15), calendar: cal) == nil
+      && DeployWarnings.window(now: at(19, 9), calendar: cal) != nil && DeployWarnings.window(now: at(16, 23), calendar: cal) == nil, "warning: Friday from 4 pm and the weekend")
+check(DeployWarnings.risks(["Add migration for orders", "Update dependencies", "Read a new env var"]).count == 3, "risk hints from commit titles")
+check(DeployWarnings.risks(["Fix a typo", "New header", "Tidy the environment page"]).isEmpty, "no risk hint for harmless titles")
+var risky = row("m", live: 0, commits: 1); risky.pendingTitles = ["Run the migration"]
+check(DeployWarnings.many([risky, three[0]], noteStore)?.hasSuffix(": m") == true && DeployWarnings.many([three[0]], noteStore) == nil, "deploy all: names the projects to look at")
+LogCache.url = FileManager.default.temporaryDirectory.appendingPathComponent("dc-tests-\(UUID().uuidString).json")
+LogCache.save(BuildLog(lines: ["Error: x"], errorAt: 0, full: String(repeating: "y", count: 30_000)), project: "k", deploy: "d1", now: listT)
+check(LogCache.load("k", deploy: "d1")?.full.count == LogCache.longest && LogCache.load("k", deploy: nil)?.savedAt == listT, "saved log: shortened, with its time")
+check(LogCache.load("k", deploy: "d2") == nil, "saved log: not for another deploy")
+for i in 0..<12 { LogCache.save(BuildLog(lines: ["e"], errorAt: 0), project: "p\(i)", deploy: "d", now: listT.addingTimeInterval(Double(i + 1))) }
+check(LogCache.load("k", deploy: nil) == nil && LogCache.load("p11", deploy: nil) != nil, "saved logs: only the newest few")
+LogCache.clear()
+check(LogCache.load("p11", deploy: nil) == nil, "saved logs: cleared")
+var day = row("t", live: 0, commits: 0); day.liveAt = at(16, 9)
+check(TodaySummary([day], now: at(16, 12), calendar: cal).liveToday == 1 && TodaySummary([day], now: at(17, 12), calendar: cal).liveToday == 0, "today card counts today only")
+
+Stub.reset()
+Stub.routes["/repos/o/r/pulls?state=open&per_page=50&base=main"] = (200, [:], #"[{"number":7,"title":"Header","user":{"login":"sam"},"html_url":"https://github.com/o/r/pull/7","head":{"sha":"abc"}},{"number":8,"title":"Odd link","html_url":"https://evil.example.com/x"}]"#)
+Stub.routes["/repos/o/r/commits/abc/check-runs?per_page=100"] = (200, [:], #"{"check_runs":[{"status":"completed","conclusion":"success"},{"status":"completed","conclusion":"failure"}]}"#)
+Stub.routes["/v6/deployments?projectId=prj_1&limit=60&state=READY"] = (200, [:], #"{"deployments":[{"uid":"a","url":"x-1.example.app","meta":{"githubCommitRef":"feat"}},{"uid":"b","url":"x-2.example.app","meta":{"githubCommitRef":"feat"}},{"uid":"c","url":"x-3.example.app","target":"production"}]}"#)
+Stub.routes["/v6/deployments?limit=100&since=0"] = (200, [:], #"{"deployments":[{"name":"harbor","buildingAt":1000,"ready":61000},{"name":"harbor","buildingAt":1000,"ready":61000},{"name":"atlas"}]}"#)
+do {
+let pulls = (try? await GitHub(token: "t", session: Stub.session).openPulls(repo: "o/r", branch: "main")) ?? []
+check(pulls.map(\.number) == [7, 8] && pulls.first?.checks == .failed && pulls.first?.url != nil && pulls.last?.url == nil, "pull requests: checks, only GitHub links")
+let pv = Vercel(token: "t", team: nil, session: Stub.session)
+var px = PhoneProject(provider: .vercel, id: "prj_1", name: "alpha"); px.branch = "main"
+check((try? await pv.previews(px))?.map(\.id) == ["a"], "previews: newest per branch, never production")
+let used = try? await pv.buildTime(since: Date(timeIntervalSince1970: 0))
+check(used?.totalMinutes == 2 && used?.builds == 2 && used?.partial == false, "build time from the deploys")
+}
+
 print(failures == 0 ? "All checks passed." : "\(failures) check(s) failed.")
 exit(failures == 0 ? 0 : 1)
 
