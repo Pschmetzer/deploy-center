@@ -687,6 +687,7 @@ CURL
 chmod +x "$af/bin/curl"
 afrun() { ( set -e; PATH="$af/bin:$PATH" DEPLOYS_ROUTINE_TOKEN=sk-ant-oat01-SECRET DEPLOYS_NOTIFY=0 autofix_run "$@" ) 2>&1; }
 ALL='[]'; OPENPRS='[]'; CLOSEDPRS='[]'
+mkdir -p "$DEPLOYS_CONFIG"; echo '{"on":false}' > "$DEPLOYS_CONFIG/autofix-main-on.json"   # the main check has its own tests
 af_all() { echo "$ALL"; }
 af_logs() { printf 'npm ERR! build failed\nAPI_KEY=abc123 token: ghp_abcdefghijklmnop\n'; }
 af_deploy() { echo "deploy $*" >> "$CALLS"; }
@@ -827,8 +828,8 @@ af_preview_build() { echo "preview $1 $2" >> "$CALLS"; echo '{"id":"pv1"}'; }
 pv=building; af_preview_status() { echo "$pv"; }
 mhead=bbbb222; afrun >/dev/null
 expect "autofix main: the preview's state is read from vercel status" "$( (unset -f af_preview_status; . ./lib/autofixmain.sh; printf '#!/bin/bash\necho "{\\"state\\":\\"ERROR\\"}"\n' > "$tmp/st"; chmod +x "$tmp/st"; SELF="$tmp/st" af_preview_status dpl_x) )" "failed"
-expect "autofix main: off by default" "$(grep -c '^preview' "$CALLS")" "0"
-( af_cfg_main on ) >/dev/null
+expect "autofix main: off starts nothing" "$(grep -c '^preview' "$CALLS")" "0"
+rm -f "$DEPLOYS_CONFIG/autofix-main-on.json"   # on without any setting
 afrun >/dev/null; mhead=cccc333; afrun >/dev/null
 expect "autofix main: one build at a time" "$(grep -c '^preview web bbbb222' "$CALLS") $(grep -c '^preview' "$CALLS") $(fired)" "1 1 0"
 pv=failed; : > "$CALLS"; afrun >/dev/null
@@ -838,7 +839,7 @@ expect "autofix main: the last built commit is the anchor" "$(echo '{"fires":[]}
 expect "autofix main: newest head is built next, nothing handed over twice" "$(grep -c '^preview web cccc333' "$CALLS") $(fired)" "1 0"
 pv=ready; afrun >/dev/null
 expect "autofix main: green ends it" "$(jq -r .web.redSince "$DEPLOYS_CONFIG/autofix-main.json") $(jq -r '.fires[-1].done' "$AUTOFIX_STATE")" "null true"
-rm -f "$DEPLOYS_CONFIG/autofix-main.json" "$DEPLOYS_CONFIG/autofix-main-on.json"; ALL="$all_before"
+rm -f "$DEPLOYS_CONFIG/autofix-main.json"; echo '{"on":false}' > "$DEPLOYS_CONFIG/autofix-main-on.json"; ALL="$all_before"
 
 logs_before="$(declare -f af_logs)"
 # Remote bisect: one preview build per run, the culprit goes to Claude; nothing is built here.

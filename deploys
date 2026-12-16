@@ -183,7 +183,7 @@
 #
 #   deploys autofix [--dry-run] [--only <platform> <p> [--again]]   a failed build goes to Claude on this Mac (or a cloud routine), which opens a fix PR; once merged, a still-failed build is deployed at the fix commit
 #   deploys autofix dismiss <platform> <project>   no more automatic hand-overs until it is green
-#   deploys autofix main on|off|status [--json]   preview build of main after merges, red goes to autofix (off; costs builds)
+#   deploys autofix main on|off|status [--json]   preview build of main after merges, red goes to autofix (on; off stops these builds)
 #   deploys autofix engine [local|cloud]   where the fix runs: local (default, the claude CLI) or cloud (needs routine and set-token)
 #   deploys autofix --preview --only <platform> <p> [--json]   what a fire would send (masked log, prompt, routine id); sends nothing
 #   deploys autofix set-token | routine <id> | list | forget-token | prompt | status | sync | schedule on [10m|1h]|off | limits [perProject|perDay <n>] | persist on|off
