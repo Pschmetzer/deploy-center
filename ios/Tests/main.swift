@@ -730,6 +730,20 @@ check(found.matches(NameMask.alias(found.key), masked: true) && !found.matches("
 check(PhoneProject.runningText("service") == PhoneProject.stateWord("service") && PhoneProject.runningText("building").hasSuffix(PhoneProject.stateWord("building"))
       && PhoneProject.runningText("building") != PhoneProject.stateWord("building"), "running: a service action is no deploy")
 
+// Siri: "is it live?" and the rows of the card under an answer.
+var up = PhoneProject(provider: .vercel, id: "prj_live", name: "harbor")
+up.deployable = true; up.liveState = "READY"; up.latestState = "READY"; up.liveSha = "a"; up.headSha = "a"; up.liveAt = Date(timeIntervalSince1970: 1)
+check(Spoken.isLive(up).live == true && Spoken.isLive(up).text.contains("harbor"), "is live: nothing newer waits")
+check(!Spoken.isLive(up, hideNames: true).text.contains("harbor"), "is live: no name with hidden names")
+var behind = up; behind.headSha = "b"; behind.compareStatus = "ahead"
+check(Spoken.isLive(behind).live == false, "is live: newer changes wait")
+var broken = up; broken.latestState = "ERROR"
+check(Spoken.isLive(broken).live == false, "is live: a failed deploy")
+var unread = up; unread.fetchError = "x"
+check(Spoken.isLive(unread).live == nil, "is live: a read error is not a yes")
+check(Spoken.cardRows([up, behind, broken]).map(\.group) == [.attention, .waiting], "card: failed first, live left out")
+check(Spoken.cardRows([broken], hideNames: true).isEmpty, "card: no rows with hidden names")
+
 print(failures == 0 ? "All checks passed." : "\(failures) check(s) failed.")
 exit(failures == 0 ? 0 : 1)
 
