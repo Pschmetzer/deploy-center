@@ -23,6 +23,9 @@
 # shellcheck disable=SC2155  # `local x="$(...)"` is only used where the status does not matter.
 
 CLOUDFLARE_API="${CLOUDFLARE_API_BASE:-https://api.cloudflare.com/client/v4}"
+# The address the token goes to must be https (an override is for test servers behind https): any other
+# is refused, and the calls then fail at once on a name that does not exist, instead of sending the token in the clear.
+case "$CLOUDFLARE_API" in https://*) ;; *) echo "Cloudflare: CLOUDFLARE_API_BASE must be an https:// address; it is not used" >&2; CLOUDFLARE_API="https://refused.invalid" ;; esac
 # The key goes with every call: an http:// base would send it in clear text. Only https (and, in tests, localhost).
 case "$CLOUDFLARE_API" in
   https://*) ;;
@@ -138,7 +141,7 @@ cf_call() {
     fi
     printf '%s' "$out" | jq "${CF_JQ:-.result}"; return
   fi
-  local args=(-sS --connect-timeout 10 --max-time 60 -X "$method" -H "Accept: application/json" -K -)
+  local args=(-sS --compressed -A "deploy-center-cli" --proto =https --proto-redir =https --connect-timeout 10 --max-time 60 -X "$method" -H "Accept: application/json" -K -)
   if [ "${1:-}" = -F ] || [ "${1:-}" = --form-string ]; then args+=("$@"); fi
   # The body from a 0600 file, like http_call: not an argument `ps` shows.
   local bodyf=""
@@ -148,17 +151,23 @@ cf_call() {
   # The doctor asks for the headers (rate limit) with CLOUDFLARE_HEADERS=<file>.
   [ -z "${CLOUDFLARE_HEADERS:-}" ] || args+=(-D "$CLOUDFLARE_HEADERS")
   err="$(mktemp)"
+  # Ctrl-C or kill: the temp files (a body can hold an environment value) go too, then the signal's exit status.
+  local old_int old_term; old_int="$(trap -p INT)"; old_term="$(trap -p TERM)"
+  # (single quotes: the handler runs inside this function, where the locals are still set)
+  trap 'rm -f "$err" "$bodyf"; exit 130' INT
+  trap 'rm -f "$err" "$bodyf"; exit 143' TERM
   for try in 1 2 3; do
     out="$(printf 'header = "Authorization: Bearer %s"\n' "$key" | curl "${args[@]}" -w '\n%{http_code}' "$CLOUDFLARE_API$path" 2>"$err")" || out=$'\n000'
     code="${out##*$'\n'}"; out="${out%$'\n'*}"
     case "$code" in
       429) [ "$try" -lt 3 ] && { sleep $((try * 3)); continue; } ;;
-      5*|000) [ "$method" = GET ] && [ "$try" -lt 3 ] && { sleep $((try * 2)); continue; } ;;
+      5*|000) [ "$method" = GET ] && [ "$try" -lt 3 ] && { sleep $((try * 2 + RANDOM % 3)); continue; } ;;
     esac
     break
   done
   [ "$code" != 000 ] || out="$(tail -n 1 "$err")"
   rm -f "$err" ${bodyf:+"$bodyf"}
+  trap - INT TERM; [ -z "$old_int" ] || eval "$old_int"; [ -z "$old_term" ] || eval "$old_term"
   # `|| ok=""`: an answer that is not JSON (an HTML 502, a curl error) must reach the message
   # below, not end the script without a word under set -e.
   local ok; ok="$(printf '%s' "$out" | jq -r '.success // false' 2>/dev/null)" || ok=""
@@ -571,7 +580,7 @@ cloudflare_set_key() {
   st="$(CLOUDFLARE_API_TOKEN="$key" cf_call GET /user/tokens/verify 2>/dev/null | jq -r '.status // empty')" || st=""
   [ "$st" = active ] || die "Cloudflare did not accept that token${st:+ (status: $st)}; nothing was saved"
   # On stdin to `security -i`: never an argument anyone can see.
-  printf 'add-generic-password -U -a %s -s %s -w %s\n' "$USER" "$CLOUDFLARE_KEYCHAIN" "$key" | security -i >/dev/null \
+  printf 'add-generic-password -U -a %s -s %s -w "%s"\n' "$USER" "$CLOUDFLARE_KEYCHAIN" "$key" | security -i >/dev/null \
     || die "The token works, but could not be saved in the keychain"
   # A new token may be for another account: the remembered one is looked for again.
   [ ! -s "$CLOUDFLARE_STATE" ] || cf_state_set 'del(.accountId)'

@@ -74,7 +74,7 @@ expect "the token is not in any logged call" "$(grep -c 'kyb_secret_token_123' "
 
 : > "$CALLS"
 expect "set-key saves a working token" "$(printf 'kyb_new_token\n' | koyeb_set_key 2>&1 | tail -n 1)" "Koyeb token saved and working."
-expect "set-key: the token went to security on stdin" "$(grep -c '^security -i STDIN\[add-generic-password .* -s deploy-center-koyeb -w kyb_new_token\]' "$CALLS")" "1"
+expect "set-key: the token went to security on stdin" "$(grep -c '^security -i STDIN\[add-generic-password .* -s deploy-center-koyeb -w "kyb_new_token"\]' "$CALLS")" "1"
 expect "set-key: and was in no argument" "$(grep -c '^security add' "$CALLS"):$(grep '^curl' "$CALLS" | grep -c kyb_new_token)" "0:0"
 : > "$CALLS"
 expect "set-key refuses a token Koyeb does not take" "$(printf 'kyb_bad\n' | CURLSTUB=401 koyeb_set_key 2>&1 | tail -n 1 | grep -c 'nothing was saved'):$(grep -c '^security -i' "$CALLS")" "1:0"

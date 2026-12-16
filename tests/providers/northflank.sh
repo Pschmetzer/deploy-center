@@ -89,7 +89,7 @@ expect "a 429 on a list ends with the reason" "$(CURLSTUB=429 northflank_json 2>
 
 : > "$CALLS"
 expect "set-key saves a working token" "$(printf 'nf_new_token\n' | northflank_set_key 2>&1 | tail -n 1)" "Northflank token saved and working."
-expect "set-key: the token went to security on stdin" "$(grep -c '^security -i STDIN\[add-generic-password .* -s deploy-center-northflank -w nf_new_token\]' "$CALLS")" "1"
+expect "set-key: the token went to security on stdin" "$(grep -c '^security -i STDIN\[add-generic-password .* -s deploy-center-northflank -w "nf_new_token"\]' "$CALLS")" "1"
 expect "set-key: and was in no argument" "$(grep -c '^security add' "$CALLS"):$(grep '^curl' "$CALLS" | grep -c nf_new_token)" "0:0"
 : > "$CALLS"
 expect "set-key refuses a token Northflank does not take" "$(printf 'nf_bad\n' | CURLSTUB=401 northflank_set_key 2>&1 | tail -n 1 | grep -c 'nothing was saved'):$(grep -c '^security -i' "$CALLS")" "1:0"

@@ -29,7 +29,8 @@ while [ $# -gt 0 ]; do
 done
 
 # Which suites does a changed file belong to? A suite runs when a changed path starts with one of its patterns
-# (tests/suites-map.txt), or when the suite file itself, tests/lib, tests/fixtures or tests/all.sh changed.
+# (tests/suites-map.txt), or when the suite file itself, tests/lib, tests/suites*.txt or tests/all.sh changed
+# (a fixture runs the suites its path is mapped to in tests/suites-map.txt, not every suite).
 changed_files=""
 if [ "$changed" = 1 ]; then
   if [ -n "${CHANGED_FILES+x}" ]; then

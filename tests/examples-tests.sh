@@ -95,6 +95,21 @@ expect "hook_run: the tar is there" "$(ls "$tmp"/hbk/deploys-*.tar 2>/dev/null |
 trace="$(TELEGRAM_BOT_TOKEN=1:SECRETTOKEN DEPLOYS_BOT_CHATS='' bash -x examples/telegram-waiting-bot.sh 2>&1)"
 expect "telegram bot: bash -x does not print the token" "$(printf '%s\n' "$trace" | grep -c SECRETTOKEN)" 0
 
+# The bot's api(): an empty body is `{}` (not `{\}` as `${2:-{\}}` gives under bash 3.2), and a 429 hands back the seconds Telegram asks for.
+mkdir -p "$tmp/tgbin"
+cat > "$tmp/tgbin/curl" <<'SH'
+#!/bin/bash
+cat > /dev/null
+prev=""; for a in "$@"; do [ "$prev" = --data-binary ] && printf '%s' "$a" > "$TGBODY"; prev="$a"; done
+if [ -n "${TG429:-}" ]; then printf '%s\n429' '{"ok":false,"error_code":429,"parameters":{"retry_after":17}}'; else printf '%s\n200' '{"ok":true,"result":[]}'; fi
+SH
+chmod +x "$tmp/tgbin/curl"
+sed -n '/^api() {/,/^}/p' examples/telegram-waiting-bot.sh > "$tmp/tg-api.sh"
+tgrun() { TGBODY="$tmp/tgbody" PATH="$tmp/tgbin:$PATH" TELEGRAM_BOT_TOKEN=1:fixture /bin/bash -c '. "$1"; shift; api "$@"; echo " rc=$?"' _ "$tmp/tg-api.sh" "$@"; }
+tgrun getMe >/dev/null
+expect "telegram bot: an empty body is {} (also under bash 3.2)" "$(cat "$tmp/tgbody")" "{}"
+expect "telegram bot: a 429 hands back retry_after" "$(TG429=1 tgrun getUpdates '{"a":1}')" "17 rc=2"
+
 # 9. post-deploy-github-deployment.sh: one deployment with a JSON body, then a status; a project not in the map is left alone
 mkdir -p "$tmp/ghbin" "$tmp/ghcfg"
 cat > "$tmp/ghbin/gh" <<'SH'

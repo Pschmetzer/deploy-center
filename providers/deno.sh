@@ -16,6 +16,9 @@
 
 DENO_KEYCHAIN="deploy-center-deno"
 DENO_API="${DENO_API:-https://api.deno.com/v1}"
+# The address the token goes to must be https (an override is for test servers behind https): any other
+# is refused, and the calls then fail at once on a name that does not exist, instead of sending the token in the clear.
+case "$DENO_API" in https://*) ;; *) echo "Deno Deploy: DENO_API must be an https:// address; it is not used" >&2; DENO_API="https://refused.invalid" ;; esac
 
 _sl="$(dirname "${BASH_SOURCE[0]}")/../lib/standalone.sh"
 # shellcheck source=../lib/standalone.sh
@@ -98,7 +101,7 @@ deno_ready() { command -v curl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 
 # deno_projects: every project as one array, 100 per page (limit/page), at most 20 pages. A page that
 # repeats the first project of the one before (an API that ignores page) ends the read.
 deno_projects() {
-  local org out all="[]" page=1 n first prev=""
+  local org out pages="" page=1 n first prev=""
   org="$(deno_org)" || return 1
   while :; do
     out="$(deno_call GET "/organizations/$org/projects?limit=100$([ "$page" = 1 ] || printf '&page=%s' "$page")")" || return 1
@@ -106,12 +109,12 @@ deno_projects() {
     n="$(printf '%s' "$out" | jq 'length')"
     first="$(printf '%s' "$out" | jq -r '.[0].name // ""')"
     [ -z "$prev" ] || [ "$first" != "$prev" ] || break
-    all="$(printf '%s' "$out" | jq -c --argjson a "$all" '$a + .')"
+    pages="$pages$(printf '%s' "$out" | jq -c '.')"$'\n'  # joined through stdin below: --argjson is capped near 128 KiB
     [ "$n" -ge 100 ] || break
     [ "$page" -lt 20 ] || { echo "Deno Deploy: more than 2000 projects, stopped reading" >&2; return 1; }
     prev="$first"; page=$((page + 1))
   done
-  printf '%s' "$all"
+  printf '%s' "$pages" | jq -cs 'add // []'
 }
 
 deno_deployments() {  # deno_deployments <project id> [n]: newest first (20 unless n is given)
@@ -166,7 +169,7 @@ deno_json() {
     [ -n "$name" ] || continue
     n=$((n + 1))
     (
-      if ds="$(deno_deployments_prod "$name" 2>&1)"; then row="$(jq -nc --arg n "$name" --argjson ds "$ds" '{name:$n, ds:$ds}')"
+      if ds="$(deno_deployments_prod "$name" 2>&1)"; then row="$(printf '%s' "$ds" | jq -c --arg n "$name" '{name:$n, ds:.}')"
       else row="$(jq -nc --arg n "$name" --arg e "$ds" '{name:$n, ds:[], err:$e}')"; fi
       printf '%s\n' "$row" > "$tmpd/$n"
     ) &
@@ -275,7 +278,7 @@ deno_set_key() {
   [ -n "$key" ] || die "Pipe the token in: pbpaste | deploys deno set-key"
   case "$key" in *[[:space:]]*|*\'*|*\"*|*\\*|*[[:cntrl:]]*) die "That does not look like a Deno Deploy token" ;; esac
   ( DENO_DEPLOY_TOKEN="$key"; key_of() { printf '%s' "$DENO_DEPLOY_TOKEN"; }; deno_projects >/dev/null ) || die "Deno Deploy did not accept that token; nothing was saved"
-  printf 'add-generic-password -U -a %s -s %s -w %s\n' "${USER:-$(id -un)}" "$DENO_KEYCHAIN" "$key" | security -i >/dev/null \
+  printf 'add-generic-password -U -a %s -s %s -w "%s"\n' "${USER:-$(id -un)}" "$DENO_KEYCHAIN" "$key" | security -i >/dev/null \
     || die "The token works, but could not be saved in the keychain"
   echo "Deno Deploy token saved and working."
 }

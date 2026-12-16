@@ -15,6 +15,9 @@
 
 FLY_KEYCHAIN="deploy-center-fly"
 FLY_API="${FLY_API:-https://api.machines.dev/v1}"
+# The address the token goes to must be https (an override is for test servers behind https): any other
+# is refused, and the calls then fail at once on a name that does not exist, instead of sending the token in the clear.
+case "$FLY_API" in https://*) ;; *) echo "Fly.io: FLY_API must be an https:// address; it is not used" >&2; FLY_API="https://refused.invalid" ;; esac
 
 _sl="$(dirname "${BASH_SOURCE[0]}")/../lib/standalone.sh"
 # shellcheck source=../lib/standalone.sh
@@ -122,7 +125,7 @@ fly_json() {
     [ -n "$name" ] || continue
     n=$((n + 1))
     (
-      if ms="$(fly_machines "$name" 2>&1)"; then row="$(jq -nc --arg n "$name" --argjson ms "$ms" '{name:$n, ms:$ms}')"
+      if ms="$(fly_machines "$name" 2>&1)"; then row="$(printf '%s' "$ms" | jq -c --arg n "$name" '{name:$n, ms:.}')"
       else row="$(jq -nc --arg n "$name" --arg e "$ms" '{name:$n, ms:[], err:$e}')"; fi
       printf '%s\n' "$row" > "$tmpd/$n"
     ) &
@@ -138,13 +141,16 @@ fly_json() {
       | ($m | sort_by(.updated_at // "") | last // {}) as $new
       | ([$m[] | mphase]) as $ph
       | ([$m[] | select(.state == "started")] | length) as $up
-      # deploy restarts the running machines: with none running there is nothing it can do.
-      | {name:$a.name, id:$a.name, auto:false, deployable:($up > 0),
-         paused:(($m | length) > 0 and $up == 0),
+      | ([$m[] | select(.state == "stopped" or .state == "suspended") | select(crashed | not)] | length) as $idle
+      # deploy restarts the running machines, or starts the stopped ones (autostop is normal on Fly,
+      # an app that is all stopped is not "paused"): with neither there is nothing it can do.
+      | {name:$a.name, id:$a.name, auto:false, deployable:($up > 0 or $idle > 0),
+         paused:false,
          repo:null, ref:null, domain:($a.name + ".fly.dev"), url:("https://" + $a.name + ".fly.dev"),
          dashboardUrl:("https://fly.io/apps/" + $a.name),
          lastAt:($new.updated_at | t), lastState:($new.state // null), lastSha:null,
-         lastMsg:(($new.config.metadata.fly_release_version // null) | if . then "release v\(.)" else null end),
+         lastMsg:([(($new.config.metadata.fly_release_version // null) | if . then "release v\(.)" else empty end),
+                   ($new.image_ref // {} | if (.repository // "") != "" then "image \(.repository):\(.tag // ((.digest // "") | .[0:19]))" else empty end)] | if length > 0 then join(", ") else null end),
          fetchError:(.err // null),
          phase:(if .err then null elif ($ph | length) == 0 then null
                 elif ($ph | index("failed")) then "failed" elif ($ph | index("building")) then "building"
@@ -162,7 +168,7 @@ fly_logs() { die "Fly.io cannot show logs from here: use \`fly logs -a $1\`"; }
 # fly_deploy_json <app>: restart the machines that are running, one after another, on the image
 # they have. The id is the first machine; its state is what `status` follows.
 fly_deploy_json() {
-  local app="${1:-}" ms ids first id lock="" n=0 done_="" out
+  local app="${1:-}" ms ids first id lock="" n=0 done_="" out verb=restart
   shift || true
   while [ $# -gt 0 ]; do
     case "$1" in
@@ -177,17 +183,23 @@ fly_deploy_json() {
   if declare -F start_lock >/dev/null; then lock="$(start_lock "fly-$app")" || exit 1; fi
   ms="$(fly_machines "$app")" || { rm -f "$lock"; die "Fly.io: could not read the machines of $app"; }
   ids="$(printf '%s' "$ms" | jq -r '.[] | select(.state == "started") | .id')"
-  [ -n "$ids" ] || { rm -f "$lock"; die "Fly.io: $app has no running machine to restart"; }
+  # Autostop leaves an idle app with every machine stopped: then start those (not the crashed ones).
+  if [ -z "$ids" ]; then
+    verb=start
+    ids="$(printf '%s' "$ms" | jq -r "$FLY_JQ"'.[] | select(.state == "stopped" or .state == "suspended") | select(crashed | not) | .id')"
+  fi
+  [ -n "$ids" ] || { rm -f "$lock"; die "Fly.io: $app has no running or stopped machine to restart"; }
   first="$(printf '%s\n' "$ids" | head -n 1)"
   while IFS= read -r id; do
     [ -n "$id" ] || continue
     case "$id" in *[!A-Za-z0-9]*) rm -f "$lock"; die "Fly.io: odd machine id \"$id\"" ;; esac
-    if ! out="$(fly_call POST "/apps/$app/machines/$id/restart" 2>&1)"; then
-      rm -f "$lock"; die "Fly.io: restarting machine $id of $app failed${done_:+ (restarted before: $done_)}: $out"
+    if ! out="$(fly_call POST "/apps/$app/machines/$id/$verb" 2>&1)"; then
+      rm -f "$lock"; die "Fly.io: ${verb}ing machine $id of $app failed${done_:+ (restarted before: $done_)}: $out"
     fi
     done_="${done_:+$done_ }$id"; n=$((n + 1))
     # The next one only when this one runs again: restarting all at once could leave nothing serving.
-    if ! out="$(fly_call GET "/apps/$app/machines/$id/wait?state=started&timeout=60" 2>&1)"; then
+    # The wait lasts up to 60 s; curl waits 75, so a slow start is not read as "no answer" and asked again.
+    if ! out="$(HTTP_MAX_TIME=75 fly_call GET "/apps/$app/machines/$id/wait?state=started&timeout=60" 2>&1)"; then
       rm -f "$lock"; die "Fly.io: machine $id of $app did not start again (restarted: $done_); the others were left running: $out"
     fi
   done <<< "$ids"

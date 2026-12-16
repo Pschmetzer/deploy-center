@@ -121,7 +121,7 @@ expect "a 401 says how to get a fresh token" "$( (CURLSTUB=401 firebase_json) 2>
 # set-key
 : > "$CALLS"
 expect "set-key saves a working token" "$(printf 'ya29.new\n' | firebase_set_key 2>&1 | tail -n 1 | cut -c1-34)" "Firebase access token saved and wo"
-expect "set-key: the token went to security on stdin" "$(grep -c '^security -i STDIN\[add-generic-password .* -s deploy-center-firebase -w ya29.new\]' "$CALLS")" "1"
+expect "set-key: the token went to security on stdin" "$(grep -c '^security -i STDIN\[add-generic-password .* -s deploy-center-firebase -w "ya29.new"\]' "$CALLS")" "1"
 : > "$CALLS"
 expect "set-key refuses a token Google does not take" "$(printf 'ya29.bad\n' | CURLSTUB=401 firebase_set_key 2>&1 | grep -c 'nothing was saved'):$(grep -c '^security -i' "$CALLS")" "1:0"
 expect "set-key refuses a space or a quote" "$(printf 'a b\n' | firebase_set_key 2>&1 | grep -c 'does not look like'):$(printf 'a"b\n' | firebase_set_key 2>&1 | grep -c 'does not look like')" "1:1"

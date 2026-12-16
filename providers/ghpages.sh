@@ -20,6 +20,9 @@
 
 GHPAGES_KEYCHAIN="deploy-center-ghpages"
 GHPAGES_API="${GHPAGES_API:-https://api.github.com}"
+# The address the token goes to must be https (an override is for test servers behind https): any other
+# is refused, and the calls then fail at once on a name that does not exist, instead of sending the token in the clear.
+case "$GHPAGES_API" in https://*) ;; *) echo "GitHub Pages: GHPAGES_API must be an https:// address; it is not used" >&2; GHPAGES_API="https://refused.invalid" ;; esac
 
 _sl="$(dirname "${BASH_SOURCE[0]}")/../lib/standalone.sh"
 # shellcheck source=../lib/standalone.sh
@@ -151,7 +154,8 @@ ghpages_json() {
         fi
         if pg="$(ghpages_call GET "/repos/$repo/pages" 2>&1)" && printf '%s' "$pg" | jq -e 'type == "object"' >/dev/null 2>&1; then :
         else pg='null'; fi
-        row="$(jq -nc --argjson s "$s" --argjson r "$run" --argjson p "$pg" '{site:$s, runs:$r, pages:$p}')"
+        # Runs go in through stdin (a 30-run answer is ~150 KB, over the --argjson argument limit).
+        row="$(printf '%s\n%s\n' "$run" "$pg" | jq -sc --argjson s "$s" '{site:$s, runs:.[0], pages:.[1]}')"
       else
         row="$(jq -nc --argjson s "$s" --arg e "$run" '{site:$s, runs:[], pages:null, err:$e}')"
       fi
@@ -326,7 +330,7 @@ ghpages_set_key() {
   [ -z "$first" ] || probe="/repos/$first/actions/runs?per_page=1"
   ( GITHUB_PAGES_TOKEN="$key"; key_of() { printf '%s' "$GITHUB_PAGES_TOKEN"; }; ghpages_call GET "$probe" >/dev/null ) \
     || die "GitHub did not accept that token${first:+ for the runs of $first (it needs Actions: read and write)}; nothing was saved"
-  printf 'add-generic-password -U -a %s -s %s -w %s\n' "${USER:-$(id -un)}" "$GHPAGES_KEYCHAIN" "$key" | security -i >/dev/null \
+  printf 'add-generic-password -U -a %s -s %s -w "%s"\n' "${USER:-$(id -un)}" "$GHPAGES_KEYCHAIN" "$key" | security -i >/dev/null \
     || die "The token works, but could not be saved in the keychain"
   echo "GitHub token saved and working."
 }

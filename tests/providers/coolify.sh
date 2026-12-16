@@ -313,7 +313,7 @@ reset
 out="$( unset COOLIFY_TOKEN; echo "1|goodtoken" | coolify_set_key 2>&1 )"; rc=$?
 expect "set-key: exit 0" "$rc" 0
 expect "set-key: tried first" "$(calls 'curl GET .*/api/v1/applications ')" 1
-expect "set-key: saved via stdin" "$(grep -c 'security -i STDIN\[add-generic-password -U -a tester -s deploy-center-coolify -w 1|goodtoken\]' "$CALLS")" 1
+expect "set-key: saved via stdin" "$(grep -c 'security -i STDIN\[add-generic-password -U -a tester -s deploy-center-coolify -w "1|goodtoken"\]' "$CALLS")" 1
 expect "set-key: token never an argument" "$(grep -- 'goodtoken' "$CALLS" | grep -vc 'STDIN\[')" 0
 out="$(printf '' | coolify_set_key 2>&1)"; rc=$?
 expect "set-key: empty refused" "$rc" 1

@@ -26,6 +26,9 @@ declare -F curl_url_cfg >/dev/null || curl_url_cfg() {  # (lib/http.sh has the s
   printf 'url = "%s"\n' "$(printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g')"
 }
 DIGITALOCEAN_API="${DIGITALOCEAN_API:-https://api.digitalocean.com}"
+# The address the token goes to must be https (an override is for test servers behind https): any other
+# is refused, and the calls then fail at once on a name that does not exist, instead of sending the token in the clear.
+case "$DIGITALOCEAN_API" in https://*) ;; *) echo "DigitalOcean: DIGITALOCEAN_API must be an https:// address; it is not used" >&2; DIGITALOCEAN_API="https://refused.invalid" ;; esac
 DIGITALOCEAN_KEYCHAIN="deploy-center-digitalocean"
 DIGITALOCEAN_DASHBOARD="https://cloud.digitalocean.com/apps"
 
@@ -98,7 +101,7 @@ digitalocean_call() {
     [ -z "${DIGITALOCEAN_TOKEN:-}" ] || fix="check DIGITALOCEAN_TOKEN in the environment; it needs read and update scope for apps"
     digitalocean_http "$method" "$DIGITALOCEAN_API$path" "" "$key" "$fix"; return
   fi
-  local args=(-sS --connect-timeout 10 --max-time 60 -X "$method" -H "Accept: application/json" -K -)
+  local args=(-sS --compressed -A "deploy-center-cli" --proto =https --proto-redir =https --connect-timeout 10 --max-time 60 -X "$method" -H "Accept: application/json" -K -)
   # A body goes through a private file, not an argument: a spec can hold plain env values.
   if [ -n "$body" ]; then
     bodyf="$(umask 077; mktemp)"; printf '%s' "$body" > "$bodyf"
@@ -119,7 +122,7 @@ digitalocean_call() {
     # Only reads are repeated: a POST that timed out may have started a deployment already.
     case "$code" in
       429) [ "$try" -lt 3 ] && { sleep $((try * 3)); continue; } ;;
-      5*|000) [ "$method" = GET ] && [ "$try" -lt 3 ] && { sleep $((try * 2)); continue; } ;;
+      5*|000) [ "$method" = GET ] && [ "$try" -lt 3 ] && { sleep $((try * 2 + RANDOM % 3)); continue; } ;;
     esac
     break
   done
@@ -581,7 +584,7 @@ digitalocean_set_key() {
   ( DIGITALOCEAN_TOKEN="$key"; key_of() { printf '%s' "$DIGITALOCEAN_TOKEN"; }; digitalocean_call GET "/v2/apps?per_page=1" >/dev/null ) \
     || die "DigitalOcean did not accept that token; nothing was saved"
   # On stdin to `security -i`, so the token is never an argument anyone can see.
-  printf 'add-generic-password -U -a %s -s %s -w %s\n' "${USER:-$(id -un)}" "$DIGITALOCEAN_KEYCHAIN" "$key" | security -i >/dev/null \
+  printf 'add-generic-password -U -a %s -s %s -w "%s"\n' "${USER:-$(id -un)}" "$DIGITALOCEAN_KEYCHAIN" "$key" | security -i >/dev/null \
     || die "The token works, but could not be saved in the keychain"
   echo "DigitalOcean token saved and working."
 }

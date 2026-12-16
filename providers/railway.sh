@@ -16,6 +16,9 @@
 
 RAILWAY_KEYCHAIN="deploy-center-railway"
 RAILWAY_API="${RAILWAY_API:-https://backboard.railway.com/graphql/v2}"
+# The address the token goes to must be https (an override is for test servers behind https): any other
+# is refused, and the calls then fail at once on a name that does not exist, instead of sending the token in the clear.
+case "$RAILWAY_API" in https://*) ;; *) echo "Railway: RAILWAY_API must be an https:// address; it is not used" >&2; RAILWAY_API="https://refused.invalid" ;; esac
 
 _sl="$(dirname "${BASH_SOURCE[0]}")/../lib/standalone.sh"
 # shellcheck source=../lib/standalone.sh
@@ -41,24 +44,37 @@ railway_key() {
 # http_call, which asks again after a 429. The token goes to curl on stdin. A GraphQL error comes
 # with HTTP 200, so it is checked here: the first message goes to stderr and the rc is 1.
 railway_gql() {
-  local q="$1" v="${2:-}" k qk body bf err out code hint="" fix="pbpaste | deploys railway set-key"
+  local q="$1" v="${2:-}" k qk body bf err hdr out code hint="" fix="pbpaste | deploys railway set-key"
   k="$(railway_key)" || return 1
   # Escaped for curl's config line; a control character is refused without a call (see heroku_call).
   qk="$(curl_cfg_quote "$k")" || { echo "Railway: the token has a line break or control character in it (a paste mistake?): set it again without" >&2; return 1; }
   [ -n "$v" ] || v='{}'
   [ -z "${RAILWAY_API_TOKEN:-}" ] || fix="check RAILWAY_API_TOKEN in the environment"
   body="$(jq -nc --arg q "$q" --argjson v "$v" '{query:$q, variables:$v}')" || return 1
-  bf="$(mktemp)"; err="$(mktemp)"; printf '%s' "$body" > "$bf"
-  local try
+  bf="$(mktemp)"; err="$(mktemp)"; hdr="$(mktemp)"; printf '%s' "$body" > "$bf"
+  local try wait
+  # Ctrl-C or kill: the temp files (a body can hold an environment value) go too, then the signal's exit status.
+  local old_int old_term; old_int="$(trap -p INT)"; old_term="$(trap -p TERM)"
+  # (single quotes: the handler runs inside this function, where the locals are still set)
+  trap 'rm -f "$bf" "$err" "$hdr"; exit 130' INT
+  trap 'rm -f "$bf" "$err" "$hdr"; exit 143' TERM
   for try in 1 2 3; do
-    out="$(printf 'header = "Authorization: Bearer %s"\n' "$qk" | curl -sS --connect-timeout 10 --max-time 60 -X POST \
-      -H "Content-Type: application/json" -H "Accept: application/json" -K - --data-binary "@$bf" -w '\n%{http_code}' "$RAILWAY_API" 2>"$err")" || out=$'\n000'
+    : > "$hdr"
+    out="$(printf 'header = "Authorization: Bearer %s"\n' "$qk" | curl -sS --compressed -A "deploy-center-cli" --proto =https --proto-redir =https --connect-timeout 10 --max-time 60 -X POST \
+      -H "Content-Type: application/json" -H "Accept: application/json" -D "$hdr" -K - --data-binary "@$bf" -w '\n%{http_code}' "$RAILWAY_API" 2>"$err")" || out=$'\n000'
     code="${out##*$'\n'}"; out="${out%$'\n'*}"
     [ "$code" != 000 ] || out="$(tail -n 1 "$err")"
-    case "$q:$code" in query*:429|query*:5*|query*:000) [ "$try" -lt 3 ] && { sleep $((try * 2)); continue; } ;; esac
+    # Retry-After as http_call reads it: up to 60 s is waited out, more is reported at once.
+    case "$q:$code" in
+      query*:429) wait="$(declare -F http_retry_after >/dev/null && http_retry_after "$hdr" 2>/dev/null)"
+        if [ -n "$wait" ] && [ "$wait" -gt 60 ]; then break; fi
+        [ "$try" -lt 3 ] && { sleep "${wait:-$((try * 2 + RANDOM % 3))}"; continue; } ;;
+      query*:5*|query*:000) [ "$try" -lt 3 ] && { sleep $((try * 2 + RANDOM % 3)); continue; } ;;
+    esac
     break
   done
-  rm -f "$bf" "$err"
+  rm -f "$bf" "$err" "$hdr"
+  trap - INT TERM; [ -z "$old_int" ] || eval "$old_int"; [ -z "$old_term" ] || eval "$old_term"
   if [[ "$code" != 2* ]]; then
     case "$code" in
       000) hint=" (no answer: network or timeout)" ;;
@@ -114,7 +130,8 @@ railway_items() {
   # Projects come 50 at a time; pageInfo says whether another page follows (at most 20 pages).
   while [ "$n" -lt 20 ]; do
     d="$(railway_gql "$RAILWAY_LIST_Q" "$(jq -nc --arg a "$after" 'if $a == "" then {} else {a:$a} end')")" || return 1
-    all="$(jq -nc --argjson a "$all" --argjson b "$d" '$a | .projects.edges += ($b.projects.edges // [])' 2>/dev/null)" \
+    # Both documents go in through stdin: --argjson is capped near 128 KiB, a 50-project page is not.
+    all="$(printf '%s\n%s\n' "$all" "$d" | jq -sc '.[0] as $a | .[1] as $b | $a | .projects.edges += ($b.projects.edges // [])' 2>/dev/null)" \
       || { echo "Railway answered without a project list" >&2; return 1; }
     more="$(printf '%s' "$d" | jq -r 'if .projects.pageInfo.hasNextPage == true then (.projects.pageInfo.endCursor // "") else "" end' 2>/dev/null)"
     [ -n "$more" ] && [ "$more" != "$after" ] || break
@@ -129,7 +146,7 @@ railway_items() {
     pn=0
     while [ -n "$cur" ] && [ "$pn" -lt 20 ]; do
       pd="$(railway_gql "$RAILWAY_SERVICES_Q" "$(jq -nc --arg p "$pid" --arg a "$cur" '{p:$p, a:$a}')")" || break
-      all="$(jq -nc --argjson a "$all" --argjson b "$pd" --arg p "$pid" '$a | .projects.edges |= map(if .node.id == $p then
+      all="$(printf '%s\n%s\n' "$all" "$pd" | jq -sc --arg p "$pid" '.[0] as $a | .[1] as $b | $a | .projects.edges |= map(if .node.id == $p then
           .node.services.edges += ($b.project.services.edges // []) | .node.services.pageInfo = ($b.project.services.pageInfo // {hasNextPage:false}) else . end)' 2>/dev/null)" || break
       more="$(printf '%s' "$pd" | jq -r 'if .project.services.pageInfo.hasNextPage == true then (.project.services.pageInfo.endCursor // "") else "" end' 2>/dev/null)"
       [ "$more" != "$cur" ] || break
@@ -371,7 +388,7 @@ railway_set_key() {
   [ -n "$key" ] || die "Pipe the token in: pbpaste | deploys railway set-key"
   case "$key" in *\'*|*\"*|*\\*|*[[:space:]]*|*[[:cntrl:]]*) die "That does not look like a Railway token" ;; esac
   ( RAILWAY_API_TOKEN="$key"; key_of() { printf '%s' "$RAILWAY_API_TOKEN"; }; railway_items >/dev/null ) || die "Railway did not accept that token; nothing was saved"
-  printf 'add-generic-password -U -a %s -s %s -w %s\n' "${USER:-$(id -un)}" "$RAILWAY_KEYCHAIN" "$key" | security -i >/dev/null \
+  printf 'add-generic-password -U -a %s -s %s -w "%s"\n' "${USER:-$(id -un)}" "$RAILWAY_KEYCHAIN" "$key" | security -i >/dev/null \
     || die "The token works, but could not be saved in the keychain"
   echo "Railway token saved and working."
 }

@@ -322,7 +322,7 @@ reset
 out="$( unset NETLIFY_AUTH_TOKEN; echo "good-token" | netlify_set_key 2>&1 )"; rc=$?
 expect "set-key: exit 0" "$rc" 0
 expect "set-key: checked with /user" "$(calls 'curl GET .*/api/v1/user')" 1
-expect "set-key: saved via stdin" "$(grep -c 'security -i STDIN\[add-generic-password -U -a tester -s deploy-center-netlify -w good-token\]' "$CALLS")" 1
+expect "set-key: saved via stdin" "$(grep -c 'security -i STDIN\[add-generic-password -U -a tester -s deploy-center-netlify -w "good-token"\]' "$CALLS")" 1
 expect "set-key: token never an argument" "$(grep -- 'good-token' "$CALLS" | grep -vc 'STDIN\[')" 0
 # Pagination edges: exactly 100 on page 1 asks for page 2 (empty: done); a page that is not a list
 # ends the read with a reason; a host that ignores `page` stops at 100 pages.

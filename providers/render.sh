@@ -48,12 +48,13 @@ render_key_safe() {
 render_ready() { ( render_key ) >/dev/null 2>&1; }
 
 # How long to wait after a 429 (try 1 or 2): Render's Retry-After in seconds from the header
-# file curl wrote (-D), at most 30 s; without one 3 s, then 6 s.
+# file curl wrote (-D), the same rule as http_call: up to 60 s is waited out, more is "stop" (the
+# 429 is reported as it is, not cut short and run into the next one). Without one 3 s, then 6 s.
 render_wait() {
   local s
-  s="$(tr -d '\r' < "$2" 2>/dev/null | awk -F': *' 'tolower($1) == "retry-after" && $2 ~ /^[0-9]+$/ { print $2; exit }')"
-  [ -n "$s" ] || s=$(( $1 * 3 ))
-  [ "$s" -le 30 ] || s=30
+  s="$(tr -d '\r' < "$2" 2>/dev/null | awk -F': *' 'tolower($1) == "retry-after" && $2 ~ /^[0-9]+$/ { print substr($2, 1, 9); exit }')"
+  [ -n "$s" ] || s=$(( $1 * 3 + RANDOM % 3 ))
+  [ "$s" -le 60 ] || s=stop
   echo "$s"
 }
 par_fn render_wait
@@ -63,12 +64,17 @@ render_call() {
   local method="$1" path="$2" body="${3:-}" key out code
   key="$(render_key_safe)" || exit 1
   # A hung connection must not hang the app: 10 s to connect, 60 s in all.
-  local args=(-sS --connect-timeout 10 --max-time 60 -X "$method" -H "Accept: application/json" -K -)
+  local args=(-sS --compressed -A "deploy-center-cli" --proto =https --proto-redir =https --connect-timeout 10 --max-time 60 -X "$method" -H "Accept: application/json" -K -)
   # The body through a file (0600), not --data on the command line: it can hold an environment
   # variable's value, and `ps` shows every argument to every account on this Mac.
-  local try err hdr bodyf=""; err="$(mktemp)"; hdr="$(mktemp)"
+  local try err hdr w bodyf=""; err="$(mktemp)"; hdr="$(mktemp)"
   if [ -n "$body" ]; then bodyf="$(mktemp)"; printf '%s' "$body" > "$bodyf"; args+=(-H "Content-Type: application/json" --data-binary "@$bodyf"); fi
   args+=(-D "$hdr")
+  # Ctrl-C or kill: the temp files (a body can hold an environment value) go too, then the signal's exit status.
+  local old_int old_term; old_int="$(trap -p INT)"; old_term="$(trap -p TERM)"
+  # (single quotes: the handler runs inside this function, where the locals are still set)
+  trap 'rm -f "$err" "$hdr" "$bodyf"; exit 130' INT
+  trap 'rm -f "$err" "$hdr" "$bodyf"; exit 143' TERM
   for try in 1 2 3; do
     : > "$hdr"
     # A curl failure (no network, timeout) is code 000 here, not a silent stop under set -e.
@@ -77,18 +83,22 @@ render_call() {
     # 429 (rate limit), 5xx and network errors: wait and ask again. Only reads are repeated:
     # a POST that timed out may have started a build already.
     case "$code" in
-      429) [ "$try" -lt 3 ] && { sleep "$(render_wait "$try" "$hdr")"; continue; } ;;
-      5*|000) [ "$method" = GET ] && [ "$try" -lt 3 ] && { sleep $((try * 2)); continue; } ;;
+      429) if [ "$try" -lt 3 ]; then w="$(render_wait "$try" "$hdr")"; [ "$w" != stop ] || break; sleep "$w"; continue; fi ;;
+      5*|000) [ "$method" = GET ] && [ "$try" -lt 3 ] && { sleep $((try * 2 + RANDOM % 3)); continue; } ;;
     esac
     break
   done
   [ "$code" != 000 ] || out="$(tail -n 1 "$err")"
   rm -f "$err" "$hdr" ${bodyf:+"$bodyf"}
+  trap - INT TERM; [ -z "$old_int" ] || eval "$old_int"; [ -z "$old_term" ] || eval "$old_term"
   if [[ "$code" != 2* ]]; then
     local hint="" fix="deploys render set-key"
     [ -n "${RENDER_API_KEY:-}" ] && fix="check RENDER_API_KEY in the environment"
-    case "$code" in 000) hint=" (no answer: network or timeout)";; 401|403) hint=" (the Render key is wrong or expired: $fix)";; 404) hint=" (not found: renamed or deleted?)";; 429) hint=" (rate limit, asked 3 times: try again in a minute)";; 5*) hint=" (Render had a problem${try:+, asked $try times}: try again later)";; esac
-    die "Render $method $path -> HTTP $code$hint: $out"
+    case "$code" in 000) hint=" (no answer: network or timeout)";; 401|403) hint=" (the Render key is wrong or expired: $fix)";; 404) hint=" (not found: renamed or deleted?)";; 429) hint=" (rate limit, asked ${try:-3} time(s): try again in a minute)";; 5*) hint=" (Render had a problem${try:+, asked $try times}: try again later)";; esac
+    # One line of at most 200 characters: a proxy's HTML page must not fill the screen.
+    local msg; msg="$(printf '%s' "$out" | jq -r '.message // .error // empty' 2>/dev/null | head -n 1)" || msg=""
+    [ -n "$msg" ] || msg="$out"
+    die "Render $method $path -> HTTP $code$hint: $(printf '%s' "$msg" | tr '\r\n\t' '   ' | cut -c1-200)"
   fi
   printf '%s' "$out"
 }
@@ -286,17 +296,17 @@ render_last_of() {
   # Eight of these run at once: this is where Render's rate limit (429) hits. Wait and ask again.
   # Like render_call: a time limit (a hung service must not hold one of the eight slots, and so
   # the whole list), and 5xx or no answer asked again too.
-  local raw code try body limit=10 hdr="$out/$id.hdr"
+  local raw code try w body limit=10 hdr="$out/$id.hdr"
   fetch_deploys() {
     case "$1" in ""|*[!0-9]*) set -- 10 ;; esac
     for try in 1 2 3; do
       : > "$hdr"
       raw="$(printf 'header = "Authorization: Bearer %s"\n' "$key" \
-        | curl -sS --connect-timeout 10 --max-time 60 -K - -D "$hdr" -w '\n%{http_code}' -H "Accept: application/json" "https://api.render.com/v1/services/$id/deploys?limit=$1")" || raw=$'\n000'
+        | curl -sS --compressed -A "deploy-center-cli" --proto =https --proto-redir =https --connect-timeout 10 --max-time 60 -K - -D "$hdr" -w '\n%{http_code}' -H "Accept: application/json" "https://api.render.com/v1/services/$id/deploys?limit=$1")" || raw=$'\n000'
       code="${raw##*$'\n'}"
       case "$code" in
-        429) [ "$try" -lt 3 ] && { sleep "$(render_wait "$try" "$hdr")"; continue; } ;;
-        5*|000) [ "$try" -lt 3 ] && { sleep $((try * 2)); continue; } ;;
+        429) if [ "$try" -lt 3 ]; then w="$(render_wait "$try" "$hdr")"; [ "$w" != stop ] || break; sleep "$w"; continue; fi ;;
+        5*|000) [ "$try" -lt 3 ] && { sleep $((try * 2 + RANDOM % 3)); continue; } ;;
       esac
       break
     done
@@ -502,7 +512,7 @@ render_set_key() {
   # Tried first, saved only when Render takes it: a typo must not replace a working key.
   ( RENDER_API_KEY="$key" render_call GET "/services?limit=1" >/dev/null ) || die "Render did not accept that key; nothing was saved"
   # Sent to `security -i` on stdin, so the key is never an argument anyone can see.
-  printf 'add-generic-password -U -a %s -s %s -w %s\n' "$USER" "$RENDER_KEYCHAIN_SERVICE" "$key" | security -i >/dev/null \
+  printf 'add-generic-password -U -a %s -s %s -w "%s"\n' "$USER" "$RENDER_KEYCHAIN_SERVICE" "$key" | security -i >/dev/null \
     || die "The key works, but could not be saved in the keychain"
   echo "Render key saved and working."
 }

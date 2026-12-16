@@ -19,6 +19,9 @@
 #                       url is the build hook: anyone with it can start a build. Kept private.
 
 NETLIFY_API="${NETLIFY_API:-https://api.netlify.com/api/v1}"
+# The address the token goes to must be https (an override is for test servers behind https): any other
+# is refused, and the calls then fail at once on a name that does not exist, instead of sending the token in the clear.
+case "$NETLIFY_API" in https://*) ;; *) echo "Netlify: NETLIFY_API must be an https:// address; it is not used" >&2; NETLIFY_API="https://refused.invalid" ;; esac
 # The key goes with every call: an http:// base would send it in clear text. Only https (and, in tests, localhost).
 case "$NETLIFY_API" in
   https://*) ;;
@@ -119,7 +122,7 @@ netlify_call() {
            esac ;;
     *) key="$(netlify_key)" || return 1; url="$NETLIFY_API$path" ;;
   esac
-  local args=(-sS --connect-timeout 10 --max-time 60 -X "$method" -H "Accept: application/json" -K -)
+  local args=(-sS --compressed -A "deploy-center-cli" --proto =https --proto-redir =https --connect-timeout 10 --max-time 60 -X "$method" -H "Accept: application/json" -K -)
   # The body from a 0600 file, like http_call: not an argument `ps` shows.
   local bodyf=""
   if [ -n "$body" ]; then bodyf="$(mktemp)"; chmod 600 "$bodyf"; printf '%s' "$body" > "$bodyf"
@@ -135,6 +138,11 @@ netlify_call() {
   cfg="url = \"$qurl\""; [ -z "$qkey" ] || cfg="$cfg"$'\n'"header = \"Authorization: Bearer $qkey\""
   local hdr; err="$(mktemp)"; hdr="$(mktemp)"
   args+=(-D "$hdr")
+  # Ctrl-C or kill: the temp files (a body can hold an environment value) go too, then the signal's exit status.
+  local old_int old_term; old_int="$(trap -p INT)"; old_term="$(trap -p TERM)"
+  # (single quotes: the handler runs inside this function, where the locals are still set)
+  trap 'rm -f "$err" "$hdr" "$bodyf"; exit 130' INT
+  trap 'rm -f "$err" "$hdr" "$bodyf"; exit 143' TERM
   for try in 1 2 3; do
     : > "$hdr"
     out="$(printf '%s\n' "$cfg" | curl "${args[@]}" -w '\n%{http_code}' 2>"$err")" || out=$'\n000'
@@ -142,7 +150,7 @@ netlify_call() {
     # Only reads are repeated: a POST that timed out may have started a build already.
     case "$code" in
       429) [ "$try" -lt 3 ] && { sleep "$(netlify_wait "$try" "$hdr")"; continue; } ;;
-      5*|000) [ "$method" = GET ] && [ "$try" -lt 3 ] && { sleep $((try * 2)); continue; } ;;
+      5*|000) [ "$method" = GET ] && [ "$try" -lt 3 ] && { sleep $((try * 2 + RANDOM % 3)); continue; } ;;
     esac
     break
   done
@@ -150,6 +158,7 @@ netlify_call() {
   # The doctor asks for the headers (rate limit) with NETLIFY_HEADERS=<file>.
   [ -z "${NETLIFY_HEADERS:-}" ] || cp "$hdr" "$NETLIFY_HEADERS" 2>/dev/null || true
   rm -f "$err" "$hdr" ${bodyf:+"$bodyf"}
+  trap - INT TERM; [ -z "$old_int" ] || eval "$old_int"; [ -z "$old_term" ] || eval "$old_term"
   if [[ "$code" != 2* ]]; then
     local hint="" fix="deploys netlify set-key" msg
     [ -n "${NETLIFY_AUTH_TOKEN:-}" ] && fix="check NETLIFY_AUTH_TOKEN in the environment"
@@ -677,7 +686,7 @@ netlify_set_key() {
   ( NETLIFY_AUTH_TOKEN="$key"; key_of() { printf '%s' "$NETLIFY_AUTH_TOKEN"; }; netlify_call GET /user >/dev/null ) \
     || die "Netlify did not accept that token; nothing was saved"
   # On stdin to `security -i`, so the token is never an argument anyone can see.
-  printf 'add-generic-password -U -a %s -s %s -w %s\n' "${USER:-$(id -un)}" "$NETLIFY_KEYCHAIN" "$key" | security -i >/dev/null \
+  printf 'add-generic-password -U -a %s -s %s -w "%s"\n' "${USER:-$(id -un)}" "$NETLIFY_KEYCHAIN" "$key" | security -i >/dev/null \
     || die "The token works, but could not be saved in the keychain"
   echo "Netlify token saved and working."
 }
