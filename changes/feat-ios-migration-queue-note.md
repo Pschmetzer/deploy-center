@@ -1,0 +1,1 @@
+- iPhone: the note "is waiting" now adds "a database migration among many changes. Deploy in parts?" when a project with 10 or more PRs (or 20 commits) waiting has a migration in its commit titles. It only warns; nothing is deployed.

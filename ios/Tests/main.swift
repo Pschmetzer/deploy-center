@@ -797,6 +797,16 @@ check(DeployWarnings.window(now: at(18, 16), calendar: cal) != nil && DeployWarn
       && DeployWarnings.window(now: at(19, 9), calendar: cal) != nil && DeployWarnings.window(now: at(16, 23), calendar: cal) == nil, "warning: Friday from 4 pm and the weekend")
 check(DeployWarnings.risks(["Add migration for orders", "Update dependencies", "Read a new env var"]).count == 3, "risk hints from commit titles")
 check(DeployWarnings.risks(["Fix a typo", "New header", "Tidy the environment page"]).isEmpty, "no risk hint for harmless titles")
+do {
+    var q = row("q", live: 0, commits: 24); q.pendingCommits = 24; q.pendingTitles = ["Add migration for orders"]
+    check(DeployWarnings.migrationInBigQueue(q), "big queue: a migration among 24 commits is flagged")
+    q.pendingCommits = 3; q.pendingPRs = 3
+    check(!DeployWarnings.migrationInBigQueue(q), "big queue: a small queue is not")
+    q.pendingPRs = 10
+    check(DeployWarnings.migrationInBigQueue(q), "big queue: ten PRs count")
+    q.pendingTitles = ["Fix a typo"]
+    check(!DeployWarnings.migrationInBigQueue(q), "big queue: no migration, no flag")
+}
 var risky = row("m", live: 0, commits: 1); risky.pendingTitles = ["Run the migration"]
 check(DeployWarnings.many([risky, three[0]], noteStore)?.hasSuffix(": m") == true && DeployWarnings.many([three[0]], noteStore) == nil, "deploy all: names the projects to look at")
 LogCache.url = FileManager.default.temporaryDirectory.appendingPathComponent("dc-tests-\(UUID().uuidString).json")

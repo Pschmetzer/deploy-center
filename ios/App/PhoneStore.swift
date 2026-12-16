@@ -1106,7 +1106,14 @@ final class PhoneStore: ObservableObject {
             else if (o?.building ?? false) && !p.building && !p.failed && p.liveState != nil && !p.canceled {
                 events.append(("live:" + p.key, p.key, L("\(p.shownName) is live", "\(p.shownName) ist live")))
             }
-            else if p.group == .waiting && o?.group != .waiting { events.append(("waiting:" + p.key, p.key, L("\(p.shownName) is waiting", "\(p.shownName) wartet"))) }
+            else if p.group == .waiting && o?.group != .waiting {
+                // A migration in a big queue: say so, and that smaller steps are safer (it never stops a deploy).
+                let text = DeployWarnings.migrationInBigQueue(p)
+                    ? L("\(p.shownName) is waiting: a database migration among many changes. Deploy in parts?",
+                        "\(p.shownName) wartet: eine Datenbank-Migration unter vielen Änderungen. In Teilen deployen?")
+                    : L("\(p.shownName) is waiting", "\(p.shownName) wartet")
+                events.append(("waiting:" + p.key, p.key, text))
+            }
         }
         for p in projects where seen.contains(p.provider) && !stale.contains(p.provider) && QueueAlarm.stuck(state: p.latestState, since: p.latestAt) {
             events.append(("queued:" + p.key, p.key, L("\(p.shownName) has been queued for 30 minutes", "\(p.shownName) ist seit 30 Minuten in der Warteschlange")))
