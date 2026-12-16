@@ -5,7 +5,7 @@
 # A fixture holds the body, a newline and the HTTP status (what `-w '\n%{http_code}'` prints).
 # No fixture: 404. CURLSTUB=401|403|429|503|empty|html|truncated|down answers every call with that error instead
 # (truncated: status 200, a JSON body cut in the middle). ratelimit120: 429 with "Retry-After: 120" (written to the -D / --dump-header
-# file when the caller asked for headers). slow: every call waits CURLSLOW seconds (default 1), then is answered from the fixtures.
+# file when the caller asked for headers; a fixture ending in 302 does the same with its body as the Location). slow: every call waits CURLSLOW seconds (default 1), then is answered from the fixtures.
 # The key comes on stdin (-K -) and must never be needed here. A provider that puts the URL
 # itself in that config (hook: `curl -K -` with url, request, output and write-out lines) gets
 # them read from it: then the body goes to the output file and only the status is printed. A provider
@@ -44,6 +44,8 @@ key="$(printf '%s' "$path" | sed 's/[^A-Za-z0-9.-]/_/g; s/_*$//')"
 for d in "${FIXTURES:?}"/*/; do
   [ "$(cat "$d/HOST" 2>/dev/null)" = "$host" ] || continue
   [ -f "$d/${m}_$key.json" ] || continue
+  # A fixture that ends in 302 is a redirect: its body is the Location, written to the -D file when the caller asked for headers.
+  if [ -n "$hdr" ] && [ "$(tail -n 1 "$d/${m}_$key.json")" = 302 ]; then printf 'HTTP/2 302\r\nLocation: %s\r\n\r\n' "$(sed '$d' "$d/${m}_$key.json")" > "$hdr"; fi
   if [ -n "$out" ]; then answer "$(cat "$d/${m}_$key.json")"; else cat "$d/${m}_$key.json"; fi
   exit 0
 done

@@ -18,7 +18,7 @@ Vercel und Render sind standardmäßig an; die anderen sind opt-in (`deploys pro
 | [Railway](railway.de.md) | nein | nein | ja | ja | ja | nein |
 | [Heroku](heroku.de.md) | nein | nein | nein | ja | ja | nein |
 | [Firebase Hosting](firebase.de.md) | nein | nein | nein | ja | nein | nein |
-| [GitHub Pages](ghpages.de.md) | nein | nein | ja | ja | nein | nein |
+| [GitHub Pages](ghpages.de.md) | nein | nein | ja | ja | ja | nein |
 | [Koyeb](koyeb.de.md) | nein | nein | nein | nein | nein | nein |
 | [Northflank](northflank.de.md) | nein | ja | nein | nein | nein | nein |
 | [Deno Deploy](deno.de.md) | nein | nein | nein | nein | nein | nein |
