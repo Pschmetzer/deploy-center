@@ -247,6 +247,7 @@ final class ReliefCenter: ObservableObject {
         var env = ProcessInfo.processInfo.environment; env["LC_ALL"] = "C"; p.environment = env
         let pipe = Pipe(); p.standardOutput = pipe; p.standardError = FileHandle.nullDevice
         guard (try? p.run()) != nil else { return "" }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 5) { if p.isRunning { kill(p.processIdentifier, SIGKILL) } }
         let data = pipe.fileHandleForReading.readDataToEndOfFile(); p.waitUntilExit()
         return String(decoding: data, as: UTF8.self)
     }

@@ -135,6 +135,7 @@ struct AutoshipStatus: Decodable {
 }
 
 struct AutoshipSettings: View {
+    @State private var showAllRuns = false
     @ObservedObject var store: Store
     @AppStorage("demoMode") private var demoMode = false
     @State private var config = AutoshipConfig.load()
@@ -237,7 +238,10 @@ struct AutoshipSettings: View {
 
             if let runs = status?.runs, !runs.isEmpty {
                 DisclosureGroup(L("Last runs", "Letzte Läufe")) {
-                    ForEach(runs.prefix(20)) { r in
+                    if runs.count > 20 {
+                        Button(showAllRuns ? L("Show fewer", "Weniger zeigen") : L("Show all \(runs.count)", "Alle \(runs.count) zeigen")) { showAllRuns.toggle() }.buttonStyle(.link)
+                    }
+                    ForEach(runs.prefix(showAllRuns ? runs.count : 20)) { r in
                         VStack(alignment: .leading, spacing: 1) {
                             Text(shown(r.project) + " · " + uiDate(Date(timeIntervalSince1970: r.at), date: .abbreviated, time: .shortened))
                             Text(Demo.scrub(r.text, items: allItems)).foregroundStyle(r.code == "failed" || r.code == "error" ? Color.warningText : .secondary)

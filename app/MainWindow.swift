@@ -671,9 +671,10 @@ struct ContentView: View {
 
     /// How many deploys "Stop all" ends (it ends them on every platform).
     private var stopAllText: String {
-        let n = allItems.filter { $0.state.isActive }.count
+        let active = allItems.filter { $0.state.isActive }, n = active.count
         return L("\(n) running or waiting \(n == 1 ? "deploy is" : "deploys are") cancelled.",
                  "\(n) \(n == 1 ? "laufender oder wartender Deploy wird" : "laufende oder wartende Deploys werden") abgebrochen.")
+            + "\n" + active.map { Demo.mask($0.name) }.sorted().joined(separator: ", ")
     }
 
     private var dialogs: some View {
