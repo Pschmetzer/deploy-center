@@ -174,7 +174,7 @@ final class PhoneStore: ObservableObject {
         for k in TokenKey.allCases { setOwnToken(k, "") }
         // Without the Mac's keys too nothing is left to show: clear what the keys' data left behind, as "Remove all keys" does.
         if linkedToken(.vercel) == nil && linkedToken(.render) == nil { wipeTraces() }
-        else { teamCache = nil; ETags.shared.removeAll(); HistoryCache.clear(); RenderDeps.shared.removeAll() }
+        else { teamCache = nil; ETags.shared.removeAll(); HistoryCache.clear(); RenderDeps.shared.removeAll(); LogCache.clear() }
         Task { await reload() }
     }
 
@@ -248,12 +248,12 @@ final class PhoneStore: ObservableObject {
     private func wipeTraces() {
         teamCache = nil
         ETags.shared.removeAll()
-        HistoryCache.clear(); RenderDeps.shared.removeAll(); RateGate.clear()
+        HistoryCache.clear(); LogCache.clear(); RenderDeps.shared.removeAll(); RateGate.clear()
         projects = []; errors = []; stale = []; loadedAt = nil; keyRefused = false
         try? FileManager.default.removeItem(at: Background.lastURL)
         if let url = DeploySnapshot.groupURL { try? FileManager.default.removeItem(at: url) }
         let d = UserDefaults.standard
-        for k in [Background.providerTimesKey, Background.lastRunKey, RateGate.key, FollowedRuns.defaultsKey, "widgetReloadAt", Notes.mutedKey, "usedQRCodes", NoteChoice.mutedKey, Snooze.defaultsKey, Pins.defaultsKey, QueueAlarm.notedKey, RefreshPlan.changedKey, FocusNotes.key] { d.removeObject(forKey: k) }
+        for k in [Background.providerTimesKey, Background.lastRunKey, RateGate.key, FollowedRuns.defaultsKey, "widgetReloadAt", Notes.mutedKey, "usedQRCodes", NoteChoice.mutedKey, Snooze.defaultsKey, Pins.defaultsKey, ProjectNotes.defaultsKey, SinceVisit.defaultsKey, QueueAlarm.notedKey, RefreshPlan.changedKey, FocusNotes.key] { d.removeObject(forKey: k) }
         WidgetCenter.shared.reloadAllTimelines()
         QuickActions.update([]); Spotlight.index([], demo: demo)
         UNUserNotificationCenter.current().removeAllDeliveredNotifications()
@@ -815,6 +815,10 @@ final class PhoneStore: ObservableObject {
     /// The log of one deploy (else the newest attempt), masked before it is kept, shown or copied.
     /// Not masked means not shown: the raw text is never returned.
     func buildLog(_ p: PhoneProject, _ d: DeployRecord?) async -> BuildLog {
+        let wanted = d?.id ?? p.latestId
+        // Offline the saved copy at once, not after a minute of waiting for a connection.
+        if !demo, offline, let saved = LogCache.load(p.key, deploy: wanted) { return saved }
+        var read = d?.id ?? p.latestId
         let raw: [String]
         do {
             if demo { raw = DemoData.log(p) } else {
@@ -829,17 +833,36 @@ final class PhoneStore: ObservableObject {
                     guard let d = pick else {
                         return .init(problem: L("No deploy to read.", "Kein Deploy zum Lesen."))
                     }
+                    read = d.id
                     raw = try await r.buildLog(p, d)
                 }
             }
-        } catch { return .init(problem: describe(error, p.provider)) }
+        } catch { return LogCache.load(p.key, deploy: wanted) ?? .init(problem: describe(error, p.provider)) }
         guard let masked = LogMask.mask(raw) else {
             return .init(problem: L("The log cannot be masked on this device, so it is not shown.",
                                     "Das Log kann auf diesem Gerät nicht maskiert werden, daher wird es nicht gezeigt."))
         }
         if masked.isEmpty { return .init(problem: L("\(p.provider.rawValue) has no log lines for this deploy.", "\(p.provider.rawValue) hat keine Log-Zeilen zu diesem Deploy.")) }
         let ex = LogMask.excerpt(masked)
-        return .init(lines: ex.lines, errorAt: ex.errorAt, full: String(masked.joined(separator: "\n").suffix(60_000)))
+        let log = BuildLog(lines: ex.lines, errorAt: ex.errorAt, full: String(masked.joined(separator: "\n").suffix(60_000)))
+        if !demo, ex.errorAt != nil, d?.failed ?? p.failed, let read { LogCache.save(log, project: p.key, deploy: read) }
+        return log
+    }
+
+    // MARK: Read-only extras (pull requests, previews, build time)
+
+    func openPulls(_ p: PhoneProject) async throws -> [OpenPull] {
+        if demo { return DemoData.pulls(p) }
+        guard let repo = p.repo, let branch = p.branch else { return [] }
+        return try await GitHub(token: token(.github)).openPulls(repo: repo, branch: branch)
+    }
+    func previews(_ p: PhoneProject) async throws -> [PreviewDeploy] {
+        if demo { return DemoData.previews() }
+        return try await vercel().previews(p)
+    }
+    func buildTime(since: Date) async throws -> BuildUsage {
+        if demo { return DemoData.usage() }
+        return try await vercel().buildTime(since: since)
     }
 
     private func vercel() async throws -> Vercel {

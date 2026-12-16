@@ -159,6 +159,10 @@ struct BuildLogView: View {
                     .searchable(text: $find, prompt: L("Find in the log", "Im Log suchen"))
                     .safeAreaInset(edge: .bottom) {
                         VStack(spacing: 4) {
+                        if let saved = log.savedAt {
+                            Label(L("Saved copy from ", "Gespeicherte Kopie vom ") + saved.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(appLocale)),
+                                  systemImage: "internaldrive").font(.footnote).foregroundStyle(Color.warningText)
+                        }
                         if let at = view.errorAt {
                             HStack(spacing: 16) {
                                 Button(L("Jump to the error", "Zum Fehler springen")) {

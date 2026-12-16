@@ -528,6 +528,40 @@ struct Vercel {
                                 sha: d.str("meta.githubCommitSha"), title: firstLine(d.str("meta.githubCommitMessage")), current: id == cur)
         }
     }
+    /// The newest ready preview of every branch, newest first (read only).
+    func previews(_ p: PhoneProject) async throws -> [PreviewDeploy] {
+        let list = ((try await http.get(t("/v6/deployments?projectId=\(p.id)&limit=60&state=READY")) as? JSON)?["deployments"] as? [JSON]) ?? []
+        var seen = Set<String>()
+        return list.compactMap { d in
+            guard d.str("target") != "production", let id = d.str("uid"), let host = d.str("url"),
+                  let url = URL(string: "https://" + host), url.host?.isEmpty == false else { return nil }
+            let branch = d.str("meta.githubCommitRef") ?? ""
+            guard seen.insert(branch.isEmpty ? id : branch).inserted else { return nil }
+            return PreviewDeploy(id: id, url: url, branch: LogMask.mask(branch) ?? "",
+                                 title: firstLine(d.str("meta.githubCommitMessage")).flatMap { LogMask.mask($0) },
+                                 at: d.int("created").map { Date(timeIntervalSince1970: Double($0) / 1000) })
+        }
+    }
+
+    /// Time spent building since `since`, per project: every deploy (production and preview), from the start of
+    /// the build to "ready". An estimate of build minutes, not a bill. Reads at most 10 pages of 100.
+    func buildTime(since: Date) async throws -> BuildUsage {
+        var u = BuildUsage(), until: Int? = nil, pages = 0
+        let from = Int(since.timeIntervalSince1970 * 1000)
+        repeat {
+            let r = try await http.get(t("/v6/deployments?limit=100&since=\(from)" + (until.map { "&until=\($0)" } ?? ""))) as? JSON
+            for d in (r?["deployments"] as? [JSON]) ?? [] {
+                guard let name = d.str("name"), let a = d.int("buildingAt"), let b = d.int("ready"), b > a else { continue }
+                u.seconds[name, default: 0] += Double(b - a) / 1000
+                u.builds += 1
+            }
+            until = r?.int("pagination.next")
+            pages += 1
+        } while until != nil && pages < 10
+        u.partial = until != nil
+        return u
+    }
+
     /// The build output of one deploy, oldest line first (the same call as `deploys logs`). Not masked yet.
     func buildLog(_ id: String) async throws -> [String] {
         LogMask.vercelLines(try await http.get(t("/v3/deployments/\(id)/events?builds=1&direction=backward&limit=2000")))
@@ -842,6 +876,37 @@ struct GitHub {
         return s.addingPercentEncoding(withAllowedCharacters: allowed) ?? s
     }
 
+    /// The open pull requests against the deployed branch, newest first. With a token, the checks of the first ten.
+    func openPulls(repo: String, branch: String) async throws -> [OpenPull] {
+        let list = (try await http.get("/repos/\(repo)/pulls?state=open&per_page=50&base=\(Self.queryValue(branch))") as? [JSON]) ?? []
+        var out: [OpenPull] = list.compactMap { d in
+            guard let n = d.int("number") else { return nil }
+            let link = d.str("html_url").flatMap(URL.init(string:)).flatMap { $0.scheme == "https" && $0.host == "github.com" ? $0 : nil }
+            return OpenPull(number: n, title: LogMask.mask(d.str("title") ?? "") ?? "", author: d.str("user.login") ?? "?",
+                            draft: d["draft"] as? Bool ?? false, url: link, sha: d.str("head.sha"))
+        }
+        guard !http.token.isEmpty else { return out }
+        for i in out.indices.prefix(10) {
+            guard let sha = out[i].sha else { continue }
+            out[i].checks = await checks(repo: repo, sha: sha)
+        }
+        return out
+    }
+
+    /// Check runs and commit statuses together; nil when there are none or they cannot be read.
+    private func checks(repo: String, sha: String) async -> OpenPull.Checks? {
+        let runs = ((try? await http.get("/repos/\(repo)/commits/\(sha)/check-runs?per_page=100")) as? JSON)?["check_runs"] as? [JSON] ?? []
+        var states = runs.map { r -> OpenPull.Checks in
+            if r.str("status") != "completed" { return .running }
+            return ["success", "neutral", "skipped"].contains(r.str("conclusion") ?? "") ? .passed : .failed
+        }
+        let status = (try? await http.get("/repos/\(repo)/commits/\(sha)/status")) as? JSON
+        if (status?.int("total_count") ?? 0) > 0, let s = status?.str("state") {
+            states.append(s == "success" ? .passed : s == "pending" ? .running : .failed)
+        }
+        return states.contains(.failed) ? .failed : states.contains(.running) ? .running : states.first
+    }
+
     /// "(#12)" from a squash merge, else "Merge pull request #12". The subject line only: the body names issues too.
     static func prNumber(_ full: String) -> Int? {
         let message = firstLine(full) ?? ""
@@ -892,4 +957,37 @@ struct BuildLog {
     /// The whole masked log (at most the last 60 000 characters), for "Copy".
     var full = ""
     var problem: String? = nil
+    /// Set when this is the copy saved on the phone (no connection, or the read failed).
+    var savedAt: Date? = nil
+}
+
+/// A preview deploy of one branch.
+struct PreviewDeploy: Identifiable, Equatable {
+    let id: String
+    let url: URL
+    let branch: String
+    var title: String? = nil
+    var at: Date? = nil
+}
+
+/// Build time per project name, see `Vercel.buildTime`.
+struct BuildUsage: Equatable {
+    var seconds: [String: Double] = [:]
+    var builds = 0
+    /// More deploys exist than were read.
+    var partial = false
+    var totalMinutes: Int { Int((seconds.values.reduce(0, +) / 60).rounded()) }
+}
+
+/// An open pull request of a project.
+struct OpenPull: Identifiable, Equatable {
+    enum Checks: Equatable { case passed, running, failed }
+    let number: Int
+    let title: String
+    let author: String
+    var draft = false
+    var url: URL? = nil
+    var sha: String? = nil
+    var checks: Checks? = nil
+    var id: Int { number }
 }
