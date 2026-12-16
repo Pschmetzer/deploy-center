@@ -1684,7 +1684,6 @@ af_limit() { # <env value> <json key> <default>
 AUTOFIX_PER_PROJECT="$(af_limit "${DEPLOYS_AUTOFIX_PER_PROJECT:-}" perProject 2)"   # fires per project per 24 h (0 = no cap)
 AUTOFIX_PER_DAY="$(af_limit "${DEPLOYS_AUTOFIX_PER_DAY:-}" perDay 6)"              # fires per account per 24 h (0 = no cap)
 
-# Failed builds, on Render also pre-deploy and update (render_logs has their output); never cancelled.
 # Every other host with build logs counts with phase "failed": af_rule (lib/cliout.sh) adds them before the first use.
 AUTOFIX_FAILED='((.platform == "vercel" and ((.latestState // .lastState) == "ERROR"))
   or (.platform == "render" and (.lastState | IN("build_failed", "pre_deploy_failed", "update_failed"))))'
