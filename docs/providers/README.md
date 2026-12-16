@@ -7,7 +7,7 @@ Vercel and Render are on by default; the others are opt-in (`deploys providers e
 | --- | :---: | :---: | :---: | :---: | :---: | :---: |
 | [Vercel](vercel.md) | yes | yes | yes | yes | yes | yes |
 | [Render](render.md) | yes | yes | yes | yes | yes | no |
-| [Netlify](netlify.md) | yes | no | yes | yes | no | no |
+| [Netlify](netlify.md) | yes | no | yes | yes | no | yes |
 | [Cloudflare Pages](cloudflare.md) | yes | no | no | yes | yes | yes |
 | [AWS Amplify](amplify.md) | yes | yes | yes | yes | yes | yes |
 | [DigitalOcean App Platform](digitalocean.md) | yes | no | yes | yes | yes | no |
@@ -16,7 +16,7 @@ Vercel and Render are on by default; the others are opt-in (`deploys providers e
 | [Railway](railway.md) | no | no | yes | yes | yes | no |
 | [Heroku](heroku.md) | no | no | no | yes | yes | no |
 | [Firebase Hosting](firebase.md) | no | no | no | yes | no | no |
-| [GitHub Pages](ghpages.md) | no | no | yes | no | no | no |
+| [GitHub Pages](ghpages.md) | no | no | yes | yes | no | no |
 | [Koyeb](koyeb.md) | no | no | no | no | no | no |
 | [Northflank](northflank.md) | no | yes | no | no | no | no |
 | [Deno Deploy](deno.md) | no | no | no | no | no | no |
