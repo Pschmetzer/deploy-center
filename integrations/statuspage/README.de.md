@@ -206,6 +206,26 @@ $count(projects[state in ["failed", "live-failed"]])
 Beide lesen nur die Datei. Die Seite ist so frisch wie ihr letzter Lauf (`staleHours`, `generatedAt`); ein Monitor,
 der jede Minute prüft, sieht trotzdem den Stand des letzten Laufs.
 
+## An eine gehostete Statusseite senden
+
+`push.sh` geht den umgekehrten Weg: Es setzt den Komponentenstatus bei [Atlassian Statuspage](https://www.atlassian.com/software/statuspage)
+oder [Instatus](https://instatus.com) aus den neuesten Builds. Ein Projekt mit fehlgeschlagenem neuestem Build setzt seine
+Komponente auf Teilausfall (`failed` in der Konfiguration kann `major_outage` oder `degraded_performance` nennen), ein
+laufendes setzt sie auf „operational“ zurück; Projekte im Build oder ohne klaren Stand und alle, die nicht in der
+Konfiguration stehen, bleiben unberührt.
+
+```json
+{ "provider": "statuspage", "page": "abc123", "components": { "app-web": "cmp1", "api": "cmp2" } }
+```
+
+```bash
+integrations/statuspage/push.sh --config push.json          # zeigt, was gesetzt würde, sendet nichts
+STATUSPAGE_PUSH_KEY=… integrations/statuspage/push.sh --config push.json --yes
+```
+
+Der Schlüssel kommt aus `STATUSPAGE_PUSH_KEY` und geht über stdin an curl. `STATUSPAGE_PUSH_API` ersetzt die API-Adresse für einen Testserver (nur https). Das Skript setzt einen Status und deployt nie.
+Better Stack wird noch nicht unterstützt (andere API).
+
 ## Tests
 
 `integrations/tests/run.sh` führt das Skript gegen ein Stellvertreter-`deploys`, ein Stellvertreter-`curl` und ein Journal aus
