@@ -40,8 +40,12 @@ enum Spotlight {
         }
         let list = entries(items.map { (Store.key($0), $0.name, $0.platform.rawValue + " · " + state($0)) })
         guard list != last else { return }
+        // Only what changed: throwing the whole index away left Spotlight empty for a moment on every count.
+        let ids = { (l: [String]) in Set(l.map { String($0.prefix { $0 != "\t" }) }) }
+        let gone = ids(last ?? []).subtracting(ids(list)), before = Set(last ?? [])
+        let first = last == nil
         last = list
-        let found = list.map { line -> CSSearchableItem in
+        let found = list.filter { !before.contains($0) }.map { line -> CSSearchableItem in
             let p = line.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
             let a = CSSearchableItemAttributeSet(contentType: .content)
             a.title = p[1]; a.contentDescription = p[2] + " · Deploy Center"
@@ -50,6 +54,11 @@ enum Spotlight {
             item.expirationDate = .distantFuture   // the default is a month: a project stays findable
             return item
         }
-        index.deleteSearchableItems(withDomainIdentifiers: [domain]) { _ in index.indexSearchableItems(found) { _ in } }
+        // The first run of a start clears what an earlier one left.
+        if first { index.deleteSearchableItems(withDomainIdentifiers: [domain]) { _ in index.indexSearchableItems(found) { _ in } } }
+        else {
+            if !gone.isEmpty { index.deleteSearchableItems(withIdentifiers: Array(gone)) { _ in } }
+            if !found.isEmpty { index.indexSearchableItems(found) { _ in } }
+        }
     }
 }
