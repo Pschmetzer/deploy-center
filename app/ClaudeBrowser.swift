@@ -138,7 +138,7 @@ struct ClaudeBrowserView: View {
                 }
                 if let a = browser.account {
                     Text(cleaner.signedIn(a) ? L("signed in", "angemeldet") : (cleaner.state.accounts[a]?.lastError ?? L("not signed in: sign in below (“Continue with email”)", "nicht angemeldet: unten anmelden („Mit E-Mail fortfahren“)")))
-                        .font(.caption).foregroundStyle(cleaner.signedIn(a) ? Color.green : Color.secondary).lineLimit(1)
+                        .font(.caption).foregroundStyle(cleaner.signedIn(a) ? Color.good : Color.secondary).lineLimit(1)
                 }
                 Spacer()
                 if cleaner.running != nil { ProgressView().controlSize(.small) }

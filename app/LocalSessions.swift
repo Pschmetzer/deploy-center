@@ -49,6 +49,13 @@ struct LocalClaudeSession: Decodable, Equatable, Identifiable {
 
 /// Which model each running session answers with, from the end of its transcript on this Mac. Read-only.
 enum LocalSessionModels {
+    private final class Cache: @unchecked Sendable {
+        private let lock = NSLock()
+        private var seen: [String: (size: UInt64, model: String)] = [:]
+        func get(_ p: String) -> (size: UInt64, model: String)? { lock.lock(); defer { lock.unlock() }; return seen[p] }
+        func set(_ p: String, _ size: UInt64, _ model: String) { lock.lock(); defer { lock.unlock() }; seen[p] = (size, model) }
+    }
+    private static let cache = Cache()
     /// The model of the newest answer of the session itself (not of a subagent) in a transcript's tail.
     nonisolated static func model(inTail text: String) -> String? {
         for line in text.split(separator: "\n").reversed() where line.contains("\"model\"") {
@@ -96,8 +103,11 @@ enum LocalSessionModels {
                   let h = try? FileHandle(forReadingFrom: f) else { continue }
             defer { try? h.close() }
             let size = (try? h.seekToEnd()) ?? 0
+            // An unchanged transcript (same size) keeps its model: the tail is not read again.
+            if let c = cache.get(f.path), c.size == size { out[name(c.model), default: 0] += 1; continue }
             try? h.seek(toOffset: size - min(size, 262_144))
             guard let data = try? h.readToEnd(), let m = model(inTail: String(decoding: data, as: UTF8.self)) else { continue }
+            cache.set(f.path, size, m)
             out[name(m), default: 0] += 1
         }
         return out
@@ -138,7 +148,7 @@ enum LocalSessionsText {
     }
 
     /// The biggest first, at most 30.
-    static func byMemory(_ s: [LocalClaudeSession]) -> [LocalClaudeSession] { Array(s.sorted { $0.mb > $1.mb }.prefix(30)) }
+    static func byMemory(_ s: [LocalClaudeSession]) -> [LocalClaudeSession] { s.sorted { $0.mb > $1.mb } }
 
     /// Why a session is in the list: "twice", "same folder", "idle 3 h".
     static func reason(_ c: LocalClaudeSession) -> String {
@@ -274,7 +284,7 @@ struct LocalSessionsMenuSection: View {
                            "Zusammen gestartete Aufgaben gehören in eine bis \(s.bundleTo) Sitzungen, die sie nacheinander abarbeiten."))
                     ForEach(s.bursts, id: \.pids) { b in Text(burstLine(b)) }
                     if !list.isEmpty { Divider() }
-                    ForEach(list.prefix(15)) { c in
+                    ForEach(list) { c in
                         Button((LocalSessionsText.isWorking(c) ? "🔴 " : "") + L("End ", "Beenden: ") + LocalSessionsText.line(c) + " …") { Task { await mon.close(c) } }
                     }
                     Divider()

@@ -408,7 +408,7 @@ final class ClaudeLink: ObservableObject {
         node = await n; cli = await c
         if let node { nodeMajor = Self.majorVersion(await ClaudeRun.run(node, ["--version"], timeout: 5).out) } else { nodeMajor = nil }
 
-        let dData = ClaudeFiles.read(ClaudeEnv.desktopConfig)
+        let dData = await Task.detached { ClaudeFiles.read(ClaudeEnv.desktopConfig) }.value
         let dFound = ClaudeEnv.desktopApp != nil || dData != nil
         let dEntry = ClaudeConfig.entry(dData)   // parsed once
         if !dFound { desktop = .notFound }
