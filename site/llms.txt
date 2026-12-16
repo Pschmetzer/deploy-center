@@ -210,6 +210,8 @@
 - [Turning auto-deploy off, and back on](https://deploycenter.app/docs/auto-deploy/)
 - [Autofix reference](https://deploycenter.app/docs/autofix/)
 - [MCP server for AI agents](https://deploycenter.app/docs/integrations/mcp/): Claude Code, Cursor, Codex setup.
+- [Questions and answers](https://deploycenter.app/faq/): the 13 most common questions, one link each.
+- [Roadmap](https://deploycenter.app/roadmap/): what is built, what is open and what is not planned.
 - [FAQ](https://deploycenter.app/docs/faq/)
 - [Claude in the app](https://deploycenter.app/docs/claude/): explain a failure, release notes, ship check, with your own key.
 - [Safe deploys](https://deploycenter.app/docs/safe-deploy/)
@@ -255,6 +257,7 @@
 - [Deno Deploy](https://deploycenter.app/docs/deno-deploy/): Deno Deploy in Deploy Center: the projects of one organization and redeploying a deployment as production by hand.
 - [Deploy from CI](https://deploycenter.app/docs/ci/): Run the deploys CLI without a Mac: a daily deploy from GitHub Actions, the environment variables it needs.
 - [Uninstall](https://deploycenter.app/docs/uninstall/): Remove Deploy Center, its Render key, its settings and its scheduled jobs from your Mac.
+- [Set up a new Mac](https://deploycenter.app/docs/new-mac/): Move your settings in one file to a new Mac; keys never travel in an export, so you add them again. Nothing starts a build or a deploy.
 - [Moving from auto-deploy](https://deploycenter.app/docs/migrating/): A plan for moving from every-push deploys to one deploy a day: find what builds, agree a rule, turn it off, set up the daily deploy.
 - [Recipes](https://deploycenter.app/docs/recipes/): Short answers to how do I: one deploy a day when CI is green, no deploys on Fridays, is it safe to ship, go back, what did it save. Commands to copy.
 - [Security model](https://deploycenter.app/docs/security-model/): What Deploy Center reads, stores and sends: keys, config, journal, and every host it talks to, in plain language.
