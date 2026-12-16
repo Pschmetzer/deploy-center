@@ -25,7 +25,7 @@ To pick one from a list instead of typing it, the [fzf picker](../integrations/f
 | go back to the deploy before | `deploys rollback my-project --dry-run` shows which one; without `--dry-run` it starts at once |
 | stop a running build | `deploys cancel my-project` |
 | close the weekend for deploys | `deploys freeze add sat,sun 0 --reason "weekend"` |
-| see what builds cost | `deploys costs` (Vercel) or `deploys cost-per-pr` |
+| see what builds cost | `deploys costs` (Vercel) or `deploys cost-per-pr` (`deploys fail-cost`: only the failed ones) |
 | check my keys, and how old they are | `deploys creds` |
 | see which background jobs are on | `deploys jobs` |
 | get one hint on something never used | `deploys tips` |
@@ -77,6 +77,7 @@ deploys ci-health [--days 14] [--repo <owner/repo>]... [--markdown] [--exit-zero
 deploys unreleased [--repo <owner/repo>]... [--min 1] [--markdown] [--json]   # how many commits landed on each repo's default branch since its latest release (else its newest tag), since when, the newest few and the pull requests among them, most first (gh). --min leaves out repos with fewer commits; a repo with no release and no tag is "never released". The command palette copies it as Markdown. Reads only: nothing is tagged
 deploys forecast [--warn 80] [--json]   # this month's build cost so far, projected to the end of the month (an estimate: Vercel billing, shared by the journal's deploys; Render has no billing API), with a warning near the `budget` limit; exit 1 when over
 deploys cost-per-pr [--days 30] [--project <p>] [--top 10] [--json]   # the build minutes behind each pull request, the dearest first: a start that names its pull requests in the journal (`deploys shipped`) has its build seconds (failed builds too) split evenly over them, priced with your price of a build minute (`deploys price`, DEPLOYS_<P>_USD_PER_MIN) where one is set; the sum, the figure per pull request and the builds that name none. The Mac app shows the top five in the Costs sheet. Reads only
+deploys fail-cost [--days 30] [--project <p>] [--top 10] [--json]   # the build minutes and cost of the builds that failed, per project, the most first, and their share of all build minutes (from the journal; priced with `deploys price` or DEPLOYS_<P>_USD_PER_MIN where one is set; reads only)
 deploys pr-size [--days 30] [--project <p>] [--top 5] [--json]   # the pull requests named in the journal's builds, by size (lines added and deleted, from GitHub; S under 50, M under 400, L under 1000, XL beyond), with how many of each size's builds failed; the median size per repo and the biggest. Merged sizes are kept in pr-size-cache.json. Also a card in the Mac app's Costs sheet. Reads only
 deploys more [<command>] [--json]   # the extra commands that live in lib/x-*.sh, one line each; with a name, its usage ([EXTRAS.md](EXTRAS.md))
 deploys tips [--all] [--json]   # one hint per call on something this Mac has never used (read from the settings files and the journal); each hint comes once before any comes again
