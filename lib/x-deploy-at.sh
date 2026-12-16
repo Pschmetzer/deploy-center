@@ -174,6 +174,7 @@ x_deploy_at_main() {
     tick) deployat_tick ;;
     cancel)
       [ -n "${2:-}" ] || die_usage "Usage: deploys deploy-at cancel <project>"
+      require_write "deploy-at cancel $2"
       local c="$2" before after
       before="$(deployat_load | jq length)"
       case "$c" in *:*) ;; *)
