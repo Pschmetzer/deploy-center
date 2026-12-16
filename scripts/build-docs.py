@@ -184,10 +184,11 @@ INTEGRATIONS = {
     "alfred": ("Alfred workflow", "An Alfred Script Filter: type a keyword and see which projects are building, failed or waiting. It deploys nothing."),
     "prompt": ("Shell prompt and tmux", "Failed, building and waiting projects in your prompt, tmux, WezTerm, SketchyBar, Hammerspoon, Waybar or the Xfce panel, read from a cache so the prompt stays fast."),
     "swiftbar": ("SwiftBar and xbar", "A menu-bar plugin for SwiftBar and xbar: how many projects failed, build or wait, from the deploys CLI. It deploys nothing."),
+    "streamdeck": ("Stream Deck", "Keys for an Elgato Stream Deck that show the deploy counts and open Deploy Center. Read-only: a key never deploys."),
     "vercel-shim": ("vercel shim", "A small vercel in front of the real CLI that passes on Deploy Center's keychain token, so an expired login stops opening the browser."),
 }
 INTEGRATION_ORDER = ["action", "badge", "statuspage", "notify", "hooks", "mcp", "claude-code", "digest",
-                     "raycast", "vscode", "neovim", "emacs", "ide", "fzf", "rofi", "alfred", "swiftbar", "prompt", "vercel-shim", "docker"]
+                     "raycast", "vscode", "neovim", "emacs", "ide", "fzf", "rofi", "alfred", "swiftbar", "prompt", "streamdeck", "vercel-shim", "docker"]
 GROUPS = ["Start", "Using it", "Hosts", "Reference", "Integrations"]
 # CLI help lines without a description of their own.
 MISSING = {
@@ -765,6 +766,8 @@ def build_pages(pages):
             p.label = re.split(r"\s*[:(]", p.title)[0].strip() or p.title
         if not p.description:
             paras = [re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", html.unescape(x))).strip() for x in re.findall(r"<p>(.*?)</p>", p.body, re.S)]
+            # A page that starts with its language switch ("Deutsch" / "English") has no description of its own in that line.
+            paras = [x for x in paras if x not in ("Deutsch", "English")] or paras
             if p.lang == "de":  # the first paragraph is the note that this is the German version
                 paras = [x for x in paras if not x.startswith("Die deutsche Fassung") and not x.startswith("Deutsche Fassung") and not x.startswith("Eine kurze deutsche")] or paras
             p.description = DESC_DE.get(p.slug) or (paras[0] if paras else p.title)
