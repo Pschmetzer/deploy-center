@@ -290,6 +290,108 @@
           }
         }
       }
+    },
+    "Read now and say what waits": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jetzt neu lesen und sagen, was wartet"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read now and say what waits"
+          }
+        }
+      }
+    },
+    "Reads your projects now, for at most 10 seconds, then says what waits and what failed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Liest die Projekte jetzt neu, höchstens 10 Sekunden lang, und sagt dann, was wartet und was fehlschlug."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reads your projects now, for at most 10 seconds, then says what waits and what failed."
+          }
+        }
+      }
+    },
+    "Is a project live?": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ist ein Projekt live?"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Is a project live?"
+          }
+        }
+      }
+    },
+    "Says whether the newest version of a project is live, from the state Deploy Center read last.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sagt, ob der neueste Stand eines Projekts live ist, aus dem zuletzt gelesenen Stand von Deploy Center."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Says whether the newest version of a project is live, from the state Deploy Center read last."
+          }
+        }
+      }
+    },
+    "Read now": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neu lesen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read now"
+          }
+        }
+      }
+    },
+    "Is it live?": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ist es live?"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Is it live?"
+          }
+        }
+      }
     }
   }
 }

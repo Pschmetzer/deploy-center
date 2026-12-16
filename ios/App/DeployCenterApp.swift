@@ -10,12 +10,17 @@ struct DeployCenterApp: App {
     @Environment(\.scenePhase) private var phase
 
     var body: some Scene {
-        WindowGroup { RootView(store: delegate.store).modifier(LogFromNote(store: delegate.store)) }
+        WindowGroup {
+            RootView(store: delegate.store).modifier(LogFromNote(store: delegate.store))
+                // A deploy question handed over from another device: it opens here, a tap and Face ID still start it.
+                .onContinueUserActivity(Spotlight.deployActivity) { a in if let k = Spotlight.key(a) { delegate.store.confirmDeployKey = k } }
+        }
             .backgroundTask(.appRefresh(Background.id)) {
                 await Background.run()
             }
             .onChange(of: phase) { _, p in
                 if p == .background { Background.schedule(); delegate.store.lockIfWanted() }
+                if p == .active { Donations.waiting() }
             }
             // iPad with a keyboard: ⌘R reads everything again, ⌘D deploys the selected project, ⌘, opens Settings.
             .commands { DeployCommands() }

@@ -756,6 +756,19 @@ check(causeLine?.hasPrefix("Error: Cannot find module x") == true && causeLine?.
 check(NoteCause.line(lines: ["all fine"], errorAt: nil, german: false) == nil, "failure note: nothing to say")
 check(ActivityWords.usual(nil) == "" && ActivityWords.usual(41).hasSuffix("40 s") && ActivityWords.usual(200).hasSuffix("3 min"), "usual build time")
 check(ActivityWords.rolledBack(to: "abcdef1234").hasSuffix("abcdef1") && !ActivityWords.rolledBack(to: nil).hasSuffix(" "), "rolled back to the commit")
+// Siri: "is it live?" and the rows of the card under an answer.
+var up = PhoneProject(provider: .vercel, id: "prj_live", name: "harbor")
+up.deployable = true; up.liveState = "READY"; up.latestState = "READY"; up.liveSha = "a"; up.headSha = "a"; up.liveAt = Date(timeIntervalSince1970: 1)
+check(Spoken.isLive(up).live == true && Spoken.isLive(up).text.contains("harbor"), "is live: nothing newer waits")
+check(!Spoken.isLive(up, hideNames: true).text.contains("harbor"), "is live: no name with hidden names")
+var behind = up; behind.headSha = "b"; behind.compareStatus = "ahead"
+check(Spoken.isLive(behind).live == false, "is live: newer changes wait")
+var broken = up; broken.latestState = "ERROR"
+check(Spoken.isLive(broken).live == false, "is live: a failed deploy")
+var unread = up; unread.fetchError = "x"
+check(Spoken.isLive(unread).live == nil, "is live: a read error is not a yes")
+check(Spoken.cardRows([up, behind, broken]).map(\.group) == [.attention, .waiting], "card: failed first, live left out")
+check(Spoken.cardRows([broken], hideNames: true).isEmpty, "card: no rows with hidden names")
 
 print(failures == 0 ? "All checks passed." : "\(failures) check(s) failed.")
 exit(failures == 0 ? 0 : 1)

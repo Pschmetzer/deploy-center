@@ -68,6 +68,8 @@ struct RootView: View {
             settings: { settings = true },
             deploy: selected.flatMap { p in asks.canDeploy(p, store) ? { asks.deploy = p } : nil }))
         .deployQuestions(store: store, asks: asks)
+        // For Siri's suggestions (no donation where names must stay inside the app).
+        .onChange(of: asks.deploy?.key) { _, k in if let p = store.projects.first(where: { $0.key == k }) { Donations.prepared(p) } }
         .sheet(isPresented: $settings) { SettingsView(store: store) }
         .sheet(isPresented: $recent) { RecentDeploysView(store: store) }
         // Our own sentence first, then the system's question (IDEEN-12 C12).
