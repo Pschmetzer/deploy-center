@@ -252,6 +252,16 @@ for path in sorted(p for pat in ("*.md", "docs/**/*.md", "integrations/*/README*
     if fence:
         problems.append(f"{rel}:{start}: a code block that is never closed (the rest of the file is hidden from these checks)")
 
+# The QR code's age limit (shared/PhoneLink.swift qrMaxAge): a hint only, not a gate.
+_m = re.search(r"qrMaxAge:\s*TimeInterval\s*=\s*(\d+)", read("shared/PhoneLink.swift"))
+if _m:
+    _n = _m.group(1)
+    for _rel, _pat in (("docs/IPHONE.md", r"(\d+|\w+) (?:seconds|minutes)"), ("docs/IPHONE.de.md", r"(\d+|\w+) (?:Sekunden|Minuten)"),
+                       ("docs/WIDGETS-IOS.md", r"(\d+|\w+) (?:seconds|minutes)"), ("docs/WIDGETS-IOS.de.md", r"(\d+|\w+) (?:Sekunden|Minuten)"),
+                       ("SECURITY.md", r"(\d+|\w+) (?:seconds|minutes)")):
+        if not re.search(r"(?:refus|abgelehnt|lehnt)[^\n]*?\b" + _n + r"\b|\b" + _n + r"\b[^\n]*?(?:refus|abgelehnt)", read(_rel)) and f"{_n} seconds" not in read(_rel) and f"{_n} Sekunden" not in read(_rel):
+            warnings.append(f"warning: {_rel}: does not say the QR code is refused after {_n} seconds (shared/PhoneLink.swift qrMaxAge)")
+
 for line in warnings:
     print(line)
 for line in problems:
