@@ -69,8 +69,10 @@ struct InfoCenterView: View {
         .frame(minWidth: 820, minHeight: 480)
         .searchable(text: $search, prompt: Text(L("Repo", "Repo")))
         .task {
+            var first = true
             while !Task.isCancelled {
-                await reload()
+                if first || NSApp.isActive { await reload() }
+                first = false
                 try? await Task.sleep(nanoseconds: 300 * 1_000_000_000)
             }
         }

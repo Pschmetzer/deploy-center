@@ -558,7 +558,7 @@ struct CloudCleanerSection: View {
                 let s = cleaner.state.accounts[a.id]
                 HStack(spacing: 6) {
                     Image(systemName: cleaner.signedIn(a.id) ? "checkmark.circle.fill" : "person.crop.circle.badge.questionmark")
-                        .foregroundStyle(cleaner.signedIn(a.id) ? Color.green : Color.secondary)
+                        .foregroundStyle(cleaner.signedIn(a.id) ? Color.good : Color.secondary)
                     Text(Demo.mask(a.label)).lineLimit(1)
                     Spacer(minLength: 8)
                     if cleaner.running == a.id { ProgressView().controlSize(.small) }

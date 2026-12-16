@@ -12,12 +12,14 @@ enum ClaudeQuestions {
 
     /// The waiting and failed projects in short lines, for "why does X wait, what broke".
     static func state(_ items: [Item]) -> String {
-        let lines = items.filter { $0.hasNewCommits || $0.failed }.prefix(25).map { i -> String in
+        let all = items.filter { $0.hasNewCommits || $0.failed }
+        var lines = all.prefix(25).map { i -> String in
             var parts = [Demo.mask(i.name), i.platform.rawValue]
             if i.hasNewCommits { parts.append(L("changes wait", "Änderungen warten")) }
             if i.failed { parts.append(L("last deploy failed", "letzter Deploy fehlgeschlagen")) }
             return "- " + parts.joined(separator: ", ")
         }
+        if all.count > 25 { lines.append(L("- and \(all.count - 25) more", "- und \(all.count - 25) weitere")) }
         let list = lines.isEmpty ? L("- nothing waits and nothing failed", "- nichts wartet, nichts ist fehlgeschlagen") : lines.joined(separator: "\n")
         return L("Here is what Deploy Center shows:\n\(list)\nUse the read-only commands `deploys changed --why` and `deploys history <project>` (for each one) and tell me why each one waits and what broke. Deploy and change nothing.",
                  "Das zeigt Deploy Center:\n\(list)\nNutze die nur lesenden Befehle `deploys changed --why` und `deploys history <projekt>` (für jedes) und sag mir, warum jedes wartet und was kaputtging. Nichts deployen, nichts ändern.")
