@@ -392,6 +392,8 @@ expect "indexnow: --all is the sitemap" "$(python3 -I "$repo/scripts/indexnow-ur
 
 # tests/suites.txt is the one list of suites that all.sh runs (welle10-tests.sh checks it against the files and ci.yml).
 expect "suites: all.sh --list names script-tests.sh" "$(bash tests/all.sh --list | grep -c '^tests/script-tests.sh$')" 1
+expect "suites: all.sh --jobs needs a number" "$(bash tests/all.sh --jobs x --list >/dev/null 2>&1; echo $?)" 2
+expect "suites: all.sh --jobs 3 still lists the same suites" "$(bash tests/all.sh --jobs 3 --only team --list | tr '\n' ' ')" "tests/team-tests.sh "
 expect "suites: all.sh --only team picks one" "$(bash tests/all.sh --only team --list | tr '\n' ' ')" "tests/team-tests.sh "
 
 # check-docs.py: every page in docs/README.md, README.md and README.de.md alike, one h1, and the man page is current.
