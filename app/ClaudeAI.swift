@@ -128,7 +128,7 @@ enum ClaudeAI {
     }
 
     /// A build that ended in an error on the platform, or a deploy started here that failed.
-    /// Broader than `Item.lastFailed` (what autofix can fix): runtime failures can be explained too.
+    /// Broader than `Item.lastFailed` (what autofix can fix): every failure state can be explained.
     static func isFailed(_ item: Item) -> Bool {
         if case .failed = item.state { return true }
         return item.anyFailure

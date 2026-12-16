@@ -483,7 +483,13 @@ render_logs() {
   # Render's logs have no deploy filter: the deploy's own time window stands in for it.
   case "$did" in ''|dep-[a-z0-9]*) ;; *) die "Render: \"$did\" is not a deploy id (dep-...)";; esac
   case "$did" in *[!a-z0-9-]*) die "Render: \"$did\" is not a deploy id (dep-...)";; esac
-  [ -z "$did" ] || win="$(render_call GET "/services/$id/deploys/$did" | jq -r '"&startTime=\(.createdAt | @uri)" + (if .finishedAt then "&endTime=\(.finishedAt | @uri)" else "" end)')"
+  if [ -n "$did" ]; then
+    local dep state
+    dep="$(render_call GET "/services/$id/deploys/$did")" || return 1
+    win="$(jq -r '"&startTime=\(.createdAt | @uri)" + (if .finishedAt then "&endTime=\(.finishedAt | @uri)" else "" end)' <<< "$dep")"
+    state="$(jq -r '.status // ""' <<< "$dep")"
+    case "$state" in pre_deploy_failed|update_failed) render_deploy_logs "$id" "$owner" "$n" "$did" "$state" "$dep"; return ;; esac
+  fi
   # The logs API answers at most 100 lines a question: more come page by page, newest first,
   # through the next window it names (hasMore, nextStartTime, nextEndTime). Without those, it stops.
   while [ "$got" -lt "$n" ]; do
@@ -497,6 +503,40 @@ render_logs() {
     win="$next"
   done
   jq -r --argjson n "$n" '.[:$n] | reverse | .[].message' <<< "$all" | sed $'s/\x1b\\[[0-9;]*m//g'
+}
+
+# A failure after the build (pre_deploy_failed, update_failed): its output is in the app log, not the
+# build log. Lines of running instances carry an "instance" label (request logs, with people's data):
+# they are dropped, except errors for update_failed, where the new instance's crash is the cause.
+render_deploy_logs() {  # <service id> <owner> <lines> <deploy id> <status> <deploy json>
+  local id="$1" owner="$2" n="$3" did="$4" state="$5" dep="$6" start="" end="" win page all='[]' pages=0 more next out=""
+  if [ "$state" = pre_deploy_failed ]; then
+    # The window of the command itself, from the service's events; else the whole deploy.
+    start="$( (render_call GET "/services/$id/events?limit=100") 2>/dev/null \
+      | jq -r --arg d "$did" '[.[].event | select(.type == "pre_deploy_started" and .details.deployId == $d) | .timestamp][0] // empty' 2>/dev/null)" || start=""
+  fi
+  [ -n "$start" ] || start="$(jq -r '.createdAt // empty' <<< "$dep")"
+  end="$(jq -r '.finishedAt // empty' <<< "$dep")"
+  win="&startTime=$(jq -rn --arg t "$start" '$t | @uri')${end:+&endTime=$(jq -rn --arg t "$end" '$t | @uri')}"
+  # Capped by pages, not by lines kept: the running instance's lines fill most of each page.
+  while [ "$pages" -lt 20 ] && [ "$(jq 'length' <<< "$all")" -lt "$n" ]; do
+    pages=$((pages + 1))
+    page="$( (render_call GET "/logs?ownerId=$owner&resource=$id&type=app&limit=100&direction=backward$win") 2>/dev/null)" || break
+    all="$(jq -cs --arg s "$state" '.[0] + [.[1].logs // [] | .[] | (.labels // [] | map({(.name): .value}) | add // {}) as $l
+             | select($l.instance == null or ($s == "update_failed" and $l.level == "error"))]' <(printf '%s' "$all") <(printf '%s' "$page"))" || break
+    more="$(jq -r '.hasMore // false' <<< "$page")"
+    next="$(jq -r 'if .nextStartTime and .nextEndTime then "&startTime=\(.nextStartTime | @uri)&endTime=\(.nextEndTime | @uri)" else empty end' <<< "$page")"
+    [ "$more" = true ] && [ -n "$next" ] || break
+    win="$next"
+  done
+  out="$(jq -r --argjson n "$n" '.[:$n] | reverse | .[].message' <<< "$all" | sed $'s/\x1b\\[[0-9;]*m//g')"
+  if [ -n "$out" ]; then printf '%s\n' "$out"; return 0; fi
+  local what="Pre-Deploy-Befehl" cmd
+  [ "$state" != update_failed ] || what="Deploy (update_failed)"
+  cmd="$( (render_call GET "/services/$id") 2>/dev/null | jq -r '.serviceDetails.preDeployCommand // .serviceDetails.envSpecificDetails.preDeployCommand // empty' 2>/dev/null)" || cmd=""
+  if [ "$state" = pre_deploy_failed ]; then printf '%s fehlgeschlagen (Exit 1), Log nicht abrufbar\n' "$what"
+  else printf '%s fehlgeschlagen, Log nicht abrufbar\n' "$what"; fi
+  [ -z "$cmd" ] || printf 'preDeployCommand: %s\n' "$cmd"
 }
 
 render_url() {

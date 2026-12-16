@@ -702,8 +702,12 @@ ALL='[{"platform":"vercel","name":"web","repo":"me/web","ref":"main","latestStat
       {"platform":"render","name":"api","repo":"me/api","lastState":"update_failed","latestId":"r1","latestSha":"bbbb"},
       {"platform":"render","name":"job","repo":"me/job","lastState":"canceled","latestId":"r2","latestSha":"cccc"}]'
 out="$(afrun)"
-expect "autofix: canceled and update_failed never fire" "$(fired)" "0"
-expect "autofix: update_failed is reported" "$(echo "$out" | grep -c 'api is update_failed')" "1"
+expect "autofix: update_failed fires, canceled never" "$(fired) $(jq -r '.fires[].project' "$AUTOFIX_STATE")" "1 api"
+
+af_reset
+ALL='[{"platform":"render","name":"api","repo":"me/api","lastState":"pre_deploy_failed","latestId":"r1","latestSha":"bbbb"}]'
+afrun >/dev/null
+expect "autofix: pre_deploy_failed fires" "$(fired) $(jq -r '.fires[0].project' "$AUTOFIX_STATE")" "1 api"
 
 af_reset
 ALL='[{"platform":"vercel","name":"web","repo":"me/web","ref":"main","latestState":"ERROR","latestId":"d1","latestSha":"aaaa111"},

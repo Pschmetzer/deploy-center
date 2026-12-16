@@ -11,7 +11,9 @@ import AppKit
     var vOld = item(); vOld.lastState = "ERROR"
     expect("vercel: no newest attempt known, last state decides", vOld.lastFailed, true)
     var rRuntime = item(.render); rRuntime.lastState = "update_failed"
-    expect("render: update_failed is not a build failure", rRuntime.lastFailed, false)
+    expect("render: update_failed counts for autofix", rRuntime.lastFailed, true)
+    var rPre = item(.render); rPre.lastState = "pre_deploy_failed"
+    expect("render: pre_deploy_failed counts too", rPre.lastFailed, true)
     var rBuild = item(.render); rBuild.lastState = "build_failed"
     expect("render: build_failed is", rBuild.lastFailed, true)
     let latestJSON = #"[{"name":"web","auto":false,"deployable":true,"lastState":"READY","latestState":"ERROR","latestId":"dpl_2","latestSha":"cccc"}]"#
@@ -178,8 +180,8 @@ import AppKit
     expect("model name foreign stays", ClaudeAI.modelName("gpt-x"), "gpt-x")
     expect("settings fire has error and id", fire(#"{"fires":[{"at":2,"project":"a","status":"failed","error":"HTTP 500"}]}"#).fires.map { "\($0.error ?? "") \($0.id)" }, ["HTTP 500 /a-2.0"])
     expect("this process has a start time", Tool.startTime(getpid()) != nil, true)
-    var rt = item(.render); rt.lastState = "update_failed"
-    expect("runtime failure can be explained, not autofixed", "\(ClaudeAI.isFailed(rt)) \(rt.lastFailed)", "true false")
+    var rt = item(.render); rt.lastState = "deactivated"
+    expect("other failure can be explained, not autofixed", "\(ClaudeAI.isFailed(rt)) \(rt.lastFailed)", "true false")
     MainActor.assumeIsolated {
         let st = Store()
         st.items[.vercel] = [item(changed: true)]
