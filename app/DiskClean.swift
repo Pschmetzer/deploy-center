@@ -46,13 +46,14 @@ enum CleanBackup {
         return clean((item.repo as NSString).lastPathComponent) + "-" + clean((item.path as NSString).lastPathComponent)
     }
 
+    static var folder: URL { AppDirs.support.appendingPathComponent("clean-backup") }
     /// Copies what is worth keeping; returns the backup folder and how many worktrees were saved. Nil when nothing to save.
     static func save(_ items: [CleanReport.Item], now: Date = Date()) async -> (dir: URL, count: Int)? {
         let wts = worktrees(items)
         guard !wts.isEmpty else { return nil }
         let fm = FileManager.default
         let stamp = ISO8601DateFormatter().string(from: now).replacingOccurrences(of: ":", with: "-")
-        let root = AppDirs.support.appendingPathComponent("clean-backup/\(stamp)")
+        let root = folder.appendingPathComponent(stamp)
         var n = 0
         for w in wts {
             let dir = root.appendingPathComponent(folderName(w))
@@ -158,6 +159,13 @@ struct DiskCleanView: View {
             }
             HStack {
                 Button(L("Check again", "Neu prüfen")) { Task { await load() } }.disabled(busy)
+                if FileManager.default.fileExists(atPath: CleanBackup.folder.path) {
+                    // The saved .env copies hold secrets: kept until the person says so.
+                    Button(L("Move .env backups to the Trash", ".env-Sicherungen in den Papierkorb")) {
+                        do { try FileManager.default.trashItem(at: CleanBackup.folder, resultingItemURL: nil); done = L("The backups are in the Trash.", "Die Sicherungen sind im Papierkorb.") }
+                        catch { self.error = error.localizedDescription }
+                    }.disabled(busy)
+                }
                 Spacer()
                 Button(L("Delete …", "Löschen …")) { confirming = true }
                     .buttonStyle(.borderedProminent)

@@ -61,8 +61,8 @@ struct StartupItemsView: View {
         } message: { i in
             Text(i.security && !i.disabled
                  ? L("\(i.label) looks like a security, VPN or management tool. Switching it off can weaken protection.",
-                     "\(i.label) sieht nach einem Sicherheits-, VPN- oder Verwaltungswerkzeug aus. Abschalten kann den Schutz schwächen.")
-                 : i.label)
+                     "\(i.label) sieht nach einem Sicherheits-, VPN- oder Verwaltungswerkzeug aus. Abschalten kann den Schutz schwächen.").replacingOccurrences(of: i.label, with: Demo.mask(i.label))
+                 : Demo.mask(i.label))
         }
     }
 
