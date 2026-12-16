@@ -157,6 +157,8 @@ expect "apps: a second page is read with the Next-Range" "$(PATH="$tmp/pg:$PATH"
 
 doc="$(heroku_doctor)"
 expect "doctor: the key, the count and the rate limit from the header" "$(echo "$doc" | jq -c '[.key, .keyOk, .apps, .expiresAt, .rateLimit]')" '["env",true,5,null,{"remaining":4321,"resetAt":null}]'
+expect "doctor: plenty left, no warning" "$(echo "$doc" | jq -c '.warning')" null
+expect "doctor: under 10% left says so (IDEEN-72 #505)" "$( (heroku_ratelimit() { echo '{"remaining":120,"resetAt":null}'; }; heroku_doctor) | jq -r '.warning')" "rate limit nearly used up: 120 of about 4500 requests left this hour"
 expect "doctor: a refused key is reported" "$(CURLSTUB=401 heroku_doctor | jq -c '[.keyOk, (.error | length > 0)]')" "[false,true]"
 expect "ratelimit: no header is null" "$(printf 'HTTP/2 200\r\n\r\n' > "$tmp/h"; heroku_ratelimit "$tmp/h")" "null"
 
