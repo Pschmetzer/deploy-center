@@ -249,7 +249,7 @@ tasks_fire_inner() {
   # The id goes into the URL, and tasks-routines is a file anyone can edit.
   printf '%s\n' "$1" | grep -Eqx "$TASKS_TRIG_RE" || { printf '000\tthat is not a routine id (deploys tasks routine <trig_id>)'; return; }
   tok="$(tasks_token "$1")"; [ -n "$tok" ] || { printf '000\tno token for this routine (deploys tasks set-token --routine %s)' "$1"; return; }
-  case "$tok" in *[!A-Za-z0-9._-]*) printf '000\tthe routine token holds characters a token never has'; return;; esac
+  token_chars_ok "$tok" || { printf '000\tthe routine token holds characters a token never has'; return; }
   body="$(mktemp)"; errf="$(mktemp)"; trap_fn exit_rm "$body" "$errf"
   jq -Rs '{text:.}' < "$2" > "$body"
   out="$(printf 'header = "Authorization: Bearer %s"\n' "$tok" | curl -sS -K - --connect-timeout 10 --max-time 60 -X POST \

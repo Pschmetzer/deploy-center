@@ -61,7 +61,7 @@ disk_compress_open() { lsof -nP -u "$(id -u)" -Fn 2>/dev/null | sed -n 's/^n//p'
 disk_compress_plan() {
   local p busy
   # A file, not the environment: the open files of a busy Mac are longer than a command line may be.
-  busy="$(mktemp "${TMPDIR:-/tmp}/dc-compress.XXXXXX")" || return 1
+  busy="$(mktemp "$(tmp_base)/dc-compress.XXXXXX")" || return 1
   disk_compress_open > "$busy"
   disk_compress_projects | while IFS= read -r p; do
     nice -n 19 find "$p" -xdev \( -path "$p/.git/objects/pack" -o -path "$p/.claude/worktrees" \) -prune -o -type f -size +31k -print 2>/dev/null
@@ -81,7 +81,7 @@ disk_compress_one() (  # disk_compress_one <file>
   tmp="$(dirname "$f")/.dc-compress.$$.$(basename "$f")"
   sig="$(disk_file_sig "$f")" || return 1
   # The folder keeps its time too: the temp file must not make an idle project look worked on (clean_recent).
-  local dir rc=0; dir="$(dirname "$f")"; when="$(mktemp "${TMPDIR:-/tmp}/dc-compress.XXXXXX")" || return 1
+  local dir rc=0; dir="$(dirname "$f")"; when="$(mktemp "$(tmp_base)/dc-compress.XXXXXX")" || return 1
   touch -r "$dir" "$when"
   if ! { ditto --hfsCompression "$f" "$tmp" && chmod "$mode" "$tmp" && touch -r "$f" "$tmp" && cmp -s -- "$tmp" "$f" && [ "$(disk_file_sig "$f")" = "$sig" ] && mv -f -- "$tmp" "$f"; }; then
     rm -f -- "$tmp"; echo "could not compress, left alone: $f"; rc=1
@@ -95,7 +95,7 @@ disk_compress_ratio() {
   local d f b a n=0 tb=0 ta=0 all step i=0
   all="$(cat)"; [ -n "$all" ] || { echo 0; return 0; }
   step=$(( $(printf '%s\n' "$all" | wc -l) / 100 + 1 ))
-  d="$(mktemp -d "${TMPDIR:-/tmp}/dc-compress.XXXXXX")" || { echo 0; return 0; }
+  d="$(mktemp -d "$(tmp_base)/dc-compress.XXXXXX")" || { echo 0; return 0; }
   while IFS=$'\t' read -r _ f; do
     i=$(( i + 1 )); [ $(( (i - 1) % step )) = 0 ] || continue
     b="$(du -k -- "$f" 2>/dev/null | cut -f1)"; [ -n "$b" ] || continue
@@ -142,7 +142,7 @@ disk_compress_main() {
   fi
   mkdir -p "$DISK_DIR"
   before="$(disk_free_kb)"
-  open="$(mktemp "${TMPDIR:-/tmp}/dc-compress.XXXXXX")" || die "Could not make a temp file"
+  open="$(mktemp "$(tmp_base)/dc-compress.XXXXXX")" || die "Could not make a temp file"
   disk_compress_open > "$open"
   # The plan can be hours old: only files of projects that are still idle, and not open now (matched in one pass).
   local idle; idle="$(disk_compress_projects)"

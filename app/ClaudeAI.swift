@@ -231,7 +231,7 @@ struct ClaudeAISettings: View {
         do {
             _ = try await Tool.run(["ai", "set-key"], stdin: key.trimmingCharacters(in: .whitespacesAndNewlines), timeout: 20)
             key = ""; message = L("Key saved in the keychain.", "Schlüssel im Schlüsselbund gespeichert."); failed = false
-        } catch { message = error.localizedDescription; failed = true }
+        } catch { message = LogTools.maskSecrets(error.localizedDescription); failed = true }
         await reload()
     }
 
@@ -245,7 +245,7 @@ struct ClaudeAISettings: View {
         do {
             let out = String(data: try await Tool.run(args, timeout: 30), encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             message = show ? out : nil; failed = false
-        } catch { message = error.localizedDescription; failed = true }
+        } catch { message = LogTools.maskSecrets(error.localizedDescription); failed = true }
         await reload()
     }
 }
@@ -448,7 +448,7 @@ struct ClaudeAnswerSheet: View {
                 answer = !version.isEmpty
                     ? try await ClaudeAI.ask(ask, project: item.id, version: version, fresh: attempt > 0)
                     : try await ClaudeAI.ask(ask, project: item.id)
-            } catch { self.error = error.localizedDescription }
+            } catch { self.error = LogTools.maskSecrets(error.localizedDescription) }
         }
     }
 }

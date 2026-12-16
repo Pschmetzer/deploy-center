@@ -174,6 +174,10 @@ jobs:
         run: /bin/bash tests/cli-i6-tests.sh
       - name: CLI features (cache, prompt formats, stale locks)
         run: /bin/bash tests/cli-features-tests.sh
+      - name: Hardening tests (masking, journal end, keys, temp files)
+        run: /bin/bash tests/hardening-tests.sh
+      - name: CLI bug fixes (typo hints, locks, error codes, completion)
+        run: /bin/bash tests/cli-bugs-tests.sh
       - name: CLI fixes from docs/IDEAS.md
         run: /bin/bash tests/ideas-cli-tests.sh
       - name: CLI round 33 (locks, previews, damaged files)
@@ -509,6 +513,10 @@ jobs:
         run: bash tests/cli-i6-tests.sh
       - name: CLI features (cache, prompt formats, stale locks)
         run: bash tests/cli-features-tests.sh
+      - name: Hardening tests (masking, journal end, keys, temp files)
+        run: bash tests/hardening-tests.sh
+      - name: CLI bug fixes (typo hints, locks, error codes, completion)
+        run: bash tests/cli-bugs-tests.sh
       - name: CLI fixes from docs/IDEAS.md
         run: bash tests/ideas-cli-tests.sh
       - name: CLI round 15 tests

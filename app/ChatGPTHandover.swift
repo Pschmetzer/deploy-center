@@ -71,8 +71,20 @@ enum ChatGPTHandover {
         return "chatgpt-\(f.string(from: now))-\(UUID().uuidString.prefix(4).lowercased())"
     }
 
+    /// Handover files hold a whole conversation: ones older than a day (their session started long ago) go.
+    static func removeOld(in dir: URL, now: Date = Date()) {
+        let fm = FileManager.default
+        for f in (try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+        where f.lastPathComponent.hasPrefix("chatgpt-") {
+            guard let m = (try? f.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate,
+                  now.timeIntervalSince(m) > 86_400 else { continue }
+            try? fm.removeItem(at: f)
+        }
+    }
+
     /// Writes a file only this user can read (folder 0700) and returns it.
     static func write(_ text: String, name: String, into dir: URL = directory, mode: Int = 0o600) throws -> URL {
+        removeOld(in: dir)
         let fm = FileManager.default
         try fm.createDirectory(at: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         let file = dir.appendingPathComponent(name)

@@ -286,6 +286,9 @@ final class BrowserNav: NSObject, WKNavigationDelegate, WKUIDelegate {
         ["http", "https", "about", "blob", "data"].contains(u?.scheme?.lowercased() ?? "about")
     }
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
+        // A data: or blob: page as the whole tab is how a phishing page hides its address.
+        if (action.targetFrame?.isMainFrame ?? true), ["data", "blob"].contains(action.request.url?.scheme?.lowercased() ?? ""),
+           !action.shouldPerformDownload { return .cancel }
         if Self.allowed(action.request.url) { return .allow }
         if let u = action.request.url, u.scheme?.lowercased() == "mailto" { await MainActor.run { _ = NSWorkspace.shared.open(u) } }
         return .cancel

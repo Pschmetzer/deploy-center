@@ -56,7 +56,7 @@ disk_dedupe_stat() {
 
 # Adds the SHA-256 to the stat lines on stdin, with one shasum for many files: "<bytes>\t<dev>\t<hash>\t<private>\t<path>".
 disk_dedupe_hash() {
-  local list; list="$(mktemp "${TMPDIR:-/tmp}/dc-dedupe.XXXXXX")" || return 1
+  local list; list="$(mktemp "$(tmp_base)/dc-dedupe.XXXXXX")" || return 1
   cat > "$list"
   awk -F'\t' '{ print $6 }' "$list" | tr '\n' '\0' | xargs -0 nice -n 19 shasum -a 256 2>/dev/null |
     awk -F'\t' 'FILENAME != "-" { b[$6] = $1; d[$6] = $2; p[$6] = $4; next }

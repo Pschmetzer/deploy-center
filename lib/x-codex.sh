@@ -101,7 +101,7 @@ codex_scan_one() {
     jq -nc --arg r "$name" --arg p "$repo" --arg f "$from" --arg t "$to" \
       '{repo:$r, path:$p, status:"would scan", from:(if $f == "" then null else $f end), to:$t, findings:[]}'; return 0
   fi
-  wt="$(mktemp -d "${TMPDIR:-/tmp}/deploys-codex.XXXXXX")" || return 1
+  wt="$(mktemp -d "$(tmp_base)/deploys-codex.XXXXXX")" || return 1
   # A stopped run (Ctrl-C, a kill, a timeout of launchd) leaves neither the checkout nor a registered worktree.
   trap_fn codex_scan_cleanup "$repo" "$wt"
   if ! err="$(repos_git -C "$repo" worktree add -q --detach "$wt/tree" "$to" 2>&1)"; then
@@ -287,7 +287,7 @@ codex_scan_fix() {
   gh="$(codex_scan_github_repo "$path")"
   [ -n "$gh" ] || die "$name has no origin on GitHub: the autofix routine opens fix PRs on GitHub repos only."
   def="$(repos_default "$path")"; [ -n "$def" ] || def=main
-  tf="$(mktemp "${TMPDIR:-/tmp}/deploys-codex-fix.XXXXXX")" || return 1
+  tf="$(mktemp "$(tmp_base)/deploys-codex-fix.XXXXXX")" || return 1
   trap_fn exit_rm "$tf"
   # Masked before it leaves this Mac, like a build log: the detail may quote code with a key in it.
   if ! codex_scan_fix_text "$gh" "$def" "$(basename "$f")" <<<"$one" | af_mask > "$tf"; then rm -f "$tf"; return 1; fi

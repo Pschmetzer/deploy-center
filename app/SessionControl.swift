@@ -1334,12 +1334,18 @@ final class SessionControlStore: ObservableObject {
         }
     }
 
+    private var generation = 0
+
     func refresh() async {
         // With the Claude Code line off, only the open window reads (it was empty for good otherwise), and nothing is announced.
         let lineOn = UserDefaults.standard.object(forKey: LocalSessionsMonitor.key) as? Bool ?? true
         guard lineOn || windowOpen else { return }
+        // Several callers at once: an older, slower answer must not overwrite a newer one.
+        generation += 1
+        let mine = generation
         do {
             let s = try await Tool.json(["control", "list", "--json"], as: [ControlSession].self, timeout: 30, background: true)
+            guard mine == generation else { return }
             if s != sessions { sessions = s }
             failed = nil; loaded = true; loadedAt = Date()
             if lineOn {

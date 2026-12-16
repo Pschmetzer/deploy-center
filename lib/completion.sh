@@ -28,8 +28,56 @@ completion_install() {
   echo "Added to $rc. Open a new terminal to use it."
 }
 
+# completion_uninstall [zsh|bash|fish] [--yes]: the line `completion install` added (and its comment) taken out of the start file.
+# Only those two exact lines go; the rest of the file is kept as it is. Without --yes it only says what it would remove.
+completion_uninstall() {
+  local sh="" yes=0 rc line cm="# Tab completion of deploys (deploys completion install)" t
+  while [ "$#" -gt 0 ]; do
+    case "$1" in zsh|bash|fish) sh="$1" ;; --yes) yes=1 ;; *) die_usage "Usage: deploys completion uninstall [zsh|bash|fish] [--yes]" ;; esac
+    shift
+  done
+  [ -n "$sh" ] || case "${SHELL:-}" in */bash) sh=bash ;; */fish) sh=fish ;; *) sh=zsh ;; esac
+  case "$sh" in
+    zsh) rc="$HOME/.zshrc"; line='eval "$(deploys completion zsh)"' ;;
+    bash) rc="$HOME/.bashrc"; line='eval "$(deploys completion bash)"' ;;
+    fish) rc="${XDG_CONFIG_HOME:-$HOME/.config}/fish/completions/deploys.fish"; line='deploys completion fish | source' ;;
+  esac
+  if [ ! -f "$rc" ] || ! grep -qxF "$line" "$rc" 2>/dev/null; then echo "Nothing to remove: $rc does not load the completion."; return 0; fi
+  if [ "$yes" != 1 ]; then
+    echo "Would remove from $rc:"; echo "  $line"
+    echo "Remove it: deploys completion uninstall $sh --yes"
+    return 0
+  fi
+  t="$(mktemp "$rc.XXXXXX")" || die "Could not write next to $rc"
+  awk -v line="$line" -v cm="$cm" 'BEGIN { held = 0 }
+    { if (held) { if ($0 == line) { held = 0; next } print cm; held = 0 }
+      if ($0 == cm) { held = 1; next }
+      if ($0 == line) next
+      print }
+    END { if (held) print cm }' "$rc" > "$t" || { rm -f "$t"; die "Could not write $rc"; }
+  chmod --reference="$rc" "$t" 2>/dev/null || chmod "$(stat -c %a "$rc" 2>/dev/null || stat -f %Lp "$rc")" "$t" 2>/dev/null || true
+  if [ "$sh" = fish ] && [ ! -s "$t" ]; then rm -f "$t" "$rc"; else mv -f "$t" "$rc" || { rm -f "$t"; die "Could not write $rc"; }; fi
+  echo "Removed from $rc. Open a new terminal."
+}
+
+# completion_main completion <zsh|bash|fish|install|uninstall> ...: the script is made once and kept in
+# $CONFIG_DIR/completions (a line in ~/.zshrc runs `deploys completion zsh` in every new terminal, and making it takes two
+# seconds). The copy is used while deploys, lib/completion.sh and the lib/x-*.sh are not newer than it and the version and
+# the providers are the same; otherwise it is made again. Without a place to keep it, it is made each time, as before.
 completion_main() {
+  local sh="${2:-}" dir="$CONFIG_DIR/completions" key f t
+  case "$sh" in zsh|bash|fish) ;; *) completion_gen "$@"; return $? ;; esac
+  key="$(printf '%s %s' "$(deploys_version)" "${PROVIDERS[*]}" | cksum | cut -d' ' -f1)"; f="$dir/$sh.$key"
+  if [ -s "$f" ] && [ -z "$(find "$SELF" "$LIB_DIR/completion.sh" "$LIB_DIR"/x-*.sh -newer "$f" 2>/dev/null | head -n 1)" ]; then cat "$f"; return 0; fi
+  if ! ( umask 077; mkdir -p "$dir" ) 2>/dev/null; then completion_gen "$@"; return $?; fi
+  t="$(mktemp "$dir/.tmp.XXXXXX")" || { completion_gen "$@"; return $?; }
+  if completion_gen "$@" > "$t"; then rm -f "$dir/$sh".*; mv -f "$t" "$f" && cat "$f"; return 0; fi
+  rm -f "$t"; return 1
+}
+
+completion_gen() {
     if [ "${2:-}" = install ]; then completion_install "${@:3}"; return $?; fi
+    if [ "${2:-}" = uninstall ]; then completion_uninstall "${@:3}"; return $?; fi
     # Tab completion: eval "$(deploys completion zsh)" in ~/.zshrc, or bash in ~/.bashrc.
     # Per provider: the verbs every provider has, plus its own commands (<p>_cli_<verb>).
     # The commands are read from the case labels of this script, every alternative of a label line (the same source as the typo hint), so a new

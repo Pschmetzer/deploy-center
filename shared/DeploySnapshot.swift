@@ -58,6 +58,8 @@ struct DeploySnapshot: Codable, Equatable {
     /// The next deploy that a schedule will start (a deploy window or a timer). Nil: none is planned, or an
     /// older app that does not write it. The widget only shows it; nothing here starts a deploy.
     var nextScheduled: NextRun? = nil
+    /// Mac: until when the app vouches for these numbers; past it the app has not run. Nil from older apps and the iPhone.
+    var validUntil: Date? = nil
 
     /// The day at a glance for the "Today" widget (Mac only). Nil from older apps and the iPhone.
     /// Last and optional, so older snapshots still decode. Every part is optional too: a source that is
@@ -260,6 +262,7 @@ struct DeploySnapshot: Codable, Equatable {
     func sameShown(as o: DeploySnapshot) -> Bool {
         var a = self, b = o
         a.at = .distantPast; b.at = .distantPast
+        a.validUntil = nil; b.validUntil = nil
         return a == b
     }
 

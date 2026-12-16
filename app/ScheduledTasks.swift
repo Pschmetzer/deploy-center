@@ -481,7 +481,7 @@ struct TasksSettings: View {
         guard let data = try? enc.encode(TasksFile(perDay: s.perDay, perTask: s.perTask, blocks: s.blocks, tasks: s.tasks.map(\.saved))) else { return }
         let p = NSSavePanel(); p.nameFieldStringValue = "tasks.json"
         if p.runModal() == .OK, let u = p.url {
-            do { try data.write(to: u, options: .atomic); message = L("Exported.", "Exportiert."); failed = false }
+            do { try PrivateFile.write(data, to: u); message = L("Exported.", "Exportiert."); failed = false }
             catch { message = error.localizedDescription; failed = true }
         }
     }
@@ -717,6 +717,15 @@ struct TasksSettings: View {
             seen = pb.changeCount
             guard let t = pb.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines),
                   t.hasPrefix("sk-ant-"), t.count >= 20, !t.contains(where: \.isWhitespace) else { continue }
+            // Any Anthropic key matches: the person says whether this one is the routine's token.
+            let ask = NSAlert()
+            ask.messageText = L("Save the copied token …\(t.suffix(4))?", "Kopiertes Token …\(t.suffix(4)) speichern?")
+            ask.informativeText = L("Deploy Center saw a key on the clipboard. Save it as this routine's token?",
+                                    "Deploy Center hat einen Schlüssel in der Zwischenablage gesehen. Als Token dieser Routine speichern?")
+            ask.addButton(withTitle: L("Save", "Speichern"))
+            ask.addButton(withTitle: L("Not this one", "Diesen nicht"))
+            NSApp.activate(ignoringOtherApps: true)
+            guard ask.runModal() == .alertFirstButtonReturn else { continue }
             busy = true; defer { busy = false }
             do {
                 _ = try await Tool.run(["tasks", "set-token", "--routine", routine], stdin: t, timeout: 20)

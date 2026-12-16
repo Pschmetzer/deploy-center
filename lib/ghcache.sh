@@ -11,9 +11,9 @@ gh_etag() {
   if [ -z "$d" ] || [ ! -d "$d" ]; then gh api "$1"; return; fi
   cache_name_v f "$1"; f="$d/$f"
   if [ -s "$f.body" ] && [ -s "$f.etag" ]; then IFS= read -r et < "$f.etag" || true; fi
-  # The raw answer and gh's stderr in files of their own, overwritten next time: no mktemp and no rm (each a
-  # process). with_heads asks for each path once, so no two readers share them.
-  out="$f.out"
+  # The raw answer and gh's stderr in files of this process (the app and a command of yours can read one path at the same
+  # moment: with one file, a half body and its ETag could land in .body); both are read into variables and removed below.
+  out="$f.out.$$"
   # gh's stderr is kept apart: a 304 is no error for us ("gh: HTTP 304" would be), the rest is passed on.
   if [ -n "$et" ]; then gh api -i -H "If-None-Match: $et" "$1" > "$out" 2> "$out.e" || rc=$?
   else gh api -i "$1" > "$out" 2> "$out.e" || rc=$?; fi
@@ -32,8 +32,9 @@ gh_etag() {
       } < "$out"
       ;;
     # A gh that leaves the headers out (an old one, a stand-in in the tests): the output is the body.
-    *) IFS= read -r -d '' body < "$out" || true; printf '%s' "$body"; printf '%s' "$err" >&2; return "$rc" ;;
+    *) IFS= read -r -d '' body < "$out" || true; rm -f "$out" "$out.e"; printf '%s' "$body"; printf '%s' "$err" >&2; return "$rc" ;;
   esac
+  rm -f "$out" "$out.e"
   case "$code" in
     304)
       # Unchanged: the answer kept from last time.

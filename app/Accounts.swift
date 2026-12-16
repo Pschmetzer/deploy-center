@@ -32,7 +32,7 @@ struct KeychainSecrets: SecretStore {
     }
     func write(_ secret: String, service: String, account: String) -> Bool {
         let data = Data(secret.utf8)
-        let status = SecItemUpdate(query(service, account) as CFDictionary, [kSecValueData as String: data] as CFDictionary)
+        let status = SecItemUpdate(query(service, account) as CFDictionary, [kSecValueData as String: data, kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly] as CFDictionary)
         if status == errSecSuccess { Self.lastFailure = nil; return true }
         var q = query(service, account); q[kSecValueData as String] = data
         q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly

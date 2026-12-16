@@ -31,6 +31,10 @@ struct Provider: TimelineProvider {
         let r = DeploySnapshot.readOutcome(), snap = r.snapshot, now = Date()
         var entries = [Entry(date: now, snap: snap, problem: r.problem)]
         if let s = snap, let d = WidgetRefresh.staleEntryDate(snapshotAt: s.at, now: now) { entries.append(Entry(date: d, snap: s)) }
+        if let s = snap {
+            entries += WidgetRefresh.turningPoints(nextRun: s.nextScheduled?.at, validUntil: s.validUntil, now: now).map { Entry(date: $0, snap: s) }
+            entries.sort { $0.date < $1.date }
+        }
         completion(Timeline(entries: entries, policy: .after(WidgetRefresh.nextReload(snapshotAt: snap?.at, building: snap?.building ?? 0, now: now))))
     }
 }

@@ -24,11 +24,16 @@ enum SinceGreen {
         let out = Pipe()
         p.standardOutput = out
         p.standardError = FileHandle.nullDevice
+        p.environment = ["GIT_OPTIONAL_LOCKS": "0", "HOME": NSHomeDirectory()]
         let done = DispatchSemaphore(value: 0)
         p.terminationHandler = { _ in done.signal() }
         do { try p.run() } catch { return [] }
         // A checkout on a dead share would keep the reader waiting forever.
-        DispatchQueue.global().asyncAfter(deadline: .now() + timeout) { if p.isRunning { p.terminate() } }
+        DispatchQueue.global().asyncAfter(deadline: .now() + timeout) {
+            guard p.isRunning else { return }
+            p.terminate()
+            DispatchQueue.global().asyncAfter(deadline: .now() + 1) { if p.isRunning { kill(p.processIdentifier, SIGKILL) } }
+        }
         let data = out.fileHandleForReading.readDataToEndOfFile()
         done.wait()
         guard p.terminationStatus == 0 else { return [] }

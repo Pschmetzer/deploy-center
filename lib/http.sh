@@ -79,14 +79,15 @@ http_retry_after() {  # http_retry_after <header file>
   printf '%s' "$v"
 }
 
-# One line per call on stderr when DEPLOYS_HTTP_TRACE is set: method, path (no query: a query can
-# hold a token), status and milliseconds. Never a header, never a body.
-http_trace() {  # http_trace <method> <url> <code> <start seconds-ms>
+# One line per try on stderr when DEPLOYS_HTTP_TRACE is set: method, path (no query: a query can
+# hold a token), status and milliseconds (curl's own time_total of that try). Never a header, never a body.
+http_trace() {  # http_trace <method> <url> <code> <curl time_total, seconds with a fraction> [try]
   [ -n "${DEPLOYS_HTTP_TRACE:-}" ] || return 0
-  local rest="${2#*://}" path ms
+  local rest="${2#*://}" path ms t="${4//,/.}" s f
   path="/${rest#*/}"; [ "$rest" != "${rest#*/}" ] || path="/"; path="${path%%[?#]*}"
-  ms="$(( ($(date +%s) - $4) * 1000 ))"
-  printf 'http: %s %s -> %s (~%s ms)\n' "$1" "$path" "$3" "$ms" >&2
+  s="${t%%.*}"; f="${t#*.}000"; [ "$t" != "${t#*.}" ] || f="000"; case "$s$f" in ''|*[!0-9]*) s=0; f=000 ;; esac
+  ms=$(( 10#${s:-0} * 1000 + 10#${f:0:3} ))
+  printf 'http: %s %s -> %s (%s ms%s)\n' "$1" "$path" "$3" "$ms" "${5:+, try $5}" >&2
 }
 
 # 404: what kind of thing was not found, from the path (/services/srv-1 -> service "srv-1").
@@ -127,17 +128,22 @@ http_call() {
   hdr="${HTTP_HEADERS:-}"; [ -n "$hdr" ] || { hdr="$(umask 077; mktemp)"; own=1; }
   args+=(-D "$hdr")
   # Ctrl-C or kill: the files (a body can hold a secret) go, then the signal's exit status.
-  local old_int old_term; old_int="$(trap -p INT)"; old_term="$(trap -p TERM)"
+  # The names go into the trap text quoted by printf %q: a TMPDIR with a quote or a space cannot break the handler.
+  local old_int old_term qf; old_int="$(trap -p INT)"; old_term="$(trap -p TERM)"
+  qf="$(printf '%q ' "$err" ${bodyf:+"$bodyf"} ${own:+"$hdr"})"
   # shellcheck disable=SC2064  # the file names are fixed now on purpose
-  trap "rm -f '$err' '$bodyf' ${own:+'$hdr'}; exit 130" INT
+  trap "rm -f $qf; exit 130" INT
   # shellcheck disable=SC2064
-  trap "rm -f '$err' '$bodyf' ${own:+'$hdr'}; exit 143" TERM
+  trap "rm -f $qf; exit 143" TERM
   t0="$(date +%s)"; deadline="${HTTP_DEADLINE:-120}"
+  local trace="${DEPLOYS_HTTP_TRACE:-}" wfmt='\n%{http_code}' ttot=0
+  [ -z "$trace" ] || wfmt='\n%{http_code}|%{time_total}'
   for try in 1 2 3; do
     rc=0
     out="$({ printf 'header = "%s"\n' "$q"; [ -z "$ucfg" ] || printf '%s\n' "$ucfg"; } \
-      | curl "${args[@]}" -w '\n%{http_code}' ${uarg:+"$uarg"} 2>"$err")" || { rc=$?; out=$'\n000'; }
+      | curl "${args[@]}" -w "$wfmt" ${uarg:+"$uarg"} 2>"$err")" || { rc=$?; out=$'\n000'; }
     code="${out##*$'\n'}"; out="${out%$'\n'*}"
+    if [ -n "$trace" ]; then case "$code" in *"|"*) ttot="${code#*|}"; code="${code%%|*}" ;; *) ttot=0 ;; esac; http_trace "$method" "$url" "$code" "$ttot" "$try"; fi
     # How long to wait before the next try, and whether the whole budget allows another one.
     wait=""
     # GitHub answers its rate limit with 403: nothing left, or a Retry-After, is a limit and not a bad key.
@@ -162,7 +168,6 @@ http_call() {
     if [ "$(( $(date +%s) - t0 + wait ))" -gt "$deadline" ]; then break; fi
     sleep "$wait"
   done
-  http_trace "$method" "$url" "$code" "$t0"
   [ "$code" != 000 ] || out="$(tail -n 1 "$err")"
   rm -f "$err" ${bodyf:+"$bodyf"}; [ -z "$own" ] || rm -f "$hdr"
   trap - INT TERM; [ -z "$old_int" ] || eval "$old_int"; [ -z "$old_term" ] || eval "$old_term"

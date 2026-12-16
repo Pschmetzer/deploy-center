@@ -135,8 +135,7 @@ struct SettingsTransferSection: View {
                 guard let data = SettingsTransfer.merged(out, preferences: SettingsTransfer.preferences()) else {
                     fail(L("The script's export could not be read.", "Der Export des Skripts ist nicht lesbar.")); return
                 }
-                try data.write(to: url, options: .atomic)
-                try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+                try PrivateFile.write(data, to: url)
                 message = L("Exported.", "Exportiert."); failed = false
             } catch { fail(error.localizedDescription) }
         }
