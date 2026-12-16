@@ -247,11 +247,15 @@ struct ContentView: View {
         let n = store.waiting.projects
         let failed = store.failedCount()
         let waits = n == 0 ? "" : L("\(n) \(n == 1 ? "project waits" : "projects wait")", "\(n) \(n == 1 ? "Projekt wartet" : "Projekte warten")")
-        let bad = failed == 0 ? "" : L("\(failed) failed", "\(failed) fehlgeschlagen")
+        let bad = failed == 0 ? "" : L("\(failed) with a failed build", "\(failed) mit fehlgeschlagenem Build")
         let t = JournalStats.today(SearchJournal.recent())
-        let pct = t.all == 0 ? 0 : Int((Double(t.failed) / Double(t.all) * 100).rounded())
-        let did = t.all == 0 ? "" : L("\(t.all) deployed today", "\(t.all) heute deployt")
-            + (t.failed == 0 ? "" : L(" (\(t.failed) failed, \(pct) %)", " (\(t.failed) fehlgeschlagen, \(pct) %)"))
+        let did: String
+        if t.all == 0 { did = "" }
+        else {
+            let tries = L("\(plural(t.all, "deploy", "deploys")) today", "heute \(plural(t.all, "Deploy-Versuch", "Deploy-Versuche"))")
+            did = tries + (t.failed == 0 ? "" : t.failed == t.all ? L(", all failed", ", alle fehlgeschlagen")
+                           : L(" (\(t.failed) failed)", " (\(t.failed) fehlgeschlagen)"))
+        }
         return [waits, bad, did].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
@@ -832,7 +836,7 @@ struct ContentView: View {
             Button { browser.toggleDock() } label: {
                 HStack(spacing: 5) {
                     Image(systemName: browser.docked ? "sidebar.right" : "globe")
-                    Text(verbatim: "ChatGPT · Claude").lineLimit(1)
+                    Text(L("AI windows", "KI-Fenster")).lineLimit(1)
                 }
                 .padding(.horizontal, 10).padding(.vertical, 4)
                 .background(Capsule().fill(Color.accentColor.opacity(browser.docked ? 0.35 : 0.18)))
@@ -2164,7 +2168,7 @@ struct ContentView: View {
             Spacer()
             ClaudeAccountChip()
             if scopes.contains(where: { p in (store.items[p] ?? []).contains { $0.state.isActive } }) {
-                Button(L("Stop all …", "Alles abbrechen …"), role: .destructive) { confirmingStop = true }
+                Button(L("Stop all deploys (\(allItems.filter { $0.state.isActive }.count)) …", "Alle Deploys stoppen (\(allItems.filter { $0.state.isActive }.count)) …"), role: .destructive) { confirmingStop = true }
                     .controlSize(.small).padding(.trailing, 8)   // apart from the buttons next to it
             }
             moreMenu(count: count, changedHere: changedHere)
