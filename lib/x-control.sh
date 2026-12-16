@@ -18,7 +18,7 @@
 #   deploys control show <session>                  everything about one session: folder, state and since when, steps,
 #                                                   the Bash calls with pid and age, its limit, unread messages, the last
 #                                                   handover; read only
-#   deploys control send <session> <text…> [--stop] a message to one session, handed over at its next step; --stop asks
+#   deploys control send <session> <text…> [--stop] [--stdin] [--] a message to one session, handed over at its next step; --stop asks
 #                                                   it to stop and report instead of going on
 #   deploys control abort <session> [--yes] [--min-age S] [--pid N ...] [--note text]
 #                                                   end the Bash calls of that session that run longer than S seconds
@@ -535,7 +535,25 @@ x_control_main() {
       ;;
     send)
       id="$(control_resolve "${1:-}")"; shift || true
-      while [ "$#" -gt 0 ]; do case "$1" in --stop) stop=1 ;; *) text="${text:+$text }$1" ;; esac; shift; done
+      # `--` ends the options (the main parser sets endopts): a message that is just "--stop" is then text. --stdin or a
+      # lone "-" reads the text from stdin, so it is not in the process list (ps shows every argument).
+      local flags=1 fromin=0
+      [ "${endopts:-}" != 1 ] || flags=0
+      while [ "$#" -gt 0 ]; do
+        if [ "$flags" = 1 ]; then
+          case "$1" in
+            --) flags=0; shift; continue ;;
+            --stop) stop=1; shift; continue ;;
+            --stdin) fromin=1; shift; continue ;;
+            -) fromin=1; shift; continue ;;
+          esac
+        fi
+        text="${text:+$text }$1"; shift
+      done
+      if [ "$fromin" = 1 ]; then
+        [ -z "$text" ] || die_usage "deploys control send <session> --stdin takes the text from stdin, not from the arguments"
+        text="$(cat)"; [ -n "$text" ] || die_usage "No text on stdin."
+      fi
       [ "$stop" = 1 ] && [ -z "$text" ] && text="Please stop here."
       control_send "$id" "$([ "$stop" = 1 ] && echo stop || echo note)" "$text"
       if [ "${json:-0}" = 1 ]; then jq -cn --arg s "$id" --argjson stop "$([ "$stop" = 1 ] && echo true || echo false)" '{session: $s, queued: true, stop: $stop}'

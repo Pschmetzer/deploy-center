@@ -210,6 +210,7 @@ prs_report() {  # the whole answer as JSON
                  resolvedToday: ([$day[] | select((.kind == "resolve" or .kind == "update") and .result == "pushed")] | length),
                  failedToday: ([$day[] | select(.result == "failed")] | length)},
        conflicts: [$rows[] | select(.state == "conflict")],
+       ready: [$rows[] | select(.state == "ready")],
        prs: $rows, lastRun: ($st.lastRun // null), events: ($day | sort_by(-.at) | .[0:30])}' <<<"$rows"
 }
 
