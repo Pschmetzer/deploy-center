@@ -129,6 +129,8 @@ PAGES = [
      "Deno Deploy in Deploy Center: the projects of one organization and redeploying a deployment as production by hand."),
     ("ci", "Deploy from CI", "Using it", "examples/README.md",
      "Run the deploys CLI without a Mac: a daily deploy from GitHub Actions, the environment variables it needs."),
+    ("architecture", "Architecture in ten minutes", "Reference", "docs/ARCHITECTURE.md",
+     "How Deploy Center fits together: the app, the bash CLI, the host providers, the keychain, the iPhone app, widgets and the MCP server."),
     ("new-mac", "Set up a new Mac", "Using it", "docs/NEW-MAC.md",
      "Move Deploy Center to a new Mac: export the settings, import them, make the keys again."),
     ("uninstall", "Uninstall", "Using it", "docs/UNINSTALL.md",
