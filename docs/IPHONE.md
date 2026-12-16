@@ -78,6 +78,15 @@ task whose progress the system shows); neither is promised, so the end also come
   deploy starts after a tap there and Face ID.
 - **Siri and Shortcuts.** "What waits in Deploy Center", "Failed deploys in Deploy Center" and "Live today in Deploy
   Center" answer from the last saved state, with its age. There is no deploy by voice.
+- **Shortcut ideas.** In the Shortcuts app the actions of Deploy Center are "What waits to deploy", "Failed deploys",
+  "Live today", "Read now and say what waits" and "Prepare a deploy". The first three and "Read now and say what waits" also return a number (waiting pull requests,
+  failed projects, projects live today) that an "If" can test. They need the phone unlocked and answer from the last
+  saved state; "Read now and say what waits" reads your projects first (10 seconds at most). Three to try:
+  1. *Read the failures when I get home:* Personal Automation "Arrive" at home, then "Failed deploys"; add "If the
+     number is greater than 0" before it so the phone stays quiet when nothing failed.
+  2. *Morning list:* Personal Automation "Time of day" 8:00, then "Read now and say what waits".
+  3. *Deploy one project from the Action button:* "Prepare a deploy" with a project chosen. It only opens the question;
+     nothing starts until you confirm with Face ID.
 - **Spotlight.** Project names are in Spotlight and open the project. "Keep projects out of Spotlight" in Settings
   removes them; demo projects are never added.
 
