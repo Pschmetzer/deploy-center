@@ -16,10 +16,17 @@ struct FailedControl: ControlWidget {
             return s.failed
         }
     }
+    private func newestFailed() -> URL {
+        let row = DeploySnapshot.read()?.projects.filter { $0.status == .failed }.max { ($0.since ?? .distantPast) < ($1.since ?? .distantPast) }
+        var c = URLComponents(); c.scheme = "deploycenter"; c.host = "select"
+        if let key = row?.key { c.queryItems = [URLQueryItem(name: "key", value: key)] }
+        return (row?.key == nil ? nil : c.url) ?? URL(string: "deploycenter://")!
+    }
     var body: some ControlWidgetConfiguration {
         let w = Words(DeploySnapshot.read())
         return StaticControlConfiguration(kind: "app.deploycenter.ios.control.failed", provider: Value()) { n in
-            ControlWidgetButton(action: OpenURLIntent(URL(string: "deploycenter://")!)) {
+            // Straight to the newest failed project, when the snapshot names one.
+            ControlWidgetButton(action: OpenURLIntent(newestFailed())) {
                 if n < 0 { Label(w("Open Deploy Center", "Deploy Center öffnen"), systemImage: "paperplane") }
                 else { Label(w.n(n, ("failed deploy", "fehlgeschlagener Deploy"), ("failed deploys", "fehlgeschlagene Deploys")), systemImage: n > 0 ? "xmark.octagon.fill" : "checkmark.circle") }
             }
