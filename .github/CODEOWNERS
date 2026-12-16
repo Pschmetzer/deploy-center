@@ -8,3 +8,13 @@
 /integrations/action/ @Pschmetzer
 /lib/ @Pschmetzer
 /site/install.sh @Pschmetzer
+/build.sh @Pschmetzer
+/site/appcast.xml @Pschmetzer
+/integrations/mcp/ @Pschmetzer
+/integrations/claude-code/ @Pschmetzer
+/integrations/lib/ @Pschmetzer
+/.claude-plugin/ @Pschmetzer
+/SECURITY.md @Pschmetzer
+/LICENSE @Pschmetzer
+/tests/ @Pschmetzer
+/ios/ @Pschmetzer
