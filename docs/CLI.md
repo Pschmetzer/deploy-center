@@ -12,6 +12,26 @@ are refused before anything is asked; only Amplify ids have one `/` (`amplify:<a
 To pick one from a list instead of typing it, the [fzf picker](../integrations/fzf/README.md) prints
 `<platform>:<name>`: `deploys logs "$(deploys-fzf.sh)"`.
 
+## What do I want? Which command?
+
+| I want to | Command |
+|---|---|
+| see what is connected, and what to fix | `deploys doctor --text` |
+| see every project | `deploys list` |
+| see what is merged but not live | `deploys changed` (why it waits: `--why`) |
+| follow a build until it ends | `deploys watch my-project` |
+| read why a build failed | `deploys logs my-project 200 --grep error` |
+| see the last deploys, or only the failed ones | `deploys history my-project 30 --failed` |
+| go back to the deploy before | `deploys rollback my-project --dry-run` shows which one; without `--dry-run` it starts at once |
+| stop a running build | `deploys cancel my-project` |
+| close the weekend for deploys | `deploys freeze add sat,sun 0 --reason "weekend"` |
+| see what builds cost | `deploys costs` (Vercel) or `deploys cost-per-pr` |
+| check my keys, and how old they are | `deploys creds` |
+| see which background jobs are on | `deploys jobs` |
+| get one hint on something never used | `deploys tips` |
+
+Every command, with its options, is listed below.
+
 ## Everyday commands
 
 ```bash

@@ -8,6 +8,26 @@ Ein Projekt heißt überall gleich: mit seinem Namen, oder als `<plattform>:<nam
 
 `deploy-changed` zeigt ohne `--yes` nur die Liste und startet nichts.
 
+## Was will ich? Welcher Befehl?
+
+| Ich will | Befehl |
+|---|---|
+| sehen, was verbunden ist und was zu tun ist | `deploys doctor --text` |
+| alle Projekte sehen | `deploys list` |
+| sehen, was gemergt, aber nicht live ist | `deploys changed` (warum es wartet: `--why`) |
+| einen Build bis zum Ende verfolgen | `deploys watch my-project` |
+| lesen, warum ein Build scheiterte | `deploys logs my-project 200 --grep error` |
+| die letzten Deploys sehen, oder nur die fehlgeschlagenen | `deploys history my-project 30 --failed` |
+| zum Deploy davor zurück | `deploys rollback my-project --dry-run` zeigt, welcher es ist; ohne `--dry-run` startet er sofort |
+| einen laufenden Build stoppen | `deploys cancel my-project` |
+| das Wochenende für Deploys sperren | `deploys freeze add sat,sun 0 --reason "weekend"` |
+| sehen, was Builds kosten | `deploys costs` (Vercel) oder `deploys cost-per-pr` |
+| meine Schlüssel und ihr Alter prüfen | `deploys creds` |
+| sehen, welche Hintergrundjobs an sind | `deploys jobs` |
+| einen Hinweis auf etwas Ungenutztes | `deploys tips` |
+
+Alle Befehle mit ihren Optionen stehen weiter unten.
+
 ## Alltag
 
 ```bash
