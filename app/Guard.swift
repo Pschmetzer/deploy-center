@@ -34,14 +34,21 @@ struct GuardStatus: Decodable {
     let allowances: [Allowance]
     /// Tools the scheduled job no longer finds on its PATH (newer scripts); `guard schedule on` renews it.
     let pathMissing: [String]
+    /// Actions and allowances in the script's answer that could not be read.
+    let unreadable: Int
     /// A broken entry is skipped; the rest of the section still shows.
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: K.self)
         enabled = ((try? c.decodeIfPresent(Bool.self, forKey: .enabled)) ?? nil) ?? false
         lastRun = (try? c.decodeIfPresent(Double.self, forKey: .lastRun)) ?? nil
         lastDry = (try? c.decodeIfPresent(Bool.self, forKey: .lastDry)) ?? nil
-        lastActions = (((try? c.decodeIfPresent([Lossy<Action>].self, forKey: .lastActions)) ?? nil) ?? []).compactMap(\.value)
-        allowances = (((try? c.decodeIfPresent([Lossy<Allowance>].self, forKey: .allowances)) ?? nil) ?? []).compactMap(\.value)
+        let rawActions = ((try? c.decodeIfPresent([Lossy<Action>].self, forKey: .lastActions)) ?? nil) ?? []
+        let rawAllowances = ((try? c.decodeIfPresent([Lossy<Allowance>].self, forKey: .allowances)) ?? nil) ?? []
+        lastActions = rawActions.compactMap(\.value)
+        allowances = rawAllowances.compactMap(\.value)
+        let errors = rawActions.compactMap(\.error) + rawAllowances.compactMap(\.error)
+        unreadable = errors.count
+        if let first = errors.first { Log.write("guard status: \(errors.count) entries could not be read: \(LogTools.maskSecrets(first))") }
         pathMissing = ((try? c.decodeIfPresent([String].self, forKey: .pathMissing)) ?? nil) ?? []
     }
     private enum K: String, CodingKey { case enabled, lastRun, lastDry, lastActions, allowances, pathMissing }
@@ -95,12 +102,18 @@ struct GuardSettings: View {
                 // A call started before Settings were closed and opened again has ended.
                 .onChange(of: job.busy) { _, b in if !b { Task { await reload() } } }
 
-            GuardLastRun(status: status)
+            GuardLastRun(status: status, readFailed: readError != nil)
+            if let n = status?.unreadable, n > 0 {
+                Text(n == 1 ? L("1 entry of the guard status could not be read (see the log).", "1 Eintrag des Wächter-Status ist nicht lesbar (siehe Log).")
+                            : L("\(n) entries of the guard status could not be read (see the log).", "\(n) Einträge des Wächter-Status sind nicht lesbar (siehe Log)."))
+                    .font(.caption).foregroundStyle(Color.warningText)
+            }
             if let s = status, s.enabled, !s.pathMissing.isEmpty {
                 PathMissingLine(missing: s.pathMissing, busy: busy) { Task { await run(["guard", "schedule", "on"]) } }
             } else if let age = status?.overdue() {
                 HStack {
-                    Text(L("The guard last ran more than \(Int(age / 3600)) h ago.", "Der letzte Wächter-Lauf ist mehr als \(Int(age / 3600)) h her."))
+                    Text(L("The guard last ran \(Int(age / 60)) min ago. It should run every 30 minutes; this shows after 90.",
+                           "Der letzte Wächter-Lauf ist \(Int(age / 60)) Min. her. Er soll alle 30 Minuten laufen; der Hinweis kommt nach 90."))
                         .font(.caption).foregroundStyle(Color.warningText)
                     Spacer()
                     Button(L("Set up again", "Neu einrichten")) { Task { await run(["guard", "schedule", "on"]) } }.disabled(busy)
@@ -125,7 +138,7 @@ struct GuardSettings: View {
                     // A name from an answer that starts with "-" would be read as an option by the script: not handed over.
                     guard a.project == "*" || Store.safeArg(a.project) else { job.message = L("The name starts with \"-\": not handed to the script.", "Der Name beginnt mit \"-\": nicht ans Skript übergeben."); job.failed = true; return }
                     guard await OwnerCheck.confirm(L("revoke an auto-deploy allowance", "eine Auto-Deploy-Erlaubnis widerrufen")) else { return }
-                    await run(["autodeploy", "revoke", a.platform, a.project == "*" ? "--all" : a.project], show: true)
+                    await run(["autodeploy", "revoke", a.platform, a.project == "*" ? "--all" : a.project], show: true, only: a.platform)
                 }
             }
 
@@ -133,7 +146,7 @@ struct GuardSettings: View {
                 Task {
                     guard project == "--all" || Store.safeArg(project) else { job.message = L("The name starts with \"-\": not handed to the script.", "Der Name beginnt mit \"-\": nicht ans Skript übergeben."); job.failed = true; return }
                     guard await OwnerCheck.confirm(L("allow auto-deploy for \(hours) h", "Auto-Deploy für \(hours) h erlauben")) else { return }
-                    await run(["autodeploy", "allow", platform, project, String(hours)], show: true)
+                    await run(["autodeploy", "allow", platform, project, String(hours)], show: true, only: platform)
                     if !job.failed {
                         AllowanceReason.set(reason, for: AllowanceReason.id(platform: platform, project: project))
                         // Without a status that was read, nothing is reconciled: that would drop every reason.
@@ -157,7 +170,7 @@ struct GuardSettings: View {
 
     /// A script call; with `show` its output is shown under the buttons. Auto-deploy may have
     /// changed, so the lists are read again too.
-    private func run(_ args: [String], show: Bool = false) async {
+    private func run(_ args: [String], show: Bool = false, only: String? = nil) async {
         let job = GuardJob.shared
         job.busy = true; defer { job.busy = false }
         do {
@@ -174,7 +187,8 @@ struct GuardSettings: View {
         // The window's "allowed until" badges at once, not at the next refresh.
         await store.loadAgentStatus()
         await withTaskGroup(of: Void.self) { g in
-            for p in Platform.allCases where store.canLoad(p) { g.addTask { await store.load(p) } }
+            // `only`: the one platform the call was about.
+            for p in Platform.allCases where store.canLoad(p) && (only == nil || only == "all" || only == p.cli) { g.addTask { await store.load(p) } }
         }
     }
 }
@@ -194,6 +208,7 @@ extension GuardStatus {
 
 private struct GuardLastRun: View {
     let status: GuardStatus?
+    var readFailed = false
     @ObservedObject private var savings = SavingsModel.shared
 
     var body: some View {
@@ -223,7 +238,8 @@ private struct GuardLastRun: View {
                 }
             }
         } else {
-            LabeledContent(L("Last run", "Letzter Lauf"), value: L("never", "noch nie"))
+            LabeledContent(L("Last run", "Letzter Lauf"), value: status != nil ? L("never", "noch nie")
+                           : (readFailed ? L("unknown (status not read)", "unbekannt (Status nicht gelesen)") : L("reading …", "wird gelesen …")))
         }
     }
 

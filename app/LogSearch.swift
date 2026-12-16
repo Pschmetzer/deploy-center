@@ -39,15 +39,22 @@ enum LogGroups {
     }
 
     /// Lines that contain the query (every word, any case, accents ignored), at most `perProject` of each project.
-    static func search(_ query: String, in logs: [(project: String, text: String)], perProject: Int = 20) -> [Hit] {
+    static func search(_ query: String, in logs: [(project: String, text: String)], perProject: Int = 20, regex: Bool = false) -> [Hit] {
         let words = paletteFold(query).split(whereSeparator: { $0.isWhitespace }).map(String.init)
         guard !words.isEmpty else { return [] }
+        let re = regex ? try? NSRegularExpression(pattern: query, options: .caseInsensitive) : nil
+        if regex && re == nil { return [] }
         var out: [Hit] = []
         for (at, l) in logs.enumerated() {
             var n = 0
             for (i, raw) in l.text.components(separatedBy: "\n").enumerated() {
-                let line = LogTools.clean(raw), folded = paletteFold(line)
-                guard words.allSatisfy({ folded.contains($0) }) else { continue }
+                let line = LogTools.clean(raw)
+                if let re {
+                    guard re.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)) != nil else { continue }
+                } else {
+                    let folded = paletteFold(line)
+                    guard words.allSatisfy({ folded.contains($0) }) else { continue }
+                }
                 out.append(Hit(project: l.project, line: i + 1, text: line.trimmingCharacters(in: .whitespaces), log: at))
                 n += 1; if n >= perProject { break }
             }
@@ -97,6 +104,21 @@ struct LogSearchView: View {
     @State private var everyProject = false
     static let newestLimit = 30
     @State private var query = ""
+    @State private var regex = false
+    /// Only builds of the last so many hours; 0 is any time.
+    @State private var hours = 0
+
+    private func inWindow(_ hit: LogGroups.Hit) -> Bool {
+        guard hours > 0 else { return true }
+        guard sources.indices.contains(hit.log), let at = sources[hit.log].lastAt else { return false }
+        return Date().timeIntervalSince(at) <= Double(hours) * 3600
+    }
+    /// The logs of the chosen time span, for the groups.
+    private var windowLogs: [(project: String, text: String)] {
+        guard hours > 0, sources.count == logs.count else { return logs }
+        let cut = Date().addingTimeInterval(-Double(hours) * 3600)
+        return logs.indices.filter { (sources[$0].lastAt ?? .distantPast) >= cut }.map { logs[$0] }
+    }
     @State private var unreadable = 0
     @State private var readAt: Date?
     @FocusState private var searchFocused: Bool
@@ -129,6 +151,18 @@ struct LogSearchView: View {
                 .textFieldStyle(.roundedBorder).padding(.horizontal, 16).padding(.bottom, 10)
                 .focused($searchFocused)
                 .accessibilityLabel(L("Search the logs", "Logs durchsuchen"))
+            HStack {
+                Toggle(L("Regular expression", "Regulärer Ausdruck"), isOn: $regex).toggleStyle(.checkbox)
+                Spacer()
+                Picker(L("Built", "Gebaut"), selection: $hours) {
+                    Text(L("Any time", "Jederzeit")).tag(0)
+                    Text(L("Last 24 hours", "Letzte 24 Stunden")).tag(24)
+                    Text(L("Last 7 days", "Letzte 7 Tage")).tag(168)
+                }.fixedSize()
+            }.padding(.horizontal, 16).padding(.bottom, 8)
+            if regex && !query.isEmpty && (try? NSRegularExpression(pattern: query)) == nil {
+                Text(L("This is not a regular expression.", "Das ist kein regulärer Ausdruck.")).font(.caption).foregroundStyle(Color.warningText).padding(.horizontal, 16)
+            }
             Divider()
             if loading {
                 ProgressView(L("Reading the logs …", "Lese die Logs …")).padding(24).frame(maxWidth: .infinity)
@@ -139,7 +173,7 @@ struct LogSearchView: View {
             } else {
                 List {
                     if query.trimmingCharacters(in: .whitespaces).isEmpty {
-                        let groups = LogGroups.group(logs)
+                        let groups = LogGroups.group(windowLogs)
                         if groups.isEmpty {
                             Text(L("No error line found in these logs.", "In diesen Logs steht keine Fehlerzeile.")).foregroundStyle(.secondary)
                         }
@@ -165,7 +199,7 @@ struct LogSearchView: View {
                             .accessibilityElement(children: .contain)
                         }
                     } else {
-                        let hits = LogGroups.search(query, in: logs)
+                        let hits = LogGroups.search(query, in: logs, regex: regex).filter(inWindow)
                         if hits.isEmpty { Text(L("Nothing found.", "Nichts gefunden.")).foregroundStyle(.secondary) }
                         if Dictionary(grouping: hits, by: \.project).values.contains(where: { $0.count >= 20 }) {
                             Text(L("Showing at most 20 lines per project; narrow the search to see more.", "Es werden höchstens 20 Zeilen je Projekt gezeigt; Suche eingrenzen für mehr."))

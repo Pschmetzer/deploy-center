@@ -130,7 +130,7 @@ enum SessionsNews {
         var seen = Set(d.stringArray(forKey: seenKey) ?? [])
         let news = SessionsNews.fresh(r.sessions, seen: seen)
         guard !news.isEmpty || first else { return }
-        if !first && d.object(forKey: "sessionNotifications") as? Bool ?? true {
+        if !first && d.object(forKey: PrefKeys.sessionNotifications) as? Bool ?? true {
             for n in SessionsNews.notes(news, hold: r.settings.idle) { Notify.remind(n.title, n.body, id: n.id) }
         }
         news.forEach { seen.insert(SessionsNews.key($0)) }
@@ -152,7 +152,7 @@ enum SessionsNews {
 struct SessionsView: View {
     @ObservedObject var watch = SessionsWatch.shared
     @State private var newRepo = ""
-    @AppStorage("sessionNotifications") private var notify = true
+    @AppStorage(PrefKeys.sessionNotifications) private var notify = true
     @State private var filter: String?
     @State private var removed: String?
     /// Read so names redraw at once when demo mode is switched (⇧⌘D).

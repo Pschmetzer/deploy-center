@@ -111,6 +111,8 @@ struct ContentView: View {
     @State private var confirmedKeys: Set<String> = []
     @AppStorage("confirmSingleDeploy") var confirmSingle = true
     @State private var confirmingStop = false
+    @State private var showPlanned = false
+    @AppStorage("mainHideAIButton") private var hideAIButton = false
     /// The project a menu-bar click or a link asked for: the list shows exactly that one (by its
     /// `Store.key`, so "app" on Vercel is not shown with "app" on Render), or every one of that name.
     @State private var exactName: String?
@@ -289,6 +291,10 @@ struct ContentView: View {
         let byName: (Item, Item) -> Bool = { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
         switch sortOrder {
         case "name": return pins + rest.sorted(by: byName)
+        case "oldest":
+            // The longest wait first; rows with nothing waiting after them, by name.
+            let since: (Item) -> Date = { $0.hasNewCommits ? ($0.oldestPendingAt ?? .distantFuture) : .distantFuture }
+            return pins + rest.sorted { a, b in since(a) != since(b) ? since(a) < since(b) : byName(a, b) }
         case "recent":
             return pins + rest.sorted { a, b in
                 if a.lastAt != b.lastAt { return (a.lastAt ?? .distantPast) > (b.lastAt ?? .distantPast) }
@@ -321,6 +327,7 @@ struct ContentView: View {
 
     @ViewBuilder private var sortChoices: some View {
         Text(L("Waiting first", "Wartende zuerst")).tag("waiting")
+        Text(L("Waiting longest first", "Am längsten wartende zuerst")).tag("oldest")
         Text(L("Failed first", "Fehler zuerst")).tag("failed")
         Text(L("Last deployed", "Zuletzt deployt")).tag("recent")
         Text(L("Build costs (Vercel)", "Build-Kosten (Vercel)")).tag("cost")
@@ -372,6 +379,24 @@ struct ContentView: View {
         return base + " " + L("This may hold a secret or personal data: notes are stored as plain text.",
                               "Das enthält vielleicht ein Geheimnis oder persönliche Daten: Notizen liegen als Klartext.")
     }
+    private func noteSheet(_ item: Item) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(L("Note", "Notiz")).font(.headline)
+            Text(noteMessage).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            TextEditor(text: $noteText)
+                .font(.body).frame(height: 110)
+                .border(Color.secondary.opacity(0.3))
+                .accessibilityLabel(L("Note, e.g. only after the release mail", "Notiz, z. B. erst nach der Release-Mail"))
+            HStack {
+                Spacer()
+                Button(L("Cancel", "Abbrechen")) { noteItem = nil }.keyboardShortcut(.cancelAction)
+                // ⌘↩: Return alone starts a new line.
+                Button(L("Save", "Speichern")) { store.setNote(item, noteText); noteItem = nil }
+                    .keyboardShortcut(.return, modifiers: .command).buttonStyle(.borderedProminent)
+            }
+        }
+        .padding(20).frame(width: 420)
+    }
     private var selectedAll: [Item] { scopes.flatMap { store.selected($0) } }
 
     /// A tick; with Shift held, everything between the last tick and this one (as the list shows it).
@@ -409,6 +434,7 @@ struct ContentView: View {
     private var chrome: some View {
         VStack(spacing: 0) {
             header.toolbar { if compactHeader { ToolbarItem(placement: .principal) { tabPicker } } }
+            operatorSuggestions
             Divider()
             DoneTodayBar()   // Claude sessions finished today (DoneToday.swift)
             noticeArea
@@ -420,7 +446,7 @@ struct ContentView: View {
                     Spacer()
                     Button(L("Try again", "Nochmal versuchen")) { Task { await store.start() } }
                 }
-                .padding(.horizontal, 12).padding(.vertical, 6).background(ground(.orange, 0.1))
+                .modifier(BannerStyle(fill: ground(.orange, 0.1), spoken: L("Warning", "Warnung")))
             }
             // Side by side where the window is wide enough, else one under the other.
             ViewThatFits(in: .horizontal) {
@@ -689,7 +715,7 @@ struct ContentView: View {
                    "Diese Pfade (mit Komma getrennt, bis zu fünf) werden abgefragt, sobald \(shown(pathItem?.name)) live ist, statt der Startseite. Leer = Startseite. Der Text wird auf der Startseite gesucht; fehlt er, gibt es nur eine Warnung."))
         }
         .alert(L("Monthly budget", "Monatsbudget"), isPresented: Binding(get: { budgetItem != nil }, set: { if !$0 { budgetItem = nil } })) {
-            TextField("USD", text: $budgetText)
+            TextField(L("USD, e.g. 25 or 1,500.50", "USD, z. B. 25 oder 1.500,50"), text: $budgetText)
             Button(L("Cancel", "Abbrechen"), role: .cancel) { budgetItem = nil }
             Button(L("Save", "Speichern")) {
                 if let i = budgetItem {
@@ -703,13 +729,8 @@ struct ContentView: View {
             Text(L("USD a month for the builds of \(shown(budgetItem?.name)); a warning comes at 80 % of it, at the week's pace. Empty = none.",
                    "USD im Monat für die Builds von \(shown(budgetItem?.name)); eine Warnung kommt bei 80 % davon, beim Tempo der Woche. Leer = keins."))
         }
-        .alert(L("Note", "Notiz"), isPresented: Binding(get: { noteItem != nil }, set: { if !$0 { noteItem = nil } })) {
-            TextField(L("e.g. only after the release mail", "z. B. erst nach der Release-Mail"), text: $noteText)
-            Button(L("Cancel", "Abbrechen"), role: .cancel) { noteItem = nil }
-            Button(L("Save", "Speichern")) { if let i = noteItem { store.setNote(i, noteText) }; noteItem = nil }
-        } message: {
-            Text(noteMessage)
-        }
+        // A sheet, not an alert: a note may have several lines (links, steps).
+        .background { Color.clear.sheet(item: $noteItem) { i in noteSheet(i) } }
         // A write to the remembered filter or tab from elsewhere (the menu bar) wins over a
         // session-only setting; the palette's toggle flips what is shown.
         .onChange(of: savedOnlyChanged) { _, _ in onlyChangedNow = nil }
@@ -828,12 +849,15 @@ struct ContentView: View {
                     .padding(.horizontal, 6).padding(.vertical, 2).background(Capsule().fill(Color.purple))
                     .help(L("Demo mode: names are stand-ins. ⇧⌘D turns it off.", "Demo-Modus: Namen sind Platzhalter. ⇧⌘D schaltet ihn aus."))
                     .accessibilityLabel(L("Demo mode is on: names are replaced by stand-ins", "Demo-Modus ist an: Namen sind durch Platzhalter ersetzt"))
+                    .accessibilityHint(L("⇧⌘D turns it off", "⇧⌘D schaltet ihn aus"))
             }
 
             MergesHeadline(store: store, showWaiting: { search = "is:waiting" })   // "today N PRs merged · M live" (Shipped.swift)
             SpeedBadge()   // the speed mode: its switch and throughput (Speed.swift)
             CheckMenu { store.openSettings(.claude, anchor: $0) }   // Codex bug scan and nightly check (CodexScan.swift)
             // The built-in browser with Claude and ChatGPT (AppBrowser), one click from the home screen.
+            // Can be switched off under the footer's More menu (it stays while the browser is docked).
+            if !hideAIButton || browser.docked {
             Button { browser.toggleDock() } label: {
                 HStack(spacing: 5) {
                     Image(systemName: browser.docked ? "sidebar.right" : "globe")
@@ -846,6 +870,7 @@ struct ContentView: View {
             .buttonStyle(.plain).fixedSize()
             .help(L("Shows or hides the browser with Claude and ChatGPT as the right half. Hand a chat to Claude from there.", "Zeigt oder versteckt den Browser mit Claude und ChatGPT als rechte Hälfte. Von dort übergibst du einen Chat an Claude."))
             .accessibilityLabel(L("Browser with Claude and ChatGPT", "Browser mit Claude und ChatGPT"))
+            }
             TextField(L("Search", "Suchen"), text: $search,
                       prompt: Text(L("Search – e.g. is:failed platform:render", "Suchen – z. B. is:failed platform:render")))
                 .textFieldStyle(.roundedBorder)
@@ -858,16 +883,19 @@ struct ContentView: View {
             SearchHelpButton()
             if let typo = SearchQuery(appliedSearch).typo {
                 Button(L("Did you mean \(typo.suggestion)?", "Meintest du \(typo.suggestion)?")) {
-                    search = search.replacingOccurrences(of: typo.word, with: typo.suggestion)
+                    // Only that word, once: not every place where the same letters stand.
+                    var words = search.components(separatedBy: " ")
+                    if let at = words.firstIndex(of: typo.word) { words[at] = typo.suggestion }
+                    search = words.joined(separator: " ")
                 }
                 .buttonStyle(.link).font(.caption)
             }
 
             if !appliedSearch.isEmpty {
-                let total = listable.count
-                Text("\(visible.count)/\(total)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                let total = listable.count, found = visible.count
+                Text("\(found)/\(total)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                     .help(L("Rows that match the search, of all rows", "Zeilen, die zur Suche passen, von allen Zeilen"))
-                    .accessibilityLabel(L("\(visible.count) of \(total) match", "\(visible.count) von \(total) passen"))
+                    .accessibilityLabel(L("\(found) of \(total) match", "\(found) von \(total) passen"))
             }
             // In a narrow window the three fold into one "More" menu instead of being cut off.
             ViewThatFits(in: .horizontal) {
@@ -895,6 +923,22 @@ struct ContentView: View {
             .disabled(scopes.allSatisfy { store.loading.contains($0) })
         }
         .padding(12)
+    }
+
+    /// While an operator is being typed ("is:fa"): what it can become, one click each.
+    @ViewBuilder private var operatorSuggestions: some View {
+        let found = SearchQuery.completions(for: search)
+        if !found.isEmpty {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(found, id: \.self) { op in
+                        Button(op) { search = SearchQuery.completing(search, with: op) }
+                            .buttonStyle(.bordered).controlSize(.small)
+                    }
+                }
+            }
+            .padding(.horizontal, 12).padding(.bottom, 6)
+        }
     }
 
     /// The platforms at the same time, not one after the other; then the extras.
@@ -962,8 +1006,9 @@ struct ContentView: View {
     @State private var peekItem: Item?
     @State private var previewAfterConfirm = false
     @FocusState private var listFocused: Bool
-    /// The "GitHub CLI is not logged in" hint closed for this session (the budget warning stays).
-    @State private var githubHintClosed = false
+    /// The "GitHub CLI is not logged in" hint closed: it comes back after 7 days (the budget warning stays).
+    @AppStorage("mainGithubHintHiddenAt") private var githubHintHiddenAt = 0.0
+    private var githubHintClosed: Bool { Date().timeIntervalSince1970 - githubHintHiddenAt < 7 * 86400 }
     @AppStorage(ClaudeNudge.wantedKey) private var claudeNudge = false
     @AppStorage(ClaudeNudge.dismissedKey) private var claudeNudgeDismissed = false
 
@@ -979,7 +1024,11 @@ struct ContentView: View {
         if !(store.doctor?.missingTools.isEmpty ?? true) { out.append(.tools) }
         if !store.providerIssues.isEmpty && !providerIssuesClosed { out.append(.provider) }
         if ClaudeNudge.visible(wanted: claudeNudge, dismissed: claudeNudgeDismissed) { out.append(.claude) }
-        return out
+        // Alarms first, then warnings, then information; within one weight as listed above.
+        let alarms: [Notice] = out.filter { noticeWeight($0) == 2 }
+        let warnings: [Notice] = out.filter { noticeWeight($0) == 1 }
+        let infos: [Notice] = out.filter { noticeWeight($0) == 0 }
+        return alarms + warnings + infos
     }
 
     /// 2 = an alarm, 1 = a warning, 0 = information.
@@ -1100,7 +1149,7 @@ struct ContentView: View {
                 }
                 Spacer()
             }
-            .padding(12).background(ground(.red, 0.1))
+            .modifier(BannerStyle(fill: ground(.red, 0.1), spoken: L("Alert", "Alarm"), vertical: 12))
         }
     }
 
@@ -1119,7 +1168,7 @@ struct ContentView: View {
                     .buttonStyle(.borderless).help(L("Close until it changes", "Schließen, bis sich etwas ändert"))
                     .accessibilityLabel(L("Close", "Schließen"))
             }
-            .padding(.horizontal, 12).padding(.vertical, 6).background(ground(.orange, 0.08))
+            .modifier(BannerStyle(fill: ground(.orange, 0.08), spoken: L("Warning", "Warnung")))
         }
     }
 
@@ -1208,7 +1257,7 @@ struct ContentView: View {
                     Button(L("Run in Terminal", "Im Terminal ausführen")) { TerminalRun.open("xcode-select --install") }.controlSize(.small)
                 }
             }
-            .padding(.horizontal, 12).padding(.vertical, 6).background(ground(.orange, 0.08))
+            .modifier(BannerStyle(fill: ground(.orange, 0.08), spoken: L("Warning", "Warnung")))
         }
     }
     /// Without a GitHub login, or with its hourly budget spent, the counts are missing. Say why.
@@ -1225,10 +1274,10 @@ struct ContentView: View {
                 Button(L("Open Terminal", "Terminal öffnen")) {
                     NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Utilities/Terminal.app"))
                 }.controlSize(.small)
-                Button { githubHintClosed = true } label: { Image(systemName: "xmark") }
-                    .buttonStyle(.borderless).help(L("Hide this hint", "Hinweis ausblenden")).accessibilityLabel(L("Hide this hint", "Hinweis ausblenden"))
+                Button { githubHintHiddenAt = Date().timeIntervalSince1970 } label: { Image(systemName: "xmark") }
+                    .buttonStyle(.borderless).help(L("Hide this hint for 7 days", "Hinweis für 7 Tage ausblenden")).accessibilityLabel(L("Hide this hint for 7 days", "Hinweis für 7 Tage ausblenden"))
             }
-            .padding(.horizontal, 12).padding(.vertical, 6).background(ground(.orange, 0.08))
+            .modifier(BannerStyle(fill: ground(.orange, 0.08), spoken: L("Warning", "Warnung")))
         } else if let b = store.githubBudget, b.remaining < 300 {
             HStack(spacing: 10) {
                 Image(systemName: "gauge.with.dots.needle.0percent").foregroundStyle(.orange).accessibilityHidden(true)
@@ -1244,7 +1293,7 @@ struct ContentView: View {
                 }
                 Spacer()
             }
-            .padding(.horizontal, 12).padding(.vertical, 6).background(ground(.orange, 0.08))
+            .modifier(BannerStyle(fill: ground(.orange, 0.08), spoken: L("Warning", "Warnung")))
         }
     }
 
@@ -1332,10 +1381,13 @@ struct ContentView: View {
     /// The summary's click. It empties the search, so a search that was there can be had back.
     private func showWaiting() {
         let before = (search: search, changed: onlyChangedNow, all: showAllNow)
+        let filteredBefore = onlyChanged
         onlyChangedNow = true; search = ""
         if scopes.allSatisfy({ store.changedCount($0) == 0 }) { showAllNow = true }
-        guard !before.search.trimmingCharacters(in: .whitespaces).isEmpty else { return }
-        store.show(Store.Toast(text: L("Search cleared", "Suche geleert"), ok: true, undoLabel: L("Undo", "Rückgängig"), undo: {
+        let cleared = !before.search.trimmingCharacters(in: .whitespaces).isEmpty
+        guard cleared || !filteredBefore else { return }
+        let said = cleared ? L("Search cleared", "Suche geleert") : L("Showing changed projects only", "Nur Projekte mit Änderungen")
+        store.show(Store.Toast(text: said, ok: true, undoLabel: L("Undo", "Rückgängig"), undo: {
             onlyChangedNow = before.changed; showAllNow = before.all; search = before.search
         }))
     }
@@ -1474,7 +1526,7 @@ struct ContentView: View {
                         .help(L("Load the list of \(p.rawValue) again; until then the rows are grey", "Die Liste von \(p.rawValue) neu laden; bis dahin sind die Zeilen grau"))
                 }
             }
-            .padding(.horizontal, 12).padding(.vertical, 8).background(ground(.orange, 0.08))
+            .modifier(BannerStyle(fill: ground(.orange, 0.08), spoken: L("Warning", "Warnung"), vertical: 8))
         }
     }
 
@@ -1492,7 +1544,7 @@ struct ContentView: View {
                         .accessibilityLabel(L("Don't use \(p.rawValue)", "\(p.rawValue) nicht verwenden"))
                 }
             }
-            .padding(.horizontal, 12).padding(.vertical, 6).background(ground(.secondary, 0.08))
+            .modifier(BannerStyle(fill: ground(.secondary, 0.08), spoken: L("Note", "Hinweis")))
         }
     }
 
@@ -1514,8 +1566,7 @@ struct ContentView: View {
                     .buttonStyle(.borderedProminent).tint(.orange)
                     .disabled(store.observer || store.turningOff.contains(p))
             }
-            .padding(12)
-            .background(ground(.orange, 0.1))
+            .modifier(BannerStyle(fill: ground(.orange, 0.1), spoken: L("Warning", "Warnung"), vertical: 12))
         }
     }
 
@@ -1595,8 +1646,10 @@ struct ContentView: View {
             let inScope = scopes.flatMap { store.items[$0] ?? [] }
             // Nothing waits here, but maybe on another tab: say where, instead of "everything is live".
             let elsewhere = appliedSearch.isEmpty ? providers.compactMap(\.platform).filter { !scopes.contains($0) && store.changedCount($0) > 0 } : []
+            // Parsed once, not once per hidden project.
+            let terms = SearchQuery(appliedSearch).terms
             let hiddenHits = appliedSearch.isEmpty ? 0 : inScope.filter { store.isHidden($0)
-                && { name in SearchQuery(appliedSearch).terms.allSatisfy { Row.matches(name, $0) } }(Demo.on ? Demo.mask($0.name) : $0.name) }.count
+                && { name in terms.allSatisfy { Row.matches(name, $0) } }(Demo.on ? Demo.mask($0.name) : $0.name) }.count
             VStack(spacing: 8) {
                 Image(systemName: !appliedSearch.isEmpty ? "magnifyingglass" : elsewhere.isEmpty ? "checkmark.seal.fill" : "checkmark.circle").font(.system(size: 34)).accessibilityHidden(true)
                     .foregroundStyle(appliedSearch.isEmpty && elsewhere.isEmpty ? Color.good : .secondary)
@@ -1607,6 +1660,10 @@ struct ContentView: View {
                      : elsewhere.isEmpty ? L("Everything is live", "Alles ist live")
                      : L("Nothing waits on \(currentLabel)", "Bei \(currentLabel) wartet nichts"))
                     .font(.headline)
+                // "Everything is live" as of when?
+                if appliedSearch.isEmpty, !incomplete, let at = scopes.compactMap({ store.loadedAt[$0] }).min() {
+                    Text(L("As of ", "Stand ") + uiTime(at)).font(.caption).foregroundStyle(.secondary)
+                }
                 ForEach(elsewhere, id: \.self) { p in
                     let n = store.changedCount(p)
                     Button(L("\(plural(n, "project waits", "projects wait")) on \(p.rawValue)", "\(plural(n, "Projekt wartet", "Projekte warten")) bei \(p.rawValue)")) {
@@ -1668,6 +1725,7 @@ struct ContentView: View {
                 }
             }
             .listStyle(.inset)
+            .modifier(StateRotors(rows: visible))
             .focused($listFocused)
             .onKeyPress(.space) { keyTick() }
             .onKeyPress(.return) { keyOpen() }
@@ -1803,8 +1861,7 @@ struct ContentView: View {
     }
     private func keySummary() {
         guard let i = ListKeys.item(cursor, in: visible) else { keyHint(); return }
-        Pasteboard.copy(DeployConfirm.line(i, platform: true))
-        store.show(Store.Toast(text: ListKeys.summaryToast(name: Demo.mask(i.name)), ok: true))
+        copyAndSay(DeployConfirm.line(i, platform: true), ListKeys.summaryToast(name: Demo.mask(i.name)))
     }
     private func keyRepo() {
         guard let i = ListKeys.item(cursor, in: visible) else { keyHint(); return }
@@ -1817,8 +1874,12 @@ struct ContentView: View {
     private func keyAddress() {
         guard let i = ListKeys.item(cursor, in: visible) else { keyHint(); return }
         guard let a = ListKeys.siteAddress(i, demo: Demo.on) else { keyHint(); return }
-        Pasteboard.copy(a)
-        store.show(Store.Toast(text: ListKeys.addressToast(name: i.name), ok: true))
+        copyAndSay(a, ListKeys.addressToast(name: i.name))
+    }
+    /// Copies and says so.
+    private func copyAndSay(_ text: String, _ message: String) {
+        Pasteboard.copy(text)
+        store.show(Store.Toast(text: message, ok: true))
     }
     private func keyWindow() {
         guard let i = ListKeys.item(cursor, in: visible) else { keyHint(); return }
@@ -1831,14 +1892,12 @@ struct ContentView: View {
     private func keySha() {
         guard let i = ListKeys.item(cursor, in: visible) else { keyHint(); return }
         guard let sha = ListKeys.liveSha(i, demo: Demo.on) else { keyHint(); return }
-        Pasteboard.copy(sha)
-        store.show(Store.Toast(text: ListKeys.shaToast(name: i.name, sha: sha), ok: true))
+        copyAndSay(sha, ListKeys.shaToast(name: i.name, sha: sha))
     }
     private func keyRepoAddress() {
         guard let i = ListKeys.item(cursor, in: visible) else { keyHint(); return }
         guard let a = ListKeys.repoAddress(i, demo: Demo.on) else { keyHint(); return }
-        Pasteboard.copy(a)
-        store.show(Store.Toast(text: ListKeys.addressToast(name: i.name), ok: true))
+        copyAndSay(a, ListKeys.addressToast(name: i.name))
     }
     private func keyPages() {
         guard let i = ListKeys.item(cursor, in: visible) else { keyHint(); return }
@@ -1920,24 +1979,20 @@ struct ContentView: View {
     }
     private func keyCopyCommits() {
         guard let i = ListKeys.item(cursor, in: visible), let text = Row.waitingCopy(i) else { keyHint(); return }
-        Pasteboard.copy(text)
-        store.show(Store.Toast(text: ListKeys.commitsToast(name: Demo.mask(i.name)), ok: true))
+        copyAndSay(text, ListKeys.commitsToast(name: Demo.mask(i.name)))
     }
     private func keyCopyError() {
         guard let i = ListKeys.item(cursor, in: visible), let text = ListKeys.errorText(i) else { keyHint(); return }
-        Pasteboard.copy(text)
-        store.show(Store.Toast(text: L("Error copied", "Fehler kopiert"), ok: true))
+        copyAndSay(text, L("Error copied", "Fehler kopiert"))
     }
     private func keyCopyNote() {
         guard let i = ListKeys.item(cursor, in: visible), let n = ListKeys.noteCopy(store.note(i), demo: Demo.on) else { keyHint(); return }
-        Pasteboard.copy(n)
-        store.show(Store.Toast(text: L("Note copied", "Notiz kopiert"), ok: true))
+        copyAndSay(n, L("Note copied", "Notiz kopiert"))
     }
     private func keyCopyName() {
         guard let i = ListKeys.item(cursor, in: visible) else { keyHint(); return }
         let n = ListKeys.nameCopy(i, demo: Demo.on)
-        Pasteboard.copy(n)
-        store.show(Store.Toast(text: ListKeys.nameToast(n), ok: true))
+        copyAndSay(n, ListKeys.nameToast(n))
     }
     private func keyOpen() -> KeyPress.Result {
         guard let i = ListKeys.item(cursor, in: visible), ListKeys.canOpen(i) else { return .ignored }
@@ -1966,8 +2021,8 @@ struct ContentView: View {
         let counts = savedCounts.counts(savedSearches, key: "\(store.itemsVersion)|\(onlyChanged)|\(showsAll)|\(scopes)|\(store.hidden.count)|\(Demo.on)") {
             SearchFilter.count(base, query: $0, note: { store.note($0) }, marks: { store.searchMarks($0, []) })
         }
-        ForEach(savedSearches, id: \.self) { q in
-            Button(SearchFilter.title(q, count: counts[q] ?? 0)) { search = q }
+        ForEach(Array(savedSearches.enumerated()), id: \.element) { n, q in
+            Button(SearchFilter.title(q, count: counts[q] ?? 0) + (n < 9 ? "   ⌃⌘\(n + 1)" : "")) { search = q }
         }
         if !savedSearches.isEmpty {
             Divider()
@@ -1979,6 +2034,15 @@ struct ContentView: View {
         }
         if current.isEmpty && savedSearches.isEmpty {
             Text(L("Type a search (e.g. is:failed platform:render), then save it here", "Suche eintippen (z. B. is:failed platform:render) und hier speichern"))
+        }
+    }
+
+    /// ⌃⌘1 … ⌃⌘9: the first nine saved searches, with the menu closed too.
+    private var savedSearchKeys: some View {
+        ForEach(Array(savedSearches.prefix(9).enumerated()), id: \.element) { n, q in
+            Button(q) { search = q }
+                .keyboardShortcut(KeyEquivalent(Character("\(n + 1)")), modifiers: [.command, .control])
+                .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
         }
     }
 
@@ -2098,6 +2162,8 @@ struct ContentView: View {
             .contextMenu { rowMenu(item) }
             // From a list that could not be loaded again: grey (no colour, the text keeps its contrast).
             .saturation(StaleList.greyed(item.platform, failed: failedLists, loadedAt: store.loadedAt) ? 0 : 1)
+            // ⌘-click ticks or unticks, as in other Mac lists.
+            .simultaneousGesture(TapGesture().modifiers(.command).onEnded { if ListKeys.canTick(item) { tick(item) } })
             .tag(Store.key(item))
     }
 
@@ -2119,6 +2185,20 @@ struct ContentView: View {
         scopes.filter { store.provider($0)?.caps.preview == true && !store.selected($0).isEmpty }
     }
 
+    /// Ticked, but not on screen (another filter, a folded repo).
+    private var hiddenTickedItems: [Item] {
+        let keys = Set(shownRows.map(Store.key))
+        return selectedAll.filter { !keys.contains(Store.key($0)) }
+    }
+
+    /// "≈ $0.40" and the split per platform, for the deploy button's tooltip.
+    private var goLiveSplit: String {
+        let per = scopes.map { (name: $0.rawValue, n: store.selected($0).count) }.filter { $0.n > 0 }
+        let split = per.map { "\($0.n) \($0.name)" }.joined(separator: ", ")
+        let cost = Store.selectionCost(perBuild: selectedAll.map { $0.platform == .vercel ? store.costs?.perBuild($0.name) : nil })
+        return cost.isEmpty ? split : split + " · " + cost
+    }
+
     private var footer: some View {
         let count = selectedAll.count
         let changedHere = scopes.map { Self.changedShown(store, $0) }.reduce(0, +)
@@ -2138,10 +2218,13 @@ struct ContentView: View {
             // Ticks out of sight go along with a deploy: say so, with a way back to them.
             let hiddenTicks = HiddenTicks.count(selected: selectedAll, visible: shownRows)
             if hiddenTicks > 0 {
-                Button(HiddenTicks.text(hiddenTicks) + L(" · Show", " · Zeigen")) { search = ""; onlyChanged = false; expandTicked() }
-                    .buttonStyle(.link).font(.caption).lineLimit(1)
-                    .help(HiddenTicks.text(hiddenTicks) + "\n" + L("They are deployed too. Clears the search and \"Changed only\" and unfolds their repos so they show.",
-                            "Sie werden mit deployt. Leert die Suche und „Nur mit Änderungen“ und klappt ihre Repos auf, damit sie zu sehen sind."))
+                // A list to look at and untick; the search stays unless "Show them in the list" is picked.
+                TickedCount(items: hiddenTickedItems, onRemove: { store.toggle($0.platform, $0.id) },
+                            onShow: { search = ""; onlyChanged = false; expandTicked() }) {
+                    Text(HiddenTicks.text(hiddenTicks) + L(" · Show", " · Zeigen"))
+                        .font(.caption).foregroundStyle(Color.accentColor).lineLimit(1)
+                        .help(HiddenTicks.text(hiddenTicks) + "\n" + L("They are deployed too.", "Sie werden mit deployt."))
+                }
             }
             // How long these builds usually take, before the button is pressed (IDEEN-19 9).
             if count > 0, let usual = TickedBuild.text(selectedAll.map { store.usualMinutes($0) }) {
@@ -2152,6 +2235,10 @@ struct ContentView: View {
             FreezeNote(reply: $store.freezeReply)
             ThrottleNotice()
             PollStamp(loadedAt: scopes.compactMap { store.loadedAt[$0] }.min(), refresh: reloadNow)
+            // In power-saving mode the line above says it already.
+            if PollPace.now <= 1, let at = scopes.compactMap({ store.loadedAt[$0] }).min() {
+                ReadStamp(at: at, minutes: store.effectiveRefreshMinutes)
+            }
             // What these builds cost, before the button is pressed (an average build of the week each).
             let cost = Store.selectionCost(perBuild: selectedAll.map { $0.platform == .vercel ? store.costs?.perBuild($0.name) : nil })
             if count > 0, !cost.isEmpty {
@@ -2186,7 +2273,7 @@ struct ContentView: View {
                         store.show(Store.Toast(text: t, ok: true))
                     } else { confirming = true }
                 } label: {
-                    if startingDeploy { ProgressView().controlSize(.small) }
+                    if startingDeploy { ProgressView().controlSize(.small).accessibilityLabel(L("Deploy is starting", "Deploy startet")) }
                     Label(count > 0 && !nothingConnected ? L("Go live: \(count)", "\(count) live schalten") : Wording.goLive,
                           systemImage: "paperplane.fill").padding(.horizontal, 6)
                 }
@@ -2194,10 +2281,12 @@ struct ContentView: View {
                 .keyboardShortcut(.return, modifiers: .command)
                 .disabled(count == 0 || nothingConnected)
                 .help(nothingConnected ? Connection.footerHint : count == 0 ? L("Tick the projects first", "Zuerst Projekte anhaken")
-                                 : L("Puts the ticked projects live, after a confirmation (⌘↩)", "Schaltet die angehakten Projekte live, nach einer Rückfrage (⌘↩)"))
+                                 : goLiveSplit + "\n" + L("Puts the ticked projects live, after a confirmation (⌘↩)", "Schaltet die angehakten Projekte live, nach einer Rückfrage (⌘↩)"))
+                .accessibilityHint(nothingConnected ? Connection.footerHint : count == 0 ? L("Tick the projects first", "Zuerst Projekte anhaken") : goLiveSplit)
             }
         }
         .padding(12)
+        .background { savedSearchKeys }
         // ⌘A works with the menu closed too; the menu item shows the shortcut.
         .background {
             Button(L("Tick all changed", "Alle mit Änderungen anhaken")) { selectAllCommand() }
@@ -2210,8 +2299,7 @@ struct ContentView: View {
             // ⇧⌘C: the names of the ticked projects to the clipboard (IDEEN-19 10).
             Button(L("Copy the ticked names", "Angehakte Namen kopieren")) {
                 if let t = TickedNames.text(selectedAll) {
-                    Pasteboard.copy(t)
-                    store.show(Store.Toast(text: L("\(plural(selectedAll.count, "name", "names")) copied", "\(plural(selectedAll.count, "Name", "Namen")) kopiert"), ok: true))
+                    copyAndSay(t, L("\(plural(selectedAll.count, "name", "names")) copied", "\(plural(selectedAll.count, "Name", "Namen")) kopiert"))
                 } else { store.show(Store.Toast(text: L("Nothing is ticked", "Nichts ist angehakt"), ok: false)) }
             }
                 .keyboardShortcut("c", modifiers: [.command, .shift])
@@ -2234,6 +2322,13 @@ struct ContentView: View {
                     fixed.forEach { store.toggle($0.platform, $0.id) }
                 }
             }
+            // Every failed row shown, over all repos. Ticks only.
+            let red = shownRows.filter { $0.deployable && !$0.state.isActive && !$0.selected && Row.keyFigure($0) == .failed }
+            if !red.isEmpty && !store.observer {
+                Button(L("Tick the failed (\(red.count))", "Fehlgeschlagene anhaken (\(red.count))")) {
+                    red.forEach { store.toggle($0.platform, $0.id) }
+                }
+            }
             if count > 0 {
                 Button(L("Clear the selection", "Auswahl leeren")) { scopes.forEach { store.clearSelection($0) } }
             }
@@ -2254,35 +2349,30 @@ struct ContentView: View {
                     }
                 }
             }
-            let waitingRows = visible.filter { $0.hasNewCommits }
-            let errorRows = visible.filter { ListKeys.errorText($0) != nil }
+            let rows = visible
+            let waitingRows = rows.filter { $0.hasNewCommits }
+            let errorRows = rows.filter { ListKeys.errorText($0) != nil }
             Menu(L("Copy", "Kopieren")) {
                 Button(L("Copy list of waiting projects", "Liste der wartenden Projekte kopieren")) {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(DeployConfirm.waitingList(waitingRows), forType: .string)
-                    store.show(Store.Toast(text: L(plural(waitingRows.count, "project", "projects") + " copied", plural(waitingRows.count, "Projekt", "Projekte") + " kopiert"), ok: true))
+                    copyAndSay(DeployConfirm.waitingList(waitingRows), copiedText(waitingRows.count, ("project", "projects"), ("Projekt", "Projekte")))
                 }
                 .disabled(waitingRows.isEmpty)
                 // The rows shown, as Markdown (IDEEN-20 9).
                 Button(L("Copy the list as Markdown", "Liste als Markdown kopieren")) {
-                    Pasteboard.copy(ListMarkdown.text(visible))
-                    store.show(Store.Toast(text: L(plural(visible.count, "row", "rows") + " copied", plural(visible.count, "Zeile", "Zeilen") + " kopiert"), ok: true))
+                    copyAndSay(ListMarkdown.text(rows), copiedText(rows.count, ("row", "rows"), ("Zeile", "Zeilen")))
                 }
-                .disabled(visible.isEmpty)
+                .disabled(rows.isEmpty)
                 Button(L("Copy the list as CSV", "Liste als CSV kopieren")) {
-                    Pasteboard.copy(ListMarkdown.csv(visible))
-                    store.show(Store.Toast(text: L(plural(visible.count, "row", "rows") + " copied", plural(visible.count, "Zeile", "Zeilen") + " kopiert"), ok: true))
+                    copyAndSay(ListMarkdown.csv(rows), copiedText(rows.count, ("row", "rows"), ("Zeile", "Zeilen")))
                 }
-                .disabled(visible.isEmpty)
+                .disabled(rows.isEmpty)
                 Button(L("Copy as Markdown with pull request links", "Als Markdown mit Pull-Request-Links kopieren")) {
-                    Pasteboard.copy(ListMarkdown.textWithPRs(waitingRows))
-                    store.show(Store.Toast(text: L(plural(waitingRows.count, "project", "projects") + " copied", plural(waitingRows.count, "Projekt", "Projekte") + " kopiert"), ok: true))
+                    copyAndSay(ListMarkdown.textWithPRs(waitingRows), copiedText(waitingRows.count, ("project", "projects"), ("Projekt", "Projekte")))
                 }
                 .disabled(waitingRows.isEmpty)
                 // Every error of the rows shown, for a ticket.
                 Button(L("Copy all errors", "Alle Fehler kopieren")) {
-                    Pasteboard.copy(Self.errorList(errorRows))
-                    store.show(Store.Toast(text: L(plural(errorRows.count, "error", "errors") + " copied", plural(errorRows.count, "Fehler", "Fehler") + " kopiert"), ok: true))
+                    copyAndSay(Self.errorList(errorRows), copiedText(errorRows.count, ("error", "errors"), ("Fehler", "Fehler")))
                 }
                 .disabled(errorRows.isEmpty)
             }
@@ -2290,6 +2380,8 @@ struct ContentView: View {
             Button(L("Deploy history …", "Deploy-Verlauf …")) { showJournal = true }
             Button(L("Latest messages …", "Letzte Meldungen …")) { showMessages = true }
                 .disabled(store.messages.isEmpty)
+            Button(L("Planned deploys …", "Geplante Deploys …")) { showPlanned = true }
+            Toggle(L("Show the “AI windows” button", "Knopf „KI-Fenster“ zeigen"), isOn: Binding(get: { !hideAIButton }, set: { hideAIButton = !$0 }))
             // The Codex bug scan lives in Settings > Claude (CodexScan.swift): pick a repo there and run it.
             Button(L("Check with Codex …", "Mit Codex prüfen …")) { store.openSettings(.claude, anchor: "codex") }
         } label: {
@@ -2301,8 +2393,126 @@ struct ContentView: View {
         .accessibilityLabel(L("More actions", "Weitere Aktionen"))
         .accessibilityValue(store.unreadFailures > 0 ? L("\(plural(store.unreadFailures, "unread failure", "unread failures"))", "\(plural(store.unreadFailures, "ungelesener Fehler", "ungelesene Fehler"))") : "")
         .onChange(of: showMessages) { _, on in if on { store.markMessagesSeen() } }
+        .background { Color.clear.sheet(isPresented: $showPlanned) { PlannedDeploysSheet() } }
         .popover(isPresented: $showMessages) {
             MessagesPopover(store: store, item: messageItem, openLog: { showMessages = false; logItem = $0 }, close: { showMessages = false })
         }
     }
+
+    /// "3 rows copied", for the copy menu.
+    private func copiedText(_ n: Int, _ en: (String, String), _ de: (String, String)) -> String {
+        L(plural(n, en.0, en.1) + " copied", plural(n, de.0, de.1) + " kopiert")
+    }
+}
+
+/// The one look of a notice above the list. `spoken` names its urgency for VoiceOver: the ground alone cannot.
+private struct BannerStyle: ViewModifier {
+    let fill: Color
+    var spoken: String = ""
+    var vertical: CGFloat = 6
+    func body(content: Content) -> some View {
+        content
+            .padding(.horizontal, 12).padding(.vertical, vertical)
+            .background(fill)
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(spoken)
+    }
+}
+
+/// VoiceOver rotors: from failed row to failed row, waiting to waiting, running to running.
+private struct StateRotors: ViewModifier {
+    let rows: [Item]
+    func body(content: Content) -> some View {
+        let failed = rows.filter { Row.keyFigure($0) == .failed }
+        let waiting = rows.filter { $0.hasNewCommits }
+        let running = rows.filter { $0.state.isActive }
+        return content
+            .accessibilityRotor(L("Failed", "Fehlgeschlagen"), entries: failed, entryLabel: \.name)
+            .accessibilityRotor(L("Waiting", "Wartend"), entries: waiting, entryLabel: \.name)
+            .accessibilityRotor(L("Running", "Laufend"), entries: running, entryLabel: \.name)
+    }
+}
+
+/// The footer's "as of 14:05 · 3 min ago"; red once it is older than twice the refresh interval.
+private struct ReadStamp: View {
+    let at: Date
+    let minutes: Int
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 30)) { ctx in
+            let age = max(0, Int(ctx.date.timeIntervalSince(at) / 60))
+            let old = minutes > 0 && age > 2 * minutes
+            Text(L("as of \(uiTime(at))", "Stand \(uiTime(at))"))
+                .font(.caption).foregroundStyle(old ? Color.dangerText : Color.secondary).lineLimit(1)
+                .help(L("Lists read \(age) min ago", "Listen vor \(age) Min. gelesen")
+                      + (old ? L(": older than expected, reload with ⌘R", ": älter als erwartet, mit ⌘R neu laden") : ""))
+        }
+        .fixedSize()
+    }
+}
+
+/// The one-off deploys planned with `deploys deploy-at`, each with Cancel. Nothing is planned or started here.
+private struct PlannedDeploysSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var list: [PlannedDeploy]?
+    @State private var error: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(L("Planned deploys", "Geplante Deploys")).font(.headline)
+            if let error {
+                Text(error).font(.caption).foregroundStyle(Color.warningText).textSelection(.enabled)
+            }
+            if let list {
+                if list.isEmpty {
+                    Text(L("No deploy is planned.", "Es ist kein Deploy geplant.")).foregroundStyle(.secondary)
+                } else {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 6) {
+                            ForEach(list, id: \.key) { p in line(p) }
+                        }
+                    }
+                    .frame(maxHeight: 260)
+                }
+            } else if error == nil {
+                ProgressView().controlSize(.small)
+            }
+            HStack {
+                Spacer()
+                Button(L("Close", "Schließen")) { dismiss() }.keyboardShortcut(.cancelAction)
+            }
+        }
+        .padding(20).frame(width: 440)
+        .task { await reload() }
+    }
+
+    private func line(_ p: PlannedDeploy) -> some View {
+        HStack {
+            Text(Demo.mask(p.name) + " (\(p.platform))").lineLimit(1)
+            Spacer()
+            Text(uiTimeOrDay(Date(timeIntervalSince1970: p.at))).foregroundStyle(.secondary).monospacedDigit()
+            Button(L("Cancel the plan", "Plan abbrechen")) { cancel(p) }.controlSize(.small)
+        }
+    }
+
+    private func reload() async {
+        do {
+            list = try await Tool.json(["deploy-at", "list", "--json"], as: [PlannedDeploy].self, timeout: 20)
+            error = nil
+        } catch let e { error = LogTools.maskSecrets(e.localizedDescription) }
+    }
+
+    private func cancel(_ p: PlannedDeploy) {
+        guard Store.safeArg(p.name) else { return }
+        Task {
+            do {
+                _ = try await Tool.run(["deploy-at", "cancel", p.key], timeout: 30)
+                await reload()
+            } catch let e { error = LogTools.maskSecrets(e.localizedDescription) }
+        }
+    }
+}
+
+extension PlannedDeploy {
+    /// "vercel:shop", as `deploy-at cancel` takes it.
+    fileprivate var key: String { "\(platform):\(name)" }
 }

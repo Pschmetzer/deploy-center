@@ -220,7 +220,23 @@ final class AppQuitter: ObservableObject {
         }
     }
 
-    func save() { saveFailed = !QuitApps.save(config) }
+    func save() {
+        saveFailed = !QuitApps.save(config)
+        // A refused save: the next tick reads the file again, so what is shown is what is in it.
+        if saveFailed { confStamp = nil }
+    }
+
+    /// perf.json's change time and size at the last read: unchanged, it is not read again.
+    private var confStamp: String?
+
+    private func reloadConfig() {
+        let a = try? FileManager.default.attributesOfItem(atPath: QuitApps.confFile.path)
+        let when = (a?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
+        let stamp = "\(when)/\((a?[.size] as? NSNumber)?.intValue ?? -1)"
+        guard stamp != confStamp else { return }
+        confStamp = stamp
+        config = QuitApps.load()
+    }
 
     /// The running regular apps with their memory, biggest first.
     func refreshApps() async {
@@ -258,7 +274,7 @@ final class AppQuitter: ObservableObject {
     /// Every 30 s from PerfMonitor.refresh.
     func tick(level: String, memoryTight: Bool) async {
         start()
-        config = QuitApps.load()
+        reloadConfig()
         // Off and nobody looks: no ps, no plan every 30 s. One last plan says "off".
         if !config.enabled && !settingsOpen {
             tightSince = nil; keptOpen = []

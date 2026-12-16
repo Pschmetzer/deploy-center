@@ -48,7 +48,7 @@ struct NextDeployContent: View {
         switch family {
         #if os(iOS)
         case .accessoryInline:
-            if let r = run { Label { Text(w("Deploy ", "Deploy ")) + Text(r.at, style: .relative) } icon: { Image(systemName: "clock") } }
+            if let r = run { Label { Text(verbatim: "Deploy ") + Text(r.at, style: .relative) } icon: { Image(systemName: "clock") } }
             else { Label(stale ? w("Out of date", "Veraltet") : w("No deploy planned", "Kein Deploy geplant"), systemImage: "clock") }
         #endif
         default:

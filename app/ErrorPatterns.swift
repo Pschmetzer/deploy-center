@@ -132,6 +132,12 @@ enum ErrorPatterns {
                      hint: L("A serverless function with its files is over the host's size limit. Leave large files and packages out of it.",
                              "Eine Serverless-Funktion liegt mit ihren Dateien über der Größengrenze des Hosts. Große Dateien und Pakete herauslassen."),
                      command: nil),
+        ErrorPattern(id: "bundle-budget",
+                     needles: ["exceeded maximum budget", "exceeds the budget", "bundle budget", "bundle size limit", "size limit has exceeded", "exceeds the size limit of the bundle"],
+                     title: L("The bundle is over its size budget", "Das Bundle ist größer als sein Budget"),
+                     hint: L("The log names the size and the limit. Look at what grew since the last green build (a new package, an import of a whole library) and split or remove it.",
+                             "Das Log nennt Größe und Grenze. Nachsehen, was seit dem letzten grünen Build gewachsen ist (neues Paket, Import einer ganzen Bibliothek), und aufteilen oder entfernen."),
+                     command: nil),
         ErrorPattern(id: "command-not-found",
                      needles: ["command not found"],
                      title: L("A command is missing", "Ein Befehl fehlt"),
@@ -294,6 +300,16 @@ struct ErrorHintCard: View {
     @State private var needle = ""
     @State private var title = ""
     @State private var command = ""
+    /// When this error was first seen on this Mac, if that was a day ago or more.
+    @State private var firstSeen: Date?
+
+    private func lookUp() {
+        let lines = log.components(separatedBy: "\n").map { LogTools.clean($0) }
+        guard let i = LogTools.firstErrorLine(lines) else { firstSeen = nil; return }
+        let signature = LogGroups.signature(lines[i])
+        let at = LogFirstSeen.record([signature])[signature]
+        firstSeen = at.flatMap { Date().timeIntervalSince($0) >= 86400 ? $0 : nil }
+    }
 
     @MainActor private var hits: [ErrorPattern] {
         if let s = Self.seen, s.project == project, s.log == log { return s.hits }
@@ -304,6 +320,19 @@ struct ErrorHintCard: View {
     }
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let at = firstSeen {
+                let days = Int(Date().timeIntervalSince(at) / 86400)
+                Text(days == 1 ? L("Same error as 1 day ago (\(uiDate(at)))", "Gleicher Fehler wie vor 1 Tag (\(uiDate(at)))")
+                               : L("Same error as \(days) days ago (\(uiDate(at)))", "Gleicher Fehler wie vor \(days) Tagen (\(uiDate(at)))"))
+                    .font(.caption).foregroundStyle(Color.warningText).padding(.horizontal, 12).padding(.top, 4)
+            }
+            card
+        }
+        .task(id: project + "|" + String(log.utf8.count)) { lookUp() }
+    }
+
+    @ViewBuilder private var card: some View {
         let found = hits
         if let first = found.first {
             VStack(alignment: .leading, spacing: 10) {

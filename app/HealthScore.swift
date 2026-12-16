@@ -145,6 +145,8 @@ struct ScoreSparkline: View {
 struct HealthScoreCard: View {
     @State private var result: (rows: [HealthScore.Result], average: Int?)?
     @State private var course: [String: [Double?]] = [:]
+    /// Projects whose score fell by more than 15 points within a week, by row id.
+    @State private var drops: [String: Int] = [:]
     @ObservedObject private var prs = PRsWatch.shared
     @ObservedObject var store: Store
     /// Counts the journal's new lines, so a deploy that ended is scored without a new red pull request.
@@ -158,6 +160,12 @@ struct HealthScoreCard: View {
             if let r = result, !r.rows.isEmpty {
                 if let a = r.average {
                     Text(L("Average \(a) of 100", "Durchschnitt \(a) von 100")).font(.callout.weight(.semibold))
+                }
+                ForEach(r.rows.filter { drops[$0.id] != nil }) { row in
+                    let n = drops[row.id] ?? 0
+                    Label(L("\(Demo.mask(row.name)): down \(n) points in a week", "\(Demo.mask(row.name)): in einer Woche \(n) Punkte gefallen"),
+                          systemImage: "exclamationmark.triangle.fill")
+                        .font(.caption).foregroundStyle(Color.warningText)
                 }
                 ForEach(showAll ? r.rows : Array(r.rows.prefix(5))) { row in
                     HStack {
@@ -193,17 +201,22 @@ struct HealthScoreCard: View {
             let red = Set((prs.report?.conflicts ?? []).filter { $0.state == "red" }.map { $0.repo.lowercased() })
             let ci = HealthScore.ciStates(items: store.items.values.flatMap { $0 }.map { ($0.platform.cli, $0.name, $0.repo) }, redRepos: red)
             let everything = showAll
-            let (r, c) = await Task.detached(priority: .userInitiated) {
+            let (r, c, fell) = await Task.detached(priority: .userInitiated) {
                 let entries = Journal.load(limit: .max)
                 let r = HealthScore.all(entries, ci: ci)
                 var c: [String: [Double?]] = [:]
                 for row in everything ? r.rows : Array(r.rows.prefix(5)) {
                     c[row.id] = HealthScore.history(platform: row.platform, name: row.name, entries: entries, ci: ci[row.platform.lowercased() + "/" + row.name])
                 }
-                return (r, c)
+                var fell: [String: Int] = [:]
+                for row in r.rows {
+                    let two = HealthScore.history(platform: row.platform, name: row.name, entries: entries, weeks: 2, ci: ci[row.platform.lowercased() + "/" + row.name])
+                    if two.count == 2, let before = two[0], let after = two[1], before - after > 15 { fell[row.id] = Int(before - after) }
+                }
+                return (r, c, fell)
             }.value
             guard !Task.isCancelled else { return }
-            result = r; course = c
+            result = r; course = c; drops = fell
         }
     }
 }

@@ -54,7 +54,7 @@ enum CleanBackup {
         let fm = FileManager.default
         let stamp = ISO8601DateFormatter().string(from: now).replacingOccurrences(of: ":", with: "-")
         let root = folder.appendingPathComponent(stamp)
-        var n = 0
+        var n = 0, lost = 0
         for w in wts {
             let dir = root.appendingPathComponent(folderName(w))
             let src = URL(fileURLWithPath: w.path)
@@ -64,11 +64,22 @@ enum CleanBackup {
                 info += "\(label): " + String(decoding: r.out, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines) + "\n"
             }
             if let d = try? Data(contentsOf: src.appendingPathComponent(".git")), let t = String(data: d, encoding: .utf8) { info += "dotgit: \(t)" }
-            guard (try? PrivateFile.write(Data(info.utf8), to: dir.appendingPathComponent("info.txt"))) != nil else { continue }
+            do { try PrivateFile.write(Data(info.utf8), to: dir.appendingPathComponent("info.txt")) }
+            catch { lost += 1; Log.write("clean backup: could not write (\(error.localizedDescription))"); continue }
             for f in envFilePaths(root: w.path) {
-                if let d = try? Data(contentsOf: src.appendingPathComponent(f)) { try? PrivateFile.write(d, to: dir.appendingPathComponent(f)) }
+                if let d = try? Data(contentsOf: src.appendingPathComponent(f)) {
+                    do { try PrivateFile.write(d, to: dir.appendingPathComponent(f)) }
+                    catch { lost += 1; Log.write("clean backup: could not write (\(error.localizedDescription))") }
+                }
             }
             n += 1
+        }
+        if lost > 0 {
+            let count = lost
+            await MainActor.run {
+                Notify.post(L("Backup incomplete", "Sicherung unvollständig"),
+                            L("\(count) files could not be written; see the log.", "\(count) Dateien ließen sich nicht schreiben; siehe Log."))
+            }
         }
         return n > 0 ? (root, n) : nil
     }

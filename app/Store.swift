@@ -1095,7 +1095,14 @@ final class Store: ObservableObject {
             loadError[p] = error.localizedDescription
             lastLoadError[p] = LoadFailure(message: error.localizedDescription, at: Date())
             if Self.isAuthFailure(error.localizedDescription) { Task { await recheckDoctor() } }
-            else { scheduleRetry(p) }
+            else {
+                scheduleRetry(p)
+                // The banner says when the next try comes, so the wait is not silent.
+                if let at = retryAt[p], at > Date() {
+                    let next = L("Next attempt at \(uiTime(at)).", "Nächster Versuch um \(uiTime(at)).")
+                    lastLoadError[p] = LoadFailure(message: error.localizedDescription + "\n" + next, at: Date())
+                }
+            }
         }
     }
 
@@ -1103,12 +1110,14 @@ final class Store: ObservableObject {
     /// 25 s, then twice as long each time, at most 5 times. A success or a manual refresh starts the count anew.
     private var retryAttempts: [Platform: Int] = [:]
     private var retryTasks: [Platform: Task<Void, Never>] = [:]
+    private var retryAt: [Platform: Date] = [:]
     nonisolated static func retryDelay(attempt: Int) -> Int { attempt >= 5 ? 0 : min(25 << attempt, 400) }
     private func scheduleRetry(_ p: Platform) {
         let n = retryAttempts[p] ?? 0
         let delay = Self.retryDelay(attempt: n)
         guard delay > 0, retryTasks[p] == nil else { return }
         retryAttempts[p] = n + 1
+        retryAt[p] = Date().addingTimeInterval(Double(delay))
         retryTasks[p] = Task { [weak self] in
             try? await Task.sleep(for: .seconds(delay))
             // Not in the middle of a deploy: it waits for the end instead of being dropped.
@@ -1891,17 +1900,15 @@ final class Store: ObservableObject {
         if added > 0, undoSeconds > 0 {
             let n = undoSeconds
             // More than one row: one click stops the whole run instead of one click per row.
-            if added > 1 {
-                let keys = queuedKeys, ticked = keys.filter { item(key: $0)?.selected == true }   // read before the ticks go
-                show(Toast(text: L("Starting \(added) deploys in \(n) s", "\(added) Deploys starten in \(n) s"), ok: true,
-                           undoLabel: L("Cancel all", "Alle abbrechen"),
-                           undo: { [weak self] in
-                               guard let self else { return }
-                               for k in keys { if let i = self.item(key: k) { self.cancel(i) } }; self.retick(ticked)
-                           }, until: Date().addingTimeInterval(Double(n))))
-            } else {
-                show(Toast(text: L("Starting in \(n) s – cancel in the row to stop", "Startet in \(n) s – in der Zeile abbrechen"), ok: true))
-            }
+            let keys = queuedKeys, ticked = keys.filter { item(key: $0)?.selected == true }   // read before the ticks go
+            let text = added > 1 ? L("Starting \(added) deploys in \(n) s", "\(added) Deploys starten in \(n) s")
+                                 : L("Starting in \(n) s", "Startet in \(n) s")
+            show(Toast(text: text, ok: true,
+                       undoLabel: added > 1 ? L("Cancel all", "Alle abbrechen") : L("Cancel", "Abbrechen"),
+                       undo: { [weak self] in
+                           guard let self else { return }
+                           for k in keys { if let i = self.item(key: k) { self.cancel(i) } }; self.retick(ticked)
+                       }, until: Date().addingTimeInterval(Double(n))))
             Task { try? await Task.sleep(nanoseconds: UInt64(n) * 1_000_000_000 + 300_000_000); pump() }
         }
         pump()
@@ -2035,14 +2042,16 @@ final class Store: ObservableObject {
         // left "running" when the cancel fails or comes too late.
         cancelled.insert(Self.key(item))
         let before = itemNow(item)?.state
-        set(item.platform, item.id, .running(L("cancelling", "wird abgebrochen")))
+        // One text for setting and comparing, so a reworded label cannot break the way back.
+        let cancelling = L("cancelling", "wird abgebrochen")
+        set(item.platform, item.id, .running(cancelling))
         Task {
             // `deploys <platform> cancel`: Vercel takes the deploy id alone, the others the project and the deploy.
             let args = item.platform == .vercel ? ["vercel", "cancel", id] : [item.platform.cli, "cancel", item.id, id]
             do { _ = try await Tool.run(args) }
             catch {
                 cancelled.remove(Self.key(item))
-                if let before, itemNow(item)?.state == .running(L("cancelling", "wird abgebrochen")) { set(item.platform, item.id, before) }
+                if let before, itemNow(item)?.state == .running(cancelling) { set(item.platform, item.id, before) }
                 say(L("Could not cancel \(item.name)", "\(item.name) ließ sich nicht abbrechen"), error.localizedDescription, ok: false, project: Self.key(item))
             }
         }

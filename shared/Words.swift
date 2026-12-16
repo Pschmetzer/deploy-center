@@ -14,6 +14,9 @@ struct Words {
     func n(_ n: Int, _ one: (String, String), _ many: (String, String)) -> String {
         "\(n) " + (n == 1 ? self(one.0, one.1) : self(many.0, many.1))
     }
+    /// The app's name and the mark on demo data: the same in both languages.
+    var appName: String { "Deploy Center" }
+    var demoMark: String { "Demo" }
     /// Numbers, money and times in the language of the words; the region still sets the formats.
     var locale: Locale {
         var c = Locale.Components(locale: .current)

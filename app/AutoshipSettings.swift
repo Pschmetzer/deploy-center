@@ -98,6 +98,54 @@ struct AutoshipConfig: Equatable {
     }
 }
 
+/// Type a commit title and see whether the patterns on screen approve it, tested by jq with the
+/// expression the script uses (lib/autoship.sh): read the same way as at deploy time.
+struct AutoshipPatternTest: View {
+    let patterns: [String]
+    @State private var title = ""
+    @State private var result: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            TextField(L("Try a commit title", "Commit-Titel ausprobieren"), text: $title).textFieldStyle(.roundedBorder)
+            if let result { Text(result).font(.caption).foregroundStyle(.secondary) }
+        }
+        .task(id: title + "\n" + patterns.joined(separator: "\n")) {
+            result = nil
+            guard !title.isEmpty, !patterns.isEmpty else { return }
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            if Task.isCancelled { return }
+            guard let jq = await ClaudeEnv.find("jq", overrideKey: "jqPath", candidates: ["/opt/homebrew/bin/jq", "/usr/local/bin/jq", "/usr/bin/jq"]) else {
+                result = L("jq was not found.", "jq wurde nicht gefunden."); return
+            }
+            let answer = await Self.matches(jq: jq, message: title, patterns: patterns)
+            if Task.isCancelled { return }
+            switch answer {
+            case true?: result = L("Approved: a pattern matches.", "Freigegeben: Ein Muster passt.")
+            case false?: result = L("Not approved: no pattern matches.", "Nicht freigegeben: Kein Muster passt.")
+            case nil: result = L("jq could not read a pattern.", "jq konnte ein Muster nicht lesen.")
+            }
+        }
+    }
+
+    /// Nil when jq did not answer (a pattern it cannot read).
+    static func matches(jq: String, message: String, patterns: [String]) async -> Bool? {
+        guard let list = try? JSONSerialization.data(withJSONObject: patterns) else { return nil }
+        let json = String(decoding: list, as: UTF8.self)
+        return await Task.detached(priority: .userInitiated) { () -> Bool? in
+            let p = Process(), out = Pipe()
+            p.executableURL = URL(fileURLWithPath: jq)
+            p.arguments = ["-n", "--arg", "m", message, "--argjson", "pats", json, "any($pats[]; . as $p | $m | test($p))"]
+            p.standardOutput = out; p.standardError = FileHandle.nullDevice
+            do { try p.run() } catch { return nil }
+            let data = out.fileHandleForReading.readDataToEndOfFile()
+            p.waitUntilExit()
+            guard p.terminationStatus == 0 else { return nil }
+            return String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines) == "true"
+        }.value
+    }
+}
+
 struct AutoshipStatus: Decodable {
     let scheduled: Bool
     let runs: [Run]
@@ -210,6 +258,7 @@ struct AutoshipSettings: View {
                 Text(L("Whoever can write a commit message can match a pattern: use this only where you trust everyone who can merge.",
                        "Wer eine Commit-Nachricht schreiben kann, kann ein Muster treffen: nur nutzen, wo du allen traust, die mergen dürfen."))
                     .font(.caption).foregroundStyle(.secondary)
+                AutoshipPatternTest(patterns: config.patterns)
             }
 
             picker(L("Check every", "Prüfen alle"), [5, 10, 15, 30, 60], $config.intervalMinutes) { L("\($0) min", "\($0) Min") }

@@ -69,6 +69,8 @@ struct BuildLog: View {
     @State private var firstError: Int?
     @State private var error: String?
     @State private var onlyErrors = false
+    /// Off: the log stays where the reader left it, however much is added.
+    @State private var follow = true
     @State private var askRebuild = false
     @State private var jump = 0
     @State private var nextError = 0
@@ -106,7 +108,11 @@ struct BuildLog: View {
                     // Which deploy this is: the commit and when, or that it is still running.
                     Text([subtitle(live), cutNote].filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
-                if live.state.isActive { ProgressView().controlSize(.small) }
+                if live.state.isActive {
+                    ProgressView().controlSize(.small)
+                    Toggle(L("Follow", "Folgen"), isOn: $follow).toggleStyle(.button).controlSize(.small)
+                        .help(L("Scroll to the newest line while the build runs", "Beim laufenden Build zur neuesten Zeile springen"))
+                }
                 Spacer()
                 if let text {
                     if lines.count >= lineCount - 1, let more = Self.nextLineCount(after: lineCount) {
@@ -176,6 +182,13 @@ struct BuildLog: View {
                     guard !store.observer else { return }
                     if let j = rebuildJob { store.retry([j]) } else { store.deployOne(live, preview: false) }
                 }
+                if rebuildJob?.clearCache != true {
+                    Button(L("Build again without the cache", "Ohne Cache nochmal bauen")) {
+                        guard !store.observer else { return }
+                        let j = rebuildJob
+                        store.deployOne(live, preview: j?.preview ?? false, sha: j?.sha, clearCache: true, force: j?.force)
+                    }
+                }
                 Button(L("Cancel", "Abbrechen"), role: .cancel) {}
             }
             Divider()
@@ -208,7 +221,7 @@ struct BuildLog: View {
                 }
                 if live.failed, let text { ErrorHintCard(log: text, project: FailureCauses.key(platform: live.platform.cli, name: live.name)) }
                 LogText(lines: shownLines, onlyErrors: onlyErrors, firstError: firstError, jump: jump, nextError: nextError, prevError: prevError, fontSize: fontSize, line: line,
-                        label: L("Build log of \(Demo.mask(live.name))", "Build-Log von \(Demo.mask(live.name))"))
+                        label: L("Build log of \(Demo.mask(live.name))", "Build-Log von \(Demo.mask(live.name))"), follow: follow)
                 // The error buttons sit in a bar under the log, so they never cover its last lines.
                 if firstError != nil {
                     Divider()
@@ -323,12 +336,14 @@ struct LogText: NSViewRepresentable {
     var line: Int? = nil
     /// What VoiceOver calls the text view ("Build log of shop").
     var label = ""
+    /// Keep the newest line in view.
+    var follow = true
     @Environment(\.accessibilityDifferentiateWithoutColor) private var noColour
 
     /// An error line as the log shows it: with "Differentiate without colour" a mark in front, not red alone.
     static func shown(_ line: String, bad: Bool, noColour: Bool) -> String { bad && noColour ? "✖ " + line : line }
 
-    final class Coordinator { var shown: [String]?; var filter = false; var noColour = false; var jump = 0; var errorRange: NSRange?; var size = 0.0; var marked = false
+    final class Coordinator { var follow = true; var shown: [String]?; var filter = false; var noColour = false; var jump = 0; var errorRange: NSRange?; var size = 0.0; var marked = false
         // Error flags are worked out once per text, not on every update; the ranges serve next/previous.
         var firstError: Int?; var flagsFor: [String]?; var flags: [Bool] = []; var errorRanges: [NSRange] = []; var cursor = -1; var next = 0; var prev = 0 }
     func makeCoordinator() -> Coordinator { Coordinator() }
@@ -363,7 +378,7 @@ struct LogText: NSViewRepresentable {
             // goes to the first error; a size change keeps the place.
             let first = c.shown == nil, filterChanged = c.filter != onlyErrors, sizeChanged = c.size != fontSize && !first
             let visible = sv.contentView.documentVisibleRect
-            let atEnd = first || visible.maxY >= tv.bounds.height - 30
+            let atEnd = first || (follow && visible.maxY >= tv.bounds.height - 30)
             // Only new lines at the end: they are appended, so a marked text and the find indicator stay.
             let old = c.shown ?? []
             let appendOnly = !first && !filterChanged && !sizeChanged && c.noColour == noColour && c.firstError == firstError
@@ -410,6 +425,8 @@ struct LogText: NSViewRepresentable {
             else if sizeChanged || !atEnd { tv.scroll(visible.origin) }
             else { tv.scrollToEndOfDocument(nil) }
         }
+        // "Follow" switched on again: to the newest line at once.
+        if c.follow != follow { c.follow = follow; if follow { tv.scrollToEndOfDocument(nil) } }
         if let line, !c.marked, !onlyErrors, line >= 1, line <= lines.count {
             c.marked = true
             let at = zip(lines, c.flags).prefix(line - 1).reduce(0) { $0 + (Self.shown($1.0, bad: $1.1, noColour: noColour) as NSString).length + 1 }

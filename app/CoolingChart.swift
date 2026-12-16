@@ -27,6 +27,25 @@ enum CoolingExport {
     }
 }
 
+/// What VoiceOver's chart reader (Audio Graphs) gets: the temperature, without and with the pad.
+struct CoolingChartDescriptor: AXChartDescriptorRepresentable {
+    let points: [CoolingSample]
+    func makeChartDescriptor() -> AXChartDescriptor {
+        // The index keeps the labels unique: two samples can share a clock time.
+        let labels = points.enumerated().map { "\($0.offset + 1). " + uiTime(Date(timeIntervalSince1970: TimeInterval($0.element.t))) }
+        let x = AXCategoricalDataAxisDescriptor(title: L("Time", "Zeit"), categoryOrder: labels)
+        let temps = points.compactMap(\.c)
+        let low = temps.min() ?? 0, high = max(temps.max() ?? 1, low + 1)
+        let y = AXNumericDataAxisDescriptor(title: "°C", range: low...high, gridlinePositions: []) { String(format: "%.0f °C", $0) }
+        let series = [false, true].map { pad -> AXDataSeriesDescriptor in
+            let data = zip(labels, points).filter { $0.1.pad == pad }.map { AXDataPoint(x: $0.0, y: $0.1.c ?? 0) }
+            return AXDataSeriesDescriptor(name: pad ? L("with pad", "mit Pad") : L("without pad", "ohne Pad"), isContinuous: false, dataPoints: data)
+        }
+        return AXChartDescriptor(title: L("CPU temperature, last 24 hours", "CPU-Temperatur, letzte 24 Stunden"),
+                                 summary: nil, xAxis: x, yAxis: y, additionalAxes: [], series: series)
+    }
+}
+
 /// Temperature over time, the minutes with the pad drawn in a second colour.
 struct CoolingChart: View {
     let samples: [CoolingSample]
@@ -41,6 +60,7 @@ struct CoolingChart: View {
             .frame(height: 90)
             .accessibilityLabel(L("CPU temperature, last 24 hours", "CPU-Temperatur, letzte 24 Stunden"))
             .accessibilityValue(pts.last?.c.map { String(format: "%.0f °C", $0) } ?? "")
+            .accessibilityChartDescriptor(CoolingChartDescriptor(points: pts))
         }
     }
 }

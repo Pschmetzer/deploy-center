@@ -49,11 +49,16 @@ struct InfoCenterView: View {
     @State private var selected: String?
     @State private var search = ""
     @State private var urgentOnly = false
+    /// Only repos with a Codex finding of this severity; "" is all.
+    @State private var severity = ""
     @State private var loading = false
     @State private var failed: String?
     @State private var details: OverviewCheckDetails?
 
-    private var repos: [Overview.Repo] { Overview.filtered(data?.repos ?? [], search: search, urgentOnly: urgentOnly) }
+    private var repos: [Overview.Repo] {
+        Overview.filtered(data?.repos ?? [], search: search, urgentOnly: urgentOnly)
+            .filter { severity.isEmpty || $0.codexCount(severity) > 0 }
+    }
     private var current: Overview.Repo? { (data?.repos ?? []).first { $0.id == selected } }
 
     var body: some View {
@@ -95,9 +100,38 @@ struct InfoCenterView: View {
             figure("\(merged)", L("fix PRs merged, \(open) open", "Fix-PRs gemergt, \(open) offen"))
             Spacer()
             Toggle(L("Urgent only", "Nur Dringendes"), isOn: $urgentOnly)
+            Picker(L("Severity", "Schweregrad"), selection: $severity) {
+                Text(L("All", "Alle")).tag("")
+                ForEach(["high", "medium", "low"], id: \.self) { s in Text(CodexScanText.severity(s)).tag(s) }
+            }.fixedSize()
+            Menu(L("Export", "Export")) {
+                Button(L("Copy as Markdown", "Als Markdown kopieren")) { Pasteboard.copy(export(csv: false)) }
+                Button(L("Copy as CSV", "Als CSV kopieren")) { Pasteboard.copy(export(csv: true)) }
+            }.fixedSize().disabled(repos.isEmpty)
             if loading { ProgressView().controlSize(.small) }
             Button(L("Reload", "Neu laden")) { Task { await reload() } }.disabled(loading)
         }
+    }
+
+    /// The shown repos and their Codex findings. In demo mode names are stand-ins and the findings stay out.
+    private func export(csv: Bool) -> String {
+        // A cell a spreadsheet would read as a formula starts with ' instead.
+        func q(_ s: String) -> String {
+            let safe = s.first.map { "=+-@\t\r".contains($0) } == true ? "'" + s : s
+            return "\"" + safe.replacingOccurrences(of: "\"", with: "\"\"") + "\""
+        }
+        var out = [csv ? "repo,severity,file,line,title" : "| repo | severity | file | line | title |\n| --- | --- | --- | --- | --- |"]
+        for r in repos {
+            let name = Demo.mask(r.repo ?? r.name ?? "?")
+            let findings = Demo.on ? [] : (r.codex?.findings ?? []).filter { severity.isEmpty || $0.severity == severity }
+            var rows: [[String]] = findings.map { f in [name, "\(f.severity ?? "?")", f.file ?? "?", "\(f.line ?? 0)", LogTools.maskSecrets(f.title ?? "")] }
+            if rows.isEmpty { rows = [[name, "", "", "", ""]] }
+            for row in rows {
+                out.append(csv ? row.map(q).joined(separator: ",")
+                               : "| " + row.map { $0.replacingOccurrences(of: "|", with: "\\|").replacingOccurrences(of: "\n", with: " ") }.joined(separator: " | ") + " |")
+            }
+        }
+        return out.joined(separator: "\n")
     }
 
     private func figure(_ value: String, _ label: String, warn: Bool = false) -> some View {

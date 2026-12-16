@@ -997,6 +997,13 @@ struct MenuBarContent: View {
                     Label(Demo.mask(i.name), systemImage: "xmark.octagon")
                 }
             }
+            // ⌘L while the menu is open: the build log of the first failed project (only shows it).
+            if let first = failedRows.first(where: { store.provider($0.platform)?.caps.logs != false }) {
+                Button(L("Build log of \(Demo.mask(first.name)) …", "Build-Log von \(Demo.mask(first.name)) …")) {
+                    store.pendingLog = Store.key(first); openMain()
+                }
+                .keyboardShortcut("l")
+            }
             if failedRows.count > 8 {
                 Button(L("and \(failedRows.count - 8) more …", "und \(failedRows.count - 8) weitere …")) {
                     showAll = true; onlyChanged = false; openMain()
@@ -1064,6 +1071,8 @@ struct MenuBarContent: View {
                 openMain()
                 store.pendingDeployAll = true
             }
+            // Opens the window with the question; nothing starts from the key alone.
+            .keyboardShortcut("d")
         }
         KeepAwakeMenu()
         Picker(L("Menu bar shows", "Menüleiste zeigt"), selection: $menuCounter) {
