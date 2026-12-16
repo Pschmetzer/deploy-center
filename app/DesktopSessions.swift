@@ -106,7 +106,7 @@ enum DesktopSessionsText {
 
     /// The sessions the "End" question names, at most 12, each with its folder and account; the rest is counted.
     static func closeList(_ list: [DesktopSessionsSnapshot.Candidate]) -> String {
-        var lines = list.prefix(12).map { c -> String in
+        var lines = list.map { c -> String in
             let folder = c.title.isEmpty || c.folder.isEmpty ? "" : " – " + Demo.mask((c.folder as NSString).lastPathComponent)
             return "• " + Demo.mask(c.title.isEmpty ? c.folder : c.title) + folder + " (" + Demo.mask(c.account) + ")"
         }
@@ -137,10 +137,8 @@ final class DesktopSessionsMonitor: ObservableObject {
     @Published private(set) var snapshot: DesktopSessionsSnapshot?
     private var task: Task<Void, Never>?
     private let seenKey = "desktopSessionsSeen"
-    /// Notifications for stopped sessions are opt-in (the switch in the menu); at most `perHour` and `perDay` of them.
+    /// Notifications for stopped sessions are opt-in (the switch in the menu).
     static let stoppedKey = "desktopSessionsStoppedNotify"
-    private let sentKey = "desktopSessionsStoppedSent"
-    private let perHour = 6, perDay = 30
 
     /// Every five minutes (less often per PollPace) while the Claude Code line is switched on (the same switch as app/LocalSessions.swift).
     func start() {
@@ -208,6 +206,7 @@ final class DesktopSessionsMonitor: ObservableObject {
     /// One notification per session that newly became done or newly waits on you. The first look is the silent
     /// baseline, so a fresh install does not announce everything that is already there.
     private func tell(_ s: DesktopSessionsSnapshot) {
+        var stoppedNow = 0
         let d = UserDefaults.standard
         let first = d.object(forKey: seenKey) == nil
         var seen = Set(d.stringArray(forKey: seenKey) ?? [])
@@ -221,7 +220,10 @@ final class DesktopSessionsMonitor: ObservableObject {
                 seen.insert(key)
                 guard !first, d.object(forKey: "sessionNotifications") as? Bool ?? true else { continue }
                 if x.state == "stopped" {
-                    guard d.bool(forKey: Self.stoppedKey), allowStopped(d) else { continue }
+                    guard d.bool(forKey: Self.stoppedKey) else { continue }
+                    stoppedNow += 1
+                    // Never dropped: past three in one look, the rest is one summary.
+                    if stoppedNow > 3 { continue }
                     Notify.remind(L("A session stopped", "Eine Sitzung ist stehen geblieben"),
                                   L("\(DesktopSessionsText.name(x)) (\(Demo.mask(a.label))): \(DesktopSessionsText.reason(x)). Open it in Claude to continue.",
                                     "\(DesktopSessionsText.name(x)) (\(Demo.mask(a.label))): \(DesktopSessionsText.reason(x)). In Claude öffnen, um weiterzumachen."),
@@ -238,6 +240,9 @@ final class DesktopSessionsMonitor: ObservableObject {
             }
         }
         // Only keys still shown are kept, so the memory does not grow without end.
+        if stoppedNow > 3 {
+            Notify.remind(L("More sessions stopped", "Weitere Sitzungen stehen"), L("\(stoppedNow - 3) more sessions stopped.", "\(stoppedNow - 3) weitere Sitzungen sind stehen geblieben."), id: "desktop-sessions-more")
+        }
         // A session missing from one scan keeps its "already told": only after two scans in a row is it forgotten.
         let missingKey = seenKey + "Missing"
         let before = Set(d.array(forKey: missingKey) as? [String] ?? [])
@@ -246,14 +251,6 @@ final class DesktopSessionsMonitor: ObservableObject {
         d.set(Array(seen.intersection(live).union(missing)), forKey: seenKey)
     }
 
-    /// The caps for stopped notices: the times of the last ones sent, kept for a day.
-    private func allowStopped(_ d: UserDefaults) -> Bool {
-        let now = Date().timeIntervalSince1970
-        var sent = (d.array(forKey: sentKey) as? [Double] ?? []).filter { now - $0 < 86_400 }
-        guard sent.count < perDay, sent.filter({ now - $0 < 3_600 }).count < perHour else { return false }
-        sent.append(now); d.set(sent, forKey: sentKey)
-        return true
-    }
 }
 
 /// The switch for keeping idle sessions going: ~/.config/deploys/nudge.json {"enabled": …}, on when missing.
@@ -338,7 +335,7 @@ struct DesktopSessionsSettings: View {
                 .font(.caption).foregroundStyle(.secondary)
             if failed {
                 Text(L("Could not save the setting; the value stays as it was.", "Die Einstellung konnte nicht gespeichert werden; der Wert bleibt unverändert."))
-                    .font(.caption).foregroundStyle(.red)
+                    .font(.caption).foregroundStyle(Color.dangerText)
             }
         }
     }

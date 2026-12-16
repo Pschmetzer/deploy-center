@@ -88,7 +88,7 @@ struct GuardSettings: View {
                 // while shown: the guard runs on its own.
                 .task {
                     while !Task.isCancelled {
-                        await reload()
+                        if status == nil || NSApp.isActive { await reload() }
                         try? await Task.sleep(nanoseconds: 60_000_000_000)
                     }
                 }
