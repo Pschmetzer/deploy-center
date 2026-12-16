@@ -369,7 +369,7 @@ railway_set_key() {
   if [ -t 0 ]; then IFS= read -rs key || true; echo >&2; else IFS= read -r key || true; fi
   key="$(printf "%s" "$key" | tr -d "\r" | sed "s/^[[:space:]]*//; s/[[:space:]]*\$//")"
   [ -n "$key" ] || die "Pipe the token in: pbpaste | deploys railway set-key"
-  case "$key" in *\'*|*\"*|*\\*|*[[:space:]]*|*[[:cntrl:]]*) die "That does not look like a Railway token" ;; esac
+  key_shape_ok "$key" || die "That does not look like a Railway token"
   ( RAILWAY_API_TOKEN="$key"; key_of() { printf '%s' "$RAILWAY_API_TOKEN"; }; railway_items >/dev/null ) || die "Railway did not accept that token; nothing was saved"
   printf 'add-generic-password -U -a %s -s %s -w %s\n' "${USER:-$(id -un)}" "$RAILWAY_KEYCHAIN" "$key" | security -i >/dev/null \
     || die "The token works, but could not be saved in the keychain"

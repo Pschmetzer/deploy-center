@@ -319,7 +319,7 @@ ghpages_set_key() {
   if [ -t 0 ]; then IFS= read -rs key || true; echo >&2; else IFS= read -r key || true; fi
   key="$(printf "%s" "$key" | tr -d "\r" | sed "s/^[[:space:]]*//; s/[[:space:]]*\$//")"
   [ -n "$key" ] || die "Pipe the token in: pbpaste | deploys ghpages set-key"
-  case "$key" in *\'*|*\"*|*\\*|*[[:space:]]*|*[[:cntrl:]]*) die "That does not look like a GitHub token" ;; esac
+  key_shape_ok "$key" || die "That does not look like a GitHub token"
   # /rate_limit answers any token; the runs of a configured site need what a deploy needs.
   local probe="/rate_limit" first
   first="$(ghpages_sites 2>/dev/null | jq -r '.[0].repo // empty' 2>/dev/null)" || first=""

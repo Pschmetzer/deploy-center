@@ -63,7 +63,7 @@ deployat_row() {
 # deployat_edit <jq filter> [args...]: changes the list under a lock.
 deployat_edit() {
   local f l="" rc=0 filter="$1"; shift; f="$(deployat_file)"
-  file_lock "$f" && l=1
+  config_lock "$f"; l=1
   { deployat_load | jq -c "$@" "$filter" | atomic_write "$f"; } || rc=1
   [ -z "$l" ] || file_unlock "$f"
   return "$rc"

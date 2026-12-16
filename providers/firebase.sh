@@ -311,7 +311,7 @@ firebase_set_key() {
   if [ -t 0 ]; then IFS= read -rs key || true; echo >&2; else IFS= read -r key || true; fi
   key="$(printf "%s" "$key" | tr -d "\r" | sed "s/^[[:space:]]*//; s/[[:space:]]*\$//")"
   [ -n "$key" ] || die "Pipe the token in: gcloud auth print-access-token | deploys firebase set-key"
-  case "$key" in *\'*|*\"*|*\\*|*[[:space:]]*|*[[:cntrl:]]*) die "That does not look like an access token" ;; esac
+  key_shape_ok "$key" || die "That does not look like an access token"
   firebase_project >/dev/null || die "Set the project first: export FIREBASE_PROJECT=<project id>"
   ( FIREBASE_ACCESS_TOKEN="$key"; key_of() { printf '%s' "$FIREBASE_ACCESS_TOKEN"; }; firebase_sites >/dev/null ) || die "Firebase did not accept that token; nothing was saved"
   printf 'add-generic-password -U -a %s -s %s -w %s\n' "${USER:-$(id -un)}" "$FIREBASE_KEYCHAIN" "$key" | security -i >/dev/null \

@@ -6,6 +6,8 @@
 # A wrong call (Usage, an unknown option) is exit 2, as in deploys; anything else 1.
 declare -F die >/dev/null || die() { echo "Error: $*" >&2; case "$*" in Usage:*|Unknown\ option*) exit 2 ;; esac; exit 1; }
 declare -F die_usage >/dev/null || die_usage() { echo "Error: $*" >&2; exit 2; }
+declare -F tmp_base >/dev/null || tmp_base() { printf "%s" "${TMPDIR:-/tmp}"; }
+declare -F key_shape_ok >/dev/null || key_shape_ok() { local k="$1"; case "$k" in "FlyV1 "*) k="${k#FlyV1 }" ;; esac; case "$k" in ''|*[[:space:]]*|*\'*|*\"*|*\\*|*[[:cntrl:]]*|*\;*|*\#*) return 1 ;; esac; return 0; }
 declare -F mtime >/dev/null || mtime() { stat -c %Y "$1" 2>/dev/null || stat -f %m "$1"; }
 declare -F file_lock >/dev/null || file_lock() {
   local i=0

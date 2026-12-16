@@ -15,13 +15,16 @@ watch_json() {  # watch_json <phase> <project> <id> [state] [url]
   jq -nc --arg ph "$1" --arg p "$2" --arg id "${3:-}" --arg st "${4:-$1}" --arg u "${5:-}" \
     '{project:$p, id:(if $id == "" then null else $id end), phase:$ph, state:$st, url:(if $u == "" then null else $u end)}'
 }
+# A process and everything below it, deepest first (vercel CLI -> node -> a native program, not only two levels).
+watch_kill_tree() {  # watch_kill_tree <pid>
+  local c
+  for c in $(pgrep -P "$1" 2>/dev/null); do watch_kill_tree "$c"; done
+  kill -TERM "$1" 2>/dev/null || true
+}
 # Ctrl-C of `watch a --and b`: every background watch and what it started.
 watch_stop_all() {
-  local j c
-  for j in $(jobs -p); do
-    for c in $(pgrep -P "$j" 2>/dev/null); do pkill -TERM -P "$c" 2>/dev/null; kill -TERM "$c" 2>/dev/null; done
-    pkill -TERM -P "$j" 2>/dev/null; kill -TERM "$j" 2>/dev/null
-  done
+  local j
+  for j in $(jobs -p); do watch_kill_tree "$j"; done
   return 0
 }
 watch_took() {

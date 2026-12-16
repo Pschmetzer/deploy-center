@@ -47,7 +47,7 @@ snooze_list() {
 # snooze_write <name> <until|""> : sets or clears one name and drops the ones that are over, under a lock.
 snooze_write() {
   local f now l="" rc=0; f="$(snooze_file)"; now="$(snooze_now)"
-  file_lock "$f" && l=1
+  config_lock "$f"; l=1
   if [ -s "$f" ] && ! jq -e 'type == "object"' "$f" >/dev/null 2>&1; then
     cp "$f" "$f.bak" || { [ -z "$l" ] || file_unlock "$f"; return 1; }
     echo "$f was damaged: it is kept as $f.bak, the snoozes start new." >&2

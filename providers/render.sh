@@ -498,7 +498,7 @@ render_set_key() {
   # A key copied with a CR (Windows) or spaces around it: trimmed; spaces, quotes or a backslash inside are refused.
   key="$(printf "%s" "$key" | tr -d "\r" | sed "s/^[[:space:]]*//; s/[[:space:]]*\$//")"
   [ -n "$key" ] || die "Pipe the key in: pbpaste | deploys render set-key"
-  case "$key" in *\'*|*\"*|*\\*|*[[:space:]]*|*[[:cntrl:]]*) die "That does not look like a Render API key";; esac
+  key_shape_ok "$key" || die "That does not look like a Render API key"
   # Tried first, saved only when Render takes it: a typo must not replace a working key.
   ( RENDER_API_KEY="$key" render_call GET "/services?limit=1" >/dev/null ) || die "Render did not accept that key; nothing was saved"
   # Sent to `security -i` on stdin, so the key is never an argument anyone can see.

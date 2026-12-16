@@ -50,7 +50,7 @@ disk_map_measure() {
     # The other home folders next to this one (Shared aside).
     for r in "$(dirname "$HOME")"/*; do [ "$r" = "$HOME" ] || [ "${r##*/}" = Shared ] || [ ! -d "$r" ] || roots+=("$r"); done
   fi
-  local late; late="$(mktemp "${TMPDIR:-/tmp}/dc-map.XXXXXX")" || return 1
+  local late; late="$(mktemp "$(tmp_base)/dc-map.XXXXXX")" || return 1
   nodes="$(for r in "${roots[@]}"; do
       [ -d "$r" ] || continue
       { perl -e 'alarm shift; exec @ARGV' "$t" nice -n 19 du -x -k -d 3 "$r" 2>/dev/null || [ $? != 142 ] || echo "$r" >> "$late"; } |

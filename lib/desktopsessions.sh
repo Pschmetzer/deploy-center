@@ -181,7 +181,7 @@ dsess_claude() {
 # Runs claude with a 10 s limit (macOS has no timeout). Prints its stdout, nothing on failure.
 dsess_run_claude() {
   local c out pid w; c="$(dsess_claude)" || return 1
-  out="$(mktemp "${TMPDIR:-/tmp}/dsess.XXXXXX")" || return 1
+  out="$(mktemp "$(tmp_base)/dsess.XXXXXX")" || return 1
   "$c" "$@" >"$out" 2>/dev/null </dev/null & pid=$!
   # The watchdog keeps no pipe open (else $(...) waits for its sleep) and takes its sleep along when it is stopped.
   ( s=""; trap "kill \$s 2>/dev/null; exit 0" TERM; sleep 10 & s=$!; wait "$s"; kill "$pid" 2>/dev/null ) >/dev/null 2>&1 </dev/null & w=$!
@@ -405,7 +405,7 @@ dsess_snapshot() {
   files="$(dsess_files)"; [ -n "$files" ] || files='[]'
   live="$(dsess_live)"; [ -n "$live" ] || live='[]'
   # Both ask the CLI, up to 10 s each: asked at the same time.
-  local ot op; ot="$(mktemp "${TMPDIR:-/tmp}/dsess.XXXXXX")" || return 1
+  local ot op; ot="$(mktemp "$(tmp_base)/dsess.XXXXXX")" || return 1
   dsess_active_org > "$ot" & op=$!
   agents="$(dsess_agents)"; [ -n "$agents" ] || agents='[]'
   wait "$op" 2>/dev/null || true

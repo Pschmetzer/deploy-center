@@ -141,7 +141,7 @@ stranded_scan() {
   live="$(stranded_live_cwds)"; sess="$(stranded_sessions)"; [ -n "$sess" ] || sess='{}'
   # Eight folders at a time; the rows go out in the order of the list.
   local d i=0 j
-  d="$(mktemp -d "${TMPDIR:-/tmp}/stranded.XXXXXX")" || return 1
+  d="$(mktemp -d "$(tmp_base)/stranded.XXXXXX")" || return 1
   while IFS= read -r t; do
     i=$((i + 1))
     stranded_one "$t" "$now" "$live" "$sess" </dev/null > "$d/$i" &
@@ -306,7 +306,7 @@ stranded_rescue() {
     [ "${json:-0}" = 1 ] && return 0; return 1
   fi
   # The commit, built beside the folder's own index.
-  local idx; idx="$(mktemp "${TMPDIR:-/tmp}/stranded-idx.XXXXXX")"
+  local idx; idx="$(mktemp "$(tmp_base)/stranded-idx.XXXXXX")"
   if [ -n "$head" ]; then GIT_INDEX_FILE="$idx" git -C "$t" read-tree HEAD; else rm -f "$idx"; fi
   GIT_INDEX_FILE="$idx" git -C "$t" add -A . 2>/dev/null || { rm -f "$idx"; say error "Could not stage the changes in $t."; return 1; }
   tree="$(GIT_INDEX_FILE="$idx" git -C "$t" write-tree)"; rm -f "$idx"

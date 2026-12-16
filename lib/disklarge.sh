@@ -37,7 +37,7 @@ disk_large_used() {
 # Fails when the time limit stopped the search: a part of the home folder is no list of its biggest files.
 disk_large_find() {  # disk_large_find <min bytes>
   local min="$1" t="${DEPLOYS_DISK_LARGE_TIMEOUT:-1800}" f s L="$HOME/Library" found rc
-  found="$(mktemp "${TMPDIR:-/tmp}/deploys-large.XXXXXX")" || return 1
+  found="$(mktemp "$(tmp_base)/deploys-large.XXXXXX")" || return 1
   perl -e 'alarm shift; exec @ARGV' "$t" nice -n 19 find "$HOME" -xdev \
       \( -path "$HOME/.Trash" -o -name .git -o -name node_modules -o -name '*.app' \
          -o -name '*.photoslibrary' -o -name '*.musiclibrary' -o -name '*.fcpbundle' -o -name '*.tvlibrary' \

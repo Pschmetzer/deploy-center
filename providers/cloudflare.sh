@@ -567,7 +567,7 @@ cloudflare_set_key() {
   if [ -t 0 ]; then IFS= read -rs key || true; echo >&2; else IFS= read -r key || true; fi
   key="$(printf '%s' "$key" | tr -d '[:space:]')"
   [ -n "$key" ] || die "Pipe the token in: pbpaste | deploys cloudflare set-key"
-  case "$key" in *\'*|*\"*|*\\*) die "That does not look like a Cloudflare API token";; esac
+  key_shape_ok "$key" || die "That does not look like a Cloudflare API token"
   st="$(CLOUDFLARE_API_TOKEN="$key" cf_call GET /user/tokens/verify 2>/dev/null | jq -r '.status // empty')" || st=""
   [ "$st" = active ] || die "Cloudflare did not accept that token${st:+ (status: $st)}; nothing was saved"
   # On stdin to `security -i`: never an argument anyone can see.

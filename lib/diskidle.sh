@@ -325,7 +325,7 @@ def disk_idle_text: if .code == "marker" then "marker file \(.arg)"
 disk_idle_measure() {  # disk_idle_measure <days>
   local days="$1" t u min
   min=$(( ${DEPLOYS_IDLE_MIN_MB:-100} * 1024 ))
-  t="$(mktemp -d "${TMPDIR:-/tmp}/deploys.XXXXXXXX")" || return 1
+  t="$(mktemp -d "$(tmp_base)/deploys.XXXXXXXX")" || return 1
   trap_fn exit_rmrf "$t"
   disk_idle_scan "$days" > "$t/scan"
   grep "$(printf '^unit\t')" "$t/scan" | cut -f2 | sort -u > "$t/units"
@@ -391,7 +391,7 @@ disk_idle_to_trash() {  # disk_idle_to_trash <path>
 disk_idle_apply() {  # disk_idle_apply <folder> <yes> <yellow> <days>
   local want="$1" yes="$2" yellow="$3" days="$4" t u="" x rated rating goes cachedgoes moved=0 failed=0 kb=0 rel
   want="${want/#\~/$HOME}"; want="${want%/}"
-  t="$(mktemp -d "${TMPDIR:-/tmp}/deploys.XXXXXXXX")" || return 1
+  t="$(mktemp -d "$(tmp_base)/deploys.XXXXXXXX")" || return 1
   trap_fn exit_rmrf "$t"
   disk_idle_scan "$days" > "$t/scan"
   while IFS= read -r x; do

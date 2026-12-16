@@ -223,7 +223,7 @@ koyeb_set_key() {
   if [ -t 0 ]; then IFS= read -rs key || true; echo >&2; else IFS= read -r key || true; fi
   key="$(printf "%s" "$key" | tr -d "\r" | sed "s/^[[:space:]]*//; s/[[:space:]]*\$//")"
   [ -n "$key" ] || die "Pipe the token in: pbpaste | deploys koyeb set-key"
-  case "$key" in *[[:space:]]*|*\'*|*\"*|*\\*|*[[:cntrl:]]*) die "That does not look like a Koyeb token" ;; esac
+  key_shape_ok "$key" || die "That does not look like a Koyeb token"
   ( KOYEB_TOKEN="$key"; key_of() { printf '%s' "$KOYEB_TOKEN"; }; koyeb_services >/dev/null ) || die "Koyeb did not accept that token; nothing was saved"
   printf 'add-generic-password -U -a %s -s %s -w %s\n' "${USER:-$(id -un)}" "$KOYEB_KEYCHAIN" "$key" | security -i >/dev/null \
     || die "The token works, but could not be saved in the keychain"

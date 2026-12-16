@@ -108,6 +108,7 @@ nightly-tests
 note
 notes
 notfound-check
+notify-test
 now
 oncall
 open
