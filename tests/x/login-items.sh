@@ -23,4 +23,6 @@ expect "way back kept" "$(jq -r '.off["com.example.sync"].plist' "$DEPLOYS_CONFI
 : > "$fx/calls"; cli login-items on com.example.sync --yes >/dev/null
 expect "enable and load" "$(cut -d' ' -f1 "$fx/calls" | tr '\n' ' ')" "enable bootstrap "
 expect "state cleared" "$(jq -r '.off|length' "$DEPLOYS_CONFIG/login-items.json")" 0
+expect "an alert names the switch" "$(bash -c '. lib/x-login-items.sh; loginitems_hint 77; loginitems_hint 5')" \
+  " Starts with the Mac; switch that off: Settings → General → Starts with the Mac, or deploys login-items off com.example.sync --yes"
 exit "$fails"
