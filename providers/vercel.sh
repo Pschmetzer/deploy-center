@@ -744,7 +744,7 @@ vercel_cli_deploy() {
   # --timeout, after that many seconds (exit 4).
   if [ -n "$wait_" ]; then
     did="$(echo "$out" | jq -r .id)"
-    exec "$0" watch "vercel:$target" "$did" ${pv:+--preview} ${tmo:+--timeout "${tmo}s"}
+    exec "$SELF" watch "vercel:$target" "$did" ${pv:+--preview} ${tmo:+--timeout "${tmo}s"}
   fi
 }
 
