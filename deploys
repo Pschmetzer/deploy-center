@@ -2224,7 +2224,7 @@ autofix_run() {  # autofix_run [dry] [<platform> <project> [again]]  (the two: -
     text="$(mktemp)"
     trap_fn exit_rm "$text"
     local att; att="$(echo "$st" | af_attempt "$plat" "$p")"
-    { af_payload "$c"; echo "$st" | af_escalation "$plat" "$p" "$att" "$sha"; } > "$text"
+    af_payload "$c" > "$text"; att="$(af_level "$att" "$text" "$c")"; echo "$st" | af_escalation "$plat" "$p" "$att" "$sha" >> "$text"
     # FEA-017: what kind of failure it looks like, from the masked log (a hint for the app, not a gate).
     local cls; cls="$(sed -n '/^```$/,/^```$/p' "$text" | af_classify)"
     # Recorded before the call: the API has no idempotency, a crash must not fire twice.

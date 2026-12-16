@@ -171,6 +171,13 @@ af_due() {  # <deploy id> <now>
 
 af_history() { "$SELF" history "$2" 100 --json; }  # <platform> <project>
 
+# A build log with no error line (a hang, a timeout) starts at the bisect level at once.
+af_level() {  # <attempt> <payload file> <candidate row json>
+  if [ "$1" = 1 ] && ! grep -q '^error line:' "$2" \
+     && jq -e '.lastState != "pre_deploy_failed" and .lastState != "update_failed"' <<<"$3" >/dev/null; then echo 2
+  else echo "$1"; fi
+}
+
 # What a later hand-over adds to the payload (state on stdin): the two commits to bisect between.
 af_escalation() {  # <platform> <project> <attempt> <red sha>
   [ "$3" -gt 1 ] || return 0

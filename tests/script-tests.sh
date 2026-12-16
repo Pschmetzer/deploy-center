@@ -786,6 +786,13 @@ pay="$(echo '{"fires":[]}' | af_escalation vercel web 2 ccc3333)"
 expect "autofix until green: last green and first red go along" "$(echo "$pay" | grep -c -e '^last green commit: aaa1111$' -e '^first red commit: bbb2222$')" "2"
 expect "autofix until green: no green in the history is said" "$( (af_history() { echo '[]'; }; echo '{"fires":[]}' | af_escalation vercel web 2 ccc3333) | grep -c '^last green commit: unknown')" "1"
 expect "autofix until green: the first hand-over is the normal one" "$(echo '{"fires":[]}' | af_escalation vercel web 1 ccc3333)" ""
+printf 'x\n' > "$tmp/nolog"; printf 'error line: boom\n' > "$tmp/errlog"
+expect "autofix until green: a log without an error bisects at once" "$(af_level 1 "$tmp/nolog" '{}') $(af_level 1 "$tmp/errlog" '{}') $(af_level 1 "$tmp/nolog" '{"lastState":"pre_deploy_failed"}')" "2 1 1"
+jq -n --argjson t "$old" '{fires:[{deployId:"d2",project:"web",platform:"vercel",status:"fired",engine:"local",at:$t}]}' > "$AUTOFIX_STATE"
+: > "$CALLS"; ( af_local_alive() { echo '["d2"]'; }; DEPLOYS_AUTOFIX_ENGINE=local; export DEPLOYS_AUTOFIX_ENGINE; af_local_fire() { echo "argv local" >> "$CALLS"; echo "$1"; }; prs_brake() { :; }; afrun >/dev/null )
+expect "autofix until green: a running local session gets no second one" "$(fired)" "0"
+: > "$CALLS"; ( af_local_alive() { echo '[]'; }; DEPLOYS_AUTOFIX_ENGINE=local; export DEPLOYS_AUTOFIX_ENGINE; af_local_fire() { echo "argv local" >> "$CALLS"; echo "$1"; }; prs_brake() { :; }; afrun >/dev/null )
+expect "autofix until green: an ended one is followed at once" "$(fired)" "1"
 local_due() { echo '{"fires":[{"deployId":"d","engine":"local","at":100}]}' | af_due d 101 && echo yes || echo no; }
 expect "autofix until green: an ended local run goes out again at once" "$(local_due)" "yes"
 : > "$CALLS"; ( af_cfg_dismiss vercel web ) >/dev/null

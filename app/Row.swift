@@ -787,7 +787,7 @@ struct AgentChips: View {
     /// Chips that only report: they can be waved away.
     static func dismissable(_ a: RowAutofix?) -> Bool {
         switch a {
-        case .noPR?, .handedBack?, .unsupported?, .waiting(.unclear)?: return true
+        case .fixing?, .noPR?, .handedBack?, .unsupported?, .waiting(.unclear)?: return true
         default: return false
         }
     }
