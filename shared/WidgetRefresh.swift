@@ -28,6 +28,11 @@ enum WidgetRefresh {
             ?? calendar.startOfDay(for: now.addingTimeInterval(86_400))
     }
 
+    /// Moments the picture changes by itself: the planned deploy's time and the end of the snapshot's validity.
+    static func turningPoints(nextRun: Date?, validUntil: Date?, now: Date) -> [Date] {
+        [nextRun, validUntil?.addingTimeInterval(1)].compactMap { $0 }.filter { $0 > now }.sorted()
+    }
+
     /// The moment "out of date" should show without the app: a second entry in the timeline, only while that moment is ahead.
     static func staleEntryDate(snapshotAt: Date?, now: Date) -> Date? {
         guard let at = snapshotAt else { return nil }
