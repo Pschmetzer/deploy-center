@@ -4,6 +4,10 @@
 # is still running after a few seconds and after each of its links (deploycenter://…). Landscape needs the Simulator
 # app's menu (simctl cannot rotate) and is left to the hand check. A screenshot of each goes to
 # the folder given (default build/ios-smoke). Needs Xcode; nothing is sent anywhere and no account is used.
+# Screenshots can be compared with references of your own (never committed; SMOKE_REF, default build/ios-smoke-ref):
+#   SMOKE_RECORD=1   keep this run's screenshots as the references
+#   SMOKE_COMPARE=1  fail when a screenshot differs in more than SMOKE_MAX_DIFF percent of its pixels (default 0.5);
+#                    the differing pixels are red in <name>.diff.png. A screenshot without a reference is only named.
 #   ios/smoke.sh /path/to/Debug-iphonesimulator/DeployCenter.app [project-name]
 set -euo pipefail
 app="${1:?usage: ios/smoke.sh <DeployCenter.app> [project-name]}"
@@ -12,6 +16,11 @@ out="${SMOKE_OUT:-build/ios-smoke}"
 mkdir -p "$out"
 bundle="app.deploycenter.ios"
 fail=0
+ref="${SMOKE_REF:-build/ios-smoke-ref}"
+record="${SMOKE_RECORD:-}"
+compare="${SMOKE_COMPARE:-}"
+[ -n "$record" ] && mkdir -p "$ref"
+[ -n "$compare" ] && xcrun swiftc -O -o "$out/compare-shots" "$(dirname "$0")/compare-shots.swift"
 # A simulator that never finishes booting used to hang the step until CI cancelled the whole job, with no hint why.
 # Every simctl call now has a limit, and a step that runs over says which one and how long it waited (macOS has no
 # timeout(1); this is plain bash 3.2).
@@ -25,6 +34,22 @@ within() {
   return "$rc"
 }
 first_of() { xcrun simctl list devices available | { grep -E "^ +($1)" || true; } | head -1 | sed -E 's/^ +(.*) \(([0-9A-F-]{36})\).*/\2/' || true; }
+# shot <label>: keep a screenshot; record it as the reference or compare it with one, when asked for.
+shot() {
+  local file="$kind-$1.png"
+  rm -f "$out/$file" "$out/${file%.png}.diff.png"
+  if ! within 60 xcrun simctl io "$udid" screenshot "$out/$file" >/dev/null; then
+    echo "     no screenshot for $kind, $1"
+    if [ -n "$compare" ]; then fail=1; fi
+    return 0
+  fi
+  if [ -n "$record" ]; then cp "$out/$file" "$ref/$file"; return 0; fi
+  [ -n "$compare" ] || return 0
+  if [ ! -f "$ref/$file" ]; then echo "     no reference for $file"; return 0; fi
+  if ! "$out/compare-shots" "$ref/$file" "$out/$file" "$out/${file%.png}.diff.png" "${SMOKE_MAX_DIFF:-0.5}"; then
+    echo "FAIL $kind, $1: the screenshot differs from the reference"; fail=1
+  fi
+}
 # launch_check <label> [extra launch args]: start the demo afresh, see it still runs after a few seconds, keep a screenshot.
 launch_check() {
   local label="$1"; shift
@@ -34,7 +59,7 @@ launch_check() {
   within 120 xcrun simctl launch "$udid" "$bundle" "${args[@]}" "$@" >/dev/null
   sleep 6
   alive "$label"
-  within 60 xcrun simctl io "$udid" screenshot "$out/$kind-$label.png" >/dev/null || echo "     no screenshot for $kind, $label"
+  shot "$label"
 }
 # A crashed app has no pid any more.
 alive() {
@@ -62,6 +87,12 @@ for kind in ${SMOKE_DEVICES:-iPhone iPhone-small iPad iPad-large}; do
     continue
   fi
   echo "     $(date +%T) $kind: booted"
+  # The clock and the battery would differ in every run.
+  if [ -n "$record$compare" ]; then
+    within 60 xcrun simctl status_bar "$udid" override --time 9:41 --batteryState charged --batteryLevel 100 || echo "     $kind: could not fix the status bar"
+  fi
+  # Compared runs start from a fresh app: what an earlier run left behind would show as a difference.
+  if [ -n "$record$compare" ]; then within 60 xcrun simctl uninstall "$udid" "$bundle" 2>/dev/null || true; fi
   within 180 xcrun simctl install "$udid" "$app"
   for size in large accessibility-extra-extra-extra-large; do
     within 60 xcrun simctl ui "$udid" content_size "$size"
@@ -82,7 +113,8 @@ for kind in ${SMOKE_DEVICES:-iPhone iPhone-small iPad iPad-large}; do
     sleep 3
     alive "${link%%\?*}"
   done
-  within 60 xcrun simctl io "$udid" screenshot "$out/$kind-links.png" >/dev/null || true
+  shot links
+  if [ -n "$record$compare" ]; then within 60 xcrun simctl status_bar "$udid" clear 2>/dev/null || true; fi
   within 60 xcrun simctl shutdown "$udid" 2>/dev/null || true
 done
 exit "$fail"

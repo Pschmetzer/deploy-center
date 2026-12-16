@@ -876,5 +876,35 @@ check(Screenshots.running(["app", "-settings"]) && !Screenshots.running(["app"])
 check(Keychain.protection(strict: false) == kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
       && Keychain.protection(strict: true) == kSecAttrAccessibleWhenUnlockedThisDeviceOnly, "keychain: strict is for the unlocked device only")
 
+// Settings file (SettingsFile.swift).
+do {
+    let suite = "ios-tests-settings-\(UUID().uuidString)", other = suite + "-b"
+    let a = UserDefaults(suiteName: suite)!, b = UserDefaults(suiteName: other)!
+    defer { a.removePersistentDomain(forName: suite); b.removePersistentDomain(forName: other) }
+    Pins.toggle("vercel:demo-site", a); ProjectNotes.set("not on Fridays", for: "vercel:demo-site", a)
+    a.set(true, forKey: QuietHours.onKey); a.set(60, forKey: QuietHours.fromKey); a.set("name", forKey: ListSort.defaultsKey)
+    a.set("made-up-token", forKey: "githubToken"); a.set(false, forKey: "lockOnOpen"); a.set(false, forKey: "noSpotlight")
+    let data = try! SettingsFile.current(a).data()
+    let text = String(decoding: data, as: UTF8.self)
+    check(!text.contains("made-up-token") && !text.contains("lockOnOpen"), "settings file: only the listed fields")
+    b.set(true, forKey: "lockOnOpen"); b.set(true, forKey: "noSpotlight")
+    try! SettingsFile.read(data).apply(b)
+    check(Pins.all(b) == ["vercel:demo-site"] && ProjectNotes.get("vercel:demo-site", b) == "not on Fridays"
+          && b.bool(forKey: QuietHours.onKey) && b.integer(forKey: QuietHours.fromKey) == 60 && b.string(forKey: ListSort.defaultsKey) == "name",
+          "settings file: round trip")
+    check(b.bool(forKey: "lockOnOpen") && b.bool(forKey: "noSpotlight"), "settings file: no protection is switched off")
+    func problem(_ json: String) -> SettingsFile.Problem? {
+        do { _ = try SettingsFile.read(Data(json.utf8)); return nil } catch { return error as? SettingsFile.Problem }
+    }
+    let head = #"{"format":"deploy-center-ios-settings","version":1"#
+    check(problem(head + "}") == nil && problem(head + #","githubToken":"x","lockOnOpen":false}"#) == nil, "settings file: unknown fields are ignored")
+    check(problem("[1]") == .notOurs && problem(#"{"format":"else","version":1}"#) == .notOurs, "settings file: a foreign file")
+    check(problem(#"{"format":"deploy-center-ios-settings","version":2}"#) == .newer, "settings file: a newer version")
+    check([#","quietOn":1}"#, #","quietFrom":1440}"#, #","listSort":"size"}"#, #","pins":[""]}"#, #","pins":[2]}"#,
+           #","projectNotes":{"a":""# + String(repeating: "x", count: 301) + #""}}"#].allSatisfy { problem(head + $0) == .invalid },
+          "settings file: wrong types and values are refused")
+    check(problem(String(repeating: " ", count: SettingsFile.maxBytes + 1)) == .tooBig, "settings file: too big")
+}
+
 print(failures == 0 ? "All checks passed." : "\(failures) check(s) failed.")
 exit(failures == 0 ? 0 : 1)

@@ -1,0 +1,1 @@
+- iPhone: export and import settings (pins, muted projects, notes, sorting, alerts) as a file, never keys; `ios/smoke.sh` can compare screenshots with local references (`SMOKE_RECORD=1`, `SMOKE_COMPARE=1`) and writes diff pictures.

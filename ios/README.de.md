@@ -26,6 +26,8 @@ bash ios/Tests/run.sh       # die Log-Maskierung gegen die der CLI, ohne Simulat
 ios/build.sh                # für den Simulator bauen; braucht Xcode
 ios/build.sh --run          # bauen, dann im Simulator im Demo-Modus starten
 ios/smoke.sh <Pfad zur .app> # kleines und übliches iPhone, iPad und großes iPad: Textgrößen, Dunkelmodus, die Links der App, Screenshots
+SMOKE_RECORD=1 ios/smoke.sh <app>   # die Screenshots als lokale Referenzen behalten (build/ios-smoke-ref)
+SMOKE_COMPARE=1 ios/smoke.sh <app>  # damit vergleichen; Unterschiede liegen in build/ios-smoke/*.diff.png
 python3 -I scripts/check-appstore.py # Store-Texte in Apples Grenzen, „Was ist neu“ für diese Version
 ```
 
