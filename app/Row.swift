@@ -784,7 +784,7 @@ struct AgentChips: View {
         default: return nil
         }
     }
-    /// Chips that only report: they can be waved away.
+    /// Chips that can be waved away: the reporting ones, and a running fix (the hand stop).
     static func dismissable(_ a: RowAutofix?) -> Bool {
         switch a {
         case .fixing?, .noPR?, .handedBack?, .unsupported?, .waiting(.unclear)?: return true
