@@ -170,6 +170,7 @@ deploys prs claude plan [--probe] [--json]          # every account: week used, 
 deploys prs claude auto on|off|status               # switch to the Claude account with room whose week resets soonest
 deploys cloud-move [--yes] | on|off                   # ask sessions that need nothing of this Mac to continue in the cloud
 deploys idle-archive [--yes] [--minutes 60] | on|off   # end Claude sessions that only wait and queue them for archiving
+deploys idle-archive duplicates [--yes] | on|off      # two sessions in one folder: end the idle one, tell the one that stays
 deploys login-items [--json] | off|on <label> [--yes]  # what starts with the Mac, with a switch for your agents
 deploys mcp-shared on|off|status                     # one MCP server for all Claude Code sessions instead of a node process each
 deploys git-tune [--yes]                             # faster git status in repos over 200 MB (also done by the weekly upkeep)
@@ -257,6 +258,8 @@ deploys list                            # every project on every provider that i
 
 
 `idle-archive` leaves a session alone while a shell runs under it. Not counted: Claude Code's git watcher shells, and a shell that has run as long as the idle minutes and used under a second of CPU. The idle time is the last real work in the transcript: a message from another program (a nudge, a notice) answered without an edit, commit, push, pull request or new session does not reset it.
+
+`idle-archive duplicates` looks for two or more live sessions with the same folder (worktrees of their own do not count). The busy, asking or last used one stays. Another one goes only when it is idle for `bundleIdleMin` minutes (10), not busy, asking or pinned, runs no background command, has no pull request that needs work, is not of one family with a session there (side sessions), and the one that stays can be told (`deploys control`). `duplicates on` sets `bundleDuplicates` in `desktop-sessions.json`; the perf agent then does it every 5 minutes.
 
 `freeze` writes only the `deny` list of `window.json` (its `tz` and other keys stay) and starts nothing. In observer mode `freeze add` and `import` are allowed, since they only close times; `freeze clear` and `remove`, `unlock` and `limit <project> off` open one again and are refused. A `window.json` that cannot be read is never overwritten.
 `--json` is on every command that lists something: `list`, `idle`, `certs`, `creds`, `plan`, `history`, `providers`, `window`, `freeze`, `digest`, `timeline`, `recovery`, `outages`, `quiet-days`, `journal-check`, `failing`, `pairs`, `bursts`, `by-platform`, `after-hours`, `heatmap`, `trend`, `shortcuts`, `handover`, `flaky`, `besttime`, `slo`, `overdue`, `buildtimes`, `slowbuilds`, `when`, `health`, `weeks`, `export --format json`, `streak`, `doctor --fix`, `ignore --list`, `team list`, `scan list` and `autofix list`.
