@@ -15,10 +15,9 @@ you merge ──> deploys autofix: notifies you; you deploy with a click
 - **Render failures after the build count too:** `pre_deploy_failed` and `update_failed`. The session gets what the pre-deploy command or the deploy printed (running instances' request logs are left out), or, if Render has nothing, the `preDeployCommand`. Cancelled deploys never count.
 - **One fire per run.** Each project gets at most 2 fires in 24 hours (`DEPLOYS_AUTOFIX_PER_PROJECT`), and the account gets at most 6 (`DEPLOYS_AUTOFIX_PER_DAY`). To change them for good: `deploys autofix limits perDay 20` and `deploys autofix limits perProject 5` (or Settings > Claude > Autofix in the app), which write `~/.config/deploys/autofix-limits.json`; `0` means no cap. The environment variables win over the file.
 - **No duplicates.** The same failed deploy is never handed over twice. While an autofix PR for a project is still open, that project is not handed over again.
-- **One attempt per fix, unless persist is on.** If the fix, once you deploy it, fails to build too, it is not handed over again. You get a notification instead.
-- **Until it is green (optional).** `deploys autofix persist on` (or the switch "Hand over again until it is green" in Settings > Claude > Autofix) keeps handing over while the newest build is red: after a local run that ended without a PR on the next run, after a cloud session without a PR once 90 minutes have passed, and also when a fix fails to build. Never while a session still works or an autofix PR is open. Off by default; by hand, the same is `deploys autofix --only <platform> <project> --again`. The app shows the try ("3. try").
-- **Bisect.** From the second hand-over of a red streak on, the session gets the last green and the first red commit and is told to bisect between them, also when the log shows no error (a hang, a timeout). A cloud routine learns this rule from its prompt: paste `deploys autofix prompt` into the routine again.
-- **Hanging builds.** With persist on, a Vercel or Render build that runs longer than three times the median of the last green builds (at least 10 minutes) is cancelled by the next autofix run and handed over at once, with the bisect instruction.
+- **Until it is green.** While the newest build is red it is handed over again: after a local run that ended without a PR on the next run, after a cloud session without a PR once 90 minutes have passed, and also when a fix fails to build. Never while a session still works or an autofix PR is open.
+- **Bisect.** From the second hand-over of a red streak on (at once when the log has no error), a Vercel project is bisected with preview builds, one per run, between the last green and the first red commit, about log2(commits) + 1 builds; then Claude gets the culprit commit. Nothing is built on your Mac for it. Render has no preview builds: its bisect goes to the cloud routine if one is set up (paste `deploys autofix prompt` into it again), else Claude reads the changes without building.
+- **Hanging builds.** A Vercel or Render build that runs longer than three times the median of the last green builds (at least 10 minutes) is cancelled by the next autofix run and handed over at once, with the bisect instruction.
 - **Main after merges (optional, costs build minutes).** `deploys autofix main on`: each run starts at most one Vercel preview build per project, always of the newest main commit that production has not built. A red one is handed over like a failed build ("main is red since <commit>"); nothing is deployed and no merge is held up. Vercel only.
 - **Dismiss stops it.** "Dismiss" in the app (`deploys autofix dismiss <platform> <project>`) ends the automatic hand-overs of that project until its build is green again.
 - **The real error line.** The hand-over carries an `error line:` above the log: the line that names the cause (`error TS6133 …`, `ESLint found too many warnings`, `✖ …`, `Error: …`), not the first `npm warn ERESOLVE` and not the closing `Command "npm run build" exited with 1`. The same line is the reason the app shows next to the kind of failure.
@@ -97,10 +96,9 @@ If there is no payload (a scheduled or manual run), do nothing and stop.
 7. Do not merge.
 
 If the facts say "mode: bisect", earlier attempts did not get this project green. Do not stop because the
-log shows no error: a hang or a timeout is the failure. Build "last green commit" and "first red commit",
-then bisect between them (git bisect) to the commit that breaks the build. Give every build a time limit;
-one that runs past it counts as broken. Return to the fix branch (git bisect reset), fix that commit's
-problem there, and verify with a build that finishes. Only then report.
+log shows no error: a hang or a timeout is the failure. With a "culprit commit", fix what that commit
+changed; a build that passes on your machine does not mean it is fixed. Without one, read the changes
+between "last green commit" and "first red commit" (git log, git diff) and fix the likeliest cause.
 
 A payload that starts with "kind: codex finding" is not a failed build but one bug that OpenAI Codex
 reported (deploys codex fix): severity, file, line, title and what goes wrong, instead of a build log.

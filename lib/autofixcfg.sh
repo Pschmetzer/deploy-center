@@ -74,24 +74,12 @@ af_cfg_limits() {  # af_cfg_limits [--json] | perProject|perDay <n>
   esac
 }
 
-# Persist: autofix-persist.json ({"on":true}). Off without the file. A hand-over whose Claude session opened no fix PR
-# within 90 minutes goes out again on the next run (the same as `--again`, by itself), until a PR is there or the build
-# is green; a fix that fails to build is handed over too. Nothing is deployed by it.
-af_persist_file() { echo "$CONFIG_DIR/autofix-persist.json"; }
-af_persist_on() { [ -f "$(af_persist_file)" ] && jq -e '.on == true' "$(af_persist_file)" >/dev/null 2>&1; }
-af_cfg_persist() {  # af_cfg_persist on|off|status [--json]
-  case "${1:-status}" in
-    on|off)
-      mkdir -p "$CONFIG_DIR"
-      jq -n --argjson on "$([ "$1" = on ] && echo true || echo false)" '{on:$on}' | atomic_write "$(af_persist_file)" || die "Could not write $(af_persist_file)"
-      if [ "$1" = on ]; then echo "autofix: a build whose Claude session opened no fix PR in 90 minutes is handed over again, until it is green (persist on)."
-        af_scheduled 2>/dev/null || echo "Note: autofix does not run by itself yet: deploys autofix schedule on"
-      else echo "autofix: a hand-over without a fix PR is no longer repeated by itself (persist off; by hand: --again)."; fi ;;
-    status)
-      if [ "${2:-}" = --json ] || [ "${json:-0}" = 1 ]; then jq -nc --argjson on "$(af_persist_on && echo true || echo false)" '{on:$on, afterMinutes:90}'
-      elif af_persist_on; then echo "on: handed over again after 90 minutes without a fix PR"; else echo off; fi ;;
-    *) die "Usage: deploys autofix persist on|off|status [--json]" ;;
-  esac
+# "Until it is green" is how autofix works: a hand-over without a fix PR goes out again while the build is
+# red. `autofix dismiss` is the stop. (The command is kept so older apps and scripts get an answer.)
+af_persist_on() { true; }
+af_cfg_persist() {  # af_cfg_persist status [--json]
+  if [ "${2:-}" = --json ] || [ "${json:-0}" = 1 ]; then echo '{"on":true,"afterMinutes":90}'
+  else echo "on: always (a project is left alone with: deploys autofix dismiss <platform> <project>)"; fi
 }
 
 # The line of a build log (stdin, masked) that names the real cause: an error, not the first warning. npm prints
@@ -150,6 +138,7 @@ af_green_sweep() {
   local green k
   green="$(echo "$all" | jq -c '[.[] | select((.latestState // .lastState // "") | IN("READY", "live", "ready") or ((.platform | IN("vercel", "render") | not) and .phase == "ready")) | .platform + "/" + .name]' 2>/dev/null)" || return 0
   [ -n "$green" ] || return 0
+  if [ -z "${dry:-}" ] && declare -F af_bisect_save >/dev/null; then for k in $(jq -r --argjson g "$green" 'keys[] | select(. as $k | $g | index($k))' <<<"$(af_bisect_state)"); do af_bisect_save "$k" null; done; fi
   ! declare -F af_main_red >/dev/null || green="$(jq -c --argjson r "$(af_main_red)" '. - $r' <<<"$green")"
   st="$(echo "$st" | jq -c --argjson g "$green" '.fires |= map(if ((.platform // "") + "/" + .project) as $k | $g | index($k) then .green = true else . end)')"
   [ -n "${dry:-}" ] || [ ! -f "$(af_stop_file)" ] || af_stop_edit 'with_entries(select(.key as $k | $g | index($k) | not))' --argjson g "$green"
@@ -165,10 +154,14 @@ af_attempt() {  # <platform> <project>
 af_due() {  # <deploy id> <now>
   jq -e --arg d "$1" --argjson t "$2" '[.fires[] | select(.deployId == $d)][0]
     | if .prState == "merged" then (.mergedSeenAt // .at) + 5400 <= $t
-      elif .prState != null then false
+      elif .prState == "open" then false
+      elif .prState == "closed" then .at + 5400 <= $t
       elif .engine == "local" then true
       else .at + (if .bisect then 21600 else 5400 end) <= $t end' >/dev/null
 }
+
+# A running cloud bisect is not taken over by this Mac before its window ends (state on stdin).
+af_takeover() { jq -e --arg d "$1" --argjson t "$2" '[.fires[] | select(.deployId == $d)][0] | .bisect != true or .at + 21600 <= $t' >/dev/null; }
 
 af_history() { "$SELF" history "$2" 100 --json; }  # <platform> <project>
 
@@ -207,9 +200,8 @@ af_bisect_prompt() {
   cat <<'PROMPT'
 
 If the facts say "mode: bisect", earlier attempts did not get this project green. Do not stop because the
-log shows no error: a hang or a timeout is the failure. Build "last green commit" and "first red commit",
-then bisect between them (git bisect) to the commit that breaks the build. Give every build a time limit;
-one that runs past it counts as broken. Return to the fix branch (git bisect reset), fix that commit's
-problem there, and verify with a build that finishes. Only then report.
+log shows no error: a hang or a timeout is the failure. With a "culprit commit", fix what that commit
+changed; a build that passes on your machine does not mean it is fixed. Without one, read the changes
+between "last green commit" and "first red commit" (git log, git diff) and fix the likeliest cause.
 PROMPT
 }

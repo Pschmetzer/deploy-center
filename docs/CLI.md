@@ -511,7 +511,8 @@ deploys speed set deploy off             # after a round: no deploy (`set autofi
 deploys speed set loadguard on          # while `deploys perf` says RED or memory gets tight: a quarter of the speed workers, conflicts to the Claude routine (`prs set cloudResolve`) or paused, local checks paused; full power again with room (off by default; [PRS.md](PRS.md))
 deploys autofix schedule on 30m          # the autofix job every 30 minutes (5m to 24h; 10 minutes by default; kept in autofix-schedule.json)
 deploys autofix limits [--json] | limits perProject 3 | limits perDay 0   # the autofix caps per 24 h, written to autofix-limits.json (0 = no cap)
-deploys autofix persist on | off | status [--json]   # a build whose Claude session opened no fix PR in 90 minutes is handed over again on each run until it is green (autofix-persist.json; off by default)
+deploys autofix dismiss <platform> <project>         # no more automatic hand-overs of this project until its build is green
+deploys autofix main on | off | status [--json]      # preview build of main after merges, a red one goes to autofix (off; costs build minutes)
 deploys hooks install [<repo>] [--hook pre-commit] [--yes]   # before each push: which builds it would start (integrations/hooks); --hook pre-commit stops a commit that adds a key
 deploys hooks uninstall | status [<repo>]
 deploys self-update --check              # is a newer release out? (DEPLOYS_UPDATE_BASE: another release folder or mirror) prints the command to update and what changed since yours (the `whatsnew --since` extra) (`--json`: `command`, `whatsnew`), installs nothing
