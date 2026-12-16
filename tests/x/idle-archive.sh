@@ -50,4 +50,20 @@ expect "only the waiting one" "$(cli idle-archive --json | jq -r '[.sessions[].t
 cli idle-archive --yes >/dev/null 2>&1
 expect "queued for archiving" "$(jq -r '[.queue[]|.title+":"+.why]|join(",")' "$DEPLOYS_CONFIG/archive-queue.json")" "s1:idle"
 cli idle-archive on --minutes 90 >/dev/null; expect "switch and minutes" "$(cli idle-archive status)" "on (90 min)"
+
+# Two in one folder: the older idle one goes, the other is told; a side session family stays.
+export CONTROL_SKIP=1; rm "$d"/*.json "$live"/*.json; : > "$tmp/ps"
+printf '#!/bin/bash\necho "{}"\n' > "$tmp/gh"
+w="$tmp/work"; mkdir -p "$w/a" "$w/b"
+mk 1 101 5 "{\"cwd\":\"$w/a\",\"cliSessionId\":\"cccc3333\"}"; mk 2 102 120 "{\"cwd\":\"$w/a\",\"cliSessionId\":\"dddd4444\"}"
+mk 3 103 5 "{\"cwd\":\"$w/b\"}"; mk 4 104 120 "{\"cwd\":\"$w/b\",\"spawnedFrom\":{\"sessionId\":\"local_00000000-0000-0000-0000-000000000003\",\"sideSession\":true}}"
+line assistant 120 '[{"type":"text","text":"halfway there"}]' null > "$tmp/projects/p/dddd4444.jsonl"
+expect "without a heartbeat nobody is told, so nobody goes" "$(cli idle-archive duplicates)" "No second session in a folder to end."
+mkdir -p "$DEPLOYS_CONFIG/control/sessions"; echo '{"session":"keeper","pid":101,"state":"waiting","lastAt":1}' > "$DEPLOYS_CONFIG/control/sessions/keeper.json"
+echo '{"session":"k3","pid":103,"state":"waiting","lastAt":1}' > "$DEPLOYS_CONFIG/control/sessions/k3.json"
+expect "the older one of a folder" "$(cli idle-archive duplicates --json | jq -r '[.sessions[].title]|join(",")')" s2
+rm -f "$DEPLOYS_CONFIG/archive-queue.json"; cli idle-archive duplicates --yes >/dev/null 2>&1
+expect "queued as duplicate" "$(jq -r '[.queue[]|.title+":"+.why]|join(",")' "$DEPLOYS_CONFIG/archive-queue.json")" "s2:duplicate"
+expect "the one that stays is told" "$(jq -r '.text | test("s2.*halfway there")' "$DEPLOYS_CONFIG/control/inbox/keeper.jsonl")" true
+cli idle-archive duplicates on >/dev/null; expect "switch" "$(cli idle-archive duplicates status)" "on (10 min)"
 exit "$fails"
