@@ -300,6 +300,31 @@ printf '#!/bin/bash\nx=$(( 1 << n ))\ndeclare -A m\n' > "$tmp/r35/a.sh"
 expect "check-bash32: a shift in \$(( )) is no heredoc" "$(python3 -I scripts/check-bash32.py "$tmp/r35/a.sh" >/dev/null 2>&1; echo $?)" 1
 printf '#!/bin/bash\nx=$(( 1 << n ))\ncurl -H "Authorization: Bearer $t" https://x.example.test\n' > "$tmp/r35/b.sh"
 expect "check-secrets: a shift in \$(( )) is no heredoc" "$(python3 -I scripts/check-secrets.py "$tmp/r35/b.sh" >/dev/null 2>&1; echo $?)" 1
+# record-fixture.py: names, ids, domains and e-mails of a real answer are made up, stably; a key left in it refuses the file.
+rf() {  # rf <json> <token>: save through the script's own save(), print the file
+  python3 -I - "$1" "$2" "$tmp/rf" <<'PY'
+import importlib.util, os, sys
+spec = importlib.util.spec_from_file_location("rf", "scripts/record-fixture.py"); rf = importlib.util.module_from_spec(spec); spec.loader.exec_module(rf)
+body, tok, out = sys.argv[1:4]
+os.environ["T"] = tok
+class A: host = "api.host.test"; path = "/v1/services?limit=2"; token_env = "T"; keep_host = []; out = out
+rf.save(body, 200, A)
+print(open(os.path.join(out, "GET_v1_services_limit_2.json")).read())
+PY
+}
+rm -rf "$tmp/rf"
+out="$(rf '{"data":[{"id":"3f2b8c1e-1111-2222-3333-444455556666","name":"my-real-shop","url":"https://my-real-shop.example.org/x","owner":"jane@example.org"},{"id":"9a9a9a9a-1111-2222-3333-444455556666","name":"my-real-blog","url":"https://my-real-shop.example.org/y","owner":"jane@example.org"}]}' tok123 2>&1)"
+expect "record-fixture: real names are gone" "$(printf '%s' "$out" | grep -c -E "my-real|example.org|jane")" 0
+expect "record-fixture: made-up names, the same one for the same value" "$(printf '%s' "$out" | grep -c '"name": "alpha"')/$(printf '%s' "$out" | grep -c '"name": "beta"')" "1/1"
+expect "record-fixture: the same domain becomes the same example.com host" "$(printf '%s' "$out" | grep -o 'https://[a-z0-9.]*example.com' | sort -u | wc -l | tr -d ' ')" 1
+expect "record-fixture: the status line follows the body" "$(tail -n 1 "$tmp/rf/GET_v1_services_limit_2.json")" 200
+expect "record-fixture: HOST is written" "$(cat "$tmp/rf/HOST")" "api.host.test"
+rm -rf "$tmp/rf"
+out="$(rf '{"data":[{"note":"token ghp_abcdefghijklmnopqrstuvwxyz0123"}]}' tok123 2>&1)"
+expect "record-fixture: a key left in the answer refuses the file" "$(printf '%s' "$out" | grep -c 'looks like a key')/$(ls "$tmp/rf" 2>/dev/null | grep -c GET_)" "1/0"
+out="$(rf '{"echo":"tok123-value"}' tok123 2>&1)"
+expect "record-fixture: the token itself refuses the file" "$(printf '%s' "$out" | grep -c 'looks like a key')" 1
+
 echo
 if [ "$fails" -gt 0 ]; then echo "$fails failed"; exit 1; fi
 echo "All check-script tests passed."

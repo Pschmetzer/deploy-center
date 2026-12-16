@@ -4,12 +4,14 @@
 # URL's host and <path> is the URL path and query with every other character as "_".
 # A fixture holds the body, a newline and the HTTP status (what `-w '\n%{http_code}'` prints).
 # No fixture: 404. CURLSTUB=401|403|429|503|empty|html|truncated|down answers every call with that error instead
-# (truncated: status 200, a JSON body cut in the middle).
+# (truncated: status 200, a JSON body cut in the middle). ratelimit120: 429 with "Retry-After: 120" (written to the -D / --dump-header
+# file when the caller asked for headers). slow: every call waits CURLSLOW seconds (default 1), then is answered from the fixtures.
 # The key comes on stdin (-K -) and must never be needed here. A provider that puts the URL
 # itself in that config (hook: `curl -K -` with url, request, output and write-out lines) gets
 # them read from it: then the body goes to the output file and only the status is printed. A provider
 # that puts only the url line there (Netlify) keeps its method and -w in the arguments.
 cfg="$(cat)"
+hdr=""; _p=""; for a in "$@"; do case "$_p" in -D|--dump-header) hdr="$a" ;; esac; _p="$a"; done
 m=GET; prev=""; for a in "$@"; do [ "$prev" = -X ] && m="$a"; prev="$a"; done
 url="${*: -1}"; out=""
 cfgval() { printf '%s\n' "$cfg" | sed -n "s/^$1 = \"\(.*\)\"\$/\1/p" | head -n 1; }
@@ -32,9 +34,11 @@ case "${CURLSTUB:-}" in
   429) answer "$(printf '%s\n429' '{"message":"too many requests"}')"; exit 0 ;;
   empty) answer "$(printf '\n200')"; exit 0 ;;
   html) answer "$(printf '<html><body>502 Bad Gateway</body></html>\n200')"; exit 0 ;;
+  ratelimit120) [ -z "$hdr" ] || printf 'HTTP/2 429\r\nRetry-After: 120\r\n\r\n' > "$hdr"; answer "$(printf '%s\n429' '{"message":"too many requests"}')"; exit 0 ;;
   truncated) answer "$(printf '%s\n200' '{"id":"x","items":[{"id":"a","name":"b","stat')"; exit 0 ;;
   down) echo "curl: (28) Operation timed out" >&2; exit 28 ;;
 esac
+[ "${CURLSTUB:-}" != slow ] || sleep "${CURLSLOW:-1}"
 host="${url#*://}"; host="${host%%/*}"; path="${url#*://*/}"
 key="$(printf '%s' "$path" | sed 's/[^A-Za-z0-9.-]/_/g; s/_*$//')"
 for d in "${FIXTURES:?}"/*/; do
