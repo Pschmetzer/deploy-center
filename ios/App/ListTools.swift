@@ -85,7 +85,14 @@ enum DeployWarnings {
         return out
     }
 
-    /// The lines added to the question; empty when there is nothing to say. `ratedByMac`: the Mac's rating is shown instead of the hints.
+    /// For several projects at once: which of them have a note or a risky commit title (names only, no note text).
+    static func many(_ all: [PhoneProject], _ d: UserDefaults = .standard) -> String? {
+        let flagged = all.filter { !ProjectNotes.get($0.key, d).isEmpty || !risks($0.pendingTitles ?? []).isEmpty }
+        return flagged.isEmpty ? nil : L("Look first (note or risky commit title): ", "Erst ansehen (Notiz oder heikler Commit-Titel): ")
+            + PhoneProject.nameList(flagged.map(\.shownName))
+    }
+
+    /// The lines added to the question; empty when there is nothing to say.
     static func lines(_ p: PhoneProject, now: Date = Date(), _ d: UserDefaults = .standard) -> [String] {
         var out: [String] = []
         if let w = window(now: now) { out.append("⚠️ " + w) }

@@ -95,7 +95,7 @@ struct DeployQuestions: ViewModifier {
             } message: { all in
                 Text(PhoneProject.nameList(all.map(\.shownName)) + L(". Each build can cost build minutes. One \(store.unlockName) question for all.",
                                                                   ". Jeder Build kann Build-Minuten kosten. Eine \(store.unlockName)-Frage für alle.")
-                     + (DeployWarnings.window().map { "\n⚠️ " + $0 } ?? ""))
+                     + [DeployWarnings.window(), DeployWarnings.many(all)].compactMap { $0 }.map { "\n⚠️ " + $0 }.joined())
             }
             .confirmationDialog(L("Roll back \(asks.rollback?.project.shownName ?? "")?", "\(asks.rollback?.project.shownName ?? "") zurückrollen?"),
                                 isPresented: Binding(get: { asks.rollback != nil }, set: { if !$0 { asks.rollback = nil } }),

@@ -797,6 +797,8 @@ check(DeployWarnings.window(now: at(18, 16), calendar: cal) != nil && DeployWarn
       && DeployWarnings.window(now: at(19, 9), calendar: cal) != nil && DeployWarnings.window(now: at(16, 23), calendar: cal) == nil, "warning: Friday from 4 pm and the weekend")
 check(DeployWarnings.risks(["Add migration for orders", "Update dependencies", "Read a new env var"]).count == 3, "risk hints from commit titles")
 check(DeployWarnings.risks(["Fix a typo", "New header", "Tidy the environment page"]).isEmpty, "no risk hint for harmless titles")
+var risky = row("m", live: 0, commits: 1); risky.pendingTitles = ["Run the migration"]
+check(DeployWarnings.many([risky, three[0]], noteStore)?.hasSuffix(": m") == true && DeployWarnings.many([three[0]], noteStore) == nil, "deploy all: names the projects to look at")
 LogCache.url = FileManager.default.temporaryDirectory.appendingPathComponent("dc-tests-\(UUID().uuidString).json")
 LogCache.save(BuildLog(lines: ["Error: x"], errorAt: 0, full: String(repeating: "y", count: 30_000)), project: "k", deploy: "d1", now: listT)
 check(LogCache.load("k", deploy: "d1")?.full.count == LogCache.longest && LogCache.load("k", deploy: nil)?.savedAt == listT, "saved log: shortened, with its time")
