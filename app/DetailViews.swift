@@ -124,6 +124,14 @@ struct BuildLog: View {
                             let t = LogTools.maskSecrets(text)
                             copied(Demo.on ? LogTools.maskPlaces(Demo.scrub(t, items: [live])) : t)
                         }
+                        Button(L("Save the log as a file …", "Log als Datei speichern …")) {
+                            let t = LogTools.maskSecrets(text)
+                            let panel = NSSavePanel()
+                            panel.nameFieldStringValue = Demo.file(live.name) + "-build.log"
+                            guard panel.runModal() == .OK, let url = panel.url else { return }
+                            do { try PrivateFile.write(Data((Demo.on ? LogTools.maskPlaces(Demo.scrub(t, items: [live])) : t).utf8), to: url) }
+                            catch { store.show(Store.Toast(text: error.localizedDescription, ok: false)) }
+                        }
                         Button(L("Copy for Claude (prompt with the error)", "Für Claude kopieren (Prompt mit Fehler)")) {
                             var msg: String?
                             if case .failed(let m) = live.state { msg = m }

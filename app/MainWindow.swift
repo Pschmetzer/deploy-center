@@ -2269,6 +2269,11 @@ struct ContentView: View {
                     store.show(Store.Toast(text: L(plural(visible.count, "row", "rows") + " copied", plural(visible.count, "Zeile", "Zeilen") + " kopiert"), ok: true))
                 }
                 .disabled(visible.isEmpty)
+                Button(L("Copy the list as CSV", "Liste als CSV kopieren")) {
+                    Pasteboard.copy(ListMarkdown.csv(visible))
+                    store.show(Store.Toast(text: L(plural(visible.count, "row", "rows") + " copied", plural(visible.count, "Zeile", "Zeilen") + " kopiert"), ok: true))
+                }
+                .disabled(visible.isEmpty)
                 Button(L("Copy as Markdown with pull request links", "Als Markdown mit Pull-Request-Links kopieren")) {
                     Pasteboard.copy(ListMarkdown.textWithPRs(waitingRows))
                     store.show(Store.Toast(text: L(plural(waitingRows.count, "project", "projects") + " copied", plural(waitingRows.count, "Projekt", "Projekte") + " kopiert"), ok: true))

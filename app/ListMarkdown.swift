@@ -28,6 +28,17 @@ enum ListMarkdown {
         }.joined(separator: "\n")
     }
 
+    /// The rows shown as CSV, for a spreadsheet: quoted, and nothing that reads as a formula.
+    static func csv(_ rows: [Item]) -> String {
+        func q(_ s: String) -> String {
+            let safe = s.first.map { "=+-@\t\r".contains($0) } == true ? "'" + s : s
+            return "\"" + safe.replacingOccurrences(of: "\"", with: "\"\"") + "\""
+        }
+        return (["project,platform,state,waiting_commits"] + rows.map {
+            [q(Demo.mask($0.name)), $0.platform.rawValue, q(figure($0)), String($0.pendingCommits ?? 0)].joined(separator: ",")
+        }).joined(separator: "\n")
+    }
+
     /// "- **web** · Vercel · failed", one line per row shown, in list order.
     static func text(_ rows: [Item]) -> String {
         rows.map { "- **\(Demo.mask($0.name))** · \($0.platform.rawValue) · " + figure($0) }.joined(separator: "\n")

@@ -166,6 +166,8 @@ extension ContentView {
             }
             Toggle(L("Critical: type the name to go live", "Kritisch: zum Live-Schalten Namen tippen"),
                    isOn: Binding(get: { store.isCritical(item) }, set: { _ in store.toggleCritical(item) }))
+            Toggle(L("No notifications for this project", "Keine Mitteilungen für dieses Projekt"),
+                   isOn: Binding(get: { Notify.isMuted(Store.key(item)) }, set: { _ in Notify.toggleMuted(Store.key(item)) }))
             Button(L("Hide", "Ausblenden")) {
                 // A hidden project must not go out with the next deploy.
                 if item.selected { store.toggle(item.platform, item.id) }
