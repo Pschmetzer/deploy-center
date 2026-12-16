@@ -1,5 +1,7 @@
 # Security
 
+[English](SECURITY.md) · [Deutsch](SECURITY.de.md)
+
 The plain-language version of what the app reads, stores and sends, and where, is [docs/SECURITY-MODEL.md](docs/SECURITY-MODEL.md).
 
 ## Report a problem

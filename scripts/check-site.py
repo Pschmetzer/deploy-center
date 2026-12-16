@@ -403,6 +403,24 @@ for d, _, files in os.walk(ROOT):
         if f.lower().endswith(".png") and f[:-4] + ".webp" in files:
             problems.append(f"{rel(os.path.join(d, f))}: the WebP twin is there; leave the PNG out of site/")
 
+# Breadcrumbs: a guide, comparison or post says where it sits (BreadcrumbList JSON-LD), in English and German alike
+for p, pg in pages.items():
+    r = rel(p).replace(os.sep, "/")
+    if pg.meta.get("robots", "").startswith("noindex"):
+        continue
+    if re.match(r"(de/)?(guides|anleitungen|compare|vergleich|blog)/[^/]+/index\.html$", r) and not re.match(r"(de/)?blog/(index|feed)", r):
+        if not any('"BreadcrumbList"' in b for b in pg.ld):
+            problems.append(f"{r}: no BreadcrumbList JSON-LD")
+
+# The language switch keeps the page: a link with hreflang goes to the counterpart named by <link rel="alternate">,
+# not to the other language's home page
+for p, pg in pages.items():
+    # the header switch (<a class="opt ...">) and the note under the title (<p class="langnote">)
+    for href, lang in re.findall(r'<(?:a class="opt[^"]*"|p class="langnote"><a)\s[^>]*?href="([^"#]+)"[^>]*?\bhreflang="([\w-]+)"', pg.raw):
+        want = pg.alts.get(lang)
+        if want and urlsplit(want).path != urlsplit(href).path and not href.startswith("http"):
+            problems.append(f"{rel(p)}: the {lang} link goes to {href}, the hreflang alternate is {urlsplit(want).path}")
+
 security = os.path.join(ROOT, ".well-known", "security.txt")
 if os.path.isfile(security):
     import datetime

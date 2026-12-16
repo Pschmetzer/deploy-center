@@ -187,6 +187,19 @@
   </div>
 </div>
 
+<noscript>
+<h2>Three examples without JavaScript</h2>
+<p>The calculator needs JavaScript. These are the same scenarios as the buttons, with 6 cents per build and 22 working days (assumptions, not measurements):</p>
+<table>
+<thead><tr><th scope="col">Scenario</th><th scope="col">With auto-deploy</th><th scope="col">Deploying by hand</th><th scope="col">Saving</th></tr></thead>
+<tbody>
+<tr><th scope="row">Solo developer: 3 projects, 5 pushes a day, 1 deploy</th><td>$19.80</td><td>$3.96</td><td>$15.84</td></tr>
+<tr><th scope="row">Small team: 12 projects, 8 pushes a day, 1 deploy</th><td>$126.72</td><td>$15.84</td><td>$110.88</td></tr>
+<tr><th scope="row">Coding agents: 20 projects, 30 pushes a day, 2 deploys</th><td>$792.00</td><td>$52.80</td><td>$739.20</td></tr>
+</tbody>
+</table>
+</noscript>
+
 <h2>How it is calculated</h2>
 <pre tabindex="0" role="region" aria-label="Code example: How it is calculated"><code>with auto-deploy   = projects × pushes per day × cost per build × working days
 deploying by hand  = projects × min(deploys, pushes) × cost per build × working days

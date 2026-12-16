@@ -1,3 +1,5 @@
+[English](SUPPORT.md) · [Deutsch](SUPPORT.de.md)
+
 # Getting help
 
 Deploy Center is a free project maintained in spare time. These are the fastest ways to an answer:
