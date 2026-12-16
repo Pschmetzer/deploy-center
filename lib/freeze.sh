@@ -301,7 +301,7 @@ freeze_match() {
 # The work runs in a subshell, so that the lock is given back on every way out, a die included.
 freeze_write() {
   local locked="" rc=0
-  file_lock "$WINDOW" && locked=1
+  config_lock "$WINDOW"; locked=1
   ( freeze_write_locked "$@" ) || rc=$?
   [ -z "$locked" ] || file_unlock "$WINDOW"
   [ "$rc" = 0 ] || exit "$rc"

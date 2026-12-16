@@ -79,6 +79,19 @@ out="$(bash deploys star alpha 2>&1)"; rc=$?
 expect "star: a busy file stops with exit 1" "$rc" 1
 has "star: says it is busy" "$out" "stars.json is busy"
 rm -f "$DEPLOYS_CONFIG/stars.json.lock"
+# lock/unlock and freeze are config commands too: a held file lock stops them, they do not write anyway.
+: > "$DEPLOYS_CONFIG/project-locks.json.lock"
+out="$(bash deploys lock alpha "freeze for a test" 2>&1)"; rc=$?
+expect "lock: a busy locks file stops with exit 1" "$rc" 1
+has "lock: says it is busy" "$out" "project-locks.json is busy"
+expect "lock: nothing was written while it was busy" "$(ls "$DEPLOYS_CONFIG/project-locks.json" 2>/dev/null | wc -l | tr -d ' ')" 0
+rm -f "$DEPLOYS_CONFIG/project-locks.json.lock"
+: > "$DEPLOYS_CONFIG/window.json.lock"
+out="$(bash deploys freeze add fri 15:00 2>&1)"; rc=$?
+expect "freeze add: a busy window file stops with exit 1" "$rc" 1
+has "freeze add: says it is busy" "$out" "window.json is busy"
+expect "freeze add: nothing was written while it was busy" "$(ls "$DEPLOYS_CONFIG/window.json" 2>/dev/null | wc -l | tr -d ' ')" 0
+rm -f "$DEPLOYS_CONFIG/window.json.lock"
 bash deploys star alpha >/dev/null 2>&1; expect "star: works when the lock is gone" "$(jq -r '.[0]' "$DEPLOYS_CONFIG/stars.json")" alpha
 rm -f "$DEPLOYS_CONFIG/ignored.json"; bash deploys ignore --list >/dev/null 2>&1
 expect "ignore: the list file is made whole" "$(cat "$DEPLOYS_CONFIG/ignored.json")" "[]"

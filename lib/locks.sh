@@ -41,7 +41,7 @@ locks_main() {  # locks_main lock|unlock [args...]
   # Before the file lock: a die while holding it left the next lock or unlock waiting 5 s, then writing without it.
   [ "$cmd" != lock ] || [ -n "$*" ] || die "Usage: deploys lock <project> \"why\" (a lock without a reason is no use to the next person)"
   # Read again under a lock: two lock or unlock calls at once must not lose one of them.
-  local held=""; file_lock "$LOCKS_FILE" && held=1
+  local held=""; config_lock "$LOCKS_FILE"; held=1
   cur='{}'; [ ! -s "$LOCKS_FILE" ] || cur="$(jq -c . "$LOCKS_FILE" 2>/dev/null)" || { [ -z "$held" ] || file_unlock "$LOCKS_FILE"; die "$LOCKS_FILE could not be read (damaged JSON): fix it or move it away; nothing was changed."; }
   case "$cmd" in
     lock)
