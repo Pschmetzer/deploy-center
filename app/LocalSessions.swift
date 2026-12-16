@@ -202,6 +202,8 @@ final class LocalSessionsMonitor: ObservableObject {
 
     /// One `deploys local-sessions --json` a minute (less often per PollPace) while the line is switched on. When it fails the old figures are
     /// dropped instead of shown as current (the section disappears until the next answer).
+    private var failures = 0
+
     func refresh() async {
         guard UserDefaults.standard.object(forKey: Self.key) as? Bool ?? true else { return }
         do {
@@ -210,9 +212,13 @@ final class LocalSessionsMonitor: ObservableObject {
             let ids = s.sessions.map { (id: $0.sessionId, cwd: $0.cwd) }
             let m = await Task.detached(priority: .utility) { LocalSessionModels.counts(ids) }.value
             if m != models { models = m }
+            failures = 0
         } catch {
-            if snapshot != nil { snapshot = nil }
-            if !models.isEmpty { models = [:] }
+            failures += 1
+            if failures >= 3 {
+                if snapshot != nil { snapshot = nil }
+                if !models.isEmpty { models = [:] }
+            }
         }
     }
 

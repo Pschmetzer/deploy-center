@@ -9,7 +9,12 @@ extension View {
 }
 
 /// The language the app shows, as a Locale: dates and times follow it, not only the Mac's region.
-var uiLocale: Locale { Locale(identifier: isGerman ? "de_DE" : "en_US") }
+/// The Mac's region stays when it speaks that language (Swiss and Austrian number formats); else Germany or the US.
+var uiLocale: Locale {
+    let region = Locale.current.region?.identifier ?? ""
+    if isGerman { return Locale(identifier: ["AT", "CH", "LI", "LU"].contains(region) ? "de_\(region)" : "de_DE") }
+    return Locale(identifier: ["GB", "AU", "CA", "IE", "NZ", "IN", "ZA"].contains(region) ? "en_\(region)" : "en_US")
+}
 /// "9:12 AM" / "09:12", in the app's language.
 /// Money as the app's language writes it, not the Mac's region.
 func uiMoney(_ v: Double, code: String = "USD", digits: Int? = nil) -> String {
