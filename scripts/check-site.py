@@ -432,6 +432,30 @@ if os.path.isfile(manifest):
     except ValueError as e:
         problems.append(f"site.webmanifest: not valid JSON ({e})")
 
+# Hosts in the pages (links and examples): made-up ones end in example/.test/.invalid, real ones are well-known
+# services this site names on purpose. Anything else is a warning, not a failure: a customer's domain or a
+# private host may have slipped into an example. Add a service here when a page really names it.
+KNOWN_HOSTS = {
+    "deploycenter.app", "github.com", "githubusercontent.com", "github.io", "schema.org", "w3.org", "shields.io",
+    "anthropic.com", "claude.com", "netlify.com", "render.com", "digitalocean.com", "cloudflare.com", "pages.dev",
+    "pagerduty.com", "slack.com", "webexapis.com", "pushover.net", "day.app", "gotify.net", "instatus.com",
+    "jsonfeed.org", "modelcontextprotocol.io", "opensource.org", "securitytxt.org", "swiftbar.app", "xbarapp.com",
+    "alfredapp.com", "atlassian.com", "hammerspoon.org", "home-assistant.io", "tracesof.net", "apple.com",
+    "vercel.com", "fly.io", "heroku.com", "railway.app", "koyeb.com", "northflank.com", "deno.com", "firebase.google.com",
+    "google.com", "amazon.com", "aws.amazon.com", "coolify.io", "ntfy.sh", "discord.com", "microsoft.com", "evil.com",
+}
+HOST_RE = re.compile(r"https?://([A-Za-z0-9][A-Za-z0-9.-]*[A-Za-z0-9])")
+for p, pg in pages.items():
+    unknown = set()
+    for h in HOST_RE.findall(pg.raw):
+        h = h.lower()
+        if re.search(r"(^|\.)example(\.[a-z]+)?$|\.test$|\.invalid$|^localhost$", h) or "." not in h or re.fullmatch(r"[0-9.]+", h):
+            continue
+        if not any(h == k or h.endswith("." + k) for k in KNOWN_HOSTS):
+            unknown.add(h)
+    for h in sorted(unknown):
+        warnings.append(f"{rel(p)}: host {h} is neither an example.* / .test / .invalid name nor a known service (KNOWN_HOSTS in check-site.py)")
+
 # The language switch keeps the page: a link with hreflang goes to the counterpart named by <link rel="alternate">,
 # not to the other language's home page
 for p, pg in pages.items():
