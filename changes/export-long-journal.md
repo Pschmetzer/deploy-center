@@ -1,0 +1,1 @@
+- `deploys export --format json --what all` works with a long journal; it failed with "Argument list too long" once the journal passed about 128 KB.

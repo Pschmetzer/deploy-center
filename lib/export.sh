@@ -86,7 +86,8 @@ export_main() {
     case "$what" in
       journal) o="$(jq -c '{kind:"deploys-export", schema:1, journal:.}' <<<"$rows")" ;;
       costs) o="$(jq -c '{kind:"deploys-export", schema:1, costs:{rows:.rows, reason:.reason}}' <<<"$costs")" ;;
-      *) o="$(jq -cn --argjson j "$rows" --argjson c "$costs" '{kind:"deploys-export", schema:1, journal:$j, costs:$c}')" ;;
+      *) # slurpfile, not --argjson: a long journal is more than one argument may hold ("Argument list too long")
+         o="$(jq -cn --slurpfile j <(printf '%s' "$rows") --slurpfile c <(printf '%s' "$costs") '{kind:"deploys-export", schema:1, journal:$j[0], costs:$c[0]}')" ;;
     esac
     o="$(jq . <<<"$o")"
     if [ -n "$out" ]; then export_write "$out" "$o"; else printf '%s\n' "$o"; fi
