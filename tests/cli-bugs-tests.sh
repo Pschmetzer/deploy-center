@@ -122,4 +122,9 @@ has "deploy-at --yes as an observer: refused" "$out" "Observer mode"
 expect "deploy-at --yes as an observer: nothing planned" "$([ -e "$DEPLOYS_CONFIG/deploy-at.json" ] && echo file || echo none)" none
 has "deploy-at --yes as an observer: journal" "$(cat "$DEPLOYS_JOURNAL" 2>/dev/null)" "Refused in observer mode"
 
+# deploy-at cancel: an observer cannot drop a planned deploy either.
+out="$(DEPLOYS_READONLY=1 bash deploys deploy-at cancel some-app 2>&1)"; rc=$?
+expect "deploy-at cancel as an observer: exit 1" "$rc" 1
+has "deploy-at cancel as an observer: refused" "$out" "Observer mode"
+
 echo; [ "$fails" = 0 ] && echo "cli bug tests: all ok" || { echo "cli bug tests: $fails failed"; exit 1; }
