@@ -1,0 +1,1 @@
+- Autofix always keeps going until the build is green. Vercel projects are bisected with preview builds instead of builds on the Mac.

@@ -760,14 +760,14 @@ expect "autofix payload: the error line goes along, masked" \
 af_reset; OPENPRS='[]'; CLOSEDPRS='[]'
 ALL='[{"platform":"vercel","name":"web","repo":"me/web","latestState":"ERROR","latestId":"d1","latestSha":"aaaa111"}]'
 jq -n --argjson t "$(( $(date +%s) - 6000))" '{fires:[{deployId:"d1",project:"web",platform:"vercel",repo:"me/web",sha:"aaaa111",status:"fired",at:$t}]}' > "$AUTOFIX_STATE"
-afrun >/dev/null
-expect "autofix persist off: no PR after 90 min is not handed over again" "$(fired)" "0"
-printf '{"on":true}' > "$DEPLOYS_CONFIG/autofix-persist.json"
-out="$(afrun)"
+: > "$CALLS"; afrun >/dev/null
+expect "autofix: no PR after 90 min is handed over again without any setting" "$(fired)" "1"
+jq -n --argjson t "$(( $(date +%s) - 6000))" '{fires:[{deployId:"d1",project:"web",platform:"vercel",repo:"me/web",sha:"aaaa111",status:"fired",at:$t}]}' > "$AUTOFIX_STATE"
+: > "$CALLS"; out="$(afrun)"
 expect "autofix persist on: handed over again, tries counted" "$(fired):$(echo "$out" | grep -c 'handing it over again (persist)'):$(jq -c '.fires[0] | [.status, .tries]' "$AUTOFIX_STATE")" '1:1:["fired",2]'
 : > "$CALLS"; afrun >/dev/null
 expect "autofix persist: not again within 90 minutes" "$(fired)" "0"
-jq -n --argjson t "$(( $(date +%s) - 6000))" '{fires:[{deployId:"d1",project:"web",platform:"vercel",repo:"me/web",sha:"aaaa111",status:"fired",at:$t,prState:"closed",prNumber:4}]}' > "$AUTOFIX_STATE"
+jq -n --argjson t "$(( $(date +%s) - 6000))" '{fires:[{deployId:"d1",project:"web",platform:"vercel",repo:"me/web",sha:"aaaa111",status:"fired",at:$t,prState:"open",prNumber:4}]}' > "$AUTOFIX_STATE"
 : > "$CALLS"; afrun >/dev/null
 expect "autofix persist: a build whose session opened a PR is not handed over again" "$(fired)" "0"
 expect "autofix persist status --json" "$( (af_cfg_persist status --json) )" '{"on":true,"afterMinutes":90}'
@@ -840,6 +840,25 @@ pv=ready; afrun >/dev/null
 expect "autofix main: green ends it" "$(jq -r .web.redSince "$DEPLOYS_CONFIG/autofix-main.json") $(jq -r '.fires[-1].done' "$AUTOFIX_STATE")" "null true"
 rm -f "$DEPLOYS_CONFIG/autofix-main.json" "$DEPLOYS_CONFIG/autofix-main-on.json"; ALL="$all_before"
 
+logs_before="$(declare -f af_logs)"
+# Remote bisect: one preview build per run, the culprit goes to Claude; nothing is built here.
+all_before="$ALL"; af_reset; rm -f "$DEPLOYS_CONFIG/autofix-bisect.json"
+af_commits() { echo '["c1","c2","c3","c4"]'; }
+af_preview_build() { echo "preview $2" >> "$CALLS"; echo "{\"id\":\"pv-$2\"}"; }
+af_preview_status() { case "$1" in pv-c1|pv-c2) echo ready ;; *) echo failed ;; esac; }
+af_logs() { printf 'log of %s\n' "$2"; }
+printf 'mode: bisect\nlast green commit: aaaa111\n' > "$tmp/bp"
+row='{"repo":"me/web"}'
+step() { now=$(date +%s); dry=""; af_bisect_step vercel web 2 ffff999 "$tmp/bp" "$row" >/dev/null && echo fire || echo wait; }
+: > "$CALLS"; r="$(step) $(step) $(step) $(step)"
+expect "autofix bisect: red end first, then halving, then Claude" "$r / $(tr '\n' ' ' < "$CALLS")" "wait wait wait fire / preview c4 preview c2 preview c3 "
+expect "autofix bisect: the culprit goes along" "$(grep -c -e '^culprit commit: c3$' -e '^last good commit before it: c2$' "$tmp/bp")" "2"
+rm -f "$DEPLOYS_CONFIG/autofix-bisect.json"; printf 'last green commit: aaaa111\n' > "$tmp/bp"; af_preview_status() { echo ready; }
+r="$(step) $(step)"
+expect "autofix bisect: a red end that builds as preview stops it" "$r $(grep -c '^bisect: a preview build of the red commit' "$tmp/bp")" "wait fire 1"
+expect "autofix bisect: the first hand-over and Render start no preview" "$( (af_preview_build() { echo started; }; af_bisect_step vercel web 1 x "$tmp/bp" "$row" && af_bisect_step render api 3 x "$tmp/bp" "$row") )" ""
+rm -f "$DEPLOYS_CONFIG/autofix-bisect.json"; ALL="$all_before"; eval "$logs_before"
+
 # 429 is retried next run; any other error is recorded and not retried.
 af_reset; AFCODE=429 afrun >/dev/null
 expect "autofix: 429 leaves it for the next run" "$(jq -r '.fires[0].status' "$AUTOFIX_STATE")" "ratelimited"
@@ -883,8 +902,8 @@ expect "autofix: a merged fix of a still-failed build is deployed at its merge c
 : > "$CALLS"; afrun >/dev/null
 expect "autofix: a merged fix stays undeployed on the next run" "$(grep -c '^deploy ' "$CALLS")" "0"
 ALL='[{"platform":"vercel","name":"web","repo":"me/web","latestState":"ERROR","latestId":"d2","latestSha":"ffff999"}]'
-: > "$CALLS"; out="$(afrun)"
-expect "autofix: the fix failing too is not fired again" "$(fired):$(echo "$out" | grep -c 'failed to build too')" "0:1"
+: > "$CALLS"; out="$( af_bisect_step() { return 0; }; afrun )"   # (the bisect has its own tests)
+expect "autofix: the fix failing too is handed over again" "$(fired)" "1"
 ALL='[{"platform":"vercel","name":"web","repo":"me/web","latestState":"READY","latestId":"d3","latestSha":"ffff999"}]'
 CLOSEDPRS='[]'
 

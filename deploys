@@ -600,7 +600,7 @@ if [ -f "$LIB_DIR/http.sh" ]; then . "$LIB_DIR/http.sh" || . "$LIB_DIR/http.sh" 
 declare -F parallel_limit >/dev/null || parallel_limit() { printf '%s' "$1"; }
 # The risk rules and hook_run, watch and verify, and the completion scripts live in lib/ (the script is kept under its
 # line ceiling, scripts/check-size.sh). A command whose file is missing says so; the rest works.
-for _l in names cliout ghcache risk verify completion nightly selfupdate preview domains forecast envdiff groups prepare perf perfclean perfdocker perfshed perffinished perfmcp perfmaint loadguard sessions localsessions desktopsessions locks repos stranded prs prsfix prscloud prscheck claudeprofiles confirm vercellive autofixcfg autofixhang autofixmain autofixlocal schedule morning autoship disk diskworktrees diskhistory diskschedule diskmap diskdupes diskextra diskdedupe diskapps diskjunk diskcompress diskarchive disklarge diskidle diskcopies diskgitshare; do
+for _l in names cliout ghcache risk verify completion nightly selfupdate preview domains forecast envdiff groups prepare perf perfclean perfdocker perfshed perffinished perfmcp perfmaint loadguard sessions localsessions desktopsessions locks repos stranded prs prsfix prscloud prscheck claudeprofiles confirm vercellive autofixcfg autofixhang autofixmain autofixbisect autofixlocal schedule morning autoship disk diskworktrees diskhistory diskschedule diskmap diskdupes diskextra diskdedupe diskapps diskjunk diskcompress diskarchive disklarge diskidle diskcopies diskgitshare; do
   # shellcheck source=/dev/null
   if [ -f "$LIB_DIR/$_l.sh" ]; then . "$LIB_DIR/$_l.sh" || . "$LIB_DIR/$_l.sh" || . "$LIB_DIR/$_l.sh"; fi
 done; unset _l
@@ -2183,7 +2183,7 @@ autofix_run() {  # autofix_run [dry] [<platform> <project> [again]]  (the two: -
          local pst; pst="$(echo "$st" | jq -r --arg d "$did" '[.fires[] | select(.deployId == $d)][0].prState // ""')"
          local peng; peng="$(echo "$st" | jq -r --arg d "$did" '[.fires[] | select(.deployId == $d)][0].engine // "cloud"')"
          if [ -n "$again" ] && [ "$prev" = fired ] && [ $(( now - pat )) -ge 5400 ]; then echo "autofix: handing $p over again (--again)."
-         elif [ "$prev" = fired ] && [ -z "$pst" ] && [ "$eng" = local ] && [ "$peng" = cloud ]; then
+         elif [ "$prev" = fired ] && [ -z "$pst" ] && [ "$eng" = local ] && [ "$peng" = cloud ] && echo "$st" | af_takeover "$did" "$now"; then
            echo "autofix: $p was with the cloud routine, which opened no PR; Claude on this Mac takes it over."
          elif [ -n "$oname" ] && [ "$prev" = fired ] && [ -z "$pst" ] && [ "$peng" = local ] && [ "$(echo "$af_run" | jq --arg d "$did" 'index($d)')" = null ]; then
            echo "autofix: the last local run for $p ended without a PR; trying again."
@@ -2201,12 +2201,6 @@ autofix_run() {  # autofix_run [dry] [<platform> <project> [again]]  (the two: -
       [ -n "$dry" ] || st="$(echo "$st" | jq --arg d "$did" --arg p "$p" --arg pl "$plat" --argjson t "$now" \
         '.fires += [{deployId:$d, project:$p, platform:$pl, at:$t, status:"unsupported", reason:"autofix works with GitHub repos only"}]')"
       [ -z "$oname" ] || out="$AF_NOT_FAILED"; continue
-    fi
-    # With persist on, a fix that fails to build is a new failure like any other: it goes out again, with its own log.
-    if [ -n "$sha" ] && ! af_persist_on && [ "$(echo "$st" | jq --arg s "$sha" '[.fires[] | select(.mergedSha == $s or .redeployedSha == $s)] | length')" != 0 ]; then
-      st="$(echo "$st" | jq --arg d "$did" --arg p "$p" --arg pl "$plat" --argjson t "$now" '.fires += [{deployId:$d, project:$p, platform:$pl, at:$t, status:"skipped", reason:"the fix itself failed"}]')"
-      af_notify "Autofix: the fix for $p failed to build too. Not trying again; over to you."
-      [ -z "$oname" ] || out="$AF_BUSY"; continue
     fi
     # One session per project at a time: while the last hand-over of this project still works (no PR, under 90 min), a newer failure waits.
     if [ -z "$again" ] && [ "$(echo "$st" | jq --arg p "$p" --arg pl "$plat" --arg d "$did" --argjson t "$now" --argjson run "$af_run" --arg eng "$eng" '[.fires[] | select(.project == $p and .platform == $pl and .status == "fired" and (.done | not) and .prState == null and .mergedSha == null
@@ -2226,6 +2220,8 @@ autofix_run() {  # autofix_run [dry] [<platform> <project> [again]]  (the two: -
     trap_fn exit_rm "$text"
     local att; att="$(echo "$st" | af_attempt "$plat" "$p")"
     af_payload "$c" > "$text"; att="$(af_level "$att" "$text" "$c")"; echo "$st" | af_escalation "$plat" "$p" "$att" "$sha" >> "$text"
+    af_bisect_step "$plat" "$p" "$att" "$sha" "$text" "$c" || { rm -f "$text"; continue; }
+    eng="$(af_bisect_engine "$eng" "$plat" "$att")"
     # FEA-017: what kind of failure it looks like, from the masked log (a hint for the app, not a gate).
     local cls; cls="$(af_class "$text")"
     # Recorded before the call: the API has no idempotency, a crash must not fire twice.
