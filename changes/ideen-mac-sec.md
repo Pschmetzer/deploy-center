@@ -1,0 +1,1 @@
+- Mac app security: private files for cloud-cleaner notes and exports, old handover and answer files cleaned up, data: pages blocked in the app browser, message texts left out of the log, a copied token is asked about before it is saved, .env backups can go to the Trash.

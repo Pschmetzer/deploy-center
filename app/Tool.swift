@@ -277,6 +277,14 @@ enum Tool {
         }
     }
 
+    /// The arguments as the log keeps them: the text of a message to a session is left out, only its length stays.
+    nonisolated static func loggable(_ args: [String]) -> String {
+        var a = args
+        if a.count > 3, a[0] == "control", a[1] == "send" { a = Array(a.prefix(3)) + ["(\(a.dropFirst(3).joined(separator: " ").count) characters)"] }
+        if let i = a.firstIndex(of: "--force"), i + 1 < a.count { a[i + 1] = "(reason)" }
+        return a.joined(separator: " ")
+    }
+
     /// What one command may print before it is ended (stdout and stderr together).
     nonisolated static let maxOutput = 32_000_000
 
@@ -319,7 +327,7 @@ enum Tool {
                 err.fileHandleForReading.readabilityHandler = nil
                 if running.isCancelled { cont.resume(throwing: CancellationError()); return }
                 if case .failure(let e as ToolError) = r, e.timedOut {
-                    Log.write("deploys \(args.joined(separator: " ")): no answer after \(Int(timeout)) s, ended")
+                    Log.write("deploys \(Tool.loggable(args)): no answer after \(Int(timeout)) s, ended")
                 }
                 cont.resume(with: r)
             }
@@ -334,7 +342,7 @@ enum Tool {
                 guard c.claim() else { return }
                 if late { c.deliver(.failure(timeoutError)); return }
                 if tooBig {
-                    Log.write("deploys \(args.joined(separator: " ")): more than \(maxOutput / 1_000_000) MB of output, ended")
+                    Log.write("deploys \(Tool.loggable(args)): more than \(maxOutput / 1_000_000) MB of output, ended")
                     c.deliver(.failure(ToolError(message: L("The command printed far too much and was stopped.", "Der Befehl gab viel zu viel aus und wurde gestoppt."), exitCode: nil))); return
                 }
                 if p.terminationStatus == 0 { c.deliver(.success(data)); return }
@@ -344,7 +352,7 @@ enum Tool {
                 let plain = msg.isEmpty ? "Exit code \(p.terminationStatus)" : msg
                 let json = jsonError(data)
                 let text = json ?? plain
-                Log.write("deploys \(args.joined(separator: " ")): \(json.map { $0 + (msg.isEmpty ? "" : " | " + msg) } ?? plain)")
+                Log.write("deploys \(Tool.loggable(args)): \(json.map { $0 + (msg.isEmpty ? "" : " | " + msg) } ?? plain)")
                 // The whole text is in the log; a toast or a row gets the end, where the cause usually is.
                 // Masked here: the text reaches banners, row details and loadError.
                 c.deliver(.failure(ToolError(message: shorten(LogTools.maskSecrets(CLIText.shown(text))), exitCode: p.terminationStatus)))
@@ -511,7 +519,7 @@ enum Tool {
         catch {
             // The start of the answer in the log says more than "the data couldn't be read".
             let head = String(decoding: data.prefix(300), as: UTF8.self)
-            Log.write("deploys \(args.joined(separator: " ")): unexpected answer (\(error)); it began: \(head)")
+            Log.write("deploys \(Tool.loggable(args)): unexpected answer (\(error)); it began: \(head)")
             throw ToolError(message: L("Unexpected answer from deploys \(args.first ?? "") – details in the log.",
                                        "Unerwartete Antwort von deploys \(args.first ?? "") – Details im Log."))
         }

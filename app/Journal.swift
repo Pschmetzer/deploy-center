@@ -469,12 +469,12 @@ struct JournalRowActions {
         return out
     }
 
-    func run(_ k: Kind, _ e: JournalEntry) {
+    @MainActor func run(_ k: Kind, _ e: JournalEntry) {
         switch k {
         case .redeploy: redeploy?(e)
         case .rollback: rollback?(e)
-        case .openURL: if let u = url?(e) { NSWorkspace.shared.open(u) }
-        case .diff: if let u = diff?(e) { NSWorkspace.shared.open(u) }
+        case .openURL: if let u = url?(e) { SafeLink.open(u) }
+        case .diff: if let u = diff?(e) { SafeLink.open(u) }
         }
     }
 
