@@ -1020,6 +1020,7 @@ struct MenuBarContent: View {
         if localSessionsIndicator { SessionControlMenuSection() }
         StrandedMenuSection()
         PRsMenuSection()
+        AppleSetupMenuSection()
         SpeedMenuSection()
         UpdateMenuSection()
         if tipOn {
