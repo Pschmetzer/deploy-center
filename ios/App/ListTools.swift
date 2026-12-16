@@ -73,13 +73,25 @@ enum DeployWarnings {
         return nil
     }
 
+    private static let migrationPattern = #"\b(migrat(e|es|ed|ion|ions)|migration|schema change|drop (table|column))"#
+
+    /// A queue too big to look through in one go: 10 PRs or 20 commits wait.
+    static let bigQueuePRs = 10, bigQueueCommits = 20
+
+    /// A waiting project whose commit titles name a migration while a big queue waits behind it: worth a note, since
+    /// the migration goes live with everything else. Titles only (the phone does not see files), so a hint, not a verdict.
+    static func migrationInBigQueue(_ p: PhoneProject) -> Bool {
+        guard (p.pendingPRs ?? 0) >= bigQueuePRs || (p.pendingCommits ?? 0) >= bigQueueCommits else { return false }
+        return (p.pendingTitles ?? []).contains { $0.range(of: migrationPattern, options: [.regularExpression, .caseInsensitive]) != nil }
+    }
+
     /// Hints from the titles of the waiting commits (the phone does not see the changed files).
     static func risks(_ titles: [String]) -> [String] {
         func hit(_ pattern: String) -> Bool {
             titles.contains { $0.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil }
         }
         var out: [String] = []
-        if hit(#"\b(migrat(e|es|ed|ion|ions)|migration|schema change|drop (table|column))"#) { out.append(L("a database migration", "eine Datenbank-Migration")) }
+        if hit(migrationPattern) { out.append(L("a database migration", "eine Datenbank-Migration")) }
         if hit(#"\.env\b|\benv(ironment)? var"#) { out.append(L("environment variables", "Umgebungsvariablen")) }
         if hit(#"lock ?file|package-lock|pnpm-lock|yarn\.lock|\b(bump|upgrade|update)s?\b.{0,30}\bdep(s|endenc)"#) { out.append(L("dependencies", "Abhängigkeiten")) }
         return out
