@@ -120,7 +120,7 @@ enum ClaudeConfig {
     }
 
     /// Plugins are installed inside Claude Code; the app only copies these.
-    static let pluginCommands = ["/plugin marketplace add Pschmetzer/deploy-center", "/plugin install deploy-center@deploy-center"]
+    static let pluginCommands = ["/plugin marketplace add " + Updater.repo, "/plugin install deploy-center@deploy-center"]
 }
 
 // MARK: - Files: backup, atomic write, same permissions
@@ -157,6 +157,18 @@ enum ClaudeFiles {
         for name in (try? fm.contentsOfDirectory(atPath: dir)) ?? [] where name.hasPrefix(prefix) && name.hasSuffix(".tmp") {
             let p = (dir as NSString).appendingPathComponent(name)
             if let m = (try? fm.attributesOfItem(atPath: p))?[.modificationDate] as? Date, now.timeIntervalSince(m) > 60 { try? fm.removeItem(atPath: p) }
+        }
+    }
+
+    /// The rename puts a new file in place: the old one's extended attributes and owner are carried over.
+    /// An owner that cannot be given back (another user's file) is written into the log.
+    static func keepAttributes(from old: String, to new: String) {
+        guard let a = try? FileManager.default.attributesOfItem(atPath: old) else { return }
+        _ = copyfile(old, new, nil, copyfile_flags_t(COPYFILE_XATTR))
+        guard let uid = (a[.ownerAccountID] as? NSNumber)?.uint32Value,
+              let gid = (a[.groupOwnerAccountID] as? NSNumber)?.uint32Value else { return }
+        if chown(new, uid, gid) != 0 && uid != getuid() {
+            Log.write("config write: \((old as NSString).lastPathComponent) belonged to another user; the new file is yours")
         }
     }
 
@@ -216,6 +228,7 @@ enum ClaudeFiles {
         }
         let tmp = (dir as NSString).appendingPathComponent(".\((real as NSString).lastPathComponent).\(UUID().uuidString).tmp")
         try create(data, at: tmp, mode: mode)
+        keepAttributes(from: real, to: tmp)
         // Looked at once more right before the swap: the backup and temp file took a moment.
         if let expected = expecting, read(path) != expected {
             try? fm.removeItem(atPath: tmp)

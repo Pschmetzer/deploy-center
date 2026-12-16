@@ -1,0 +1,1 @@
+- GitHub Pages: `logs` shows the log of each job of a run, and "live" is what the github-pages deployment says (a green run without a deploy job no longer counts as live).

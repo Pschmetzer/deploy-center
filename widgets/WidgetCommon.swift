@@ -37,17 +37,39 @@ struct GoodText: ViewModifier {
 extension View {
     func goodText() -> some View { modifier(GoodText()) }
 }
+/// Red and blue for small text and labels: darker in light mode (the system colors are under 4.5:1 on white),
+/// the system colors in dark mode.
+struct BadText: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+    func body(content: Content) -> some View { content.foregroundStyle(scheme == .dark ? Color.red : Color(red: 0.72, green: 0.07, blue: 0.05)) }
+}
+struct BusyText: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+    func body(content: Content) -> some View { content.foregroundStyle(scheme == .dark ? Color.blue : Color(red: 0.0, green: 0.34, blue: 0.74)) }
+}
+extension View {
+    func badText() -> some View { modifier(BadText()) }
+    func busyText() -> some View { modifier(BusyText()) }
+}
 extension Color {
     /// The system yellow is unreadable as text on a light background: a dark amber there.
     static func readableYellow(_ scheme: ColorScheme) -> Color { scheme == .dark ? .yellow : Color(red: 0.52, green: 0.38, blue: 0) }
 }
 
 /// A link that shows one project in the app: deploycenter://select?project=…&platform=… (Mac and iPhone).
+/// On the Mac a failed row opens its build log instead: deploycenter://log?project=platform:name (read only; with
+/// no single match the app shows the project).
 func link(_ p: DeploySnapshot.Project) -> URL {
     var c = URLComponents(); c.scheme = "deploycenter"; c.host = "select"
     c.queryItems = [URLQueryItem(name: "project", value: p.name), URLQueryItem(name: "platform", value: p.platform)]
     // The provider's own id when the snapshot has it: two projects of one name (two teams) stay apart.
     if let k = p.key { c.queryItems?.append(URLQueryItem(name: "key", value: k)) }
+    #if os(macOS)
+    if p.status == .failed {
+        c.host = "log"
+        c.queryItems = [URLQueryItem(name: "project", value: p.platform.lowercased() + ":" + p.name)]
+    }
+    #endif
     return c.url ?? URL(string: "deploycenter://")!
 }
 
@@ -91,9 +113,9 @@ struct Header: View {
     @Environment(\.words) private var w
     var body: some View {
         HStack(spacing: 4) {
-            Image(systemName: "paperplane.fill").accessibilityLabel("Deploy Center")
-            if !compact { Text("Deploy Center").lineLimit(1) }
-            if snap.demo { Text("Demo").padding(.horizontal, 4).background(.quaternary, in: Capsule()) }
+            Image(systemName: "paperplane.fill").accessibilityLabel(w.appName)
+            if !compact { Text(w.appName).lineLimit(1) }
+            if snap.demo { Text(w.demoMark).padding(.horizontal, 4).background(.quaternary, in: Capsule()) }
             Spacer(minLength: 2)
             // The time of the data, only on iOS (see isStale): with the day when it is not today.
             #if os(iOS)
@@ -113,6 +135,7 @@ struct BigNumber: View {
     let date: Date
     /// Grows with Dynamic Type.
     @ScaledMetric private var size: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     init(snap: DeploySnapshot, date: Date, size: CGFloat) {
         self.snap = snap; self.date = date
         _size = ScaledMetric(wrappedValue: size, relativeTo: .largeTitle)
@@ -120,7 +143,7 @@ struct BigNumber: View {
     var body: some View {
         Text("\(snap.waitingPRs)").font(.system(size: size, weight: .bold, design: .rounded)).monospacedDigit()
             .lineLimit(1).minimumScaleFactor(0.6)
-            .contentTransition(.numericText())
+            .contentTransition(reduceMotion ? .identity : .numericText())
             .foregroundStyle(snap.waitingPRs > 0 && !snap.isStale(at: date) ? Color.accentColor : .secondary)
             .widgetAccentable()
     }
@@ -133,11 +156,11 @@ struct StatusLine: View {
         HStack(spacing: 8) {
             // VoiceOver gets words, not a bare number next to a symbol.
             if snap.building > 0 {
-                Label("\(snap.building)", systemImage: "hammer.fill").foregroundStyle(.blue)
+                Label("\(snap.building)", systemImage: "hammer.fill").busyText()
                     .accessibilityLabel(w.n(snap.building, ("build running", "Build läuft"), ("builds running", "Builds laufen")))
             }
             if snap.failed > 0 {
-                Label("\(snap.failed)", systemImage: "xmark.octagon.fill").foregroundStyle(.red)
+                Label("\(snap.failed)", systemImage: "xmark.octagon.fill").badText()
                     .accessibilityLabel(w.n(snap.failed, ("failed deploy", "fehlgeschlagener Deploy"), ("failed deploys", "fehlgeschlagene Deploys")))
             }
         }
@@ -158,7 +181,7 @@ struct NoSnapshotView: View {
             ZStack { AccessoryWidgetBackground(); Image(systemName: "paperplane") }
                 .accessibilityElement(children: .ignore).accessibilityLabel(text)
         } else if family == .accessoryInline {
-            Label("Deploy Center", systemImage: "paperplane").accessibilityLabel(text)
+            Label(w.appName, systemImage: "paperplane").accessibilityLabel(text)
         } else {
             full
         }
@@ -168,7 +191,7 @@ struct NoSnapshotView: View {
     }
     private var full: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Label("Deploy Center", systemImage: "paperplane.fill").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+            Label(w.appName, systemImage: "paperplane.fill").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
             Spacer()
             Text(text)
                 .font(.caption).foregroundStyle(.secondary)

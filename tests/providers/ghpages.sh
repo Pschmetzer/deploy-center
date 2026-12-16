@@ -23,6 +23,11 @@ for a in "$@"; do [ "$prev" = --data-binary ] && body="$(cat "${a#@}")"; prev="$
 echo "args $*" >> "$CALLS"; [ -z "$body" ] || echo "body $body" >> "$CALLS"
 # NEWRUN: once the dispatch has gone out, the runs list gains a new run (a fixture swapped in).
 case "$*" in *dispatches*) [ ! -f "${NEWRUN:-/nonexistent}" ] || { cp "$NEWRUN" "$FIXTURES/ghpages/GET_repos_example_alpha_actions_workflows_pages.yml_runs_per_page_5_branch_main.json"; cp "$NEWRUN" "$FIXTURES/ghpages/GET_repos_example_alpha_actions_workflows_pages.yml_runs_per_page_5_branch_main_event_workflow_dispatch.json"; } ;; esac
+# A signed log address (another host): it must come without the token.
+case "$cfg" in *'url = "https://logs-store.example.com/'*)
+  case "$cfg" in *Authorization*) echo "token sent to the log host" >&2; exit 9 ;; esac
+  echo "curl GET logs-store.example.com" >> "$CALLS"; printf 'Step 1\nbuild complete\n'; exit 0 ;;
+esac
 printf '%s' "$cfg" | "$REAL_CURL" "$@"
 CURL
 cat > "$tmp/bin/security" <<'SEC'
@@ -42,13 +47,14 @@ export DEPLOYS_GHPAGES_SITES="example/alpha:pages.yml@main example/beta:deploy.y
 . ./providers/ghpages.sh
 
 R=5000000002
-expect "meta: no push switch, rollback and cancel yes, logs refused" "$(ghpages_meta | jq -c '[.id, .keyEnv, .caps.off, .caps.rollback, .caps.logs, .caps.cancel]')" '["ghpages",["GITHUB_PAGES_TOKEN","GH_TOKEN","GITHUB_TOKEN"],false,true,false,true]'
+expect "meta: no push switch, rollback, logs and cancel yes" "$(ghpages_meta | jq -c '[.id, .keyEnv, .caps.off, .caps.rollback, .caps.logs, .caps.cancel]')" '["ghpages",["GITHUB_PAGES_TOKEN","GH_TOKEN","GITHUB_TOKEN"],false,true,true,true]'
 expect "sites: defaults for workflow and branch" "$(ghpages_sites | jq -c '[.[] | [.repo, .workflow, .ref]]')" '[["example/alpha","pages.yml","main"],["example/beta","deploy.yml","main"],["example/gamma","pages.yml","main"],["example/delta","pages.yml","main"]]'
 expect "sites: a bad entry is skipped, with a word" "$(DEPLOYS_GHPAGES_SITES='nope example/ok:x.yml@-bad example/fine:a.yml@dev' ghpages_sites 2>&1 | tr '\n' ' ')" 'GitHub Pages: "nope" in DEPLOYS_GHPAGES_SITES is not owner/name; skipped [{"repo":"example/fine","workflow":"a.yml","ref":"dev"}] '
 
 j="$(ghpages_json)"
 expect "json: phases" "$(echo "$j" | jq -cS 'map({(.name): .phase}) | add')" '{"alpha":"ready","beta":"building","delta":null,"gamma":"failed"}'
 expect "json: sha and message of the newest successful run, repo and ref" "$(echo "$j" | jq -c '.[] | select(.name == "alpha") | [.lastSha[0:7], .lastMsg, .repo, .ref, .id, .lastState, .url, .domain]')" '["1a2b3c4","feat: new header","example/alpha","main","example/alpha","success","https://example.github.io/alpha/","example.github.io"]'
+expect "json: live is what the github-pages deployment says, not the newest green run (IDEEN-72 #511)" "$(echo "$j" | jq -c '.[] | select(.name == "beta") | [.lastSha[0:7]]')" '["0f0f0f0"]'
 expect "json: no successful run, no live sha" "$(echo "$j" | jq -c '.[] | select(.name == "gamma") | .lastSha')" "null"
 expect "json: Pages not readable is a warning, not an error" "$(echo "$j" | jq -c '.[] | select(.name == "delta") | [.fetchError, (.fetchWarn | length > 0), .url]')" "[null,true,null]"
 expect "json: nothing is auto (a workflow's push trigger is not read)" "$(echo "$j" | jq -c 'map(.auto) | unique')" "[null]"
@@ -101,7 +107,7 @@ expect "deploy: a refused dispatch says what to check" "$( (ghpages_deploy_json 
 expect "cancel" "$(ghpages_cancel beta 5000000010 | jq -c '[.id, .phase]')" '["5000000010","canceled"]'
 expect "cancel: a POST on the run" "$(grep -c '^curl POST .*/actions/runs/5000000010/cancel' "$CALLS")" "1"
 expect "cancel: an odd run id is refused" "$( (ghpages_cancel beta 'x;y') >/dev/null 2>&1; echo $?)" "1"
-for f in "ghpages_off alpha" "ghpages_logs alpha 10"; do
+for f in "ghpages_off alpha"; do
   : > "$CALLS"; msg="$( ($f) 2>&1 )"; rc=$?
   expect "$f is refused: $rc, nothing sent" "$rc:$(grep -c '^curl' "$CALLS")" "1:0"
   has "$f says so" "$msg" "GitHub Pages cannot"
@@ -116,6 +122,17 @@ expect "rollback: runs the target again" "$(ghpages_rollback beta | jq -c '[.id,
 expect "rollback: one POST on the rerun of that run" "$(grep -c "^curl POST .*actions/runs/5000000010/rerun" "$CALLS")" "1"
 expect "rollback: an odd run id is refused" "$( (ghpages_rollback beta 'x;y') >/dev/null 2>&1; echo $?)" "1"
 expect "rollback: a site with one good run has no way back" "$( (ghpages_rollback_target alpha) 2>&1 | grep -c 'no earlier successful run')" "1"
+
+# logs: each job's log through GitHub's redirect, fetched without the token (IDEEN-72 #508)
+: > "$CALLS"
+out="$(ghpages_logs beta 2>&1)"; rc=$?
+expect "logs: exit 0, the job header" "$rc:$(printf '%s' "$out" | grep -c '== build (run 5000000010, job 900) ==')" "0:1"
+has "logs: the log text" "$out" "build complete"
+has "logs: a job without an address says so" "$out" "== deploy (run 5000000010, job 901) =="
+has "logs: and why" "$out" "GitHub gave no address"
+expect "logs: the log host was asked once, without the token" "$(grep -c 'logs-store.example.com' "$CALLS")" 1
+expect "logs: the last line only" "$(ghpages_logs beta 1 2>&1 | grep -c 'Step 1')" 0
+expect "logs: an odd argument is refused" "$( (ghpages_logs beta 'x;y') >/dev/null 2>&1; echo $?)" 1
 
 # add / remove
 rm -rf "$tmp/config"; unset DEPLOYS_GHPAGES_SITES

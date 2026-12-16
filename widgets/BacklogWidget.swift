@@ -34,6 +34,7 @@ struct BacklogWidgetView: View {
 }
 
 struct BacklogContent: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let snap: DeploySnapshot
     let date: Date
     let family: WidgetFamily
@@ -43,7 +44,7 @@ struct BacklogContent: View {
         VStack(alignment: .leading, spacing: 4) {
             Header(snap: snap, date: date, compact: true)
             HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(a?.openPRs.map(String.init) ?? "–").font(.largeTitle.weight(.bold).monospacedDigit()).contentTransition(.numericText())
+                Text(a?.openPRs.map(String.init) ?? "–").font(.largeTitle.weight(.bold).monospacedDigit()).contentTransition(reduceMotion ? .identity : .numericText())
                 Text(w("open PRs", "offene PRs")).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
             Text(line(a)).font(.caption2).foregroundStyle(.secondary).lineLimit(family == .systemSmall ? 2 : 1).minimumScaleFactor(0.7)

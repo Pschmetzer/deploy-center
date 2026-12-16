@@ -4,6 +4,12 @@ import SwiftUI
 import AppKit
 import UserNotifications
 
+/// Defaults keys used in several files.
+enum PrefKeys {
+    static let sessionNotifications = "sessionNotifications"
+    static let neutralNotifications = "neutralNotifications"
+}
+
 /// A Mac notification when a deploy ends while the window is in the background.
 /// Permission is asked at the first deploy, when a reminder is turned on, or – if neither came first –
 /// when the first alarm (stale commits, budget) is due, which may be while the window is in the
@@ -29,7 +35,7 @@ enum Notify {
         }
         // "Neutral notifications" holds for reminders, sessions and the day and week summaries too: they carry
         // project names, pull request titles and branches of private repos.
-        let n = neutralText(title, body, failed: false, neutral: d.bool(forKey: "neutralNotifications"))
+        let n = neutralText(title, body, failed: false, neutral: d.bool(forKey: PrefKeys.neutralNotifications))
         // A note about a cloud session offers its pull request and muting the repo.
         var category: String?, info: [String: String] = [:]
         if let s = SessionNote.parse(id) {
@@ -44,7 +50,7 @@ enum Notify {
     static func schedule(_ title: String, _ body: String, id: String, after: TimeInterval) {
         let d = UserDefaults.standard
         guard available, after > 0, d.object(forKey: "notifications") as? Bool ?? true else { return }
-        let n = neutralText(title, body, failed: false, neutral: d.bool(forKey: "neutralNotifications"))
+        let n = neutralText(title, body, failed: false, neutral: d.bool(forKey: PrefKeys.neutralNotifications))
         add(n.title, n.body, id: id, after: after)
     }
     /// The lock-screen text: the real one, or (neutral) a note that something happened.
@@ -85,18 +91,18 @@ enum Notify {
         if !failed, inQuiet {
             // Kept, and delivered as one note when the quiet hours end (the same id replaces the earlier note).
             // With "neutral notifications" on, no project name is written to the settings either.
-            let line = d.bool(forKey: "neutralNotifications") ? L("An update", "Eine Meldung")
+            let line = d.bool(forKey: PrefKeys.neutralNotifications) ? L("An update", "Eine Meldung")
                 : title + (body.isEmpty ? "" : ": " + body)
             let held = QuietDigest.adding(line, to: d.stringArray(forKey: QuietDigest.key) ?? [])
             d.set(held, forKey: QuietDigest.key)
-            let n = QuietDigest.note(held, neutral: d.bool(forKey: "neutralNotifications"))
+            let n = QuietDigest.note(held, neutral: d.bool(forKey: PrefKeys.neutralNotifications))
             add(n.title, n.body, id: QuietDigest.id, after: QuietDigest.seconds(until: d.integer(forKey: "quietTo")))
             return
         }
         // Outside the quiet hours the earlier note has been delivered: start the next night empty.
         if !inQuiet, d.object(forKey: QuietDigest.key) != nil { d.removeObject(forKey: QuietDigest.key) }
         // Settings → General: a notification on the lock screen says that something happened, not which project.
-        let neutral = d.bool(forKey: "neutralNotifications")
+        let neutral = d.bool(forKey: PrefKeys.neutralNotifications)
         let (title, body) = neutralText(title, body, failed: failed, neutral: neutral)
         let category = autoOn && key != nil ? NotifyRouter.autoOnCategory
             : failed && key != nil ? (rollBack ? NotifyRouter.brokenCategory : unknown ? NotifyRouter.unknownCategory : NotifyRouter.failedCategory)
@@ -175,7 +181,7 @@ enum Notify {
         let held = d.stringArray(forKey: QuietDigest.key) ?? []
         let from = d.integer(forKey: "quietFrom"), to = d.integer(forKey: "quietTo")
         guard !held.isEmpty, from != to else { remove(QuietDigest.id); return }
-        let n = QuietDigest.note(held, neutral: d.bool(forKey: "neutralNotifications"))
+        let n = QuietDigest.note(held, neutral: d.bool(forKey: PrefKeys.neutralNotifications))
         add(n.title, n.body, id: QuietDigest.id, after: QuietDigest.seconds(until: to))
     }
     /// After wake: a digest whose quiet hours ended in sleep is delivered now (see `QuietDigest.catchUp`), once.
@@ -184,7 +190,7 @@ enum Notify {
         let d = UserDefaults.standard
         let held = d.stringArray(forKey: QuietDigest.key) ?? []
         guard QuietDigest.catchUp(held: held, quiet: QuietHours.current(d)) else { return }
-        let n = QuietDigest.note(held, neutral: d.bool(forKey: "neutralNotifications"))
+        let n = QuietDigest.note(held, neutral: d.bool(forKey: PrefKeys.neutralNotifications))
         add(n.title, n.body, id: QuietDigest.id, after: 1)
         d.removeObject(forKey: QuietDigest.key)
     }

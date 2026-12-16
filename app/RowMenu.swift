@@ -4,6 +4,25 @@ import AppKit
 // MARK: - The menus of a row in the main window
 
 extension ContentView {
+    /// The error (already masked) with commit, page and the last three deploys from the history, ready for a ticket.
+    static func ticket(_ i: Item, error: String, journal: [JournalEntry]) -> String {
+        var lines = [error]
+        if !Demo.on {
+            if let sha = i.headSha, !sha.isEmpty { lines.append("Branch head: " + String(sha.prefix(7))) }
+            if let u = i.dashboardURL { lines.append("Log: " + u.absoluteString) }
+        }
+        let mine = journal.filter { $0.name == i.name && $0.platform.lowercased() == i.platform.cli }
+        let last = mine.sorted { $0.at > $1.at }.prefix(3)
+        if !last.isEmpty {
+            lines.append(L("Last deploys:", "Letzte Deploys:"))
+            for e in last {
+                let sha = Demo.on ? "" : (e.sha.map { " " + String($0.prefix(7)) } ?? "")
+                lines.append("- " + uiDate(e.at, date: .numeric, time: .shortened) + " " + e.result + sha)
+            }
+        }
+        return lines.joined(separator: "\n")
+    }
+
     /// Again or stop: what the row offers VoiceOver, for the mouse too.
     @ViewBuilder private func attemptMenu(_ item: Item) -> some View {
         if ListKeys.canRetry(item, observer: store.observer) {
@@ -32,6 +51,9 @@ extension ContentView {
     @ViewBuilder private func copyMenu(_ item: Item) -> some View {
         if let text = ListKeys.errorText(item) {
             Button(L("Copy the error", "Fehler kopieren")) { Pasteboard.copy(text) }
+            Button(L("Copy the error as a ticket", "Fehler als Ticket kopieren")) {
+                Pasteboard.copy(Self.ticket(item, error: text, journal: SearchJournal.recent()))
+            }
         }
         if let text = Row.waitingCopy(item) {
             Button(L("Copy the waiting commits", "Wartende Commits kopieren")) { Pasteboard.copy(text) }

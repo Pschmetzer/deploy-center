@@ -1,0 +1,1 @@
+- Docs: the iPhone page has three Shortcuts examples (read the failures at home, a morning list, prepare a deploy from the Action button), in English and German.

@@ -119,8 +119,20 @@ ghpages_runs() {  # ghpages_runs <site json> [n] [event]
   printf '%s' "$out" | jq -ce '.workflow_runs | select(type == "array")' || { echo "GitHub answered without a run list for $repo" >&2; return 1; }
 }
 
+# ghpages_live <owner/repo>: {sha, state, createdAt} of the newest deployment of the github-pages environment with its
+# newest status (the API's own word: success, failure, in_progress ...); an error when either is not readable.
+ghpages_live() {
+  local d id
+  d="$(ghpages_call GET "/repos/$1/deployments?environment=github-pages&per_page=1")" || return 1
+  id="$(printf '%s' "$d" | jq -r '.[0].id // empty' 2>/dev/null)" || return 1
+  [ -n "$id" ] || return 1
+  case "$id" in *[!0-9]*) return 1 ;; esac
+  ghpages_call GET "/repos/$1/deployments/$id/statuses?per_page=1" \
+    | jq -c --argjson d "$(printf '%s' "$d" | jq -c '.[0]')" '.[0] | select(. != null) | {sha:$d.sha, state:.state, createdAt:$d.created_at}'
+}
+
 ghpages_meta() {
-  printf '{"id":"ghpages","label":"GitHub Pages","noun":"site","defaultOn":false,"keyEnv":["GITHUB_PAGES_TOKEN","GH_TOKEN","GITHUB_TOKEN"],"keychain":"%s","caps":{"off":false,"sha":false,"cancel":true,"rollback":true,"logs":false,"preview":false}}\n' "$GHPAGES_KEYCHAIN"
+  printf '{"id":"ghpages","label":"GitHub Pages","noun":"site","defaultOn":false,"keyEnv":["GITHUB_PAGES_TOKEN","GH_TOKEN","GITHUB_TOKEN"],"keychain":"%s","caps":{"off":false,"sha":false,"cancel":true,"rollback":true,"logs":true,"preview":false}}\n' "$GHPAGES_KEYCHAIN"
 }
 
 ghpages_ready() {
@@ -137,7 +149,7 @@ ghpages_has() {
 
 ghpages_json() {
   local _GHPAGES_KEY=""; _GHPAGES_KEY="$(ghpages_key 2>/dev/null)" || _GHPAGES_KEY=""
-  local sites s repo run more pg rows="" row tmpd lim n=0 pids=()
+  local sites s repo run more pg dep rows="" row tmpd lim n=0 pids=()
   sites="$(ghpages_sites)" || die "Could not read the GitHub Pages sites"
   # One call (or two) per item, four items at a time (DEPLOYS_PARALLEL): a file each, read once at the end.
   tmpd="$(mktemp -d)"; lim=4
@@ -154,8 +166,11 @@ ghpages_json() {
         fi
         if pg="$(ghpages_call GET "/repos/$repo/pages" 2>&1)" && printf '%s' "$pg" | jq -e 'type == "object"' >/dev/null 2>&1; then :
         else pg='null'; fi
+        # What is live is what the Pages deployment says (environment github-pages, its newest status), not "the newest
+        # green run": a green run without a deploy job is not live. Not readable: null, and the runs decide as before.
+        dep="$(ghpages_live "$repo" 2>/dev/null)" || dep='null'
         # Runs go in through stdin (a 30-run answer is ~150 KB, over the --argjson argument limit).
-        row="$(printf '%s\n%s\n' "$run" "$pg" | jq -sc --argjson s "$s" '{site:$s, runs:.[0], pages:.[1]}')"
+        row="$(printf '%s\n%s\n%s\n' "$run" "$pg" "$dep" | jq -sc --argjson s "$s" '{site:$s, runs:.[0], pages:.[1], live:.[2]}')"
       else
         row="$(jq -nc --argjson s "$s" --arg e "$run" '{site:$s, runs:[], pages:null, err:$e}')"
       fi
@@ -170,7 +185,10 @@ ghpages_json() {
   rows="$(cat "$tmpd"/* 2>/dev/null)" || rows=""; rm -rf "$tmpd"
   printf '%s' "$rows" | jq -s "$GHPAGES_JQ"'
     map(. as $x | $x.site as $s | ($x.runs[0] // null) as $new
-      | ([$x.runs[] | select(.conclusion == "success")][0] // {}) as $live
+      | ([$x.runs[] | select(.conclusion == "success")][0] // {}) as $okrun
+      | (if ($x.live // null) != null and $x.live.state == "success"
+           then (([$x.runs[] | select(.head_sha == $x.live.sha)][0]) // {head_sha:$x.live.sha, created_at:$x.live.createdAt})
+           else $okrun end) as $live
       | ($s.repo | split("/")) as $rp
       | {name:$rp[1], id:$s.repo, auto:null, deployable:true, paused:false, repo:$s.repo, ref:$s.ref,
          domain:(($x.pages.cname // (($x.pages.html_url // "") | sub("^https?://";"") | sub("/.*$";""))) | if . == "" then null else . end),
@@ -210,7 +228,35 @@ ghpages_rollback() {
     || die "GitHub did not run $id again (its logs or artifacts may have expired, or the token lacks Actions: write)"
   jq -nc --arg d "$id" --arg r "$repo" '{id:$d, state:"queued", phase:"queued", message:"GitHub: run \($d) of \($r) runs again (the Pages artifact of that run is used)"}'
 }
-ghpages_logs() { die "GitHub Pages cannot show logs from here: open the run in GitHub (deploys ghpages url $1 --dashboard)"; }
+# ghpages_logs <site> [lines] [<run id>]: the log of each job of the run (the newest run without an id). GitHub answers the
+# log request with a redirect to a signed address: that one is fetched without the token, https only. A number under 7
+# digits is the line count, a longer one the run.
+ghpages_logs() {
+  local name="${1:-}" site repo d="" n="" a jobs j jid jname k hdr loc
+  shift || true
+  for a in "$@"; do case "$a" in ''|*[!0-9]*) [ -z "$a" ] || die "GitHub Pages: \"$a\" is neither a line count nor a run id" ;; *) if [ "${#a}" -ge 7 ]; then d="$a"; else n="$a"; fi ;; esac; done
+  site="$(ghpages_site "$name")" || die "GitHub Pages: \"$name\" is not one of your sites"
+  repo="$(printf '%s' "$site" | jq -r .repo)"
+  if [ -z "$d" ]; then d="$(ghpages_runs "$site" 1 | jq -r '.[0].id // empty')" || die "GitHub: could not read the runs of $name"; fi
+  [ -n "$d" ] || die "GitHub Pages: $name has no run yet"
+  jobs="$(ghpages_call GET "/repos/$repo/actions/runs/$d/jobs?per_page=100")" || die "GitHub: could not read the jobs of run $d"
+  k="$(ghpages_key)" || exit 1
+  while IFS= read -r j; do
+    [ -n "$j" ] || continue
+    jid="$(printf '%s' "$j" | jq -r .id)"; jname="$(printf '%s' "$j" | jq -r '.name | gsub("[^A-Za-z0-9 ._()/-]"; "?")')"
+    case "$jid" in ''|*[!0-9]*) continue ;; esac
+    echo "== $jname (run $d, job $jid) =="
+    hdr="$(mktemp)"
+    { printf 'header = "Authorization: Bearer %s"\nheader = "Accept: application/vnd.github+json"\n' "$k"; curl_url_cfg "$GHPAGES_API/repos/$repo/actions/jobs/$jid/logs"; } \
+      | curl -K - -sS -o /dev/null -D "$hdr" --proto =https --connect-timeout 10 --max-time 30 2>/dev/null
+    loc="$(tr -d '\r' < "$hdr" | awk 'tolower($1) == "location:" { print $2 }' | tail -n 1)"; rm -f "$hdr"
+    case "$loc" in
+      https://*) if [ -n "$n" ]; then curl_url_cfg "$loc" | curl -K - -sSfL --proto =https --proto-redir =https --max-redirs 2 --connect-timeout 10 --max-time 120 2>/dev/null | tail -n "$n" || echo "(could not read the log of job $jid)"
+                 else curl_url_cfg "$loc" | curl -K - -sSfL --proto =https --proto-redir =https --max-redirs 2 --connect-timeout 10 --max-time 120 2>/dev/null || echo "(could not read the log of job $jid)"; fi ;;
+      *) echo "(no log for this job: GitHub gave no address, the job may still be running or its logs have expired)" ;;
+    esac
+  done < <(printf '%s' "$jobs" | jq -c '.jobs[]? | {id, name}')
+}
 
 # ghpages_deploy_json <site>: dispatch the workflow on the site's branch, then look for the new run.
 ghpages_deploy_json() {

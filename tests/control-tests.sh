@@ -132,6 +132,17 @@ rm -f "$DEPLOYS_CONFIG/control/sessions/broken99.json" "$DEPLOYS_CONFIG/control/
 expect "show: the row with its unread message" "$("$D" control show shop --json | jq -c '[.session, .unread, .alive]')" "[\"$sid\",1,true]"
 "$D" control send "$sid" 'noch etwas' >/dev/null
 expect "unsend: takes back both unread messages" "$("$D" control unsend shop --json | jq -r .withdrawn)" "2"
+# a message that is only "--stop" after "--" is text, not a stop; --stdin and a lone "-" keep the text out of the process list
+"$D" control send "$sid" -- --stop >/dev/null
+expect "send --: the text --stop is a note, not a stop" "$(jq -rs 'map(.kind) | last' "$box")" "note"
+expect "send --: and the text is --stop" "$(jq -rs 'map(.text) | last' "$box")" "--stop"
+printf 'from stdin' | "$D" control send "$sid" --stdin >/dev/null
+expect "send --stdin: the text comes from stdin" "$(jq -rs 'map(.text) | last' "$box")" "from stdin"
+printf 'lone dash' | "$D" control send "$sid" - >/dev/null
+expect "send -: reads stdin too" "$(jq -rs 'map(.text) | last' "$box")" "lone dash"
+expect "send --stdin with text arguments is refused" "$(printf x | "$D" control send "$sid" --stdin extra >/dev/null 2>&1; echo $?)" "2"
+expect "send --stdin without text is refused" "$("$D" control send "$sid" --stdin </dev/null >/dev/null 2>&1; echo $?)" "2"
+"$D" control unsend shop >/dev/null
 expect "unsend: nothing waits any more" "$("$D" control list --json | jq -r '.[0] | [.pending, .pendingS] | map(tostring) | join(" ")')" "false null"
 expect "unsend: a second time finds nothing" "$("$D" control unsend "$sid" | grep -c 'no message waits')" "1"
 # The limit counts characters as the app does, also in the C locale the app starts bash in: 1500 umlauts are 3000 bytes.

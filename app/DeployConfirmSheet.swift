@@ -34,6 +34,9 @@ struct DeployConfirmSheet: View {
     private var previewCount: Int { kept.filter(canPreview).count }
     /// Median build seconds per project from the journal (DeployETA), read off the main thread when the sheet opens.
     @State private var medians: [String: Double] = [:]
+    /// The middle half of the build times (P25 to P75), for the range beside the median.
+    @State private var spreads: [String: ClosedRange<Double>] = [:]
+    @ScaledMetric private var rowHeight: CGFloat = 22
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -59,10 +62,10 @@ struct DeployConfirmSheet: View {
                 }
                 }
                 // The whole list, scrollable: every project can be seen and taken out.
-                .frame(height: min(CGFloat(items.count) * 20, 220))
+                .frame(height: min(CGFloat(items.count) * rowHeight, 220))
             }
             ScrollView {
-                Text(note + DeployConfirm.message(kept, platforms: platforms) + DeployConfirm.headNote(kept) + DeployConfirm.riskNote(kept) + DeployConfirm.freshnessNote(kept) + DeployConfirm.unchangedNote(kept) + costNote(kept) + marks(kept) + DeployETA.note(kept, medians: medians))
+                Text(note + DeployConfirm.message(kept, platforms: platforms) + DeployConfirm.headNote(kept) + DeployConfirm.riskNote(kept) + DeployConfirm.freshnessNote(kept) + DeployConfirm.unchangedNote(kept) + costNote(kept) + marks(kept) + DeployETA.note(kept, medians: medians, spreads: spreads))
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -110,8 +113,11 @@ struct DeployConfirmSheet: View {
         .padding(20)
         .frame(width: 440)
         .task {
-            let m = await Task.detached(priority: .utility) { DeployETA.medians(Journal.load(limit: 5000)) }.value
-            medians = m
+            let (m, s) = await Task.detached(priority: .utility) {
+                let entries = Journal.load(limit: 5000)
+                return (DeployETA.medians(entries), DeployETA.spreads(entries))
+            }.value
+            medians = m; spreads = s
         }
     }
 }

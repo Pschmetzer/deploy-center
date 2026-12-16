@@ -96,6 +96,7 @@ struct MacLoadText {
 }
 
 struct MacLoadContent: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let snap: DeploySnapshot
     let mac: DeploySnapshot.Today.Mac?
     var control: DeploySnapshot.Today.Control? = nil
@@ -113,7 +114,7 @@ struct MacLoadContent: View {
             HStack(spacing: 4) {
                 Image(systemName: "memorychip").accessibilityHidden(true)
                 Text("Mac").lineLimit(1)
-                if snap.demo { Text("Demo").padding(.horizontal, 4).background(.quaternary, in: Capsule()) }
+                if snap.demo { Text(w.demoMark).padding(.horizontal, 4).background(.quaternary, in: Capsule()) }
                 Spacer(minLength: 2)
                 if let m = mac {
                     Text(t.level(m.level)).foregroundStyle(t.textColor(t.levelColor(m.level), scheme)).lineLimit(1).widgetAccentable()
@@ -143,7 +144,7 @@ struct MacLoadContent: View {
         Spacer(minLength: 0)
         HStack(alignment: .firstTextBaseline, spacing: 4) {
             Text(num(m?.freeGB)).font(.system(size: bigSize, weight: .bold, design: .rounded)).monospacedDigit()
-                .foregroundStyle(t.textColor(t.levelColor(m?.level), scheme)).contentTransition(.numericText()).lineLimit(1).minimumScaleFactor(0.6)
+                .foregroundStyle(t.textColor(t.levelColor(m?.level), scheme)).contentTransition(reduceMotion ? .identity : .numericText()).lineLimit(1).minimumScaleFactor(0.6)
             Text(w("GB free", "GB frei")).font(.caption.weight(.medium)).lineLimit(1)
         }
         if let d = m?.diskFreeGB {

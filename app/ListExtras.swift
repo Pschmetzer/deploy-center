@@ -17,6 +17,8 @@ enum GroupAge {
 struct TickedCount<Label: View>: View {
     let items: [Item]
     let onRemove: (Item) -> Void
+    /// "Show them in the list" at the foot of the popover (ticks out of sight).
+    var onShow: (() -> Void)? = nil
     @ViewBuilder let label: () -> Label
     @State private var open = false
 
@@ -26,20 +28,27 @@ struct TickedCount<Label: View>: View {
                 .buttonStyle(.plain)
                 .accessibilityHint(L("Lists the ticked projects", "Listet die angehakten Projekte"))
                 .popover(isPresented: $open) {
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 4) {
-                            ForEach(items, id: \.id) { i in
-                                HStack {
-                                    Text(Demo.mask(i.name) + " (\(i.platform.rawValue))").lineLimit(1)
-                                    Spacer()
-                                    Button { onRemove(i) } label: { Image(systemName: "minus.circle") }
-                                        .buttonStyle(.borderless).accessibilityLabel(L("Untick \(Demo.mask(i.name))", "\(Demo.mask(i.name)) abhaken"))
+                    VStack(spacing: 0) {
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 4) {
+                                ForEach(items, id: \.id) { i in
+                                    HStack {
+                                        Text(Demo.mask(i.name) + " (\(i.platform.rawValue))").lineLimit(1)
+                                        Spacer()
+                                        Button { onRemove(i) } label: { Image(systemName: "minus.circle") }
+                                            .buttonStyle(.borderless).accessibilityLabel(L("Untick \(Demo.mask(i.name))", "\(Demo.mask(i.name)) abhaken"))
+                                    }
                                 }
                             }
+                            .padding(12)
                         }
-                        .padding(12)
+                        .frame(width: 280, height: min(CGFloat(items.count) * 24 + 24, 320))
+                        if let onShow {
+                            Divider()
+                            Button(L("Show them in the list", "In der Liste zeigen")) { open = false; onShow() }
+                                .buttonStyle(.link).padding(8)
+                        }
                     }
-                    .frame(width: 280, height: min(CGFloat(items.count) * 24 + 24, 320))
                 }
         }
     }

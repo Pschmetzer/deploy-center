@@ -108,6 +108,9 @@ enum PRsNews {
     /// Why the last poll failed; gone with the next one that works.
     @Published private(set) var fetchError: String?
     @Published private(set) var busy = false
+    /// True while a `prs run` is under way and can be stopped.
+    @Published private(set) var stoppable = false
+    private var runningPass: Task<Data, Error>?
     private var timer: Timer?
     private let seenKey = "prsSeen"
 
@@ -198,14 +201,23 @@ enum PRsNews {
     func run(_ args: [String]) async {
         guard await confirmed(args) else { return }
         busy = true; defer { busy = false }
+        let timeout: Double = args.first == "run" ? 3600 : 30
+        let call = Task { try await Tool.run(["prs"] + args, timeout: timeout) }
+        // Only the long pass can be stopped; a cancelled task ends the process tree.
+        if args.first == "run" { runningPass = call; stoppable = true }
+        defer { if args.first == "run" { runningPass = nil; stoppable = false } }
         do {
-            let out = try await Tool.run(["prs"] + args, timeout: args.first == "run" ? 3600 : 30)
+            let out = try await call.value
             message = String(decoding: out, as: UTF8.self).split(separator: "\n").last.map(String.init)
+        } catch is CancellationError {
+            message = L("Stopped. What was already merged stays merged.", "Gestoppt. Schon Gemergtes bleibt gemergt.")
         } catch {
             message = (error as? ToolError)?.message ?? error.localizedDescription
         }
         await refresh()
     }
+
+    func stop() { runningPass?.cancel() }
 }
 
 struct PRsMenuSection: View {
@@ -216,6 +228,9 @@ struct PRsMenuSection: View {
             if (r.summary?.conflicts ?? 0) > 0 || (r.summary?.ready ?? 0) > 0 {
                 Button(L("Resolve and merge now", "Jetzt lösen und mergen")) { Task { await watch.run(["run", "--yes"]) } }.disabled(watch.busy)
             }
+        }
+        if watch.stoppable {
+            Button(L("Stop resolving and merging", "Lösen und Mergen stoppen")) { watch.stop() }
         }
     }
 }

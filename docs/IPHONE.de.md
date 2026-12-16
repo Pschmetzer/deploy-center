@@ -79,6 +79,16 @@ Mitteilung.
   die Frage der App dazu öffnet; der Deploy startet nach einem Tipp dort und Face ID.
 - **Siri und Kurzbefehle.** „Was wartet in Deploy Center“, „Fehlgeschlagene Deploys in Deploy Center“ und „Heute live in
   Deploy Center“ antworten aus dem zuletzt gespeicherten Stand, mit seinem Alter. Deployen per Sprache gibt es nicht.
+- **Ideen für Kurzbefehle.** In der Kurzbefehle-App heißen die Aktionen von Deploy Center „Was auf einen Deploy wartet“,
+  „Fehlgeschlagene Deploys“, „Heute live“, „Jetzt neu lesen und sagen, was wartet“ und „Einen Deploy vorbereiten“. Die ersten drei und „Jetzt neu lesen und sagen, was wartet“ geben auch eine
+  Zahl zurück (wartende Pull Requests, fehlgeschlagene Projekte, heute live gegangene Projekte), die ein „Wenn“ prüfen
+  kann. Sie brauchen das entsperrte iPhone und antworten aus dem zuletzt gespeicherten Stand; „Jetzt neu lesen und sagen, was wartet“ liest
+  vorher deine Projekte (höchstens 10 Sekunden). Drei zum Ausprobieren:
+  1. *Fehler vorlesen, wenn ich nach Hause komme:* Persönliche Automation „Ankommen“ zu Hause, dann „Fehlgeschlagene
+     Deploys“; davor „Wenn die Zahl größer als 0 ist“, damit das iPhone still bleibt, wenn nichts fehlschlug.
+  2. *Morgenliste:* Persönliche Automation „Tageszeit“ 8:00, dann „Jetzt neu lesen und sagen, was wartet“.
+  3. *Ein Projekt per Action-Taste deployen:* „Einen Deploy vorbereiten“ mit gewähltem Projekt. Das öffnet nur die Frage;
+     nichts startet, bis du mit Face ID bestätigst.
 - **Spotlight.** Projektnamen stehen in Spotlight und öffnen das Projekt. „Projekte nicht in Spotlight zeigen“ in den
   Einstellungen nimmt sie heraus; Demo-Projekte kommen nie hinein.
 

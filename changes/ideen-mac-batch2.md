@@ -1,0 +1,1 @@
+- Mac app and widgets: a large round of small fixes and additions: clearer lists and dialogs, better accessibility, a rebuild without cache for Render, more export and search options, fewer background reads.

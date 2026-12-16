@@ -63,12 +63,12 @@ import Combine
 
     nonisolated static func isClaude(_ u: URL?) -> Bool {
         guard let h = u?.host?.lowercased() else { return false }
-        return h == "claude.ai" || h.hasSuffix(".claude.ai")
+        return WebPolicy.under(h, "claude.ai")
     }
 
     nonisolated static func isChatGPT(_ u: URL?) -> Bool {
         guard let h = u?.host?.lowercased() else { return false }
-        return h == "chatgpt.com" || h.hasSuffix(".chatgpt.com")
+        return WebPolicy.under(h, "chatgpt.com")
     }
 
     private func signedInAccount() -> String? {
@@ -209,9 +209,23 @@ import Combine
         await deliver(title: title, source: page.url ?? "https://chatgpt.com/", folder: nil, messages: messages)
     }
 
+    /// How many sessions the list asks for; "Load older" raises it.
+    @Published var threadLimit = 40
+    private var threadRequest = 0
+
     func loadThreads() async {
-        threads = await CodexThreads.list()
+        threadRequest += 1
+        let mine = threadRequest
+        let list = await CodexThreads.list(limit: threadLimit)
+        // An older request that answers late must not overwrite a newer, longer list.
+        guard mine == threadRequest else { return }
+        threads = list
         threadsLoaded = true
+    }
+
+    func loadOlderThreads() async {
+        threadLimit += 40
+        await loadThreads()
     }
 
     func handOver(_ t: CodexThreads.Entry) async {
@@ -220,8 +234,13 @@ import Combine
         guard !messages.isEmpty else {
             note = L("This session has no readable messages.", "Diese Sitzung hat keine lesbaren Nachrichten."); return
         }
-        await deliver(title: CodexThreads.shortTitle(t.title), source: L("Local session from ~/.codex", "Lokale Sitzung aus ~/.codex"),
-                      folder: t.cwd, messages: messages)
+        let cut = await CodexThreads.truncated(t.id)
+        var source = L("Local session from ~/.codex", "Lokale Sitzung aus ~/.codex")
+        let hint = L("Long session: only the newest \(CodexThreads.messageLimit) messages were taken over.",
+                     "Lange Sitzung: nur die neuesten \(CodexThreads.messageLimit) Nachrichten wurden übernommen.")
+        if cut { source += "\n\n" + hint }
+        await deliver(title: CodexThreads.shortTitle(t.title), source: source, folder: t.cwd, messages: messages)
+        if cut { note = note.map { $0 + " " + hint } ?? hint }
     }
 
     /// `codex archive <id>`, OpenAI's own command; only on a click.
@@ -422,17 +441,30 @@ struct BrowserToolbar: View {
 struct ChatGPTThreadList: View {
     let close: () -> Void
     @ObservedObject var browser = AppBrowser.shared
+    @State private var search = ""
+
+    /// The sessions whose title or folder holds the search text.
+    private var shown: [CodexThreads.Entry] {
+        let q = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !q.isEmpty else { return browser.threads }
+        return browser.threads.filter {
+            ($0.title ?? "").localizedCaseInsensitiveContains(q) || ($0.cwd ?? "").localizedCaseInsensitiveContains(q)
+        }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(L("Sessions of the ChatGPT app and Codex on this Mac", "Sitzungen der ChatGPT-App und von Codex auf diesem Mac")).font(.headline)
+            if !browser.threads.isEmpty {
+                TextField(L("Search title or folder", "Titel oder Ordner suchen"), text: $search).textFieldStyle(.roundedBorder)
+            }
             if browser.threads.isEmpty {
                 Text(browser.threadsLoaded ? L("None found under ~/.codex.", "Unter ~/.codex keine gefunden.") : L("Loading …", "Lädt …"))
                     .font(.caption).foregroundStyle(.secondary)
             } else {
                 ScrollView {
                     VStack(spacing: 6) {
-                        ForEach(browser.threads) { t in
+                        ForEach(shown) { t in
                             HStack {
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(Demo.mask(CodexThreads.shortTitle(t.title))).lineLimit(1)
@@ -449,7 +481,15 @@ struct ChatGPTThreadList: View {
                         }
                     }
                 }
-                .frame(height: min(CGFloat(browser.threads.count) * 40, 360))   // a popover gives a scroll view no height
+                .frame(height: min(CGFloat(shown.count) * 40, 360))   // a popover gives a scroll view no height
+                if browser.threads.count >= browser.threadLimit {
+                    HStack {
+                        Text(L("Only the newest \(browser.threads.count) sessions are listed.", "Nur die neuesten \(browser.threads.count) Sitzungen sind gelistet."))
+                            .font(.caption).foregroundStyle(.secondary)
+                        Button(L("Load older", "Ältere laden")) { Task { await browser.loadOlderThreads() } }
+                            .buttonStyle(.link).font(.caption)
+                    }
+                }
             }
         }
         .padding(12)

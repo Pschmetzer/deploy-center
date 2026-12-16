@@ -101,7 +101,6 @@ enum ListKeys {
     /// ⌥⌘N opens the note of the highlighted row (IDEEN-22 10): the text to start from, empty for a row without one.
     static func noteDraft(_ note: String?) -> String { note ?? "" }
 
-    /// ⌥⌘P pins or unpins the highlighted row (IDEEN-22 9); the toast says which, as no menu shows it.
     /// ⇧⌥⌘D opens the dashboard of the highlighted row at its host (IDEEN-29 10), as in its menu: Render by its
     /// address, Vercel through the script (which knows the team); nil when the address is not one SafeLink allows.
     enum Dashboard: Equatable { case address(URL), vercel }

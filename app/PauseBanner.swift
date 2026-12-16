@@ -13,6 +13,11 @@ struct PauseBanner: View {
                 Image(systemName: "pause.circle.fill").foregroundStyle(.secondary).accessibilityHidden(true)
                 Text(L("Updating is paused until \(end)", "Aktualisierung pausiert bis \(end)")).font(.callout)
                 Spacer()
+                Button(L("1 h longer", "1 Std. länger")) { RefreshPause.pause(until: Date(timeIntervalSince1970: until + 3600)) }.controlSize(.small)
+                let tomorrow = RefreshPause.tomorrow(after: Date())
+                if tomorrow.timeIntervalSince1970 > until {
+                    Button(L("Until tomorrow", "Bis morgen")) { RefreshPause.pause(until: tomorrow) }.controlSize(.small)
+                }
                 Button(L("Resume", "Fortsetzen")) { store.resumeUpdating() }.controlSize(.small)
             }
             .padding(.horizontal, 12).padding(.vertical, 6)

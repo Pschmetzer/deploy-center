@@ -174,7 +174,10 @@ enum SeenHeads {
         var m = all(d)
         for i in items { if let h = i.headSha { m["\(i.platform.cli)/\(i.id)"] = h } }
         d.set(m, forKey: key)
+        revision += 1
     }
+    /// Counts up with every mark, for caches of "unread".
+    nonisolated(unsafe) static var revision = 0
 }
 
 /// The person's own symbol per project, kept on this Mac.

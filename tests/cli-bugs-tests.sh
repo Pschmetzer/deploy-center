@@ -115,4 +115,11 @@ expect "completion: a newer lib file makes it again" "$([ "$(bash deploys comple
 # http_call: a redirect never goes down to plain http
 expect "http_call: redirects only to https" "$(grep -c -e '--proto-redir =https' lib/http.sh)" 1
 
+# deploy-at: an observer cannot plan a deploy; nothing is asked of a host and nothing is written (the preview stays open).
+out="$(DEPLOYS_READONLY=1 bash deploys deploy-at some-app 23:59 --yes 2>&1)"; rc=$?
+expect "deploy-at --yes as an observer: exit 1" "$rc" 1
+has "deploy-at --yes as an observer: refused" "$out" "Observer mode"
+expect "deploy-at --yes as an observer: nothing planned" "$([ -e "$DEPLOYS_CONFIG/deploy-at.json" ] && echo file || echo none)" none
+has "deploy-at --yes as an observer: journal" "$(cat "$DEPLOYS_JOURNAL" 2>/dev/null)" "Refused in observer mode"
+
 echo; [ "$fails" = 0 ] && echo "cli bug tests: all ok" || { echo "cli bug tests: $fails failed"; exit 1; }

@@ -245,6 +245,7 @@ struct TasksSettings: View {
                       systemImage: "exclamationmark.triangle")
                     .font(.caption).foregroundStyle(Color.warningText)
                 if watching == x.routine {
+                    Text(Self.watchHint).font(.caption).foregroundStyle(.secondary)
                     Button(L("Cancel", "Abbrechen")) { tokenTask?.cancel() }
                 } else {
                     Button(L("Get the token …", "Schlüssel holen …")) { tokenTask = Task { await fetchToken(routine: x.routine) } }
@@ -591,6 +592,7 @@ struct TasksSettings: View {
                                     Text(L("Waiting for the token: on the page, Trigger › + › API › Generate token, then copy it.",
                                            "Warte auf den Token: auf der Seite Trigger › + › API › Generate token, dann kopieren."))
                                         .font(.caption).foregroundStyle(.secondary)
+                                    Text(Self.watchHint).font(.caption).foregroundStyle(.secondary)
                                     Button(L("Cancel", "Abbrechen")) { tokenTask?.cancel() }.buttonStyle(.link)
                                 } else {
                                     Button(L("Get the token …", "Token holen …")) { tokenTask = Task { await fetchToken(routine: r) } }
@@ -610,6 +612,12 @@ struct TasksSettings: View {
             Text(L("Each routine's token is kept in the keychain (deploy-center-tasks) and goes to curl on stdin only. Of each Claude login only its id is read; accounts are named as you named them in Deploy Center.",
                    "Der Token jeder Routine liegt im Schlüsselbund (deploy-center-tasks) und geht nur über stdin an curl. Von jeder Claude-Anmeldung wird nur die ID gelesen; Konten heißen so, wie du sie in Deploy Center benannt hast."))
         }
+    }
+
+    /// What the clipboard watch of `fetchToken` takes, shown while it runs ("Cancel" stops it).
+    static var watchHint: String {
+        L("Only a copied text that starts with “sk-ant-” is used; anything else is dropped at once.",
+          "Genutzt wird nur ein kopierter Text, der mit „sk-ant-“ beginnt; alles andere wird sofort verworfen.")
     }
 
     static func daysText(_ d: [Int]) -> String {
