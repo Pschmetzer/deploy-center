@@ -129,6 +129,33 @@ expect "github deployment: a failed start is a failure" "$(grep -c 'state=failur
 : > "$tmp/gh.log"; gd DEPLOYS_PROJECT=other-app DEPLOYS_STATE=READY
 expect "github deployment: a project not in the map makes no call" "$(wc -c < "$tmp/gh.log" | tr -d ' ')" 0
 
+# 9b. post-deploy-grafana-annotation.sh: one POST, the token only on curl's stdin, https only; post-deploy-sentry-release.sh: a deploy on the sha
+mkdir -p "$tmp/grbin"
+cat > "$tmp/grbin/curl" <<'SH'
+#!/bin/bash
+echo "curl $*" >> "$GR_LOG"; cat >> "$GR_LOG"
+prev=""; for a in "$@"; do [ "$prev" = --data-binary ] && printf '%s\n' "$a" >> "$GR_LOG"; prev="$a"; done
+printf '200'
+SH
+cat > "$tmp/grbin/sentry-cli" <<'SH'
+#!/bin/bash
+echo "sentry-cli $*" >> "$GR_LOG"
+SH
+chmod +x "$tmp/grbin/curl" "$tmp/grbin/sentry-cli"
+gr() { env -i PATH="$tmp/grbin:$PATH" GR_LOG="$tmp/gr.log" DEPLOYS_PLATFORM=vercel DEPLOYS_PROJECT=example-web DEPLOYS_SHA=abc1234def "$@" bash "$EX"; }
+: > "$tmp/gr.log"; EX=examples/post-deploy-grafana-annotation.sh gr GRAFANA_URL=https://grafana.example.test GRAFANA_TOKEN=glsa_fixture
+expect "grafana: one call to /api/annotations" "$(grep -c 'grafana.example.test/api/annotations' "$tmp/gr.log")" 1
+expect "grafana: the token is not on the command line" "$(grep '^curl ' "$tmp/gr.log" | grep -c glsa_fixture)" 0
+expect "grafana: the text names the project and the commit" "$(grep -q 'example-web started on vercel, abc1234' "$tmp/gr.log" && echo yes)" yes
+: > "$tmp/gr.log"; EX=examples/post-deploy-grafana-annotation.sh gr GRAFANA_URL=http://grafana.example.test GRAFANA_TOKEN=glsa_fixture
+expect "grafana: an http address is refused, no call" "$(wc -c < "$tmp/gr.log" | tr -d ' ')" 0
+: > "$tmp/gr.log"; EX=examples/post-deploy-grafana-annotation.sh gr
+expect "grafana: without a URL and token it does nothing" "$(wc -c < "$tmp/gr.log" | tr -d ' ')" 0
+: > "$tmp/gr.log"; EX=examples/post-deploy-sentry-release.sh gr DEPLOYS_TARGET=preview
+expect "sentry: a deploy on the sha, in the environment" "$(grep -c 'sentry-cli releases deploys abc1234def new -e preview' "$tmp/gr.log")" 1
+: > "$tmp/gr.log"; EX=examples/post-deploy-sentry-release.sh gr DEPLOYS_SHA='x; rm -rf /'
+expect "sentry: a sha that is not hex makes no call" "$(wc -c < "$tmp/gr.log" | tr -d ' ')" 0
+
 # 10. the gh extension hands every argument to deploys, with source gh
 printf '#!/bin/bash\necho "[$DEPLOYS_SOURCE] $*"\n' > "$tmp/ghbin/fake-deploys"; chmod +x "$tmp/ghbin/fake-deploys"
 expect "gh deploys: arguments unchanged, source gh" "$(DEPLOYS_BIN="$tmp/ghbin/fake-deploys" bash integrations/gh-extension/gh-deploys explain "a b" --json)" "[gh] explain a b --json"

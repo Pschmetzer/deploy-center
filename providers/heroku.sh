@@ -113,9 +113,9 @@ heroku_call() {
 heroku_valid() { case "$1" in ''|-*|*[!a-z0-9-]*) return 1 ;; esac; }
 
 # Every app: Heroku sends 200 per answer and, for more, status 206 with a Next-Range header
-# ("id ]<uuid>..; max=200"), which goes back as the Range of the next call. At most 20 pages.
+# ("id ]<uuid>..; max=200"), which goes back as the Range of the next call (the same one twice ends the read with a reason).
 heroku_apps() {
-  local out range="" hf pf n=0 next rc outer="${HEROKU_HEADERS:-}"
+  local out range="" hf pf next rc outer="${HEROKU_HEADERS:-}"
   hf="$(mktemp)"; pf="$(mktemp)"
   while :; do
     : > "$hf"; rc=0
@@ -127,7 +127,7 @@ heroku_apps() {
     next="$(tr -d '\r' < "$hf" | awk 'tolower($1) == "next-range:" { $1 = ""; sub(/^ +/, ""); print }' | tail -n 1)"
     [ -n "$next" ] || break
     case "$next" in *[!A-Za-z0-9\ \]\[.\;=,:_-]*) rm -f "$hf" "$pf"; echo "Heroku sent a Next-Range that cannot be used" >&2; return 1 ;; esac
-    n=$((n + 1)); [ "$n" -lt 20 ] || { rm -f "$hf" "$pf"; echo "Heroku: more than 4000 apps, stopped reading" >&2; return 1; }
+    [ "$next" != "$range" ] || { rm -f "$hf" "$pf"; echo "Heroku repeats a Next-Range; not all apps were read" >&2; return 1; }
     range="$next"
   done
   jq -sc 'add' "$pf"; rc=$?

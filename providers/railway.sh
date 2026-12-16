@@ -126,31 +126,29 @@ railway_ids() {  # railway_ids <id>: sets RW_S and RW_E, rc 1 when it is not one
 
 # The services of every project as one flat list: {project, projectId, sname, sid, eid, dep}.
 railway_items() {
-  local d all='{"projects":{"edges":[]}}' after="" n=0 more
-  # Projects come 50 at a time; pageInfo says whether another page follows (at most 20 pages).
-  while [ "$n" -lt 20 ]; do
+  local d all='{"projects":{"edges":[]}}' after="" more
+  # Projects come 50 at a time; pageInfo says whether another page follows (the same cursor twice ends it).
+  while :; do
     d="$(railway_gql "$RAILWAY_LIST_Q" "$(jq -nc --arg a "$after" 'if $a == "" then {} else {a:$a} end')")" || return 1
     # Both documents go in through stdin: --argjson is capped near 128 KiB, a 50-project page is not.
     all="$(printf '%s\n%s\n' "$all" "$d" | jq -sc '.[0] as $a | .[1] as $b | $a | .projects.edges += ($b.projects.edges // [])' 2>/dev/null)" \
       || { echo "Railway answered without a project list" >&2; return 1; }
     more="$(printf '%s' "$d" | jq -r 'if .projects.pageInfo.hasNextPage == true then (.projects.pageInfo.endCursor // "") else "" end' 2>/dev/null)"
     [ -n "$more" ] && [ "$more" != "$after" ] || break
-    after="$more"; n=$((n+1))
-    [ "$n" -lt 20 ] || echo "Railway: more than 1000 projects; the list stops here" >&2
+    after="$more"
   done
-  # A project with more services than the first page: the rest page by page (at most 20 pages each).
-  local pid cur pd pn
+  # A project with more services than the first page: the rest page by page (the same cursor twice ends it).
+  local pid cur pd
   for pid in $(printf '%s' "$all" | jq -r '(.projects.edges // [])[].node | select(.services.pageInfo.hasNextPage == true and (.services.pageInfo.endCursor // "") != "") | .id' 2>/dev/null); do
     case "$pid" in ''|*[!A-Za-z0-9-]*) continue ;; esac
     cur="$(printf '%s' "$all" | jq -r --arg p "$pid" '(.projects.edges // [])[].node | select(.id == $p) | .services.pageInfo.endCursor')"
-    pn=0
-    while [ -n "$cur" ] && [ "$pn" -lt 20 ]; do
+    while [ -n "$cur" ]; do
       pd="$(railway_gql "$RAILWAY_SERVICES_Q" "$(jq -nc --arg p "$pid" --arg a "$cur" '{p:$p, a:$a}')")" || break
       all="$(printf '%s\n%s\n' "$all" "$pd" | jq -sc --arg p "$pid" '.[0] as $a | .[1] as $b | $a | .projects.edges |= map(if .node.id == $p then
           .node.services.edges += ($b.project.services.edges // []) | .node.services.pageInfo = ($b.project.services.pageInfo // {hasNextPage:false}) else . end)' 2>/dev/null)" || break
       more="$(printf '%s' "$pd" | jq -r 'if .project.services.pageInfo.hasNextPage == true then (.project.services.pageInfo.endCursor // "") else "" end' 2>/dev/null)"
       [ "$more" != "$cur" ] || break
-      cur="$more"; pn=$((pn+1))
+      cur="$more"
     done
   done
   # Environments and service instances: only the first page is read; say so when a project has more.

@@ -18,8 +18,6 @@ NORTHFLANK_API="${NORTHFLANK_API:-https://api.northflank.com/v1}"
 # The address the token goes to must be https (an override is for test servers behind https): any other
 # is refused, and the calls then fail at once on a name that does not exist, instead of sending the token in the clear.
 case "$NORTHFLANK_API" in https://*) ;; *) echo "Northflank: NORTHFLANK_API must be an https:// address; it is not used" >&2; NORTHFLANK_API="https://refused.invalid" ;; esac
-# Pages read of one list at most (100 items each): a runaway cursor ends, it does not loop.
-NORTHFLANK_MAX_PAGES="${NORTHFLANK_MAX_PAGES:-20}"
 
 _sl="$(dirname "${BASH_SOURCE[0]}")/../lib/standalone.sh"
 # shellcheck source=../lib/standalone.sh
@@ -58,7 +56,7 @@ northflank_call() {
 # northflank_pages PATH KEY: every page of a list as one JSON array of its items (.data.<KEY>),
 # following the cursor Northflank returns (.data.pagination or .pagination: hasNextPage, cursor).
 northflank_pages() {
-  local path="$1" key="$2" sep="?" cursor="" out n=0 pages="" next
+  local path="$1" key="$2" sep="?" cursor="" out pages="" next
   case "$path" in *\?*) sep="&" ;; esac
   while :; do
     out="$(northflank_call GET "${path}${sep}per_page=100${cursor:+&cursor=$cursor}")" || return 1
@@ -68,7 +66,7 @@ northflank_pages() {
     next="$(printf '%s' "$out" | jq -r '(.pagination // .data.pagination // {}) | if .hasNextPage == true then (.cursor // "") else "" end')"
     [ -n "$next" ] || break
     case "$next" in *[!A-Za-z0-9._=-]*) echo "Northflank sent a cursor that cannot be used" >&2; return 1 ;; esac
-    n=$((n + 1)); [ "$n" -lt "$NORTHFLANK_MAX_PAGES" ] || { echo "Northflank: more than $NORTHFLANK_MAX_PAGES pages, stopped reading" >&2; return 1; }
+    [ "$next" != "$cursor" ] || { echo "Northflank repeats a cursor; not all of the $key were read" >&2; return 1; }
     cursor="$next"
   done
   printf '%s' "$pages" | jq -cs 'add // []'

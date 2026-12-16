@@ -84,7 +84,7 @@ minutes does not make the container "unhealthy".
 | `DEPLOYS_JOB_STATE` | how each job did last (`rc`, `at`, failures in a row), as JSON; default: the heartbeat file plus `.jobs.json` |
 | `DEPLOYS_JOB_MAX_FAILS` | a job that failed this often in a row makes the healthcheck unhealthy (default 3) |
 | `DEPLOYS_SCHEDULER_STAGGER` | seconds between the first runs of the `every` jobs after a start, so they do not all ask GitHub at once (default 60) |
-| `DEPLOYS_PING_URL` | an `https://` URL asked after every job that worked (healthchecks.io, Uptime Kuma push): a dead man's switch |
+| `DEPLOYS_PING_URL` | an `https://` URL asked after every job that worked (healthchecks.io, Uptime Kuma push): a dead man's switch. After a job that failed, `<url>/fail` is asked (the Healthchecks.io way) |
 
 The scheduler writes a heartbeat (`/tmp/scheduler.heartbeat`) at every look, and the healthcheck says "unhealthy" when it is more
 than 5 minutes old. [`compose.example.yml`](compose.example.yml) runs it as a service with a read-only root file system, no

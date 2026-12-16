@@ -223,6 +223,7 @@ For tests and unusual setups; none is needed in normal use.
 | `DEPLOYS_VERCEL_ANY_SHA` | `1`: a production `--sha` that GitHub says is not on the remembered branch (a fork, another branch) is deployed anyway; without it, refused (FEA-042) |
 | `NETLIFY_API`, `CLOUDFLARE_API_BASE`, `DIGITALOCEAN_API` | Another API address (test servers); `https://` only: anything else is refused and the calls fail without sending the key |
 | `DEPLOYS_NETLIFY_POLLS` | How often a Netlify start looks for its new deploy |
+| `DEPLOYS_NETLIFY_ACCOUNT` | The Netlify account (team) slug: list only its sites, not those of every team the token can see |
 | `DEPLOYS_CLOUDFLARE_SELFTEST_TRIES` | Rounds of the Cloudflare self-test (5 s each) |
 | `DEPLOYS_CLOUDFLARE_TOGGLE` | Cloudflare: switch push builds on just for a start |
 | `DEPLOYS_CLOUDFLARE_SELFTEST_TTL` | Seconds a Cloudflare self-test counts for its project (30 days) |

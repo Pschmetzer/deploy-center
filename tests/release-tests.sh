@@ -452,12 +452,16 @@ with zipfile.ZipFile(sys.argv[1], "w") as z:
 PY
 printf 'Notes\n' > "$tmp/notes.md"
 sig="$(printf 'A%.0s' $(seq 1 86))=="
-acast() { python3 -I scripts/appcast.py --appcast "$tmp/ac.xml" --version 1.2.3 --url https://example.com/a.zip --length 10 --signature "$sig" --notes "$tmp/notes.md" "$@" 2>&1; }
+acast() { python3 -I scripts/appcast.py --appcast "$tmp/ac.xml" --version 1.2.3 --url https://example.com/rel.zip --length "$(wc -c < "$tmp/rel.zip" | tr -d ' ')" --signature "$sig" --notes "$tmp/notes.md" "$@" 2>&1; }
 out="$(acast --zip "$tmp/rel.zip" --min-os 14.0)"; expect "appcast: --min-os that differs from the zip fails" "$?" 1
 contains "appcast: says what the app asks for" "$out" "asks for macOS 15.0"
 out="$(acast --zip "$tmp/rel.zip")"; expect "appcast: the zip's minimum is taken" "$?" 0
 contains "appcast: writes the app's minimum, not a framework's" "$(cat "$tmp/ac.xml")" "<sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>"
 out="$(acast --zip "$tmp/rel.zip" --min-os 15.0)"; expect "appcast: a matching --min-os passes" "$?" 0
+out="$(acast --zip "$tmp/rel.zip" --length 11)"; expect "appcast: a --length that is not the zip's size fails" "$?" 1
+contains "appcast: says the real size" "$out" "bytes"
+out="$(acast --zip "$tmp/rel.zip" --url https://example.com/other.zip)"; expect "appcast: a --url that does not name the zip fails" "$?" 1
+contains "appcast: names both files" "$out" "other.zip"
 
 # check-links.py --external: a failure is asked again, the allow list skips known false alarms and expires.
 out="$(cd "$repo/scripts" && python3 -I - "$tmp/allow.txt" <<'PY'

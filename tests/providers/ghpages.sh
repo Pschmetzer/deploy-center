@@ -74,6 +74,14 @@ expect "url --dashboard" "$(ghpages_url alpha --dashboard)" "https://github.com/
 : > "$CALLS"
 d="$(ghpages_deploy_json alpha 2>/dev/null)"
 expect "deploy: one dispatch POST with the branch as the body" "$(grep -c '^curl POST .*/workflows/pages.yml/dispatches' "$CALLS"):$(grep '^body ' "$CALLS" | sed 's/^body //')" '1:{"ref":"main"}'
+# workflow_dispatch inputs: --input name=value goes in as "inputs"; a bad name is refused before anything is sent
+: > "$CALLS"
+ghpages_deploy_json alpha --input environment=production --input dry_run=false >/dev/null 2>&1
+expect "deploy: --input goes into the dispatch body" "$(grep '^body ' "$CALLS" | sed 's/^body //')" '{"ref":"main","inputs":{"environment":"production","dry_run":"false"}}'
+: > "$CALLS"
+expect "deploy: a bad input name is refused, nothing is sent" "$( ( (ghpages_deploy_json alpha --input 'a b=1') >/dev/null 2>&1; echo $?:$(grep -c '^curl' "$CALLS")) )" "1:0"
+: > "$CALLS"
+ghpages_deploy_json alpha >/dev/null 2>&1
 expect "deploy: the run is not listed yet: queued, no id" "$(echo "$d" | jq -c '[.id, .phase, .url]')" '[null,"queued","https://example.github.io/alpha/"]'
 printf '%s\n200\n' "$(head -n 1 tests/fixtures/ghpages/GET_repos_example_alpha_actions_workflows_pages.yml_runs_per_page_5_branch_main.json | jq -c '.workflow_runs |= ([{"id":5000000003,"status":"queued","conclusion":null,"head_sha":"4d4d4d4","head_branch":"main","event":"workflow_dispatch","created_at":"2026-03-03T10:00:00Z","html_url":"https://github.com/example/alpha/actions/runs/5000000003"}] + .)')" > "$tmp/newrun.json"
 NEWRUN="$tmp/newrun.json" ghpages_deploy_json alpha > "$tmp/dj" 2>/dev/null

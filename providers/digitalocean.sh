@@ -506,7 +506,7 @@ digitalocean_rollback() {
     fi
     [ -n "$want" ] && die "DigitalOcean: cannot roll $app back to $c: $(echo "$v" | jq -r '.error.message // "not valid"')"
   done
-  [ -n "$target" ] || die "DigitalOcean: $app has no earlier deployment that can be rolled back to"
+  [ -n "$target" ] || die "DigitalOcean: $app has no earlier deployment that can be rolled back to (looked at the 5 newest candidates among the last 20 deployments; name a deployment id to go further back)"
   local out
   out="$(digitalocean_call POST "/v2/apps/$id/rollback" "$(jq -nc --arg d "$target" '{deployment_id:$d, skip_pin:true}')")" \
     || die "DigitalOcean: could not roll back to $target"

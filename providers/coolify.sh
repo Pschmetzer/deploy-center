@@ -48,6 +48,23 @@ coolify_off_edit() {
   return "$rc"
 }
 
+# A pin that is not undone yet (--sha deploys pin the application's commit for a moment): written before the PATCH,
+# removed when the commit is put back. A kill -9 or a power cut leaves it, and `deploys coolify unpin` (or the
+# doctor, which names the applications) finds it. {"<uuid>": {"app", "before", "sha", "at"}}
+coolify_pins_file() {
+  local d f; d="$(coolify_config_dir)"; f="$d/coolify-pins.json"
+  mkdir -p "$d" && chmod 700 "$d" 2>/dev/null
+  [ -s "$f" ] || (umask 077; echo '{}' > "$f")
+  echo "$f"
+}
+coolify_pins_edit() {
+  local f tmp lk="" rc=0; f="$(coolify_pins_file)"; tmp="$(umask 077; mktemp "$f.XXXXXX")"
+  if declare -F file_lock >/dev/null && file_lock "$f" 60; then lk=1; fi
+  jq "$@" "$f" > "$tmp" && mv "$tmp" "$f" && chmod 600 "$f" || { rm -f "$tmp"; rc=1; }
+  [ -z "$lk" ] || file_unlock "$f"
+  return "$rc"
+}
+
 # The instance, without a trailing slash or /api/v1 (both are accepted as input).
 coolify_base() {
   local u="${COOLIFY_URL:-}" f
@@ -362,8 +379,26 @@ coolify_on_one() {
 
 # Put an application's git_commit_sha back after a pinned deploy; says so when that fails.
 coolify_unpin() {  # coolify_unpin <id> <value before> <pinned sha> [<name>]
-  coolify_call PATCH "/applications/$1" "$(jq -nc --arg s "$2" '{git_commit_sha:$s}')" >/dev/null \
-    || echo "Warning: the Coolify application ${4:-$1} is still pinned to $3. Set its Git commit back to $2 (Configuration > Source)." >&2
+  if coolify_call PATCH "/applications/$1" "$(jq -nc --arg s "$2" '{git_commit_sha:$s}')" >/dev/null; then
+    coolify_pins_edit --arg id "$1" 'del(.[$id])' 2>/dev/null || true
+  else
+    echo "Warning: the Coolify application ${4:-$1} is still pinned to $3. Set its Git commit back to $2 (Configuration > Source), or run: deploys coolify unpin" >&2
+  fi
+}
+
+# deploys coolify unpin [<application>]: put back the commit of every application a --sha deploy left pinned
+# (the record is written before the pin, so a killed deploy is found here).
+coolify_cli_unpin() {
+  local want="${1:-}" id rec app before sha n=0
+  for id in $(jq -r 'keys[]' "$(coolify_pins_file)" 2>/dev/null); do
+    case "$id" in *[!A-Za-z0-9_-]*) continue ;; esac
+    rec="$(jq -c --arg id "$id" '.[$id]' "$(coolify_pins_file)")"
+    app="$(printf '%s' "$rec" | jq -r '.app // empty')"; before="$(printf '%s' "$rec" | jq -r '.before // "HEAD"')"; sha="$(printf '%s' "$rec" | jq -r '.sha // empty')"
+    [ -z "$want" ] || [ "$want" = "$app" ] || [ "$want" = "$id" ] || continue
+    coolify_unpin "$id" "$before" "$sha" "${app:-$id}"
+    jq -e --arg id "$id" 'has($id) | not' "$(coolify_pins_file)" >/dev/null 2>&1 && { echo "Coolify: ${app:-$id} is back on ${before}."; n=$((n + 1)); }
+  done
+  [ "$n" -gt 0 ] || [ -n "$(jq -r 'keys[]' "$(coolify_pins_file)" 2>/dev/null)" ] || echo "Coolify: no application is left pinned."
 }
 
 # coolify_deploy_json <app> [preview] [sha]
@@ -398,6 +433,8 @@ coolify_deploy_json() {
     # Interrupted between pin and unpin: put the commit back before going, or every later push
     # would build the pinned one.
     trap 'coolify_unpin "$id" "$pinned" "$sha" "$app"; rm -f "$lock"; eval "trap - INT TERM HUP; $saved_traps"; exit 130' INT TERM HUP
+    # Written down first: a kill -9 or a power cut before the commit is put back leaves this record for `coolify unpin`.
+    coolify_pins_edit --arg id "$id" --arg b "$pinned" --arg s "$sha" --arg a "$app" '.[$id] = {app:$a, before:$b, sha:$s, at:(now|floor)}' 2>/dev/null || true
     coolify_call PATCH "/applications/$id" "$(jq -nc --arg s "$sha" '{git_commit_sha:$s}')" >/dev/null \
       || { eval "trap - INT TERM HUP; $saved_traps"; rm -f "$lock"; die "Coolify: could not pin $app to $sha"; }
   fi
@@ -656,9 +693,10 @@ coolify_doctor() {
     else n=null; err="$(tail -n 1 "$e")"; fi
     rl="$(coolify_ratelimit "$h")"; rm -f "$e" "$h"
   fi
+  local pins; pins="$(jq -c '[.[] | .app // empty]' "$(coolify_pins_file)" 2>/dev/null)" || pins='[]'
   jq -n --arg src "$src" --argjson ok "$ok" --arg err "$err" --argjson n "${n:-null}" \
-    --arg base "$base" --arg usrc "$usrc" --arg ver "$ver" --argjson rl "${rl:-null}" \
-    '{provider:"coolify", url:(if $base == "" then null else $base end), urlSource:$usrc,
+    --arg base "$base" --arg usrc "$usrc" --arg ver "$ver" --argjson rl "${rl:-null}" --argjson pins "${pins:-[]}" \
+    '{provider:"coolify", pinnedOpen:$pins, url:(if $base == "" then null else $base end), urlSource:$usrc,
       https:($base | startswith("https://")), key:$src, tokenOk:$ok,
       error:(if $err == "" then null else $err end), version:(if $ver == "" then null else $ver end), apps:$n,
       expiresAt:null, rateLimit:$rl}'

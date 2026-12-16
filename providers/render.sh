@@ -104,7 +104,7 @@ render_call() {
 }
 
 render_services() {
-  local cursor="" page all="[]" pages=0
+  local cursor="" page all="[]" prev=""
   while :; do
     # `|| return`: inside $(...) set -e is off, and a failed page used to loop here for ever.
     page="$(render_call GET "/services?limit=100${cursor:+&cursor=$(jq -rn --arg c "$cursor" '$c|@uri')}")" || return 1
@@ -114,7 +114,10 @@ render_services() {
     cursor="$(echo "$page" | jq -r '.[-1].cursor // empty')"
     # No cursor on the last row: asking again with none would start over, and over, for ever.
     [ -n "$cursor" ] || break
-    pages=$((pages + 1)); [ "$pages" -lt 100 ] || { echo "Render: more than 100 pages of services; the list stops here" >&2; break; }
+    # The same cursor twice: a host that ignores it would hand out the same page for ever, and the
+    # list so far is not the whole list. A reason, never a silent hole.
+    [ "$cursor" != "$prev" ] || { echo "Render: the service list repeats a page; not all services were read" >&2; return 1; }
+    prev="$cursor"
   done
   echo "$all" | jq '[.[].service]'
 }
