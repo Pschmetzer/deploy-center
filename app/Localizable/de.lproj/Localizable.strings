@@ -58,3 +58,4 @@
 "On" = "An";
 "Speed mode on: ${on}" = "Speed-Modus an: ${on}";
 "Hide project names" = "Projektnamen verbergen";
+"Only until this hour (0 to 23)" = "Nur bis zu dieser Stunde (0 bis 23)";

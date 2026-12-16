@@ -2162,8 +2162,6 @@ struct ContentView: View {
             .contextMenu { rowMenu(item) }
             // From a list that could not be loaded again: grey (no colour, the text keeps its contrast).
             .saturation(StaleList.greyed(item.platform, failed: failedLists, loadedAt: store.loadedAt) ? 0 : 1)
-            // ⌘-click ticks or unticks, as in other Mac lists.
-            .simultaneousGesture(TapGesture().modifiers(.command).onEnded { if ListKeys.canTick(item) { tick(item) } })
             .tag(Store.key(item))
     }
 

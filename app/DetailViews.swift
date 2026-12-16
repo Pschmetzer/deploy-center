@@ -182,7 +182,7 @@ struct BuildLog: View {
                     guard !store.observer else { return }
                     if let j = rebuildJob { store.retry([j]) } else { store.deployOne(live, preview: false) }
                 }
-                if rebuildJob?.clearCache != true {
+                if live.platform == .render && rebuildJob?.clearCache != true {
                     Button(L("Build again without the cache", "Ohne Cache nochmal bauen")) {
                         guard !store.observer else { return }
                         let j = rebuildJob
