@@ -83,8 +83,11 @@ struct DeployWindowConfig: Equatable {
         guard let data, let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
               let rules = root["deny"] as? [[String: Any]] else { return DeployWindowConfig() }
         return DeployWindowConfig(deny: rules.map { r in
-            Rule(days: (r["days"] as? [String] ?? []).map { String($0.lowercased().prefix(3)) }, dates: r["dates"] as? [String] ?? [],
-                 from: r["from"] as? String, to: r["to"] as? String, reason: r["reason"] as? String,
+            // A hand-written number stays (as text), so saving reports it instead of dropping it.
+            func texts(_ v: Any?) -> [String] { (v as? [Any] ?? []).map { $0 as? String ?? "\($0)" } }
+            func text(_ v: Any?) -> String? { v.map { $0 as? String ?? "\($0)" } }
+            return Rule(days: texts(r["days"]).map { String($0.lowercased().prefix(3)) }, dates: texts(r["dates"]),
+                 from: text(r["from"]), to: text(r["to"]), reason: text(r["reason"]),
                  extra: r.filter { !["days", "dates", "from", "to", "reason"].contains($0.key) })
         })
     }

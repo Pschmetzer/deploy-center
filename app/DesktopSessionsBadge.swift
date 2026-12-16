@@ -95,6 +95,17 @@ enum DesktopSessionsBadgeText {
         guard let prompt = String(data: d, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines), !prompt.isEmpty,
               let q = prompt.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed.subtracting(CharacterSet(charactersIn: "&=+#?"))),
               let url = URL(string: "claude://code/new?q=" + q) else { return noneForAccount() }
+        // A link that long is cut or refused: the prompt goes to the clipboard and Claude opens an empty session.
+        if url.absoluteString.count > 12_000, let empty = URL(string: "claude://code/new") {
+            Pasteboard.copy(prompt)
+            NSWorkspace.shared.open(empty)
+            let n = NSAlert()
+            n.messageText = L("Prompt copied", "Prompt kopiert")
+            n.informativeText = L("It is too long for a link. Paste it into the new Claude session (⌘V) and send it.",
+                                  "Für einen Link ist er zu lang. Füge ihn in der neuen Claude-Sitzung ein (⌘V) und sende ihn.")
+            n.runModal()
+            return
+        }
         NSWorkspace.shared.open(url)
     }
 

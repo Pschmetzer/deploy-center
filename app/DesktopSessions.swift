@@ -189,14 +189,19 @@ final class DesktopSessionsMonitor: ObservableObject {
         done.runModal()
     }
 
+    private var failures = 0
+
     func refresh() async {
         guard UserDefaults.standard.object(forKey: LocalSessionsMonitor.key) as? Bool ?? true else { return }
         do {
             let s = try await Tool.json(["desktop-sessions", "--json"], as: DesktopSessionsSnapshot.self, timeout: 60)
             if s != snapshot { snapshot = s }
+            failures = 0
             tell(s)
         } catch {
-            if snapshot != nil { snapshot = nil }
+            // One failed read keeps what is shown (no flicker); after three in a row it is too old to show.
+            failures += 1
+            if failures >= 3, snapshot != nil { snapshot = nil }
         }
     }
 
@@ -233,7 +238,12 @@ final class DesktopSessionsMonitor: ObservableObject {
             }
         }
         // Only keys still shown are kept, so the memory does not grow without end.
-        d.set(Array(seen.intersection(live)), forKey: seenKey)
+        // A session missing from one scan keeps its "already told": only after two scans in a row is it forgotten.
+        let missingKey = seenKey + "Missing"
+        let before = Set(d.array(forKey: missingKey) as? [String] ?? [])
+        let missing = seen.subtracting(live).subtracting(before)
+        d.set(Array(missing), forKey: missingKey)
+        d.set(Array(seen.intersection(live).union(missing)), forKey: seenKey)
     }
 
     /// The caps for stopped notices: the times of the last ones sent, kept for a day.
@@ -260,10 +270,20 @@ enum NudgeSetting {
                   let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return true }
             return (o["enabled"] as? Bool) ?? true
         }
-        set {
+        set { _ = save(newValue) }
+    }
+    /// Sets `enabled`, keeps the file's other keys; false when it could not be written (or is not readable JSON).
+    @discardableResult static func save(_ on: Bool) -> Bool {
+            var o: [String: Any] = [:]
+            if FileManager.default.fileExists(atPath: url.path) {
+                guard let d = try? Data(contentsOf: url),
+                      let x = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return false }
+                o = x
+            }
+            o["enabled"] = on
+            guard let d = try? JSONSerialization.data(withJSONObject: o, options: [.prettyPrinted, .sortedKeys]) else { return false }
             try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try? Data("{\"enabled\": \(newValue)}\n".utf8).write(to: url, options: .atomic)
-        }
+            return (try? d.write(to: url, options: .atomic)) != nil
     }
 }
 
@@ -292,7 +312,7 @@ enum IdleHoursSetting {
                   let x = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return false }
             o = x
         }
-        o["idleHours"] = min(max(hours, 1), 48)
+        o["idleHours"] = max(hours, 1)
         guard let d = try? JSONSerialization.data(withJSONObject: o, options: [.prettyPrinted, .sortedKeys]) else { return false }
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         return (try? d.write(to: url, options: .atomic)) != nil
@@ -310,7 +330,7 @@ struct DesktopSessionsSettings: View {
                     hours = $0; failed = false
                     Task { await DesktopSessionsMonitor.shared.refresh() }
                 } else { failed = true }
-            }), in: 1...48) {
+            }), in: 1...max(720, hours)) {
                 Text(L("Ending finished sessions after \(hours) h idle", "Fertige Sitzungen beenden nach \(hours) Std. Leerlauf"))
             }
             Text(L("Used by the menu, deploys desktop-sessions and Claude. Sessions are only ended after you confirm; nothing runs on a timer.",
@@ -365,7 +385,7 @@ struct DesktopSessionsMenuSection: View {
                 }.disabled(n == 0)
                 Toggle(L("Keep idle sessions going automatically", "Untätige Sitzungen automatisch weiterlaufen lassen"), isOn: Binding(
                     get: { nudge },
-                    set: { nudge = $0; NudgeSetting.enabled = $0 }))
+                    set: { if NudgeSetting.save($0) { nudge = $0 } else { NSSound.beep() } }))
                 Toggle(L("Notify when a session stopped (limit, error, cut off)", "Melden, wenn eine Sitzung stehen bleibt (Limit, Fehler, Abbruch)"), isOn: $stoppedNotify)
                 Text(L("Deploy Center ends a session's process only after you confirm and resumes nothing. Archiving: the Claude capsule in the main window queues it, Claude archives.", "Deploy Center beendet den Prozess einer Sitzung nur nach deiner Bestätigung und setzt nichts fort. Archivieren: die Claude-Kapsel im Hauptfenster merkt vor, Claude archiviert."))
             }

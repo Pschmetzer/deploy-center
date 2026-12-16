@@ -28,6 +28,19 @@ enum CleanBackup {
     }
 
     /// A folder name for the backup of one worktree: "<repo>-<last folder>".
+/// The `.env*` files of a worktree, also those of a monorepo's packages (apps/web/.env), relative to it.
+    static func envFilePaths(root: String) -> [String] {
+        let fm = FileManager.default
+        func list(_ p: String) -> [String] { (try? fm.contentsOfDirectory(atPath: p)) ?? [] }
+        var out = envFiles(in: list(root))
+        for group in ["apps", "packages", "services"] {
+            for pkg in list(root + "/" + group).sorted() {
+                out += envFiles(in: list(root + "/" + group + "/" + pkg)).map { "\(group)/\(pkg)/\($0)" }
+            }
+        }
+        return out
+    }
+
     static func folderName(_ item: CleanReport.Item) -> String {
         let clean = { (s: String) in String(s.map { $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" || $0 == "." ? $0 : "_" }) }
         return clean((item.repo as NSString).lastPathComponent) + "-" + clean((item.path as NSString).lastPathComponent)
@@ -51,7 +64,7 @@ enum CleanBackup {
             }
             if let d = try? Data(contentsOf: src.appendingPathComponent(".git")), let t = String(data: d, encoding: .utf8) { info += "dotgit: \(t)" }
             guard (try? PrivateFile.write(Data(info.utf8), to: dir.appendingPathComponent("info.txt"))) != nil else { continue }
-            for f in envFiles(in: (try? fm.contentsOfDirectory(atPath: w.path)) ?? []) {
+            for f in envFilePaths(root: w.path) {
                 if let d = try? Data(contentsOf: src.appendingPathComponent(f)) { try? PrivateFile.write(d, to: dir.appendingPathComponent(f)) }
             }
             n += 1

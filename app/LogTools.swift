@@ -57,13 +57,13 @@ enum LogTools {
         (#"\bhttps?://[A-Fa-f0-9]{16,}@[A-Za-z0-9.-]*sentry[A-Za-z0-9./-]*"#, "[SENTRY DSN]"),
         // NAME=value, NAME: value, "name": "value", for names that say secret (VERCEL_TOKEN, x-api-key,
         // aws_secret_access_key, AccountKey=, ...): the script's rule, so "tokens: 12" stays as it is.
-        (#"\b((?i:[A-Za-z0-9_.-]*?(?:token|secret|password|passwd|pwd|api[_-]?key|access[_-]?key|private[_-]?key|[_-]key|accountkey|authorization|auth|credentials?|dsn))["']?\s*[:=]\s*)((?i:bearer|basic|token|bot)\s+)?("[^"]*"|'[^']*'|[^\s"',;]+)"#, "$1$2[HIDDEN]"),
+        (#"\b((?i:[A-Za-z0-9_.-]*?(?:token|secret|password|passwd|pwd|api[_-]?key|access[_-]?key|private[_-]?key|[_-]key|accountkey|authorization|auth|credentials?|dsn))["']?\s*[:=]\s*)((?i:bearer|basic|token|bot)\s+)?(?!(?:[1-5]\d\d|true|false|null|ok)(?:[\s,;]|$))("[^"]*"|'[^']*'|[^\s"',;]+)"#, "$1$2[HIDDEN]"),
         (#"(?i)\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,}"#, "$1 [HIDDEN]"),
         (#"(?i)\b((?:set-cookie|cookie)\s*:\s*).+"#, "$1[HIDDEN]"),
         // Signed URLs: the signature and credential parts of a query (S3, Azure SAS, GCS).
         (#"([?&](?i:sig|signature|x-amz-signature|x-amz-credential|x-amz-security-token|x-goog-signature|x-goog-credential)=)[^&\s"']+"#, "$1[HIDDEN]"),
         (#"(?i)(://[^/\s:@]+:)[^@\s/]+@"#, "$1[HIDDEN]@"),
-        (#"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"#, "[EMAIL]"),
+        (#"\b(?!(?:git|noreply)@)(?![A-Za-z0-9._%+-]+@users\.noreply\.)[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"#, "[EMAIL]"),
     ].map { (try! NSRegularExpression(pattern: $0.0), $0.1) }
 
     static func maskSecrets(_ text: String) -> String {

@@ -140,6 +140,7 @@ struct AutoDeploySettings: View {
     @State private var readError: String?
     @State private var message: String?
     @State private var dailyTime = AutoDeploySettings.time("09:00")
+    @State private var timeSave: Task<Void, Never>?
 
     private var choice: AutoDeployChoice { AutoDeployChoice.from(everyMinutes: status?.every?.minutes, dailyAt: status?.at) }
     /// An interval set in the terminal that the picker does not offer (2h, say): shown as it is.
@@ -178,8 +179,13 @@ struct AutoDeploySettings: View {
                 if choice == .daily {
                     DatePicker(L("Time", "Uhrzeit"), selection: $dailyTime, displayedComponents: .hourAndMinute)
                         .onChange(of: dailyTime) { _, _ in
+                            timeSave?.cancel()
                             guard Self.text(dailyTime) != status?.at else { return }
-                            Task { await apply(.daily, skipFailed: skipFailed) }
+                            // Waits for the typing or arrow keys to stop: one `schedule daily` call, not one per minute.
+                            timeSave = Task {
+                                try? await Task.sleep(for: .seconds(1))
+                                if !Task.isCancelled { await apply(.daily, skipFailed: skipFailed) }
+                            }
                         }
                 }
                 Toggle(L("Leave out projects whose last build failed at the same commit", "Projekte auslassen, deren letzter Build am selben Commit fehlschlug"), isOn: Binding(
