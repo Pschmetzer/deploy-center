@@ -13,9 +13,10 @@ af_bisect_save() {  # <key> <entry json or null>
 
 # The commits after good up to bad, oldest first, first parents only (what main went through).
 af_commits() {  # <owner/repo> <good> <bad>
-  gh api "repos/$1/compare/$2...$3" 2>/dev/null | jq -c '
-    (.commits | map({(.sha): (.parents[0].sha // "")}) | add // {}) as $p
-    | [(.commits | last | .sha // empty) | recurse($p[.] // empty | select($p[.] != null))] | reverse'
+  # All pages: one holds at most 250 commits, and a long red streak has more.
+  gh api --paginate "repos/$1/compare/$2...$3?per_page=100" 2>/dev/null | jq -cs '
+    [.[].commits[]] as $c | ($c | map({(.sha): (.parents[0].sha // "")}) | add // {}) as $p
+    | [($c | last | .sha // empty) | recurse($p[.] // empty | select($p[.] != null))] | reverse'
 }
 
 # One step. Returns 0 when Claude should be fired now (what was found is appended to the payload), 1 to wait.
