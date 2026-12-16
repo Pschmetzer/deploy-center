@@ -117,6 +117,14 @@ expect('calculator keyboard: Home goes to the minimum', await page.inputValue('#
 await page.keyboard.press('Tab');
 expect('calculator keyboard: Tab leaves the slider for another control', await page.evaluate(() => document.activeElement.id !== 'p' && document.activeElement !== document.body), true);
 
+// Currency sign: only the sign changes, from the link or the select; nothing is converted.
+await page.goto(`${base}/vercel-build-cost-calculator/?p=10&u=5&c=10&d=1&w=20&cur=eur`);
+expect('calculator: euro sign from the address', await page.textContent('#now'), '\u20ac100');
+await page.selectOption('#cur', 'usd');
+expect('calculator: switching back to the dollar sign', await page.textContent('#now'), '$100');
+await page.goto(`${base}/de/vercel-build-kosten-rechner/?p=10&u=5&c=10&d=1&w=20&cur=eur`);
+expect('Rechner: Eurozeichen', (await page.textContent('#save')).replace(/\u00a0/g, ' '), '80 \u20ac');
+
 // The language hint: a German browser on an English page gets a quiet link to the German page; no redirect.
 for (const [locale, path, want] of [['de-DE', '/guides/', 1], ['en-US', '/guides/', 0], ['de-DE', '/de/anleitungen/', 0]]) {
   const hctx = await browser.newContext({ locale });
