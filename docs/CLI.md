@@ -169,6 +169,7 @@ deploys updates [--json]                            # Homebrew and App Store upd
 deploys prs claude plan [--probe] [--json]          # every account: week used, reset, which is next
 deploys prs claude auto on|off|status               # switch to the Claude account with room whose week resets soonest
 deploys cloud-move [--yes] | on|off                   # ask sessions that need nothing of this Mac to continue in the cloud
+deploys opus-saver [--yes] [--json] | on|off|status   # on by default: while the week's usage is over the elapsed share + 10 points (or 70 %), ask idle Opus sessions to use Sonnet, and back afterwards
 deploys idle-archive [--yes] [--minutes 60] | on|off   # end Claude sessions that only wait and queue them for archiving
 deploys idle-archive duplicates [--yes] | on|off      # two sessions in one folder: end the idle one, tell the one that stays
 deploys login-items [--json] | off|on <label> [--yes]  # what starts with the Mac, with a switch for your agents
