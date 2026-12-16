@@ -106,7 +106,7 @@ enum DesktopSessionsText {
 
     /// The sessions the "End" question names, at most 12, each with its folder and account; the rest is counted.
     static func closeList(_ list: [DesktopSessionsSnapshot.Candidate]) -> String {
-        var lines = list.prefix(12).map { c -> String in
+        var lines = list.map { c -> String in
             let folder = c.title.isEmpty || c.folder.isEmpty ? "" : " – " + Demo.mask((c.folder as NSString).lastPathComponent)
             return "• " + Demo.mask(c.title.isEmpty ? c.folder : c.title) + folder + " (" + Demo.mask(c.account) + ")"
         }
@@ -137,10 +137,8 @@ final class DesktopSessionsMonitor: ObservableObject {
     @Published private(set) var snapshot: DesktopSessionsSnapshot?
     private var task: Task<Void, Never>?
     private let seenKey = "desktopSessionsSeen"
-    /// Notifications for stopped sessions are opt-in (the switch in the menu); at most `perHour` and `perDay` of them.
+    /// Notifications for stopped sessions are opt-in (the switch in the menu).
     static let stoppedKey = "desktopSessionsStoppedNotify"
-    private let sentKey = "desktopSessionsStoppedSent"
-    private let perHour = 6, perDay = 30
 
     /// Every five minutes (less often per PollPace) while the Claude Code line is switched on (the same switch as app/LocalSessions.swift).
     func start() {
@@ -208,6 +206,7 @@ final class DesktopSessionsMonitor: ObservableObject {
     /// One notification per session that newly became done or newly waits on you. The first look is the silent
     /// baseline, so a fresh install does not announce everything that is already there.
     private func tell(_ s: DesktopSessionsSnapshot) {
+        var stoppedNow = 0
         let d = UserDefaults.standard
         let first = d.object(forKey: seenKey) == nil
         var seen = Set(d.stringArray(forKey: seenKey) ?? [])
@@ -221,7 +220,10 @@ final class DesktopSessionsMonitor: ObservableObject {
                 seen.insert(key)
                 guard !first, d.object(forKey: "sessionNotifications") as? Bool ?? true else { continue }
                 if x.state == "stopped" {
-                    guard d.bool(forKey: Self.stoppedKey), allowStopped(d) else { continue }
+                    guard d.bool(forKey: Self.stoppedKey) else { continue }
+                    stoppedNow += 1
+                    // Never dropped: past three in one look, the rest is one summary.
+                    if stoppedNow > 3 { continue }
                     Notify.remind(L("A session stopped", "Eine Sitzung ist stehen geblieben"),
                                   L("\(DesktopSessionsText.name(x)) (\(Demo.mask(a.label))): \(DesktopSessionsText.reason(x)). Open it in Claude to continue.",
                                     "\(DesktopSessionsText.name(x)) (\(Demo.mask(a.label))): \(DesktopSessionsText.reason(x)). In Claude öffnen, um weiterzumachen."),
@@ -238,6 +240,9 @@ final class DesktopSessionsMonitor: ObservableObject {
             }
         }
         // Only keys still shown are kept, so the memory does not grow without end.
+        if stoppedNow > 3 {
+            Notify.remind(L("More sessions stopped", "Weitere Sitzungen stehen"), L("\(stoppedNow - 3) more sessions stopped.", "\(stoppedNow - 3) weitere Sitzungen sind stehen geblieben."), id: "desktop-sessions-more")
+        }
         // A session missing from one scan keeps its "already told": only after two scans in a row is it forgotten.
         let missingKey = seenKey + "Missing"
         let before = Set(d.array(forKey: missingKey) as? [String] ?? [])
@@ -246,14 +251,6 @@ final class DesktopSessionsMonitor: ObservableObject {
         d.set(Array(seen.intersection(live).union(missing)), forKey: seenKey)
     }
 
-    /// The caps for stopped notices: the times of the last ones sent, kept for a day.
-    private func allowStopped(_ d: UserDefaults) -> Bool {
-        let now = Date().timeIntervalSince1970
-        var sent = (d.array(forKey: sentKey) as? [Double] ?? []).filter { now - $0 < 86_400 }
-        guard sent.count < perDay, sent.filter({ now - $0 < 3_600 }).count < perHour else { return false }
-        sent.append(now); d.set(sent, forKey: sentKey)
-        return true
-    }
 }
 
 /// The switch for keeping idle sessions going: ~/.config/deploys/nudge.json {"enabled": …}, on when missing.
@@ -281,6 +278,27 @@ enum NudgeSetting {
                 o = x
             }
             o["enabled"] = on
+            return write(o)
+    }
+    /// The interval and window the nudge task honours (`deploys desktop-sessions nudge due`): every 30 min, always, when missing.
+    static var object: [String: Any] {
+        guard let d = try? Data(contentsOf: url), let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return [:] }
+        return o
+    }
+    static var everyMin: Int { (object["everyMin"] as? NSNumber)?.intValue ?? 30 }
+    static var window: String { "\(object["from"] as? String ?? "00:00")-\(object["to"] as? String ?? "24:00")" }
+    /// Sets keys and keeps the others; false when the file is not readable JSON or could not be written.
+    @discardableResult static func set(_ kv: [String: Any]) -> Bool {
+            var o: [String: Any] = [:]
+            if FileManager.default.fileExists(atPath: url.path) {
+                guard let d = try? Data(contentsOf: url),
+                      let x = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return false }
+                o = x
+            }
+            for (k, v) in kv { o[k] = v }
+            return write(o)
+    }
+    private static func write(_ o: [String: Any]) -> Bool {
             guard let d = try? JSONSerialization.data(withJSONObject: o, options: [.prettyPrinted, .sortedKeys]) else { return false }
             try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             return (try? d.write(to: url, options: .atomic)) != nil
@@ -338,7 +356,7 @@ struct DesktopSessionsSettings: View {
                 .font(.caption).foregroundStyle(.secondary)
             if failed {
                 Text(L("Could not save the setting; the value stays as it was.", "Die Einstellung konnte nicht gespeichert werden; der Wert bleibt unverändert."))
-                    .font(.caption).foregroundStyle(.red)
+                    .font(.caption).foregroundStyle(Color.dangerText)
             }
         }
     }
@@ -349,6 +367,8 @@ struct DesktopSessionsMenuSection: View {
     @ObservedObject var mon = DesktopSessionsMonitor.shared
     @AppStorage(DesktopSessionsMonitor.stoppedKey) private var stoppedNotify = false
     @State private var nudge = NudgeSetting.enabled
+    @State private var nudgeEvery = NudgeSetting.everyMin
+    @State private var nudgeWindow = NudgeSetting.window
 
     var body: some View {
         if let s = mon.snapshot, s.totals.accounts > 0 {
@@ -386,6 +406,24 @@ struct DesktopSessionsMenuSection: View {
                 Toggle(L("Keep idle sessions going automatically", "Untätige Sitzungen automatisch weiterlaufen lassen"), isOn: Binding(
                     get: { nudge },
                     set: { if NudgeSetting.save($0) { nudge = $0 } else { NSSound.beep() } }))
+                Picker(L("  Every", "  Alle"), selection: Binding(
+                    get: { nudgeEvery },
+                    set: { if NudgeSetting.set(["everyMin": $0]) { nudgeEvery = $0 } else { NSSound.beep() } })) {
+                    ForEach([15, 30, 45, 60, 120, 240], id: \.self) { m in
+                        Text(m < 60 ? L("\(m) minutes", "\(m) Minuten") : L("\(m / 60) h", "\(m / 60) Std.")).tag(m)
+                    }
+                }.disabled(!nudge)
+                Picker(L("  When", "  Wann"), selection: Binding(
+                    get: { nudgeWindow },
+                    set: { w in
+                        let p = w.split(separator: "-").map(String.init)
+                        if p.count == 2, NudgeSetting.set(["from": p[0], "to": p[1]]) { nudgeWindow = w } else { NSSound.beep() }
+                    })) {
+                    Text(L("Always", "Immer")).tag("00:00-24:00")
+                    Text(L("Day 08–22", "Tagsüber 08–22")).tag("08:00-22:00")
+                    Text(L("Night 22–08", "Nachts 22–08")).tag("22:00-08:00")
+                    if !["00:00-24:00", "08:00-22:00", "22:00-08:00"].contains(nudgeWindow) { Text(nudgeWindow).tag(nudgeWindow) }
+                }.disabled(!nudge)
                 Toggle(L("Notify when a session stopped (limit, error, cut off)", "Melden, wenn eine Sitzung stehen bleibt (Limit, Fehler, Abbruch)"), isOn: $stoppedNotify)
                 Text(L("Deploy Center ends a session's process only after you confirm and resumes nothing. Archiving: the Claude capsule in the main window queues it, Claude archives.", "Deploy Center beendet den Prozess einer Sitzung nur nach deiner Bestätigung und setzt nichts fort. Archivieren: die Claude-Kapsel im Hauptfenster merkt vor, Claude archiviert."))
             }

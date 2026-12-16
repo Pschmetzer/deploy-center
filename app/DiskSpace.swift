@@ -699,7 +699,7 @@ struct DiskPill: View {
             Button { openWindow(id: "clean"); NSApp.activate(ignoringOtherApps: true) } label: {
                 HStack(spacing: 6) {
                     Image(systemName: disk.level == .ok ? "internaldrive" : "exclamationmark.triangle.fill")
-                    Text(L("Disk: \(disk.freeText) free", "Speicher: \(disk.freeText) frei")).monospacedDigit().fontWeight(.semibold)
+                    Text(L("Disk: \(disk.freeText) free", "Speicher: \(disk.freeText) frei")).monospacedDigit().fontWeight(.semibold).lineLimit(1).fixedSize()
                     // A red or orange pill says why, when the forecast is the reason to hurry.
                     if disk.level != .ok, let n = disk.history?.daysUntilFull {
                         Text(L("· full in ~\(n) \(n == 1 ? "day" : "days")", "· voll in ~\(n) \(n == 1 ? "Tag" : "Tagen")")).monospacedDigit()

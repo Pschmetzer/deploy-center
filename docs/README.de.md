@@ -34,6 +34,7 @@ sind mit *(englisch)* markiert.
 | [AUTOFIX.de.md](AUTOFIX.de.md) | Ein fehlgeschlagener Build geht an eine Claude-Code-Routine, der Fix wird nach deinem Merge deployt |
 | [TASKS.de.md](TASKS.de.md) | Aufgaben: eigene Prompts an eine Claude-Code-Routine, einmal, stündlich, täglich oder wöchentlich |
 | [CLAUDE-CODE.de.md](CLAUDE-CODE.de.md) | Deploy Center mit Claude Code: das Plugin, ein CLAUDE.md-Block, das Sicherheitsmodell |
+| [NEW-MAC.de.md](NEW-MAC.de.md) | Umzug auf einen neuen Mac: Einstellungen exportieren, importieren, Schlüssel neu anlegen |
 | [UNINSTALL.de.md](UNINSTALL.de.md) | Die App, den Schlüssel und alles, was sie gespeichert hat, entfernen |
 | [GITLAB.de.md](GITLAB.de.md) | GitLab als Quelle neben GitHub: `glab` oder `GITLAB_TOKEN`, dein eigenes GitLab |
 | [providers/README.de.md](providers/README.de.md) | Welcher Hoster was kann: eine Tabelle, dann eine Seite je Hoster, etwa [Vercel](providers/vercel.de.md) und [Render](providers/render.de.md) |

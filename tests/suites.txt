@@ -90,5 +90,7 @@ tests/gittune-tests.sh
 tests/mcpshared-tests.sh
 tests/pgidle-tests.sh
 tests/single-tests.sh
+tests/cli-features-tests.sh
+tests/cli-dst-tests.sh
 tests/hardening-tests.sh
 tests/cli-bugs-tests.sh

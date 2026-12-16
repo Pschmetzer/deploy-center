@@ -41,20 +41,61 @@ dsess_base() { echo "${DEPLOYS_DESKTOP_SESSIONS_BASE:-$HOME/Library/Application 
 dsess_live_dir() { echo "${DEPLOYS_LOCAL_SESSIONS_DIR:-$HOME/.claude/sessions}"; }
 dsess_projects() { echo "${DEPLOYS_CLAUDE_PROJECTS:-$HOME/.claude/projects}"; }
 
-# Keep idle sessions going: ~/.config/deploys/nudge.json {"enabled": true|false}, default on when the file is missing.
-# Deploy Center only keeps the switch; whatever nudges idle sessions (a scheduled Claude task of the user, outside this
-# repo) reads it and does nothing while it is off.
+# Keep idle sessions going: ~/.config/deploys/nudge.json {"enabled", "from", "to", "everyMin", "lastRun"}, on, always
+# (00:00-24:00) and every 30 minutes when missing. Deploy Center only keeps the settings; whatever nudges idle sessions
+# (a scheduled Claude task of the user, outside this repo) asks `nudge due` first and does nothing unless it says due.
 DSESS_NUDGE="${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}/nudge.json"
+# dsess_nudge_set <jq filter>: changes nudge.json and keeps its other keys; an unreadable file is left alone (exit 1).
+dsess_nudge_set() {
+  local cur='{}' t
+  if [ -f "$DSESS_NUDGE" ]; then cur="$(jq -c 'if type == "object" then . else error("not an object") end' "$DSESS_NUDGE" 2>/dev/null)" || return 1; fi
+  mkdir -p "$(dirname "$DSESS_NUDGE")" || return 1
+  t="$(mktemp "$DSESS_NUDGE.XXXXXX")" || return 1
+  jq -c "$1" <<<"$cur" > "$t" && mv "$t" "$DSESS_NUDGE" || { rm -f "$t"; return 1; }
+}
+dsess_nudge_hm() { [[ "$1" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$|^24:00$ ]]; }
+dsess_nudge_min() { echo $(( 10#${1%%:*} * 60 + 10#${1##*:} )); }
+dsess_nudge_status() {
+  jq -r 'if .enabled == false then "off" else "on" end + " · \(.from // "00:00")–\(.to // "24:00") · every \(.everyMin // 30) min"' "$DSESS_NUDGE" 2>/dev/null \
+    || echo "on · 00:00–24:00 · every 30 min"
+}
 dsess_nudge() {
   case "${1:-status}" in
     on|off)
       local v=true; [ "$1" = off ] && v=false
-      mkdir -p "$(dirname "$DSESS_NUDGE")" && printf '{"enabled": %s}\n' "$v" > "$DSESS_NUDGE" || return 1
+      dsess_nudge_set ".enabled = $v" || { echo "Cannot write $DSESS_NUDGE" >&2; return 1; }
       echo "Keep idle sessions going: $1" ;;
     status)
-      local v; v="$(jq -r 'if .enabled == false then "off" else "on" end' "$DSESS_NUDGE" 2>/dev/null)"
-      echo "Keep idle sessions going: ${v:-on}" ;;
-    *) echo "Usage: deploys desktop-sessions nudge on|off|status" >&2; return 2 ;;
+      local v; v="$(jq -r 'if .enabled == false then "off" else "on" end' "$DSESS_NUDGE" 2>/dev/null || true)"
+      echo "Keep idle sessions going: ${v:-on}"
+      echo "  $(dsess_nudge_status)" ;;
+    window)
+      if [ "${2:-}" = always ]; then dsess_nudge_set '.from = "00:00" | .to = "24:00"' || return 1
+      else
+        dsess_nudge_hm "${2:-}" && dsess_nudge_hm "${3:-}" || { echo "Usage: deploys desktop-sessions nudge window HH:MM HH:MM|always" >&2; return 2; }
+        dsess_nudge_set ".from = \"$2\" | .to = \"$3\"" || return 1
+      fi
+      echo "Keep idle sessions going: $(dsess_nudge_status)" ;;
+    every)
+      [[ "${2:-}" =~ ^[0-9]+$ ]] && [ "$2" -ge 10 ] && [ "$2" -le 1440 ] || { echo "Usage: deploys desktop-sessions nudge every <10-1440 minutes>" >&2; return 2; }
+      dsess_nudge_set ".everyMin = $2" || return 1
+      echo "Keep idle sessions going: $(dsess_nudge_status)" ;;
+    due)
+      # Exit 0 and "due" when a nudge run should go now (and remembers it), else exit 1 with the reason.
+      local o; o="$(jq -c . "$DSESS_NUDGE" 2>/dev/null || true)"; [ -n "$o" ] || o='{}'
+      if [ "$(jq -r '.enabled != false' <<<"$o")" != true ]; then echo "not due: off"; return 1; fi
+      local from to now f t in=0
+      from="$(jq -r '.from // "00:00"' <<<"$o")"; to="$(jq -r '.to // "24:00"' <<<"$o")"
+      now="$(dsess_nudge_min "$(date +%H:%M)")"; f="$(dsess_nudge_min "$from")"; t="$(dsess_nudge_min "$to")"
+      if [ "$f" -le "$t" ]; then [ "$now" -ge "$f" ] && [ "$now" -lt "$t" ] && in=1
+      else { [ "$now" -ge "$f" ] || [ "$now" -lt "$t" ]; } && in=1; fi
+      [ "$in" = 1 ] || { echo "not due: outside $from–$to"; return 1; }
+      local every last nowsec; every="$(jq -r '.everyMin // 30' <<<"$o")"; last="$(jq -r '.lastRun // 0' <<<"$o")"; nowsec="$(date +%s)"
+      # Two minutes of slack, so a run that fires a little early (scheduler jitter) is not skipped for a whole round.
+      if [ $(( nowsec - last )) -lt $(( every * 60 - 120 )) ]; then echo "not due: next in $(( (last + every * 60 - nowsec + 59) / 60 )) min"; return 1; fi
+      dsess_nudge_set ".lastRun = $nowsec" || return 1
+      echo "due" ;;
+    *) echo "Usage: deploys desktop-sessions nudge on|off|status|window HH:MM HH:MM|window always|every <min>|due" >&2; return 2 ;;
   esac
 }
 
@@ -751,13 +792,13 @@ desktopsessions_main() {
       if [ "$json" = 1 ]; then echo "$snap"; else dsess_print <<<"$snap"; fi ;;
     today) dsess_today ;;
     config) dsess_conf ;;
-    nudge) dsess_nudge "${rest[1]:-status}" ;;
+    nudge) dsess_nudge ${rest[@]+"${rest[@]:1}"} ;;
     warn) dsess_warn "${rest[1]:-status}" ;;
     wake) dsess_wake ${rest[@]+"${rest[@]:1}"} ;;
     close) dsess_close ${rest[@]+"${rest[@]:1}"} ;;
     archive) dsess_archive ${rest[@]+"${rest[@]:1}"} ;;
     cloud) if [ "$json" = 1 ]; then dsess_cloud ${rest[@]+"${rest[@]:1}"} --json; else dsess_cloud ${rest[@]+"${rest[@]:1}"}; fi ;;
-    *) echo "Usage: deploys desktop-sessions [--json] [--idle-hours N] | today [--json] | close [--idle-hours N] [--yes] | archive <id…>|--finished|--status|--prompt | cloud [refresh|hide <id>|unhide <id>] | config | nudge on|off|status | warn on|off|status | wake on|off|status|run [--yes]" >&2; return 2 ;;
+    *) echo "Usage: deploys desktop-sessions [--json] [--idle-hours N] | today [--json] | close [--idle-hours N] [--yes] | archive <id…>|--finished|--status|--prompt | cloud [refresh|hide <id>|unhide <id>] | config | nudge on|off|status|every <min>|window HH:MM HH:MM|due | warn on|off|status | wake on|off|status|run [--yes]" >&2; return 2 ;;
   esac
 }
 

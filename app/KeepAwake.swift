@@ -258,7 +258,7 @@ struct KeepAwakeToggles: View {
                isOn: Binding(get: { awake.lidSleepOff }, set: { awake.setLidSleepOff($0) }))
             .help(L("Turns sleep off for the whole Mac until you switch this off again, even after quitting the app. A closed MacBook gets warm: not in a bag.",
                     "Schaltet den Ruhezustand des ganzen Macs ab, bis du es wieder ausschaltest, auch nach Beenden der App. Ein zugeklapptes MacBook wird warm: nicht in die Tasche."))
-        if let error = awake.error { Text(error).font(.caption).foregroundStyle(.red) }
+        if let error = awake.error { Text(error).font(.caption).foregroundStyle(Color.dangerText) }
     }
 }
 

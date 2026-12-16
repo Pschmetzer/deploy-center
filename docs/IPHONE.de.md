@@ -102,6 +102,16 @@ in Widgets, Mitteilungen, auf dem Sperrbildschirm, in Siri-Antworten, Schnellakt
 enthält). Ist „Beim Öffnen entsperren“ an, sind die Namen außerhalb der App ebenfalls verborgen. Die Namen wieder
 zeigen fragt nach Face ID.
 
+## Was die iPhone-App nicht kann
+
+| Fehlt | Warum |
+|---|---|
+| Andere Hosts als Vercel und Render | die Mac-App und die CLI decken mehr Hosts ab; die iPhone-App und ihre Widgets lesen nur diese beiden (und GitHub) |
+| Push-Mitteilungen | es gibt keinen Server von uns, der sie schickt: die App prüft im Hintergrund, wenn iOS es erlaubt, ein Hinweis kann also spät kommen |
+| Ein Deploy per Sprache | Siri antwortet aus dem zuletzt gespeicherten Stand; ein Deploy braucht immer einen Tipp und Face ID |
+| Eine Apple-Watch-App | gibt es nicht |
+| Schlüssel in Widgets | Widgets halten keine Schlüssel; ein Deploy-Knopf im Widget öffnet nur die Frage der App |
+
 ## Wenn etwas nicht geht
 
 | Was du siehst | Übliche Ursache | Lösung |

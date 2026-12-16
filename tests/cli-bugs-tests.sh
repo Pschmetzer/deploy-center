@@ -112,4 +112,7 @@ expect "completion: a kept copy is used" "$(bash deploys completion zsh)" "#chan
 sleep 1; touch lib/x-star.sh   # a newer lib file: made again
 expect "completion: a newer lib file makes it again" "$([ "$(bash deploys completion zsh)" = "$a" ] && echo same)" same
 
+# http_call: a redirect never goes down to plain http
+expect "http_call: redirects only to https" "$(grep -c -e '--proto-redir =https' lib/http.sh)" 1
+
 echo; [ "$fails" = 0 ] && echo "cli bug tests: all ok" || { echo "cli bug tests: $fails failed"; exit 1; }

@@ -138,7 +138,7 @@ struct ClaudeBrowserView: View {
                 }
                 if let a = browser.account {
                     Text(cleaner.signedIn(a) ? L("signed in", "angemeldet") : (cleaner.state.accounts[a]?.lastError ?? L("not signed in: sign in below (“Continue with email”)", "nicht angemeldet: unten anmelden („Mit E-Mail fortfahren“)")))
-                        .font(.caption).foregroundStyle(cleaner.signedIn(a) ? Color.green : Color.secondary).lineLimit(1)
+                        .font(.caption).foregroundStyle(cleaner.signedIn(a) ? Color.good : Color.secondary).lineLimit(1)
                 }
                 Spacer()
                 if cleaner.running != nil { ProgressView().controlSize(.small) }
@@ -202,7 +202,10 @@ struct ClaudeBrowserView: View {
         for f in files where f.pathExtension == "json" {
             let id = f.deletingPathExtension().lastPathComponent
             guard id.range(of: "^[A-Za-z0-9-]{1,64}$", options: .regularExpression) != nil, !busy.contains(id) else { try? fm.removeItem(at: f); continue }
-            guard let d = try? Data(contentsOf: f), let req = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { try? fm.removeItem(at: f); continue }
+            guard let d = try? Data(contentsOf: f), let req = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else {
+                // Answer, so `deploys claude` does not wait for its timeout.
+                try? fm.removeItem(at: f); Self.write(id, ["error": "the request could not be read"]); continue
+            }
             try? fm.removeItem(at: f)
             busy.insert(id)
             Task { @MainActor in

@@ -392,6 +392,8 @@ expect "indexnow: --all is the sitemap" "$(python3 -I "$repo/scripts/indexnow-ur
 
 # tests/suites.txt is the one list of suites that all.sh runs (welle10-tests.sh checks it against the files and ci.yml).
 expect "suites: all.sh --list names script-tests.sh" "$(bash tests/all.sh --list | grep -c '^tests/script-tests.sh$')" 1
+expect "suites: all.sh --jobs needs a number" "$(bash tests/all.sh --jobs x --list >/dev/null 2>&1; echo $?)" 2
+expect "suites: all.sh --jobs 3 still lists the same suites" "$(bash tests/all.sh --jobs 3 --only team --list | tr '\n' ' ')" "tests/team-tests.sh "
 expect "suites: all.sh --only team picks one" "$(bash tests/all.sh --only team --list | tr '\n' ' ')" "tests/team-tests.sh "
 
 # check-docs.py: every page in docs/README.md, README.md and README.de.md alike, one h1, and the man page is current.
@@ -462,6 +464,51 @@ out="$(acast --zip "$tmp/rel.zip" --length 11)"; expect "appcast: a --length tha
 contains "appcast: says the real size" "$out" "bytes"
 out="$(acast --zip "$tmp/rel.zip" --url https://example.com/other.zip)"; expect "appcast: a --url that does not name the zip fails" "$?" 1
 contains "appcast: names both files" "$out" "other.zip"
+
+# appcast.py: Sparkle's optional fields, and --remove for a bad release (IDEEN-72 #544, #547).
+rm -f "$tmp/ac.xml"
+out="$(acast --zip "$tmp/rel.zip" --phased-rollout-interval 86400 --critical --channel beta --minimum-autoupdate-version 0.9.0)"; expect "appcast: the optional fields are accepted" "$?" 0
+feed="$(cat "$tmp/ac.xml")"
+contains "appcast: phased rollout" "$feed" "<sparkle:phasedRolloutInterval>86400</sparkle:phasedRolloutInterval>"
+contains "appcast: critical update" "$feed" "<sparkle:criticalUpdate"
+contains "appcast: channel" "$feed" "<sparkle:channel>beta</sparkle:channel>"
+contains "appcast: minimum autoupdate version" "$feed" "<sparkle:minimumAutoupdateVersion>0.9.0</sparkle:minimumAutoupdateVersion>"
+out="$(acast --zip "$tmp/rel.zip" --channel 'be ta')"; expect "appcast: a channel with a space fails" "$?" 1
+out="$(python3 -I scripts/appcast.py --appcast "$tmp/ac.xml" --remove 9.9.9 2>&1)"; expect "appcast: removing a version that is not there fails" "$?" 1
+out="$(python3 -I scripts/appcast.py --appcast "$tmp/ac.xml" --remove 1.2.3 2>&1)"; expect "appcast: --remove takes the version out" "$?" 0
+case "$(cat "$tmp/ac.xml")" in *"<sparkle:version>1.2.3<"*) fail "appcast: the removed version is still in the feed" ;; *) ok "appcast: the removed version is gone from the feed" ;; esac
+contains "appcast: the channel itself stays" "$(cat "$tmp/ac.xml")" "<title>Deploy Center</title>"
+rm -f "$tmp/ac.xml"
+
+# verify-feed.py: the newest item of the live feed, its size and its version (IDEEN-72 #543). The download is faked.
+mkdir -p "$tmp/vf"; printf 'zipdata' > "$tmp/vf/r.zip"
+cat > "$tmp/vf/feed.xml" <<'XML'
+<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle"><channel>
+<item><sparkle:version>1.2.0</sparkle:version><enclosure url="https://example.com/old.zip" length="7" sparkle:edSignature="old"/></item>
+<item><sparkle:version>1.10.0</sparkle:version><enclosure url="https://example.com/r.zip" length="LEN" sparkle:edSignature="sigsig"/></item>
+</channel></rss>
+XML
+vf() {  # vf <length in the feed> <expected version>: the download is the local r.zip
+  sed "s/LEN/$1/" "$tmp/vf/feed.xml" > "$tmp/vf/f.xml"
+  python3 -I - "$repo/scripts/verify-feed.py" "$tmp/vf" "$2" <<'PY' 2>&1
+import importlib.util, shutil, sys
+spec = importlib.util.spec_from_file_location("vf", sys.argv[1]); vf = importlib.util.module_from_spec(spec); spec.loader.exec_module(vf)
+d, expect = sys.argv[2], sys.argv[3]
+real = vf.fetch
+def fake(src, dest=None, limit=None):
+    if dest is None:
+        return real(d + "/f.xml")
+    shutil.copy(d + "/r.zip", dest); return 7
+vf.fetch = fake
+vf.main(["--feed", "x", "--expect", expect, "--out", d + "/out"])
+PY
+}
+out="$(vf 7 1.10.0)"; expect "verify-feed: the newest version (1.10 above 1.2) with the right size passes" "$?" 0
+contains "verify-feed: prints what to check" "$out" "signature=sigsig"
+out="$(vf 9 1.10.0)"; expect "verify-feed: a size that differs fails" "$?" 1
+contains "verify-feed: names both sizes" "$out" "7 bytes, the feed says 9"
+out="$(vf 7 1.11.0)"; expect "verify-feed: a feed still on the old version fails" "$?" 1
+contains "verify-feed: says what to look at" "$out" "appcast PR"
 
 # check-links.py --external: a failure is asked again, the allow list skips known false alarms and expires.
 out="$(cd "$repo/scripts" && python3 -I - "$tmp/allow.txt" <<'PY'

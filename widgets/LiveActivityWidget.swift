@@ -32,6 +32,8 @@ struct DeployActivityWidget: Widget {
             }
             .widgetURL(activityLink(ctx.attributes))
         }
+        // The Apple Watch Smart Stack (and CarPlay) show the small form of the same activity.
+        .supplementalActivityFamilies([.small])
     }
 }
 
@@ -48,6 +50,7 @@ private func phaseIcon(_ p: DeployActivity.ContentState.Phase, _ w: Words, rollb
     let (name, color, label): (String, Color, String) = switch p {
     case .running where rollback: ("arrow.uturn.backward.circle.fill", .orange, w("Rolling back", "Wird zurückgerollt"))
     case .running: ("hammer.fill", .orange, w("Building", "Wird gebaut"))
+    case .live where rollback: ("arrow.uturn.backward.circle.fill", .green, w("Rolled back", "Zurückgerollt"))
     case .live: ("checkmark.circle.fill", .green, w("Live", "Live"))
     case .failed: ("xmark.octagon.fill", .red, w("Failed", "Fehlgeschlagen"))
     case .unknown: ("questionmark.circle.fill", .secondary, w("Unknown", "Unbekannt"))
@@ -72,7 +75,12 @@ private func phaseIcon(_ p: DeployActivity.ContentState.Phase, _ w: Words, rollb
 
 /// "Building · Vercel", or, when the app stopped updating, how old the state is.
 private func line(_ ctx: ActivityViewContext<DeployActivity>, _ w: Words) -> String {
-    let what = ctx.state.words + " · " + ctx.attributes.platform
+    var what = ctx.state.words + " · " + ctx.attributes.platform
+    // How long it takes as a rule (the bar below runs over the same time).
+    if ctx.state.phase == .running, let t = ctx.state.expected, t >= 10 {
+        let usual = Duration.seconds(t).formatted(.time(pattern: .minuteSecond))
+        what += w(" · usually \(usual)", " · meist \(usual)")
+    }
     guard ctx.isStale && ctx.state.phase == .running else { return what }
     let t = ctx.state.updated.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(w.locale))
     // Plain: the time of the last update, not an instruction (IDEEN-12 C27).
@@ -82,7 +90,21 @@ private func line(_ ctx: ActivityViewContext<DeployActivity>, _ w: Words) -> Str
 struct DeployActivityView: View {
     let ctx: ActivityViewContext<DeployActivity>
     @ScaledMetric(relativeTo: .title3) private var timeWidth = 80.0
+    @Environment(\.activityFamily) private var activityFamily
     var body: some View {
+        if activityFamily == .small { small } else { full }
+    }
+    private var small: some View {
+        let w = Words(german: ctx.attributes.german)
+        return HStack(spacing: 6) {
+            phaseIcon(ctx.state.phase, w, rollback: ctx.attributes.rollback)
+            Text(ctx.attributes.project).font(.headline).lineLimit(1).privacySensitive()
+            Spacer(minLength: 0)
+            elapsed(ctx).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6).frame(maxWidth: 56, alignment: .trailing)
+        }
+        .accessibilityElement(children: .combine)
+    }
+    @ViewBuilder private var full: some View {
         let w = Words(german: ctx.attributes.german)
         VStack(alignment: .leading, spacing: 8) {
         HStack(spacing: 12) {

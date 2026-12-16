@@ -1,0 +1,1 @@
+- Hosts: Netlify `deploy --preview --branch <b>` starts a branch deploy through the build hook (`trigger_branch`). Cloudflare Pages: a Direct Upload project can be deployed again (the newest deployment is retried). GitHub Pages: `rollback` runs an older successful run of the workflow again, and `rollback --dry-run` names it.

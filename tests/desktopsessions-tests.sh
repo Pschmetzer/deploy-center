@@ -219,13 +219,26 @@ expect "active by account uuid" "$(d --json | jq -c '[[.accounts[].active], .act
 case "$(d --json)" in *example.invalid*) fail "no email from claude.json" "found" ;; *) ok "no email from claude.json" ;; esac
 
 # The nudge switch: on when missing, off and on again, nothing else in the file.
-expect "nudge: on when missing" "$(d nudge status)" "Keep idle sessions going: on"
+expect "nudge: on when missing" "$(d nudge status | head -1)" "Keep idle sessions going: on"
 d nudge off >/dev/null
-expect "nudge: off" "$(d nudge status)" "Keep idle sessions going: off"
+expect "nudge: off" "$(d nudge status | head -1)" "Keep idle sessions going: off"
 expect "nudge: file" "$(jq -c . "$DEPLOYS_CONFIG/nudge.json")" '{"enabled":false}'
 d nudge on >/dev/null
 expect "nudge: on again" "$(jq -r .enabled "$DEPLOYS_CONFIG/nudge.json")" true
 d nudge maybe >/dev/null 2>&1; expect "nudge: bad value is a usage error" "$?" 2
+# Window and interval keep the other keys; due honours off, the window and the interval.
+d nudge every 45 >/dev/null; d nudge window 00:00 24:00 >/dev/null
+expect "nudge: keys kept" "$(jq -c '{enabled, from, to, everyMin}' "$DEPLOYS_CONFIG/nudge.json")" '{"enabled":true,"from":"00:00","to":"24:00","everyMin":45}'
+d nudge every 5 >/dev/null 2>&1; expect "nudge: interval too short" "$?" 2
+d nudge window 25:00 08:00 >/dev/null 2>&1; expect "nudge: bad time" "$?" 2
+expect "nudge: due first" "$(d nudge due)" due
+expect "nudge: not due right after" "$(d nudge due | cut -d: -f1)" "not due"
+d nudge off >/dev/null; expect "nudge: off is not due" "$(d nudge due)" "not due: off"
+d nudge on >/dev/null; jq '.lastRun = 0' "$DEPLOYS_CONFIG/nudge.json" > "$DEPLOYS_CONFIG/n.tmp" && mv "$DEPLOYS_CONFIG/n.tmp" "$DEPLOYS_CONFIG/nudge.json"
+h="$(date +%H)"; nh=$(( (10#$h + 1) % 24 )); nh2=$(( (10#$h + 2) % 24 ))
+d nudge window "$(printf %02d $nh):00" "$(printf %02d $nh2):00" >/dev/null
+expect "nudge: outside the window" "$(d nudge due | cut -d' ' -f1-3)" "not due: outside"
+d nudge window always >/dev/null
 
 echo
 # --- close: candidates, threshold, confirmation (the fixture sends no signal: nothing real is ended) ---

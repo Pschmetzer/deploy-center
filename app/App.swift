@@ -1038,10 +1038,12 @@ struct MenuBarContent: View {
             ForEach(active.prefix(8)) { i in
                 Button(L("Cancel \(Demo.mask(i.name))", "\(Demo.mask(i.name)) abbrechen")) { store.cancel(i) }
             }
+            if active.count > 8 { Text(L("and \(active.count - 8) more", "und \(active.count - 8) weitere")) }
             if active.count > 1 {
                 Button(L("Cancel all \(active.count) deploys …", "Alle \(active.count) Deploys abbrechen …")) {
                     let a = NSAlert()
                     a.messageText = L("Cancel all \(active.count) deploys?", "Alle \(active.count) Deploys abbrechen?")
+                    a.informativeText = active.map { Demo.mask($0.name) }.joined(separator: ", ")
                     // The safe answer is the default (Return); stopping is the second button.
                     a.addButton(withTitle: L("Keep running", "Weiterlaufen lassen"))
                     a.addButton(withTitle: L("Cancel deploys", "Deploys abbrechen")).hasDestructiveAction = true

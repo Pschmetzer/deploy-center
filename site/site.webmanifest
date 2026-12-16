@@ -7,11 +7,36 @@
   "dir": "ltr",
   "start_url": "/",
   "scope": "/",
-  "display": "browser",
+  "display": "standalone",
   "background_color": "#0b0d12",
   "theme_color": "#0b0d12",
   "icons": [
-    {"src": "/img/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
-    {"src": "/img/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}
+    {
+      "src": "/img/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/img/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Guides",
+      "url": "/guides/"
+    },
+    {
+      "name": "Build cost calculator",
+      "short_name": "Calculator",
+      "url": "/vercel-build-cost-calculator/"
+    },
+    {
+      "name": "Docs",
+      "url": "/docs/getting-started/"
+    }
   ]
 }
