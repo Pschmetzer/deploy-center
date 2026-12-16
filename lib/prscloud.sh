@@ -40,7 +40,7 @@ If there is no payload (a scheduled or manual run), do nothing and stop.
 4. Resolve every conflict: remove all conflict markers and keep the intent of both sides. Where both sides changed the
    same thing, combine them. Lists such as a changelog keep the lines of both sides.
 5. Find the repo's checks (AGENTS.md, CONTRIBUTING.md, package.json scripts, Makefile, tests/) and run the fast ones
-   (build, type check, lint, unit tests). Fix what the merge broke, nothing else.
+   (build, type check, lint, unit tests) here in the cloud, with the newest base merged in; the type check always. Fix what the merge broke, nothing else.
 6. Commit the merge and push the head branch with a normal git push. Never force-push, never rebase, never delete a
    branch. Never open, close, merge or comment on a pull request. Never touch .github/workflows, secrets or .env files.
 7. Report in one paragraph: what conflicted, how you resolved it, which checks ran. Never paste tokens or environment values.
