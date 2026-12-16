@@ -92,6 +92,10 @@ mode="$(mode_of "$tmp/out.json")"
 expect "export: the file is 0600" "$mode" "600"
 cli export --what all --out "$tmp/dir" >/dev/null
 expect "export: csv all writes two files, both 0600" "$(ls "$tmp/dir" | paste -sd' ' -):$(mode_of "$tmp/dir/journal.csv")" "costs.csv journal.csv:600"
+# A long journal is more than one argument may hold: json with --what all must not run into "Argument list too long".
+big="$tmp/big-journal.jsonl"; : > "$big"; rn="$(date +%s)"
+i=0; while [ "$i" -lt 1500 ]; do printf '{"at":"%s","platform":"fake","name":"shop","result":"ready","detail":"%0100d"}\n' "$(date -u -d "@$((rn - i * 30))" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -r "$((rn - i * 30))" +%Y-%m-%dT%H:%M:%SZ)" 0 >> "$big"; i=$((i + 1)); done
+expect "export: json --what all with a long journal (over 128 KB)" "$(env -u DEPLOYS_LIB DEPLOYS_JOURNAL="$big" bash ./deploys export --format json --what all --days 30 2>&1 | jq -c '[.kind, (.journal | length)]' 2>&1)" '["deploys-export",1500]'
 expect "export: costs csv without Vercel has just the header" "$(cat "$tmp/dir/costs.csv")" "day,total_usd,build_usd"
 expect "export: csv all needs a folder" "$(cli export --what all 2>&1 | grep -c 'give a folder')" "1"
 expect "export: a wrong format is refused" "$(cli export --format xml 2>&1 | grep -c 'csv or json')" "1"
