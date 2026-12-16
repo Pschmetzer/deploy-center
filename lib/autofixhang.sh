@@ -5,7 +5,7 @@
 # af_notify, af_classify, atomic_write; from autofix_run: all, now, dry, AUTOFIX_FAILED.
 
 af_hang_file() { echo "$CONFIG_DIR/autofix-hangs.json"; }
-af_cancel() { "$SELF" cancel "$1" "$2"; }  # <project> <deploy id>
+af_cancel() { "$SELF" cancel "$1:$2" "$3"; }  # <platform> <project> <deploy id>
 
 # Seconds a build of this project may run (history on stdin), nothing without a green build to compare.
 af_hang_limit() {
@@ -23,7 +23,7 @@ af_hang_rule() {
 }
 
 af_hang_sweep() {
-  local plat p did h limit start age cur
+  local plat p did h limit start age cur err
   af_persist_on || return 0
   while IFS=$'\t' read -r plat p did; do
     [ -n "$did" ] || continue
@@ -36,7 +36,7 @@ af_hang_sweep() {
     [ -n "$start" ] || continue
     age=$(( now - start )); [ "$age" -gt "$limit" ] || continue
     if [ -n "${dry:-}" ]; then echo "autofix (dry run): would cancel the build of $p, running $((age / 60)) min (limit $((limit / 60)))."; continue; fi
-    af_cancel "$p" "$did" >/dev/null 2>&1 </dev/null || { echo "autofix: the hanging build of $p could not be cancelled." >&2; continue; }
+    err="$(af_cancel "$plat" "$p" "$did" 2>&1 >/dev/null </dev/null)" || { echo "autofix: the hanging build of $p could not be cancelled: $(tail -n 1 <<<"$err")" >&2; continue; }
     cur='{}'; [ ! -s "$(af_hang_file)" ] || cur="$(jq -c . "$(af_hang_file)" 2>/dev/null || echo '{}')"
     jq -c --arg d "$did" --argjson t "$now" --argjson a "$age" --argjson l "$limit" \
       '.[$d] = {at:$t, seconds:$a, limit:$l} | to_entries | sort_by(.value.at) | .[-50:] | from_entries' <<<"$cur" | atomic_write "$(af_hang_file)"

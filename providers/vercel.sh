@@ -754,7 +754,7 @@ vercel_cli_status() {
     | jq '{id, url:("https://" + .url), state:(.readyState // .status), error:(.errorMessage // null)}'
 }
 
-vercel_cli_cancel() { vercel_cancel "" "${1:?deployment id}"; }
+vercel_cli_cancel() { vercel_cancel "" "${2:-${1:?deployment id}}"; }   # "cancel <project> <id>" passes both
 
 # vercel team [<id>] [--no-check]: a new id is asked of Vercel first, so a typo is not kept
 # (--no-check keeps it unasked, e.g. offline).

@@ -809,8 +809,9 @@ ALL="$all_before"
 all_before="$ALL"; af_reset; printf '{"on":true}' > "$DEPLOYS_CONFIG/autofix-persist.json"
 t=$(date +%s)
 af_history() { printf '[{"state":"BUILDING","commit":"ccc3333","target":"production","at":%s},{"state":"READY","commit":"aaa1111","target":"production","build":"300s"},{"state":"READY","commit":"aaa0000","target":"production","build":"100s"}]' "$hang_start"; }
-af_cancel() { echo "cancel $1 $2" >> "$CALLS"; }
+af_cancel() { echo "cancel $2 $3" >> "$CALLS"; }
 ALL='[{"platform":"vercel","name":"web","repo":"me/web","phase":"building","latestState":"BUILDING","latestId":"d9","latestSha":"ccc3333"}]'
+expect "autofix hang: cancel by project name reaches Vercel with the deploy id" "$( (vercel_cancel() { echo "$2"; }; vercel_cli_cancel prj_web dpl_x; vercel_cli_cancel dpl_y) | tr '\n' ' ')" "dpl_x dpl_y "
 expect "autofix hang: at least 10 minutes are allowed" "$(echo '[{"state":"READY","build":"40s"}]' | af_hang_limit)" "600"
 hang_start=$((t - 500)); afrun >/dev/null
 expect "autofix hang: a build within the limit runs on" "$(grep -c '^cancel' "$CALLS") $(fired)" "0 0"
