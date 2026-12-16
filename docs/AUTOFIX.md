@@ -19,6 +19,7 @@ you merge ──> deploys autofix: notifies you; you deploy with a click
 - **Bisect.** From the second hand-over of a red streak on (at once when the log has no error), a Vercel project is bisected with preview builds, one per run, between the last green and the first red commit, about log2(commits) + 1 builds; then Claude gets the culprit commit. Nothing is built on your Mac for it. Render has no preview builds: its bisect goes to the cloud routine if one is set up (paste `deploys autofix prompt` into it again), else Claude reads the changes without building.
 - **Hanging builds.** A Vercel or Render build that runs longer than three times the median of the last green builds (at least 10 minutes) is cancelled by the next autofix run and handed over at once, with the bisect instruction.
 - **Main after merges (optional, costs build minutes).** `deploys autofix main on`: each run starts at most one Vercel preview build per project, always of the newest main commit that production has not built. A red one is handed over like a failed build ("main is red since <commit>"); nothing is deployed and no merge is held up. Vercel only.
+- **Repeated errors.** Once a day, three or more hand-overs of one project with the same error type within 7 days start one session that looks for the cause (at most one per project and type in 7 days). It shows among the hand-overs in the app.
 - **Dismiss stops it.** "Dismiss" in the app (`deploys autofix dismiss <platform> <project>`) ends the automatic hand-overs of that project until its build is green again.
 - **The real error line.** The hand-over carries an `error line:` above the log: the line that names the cause (`error TS6133 …`, `ESLint found too many warnings`, `✖ …`, `Error: …`), not the first `npm warn ERESOLVE` and not the closing `Command "npm run build" exited with 1`. The same line is the reason the app shows next to the kind of failure.
 - **It never merges.** A person merges, or the repo's own GitHub auto-merge does. It deploys only a merged fix for a build that is still failed, once, at the fix commit; otherwise the merge is only announced.
@@ -99,6 +100,11 @@ If the facts say "mode: bisect", earlier attempts did not get this project green
 log shows no error: a hang or a timeout is the failure. With a "culprit commit", fix what that commit
 changed; a build that passes on your machine does not mean it is fixed. Without one, read the changes
 between "last green commit" and "first red commit" (git log, git diff) and fix the likeliest cause.
+
+A payload that starts with "kind: root cause" is not one failed build: the same kind of failure came back
+several times. Fix the cause, not the symptom. Read the listed commits and fixes (git log, git show), find
+what keeps breaking, and make one change that stops it (a check, a pinned version, a corrected setting in
+code). If nothing in the repository can stop it, change nothing and say what the person has to do.
 
 A payload that starts with "kind: codex finding" is not a failed build but one bug that OpenAI Codex
 reported (deploys codex fix): severity, file, line, title and what goes wrong, instead of a build log.
