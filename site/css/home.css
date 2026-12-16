@@ -399,3 +399,4 @@ section.final{padding:64px 0}
 @media print{#features,#integrations,#safe,#everywhere{content-visibility:visible}}
 /* A soft cross-fade between pages of the site, without script; off for reduced motion. */
 @media (prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}
+.langhint{margin:0;padding:8px 14px;text-align:center;font-size:.9rem;background:var(--card);color:var(--text);border-bottom:1px solid var(--line)}.langhint a{color:inherit;text-decoration:underline;font-weight:600}.langhint button{margin-left:12px;min-width:32px;min-height:32px;background:none;border:0;color:inherit;font:inherit;cursor:pointer}@media print{.langhint{display:none}}

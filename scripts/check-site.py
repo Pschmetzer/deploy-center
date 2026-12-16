@@ -412,6 +412,26 @@ for p, pg in pages.items():
         if not any('"BreadcrumbList"' in b for b in pg.ld):
             problems.append(f"{r}: no BreadcrumbList JSON-LD")
 
+# A blog post names its author as a Person (E-E-A-T), and the web manifest keeps what the installed site needs
+for p, pg in pages.items():
+    r = rel(p).replace(os.sep, "/")
+    if re.match(r"(de/)?blog/[^/]+/index\.html$", r) and not r.endswith(("blog/index.html",)) and not pg.meta.get("robots", "").startswith("noindex"):
+        posts = [b for b in pg.ld if '"BlogPosting"' in b]
+        if posts and not re.search(r'"author"\s*:\s*\{[^}]*"@type"\s*:\s*"Person"', posts[0]):
+            problems.append(f"{r}: BlogPosting without an author of type Person")
+manifest = os.path.join(ROOT, "site.webmanifest")
+if os.path.isfile(manifest):
+    try:
+        mf = json.load(open(manifest, encoding="utf-8"))
+        if mf.get("display") not in ("standalone", "minimal-ui", "fullscreen"):
+            warnings.append("site.webmanifest: display is " + repr(mf.get("display")) + "; standalone lets the installed site open without browser bars")
+        for sc in mf.get("shortcuts", []):
+            target, _ = resolve(os.path.join(ROOT, "index.html"), sc.get("url", ""))
+            if not target or not os.path.exists(target):
+                problems.append(f"site.webmanifest: shortcut {sc.get('url')} has no page")
+    except ValueError as e:
+        problems.append(f"site.webmanifest: not valid JSON ({e})")
+
 # The language switch keeps the page: a link with hreflang goes to the counterpart named by <link rel="alternate">,
 # not to the other language's home page
 for p, pg in pages.items():
