@@ -203,6 +203,11 @@ struct DiskCleanView: View {
                 return
             }
             let saved = await CleanBackup.save(fresh.items)
+            // A worktree whose .env files could not be saved is not deleted.
+            if (saved?.count ?? 0) < CleanBackup.worktrees(fresh.items).count {
+                self.error = L("Nothing was deleted: the .env backup failed (disk full?).", "Nichts wurde gelöscht: Die .env-Sicherung ist fehlgeschlagen (Platte voll?).")
+                return
+            }
             let r = try JSONDecoder().decode(CleanReport.self, from: try await Tool.run(args(["--yes"]), timeout: 3600))
             done = L("Freed \(Self.gb(r.freedKB ?? 0))", "\(Self.gb(r.freedKB ?? 0)) freigegeben") + ((r.failed ?? 0) > 0 ? L(", \(r.failed!) not removed", ", \(r.failed!) nicht entfernt") : "")
                 + (saved.map { L(". .env files of \($0.count) worktrees saved in Application Support/clean-backup.", ". .env-Dateien von \($0.count) Worktrees gesichert in Application Support/clean-backup.") } ?? "")
