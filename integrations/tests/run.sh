@@ -1871,6 +1871,18 @@ contains "ics: --details escapes ; and ," "$(digest/ics.sh --days 5 --details)" 
 expect "ics: UIDs are stable" "$(digest/ics.sh --days 5 | grep '^UID' | md5sum | cut -c1-8)" "$(grep '^UID' <<<"$ics" | md5sum | cut -c1-8)"
 expect "ics: bad --days refused" "$(digest/ics.sh --days x 2>&1 | head -1)" "--days takes a number of days, 1 or more."
 
+# --- streamdeck/deploys-key.sh: a key's text from the prompt cache ---
+sd="$tmp/sd"; mkdir -p "$sd"
+FAKE_FAILED=app-web DEPLOYS_PROMPT_DIR="$sd" prompt/deploys-prompt.sh --refresh >/dev/null
+expect "streamdeck: failed count" "$(DEPLOYS_PROMPT_DIR="$sd" streamdeck/deploys-key.sh failed)" "✗1"
+expect "streamdeck: waiting count" "$(DEPLOYS_PROMPT_DIR="$sd" streamdeck/deploys-key.sh waiting)" "⏳1"
+expect "streamdeck: nothing building is a dash" "$(DEPLOYS_PROMPT_DIR="$sd" streamdeck/deploys-key.sh building)" "–"
+expect "streamdeck: all" "$(DEPLOYS_PROMPT_DIR="$sd" streamdeck/deploys-key.sh all)" "✗1 ⏳1"
+FAKE_NOTHING=1 DEPLOYS_PROMPT_DIR="$sd" prompt/deploys-prompt.sh --refresh >/dev/null
+expect "streamdeck: all live is a check mark" "$(DEPLOYS_PROMPT_DIR="$sd" streamdeck/deploys-key.sh failed)" "✓"
+expect "streamdeck: a bad word is refused" "$(streamdeck/deploys-key.sh deploy 2>&1; echo "rc=$?")" "deploys-key: failed, building, waiting, all or open
+rc=2"
+
 # --- statuspage/push.sh: component status on a hosted page, dry run first ---
 cat > "$tmp/push.json" <<'JSON'
 {"provider":"statuspage","page":"pg1","components":{"app-web":"cmpA","api":"cmpB","ghost":"cmpC"}}
