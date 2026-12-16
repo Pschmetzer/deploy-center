@@ -38,7 +38,7 @@ extension Store {
                 MainActor.assumeIsolated { self?.writeSnapshot() }
             }
         }
-        // Nothing new: the file is written again only to move "valid until" on, and no widget is reloaded.
+        // Nothing new: the file is written again only to move "valid until" on; the widgets reload, so their timelines know the new time.
         var extendOnly = false
         if let last = Self.lastSnapshot, last.sameContent(as: snap) {
             guard (last.validUntil ?? .distantPast).timeIntervalSinceNow < Self.validity / 2 else { return }
@@ -53,8 +53,7 @@ extension Store {
             do {
                 try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try PrivateFile.write(data, to: url)
-                if extendOnly { return }
-                if onlyToday {
+                if onlyToday && !extendOnly {
                     WidgetCenter.shared.reloadTimelines(ofKind: DeploySnapshot.todayKind)
                     WidgetCenter.shared.reloadTimelines(ofKind: DeploySnapshot.macKind)
                     WidgetCenter.shared.reloadTimelines(ofKind: DeploySnapshot.backlogKind)

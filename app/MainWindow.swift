@@ -247,11 +247,15 @@ struct ContentView: View {
         let n = store.waiting.projects
         let failed = store.failedCount()
         let waits = n == 0 ? "" : L("\(n) \(n == 1 ? "project waits" : "projects wait")", "\(n) \(n == 1 ? "Projekt wartet" : "Projekte warten")")
-        let bad = failed == 0 ? "" : L("\(failed) failed", "\(failed) fehlgeschlagen")
+        let bad = failed == 0 ? "" : L("\(failed) with a failed build", "\(failed) mit fehlgeschlagenem Build")
         let t = JournalStats.today(SearchJournal.recent())
-        let pct = t.all == 0 ? 0 : Int((Double(t.failed) / Double(t.all) * 100).rounded())
-        let did = t.all == 0 ? "" : L("\(t.all) deployed today", "\(t.all) heute deployt")
-            + (t.failed == 0 ? "" : L(" (\(t.failed) failed, \(pct) %)", " (\(t.failed) fehlgeschlagen, \(pct) %)"))
+        let did: String
+        if t.all == 0 { did = "" }
+        else {
+            let tries = L("\(plural(t.all, "deploy", "deploys")) today", "heute \(plural(t.all, "Deploy-Versuch", "Deploy-Versuche"))")
+            did = tries + (t.failed == 0 ? "" : t.failed == t.all ? L(", all failed", ", alle fehlgeschlagen")
+                           : L(" (\(t.failed) failed)", " (\(t.failed) fehlgeschlagen)"))
+        }
         return [waits, bad, did].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
@@ -667,9 +671,10 @@ struct ContentView: View {
 
     /// How many deploys "Stop all" ends (it ends them on every platform).
     private var stopAllText: String {
-        let n = allItems.filter { $0.state.isActive }.count
+        let active = allItems.filter { $0.state.isActive }, n = active.count
         return L("\(n) running or waiting \(n == 1 ? "deploy is" : "deploys are") cancelled.",
                  "\(n) \(n == 1 ? "laufender oder wartender Deploy wird" : "laufende oder wartende Deploys werden") abgebrochen.")
+            + "\n" + active.map { Demo.mask($0.name) }.sorted().joined(separator: ", ")
     }
 
     private var dialogs: some View {
@@ -832,7 +837,7 @@ struct ContentView: View {
             Button { browser.toggleDock() } label: {
                 HStack(spacing: 5) {
                     Image(systemName: browser.docked ? "sidebar.right" : "globe")
-                    Text(verbatim: "ChatGPT · Claude").lineLimit(1)
+                    Text(L("AI windows", "KI-Fenster")).lineLimit(1)
                 }
                 .padding(.horizontal, 10).padding(.vertical, 4)
                 .background(Capsule().fill(Color.accentColor.opacity(browser.docked ? 0.35 : 0.18)))
@@ -2164,7 +2169,7 @@ struct ContentView: View {
             Spacer()
             ClaudeAccountChip()
             if scopes.contains(where: { p in (store.items[p] ?? []).contains { $0.state.isActive } }) {
-                Button(L("Stop all …", "Alles abbrechen …"), role: .destructive) { confirmingStop = true }
+                Button(L("Stop all deploys (\(allItems.filter { $0.state.isActive }.count)) …", "Alle Deploys stoppen (\(allItems.filter { $0.state.isActive }.count)) …"), role: .destructive) { confirmingStop = true }
                     .controlSize(.small).padding(.trailing, 8)   // apart from the buttons next to it
             }
             moreMenu(count: count, changedHere: changedHere)
@@ -2261,6 +2266,11 @@ struct ContentView: View {
                 // The rows shown, as Markdown (IDEEN-20 9).
                 Button(L("Copy the list as Markdown", "Liste als Markdown kopieren")) {
                     Pasteboard.copy(ListMarkdown.text(visible))
+                    store.show(Store.Toast(text: L(plural(visible.count, "row", "rows") + " copied", plural(visible.count, "Zeile", "Zeilen") + " kopiert"), ok: true))
+                }
+                .disabled(visible.isEmpty)
+                Button(L("Copy the list as CSV", "Liste als CSV kopieren")) {
+                    Pasteboard.copy(ListMarkdown.csv(visible))
                     store.show(Store.Toast(text: L(plural(visible.count, "row", "rows") + " copied", plural(visible.count, "Zeile", "Zeilen") + " kopiert"), ok: true))
                 }
                 .disabled(visible.isEmpty)

@@ -1,0 +1,1 @@
+- Mac app: more tests (deploy-later time, budget input, quiet hours, import types, logo addresses, CSV export, nudge setting).

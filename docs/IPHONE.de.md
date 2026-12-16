@@ -15,7 +15,7 @@ Die Mac-App gibt ihre Schlüssel ans Telefon weiter. Zwei Wege:
   dann „Mit dem Mac verbunden (iCloud-Schlüsselbund)“. Schaltest du den Schalter am Mac aus, sind sie überall weg.
 - **QR-Code.** Am Mac: Einstellungen → iPhone → „QR-Code fürs iPhone zeigen …“. Am iPhone: „Mit dem Mac verbinden …“
   → „Code scannen …“, prüfen, was er enthält, dann „Verbinden“. Der Code steht 60 Sekunden da, enthält die Schlüssel
-  unverschlüsselt und wird von der App nach fünf Minuten abgelehnt. Zeig ihn niemandem, auch nicht in einer
+  unverschlüsselt und wird von der App nach 90 Sekunden abgelehnt. Zeig ihn niemandem, auch nicht in einer
   geteilten Bildschirmansicht.
 
 Ohne Mac zeigt „Demo ausprobieren“ erfundene Projekte; im Demo-Modus erreicht nichts einen Host.
@@ -102,13 +102,26 @@ in Widgets, Mitteilungen, auf dem Sperrbildschirm, in Siri-Antworten, Schnellakt
 enthält). Ist „Beim Öffnen entsperren“ an, sind die Namen außerhalb der App ebenfalls verborgen. Die Namen wieder
 zeigen fragt nach Face ID.
 
+## Was die iPhone-App nicht kann
+
+| Fehlt | Warum |
+|---|---|
+| Andere Hosts als Vercel und Render | die Mac-App und die CLI decken mehr Hosts ab; die iPhone-App und ihre Widgets lesen nur diese beiden (und GitHub) |
+| Push-Mitteilungen | es gibt keinen Server von uns, der sie schickt: die App prüft im Hintergrund, wenn iOS es erlaubt, ein Hinweis kann also spät kommen |
+| Ein Deploy per Sprache | Siri antwortet aus dem zuletzt gespeicherten Stand; ein Deploy braucht immer einen Tipp und Face ID |
+| Eine Apple-Watch-App | gibt es nicht |
+| Schlüssel in Widgets | Widgets halten keine Schlüssel; ein Deploy-Knopf im Widget öffnet nur die Frage der App |
+
 ## Wenn etwas nicht geht
 
 | Was du siehst | Übliche Ursache | Lösung |
 |---|---|---|
 | Vom Mac kommt nichts an | iCloud-Schlüsselbund (Passwörter) ist aus, oder Mac und iPhone nutzen verschiedene Apple Accounts | Passwörter in iCloud auf beiden einschalten, oder den QR-Code nehmen |
 | „Der Schlüssel vom Mac wurde abgelehnt“ | das Vercel-Token des Macs fürs Telefon wurde gelöscht oder ist abgelaufen | in der Mac-App ein neues machen (Einstellungen → iPhone) |
-| Der QR-Code wird abgelehnt | er ist älter als fünf Minuten | am Mac einen neuen zeigen |
+| Der QR-Code wird abgelehnt | er ist älter als 90 Sekunden | am Mac einen neuen zeigen |
 | Keine Mitteilungen | sie sind für Deploy Center aus | die App sagt „Mitteilungen sind für Deploy Center aus. Einstellungen öffnen …“ |
+| Hinweise kommen spät oder gar nicht | Hintergrundaktualisierung ist für Deploy Center aus, oder der Stromsparmodus ist an; es gibt keinen Server, nur iOS entscheidet, wann die App prüfen darf | Hintergrundaktualisierung ein- und Stromsparmodus ausschalten; die Einstellungen der App sagen, was es ist |
+| Keine Live-Aktivität für einen Deploy | „Live-Aktivitäten sind in iOS für Deploy Center ausgeschaltet“ (die Einstellungen der App zeigen das) | in den iOS-Einstellungen für Deploy Center einschalten; das Ende des Deploys kommt trotzdem als Mitteilung |
+| Ein Widget zeigt nichts oder alte Zahlen | Widgets zeigen den zuletzt gespeicherten Stand mit seinem Alter, und iOS entscheidet, wie oft sie neu laden | die App öffnen oder im Kontrollzentrum „Jetzt aktualisieren“ tippen |
 
 Mehr in [TROUBLESHOOTING.de.md](TROUBLESHOOTING.de.md) und den [FAQ](FAQ.de.md).

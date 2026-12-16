@@ -4,19 +4,21 @@
 (function () {
   var $ = function (id) { return document.getElementById(id); };
   var de = (document.documentElement.lang || 'en').slice(0, 2) === 'de';
+  // the symbol only: the numbers are the ones you type, in your own currency (?cur=eur in the link)
+  var cur = new URLSearchParams(location.search).get('cur') === 'eur' ? '\u20ac' : '$';
   var T = de ? {
     locale: 'de-DE', unit: '\u00a0$',
     said: function (save, now, after) { return 'Du würdest etwa ' + save + ' im Monat sparen. Mit Auto-Deploy ' + now + ', mit Deploy von Hand ' + after + '.'; },
     tweet: function (now, after) { return 'Auto-Deploy würde mich etwa ' + now + ' im Monat an Builds kosten. Von Hand deployen: ' + after + '. Berechnet mit Deploy Center'; },
     share: function (now, after) { return 'Auto-Deploy würde mich etwa ' + now + ' im Monat an Builds kosten. Von Hand deployen: ' + after + '.'; },
-    shareTitle: 'Vercel-Build-Kosten-Rechner', copy: 'Link kopieren', copied: 'Kopiert', failed: 'Kopieren fehlgeschlagen', valuetext: function (c) { return c.toFixed(2).replace('.', ',') + ' $'; },
+    shareTitle: 'Vercel-Build-Kosten-Rechner', copy: 'Link kopieren', copied: 'Kopiert', failed: 'Kopieren fehlgeschlagen', valuetext: function (c) { return c.toFixed(2).replace('.', ',') + ' ' + cur; },
     report: 'Sch\u00e4tzung der Build-Kosten im Monat', note: 'Sch\u00e4tzung, kein Angebot. Nachrechnen: ', cents: 'Cent', now: 'Mit Auto-Deploy ($)', after: 'Deploy von Hand ($)', save: 'Ersparnis ($)', sep: ';', file: 'build-kosten.csv', md: 'Bericht kopieren (Markdown)'
   } : {
     locale: 'en-US', unit: '',
     said: function (save, now, after) { return 'You would save about ' + save + ' a month. With auto-deploy ' + now + ', deploying by hand ' + after + '.'; },
     tweet: function (now, after) { return 'Auto-deploy would cost me about ' + now + '/month in builds. Deploying by hand: ' + after + '. Calculated with Deploy Center'; },
     share: function (now, after) { return 'Auto-deploy would cost me about ' + now + '/month in builds. Deploying by hand: ' + after + '.'; },
-    shareTitle: 'Vercel build cost calculator', copy: 'Copy link', copied: 'Copied', failed: 'Copy failed', valuetext: function (c) { return '$' + c.toFixed(2); },
+    shareTitle: 'Vercel build cost calculator', copy: 'Copy link', copied: 'Copied', failed: 'Copy failed', valuetext: function (c) { return cur + c.toFixed(2); },
     report: 'Estimated build costs a month', note: 'An estimate, not a quote. Recalculate: ', cents: 'cents', now: 'With auto-deploy ($)', after: 'Deploying by hand ($)', save: 'Saving ($)', sep: ',', file: 'build-cost-estimate.csv', md: 'Copy report (Markdown)'
   };
   var ids = ['p', 'u', 'c', 'd', 'w'];
@@ -30,7 +32,7 @@
   function fmt(v) {
     var n = withCents || (v > 0 && v < 10) ? v.toLocaleString(T.locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
                             : Math.round(v).toLocaleString(T.locale);
-    return de ? n + T.unit : '$' + n;
+    return de ? n + '\u00a0' + cur : cur + n;
   }
   function setValue(id, v) {
     var el = $(id);
@@ -59,7 +61,7 @@
   if (dweek && q.get('dw') === '1') dweek.checked = true;
   function weekly() { return !!(dweek && dweek.checked); }
   function extra() {
-    return (num(bm) ? '&m=' + num(bm) : '') + (num(br) ? '&r=' + num(br) : '') + (weekly() ? '&dw=1' : '');
+    return (num(bm) ? '&m=' + num(bm) : '') + (num(br) ? '&r=' + num(br) : '') + (weekly() ? '&dw=1' : '') + (cur === '$' ? '' : '&cur=eur');
   }
   // A cost per build in the link wins: it may have been set by hand after the minutes.
   if (bm && br && num(bm) && num(br) && !(q.get('c') > 0)) fromMinutes();
@@ -109,6 +111,24 @@
     });
   });
 
+  // currency symbol: only the sign changes, nothing is converted (a host that bills in euros: type its euro cents)
+  var wf = $('w') && $('w').closest('.field');
+  if (wf) {
+    var cf = document.createElement('div');
+    cf.className = 'field';
+    cf.innerHTML = '<div class="fh"><label for="cur"></label><select id="cur"><option value="usd">$</option><option value="eur">\u20ac</option></select></div>'
+      + '<div class="hint"></div>';
+    cf.querySelector('label').textContent = de ? 'W\u00e4hrungszeichen' : 'Currency sign';
+    cf.querySelector('.hint').textContent = de ? 'Nur das Zeichen \u00e4ndert sich, es wird nichts umgerechnet. Gib die Cent deiner eigenen W\u00e4hrung ein.'
+      : 'Only the sign changes; nothing is converted. Type the cents in your own currency.';
+    wf.parentNode.insertBefore(cf, wf.nextSibling);
+    var cs = $('cur');
+    cs.value = cur === '$' ? 'usd' : 'eur';
+    cs.addEventListener('change', function () {
+      cur = cs.value === 'eur' ? '\u20ac' : '$';
+      moved = true; calc(); say();
+    });
+  }
   if (dweek) dweek.addEventListener('change', function () { moved = true; calc(); sayLater(); });
 
   [bm, br].forEach(function (el) {
@@ -133,7 +153,8 @@
     var out = ids.map(function (id) { return [label(id) + (id === 'c' ? ' (' + T.cents + ')' : ''), $(id).value]; });
     if (bm && br && num(bm) && num(br)) out.push([label('bm'), plain(num(bm))], [label('br'), plain(num(br))]);
     if (weekly()) out[ids.indexOf('d')][0] += de ? ' (pro Woche)' : ' (per week)';
-    out.push([T.now, plain(r.now)], [T.after, plain(r.after)], [T.save, plain(r.save)]);
+    var sym = function (t) { return t.replace('($)', '(' + cur + ')'); };
+    out.push([sym(T.now), plain(r.now)], [sym(T.after), plain(r.after)], [sym(T.save), plain(r.save)]);
     return out;
   }
   // The clipboard API, else the old way: an embedded frame without clipboard-write permission refuses the API.

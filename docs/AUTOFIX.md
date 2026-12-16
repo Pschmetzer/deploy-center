@@ -12,7 +12,7 @@ you merge ──> deploys autofix: notifies you; you deploy with a click
 ## What it does and does not do
 
 - **It fires for** Vercel production deploys in `ERROR` and Render deploys in `build_failed`. On every other host whose provider can read build logs (Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean, Coolify and the rest), a deploy whose phase is `failed` is handed over too; a host without logs is left out, since there is nothing to fix from.
-- **It only reports** Render `update_failed` and `pre_deploy_failed`. These are runtime or health-check failures, and the build log does not show their cause. Cancelled deploys never count.
+- **Render failures after the build count too:** `pre_deploy_failed` and `update_failed`. The session gets what the pre-deploy command or the deploy printed (running instances' request logs are left out), or, if Render has nothing, the `preDeployCommand`. Cancelled deploys never count.
 - **One fire per run.** Each project gets at most 2 fires in 24 hours (`DEPLOYS_AUTOFIX_PER_PROJECT`), and the account gets at most 6 (`DEPLOYS_AUTOFIX_PER_DAY`). To change them for good: `deploys autofix limits perDay 20` and `deploys autofix limits perProject 5` (or Settings > Claude > Autofix in the app), which write `~/.config/deploys/autofix-limits.json`; `0` means no cap. The environment variables win over the file.
 - **No duplicates.** The same failed deploy is never handed over twice. While an autofix PR for a project is still open, that project is not handed over again.
 - **One attempt per fix.** If the fix, once you deploy it, fails to build too, it is not handed over again. You get a notification instead.

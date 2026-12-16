@@ -137,9 +137,11 @@ where_json() {
   ghu="$(gh api user --jq .login 2>/dev/null || true)"
   glu="$(gitlab_user 2>/dev/null || true)"
   r="$(af_routine 2>/dev/null || true)"
-  jq -nc --arg v "$(deploys_version)" --arg s "$SELF" --arg c "$CONFIG_DIR" --arg p "$(enabled_providers | tr '\n' ' ')" \
+  # The tools and their versions (as `deploys support` shows them): the app and the MCP server read this, not the text.
+  local tv=""; if declare -F support_version >/dev/null; then tv="bash=${BASH_VERSION%%(*} jq=$(support_version jq --version) git=$(support_version git --version) gh=$(support_version gh --version) curl=$(support_version curl --version) perl=$(support_version perl -e 'print $]')"; fi
+  jq -nc --arg v "$(deploys_version)" --arg s "$SELF" --arg c "$CONFIG_DIR" --arg p "$(enabled_providers | tr '\n' ' ')" --arg tv "$tv" \
     --arg gh "$ghu" --arg gl "$glu" --arg r "$r" --argjson tok "$([ -n "$(af_token 2>/dev/null)" ] && echo true || echo false)" \
-    '{version:$v, script:$s, config:$c, providers:($p | split(" ") | map(select(length > 0))),
+    '{version:$v, script:$s, config:$c, tools:($tv | split(" ") | map(select(length > 0) | split("=") | {key:.[0], value:(.[1:] | join("="))}) | from_entries), providers:($p | split(" ") | map(select(length > 0))),
       githubUser:(if $gh == "" then null else $gh end), gitlabUser:(if $gl == "" then null else $gl end),
       autofix:{routine:(if $r == "" then null else $r end), token:$tok}}'
 }

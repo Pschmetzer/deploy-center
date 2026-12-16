@@ -120,3 +120,31 @@ document.addEventListener('click',e=>{document.querySelectorAll('details.menu[op
   const io=new IntersectionObserver(es=>{if(es[0].isIntersecting){io.disconnect();started=true;step()}},{threshold:.3});
   io.observe(A);
 })();
+
+// "This page is also in German/English": a quiet line when the browser asks for the other language. No redirect, no
+// cookie; closing it is remembered for this tab only.
+(function () {
+  var here = document.documentElement.lang === 'de' ? 'de' : 'en', other = here === 'de' ? 'en' : 'de';
+  var alt = document.querySelector('link[rel="alternate"][hreflang="' + other + '"]');
+  if (!alt || !navigator.languages && !navigator.language) return;
+  var asked = (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language]).map(function (l) { return String(l).toLowerCase().slice(0, 2); });
+  var first = asked.indexOf(other), mine = asked.indexOf(here);
+  if (first < 0 || (mine >= 0 && mine < first)) return;
+  try { if (sessionStorage.getItem('langhint')) return; } catch (e) {}
+  var bar = document.createElement('p');
+  bar.className = 'langhint';
+  bar.lang = other;
+  var a = document.createElement('a');
+  a.href = alt.getAttribute('href');
+  a.hreflang = other;
+  a.textContent = other === 'de' ? 'Auf Deutsch lesen' : 'Read in English';
+  var x = document.createElement('button');
+  x.type = 'button';
+  x.textContent = '×';
+  x.setAttribute('aria-label', other === 'de' ? 'Hinweis schließen' : 'Close this note');
+  x.addEventListener('click', function () { try { sessionStorage.setItem('langhint', '1'); } catch (e) {} bar.remove(); });
+  bar.appendChild(document.createTextNode(other === 'de' ? 'Diese Seite gibt es auch auf Deutsch. ' : 'This page is also available in English. '));
+  bar.appendChild(a);
+  bar.appendChild(x);
+  document.body.insertBefore(bar, document.body.firstChild);
+})();

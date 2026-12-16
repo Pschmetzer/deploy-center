@@ -7,6 +7,9 @@
 #   tests/all.sh --only <name>     only the suites whose path contains <name> (e.g. --only team, --only release)
 #   tests/all.sh --changed         only the suites whose sources changed against origin/main (CHANGED_BASE=<ref> to compare elsewhere;
 #                                  CHANGED_FILES="<paths, one per line>" instead of git, for tests)
+#   tests/all.sh --jobs N          N suites at a time (default 1); each runs with its own HOME and temp folder as always, its output
+#                                is kept and printed when it ends. A suite that binds a fixed port or writes into the repo should not
+#                                run next to another: run those one by one
 # The summary lists the time and the number of `ok` lines per suite (a falling count is worth a look);
 # in GitHub Actions it is also written to the job summary.
 # The integration tests need `npm ci` in integrations/mcp and integrations/vscode for their full run.
@@ -15,14 +18,15 @@ set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 # No suite may reach the real vercel CLI (a suite with a stand-in of its own puts it before this one).
 export PATH="$PWD/tests/stubs:$PATH"
-quick=0 list=0 only="" changed=0
+quick=0 list=0 only="" changed=0 jobs=1
 while [ $# -gt 0 ]; do
   case "$1" in
     --quick) quick=1 ;;
     --list) list=1 ;;
     --changed) changed=1 ;;
+    --jobs) [[ "${2:-}" =~ ^[1-9][0-9]*$ ]] || { echo "all.sh: --jobs needs a number, 1 or more" >&2; exit 2; }; jobs="$2"; shift ;;
     --only) [ $# -ge 2 ] || { echo "all.sh: --only needs a name" >&2; exit 2; }; only="$2"; shift ;;
-    -h|--help) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "all.sh: unknown option $1 (see --help)" >&2; exit 2 ;;
   esac
   shift
@@ -77,6 +81,28 @@ fi
 if [ "$list" = 1 ]; then printf '%s\n' ${suites[@]+"${suites[@]}"}; exit 0; fi
 
 failed=() times=()
+if [ "$jobs" -gt 1 ]; then
+  # At most $jobs suites at a time, each into its own log; reported in the order of the list.
+  logs="$(mktemp -d "${TMPDIR:-/tmp}/all-sh.XXXXXX")"
+  n=0 running=0
+  for s in "${suites[@]}"; do
+    n=$((n + 1))
+    ( t0=$SECONDS; bash "$s" > "$logs/$n.log" 2>&1; echo $? > "$logs/$n.rc"; echo $((SECONDS - t0)) > "$logs/$n.t" ) &
+    running=$((running + 1))
+    if [ "$running" -ge "$jobs" ]; then wait; running=0; fi
+  done
+  wait
+  n=0
+  for s in "${suites[@]}"; do
+    n=$((n + 1))
+    echo "=== $s"; cat "$logs/$n.log"
+    rc="$(cat "$logs/$n.rc" 2>/dev/null || echo 1)"
+    [ "$rc" = 0 ] || failed+=("$s")
+    oks="$(grep -c '^ok' "$logs/$n.log" || true)"
+    times+=("$(cat "$logs/$n.t" 2>/dev/null || echo 0)s ${oks:-0} ok $s")
+  done
+  rm -rf "$logs"
+else
 for s in "${suites[@]}"; do
   echo "=== $s"
   t0=$SECONDS
@@ -88,6 +114,7 @@ for s in "${suites[@]}"; do
   rm -f "$log"
   times+=("$((SECONDS - t0))s ${oks:-0} ok $s")
 done
+fi
 echo
 printf 'Time and ok lines: %s\n' "${times[@]}"
 echo

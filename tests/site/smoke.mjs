@@ -101,6 +101,46 @@ if (count > 1) {
   expect('tabs: the first panel is hidden', await page.locator(`#${panel}`).isHidden(), true);
 }
 
+// The calculator by keyboard: Tab reaches the slider, arrow keys change it and the result, and the focus ring shows.
+await page.goto(`${base}/vercel-build-cost-calculator/?p=10&u=5&c=10&d=1&w=20`);
+await page.focus('#p');
+expect('calculator keyboard: the slider takes the focus', await page.evaluate(() => document.activeElement.id), 'p');
+const ring = await page.evaluate(() => { const s = getComputedStyle(document.activeElement); return (s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0) || s.boxShadow !== 'none'; });
+expect('calculator keyboard: a focus ring is visible on the slider', ring, true);
+await page.keyboard.press('ArrowRight');
+expect('calculator keyboard: arrow right raises the slider by one', await page.inputValue('#p'), '11');
+expect('calculator keyboard: the number box follows', await page.inputValue('#pn'), '11');
+expect('calculator keyboard: the cost follows', await page.textContent('#now'), '$110');
+await page.keyboard.press('Home');
+expect('calculator keyboard: Home goes to the minimum', await page.inputValue('#p'), '1');
+// Tab moves on in the page order: slider, then the next control (never back to the top or out of the form).
+await page.keyboard.press('Tab');
+expect('calculator keyboard: Tab leaves the slider for another control', await page.evaluate(() => document.activeElement.id !== 'p' && document.activeElement !== document.body), true);
+
+// Currency sign: only the sign changes, from the link or the select; nothing is converted.
+await page.goto(`${base}/vercel-build-cost-calculator/?p=10&u=5&c=10&d=1&w=20&cur=eur`);
+expect('calculator: euro sign from the address', await page.textContent('#now'), '\u20ac100');
+await page.selectOption('#cur', 'usd');
+expect('calculator: switching back to the dollar sign', await page.textContent('#now'), '$100');
+await page.goto(`${base}/de/vercel-build-kosten-rechner/?p=10&u=5&c=10&d=1&w=20&cur=eur`);
+expect('Rechner: Eurozeichen', (await page.textContent('#save')).replace(/\u00a0/g, ' '), '80 \u20ac');
+
+// The language hint: a German browser on an English page gets a quiet link to the German page; no redirect.
+for (const [locale, path, want] of [['de-DE', '/guides/', 1], ['en-US', '/guides/', 0], ['de-DE', '/de/anleitungen/', 0]]) {
+  const hctx = await browser.newContext({ locale });
+  const hp = await hctx.newPage();
+  await hp.goto(base + path);
+  expect(`language hint: ${locale} on ${path}`, await hp.locator('.langhint').count(), want);
+  if (want) {
+    expect('language hint: no redirect', new URL(hp.url()).pathname, path);
+    await hp.locator('.langhint button').click();
+    expect('language hint: closing removes it', await hp.locator('.langhint').count(), 0);
+    await hp.reload();
+    expect('language hint: closed stays closed in this tab', await hp.locator('.langhint').count(), 0);
+  }
+  await hctx.close();
+}
+
 expect('no script errors on these pages', errors.join('; '), '');
 
 // WCAG in a real browser: axe-core (when installed) on a sample of pages in light and dark, which the static

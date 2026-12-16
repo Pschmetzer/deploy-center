@@ -206,14 +206,14 @@ von „Daten werden nicht erhoben“.
   verschlüsselt: wer den Code lesen kann, hat die Schlüssel.
 - **Wer ihn lesen kann:** jede Kamera, die den Bildschirm des Macs sieht, solange er angezeigt wird (60 Sekunden): jemand
   hinter dir, ein Videoanruf mit Bildschirmfreigabe, eine Bildschirmaufnahme. Der Mac sagt „zeig ihn niemandem“.
-- **Wie lange er gilt:** die iPhone-App lehnt einen Code ab, der vor mehr als fünf Minuten erstellt wurde (damit
-  leicht abweichende Uhren nicht stören). Ein Foto des Bildschirms ist danach für diese App nutzlos. Die Schlüssel
+- **Wie lange er gilt:** die iPhone-App lehnt einen Code ab, der vor mehr als 90 Sekunden erstellt wurde (der Mac zeigt ihn 60;
+  den Rest brauchst du zum Scannen und für leicht abweichende Uhren). Ein Foto des Bildschirms ist danach für diese App nutzlos. Die Schlüssel
   darin bleiben gültig, solange der Anbieter sie behält.
 - **Wie du widerrufst:** lösche das Token bei Vercel (Account → Tokens), den Schlüssel bei Render (Account
   Settings → API Keys) oder das GitHub-Token. Auf dem Handy entfernt „Schlüssel auf diesem iPhone löschen“
   die Kopien dort.
 - **Nicht gemacht:** den Code mit einer kurzen, am Handy getippten Zahl zu verschlüsseln. Das würde jeden einen
-  Schritt kosten; die Fünf-Minuten-Grenze verhindert nur, dass ein alter Code in diese App importiert wird: Ein Foto des Codes enthält die Keys weiter unverschlüsselt, und sie gelten, bis du sie widerrufst.
+  Schritt kosten; die 90-Sekunden-Grenze verhindert nur, dass ein alter Code in diese App importiert wird: Ein Foto des Codes enthält die Keys weiter unverschlüsselt, und sie gelten, bis du sie widerrufst.
 
 ### Wenn der iCloud-Schlüsselbund nichts bringt
 

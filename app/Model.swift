@@ -445,20 +445,19 @@ func date(_ secs: Double?) -> Date? { secs.flatMap { $0 > 0 && $0 < 1e15 ? Date(
 // MARK: - Autofix and auto-deploy allowances, as the rows show them
 
 extension Item {
-    /// Any failure the platform reports for the newest deploy: a build failure (`lastFailed`) or one
-    /// at runtime (Render update_failed, pre_deploy_failed). For explaining, not for autofix.
+    /// Any failure the platform reports for the newest deploy: a build failure (`lastFailed`) or any
+    /// other failure state. For explaining, not for autofix.
     var anyFailure: Bool {
         lastFailed || Item.isFailureState(lastState)
     }
 
     /// The newest build failed: what autofix would hand to Claude. The same rule as the script's
     /// AUTOFIX_FAILED: Vercel's newest attempt is ERROR (production may still be READY), Render's
-    /// newest deploy is build_failed. Runtime failures (update_failed, pre_deploy_failed) are not
-    /// build failures; the script leaves them to the person.
+    /// newest deploy is build_failed, pre_deploy_failed or update_failed.
     var lastFailed: Bool {
         switch platform {
         case .vercel: return (latestState ?? lastState ?? "").lowercased() == "error"
-        case .render: return (lastState ?? "").lowercased() == "build_failed"
+        case .render: return ["build_failed", "pre_deploy_failed", "update_failed"].contains((lastState ?? "").lowercased())
         }
     }
     /// Failed, by either source: a deploy started here that failed, or the platform's last build.

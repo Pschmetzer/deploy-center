@@ -1,0 +1,1 @@
+- Docs: a new page, "Set up Deploy Center on a new Mac" (NEW-MAC.md, also in German): export the settings, import them, make the keys again.

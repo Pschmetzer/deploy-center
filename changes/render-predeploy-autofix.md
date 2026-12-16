@@ -1,0 +1,1 @@
+- Autofix now also takes Render deploys that failed after the build (pre-deploy command, update), with the command's output as the error text.

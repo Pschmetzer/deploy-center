@@ -172,8 +172,12 @@ jobs:
         run: /bin/bash tests/cli-r43-tests.sh
       - name: CLI tests for docs/IDEEN-6 and IDEEN-11
         run: /bin/bash tests/cli-i6-tests.sh
+      - name: CLI sweeps over every extra command
+        run: /bin/bash tests/cli-sweep-tests.sh
       - name: CLI features (cache, prompt formats, stale locks)
         run: /bin/bash tests/cli-features-tests.sh
+      - name: CLI clock changes (days with 23 and 25 hours)
+        run: /bin/bash tests/cli-dst-tests.sh
       - name: Hardening tests (masking, journal end, keys, temp files)
         run: /bin/bash tests/hardening-tests.sh
       - name: CLI bug fixes (typo hints, locks, error codes, completion)
@@ -511,8 +515,12 @@ jobs:
         run: bash tests/cli-r43-tests.sh
       - name: CLI tests for docs/IDEEN-6 and IDEEN-11
         run: bash tests/cli-i6-tests.sh
+      - name: CLI sweeps over every extra command
+        run: bash tests/cli-sweep-tests.sh
       - name: CLI features (cache, prompt formats, stale locks)
         run: bash tests/cli-features-tests.sh
+      - name: CLI clock changes (days with 23 and 25 hours)
+        run: bash tests/cli-dst-tests.sh
       - name: Hardening tests (masking, journal end, keys, temp files)
         run: bash tests/hardening-tests.sh
       - name: CLI bug fixes (typo hints, locks, error codes, completion)

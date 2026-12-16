@@ -103,6 +103,24 @@ out="$(lib "render_call() { echo '$full100'; }; render_services 2>&1 >/dev/null 
 expect "services: a host that repeats a page stops at 100 pages" "$out" 1
 expect "meta says runtimeLogs" "$(lib 'render_meta' | jq .runtimeLogs)" true
 
+# --- a failed pre-deploy command: its output from the app log, without the running instances' lines ---
+pd='render_id_of() { echo srv-a; }; render_owner_of() { echo own-a; }
+render_call() { case "$2" in
+  */deploys/dep-x) echo "{\"status\":\"pre_deploy_failed\",\"createdAt\":\"2026-01-02T00:00:00Z\",\"finishedAt\":\"2026-01-02T00:03:00Z\"}" ;;
+  */events*) echo "[{\"event\":{\"type\":\"pre_deploy_started\",\"timestamp\":\"2026-01-02T00:02:00Z\",\"details\":{\"deployId\":\"dep-x\"}}}]" ;;
+  /logs*) echo "$2" >> "$CALLS"; echo "$LOGS" ;;
+  /services/srv-a) echo "{\"serviceDetails\":{\"envSpecificDetails\":{\"preDeployCommand\":\"npm run migrate\"}}}" ;;
+esac; }
+'
+export LOGS='{"logs":[{"message":"Error: P3018","labels":[{"name":"type","value":"app"}]},{"message":"request 200","labels":[{"name":"instance","value":"srv-a-1"}]},{"message":"Starting pre-deploy","labels":[]}]}'
+out="$(lib "$pd"'render_logs api 200 dep-x')"
+expect "pre-deploy log: its lines only, oldest first" "$out" "$(printf 'Starting pre-deploy\nError: P3018')"
+expect "pre-deploy log: from the command's start, app log" "$(grep -c 'type=app.*startTime=2026-01-02T00%3A02%3A00Z' "$CALLS")" "1"
+export LOGS='{"logs":[]}'
+out="$(lib "$pd"'render_logs api 200 dep-x')"
+expect "pre-deploy log: nothing there gives the command" "$out" "$(printf 'Pre-Deploy-Befehl fehlgeschlagen (Exit 1), Log nicht abrufbar\npreDeployCommand: npm run migrate')"
+unset LOGS
+
 # --- cancel, rollback, status, off, list, forget-key: render_call is a stand-in that logs method, path and body ---
 # Nothing reaches Render: the answers are made-up deploys (dep-new live now, dep-old live before, one failed between).
 cat > "$tmp/rstub.sh" <<'SH'

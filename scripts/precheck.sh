@@ -1,5 +1,5 @@
 #!/bin/bash
-# The checks of CI that need no Mac, no network and no test suite, in about two minutes: run it before opening a
+# The checks of CI that need no Mac, no network and no test suite, in a minute or two (the steps run side by side): run it before opening a
 # pull request. Pull requests here are often merged before their CI has run, so a slip these catch (a command
 # missing from the help, a setting in no docs page, the man page out of date, one shellcheck disable too many)
 # otherwise lands on main and turns every later run red.
@@ -8,10 +8,29 @@
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 bad=0
+# The steps are independent: they run side by side, each into its own file, and are reported in this order.
+# PRECHECK_JOBS=1 runs them one after the other (a slow machine, a readable live log).
+out_dir="$(mktemp -d)"; trap 'rm -rf "$out_dir"' EXIT
+names=() pids=() n=0
 step() {  # step <what> <command>...
-  local what="$1" out; shift
-  if out="$("$@" 2>&1)"; then echo "ok    $what"
-  else echo "FAIL  $what"; printf '%s\n' "$out" | tail -n 20 | sed 's/^/      /'; bad=1; fi
+  local what="$1"; shift
+  n=$((n + 1)); names+=("$what")
+  if [ "${PRECHECK_JOBS:-}" = 1 ]; then
+    "$@" > "$out_dir/$n.out" 2>&1; echo $? > "$out_dir/$n.rc"; pids+=("")
+  else
+    ( "$@" > "$out_dir/$n.out" 2>&1; echo $? > "$out_dir/$n.rc" ) &
+    pids+=("$!")
+  fi
+}
+report() {
+  local i=0 what rc
+  for what in "${names[@]}"; do
+    i=$((i + 1))
+    [ -z "${pids[$((i - 1))]}" ] || wait "${pids[$((i - 1))]}" 2>/dev/null || true
+    rc="$(cat "$out_dir/$i.rc" 2>/dev/null || echo 1)"
+    if [ "$rc" = 0 ]; then echo "ok    $what"
+    else echo "FAIL  $what"; tail -n 20 "$out_dir/$i.out" | sed 's/^/      /'; bad=1; fi
+  done
 }
 step "lint (shellcheck, actionlint, personal data, sizes, bash 3.2, disables)" bash scripts/lint.sh
 step "docs/CLI.md and deploys help agree, every setting documented" python3 -I scripts/check-cli-docs.py
@@ -22,5 +41,6 @@ step "workflows pinned, scripts set -e or -u" bash -c 'python3 -I scripts/check-
 step "App Store texts fit, What's New matches the iPhone version" python3 -I scripts/check-appstore.py
 step "Package.swift and build.sh agree" python3 -I scripts/check-build.py
 step "no visible text without an L() pair" python3 -I scripts/export-strings.py --check --strict
+report
 if [ "$bad" = 0 ]; then echo "precheck: ok"; else echo "precheck: failed (see above; man page: python3 scripts/build-man.py)"; fi
 exit "$bad"

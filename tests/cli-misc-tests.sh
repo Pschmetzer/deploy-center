@@ -132,7 +132,7 @@ has "vercel set-key: a token Vercel refuses is not saved" "$o" "nothing was save
 expect "vercel set-key: nothing reached the keychain" "$([ -f "$vt/saved" ] && echo saved || echo none)" "none"
 o="$(echo vcp_good | vcli vercel set-key)"
 has "vercel set-key: a good token is saved" "$o" "Saved."
-has "vercel set-key: under deploy-center-vercel" "$(cat "$vt/saved" 2>/dev/null)" "-s deploy-center-vercel -w vcp_good"
+has "vercel set-key: under deploy-center-vercel" "$(cat "$vt/saved" 2>/dev/null)" "-s deploy-center-vercel -w \"vcp_good\""
 
 # --- observer mode: every command is in one of two lists, and what writes is refused ---
 ro() { DEPLOYS_READONLY=1 env -u DEPLOYS_LIB PATH="$tmp/bin:/usr/bin:/bin" DEPLOYS_CONFIG="$tmp/config" HOME="$tmp/home" NO_COLOR=1 DEPLOYS_NO_GITHUB=1 bash ./deploys "$@" 2>&1; }

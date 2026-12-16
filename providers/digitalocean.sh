@@ -518,16 +518,20 @@ digitalocean_rollback() {
     || jq -nc --arg t "$target" --arg a "$app" '{id:null, state:"PENDING_DEPLOY", phase:"queued", target:$t, message:"DigitalOcean: \($a) is rolling back to deployment \($t)"}'
 }
 
-# digitalocean_logs <app> [--id <deployment>] [--component <name>]: the build log of each
-# component, read from the historic URLs App Platform returns (pre-signed, no token sent there).
+# digitalocean_logs <app> [--id <deployment>] [--component <name>] [--type build|deploy|run]: the log of each
+# component, read from the historic URLs App Platform returns (pre-signed, no token sent there). build is the
+# default; deploy is the deploy step (health checks, pre-deploy jobs), run what the running app wrote
+# (API: type=BUILD|DEPLOY|RUN|RUN_RESTARTED).
 digitalocean_logs() {
-  local app="$1" d="" only="" n="" id dep comps c res urls u
+  local app="$1" d="" only="" n="" id dep comps c res urls u ltype=BUILD
   shift
   # `deploys logs` calls <app> <lines> <deployId>, positional; the flags work too.
   while [ $# -gt 0 ]; do case "$1" in
     --id) [ $# -ge 2 ] || die "--id needs a deploy id"; d="$2"; shift 2 ;;
     --component) [ $# -ge 2 ] || die "--component needs a name"; only="$2"; shift 2 ;;
-    -*) die "Unknown option $1. Usage: digitalocean_logs <app> [lines] [deployId | --id <deployment>] [--component <name>]" ;;
+    --type) [ $# -ge 2 ] || die "--type needs build, deploy or run"
+            case "$2" in build) ltype=BUILD ;; deploy) ltype=DEPLOY ;; run) ltype=RUN ;; *) die "DigitalOcean: --type is build, deploy or run, not \"$2\"" ;; esac; shift 2 ;;
+    -*) die "Unknown option $1. Usage: digitalocean_logs <app> [lines] [deployId | --id <deployment>] [--component <name>] [--type build|deploy|run]" ;;
     '') shift ;;
     *[!0-9]*) d="$1"; shift ;;
     *) n="$1"; shift ;;
@@ -549,11 +553,11 @@ digitalocean_logs() {
   [ -n "$comps" ] || die "DigitalOcean: $app has no components with a build log"
   for c in $comps; do
     [ -z "$only" ] || [ "$c" = "$only" ] || continue
-    res="$(digitalocean_call GET "/v2/apps/$id/deployments/$d/components/$c/logs?type=BUILD&follow=false")" || continue
+    res="$(digitalocean_call GET "/v2/apps/$id/deployments/$d/components/$c/logs?type=$ltype&follow=false")" || continue
     urls="$(echo "$res" | jq -r '.historic_urls[]? // empty')"
     echo "== $c (deployment $d) =="
     if [ -z "$urls" ]; then
-      echo "(no build log archived yet; the build may still be running: $DIGITALOCEAN_DASHBOARD/$id/deployments/$d)"
+      echo "(no $(printf '%s' "$ltype" | tr 'A-Z' 'a-z') log archived yet; it may still be running: $DIGITALOCEAN_DASHBOARD/$id/deployments/$d)"
       continue
     fi
     # The end of each log, like the other providers: a build log can be megabytes.

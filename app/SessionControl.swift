@@ -1221,6 +1221,8 @@ final class SessionControlStore: ObservableObject {
         didSet {
             messageTimer?.cancel()
             guard message != nil else { return }
+            // Gone from the screen after 15 s: the log keeps it.
+            if let message { Log.write("sessions: \(message)") }
             messageTimer = Task { [weak self] in
                 try? await Task.sleep(nanoseconds: 15_000_000_000)
                 if !Task.isCancelled { self?.message = nil }

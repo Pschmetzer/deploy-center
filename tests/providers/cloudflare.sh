@@ -166,6 +166,19 @@ out="$(cf deploy-json site 2>&1)"; rc=$?
 [ "$rc" = 1 ] && [[ "$out" == *Unverified*selftest* ]] && ok "deploy: off + unverified refuses" || fail "deploy: off + unverified refuses" "$rc $out"
 expect "deploy: and starts nothing" "$(calls POST)" 0
 
+# --- Direct Upload: the newest deployment runs again (POST .../retry, IDEEN-72 #493) ---
+routes "GET /pages/projects/upload$ project-upload.json" "GET /pages/projects/upload/deployments\\?per_page=1&env=production$ deployments-upload.json" "POST /pages/projects/upload/deployments/d-up/retry$ retry-queued.json"
+out="$(cf deploy-json upload 2>&1)"; rc=$?
+expect "upload: the newest deployment is retried" "$rc/$(echo "$out" | jq -c '[.id, .phase, .retriedFrom]')" '0/["d-retry","queued","d-up"]'
+expect "upload: one retry, no form deploy" "$(grep -c 'deployments/d-up/retry' "$CALLS")/$(grep -c 'form:' "$CALLS")" "1/0"
+rm -rf "$DEPLOYS_CONFIG/locks"
+out="$(cf deploy-json upload --branch dev 2>&1)"; rc=$?
+[ "$rc" = 1 ] && [[ "$out" == *"Direct Upload"*"no --branch"* ]] && ok "upload: a branch is refused with the reason" || fail "upload: a branch is refused" "$rc $out"
+routes "GET /pages/projects/upload$ project-upload.json" "GET /pages/projects/upload/deployments deployments-none.json"
+out="$(cf deploy-json upload 2>&1)"; rc=$?
+[ "$rc" = 1 ] && [[ "$out" == *"no production deployment"* ]] && ok "upload: no deployment to run again is said" || fail "upload: no deployment" "$rc $out"
+rm -rf "$DEPLOYS_CONFIG/locks"
+
 # --- the skipped deployment and its fallback ---
 routes "GET /pages/projects/site$ project-off.json" "POST /deployments$ deploy-skipped.json,deploy-queued.json" "PATCH /pages/projects/site$ ok.json"
 echo "{\"selftests\":{\"site\":{\"result\":\"verified\",\"at\":$(date +%s)}}}" > "$DEPLOYS_CONFIG/cloudflare.json"
