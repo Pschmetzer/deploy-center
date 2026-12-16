@@ -1812,7 +1812,8 @@ af_payload() {  # af_payload <candidate row json>
   p="$(echo "$c" | jq -r .name)"; plat="$(echo "$c" | jq -r .platform)"
   did="$(echo "$c" | jq -r .latestId)"; sha="$(echo "$c" | jq -r '.latestSha // ""')"
   # Masked first: the error line is taken from what leaves this Mac, never from the raw log.
-  log="$(af_logs "$p" "$did" 2>/dev/null </dev/null | af_mask | tail -c 60000)" || return 1
+  # Without npm warnings and repeated lines: every turn of the session carries the log along.
+  log="$(af_logs "$p" "$did" 2>/dev/null </dev/null | af_mask | grep -Eiv 'npm warn ' | awk '!seen[$0]++' | tail -c 30000)" || return 1
   err="$(printf '%s\n' "$log" | af_errline)"
   state="$(echo "$c" | jq -r '.lastState // ""')"; case "$state" in pre_deploy_failed) head="Pre-deploy log" ;; update_failed) head="Deploy log" ;; *) state="" ;; esac
   printf 'project: %s\nplatform: %s\nrepo: %s\nbranch: %s\ncommit: %s\ndeploy: %s\nfix branch: claude/autofix-%s-%s\n' \
@@ -1890,7 +1891,8 @@ If there is no payload (a scheduled or manual run), do nothing and stop.
 4. Otherwise make the smallest fix, on the branch named in the payload ("fix branch").
    Never touch .github/workflows, secrets, .env files, or deploy settings. Do not upgrade
    dependencies unless the failure is caused by one.
-5. Install and run the project's build (and its tests, if fast) until it passes.
+5. Before pushing, merge the newest origin/<branch> into your branch (never rebase or force-push). Then install and run
+   the project's type check and build (and its tests, if fast) here in the cloud until they pass.
 6. Push the branch and open a pull request against the given branch, titled
    "autofix(<project>): <short cause>". In the body: cause, fix, how you verified it.
    Never paste raw log lines, tokens or environment values into the PR or your report.
@@ -2113,6 +2115,14 @@ af_sync_fires() {  # af_sync_fires [<platform> <project>]  (the two: only that o
     if [ -n "$cur" ] && [ "$(echo "$cur" | jq "$AUTOFIX_FAILED")" = true ] \
        && [ "$(echo "$m" | jq -r --arg b "claude/autofix-$p-" '.ref | startswith($b)')" = true ] \
        && [[ "$msha" =~ ^[0-9a-f]{7,40}$ ]]; then redeploy=1; fi
+    # A preview of the fix first (lib/autofixmain.sh): a build that fails there is not sent to production.
+    if [ -n "$redeploy" ] && [ -z "$dry" ] && declare -F af_fix_gate >/dev/null; then
+      case "$(af_fix_gate "$plat" "$p" "$msha")" in
+        wait) echo "autofix: the fix for $p is built as a preview first."
+              st="$(echo "$st" | jq --arg d "$did" --argjson m "$m" '(.fires[] | select(.deployId == $d)) |= . + {prNumber:$m.number, prState:"merged", prUrl:($m.url // null)}')"; continue ;;
+        red) redeploy=""; af_notify "Autofix: the fix for $p (PR #$(echo "$m" | jq .number)) still fails to build; it is not deployed, the next run hands it over again." ;;
+      esac
+    fi
     if [ -n "$dry" ]; then echo "autofix (dry run): would $([ -n "$redeploy" ] && echo deploy || echo announce) the merged fix for $p ($msha, PR #$(echo "$m" | jq .number))"; continue; fi
     # Written down before the deploy starts: a crash after this must not deploy twice (mergedSha ends the sync of this fire).
     st="$(echo "$st" | jq --arg d "$did" --arg s "$msha" --argjson m "$m" --argjson t "$now" --arg r "$redeploy" \
@@ -2124,6 +2134,7 @@ af_sync_fires() {  # af_sync_fires [<platform> <project>]  (the two: only that o
         af_notify "Autofix: $p was broken; deploying the fix from PR #$(echo "$m" | jq .number) at ${msha:0:7} (nothing merged after it)."
       else af_notify "Autofix: the deploy of the fix for $p at ${msha:0:7} did not start."; rc=1; fi
     else
+      [ "$(af_main_state 2>/dev/null | jq -r --arg p "$p" '.[$p].fixRed // false')" = true ] || \
       af_notify "Autofix: the fix for $p (PR #$(echo "$m" | jq .number)) is merged. Deploy it in Deploy Center when you want it live."
     fi
   done <<< "$open_fires"
@@ -2219,7 +2230,17 @@ autofix_run() {  # autofix_run [dry] [<platform> <project> [again]]  (the two: -
     text="$(mktemp)"
     trap_fn exit_rm "$text"
     local att; att="$(echo "$st" | af_attempt "$plat" "$p")"
-    af_payload "$c" > "$text"; att="$(af_level "$att" "$text" "$c")"; echo "$st" | af_escalation "$plat" "$p" "$att" "$sha" >> "$text"
+    af_payload "$c" > "$text"
+    # A failed migration or an unreachable database: a code session cannot fix it (lib/x-error-kind.sh). No cap: said once
+    # for this build, and a later build is looked at again.
+    local human; if declare -F error_kind_needs_human >/dev/null && human="$(error_kind_needs_human < "$text")"; then
+      rm -f "$text"; echo "autofix: $p needs you, code cannot fix it: $human"
+      st="$(echo "$st" | jq --arg d "$did" --arg p "$p" --arg pl "$plat" --arg l "${human:0:200}" --argjson t "$now" \
+        '.fires |= map(select(.deployId != $d)) | .fires += [{deployId:$d, project:$p, platform:$pl, at:$t, status:"unsupported", reason:("needs a person (database): " + $l)}]')"
+      echo "$st" | af_save; af_notify "Autofix: $p needs you: the database step failed (prisma migrate resolve, or check that the database is reachable)."
+      [ -z "$oname" ] || out="$AF_NOT_FAILED"; continue
+    fi
+    att="$(af_level "$att" "$text" "$c")"; echo "$st" | af_escalation "$plat" "$p" "$att" "$sha" >> "$text"
     af_bisect_step "$plat" "$p" "$att" "$sha" "$text" "$c" || { rm -f "$text"; continue; }
     eng="$(af_bisect_engine "$eng" "$plat" "$att")"
     # FEA-017: what kind of failure it looks like, from the masked log (a hint for the app, not a gate).

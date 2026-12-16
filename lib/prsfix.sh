@@ -209,6 +209,9 @@ $3
    Where both sides changed the same thing, combine them; do not simply take one side. Never keep a line twice: an
    import, a declaration (function, const, class, type) or a JSX attribute that both sides added must appear once. Do not touch other files unless
    the merge needs it to build.
+   Read as little as the conflict needs: find the markers with Grep (^<<<<<<<|^=======|^>>>>>>>, with line numbers) and
+   read only the lines around them, not whole files. Never read a lockfile, a generated or minified file or
+   node_modules as a whole, and do not read a file or a range twice.
 2. Do not run git commands that change history or the index (no commit, add, merge, rebase, reset, checkout, push).
 3. Do not install dependencies and do not run builds or tests: resolve the conflicts so the code reads and compiles
    correctly, and stop. Errors are fixed after the merge.

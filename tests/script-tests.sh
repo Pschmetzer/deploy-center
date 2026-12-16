@@ -697,6 +697,8 @@ mkdir -p "$DEPLOYS_CONFIG"; printf 'trig_test' > "$DEPLOYS_CONFIG/autofix-routin
 fired() { grep -c '^argv ' "$CALLS" 2>/dev/null || true; }
 # No real deploy in tests: a merged fix's redeploy is written to $CALLS instead.
 redeployed() { grep -c '^deploy ' "$CALLS" 2>/dev/null || true; }
+# The preview before a fix goes out has its own test (tests/x/autofix-fix-gate.sh).
+af_fix_gate() { echo deploy; }
 
 af_reset
 ALL='[{"platform":"vercel","name":"web","repo":"me/web","ref":"main","latestState":"CANCELED","latestId":"d1","latestSha":"aaaa111"},

@@ -11,7 +11,8 @@
 # x-command: error-kind | the kind of a build failure from its log by fixed rules (lockfile, missing module, types, memory, env …) with the usual fix; offline | deploys error-kind <project>|--stdin|--failing [--lines 300] [--json]
 
 # One rule per line: kind <TAB> extended regular expression (case does not count) <TAB> the usual fix.
-ERROR_KIND_RULES='memory	JavaScript heap out of memory|ENOMEM|exit code 137|signal: killed|Killed$|out of memory	The build ran out of memory: raise the build machine size, or NODE_OPTIONS=--max-old-space-size for Node.
+ERROR_KIND_RULES='database-state	P3009|P3018|migrate resolve|P100[0-9]|P1017|Can.t reach database server|(ECONNREFUSED|connection refused).*(5432|3306)|could not connect to (the )?database	Needs a person, code cannot fix it: the database itself (a failed migration: prisma migrate resolve; or it cannot be reached).
+memory	JavaScript heap out of memory|ENOMEM|exit code 137|signal: killed|Killed$|out of memory	The build ran out of memory: raise the build machine size, or NODE_OPTIONS=--max-old-space-size for Node.
 timeout	Build exceeded maximum duration|timed out after|deadline exceeded|build time limit	The build hit the time limit: cache dependencies, build less (a monorepo root folder), or raise the limit.
 lockfile	frozen-lockfile|lockfile.*(out of date|not up to date|needs to be updated)|npm ci can only install|ERESOLVE|ERR_PNPM_OUTDATED_LOCKFILE|Your lockfile needs to be updated	The lockfile does not match package.json: run the install locally and commit the lockfile.
 engine	Unsupported engine|engines?\b.*(node|npm).*(incompatible|required)|requires Node(\.js)? (version )?[>=~^0-9]|Node\.js version .* (is not supported|discontinued)	The Node version of the platform does not fit: set engines.node in package.json or .nvmrc.
@@ -29,7 +30,9 @@ exit	exited with (code|status) [1-9]|Command ".*" exited with [1-9]|npm ERR! cod
 # error_kind_of: stdin is a log. One JSON object {kind, fix, line, n} for the first rule that matches, else nothing.
 error_kind_of() {
   local log kind re fix hit
-  log="$(cat)"
+  # A warning names no cause (npm warn ERESOLVE comes before the line that failed the build): blanked, so the line
+  # numbers stay.
+  log="$(sed -E 's/^.*npm (warn|WARN)[ :!].*$//')"
   while IFS=$'\t' read -r kind re fix; do
     [ -n "$kind" ] || continue
     hit="$(grep -n -i -E -m 1 -- "$re" <<<"$log" 2>/dev/null)" || continue  # no pipe: grep -m 1 would end printf with SIGPIPE
@@ -38,6 +41,9 @@ error_kind_of() {
   done <<<"$ERROR_KIND_RULES"
   return 1
 }
+
+# The line that makes a build one for a person (the database, not the code); fails when the code may fix it.
+error_kind_needs_human() { error_kind_of | jq -er 'select(.kind == "database-state") | .line'; }  # stdin: a masked log
 
 # error_kind_failing <lines>: for each project `deploys failing` names, the kind of its newest build log.
 error_kind_failing() {
