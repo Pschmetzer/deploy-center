@@ -104,6 +104,15 @@ if os.path.exists(os.path.join(root, "app", "SettingsSupport.swift")):
             if not any(c.startswith(t) for c in first_cells):
                 problems.append(f"docs/README.md: the Settings table has no row for the tab '{t}'")
 
+# 4b. numbers in the iPhone docs come from the code: the QR code is refused after PhoneLink.qrMaxAge seconds
+pl = os.path.join(root, "shared", "PhoneLink.swift")
+if os.path.exists(pl):
+    m = re.search(r"static let qrMaxAge: TimeInterval = (\d+)", read("shared/PhoneLink.swift"))
+    if m:
+        for doc, word in (("docs/IPHONE.md", "seconds"), ("docs/IPHONE.de.md", "Sekunden")):
+            if os.path.exists(os.path.join(root, doc)) and f"{m.group(1)} {word}" not in read(doc):
+                problems.append(f"{doc}: does not say {m.group(1)} {word}; shared/PhoneLink.swift refuses a QR code older than qrMaxAge = {m.group(1)}")
+
 # 5. man/deploys.1 is what scripts/build-man.py writes from `deploys --help` and docs/CLI.md now
 builder = os.path.join(root, "scripts", "build-man.py")
 if os.path.exists(builder) and os.path.exists(os.path.join(root, "man", "deploys.1")):
@@ -242,6 +251,16 @@ for path in sorted(p for pat in ("*.md", "docs/**/*.md", "integrations/*/README*
             table = False
     if fence:
         problems.append(f"{rel}:{start}: a code block that is never closed (the rest of the file is hidden from these checks)")
+
+# The QR code's age limit (shared/PhoneLink.swift qrMaxAge): a hint only, not a gate.
+_m = re.search(r"qrMaxAge:\s*TimeInterval\s*=\s*(\d+)", read("shared/PhoneLink.swift"))
+if _m:
+    _n = _m.group(1)
+    for _rel, _pat in (("docs/IPHONE.md", r"(\d+|\w+) (?:seconds|minutes)"), ("docs/IPHONE.de.md", r"(\d+|\w+) (?:Sekunden|Minuten)"),
+                       ("docs/WIDGETS-IOS.md", r"(\d+|\w+) (?:seconds|minutes)"), ("docs/WIDGETS-IOS.de.md", r"(\d+|\w+) (?:Sekunden|Minuten)"),
+                       ("SECURITY.md", r"(\d+|\w+) (?:seconds|minutes)")):
+        if not re.search(r"(?:refus|abgelehnt|lehnt)[^\n]*?\b" + _n + r"\b|\b" + _n + r"\b[^\n]*?(?:refus|abgelehnt)", read(_rel)) and f"{_n} seconds" not in read(_rel) and f"{_n} Sekunden" not in read(_rel):
+            warnings.append(f"warning: {_rel}: does not say the QR code is refused after {_n} seconds (shared/PhoneLink.swift qrMaxAge)")
 
 for line in warnings:
     print(line)

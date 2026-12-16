@@ -172,6 +172,8 @@ jobs:
         run: /bin/bash tests/cli-r43-tests.sh
       - name: CLI tests for docs/IDEEN-6 and IDEEN-11
         run: /bin/bash tests/cli-i6-tests.sh
+      - name: CLI sweeps over every extra command
+        run: /bin/bash tests/cli-sweep-tests.sh
       - name: CLI features (cache, prompt formats, stale locks)
         run: /bin/bash tests/cli-features-tests.sh
       - name: CLI clock changes (days with 23 and 25 hours)
@@ -513,6 +515,8 @@ jobs:
         run: bash tests/cli-r43-tests.sh
       - name: CLI tests for docs/IDEEN-6 and IDEEN-11
         run: bash tests/cli-i6-tests.sh
+      - name: CLI sweeps over every extra command
+        run: bash tests/cli-sweep-tests.sh
       - name: CLI features (cache, prompt formats, stale locks)
         run: bash tests/cli-features-tests.sh
       - name: CLI clock changes (days with 23 and 25 hours)

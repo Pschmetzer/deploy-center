@@ -204,14 +204,14 @@ of "Data Not Collected".
   encrypted: anyone who can read the code has the keys.
 - **Who can read it:** any camera that sees the Mac's screen while it shows (60 seconds): a person
   behind you, a video call sharing the screen, a screen recording. The Mac says "show it to no one".
-- **How long it works:** the iPhone app refuses a code made more than five minutes ago (to allow for
-  clocks that differ a little). A photo of the screen is useless after that, to this app. The keys
+- **How long it works:** the iPhone app refuses a code made more than 90 seconds ago (the Mac shows it for 60; the rest is for
+  scanning and for clocks that differ a little). A photo of the screen is useless after that, to this app. The keys
   in it stay valid as long as the provider keeps them.
 - **How to revoke:** delete the token at Vercel (Account → Tokens), the key at Render (Account
   Settings → API Keys), or the GitHub token. On the phone, "Delete the keys on this iPhone" removes
   the copies there.
 - **Not done:** encrypting the code with a short number typed on the phone. It would cost a step for
-  everyone; the five-minute limit only stops an old code from being imported into this app: a photo of the code still holds the keys, unencrypted, and they work until you revoke them.
+  everyone; the 90-second limit only stops an old code from being imported into this app: a photo of the code still holds the keys, unencrypted, and they work until you revoke them.
 
 ### When iCloud Keychain brings nothing
 
