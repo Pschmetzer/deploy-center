@@ -26,6 +26,11 @@ mk 7 107 120 '{}'; mk 8 108 120 '{}'; mk 9 109 120 '{}'
   printf '901 107 0:00.00 00:05 /bin/sh -c exec 3<&0; "$@" & watcher=$!; wait $watcher sh /usr/bin/git for-each-ref\n107 1 claude\n'
   printf '902 108 0:00.00 03:00:00 /bin/zsh -c sleep\n108 1 claude\n'
   printf '903 109 0:00.00 03:00:00 /bin/zsh -c build\n904 903 5:00.00 03:00:00 node\n109 1 claude\n'; } > "$tmp/ps"
+mk 6 106 120 '{}'; printf '905 106 0:00.00 03:00:00 /bin/zsh -c poll\n906 905 0:00.00 00:10 sleep 30\n' >> "$tmp/ps"
+mk 9 110 120 '{"spawnedFrom":null}'; mk 5 111 120 '{"spawnedFrom":{"sessionId":"local_00000000-0000-0000-0000-000000000009","sideSession":true}}' busy
+expect "a polling loop is work, a parent with a live child stays" "$(cli idle-archive --json | jq -r '[.sessions[].title]|sort|join(",")')" s1,s7,s8
+rm "$d"/*9.json "$live"/110.json "$live"/111.json
+mk 5 105 120 '{"prs":[{"state":"OPEN","prNumber":1,"url":"https://github.com/o/r/pull/1"}]}'
 expect "watchers and idle shells are no work" "$(cli idle-archive --json | jq -r '[.sessions[].title]|sort|join(",")')" s1,s7,s8
 rm "$d"/*[789].json "$live"/10[789].json
 printf '900 106 /bin/zsh\n106 1 claude\n101 1 claude\n' > "$tmp/ps"

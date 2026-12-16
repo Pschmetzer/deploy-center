@@ -156,16 +156,12 @@ loginitems_switch() {
   journal_add cli "$label" other "Login item switched $act" 2>/dev/null || true
 }
 
-# A sentence for an alert about <pid>, when it is an agent of this user that starts with the Mac; nothing else.
+# A sentence for an alert about <pid>, when launchd runs it for this user (Apple and opened apps aside); nothing else.
 loginitems_hint() {  # loginitems_hint <pid>
   local label
   label="$(loginitems_src list launchctl list | awk -F'\t' -v p="$1" '$1 == p {print $3; exit}')"
   case "$label" in ""|com.apple.*|application.*) return 0 ;; esac
-  loginitems_plists | while IFS=$'\t' read -r t f; do
-    [ "$t" != daemon ] && [ "$(loginitems_key "$f" Label)" = "$label" ] || continue
-    printf ' Starts with the Mac; switch that off: Settings → General → Starts with the Mac, or deploys login-items off %s --yes' "$label"
-    break
-  done
+  printf ' Starts with the Mac; switch that off: Settings → General → Starts with the Mac, or deploys login-items off %s --yes' "$label"
 }
 
 x_login_items_main() {
