@@ -2115,6 +2115,14 @@ af_sync_fires() {  # af_sync_fires [<platform> <project>]  (the two: only that o
     if [ -n "$cur" ] && [ "$(echo "$cur" | jq "$AUTOFIX_FAILED")" = true ] \
        && [ "$(echo "$m" | jq -r --arg b "claude/autofix-$p-" '.ref | startswith($b)')" = true ] \
        && [[ "$msha" =~ ^[0-9a-f]{7,40}$ ]]; then redeploy=1; fi
+    # A preview of the fix first (lib/autofixmain.sh): a build that fails there is not sent to production.
+    if [ -n "$redeploy" ] && [ -z "$dry" ] && declare -F af_fix_gate >/dev/null; then
+      case "$(af_fix_gate "$plat" "$p" "$msha")" in
+        wait) echo "autofix: the fix for $p is built as a preview first."
+              st="$(echo "$st" | jq --arg d "$did" --argjson m "$m" '(.fires[] | select(.deployId == $d)) |= . + {prNumber:$m.number, prState:"merged", prUrl:($m.url // null)}')"; continue ;;
+        red) redeploy=""; af_notify "Autofix: the fix for $p (PR #$(echo "$m" | jq .number)) still fails to build; it is not deployed, the next run hands it over again." ;;
+      esac
+    fi
     if [ -n "$dry" ]; then echo "autofix (dry run): would $([ -n "$redeploy" ] && echo deploy || echo announce) the merged fix for $p ($msha, PR #$(echo "$m" | jq .number))"; continue; fi
     # Written down before the deploy starts: a crash after this must not deploy twice (mergedSha ends the sync of this fire).
     st="$(echo "$st" | jq --arg d "$did" --arg s "$msha" --argjson m "$m" --argjson t "$now" --arg r "$redeploy" \
@@ -2126,6 +2134,7 @@ af_sync_fires() {  # af_sync_fires [<platform> <project>]  (the two: only that o
         af_notify "Autofix: $p was broken; deploying the fix from PR #$(echo "$m" | jq .number) at ${msha:0:7} (nothing merged after it)."
       else af_notify "Autofix: the deploy of the fix for $p at ${msha:0:7} did not start."; rc=1; fi
     else
+      [ "$(af_main_state 2>/dev/null | jq -r --arg p "$p" '.[$p].fixRed // false')" = true ] || \
       af_notify "Autofix: the fix for $p (PR #$(echo "$m" | jq .number)) is merged. Deploy it in Deploy Center when you want it live."
     fi
   done <<< "$open_fires"
