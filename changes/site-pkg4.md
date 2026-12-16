@@ -1,0 +1,1 @@
+- Website: a page with every common question and a link for each (`/faq/`, German `/de/haeufige-fragen/`); the home page links to it.
