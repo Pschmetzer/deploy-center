@@ -110,5 +110,8 @@ zeigen fragt nach Face ID.
 | „Der Schlüssel vom Mac wurde abgelehnt“ | das Vercel-Token des Macs fürs Telefon wurde gelöscht oder ist abgelaufen | in der Mac-App ein neues machen (Einstellungen → iPhone) |
 | Der QR-Code wird abgelehnt | er ist älter als fünf Minuten | am Mac einen neuen zeigen |
 | Keine Mitteilungen | sie sind für Deploy Center aus | die App sagt „Mitteilungen sind für Deploy Center aus. Einstellungen öffnen …“ |
+| Hinweise kommen spät oder gar nicht | Hintergrundaktualisierung ist für Deploy Center aus, oder der Stromsparmodus ist an; es gibt keinen Server, nur iOS entscheidet, wann die App prüfen darf | Hintergrundaktualisierung ein- und Stromsparmodus ausschalten; die Einstellungen der App sagen, was es ist |
+| Keine Live-Aktivität für einen Deploy | „Live-Aktivitäten sind in iOS für Deploy Center ausgeschaltet“ (die Einstellungen der App zeigen das) | in den iOS-Einstellungen für Deploy Center einschalten; das Ende des Deploys kommt trotzdem als Mitteilung |
+| Ein Widget zeigt nichts oder alte Zahlen | Widgets zeigen den zuletzt gespeicherten Stand mit seinem Alter, und iOS entscheidet, wie oft sie neu laden | die App öffnen oder im Kontrollzentrum „Jetzt aktualisieren“ tippen |
 
 Mehr in [TROUBLESHOOTING.de.md](TROUBLESHOOTING.de.md) und den [FAQ](FAQ.de.md).
