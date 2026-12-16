@@ -40,3 +40,13 @@ import Foundation
         expect("ideen: other key stays", (try? String(contentsOf: NudgeSetting.url, encoding: .utf8))?.contains("other") ?? false, true)
     }
 }
+
+@MainActor func suite_ideen_mac3() {
+    // A muted project is silent, except for what is urgent.
+    let d = UserDefaults(suiteName: "ideen-mute-\(UUID().uuidString)")!
+    Notify.toggleMuted("vercel/atlas", d)
+    expect("ideen: muted", Notify.allowed(key: "vercel/atlas", failed: true, d), false)
+    expect("ideen: urgent gets through", Notify.allowed(key: "vercel/atlas", failed: true, urgent: true, d), true)
+    Notify.toggleMuted("vercel/atlas", d)
+    expect("ideen: unmuted", Notify.allowed(key: "vercel/atlas", failed: true, d), true)
+}

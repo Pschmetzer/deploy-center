@@ -148,6 +148,11 @@ enum LocalSessionsText {
     }
 
     /// The biggest first, at most 30.
+    static func bundlePrompt(_ s: LocalSessionsSnapshot) -> String {
+        let lines = candidates(s).map { "- " + line($0) }.joined(separator: "\n")
+        return L("Several Claude Code sessions run on this Mac. Bundle their tasks into at most \(s.bundleTo) sessions that work them one after another, and tell me which to end. Change nothing yet.\n\(lines)",
+                 "Auf diesem Mac laufen mehrere Claude-Code-Sitzungen. Bündle ihre Aufgaben in höchstens \(s.bundleTo) Sitzungen, die sie nacheinander abarbeiten, und sag mir, welche ich beenden kann. Ändere noch nichts.\n\(lines)")
+    }
     static func byMemory(_ s: [LocalClaudeSession]) -> [LocalClaudeSession] { s.sorted { $0.mb > $1.mb } }
 
     /// Why a session is in the list: "twice", "same folder", "idle 3 h".
@@ -288,6 +293,9 @@ struct LocalSessionsMenuSection: View {
                         Button((LocalSessionsText.isWorking(c) ? "🔴 " : "") + L("End ", "Beenden: ") + LocalSessionsText.line(c) + " …") { Task { await mon.close(c) } }
                     }
                     Divider()
+                    Button(L("Copy a bundling prompt for Claude", "Bündel-Prompt für Claude kopieren")) {
+                        Pasteboard.copy(LocalSessionsText.bundlePrompt(s))
+                    }
                     Text(L("Asks first. Nothing is ended without your click.", "Fragt vorher. Ohne deinen Klick wird nichts beendet."))
                 }
             }

@@ -145,8 +145,17 @@ enum Notify {
     }
     /// The switch and the Focus filter (FocusFilter.swift: only the chosen projects, or only failures;
     /// a broken live site gets through). `post` and `wouldShow` share it, so they cannot disagree.
+    nonisolated static let mutedKey = "mutedProjects"
+    static func isMuted(_ key: String, _ d: UserDefaults = .standard) -> Bool { (d.stringArray(forKey: mutedKey) ?? []).contains(key) }
+    static func toggleMuted(_ key: String, _ d: UserDefaults = .standard) {
+        var set = Set(d.stringArray(forKey: mutedKey) ?? [])
+        if set.remove(key) == nil { set.insert(key) }
+        d.set(set.sorted(), forKey: mutedKey)
+    }
     static func allowed(key: String?, failed: Bool, urgent: Bool = false, _ d: UserDefaults = .standard, now: Date = Date()) -> Bool {
         guard d.object(forKey: "notifications") as? Bool ?? true else { return false }
+        // Muted from the row's menu: nothing about this project, except a broken live site or a rollback countdown.
+        if !urgent, let key, (d.stringArray(forKey: mutedKey) ?? []).contains(key) { return false }
         return FocusRule.current(d, now: now)?.allows(key: key, failed: failed, urgent: urgent) ?? true
     }
     /// Whether a `post` that is not a failure and not about one project would show now (the window in
@@ -221,6 +230,7 @@ enum Notify {
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [id])
     }
     /// Asks first only when the person was never asked, so the first alarm of a run is not lost.
+    private static var deniedLogged = false
     private static func add(_ title: String, _ body: String, id: String, category: String? = nil, project: String? = nil,
                             key: String? = nil, after: TimeInterval? = nil, silent: Bool = false, extra: [String: String] = [:],
                             then: (@MainActor (Bool) -> Void)? = nil) {
@@ -228,7 +238,9 @@ enum Notify {
         withdrawn.remove(id)
         Task {
             let center = UNUserNotificationCenter.current()
-            guard await authorized(), !withdrawn.contains(id) else { then?(false); return }
+            let ok = await authorized()
+            if !ok, !deniedLogged { deniedLogged = true; Log.write("notifications are off for Deploy Center (System Settings → Notifications): nothing is shown") }
+            guard ok, !withdrawn.contains(id) else { then?(false); return }
             let c = UNMutableNotificationContent()
             c.title = title; c.body = body
             // A deploy's end with the result sounds on already rang once.
