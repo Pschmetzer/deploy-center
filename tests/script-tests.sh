@@ -819,6 +819,27 @@ hang_start=$((t - 2000)); afrun >/dev/null
 expect "autofix hang: cancelled and handed over at once" "$(grep -c '^cancel web d9' "$CALLS") $(fired) $(jq -r '.fires[-1] | "\(.class) \(.bisect)"' "$AUTOFIX_STATE")" "1 1 hang true"
 rm -f "$DEPLOYS_CONFIG/autofix-persist.json" "$DEPLOYS_CONFIG/autofix-hangs.json"; ALL="$all_before"
 
+# Preview build of main after merges: off unless turned on, one at a time, red goes to autofix.
+all_before="$ALL"; af_reset; rm -f "$DEPLOYS_CONFIG/autofix-main.json"
+ALL='[{"platform":"vercel","name":"web","repo":"me/web","phase":"ready","latestState":"READY","latestId":"p1","latestSha":"aaaa111"}]'
+af_heads() { echo "$ALL" | jq --arg h "$mhead" 'map(. + {headSha:$h})'; }
+af_preview_build() { echo "preview $1 $2" >> "$CALLS"; echo '{"id":"pv1"}'; }
+pv=building; af_preview_status() { echo "$pv"; }
+mhead=bbbb222; afrun >/dev/null
+expect "autofix main: the preview's state is read from vercel status" "$( (unset -f af_preview_status; . ./lib/autofixmain.sh; printf '#!/bin/bash\necho "{\\"state\\":\\"ERROR\\"}"\n' > "$tmp/st"; chmod +x "$tmp/st"; SELF="$tmp/st" af_preview_status dpl_x) )" "failed"
+expect "autofix main: off by default" "$(grep -c '^preview' "$CALLS")" "0"
+( af_cfg_main on ) >/dev/null
+afrun >/dev/null; mhead=cccc333; afrun >/dev/null
+expect "autofix main: one build at a time" "$(grep -c '^preview web bbbb222' "$CALLS") $(grep -c '^preview' "$CALLS") $(fired)" "1 1 0"
+pv=failed; : > "$CALLS"; afrun >/dev/null
+expect "autofix main: a red preview goes to autofix" "$(fired) $(jq -r '.fires[-1] | "\(.deployId) \(.sha) \(.preview)"' "$AUTOFIX_STATE") $(jq -r .web.redSince "$DEPLOYS_CONFIG/autofix-main.json")" "1 pv1 bbbb222 true bbbb222"
+expect "autofix main: the last built commit is the anchor" "$(echo '{"fires":[]}' | af_escalation vercel web 2 bbbb222 | grep -c '^last green commit: aaaa111$')" "1"
+: > "$CALLS"; afrun >/dev/null
+expect "autofix main: newest head is built next, nothing handed over twice" "$(grep -c '^preview web cccc333' "$CALLS") $(fired)" "1 0"
+pv=ready; afrun >/dev/null
+expect "autofix main: green ends it" "$(jq -r .web.redSince "$DEPLOYS_CONFIG/autofix-main.json") $(jq -r '.fires[-1].done' "$AUTOFIX_STATE")" "null true"
+rm -f "$DEPLOYS_CONFIG/autofix-main.json" "$DEPLOYS_CONFIG/autofix-main-on.json"; ALL="$all_before"
+
 # 429 is retried next run; any other error is recorded and not retried.
 af_reset; AFCODE=429 afrun >/dev/null
 expect "autofix: 429 leaves it for the next run" "$(jq -r '.fires[0].status' "$AUTOFIX_STATE")" "ratelimited"

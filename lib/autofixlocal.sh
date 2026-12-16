@@ -178,7 +178,8 @@ af_status_json() {
     af_state | jq --arg r "$(af_routine)" --argjson tok "$tok" --argjson sch "$sch" --arg miss "$(job_missing "$AUTOFIX_LABEL")" --argjson every "$(af_every_minutes 2>/dev/null || echo 10)" --argjson lim "$(af_limits_json 2>/dev/null || echo null)" \
       --argjson persist "$(af_persist_on 2>/dev/null && echo true || echo false)" \
       --arg eng "$(af_engine)" --argjson alive "$(af_local_alive 2>/dev/null || echo '[]')" \
-      '{engine:$eng, routine:(if $r == "" then null else $r end), token:$tok, scheduled:$sch, everyMinutes:$every, limits:$lim, persist:$persist, pathMissing:($miss | split(" ") | map(select(. != ""))),
+      --argjson main "$(af_main_state 2>/dev/null | jq -c 'with_entries(select(.value.redSince != null) | .value = .value.redSince)' 2>/dev/null || echo '{}')" \
+      '{mainRed:$main, engine:$eng, routine:(if $r == "" then null else $r end), token:$tok, scheduled:$sch, everyMinutes:$every, limits:$lim, persist:$persist, pathMissing:($miss | split(" ") | map(select(. != ""))),
         # FEA-018: how hand-overs ended, over all fires kept: a PR opened, merged, the fix deployed.
         summary:{handedOver:([.fires[] | select(.status == "fired")] | length),
                  opened:([.fires[] | select(.pr // .prNumber)] | length),
