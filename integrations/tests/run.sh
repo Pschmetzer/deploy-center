@@ -1858,6 +1858,27 @@ else fail "emacs: list, why, is-live, deploy" "$(grep '^FAIL' <<<"$em_out" | hea
 if al_out="$(alfred/test.sh 2>&1)"; then ok "alfred scripts: $(grep -c '^ok' <<<"$al_out") checks (costs, journal, guard, site checks)"
 else fail "alfred scripts: costs, journal, guard" "$(grep '^FAIL' <<<"$al_out" | head -8)"; fi
 
+# --- statuspage/push.sh: component status on a hosted page, dry run first ---
+cat > "$tmp/push.json" <<'JSON'
+{"provider":"statuspage","page":"pg1","components":{"app-web":"cmpA","api":"cmpB","ghost":"cmpC"}}
+JSON
+out="$(RENDER_API_KEY=x statuspage/push.sh --config "$tmp/push.json" 2>&1)"
+contains "push: a failed build is a partial outage (dry run)" "$out" 'would set api (cmpB) to partial_outage'
+contains "push: a live project is operational (dry run)" "$out" 'would set app-web (cmpA) to operational'
+rm -f "$tmp/curl.body" "$tmp/curl.args"
+RENDER_API_KEY=x statuspage/push.sh --config "$tmp/push.json" >/dev/null 2>&1
+expect "push: a dry run sends nothing" "$([ -e "$tmp/curl.args" ] && echo sent || echo none)" "none"
+out="$(RENDER_API_KEY=x STATUSPAGE_PUSH_KEY=k3y statuspage/push.sh --config "$tmp/push.json" --yes 2>&1)"
+contains "push: --yes sends" "$out" 'set api to partial_outage'
+contains "push: PATCH to the component" "$(cat "$tmp/curl.args")" 'PATCH'
+contains "push: the key goes on stdin, not argv" "$(cat "$tmp/curl.stdin")" 'OAuth k3y'
+case "$(cat "$tmp/curl.args")" in *k3y*) fail "push: key not in argv" "found" ;; *) ok "push: key not in argv" ;; esac
+expect "push: --yes without a key fails" "$(RENDER_API_KEY=x env -u STATUSPAGE_PUSH_KEY statuspage/push.sh --config "$tmp/push.json" --yes 2>&1 | head -1)" "Set STATUSPAGE_PUSH_KEY to send."
+sed 's/"statuspage"/"instatus"/' "$tmp/push.json" > "$tmp/push-i.json"
+contains "push: Instatus spelling" "$(RENDER_API_KEY=x statuspage/push.sh --config "$tmp/push-i.json" 2>&1)" 'to PARTIALOUTAGE'
+echo '{"page":"a/b","components":{"x":"y"}}' > "$tmp/push-bad.json"
+contains "push: ids are checked" "$(statuspage/push.sh --config "$tmp/push-bad.json" 2>&1)" 'ids may only hold'
+
 echo
 if [ "$skips" -gt 0 ] && [ "${REQUIRE_ALL:-0}" = 1 ]; then
   echo "$skips skipped, and REQUIRE_ALL=1 counts a skip as a failure."; fails=$((fails + skips))
