@@ -185,6 +185,7 @@ case "\$*" in
   "digest --days "*) [ -z "\${FAKE_DIGEST_FAIL:-}" ] || exit 1; echo "\$*" > "$tmp/digest.args"
     printf 'Digest of the last %s days (2026-11-03 to 2026-11-10)\n  On call: dev-two\n  3 deploys, 1 failed (33%%), 0 rolled back, 0 forced\n' "\$3" ;;
   "handover --hours "*" --json") echo '{"hours":12,"open":[{"project":"vercel/app-web","failedAt":"2026-11-02T10:00:00Z","detail":"build"}],"notes":[],"deploys":3,"failures":1,"window":{"configured":false,"closed":false,"reason":null,"next":null},"budget":null}' ;;
+  "timeline --days 5 "*) echo '{"days":5,"total":2,"shown":2,"entries":[{"at":"2026-01-02T10:00:00Z","platform":"Vercel","name":"app-web","kind":"failed","detail":"Boom; secret, path\\/x"},{"at":"2026-01-02T11:30:15.123Z","platform":"Vercel","name":"app-web","kind":"deploy","detail":"ok"}]}' ;;
   "timeline --days "*" --json") echo '{"days":3,"project":null,"total":2,"shown":2,"entries":[{"kind":"failed"},{"kind":"deploy"}]}' ;;
 "waiting") echo '# Waiting: app-web, 4 commits' ;;
 "share --offline") echo '**Deploy status** – 2026-12-14 10:00 UTC'; echo; echo '- Red: none' ;;
@@ -1857,6 +1858,18 @@ else fail "emacs: list, why, is-live, deploy" "$(grep '^FAIL' <<<"$em_out" | hea
 # --- the Alfred scripts for costs, journal and guard (alfred/test.sh) ---
 if al_out="$(alfred/test.sh 2>&1)"; then ok "alfred scripts: $(grep -c '^ok' <<<"$al_out") checks (costs, journal, guard, site checks)"
 else fail "alfred scripts: costs, journal, guard" "$(grep '^FAIL' <<<"$al_out" | head -8)"; fi
+
+# --- digest/ics.sh: the timeline as a calendar file ---
+ics="$(digest/ics.sh --days 5)"
+contains "ics: a calendar" "$ics" 'BEGIN:VCALENDAR'
+expect "ics: two events" "$(grep -c '^BEGIN:VEVENT' <<<"$ics")" "2"
+contains "ics: UTC start from the entry" "$ics" 'DTSTART:20260102T100000Z'
+contains "ics: fractional seconds are read" "$ics" 'DTSTART:20260102T113015Z'
+contains "ics: summary" "$ics" 'SUMMARY:app-web: failed'
+case "$ics" in *Boom*) fail "ics: detail left out by default" "found" ;; *) ok "ics: detail left out by default" ;; esac
+contains "ics: --details escapes ; and ," "$(digest/ics.sh --days 5 --details)" 'DESCRIPTION:Boom\; secret\, path'
+expect "ics: UIDs are stable" "$(digest/ics.sh --days 5 | grep '^UID' | md5sum | cut -c1-8)" "$(grep '^UID' <<<"$ics" | md5sum | cut -c1-8)"
+expect "ics: bad --days refused" "$(digest/ics.sh --days x 2>&1 | head -1)" "--days takes a number of days, 1 or more."
 
 echo
 if [ "$skips" -gt 0 ] && [ "${REQUIRE_ALL:-0}" = 1 ]; then
