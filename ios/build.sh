@@ -32,10 +32,24 @@ case "$mode" in
       xcrun simctl launch booted app.deploycenter.ios -demo
     fi ;;
   --archive|--upload)
-    id="${DEVELOPER_ID:-}"
-    if [ -z "$id" ] && [ -s "$HOME/.config/deploys/signing-identity" ]; then id="$(head -n1 "$HOME/.config/deploys/signing-identity")"; fi
-    team="$(sed -n 's/.*(\([A-Z0-9]\{10\}\))$/\1/p' <<<"$id")"
-    [ -n "$team" ] || die "no team id: set DEVELOPER_ID or ~/.config/deploys/signing-identity"
+    # The App Store Connect data saved once with `deploys apple` (apple.json): team, API key and issuer. With the key,
+    # xcodebuild signs and uploads without an Apple ID in Xcode and creates a missing distribution certificate itself.
+    apple="${DEPLOYS_CONFIG:-$HOME/.config/deploys}/apple.json"
+    aget() { jq -r --arg k "$1" '.[$k] // empty' "$apple" 2>/dev/null || true; }
+    team="${TEAM_ID:-$(aget teamId)}"
+    if [ -z "$team" ]; then
+      id="${DEVELOPER_ID:-}"
+      if [ -z "$id" ] && [ -s "$HOME/.config/deploys/signing-identity" ]; then id="$(head -n1 "$HOME/.config/deploys/signing-identity")"; fi
+      team="$(sed -n 's/.*(\([A-Z0-9]\{10\}\))$/\1/p' <<<"$id")"
+    fi
+    [ -n "$team" ] || die "no team id: deploys apple set team <TEAMID> (or DEVELOPER_ID, ~/.config/deploys/signing-identity)"
+    auth=()
+    kp="$(aget keyPath)"; ki="$(aget keyId)"; is="$(aget issuerId)"
+    if [ -n "$kp" ] && [ -f "$kp" ] && [ -n "$ki" ] && [ -n "$is" ]; then
+      auth=(-authenticationKeyPath "$kp" -authenticationKeyID "$ki" -authenticationKeyIssuerID "$is")
+    else
+      echo "No App Store Connect key saved (deploys apple status): signing needs an Apple ID in Xcode." >&2
+    fi
     # Every upload needs a higher build number: the UTC time grows on every branch and never repeats a minute.
     build_number="${BUILD_NUMBER:-$(date -u +%Y%m%d%H%M)}"
     [[ "$build_number" =~ ^[0-9]+$ ]] || die "build number is not a number: $build_number"
@@ -54,7 +68,7 @@ PLIST
     if [ "$mode" = --upload ]; then
       [ -d build/DeployCenter-iOS.xcarchive ] || die "no archive: run ios/build.sh --archive first"
       xcodebuild -exportArchive -archivePath build/DeployCenter-iOS.xcarchive \
-        -exportOptionsPlist build/ExportOptions.plist -exportPath build/ios-upload -allowProvisioningUpdates
+        -exportOptionsPlist build/ExportOptions.plist -exportPath build/ios-upload -allowProvisioningUpdates ${auth[@]+"${auth[@]}"}
       echo "Uploaded. The build shows in App Store Connect → TestFlight after processing."
       exit 0
     fi
@@ -71,7 +85,7 @@ PLIST
     sed "s/\$(AppIdentifierPrefix)/$team./" ios/Config/DeployCenter.entitlements > build/DeployCenter-ios.entitlements
     codesign --force -s - --entitlements build/DeployCenter-ios.entitlements "$built"
     xcodebuild -exportArchive -archivePath build/DeployCenter-iOS.xcarchive \
-      -exportOptionsPlist build/ExportOptions.plist -exportPath build/ios-export -allowProvisioningUpdates
+      -exportOptionsPlist build/ExportOptions.plist -exportPath build/ios-export -allowProvisioningUpdates ${auth[@]+"${auth[@]}"}
     echo "Exported: build/ios-export (upload it with Transporter or xcrun altool, see docs/APP-STORE.md)" ;;
   -h|--help) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//' ;;
   *) die "unknown argument: $mode" ;;
