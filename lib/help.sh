@@ -10,6 +10,7 @@ Usage: deploys <command> [...]   the most used ones:
   Costs     cost | simulate
   Sessions  sessions | local-sessions
   PRs/Repos prs | repos status
-All commands: deploys --help   one command: deploys <command> --help
+  Start     setup | doctor --text | tips | where
+All commands: deploys --help   the extra ones: deploys more   one command: deploys <command> --help
 OVERVIEW
 }

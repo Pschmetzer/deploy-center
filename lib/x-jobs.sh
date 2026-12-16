@@ -96,7 +96,7 @@ x_jobs_main() {
     *)
       local row words
       row="$(jobs_rows | grep "^$1|" || true)"
-      [ -n "$row" ] && [[ "$1" =~ ^[a-z-]+$ ]] || die "deploys jobs: no job \"$1\". The jobs: $(jobs_rows | cut -d'|' -f1 | paste -sd ' ' -)"
+      [ -n "$row" ] && [[ "$1" =~ ^[a-z-]+$ ]] || die_usage "deploys jobs: no job \"$1\". The jobs: $(jobs_rows | cut -d'|' -f1 | paste -sd ' ' -)"
       case "${2:-}" in
         on) words="$(cut -d'|' -f4 <<<"$row")" ;;
         off) words="$(cut -d'|' -f5 <<<"$row")" ;;

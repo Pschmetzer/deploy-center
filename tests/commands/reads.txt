@@ -39,6 +39,7 @@ cost
 cost-centers
 cost-per-pr
 costs
+cpuhog
 creds
 crons
 deploy-diff
@@ -69,6 +70,7 @@ failing
 flaky
 follow
 forecast
+git-tune
 github-budget
 gitlab
 group
@@ -96,6 +98,7 @@ local-sessions
 lock
 logs
 mcp-policy
+mcp-shared
 memhog
 merges
 meta-check
@@ -118,6 +121,7 @@ owners
 page-weight
 pairs
 perf
+pg-idle
 pin
 plan
 pr-lead
