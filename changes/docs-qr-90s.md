@@ -1,0 +1,1 @@
+- Docs: the iPhone QR code is refused after 90 seconds, not five minutes (as the app does); the docs check now warns when the number drifts.
