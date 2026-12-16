@@ -2332,7 +2332,7 @@ SCAN_TIMEOUT="${DEPLOYS_SCAN_TIMEOUT:-5400}"
 # trusted and `npm install` runs its scripts: none of these reaches that process.
 sc_secret_env_names() {
   env | sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p' \
-    | grep -vE '^(PATH|HOME|USER|LOGNAME|SHELL|LANG|LANGUAGE|LC_[A-Z_]+|TERM|COLORTERM|TMPDIR|TZ|PWD|OLDPWD|SHLVL|_|XPC_SERVICE_NAME|XDG_[A-Z_]+|HTTPS?_PROXY|https?_proxy|NO_PROXY|no_proxy|ALL_PROXY|all_proxy|SSL_CERT_FILE|SSL_CERT_DIR|NODE_EXTRA_CA_CERTS|CLAUDE_[A-Za-z0-9_]*|ANTHROPIC_[A-Za-z0-9_]*)$' || true
+    | grep -vE '^(PATH|HOME|USER|LOGNAME|SHELL|LANG|LANGUAGE|LC_[A-Z_]+|TERM|COLORTERM|TMPDIR|TZ|PWD|OLDPWD|SHLVL|_|XPC_SERVICE_NAME|XDG_[A-Z_]+|HTTPS?_PROXY|https?_proxy|NO_PROXY|no_proxy|ALL_PROXY|all_proxy|SSL_CERT_FILE|SSL_CERT_DIR|NODE_EXTRA_CA_CERTS|CURL_CA_BUNDLE|REQUESTS_CA_BUNDLE|GIT_SSL_CAINFO|GIT_SSL_CAPATH|CLAUDE_[A-Za-z0-9_]*|ANTHROPIC_[A-Za-z0-9_]*)$' || true
 }
 sc_claude() {  # sc_claude <dir> <prompt> [<stdin file>]: the report on stdout. The CLI's own login, not an API key.
   local cleanenv=(-u ANTHROPIC_API_KEY) v

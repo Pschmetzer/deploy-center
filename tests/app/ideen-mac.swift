@@ -11,8 +11,8 @@ func suite_ideen_mac() {
     expect("ideen: and demo mode is off again", d.bool(forKey: "demoMode"), false)
 
     // Company certificates reach the CLI.
-    let env = Tool.childEnvironment(["NODE_EXTRA_CA_CERTS": "/x.pem", "ALL_PROXY": "p", "GITHUB_TOKEN": "t"])
-    expect("ideen: certificates and proxy pass", env.keys.sorted(), ["ALL_PROXY", "NODE_EXTRA_CA_CERTS"])
+    let env = Tool.childEnvironment(["NODE_EXTRA_CA_CERTS": "/x.pem", "ALL_PROXY": "p", "GIT_SSL_CAINFO": "/y.pem", "GITHUB_TOKEN": "t"])
+    expect("ideen: certificates and proxy pass", env.keys.sorted(), ["ALL_PROXY", "GIT_SSL_CAINFO", "NODE_EXTRA_CA_CERTS"])
 
     // Harmless values stay readable, secrets do not.
     expect("ideen: a status code stays", LogTools.maskSecrets("auth: 200"), "auth: 200")
