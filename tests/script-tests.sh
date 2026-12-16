@@ -824,8 +824,9 @@ all_before="$ALL"; af_reset; rm -f "$DEPLOYS_CONFIG/autofix-main.json"
 ALL='[{"platform":"vercel","name":"web","repo":"me/web","phase":"ready","latestState":"READY","latestId":"p1","latestSha":"aaaa111"}]'
 af_heads() { echo "$ALL" | jq --arg h "$mhead" 'map(. + {headSha:$h})'; }
 af_preview_build() { echo "preview $1 $2" >> "$CALLS"; echo '{"id":"pv1"}'; }
-pv=building; af_preview_status() { printf 'pv1\t%s\tX\n' "$pv"; }
+pv=building; af_preview_status() { echo "$pv"; }
 mhead=bbbb222; afrun >/dev/null
+expect "autofix main: the preview's state is read from vercel status" "$( (unset -f af_preview_status; . ./lib/autofixmain.sh; printf '#!/bin/bash\necho "{\\"state\\":\\"ERROR\\"}"\n' > "$tmp/st"; chmod +x "$tmp/st"; SELF="$tmp/st" af_preview_status dpl_x) )" "failed"
 expect "autofix main: off by default" "$(grep -c '^preview' "$CALLS")" "0"
 ( af_cfg_main on ) >/dev/null
 afrun >/dev/null; mhead=cccc333; afrun >/dev/null

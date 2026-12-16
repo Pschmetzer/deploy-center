@@ -25,7 +25,8 @@ af_cfg_main() {  # af_cfg_main on|off|status [--json]
 
 af_heads() { DEPLOYS_NO_GITHUB= with_heads <<<"$all"; }
 af_preview_build() { "$SELF" vercel deploy-json "$1" --preview --sha "$2"; }  # <project> <sha>
-af_preview_status() { "$SELF" vercel status "$1" "$2"; }                      # <project> <id>
+# <deploy id>: ready, failed, canceled or building. `vercel status` takes the id alone and answers JSON.
+af_preview_status() { "$SELF" vercel status "$1" | jq -r '.state // "" | if . == "READY" then "ready" elif . == "ERROR" then "failed" elif . == "CANCELED" then "canceled" else "building" end'; }
 
 # The names whose main is red (a JSON array): they are not green, whatever production says.
 af_main_red() { af_main_state | jq -c '[to_entries[] | select(.value.redSince != null) | "vercel/" + .key]'; }
@@ -43,7 +44,7 @@ af_main_check() {
     e="$(jq -c --arg p "$p" '.[$p] // {}' <<<"$state")"
     if [ "$(jq -r '.state // ""' <<<"$e")" = building ]; then
       id="$(jq -r .id <<<"$e")"
-      ph="$(af_preview_status "$p" "$id" 2>/dev/null </dev/null | cut -f2)" || ph=""
+      ph="$(af_preview_status "$id" 2>/dev/null </dev/null)" || ph=""
       case "$ph" in
         ready)  e="$(jq -c '. + {state:"green", green:.sha, redSince:null}' <<<"$e")" ;;
         failed) e="$(jq -c '. + {state:"red", redSince:(.redSince // .sha)}' <<<"$e")"; af_notify "Autofix: main of $p is red since $(jq -r '.redSince[0:7]' <<<"$e")." ;;
