@@ -37,6 +37,8 @@ struct SpeedStatus: Decodable, Equatable {
     var loadGuard: LoadGuard? = nil
     /// Up to this many workers per repo for its conflicts (`speed set shards`); 1 = one worker per repo.
     var shards: Int? = nil
+    /// These repos first, in this order (`speed set priority`); older scripts send none.
+    var priority: [String]? = nil
     /// A normal pass of `deploys prs` that holds the lock, so the speed job waits (`speed kick` ends it).
     struct Blocked: Decodable, Equatable { let by: String?; let pid: Int?; let since: Double? }
     var blocked: Blocked? = nil
@@ -350,6 +352,7 @@ struct SpeedSettings: View {
             }
             .help(L("A repo with many conflicts is split: each worker resolves its share at the same time. Faster, but a little more Claude use: what was resolved against an older main can conflict again after the next merge.",
                     "Ein Repo mit vielen Konflikten wird aufgeteilt: jeder Worker löst seinen Teil gleichzeitig. Schneller, aber etwas mehr Claude-Verbrauch: was gegen einen älteren Stand gelöst wurde, kann nach dem nächsten Merge erneut kollidieren."))
+            SpeedPriorityRow()
             Toggle(L("Step back when the Mac is overloaded", "Bei Überlast zurückschalten"), isOn: Binding(
                 get: { s?.loadGuard?.on ?? false }, set: { on in Task { await watch.run(["set", "loadguard", on ? "on" : "off"]) } }))
                 .help(L("While Performance says RED or memory gets tight: a quarter of the workers, conflicts go to the Claude routine (Pull requests) or wait, local checks wait. Full power again once the Mac has room.",

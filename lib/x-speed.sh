@@ -10,6 +10,7 @@
 #   deploys speed deploy-now [--yes]               ship what is merged and not live now (without --yes only the list)
 #   deploys speed kick                             start now: ends a normal pass that holds the lock, then a tick at once
 #   deploys speed set shards <n>                   up to n workers per repo for its conflicts (1 = off, the default)
+#   deploys speed set priority <owner/name,…>|none these repos first, in this order; workers left over go to their conflicts
 #   deploys speed set loadguard on|off             step back while deploys perf says RED: a quarter of the workers,
 #                                                  heavy work to the cloud or paused; full power again with room (lib/loadguard.sh)
 #   deploys speed tick                             one stretch of rounds (the launchd job app.deploycenter.speed runs it)
@@ -26,7 +27,7 @@
 # What `prs run` allows still holds: autoResolve and autoMerge (prs.json) decide what a worker may do at all.
 # Settings: speed.json, state: speed-state.json in the config folder. Sourced by deploys; uses CONFIG_DIR, SELF, job_on,
 # job_off, job_plist, prs_report, prs_brake, prs_conf, job_lock, job_unlock (lib/x-joblock.sh), af_routine, af_engine, atomic_write, die, die_usage, json.
-# x-command: speed | the speed mode for a PR backlog: parallel merges without a pause, then deploy and autofix | deploys speed on|off|status [--json] | auto on [--threshold N]|auto off | set deploy|autofix|loadguard on|off | set threshold|workers <n> | focus on [--yes]|off|status | log [-n N] [--follow] [--json]
+# x-command: speed | the speed mode for a PR backlog: parallel merges without a pause, then deploy and autofix | deploys speed on|off|status [--json] | auto on [--threshold N]|auto off | set deploy|autofix|loadguard on|off | set threshold|workers <n> | set priority <owner/name,…>|none | focus on [--yes]|off|status | log [-n N] [--follow] [--json]
 
 SPEED_LABEL="app.deploycenter.speed"
 speed_file() { echo "$CONFIG_DIR/speed.json"; }
@@ -68,8 +69,9 @@ speed_conf() {
        auto: {enabled: ($f.auto.enabled == true), threshold: ($f.auto.threshold | if type == "number" and . >= 1 then floor else 50 end)},
        deploy: ($f.deploy == true), autofix: ($f.autofix != false),
        workers: ($f.workers | if type == "number" and . >= 0 then floor else 0 end), loadGuard: ($f.loadGuard == true),
-       shards: ($f.shards | if type == "number" and . >= 1 then floor else 1 end)}' 2>/dev/null \
-    || echo '{"on":false,"since":null,"auto":{"enabled":false,"threshold":50},"deploy":false,"autofix":true,"workers":0,"loadGuard":false,"shards":1}'
+       shards: ($f.shards | if type == "number" and . >= 1 then floor else 1 end),
+       priority: ($f.priority | if type == "array" then [.[] | strings | select(test("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"))] | reduce .[] as $r ([]; if any(.[]; ascii_downcase == ($r | ascii_downcase)) then . else . + [$r] end) else [] end)}' 2>/dev/null \
+    || echo '{"on":false,"since":null,"auto":{"enabled":false,"threshold":50},"deploy":false,"autofix":true,"workers":0,"loadGuard":false,"shards":1,"priority":[]}'
 }
 speed_save() { jq . | atomic_write "$(speed_file)" || die "Could not write $(speed_file)"; }
 speed_state() { { [ -s "$(speed_state_file)" ] && jq -c 'if type == "object" then . else {} end' "$(speed_state_file)" 2>/dev/null; } || echo '{}'; }
@@ -233,6 +235,25 @@ speed_now_json() {
 }
 
 # speed_round: one round. Prints a summary line; returns 0 when it did something, 1 when there was nothing to do or it waited.
+# speed_jobs <report> <shards> <workers> <priority JSON array> <boost 0|1>: the round's jobs in the order xargs starts them,
+# one line each: owner/name, or owner/name@k/n for shard k of n. Priority repos first (in the list's order, case ignored),
+# then the rest, oldest pull request first. With boost, workers left over after one per repo are shared out among the
+# priority repos that have more than one conflict (never more shards than conflicts).
+speed_jobs() {
+  jq -r --argjson n "$2" --argjson w "$3" --argjson p "$4" --argjson b "$5" '
+    ($p | map(ascii_downcase)) as $pl
+    | [.prs[]? | select(.state == "ready" or .state == "behind" or .state == "conflict" or .state == "queued" or .state == "draft")]
+    | [group_by(.repo)[] | .[0].repo as $r
+       | {repo: $r, age: (map(.createdAt // .updatedAt // "9999") | min), prio: (($pl | index($r | ascii_downcase)) // 9999),
+          c: (map(select(.state == "conflict")) | length)}]
+    | length as $repos
+    | ([.[] | select(.prio < 9999 and .c > 1)] | length) as $pc
+    | (if $b == 1 and $pc > 0 and $w > $repos then ((($w - $repos) / $pc) | floor) + 1 else 1 end) as $extra
+    | sort_by([.prio, .age])[]
+    | ([.c, (if .prio < 9999 then ([$n, $extra] | max) else $n end)] | min) as $k
+    | if $k <= 1 then .repo else range(0; $k) as $i | "\(.repo)@\($i)/\($k)" end' <<<"$1"
+}
+
 speed_round() {
   local now report backlog dec active reason brake d repos w merged=0 resolved=0 failed=0 t0
   now="$(speed_now)"; t0=$SECONDS
@@ -262,12 +283,11 @@ speed_round() {
   local off=""; if [ "$lg" = throttled ]; then off=1; reason="$reason; load guard: $(lg_workers "$w") of $w workers, heavy work to the cloud or paused"; w="$(lg_workers "$w")"; fi
   # Shards (speed set shards n): a repo with several conflicts gets up to n workers, each on its share of the conflicts;
   # shard 0 also merges. Not while the load guard has stepped back.
-  local sh jobs; sh="$(speed_conf | jq -r .shards)"; [ -z "$off" ] || sh=1
-  jobs="$(jq -r --argjson n "$sh" '[.prs[]? | select(.state == "ready" or .state == "behind" or .state == "conflict" or .state == "queued" or .state == "draft")]
-      | [group_by(.repo)[] | {age: (map(.createdAt // .updatedAt // "9999") | min), prs: .}] | sort_by(.age)[] | .prs
-      | ([map(select(.state == "conflict")) | length, $n] | min) as $k
-      | if $k <= 1 then .[0].repo else range(0; $k) as $i | "\(.[0].repo)@\($i)/\($k)" end' <<<"$report")"
-  speed_say "$backlog pull requests in $(printf '%s\n' "$repos" | wc -l | tr -d ' ') repos, $(printf '%s\n' "$jobs" | wc -l | tr -d ' ') jobs, $w workers ($reason)"
+  # Priority (speed set priority): those repos first, in their order; with the load guard not stepped back, workers left
+  # over after one per repo go to the priority repos' conflicts as extra shards.
+  local sh jobs prio; sh="$(speed_conf | jq -r .shards)"; [ -z "$off" ] || sh=1; prio="$(speed_conf | jq -c .priority)"
+  jobs="$(speed_jobs "$report" "$sh" "$w" "$prio" "$([ -z "$off" ] && echo 1 || echo 0)")"
+  speed_say "$backlog pull requests in $(printf '%s\n' "$repos" | wc -l | tr -d ' ') repos, $(printf '%s\n' "$jobs" | wc -l | tr -d ' ') jobs, $w workers ($reason)$(jq -r 'if length > 0 then "; first: " + join(", ") else "" end' <<<"$prio")"
   speed_put --arg d "$d" --argjson now "$now" --arg j "$jobs" '.live = {dir: $d, at: $now, jobs: ($j | split("\n") | map(select(. != "")))}'
   printf '%s\n' "$jobs" | DEPLOYS_SPEED_DIR="$d" DEPLOYS_PRS_REPORT="$d/report.json" DEPLOYS_PRS_OFFLOAD="$off" xargs -P "$w" -n 1 bash "$SELF" speed worker
   speed_collect "$d"
@@ -422,7 +442,18 @@ x_speed_main() {
           [[ "${3:-}" =~ ^[0-9]{1,3}$ ]] || die_usage "deploys speed set workers <n> (0 = one per CPU core)"
           speed_conf | jq --argjson v "$((10#$3))" '.workers = $v' | speed_save
           echo "speed: $(speed_workers) workers." ;;
-        *) die_usage "deploys speed set deploy|autofix|loadguard on|off | set threshold <n> | set workers <n> | set shards <n>" ;;
+        priority)
+          # set priority a/b,c/d (also spaces); none or an empty list clears it. Order = order of the list.
+          shift 2; local list="${*:-}"; list="${list//,/ }"
+          case "$list" in none|clear|off|"") list="" ;; esac
+          local r arr='[]'
+          for r in $list; do
+            [[ "$r" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die_usage "deploys speed set priority <owner/name,…> | none   ($r is not owner/name)"
+            arr="$(jq -c --arg r "$r" '. + [$r]' <<<"$arr")"
+          done
+          speed_conf | jq --argjson v "$arr" '.priority = $v' | speed_save
+          speed_conf | jq -r 'if (.priority | length) > 0 then "speed: these repos first: " + (.priority | join(", ")) + "." else "speed: no priority, oldest pull request first." end' ;;
+        *) die_usage "deploys speed set deploy|autofix|loadguard on|off | set threshold <n> | set workers <n> | set shards <n> | set priority <owner/name,…>|none" ;;
       esac ;;
     deploy-now)
       # What is merged and not live goes out now, without waiting for a round that merges something.
@@ -438,11 +469,14 @@ x_speed_main() {
     focus-step) speed_focus_step ;;      # the job's steps alone (tests/x/speed-focus.sh)
     focus-after) speed_focus_after ;;
     worker) speed_worker "${2:-}" ;;
+    jobs)   # the order a round would start its jobs in, for a report on stdin (tests): speed jobs [workers] [boost 0|1]
+      local rep; rep="$(cat)"; speed_jobs "$rep" "$(speed_conf | jq -r .shards)" "${2:-$(speed_workers)}" "$(speed_conf | jq -c .priority)" "${3:-1}" ;;
     status|--json)
       if [ "${json:-0}" = 1 ] || [ "${1:-}" = --json ] || [ "${2:-}" = --json ]; then speed_status_json; return 0; fi
       speed_status_json | jq -r '
         "speed mode: \(if .active then "ACTIVE" else "off" end) (\(.reason))",
         "  by hand: \(if .on then "on" else "off" end); auto: \(if .auto.enabled then "on at \(.auto.threshold) pull requests" else "off" end); workers: \(.workers), per repo: \(.shards // 1)",
+        (if (.priority // []) | length > 0 then "  first: \(.priority | join(", "))" else empty end),
         "  after a round: deploy \(if .deploy then "on" else "off" end), autofix \(if .autofix then "on" else "off" end)",
         (if .backlog != null then "  backlog: \(.backlog) pull requests" else empty end),
         "  throughput: \(.mergesPerMinute) merges/min, \(.mergedLastHour) merged and \(.deploysLastHour) deploys started in the last hour\(if .deploying then ", deploying now" else "" end)",
@@ -455,6 +489,6 @@ x_speed_main() {
         (if .now.at != null then "  now: round running for \(ago(.now.at))" else empty end),
         (.now.jobs[]? | "    \(.repo)\(if .shard then " " + .shard else "" end): \(if .pr then "#\(.pr) \(.step // "starting") (\(ago(.stepAt)))\(if .stepAt != null and ($t - .stepAt) > 1200 then "  STUCK?" else "" end)" elif .started then "between pull requests or done" else "waiting for a worker" end)"),
         (.now.clones[]? | "    background clone: \(.repo) (\(ago(.since)))")' ;;
-    *) die_usage "Usage: deploys speed on|off|status [--json] | deploy-now [--yes] | auto on [--threshold N]|auto off | set deploy|autofix on|off | set threshold <n> | set workers <n> | focus on [--yes]|off|status [--json]|apps <A,B>" ;;
+    *) die_usage "Usage: deploys speed on|off|status [--json] | deploy-now [--yes] | auto on [--threshold N]|auto off | set deploy|autofix on|off | set threshold <n> | set workers <n> | set shards <n> | set priority <owner/name,…>|none | focus on [--yes]|off|status [--json]|apps <A,B>" ;;
   esac
 }
