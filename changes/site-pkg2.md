@@ -1,0 +1,1 @@
+- Website tests: the browser smoke test now covers the calculator by keyboard (focus, arrow keys, Home, Tab) and the language hint.
