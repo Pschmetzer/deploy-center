@@ -48,4 +48,10 @@ has "doctor --fix: the command is quoted" "$out" "rm -rf '"
 expect "doctor --fix: nothing was removed" "$(ls "$DEPLOYS_CONFIG" | grep -c 'lock')" 3
 expect "doctor --fix --json: changed false, lock fixes in the list" "$(bash deploys doctor --fix --json | jq -r '[.changed, ([.fixes[] | select(.problem | test("lock file"))] | length)] | @csv')" "false,2"
 
+# deploy-at cancel stays open to an observer (it only takes a plan back), planning does not
+echo '[{"platform":"vercel","name":"some-app","at":4102444800,"sha":null,"grace":1800,"agreedAt":1}]' > "$DEPLOYS_CONFIG/deploy-at.json"
+out="$(DEPLOYS_READONLY=1 bash deploys deploy-at cancel some-app 2>&1)"; rc=$?
+expect "deploy-at cancel as an observer: allowed" "$rc" 0
+expect "deploy-at cancel as an observer: the plan is gone" "$(jq length "$DEPLOYS_CONFIG/deploy-at.json")" 0
+
 echo; [ "$fails" = 0 ] && echo "cli feature tests: all ok" || { echo "cli feature tests: $fails failed"; exit 1; }

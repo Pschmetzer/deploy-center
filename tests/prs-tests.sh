@@ -123,6 +123,8 @@ expect "a draft stays a draft"             "$(st 5)" draft
 expect "BEHIND"                            "$(st 7)" behind
 expect "changes requested"                 "$(st 13)" changes
 expect "no checks: blocked by default"     "$(st 14)" blocked
+expect "the ready pull requests are listed by name" "$(jq -c '[.ready[].pr] | sort' <<<"$j")" "$(jq -c '[.prs[] | select(.state == "ready") | .pr] | sort' <<<"$j")"
+expect "and the list is as long as the count" "$(jq '.ready | length' <<<"$j")" "$(jq '.summary.ready' <<<"$j")"
 expect "conflicts array: no UNKNOWN, no draft" "$(jq -c '[.conflicts[].pr]' <<<"$j")" '[8,1,6,12,10]'
 expect "key is repo#pr:headOid" "$(jq -r '.prs[] | select(.pr == 1) | .key' <<<"$j")" "acme/web#1:$(oid feat/conflict)"
 expect "summary" "$(jq -c '.summary | {open, conflicts, unknown, ready, red, draft}' <<<"$j")" '{"open":13,"conflicts":5,"unknown":1,"ready":2,"red":1,"draft":1}'
