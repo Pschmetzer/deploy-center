@@ -1,12 +1,12 @@
 # shellcheck shell=bash
 # lib/autofixmain.sh — "is main still building?": after merges, the autofix run starts one Vercel preview build of
-# the newest main commit per project (never two at once) and hands a red one to autofix. Off by default, because
-# these builds cost money: deploys autofix main on. Information only: nothing is deployed, no merge is held up.
+# the newest main commit per project (never two at once) and hands a red one to autofix. Part of autofix; these
+# builds cost build minutes: deploys autofix main off stops them. Information only: nothing is deployed, no merge is held up.
 # Uses from deploys and lib/autofixcfg.sh: with_heads, atomic_write, af_notify; from autofix_run: all, st, now, dry.
 
 af_main_file() { echo "$CONFIG_DIR/autofix-main.json"; }
 af_main_on_file() { echo "$CONFIG_DIR/autofix-main-on.json"; }
-af_main_on() { [ -f "$(af_main_on_file)" ] && jq -e '.on == true' "$(af_main_on_file)" >/dev/null 2>&1; }
+af_main_on() { ! { [ -f "$(af_main_on_file)" ] && jq -e '.on == false' "$(af_main_on_file)" >/dev/null 2>&1; }; }
 af_main_state() { [ -s "$(af_main_file)" ] && jq -c 'if type == "object" then . else {} end' "$(af_main_file)" 2>/dev/null || echo '{}'; }
 af_cfg_main() {  # af_cfg_main on|off|status [--json]
   case "${1:-status}" in
@@ -61,7 +61,7 @@ af_main_check() {
       fi
     fi
     state="$(jq -c --arg p "$p" --argjson e "$e" '.[$p] = $e' <<<"$state")"
-  done < <(jq -r '.[] | select(.platform == "vercel" and .repo != null and (.paused | not) and .phase != "building")
+  done < <(jq -r '.[] | select(.platform == "vercel" and .repo != null and (.paused | not) and .auto != true and .phase != "building")
     | [.name, (.headSha // "-"), (.latestSha // "-"), (.latestState // .lastState // "-")] | @tsv' <<<"$heads")
   [ -n "${dry:-}" ] || atomic_write "$(af_main_file)" <<<"$state"
   # A main that is green again ends what was handed over for it.
