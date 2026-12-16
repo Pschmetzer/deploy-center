@@ -61,7 +61,7 @@ cpuhog_tick() {
   while IFS=$'\t' read -r pid min name; do
     [ -n "$pid" ] || continue
     ! awk -F'\t' -v p="$pid" '$1 == p && $5 == 1 { f = 1 } END { exit !f }' "$PERF_DIR/cpuhog.tsv" || continue
-    perf_notify "$name keeps a core busy" "For $min min (process $pid). Reload or quit it if it is stuck."
+    perf_notify "$name keeps a core busy" "For $min min (process $pid). Reload or quit it if it is stuck.$(! declare -F loginitems_hint >/dev/null || loginitems_hint "$pid")"
     perf_log "cpuhog: $name ($pid) has used a core for $min min"
     awk -F'\t' -v OFS='\t' -v p="$pid" '$1 == p { $5 = 1 } { print }' "$PERF_DIR/cpuhog.tsv" > "$PERF_DIR/cpuhog.tsv.$$" && mv -f "$PERF_DIR/cpuhog.tsv.$$" "$PERF_DIR/cpuhog.tsv"
   done < <(cpuhog_json | jq -r '.[] | [.pid, .min, .name] | @tsv')

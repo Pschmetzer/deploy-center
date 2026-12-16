@@ -1,0 +1,1 @@
+- Picked idle apps are now also quit when the load per core stays high for 5 minutes (`quitApps.loadPerCore`, 1.0), and CPU and memory alerts about a startup agent say how to switch it off.
