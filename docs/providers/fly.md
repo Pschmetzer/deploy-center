@@ -34,7 +34,7 @@ Not applicable. Fly.io does not deploy on push by itself; `deploys fly autodeplo
 deploys fly deploy <app> --yes
 ```
 
-This restarts every machine of the app that is **started**, one after another and without waiting between them (stopped machines stay stopped: autostop is normal on Fly). With a single machine the app is down for the restart. The deploy id is the first machine; `deploys fly status <app> <machine id>` follows its state: `created`, `starting`, `replacing` count as building, `started` and `stopped` as ready, `failed` as failed.
+This restarts every machine of the app that is **started**, one after another and without waiting between them (stopped machines stay stopped: autostop is normal on Fly). When every machine is stopped or suspended, the deploy starts them instead (a start, not a restart; crashed ones stay as they are), so an idle app is not shown as paused. With a single machine the app is down for the restart. The deploy id is the first machine; `deploys fly status <app> <machine id>` follows its state: `created`, `starting`, `replacing` count as building, `started` and `stopped` as ready, `failed` as failed.
 
 To ship new code, run `fly deploy` (or your CI). `--sha`, `--preview`, `--no-cache`, cancel, rollback and logs are not available and are refused before anything is sent (`fly releases`, `fly logs -a <app>` do those).
 

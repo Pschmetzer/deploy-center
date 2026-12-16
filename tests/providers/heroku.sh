@@ -131,7 +131,7 @@ expect "a 401 names the fix" "$( (CURLSTUB=401 heroku_json) 2>&1 | grep -c 'chec
 # set-key
 : > "$CALLS"
 expect "set-key saves a working key" "$(printf 'hk_new\n' | heroku_set_key 2>&1 | tail -n 1)" "Heroku key saved and working."
-expect "set-key: the key went to security on stdin" "$(grep -c '^security -i STDIN\[add-generic-password .* -s deploy-center-heroku -w hk_new\]' "$CALLS")" "1"
+expect "set-key: the key went to security on stdin" "$(grep -c '^security -i STDIN\[add-generic-password .* -s deploy-center-heroku -w "hk_new"\]' "$CALLS")" "1"
 expect "set-key: and was in no curl argument" "$(grep '^args' "$CALLS" | grep -c hk_new)" "0"
 : > "$CALLS"
 expect "set-key refuses a key Heroku does not take" "$(printf 'hk_bad\n' | CURLSTUB=401 heroku_set_key 2>&1 | grep -c 'nothing was saved'):$(grep -c '^security -i' "$CALLS")" "1:0"

@@ -31,8 +31,31 @@ funcs="ready json has off deploy_json status latest cancel rollback logs url set
 # never as an argument.
 
 ${P}_KEYCHAIN="deploy-center-$p"
+${P}_API="\${${P}_API:-https://api.$p.example/v1}"
+# The address the token goes to must be https (an override is for test servers behind https): any other
+# is refused, and the calls then fail at once on a name that does not exist, instead of sending the token in the clear.
+case "\$${P}_API" in https://*) ;; *) echo "$label: ${P}_API must be an https:// address; it is not used" >&2; ${P}_API="https://refused.invalid" ;; esac
 
 declare -F die >/dev/null || die() { echo "Error: \$*" >&2; exit 1; }
+# shellcheck source=../lib/http.sh
+declare -F http_call >/dev/null || { _h="\$(dirname "\${BASH_SOURCE[0]}")/../lib/http.sh"; [ ! -f "\$_h" ] || . "\$_h"; unset _h; }
+
+# ${p}_call METHOD PATH [BODY]: the answer on stdout; on failure the reason on stderr, rc 1. http_call keeps the
+# key on curl's stdin, writes a body to a 0600 file, asks again after a 429 (Retry-After) and a 5xx, and only
+# talks https. TODO: where the key comes from (key_of $p, the environment, the keychain) and the auth header.
+${p}_call() {
+  local e rc=0 key
+  declare -F http_call >/dev/null || { echo "$label: lib/http.sh is missing" >&2; return 1; }
+  key="\$(key_of $p 2>/dev/null)" || { echo "No $label key. \$(${p}_setup_hint)" >&2; return 1; }
+  # shellcheck disable=SC2034  # read by http_call
+  local HTTP_AUTH="Authorization: Bearer \$key" HTTP_FIX="deploys $p set-key"
+  e="\$(mktemp)"
+  ( http_call "$label" "\$1" "\$${P}_API\$2" "\${3:-}" ) 2>"\$e" || rc=\$?
+  if [ "\$rc" = 0 ]; then [ -z "\${DEPLOYS_HTTP_TRACE:-}" ] || cat "\$e" >&2; else sed '1s/^[^ ]*Error:[^ ]* //' "\$e" >&2; fi
+  rm -f "\$e"; return "\$rc"
+}
+
+${p}_setup_hint() { echo "create an API token in the $label console, then: pbpaste | deploys $p set-key   (or set ${P}_TOKEN)"; }
 
 ${p}_meta() {
   printf '{"id":"$p","label":"$label","noun":"project","defaultOn":false,"keyEnv":["${P}_TOKEN"],"keychain":"%s","caps":{"off":false,"sha":false,"cancel":false,"rollback":false,"logs":false,"preview":false}}\n' "\$${P}_KEYCHAIN"

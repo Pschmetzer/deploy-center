@@ -114,7 +114,10 @@ A provider that talks to an HTTP API with a bearer key uses `http_call` from `li
 `deploys` has loaded it (`declare -F http_call`), with `HTTP_AUTH` and `HTTP_FIX` as locals,
 and its own curl code otherwise (the file run on its own). The key goes to curl on stdin either
 way. Today Coolify, DigitalOcean (calls without a body), Cloudflare (JSON calls), Fly.io, Deno Deploy, Koyeb,
-Northflank, Firebase Hosting and GitHub Pages do this; Heroku and Railway have their own curl code (below).
+Northflank, Firebase Hosting and GitHub Pages do this. Heroku, Railway, Netlify and Render have their own curl code
+for every call, and DigitalOcean (calls with a body) and Cloudflare (form uploads) for those (below). All of it asks
+for `https` only (`--proto =https --proto-redir =https`; Coolify, which may run on plain http on purpose, excepted), sends `deploy-center-cli` as its name, and removes its
+temporary files when Ctrl-C or `kill` ends a call.
 They keep their own code where `http_call` would lose something:
 
 - a request body that may hold env values (DigitalOcean specs; both ways write it to a 0600 file, never an argument);
@@ -137,7 +140,8 @@ Which header asks a run to wait, where a provider reads one:
 | Provider | Header |
 | --- | --- |
 | everything on `http_call` (Coolify, DigitalOcean, Cloudflare calls) | `Retry-After`, a number of seconds, at most 60, or an HTTP date (`http_retry_after` in `lib/http.sh`) |
-| Render | `Retry-After` |
+| Render | `Retry-After`, a number of seconds: up to 60 is waited out, more is reported at once (like `http_call`) |
+| Railway (queries) | `Retry-After`, the same rule |
 | Netlify | `Retry-After`, and `X-RateLimit-Reset` |
 | Cloudflare (doctor, remaining calls) | `Ratelimit` (the structured header, `r=` and `t=`) |
 | Coolify (doctor, remaining calls) | `X-RateLimit-Remaining`, `X-RateLimit-Reset` (also without `X-`) |
@@ -217,7 +221,7 @@ For tests and unusual setups; none is needed in normal use.
 | `DEPLOYS_VERCEL_TEAM` | The Vercel team id, instead of the remembered one |
 | `DEPLOYS_VERCEL_TIMEOUT` | Seconds one `vercel` call may take (60) |
 | `DEPLOYS_VERCEL_ANY_SHA` | `1`: a production `--sha` that GitHub says is not on the remembered branch (a fork, another branch) is deployed anyway; without it, refused (FEA-042) |
-| `NETLIFY_API`, `CLOUDFLARE_API_BASE`, `DIGITALOCEAN_API` | Another API address (test servers) |
+| `NETLIFY_API`, `CLOUDFLARE_API_BASE`, `DIGITALOCEAN_API` | Another API address (test servers); `https://` only: anything else is refused and the calls fail without sending the key |
 | `DEPLOYS_NETLIFY_POLLS` | How often a Netlify start looks for its new deploy |
 | `DEPLOYS_CLOUDFLARE_SELFTEST_TRIES` | Rounds of the Cloudflare self-test (5 s each) |
 | `DEPLOYS_CLOUDFLARE_TOGGLE` | Cloudflare: switch push builds on just for a start |
@@ -229,7 +233,7 @@ For tests and unusual setups; none is needed in normal use.
 | `DEPLOYS_AMPLIFY_PARALLEL` | Amplify apps read at once in a list (4) |
 | `DEPLOYS_AMPLIFY_LOG_BYTES` | Bytes read from the end of each Amplify log step (262144) |
 | `DEPLOYS_HOOK_STORE` | `keychain` or `file`: where hook URLs are kept (file: tests, Linux) |
-| `FLY_API`, `RAILWAY_API`, `HEROKU_API`, `FIREBASE_API`, `GHPAGES_API`, `DENO_API`, `KOYEB_API`, `NORTHFLANK_API` | Another API address (test servers) |
+| `FLY_API`, `RAILWAY_API`, `HEROKU_API`, `FIREBASE_API`, `GHPAGES_API`, `DENO_API`, `KOYEB_API`, `NORTHFLANK_API` | Another API address (test servers); `https://` only, like the three above |
 | `DENO_DEPLOY_ORG` | The Deno Deploy organization id (or `{"org":"<id>"}` in `deno.json` in the config folder) |
 | `FLY_ORG`, `FIREBASE_PROJECT` | The Fly.io organization (default `personal`) and the Firebase project whose sites are listed |
 | `DEPLOYS_GHPAGES_SITES` | GitHub Pages sites, `owner/repo[:workflow.yml[@branch]]` separated by spaces (or `deploys ghpages add`) |
@@ -243,7 +247,7 @@ Not every platform lets an API start a build from a commit. The providers for su
 
 | Provider | `deploy` is | Refused |
 |---|---|---|
-| `fly` | a restart of the started machines on their current image | `--sha`, `--preview`, `--no-cache`, `off`, `cancel`, `rollback`, `logs` |
+| `fly` | a restart of the started machines on their current image (a start of the stopped ones when none runs) | `--sha`, `--preview`, `--no-cache`, `off`, `cancel`, `rollback`, `logs` |
 | `railway` | `serviceInstanceRedeploy` of the newest deployment | `--sha`, `--preview`, `--no-cache`, `off` |
 | `heroku` | a restart of the dynos (a deploy id is a release id; `status` also looks at the dynos) | `--sha`, `--preview`, `--no-cache`, `off`, `cancel` |
 | `firebase` | releasing the newest finished version that is newer than the live one and was live before | `--sha`, `--preview`, `--no-cache`, `off`, `cancel`, `logs` |

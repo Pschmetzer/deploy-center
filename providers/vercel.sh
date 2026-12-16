@@ -667,7 +667,7 @@ vercel_set_key() {
   [ -n "$key" ] || die "Pipe the token in: pbpaste | deploys vercel set-key"
   case "$key" in *\'*|*\"*|*\\*|*[[:space:]]*|*[[:cntrl:]]*) die "That does not look like a Vercel token" ;; esac
   ( VERCEL_TOKEN="$key" NO_UPDATE_NOTIFIER=1 vercel whoami </dev/null >/dev/null 2>&1 ) || die "Vercel did not accept that token; nothing was saved"
-  printf 'add-generic-password -U -a %s -s %s -w %s\n' "${USER:-$(id -un)}" "$VERCEL_KEYCHAIN" "$key" | security -i >/dev/null \
+  printf 'add-generic-password -U -a %s -s %s -w "%s"\n' "${USER:-$(id -un)}" "$VERCEL_KEYCHAIN" "$key" | security -i >/dev/null \
     || die "The token works, but could not be saved in the keychain"
   # The remembered team belongs to the old token's account: it is looked up again on the next call.
   rm -f "$CONFIG_DIR/vercel-team" "$CONFIG_DIR/vercel-slug"

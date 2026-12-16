@@ -1,0 +1,1 @@
+- Hosts: Render, Railway, Heroku, Netlify, Cloudflare and DigitalOcean calls only talk https (also after a redirect), remove their temporary files when you press Ctrl-C, and a changed API address must be https. Fly.io starts the machines of an app that autostopped instead of calling it paused. Render waits out a Retry-After up to 60 s and shows one short line for an error.

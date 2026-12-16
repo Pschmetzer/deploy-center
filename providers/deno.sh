@@ -16,6 +16,9 @@
 
 DENO_KEYCHAIN="deploy-center-deno"
 DENO_API="${DENO_API:-https://api.deno.com/v1}"
+# The address the token goes to must be https (an override is for test servers behind https): any other
+# is refused, and the calls then fail at once on a name that does not exist, instead of sending the token in the clear.
+case "$DENO_API" in https://*) ;; *) echo "Deno Deploy: DENO_API must be an https:// address; it is not used" >&2; DENO_API="https://refused.invalid" ;; esac
 
 _sl="$(dirname "${BASH_SOURCE[0]}")/../lib/standalone.sh"
 # shellcheck source=../lib/standalone.sh
@@ -275,7 +278,7 @@ deno_set_key() {
   [ -n "$key" ] || die "Pipe the token in: pbpaste | deploys deno set-key"
   case "$key" in *[[:space:]]*|*\'*|*\"*|*\\*|*[[:cntrl:]]*) die "That does not look like a Deno Deploy token" ;; esac
   ( DENO_DEPLOY_TOKEN="$key"; key_of() { printf '%s' "$DENO_DEPLOY_TOKEN"; }; deno_projects >/dev/null ) || die "Deno Deploy did not accept that token; nothing was saved"
-  printf 'add-generic-password -U -a %s -s %s -w %s\n' "${USER:-$(id -un)}" "$DENO_KEYCHAIN" "$key" | security -i >/dev/null \
+  printf 'add-generic-password -U -a %s -s %s -w "%s"\n' "${USER:-$(id -un)}" "$DENO_KEYCHAIN" "$key" | security -i >/dev/null \
     || die "The token works, but could not be saved in the keychain"
   echo "Deno Deploy token saved and working."
 }

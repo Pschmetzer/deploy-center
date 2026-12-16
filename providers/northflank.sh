@@ -15,6 +15,9 @@
 
 NORTHFLANK_KEYCHAIN="deploy-center-northflank"
 NORTHFLANK_API="${NORTHFLANK_API:-https://api.northflank.com/v1}"
+# The address the token goes to must be https (an override is for test servers behind https): any other
+# is refused, and the calls then fail at once on a name that does not exist, instead of sending the token in the clear.
+case "$NORTHFLANK_API" in https://*) ;; *) echo "Northflank: NORTHFLANK_API must be an https:// address; it is not used" >&2; NORTHFLANK_API="https://refused.invalid" ;; esac
 # Pages read of one list at most (100 items each): a runaway cursor ends, it does not loop.
 NORTHFLANK_MAX_PAGES="${NORTHFLANK_MAX_PAGES:-20}"
 
@@ -274,7 +277,7 @@ northflank_set_key() {
   [ -n "$key" ] || die "Pipe the token in: pbpaste | deploys northflank set-key"
   case "$key" in *[[:space:]]*|*\'*|*\"*|*\\*|*[[:cntrl:]]*) die "That does not look like a Northflank token" ;; esac
   ( NORTHFLANK_TOKEN="$key"; key_of() { printf '%s' "$NORTHFLANK_TOKEN"; }; northflank_pages "/projects" projects >/dev/null ) || die "Northflank did not accept that token; nothing was saved"
-  printf 'add-generic-password -U -a %s -s %s -w %s\n' "${USER:-$(id -un)}" "$NORTHFLANK_KEYCHAIN" "$key" | security -i >/dev/null \
+  printf 'add-generic-password -U -a %s -s %s -w "%s"\n' "${USER:-$(id -un)}" "$NORTHFLANK_KEYCHAIN" "$key" | security -i >/dev/null \
     || die "The token works, but could not be saved in the keychain"
   echo "Northflank token saved and working."
 }

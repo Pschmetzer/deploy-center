@@ -14,6 +14,9 @@
 
 KOYEB_KEYCHAIN="deploy-center-koyeb"
 KOYEB_API="${KOYEB_API:-https://app.koyeb.com/v1}"
+# The address the token goes to must be https (an override is for test servers behind https): any other
+# is refused, and the calls then fail at once on a name that does not exist, instead of sending the token in the clear.
+case "$KOYEB_API" in https://*) ;; *) echo "Koyeb: KOYEB_API must be an https:// address; it is not used" >&2; KOYEB_API="https://refused.invalid" ;; esac
 
 _sl="$(dirname "${BASH_SOURCE[0]}")/../lib/standalone.sh"
 # shellcheck source=../lib/standalone.sh
@@ -226,7 +229,7 @@ koyeb_set_key() {
   [ -n "$key" ] || die "Pipe the token in: pbpaste | deploys koyeb set-key"
   case "$key" in *[[:space:]]*|*\'*|*\"*|*\\*|*[[:cntrl:]]*) die "That does not look like a Koyeb token" ;; esac
   ( KOYEB_TOKEN="$key"; key_of() { printf '%s' "$KOYEB_TOKEN"; }; koyeb_services >/dev/null ) || die "Koyeb did not accept that token; nothing was saved"
-  printf 'add-generic-password -U -a %s -s %s -w %s\n' "${USER:-$(id -un)}" "$KOYEB_KEYCHAIN" "$key" | security -i >/dev/null \
+  printf 'add-generic-password -U -a %s -s %s -w "%s"\n' "${USER:-$(id -un)}" "$KOYEB_KEYCHAIN" "$key" | security -i >/dev/null \
     || die "The token works, but could not be saved in the keychain"
   echo "Koyeb token saved and working."
 }

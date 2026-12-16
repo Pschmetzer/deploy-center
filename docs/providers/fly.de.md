@@ -34,7 +34,7 @@ Entfällt. Fly.io deployt nicht von selbst bei Push; `deploys fly autodeploy-off
 deploys fly deploy <app> --yes
 ```
 
-Das startet jede **laufende** Maschine der App neu, eine nach der anderen und ohne Pause dazwischen (gestoppte Maschinen bleiben gestoppt: Autostop ist bei Fly normal). Mit nur einer Maschine ist die App während des Neustarts nicht erreichbar. Die Deploy-ID ist die erste Maschine; `deploys fly status <app> <machine id>` verfolgt ihren Zustand: `created`, `starting` und `replacing` zählen als Bauen, `started` und `stopped` als fertig, `failed` als fehlgeschlagen.
+Das startet jede **laufende** Maschine der App neu, eine nach der anderen und ohne Pause dazwischen (gestoppte Maschinen bleiben gestoppt: Autostop ist bei Fly normal). Sind alle Maschinen gestoppt oder angehalten, startet der Deploy sie stattdessen (ein Start, kein Neustart; abgestürzte bleiben, wie sie sind); eine ruhende App gilt also nicht als pausiert. Mit nur einer Maschine ist die App während des Neustarts nicht erreichbar. Die Deploy-ID ist die erste Maschine; `deploys fly status <app> <machine id>` verfolgt ihren Zustand: `created`, `starting` und `replacing` zählen als Bauen, `started` und `stopped` als fertig, `failed` als fehlgeschlagen.
 
 Neuen Code bringst du mit `fly deploy` (oder deinem CI) raus. `--sha`, `--preview`, `--no-cache`, Abbrechen, Zurückrollen und Logs gibt es hier nicht; sie werden abgelehnt, bevor etwas gesendet wird (dafür gibt es `fly releases` und `fly logs -a <app>`).
 

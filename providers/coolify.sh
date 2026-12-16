@@ -132,18 +132,25 @@ coolify_call() {
   if [ -n "$body" ]; then bodyf="$(umask 077; mktemp)"; printf '%s' "$body" > "$bodyf"; args+=(-H "Content-Type: application/json" --data-binary "@$bodyf"); fi
   [ -z "${COOLIFY_HEADERS:-}" ] || args+=(-D "$COOLIFY_HEADERS")
   err="$(mktemp)"
+  # Ctrl-C or kill: the temp files (a body can hold an environment value) go too, then the signal's exit status.
+  local old_int old_term; old_int="$(trap -p INT)"; old_term="$(trap -p TERM)"
+  # shellcheck disable=SC2064  # the file names are fixed now on purpose
+  trap "rm -f '$err' '$bodyf'; exit 130" INT
+  # shellcheck disable=SC2064
+  trap "rm -f '$err' '$bodyf'; exit 143" TERM
   for try in 1 2 3; do
     out="$(printf 'header = "Authorization: Bearer %s"\n' "$key" | curl "${args[@]}" -w '\n%{http_code}' "$base/api/v1$path" 2>"$err")" || out=$'\n000'
     code="${out##*$'\n'}"; out="${out%$'\n'*}"
     # Only reads are repeated: a POST that timed out may have queued a build already.
     case "$code" in
       429) [ "$try" -lt 3 ] && { sleep $((try * 3)); continue; } ;;
-      5*|000) [ "$method" = GET ] && [ "$try" -lt 3 ] && { sleep $((try * 2)); continue; } ;;
+      5*|000) [ "$method" = GET ] && [ "$try" -lt 3 ] && { sleep $((try * 2 + RANDOM % 3)); continue; } ;;
     esac
     break
   done
   [ "$code" != 000 ] || out="$(tail -n 1 "$err")"
   rm -f "$err" ${bodyf:+"$bodyf"}
+  trap - INT TERM; [ -z "$old_int" ] || eval "$old_int"; [ -z "$old_term" ] || eval "$old_term"
   if [[ "$code" != 2* ]]; then
     local hint="" fix="deploys coolify set-key" msg
     [ -n "${COOLIFY_TOKEN:-}" ] && fix="check COOLIFY_TOKEN in the environment"
@@ -629,7 +636,7 @@ coolify_set_key() {
   ( COOLIFY_TOKEN="$key"; key_of() { printf '%s' "$COOLIFY_TOKEN"; }; coolify_call GET /applications >/dev/null ) \
     || die "Coolify did not accept that token; nothing was saved"
   # On stdin to `security -i`, so the token is never an argument anyone can see.
-  printf 'add-generic-password -U -a %s -s %s -w %s\n' "${USER:-$(id -un)}" "$COOLIFY_KEYCHAIN" "$key" | security -i >/dev/null \
+  printf 'add-generic-password -U -a %s -s %s -w "%s"\n' "${USER:-$(id -un)}" "$COOLIFY_KEYCHAIN" "$key" | security -i >/dev/null \
     || die "The token works, but could not be saved in the keychain"
   echo "Coolify token saved and working."
 }

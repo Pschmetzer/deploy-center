@@ -173,7 +173,7 @@ expect "the call is a POST, once per read" "$(grep -c '^curl POST ' "$CALLS")" "
 # set-key
 : > "$CALLS"
 expect "set-key saves a working token" "$(printf 'rw_new\n' | railway_set_key 2>&1 | tail -n 1)" "Railway token saved and working."
-expect "set-key: the token went to security on stdin" "$(grep -c '^security -i STDIN\[add-generic-password .* -s deploy-center-railway -w rw_new\]' "$CALLS")" "1"
+expect "set-key: the token went to security on stdin" "$(grep -c '^security -i STDIN\[add-generic-password .* -s deploy-center-railway -w "rw_new"\]' "$CALLS")" "1"
 : > "$CALLS"
 expect "set-key refuses a token Railway does not take" "$(printf 'rw_bad\n' | CURLSTUB=401 railway_set_key 2>&1 | grep -c 'nothing was saved'):$(grep -c '^security -i' "$CALLS")" "1:0"
 expect "set-key refuses a space or a quote" "$(printf 'a b\n' | railway_set_key 2>&1 | grep -c 'does not look like'):$(printf 'a"b\n' | railway_set_key 2>&1 | grep -c 'does not look like')" "1:1"

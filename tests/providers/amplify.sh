@@ -387,7 +387,7 @@ routes "sts get-caller-identity --profile.work sts.json"
 out="$(echo work | DEPLOYS_AMPLIFY_PROFILE='' amp set-key)"; rc=$?
 expect "set-key: works" "$rc" 0
 has "set-key: tried with that profile" "$(grep sts "$CALLS")" "--profile work"
-has "set-key: saved to the keychain" "$(cat "$CALLS")" "add-generic-password -U -a $USER -s deploy-center-amplify -w work"
+has "set-key: saved to the keychain" "$(cat "$CALLS")" "add-generic-password -U -a $USER -s deploy-center-amplify -w \"work\""
 routes "sts get-caller-identity . err-creds.txt:253"
 out="$(echo nope | DEPLOYS_AMPLIFY_PROFILE='' amp set-key 2>&1)"; rc=$?
 expect "set-key: a profile that does not sign in is not saved" "$rc/$(calls add-generic-password)" "1/0"

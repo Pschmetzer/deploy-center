@@ -120,7 +120,7 @@ expect "the token is in no logged call" "$(grep -c 'ghp_secret_token_123' "$CALL
 # set-key
 : > "$CALLS"
 expect "set-key saves a working token" "$(printf 'ghp_new\n' | ghpages_set_key 2>&1 | tail -n 1)" "GitHub token saved and working."
-expect "set-key: the token went to security on stdin" "$(grep -c '^security -i STDIN\[add-generic-password .* -s deploy-center-ghpages -w ghp_new\]' "$CALLS")" "1"
+expect "set-key: the token went to security on stdin" "$(grep -c '^security -i STDIN\[add-generic-password .* -s deploy-center-ghpages -w "ghp_new"\]' "$CALLS")" "1"
 : > "$CALLS"
 expect "set-key refuses a token GitHub does not take" "$(printf 'ghp_bad\n' | CURLSTUB=401 ghpages_set_key 2>&1 | grep -c 'nothing was saved'):$(grep -c '^security -i' "$CALLS")" "1:0"
 expect "set-key refuses a space or a quote" "$(printf 'a b\n' | ghpages_set_key 2>&1 | grep -c 'does not look like'):$(printf 'a"b\n' | ghpages_set_key 2>&1 | grep -c 'does not look like')" "1:1"

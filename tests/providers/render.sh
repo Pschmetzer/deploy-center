@@ -42,10 +42,14 @@ mkdir -p "$tmp/config"
 # --- PRV-032: Retry-After ---
 out="$(R429=/services/srv-a RA=12 lib 'render_call GET /services/srv-a | jq -r .id')"
 expect "429 waits as long as Retry-After says" "$out:$(grep '^sleep' "$CALLS")" "srv-a:sleep 12"
-out="$(R429=/services/srv-a RA=600 lib 'render_call GET /services/srv-a | jq -r .id')"
-expect "Retry-After is capped at 30 s" "$out:$(grep '^sleep' "$CALLS")" "srv-a:sleep 30"
+out="$(R429=/services/srv-a RA=45 lib 'render_call GET /services/srv-a | jq -r .id')"
+expect "Retry-After up to 60 s is waited out (not cut to 30 s)" "$out:$(grep '^sleep' "$CALLS")" "srv-a:sleep 45"
+: > "$CALLS"
+out="$(R429=/services/srv-a RA=600 lib 'render_call GET /services/srv-a 2>&1' | grep -c 'HTTP 429')"
+expect "Retry-After over 60 s: no waiting, the 429 is reported" "$out:$(grep -c '^sleep' "$CALLS")" "1:0"
 out="$(R429=/services/srv-a RA='' lib 'render_call GET /services/srv-a | jq -r .id')"
-expect "no Retry-After: 3 s as before" "$out:$(grep '^sleep' "$CALLS")" "srv-a:sleep 3"
+case "$(grep '^sleep' "$CALLS")" in "sleep 3"|"sleep 4"|"sleep 5") w=ok ;; *) w="$(grep '^sleep' "$CALLS")" ;; esac
+expect "no Retry-After: 3 s plus up to 2 s of jitter" "$out:$w" "srv-a:ok"
 R429=/deploys RA=7 lib 'render_json' > "$tmp/list.json"
 # Eight run at once, so more than one may see the 429: every wait is the 7 s asked for.
 expect "the list's parallel reads wait for Retry-After too" "$(grep '^sleep' "$CALLS" | sort -u):$(jq -r 'map(select(.fetchError != null)) | length' "$tmp/list.json")" "sleep 7:0"

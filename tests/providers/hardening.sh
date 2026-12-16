@@ -1,0 +1,59 @@
+#!/bin/bash
+# Hardening of the providers' own HTTP code: an API address override must be https, every curl of a
+# provider asks for https only (also after a redirect), and a body file is removed when Ctrl-C or
+# kill ends a call. No network, no account. Run: bash tests/providers/hardening.sh
+. "$(dirname "${BASH_SOURCE[0]}")/../isolate.sh"
+set -uo pipefail
+cd "$(dirname "$0")/../.." || exit 1
+exec </dev/null
+fails=0
+ok()   { echo "ok   $1"; }
+fail() { echo "FAIL $1: $2"; fails=$((fails+1)); }
+expect() { [ "$2" = "$3" ] && ok "$1" || fail "$1" "expected [$3], got [$2]"; }
+
+tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+
+# --- an http:// (or other) API address is refused, https is kept ---
+for pv in cloudflare:CLOUDFLARE_API_BASE:CLOUDFLARE_API deno:DENO_API:DENO_API digitalocean:DIGITALOCEAN_API:DIGITALOCEAN_API \
+          firebase:FIREBASE_API:FIREBASE_API fly:FLY_API:FLY_API ghpages:GHPAGES_API:GHPAGES_API heroku:HEROKU_API:HEROKU_API \
+          koyeb:KOYEB_API:KOYEB_API netlify:NETLIFY_API:NETLIFY_API northflank:NORTHFLANK_API:NORTHFLANK_API railway:RAILWAY_API:RAILWAY_API; do
+  p="${pv%%:*}"; rest="${pv#*:}"; env="${rest%%:*}"; var="${rest#*:}"
+  got="$(env "$env=http://127.0.0.1:9/v1" bash -c ". ./providers/$p.sh 2>/dev/null; printf '%s' \"\${$var}\"")"
+  expect "$p: an http:// address override is not used" "$got" "https://refused.invalid"
+  got="$(env "$env=https://api.example.test/v1" bash -c ". ./providers/$p.sh 2>&1; printf '%s' \"\${$var}\"")"
+  expect "$p: an https:// address override is kept" "$got" "https://api.example.test/v1"
+done
+
+# --- every curl a provider starts itself asks for https only ---
+for p in cloudflare digitalocean heroku netlify railway render; do
+  n="$(grep -c -- '--proto =https --proto-redir =https' providers/$p.sh)"
+  [ "$n" -ge 1 ] && ok "$p: curl asks for https only" || fail "$p: curl asks for https only" "no --proto =https"
+done
+
+# --- Ctrl-C while curl runs: the body file is gone ---
+mkdir -p "$tmp/bin" "$tmp/tmp"
+cat > "$tmp/bin/curl" <<'SH'
+#!/bin/bash
+cat > /dev/null
+kill -INT "$TESTPID"; sleep 1
+printf '{}\n200'
+SH
+printf '#!/bin/bash\nexit 44\n' > "$tmp/bin/security"
+chmod +x "$tmp/bin"/*
+for p in render heroku netlify digitalocean cloudflare; do
+  rm -f "$tmp/tmp"/*
+  case "$p" in
+    render) call="render_call POST /services/srv-a/deploys '{\"clearCache\":\"do_not_clear\"}'"; keyenv="RENDER_API_KEY=rnd_fixture" ;;
+    heroku) call="heroku_call POST /apps/alpha/dynos '{\"a\":1}'"; keyenv="HEROKU_API_KEY=hk_fixture" ;;
+    netlify) call="netlify_call POST /sites/s1/builds '{\"a\":1}'"; keyenv="NETLIFY_AUTH_TOKEN=nf_fixture" ;;
+    digitalocean) call="digitalocean_call POST /v2/apps/a1/deployments '{\"a\":1}'"; keyenv="DIGITALOCEAN_TOKEN=do_fixture" ;;
+    cloudflare) call="cf_call POST /accounts/a/pages/projects/x/deployments '{\"a\":1}'"; keyenv="CLOUDFLARE_API_TOKEN=cf_fixture" ;;
+  esac
+  ( env "$keyenv" PATH="$tmp/bin:/usr/bin:/bin" TMPDIR="$tmp/tmp" DEPLOYS_CONFIG="$tmp/config" HOME="$tmp" CLOUDFLARE_ACCOUNT_ID=a \
+      bash -c 'export TESTPID=$$; . ./deploys 2>/dev/null; . ./providers/'"$p"'.sh; '"$call" ) >/dev/null 2>&1
+  left="$(ls -A "$tmp/tmp" | wc -l | tr -d ' ')"
+  expect "$p: no temp file left after Ctrl-C" "$left" "0"
+done
+
+[ "$fails" = 0 ] || { echo "$fails failed"; exit 1; }
+echo "all ok"

@@ -17,6 +17,9 @@
 
 HEROKU_KEYCHAIN="deploy-center-heroku"
 HEROKU_API="${HEROKU_API:-https://api.heroku.com}"
+# The address the token goes to must be https (an override is for test servers behind https): any other
+# is refused, and the calls then fail at once on a name that does not exist, instead of sending the token in the clear.
+case "$HEROKU_API" in https://*) ;; *) echo "Heroku: HEROKU_API must be an https:// address; it is not used" >&2; HEROKU_API="https://refused.invalid" ;; esac
 # The key goes with every call: an http:// base would send it in clear text. Only https (and, in tests, localhost).
 case "$HEROKU_API" in
   https://*) ;;
@@ -60,7 +63,7 @@ heroku_call() {
   # must not add directives, so it is escaped, and a control character is refused without a call.
   qkey="$(curl_cfg_quote "$key")" || { echo "Heroku: the key has a line break or control character in it (a paste mistake?): set it again without" >&2; return 1; }
   [ -z "${HEROKU_API_KEY:-}" ] || fix="check HEROKU_API_KEY in the environment"
-  local args=(-sS --connect-timeout 10 --max-time 60 -X "$method" -H "Accept: application/vnd.heroku+json; version=3" -K -)
+  local args=(-sS --compressed -A "deploy-center-cli" --proto =https --proto-redir =https --connect-timeout 10 --max-time 60 -X "$method" -H "Accept: application/vnd.heroku+json; version=3" -K -)
   [ -z "$range" ] || args+=(-H "Range: $range")
   if [ -n "$body" ]; then bodyf="$(mktemp)"; printf '%s' "$body" > "$bodyf"; args+=(-H "Content-Type: application/json" --data-binary "@$bodyf"); fi
   # The headers are needed for Retry-After: a file of our own when the caller gave none.
@@ -68,6 +71,12 @@ heroku_call() {
   [ -n "$hdr" ] || { hdr="$(mktemp)"; ownhdr="$hdr"; }
   args+=(-D "$hdr")
   err="$(mktemp)"
+  # Ctrl-C or kill: the temp files (a body can hold an environment value) go too, then the signal's exit status.
+  local old_int old_term; old_int="$(trap -p INT)"; old_term="$(trap -p TERM)"
+  # shellcheck disable=SC2064  # the file names are fixed now on purpose
+  trap "rm -f '$err' '$bodyf' '$ownhdr'; exit 130" INT
+  # shellcheck disable=SC2064
+  trap "rm -f '$err' '$bodyf' '$ownhdr'; exit 143" TERM
   for try in 1 2 3; do
     out="$(printf 'header = "Authorization: Bearer %s"\n' "$qkey" | curl "${args[@]}" -w '\n%{http_code}' "$HEROKU_API$path" 2>"$err")" || out=$'\n000'
     code="${out##*$'\n'}"; out="${out%$'\n'*}"
@@ -76,12 +85,13 @@ heroku_call() {
            # Over a minute asked for: not worth waiting here, the 429 is reported as it is.
            if [ -n "$wait" ] && [ "$wait" -gt 60 ]; then break; fi
            [ "$try" -lt 3 ] && { sleep "${wait:-$((try * 3))}"; continue; } ;;
-      5*|000) [ "$method" = GET ] && [ "$try" -lt 3 ] && { sleep $((try * 2)); continue; } ;;
+      5*|000) [ "$method" = GET ] && [ "$try" -lt 3 ] && { sleep $((try * 2 + RANDOM % 3)); continue; } ;;
     esac
     break
   done
   [ "$code" != 000 ] || out="$(tail -n 1 "$err")"
   rm -f "$err" ${bodyf:+"$bodyf"} ${ownhdr:+"$ownhdr"}
+  trap - INT TERM; [ -z "$old_int" ] || eval "$old_int"; [ -z "$old_term" ] || eval "$old_term"
   if [[ "$code" != 2* ]]; then
     msg="$(printf '%s' "$out" | jq -r '.message // empty' 2>/dev/null)" || msg=""
     [ -n "$msg" ] || msg="$(printf '%s' "$out" | tr '\n\r\t' '   ' | cut -c1-200)"
@@ -385,7 +395,7 @@ heroku_set_key() {
   [ -n "$key" ] || die "Pipe the key in: pbpaste | deploys heroku set-key"
   case "$key" in *\'*|*\"*|*\\*|*[[:space:]]*|*[[:cntrl:]]*) die "That does not look like a Heroku key" ;; esac
   ( HEROKU_API_KEY="$key"; key_of() { printf '%s' "$HEROKU_API_KEY"; }; heroku_apps >/dev/null ) || die "Heroku did not accept that key; nothing was saved"
-  printf 'add-generic-password -U -a %s -s %s -w %s\n' "${USER:-$(id -un)}" "$HEROKU_KEYCHAIN" "$key" | security -i >/dev/null \
+  printf 'add-generic-password -U -a %s -s %s -w "%s"\n' "${USER:-$(id -un)}" "$HEROKU_KEYCHAIN" "$key" | security -i >/dev/null \
     || die "The key works, but could not be saved in the keychain"
   echo "Heroku key saved and working."
 }

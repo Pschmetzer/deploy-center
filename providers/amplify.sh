@@ -547,7 +547,7 @@ amplify_set_key() {
   ans="$( (RED=""; PLAIN=""; DEPLOYS_AMPLIFY_PROFILE="$prof" amp_aws sts get-caller-identity) 2>&1)" || true
   who="$(printf '%s' "$ans" | jq -r '.Arn // empty' 2>/dev/null)" || who=""
   [ -n "$who" ] || die "The aws CLI could not sign in with profile $prof; nothing was saved ($(printf '%s' "$ans" | sed 's/^Error: //' | tr '\n' ' ' | cut -c1-300))"
-  printf 'add-generic-password -U -a %s -s %s -w %s\n' "$USER" "$AMPLIFY_KEYCHAIN" "$prof" | security -i >/dev/null \
+  printf 'add-generic-password -U -a %s -s %s -w "%s"\n' "$USER" "$AMPLIFY_KEYCHAIN" "$prof" | security -i >/dev/null \
     || die "The profile works, but could not be saved in the keychain"
   echo "Amplify: profile $prof saved and working ($who)."
 }

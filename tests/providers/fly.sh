@@ -31,7 +31,7 @@ export FLY_API_TOKEN="fm_secret_token_123" FLY_ORG=fixture-org
 
 expect "meta is one valid line with the token variable" "$(fly_meta | jq -c '[.id, .keyEnv[0], .defaultOn]')" '["fly","FLY_API_TOKEN",false]'
 expect "json: phases from the machines" "$(fly_json | jq -c 'map({(.name): .phase}) | add')" '{"alpha":"ready","beta":"building","delta":null,"gamma":"failed"}'
-expect "json: one app, the url and dashboard" "$(fly_json | jq -r '.[] | select(.name == "alpha") | "\(.url) \(.dashboardUrl) \(.lastMsg)"')" "https://alpha.fly.dev https://fly.io/apps/alpha release v7"
+expect "json: one app, the url and dashboard" "$(fly_json | jq -r '.[] | select(.name == "alpha") | "\(.url) \(.dashboardUrl) \(.lastMsg)"')" "https://alpha.fly.dev https://fly.io/apps/alpha release v7, image fixture/web:deployment-01FIXTURE"
 expect "json: deployable only with a running machine to restart (IDEAS 37)" "$(fly_json | jq -c 'map({(.name): .deployable}) | add')" '{"alpha":true,"beta":false,"delta":false,"gamma":false}'
 expect "json: an app without machines is not paused or failed" "$(fly_json | jq -c '.[] | select(.name == "delta") | [.paused, .fetchError]')" "[false,null]"
 expect "json: nothing is switched off (no push build on Fly)" "$(fly_json | jq -c 'map(.auto) | unique')" "[false]"
@@ -74,6 +74,18 @@ for f in "fly_off alpha" "fly_cancel alpha x" "fly_rollback alpha" "fly_logs alp
   expect "$f is refused: $rc, nothing sent" "$rc:$(grep -c '^curl' "$CALLS")" "1:0"
   has "$f says so" "$msg" "Fly.io cannot"
 done
+
+# An app whose machines autostopped is deployable: deploy starts them (not restart), a crashed one stays.
+res="$(  # a subshell: the stand-ins below must not outlive it
+fly_machines() { printf '[{"id":"aa11","state":"stopped","updated_at":"2026-01-01T00:00:00Z"},{"id":"bb22","state":"suspended","updated_at":"2026-01-01T00:00:00Z"}]'; }
+expect "json: all machines autostopped is deployable and not paused" "$(printf '%s' "$(fly_machines)" | jq -c "$FLY_JQ"'[.[] | select(.state == "stopped" or .state == "suspended") | select(crashed | not)] | length')" "2"
+: > "$CALLS"
+fly_call() { echo "call $1 $2 max=${HTTP_MAX_TIME:-}" >> "$CALLS"; echo '{}'; }
+d="$(fly_deploy_json gone)"
+expect "deploy: stopped machines are started, not restarted" "$(grep -c 'POST /apps/gone/machines/[a-z0-9]*/start' "$CALLS"):$(grep -c '/restart' "$CALLS")" "2:0"
+expect "deploy: the wait gets 75 s of curl time for its 60 s" "$(grep -c 'wait?state=started&timeout=60 max=75' "$CALLS")" "2"
+)"
+printf '%s\n' "$res"; fails=$((fails + $(printf '%s\n' "$res" | grep -c '^FAIL')))
 
 doc="$(fly_doctor)"
 expect "doctor: key works, org and count" "$(echo "$doc" | jq -c '[.key, .keyOk, .org, .apps, .expiresAt, .rateLimit]')" '["env",true,"fixture-org",4,null,null]'

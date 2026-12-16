@@ -19,6 +19,9 @@
 
 FIREBASE_KEYCHAIN="deploy-center-firebase"
 FIREBASE_API="${FIREBASE_API:-https://firebasehosting.googleapis.com/v1beta1}"
+# The address the token goes to must be https (an override is for test servers behind https): any other
+# is refused, and the calls then fail at once on a name that does not exist, instead of sending the token in the clear.
+case "$FIREBASE_API" in https://*) ;; *) echo "Firebase: FIREBASE_API must be an https:// address; it is not used" >&2; FIREBASE_API="https://refused.invalid" ;; esac
 
 _sl="$(dirname "${BASH_SOURCE[0]}")/../lib/standalone.sh"
 # shellcheck source=../lib/standalone.sh
@@ -314,7 +317,7 @@ firebase_set_key() {
   case "$key" in *\'*|*\"*|*\\*|*[[:space:]]*|*[[:cntrl:]]*) die "That does not look like an access token" ;; esac
   firebase_project >/dev/null || die "Set the project first: export FIREBASE_PROJECT=<project id>"
   ( FIREBASE_ACCESS_TOKEN="$key"; key_of() { printf '%s' "$FIREBASE_ACCESS_TOKEN"; }; firebase_sites >/dev/null ) || die "Firebase did not accept that token; nothing was saved"
-  printf 'add-generic-password -U -a %s -s %s -w %s\n' "${USER:-$(id -un)}" "$FIREBASE_KEYCHAIN" "$key" | security -i >/dev/null \
+  printf 'add-generic-password -U -a %s -s %s -w "%s"\n' "${USER:-$(id -un)}" "$FIREBASE_KEYCHAIN" "$key" | security -i >/dev/null \
     || die "The token works, but could not be saved in the keychain"
   echo "Firebase access token saved and working (it lasts about an hour; FIREBASE_ACCESS_TOKEN_CMD asks for a fresh one each time)."
 }
