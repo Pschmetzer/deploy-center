@@ -37,7 +37,7 @@ af_bisect_step() {  # <platform> <project> <attempt> <red sha> <payload file> <c
     ph="$(af_preview_status "$id" 2>/dev/null </dev/null)" || ph=""
     if [ "$ph" != ready ] && [ "$ph" != failed ] && [ "$ph" != canceled ]; then
       limit="$(af_history vercel "$p" 2>/dev/null </dev/null | af_hang_limit 2>/dev/null)"
-      [ $(( now - $(jq -r .at <<<"$e") )) -gt "${limit:-2700}" ] || return 1
+      [ $(( ${now:?} - $(jq -r .at <<<"$e") )) -gt "${limit:-2700}" ] || return 1
       af_cancel vercel "$p" "$id" >/dev/null 2>&1 </dev/null || true
       ph=failed; e="$(jq -c '.hung = true' <<<"$e")"
     fi

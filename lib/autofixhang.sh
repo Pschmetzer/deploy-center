@@ -19,7 +19,7 @@ af_hang_rule() {
   local ids
   [ -s "$(af_hang_file)" ] || return 0
   ids="$(jq -c '[keys[] | select(test("^[A-Za-z0-9_-]+$"))]' "$(af_hang_file)" 2>/dev/null)" || return 0
-  [ "$ids" = "[]" ] || case "$AUTOFIX_FAILED" in *"IN($ids[])"*) ;; *) AUTOFIX_FAILED="($AUTOFIX_FAILED or (.latestId | IN($ids[])))" ;; esac
+  [ "$ids" = "[]" ] || case "$AUTOFIX_FAILED" in *"IN(${ids}[])"*) ;; *) AUTOFIX_FAILED="($AUTOFIX_FAILED or (.latestId | IN(${ids}[])))" ;; esac
 }
 
 af_hang_sweep() {
@@ -34,7 +34,7 @@ af_hang_sweep() {
     start="$(jq -r '[.[] | select((.target // "production") == "production")][0]
       | select(.state | IN("BUILDING", "build_in_progress")) | .at // empty' <<<"$h" 2>/dev/null)"
     [ -n "$start" ] || continue
-    age=$(( now - start )); [ "$age" -gt "$limit" ] || continue
+    age=$(( ${now:?} - start )); [ "$age" -gt "$limit" ] || continue
     if [ -n "${dry:-}" ]; then echo "autofix (dry run): would cancel the build of $p, running $((age / 60)) min (limit $((limit / 60)))."; continue; fi
     err="$(af_cancel "$plat" "$p" "$did" 2>&1 >/dev/null </dev/null)" || { echo "autofix: the hanging build of $p could not be cancelled: $(tail -n 1 <<<"$err")" >&2; continue; }
     cur='{}'; [ ! -s "$(af_hang_file)" ] || cur="$(jq -c . "$(af_hang_file)" 2>/dev/null || echo '{}')"
@@ -42,7 +42,7 @@ af_hang_sweep() {
       '.[$d] = {at:$t, seconds:$a, limit:$l} | to_entries | sort_by(.value.at) | .[-50:] | from_entries' <<<"$cur" | atomic_write "$(af_hang_file)"
     af_notify "Autofix: the build of $p hung for $((age / 60)) min and was cancelled; it goes to Claude."
   done < <(jq -r '.[] | select((.platform | IN("vercel", "render")) and .phase == "building" and .latestId != null)
-    | [.platform, .name, .latestId] | @tsv' <<<"$all")
+    | [.platform, .name, .latestId] | @tsv' <<<"${all:?}")
   af_hang_rule
 }
 

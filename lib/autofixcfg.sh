@@ -136,7 +136,7 @@ af_cfg_dismiss() {  # af_cfg_dismiss <platform> <project>
 # In autofix_run (its st, all, dry): a live project ends its red streak and lifts its stop.
 af_green_sweep() {
   local green k
-  green="$(echo "$all" | jq -c '[.[] | select((.latestState // .lastState // "") | IN("READY", "live", "ready") or ((.platform | IN("vercel", "render") | not) and .phase == "ready")) | .platform + "/" + .name]' 2>/dev/null)" || return 0
+  green="$(echo "${all:?}" | jq -c '[.[] | select((.latestState // .lastState // "") | IN("READY", "live", "ready") or ((.platform | IN("vercel", "render") | not) and .phase == "ready")) | .platform + "/" + .name]' 2>/dev/null)" || return 0
   [ -n "$green" ] || return 0
   if [ -z "${dry:-}" ] && declare -F af_bisect_save >/dev/null; then for k in $(jq -r --argjson g "$green" 'keys[] | select(. as $k | $g | index($k))' <<<"$(af_bisect_state)"); do af_bisect_save "$k" null; done; fi
   ! declare -F af_main_red >/dev/null || green="$(jq -c --argjson r "$(af_main_red)" '. - $r' <<<"$green")"

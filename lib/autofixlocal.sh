@@ -75,7 +75,7 @@ Fix: <what you changed, or "none" and why>
 Verified: <the command that passed, or why it could not run>
 PROMPT
   } | CHECK="$check" awk '/^4\. @CHECK@$/ { print "4. " ENVIRON["CHECK"]; next } { print }'
-  af_bisect_prompt
+  af_bisect_prompt; af_root_prompt
   printf '%s\n' 'With "mode: bisect" never run a build here, in step 4 or anywhere else: only tests of the files you changed.'
   ! declare -F codex_scan_af_prompt >/dev/null || codex_scan_af_prompt local   # a Codex finding (lib/x-codex.sh)
 }
@@ -128,7 +128,7 @@ af_local_run() {
   # A bisect hand-over builds nothing on this Mac (the preview builds found the commit): no build commands.
   # A busy Mac: wait for it like every other heavy run (lib/perf.sh), but never give the build up.
   [ "${DEPLOYS_TESTING:-}" = 1 ] || ! declare -F perf_wait_main >/dev/null || perf_wait_main --max-wait 10m --fail-open --quiet || true
-  report="$(if [ "$(echo "$f" | jq -r '.bisect // false')" = true ]; then SCAN_TOOLS=(Read Grep Glob Edit Write MultiEdit TodoWrite "Bash(git status*)" "Bash(git diff*)" "Bash(git log*)" "Bash(git show*)" "Bash(ls *)" "Bash(npx vitest run *)" "Bash(npx vitest related *)"); fi
+  report="$(if [ "$(echo "$f" | jq -r '.bisect == true or .kind == "rootcause"')" = true ]; then SCAN_TOOLS=(Read Grep Glob Edit Write MultiEdit TodoWrite "Bash(git status*)" "Bash(git diff*)" "Bash(git log*)" "Bash(git show*)" "Bash(ls *)" "Bash(npx vitest run *)" "Bash(npx vitest related *)"); : "${SCAN_TOOLS[@]}"; fi
     af_local_full || af_local_tools
     SCAN_MODEL="$(claude_model autofix "${DEPLOYS_SCAN_MODEL:-sonnet}")" SC_RAW="$dir/$did.json" sc_claude "$work" "$(af_local_prompt)" "$AFL_PAY" 2>>"$dir/$did.err")" || true
   # What the allow list refused: kept, so a build Claude could not run can be allowed next time.
@@ -151,7 +151,7 @@ af_local_run() {
     else
       { cat "$log"; printf '\n---\nFixed by Claude Code on this Mac (Deploy Center autofix) after the %s build failed at %s. Review before merging.\n' "$p" "${sha:0:7}"; } > "$body"
     fi
-    n="autofix($p): ${cause:-fix the failed build}"
+    n="autofix($p): ${cause:-fix the failed build}"; [ "$(echo "$f" | jq -r '.kind // ""')" != rootcause ] || n="rootcause($p): ${cause:-stop the repeating failure}"
     # What is staged goes through the same look for keys and secret files as every other push of this tool.
     local bad=""
     ! declare -F stranded_check >/dev/null \
