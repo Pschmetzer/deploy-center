@@ -1,0 +1,1 @@
+- `quitApps.neverQuitOnLoad` in `perf.json`: apps that work on their own in the background are never quit because of high load.
