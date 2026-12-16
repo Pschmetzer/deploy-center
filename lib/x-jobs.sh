@@ -6,7 +6,7 @@
 #
 # Nothing here knows how a job is installed: `on` and `off` run the job's own command, so its checks, questions and
 # defaults stay where they are (perf and disk need --yes there; jobs passes it, because naming the job and "on" is the
-# explicit choice). All jobs are off until someone turns them on. The app's Settings read `deploys jobs --json`.
+# explicit choice). All jobs but opus-saver are off until someone turns them on. The app's Settings read `deploys jobs --json`.
 # Sourced by deploys; uses SELF, CONFIG_DIR, job_plist, die, die_usage, json, table.
 # x-command: jobs | every background job with its on/off switch (auto-deploy, PRs, autofix, guard, nightly ...) | deploys jobs [--json] | <name> on|off
 
@@ -35,6 +35,7 @@ repos-clean|com.deploycenter.repos-clean||repos clean schedule on|repos clean sc
 rescue|com.deploycenter.rescue||repos rescue schedule on|repos rescue schedule off|rescues left-behind work to draft pull requests every hour
 clean|com.deploycenter.clean||clean schedule on|clean schedule off|deletes build folders in old worktrees at 04:30 when the disk is low
 cloud-move|cfg:desktop-sessions.json:cloudMove||cloud-move on|cloud-move off|asks sessions that need nothing of this Mac to continue in the cloud (perf agent)
+opus-saver|cfg:desktop-sessions.json:opusSaver||opus-saver on|opus-saver off|asks Opus sessions to use Sonnet while the week's usage runs ahead; on by default (perf agent)
 claude-auto|cfg:claude.json:auto||prs claude auto on|prs claude auto off|switches to the Claude account with room whose week resets soonest (perf agent)
 idle-archive|cfg:desktop-sessions.json:idleArchive||idle-archive on|idle-archive off|ends Claude sessions that only wait and queues them for archiving (perf agent)
 clean-worktrees|cfg:clean.json:worktrees||clean schedule worktrees on|clean schedule worktrees off|removes merged worktrees without changes, every few hours (perf agent)
@@ -51,7 +52,9 @@ ROWS
 # jobs_on <label>: true when the job is installed (and launchd has it, where there is launchd).
 jobs_on() {
   case "$1" in
-    cfg:*) local r="${1#cfg:}"; [ "$(jq -r --arg k "${r#*:}" '.[$k] // false' "$CONFIG_DIR/${r%%:*}" 2>/dev/null)" = true ] ;;
+    cfg:*) local r="${1#cfg:}"; # opusSaver is on unless set to false; every other switch is off until set to true.
+      if [ "${r#*:}" = opusSaver ]; then declare -F opussaver_on >/dev/null && opussaver_on
+      else [ "$(jq -r --arg k "${r#*:}" '.[$k] // false' "$CONFIG_DIR/${r%%:*}" 2>/dev/null)" = true ]; fi ;;
     *) [ -f "$(job_plist "$1")" ] || return 1
        ! command -v launchctl >/dev/null 2>&1 || launchctl print "gui/$(id -u)/$1" >/dev/null 2>&1 ;;
   esac
@@ -92,7 +95,7 @@ x_jobs_main() {
         .[] | [.name, (if .enabled then "on" else "off" end), (if .deploys then "deploys" elif .merges then "merges" else "" end), (.lastOutput | ago), .what] | @tsv' <<<"$j" \
         | (printf 'JOB\tSTATE\tCAN\tLAST\tWHAT\n'; cat) | table
       jq -r '.[] | select(.enabled and .lastError != null) | "  \(.name), last error: \(.lastError)"' <<<"$j"
-      echo "All are off until turned on. Switch one: deploys jobs <name> on|off" ;;
+      echo "All are off until turned on, except opus-saver. Switch one: deploys jobs <name> on|off" ;;
     *)
       local row words
       row="$(jobs_rows | grep "^$1|" || true)"

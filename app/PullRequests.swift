@@ -360,6 +360,13 @@ enum ClaudeLimitText {
     private var lastAutoProbe: Double = 0
     /// The account to switch to while this one is at its limit; only a click switches.
     @Published private(set) var suggestion: ClaudeProfile?
+    /// `deploys opus-saver status --json` (local files only).
+    struct OpusSaver: Decodable, Equatable { let since: Double?; let asked: Int? }
+    @Published private(set) var saver: OpusSaver?
+
+    func loadSaver() async {
+        saver = try? await Tool.json(["opus-saver", "status", "--json"], as: OpusSaver.self, timeout: 30)
+    }
 
     private func suggest(_ down: Bool) async {
         guard down else { suggestion = nil; return }
@@ -374,10 +381,10 @@ enum ClaudeLimitText {
     }
     func start() {
         guard timer == nil else { return }
-        Task { await load(probe: false) }
+        Task { await load(probe: false); await loadSaver() }
         timer = Timer.scheduledTimer(withTimeInterval: 120, repeats: true) { _ in
             // Not while the screens sleep: nobody sees the account then, and the next look after waking catches up.
-            Task { @MainActor in guard !PollPace.screensAsleep else { return }; await ClaudeAccountWatch.shared.load(probe: false) }
+            Task { @MainActor in guard !PollPace.screensAsleep else { return }; await ClaudeAccountWatch.shared.load(probe: false); await ClaudeAccountWatch.shared.loadSaver() }
         }
     }
     /// Each read gets a number; an answer that is no longer the newest is dropped, so a slow read started before
@@ -410,6 +417,11 @@ struct ClaudeAccountChip: View {
     var body: some View {
         HStack(spacing: 6) {
             chip
+            if let s = account.saver, let since = s.since {
+                Text(L("Opus saving mode active since \(ClaudeLimitText.when(since)), \(s.asked ?? 0) sessions asked",
+                       "Opus-Sparmodus aktiv seit \(ClaudeLimitText.when(since)), \(s.asked ?? 0) Sitzungen gefragt"))
+                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
             if let s = account.suggestion {
                 let free = ClaudeLimitText.percent(1 - (s.usage?.week ?? 0))
                 Button(L("Use \(s.name == "default" ? "Default" : s.name) (\(free) left)", "\(s.name == "default" ? "Standard" : s.name) verwenden (\(free) frei)")) {
