@@ -26,7 +26,8 @@ idlearch_on() { [ "$(jq -r '.idleArchive // false' "$DSESS_CONF" 2>/dev/null)" =
 
 # A shell under the session's process: a background command still runs there (ending the session would kill it).
 # Not one: Claude Code's git watcher wrappers (`exec 3<&0; "$@" & watcher=…` around `git for-each-ref`; they can hang
-# for hours), and, with <minutes>, a shell that has run that long and whose processes used under a second of CPU.
+# for hours), and, with <minutes>, a shell that has run that long, whose processes used under a second of CPU and are
+# all that old (a polling loop always has a young `sleep` below it).
 # DEPLOYS_IDLEARCH_PS lines: `pid ppid command…` or `pid ppid time etime command…`.
 idlearch_working() {  # idlearch_working <pid> [minutes]
   local ps
@@ -38,9 +39,9 @@ idlearch_working() {  # idlearch_working <pid> [minutes]
       sub(/.*\//, "", c); sub(/^-/, "", c); if (c ~ /^(bash|zsh|sh)$/) sh[$1] = 1
       if (index($0, "exec 3<&0; \"$@\" & watcher=")) watch[$1] = 1 }
     END {
-      for (i in p) { x = i; for (n = 0; n < 30 && x in p; n++) { total[x] += cpu[i]; x = p[x] } }
+      for (i in p) { x = i; for (n = 0; n < 30 && x in p; n++) { total[x] += cpu[i]; if ((i in age) && (!(x in young) || age[i] < young[x])) young[x] = age[i]; x = p[x] } }
       for (i in sh) {
-        if (min > 0 && (i in age) && age[i] >= min * 60 && total[i] < 1) continue
+        if (min > 0 && (i in age) && young[i] >= min * 60 && total[i] < 1) continue
         x = i; under = 0; skip = 0
         for (n = 0; n < 30 && x in p; n++) { if (x in watch) skip = 1; x = p[x]; if (x == root) { under = 1; break } }
         if (under && !skip) exit 0
@@ -67,8 +68,9 @@ idlearch_list() {  # idlearch_list <snapshot> <minutes>
     ! idlearch_working "$pid" "$2" || continue
     ! idlearch_pr_busy "$row" || continue
     printf '%s\n' "$row"
-  done < <(jq -c --argjson min "$2" '.accounts[] | .label as $a | .id as $aid | .sessions[]
-    | select((.pids | length) == 1 and (.busy | not) and (.waiting | not) and (.pinned | not) and (.state | IN("open", "idle", "review", "done", "blocked"))
+  done < <(jq -c --argjson min "$2" '[.accounts[].sessions[] | select((.pids | length) > 0 and .parent != null) | .parent] as $parents
+    | .accounts[] | .label as $a | .id as $aid | .sessions[]
+    | select((.id as $i | $parents | index($i) | not) and (.pids | length) == 1 and (.busy | not) and (.waiting | not) and (.pinned | not) and (.state | IN("open", "idle", "review", "done", "blocked"))
              and .idleMin != null and .idleMin >= $min) | . + {accountLabel: $a, accountId: $aid}' <<<"$1")
 }
 
@@ -114,7 +116,7 @@ idlearch_dup_list() {  # idlearch_dup_list <snapshot>
     printf '%s\n' "$row"
   done < <(jq -c --argjson map "$map" --argjson min "$(idlearch_bundle_minutes)" '
     [.accounts[] | .label as $a | .id as $aid | .sessions[] | . + {accountLabel: $a, accountId: $aid}] as $all
-    | [$all[] | select((.pids | length) > 0 and .cwd != "") | . + {dir: ($map[.cwd] // .cwd)}
+    | [$all[] | select((.pids | length) > 0 and .cwd != "" and (.scheduled | not)) | . + {dir: ($map[.cwd] // .cwd)}
         | select(.dir | contains("/.claude/worktrees/") | not)]
     | group_by(.dir)[] | select(length > 1) | . as $g
     | (sort_by([(if .busy then 0 elif .waiting then 1 else 2 end), (.idleMin // 1e9)]) | .[0]) as $keep

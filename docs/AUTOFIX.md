@@ -123,7 +123,7 @@ deploys codex fix 3             # finding 3 to autofix: Claude checks it and ope
 
 A finding of [`deploys codex`](CLI.md) goes to autofix like a failed build, through the same masking and to
 [the engine autofix is set to](#where-the-fix-runs-this-mac-or-the-cloud); there is no fix path of its own.
-**local** (the default): Claude on this Mac fixes it in a worktree, and the script commits, pushes and opens the PR;
+**local** (the default; it checks only the changed files and runs no full typecheck, build or test suite, which the host does on the pull request; `"autofixChecks": "full"` in `perf.json` changes that; it waits while the Mac is overloaded): Claude on this Mac fixes it in a worktree, and the script commits, pushes and opens the PR;
 the hand-over is in `autofix.json` with `kind: "codex"`, so `deploys autofix status` and the app show it.
 **cloud**: the routine gets it; it needs the paragraph about `kind: codex finding` at the end of the prompt above, so
 paste the prompt again if you set the routine up before it was there (exit 5: no routine set). Either way the fix

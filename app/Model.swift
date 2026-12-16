@@ -272,7 +272,16 @@ struct Trigger: Decodable, Identifiable {
 struct Details: Decodable {
     struct Commit: Decodable, Identifiable {
         let sha: String; let full: String?; let url: String?; let msg: String; let author: String?; let bot: Bool?; let at: Double; let pr: Int?
+        var coAuthors: [CoAuthor]? = nil
+        struct CoAuthor: Decodable { let name: String; let email: String? }
         var id: String { sha }
+        /// A coding agent shipped this commit: a Co-Authored-By trailer names one.
+        var byAgent: Bool {
+            (coAuthors ?? []).contains { a in
+                let t = (a.name + " " + (a.email ?? "")).lowercased()
+                return ["claude", "copilot", "codex", "cursor", "aider", "devin", "gemini", "anthropic.com"].contains { t.contains($0) }
+            }
+        }
     }
     struct Checks: Decodable { let total: Int; let failed: Int; let running: Int }
     struct OpenPR: Decodable, Identifiable {

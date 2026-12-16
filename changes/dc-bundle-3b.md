@@ -1,0 +1,1 @@
+- Commits in the details show a small "Agent" badge when a Co-Authored-By trailer names a coding agent.

@@ -938,6 +938,12 @@ struct ProjectDetail: View {
                                     Button(L("Deploy up to this commit …", "Bis zu diesem Commit deployen …")) { commitToDeploy = c }
                                 }
                             }
+                        if c.byAgent {
+                            Text("Agent").font(.caption2.weight(.medium)).padding(.horizontal, 5).padding(.vertical, 1)
+                                .background(Capsule().fill(Color.secondary.opacity(0.15)))
+                                .help(L("A coding agent co-authored this commit", "Ein Coding-Agent hat an diesem Commit mitgearbeitet"))
+                                .accessibilityLabel(L("Coding agent commit", "Commit eines Coding-Agenten"))
+                        }
                         Spacer(minLength: 8)
                         Text([Demo.person(c.author), Row.ago(Date(timeIntervalSince1970: c.at))].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
                             .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
