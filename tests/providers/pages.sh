@@ -36,6 +36,14 @@ has "netlify: a repeated page is a reason" "$out" "repeats page"
 netlify_call() { local pg="${2##*page=}"; if [ "$pg" -le 30 ]; then page100 "p$pg"; else echo '[]'; fi; }
 expect "netlify: 30 pages are read to the end" "$(netlify_sites 2>&1 | jq 'length')" "3000"
 
+# The account slug limits the list to that team's sites; a bad slug is refused before a call
+netlify_call() { echo "call $2" >> "$tmp/nlcalls"; echo '[]'; }
+: > "$tmp/nlcalls"; DEPLOYS_NETLIFY_ACCOUNT=my-team netlify_sites >/dev/null 2>&1
+expect "netlify: DEPLOYS_NETLIFY_ACCOUNT lists one team's sites" "$(cat "$tmp/nlcalls")" "call /my-team/sites?per_page=100&page=1"
+: > "$tmp/nlcalls"; out="$(DEPLOYS_NETLIFY_ACCOUNT='a/b' netlify_sites 2>&1)"
+has "netlify: a bad account slug is refused" "$out" "not an account slug"
+expect "netlify: a bad account slug makes no call" "$(wc -c < "$tmp/nlcalls" | tr -d ' ')" "0"
+
 # --- Render: cursor repeated ---
 # shellcheck source=../../providers/render.sh
 . ./providers/render.sh

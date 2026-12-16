@@ -299,6 +299,14 @@ expect "scheduler: a ping after a job that worked" "$(grep -c 'ping.example.test
 : > "$CALLS"
 PATH="$tmp/bin:$PATH" DEPLOYS_PING_URL="http://ping.example.test/abc" DEPLOYS="$tmp/bin/deploys" DEPLOYS_INTEGRATIONS="$PWD/integrations" bash "$sch" --jobs "$tmp/ping.conf" --once >/dev/null 2>&1
 expect "scheduler: an http ping URL is refused" "$(grep -c 'ping.example.test' "$CALLS")" 0
+# a failed job pings <url>/fail (before a query string, if there is one)
+printf '#!/bin/bash\nexit 3\n' > "$tmp/bin/deploys-fail"; chmod +x "$tmp/bin/deploys-fail"
+: > "$CALLS"
+PATH="$tmp/bin:$PATH" DEPLOYS_PING_URL="https://ping.example.test/abc" DEPLOYS="$tmp/bin/deploys-fail" DEPLOYS_INTEGRATIONS="$PWD/integrations" bash "$sch" --jobs "$tmp/ping.conf" --once >/dev/null 2>&1
+expect "scheduler: a failed job pings <url>/fail" "$(grep -c 'url = "https://ping.example.test/abc/fail"' "$CALLS")" 1
+: > "$CALLS"
+PATH="$tmp/bin:$PATH" DEPLOYS_PING_URL="https://ping.example.test/abc?create=1" DEPLOYS="$tmp/bin/deploys-fail" DEPLOYS_INTEGRATIONS="$PWD/integrations" bash "$sch" --jobs "$tmp/ping.conf" --once >/dev/null 2>&1
+expect "scheduler: /fail goes before the query string" "$(grep -c 'abc/fail?create=1' "$CALLS")" 1
 
 # --- notify: link and zone are checked; a bad post says why; http hosts by name ---
 nt="integrations/notify/notify.sh"

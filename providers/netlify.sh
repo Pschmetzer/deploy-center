@@ -181,9 +181,14 @@ netlify_call() {
 }
 
 netlify_sites() {
-  local page=1 pages="" chunk first prev=""
+  local page=1 pages="" chunk first prev="" base="/sites?filter=all&per_page=100"
+  # DEPLOYS_NETLIFY_ACCOUNT=<account slug>: only that team's sites (/{slug}/sites), not every team the token can see.
+  if [ -n "${DEPLOYS_NETLIFY_ACCOUNT:-}" ]; then
+    case "$DEPLOYS_NETLIFY_ACCOUNT" in *[!A-Za-z0-9_-]*) echo "Netlify: \"$DEPLOYS_NETLIFY_ACCOUNT\" is not an account slug" >&2; return 1 ;; esac
+    base="/$DEPLOYS_NETLIFY_ACCOUNT/sites?per_page=100"
+  fi
   while :; do
-    chunk="$(netlify_call GET "/sites?filter=all&per_page=100&page=$page")" || return 1
+    chunk="$(netlify_call GET "$base&page=$page")" || return 1
     # An answer that is not a list ends the read with a reason; a page that cannot be added must
     # not wipe the pages before it.
     echo "$chunk" | jq -e 'type == "array"' >/dev/null 2>&1 || { echo "Netlify: page $page of the sites is not a list" >&2; return 1; }

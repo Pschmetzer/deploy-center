@@ -192,6 +192,17 @@ reset
 out="$(COOLIFY_PIN_WAIT=4 coolify_deploy_json shop --sha abc1234 2>&1)"; rc=$?
 expect "deploy --sha: still queued after the wait: pin put back anyway" "$rc" 0
 has "deploy --sha: still queued: warns" "$out" "still queued"
+# The pin is written down before it is made and removed when the commit is back: none is left after a pinned deploy.
+expect "deploy --sha: no pin record is left after the commit is put back" "$(jq -c 'length' "$(coolify_pins_file)")" 0
+# A killed deploy leaves the record: the doctor names the application, `coolify unpin` puts the commit back.
+echo '{"app-shop":{"app":"shop","before":"HEAD","sha":"abc1234","at":1}}' > "$(coolify_pins_file)"
+expect "doctor: an application left pinned is named" "$(coolify_doctor | jq -c '.pinnedOpen')" '["shop"]'
+reset
+out="$(coolify_cli_unpin 2>&1)"
+has "unpin: says the application is back" "$out" "shop is back on HEAD"
+expect "unpin: the commit is put back with a PATCH" "$(grep -c 'curl PATCH .*applications/app-shop' "$CALLS")" 1
+expect "unpin: the record is gone" "$(jq -c 'length' "$(coolify_pins_file)")" 0
+expect "unpin: nothing left pinned says so" "$(coolify_cli_unpin 2>&1)" "Coolify: no application is left pinned."
 # The pin's own traps give the caller's back: INT, TERM and HUP are what they were before the call.
 trap 'echo caller-term' TERM; trap 'echo caller-hup' HUP   # not INT: a suite started with & has INT ignored, which cannot be trapped
 coolify_deploy_json shop --sha abc1234 >/dev/null 2>&1 </dev/null

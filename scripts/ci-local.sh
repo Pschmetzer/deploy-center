@@ -7,12 +7,16 @@ set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 base="${1:-origin/main}"
 git rev-parse --verify --quiet "$base^{commit}" >/dev/null || { echo "ci-local.sh: no such ref: $base" >&2; exit 2; }
-bad=""
+bad=""; times=""
 step() {  # step <what> <command>...
   local what="$1"; shift
+  local t0 rc=0; t0="$(date +%s)"
   echo "== $what"
-  "$@" || bad="$bad
+  "$@" || rc=$?
+  [ "$rc" = 0 ] || bad="$bad
   $what"
+  times="$times
+  $(( $(date +%s) - t0 )) s  $what$([ "$rc" = 0 ] || echo "  (failed)")"
 }
 step "precheck" scripts/precheck.sh
 step "suites of what changed" env CHANGED_BASE="$base" bash tests/all.sh --changed
@@ -26,7 +30,11 @@ site_checks() {
     python3 -I scripts/build-docs.py && python3 -I scripts/check-site.py && python3 -I scripts/check-links.py \
       && python3 -I scripts/check-a11y.py )
 }
+# The website is checked as committed (a worktree of HEAD): say so when site/ or docs/ has changes that are not.
+dirty="$(git status --porcelain -- site docs 2>/dev/null | wc -l | tr -d ' ')"
+[ "${dirty:-0}" = 0 ] || echo "ci-local: $dirty file(s) in site/ or docs/ are not committed; the website check below does not see them (commit them first)" >&2
 step "website: build, pages, links, accessibility (the committed state)" site_checks
 step "commits of this branch" scripts/check-public.sh --commits "$base..HEAD"
+echo "ci-local: time per step:$times"
 if [ -n "$bad" ]; then echo "ci-local: failed:$bad"; exit 1; fi
 echo "ci-local: ok"

@@ -32,7 +32,8 @@
 #
 # Env: DEPLOYS_INTEGRATIONS   where the integrations are (default /opt/deploy-center/integrations)
 #      DEPLOYS_HEARTBEAT_FILE the heartbeat file (default /tmp/scheduler.heartbeat)
-#      DEPLOYS_PING_URL       an https URL asked (GET) after each job that worked: a dead man's switch
+#      DEPLOYS_PING_URL       an https URL asked (GET) after each job that worked: a dead man's switch; after a job
+#                             that failed, <url>/fail (the Healthchecks.io convention)
 #      DEPLOYS_JOB_STATE      how each job did last ({rc, at, fails in a row}; default: the heartbeat file + .jobs.json)
 #      DEPLOYS_SCHEDULER_STAGGER  seconds between the first runs of the every-jobs after a start (default 60)
 #      SCHEDULER_NOW, SCHEDULER_STEP   a fixed clock and how far it moves per look (tests)
@@ -174,11 +175,15 @@ run_job() {  # run_job <index>
     cur_job=""
   fi
   # A dead man's switch: one ping after a job that worked (healthchecks.io, Uptime Kuma push). https only.
-  if [ "$rc" = 0 ] && [ -n "${DEPLOYS_PING_URL:-}" ]; then
+  # A job that failed pings <url>/fail (the Healthchecks.io convention), so the failure shows at once and not only
+  # when the next ping is missing; a job stopped by `timeout` (124) counts as failed too.
+  if [ -n "${DEPLOYS_PING_URL:-}" ]; then
+    pingu="$DEPLOYS_PING_URL"
+    if [ "$rc" != 0 ]; then case "$pingu" in *\?*) pingu="${pingu%%\?*}/fail?${pingu#*\?}" ;; *) pingu="${pingu%/}/fail" ;; esac; fi
     # The URL holds the check's secret: to curl on stdin, never on its command line (ps would show it).
     case "$DEPLOYS_PING_URL" in
       *'"'*|*'\'*|*[[:space:]]*) echo "DEPLOYS_PING_URL has characters a URL cannot have" >&2 ;;
-      https://*) printf 'url = "%s"\n' "$DEPLOYS_PING_URL" | curl -fsS -m 10 -o /dev/null -K - 2>/dev/null || echo "ping failed" >&2 ;;
+      https://*) printf 'url = "%s"\n' "$pingu" | curl -fsS -m 10 -o /dev/null -K - 2>/dev/null || echo "ping failed" >&2 ;;
       *) echo "DEPLOYS_PING_URL must start with https://" >&2 ;;
     esac
   fi

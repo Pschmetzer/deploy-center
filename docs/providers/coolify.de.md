@@ -38,7 +38,9 @@ Coolify hat dafür einen echten Schalter je Application, es kommt also nichts in
    Einstellung `git_commit_sha` der App in dem Moment, in dem es in die Warteschlange kommt. Deploy
    Center setzt diese Einstellung also auf deinen sha, stellt das Deploy an und setzt sie sofort auf den
    alten Wert zurück (meist `HEAD`). Schlägt das Zurücksetzen fehl, nennt eine Warnung den Wert, den du
-   unter Configuration > Source wiederherstellen musst.
+   unter Configuration > Source wiederherstellen musst. Der Pin wird vor dem Setzen notiert, ein
+   abgebrochener Deploy (Stromausfall, `kill -9`) geht also nicht verloren: `deploys doctor` nennt die
+   Apps, die gepinnt blieben, und `deploys coolify unpin [<App>]` setzt ihren Commit zurück.
 4. **Zurückrollen** (Coolify v4.3+) nimmt das neueste fertige Produktions-Deployment vor dem live
    laufenden, das einen anderen Commit hat, und ruft `POST /api/v1/applications/{uuid}/rollback` auf.
    Liegt das Image dieses Commits noch auf dem Server, überspringt Coolify den Build und tauscht nur die
@@ -93,6 +95,7 @@ In der Anbieter-Datei heißen sie `coolify_off`, `coolify_deploy_json` und so we
 | `deploys coolify autodeploy-off <app> [--previews]` | Auto Deploy aus (und PR-Vorschauen) |
 | `deploys coolify autodeploy-on <app>` | Setzt zurück, was `autodeploy-off` vorfand |
 | `deploys coolify deploy <app> [--sha <commit>]` | Ein Deploy anstellen, wahlweise eines Commits |
+| `deploys coolify unpin [<App>]` | Setzt den Commit einer App zurück, die ein abgebrochener `--sha`-Deploy gepinnt ließ |
 | `deploys coolify status <deployment>` | Ein Deployment |
 | `deploys coolify cancel <deployment>` | Ein wartendes oder laufendes Deployment abbrechen |
 | `deploys coolify rollback <app>` | Zurück auf den Commit vor dem live laufenden; `deploys rollback <app> --dry-run` nennt dieses Deployment vorher und startet nichts |
