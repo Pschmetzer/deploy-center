@@ -190,15 +190,20 @@ ghpages_logs() { die "GitHub Pages cannot show logs from here: open the run in G
 
 # ghpages_deploy_json <site>: dispatch the workflow on the site's branch, then look for the new run.
 ghpages_deploy_json() {
-  local name="${1:-}" site repo wf ref lock="" prev new="" n=0 runs pg u
+  local name="${1:-}" site repo wf ref lock="" prev new="" n=0 runs pg u inputs="{}"
   shift || true
   while [ $# -gt 0 ]; do
     case "$1" in
       --preview) die "GitHub Pages cannot deploy a preview from here" ;;
       --sha) die "GitHub Pages cannot deploy a given commit from here: a workflow dispatch runs on a branch" ;;
       --no-cache) die "GitHub Pages cannot build without a cache from here" ;;
+      # --input key=value: an input of the workflow_dispatch (e.g. environment=production), as many as needed.
+      --input) shift; case "${1:-}" in
+          [A-Za-z_]*=*) case "${1%%=*}" in *[!A-Za-z0-9_-]*) die "GitHub Pages: \"${1%%=*}\" is not an input name" ;; esac
+                        inputs="$(jq -nc --argjson i "$inputs" --arg k "${1%%=*}" --arg v "${1#*=}" '$i + {($k): $v}')" ;;
+          *) die "GitHub Pages: --input needs name=value" ;; esac ;;
       "") ;;
-      *) die "Unknown option $1. Usage: deploy-json <owner/repo>" ;;
+      *) die "Unknown option $1. Usage: deploy-json <owner/repo> [--input name=value]" ;;
     esac; shift
   done
   site="$(ghpages_site "$name")" || die "GitHub Pages: \"$name\" is not one of your sites (deploys ghpages add owner/repo)"
@@ -207,12 +212,14 @@ ghpages_deploy_json() {
   runs="$(ghpages_runs "$site" 5)" || { rm -f "$lock"; die "GitHub: could not read the runs of $repo"; }
   # Not readable: no earlier run can be told apart from the new one, so no id is reported.
   prev="$(ghpages_runs "$site" 5 workflow_dispatch | jq -r '[.[].id] | max // 0')" || prev=""
-  ghpages_call POST "/repos/$repo/actions/workflows/$wf/dispatches" "$(jq -nc --arg r "$ref" '{ref:$r}')" >/dev/null \
+  ghpages_call POST "/repos/$repo/actions/workflows/$wf/dispatches" "$(jq -nc --arg r "$ref" --argjson i "$inputs" 'if ($i | length) > 0 then {ref:$r, inputs:$i} else {ref:$r} end')" >/dev/null \
     || { rm -f "$lock"; die "GitHub did not start $wf on $ref for $repo (does the workflow have \`on: workflow_dispatch\`, and may the token run workflows?)"; }
   while [ -n "$prev" ] && [ "$n" -lt "${DEPLOYS_GHPAGES_POLLS:-6}" ]; do
     new="$(ghpages_runs "$site" 5 workflow_dispatch 2>/dev/null | jq -c --argjson p "$prev" '[.[] | select(.id > $p)] | sort_by(.id) | last // empty')" || new=""
     [ -z "$new" ] || break
-    n=$((n + 1)); sleep 3
+    # Waits grow, 3 3 5 8 10 10 s: a busy runner queue lists the run later than an idle one.
+    n=$((n + 1))
+    case "$n" in 1|2) sleep 3 ;; 3) sleep 5 ;; 4) sleep 8 ;; *) sleep 10 ;; esac
   done
   pg="$(ghpages_call GET "/repos/$repo/pages" 2>/dev/null | jq -r '.html_url // empty' 2>/dev/null)" || pg=""
   u="${pg:-https://${repo%%/*}.github.io/${repo#*/}/}"

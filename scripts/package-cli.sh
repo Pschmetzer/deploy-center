@@ -83,8 +83,14 @@ else
   chmod -R u=rwX,go=rX "$dir"
   chmod 0755 "$dir/deploys"
   tarball="$out/$name.tar.gz"
+  # The same tree gives the same bytes: one fixed time on every file (SOURCE_DATE_EPOCH, else the date of
+  # HEAD, else 2000-01-01) and the names in one order (a sorted list, not the folder's own order).
+  epoch="${SOURCE_DATE_EPOCH:-$(git log -1 --format=%ct 2>/dev/null || true)}"; epoch="${epoch:-946684800}"
+  stamp="$(date -u -r "$epoch" +%Y%m%d%H%M.%S 2>/dev/null || date -u -d "@$epoch" +%Y%m%d%H%M.%S)"
+  find "$stage/$name" -exec touch -h -t "$stamp" {} +
   # COPYFILE_DISABLE: no ._ files from macOS tar.
-  (cd "$stage" && COPYFILE_DISABLE=1 tar -cf - "$name") | gzip -n -9 > "$tarball"
+  (cd "$stage" && find "$name" | LC_ALL=C sort > "$stage/.list" \
+    && COPYFILE_DISABLE=1 tar -cf - --no-recursion -T "$stage/.list") | gzip -n -9 > "$tarball"
 fi
 
 {

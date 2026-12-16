@@ -270,6 +270,18 @@ expect "status: one deployment" "$(cf status site d-q | jq -c '[.phase, .stage, 
 routes "GET /pages/projects/site$ project-on.json" "GET /deployments\\?env=production deployments-prod.json" "POST /deployments/[^/]+/rollback$ rollback.json"
 expect "rollback target: the newest good one before live" "$(cloudflare_rollback_target site | jq -c '[.id, .wasLive, .liveId]')" '["d-old",true,"d-live"]'
 expect "rollback target: reads only" "$(grep -c 'POST' "$CALLS")" 0
+# A good deployment behind more than one page of broken ones is still found (page 2).
+res="$( (
+  cf_proj() { echo "/pages/projects/site"; }
+  cf_call() {
+    case "$2" in
+      *"page=1") jq -nc '[{id:"d-live",latest_stage:{name:"deploy",status:"success"}}] + [range(0;24) | {id:("bad\(.)"),latest_stage:{name:"build",status:"failure"}}]' ;;
+      *"page=2") jq -nc '[{id:"d-deep",url:"https://d-deep.site.pages.dev",latest_stage:{name:"deploy",status:"success"}}]' ;;
+      *) jq -nc '{canonical_deployment:{id:"d-live",created_on:"2026-01-02T00:00:00Z"}}' ;;
+    esac; }
+  cloudflare_rollback_target site | jq -c '[.id, .liveId]'
+) 2>&1 )"
+expect "rollback target: reads on to the next page for a good one" "$res" '["d-deep","d-live"]'
 : > "$CALLS"
 out="$(cf rollback site)"
 expect "rollback: to the newest good one before live" "$(grep -o 'POST [^ ]*' "$CALLS" | sed 's|.*/deployments/||')" "d-old/rollback"

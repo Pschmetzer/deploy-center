@@ -1,0 +1,3 @@
+- Hosts: lists of services and sites (Koyeb, Netlify, Render, Firebase, Heroku, Northflank, Deno Deploy, Railway) have no page limit any more; a host that repeats a page ends the read with a reason instead of a silent partial list. Cloudflare Pages rollback looks further back than 25 deployments; GitHub Pages accepts `--input name=value` for the workflow and waits longer for the new run.
+- Release: the app's entitlements are checked before the upload to Apple, the release text names the right Homebrew tap, the feed refuses a length or file name that is not the zip's, and the CLI tarball is the same bytes for the same tree.
+- New hook examples: Grafana annotation and Sentry release deploy after a start.

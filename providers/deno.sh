@@ -98,7 +98,7 @@ deno_meta() {
 
 deno_ready() { command -v curl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 && deno_key >/dev/null 2>&1 && deno_org >/dev/null 2>&1; }
 
-# deno_projects: every project as one array, 100 per page (limit/page), at most 20 pages. A page that
+# deno_projects: every project as one array, 100 per page (limit/page). A page that
 # repeats the first project of the one before (an API that ignores page) ends the read.
 deno_projects() {
   local org out pages="" page=1 n first prev=""
@@ -111,7 +111,6 @@ deno_projects() {
     [ -z "$prev" ] || [ "$first" != "$prev" ] || break
     pages="$pages$(printf '%s' "$out" | jq -c '.')"$'\n'  # joined through stdin below: --argjson is capped near 128 KiB
     [ "$n" -ge 100 ] || break
-    [ "$page" -lt 20 ] || { echo "Deno Deploy: more than 2000 projects, stopped reading" >&2; return 1; }
     prev="$first"; page=$((page + 1))
   done
   printf '%s' "$pages" | jq -cs 'add // []'

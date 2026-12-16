@@ -181,15 +181,19 @@ netlify_call() {
 }
 
 netlify_sites() {
-  local page=1 pages="" chunk
+  local page=1 pages="" chunk first prev=""
   while :; do
     chunk="$(netlify_call GET "/sites?filter=all&per_page=100&page=$page")" || return 1
     # An answer that is not a list ends the read with a reason; a page that cannot be added must
-    # not wipe the pages before it. At most 100 pages: a host that ignores `page` would loop for ever.
+    # not wipe the pages before it.
     echo "$chunk" | jq -e 'type == "array"' >/dev/null 2>&1 || { echo "Netlify: page $page of the sites is not a list" >&2; return 1; }
+    # A page that starts like the one before: a host that ignores `page` would loop for ever, and the
+    # sites after the first page were never read. A reason, never a silent hole.
+    first="$(echo "$chunk" | jq -r '.[0].id // ""')"
+    [ -z "$prev" ] || [ "$first" != "$prev" ] || { echo "Netlify: the site list repeats page $((page - 1)); not all sites were read" >&2; return 1; }
+    prev="$first"
     pages="$pages$(echo "$chunk" | jq -c .)"$'\n'
     [ "$(echo "$chunk" | jq 'length')" -lt 100 ] && break
-    [ "$page" -lt 100 ] || { echo "Netlify: more than 100 pages of sites; the list stops here" >&2; break; }
     page=$((page + 1))
   done
   # Joined once at the end, not page by page (that grows with every page).

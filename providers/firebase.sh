@@ -89,7 +89,7 @@ firebase_meta() {
 firebase_ready() { command -v curl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 && firebase_project >/dev/null 2>&1 && firebase_key >/dev/null 2>&1; }
 
 firebase_sites() {
-  local p out pf tok="" n=0
+  local p out pf tok="" prev=""
   p="$(firebase_project)" || return 1
   pf="$(mktemp)"
   while :; do
@@ -99,7 +99,8 @@ firebase_sites() {
     tok="$(printf '%s' "$out" | jq -r '.nextPageToken // ""')"
     [ -n "$tok" ] || break
     case "$tok" in *[!A-Za-z0-9._~-]*) rm -f "$pf"; echo "Firebase sent a page token that cannot be used" >&2; return 1 ;; esac
-    n=$((n + 1)); [ "$n" -lt 20 ] || { rm -f "$pf"; echo "Firebase: more than 2000 sites, stopped reading" >&2; return 1; }
+    [ "$tok" != "$prev" ] || { rm -f "$pf"; echo "Firebase repeats a page token; not all sites were read" >&2; return 1; }
+    prev="$tok"
   done
   jq -sc '{sites: (map(.sites // []) | add)}' "$pf"; n=$?
   rm -f "$pf"

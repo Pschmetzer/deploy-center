@@ -118,7 +118,7 @@ vercel_run() {
 # are the vercel CLI's and Node's (inferred, not checked against every CLI version).
 vercel_transient() {  # <rc> <stderr file>
   [ "$1" = 142 ] || [ "$1" = 124 ] && return 0
-  grep -qiE 'fetch failed|ETIMEDOUT|ECONNRESET|ECONNREFUSED|ENOTFOUND|EAI_AGAIN|socket hang up|network|timed? ?out|too many requests|rate.?limit|(^|[^0-9])(429|5[0-9][0-9])([^0-9]|$)' "$2"
+  grep -qiE 'fetch failed|ETIMEDOUT|ECONNRESET|ECONNREFUSED|ENOTFOUND|EAI_AGAIN|socket hang up|network|timed? ?out|too many requests|rate.?limit|(HTTP|status|code)[^0-9a-z]{0,3}(429|5[0-9][0-9])([^0-9]|$)' "$2"
 }
 
 # The reason of a failed call in one line: the first "error" line, or else the last line.

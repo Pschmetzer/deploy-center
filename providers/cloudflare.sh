@@ -527,15 +527,28 @@ cloudflare_cancel() {
 # {id, sha, createdAt (epoch s), wasLive, liveId}: the newest good production deployment before the live
 # one. `deploys rollback --dry-run` shows it; cloudflare_rollback picks the same one.
 cloudflare_rollback_target() {
-  local p="$1" live t info born
+  local p="$1" live t="" info born acc="" page=1 out n first prev=""
   info="$(cf_call GET "$(cf_proj "$p")" | jq -c '.canonical_deployment // {}')" || exit 1
   live="$(printf '%s' "$info" | jq -r '.id // empty')"; born="$(printf '%s' "$info" | jq -r '.created_on // empty')"
   # Only older than the live one (newest first): after a rollback the broken, newer one is not a way back.
-  t="$(cf_call GET "$(cf_proj "$p")/deployments?env=production&per_page=25" | jq -c --arg live "$live" --arg born "$born" "$CF_PHASE"'
-    (map(.id) | index($live)) as $i
-    | (if $i != null then .[($i + 1):] elif $born != "" then map(select((.created_on // "") < $born)) else . end)
-    | [.[] | select(.id != $live and cf_phase == "ready")] | .[0] // empty
-    | cf_dep | {id, sha, createdAt, wasLive:true, liveId:(if $live == "" then null else $live end)}')" || exit 1
+  # 25 at a time, further back page by page until a good one older than the live one turns up (a run of
+  # broken deployments longer than one page must not hide it); a page that repeats ends the read.
+  while :; do
+    out="$(cf_call GET "$(cf_proj "$p")/deployments?env=production&per_page=25&page=$page")" || exit 1
+    first="$(printf '%s' "$out" | jq -r '.[0].id // ""' 2>/dev/null)"
+    [ -z "$prev" ] || [ "$first" != "$prev" ] || break
+    prev="$first"
+    acc="$acc$(printf '%s' "$out" | jq -c .)"$'\n'
+    n="$(printf '%s' "$out" | jq 'length' 2>/dev/null)" || n=0
+    t="$(printf '%s' "$acc" | jq -cs --arg live "$live" --arg born "$born" "$CF_PHASE"'add
+      | (map(.id) | index($live)) as $i
+      | (if $i != null then .[($i + 1):] elif $born != "" then map(select((.created_on // "") < $born)) else . end)
+      | [.[] | select(.id != $live and cf_phase == "ready")] | .[0] // empty
+      | cf_dep | {id, sha, createdAt, wasLive:true, liveId:(if $live == "" then null else $live end)}')" || exit 1
+    [ -z "$t" ] || break
+    [ "${n:-0}" -ge 25 ] || break
+    page=$((page + 1))
+  done
   [ -n "$t" ] || die "Cloudflare: no earlier good production deployment of $p to go back to"
   printf '%s\n' "$t"
 }

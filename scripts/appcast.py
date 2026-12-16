@@ -71,6 +71,12 @@ def main(argv=None):
     if a.length <= 0:
         sys.exit("appcast.py: length must be positive")
     if a.zip:
+        # What the feed promises must be the file that was signed: its size and its name.
+        size = os.path.getsize(a.zip)
+        if a.length != size:
+            sys.exit(f"appcast.py: --length {a.length}, but {a.zip} is {size} bytes")
+        if os.path.basename(a.url.split("?")[0]) != os.path.basename(a.zip):
+            sys.exit(f"appcast.py: --url ends in {os.path.basename(a.url.split('?')[0])}, but the file is {os.path.basename(a.zip)}")
         found = zip_min_os(a.zip)
         if not found:
             sys.exit(f"appcast.py: {a.zip} holds no app with an LSMinimumSystemVersion")

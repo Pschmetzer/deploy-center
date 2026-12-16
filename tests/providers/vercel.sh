@@ -302,5 +302,15 @@ expect "team: a known team is set" "$(lib 'vercel_cli_team team_ok'):$(cat "$tmp
 lib 'vercel_latest "a&b"' >/dev/null
 expect "latest: a name with & is encoded in the query" "$(grep -c 'app=a%26b&limit=1' "$CALLS")" "1"
 
+# vercel_transient: a status in HTTP context is transient, a number that only looks like one is not (dpl_ab503cd, port 5432, 5000 ms)
+for msg in "Error: HTTP 503 from the API" "status 429" "Error: fetch failed" "ECONNRESET"; do
+  printf '%s\n' "$msg" > "$tmp/emsg"
+  expect "transient: [$msg] is asked again" "$(lib 'vercel_transient 1 "'"$tmp"'/emsg" && echo yes || echo no')" "yes"
+done
+for msg in "Error: deployment dpl_ab503cd not found" "Error: could not bind port 5432" "Error: build took 5000 ms and failed" "Error: project prj_4291 is gone"; do
+  printf '%s\n' "$msg" > "$tmp/emsg"
+  expect "transient: [$msg] is not" "$(lib 'vercel_transient 1 "'"$tmp"'/emsg" && echo yes || echo no')" "no"
+done
+
 : "$root"
 echo; [ "$fails" = 0 ] && echo "All vercel tests passed." || { echo "$fails vercel tests failed."; exit 1; }

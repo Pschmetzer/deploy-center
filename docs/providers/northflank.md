@@ -37,7 +37,7 @@ A service is addressed as `<project>/<service>` (both slugs). The service is rea
 
 ## Limits and rate limits
 
-The doctor reports `expiresAt` and `rateLimit` as `null`. Lists are read page by page (100 items, following the cursor, at most 20 pages). Not checked against a live account: this provider was written from the API reference and tested with fixtures, so a field name may need a small fix on first use.
+The doctor reports `expiresAt` and `rateLimit` as `null`. Lists are read page by page (100 items, following the cursor; the same cursor twice ends the read with a reason). Not checked against a live account: this provider was written from the API reference and tested with fixtures, so a field name may need a small fix on first use.
 
 ## Undo
 

@@ -271,6 +271,16 @@ if builds; then
   [ "$(/usr/libexec/PlistBuddy -c 'Print :SUFeedURL' "$plist" 2>/dev/null)" = "$want_feed" ] \
     || die "the built app does not carry the update feed from build.sh ($want_feed)"
 
+  # No debugging entitlement in a release: get-task-allow lets any process attach to the app, and the cs.* ones
+  # switch off parts of the Hardened Runtime. The app and every extension are read as signed, before the upload: Apple's wait can be an hour.
+  for code in "$APP" "$APP"/Contents/PlugIns/*.appex; do
+    [ -e "$code" ] || continue
+    ents="$(codesign -d --entitlements - --xml "$code" 2>/dev/null || true)"
+    for bad in com.apple.security.get-task-allow com.apple.security.cs.disable-library-validation \
+               com.apple.security.cs.allow-unsigned-executable-memory com.apple.security.cs.allow-dyld-environment-variables; do
+      [[ "$ents" != *"$bad"* ]] || die "$(basename "$code") is signed with $bad, which no release may carry (see build/*.entitlements)"
+    done
+  done
   if [ -z "$id" ]; then
     (cd build && ditto -c -k --keepParent "Deploy Center.app" notarize.zip)
     id="$(xcrun notarytool submit build/notarize.zip --keychain-profile "$NOTARY_PROFILE" --output-format json | jq -r .id)" \
@@ -319,16 +329,6 @@ if builds; then
   else
     echo "release.sh: could not fetch the notarization log (xcrun notarytool log $id); going on" >&2
   fi
-  # No debugging entitlement in a release: get-task-allow lets any process attach to the app, and the cs.* ones
-  # switch off parts of the Hardened Runtime. The app and every extension are read as signed.
-  for code in "$APP" "$APP"/Contents/PlugIns/*.appex; do
-    [ -e "$code" ] || continue
-    ents="$(codesign -d --entitlements - --xml "$code" 2>/dev/null || true)"
-    for bad in com.apple.security.get-task-allow com.apple.security.cs.disable-library-validation \
-               com.apple.security.cs.allow-unsigned-executable-memory com.apple.security.cs.allow-dyld-environment-variables; do
-      [[ "$ents" != *"$bad"* ]] || die "$(basename "$code") is signed with $bad, which no release may carry (see build/*.entitlements)"
-    done
-  done
   rm -f build/notarize.zip "$STATE" "$SENT"
   mkdir -p "$DIST"
   rm -f "$ZIP" "$ZIP.sha256" "$MARK"
@@ -359,9 +359,11 @@ ASSETS=("$ZIP" "$ZIP.sha256" "$CLI" "$DIST/checksums.txt")
 
 # --- publish -----------------------------------------------------------------------------
 notes="$(mktemp)"; TMPS+=("$notes")
+# The brew name follows the tap repository (owner/homebrew-tap is owner/tap), as written further down.
+_tap="${TAP_REPO:-${REPO%%/*}/homebrew-tap}"; BREW_TAP="${_tap%%/*}/${_tap#*/homebrew-}"
 { notes_of
   printf '\nNotarized by Apple: opens without a warning.\n\nSHA-256 of the zip: `%s`\n' "$SHA"
-  printf '\nThe CLI on its own (macOS, Linux, CI): `curl -fsSL https://deploycenter.app/install.sh | sh` or `brew install pschmetzer/tap/deploys`. SHA-256 of %s: `%s`\n' "$(basename "$CLI")" "$CLI_SHA"; } > "$notes"
+  printf '\nThe CLI on its own (macOS, Linux, CI): `curl -fsSL https://deploycenter.app/install.sh | sh` or `brew install %s/deploys`. SHA-256 of %s: `%s`\n' "$BREW_TAP" "$(basename "$CLI")" "$CLI_SHA"; } > "$notes"
 # A new release is made as a draft: nobody can download it until its files are checked below.
 if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
   # A release that is public already has people downloading it: its files are not swapped unless asked for.
