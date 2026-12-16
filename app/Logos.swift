@@ -201,6 +201,7 @@ actor LogoCache {
         guard http.statusCode == 200 else { return (nil, false) }
         if !cut, http.expectedContentLength > Int64(limit) { bytes.task.cancel(); return (nil, false) }
         var data = Data()
+        data.reserveCapacity(min(limit, max(0, Int(truncatingIfNeeded: http.expectedContentLength))))
         do {
             for try await b in bytes {
                 data.append(b)
