@@ -140,10 +140,9 @@ netlify_call() {
   args+=(-D "$hdr")
   # Ctrl-C or kill: the temp files (a body can hold an environment value) go too, then the signal's exit status.
   local old_int old_term; old_int="$(trap -p INT)"; old_term="$(trap -p TERM)"
-  # shellcheck disable=SC2064  # the file names are fixed now on purpose
-  trap "rm -f '$err' '$hdr' '$bodyf'; exit 130" INT
-  # shellcheck disable=SC2064
-  trap "rm -f '$err' '$hdr' '$bodyf'; exit 143" TERM
+  # (single quotes: the handler runs inside this function, where the locals are still set)
+  trap 'rm -f "$err" "$hdr" "$bodyf"; exit 130' INT
+  trap 'rm -f "$err" "$hdr" "$bodyf"; exit 143' TERM
   for try in 1 2 3; do
     : > "$hdr"
     out="$(printf '%s\n' "$cfg" | curl "${args[@]}" -w '\n%{http_code}' 2>"$err")" || out=$'\n000'

@@ -55,10 +55,9 @@ railway_gql() {
   local try wait
   # Ctrl-C or kill: the temp files (a body can hold an environment value) go too, then the signal's exit status.
   local old_int old_term; old_int="$(trap -p INT)"; old_term="$(trap -p TERM)"
-  # shellcheck disable=SC2064  # the file names are fixed now on purpose
-  trap "rm -f '$bf' '$err' '$hdr'; exit 130" INT
-  # shellcheck disable=SC2064
-  trap "rm -f '$bf' '$err' '$hdr'; exit 143" TERM
+  # (single quotes: the handler runs inside this function, where the locals are still set)
+  trap 'rm -f "$bf" "$err" "$hdr"; exit 130' INT
+  trap 'rm -f "$bf" "$err" "$hdr"; exit 143' TERM
   for try in 1 2 3; do
     : > "$hdr"
     out="$(printf 'header = "Authorization: Bearer %s"\n' "$qk" | curl -sS --compressed -A "deploy-center-cli" --proto =https --proto-redir =https --connect-timeout 10 --max-time 60 -X POST \
