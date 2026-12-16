@@ -264,9 +264,7 @@ fly_set_key() {
   if [ -t 0 ]; then IFS= read -rs key || true; echo >&2; else IFS= read -r key || true; fi
   key="$(printf "%s" "$key" | tr -d "\r" | sed "s/^[[:space:]]*//; s/[[:space:]]*\$//")"
   [ -n "$key" ] || die "Pipe the token in: pbpaste | deploys fly set-key"
-  # "FlyV1 fm2_…" has one space; anything else with a space, a quote or a backslash is no token.
-  case "$key" in "FlyV1 "*) [[ "${key#FlyV1 }" != *[[:space:]]* ]] || die "That does not look like a Fly.io token" ;; *[[:space:]]*) die "That does not look like a Fly.io token" ;; esac
-  case "$key" in *\'*|*\"*|*\\*|*[[:cntrl:]]*) die "That does not look like a Fly.io token" ;; esac
+  key_shape_ok "$key" || die "That does not look like a Fly.io token"   # "FlyV1 <token>" has one space and is fine
   ( FLY_API_TOKEN="$key"; key_of() { printf '%s' "$FLY_API_TOKEN"; }; fly_apps >/dev/null ) || die "Fly.io did not accept that token; nothing was saved"
   printf 'add-generic-password -U -a %s -s %s -w "%s"\n' "${USER:-$(id -un)}" "$FLY_KEYCHAIN" "$key" | security -i >/dev/null \
     || die "The token works, but could not be saved in the keychain"

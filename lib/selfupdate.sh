@@ -16,6 +16,7 @@ selfupdate_newer() {
   local a="$1" b="$2" i x y
   for i in 1 2 3; do
     x="$(printf '%s' "$a" | cut -d. -f"$i")"; y="$(printf '%s' "$b" | cut -d. -f"$i")"
+    x="${x%%[!0-9]*}"; y="${y%%[!0-9]*}"   # "4-beta", "2rc1": the number in front of the first other character
     x="${x:-0}"; y="${y:-0}"
     [ "$x" -gt "$y" ] && return 0
     [ "$x" -lt "$y" ] && return 1

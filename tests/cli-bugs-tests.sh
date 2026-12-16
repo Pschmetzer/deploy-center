@@ -1,0 +1,115 @@
+#!/bin/bash
+# Bug fixes of the CLI (docs/IDEEN-72.md #326-#340, #394, #409, #433, #346): typo hints for extra commands, the version
+# compare, ETag files, process trees, the list of options with a value, error codes in JSON, busy config locks, the
+# trace of http_call, the notification test, completion uninstall and its kept copy. Fakes only.
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
+set -uo pipefail
+cd "$(dirname "$0")/.." || exit 1
+exec </dev/null
+fails=0
+ok()   { echo "ok   $1"; }
+fail() { echo "FAIL $1: $2"; fails=$((fails+1)); }
+expect() { [ "$2" = "$3" ] && ok "$1" || fail "$1" "expected [$3], got [$2]"; }
+has() { case "$2" in *"$3"*) ok "$1" ;; *) fail "$1" "[$2] lacks [$3]" ;; esac; }
+
+tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+export DEPLOYS_CONFIG="$tmp/config" HOME="$tmp/home" NO_COLOR=1 DEPLOYS_TESTING=1 DEPLOYS_JOURNAL="$tmp/journal.jsonl" TZ=UTC DEPLOYS_NOTIFY=0 SHELL=/bin/zsh
+mkdir -p "$HOME" "$DEPLOYS_CONFIG" "$tmp/bin"
+
+# 326: a typo of an extra command gets a hint too.
+has "typo: flakey -> flaky" "$(bash deploys flakey 2>&1)" "Did you mean: flaky"
+has "typo: dns-chek -> dns-check" "$(bash deploys dns-chek 2>&1)" "dns-check"
+
+# 329: a version with a suffix compares by its number.
+sn() { ( . lib/selfupdate.sh; selfupdate_newer "$1" "$2" && echo newer || echo not ); }
+expect "selfupdate_newer: 1.4.0-beta is newer than 1.3.9" "$(sn 1.4.0-beta 1.3.9)" newer
+expect "selfupdate_newer: 2rc1.0.0 is newer than 1.9.9" "$(sn 2rc1.0.0 1.9.9)" newer
+expect "selfupdate_newer: 1.2.0 is not newer than 1.2.0-rc1" "$(sn 1.2.0 1.2.0-rc1)" not
+expect "selfupdate_newer: 1.2.1 is newer than 1.2.0" "$(sn 1.2.1 1.2.0)" newer
+
+# 327: gh_etag leaves no shared or left-over file and keeps working with two readers at once.
+cat > "$tmp/bin/gh" <<'SH'
+#!/bin/bash
+printf 'HTTP/2.0 200 OK\r\nEtag: "abc"\r\nContent-Type: application/json\r\n\r\n{"sha":"1"}'
+SH
+chmod +x "$tmp/bin/gh"
+et="$tmp/etag"; mkdir -p "$et"
+g1="$(mktemp)"; g2="$(mktemp)"   # two processes (the app and a command of yours), as in life
+for g in "$g1" "$g2"; do PATH="$tmp/bin:$PATH" DEPLOYS_LIB=1 DEPLOYS_ETAG_DIR="$et" bash -c '. ./deploys; gh_etag repos/a/b/commits/main > "$1"' _ "$g" 2>>"$tmp/gerr" & done; wait
+r1="$(cat "$g1" "$g2")"; [ ! -s "$tmp/gerr" ] || r1="$r1 $(cat "$tmp/gerr")"
+expect "gh_etag: two readers of one path get the body" "$r1" '{"sha":"1"}{"sha":"1"}'
+expect "gh_etag: no .out file is left" "$(ls "$et" | grep -c '\.out' || true)" 0
+expect "gh_etag: body and etag are kept" "$(ls "$et" | grep -c '\.body$\|\.etag$')" 2
+
+# 331: watch_kill_tree ends three levels.
+( . lib/verify.sh; bash -c 'bash -c "sleep 30 & wait" & wait' & top=$!; sleep 0.5
+  n_before="$(pgrep -P "$top" | wc -l)"; watch_kill_tree "$top"; sleep 0.5
+  left="$(pgrep -f 'sleep 30' | wc -l)"; echo "$n_before:$left" > "$tmp/tree" )
+expect "watch_kill_tree: the whole tree is gone" "$(cut -d: -f2 "$tmp/tree")" 0
+
+# 334: the trace shows curl's own time in milliseconds, and one line per try.
+tr1="$( ( . lib/http.sh 2>/dev/null; DEPLOYS_HTTP_TRACE=1 http_trace GET 'https://a.test/v1/x?token=zzz' 200 0.1234 2 ) 2>&1 )"
+expect "http_trace: milliseconds from time_total, no query" "$tr1" "http: GET /v1/x -> 200 (123 ms, try 2)"
+tr2="$( ( . lib/http.sh 2>/dev/null; DEPLOYS_HTTP_TRACE=1 http_trace GET 'https://a.test/' 200 3 ) 2>&1 )"
+expect "http_trace: whole seconds" "$tr2" "http: GET / -> 200 (3000 ms)"
+
+# 335: the value of --match (or any option with a value) is not read as a flag.
+eval "$(sed -n '/^VALUE_FLAGS=/p;/^args_has()/,/^}/p' deploys)"
+expect "args_has: --match --help is a value" "$( (args_has "--help" web --match --help && echo flag || echo value) )" value
+expect "args_has: --help alone is a flag" "$( (args_has "--help" web --help && echo flag || echo value) )" flag
+
+# 336: the error code of --json comes from the call, not from a word in the text.
+dj() { bash -c 'DEPLOYS_LIB=1 . ./deploys; json=1; args=(x); "$@"' _ "$@" 2>/dev/null | jq -r .error.code; }
+expect "die_json: 'token usage over budget' is no auth error" "$(dj die "token usage over budget")" error
+expect "die_json: HTTP 401 is auth" "$(dj die "Render GET /x -> HTTP 401 (the key is wrong or expired)")" auth
+expect "die_json: die_auth says auth" "$(dj die_auth "no way in")" auth
+expect "die_json: die_conflict says conflict" "$(dj die_conflict "already there")" conflict
+expect "die_json: Usage says usage" "$(dj die "Usage: deploys x")" usage
+
+# 330: the checks a host's GitHub app posts are no CI.
+echo '{"statuses":[]}' > "$tmp/s.json"
+echo '{"check_runs":[{"name":"Header rules - x","status":"completed","conclusion":"failure","app":{"slug":"netlify"}},{"name":"test","status":"completed","conclusion":"success","app":{"slug":"github-actions"}}]}' > "$tmp/r.json"
+expect "CI: a red Netlify check run does not make CI red" "$( (DEPLOYS_LIB=1 . ./deploys; jq -nc --slurpfile s "$tmp/s.json" --slurpfile r "$tmp/r.json" "$CI_RULE" | jq -r .state) )" green
+sed -i 's/"slug":"github-actions"/"slug":"github-actions"/; s/"conclusion":"success"/"conclusion":"failure"/' "$tmp/r.json"
+expect "CI: a red check of the repo itself is red" "$( (DEPLOYS_LIB=1 . ./deploys; jq -nc --slurpfile s "$tmp/s.json" --slurpfile r "$tmp/r.json" "$CI_RULE" | jq -r .state) )" red
+
+# 328, 339: a config file that another run holds is not written over; ignore makes its file whole and leaves no temp file.
+: > "$DEPLOYS_CONFIG/stars.json.lock"
+out="$(bash deploys star alpha 2>&1)"; rc=$?
+expect "star: a busy file stops with exit 1" "$rc" 1
+has "star: says it is busy" "$out" "stars.json is busy"
+rm -f "$DEPLOYS_CONFIG/stars.json.lock"
+bash deploys star alpha >/dev/null 2>&1; expect "star: works when the lock is gone" "$(jq -r '.[0]' "$DEPLOYS_CONFIG/stars.json")" alpha
+rm -f "$DEPLOYS_CONFIG/ignored.json"; bash deploys ignore --list >/dev/null 2>&1
+expect "ignore: the list file is made whole" "$(cat "$DEPLOYS_CONFIG/ignored.json")" "[]"
+echo alpha > "$DEPLOYS_CONFIG/names"; bash deploys ignore zzz >/dev/null 2>&1
+expect "ignore: a typo leaves no temp file" "$(ls -a "$DEPLOYS_CONFIG" | grep -c '^\.ignore\.')" 0
+
+# 394: version --json is made by jq.
+expect "version --json: valid, with the providers" "$(bash deploys --version --json | jq -r '.providers | length > 5')" true
+
+# 433: notify-test shows the exit code of your command.
+out="$(DEPLOYS_NOTIFY_CMD='cat >/dev/null; exit 3' bash deploys notify-test 2>&1)"; rc=$?
+expect "notify-test: a failing command is exit 1" "$rc" 1
+has "notify-test: shows the exit code" "$out" "DEPLOYS_NOTIFY_CMD: exit 3"
+expect "notify-test --json: the command's message arrives" "$(DEPLOYS_NOTIFY_CMD='cat > '"$tmp"'/got' bash deploys notify-test --json | jq -r .command.exit):$(cat "$tmp/got")" "0:Deploy Center: test message"
+
+# 409: completion uninstall takes out the line install added, and only that.
+printf 'export A=1\n' > "$HOME/.zshrc"
+bash deploys completion install zsh --yes >/dev/null
+has "completion uninstall: says what it would remove" "$(bash deploys completion uninstall zsh)" "Would remove"
+bash deploys completion uninstall zsh --yes >/dev/null
+expect "completion uninstall: the rest of the file stays" "$(cat "$HOME/.zshrc")" "export A=1"
+has "completion uninstall: nothing left to remove" "$(bash deploys completion uninstall zsh --yes)" "Nothing to remove"
+
+# 346: the completion script is kept and used again.
+a="$(bash deploys completion zsh)"; kept="$(ls "$DEPLOYS_CONFIG/completions" | grep -c '^zsh\.')"
+b="$(bash deploys completion zsh)"
+expect "completion: a copy is kept" "$kept" 1
+expect "completion: the second answer is the same" "$b" "$a"
+printf '#changed\n' > "$DEPLOYS_CONFIG/completions/$(ls "$DEPLOYS_CONFIG/completions" | grep '^zsh\.')"
+expect "completion: a kept copy is used" "$(bash deploys completion zsh)" "#changed"
+sleep 1; touch lib/x-star.sh   # a newer lib file: made again
+expect "completion: a newer lib file makes it again" "$([ "$(bash deploys completion zsh)" = "$a" ] && echo same)" same
+
+echo; [ "$fails" = 0 ] && echo "cli bug tests: all ok" || { echo "cli bug tests: $fails failed"; exit 1; }

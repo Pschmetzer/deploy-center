@@ -392,7 +392,7 @@ heroku_set_key() {
   if [ -t 0 ]; then IFS= read -rs key || true; echo >&2; else IFS= read -r key || true; fi
   key="$(printf "%s" "$key" | tr -d "\r" | sed "s/^[[:space:]]*//; s/[[:space:]]*\$//")"
   [ -n "$key" ] || die "Pipe the key in: pbpaste | deploys heroku set-key"
-  case "$key" in *\'*|*\"*|*\\*|*[[:space:]]*|*[[:cntrl:]]*) die "That does not look like a Heroku key" ;; esac
+  key_shape_ok "$key" || die "That does not look like a Heroku key"
   ( HEROKU_API_KEY="$key"; key_of() { printf '%s' "$HEROKU_API_KEY"; }; heroku_apps >/dev/null ) || die "Heroku did not accept that key; nothing was saved"
   printf 'add-generic-password -U -a %s -s %s -w "%s"\n' "${USER:-$(id -un)}" "$HEROKU_KEYCHAIN" "$key" | security -i >/dev/null \
     || die "The key works, but could not be saved in the keychain"
