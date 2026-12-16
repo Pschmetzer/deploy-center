@@ -135,6 +135,7 @@ struct ProjectList: View {
             }
         }
         .onAppear { hidden = Snooze.active(); pins = Pins.all() }
+        .onReceive(NotificationCenter.default.publisher(for: SettingsFile.imported)) { _ in pins = Pins.all() }
         .searchable(text: $query, prompt: L("Projects", "Projekte"))
         .searchScopes($scope) {
             Text(L("All", "Alle")).tag(Scope.all)
