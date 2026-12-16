@@ -127,3 +127,82 @@ af_again_hint() {
   if [ "$left" -gt 0 ]; then echo " --again works 90 minutes after the hand-over: in $(( (left + 59) / 60 )) min, from $(af_clock $(( $2 + 5400 )))."
   elif [ -z "$4" ]; then echo " After 90 minutes without a fix PR: --again"; fi
 }
+
+# ---- Until the build is green ----
+# A red streak is every hand-over of a project since its newest deploy was last seen live. From the second
+# one on the session is told to bisect. `autofix dismiss` stops a project by hand until it is green again;
+# that lives in its own file, so a running autofix (which holds the state) cannot write over it.
+af_stop_file() { echo "$CONFIG_DIR/autofix-stopped.json"; }
+af_stopped() { [ -f "$(af_stop_file)" ] && jq -e --arg k "$1/$2" 'has($k)' "$(af_stop_file)" >/dev/null 2>&1; }  # <platform> <project>
+af_stop_edit() {  # <jq filter> <jq args…>
+  local f cur="{}"; f="$(af_stop_file)"; mkdir -p "$CONFIG_DIR"
+  [ ! -s "$f" ] || cur="$(jq -c 'if type == "object" then . else {} end' "$f" 2>/dev/null || echo '{}')"
+  jq -c "${@:2}" "$1" <<<"$cur" | atomic_write "$f"
+}
+af_cfg_dismiss() {  # af_cfg_dismiss <platform> <project>
+  [ -n "${1:-}" ] && [ -n "${2:-}" ] || die "Usage: deploys autofix dismiss <platform> <project>"
+  af_stop_edit '.[$k] = $t' --arg k "$1/$2" --argjson t "$(date +%s)" || die "Could not write $(af_stop_file)"
+  echo "autofix: $2 is left to you until its build is green again (by hand: deploys autofix --only $1 $2)."
+}
+
+# In autofix_run (its st, all, dry): a live project ends its red streak and lifts its stop.
+af_green_sweep() {
+  local green k
+  green="$(echo "$all" | jq -c '[.[] | select((.latestState // .lastState // "") | IN("READY", "live", "ready") or ((.platform | IN("vercel", "render") | not) and .phase == "ready")) | .platform + "/" + .name]' 2>/dev/null)" || return 0
+  [ -n "$green" ] || return 0
+  st="$(echo "$st" | jq -c --argjson g "$green" '.fires |= map(if ((.platform // "") + "/" + .project) as $k | $g | index($k) then .green = true else . end)')"
+  [ -n "${dry:-}" ] || [ ! -f "$(af_stop_file)" ] || af_stop_edit 'with_entries(select(.key as $k | $g | index($k) | not))' --argjson g "$green"
+}
+
+# The number of the next hand-over in this red streak (state on stdin).
+af_attempt() {  # <platform> <project>
+  jq -r --arg pl "$1" --arg p "$2" '1 + ([.fires[] | select(.platform == $pl and .project == $p and .status == "fired" and .green != true and (.kind // "") != "codex") | .tries // 1] | add // 0)'
+}
+
+# Is a hand-over without a working fix old enough to go out again (state on stdin)? A local run is over
+# when its process is (checked by the caller), a cloud session gets its window, a merged fix its deploy.
+af_due() {  # <deploy id> <now>
+  jq -e --arg d "$1" --argjson t "$2" '[.fires[] | select(.deployId == $d)][0]
+    | if .prState == "merged" then (.mergedSeenAt // .at) + 5400 <= $t
+      elif .prState != null then false
+      elif .engine == "local" then true
+      else .at + (if .bisect then 21600 else 5400 end) <= $t end' >/dev/null
+}
+
+af_history() { "$SELF" history "$2" 100 --json; }  # <platform> <project>
+
+# A build log with no error line (a hang, a timeout) starts at the bisect level at once.
+af_level() {  # <attempt> <payload file> <candidate row json>
+  if [ "$1" = 1 ] && ! grep -q '^error line:' "$2" \
+     && jq -e '.lastState != "pre_deploy_failed" and .lastState != "update_failed"' <<<"$3" >/dev/null; then echo 2
+  else echo "$1"; fi
+}
+
+# What a later hand-over adds to the payload (state on stdin): the two commits to bisect between.
+af_escalation() {  # <platform> <project> <attempt> <red sha>
+  [ "$3" -gt 1 ] || return 0
+  local last shas
+  last="$(jq -r --arg pl "$1" --arg p "$2" '[.fires[] | select(.platform == $pl and .project == $p and .green != true and .error != null)] | last | .error // ""' | tr '\n' ' ' | cut -c1-200)"
+  shas="$(af_history "$1" "$2" 2>/dev/null </dev/null | jq -r --arg pl "$1" '
+    [.[] | select((.platform // $pl) == $pl and (.target // "production") == "production")] as $h
+    | ([$h | to_entries[] | select(.value.state | IN("READY", "live", "deactivated")) | .key][0]) as $g
+    | if $g == null then "\t" else
+        ($h[$g].commit // "") + "\t" + ([$h[:$g][] | select(.state | IN("ERROR", "build_failed", "pre_deploy_failed", "update_failed")) | .commit // empty] | last // "") end' 2>/dev/null)" || shas=""
+  [ -n "$shas" ] || shas=$'\t'
+  local good="${shas%%$'\t'*}" red="${shas#*$'\t'}"
+  printf '\nmode: bisect\nattempt: %s\nlast green commit: %s\nfirst red commit: %s\n' "$3" \
+    "${good:-unknown (walk back from the first red commit until one builds)}" "${red:-${4:0:7}}"
+  [ -z "$last" ] || printf 'the earlier attempt ended with: %s\n' "$last"
+}
+
+# The rule for a payload with "mode: bisect", part of both prompts.
+af_bisect_prompt() {
+  cat <<'PROMPT'
+
+If the facts say "mode: bisect", earlier attempts did not get this project green. Do not stop because the
+log shows no error: a hang or a timeout is the failure. Build "last green commit" and "first red commit",
+then bisect between them (git bisect) to the commit that breaks the build. Give every build a time limit;
+one that runs past it counts as broken. Return to the fix branch (git bisect reset), fix that commit's
+problem there, and verify with a build that finishes. Only then report.
+PROMPT
+}

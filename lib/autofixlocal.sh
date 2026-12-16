@@ -55,6 +55,7 @@ Cause: <one short line>
 Fix: <what you changed, or "none" and why>
 Verified: <the command that passed, or why it could not run>
 PROMPT
+  af_bisect_prompt
   ! declare -F codex_scan_af_prompt >/dev/null || codex_scan_af_prompt local   # a Codex finding (lib/x-codex.sh)
 }
 
@@ -103,7 +104,9 @@ af_local_run() {
     sc_checkin "$repo" "$work" 2>/dev/null; rm -f "$AFL_PAY"; return 1
   fi
   af_local_update "$did" '{"step":"claude"}'
-  report="$(SCAN_MODEL="$(claude_model autofix "${DEPLOYS_SCAN_MODEL:-sonnet}")" SC_RAW="$dir/$did.json" sc_claude "$work" "$(af_local_prompt)" "$AFL_PAY" 2>>"$dir/$did.err")" || true
+  # A bisect needs to move between commits and takes many builds: only then more tools and time.
+  report="$(if [ "$(echo "$f" | jq -r '.bisect // false')" = true ]; then SCAN_TOOLS+=("Bash(git checkout*)" "Bash(git bisect*)"); SCAN_TIMEOUT=$((SCAN_TIMEOUT * 2)); export BASH_MAX_TIMEOUT_MS=1800000; fi
+    SCAN_MODEL="$(claude_model autofix "${DEPLOYS_SCAN_MODEL:-sonnet}")" SC_RAW="$dir/$did.json" sc_claude "$work" "$(af_local_prompt)" "$AFL_PAY" 2>>"$dir/$did.err")" || true
   # What the allow list refused: kept, so a build Claude could not run can be allowed next time.
   jq -r '.permission_denials[]? | "denied: " + ((.tool_input.command // .tool_name) | tostring | .[0:200])' "$dir/$did.json" >> "$dir/$did.err" 2>/dev/null || true
   rm -f "$dir/$did.json"
@@ -111,6 +114,8 @@ af_local_run() {
   cause="$(sed -n 's/^Cause:[[:space:]]*//p' "$log" | head -1 | cut -c1-90)"
   if [ -z "$report" ]; then
     af_local_end "$did" "Claude gave no answer (logged in? run: claude login). $(tail -c 200 "$dir/$did.err" 2>/dev/null | tr '\n' ' ')"
+  elif [ "$(git -C "$work" symbolic-ref -q --short HEAD)" != "$fb" ]; then
+    af_local_end "$did" "The session did not return to the fix branch; nothing was pushed"
   elif [ -z "$(git -C "$work" status --porcelain)" ]; then
     af_local_end "$did" "No code change: ${cause:-see the report}"
     af_notify "Autofix: $p needs you, Claude changed nothing. ${cause}"

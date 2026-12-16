@@ -29,7 +29,7 @@ import AppKit
              == .unsupported(reason: "autofix works with GitHub repos only"), true)
     expect("start failed and fix failed read differently", AgentChips.text(.handedBack(.startFailed)) != AgentChips.text(.handedBack(.fixFailed)), true)
     expect("an unsupported chip can be dismissed", AgentChips.dismissable(.unsupported(reason: nil)), true)
-    expect("a running fix cannot be dismissed", AgentChips.dismissable(.fixing(session: nil)), false)
+    expect("a running fix can be stopped by hand", AgentChips.dismissable(.fixing(session: nil)), true)
     expect("no PR chip links the session", AgentChips.link(.noPR(session: URL(string: "https://claude.ai/code/s1")))?.absoluteString ?? "", "https://claude.ai/code/s1")
     expect("fixing ends when green again", RowAutofix.of(green, F(at: 1, project: "app", platform: "vercel", status: "fired")) == nil, true)
     expect("PR open", RowAutofix.of(failedItem(), F(at: 1, project: "app", platform: "vercel", status: "fired", prNumber: 4, prState: "open")) == .prOpen(number: 4, url: nil), true)

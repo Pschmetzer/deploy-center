@@ -208,3 +208,13 @@ struct AutofixMenuSection: View {
         return parts.joined(separator: " · ")
     }
 }
+
+extension Store {
+    /// How the stop reaches the script; the tests put their own here, so they start no process.
+    static var stopSender: ([String]) -> Void = { args in Task { _ = try? await Tool.run(args, timeout: 30) } }
+    /// "Dismiss" is also the hand stop: the script hands nothing over again until the build is green.
+    func stopAutofix(_ i: Item) {
+        guard !observer else { return }
+        Store.stopSender(["autofix", "dismiss", i.platform.cli, i.name])
+    }
+}

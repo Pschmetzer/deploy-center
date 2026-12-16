@@ -508,7 +508,7 @@ final class Store: ObservableObject {
         dismissedOrder.removeAll { $0 == key }; dismissedOrder.append(key)
         if dismissedOrder.count > 100 { dismissedOrder.removeFirst(dismissedOrder.count - 100) }
         dismissedFires = Set(dismissedOrder)
-        UserDefaults.standard.set(dismissedOrder, forKey: "autofixDismissed")
+        UserDefaults.standard.set(dismissedOrder, forKey: "autofixDismissed"); stopAutofix(i)
     }
     func allowance(_ i: Item, now: Date = Date()) -> AutoDeployAllowance? {
         allowances.first { $0.covers(i) && $0.expiresAt > now }

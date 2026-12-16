@@ -169,7 +169,11 @@ import AppKit
         st.items[.vercel] = [f]
         st.autofix = AutofixReport(routine: "r", token: true, fires: [F(at: 1, project: "app", platform: "vercel", status: "fired", session: "https://claude.ai/code/s")])
         let had = st.autofixState(f) != nil
+        var sent: [String] = []
+        let send = Store.stopSender; Store.stopSender = { sent = $0 }
         st.dismissAutofix(f)
+        Store.stopSender = send
+        expect("dismiss stops the script too", sent, ["autofix", "dismiss", "vercel", f.name])
         expect("dismissed chip is gone", "\(had) \(st.autofixState(f) == nil)", "true true")
         UserDefaults.standard.removeObject(forKey: "autofixDismissed")
     }

@@ -784,10 +784,10 @@ struct AgentChips: View {
         default: return nil
         }
     }
-    /// Chips that only report: they can be waved away.
+    /// Chips that can be waved away: the reporting ones, and a running fix (the hand stop).
     static func dismissable(_ a: RowAutofix?) -> Bool {
         switch a {
-        case .noPR?, .handedBack?, .unsupported?, .waiting(.unclear)?: return true
+        case .fixing?, .noPR?, .handedBack?, .unsupported?, .waiting(.unclear)?: return true
         default: return false
         }
     }
@@ -880,7 +880,7 @@ struct AgentChips: View {
             // A word, not a bare ×: it says what happens to the note.
             Button(L("Dismiss", "Verwerfen"), action: onDismiss)
                 .buttonStyle(.link).font(.caption)
-                .help(L("Dismiss until the next hand-over", "Ausblenden bis zur nächsten Übergabe"))
+                .help(L("Stop Autofix for this project until its build is green", "Autofix für dieses Projekt anhalten, bis der Build grün ist"))
         }
     }
 }
