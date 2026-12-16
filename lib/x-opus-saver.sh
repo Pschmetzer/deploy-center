@@ -13,7 +13,7 @@
 # asked through `deploys control send` to switch itself (set_session_model with "self"; the app may ask the user first).
 # A switch counts only once the session's desktop file names the new model. Asked: live desktop sessions on Opus that are
 # between turns; not pinned or starred, not in plan mode, nothing about architecture, migrations or security in the
-# title, and not hunting a bug (a red check or one error twice). Needs the deploy-center plugin with session_control.
+# title, and not hunting a bug (any recent red check or one error twice). Needs the deploy-center plugin with session_control.
 # Sourced by deploys; uses die_usage, journal_add, control_send and lib/desktopsessions.sh.
 # x-command: opus-saver | ask Opus sessions to use Sonnet while the week's usage runs ahead | deploys opus-saver [--yes] [--json] | on|off|status
 
@@ -115,7 +115,7 @@ opussaver_keep() {  # opussaver_keep <session row>
     elif (.title | ascii_downcase | test($bug)) or (.branch | test("autofix")) then "bug hunt"
     else "" end' <<<"$1")"
   if [ -z "$why" ]; then
-    why="$(opussaver_red "$(jq -r .transcript <<<"$1")" 0 | jq -r 'if .red >= 2 or .twice then "bug hunt" else "" end')"
+    why="$(opussaver_red "$(jq -r .transcript <<<"$1")" 0 | jq -r 'if .red >= 1 or .twice then "bug hunt" else "" end')"
   fi
   printf '%s' "$why"
 }
