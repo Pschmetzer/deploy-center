@@ -859,6 +859,18 @@ expect "autofix bisect: a red end that builds as preview stops it" "$r $(grep -c
 expect "autofix bisect: the first hand-over and Render start no preview" "$( (af_preview_build() { echo started; }; af_bisect_step vercel web 1 x "$tmp/bp" "$row" && af_bisect_step render api 3 x "$tmp/bp" "$row") )" ""
 rm -f "$DEPLOYS_CONFIG/autofix-bisect.json"; ALL="$all_before"; eval "$logs_before"
 
+# The same error type three times in a week starts one root-cause session.
+all_before="$ALL"; af_reset; rm -f "$DEPLOYS_CONFIG/autofix-root-checked"
+ALL='[{"platform":"vercel","name":"web","repo":"me/web","ref":"main","latestState":"READY","latestId":"p1","latestSha":"aaaa111"}]'
+t=$(date +%s)
+jq -n --argjson t "$t" '{fires:[range(3) | {deployId:"d\(.)",project:"web",platform:"vercel",status:"fired",class:"dependency",classReason:"missing module",at:($t - 90000 - .),prNumber:(. + 1),prState:"merged",mergedSha:"m",done:true}]}' > "$AUTOFIX_STATE"
+afrun >/dev/null
+expect "autofix root cause: three of a kind start one session" "$(fired) $(jq -r '.fires[-1] | "\(.kind) \(.class) \(.fixBranch | startswith("claude/rootcause-web-dependency-"))"' "$AUTOFIX_STATE")" "1 rootcause dependency true"
+rm -f "$DEPLOYS_CONFIG/autofix-root-checked"; : > "$CALLS"; afrun >/dev/null
+expect "autofix root cause: not twice within a week" "$(fired)" "0"
+expect "autofix root cause: the last fixes are named" "$(af_root_payload vercel web dependency "$t" me/web main < "$AUTOFIX_STATE" | grep -c 'missing module (fix PR #')" "3"
+rm -f "$DEPLOYS_CONFIG/autofix-root-checked"; ALL="$all_before"
+
 # 429 is retried next run; any other error is recorded and not retried.
 af_reset; AFCODE=429 afrun >/dev/null
 expect "autofix: 429 leaves it for the next run" "$(jq -r '.fires[0].status' "$AUTOFIX_STATE")" "ratelimited"

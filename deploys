@@ -600,7 +600,7 @@ if [ -f "$LIB_DIR/http.sh" ]; then . "$LIB_DIR/http.sh" || . "$LIB_DIR/http.sh" 
 declare -F parallel_limit >/dev/null || parallel_limit() { printf '%s' "$1"; }
 # The risk rules and hook_run, watch and verify, and the completion scripts live in lib/ (the script is kept under its
 # line ceiling, scripts/check-size.sh). A command whose file is missing says so; the rest works.
-for _l in names cliout ghcache risk verify completion nightly selfupdate preview domains forecast envdiff groups prepare perf perfclean perfdocker perfshed perffinished perfmcp perfmaint loadguard sessions localsessions desktopsessions locks repos stranded prs prsfix prscloud prscheck claudeprofiles confirm vercellive autofixcfg autofixhang autofixmain autofixbisect autofixlocal schedule morning autoship disk diskworktrees diskhistory diskschedule diskmap diskdupes diskextra diskdedupe diskapps diskjunk diskcompress diskarchive disklarge diskidle diskcopies diskgitshare; do
+for _l in names cliout ghcache risk verify completion nightly selfupdate preview domains forecast envdiff groups prepare perf perfclean perfdocker perfshed perffinished perfmcp perfmaint loadguard sessions localsessions desktopsessions locks repos stranded prs prsfix prscloud prscheck claudeprofiles confirm vercellive autofixcfg autofixhang autofixmain autofixbisect autofixroot autofixlocal schedule morning autoship disk diskworktrees diskhistory diskschedule diskmap diskdupes diskextra diskdedupe diskapps diskjunk diskcompress diskarchive disklarge diskidle diskcopies diskgitshare; do
   # shellcheck source=/dev/null
   if [ -f "$LIB_DIR/$_l.sh" ]; then . "$LIB_DIR/$_l.sh" || . "$LIB_DIR/$_l.sh" || . "$LIB_DIR/$_l.sh"; fi
 done; unset _l
@@ -1896,7 +1896,7 @@ If there is no payload (a scheduled or manual run), do nothing and stop.
    Never paste raw log lines, tokens or environment values into the PR or your report.
 7. Do not merge.
 PROMPT
-  af_bisect_prompt
+  af_bisect_prompt; af_root_prompt
   ! declare -F codex_scan_af_prompt >/dev/null || codex_scan_af_prompt   # a Codex finding (lib/x-codex.sh)
 }
 
@@ -2058,7 +2058,7 @@ af_lock() {
 
 # The fires whose PR is still followed: handed over and not merged, and for a week those whose
 # build turned green by itself while their PR was still open (so "open" does not stay for ever).
-AF_SYNC_SEL='.status == "fired" and (.mergedSha == null) and (.kind // "") != "codex"
+AF_SYNC_SEL='.status == "fired" and (.mergedSha == null) and (.kind // "") == ""
   and ((.done != true) or (.prState == "open" and (.at // 0) > ($t - 604800)))'
 
 # Step 1 of a run, and all of `autofix sync`: each handed-over failure gets the state of its fix PR.
@@ -2145,7 +2145,7 @@ autofix_run() {  # autofix_run [dry] [<platform> <project> [again]]  (the two: -
   st="$(af_state)"
 
   af_sync_fires "$oplat" "$oname"
-  AF_MAIN_CANDS=""; [ -n "$oname" ] || af_main_check; af_green_sweep; [ -n "$oname" ] || af_hang_sweep
+  AF_MAIN_CANDS=""; [ -n "$oname" ] || af_main_check; af_green_sweep; [ -n "$oname" ] || { af_hang_sweep; af_root_check; }
   # 2. Report what a build log cannot fix.
   [ -n "$oname" ] || echo "$all" | jq -r ".[] | select($AUTOFIX_REPORT_ONLY) | \"autofix: \(.platform) \(.name) is \(.lastState): not a build failure, left to you.\""
 
@@ -2159,7 +2159,7 @@ autofix_run() {  # autofix_run [dry] [<platform> <project> [again]]  (the two: -
     else echo "autofix: $oplat $oname has no failed build to fix."; out="$AF_NOT_FAILED"; fi
     job_unlock "$lock"; return "$out"
   fi
-  day_count="$(echo "$st" | jq --argjson t "$now" '[.fires[] | select(.status != "ratelimited" and .status != "unsupported" and (.kind // "") != "codex" and .at > ($t - 86400))] | length')"
+  day_count="$(echo "$st" | jq --argjson t "$now" '[.fires[] | select(.status != "ratelimited" and .status != "unsupported" and (.kind // "") == "" and .at > ($t - 86400))] | length')"
   local pat af_run eng brake; af_run="$(af_local_alive 2>/dev/null || echo '[]')"; eng="$(af_engine)"
   while IFS= read -r c; do
     [ -n "$c" ] || continue

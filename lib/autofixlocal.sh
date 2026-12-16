@@ -55,7 +55,7 @@ Cause: <one short line>
 Fix: <what you changed, or "none" and why>
 Verified: <the command that passed, or why it could not run>
 PROMPT
-  af_bisect_prompt
+  af_bisect_prompt; af_root_prompt
   printf '%s\n' 'With "mode: bisect" never run a build here, in step 4 or anywhere else: only tests of the files you changed.'
   ! declare -F codex_scan_af_prompt >/dev/null || codex_scan_af_prompt local   # a Codex finding (lib/x-codex.sh)
 }
@@ -106,7 +106,7 @@ af_local_run() {
   fi
   af_local_update "$did" '{"step":"claude"}'
   # A bisect hand-over builds nothing on this Mac (the preview builds found the commit): no build commands.
-  report="$(if [ "$(echo "$f" | jq -r '.bisect // false')" = true ]; then SCAN_TOOLS=(Read Grep Glob Edit Write MultiEdit TodoWrite "Bash(git status*)" "Bash(git diff*)" "Bash(git log*)" "Bash(git show*)" "Bash(ls *)" "Bash(npx vitest run *)" "Bash(npx vitest related *)"); fi
+  report="$(if [ "$(echo "$f" | jq -r '.bisect == true or .kind == "rootcause"')" = true ]; then SCAN_TOOLS=(Read Grep Glob Edit Write MultiEdit TodoWrite "Bash(git status*)" "Bash(git diff*)" "Bash(git log*)" "Bash(git show*)" "Bash(ls *)" "Bash(npx vitest run *)" "Bash(npx vitest related *)"); fi
     SCAN_MODEL="$(claude_model autofix "${DEPLOYS_SCAN_MODEL:-sonnet}")" SC_RAW="$dir/$did.json" sc_claude "$work" "$(af_local_prompt)" "$AFL_PAY" 2>>"$dir/$did.err")" || true
   # What the allow list refused: kept, so a build Claude could not run can be allowed next time.
   jq -r '.permission_denials[]? | "denied: " + ((.tool_input.command // .tool_name) | tostring | .[0:200])' "$dir/$did.json" >> "$dir/$did.err" 2>/dev/null || true
@@ -128,7 +128,7 @@ af_local_run() {
     else
       { cat "$log"; printf '\n---\nFixed by Claude Code on this Mac (Deploy Center autofix) after the %s build failed at %s. Review before merging.\n' "$p" "${sha:0:7}"; } > "$body"
     fi
-    n="autofix($p): ${cause:-fix the failed build}"
+    n="autofix($p): ${cause:-fix the failed build}"; [ "$(echo "$f" | jq -r '.kind // ""')" != rootcause ] || n="rootcause($p): ${cause:-stop the repeating failure}"
     # What is staged goes through the same look for keys and secret files as every other push of this tool.
     local bad=""
     ! declare -F stranded_check >/dev/null \
