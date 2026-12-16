@@ -33,8 +33,9 @@ struct FocusRule: Codable, Equatable {
 
     /// The rule in force now: nil without one, when it is empty or older than a day.
     static func current(_ d: UserDefaults = .standard, now: Date = Date()) -> FocusRule? {
-        guard let data = d.data(forKey: defaultsKey), let r = try? JSONDecoder().decode(FocusRule.self, from: data),
-              !r.isEmpty, now.timeIntervalSince(r.since) < maxAge else { return nil }
+        guard let data = d.data(forKey: defaultsKey), let r = try? JSONDecoder().decode(FocusRule.self, from: data), !r.isEmpty else { return nil }
+        // Ran out while the app did not hear the Focus end: the rule goes, and with it the demo mode it turned on.
+        guard now.timeIntervalSince(r.since) < maxAge else { store(nil, d); applyMask(false, d); return nil }
         return r
     }
 

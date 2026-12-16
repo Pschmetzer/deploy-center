@@ -156,6 +156,19 @@ import ServiceManagement
         IOPMAssertionDeclareUserActivity("Deploy Center keeps this Mac awake" as CFString, kIOPMUserActiveLocal, &userActivity)
     }
 
+    /// A file's size; for a download package (a folder such as .crdownload or .download) that of everything in it.
+    nonisolated static func downloadSize(_ path: String) -> UInt64? {
+        let fm = FileManager.default
+        var dir: ObjCBool = false
+        guard fm.fileExists(atPath: path, isDirectory: &dir) else { return nil }
+        if !dir.boolValue { return (try? fm.attributesOfItem(atPath: path))?[.size] as? UInt64 }
+        var sum: UInt64 = 0
+        for case let f as String in fm.enumerator(atPath: path) ?? FileManager.DirectoryEnumerator() {
+            sum += (try? fm.attributesOfItem(atPath: path + "/" + f))?[.size] as? UInt64 ?? 0
+        }
+        return sum
+    }
+
     private func finished() -> Bool {
         switch until {
         case .forever: return false
@@ -163,7 +176,7 @@ import ServiceManagement
         case .app(let b, _): return NSRunningApplication.runningApplications(withBundleIdentifier: b).isEmpty
         case .download(let p):
             // Over when the file is gone or has not grown for two minutes.
-            guard let size = (try? FileManager.default.attributesOfItem(atPath: p))?[.size] as? UInt64 else { return true }
+            guard let size = Self.downloadSize(p) else { return true }
             if let last = lastSize, last.size == size { return Date().timeIntervalSince(last.at) > 120 }
             lastSize = (size, Date())
             return false
@@ -213,8 +226,12 @@ import ServiceManagement
         p.standardOutput = out
         p.standardError = err
         do { try p.run() } catch { return (false, "", error.localizedDescription) }
+        // Both pipes at once: a full stderr pipe would stop the process while only stdout is read.
+        nonisolated(unsafe) var e = Data()
+        let errRead = DispatchGroup()
+        DispatchQueue.global().async(group: errRead) { e = err.fileHandleForReading.readDataToEndOfFile() }
         let o = out.fileHandleForReading.readDataToEndOfFile()
-        let e = err.fileHandleForReading.readDataToEndOfFile()
+        errRead.wait()
         p.waitUntilExit()
         return (p.terminationStatus == 0, String(decoding: o, as: UTF8.self), String(decoding: e, as: UTF8.self))
     }

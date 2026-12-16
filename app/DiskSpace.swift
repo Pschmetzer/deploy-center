@@ -612,7 +612,7 @@ struct DiskDetailSheet: View {
                 if Task.isCancelled { return }
             }
         case .volumes:
-            let r = await Tool.exec("/usr/bin/env", ["docker", "volume", "ls", "-q", "-f", "dangling=true"], timeout: 20)
+            let r = await Tool.exec("/usr/bin/env", ["PATH=" + Tool.searchPath, "docker", "volume", "ls", "-q", "-f", "dangling=true"], timeout: 20)
             if r.status == 0 { volumes = String(decoding: r.out, as: UTF8.self).split(separator: "\n").map(String.init) }
             else { error = DiskRules.checkError("docker-volumes", "docker daemon not reachable") }
         }
@@ -621,7 +621,7 @@ struct DiskDetailSheet: View {
     private func remove(_ name: String) async {
         guard !deleting else { return }
         deleting = true; defer { deleting = false }
-        let r = await Tool.exec("/usr/bin/env", ["docker", "volume", "rm", name], mergeStderr: true, timeout: 60)
+        let r = await Tool.exec("/usr/bin/env", ["PATH=" + Tool.searchPath, "docker", "volume", "rm", name], mergeStderr: true, timeout: 60)
         if r.status == 0 { volumes?.removeAll { $0 == name }; removing = nil; error = nil }
         else { error = String(decoding: r.out, as: UTF8.self).prefix(200).description }
     }

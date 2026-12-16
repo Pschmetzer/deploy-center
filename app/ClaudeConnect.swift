@@ -260,10 +260,15 @@ enum ClaudeEnv {
         // The login shell's PATH the app already read once (Tool.searchPath), before starting another shell.
         if let hit = Tool.searchPath.split(separator: ":").map({ "\($0)/\(name)" })
             .first(where: { isExec($0) && !$0.contains("/Application Support/Claude/") }) { return hit }
+        // The login shell's answer is kept while it still runs: asking again costs up to 3 s each time.
+        let key = "shellFound." + name
+        if let p = UserDefaults.standard.string(forKey: key), isExec(p) { return p }
         let shell = ProcessInfo.processInfo.environment["SHELL"].flatMap { isExec($0) ? $0 : nil } ?? "/bin/zsh"
         let r = await ClaudeRun.run(shell, ["-lc", "command -v \(name)"], timeout: 3)
         let p = r.out.split(separator: "\n").last.map { String($0).trimmingCharacters(in: .whitespaces) } ?? ""
-        return r.ok && p.hasPrefix("/") && isExec(p) && !p.contains("/Application Support/Claude/") ? p : nil
+        guard r.ok && p.hasPrefix("/") && isExec(p) && !p.contains("/Application Support/Claude/") else { return nil }
+        UserDefaults.standard.set(p, forKey: key)
+        return p
     }
 
     static func node() async -> String? {

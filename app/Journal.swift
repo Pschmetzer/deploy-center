@@ -491,9 +491,9 @@ struct JournalRowActions {
             return u
         }
         a.diff = { e in
-            guard let sha = e.sha, !sha.isEmpty, sha.allSatisfy(\.isHexDigit), let r = item(e)?.repo, r.split(separator: "/").count == 2,
+            guard let sha = e.sha, !sha.isEmpty, sha.allSatisfy(\.isHexDigit), let r = item(e)?.repo, r.split(separator: "/").count >= 2,
                   r.allSatisfy({ $0.isLetter || $0.isNumber || "-_./".contains($0) }) else { return nil }
-            return URL(string: "https://github.com/\(r)/commit/\(sha)")
+            return URL(string: GitHost.web(r) + (GitHost(repo: r) == .github ? "/commit/" : "/-/commit/") + sha)
         }
         return a
     }

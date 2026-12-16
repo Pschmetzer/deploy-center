@@ -88,13 +88,14 @@ final class ClaudeBrowserNav: NSObject, WKNavigationDelegate, WKUIDelegate {
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
         guard action.targetFrame?.isMainFrame ?? true else { return .allow }
         if Self.allowed(action.request.url) { return .allow }
-        if let u = action.request.url, ["http", "https"].contains(u.scheme ?? "") { await MainActor.run { _ = NSWorkspace.shared.open(u) } }
+        // Only a click goes on to the default browser: a redirect or a script does not.
+        if action.navigationType == .linkActivated, let u = action.request.url { await MainActor.run { SafeLink.open(u) } }
         return .cancel
     }
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction,
                  windowFeatures: WKWindowFeatures) -> WKWebView? {
         if let u = navigationAction.request.url {
-            if Self.allowed(u) { webView.load(URLRequest(url: u)) } else { NSWorkspace.shared.open(u) }
+            if Self.allowed(u) { webView.load(URLRequest(url: u)) } else { SafeLink.open(u) }
         }
         return nil
     }

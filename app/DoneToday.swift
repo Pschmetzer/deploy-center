@@ -123,7 +123,7 @@ struct DoneTodayBar: View {
                 if !x.summary.isEmpty { Text(Demo.mask(x.summary)).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
             }
             Spacer(minLength: 4)
-            if let u = URL(string: x.openUrl) {
+            if let u = URL(string: x.openUrl), u.scheme == "claude" || SafeLink.ok(u) {
                 Button { NSWorkspace.shared.open(u) } label: { Image(systemName: "arrow.up.forward.app") }
                     .buttonStyle(.borderless).help(L("Open in Claude", "In Claude öffnen"))
                     .accessibilityLabel(L("Open in Claude", "In Claude öffnen"))

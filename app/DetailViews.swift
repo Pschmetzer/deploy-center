@@ -120,7 +120,10 @@ struct BuildLog: View {
                     ClaudeMenu(store: store, item: live, waiting: false)
                     // The two copies in one menu: the header had too many buttons.
                     Menu(L("Copy", "Kopieren")) {
-                        Button(L("Copy the log", "Log kopieren")) { copied(LogTools.maskSecrets(text)) }
+                        Button(L("Copy the log", "Log kopieren")) {
+                            let t = LogTools.maskSecrets(text)
+                            copied(Demo.on ? LogTools.maskPlaces(Demo.scrub(t, items: [live])) : t)
+                        }
                         Button(L("Copy for Claude (prompt with the error)", "Für Claude kopieren (Prompt mit Fehler)")) {
                             var msg: String?
                             if case .failed(let m) = live.state { msg = m }
@@ -266,7 +269,9 @@ struct BuildLog: View {
 
     /// Says in the header that the log on screen is only its end.
     private var cutNote: String {
-        lines.count >= lineCount - 1 ? L("only the last \(lineCount) lines", "nur die letzten \(lineCount) Zeilen") : ""
+        guard lines.count >= lineCount - 1 else { return "" }
+        let cut = L("only the last \(lineCount) lines", "nur die letzten \(lineCount) Zeilen")
+        return Self.nextLineCount(after: lineCount) != nil ? cut : cut + L(", the rest is in the dashboard", ", der Rest steht im Dashboard")
     }
 
     private func subtitle(_ i: Item) -> String {
