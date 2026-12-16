@@ -53,7 +53,7 @@ cloudmove_run() {  # cloudmove_run <yes 0|1>
     echo "  asked: $title"
   done <<<"$rows"
   [ "$1" != 1 ] || [ "$n" = 0 ] || dsess_notify "$n Claude session(s) asked to continue in the cloud; they get the message at their next step."
-  [ "$n" -gt 0 ] || echo "No session to ask."
+  [ "$n" -gt 0 ] || echo "No session to ask (each one is asked once; a list of those that could run in the cloud: deploys cloud-fit)."
 }
 
 # From perf tick, every 5 minutes, in the background (it reads every session's repo).

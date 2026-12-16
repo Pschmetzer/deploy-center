@@ -18,11 +18,27 @@ idlearch_minutes() { local m; m="$(jq -r '.idleArchiveMin // empty' "$DSESS_CONF
 idlearch_on() { [ "$(jq -r '.idleArchive // false' "$DSESS_CONF" 2>/dev/null)" = true ]; }
 
 # A shell under the session's process: a background command still runs there (ending the session would kill it).
-idlearch_working() {  # idlearch_working <pid>
+# Not one: Claude Code's git watcher wrappers (`exec 3<&0; "$@" & watcher=…` around `git for-each-ref`; they can hang
+# for hours), and, with <minutes>, a shell that has run that long and whose processes used under a second of CPU.
+# DEPLOYS_IDLEARCH_PS lines: `pid ppid command…` or `pid ppid time etime command…`.
+idlearch_working() {  # idlearch_working <pid> [minutes]
   local ps
-  if [ -n "${DEPLOYS_IDLEARCH_PS:-}" ]; then ps="$(cat "$DEPLOYS_IDLEARCH_PS")"; else ps="$(ps -axo pid=,ppid=,comm= 2>/dev/null)" || return 0; fi
-  awk -v root="$1" '{ p[$1] = $2; c = $3; sub(/.*\//, "", c); sub(/^-/, "", c); if (c ~ /^(bash|zsh|sh)$/) sh[$1] = 1 }
-    END { for (i in sh) { x = i; for (n = 0; n < 30 && x in p; n++) { x = p[x]; if (x == root) exit 0 } } exit 1 }' <<<"$ps"
+  if [ -n "${DEPLOYS_IDLEARCH_PS:-}" ]; then ps="$(cat "$DEPLOYS_IDLEARCH_PS")"; else ps="$(ps -axww -o pid=,ppid=,time=,etime=,args= 2>/dev/null)" || return 0; fi
+  awk -v root="$1" -v min="${2:-0}" '
+    function secs(v,   d, n, t, s, i) { d = 0; if (v ~ /-/) { d = substr(v, 1, index(v, "-") - 1); v = substr(v, index(v, "-") + 1) }
+      n = split(v, t, ":"); s = 0; for (i = 1; i <= n; i++) s = s * 60 + t[i]; return d * 86400 + s }
+    { p[$1] = $2; if ($3 ~ /^[0-9][0-9:.-]*$/ && $4 ~ /^[0-9][0-9:-]*$/) { cpu[$1] = secs($3); age[$1] = secs($4); c = $5 } else c = $3
+      sub(/.*\//, "", c); sub(/^-/, "", c); if (c ~ /^(bash|zsh|sh)$/) sh[$1] = 1
+      if (index($0, "exec 3<&0; \"$@\" & watcher=")) watch[$1] = 1 }
+    END {
+      for (i in p) { x = i; for (n = 0; n < 30 && x in p; n++) { total[x] += cpu[i]; x = p[x] } }
+      for (i in sh) {
+        if (min > 0 && (i in age) && age[i] >= min * 60 && total[i] < 1) continue
+        x = i; under = 0; skip = 0
+        for (n = 0; n < 30 && x in p; n++) { if (x in watch) skip = 1; x = p[x]; if (x == root) { under = 1; break } }
+        if (under && !skip) exit 0
+      }
+      exit 1 }' <<<"$ps"
 }
 
 # True when an open pull request of the session needs work, or GitHub cannot say.
@@ -41,7 +57,7 @@ idlearch_list() {  # idlearch_list <snapshot> <minutes>
   local row pid
   while IFS= read -r row; do
     pid="$(jq -r '.pids[0]' <<<"$row")"
-    ! idlearch_working "$pid" || continue
+    ! idlearch_working "$pid" "$2" || continue
     ! idlearch_pr_busy "$row" || continue
     printf '%s\n' "$row"
   done < <(jq -c --argjson min "$2" '.accounts[] | .label as $a | .id as $aid | .sessions[]
@@ -61,7 +77,7 @@ idlearch_run() {  # idlearch_run <yes 0|1> <minutes>
     if [ "$yes" != 1 ]; then echo "  would end: $title (idle $(jq -r .idleMin <<<"$row") min)"; n=$((n + 1)); continue; fi
     # Checked again right before the signal: still that session's own process, and nothing started under it.
     if ! dsess_alive "$pid" || ! dsess_live | jq -e --argjson p "$pid" --arg h "$sid" 'any(.[]; .pid == $p and .host == $h and .status != "busy")' >/dev/null 2>&1; then continue; fi
-    ! idlearch_working "$pid" || continue
+    ! idlearch_working "$pid" "$2" || continue
     if [ -z "${DEPLOYS_DESKTOP_SESSIONS_FIXTURE:-}" ]; then lsess_end "$pid" dsess_same "$pid" "$sid" "$(lsess_start "$pid")" || continue; fi
     q="$(dsess_queue_read)"
     jq -c --argjson e "$(jq -c --argjson now "$now" '{id, title, account: .accountLabel, accountId, queuedAt: $now, why: "idle"}' <<<"$row")" \

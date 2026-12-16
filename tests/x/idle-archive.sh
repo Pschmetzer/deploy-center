@@ -20,6 +20,32 @@ mk 4 104 120 '{"isPinned":true}'
 mk 5 105 120 '{"prs":[{"state":"OPEN","prNumber":1,"url":"https://github.com/o/r/pull/1"}]}'
 mk 6 106 120 '{}'
 printf '900 106 /bin/zsh\n106 1 claude\n101 1 claude\n' > "$tmp/ps"
+# A git watcher wrapper and a shell that does nothing for hours are no work; a busy one is.
+mk 7 107 120 '{}'; mk 8 108 120 '{}'; mk 9 109 120 '{}'
+{ printf '900 106 0:00.10 00:05 /bin/zsh -c x\n106 1 1:00.00 05:00:00 claude\n101 1 claude\n'
+  printf '901 107 0:00.00 00:05 /bin/sh -c exec 3<&0; "$@" & watcher=$!; wait $watcher sh /usr/bin/git for-each-ref\n107 1 claude\n'
+  printf '902 108 0:00.00 03:00:00 /bin/zsh -c sleep\n108 1 claude\n'
+  printf '903 109 0:00.00 03:00:00 /bin/zsh -c build\n904 903 5:00.00 03:00:00 node\n109 1 claude\n'; } > "$tmp/ps"
+expect "watchers and idle shells are no work" "$(cli idle-archive --json | jq -r '[.sessions[].title]|sort|join(",")')" s1,s7,s8
+rm "$d"/*[789].json "$live"/10[789].json
+printf '900 106 /bin/zsh\n106 1 claude\n101 1 claude\n' > "$tmp/ps"
+
+# A nudge answered without a change is no activity; one that led to a commit is.
+export DEPLOYS_DESKTOP_SESSIONS_NOW=1800000000
+ts() { jq -nr --argjson m "$1" '(1800000000 - $m * 60) | todate | sub("Z$"; ".123Z")'; }
+line() { jq -nc --arg t "$1" --arg at "$(ts "$2")" --argjson c "$3" --argjson o "$4" '{type:$t, timestamp:$at, origin:$o, message:{content:$c}}'; }
+mkdir -p "$tmp/projects/p"
+nudged() {  # nudged <n> <cli> <tool command>
+  mk "$1" "10$1" 2 "{\"cliSessionId\":\"$2\"}"
+  { line user 200 '"do it"' '{"kind":"human"}'; line assistant 190 '[{"type":"text","text":"done"}]' null
+    line user 3 '"Another Claude session sent a message: go on"' '{"kind":"peer"}'
+    line assistant 2 "[{\"type\":\"tool_use\",\"name\":\"Bash\",\"input\":{\"command\":\"$3\"}}]" null
+    line assistant 2 '[{"type":"text","text":"FERTIG"}]' null; } > "$tmp/projects/p/$2.jsonl"
+}
+nudged 7 aaaa1111 "gh pr list"; nudged 8 bbbb2222 "git commit -m x"
+expect "a nudge without a result keeps the session idle" "$(cli idle-archive --json | jq -r '[.sessions[].title]|sort|join(",")')" s1,s7
+rm "$d"/*[78].json "$live"/10[78].json
+
 expect "only the waiting one" "$(cli idle-archive --json | jq -r '[.sessions[].title]|join(",")')" s1
 cli idle-archive --yes >/dev/null 2>&1
 expect "queued for archiving" "$(jq -r '[.queue[]|.title+":"+.why]|join(",")' "$DEPLOYS_CONFIG/archive-queue.json")" "s1:idle"

@@ -156,6 +156,9 @@ dsess_conf() {
     | if ($o | length) > 0 then .idleHours = ($o | tonumber) else . end'
 }
 
+# Run on its own (bash lib/desktopsessions.sh) there is no tmp_base of deploys.
+declare -F tmp_base >/dev/null || tmp_base() { printf '%s' "${TMPDIR:-/tmp}"; }
+
 # The fields one desktop file contributes. The account and org come from the path, never from the file.
 IFS= read -r -d '' DSESS_PICK <<'JQ' || true  # read, not $(cat): no process at every start
 select(type == "object" and .isArchived != true)
@@ -275,11 +278,26 @@ split("\n") | map(fromjson? // empty | select(type == "object"))
 | map(select(.type == "assistant" or .type == "user" or (.type == "system" and (.subtype == "api_error" or .subtype == "stop_hook_summary"))))
 # a notice of a background task that arrived after the turn is no sign of a stop: it is skipped
 | map(select((.type == "user" and ((.message.content // "") | type == "string" and startswith("<task-notification>"))) | not))
+# at: when the last real work was. A message another program put there (a nudge from another session, a notice of a
+# session or task) and a reply to it that changed nothing are no activity; a reply that edits, commits, pushes, opens a
+# pull request or starts an agent or session is.
+| def epoch: (.timestamp // "" | sub("\\.[0-9]+"; "") | try fromdateiso8601 catch null);
+  def parts: (.message.content // []) | if type == "array" then . else [{type: "text", text: tostring}] end;
+  def injected: (.origin.kind // "") == "peer" or (.origin == null and
+    ([parts[] | .text? // empty] | join("") | ltrimstr("\n") | test("^(Another Claude session sent|<(system-reminder|task-notification|side-sessions-event|cross-session-message)[ >])")));
+  def changes: any(parts[]; .type == "tool_use" and ((.name | IN("Edit", "Write", "NotebookEdit", "Agent", "Task", "mcp__ccd_session__start_session"))
+    or (.name == "Bash" and ((.input.command // "") | tostring | test("git (commit|push|merge|rebase)|gh pr (create|merge)")))));
+  (reduce (.[] | select((.type == "user" or .type == "assistant") and epoch != null)) as $m ({skip: false, at: null, first: null};
+    ($m | epoch) as $t | .first //= $t
+    | if $m.type == "user" and ([$m | parts[] | .type] | index("tool_result") | not) then
+        (.skip = ($m | injected)) | if .skip then . else .at = $t end
+      elif .skip and ($m | changes | not) then . else .skip = false | .at = $t end)) as $work
 | (last // null) as $e
 | ($e.message.content // "") as $c
 | ([$c | if type == "array" then .[] else {type: "text", text: .} end]) as $parts
 | ([$parts[] | (.text // (.content | if type == "array" then map(.text? // empty) | join(" ") else tostring end) // "") | tostring] | join(" ")) as $text
 | {key: ($e.uuid // ""),
+   at: ($work.at // $work.first),
    end: (if $e == null then "unknown"
          elif $e.type == "system" then (if $e.subtype == "stop_hook_summary" then "finished" else "error" end)
          elif $text | contains("[Request interrupted by user") then "user-stopped"
@@ -319,7 +337,8 @@ dsess_judge() {  # dsess_judge <files> <live> <agents> <activeOrg> <conf> <now> 
         | (($s.prs | length) > 0 and ($s.prs | all(.state == "MERGED" or .state == "CLOSED"))) as $prsDone
         | (if $s.lastActivity then ([($now - $s.lastActivity) / 3600 | floor, 0] | max) else null end) as $idleH
         | (($tails // {}) as $tails | [$s.cli[] as $x | $tails[$x] // empty | . + {cli: $x}] | max_by(.mtime) // null) as $t
-        | ([$s.lastActivity // 0, ($t.mtime // 0)] | max) as $last
+        # The last real work in the transcript counts (DSESS_TAIL); the desktop file and the mtime move with every nudge.
+        | (if $t.at then $t.at else ([$s.lastActivity // 0, ($t.mtime // 0)] | max) end) as $last
         | (if $last > 0 then ([($now - $last) / 60 | floor, 0] | max) else null end) as $idleM
         | (if $busy then "running"
            elif $asks then "waiting"
