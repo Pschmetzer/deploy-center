@@ -2,7 +2,9 @@ import AppKit
 import SwiftUI
 
 /// Quitting apps the person picked when the Mac is full (docs/PERF.md, "Quitting apps"). Off unless switched on in
-/// Settings → General; perf.json "quitApps": {"enabled", "apps": [bundle ids], "idleMin": 30, "helpers": false}.
+/// Settings → General; perf.json "quitApps": {"enabled", "apps": [bundle ids], "idleMin": 30, "helpers": false, "loadPerCore": 1.0}.
+/// Also when the load per core stays at "loadPerCore" or more (0: off) for 5 minutes: then only idle apps that use
+/// CPU, busiest first.
 /// Only while the Mac is red with memory pressure for 5 minutes (dev-server and Docker shedding, lib/perfshed.sh, had
 /// their turn), one app at a time, biggest first, at most one every 2 minutes; only apps in the background that were
 /// not active for idleMin minutes. Only `terminate()`, the same as ⌘Q: an app with unsaved documents asks and stays
@@ -14,6 +16,7 @@ struct QuitAppsConfig: Equatable {
     var apps: [String] = []
     var idleMin = 30
     var helpers = false
+    var loadPerCore = 1.0
     /// Never offered in "Relieve the Mac" (app/Relief.swift), bundle ids; the person edits it there.
     var neverSuggest: [String] = []
 }
@@ -61,6 +64,7 @@ enum QuitApps {
         c.apps = (q["apps"] as? [String] ?? []).filter(allowed)
         c.idleMin = max(5, q["idleMin"] as? Int ?? 30)
         c.helpers = q["helpers"] as? Bool ?? false
+        c.loadPerCore = max(0, (q["loadPerCore"] as? NSNumber)?.doubleValue ?? 1.0)
         c.neverSuggest = q["neverSuggest"] as? [String] ?? []
         return c
     }
@@ -75,7 +79,7 @@ enum QuitApps {
             o = x
         }
         o["quitApps"] = ["enabled": c.enabled, "apps": c.apps.filter(allowed), "idleMin": c.idleMin, "helpers": c.helpers,
-                         "neverSuggest": c.neverSuggest]
+                         "loadPerCore": c.loadPerCore, "neverSuggest": c.neverSuggest]
         guard let d = try? JSONSerialization.data(withJSONObject: o, options: [.sortedKeys]) else { return false }
         return (try? PrivateFile.write(d, to: file)) != nil
     }
@@ -91,22 +95,27 @@ enum QuitApps {
     }
 
     /// RSS in MB of each pid with everything below it (one ps). Shared pages count twice: enough to sort by.
-    static func treeMB(_ pids: [pid_t]) -> [pid_t: Int] {
-        let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/ps"); p.arguments = ["-axo", "pid=,ppid=,rss="]
+    static func treeMB(_ pids: [pid_t]) -> [pid_t: Int] { treeSum(pids, "rss=").mapValues { Int($0) / 1024 } }
+
+    /// The CPU percent of each process with everything below it.
+    static func treeCPU(_ pids: [pid_t]) -> [pid_t: Double] { treeSum(pids, "%cpu=") }
+
+    private static func treeSum(_ pids: [pid_t], _ column: String) -> [pid_t: Double] {
+        let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/ps"); p.arguments = ["-axo", "pid=,ppid=," + column]
         let pipe = Pipe(); p.standardOutput = pipe; p.standardError = FileHandle.nullDevice
         guard (try? p.run()) != nil else { return [:] }
         let data = pipe.fileHandleForReading.readDataToEndOfFile(); p.waitUntilExit()
-        var kids: [pid_t: [pid_t]] = [:], rss: [pid_t: Int] = [:]
+        var kids: [pid_t: [pid_t]] = [:], rss: [pid_t: Double] = [:]
         for line in String(decoding: data, as: UTF8.self).split(separator: "\n") {
             let f = line.split(separator: " ", omittingEmptySubsequences: true)
-            guard f.count >= 3, let pid = pid_t(f[0]), let pp = pid_t(f[1]), let r = Int(f[2]) else { continue }
+            guard f.count >= 3, let pid = pid_t(f[0]), let pp = pid_t(f[1]), let r = Double(f[2].replacingOccurrences(of: ",", with: ".")) else { continue }
             kids[pp, default: []].append(pid); rss[pid] = r
         }
-        func sum(_ x: pid_t, _ depth: Int) -> Int {
+        func sum(_ x: pid_t, _ depth: Int) -> Double {
             depth > 40 ? 0 : (rss[x] ?? 0) + (kids[x] ?? []).reduce(0) { $0 + sum($1, depth + 1) }
         }
-        var out: [pid_t: Int] = [:]
-        for x in pids { out[x] = sum(x, 0) / 1024 }
+        var out: [pid_t: Double] = [:]
+        for x in pids { out[x] = sum(x, 0) }
         return out
     }
 
@@ -179,6 +188,7 @@ struct RunningAppInfo: Identifiable, Equatable {
     let front: Bool
     var pid: pid_t = 0
     var path: String = ""
+    var cpu: Double = 0
 }
 
 @MainActor
@@ -194,6 +204,7 @@ final class AppQuitter: ObservableObject {
     private var lastActive: [pid_t: Date] = [:]
     private var firstSeen: [pid_t: Date] = [:]
     private var tightSince: Date?
+    private var busySince: Date?
     private var keptOpen: Set<String> = []
     private typealias Pending = (app: NSRunningApplication, id: String, name: String, mb: Int, at: Date, family: [pid_t: UInt64])
     /// Apps asked to quit and not gone yet: the automatic quit asks one at a time, a click in "Relieve the Mac" may add more.
@@ -243,7 +254,7 @@ final class AppQuitter: ObservableObject {
     func refreshApps() async {
         let running = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular && $0.bundleIdentifier != nil }
         let pids = running.map(\.processIdentifier)
-        let mb = await Task.detached { QuitApps.treeMB(pids) }.value
+        let (mb, cpu) = await Task.detached { (QuitApps.treeMB(pids), QuitApps.treeCPU(pids)) }.value
         let now = Date()
         let list = running.map { a -> RunningAppInfo in
             let id = a.bundleIdentifier ?? ""
@@ -254,7 +265,7 @@ final class AppQuitter: ObservableObject {
             let last = a.isActive ? now : max(lastActive[pid] ?? born, born)
             return RunningAppInfo(id: id, name: a.localizedName ?? id, mb: mb[a.processIdentifier] ?? 0,
                                   idleMin: Int(now.timeIntervalSince(last) / 60), front: a.isActive,
-                                  pid: pid, path: a.bundleURL?.path ?? "")
+                                  pid: pid, path: a.bundleURL?.path ?? "", cpu: cpu[pid] ?? 0)
         }.sorted { $0.mb > $1.mb }
         let alive = Set(pids)
         lastActive = lastActive.filter { alive.contains($0.key) }; firstSeen = firstSeen.filter { alive.contains($0.key) }
@@ -272,13 +283,25 @@ final class AppQuitter: ObservableObject {
         apps.filter { config.apps.contains($0.id) && QuitApps.allowed($0.id) && !$0.front && !keptOpen.contains($0.id) && $0.idleMin >= config.idleMin }
     }
 
+    /// The load over the last minute per core.
+    static func loadPerCore() -> Double {
+        var l = [Double](repeating: 0, count: 3)
+        guard getloadavg(&l, 3) > 0 else { return 0 }
+        return l[0] / Double(max(1, ProcessInfo.processInfo.activeProcessorCount))
+    }
+
+    /// Under load alone an app that uses no CPU frees nothing: only those from 3 %, busiest first. Pure.
+    static func busiest(_ c: [RunningAppInfo]) -> [RunningAppInfo] {
+        c.filter { $0.cpu >= 3 }.sorted { $0.cpu > $1.cpu }
+    }
+
     /// Every 30 s from PerfMonitor.refresh.
     func tick(level: String, memoryTight: Bool) async {
         start()
         reloadConfig()
         // Off and nobody looks: no ps, no plan every 30 s. One last plan says "off".
         if !config.enabled && !settingsOpen {
-            tightSince = nil; keptOpen = []
+            tightSince = nil; busySince = nil; keptOpen = []
             if !idlePlanWritten { idlePlanWritten = true; writePlan(pressed: false) }
             return
         }
@@ -286,7 +309,10 @@ final class AppQuitter: ObservableObject {
         await refreshApps()
         let now = Date()
         let pressed = level == "red" && memoryTight
-        if pressed { tightSince = tightSince ?? now } else { tightSince = nil; keptOpen = [] }
+        if pressed { tightSince = tightSince ?? now } else { tightSince = nil }
+        let busy = config.loadPerCore > 0 && Self.loadPerCore() >= config.loadPerCore
+        if busy { busySince = busySince ?? now } else { busySince = nil }
+        if !pressed && !busy { keptOpen = [] }
         for p in pending {
             if p.app.isTerminated {
                 finish(p)
@@ -295,11 +321,13 @@ final class AppQuitter: ObservableObject {
                 Self.log("quit: \(p.name) stayed open (unsaved documents?); left alone until the pressure is over")
             }
         }
-        writePlan(pressed: pressed)
-        guard config.enabled, pressed, pending.isEmpty, let since = tightSince, now.timeIntervalSince(since) >= 300,
-              now.timeIntervalSince(lastQuit) >= 120, shedSettled(now) else { return }
-        guard let c = candidates().first else { return }
-        if quitNow(c, why: "red with memory pressure for \(Int(now.timeIntervalSince(since) / 60)) min") { lastQuit = now }
+        writePlan(pressed: pressed || busy)
+        guard config.enabled, pending.isEmpty, now.timeIntervalSince(lastQuit) >= 120 else { return }
+        if pressed, let since = tightSince, now.timeIntervalSince(since) >= 300, shedSettled(now), let c = candidates().first {
+            if quitNow(c, why: "red with memory pressure for \(Int(now.timeIntervalSince(since) / 60)) min") { lastQuit = now }
+        } else if busy, let since = busySince, now.timeIntervalSince(since) >= 300, let c = Self.busiest(candidates()).first {
+            if quitNow(c, why: "load per core over \(config.loadPerCore) for \(Int(now.timeIntervalSince(since) / 60)) min") { lastQuit = now }
+        }
     }
 
     /// Ask one app to quit, like ⌘Q: the automatic quit and a click in "Relieve the Mac" both come here. Never the app
@@ -344,10 +372,10 @@ final class AppQuitter: ObservableObject {
         let extra = n > 0 ? ", " + QuitApps.helpersStopped(n) : ""
         let gb = PerfText.gb(p.mb)
         Self.log("quit: \(p.name) quit, about \(p.mb) MB\(extra)")
-        Notify.post(L("Quit \(p.name) to free memory", "\(p.name) beendet, um Speicher freizugeben"),
+        Notify.post(L("Quit \(p.name) to relieve the Mac", "\(p.name) beendet, um den Mac zu entlasten"),
                     L("About \(gb) freed\(extra). The Mac was overloaded.", "Etwa \(gb) frei\(extra). Der Mac war überlastet."))
         Journal.append(JournalEntry(platform: "local", name: p.name, result: "shed", seconds: nil,
-                                    detail: L("Quit under memory pressure (like ⌘Q), about \(gb)\(extra)", "Unter Speicherdruck beendet (wie ⌘Q), etwa \(gb)\(extra)")))
+                                    detail: L("Quit while the Mac was overloaded (like ⌘Q), about \(gb)\(extra)", "Bei überlastetem Mac beendet (wie ⌘Q), etwa \(gb)\(extra)")))
     }
 
     /// perf/quit-plan.json: what would be quit now, for `deploys perf clean`. No window titles, only app names.
@@ -394,8 +422,8 @@ struct QuitAppsSettings: View {
             .onChange(of: q.config.enabled) { _, _ in q.save() }
             .task { q.settingsOpen = true; await q.refreshApps() }
             .onDisappear { q.settingsOpen = false }
-            .help(L("Only when red with memory pressure for 5 minutes, only apps in the background, not used for a while, biggest first. Like ⌘Q: an app with unsaved documents stays open.",
-                    "Nur bei Rot mit Speicherdruck seit 5 Minuten, nur Apps im Hintergrund, die eine Weile nicht benutzt wurden, größte zuerst. Wie ⌘Q: eine App mit ungesicherten Dokumenten bleibt offen."))
+            .help(L("When red with memory pressure or with a high load for 5 minutes: only apps in the background, not used for a while, one at a time. Like ⌘Q: an app with unsaved documents stays open.",
+                    "Bei Rot mit Speicherdruck oder hoher Last seit 5 Minuten: nur Apps im Hintergrund, die eine Weile nicht benutzt wurden, eine nach der anderen. Wie ⌘Q: eine App mit ungesicherten Dokumenten bleibt offen."))
         if q.saveFailed {
             ErrorText(L("Not saved: perf.json cannot be read (a typo?). It was left unchanged; fix it in ~/.config/deploys.",
                         "Nicht gespeichert: perf.json ist nicht lesbar (Tippfehler?). Die Datei bleibt unverändert; in ~/.config/deploys berichtigen."))
