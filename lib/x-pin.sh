@@ -69,7 +69,7 @@ pin_line() {
 # pin_write <project> <JSON object|""> : sets or clears one pin under a lock.
 pin_write() {
   local f l="" rc=0; f="$(pin_file)"
-  file_lock "$f" && l=1
+  config_lock "$f"; l=1
   if [ -s "$f" ] && ! jq -e 'type == "object"' "$f" >/dev/null 2>&1; then
     cp "$f" "$f.bak" || { [ -z "$l" ] || file_unlock "$f"; return 1; }
     echo "$f was damaged: it is kept as $f.bak, the pins start new." >&2

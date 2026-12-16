@@ -1,0 +1,3 @@
+- Hardening: several small measures around masking, the journal, temp files and key checks.
+- CLI fixes: `deploys flakey` suggests extra commands too; `self-update --check` reads "1.4.0-beta"; a red check run of a host's own GitHub app (Netlify, Cloudflare Pages ...) no longer turns CI red; `snooze`, `ignore`, `star`, `pin`, `claim`, `deploy-at` and `team add` say "busy" instead of silently losing an update; `logs --follow` keeps lines when a build is fast; `--debug` traces show curl's own milliseconds per try; JSON errors get their code from the call, not from a word in the text.
+- New: `deploys notify-test`, `deploys completion uninstall`; `deploys completion zsh` is kept and answers in a fraction of a second.

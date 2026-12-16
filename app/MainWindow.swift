@@ -45,6 +45,7 @@ struct ContentView: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     /// Floating notes: frosted glass, or plain when "Reduce transparency" is on.
     private var panelFill: AnyShapeStyle { reduceTransparency ? AnyShapeStyle(Color(nsColor: .windowBackgroundColor)) : AnyShapeStyle(.regularMaterial) }
+    @State private var showAllTriggers = false
     @State private var search = ""
     /// What the list filters by: `search` after a short pause, so typing does not re-filter every key.
     @State private var appliedSearch = ""
@@ -304,7 +305,7 @@ struct ContentView: View {
             }
         let others = rest.filter { !($0.hasNewCommits && $0.deployable) }
         // Projects of one repo stay together, so they can sit under one repo header.
-        let usual = pins + changed + (showsAll ? others.sorted(by: byName) : others)
+        let usual = pins + changed + others.sorted(by: byName)
         guard sortOrder == "failed" else { return RepoGroup.cluster(usual) }
         // Failed last deploys first, otherwise as usual; a repo goes where its first row is.
         let failed = usual.filter { Row.keyFigure($0) == .failed }
@@ -376,7 +377,9 @@ struct ContentView: View {
         let visible = shownRows
         if NSEvent.modifierFlags.contains(.shift), let last = lastTicked,
            let a = visible.firstIndex(where: { Store.key($0) == last }), let b = visible.firstIndex(where: { Store.key($0) == key }) {
-            for i in visible[min(a, b)...max(a, b)] where i.deployable && !i.state.isActive && !i.selected {
+            // Like a mail list: the whole range takes the state the clicked row gets.
+            let on = !item.selected
+            for i in visible[min(a, b)...max(a, b)] where i.deployable && !i.state.isActive && i.selected != on {
                 store.toggle(i.platform, i.id)
             }
         } else {
@@ -797,8 +800,7 @@ struct ContentView: View {
             Button(L("Cancel", "Abbrechen"), role: .cancel) {}
             Button(L("Turn off", "Ausschalten")) { Task { await store.turnOffAutoDeploy(offPlatform) } }
         } message: {
-            Text(store.autoOn(offPlatform).prefix(12).map { Demo.mask($0.name) }.joined(separator: "\n")
-                 + (store.autoOn(offPlatform).count > 12 ? "\n" + L("and \(store.autoOn(offPlatform).count - 12) more", "und \(store.autoOn(offPlatform).count - 12) weitere") : "")
+            Text(store.autoOn(offPlatform).map { Demo.mask($0.name) }.joined(separator: ", ")
                  + "\n\n"
                  + (offPlatform == .vercel
                     ? L("The Git connection is removed (the repo is remembered here). A push will no longer build. Reconnect any time in the Vercel dashboard.",
@@ -1075,7 +1077,7 @@ struct ContentView: View {
                 Image(systemName: "exclamationmark.triangle.fill").font(.title2).foregroundStyle(.red).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(L("Something else still starts builds", "Etwas anderes startet noch Builds")).font(.headline)
-                    ForEach(triggers.prefix(6)) { tr in
+                    ForEach(showAllTriggers ? triggers : Array(triggers.prefix(6))) { tr in
                         HStack(spacing: 6) {
                             Text("• \(Self.triggerName(tr.kind)): " + Demo.scrub("\(tr.where) – \(tr.detail)", items: allItems)
                                  + "  →  " + Self.triggerFix(tr.kind)).font(.caption).textSelection(.enabled)
@@ -1085,7 +1087,8 @@ struct ContentView: View {
                         }
                     }
                     if triggers.count > 6 {
-                        Text(L("and \(triggers.count - 6) more", "und \(triggers.count - 6) weitere")).font(.caption).foregroundStyle(.secondary)
+                        Button(showAllTriggers ? L("Show fewer", "Weniger zeigen") : L("Show \(triggers.count - 6) more", "\(triggers.count - 6) weitere zeigen")) { showAllTriggers.toggle() }
+                            .buttonStyle(.link).font(.caption)
                     }
                     // The last read failed: this list is an older one.
                     if let s = store.staleNote("triggers") { Text(s).font(.caption).foregroundStyle(.secondary) }
@@ -1394,8 +1397,16 @@ struct ContentView: View {
         }
         // Status codes as words around them, so "4013" in some id is not taken for a 401.
         let code = { (n: String) in m.contains("http \(n)") || m.contains("status \(n)") || m.contains("code \(n)") || m.contains(" \(n) ") || m.hasPrefix("\(n) ") }
-        if code("401") || code("403") || word("unauthorized") || word("forbidden") || m.contains("not logged in") {
+        if code("401") || word("unauthorized") || m.contains("not logged in") {
             return L("\(platform) refused the login. Connect it again.", "\(platform) lehnt die Anmeldung ab. Bitte neu verbinden.")
+        }
+        // Signed in, but not allowed: missing team rights or single sign-on, a new login does not help.
+        if code("403") || word("forbidden") {
+            return L("\(platform) does not allow this. Check your rights in the team (or its single sign-on).",
+                     "\(platform) erlaubt das nicht. Prüfe deine Rechte im Team (oder dessen Single Sign-on).")
+        }
+        if code("500") || code("502") || code("503") || code("504") || word("bad gateway") || m.contains("service unavailable") {
+            return L("\(platform) has a problem on its side. Try again later.", "\(platform) hat gerade selbst eine Störung. Später nochmal versuchen.")
         }
         if code("429") || m.contains("rate limit") {
             return L("\(platform) asks to slow down (rate limit). Try again later.", "\(platform) bremst (Rate-Limit). Später nochmal versuchen.")

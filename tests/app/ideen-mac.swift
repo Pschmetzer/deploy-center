@@ -22,4 +22,11 @@ func suite_ideen_mac() {
     // A hand-written number in a freeze is kept, not dropped.
     let c = DeployWindowConfig.parse(Data(#"{"deny":[{"days":["mon"],"dates":[5]}]}"#.utf8))
     expect("ideen: the number is still there", c.deny.first?.dates ?? [], ["5"])
+
+    // A refused right is not an expired login; a provider outage says so.
+    expect("ideen: 403 is not a new login", ContentView.friendlyError("HTTP 403", "Vercel") == ContentView.friendlyError("HTTP 401", "Vercel"), false)
+    expect("ideen: 503 has words", ContentView.friendlyError("status 503", "Vercel") != nil, true)
+    // The widget gets an entry at the planned deploy and just after its validity ends.
+    let t = Date(timeIntervalSince1970: 1_800_000_000)
+    expect("ideen: turning points", WidgetRefresh.turningPoints(nextRun: t.addingTimeInterval(60), validUntil: t.addingTimeInterval(-60), now: t), [t.addingTimeInterval(60)])
 }

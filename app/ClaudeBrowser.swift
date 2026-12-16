@@ -213,7 +213,18 @@ struct ClaudeBrowserView: View {
         }
     }
 
+    /// Answers (session titles) nobody picked up within an hour go.
+    static func removeOldAnswers(in dir: URL, now: Date = Date()) {
+        let fm = FileManager.default
+        for f in (try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.contentModificationDateKey])) ?? [] {
+            guard let m = (try? f.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate,
+                  now.timeIntervalSince(m) > 3_600 else { continue }
+            try? fm.removeItem(at: f)
+        }
+    }
+
     private static func write(_ id: String, _ answer: [String: Any]) {
+        removeOldAnswers(in: outbox)
         guard let d = try? JSONSerialization.data(withJSONObject: answer, options: [.sortedKeys]) else { return }
         let tmp = outbox.appendingPathComponent(id + ".tmp"), out = outbox.appendingPathComponent(id + ".json")
         try? d.write(to: tmp, options: .atomic)

@@ -10,9 +10,52 @@
 die_json() {
   [ "${json:-0}" = 1 ] && [ "${BASH_SUBSHELL:-0}" = 0 ] && command -v jq >/dev/null 2>&1 || return 0
   case "${args[0]:-} ${args[1]:-}" in "deploy "*|"deploy-changed "*|*" deploy-json") return 0 ;; esac
-  local code=error
-  case "$1" in Usage:*|Unknown\ option*|Unknown\ command*) code=usage ;; *[Tt]oken*|*[Nn]ot\ logged\ in*|*401*|*403*) code=auth ;; esac
+  # The code: DIE_CODE when the caller said it (die_auth, die_conflict ...), else a guess from the text. "token usage over
+  # budget" is no auth error: the guess looks for what http_call and the login checks say (HTTP 401, HTTP 403, not logged in).
+  local code="${DIE_CODE:-error}"
+  if [ "$code" = error ]; then
+    case "$1" in Usage:*|Unknown\ option*|Unknown\ command*) code=usage ;; *[Nn]ot\ logged\ in*|*HTTP\ 401*|*HTTP\ 403*|*is\ wrong\ or\ expired*) code=auth ;; esac
+  fi
   jq -cn --arg c "$code" --arg m "$1" '{error:{code:$c, message:$m}}' 2>/dev/null || true
+}
+
+# err_mask <text>: the text with keys and tokens masked (af_mask), for what goes to stderr or a notification. Cut at
+# 2000 characters first (a message is short; a long one is a dump). Email addresses stay (an error names them on purpose).
+# When it cannot be masked (no perl), a fixed text goes out instead of the message.
+err_mask() {
+  declare -F af_mask >/dev/null || { printf '%s' "$1"; return 0; }
+  local m="$1"; [ "${#m}" -le 2000 ] || m="${m:0:2000}[cut]"
+  AF_MASK_SCAN=1 af_mask 2>/dev/null <<<"$m"
+}
+err_text() {  # err_text <var> <text>: sets <var>; a text that could not be masked is withheld
+  local _m
+  if declare -F af_mask >/dev/null && command -v perl >/dev/null 2>&1; then
+    _m="$(err_mask "$2")" || _m="(message withheld: it could not be masked)"
+  else _m="$2"; fi
+  printf -v "$1" '%s' "$_m"
+}
+
+# key_shape_ok <key>: a key or token as it is typed into `set-key`: no space (but the one in "FlyV1 <token>"), quote,
+# backslash, control character, ";" or "#" (the keychain command line would cut or split it). One rule for every host.
+key_shape_ok() {
+  local k="$1"; case "$k" in "FlyV1 "*) k="${k#FlyV1 }" ;; esac
+  case "$k" in ''|*[[:space:]]*|*\'*|*\"*|*\\*|*[[:cntrl:]]*|*\;*|*\#*) return 1 ;; esac
+  return 0
+}
+
+# token_chars_ok <token>: the characters an Anthropic key or routine token has (letters, digits, dot, underscore, dash).
+token_chars_ok() { case "$1" in *[!A-Za-z0-9._-]*) return 1 ;; esac; return 0; }
+
+# die with a code of its own for --json (exit 1; die_usage is exit 2): die_auth, die_conflict, die_notfound.
+die_auth() { DIE_CODE=auth die "$@"; }
+die_conflict() { DIE_CODE=conflict die "$@"; }
+die_notfound() { DIE_CODE=not_found die "$@"; }
+
+# config_lock <file> [stale seconds]: the lock of a file a command of yours edits (snooze, ignore, star, pin, claim ...).
+# When another run holds it for five seconds, it says so and stops with exit 1: the old way wrote anyway, and one of the
+# two updates was lost without a word. (The journal and caches still write on: a line must not get lost.)
+config_lock() {
+  file_lock "$@" || die "${1##*/} is busy: another run is writing it. Try again in a moment; nothing was changed."
 }
 
 # for_people <jq program>: JSON on stdin. A terminal without --json gets the program's text; a pipe, a file
@@ -60,13 +103,18 @@ af_rule() {
 af_platform_ok() { case "$1" in vercel|render) return 0 ;; esac; is_provider "$1" && meta_flag "$1" logs; }
 
 # af_notify <text>: an autofix or guard message on stdout, as a notification, and to DEPLOYS_NOTIFY_CMD.
+# The text is masked first (af_mask: a failed build's message can carry a token); one that cannot be masked is withheld.
+notify_text() {  # notify_text <var> <text>
+  if declare -F err_text >/dev/null; then err_text "$1" "$2"; else printf -v "$1" '%s' "$2"; fi
+}
 af_notify() {
-  echo "$1"
-  [ "${DEPLOYS_NOTIFY:-1}" != 1 ] || desktop_notify "$1"
+  local m; notify_text m "$1"
+  echo "$m"
+  [ "${DEPLOYS_NOTIFY:-1}" != 1 ] || desktop_notify "$m"
   # A command of your own (ntfy, a webhook through curl): the message is on its stdin and in $DEPLOYS_MESSAGE.
   # The command is yours (an environment variable of the person running this), never read from a file.
   if [ -n "${DEPLOYS_NOTIFY_CMD:-}" ]; then
-    printf '%s\n' "$1" | DEPLOYS_MESSAGE="$1" with_timeout 20 bash -c "$DEPLOYS_NOTIFY_CMD" >/dev/null 2>&1 || true
+    printf '%s\n' "$m" | DEPLOYS_MESSAGE="$m" with_timeout 20 bash -c "$DEPLOYS_NOTIFY_CMD" >/dev/null 2>&1 || true
   fi
 }
 
@@ -76,6 +124,7 @@ run_notify() {
   [ $(( $1 + $2 )) -gt 0 ] || return 0
   [ ! -t 1 ] || return 0
   local m="deploy-changed: $1 started"; [ "$2" = 0 ] || m="$m, $2 failed to start"
+  notify_text m "$m"
   [ "${DEPLOYS_NOTIFY:-1}" != 1 ] || desktop_notify "$m"
   if [ -n "${DEPLOYS_NOTIFY_CMD:-}" ]; then
     printf '%s\n' "$m" | DEPLOYS_MESSAGE="$m" with_timeout 20 bash -c "$DEPLOYS_NOTIFY_CMD" >/dev/null 2>&1 || true

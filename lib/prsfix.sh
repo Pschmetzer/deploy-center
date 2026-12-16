@@ -308,7 +308,7 @@ prs_resolve() {  # prs_resolve <row json>
   # A stopped run leaves its folder behind: those older than 6 hours go first (and their worktree entries).
   find "${TMPDIR:-/tmp}" -mindepth 1 -maxdepth 1 -type d -name 'deploys-prs.*' -mmin +360 -exec rm -rf {} + 2>/dev/null || true
   git -C "$cache" worktree prune 2>/dev/null || true
-  tmp="$(mktemp -d "${TMPDIR:-/tmp}/deploys-prs.XXXXXX")"; wt="$tmp/wt"
+  tmp="$(mktemp -d "$(tmp_base)/deploys-prs.XXXXXX")"; wt="$tmp/wt"
   git -C "$cache" worktree add -q --detach "$wt" "refs/remotes/origin/$head" </dev/null >/dev/null 2>&1 || { rm -rf "$tmp"; prs_cache_unlock "$repo"; PRS_D="could not check out $head"; return; }
   prs_cache_unlock "$repo"
   prs_union_attrs "$cache"

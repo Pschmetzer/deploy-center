@@ -456,7 +456,7 @@ journal_restore_main() {
   fi
   mkdir -p "$(dirname "$jf")" 2>/dev/null || die "No folder for $jf"
   file_lock "$jf" 0 || die "The journal is in use (its lock is held); try again in a moment"
-  if ( umask 077; cp "$src" "$jf.restore.$$" ) && mv -f "$jf.restore.$$" "$jf"; then file_unlock "$jf"
+  if ( umask 077; cp "$src" "$jf.restore.$$" ) && mv -f "$jf.restore.$$" "$jf"; then rm -f "$jf.head" 2>/dev/null; file_unlock "$jf"
   else rm -f "$jf.restore.$$"; file_unlock "$jf"; die "Could not write $jf"; fi
   echo "Restored the journal from $src ($src_n lines). The journal before is in $dir."
 }
@@ -475,6 +475,77 @@ journal_backup_doctor() {
   if [ "$days" -le "$max" ]; then printf 'ok   journal backup (%s day(s) old)\n' "$days"
   else printf 'FIX  the newest journal backup is %s days old   -> deploys journal backup\n' "$days"; fi
 }
+
+# journal_verify_main <journal file>: `deploys journal verify [--json]` — each line carries the SHA-256 of the line before it
+# (prevHash); a changed or removed line shows as a broken link. The first line is not checked (the app shortens the file from
+# the front). Exit 1 when a link is broken or the end was cut off (<journal>.head, see journal_add).
+journal_verify_main() {
+  local jf="$1" hasher n linked unlinked broken prevline jhead jfound jl ph want bj cut_end
+  [ -s "$jf" ] || { if [ "$json" = 1 ]; then echo '{"lines":0,"linked":0,"unlinked":0,"broken":[],"truncated":false}'; else echo "No journal yet."; fi; return 0; }
+  hasher=""; command -v sha256sum >/dev/null 2>&1 && hasher="sha256sum"; [ -n "$hasher" ] || { command -v shasum >/dev/null 2>&1 && hasher="shasum -a 256"; }
+  [ -n "$hasher" ] || die "No sha256sum or shasum here: the chain cannot be checked."
+  n=0; linked=0; unlinked=0; broken=""; prevline=""
+  # <journal>.head holds the hash of the line journal_add wrote last: when no line of the file has that hash, the end was cut
+  # off (the lines before a cut still link, so the chain cannot show it). The app adds lines without it: that is no cut.
+  jhead=""; [ ! -s "$jf.head" ] || jhead="$(head -n 1 "$jf.head" 2>/dev/null | tr -cd '0-9a-f')"; jfound=""
+  while IFS= read -r jl || [ -n "$jl" ]; do
+    n=$((n + 1))
+    if [ -n "$jhead" ] && [ -z "$jfound" ] && [ "$n" -gt 1 ] && [ "$(printf '%s\n' "$prevline" | $hasher | cut -d' ' -f1)" = "$jhead" ]; then jfound=1; fi
+    if [ "$n" -gt 1 ]; then
+      ph="$(printf '%s' "$jl" | jq -r '.prevHash // empty' 2>/dev/null)" || ph=""
+      if [ -z "$ph" ]; then unlinked=$((unlinked + 1))
+      else
+        want="$(printf '%s\n' "$prevline" | $hasher | cut -d' ' -f1)"
+        if [ "$ph" = "$want" ]; then linked=$((linked + 1)); else broken="${broken:+$broken }$n"; fi
+      fi
+    fi
+    prevline="$jl"
+  done < "$jf"
+  # The last line is the one the loop above never hashed.
+  if [ -n "$jhead" ] && [ -z "$jfound" ] && [ "$(printf '%s\n' "$prevline" | $hasher | cut -d' ' -f1)" = "$jhead" ]; then jfound=1; fi
+  cut_end=false; [ -z "$jhead" ] || [ -n "$jfound" ] || cut_end=true
+  bj="$(printf '%s\n' $broken | jq -R 'select(. != "") | tonumber' | jq -sc .)"
+  if [ "$json" = 1 ]; then jq -nc --argjson n "$n" --argjson l "$linked" --argjson u "$unlinked" --argjson b "$bj" --argjson t "$cut_end" '{lines:$n, linked:$l, unlinked:$u, broken:$b, truncated:$t}'
+  else
+    if [ -z "$broken" ]; then echo "Journal: $n line$([ "$n" = 1 ] || echo s), $linked linked to the line before, $unlinked without a link. No broken link."
+    else echo "Journal: the link before line $(echo "$broken" | sed 's/ /, line /g') does not match: a line there was changed or removed."; fi
+    [ "$cut_end" = false ] || echo "Journal: the end looks cut off: the last line this tool wrote ($jf.head) is not in the file any more."
+  fi
+  { [ -z "$broken" ] && [ "$cut_end" = false ]; } || return 1
+  return 0
+}
+
+# journal_chain_doctor: `deploys doctor --text` — the chain of the journal and its end (the same check as `journal verify`).
+# "ok" when it holds, "FIX" when a link is broken or the end was cut off; no line without a journal or without a hash tool.
+journal_chain_doctor() {
+  local jf v b t; jf="$(journal_file)"; [ -s "$jf" ] || return 0
+  command -v sha256sum >/dev/null 2>&1 || command -v shasum >/dev/null 2>&1 || return 0
+  v="$(json=1 "$SELF" journal verify --json 2>/dev/null)" || true
+  b="$(jq -r '(.broken // []) | length' <<<"${v:-null}" 2>/dev/null)" || b=""; t="$(jq -r '.truncated // false' <<<"${v:-null}" 2>/dev/null)" || t=""
+  [ -n "$b" ] || return 0
+  if [ "$b" != 0 ]; then printf 'FIX  the chain of the journal is broken at %s place(s)   -> deploys journal verify\n' "$b"
+  elif [ "$t" = true ]; then printf 'FIX  the end of the journal looks cut off   -> deploys journal verify\n'
+  else printf 'ok   journal chain\n'; fi
+}
+
+# plainkeys_doctor: `deploys doctor --text` — a key written in plain text into a shell profile or a .env file
+# (NAME=value with a literal value, for the key names of the providers and the usual API key names). Only the file and the
+# name are said, never the value. A value read from a command or another variable is fine. Files: the profiles of zsh,
+# bash, fish and sh in the home folder, and .env in the home folder and the current folder.
+plainkeys_doctor() {
+  local f n hits="" names p v
+  names="ANTHROPIC_API_KEY"
+  for p in "${PROVIDERS[@]}"; do for v in $("${p}_meta" 2>/dev/null | grep -Eo '"keyEnv"[[:space:]]*:[[:space:]]*\[[^]]*\]' | grep -o '[A-Za-z_][A-Za-z0-9_]*' | grep -v '^keyEnv$'); do names="$names $v"; done; done
+  names="$(printf '%s\n' $names | sort -u | paste -sd'|' -)"
+  for f in "$HOME/.zshrc" "$HOME/.zprofile" "$HOME/.zshenv" "$HOME/.bashrc" "$HOME/.bash_profile" "$HOME/.profile" "$HOME/.config/fish/config.fish" "$HOME/.env" "$PWD/.env"; do
+    [ -f "$f" ] || continue
+    n="$(grep -Eo "^[[:space:]]*(export[[:space:]]+|set[[:space:]]+(-[a-zA-Z]+[[:space:]]+)*)?($names)[=[:space:]]+[\"']?[A-Za-z0-9][^\$\`(]*" "$f" 2>/dev/null | sed -E 's/^[[:space:]]*(export[[:space:]]+|set[[:space:]]+(-[a-zA-Z]+[[:space:]]+)*)?//; s/[=[:space:]].*//' | sort -u | paste -sd, -)" || n=""
+    [ -z "$n" ] || hits="$hits${hits:+$'\n'}WARN a key in plain text in $(case "$f" in "$HOME"/*) printf "~%s" "${f#"$HOME"}" ;; *) printf "%s" "$f" ;; esac): $n   -> move it to the keychain (deploys <host> set-key) and delete the line"
+  done
+  if [ -n "$hits" ]; then printf '%s\n' "$hits"; else printf 'ok   no key in plain text in the shell profiles or .env\n'; fi
+}
+
+journal_hasher() { if command -v sha256sum >/dev/null 2>&1; then echo sha256sum; elif command -v shasum >/dev/null 2>&1; then echo 'shasum -a 256'; fi; }
 
 # journal_backup_files <dir>: the copies, newest first (the names sort by time).
 journal_backup_files() {

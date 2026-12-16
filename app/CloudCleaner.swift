@@ -280,7 +280,7 @@ struct CloudCleanerRow: Decodable, Equatable {
         ]
         guard let d = try? JSONSerialization.data(withJSONObject: o, options: [.prettyPrinted, .sortedKeys]) else { return }
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        try? d.write(to: dir.appendingPathComponent("cloud-cleaner-scan.json"), options: .atomic)
+        try? PrivateFile.write(d, to: dir.appendingPathComponent("cloud-cleaner-scan.json"))
     }
 
     func run(_ id: String, test: Bool, cli: [String: String]) async {
@@ -333,18 +333,25 @@ struct CloudCleanerRow: Decodable, Equatable {
     }
     private func save() {
         try? FileManager.default.createDirectory(at: Self.dir, withIntermediateDirectories: true)
-        if let d = try? JSONEncoder().encode(state) { try? d.write(to: Self.stateFile, options: .atomic) }
+        guard let d = try? JSONEncoder().encode(state) else { return }
+        do { try PrivateFile.write(d, to: Self.stateFile) }
+        catch { Log.write("cloud cleaner: state not saved: \(error.localizedDescription)") }
     }
     private func append(_ e: [CloudCleanerJournalEntry]) {
         guard !e.isEmpty else { return }
         journal = Array((journal + e).suffix(500))
         try? FileManager.default.createDirectory(at: Self.dir, withIntermediateDirectories: true)
         let lines = e.compactMap { try? JSONEncoder().encode($0) }.compactMap { String(data: $0, encoding: .utf8) }.joined(separator: "\n") + "\n"
-        if let h = try? FileHandle(forWritingTo: Self.journalFile) {
-            h.seekToEndOfFile(); h.write(Data(lines.utf8)); try? h.close()
-        } else {
-            try? Data(lines.utf8).write(to: Self.journalFile, options: .atomic)
-        }
+        do {
+            if FileManager.default.fileExists(atPath: Self.journalFile.path) {
+                let h = try FileHandle(forWritingTo: Self.journalFile)
+                defer { try? h.close() }
+                try h.seekToEnd(); try h.write(contentsOf: Data(lines.utf8))
+                try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: Self.journalFile.path)
+            } else {
+                try PrivateFile.write(Data(lines.utf8), to: Self.journalFile)
+            }
+        } catch { Log.write("cloud cleaner: journal not written: \(error.localizedDescription)") }
     }
 }
 

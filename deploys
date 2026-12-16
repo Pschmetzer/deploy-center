@@ -220,7 +220,7 @@
 #   deploys where [--support] [--json]        config folder, version, key source, logins; --support: a block for an issue
 #   deploys self-update --check [--json]      is a newer release out? only checks and prints (exit 10: yes)
 #   deploys completion zsh|bash|fish          tab completion (eval "$(deploys completion zsh)";
-#                                             fish: deploys completion fish | source; completion install [--yes]: into ~/.zshrc)
+#                                             fish: deploys completion fish | source; completion install|uninstall [--yes]: into or out of ~/.zshrc)
 #   deploys <command> --help                  the help lines of one command
 #   deploys exit-codes [<code>]               what the exit codes mean (the table of docs/CLI.md); with a number: that code only
 #   deploys --help | --version
@@ -335,17 +335,25 @@ exit_rmrf() { rm -rf "$@"; }
 # Every temp file or folder of this script is named deploys.XXXXXXXX (mktemp with a template of ours unless the caller
 # gives one), so one that a Ctrl-C or a kill left behind can be told from other programs' and swept: older than a day,
 # once a day, at the start of a command (not when this file is sourced as a library).
+# tmp_base: the folder for temp files, one of ours and private: TMPDIR when set (macOS: one per user), else XDG_RUNTIME_DIR
+# (0700, per session), else /tmp/deploys-<uid> (0700, made here and ours); only when none works the shared /tmp.
+tmp_base() {
+  local d="${TMPDIR:-}"; [ -z "$d" ] || { printf '%s' "${d%/}"; return 0; }
+  d="${XDG_RUNTIME_DIR:-}"; if [ -n "$d" ] && [ -d "$d" ] && [ -w "$d" ] && [ -O "$d" ]; then printf '%s' "${d%/}"; return 0; fi
+  d="/tmp/deploys-${UID:-$(id -u)}"; [ -L "$d" ] || mkdir -m 700 "$d" 2>/dev/null
+  if [ -d "$d" ] && [ ! -L "$d" ] && [ -O "$d" ]; then chmod 700 "$d" 2>/dev/null; printf '%s' "$d"; else printf '/tmp'; fi
+}
 mktemp() {
   local a t=""
   for a in "$@"; do case "$a" in -*) ;; *) t=1 ;; esac; done
-  if [ -n "$t" ]; then command mktemp "$@"; else command mktemp "$@" "${TMPDIR:-/tmp}/deploys.XXXXXXXX"; fi
+  if [ -n "$t" ]; then command mktemp "$@"; else command mktemp "$@" "$(tmp_base)/deploys.XXXXXXXX"; fi
 }
 tmp_sweep() {
   local stamp="$CONFIG_DIR/.tmp-swept"
   [ -n "${CONFIG_DIR:-}" ] && [ -d "$CONFIG_DIR" ] || return 0
   [ ! -e "$stamp" ] || [ -n "$(find "$stamp" -mtime +0 2>/dev/null)" ] || return 0
   # Also the rescue's git index (a copy of your code) and the session lists a crashed run left behind.
-  find "${TMPDIR:-/tmp}" -maxdepth 1 \( -name 'deploys.????????' -o -name 'stranded-idx.??????' -o -name 'dsess.??????' \) \
+  find "$(tmp_base)" -maxdepth 1 \( -name 'deploys.????????' -o -name 'stranded-idx.??????' -o -name 'dsess.??????' \) \
     -user "$(id -un)" -mtime +0 -exec rm -rf {} + 2>/dev/null || true
   : > "$stamp" 2>/dev/null || true
 }
@@ -430,15 +438,17 @@ b64d() { base64 -D 2>/dev/null || base64 -d; }
 nonblank() { case "$1" in *[![:space:]]*) return 0 ;; esac; return 1; }
 
 die() {
-  echo "${ERED:-}Error:${EPLAIN:-} $*" >&2
-  ! declare -F die_json >/dev/null || die_json "$*"   # --json: the error as JSON on stdout too (lib/cliout.sh)
+  local _dm="$*"; ! declare -F err_text >/dev/null || err_text _dm "$*"   # masked (lib/cliout.sh)
+  echo "${ERED:-}Error:${EPLAIN:-} $_dm" >&2
+  ! declare -F die_json >/dev/null || die_json "$_dm"   # --json: the error as JSON on stdout too (lib/cliout.sh)
   case "$*" in Usage:*|Unknown\ option*|Unknown\ command*) exit 2 ;; esac
+  [ "${DIE_CODE:-}" != usage ] || exit 2
   exit 1
 }
 # A wrong call (a missing argument, a word that is no command): exit 2, so a script can tell it from an error (1).
 # --debug: what was decided, on stderr, masked like a log (the calls themselves are traced by lib/http.sh).
 dbg() { [ -z "${DEPLOYS_DEBUG:-}" ] || { printf 'debug: %s\n' "$*" | af_mask >&2 2>/dev/null || true; }; }
-die_usage() { echo "${ERED:-}Error:${EPLAIN:-} $*" >&2; exit 2; }
+die_usage() { local _dm="$*"; ! declare -F err_text >/dev/null || err_text _dm "$*"; echo "${ERED:-}Error:${EPLAIN:-} $_dm" >&2; exit 2; }
 # atomic_write <file>: stdin becomes the whole file or nothing (a temp file next to it, then mv), mode 600.
 atomic_write() {
   local t; mkdir -p "$(dirname "$1")" 2>/dev/null; t="$(mktemp "$1.XXXXXX")" || return 1
@@ -678,6 +688,7 @@ unset _p _ok
 
 is_provider() { local p; for p in "${PROVIDERS[@]}"; do [ "$p" = "${1:-}" ] && return 0; done; return 1; }
 # --json anywhere asks for the machine answer (`<p> list|deploy --json` is `<p> json|deploy-json`); old spellings keep working.
+VALUE_FLAGS="--question --path --expect --note --reason --timeout --sha --grep --body --header --method --status-url --match --not-contains"
 json=0; starred=""   # starred: --starred of changed, plan and deploy-changed (lib/x-star.sh)
 args=()
 forced=0; force_reason=""   # --force "reason" anywhere starts inside a closed deploy window; the reason goes to the journal
@@ -687,7 +698,6 @@ while [ $# -gt 0 ]; do
     # "--" ends the options: what follows is taken as it is (a name from an API, for one).
     --) shift; args+=("$@"); endopts=1; break ;;
     --json) json=1 ;;
-    --question|--path|--expect|--note|--reason|--timeout|--sha|--grep|--body|--header|--method|--status-url|--match|--not-contains) args+=("$1"); [ $# -lt 2 ] || { shift; args+=("$1"); } ;;   # their value is never a flag
     --color=always|--color=never|--color=auto|--no-color) ;;   # read above, before the colours are set
     # The next word is the reason, unless it is an option: --force --wait must not take "--wait" as its reason.
     --force) forced=1; case "${2:-}" in ""|-*) ;; *) force_reason="$2"; shift ;; esac ;;
@@ -697,7 +707,8 @@ while [ $# -gt 0 ]; do
     --quiet) export DEPLOYS_QUIET=1 ;;
     --debug) export DEPLOYS_DEBUG=1 DEPLOYS_HTTP_TRACE=1 ;;
     --force=*) forced=1; force_reason="${1#--force=}" ;;
-    *) args+=("$1") ;;
+    # Options with a value: that value is never a flag (VALUE_FLAGS, one list for this loop and for args_has).
+    *) case " $VALUE_FLAGS " in *" $1 "*) args+=("$1"); [ $# -lt 2 ] || { shift; args+=("$1"); } ;; *) args+=("$1") ;; esac ;;
   esac
   shift
 done
@@ -1246,6 +1257,8 @@ CI_RULE='($s[0] // {}) as $s | ($r[0] // {}) as $r
       | select(($ENV.DEPLOYS_CI_IGNORE // "") == "" or ((.context // "") | test($ENV.DEPLOYS_CI_IGNORE) | not))
       | {name:.context, state:(if .state == "success" then "ok" elif .state == "pending" then "wait" else "bad" end)}]
      + [($r.check_runs // [])[] | select((.conclusion // "") != "stale")
+         # The checks the GitHub app of a host posts (Netlify "Header rules", Cloudflare Pages ...) are the host, not CI.
+         | select(((.app.slug // "") | IN("vercel", "netlify", "cloudflare-workers-and-pages", "render", "digitalocean")) | not)
          | select(($ENV.DEPLOYS_CI_IGNORE // "") == "" or ((.name // "") | test($ENV.DEPLOYS_CI_IGNORE) | not))
          | {name, state:(if .status != "completed" then "wait"
          elif ((.conclusion // "") | IN("success", "neutral", "skipped")) then "ok"
@@ -1459,9 +1472,16 @@ journal_add() {  # journal_add <platform> <name> <result> <detail> [<extra JSON 
     [ -z "$det" ] || det="$(printf '%s' "$det" | af_mask 2>/dev/null)" || det="[detail not stored: it could not be masked]"
     name="$(printf '%s' "$name" | af_mask 2>/dev/null)" || name="[name not stored]"
   fi
-  jq -nc --arg p "$p" --arg n "$name" --arg r "$3" --arg d "$det" --arg h "$prev" --arg by "$(! declare -F journal_by >/dev/null || journal_by)" --arg src "$(! declare -F journal_source >/dev/null || journal_source)" --argjson ex "$ex" \
-    '{at:(now | floor | todate), platform:$p, name:$n, result:$r, seconds:null, detail:$d} + (if $by == "" then {} else {by:$by} end) + (if $src == "" then {} else {source:$src} end) + ($ex | del(.at, .platform, .name, .result, .detail, .by, .source, .prevHash)) + {prevHash:(if $h == "" then null else $h end)}' >> "$f" 2>/dev/null \
-    || echo "Warning: could not write the history ($f): the disk may be full or the file read-only; this action is not in it" >&2
+  local jline="" hasher; jline="$(jq -nc --arg p "$p" --arg n "$name" --arg r "$3" --arg d "$det" --arg h "$prev" --arg by "$(! declare -F journal_by >/dev/null || journal_by)" --arg src "$(! declare -F journal_source >/dev/null || journal_source)" --argjson ex "$ex" \
+    '{at:(now | floor | todate), platform:$p, name:$n, result:$r, seconds:null, detail:$d} + (if $by == "" then {} else {by:$by} end) + (if $src == "" then {} else {source:$src} end) + ($ex | del(.at, .platform, .name, .result, .detail, .by, .source, .prevHash)) + {prevHash:(if $h == "" then null else $h end)}' 2>/dev/null)" \
+    && printf '%s\n' "$jline" >> "$f" 2>/dev/null \
+    || { jline=""; echo "Warning: could not write the history ($f): the disk may be full or the file read-only; this action is not in it" >&2; }
+  # The hash of the line just written goes to <journal>.head (mode 600): `journal verify` and `doctor` find a journal whose
+  # end was cut off (a chain cannot show that: the lines before a cut still link). Only the line's hash, nothing else.
+  hasher="$(journal_hasher)"
+  if [ -n "$jline" ] && [ -n "$hasher" ]; then
+    ( umask 077; printf '%s\n' "$jline" | $hasher | cut -d' ' -f1 > "$f.head.$$" 2>/dev/null && mv -f "$f.head.$$" "$f.head" 2>/dev/null ) || rm -f "$f.head.$$" 2>/dev/null
+  fi
   [ -z "$locked" ] || file_unlock "$f"
 }
 
@@ -1715,8 +1735,8 @@ af_mask() {
     s/-----BEGIN [A-Z0-9 ]*PRIVATE KEY( BLOCK)?-----.*?-----END [A-Z0-9 ]*PRIVATE KEY( BLOCK)?-----/[masked private key]/g;
     if ($pem) { $pem = 0 if /-----END [A-Z0-9 ]*PRIVATE KEY/; $_ = ""; next }
     if (/-----BEGIN [A-Z0-9 ]*PRIVATE KEY/) { $pem = 1; $_ = "[masked private key]\n"; next }
-    # Known prefixes: Anthropic/OpenAI, Stripe, GitHub, GitLab, Slack, AWS, Google, npm, Render, Netlify, DigitalOcean (dop_v1_, dp.st.), Vercel (vcp_, vck_), Cloudflare (cfut_, cfat_), Heroku (HRKU-), Fly (fo1_), Supabase, SendGrid, Resend, Sentry, Linear, JWT.
-    s/\b(sk-[A-Za-z0-9_-]{8,}|(?:sk|rk|pk)_(?:live|test)_[A-Za-z0-9]{8,}|whsec_[A-Za-z0-9]{8,}|gh[pousr]_[A-Za-z0-9]{8,}|github_pat_[A-Za-z0-9_]{8,}|glpat-[A-Za-z0-9_-]{8,}|xox[abprs]-[A-Za-z0-9-]{8,}|(?:AKIA|ASIA)[A-Z0-9]{12,}|AIza[A-Za-z0-9_-]{20,}|npm_[A-Za-z0-9]{20,}|rnd_[A-Za-z0-9]{8,}|(?:vcp|vck|cfut|cfat|fo1)_[A-Za-z0-9_-]{8,}|HRKU-[A-Za-z0-9_-]{8,}|dp\.st\.[A-Za-z0-9._-]{8,}|nfp_[A-Za-z0-9]{8,}|dop_v1_[A-Fa-f0-9]{16,}|sbp_[A-Za-z0-9]{16,}|sb_secret_[A-Za-z0-9_-]{8,}|SG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}|re_[A-Za-z0-9]{16,}|sntrys_[A-Za-z0-9+\/=_-]{16,}|lin_api_[A-Za-z0-9]{16,}|ya29\.[A-Za-z0-9_-]{20,}|GOCSPX-[A-Za-z0-9_-]{16,}|shp(?:at|ca|pa|ss)_[A-Za-z0-9]{16,}|pypi-[A-Za-z0-9_-]{16,}|dckr_pat_[A-Za-z0-9_-]{8,}|SK[0-9a-f]{32}|key-[0-9a-f]{32}|FlyV1 [A-Za-z0-9+\/=_,-]{20,}|pscale_(?:tkn|pw|oauth)_[A-Za-z0-9_-]{16,}|napi_[A-Za-z0-9]{16,}|gsk_[A-Za-z0-9]{20,}|xai-[A-Za-z0-9]{20,}|pplx-[A-Za-z0-9]{20,}|hvs\.[A-Za-z0-9_-]{20,}|dp\.pt\.[A-Za-z0-9]{20,}|ntn_[A-Za-z0-9]{20,}|ops_eyJ[A-Za-z0-9+\/=_-]{10,}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_.-]+)/[masked]/g;
+    # Known prefixes: Anthropic/OpenAI, Stripe, GitHub, GitLab, Slack, AWS, Google, npm, Render, Netlify, DigitalOcean (dop_v1_, dp.st.), Vercel (vcp_, vck_), Cloudflare (cfut_, cfat_), Heroku (HRKU-), Fly (fo1_), Slack app-level (xapp-), age (AGE-SECRET-KEY-1), Square (sq0atp-, sq0csp-), Replicate (r8_), Supabase, SendGrid, Resend, Sentry, Linear, JWT.
+    s/\b(sk-[A-Za-z0-9_-]{8,}|(?:sk|rk|pk)_(?:live|test)_[A-Za-z0-9]{8,}|whsec_[A-Za-z0-9]{8,}|gh[pousr]_[A-Za-z0-9]{8,}|github_pat_[A-Za-z0-9_]{8,}|glpat-[A-Za-z0-9_-]{8,}|xox[abprs]-[A-Za-z0-9-]{8,}|(?:AKIA|ASIA)[A-Z0-9]{12,}|AIza[A-Za-z0-9_-]{20,}|npm_[A-Za-z0-9]{20,}|rnd_[A-Za-z0-9]{8,}|(?:vcp|vck|cfut|cfat|fo1)_[A-Za-z0-9_-]{8,}|HRKU-[A-Za-z0-9_-]{8,}|dp\.st\.[A-Za-z0-9._-]{8,}|nfp_[A-Za-z0-9]{8,}|dop_v1_[A-Fa-f0-9]{16,}|sbp_[A-Za-z0-9]{16,}|sb_secret_[A-Za-z0-9_-]{8,}|SG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}|re_[A-Za-z0-9]{16,}|sntrys_[A-Za-z0-9+\/=_-]{16,}|lin_api_[A-Za-z0-9]{16,}|ya29\.[A-Za-z0-9_-]{20,}|GOCSPX-[A-Za-z0-9_-]{16,}|shp(?:at|ca|pa|ss)_[A-Za-z0-9]{16,}|pypi-[A-Za-z0-9_-]{16,}|dckr_pat_[A-Za-z0-9_-]{8,}|SK[0-9a-f]{32}|key-[0-9a-f]{32}|FlyV1 [A-Za-z0-9+\/=_,-]{20,}|pscale_(?:tkn|pw|oauth)_[A-Za-z0-9_-]{16,}|napi_[A-Za-z0-9]{16,}|gsk_[A-Za-z0-9]{20,}|xai-[A-Za-z0-9]{20,}|pplx-[A-Za-z0-9]{20,}|hvs\.[A-Za-z0-9_-]{20,}|dp\.pt\.[A-Za-z0-9]{20,}|ntn_[A-Za-z0-9]{20,}|xapp-[A-Za-z0-9-]{8,}|sk\.eyJ[A-Za-z0-9_.-]{10,}|AGE-SECRET-KEY-1[A-Z0-9]{20,}|sq0(?:atp|csp)-[A-Za-z0-9_-]{16,}|r8_[A-Za-z0-9]{20,}|ops_eyJ[A-Za-z0-9+\/=_-]{10,}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_.-]+)/[masked]/g;
     # Webhook URLs carry their secret in the path (Slack, Discord, Teams), a Telegram bot token has its own shape,
     # and a few more prefixes: Hugging Face, Coolify (<id>|<40 characters>), Telegram.
     s#(https?://hooks\.slack\.com/(?:services|workflows|triggers)/)[A-Za-z0-9/_-]+#${1}\[masked]#g;
@@ -1772,7 +1792,7 @@ af_fire_inner() {
   routine_api_check
   local tok body out code; tok="$(af_token)"; [ -n "$tok" ] || { printf '000\tno routine token'; return; }
   # The token goes into a curl config line: a quote or a line break in it could add directives.
-  case "$tok" in *[!A-Za-z0-9._-]*) printf '000\tthe routine token holds characters a token never has'; return;; esac
+  token_chars_ok "$tok" || { printf '000\tthe routine token holds characters a token never has'; return; }
   body="$(mktemp)"; jq -Rs '{text:.}' < "$2" > "$body"
   local errf; errf="$(mktemp)"
   trap_fn exit_rm "$body" "$errf"
@@ -2879,7 +2899,7 @@ ai_http() {  # ai_http <GET|POST> <path> [body file]
   ai_api_check
   local key out code up rc=0; key="$(ai_key)"; [ -n "$key" ] || { printf '000\t{}'; return; }
   # The key goes into a curl config line: a quote or a line break in it could add directives.
-  case "$key" in *[!A-Za-z0-9._-]*) die "The Anthropic API key holds characters a key never has (check ANTHROPIC_API_KEY or: deploys ai set-key)";; esac
+  token_chars_ok "$key" || die "The Anthropic API key holds characters a key never has (check ANTHROPIC_API_KEY or: deploys ai set-key)"
   local extra=(-X "$1"); [ -n "${3:-}" ] && extra+=(-H "Content-Type: application/json" --data @"$3")
   out="$( { printf 'header = "x-api-key: %s"\n' "$key"
             [ -n "${AI_BETA:-}" ] && printf 'header = "anthropic-beta: %s"\n' "$AI_BETA"; true; } \
@@ -3110,9 +3130,9 @@ case "${1:-}" in
   -v|--version|version)
     if [ "$json" = 1 ]; then
       # For bug reports and the app: what runs here.
-      printf '{"version":"%s","bash":"%s","jq":"%s","providers":[%s],"lib":%s}\n' "$(deploys_version)" "${BASH_VERSION%%(*}" \
-        "$(jq --version 2>/dev/null | sed 's/^jq-//' | tr -d '"\\')" "$(for _p in "${PROVIDERS[@]}"; do printf '"%s",' "$_p"; done | sed 's/,$//')" \
-        "$([ -d "$(script_dir "$SELF")/lib" ] && echo true || echo false)"
+      jq -nc --arg v "$(deploys_version)" --arg b "${BASH_VERSION%%(*}" --arg j "$(jq --version 2>/dev/null | sed 's/^jq-//')" \
+        --arg p "${PROVIDERS[*]}" --argjson l "$([ -d "$(script_dir "$SELF")/lib" ] && echo true || echo false)" \
+        '{version:$v, bash:$b, jq:$j, providers:($p | split(" ") | map(select(length > 0))), lib:$l}'
     else deploys_version; fi
     exit 0 ;;
 esac
@@ -3123,7 +3143,7 @@ args_has() {  # args_has "<flag> <flag>…" <args…>
   for a in "$@"; do
     if [ -n "$skip" ]; then skip=""; continue; fi
     # The value of an option is not a flag: `deploy web --timeout -n` waits "-n", it is no dry run.
-    case "$a" in --question|--force|--path|--expect|--note|--reason|--timeout|--sha|--ref) skip=1; continue ;; esac
+    case " $VALUE_FLAGS --force --ref " in *" $a "*) skip=1; continue ;; esac
     case "$want" in *" $a "*) return 0 ;; esac
   done
   return 1
@@ -3511,28 +3531,7 @@ case "${1:-} ${2:-}" in
     backup|restore) declare -F journal_backup_main >/dev/null || die "journal $2 needs lib/insights.sh next to deploys."; "journal_${2}_main" "${@:3}"; exit $? ;;
     *) die "Usage: deploys journal verify [--json] | export [--since D] [--project p] | report [--month YYYY-MM] | backup [--keep 30]" ;;
     esac
-    [ -s "$jf" ] || { if [ "$json" = 1 ]; then echo '{"lines":0,"linked":0,"unlinked":0,"broken":[]}'; else echo "No journal yet."; fi; exit 0; }
-    hasher=""; command -v sha256sum >/dev/null 2>&1 && hasher="sha256sum"; [ -n "$hasher" ] || { command -v shasum >/dev/null 2>&1 && hasher="shasum -a 256"; }
-    [ -n "$hasher" ] || die "No sha256sum or shasum here: the chain cannot be checked."
-    n=0; linked=0; unlinked=0; broken=""; prevline=""
-    while IFS= read -r jl || [ -n "$jl" ]; do
-      n=$((n + 1))
-      if [ "$n" -gt 1 ]; then
-        ph="$(printf '%s' "$jl" | jq -r '.prevHash // empty' 2>/dev/null)" || ph=""
-        if [ -z "$ph" ]; then unlinked=$((unlinked + 1))
-        else
-          want="$(printf '%s\n' "$prevline" | $hasher | cut -d' ' -f1)"
-          if [ "$ph" = "$want" ]; then linked=$((linked + 1)); else broken="${broken:+$broken }$n"; fi
-        fi
-      fi
-      prevline="$jl"
-    done < "$jf"
-    bj="$(printf '%s\n' $broken | jq -R 'select(. != "") | tonumber' | jq -sc .)"
-    if [ "$json" = 1 ]; then jq -nc --argjson n "$n" --argjson l "$linked" --argjson u "$unlinked" --argjson b "$bj" '{lines:$n, linked:$l, unlinked:$u, broken:$b}'
-    elif [ -z "$broken" ]; then echo "Journal: $n line$([ "$n" = 1 ] || echo s), $linked linked to the line before, $unlinked without a link. No broken link."
-    else echo "Journal: the link before line $(echo "$broken" | sed 's/ /, line /g') does not match: a line there was changed or removed."; fi
-    [ -z "$broken" ] || exit 1
-    exit 0 ;;
+    declare -F journal_verify_main >/dev/null || die "journal verify needs lib/insights.sh next to deploys."; journal_verify_main "$jf"; exit $? ;;
 
   "rollback "*|"cancel "*)
     # rollback|cancel <project> [<deploy>]: the project on whichever platform it is on; the provider's own
@@ -3592,7 +3591,7 @@ case "${1:-} ${2:-}" in
         r="${3:-}"; [ -n "$r" ] || die "Usage: deploys team add <owner/repo>"
         r="$(team_repo_arg "$r")" || exit 1
         # Two adds at once would both read the old list, and one repo would be lost.
-        tl=""; file_lock "$TEAM_REPOS" && tl=1
+        config_lock "$TEAM_REPOS"; tl=1
         { cat "$TEAM_REPOS" 2>/dev/null || true; echo "$r"; } | sort -u | atomic_write "$TEAM_REPOS" || die "Could not write $TEAM_REPOS."
         [ -z "$tl" ] || file_unlock "$TEAM_REPOS"
         DEPLOYS_TEAM_REFRESH=1 team_sources "$r" | jq -r --arg r "$r" '.[] | select(.repo == $r)
@@ -3600,7 +3599,7 @@ case "${1:-} ${2:-}" in
       remove)
         r="${3:-}"; [ -n "$r" ] || die "Usage: deploys team remove <owner/repo>"
         r="$(team_repo_arg "$r")" || exit 1
-        tl=""; file_lock "$TEAM_REPOS" && tl=1
+        config_lock "$TEAM_REPOS"; tl=1
         kept=""; grc=0
         [ ! -f "$TEAM_REPOS" ] || kept="$(grep -vxF -- "$r" "$TEAM_REPOS")" || grc=$?
         # 1 is "no line left"; anything else is a failed read, and the list stays.
@@ -3771,7 +3770,7 @@ case "${1:-} ${2:-}" in
       dout="$dout"$'\n'"$(dtool openssl "certs"; dtool git "hooks"; dtool column "tables (plain padding is used instead)"
         if [ "$(uname)" = Darwin ]; then dtool security "the keychain (keys fall back to the environment)"; dtool launchctl "schedule, guard, autofix jobs"
         else dtool secret-tool "the keychain (keys fall back to the environment)"; fi
-        dtool claude "scan, autofix"; dtool shasum "journal verify"; if declare -F lint_doctor_lines >/dev/null; then lint_doctor_lines; fi; if declare -F journal_backup_doctor >/dev/null; then journal_backup_doctor; fi; if declare -F control_doctor >/dev/null; then control_doctor; fi )"
+        dtool claude "scan, autofix"; dtool shasum "journal verify"; if declare -F lint_doctor_lines >/dev/null; then lint_doctor_lines; fi; if declare -F journal_backup_doctor >/dev/null; then journal_backup_doctor; fi; if declare -F journal_chain_doctor >/dev/null; then journal_chain_doctor; fi; if declare -F plainkeys_doctor >/dev/null; then plainkeys_doctor; fi; if declare -F control_doctor >/dev/null; then control_doctor; fi )"
       printf '%s\n' "$dout"
       # --strict: a FIX line is a failed check (a gate for install tests and CI).
       if [ -n "$dstrict" ] && printf '%s\n' "$dout" | grep -q '^FIX'; then exit 1; fi
@@ -3834,8 +3833,9 @@ case "${1:-} ${2:-}" in
     if [ -n "$follow" ]; then
       lt="$(mktemp)"; prevl="$(mktemp)"; curl_="$(mktemp)"; trap_fn exit_rm "$lt" "$prevl" "$curl_" 
       first=1; fmiss=0; lfail=0; lerr="$(mktemp)"; trap_fn exit_rm "$lerr"
+      # Later reads ask for n*10 lines: a build that wrote more than <n> lines between two reads must not lose any.
       while :; do
-        lrc=0; ( "${PLAT}_logs" "$PID" "$n" "$did" ) > "$lt" 2>"$lerr" || lrc=$?
+        lrc=0; ( "${PLAT}_logs" "$PID" "$((first == 1 ? n : n * 10))" "$did" ) > "$lt" 2>"$lerr" || lrc=$?
         if [ "$lrc" = 0 ]; then lfail=0
         else
           lfail=$((lfail + 1))
@@ -3887,7 +3887,7 @@ case "${1:-} ${2:-}" in
 
   "ignore "*)
     # Leave a project out of `changed` and `deploy-changed` (again with: ignore <p> --undo).
-    f="$CONFIG_DIR/ignored.json"; [ -f "$f" ] || echo '[]' 2>/dev/null > "$f" || true
+    f="$CONFIG_DIR/ignored.json"; [ -f "$f" ] || printf '[]\n' | atomic_write "$f" 2>/dev/null || true
     # A list cut off by a crash is named, not changed: jq would fail in the middle (exit 5) with a lock and a temp file left.
     jq -e 'type == "array"' "$f" >/dev/null 2>&1 || die "$f is damaged (no JSON list): fix it or move it away; nothing was changed."
     if [ "${2:-}" = "--list" ] || [ -z "${2:-}" ]; then
@@ -3903,13 +3903,13 @@ case "${1:-} ${2:-}" in
     # leaves out every project of that name.
     bare="$p"; case "$p" in *:*) if is_provider "${p%%:*}"; then bare="${p#*:}"; fi ;; esac
     set -- ignore "$p" $undo
-    tmp="$(mktemp "$CONFIG_DIR/.ignore.XXXXXX")"
     # A typo would be ignored silently for ever: a name never seen in a list read is refused.
     if [ "${3:-}" != "--undo" ] && [ -s "$CONFIG_DIR/names" ] && ! grep -qxF -- "$bare" "$CONFIG_DIR/names"; then
-      rm -f "$tmp"; die "No project or service named \"$p\" was seen yet (deploys changed reads the names)"
+      die "No project or service named \"$p\" was seen yet (deploys changed reads the names)"
     fi
-    # Under a lock: two ignores at once must not lose one of the names.
-    il=""; file_lock "$f" && il=1
+    # Under a lock: two ignores at once must not lose one of the names (busy: it says so and stops).
+    config_lock "$f"; il=1
+    tmp="$(mktemp "$CONFIG_DIR/.ignore.XXXXXX")"
     if [ "${3:-}" = "--undo" ]; then
       was=1; jq -e --arg p "$p" 'index($p) != null' "$f" >/dev/null || was=""
       if [ -z "$was" ] && team_on; then DEPLOYS_NO_GITHUB=1 team_ignored 2>/dev/null | jq -e --arg p "$p" 'index($p) != null' >/dev/null && was=1; fi
@@ -4961,7 +4961,7 @@ case "${1:-} ${2:-}" in
         # A token copied with a CR (Windows) or spaces around it: trimmed; spaces, quotes or a backslash inside are refused.
         key="$(printf "%s" "$key" | tr -d "\r" | sed "s/^[[:space:]]*//; s/[[:space:]]*\$//")"
         [ -n "$key" ] || die "Pipe the token in: pbpaste | deploys gitlab set-token"
-        case "$key" in *\'*|*\"*|*\\*|*[[:space:]]*|*[[:cntrl:]]*) die "That does not look like a GitLab token (glpat-...)";; esac
+        key_shape_ok "$key" || die "That does not look like a GitLab token (glpat-...)"
         ( GITLAB_TOKEN="$key" DEPLOYS_GITLAB_CURL=1 gitlab_api "$(gitlab_host)" user >/dev/null 2>&1 ) \
           || die "$(gitlab_host) did not accept that token; nothing was saved"
         # On stdin to `security -i`: the token is never an argument anyone can see.
@@ -4979,7 +4979,7 @@ case "${1:-} ${2:-}" in
     case "${1:-}" in ""|*[!a-z0-9-]*) ;; *) _x="x_${1//-/_}_main"; if declare -F "$_x" >/dev/null; then "$_x" "${@:2}"; exit $?; fi ;; esac
     # A typo gets one line with the nearest commands (read from the case labels of this script), not the whole help.
     if [ -n "${1:-}" ]; then
-      sug="$( { sed -n 's/^  "\([a-z][a-z-]*\)[ "].*/\1/p' "$SELF"; enabled_providers | tr ' ' '\n'; printf '%s\n' help version; } | sort -u \
+      sug="$( { sed -n 's/^  "\([a-z][a-z-]*\)[ "].*/\1/p' "$SELF"; enabled_providers | tr ' ' '\n'; printf '%s\n' help version; declare -F | sed -n 's/^declare -f x_\(.*\)_main$/\1/p' | tr _ -; } | sort -u \
         | awk -v w="$1" 'function lev(a, b,   i, j, la, lb, d, c) { la = length(a); lb = length(b)
               for (i = 0; i <= la; i++) d[i, 0] = i; for (j = 0; j <= lb; j++) d[0, j] = j
               for (i = 1; i <= la; i++) for (j = 1; j <= lb; j++) { c = (substr(a, i, 1) != substr(b, j, 1))

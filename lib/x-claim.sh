@@ -26,7 +26,7 @@ claim_annotate() {
 
 claim_write() {  # claim_write <jq filter> [args]: the live claims through the filter, under a lock
   local f l="" rc=0 flt="$1"; shift; f="$(claim_file)"
-  file_lock "$f" && l=1
+  config_lock "$f"; l=1
   { claim_live | jq -c "$@" "$flt" | atomic_write "$f"; } || rc=1
   [ -z "$l" ] || file_unlock "$f"
   return "$rc"

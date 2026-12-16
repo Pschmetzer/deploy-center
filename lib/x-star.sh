@@ -36,7 +36,7 @@ star_first() {
 star_write() {
   local f l="" rc=0; f="$(star_file)"
   mkdir -p "$CONFIG_DIR" || return 1
-  file_lock "$f" && l=1
+  config_lock "$f"; l=1
   if [ -s "$f" ] && ! jq -e 'type == "array"' "$f" >/dev/null 2>&1; then
     cp "$f" "$f.bak" || { [ -z "$l" ] || file_unlock "$f"; return 1; }
     echo "$f was damaged: it is kept as $f.bak, the stars start new." >&2

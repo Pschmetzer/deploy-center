@@ -66,7 +66,7 @@ extension DeploySnapshot {
         #if os(iOS)
         date.timeIntervalSince(at) > Words.staleAfter
         #else
-        false
+        validUntil.map { date > $0 } ?? false
         #endif
     }
     /// One sentence for VoiceOver: "5 PRs waiting in 3 projects, 1 building, 1 failed."

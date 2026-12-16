@@ -37,7 +37,7 @@ x_overview_main() {
   local prs=1 a
   for a in "$@"; do case "$a" in --no-prs) prs=0 ;; --json) json=1 ;; *) die_usage "deploys overview [--no-prs] [--json]" ;; esac; done
   local tmp line name path gh n=0
-  tmp="$(mktemp -d "${TMPDIR:-/tmp}/deploys-overview.XXXXXX")" || die "no temporary folder"
+  tmp="$(mktemp -d "$(tmp_base)/deploys-overview.XXXXXX")" || die "no temporary folder"
   : > "$tmp/codex"
   while IFS= read -r line; do
     path="$(jq -r '.path // ""' <<<"$line")"; gh=""
