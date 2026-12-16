@@ -744,6 +744,7 @@ private struct PaletteQuestions: ViewModifier {
     @Binding var noteText: String
     /// Deploy was clicked: handed to the window once the question is gone.
     @State private var confirmed: Item?
+    @State private var lastGreen: Store.Job?
 
     private func shown(_ i: Item?) -> String { Demo.mask(i?.name ?? "") }
     private func binding(_ b: Binding<Item?>) -> Binding<Bool> { Binding(get: { b.wrappedValue != nil }, set: { if !$0 { b.wrappedValue = nil } }) }
@@ -753,7 +754,9 @@ private struct PaletteQuestions: ViewModifier {
             // The window's own question, checkbox included; the window deploys once the sheet is gone.
             .sheet(item: $deployItem, onDismiss: {
                 if let i = confirmed { confirmed = nil; store.pendingDeploy = i }
-            }) { i in DeployConfirmSheet(items: [i], platforms: false, marks: store.confirmMarks, onDeploy: { confirmed = i }, atHead: true, onLater: { store.deployLater($0) }) }
+                else if let g = lastGreen { lastGreen = nil; store.deployOne(g.item, preview: false, sha: g.sha) }
+            }) { i in DeployConfirmSheet(items: [i], platforms: false, marks: store.confirmMarks, onDeploy: { confirmed = i }, atHead: true, onLater: { store.deployLater($0) },
+                                         onLastGreen: { lastGreen = Store.Job(item: $0, sha: $1) }) }
             .alert(L("Nothing new to deploy", "Nichts Neues zu deployen"), isPresented: binding($unchangedItem)) {
                 Button(L("Cancel", "Abbrechen"), role: .cancel) { unchangedItem = nil }
                 Button(L("Build anyway", "Trotzdem bauen")) { if let i = unchangedItem { store.pendingDeploy = i }; unchangedItem = nil }

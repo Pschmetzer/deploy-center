@@ -61,6 +61,49 @@ enum DeployReminders {
     }
 }
 
+/// `deploys autofix main status --json`: what the preview builds of main say.
+struct MainWatch: Decodable {
+    struct Project: Decodable { var redSince: String?; var green: String?; var since: Double? }
+    let on: Bool
+    let projects: [String: Project]
+}
+
+/// Under the deploy question: main of a project is red. Says since when and offers the last commit that built;
+/// it never deploys by itself and "Go live" stays as it is.
+struct MainRedNote: View {
+    let items: [Item]
+    var onLastGreen: ((Item, String) -> Void)? = nil
+    @State private var watched: [String: MainWatch.Project] = [:]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ForEach(items.filter { $0.platform == .vercel && watched[$0.name]?.redSince != nil }, id: \.id) { i in
+                if let p = watched[i.name] { row(i, p) }
+            }
+        }
+        .task {
+            guard let w = try? await Tool.json(["autofix", "main", "status", "--json"], as: MainWatch.self, timeout: 20), w.on else { return }
+            watched = w.projects
+        }
+    }
+
+    @ViewBuilder private func row(_ i: Item, _ p: MainWatch.Project) -> some View {
+        let when = p.since.map { Date(timeIntervalSince1970: $0).formatted(date: .abbreviated, time: .shortened) } ?? String((p.redSince ?? "").prefix(7))
+        Label(L("\(Demo.mask(i.name)): main red since \(when)", "\(Demo.mask(i.name)): main ist rot seit \(when)"), systemImage: "exclamationmark.triangle.fill")
+            .foregroundStyle(.red).font(.callout)
+        if let green = p.green, let onLastGreen {
+            let short = String(green.prefix(7))
+            if let live = i.lastSha, !live.isEmpty, green.hasPrefix(live) || live.hasPrefix(green) {
+                Text(L("The last green commit \(short) is already live.", "Der letzte grüne Commit \(short) ist schon live."))
+                    .font(.caption).foregroundStyle(.secondary)
+            } else {
+                Button(L("Go live with the last green \(short) instead", "Stattdessen den letzten grünen Stand \(short) live schalten")) { onLastGreen(i, green) }
+                    .buttonStyle(.link).font(.caption)
+            }
+        }
+    }
+}
+
 struct ConfirmExtras: View {
     let items: [Item]
     let atHead: Bool

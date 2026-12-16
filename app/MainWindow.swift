@@ -104,6 +104,7 @@ struct ContentView: View {
     @State var askDeployItem: Item?
     /// Deploy was clicked in the question: started once its sheet is gone.
     @State private var confirmedItem: Item?
+    @State private var lastGreen: Store.Job?
     /// "Try again" of a failed run that had options (a commit, a cleared cache): kept over the question.
     @State var retryJob: Store.Job?
     @State private var confirmedAll = false
@@ -663,9 +664,11 @@ struct ContentView: View {
             if let i = confirmedItem { confirmedItem = nil; deployOne(i, sha: job?.sha, clearCache: job?.clearCache ?? false) }
         }) { i in DeployConfirmSheet(items: [i], platforms: false, marks: store.confirmMarks,
                                      note: MainTexts.confirmNote(sha: retryJob?.sha, clearCache: retryJob?.clearCache ?? false),
-                                     onDeploy: { confirmedItem = i }, atHead: retryJob?.sha == nil, onLater: laterAction) }
+                                     onDeploy: { confirmedItem = i }, atHead: retryJob?.sha == nil, onLater: laterAction,
+                                     onLastGreen: { item, sha in retryJob = Store.Job(item: item, sha: sha); confirmedItem = item }) }
         .sheet(isPresented: $confirming, onDismiss: {
             if confirmedAll { confirmedAll = false; startDeploy() }
+            else if let g = lastGreen { lastGreen = nil; store.deployOne(g.item, preview: false, sha: g.sha) }
             else if previewAfterConfirm { previewAfterConfirm = false; previewScopes.forEach { store.deploySelected($0, preview: true) } }
         }) {
             DeployConfirmSheet(items: selectedAll, platforms: showsAll,
@@ -676,7 +679,8 @@ struct ContentView: View {
                                onPreview: previewScopes.isEmpty ? nil : { previewAfterConfirm = true },
                                canPreview: { previewScopes.contains($0.platform) },
                                onRemoved: { gone in for i in gone where i.selected { store.toggle(i.platform, i.id) } },
-                               atHead: true, onLater: { store.deployLater($0) })
+                               atHead: true, onLater: { store.deployLater($0) },
+                               onLastGreen: { lastGreen = Store.Job(item: $0, sha: $1) })
         }
         // Each on a view of its own: one long chain of alerts is too much for the type checker.
         .background {

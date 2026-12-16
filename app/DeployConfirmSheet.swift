@@ -27,6 +27,8 @@ struct DeployConfirmSheet: View {
     var atHead = false
     /// "Tonight at 18:00": plans the deploy (`deploys deploy-at`) instead of starting it.
     var onLater: (([Item]) -> Void)? = nil
+    /// Where main is red: go live with the last commit that built instead (offered for a single project only).
+    var onLastGreen: ((Item, String) -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
     /// Projects taken off this one deploy; the ticks themselves stay as they are.
     @State private var removed: Set<String> = []
@@ -71,6 +73,11 @@ struct DeployConfirmSheet: View {
             }
             .frame(maxHeight: 300)
             ConfirmExtras(items: kept, atHead: atHead)
+            if atHead {
+                MainRedNote(items: kept, onLastGreen: items.count == 1 && onLastGreen != nil ? { i, sha in
+                    onLastGreen?(i, sha); dismiss()
+                } : nil)
+            }
             if atHead, let onLater, !kept.isEmpty {
                 let t = DeployLater.next()
                 Button(t.tomorrow ? L("Tomorrow at \(t.time) instead", "Stattdessen morgen um \(t.time)") : L("Tonight at \(t.time) instead", "Stattdessen heute Abend um \(t.time)")) {
