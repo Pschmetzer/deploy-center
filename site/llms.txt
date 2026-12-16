@@ -211,6 +211,7 @@
 - [Autofix reference](https://deploycenter.app/docs/autofix/)
 - [MCP server for AI agents](https://deploycenter.app/docs/integrations/mcp/): Claude Code, Cursor, Codex setup.
 - [Questions and answers](https://deploycenter.app/faq/): the 13 most common questions, one link each.
+- [Roadmap](https://deploycenter.app/roadmap/): what is built, what is open and what is not planned.
 - [FAQ](https://deploycenter.app/docs/faq/)
 - [Claude in the app](https://deploycenter.app/docs/claude/): explain a failure, release notes, ship check, with your own key.
 - [Safe deploys](https://deploycenter.app/docs/safe-deploy/)
