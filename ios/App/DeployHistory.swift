@@ -96,6 +96,7 @@ struct DeployHistoryView: View {
 
 /// Build output around the first error, with secrets masked. Copy takes the whole masked log.
 struct BuildLogView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject var store: PhoneStore
     let project: PhoneProject
     let record: DeployRecord?
@@ -169,7 +170,7 @@ struct BuildLogView: View {
                                     // Clearing the search goes back to the excerpt: its own line number then.
                                     let line = showAll ? at : (log.errorAt ?? at)
                                     find = ""
-                                    withAnimation { scroller.scrollTo(line, anchor: .center) }
+                                    withAnimation(reduceMotion ? nil : .default) { scroller.scrollTo(line, anchor: .center) }
                                 }
                                 ShareLink(item: FailureHint.shareText(project: project.shownName, platform: project.provider.rawValue,
                                                                       lines: log.lines, errorAt: log.errorAt, german: appIsGerman)) {

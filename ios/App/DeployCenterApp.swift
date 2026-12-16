@@ -22,8 +22,9 @@ struct DeployCenterApp: App {
                 if p == .background { Background.schedule(); delegate.store.lockIfWanted() }
                 if p == .active { Donations.waiting() }
             }
-            // iPad with a keyboard: ⌘R reads everything again, ⌘D deploys the selected project, ⌘, opens Settings.
-            .commands { DeployCommands() }
+            // iPad with a keyboard: ⌘R reads everything again, ⌘D deploys the selected project, ⌘, opens Settings;
+            // ⌘1–4 filter, ⌘[ goes back, ⌘P pins (Shortcuts.swift).
+            .commands { DeployCommands(); ListCommands() }
     }
 }
 

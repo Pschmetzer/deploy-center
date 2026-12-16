@@ -1,0 +1,59 @@
+// Deploy Center for iPad with a keyboard: the list's commands and the list of all shortcuts for Settings.
+
+import SwiftUI
+
+/// What the list offers the keyboard: its filters, and pinning the selected project.
+struct ListActions {
+    let filter: (ListShortcut) -> Void
+    let pin: (() -> Void)?
+}
+extension FocusedValues {
+    @Entry var listActions: ListActions?
+    /// The window's selected project: clearing it goes back to the list.
+    @Entry var selectedKey: Binding<String?>?
+}
+
+extension ListShortcut {
+    var title: String {
+        switch self {
+        case .all: L("All projects", "Alle Projekte")
+        case .waiting: L("Waiting", "Wartend")
+        case .building: L("Building", "Baut")
+        case .failed: L("Failed", "Fehler")
+        }
+    }
+}
+
+struct ListCommands: Commands {
+    @FocusedValue(\.listActions) private var list
+    @FocusedValue(\.selectedKey) private var selected
+    var body: some Commands {
+        CommandGroup(after: .sidebar) {
+            ForEach(ListShortcut.allCases, id: \.self) { s in
+                Button(s.title) { list?.filter(s) }
+                    .keyboardShortcut(KeyEquivalent(Character("\(s.rawValue)"))).disabled(list == nil)
+            }
+            Button(L("Back to the list", "Zurück zur Liste")) { selected?.wrappedValue = nil }
+                .keyboardShortcut("[").disabled(selected?.wrappedValue == nil)
+            Button(L("Pin or unpin the selected project", "Ausgewähltes Projekt anheften oder lösen")) { list?.pin?() }
+                .keyboardShortcut("p").disabled(list?.pin == nil)
+        }
+    }
+}
+
+struct ShortcutsView: View {
+    private var rows: [(String, String)] {
+        [("⌘R", L("Reload", "Neu laden")), ("⌘F", L("Search", "Suchen"))]
+            + ListShortcut.allCases.map { ("⌘\($0.rawValue)", L("Filter: ", "Filter: ") + $0.title) }
+            + [("⌘[", L("Back to the list", "Zurück zur Liste")),
+               ("⌘P", L("Pin or unpin", "Anheften oder lösen")),
+               ("⌘D", L("Deploy the selected project (asks first)", "Ausgewähltes Projekt deployen (fragt vorher)")),
+               ("⌘,", L("Settings", "Einstellungen"))]
+    }
+    var body: some View {
+        List(rows, id: \.0) { row in
+            LabeledContent(row.1) { Text(row.0).font(.body.monospaced()) }
+        }
+        .navigationTitle(L("Keyboard shortcuts", "Tastaturkürzel"))
+    }
+}

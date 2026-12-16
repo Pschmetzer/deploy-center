@@ -32,7 +32,7 @@ struct SystemKeychain: KeychainBackend {
     func write(_ key: String, _ value: Data, group: String?) -> OSStatus {
         let base = query(key, group: group)
         let attrs: [String: Any] = [kSecValueData as String: value,
-                                    kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]
+                                    kSecAttrAccessible as String: Keychain.protection(strict: Keychain.strict)]
         let u = SecItemUpdate(base as CFDictionary, attrs as CFDictionary)
         guard u == errSecItemNotFound else { return u }
         var add = base
@@ -58,6 +58,14 @@ enum Keychain {
     }()
     /// The team group of the Mac link (where older versions wrote the keys).
     nonisolated(unsafe) static var sharedGroup: String? = PhoneLink.group
+
+    /// Settings → "Strict protection": keys readable only while the device is unlocked. Takes effect for a
+    /// key when it is written, so the switch writes every key again.
+    static let strictKey = "strictKeys"
+    static var strict: Bool { UserDefaults.standard.bool(forKey: strictKey) }
+    static func protection(strict: Bool) -> CFString {
+        strict ? kSecAttrAccessibleWhenUnlockedThisDeviceOnly : kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+    }
 
     static func get(_ key: String) -> String? {
         if case .found(let v) = lookup(key) { return v }
@@ -91,8 +99,8 @@ enum Keychain {
         }
     }
 
-    /// An empty value deletes the item. "After first unlock" so the background refresh can read it;
-    /// "this device only" so it never leaves the phone, not even in a backup.
+    /// An empty value deletes the item. "After first unlock" so the background refresh can read it (unless
+    /// strict protection is on); "this device only" so it never leaves the phone, not even in a backup.
     @discardableResult
     static func set(_ key: String, _ value: String) -> Bool {
         let v = value.trimmingCharacters(in: .whitespacesAndNewlines)
