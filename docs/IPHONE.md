@@ -99,6 +99,16 @@ before it asks again: immediately, 1 or 5 minutes. A longer wait protects less, 
 in widgets, notifications, the lock screen, Siri answers, quick actions and Spotlight (which then holds nothing). With
 "Unlock on open" on, the names outside the app are hidden too. Showing the names again asks for Face ID.
 
+## What the iPhone app does not do
+
+| Not there | Why |
+|---|---|
+| Hosts other than Vercel and Render | the Mac app and the CLI cover more hosts; the phone app and its widgets read only these two (and GitHub) |
+| Push notifications | there is no server of ours to send them: the app checks in the background when iOS allows it, so a note can come late |
+| A deploy by voice | Siri answers from the last saved state; a deploy always needs a tap and Face ID |
+| An Apple Watch app | none exists |
+| Keys inside widgets | widgets hold no keys; a deploy button in a widget only opens the app's question |
+
 ## When something does not work
 
 | What you see | Usual cause | Fix |
