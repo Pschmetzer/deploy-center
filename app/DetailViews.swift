@@ -939,7 +939,7 @@ struct ProjectDetail: View {
                                 }
                             }
                         if c.byAgent {
-                            Text("Agent").font(.caption2.weight(.medium)).padding(.horizontal, 5).padding(.vertical, 1)
+                            Text(L("Agent", "Agent")).font(.caption2.weight(.medium)).padding(.horizontal, 5).padding(.vertical, 1)
                                 .background(Capsule().fill(Color.secondary.opacity(0.15)))
                                 .help(L("A coding agent co-authored this commit", "Ein Coding-Agent hat an diesem Commit mitgearbeitet"))
                                 .accessibilityLabel(L("Coding agent commit", "Commit eines Coding-Agenten"))
