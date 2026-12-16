@@ -1,6 +1,6 @@
 # shellcheck shell=bash
-# lib/x-failing.sh — `deploys failing [--json]`: only the projects that fail right now, from the journal, without any
-# network call: a project fails when its newest start or failure is a failure. With the time since and the reason.
+# lib/x-failing.sh — `deploys failing [--json]`: only the projects that fail right now, from the journal (only pull requests
+# in it are checked on GitHub): a project fails when its newest start or failure is a failure. With the time since and the reason.
 #
 # Exit 1 when one fails, so a cron job, a shell prompt or a CI step can ask in a few milliseconds. `deploys status` asks the
 # platforms (slow, needs keys); `deploys handover` is a report. A failure acknowledged with `deploys ack` is marked;
@@ -17,7 +17,7 @@ failing_from() {
     def key: ((.platform // "") | clean) + "/" + ((.name // "") | clean);
     [ split("\n")[] | fromjson? | select(type == "object") | . + {t: ts} | select(.t != null and .t <= $now) ] as $all
     | ($all | map(select(.result == "ack"))) as $acks
-    | $all | map(select(started or .result == "failed"))
+    | $all | map(select(started or .result == "failed" or (.platform == "github" and (.result | IN("merged", "resolved", "updated", "closed")))))
     | group_by(key)
     | map(sort_by(.t) | last | select(.result == "failed") | (.name // "" | clean) as $n | (.platform // "" | clean) as $pf | .t as $ft
         | {project: key, platform: (.platform // "" | clean), name: $n, failedAt: .at, t: .t,
@@ -55,6 +55,20 @@ failing_people() {
     | . + {onCall: (if $oc == "" then null else $oc end)}' <<<"$1" 2>/dev/null || printf '%s\n' "$1"
 }
 
+# A pull request merged or closed elsewhere leaves nothing in the journal: GitHub is asked, only for the pull requests
+# listed (at most 20); no answer keeps the row. Everything else stays offline.
+failing_open_prs() {  # failing_open_prs <failing JSON>
+  local out="$1" n st
+  command -v gh >/dev/null 2>&1 || { printf '%s\n' "$out"; return 0; }
+  while IFS= read -r n; do
+    [[ "$n" =~ ^([A-Za-z0-9._-]+/[A-Za-z0-9._-]+)#([0-9]+)$ ]] || continue
+    st="$(perl -e 'alarm 10; exec @ARGV' gh pr view "${BASH_REMATCH[2]}" --repo "${BASH_REMATCH[1]}" --json state -q .state </dev/null 2>/dev/null)" || continue
+    case "$st" in MERGED|CLOSED) out="$(jq -c --arg n "$n" '.projects |= map(select(.name != $n or .platform != "github"))
+      | .failing = (.projects | length) | .acknowledged = (.projects | map(select(.ack != null)) | length)' <<<"$out")" ;; esac
+  done < <(jq -r '[.projects[] | select(.platform == "github") | .name][0:20][]' <<<"$out")
+  printf '%s\n' "$out"
+}
+
 x_failing_main() {
   local jf now out only="" all=0
   while [ "$#" -gt 0 ]; do
@@ -72,6 +86,7 @@ x_failing_main() {
     out="$(jq -c --argjson i "$(ignored_list)" '.projects |= map(select(((.name as $n | $i | index($n)) or ((((.platform // "") | ascii_downcase) + ":" + (.name // "")) as $q | $i | index($q))) | not))
       | .failing = (.projects | length) | .acknowledged = (.projects | map(select(.ack != null)) | length)' <<<"$out")" || die "Could not read the journal"
   fi
+  out="$(failing_open_prs "$out")"
   out="$(failing_people "$out")"
   if [ "${json:-0}" = 1 ]; then jq . <<<"$out"; else failing_print <<<"$out"; fi
   [ "$(jq -r .failing <<<"$out")" = 0 ]
