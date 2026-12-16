@@ -23,7 +23,7 @@ af_cfg_main() {  # af_cfg_main on|off|status [--json]
   esac
 }
 
-af_heads() { DEPLOYS_NO_GITHUB= with_heads <<<"$all"; }
+af_heads() { DEPLOYS_NO_GITHUB="" with_heads <<<"${all:?}"; }
 af_preview_build() { "$SELF" vercel deploy-json "$1" --preview --sha "$2"; }  # <project> <sha>
 # <deploy id>: ready, failed, canceled or building. `vercel status` takes the id alone and answers JSON.
 af_preview_status() { "$SELF" vercel status "$1" | jq -r '.state // "" | if . == "READY" then "ready" elif . == "ERROR" then "failed" elif . == "CANCELED" then "canceled" else "building" end'; }
@@ -69,6 +69,7 @@ af_main_check() {
   AF_MAIN_CANDS="$(jq -c --argjson s "$state" '.[] | select(.platform == "vercel" and (.latestState // .lastState) != "ERROR") | . as $r
     | ($s[.name] // {}) as $e | select($e.state == "red" and $e.redSince != null)
     | . + {latestId:$e.id, latestSha:$e.sha, latestState:"ERROR", preview:true}' <<<"$all")"
+  : "${AF_MAIN_CANDS:-}"   # read by autofix_run
 }
 
 # What the fire record keeps beyond the facts (state on stdin): bisect from the second attempt, preview.

@@ -106,7 +106,7 @@ af_local_run() {
   fi
   af_local_update "$did" '{"step":"claude"}'
   # A bisect hand-over builds nothing on this Mac (the preview builds found the commit): no build commands.
-  report="$(if [ "$(echo "$f" | jq -r '.bisect == true or .kind == "rootcause"')" = true ]; then SCAN_TOOLS=(Read Grep Glob Edit Write MultiEdit TodoWrite "Bash(git status*)" "Bash(git diff*)" "Bash(git log*)" "Bash(git show*)" "Bash(ls *)" "Bash(npx vitest run *)" "Bash(npx vitest related *)"); fi
+  report="$(if [ "$(echo "$f" | jq -r '.bisect == true or .kind == "rootcause"')" = true ]; then SCAN_TOOLS=(Read Grep Glob Edit Write MultiEdit TodoWrite "Bash(git status*)" "Bash(git diff*)" "Bash(git log*)" "Bash(git show*)" "Bash(ls *)" "Bash(npx vitest run *)" "Bash(npx vitest related *)"); : "${SCAN_TOOLS[@]}"; fi
     SCAN_MODEL="$(claude_model autofix "${DEPLOYS_SCAN_MODEL:-sonnet}")" SC_RAW="$dir/$did.json" sc_claude "$work" "$(af_local_prompt)" "$AFL_PAY" 2>>"$dir/$did.err")" || true
   # What the allow list refused: kept, so a build Claude could not run can be allowed next time.
   jq -r '.permission_denials[]? | "denied: " + ((.tool_input.command // .tool_name) | tostring | .[0:200])' "$dir/$did.json" >> "$dir/$did.err" 2>/dev/null || true

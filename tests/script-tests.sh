@@ -846,7 +846,7 @@ all_before="$ALL"; af_reset; rm -f "$DEPLOYS_CONFIG/autofix-bisect.json"
 af_commits() { echo '["c1","c2","c3","c4"]'; }
 af_preview_build() { echo "preview $2" >> "$CALLS"; echo "{\"id\":\"pv-$2\"}"; }
 af_preview_status() { case "$1" in pv-c1|pv-c2) echo ready ;; *) echo failed ;; esac; }
-af_logs() { printf 'log of %s\n' "$2"; }
+af_logs() { printf 'log of %s\n' "${2:-}"; }
 printf 'mode: bisect\nlast green commit: aaaa111\n' > "$tmp/bp"
 row='{"repo":"me/web"}'
 step() { now=$(date +%s); dry=""; af_bisect_step vercel web 2 ffff999 "$tmp/bp" "$row" >/dev/null && echo fire || echo wait; }

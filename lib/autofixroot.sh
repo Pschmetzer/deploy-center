@@ -26,14 +26,14 @@ af_root_payload() {  # <platform> <project> <class> <now> <repo> <branch>
 af_root_check() {
   local plat p class n row repo br did day text resp code fire eng trig
   eng="$(af_engine)"; trig="$(af_routine)"
-  [ -z "${dry:-}" ] || { echo "$st" | af_root_due "$now" | awk -F'\t' '{printf "autofix (dry run): would look for the cause of %s x %s in %s.\n", $4, $3, $2}'; return 0; }
+  [ -z "${dry:-}" ] || { echo "$st" | af_root_due "${now:?}" | awk -F'\t' '{printf "autofix (dry run): would look for the cause of %s x %s in %s.\n", $4, $3, $2}'; return 0; }
   [ $(( now - $(cat "$(af_root_stamp)" 2>/dev/null || echo 0) )) -ge 86400 ] || return 0
   echo "$now" > "$(af_root_stamp)"
   while IFS=$'\t' read -r plat p class n; do
     [ -n "$p" ] || continue
     af_stopped "$plat" "$p" && continue
     [ "$eng" != local ] || [ -z "$(prs_brake 2>/dev/null || true)" ] || { rm -f "$(af_root_stamp)"; break; }   # busy Mac: next run
-    row="$(jq -c --arg pl "$plat" --arg p "$p" '[.[] | select(.platform == $pl and .name == $p and .repo != null)][0] // empty' <<<"$all")"
+    row="$(jq -c --arg pl "$plat" --arg p "$p" '[.[] | select(.platform == $pl and .name == $p and .repo != null)][0] // empty' <<<"${all:?}")"
     [ -n "$row" ] || continue
     repo="$(jq -r .repo <<<"$row")"; br="$(jq -r '.ref // "main"' <<<"$row")"
     [ "$(githost_of "$repo")" = github ] || continue
