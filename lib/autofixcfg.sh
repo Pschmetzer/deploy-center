@@ -150,6 +150,7 @@ af_green_sweep() {
   local green k
   green="$(echo "$all" | jq -c '[.[] | select((.latestState // .lastState // "") | IN("READY", "live", "ready") or ((.platform | IN("vercel", "render") | not) and .phase == "ready")) | .platform + "/" + .name]' 2>/dev/null)" || return 0
   [ -n "$green" ] || return 0
+  ! declare -F af_main_red >/dev/null || green="$(jq -c --argjson r "$(af_main_red)" '. - $r' <<<"$green")"
   st="$(echo "$st" | jq -c --argjson g "$green" '.fires |= map(if ((.platform // "") + "/" + .project) as $k | $g | index($k) then .green = true else . end)')"
   [ -n "${dry:-}" ] || [ ! -f "$(af_stop_file)" ] || af_stop_edit 'with_entries(select(.key as $k | $g | index($k) | not))' --argjson g "$green"
 }
@@ -189,6 +190,11 @@ af_escalation() {  # <platform> <project> <attempt> <red sha>
     | ([$h | to_entries[] | select(.value.state | IN("READY", "live", "deactivated")) | .key][0]) as $g
     | if $g == null then "\t" else
         ($h[$g].commit // "") + "\t" + ([$h[:$g][] | select(.state | IN("ERROR", "build_failed", "pre_deploy_failed", "update_failed")) | .commit // empty] | last // "") end' 2>/dev/null)" || shas=""
+  # A red main (preview builds) brings its own anchor: the last main commit that built.
+  if declare -F af_main_state >/dev/null && [ "$1" = vercel ]; then
+    local own; own="$(af_main_state | jq -r --arg p "$2" '.[$p] | select(.redSince != null and .green != null) | .green + "\t" + .redSince')"
+    [ -z "$own" ] || shas="$own"
+  fi
   [ -n "$shas" ] || shas=$'\t'
   local good="${shas%%$'\t'*}" red="${shas#*$'\t'}"
   printf '\nmode: bisect\nattempt: %s\nlast green commit: %s\nfirst red commit: %s\n' "$3" \

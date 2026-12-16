@@ -613,6 +613,8 @@ struct AutofixReport: Decodable {
     var health: Health? = nil
     /// "local" (Claude on this Mac, the default) or "cloud" (the routine; newer scripts).
     var engine: String? = nil
+    /// Projects whose main fails its preview build (`autofix main on`): name → first red commit.
+    var mainRed: [String: String] = [:]
     /// The routine starts sessions that open no PR (none of the newest 5+): "working" would be a lie.
     var routineBroken: Bool { health?.broken == true }
     /// A routine and its token are set: `deploys autofix --only` can hand a build over.
@@ -633,8 +635,9 @@ struct AutofixReport: Decodable {
         persist = ((try? c.decodeIfPresent(Bool.self, forKey: .persist)) ?? nil) ?? false
         health = (try? c.decodeIfPresent(Health.self, forKey: .health)) ?? nil
         engine = (try? c.decodeIfPresent(String.self, forKey: .engine)) ?? nil
+        mainRed = ((try? c.decodeIfPresent([String: String].self, forKey: .mainRed)) ?? nil) ?? [:]
     }
-    private enum K: String, CodingKey { case routine, token, fires, scheduled, pathMissing, summary, everyMinutes, limits, persist, health, engine }
+    private enum K: String, CodingKey { case routine, token, fires, scheduled, pathMissing, summary, everyMinutes, limits, persist, health, engine, mainRed }
 
     /// The newest hand-over of this row. Fires name the project (a Render service by its name, not its id).
     func newest(for i: Item) -> Fire? {

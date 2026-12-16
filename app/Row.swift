@@ -50,6 +50,8 @@ struct Row: View {
     var onUnpause: (() -> Void)? = nil
     @State private var confirmingUnpause = false
     var onDismissAutofix: (() -> Void)? = nil
+    /// The first commit at which main stopped building (preview builds after merges).
+    var mainRedSince: String? = nil
     var colorTag: String? = nil
     /// Commits came in since the app was last left (`SeenHeads`).
     var unread = false
@@ -155,6 +157,11 @@ struct Row: View {
                     keyFigure
                     AgentChips(autofix: autofix, allowedUntil: allowedUntil, fire: autofixFire, busy: autofixBusy, onFix: onAutofix, onDeployMerged: onDeployMerged,
                                onDismiss: onDismissAutofix)
+                    if let mainRedSince {
+                        Label(L("main is red since \(String(mainRedSince.prefix(7)))", "main ist rot seit \(String(mainRedSince.prefix(7)))"), systemImage: "xmark.octagon")
+                            .font(.caption.weight(.semibold)).foregroundStyle(Color.warningText).lineLimit(1)
+                            .help(L("The preview build of main fails. Production is not affected.", "Der Preview-Build von main schlägt fehl. Die Live-Seite ist nicht betroffen."))
+                    }
                     if item.paused {
                         Label(L("Paused", "Pausiert"), systemImage: "pause.circle.fill")
                             .font(.caption.weight(.semibold)).foregroundStyle(Color.warningText).lineLimit(1)
