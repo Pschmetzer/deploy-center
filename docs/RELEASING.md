@@ -56,3 +56,9 @@ is the simple and safe choice.
 | The upload failed half way | `./release.sh --publish-only` publishes the zip already in `dist/` without building again. |
 | Published, but the appcast or the tap step failed | `./release.sh --finish` writes the appcast, cask and formula for the zip in `dist/` and changes nothing on GitHub. |
 | The files of a public release must be replaced | `./release.sh --publish-only --force-republish`, only when you are sure: people may have downloaded the old ones. |
+
+## The IndexNow key file is public
+
+`site/4747785d1fcf908f9504c58a9a66de5a.txt` holds the IndexNow key. IndexNow requires the key to be served from the site so
+that search engines can check it, so it is public on purpose and not a secret. `scripts/check-secrets.py` does not report it.
+Do not reuse it for anything else.

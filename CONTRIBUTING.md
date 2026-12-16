@@ -1,5 +1,7 @@
 # Contributing
 
+[English](CONTRIBUTING.md) · [Deutsch](CONTRIBUTING.de.md)
+
 Thanks for helping. Small, focused pull requests are easiest to review. For a bigger change,
 open an issue first.
 
