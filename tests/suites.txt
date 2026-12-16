@@ -84,3 +84,4 @@ tests/joblock-tests.sh
 tests/cli/claude-browser.sh
 tests/cli-early-tests.sh
 tests/site-tests.sh full
+tests/cli-features-tests.sh

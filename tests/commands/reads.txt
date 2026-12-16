@@ -16,6 +16,7 @@ build-cache
 buildtimes
 bursts
 by-platform
+cache
 cache-check
 calendar
 certs
