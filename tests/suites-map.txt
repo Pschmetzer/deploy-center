@@ -382,6 +382,8 @@ tests/buildcache-tests.sh lib/x-build-cache.sh
 tests/buildcache-tests.sh deploys
 tests/cli-features-tests.sh deploys
 tests/cli-features-tests.sh lib/*
+tests/cli-dst-tests.sh lib/x-snooze.sh
+tests/cli-dst-tests.sh lib/x-deploy-at.sh
 tests/hardening-tests.sh deploys
 tests/hardening-tests.sh lib/*
 tests/hardening-tests.sh providers/*
