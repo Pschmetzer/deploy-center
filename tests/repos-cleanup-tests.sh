@@ -1,5 +1,5 @@
 #!/bin/bash
-# Tests for the weekly cleanup `deploys repos clean` (lib/repos.sh): one made-up repo with a local bare origin and
+# Tests for the daily cleanup `deploys repos clean` (lib/repos.sh): one made-up repo with a local bare origin and
 # worktrees in every state, stub gh and claude on PATH, made-up session files. Nothing leaves the temporary folder.
 # Run: bash tests/repos-cleanup-tests.sh
 . "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
@@ -92,7 +92,7 @@ expect "dirty work untouched" "$(g "$W/dirty" status --porcelain)" " M a.txt"
 expect "journal: worktree" "$(grep -c 'worktree .*merged removed (merged)' "$tmp/journal.jsonl")" 1
 expect "journal: branches, one line" "$(grep -c '3 merged branches of app deleted' "$tmp/journal.jsonl")" 1
 expect "branch log: name and commit" "$(awk -F'\t' '$3 == "b-merged" {print $4}' "$tmp/config/repos-clean-branches.log")" "$(git --git-dir="$tmp/origin.git" rev-parse main)"
-expect "journal: summary" "$(grep -c 'Weekly cleanup: removed 4 worktrees and 3 merged branches' "$tmp/journal.jsonl")" 1
+expect "journal: summary" "$(grep -c 'Daily cleanup: removed 4 worktrees and 3 merged branches' "$tmp/journal.jsonl")" 1
 expect "last result" "$(jq -r '.applied' "$tmp/config/repos-clean-last.json")" true
 expect "second run: nothing" "$(D repos clean --yes --json | jq -r '.summary | "\(.worktrees) \(.branches)"')" "0 0"
 
@@ -104,11 +104,10 @@ j="$(D repos clean --yes --json)"
 expect "rescued first" "$(jq -r .rescued <<<"$j"):$(git --git-dir="$tmp/origin.git" branch --list 'rescue/leftover-*' | wc -l | tr -d ' ')" "3:1"
 expect "rescued folder kept" "$(kept leftover):$([ -f "$W/leftover/w.txt" ] && echo here)" "uncommitted changes:here"
 
-# --scheduled: only on Sundays or a week after the last one (the weekday is set, so this runs on any day)
-case "$(DEPLOYS_TEST_WEEKDAY=3 D repos clean --yes --scheduled)" in "Not today"*) ok "scheduled: waits for Sunday" ;; *) fail "scheduled: waits for Sunday" "ran" ;; esac
-case "$(DEPLOYS_TEST_WEEKDAY=7 D repos clean --yes --scheduled)" in "Not today"*) fail "scheduled: runs on a Sunday" "waited" ;; *) ok "scheduled: runs on a Sunday" ;; esac
-echo 1 > "$tmp/config/repos-clean.stamp"
-case "$(DEPLOYS_TEST_WEEKDAY=3 D repos clean --yes --scheduled)" in *"Removed:"*) ok "scheduled: catches up after a week" ;; *) fail "scheduled: catches up" "$(DEPLOYS_TEST_WEEKDAY=3 D repos clean --yes --scheduled)" ;; esac
+# --scheduled: once a day
+case "$(D repos clean --yes --scheduled)" in "Not now"*) ok "scheduled: once a day" ;; *) fail "scheduled: once a day" "ran" ;; esac
+echo 1 > "$DEPLOYS_CONFIG/repos-clean.stamp"
+case "$(D repos clean --yes --scheduled)" in *"Removed:"*) ok "scheduled: runs again the next day" ;; *) fail "scheduled: runs again" "did not run" ;; esac
 expect "usage" "$(D repos clean --bogus 2>&1 >/dev/null | grep -c Usage)" 1
 
 # A launchctl stand-in and a test folder: the job file is checked on Linux too.

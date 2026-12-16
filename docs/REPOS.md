@@ -99,7 +99,7 @@ The automatic mode takes the folders `stranded` lists and rescues, without askin
 archived or that were not touched for 24 hours. Every refusal above stays, and it adds its own: never a folder a running
 Claude Code session works in (the session files and `claude agents --json`), never a public repo or one whose
 visibility `gh` cannot tell (pushing there publishes the work: rescue those by hand, or set `"public": true`), at most
-3 rescues per run and 10 per day. Right before each push it asks again which sessions run and whether the repo is still private; when `claude agents --json` gives no answer, the run (and the weekly cleanup) does nothing. A refusal is journaled once, not every hour; each run ends with one summary line in
+3 rescues per run and 10 per day. Right before each push it asks again which sessions run and whether the repo is still private; when `claude agents --json` gives no answer, the run (and the daily cleanup) does nothing. A refusal is journaled once, not every hour; each run ends with one summary line in
 the journal and its result in `rescue-last.json`. Settings, all optional, in `rescue.json` in the config folder:
 `{"auto":true,"perRun":3,"perDay":10,"idleHours":24,"public":false}` (`schedule on` sets `auto`, `off` clears it).
 Without `"auto": true`, `--auto --yes` does nothing.
@@ -108,12 +108,12 @@ In the menu bar, "Left-behind work: N folders" lists them (scanned once an hour,
 on one shows what would be pushed and asks; only then it pushes and opens the draft pull request. A folder from an
 archived session that is new in the list gets a notification; the first scan is silent.
 
-## The weekly cleanup
+## The daily cleanup
 
 ```bash
 deploys repos clean                  # what would go and how much space it frees; nothing changes
 deploys repos clean --yes            # do it
-deploys repos clean schedule on      # Sundays at 04:00 (a Mac that was off catches up the next day); off, status
+deploys repos clean schedule on      # daily at 04:00; off, status
 ```
 
 `repos sync` leaves the worktrees under `.claude/worktrees` alone, and branches pile up. Once a week `repos clean`:
