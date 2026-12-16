@@ -98,7 +98,7 @@ deno_ready() { command -v curl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 
 # deno_projects: every project as one array, 100 per page (limit/page), at most 20 pages. A page that
 # repeats the first project of the one before (an API that ignores page) ends the read.
 deno_projects() {
-  local org out all="[]" page=1 n first prev=""
+  local org out pages="" page=1 n first prev=""
   org="$(deno_org)" || return 1
   while :; do
     out="$(deno_call GET "/organizations/$org/projects?limit=100$([ "$page" = 1 ] || printf '&page=%s' "$page")")" || return 1
@@ -106,12 +106,12 @@ deno_projects() {
     n="$(printf '%s' "$out" | jq 'length')"
     first="$(printf '%s' "$out" | jq -r '.[0].name // ""')"
     [ -z "$prev" ] || [ "$first" != "$prev" ] || break
-    all="$(printf '%s' "$out" | jq -c --argjson a "$all" '$a + .')"
+    pages="$pages$(printf '%s' "$out" | jq -c '.')"$'\n'  # joined through stdin below: --argjson is capped near 128 KiB
     [ "$n" -ge 100 ] || break
     [ "$page" -lt 20 ] || { echo "Deno Deploy: more than 2000 projects, stopped reading" >&2; return 1; }
     prev="$first"; page=$((page + 1))
   done
-  printf '%s' "$all"
+  printf '%s' "$pages" | jq -cs 'add // []'
 }
 
 deno_deployments() {  # deno_deployments <project id> [n]: newest first (20 unless n is given)
@@ -166,7 +166,7 @@ deno_json() {
     [ -n "$name" ] || continue
     n=$((n + 1))
     (
-      if ds="$(deno_deployments_prod "$name" 2>&1)"; then row="$(jq -nc --arg n "$name" --argjson ds "$ds" '{name:$n, ds:$ds}')"
+      if ds="$(deno_deployments_prod "$name" 2>&1)"; then row="$(printf '%s' "$ds" | jq -c --arg n "$name" '{name:$n, ds:.}')"
       else row="$(jq -nc --arg n "$name" --arg e "$ds" '{name:$n, ds:[], err:$e}')"; fi
       printf '%s\n' "$row" > "$tmpd/$n"
     ) &

@@ -1,0 +1,1 @@
+- Hosts with many projects or services (Koyeb, Deno Deploy, Northflank, Railway, Fly.io, GitHub Pages) no longer fail with "Argument list too long" on Linux, in Docker and in the GitHub Action: long lists are joined without passing them as one argument.

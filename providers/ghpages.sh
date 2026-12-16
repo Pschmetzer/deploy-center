@@ -151,7 +151,8 @@ ghpages_json() {
         fi
         if pg="$(ghpages_call GET "/repos/$repo/pages" 2>&1)" && printf '%s' "$pg" | jq -e 'type == "object"' >/dev/null 2>&1; then :
         else pg='null'; fi
-        row="$(jq -nc --argjson s "$s" --argjson r "$run" --argjson p "$pg" '{site:$s, runs:$r, pages:$p}')"
+        # Runs go in through stdin (a 30-run answer is ~150 KB, over the --argjson argument limit).
+        row="$(printf '%s\n%s\n' "$run" "$pg" | jq -sc --argjson s "$s" '{site:$s, runs:.[0], pages:.[1]}')"
       else
         row="$(jq -nc --argjson s "$s" --arg e "$run" '{site:$s, runs:[], pages:null, err:$e}')"
       fi

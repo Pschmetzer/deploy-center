@@ -71,18 +71,19 @@ koyeb_ready() { command -v curl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1
 
 # koyeb_services: every service as {"services":[...]}, 100 per page (limit/offset), at most 20 pages.
 koyeb_services() {
-  local out all='{"services":[]}' off=0 n page=0 q
+  local out pages="" off=0 n page=0 q
   while :; do
     q="limit=100"; [ "$off" = 0 ] || q="$q&offset=$off"
     out="$(koyeb_call GET "/services?$q")" || return 1
     printf '%s' "$out" | jq -e '.services | type == "array"' >/dev/null 2>&1 || { echo "Koyeb answered without a service list" >&2; return 1; }
     n="$(printf '%s' "$out" | jq '.services | length')"
-    all="$(printf '%s' "$out" | jq -c --argjson a "$all" '{services: ($a.services + .services)}')"
+    # Pages are joined through stdin (jq -s), never as an --argjson argument: that is capped near 128 KiB.
+    pages="$pages$(printf '%s' "$out" | jq -c '.services')"$'\n'
     [ "$n" -ge 100 ] || break
     page=$((page + 1)); [ "$page" -lt 20 ] || { echo "Koyeb: more than 2000 services, stopped reading" >&2; return 1; }
     off=$((off + n))
   done
-  printf '%s' "$all"
+  printf '%s' "$pages" | jq -cs '{services: (add // [])}'
 }
 
 koyeb_has() {

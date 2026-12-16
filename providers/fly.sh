@@ -122,7 +122,7 @@ fly_json() {
     [ -n "$name" ] || continue
     n=$((n + 1))
     (
-      if ms="$(fly_machines "$name" 2>&1)"; then row="$(jq -nc --arg n "$name" --argjson ms "$ms" '{name:$n, ms:$ms}')"
+      if ms="$(fly_machines "$name" 2>&1)"; then row="$(printf '%s' "$ms" | jq -c --arg n "$name" '{name:$n, ms:.}')"
       else row="$(jq -nc --arg n "$name" --arg e "$ms" '{name:$n, ms:[], err:$e}')"; fi
       printf '%s\n' "$row" > "$tmpd/$n"
     ) &

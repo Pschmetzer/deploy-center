@@ -114,7 +114,8 @@ railway_items() {
   # Projects come 50 at a time; pageInfo says whether another page follows (at most 20 pages).
   while [ "$n" -lt 20 ]; do
     d="$(railway_gql "$RAILWAY_LIST_Q" "$(jq -nc --arg a "$after" 'if $a == "" then {} else {a:$a} end')")" || return 1
-    all="$(jq -nc --argjson a "$all" --argjson b "$d" '$a | .projects.edges += ($b.projects.edges // [])' 2>/dev/null)" \
+    # Both documents go in through stdin: --argjson is capped near 128 KiB, a 50-project page is not.
+    all="$(printf '%s\n%s\n' "$all" "$d" | jq -sc '.[0] as $a | .[1] as $b | $a | .projects.edges += ($b.projects.edges // [])' 2>/dev/null)" \
       || { echo "Railway answered without a project list" >&2; return 1; }
     more="$(printf '%s' "$d" | jq -r 'if .projects.pageInfo.hasNextPage == true then (.projects.pageInfo.endCursor // "") else "" end' 2>/dev/null)"
     [ -n "$more" ] && [ "$more" != "$after" ] || break
@@ -129,7 +130,7 @@ railway_items() {
     pn=0
     while [ -n "$cur" ] && [ "$pn" -lt 20 ]; do
       pd="$(railway_gql "$RAILWAY_SERVICES_Q" "$(jq -nc --arg p "$pid" --arg a "$cur" '{p:$p, a:$a}')")" || break
-      all="$(jq -nc --argjson a "$all" --argjson b "$pd" --arg p "$pid" '$a | .projects.edges |= map(if .node.id == $p then
+      all="$(printf '%s\n%s\n' "$all" "$pd" | jq -sc --arg p "$pid" '.[0] as $a | .[1] as $b | $a | .projects.edges |= map(if .node.id == $p then
           .node.services.edges += ($b.project.services.edges // []) | .node.services.pageInfo = ($b.project.services.pageInfo // {hasNextPage:false}) else . end)' 2>/dev/null)" || break
       more="$(printf '%s' "$pd" | jq -r 'if .project.services.pageInfo.hasNextPage == true then (.project.services.pageInfo.endCursor // "") else "" end' 2>/dev/null)"
       [ "$more" != "$cur" ] || break
