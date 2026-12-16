@@ -117,5 +117,8 @@ in widgets, notifications, the lock screen, Siri answers, quick actions and Spot
 | "The key from the Mac was refused" | the Mac's Vercel token for the phone was deleted or expired | make a new one in the Mac app (Settings → iPhone) |
 | The QR code is refused | it was made more than 90 seconds ago | show a new one on the Mac |
 | No notifications | they are off for Deploy Center | the app says "Notifications are off for Deploy Center. Open Settings …" |
+| Notes come late or not at all | Background App Refresh is off for Deploy Center, or Low Power Mode is on; there is no server, so only iOS decides when the app may check | turn Background App Refresh on and Low Power Mode off; Settings in the app says which one it is |
+| No Live Activity for a deploy | "Live Activities are off for Deploy Center in iOS" (Settings in the app shows this) | switch them on in the iOS Settings for Deploy Center; the end of the deploy still comes as a notification |
+| A widget shows nothing or old figures | widgets show the last saved state, with its age, and iOS decides how often they reload | open the app, or tap "Refresh now" in the Control Center control |
 
 More in [TROUBLESHOOTING.md](TROUBLESHOOTING.md) and the [FAQ](FAQ.md).
