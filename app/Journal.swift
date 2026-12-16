@@ -274,9 +274,40 @@ enum Journal {
         return (size?.intValue ?? 0) > 1
     }
 
-    /// Oldest first.
+    private static let cacheLock = NSLock()
+    private static var loadCache: [Int: (key: String, list: [JournalEntry])] = [:]
+    /// Path, time, size and file number of the journal, the parked lines and the archives.
+    private static func filesKey() -> String {
+        ([url, pendingURL] + archives(beside: url)).map { file -> String in
+            let a = try? FileManager.default.attributesOfItem(atPath: file.path)
+            let time = (a?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
+            let size = (a?[.size] as? NSNumber)?.int64Value ?? -1
+            let node = (a?[.systemFileNumber] as? NSNumber)?.int64Value ?? 0
+            return "\(file.path)|\(time)|\(size)|\(node)"
+        }.joined(separator: "\n")
+    }
+
+    /// Oldest first. Decoded again only when one of the files changed.
     static func load(limit: Int) -> [JournalEntry] {
         migrate()
+        // Taken before the read: a line written meanwhile makes the next call read again.
+        let key = filesKey()
+        cacheLock.lock()
+        let hit = loadCache[limit]
+        cacheLock.unlock()
+        if let hit, hit.key == key { return hit.list }
+        let list = read(limit: limit)
+        cacheLock.lock()
+        // Lists of an older state of the files are of no use any more.
+        loadCache = loadCache.filter { $0.value.key == key }
+        // "Load older" asks for ever longer lists that overlap: only a few stay.
+        if loadCache.count >= 3 { loadCache = [:] }
+        loadCache[limit] = (key, list)
+        cacheLock.unlock()
+        return list
+    }
+
+    private static func read(limit: Int) -> [JournalEntry] {
         guard let text = try? String(contentsOf: url, encoding: .utf8) else { return [] }
         let dec = JSONDecoder(); dec.dateDecodingStrategy = .iso8601
         let lines = text.split(separator: "\n")
@@ -302,7 +333,9 @@ enum Journal {
             // A crash between the two writes of a trim leaves a line in both: taken once.
             var seen = Set(all.map(\.id))
             var older: [JournalEntry] = []
-            for file in archives(beside: url) {
+            // Newest month first, and no further back than asked for.
+            for file in archives(beside: url).reversed() {
+                if all.count + older.count >= limit { break }
                 guard let t = try? String(contentsOf: file, encoding: .utf8) else { continue }
                 for l in t.split(separator: "\n") {
                     if let e = try? dec.decode(JournalEntry.self, from: Data(l.utf8)), seen.insert(e.id).inserted { older.append(e) }
@@ -382,12 +415,14 @@ enum Journal {
 
     /// Entries that match a search (project, platform or detail) and a kind; nil kind is all.
     static func filter(_ list: [JournalEntry], text: String, kind: JournalEntry.Kind?,
-                       since: Date? = nil, platform: String? = nil) -> [JournalEntry] {
+                       since: Date? = nil, platform: String? = nil, until: Date? = nil, by: String? = nil) -> [JournalEntry] {
         let t = text.trimmingCharacters(in: .whitespaces)
         return list.filter { e in
             (kind == nil || e.kind == kind)
                 && (since == nil || e.at >= since!)
                 && (platform == nil || e.platform == platform)
+                && (until == nil || e.at < until!)
+                && (by == nil || e.by == by)
                 && (t.isEmpty || e.name.localizedCaseInsensitiveContains(t) || e.platform.localizedCaseInsensitiveContains(t)
                     || (e.detail?.localizedCaseInsensitiveContains(t) ?? false) || (e.note?.localizedCaseInsensitiveContains(t) ?? false)
                     || (e.sha?.localizedCaseInsensitiveContains(t) ?? false) || (e.deployId?.localizedCaseInsensitiveContains(t) ?? false))
@@ -519,13 +554,24 @@ struct JournalView: View {
     @State private var days = 0
     @State private var saveError: String?
     @State private var platform: String?
+    /// Who deployed (the entry's "by"); nil is everyone.
+    @State private var author: String?
+    /// The own period (days == -1).
+    @State private var from = Date().addingTimeInterval(-7 * 86400)
+    @State private var to = Date()
     /// Counts the reads, so an older one that finishes late does not replace a newer one.
     @State private var reads = 0
     @State private var reading = true
 
     private var shown: [JournalEntry] {
-        let since = days > 0 ? Calendar.current.date(byAdding: .day, value: -days, to: Date()) : nil
-        return Journal.filter(entries, text: search, kind: kind, since: since, platform: platform)
+        let cal = Calendar.current
+        var since = days > 0 ? cal.date(byAdding: .day, value: -days, to: Date()) : nil
+        var until: Date? = nil
+        if days < 0 {
+            since = cal.startOfDay(for: from)
+            until = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: to))
+        }
+        return Journal.filter(entries, text: search, kind: kind, since: since, platform: platform, until: until, by: author)
     }
     /// Names in the details are scrubbed in demo mode, like everywhere on screen.
     /// Built once per reload, not on every row's redraw (500 rows would build 250 000 items a pass).
@@ -574,6 +620,7 @@ struct JournalView: View {
                     Text(L("7 days", "7 Tage")).tag(7)
                     Text(L("30 days", "30 Tage")).tag(30)
                     Text(L("90 days", "90 Tage")).tag(90)
+                    Text(L("From – to", "Von – bis")).tag(-1)
                 }.fixedSize()
                 Picker(L("Platform", "Plattform"), selection: $platform) {
                     Text(L("All", "Alle")).tag(String?.none)
@@ -582,6 +629,24 @@ struct JournalView: View {
             }.padding(.horizontal, 12).padding(.bottom, 8)
             // Figures and week count everything: the filters are for the list.
             .disabled((week || stats) && !entries.isEmpty)
+            if days < 0 || entries.contains(where: { !($0.by ?? "").isEmpty }) {
+                HStack {
+                    if days < 0 {
+                        DatePicker(L("From", "Von"), selection: $from, displayedComponents: .date).fixedSize()
+                        DatePicker(L("To", "Bis"), selection: $to, displayedComponents: .date).fixedSize()
+                    }
+                    if entries.contains(where: { !($0.by ?? "").isEmpty }) {
+                        Picker(L("By", "Von wem"), selection: $author) {
+                            Text(L("Everyone", "Alle")).tag(String?.none)
+                            ForEach(Array(Set(entries.compactMap(\.by).filter { !$0.isEmpty })).sorted(), id: \.self) { a in
+                                Text(Demo.mask(a)).tag(String?.some(a))
+                            }
+                        }.fixedSize()
+                    }
+                    Spacer()
+                }.padding(.horizontal, 12).padding(.bottom, 8)
+                    .disabled((week || stats) && !entries.isEmpty)
+            }
             Divider()
             if week && !entries.isEmpty {
                 WeekDigestView(entries: entries, scrub: scrub)
@@ -603,21 +668,41 @@ struct JournalView: View {
                         }
                     }
                     if entries.count >= limit {
-                        Button(L("Load older entries", "Ältere Einträge laden")) { limit = .max; reload() }.buttonStyle(.link)
+                        Button(L("Load older entries", "Ältere Einträge laden")) { limit += 500; reload() }.buttonStyle(.link)
                     }
                 }
             }
         }
         .frame(minWidth: 560, idealWidth: 680, minHeight: 360, idealHeight: 520)
         .task { reload() }
-        .alert(L("Comment", "Kommentar"), isPresented: Binding(get: { noteFor != nil }, set: { if !$0 { noteFor = nil } })) {
-            TextField(L("Why it went out, what to watch", "Warum es raus ging, worauf achten"), text: $noteText)
-            Button(L("Cancel", "Abbrechen"), role: .cancel) { noteFor = nil }
-            Button(L("Save", "Speichern")) { if let e = noteFor { Journal.setNote(e.id, noteText) }; noteFor = nil }
-        } message: {
-            Text(L("Kept in this Mac's history.", "Bleibt im Verlauf dieses Macs."))
-        }
+        // An own period may reach further back than what is loaded.
+        .onChange(of: days) { _, d in if d < 0 && limit != .max { limit = .max; reload() } }
+        .sheet(item: $noteFor) { e in noteSheet(e) }
         .onReceive(NotificationCenter.default.publisher(for: Journal.didAppend)) { _ in reload() }
+    }
+
+    /// The comment of one entry, with how much of the 500 characters that are kept is used.
+    private func noteSheet(_ e: JournalEntry) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(L("Comment", "Kommentar")).font(.headline)
+            TextField(L("Why it went out, what to watch", "Warum es raus ging, worauf achten"), text: $noteText)
+                .textFieldStyle(.roundedBorder)
+            HStack {
+                Text(L("Kept in this Mac's history.", "Bleibt im Verlauf dieses Macs.")).font(.caption).foregroundStyle(.secondary)
+                Spacer()
+                Text("\(noteText.count)/500").font(.caption.monospacedDigit())
+                    .foregroundStyle(noteText.count > 500 ? Color.warningText : Color.secondary)
+            }
+            if noteText.count > 500 {
+                Text(L("Only the first 500 characters are kept.", "Nur die ersten 500 Zeichen werden behalten.")).font(.caption).foregroundStyle(Color.warningText)
+            }
+            HStack {
+                Spacer()
+                Button(L("Cancel", "Abbrechen")) { noteFor = nil }.keyboardShortcut(.cancelAction)
+                Button(L("Save", "Speichern")) { Journal.setNote(e.id, noteText); noteFor = nil }.keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(20).frame(width: 420)
     }
 
     private func row(_ e: JournalEntry) -> some View {

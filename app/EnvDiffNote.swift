@@ -26,9 +26,7 @@ struct EnvDiffResult: Decodable, Equatable {
 /// The switch lives in env-diff.json ({"warn": true}), the file the script reads.
 enum EnvDiffSetting {
     static var on: Bool {
-        let base = ProcessInfo.processInfo.environment["DEPLOYS_CONFIG"].map { URL(fileURLWithPath: $0) }
-            ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/deploys")
-        guard let d = try? Data(contentsOf: base.appendingPathComponent("env-diff.json")),
+        guard let d = try? Data(contentsOf: QuitApps.configDir.appendingPathComponent("env-diff.json")),
               let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return false }
         return (o["warn"] as? Bool) ?? false
     }

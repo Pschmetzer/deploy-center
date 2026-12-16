@@ -81,8 +81,28 @@ enum CoolingCompare {
     struct Band: Equatable { let label: String; let with: Side; let without: Side
         var enough: Bool { with.n >= CoolingCompare.minSamples && without.n >= CoolingCompare.minSamples } }
 
-    static let minSamples = 15
-    static let settle = 600
+    static let minSamplesKey = "coolingMinSamples"
+    static let settleKey = "coolingSettleMinutes"
+    /// Minutes needed on each side of a band before it is compared (15 unless chosen in the card).
+    static var minSamples: Int {
+        let n = UserDefaults.standard.integer(forKey: minSamplesKey)
+        return n > 0 ? n : 15
+    }
+    /// Seconds left out after switching the pad (10 minutes unless chosen in the card).
+    static var settle: Int {
+        let n = UserDefaults.standard.integer(forKey: settleKey)
+        return (n > 0 ? n : 10) * 60
+    }
+
+    /// The pad switch may be forgotten: unchanged for more than 8 hours (`switched`, epoch seconds of the last
+    /// change), and the median temperature of the last 10 minutes is 12 °C or more away from the hour before.
+    static func forgotten(_ samples: [CoolingSample], switched: Int, now: Int) -> Bool {
+        guard switched > 0, now - switched > 8 * 3600 else { return false }
+        let recent = samples.filter { $0.t > now - 600 }.compactMap(\.c)
+        let before = samples.filter { $0.t > now - 4200 && $0.t <= now - 600 }.compactMap(\.c)
+        guard recent.count >= 5, before.count >= 20, let a = median(recent), let b = median(before) else { return false }
+        return abs(a - b) >= 12
+    }
 
     static func bands() -> [(String, ClosedRange<Double>)] {
         [(L("idle (load < 0.5/core)", "ruhig (Last < 0,5/Kern)"), 0...0.5),
@@ -144,6 +164,11 @@ struct CoolingCard: View {
     @AppStorage(CoolingLog.padKey) private var padOn = false
     @ObservedObject private var perf = PerfMonitor.shared
     @State private var bands: [CoolingCompare.Band] = []
+    @AppStorage(CoolingCompare.minSamplesKey) private var minSamples = 15
+    @AppStorage(CoolingCompare.settleKey) private var settleMinutes = 10
+    /// When the switch was changed last (epoch seconds; 0 = not known).
+    @AppStorage("coolingPadSwitched") private var switched = 0
+    @State private var forgotten = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -162,18 +187,41 @@ struct CoolingCard: View {
                     Text(CoolingCompare.summary(b)).font(.caption.monospacedDigit()).foregroundStyle(b.enough ? .primary : .secondary)
                 }
             }
+            if forgotten {
+                Text(L("The temperature jumped, and the switch has not changed for more than 8 hours. Is it still right?",
+                       "Die Temperatur ist gesprungen, und der Schalter ist seit über 8 Stunden unverändert. Stimmt er noch?"))
+                    .font(.caption).foregroundStyle(Color.warningText).fixedSize(horizontal: false, vertical: true)
+            }
             CoolingChartRow()
-            Text(L("Without → with pad, medians at similar load. Set the switch whenever you put the Mac on or off the pad; the first 10 minutes after switching are left out. A rough comparison: room temperature, charging and the lid change it too.",
-                   "Ohne → mit Pad, Mediane bei ähnlicher Last. Stell den Schalter um, wann immer du den Mac aufs Pad stellst oder runternimmst; die ersten 10 Minuten danach zählen nicht. Ein grober Vergleich: Raumtemperatur, Laden und Deckel ändern ihn auch."))
+            HStack {
+                Picker(L("Leave out after switching", "Nach dem Umschalten auslassen"), selection: $settleMinutes) {
+                    ForEach([5, 10, 15, 30], id: \.self) { m in Text(L("\(m) min", "\(m) Min")).tag(m) }
+                }
+                Picker(L("Minutes needed per side", "Nötige Minuten je Seite"), selection: $minSamples) {
+                    ForEach([5, 15, 30, 60], id: \.self) { n in Text("\(n)").tag(n) }
+                }
+            }
+            .controlSize(.small).font(.caption)
+            Text(L("Without → with pad, medians at similar load. Set the switch whenever you put the Mac on or off the pad; the first \(settleMinutes) minutes after switching are left out. A rough comparison: room temperature, charging and the lid change it too.",
+                   "Ohne → mit Pad, Mediane bei ähnlicher Last. Stell den Schalter um, wann immer du den Mac aufs Pad stellst oder runternimmst; die ersten \(settleMinutes) Minuten danach zählen nicht. Ein grober Vergleich: Raumtemperatur, Laden und Deckel ändern ihn auch."))
                 .font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
+        .onChange(of: padOn) { _, _ in
+            switched = Int(Date().timeIntervalSince1970)
+            forgotten = false
+        }
         // Up to 12 000 lines: read off the main thread, every few minutes, not on every temperature change.
-        .task(id: padOn) {
+        .task(id: "\(padOn) \(settleMinutes) \(minSamples)") {
             let file = CoolingLog.file
             while !Task.isCancelled {
-                bands = await Task.detached(priority: .utility) {
-                    CoolingCompare.compare((try? String(contentsOf: file, encoding: .utf8)).map(CoolingLog.load(text:)) ?? [])
+                let since = switched, now = Int(Date().timeIntervalSince1970)
+                let read = await Task.detached(priority: .utility) { () -> ([CoolingCompare.Band], Bool) in
+                    let samples = (try? String(contentsOf: file, encoding: .utf8)).map(CoolingLog.load(text:)) ?? []
+                    return (CoolingCompare.compare(samples), CoolingCompare.forgotten(samples, switched: since, now: now))
                 }.value
+                guard !Task.isCancelled else { return }
+                bands = read.0
+                forgotten = read.1
                 try? await Task.sleep(nanoseconds: 180_000_000_000)
             }
         }

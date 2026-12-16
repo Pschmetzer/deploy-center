@@ -410,10 +410,18 @@ final class DiskModel: ObservableObject {
     func start() {
         guard timer == nil else { return }
         poll()
-        timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { _ in Task { @MainActor in DiskModel.shared.poll() } }
+        timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { _ in Task { @MainActor in DiskModel.shared.tick() } }
+    }
+
+    private var lastPoll: Date?
+    /// The timer's look: less often on battery in the background or under load (PollPace).
+    func tick() {
+        if let last = lastPoll, Date().timeIntervalSince(last) < 60 * Double(PollPace.now) - 5 { return }
+        poll()
     }
 
     func poll() {
+        lastPoll = Date()
         // The plain available capacity, as df shows it: purgeable space is not counted as free.
         let v = try? URL(fileURLWithPath: "/").resourceValues(forKeys: [.volumeAvailableCapacityKey, .volumeTotalCapacityKey])
         if let a = v?.volumeAvailableCapacity { freeBytes = Int64(a) }
@@ -461,13 +469,28 @@ final class DiskModel: ObservableObject {
     }
 
     private func runChecks() async {
-        // Slow checks of their own: merged worktrees against GitHub, git packs against their objects.
-        for (i, id) in Self.slowChecks.enumerated() {
-            if Task.isCancelled { break }
-            checkProgress = L("\(i + 1) of \(Self.slowChecks.count): \(DiskText.name(id))", "\(i + 1) von \(Self.slowChecks.count): \(DiskText.name(id))")
+        // Slow checks of their own: merged worktrees against GitHub, git packs against their objects. Two at a time.
+        checkQueue = Self.slowChecks
+        checksStarted = 0
+        // The first one alone: it measures the report the others then read, instead of each measuring it.
+        await checkWorker(limit: 1)
+        async let first: Void = checkWorker()
+        async let second: Void = checkWorker()
+        _ = await (first, second)
+        checkProgress = nil
+    }
+
+    private var checkQueue: [String] = []
+    private var checksStarted = 0
+    private func checkWorker(limit: Int = .max) async {
+        var ran = 0
+        while ran < limit && !Task.isCancelled && !checkQueue.isEmpty {
+            ran += 1
+            let id = checkQueue.removeFirst()
+            checksStarted += 1
+            checkProgress = L("\(checksStarted) of \(Self.slowChecks.count): \(DiskText.name(id))", "\(checksStarted) von \(Self.slowChecks.count): \(DiskText.name(id))")
             await check(id)
         }
-        checkProgress = nil
     }
 
     static let slowChecks = ["git-repack", "worktrees-merged", "worktrees-idle", "sim-runtimes", "docker-volumes", "dedupe", "compress", "archive-projects", "hf-old", "installers", "app-leftovers", "mail-downloads", "ios-leftovers", "xcode-archives", "ios-backups", "logs", "ai-models", "media-caches", "repo-copies", "app-copies"]
@@ -533,6 +556,8 @@ struct DiskDetailSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var trash: (biggest: [DiskRules.TrashItem], recent: [DiskRules.TrashItem])?
     @State private var volumes: [String]?
+    /// Size per volume as Docker writes it ("1.2GB"); filled after the list, empty when Docker does not say.
+    @State private var volumeSizes: [String: String] = [:]
     @State private var error: String?
     @State private var removing: String?
     @State private var typed = ""
@@ -559,6 +584,7 @@ struct DiskDetailSheet: View {
                         HStack {
                             Text(name).lineLimit(1).truncationMode(.middle)
                             Spacer()
+                            if let size = volumeSizes[name] { Text(size).monospacedDigit().foregroundStyle(.secondary) }
                             Button(L("Delete …", "Löschen …"), role: .destructive) { removing = name; typed = "" }.controlSize(.small)
                                 .disabled(deleting)
                                 .accessibilityLabel(L("Delete volume \(name)", "Volume \(name) löschen"))
@@ -615,7 +641,16 @@ struct DiskDetailSheet: View {
             let r = await Tool.exec("/usr/bin/env", ["PATH=" + Tool.searchPath, "docker", "volume", "ls", "-q", "-f", "dangling=true"], timeout: 20)
             if r.status == 0 { volumes = String(decoding: r.out, as: UTF8.self).split(separator: "\n").map(String.init) }
             else { error = DiskRules.checkError("docker-volumes", "docker daemon not reachable") }
+            if r.status == 0 { await loadVolumeSizes() }
         }
+    }
+
+    private func loadVolumeSizes() async {
+        let r = await Tool.exec("/usr/bin/env", ["PATH=" + Tool.searchPath, "docker", "system", "df", "-v", "--format", "{{json .Volumes}}"], timeout: 60)
+        guard r.status == 0, let list = (try? JSONSerialization.jsonObject(with: r.out)) as? [[String: Any]] else { return }
+        var sizes: [String: String] = [:]
+        for v in list { if let n = v["Name"] as? String, let s = v["Size"] as? String { sizes[n] = s } }
+        volumeSizes = sizes
     }
 
     private func remove(_ name: String) async {
@@ -700,6 +735,7 @@ struct DiskPill: View {
                 HStack(spacing: 6) {
                     Image(systemName: disk.level == .ok ? "internaldrive" : "exclamationmark.triangle.fill")
                     Text(L("Disk: \(disk.freeText) free", "Speicher: \(disk.freeText) frei")).monospacedDigit().fontWeight(.semibold).lineLimit(1).fixedSize()
+                    if disk.level != .ok { Text(disk.level == .critical ? L("critical", "kritisch") : L("low", "knapp")).fontWeight(.semibold) }
                     // A red or orange pill says why, when the forecast is the reason to hurry.
                     if disk.level != .ok, let n = disk.history?.daysUntilFull {
                         Text(L("· full in ~\(n) \(n == 1 ? "day" : "days")", "· voll in ~\(n) \(n == 1 ? "Tag" : "Tagen")")).monospacedDigit()
@@ -778,8 +814,11 @@ struct DiskSpaceSection: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(L("Disk space", "Speicher")).font(.title2.bold())
                 Spacer()
-                Text(disk.freeText).font(.system(size: 28, weight: .bold)).monospacedDigit().foregroundStyle(disk.color)
+                Text(disk.freeText).font(.largeTitle.weight(.bold)).monospacedDigit().foregroundStyle(disk.color)
                 Text(L("free", "frei")).foregroundStyle(.secondary)
+                if disk.level != .ok {
+                    Text(disk.level == .critical ? L("critical", "kritisch") : L("low", "knapp")).font(.headline).foregroundStyle(disk.color)
+                }
             }
             ProgressView(value: disk.usedFraction).tint(disk.color)
             DiskInsightsCard()
@@ -953,8 +992,8 @@ struct DiskHistoryChart: View {
                         RuleMark(x: .value(L("Cleaned up", "Aufgeräumt"), c)).foregroundStyle(.green.opacity(0.6)).lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 2]))
                     }
                 }
-                .chartYAxis { AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { _ in AxisGridLine(); AxisValueLabel().font(.system(size: 9)) } }
-                .chartXAxis { AxisMarks(values: .automatic(desiredCount: 4)) { _ in AxisValueLabel(format: .dateTime.day().month(.abbreviated)).font(.system(size: 9)) } }
+                .chartYAxis { AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { _ in AxisGridLine(); AxisValueLabel().font(.caption2) } }
+                .chartXAxis { AxisMarks(values: .automatic(desiredCount: 4)) { _ in AxisValueLabel(format: .dateTime.day().month(.abbreviated)).font(.caption2) } }
                 .frame(height: 70)
                 Text(([L("Free space, last 30 days", "Freier Platz, letzte 30 Tage")] + [disk.trendText, disk.forecastText].compactMap { $0 }).joined(separator: " · "))
                     .font(.caption).foregroundStyle(.secondary)

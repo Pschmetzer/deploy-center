@@ -44,12 +44,14 @@ struct MessagesPopover: View {
 
     private func row(_ m: Store.Message) -> some View {
         HStack(alignment: .top, spacing: 6) {
-            Image(systemName: m.ok ? "checkmark.circle.fill" : "xmark.octagon.fill").foregroundStyle(m.ok ? Color.good : Color.dangerText)
-                .accessibilityHidden(true)
-            Text(uiTimeOrDay(m.date)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-            // The status as a word: the symbol alone says nothing to VoiceOver.
-            Text(Demo.scrub(m.text, items: store.allItems)).font(.caption).textSelection(.enabled)
-                .accessibilityLabel((m.ok ? L("Success: ", "Erfolg: ") : L("Error: ", "Fehler: ")) + Demo.scrub(m.text, items: store.allItems))
+            // Symbol, time and text are one element for VoiceOver; the status as a word, the symbol alone says nothing.
+            HStack(alignment: .top, spacing: 6) {
+                Image(systemName: m.ok ? "checkmark.circle.fill" : "xmark.octagon.fill").foregroundStyle(m.ok ? Color.good : Color.dangerText)
+                Text(uiTimeOrDay(m.date)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                Text(Demo.scrub(m.text, items: store.allItems)).font(.caption).textSelection(.enabled)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel((m.ok ? L("Success: ", "Erfolg: ") : L("Error: ", "Fehler: ")) + uiTimeOrDay(m.date) + ", " + Demo.scrub(m.text, items: store.allItems))
             Spacer(minLength: 0)
             // A line about one project opens its build log (failed ones first of all).
             if let i = item(m) {

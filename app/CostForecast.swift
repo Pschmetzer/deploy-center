@@ -117,15 +117,20 @@ enum PlatformSwitch {
     }
 }
 
-/// The currency the forecast card shows. The prices stay in USD; EUR is converted at `eurPerUsd`
-/// from prices.json (0.92 without it). Chosen in the card, kept in the user defaults.
+/// The currency the forecast card shows. The prices stay in USD; another currency is converted at
+/// `eurPerUsd` (`gbpPerUsd`, `chfPerUsd`, `jpyPerUsd`) from prices.json, or a rough built-in rate
+/// without it. Chosen in the card, kept in the user defaults.
 enum CostMoney {
     static let key = "costCurrency"
+    static let codes = ["USD", "EUR", "GBP", "CHF", "JPY"]
+    private static let fallback = ["EUR": 0.92, "GBP": 0.79, "CHF": 0.88, "JPY": 150.0]
+    /// The chosen code when the app knows it, else USD.
+    static func code(_ chosen: String) -> String { codes.contains(chosen) ? chosen : "USD" }
     static func rate(_ code: String, prices: Data?) -> Double {
-        guard code == "EUR" else { return 1 }
+        guard let base = fallback[code] else { return 1 }
         if let prices, let o = try? JSONSerialization.jsonObject(with: prices) as? [String: Any],
-           let v = o["eurPerUsd"] as? Double, v > 0, v.isFinite { return v }
-        return 0.92
+           let v = o[code.lowercased() + "PerUsd"] as? Double, v > 0, v.isFinite { return v }
+        return base
     }
     static func format(_ usd: Double, code: String, prices: Data?) -> String {
         uiMoney(usd * rate(code, prices: prices), code: code)

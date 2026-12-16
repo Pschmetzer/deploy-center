@@ -63,6 +63,16 @@ enum Accounts {
         return t
     }
 
+    /// Why `add` would refuse this name or key, in words; nil when both are usable.
+    static func problem(host: String, label: String, key: String, _ d: UserDefaults = .standard) -> String? {
+        guard let l = cleanLabel(label) else {
+            return L("Name not usable: 1 to 40 letters, digits, spaces, dots or dashes.", "Name unbrauchbar: 1 bis 40 Buchstaben, Ziffern, Leerzeichen, Punkte oder Striche.")
+        }
+        if names(host, d).contains(l) { return L("An account named \(l) exists already.", "Ein Konto namens \(l) gibt es schon.") }
+        if cleanKey(key) == nil { return L("Key not usable: it is empty or holds spaces, quotes or backslashes.", "Schlüssel unbrauchbar: leer oder mit Leerzeichen, Anführungszeichen oder Backslashes.") }
+        return nil
+    }
+
     static func names(_ host: String, _ d: UserDefaults = .standard) -> [String] { d.stringArray(forKey: namesKey(host)) ?? [] }
     static func active(_ host: String, _ d: UserDefaults = .standard) -> String? { d.string(forKey: activeKey(host)) }
     private static func staleKey(_ host: String) -> String { "accounts.stale." + host }
@@ -104,7 +114,7 @@ enum Accounts {
             _ = try await Tool.run([host, "set-key"], stdin: key, timeout: 60)
             markActive(host: host, label: label, d)
             // Another account is another login: the "in use for N days" count starts again for this host.
-            TokenAge.save(TokenAge.reset(TokenAge.load(), id: host))
+            TokenAge.save(TokenAge.update(TokenAge.reset(TokenAge.load(), id: host), signedIn: [host: true]))
             return nil
         } catch {
             return LogTools.maskSecrets(error.localizedDescription.replacingOccurrences(of: key, with: "…"))
@@ -148,6 +158,11 @@ struct AccountsCard: View {
                                 Text(n)
                                     // The check mark is hidden from VoiceOver: say "active" in words.
                                     .accessibilityValue(n == active ? L("active", "aktiv") : "")
+                                // The age is recorded per host, so it is the active account's key that it describes.
+                                if n == active, let days = TokenAge.days(TokenAge.load(), id: h.id, now: Date()) {
+                                    Text(days == 1 ? L("key in use for 1 day", "Schlüssel seit 1 Tag genutzt") : L("key in use for \(days) days", "Schlüssel seit \(days) Tagen genutzt"))
+                                        .font(.caption).foregroundStyle(.secondary)
+                                }
                                 Spacer()
                                 if n != active {
                                     if switching == h.id + "/" + n { ProgressView().controlSize(.small) }
@@ -207,10 +222,11 @@ struct AccountsCard: View {
 
     private func save(_ h: String) {
         KeychainSecrets.lastFailure = nil   // only a refusal of this save may show, not an old one
-        if Accounts.add(host: h, label: label, key: key) { label = ""; key = ""; host = ""; message = nil }
+        if let problem = Accounts.problem(host: h, label: label, key: key) { message = problem }
+        else if Accounts.add(host: h, label: label, key: key) { label = ""; key = ""; host = ""; message = nil }
         else {
             message = KeychainSecrets.lastFailure.map { L("The keychain refused the key: \($0)", "Der Schlüsselbund hat den Schlüssel abgelehnt: \($0)") }
-                ?? L("Name or key not usable, or the name exists.", "Name oder Schlüssel unbrauchbar, oder der Name existiert schon.")
+                ?? L("The account could not be saved.", "Das Konto ließ sich nicht speichern.")
         }
         tick += 1
     }

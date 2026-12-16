@@ -11,12 +11,18 @@ import SwiftUI
 import AppKit
 import WebKit
 
+/// The host rule the app's web views share: the domain itself or a host below it.
+enum WebPolicy {
+    static func under(_ host: String, _ domain: String) -> Bool { host == domain || host.hasSuffix("." + domain) }
+}
+
 // MARK: - window
 
 @MainActor final class ClaudeBrowser: ObservableObject {
     static let shared = ClaudeBrowser()
     @Published var account: String?
     private var window: NSWindow?
+    private var closing: NSObjectProtocol?
     private var views: [String: WKWebView] = [:]
     private lazy var nav: ClaudeBrowserNav = {
         let n = ClaudeBrowserNav()
@@ -36,7 +42,7 @@ import WebKit
 
     var accounts: [DesktopSessionsSnapshot.ClaudeAccount] { CloudCleaner.shared.accounts }
 
-    /// The account's web view, made once and kept while the app runs (switching tabs keeps each page).
+    /// The account's web view, made once and kept while the window is open (switching tabs keeps each page).
     func view(_ id: String) -> WKWebView? {
         if let v = views[id] { return v }
         guard let store = CloudCleaner.store(id) else { return nil }
@@ -65,9 +71,21 @@ import WebKit
             w.contentView = NSHostingView(rootView: ClaudeBrowserView())
             if w.frame.origin == .zero { w.center() }
             window = w
+            closing = NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: w, queue: .main) { _ in
+                MainActor.assumeIsolated { ClaudeBrowser.shared.release() }
+            }
         }
         window?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+    }
+
+    /// The window closed: its web views and their processes go. The sign-in stays in each account's cookie store.
+    private func release() {
+        if let t = closing { NotificationCenter.default.removeObserver(t); closing = nil }
+        views.values.forEach { $0.stopLoading(); $0.removeFromSuperview() }
+        views = [:]
+        window?.contentView = nil
+        window = nil
     }
 
     func reload() { if let a = account { views[a]?.reload() } }
@@ -82,7 +100,7 @@ final class ClaudeBrowserNav: NSObject, WKNavigationDelegate, WKUIDelegate {
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { finished?(webView) }
     static func allowed(_ u: URL?) -> Bool {
         guard let h = u?.host?.lowercased() else { return true }
-        return h == "claude.ai" || h.hasSuffix(".claude.ai") || h == "anthropic.com" || h.hasSuffix(".anthropic.com")
+        return WebPolicy.under(h, "claude.ai") || WebPolicy.under(h, "anthropic.com")
             || h == "accounts.google.com" || h == "appleid.apple.com" || h.hasSuffix(".cloudflare.com") || h == "challenges.cloudflare.com"
     }
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {

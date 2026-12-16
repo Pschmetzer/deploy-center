@@ -164,7 +164,7 @@ struct AccessoryView: View {
                 .accessibilityElement(children: .ignore).accessibilityLabel(spoken)
             }
         } else {
-            Image(systemName: "paperplane").accessibilityLabel("Deploy Center")
+            Image(systemName: "paperplane").accessibilityLabel(w.appName)
         }
     }
     private func worst(_ s: DeploySnapshot) -> String {

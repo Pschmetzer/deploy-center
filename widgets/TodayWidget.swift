@@ -63,7 +63,7 @@ struct TodayContent: View {
             HStack(spacing: 4) {
                 Image(systemName: "calendar").accessibilityHidden(true)
                 Text(w("Today", "Heute")).lineLimit(1)
-                if snap.demo { Text("Demo").padding(.horizontal, 4).background(.quaternary, in: Capsule()) }
+                if snap.demo { Text(w.demoMark).padding(.horizontal, 4).background(.quaternary, in: Capsule()) }
                 Spacer(minLength: 2)
             }
             .font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
@@ -196,6 +196,7 @@ struct TodayContent: View {
 
 /// Small: an icon, the number, its word, and one more piece (orange or red when it needs a look).
 struct TodayLine: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let icon: String
     let tint: Color
     let value: String
@@ -206,7 +207,7 @@ struct TodayLine: View {
     var body: some View {
         HStack(spacing: 5) {
             Image(systemName: icon).foregroundStyle(tint).font(.caption2).frame(width: 13).widgetAccentable().accessibilityHidden(true)
-            Text(value).font(.callout.weight(.bold).monospacedDigit()).contentTransition(.numericText())
+            Text(value).font(.callout.weight(.bold).monospacedDigit()).contentTransition(reduceMotion ? .identity : .numericText())
             Text(label).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
             if let extra {
                 // Small orange text uses the darker orange in light mode (warnText), for contrast.
@@ -221,6 +222,7 @@ struct TodayLine: View {
 
 /// Medium and large: a title, the main number, and the breakdown under it.
 struct TodayTile: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let title: String
     let icon: String
     let tint: Color
@@ -232,7 +234,7 @@ struct TodayTile: View {
             Label(title, systemImage: icon).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
                 .labelStyle(TintedIcon(tint: tint)).lineLimit(1)
             HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(value).font(.title2.weight(.bold).monospacedDigit()).contentTransition(.numericText()).lineLimit(1)
+                Text(value).font(.title2.weight(.bold).monospacedDigit()).contentTransition(reduceMotion ? .identity : .numericText()).lineLimit(1)
                 Text(unit).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
             }
             ForEach(parts.indices, id: \.self) { i in

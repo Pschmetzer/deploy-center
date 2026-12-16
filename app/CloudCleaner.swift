@@ -234,7 +234,8 @@ struct CloudCleanerRow: Decodable, Equatable {
             update(id) { $0.lastError = L("claude.ai did not load", "claude.ai lud nicht"); $0.lastRun = now }; return nil
         }
         guard let scan = await page.scan() else {
-            update(id) { $0.lastError = L("the page could not be read", "die Seite ließ sich nicht lesen"); $0.lastRun = now }; return nil
+            let why = page.scanError.map { " (" + String($0.prefix(120)) + ")" } ?? ""
+            update(id) { $0.lastError = L("the page could not be read", "die Seite ließ sich nicht lesen") + why; $0.lastRun = now }; return nil
         }
         Self.writeScan(id, scan)
         if scan.challenge == true {
@@ -280,8 +281,9 @@ struct CloudCleanerRow: Decodable, Equatable {
         ]
         guard let d = try? JSONSerialization.data(withJSONObject: o, options: [.prettyPrinted, .sortedKeys]) else { return }
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        try? PrivateFile.write(d, to: dir.appendingPathComponent("cloud-cleaner-scan.json"))
+        try? PrivateFile.write(d, to: scanFile)
     }
+    static var scanFile: URL { dir.appendingPathComponent("cloud-cleaner-scan.json") }
 
     func run(_ id: String, test: Bool, cli: [String: String]) async {
         running = id
@@ -419,6 +421,8 @@ struct CloudCleanerRow: Decodable, Equatable {
     private let web: WKWebView
     private let window: NSWindow
     private var done: CheckedContinuation<Bool, Never>?
+    /// Why the last `scan` returned nil.
+    private(set) var scanError: String?
 
     init(store: WKWebsiteDataStore) {
         let c = WKWebViewConfiguration(); c.websiteDataStore = store
@@ -504,8 +508,16 @@ struct CloudCleanerRow: Decodable, Equatable {
         }
         return JSON.stringify({account, rows, hints});
         """#
-        guard let s = (try? await web.callAsyncJavaScript(js, contentWorld: .page)) as? String else { return nil }
-        return try? JSONDecoder().decode(Scan.self, from: Data(s.utf8))
+        scanError = nil
+        do {
+            guard let s = try await web.callAsyncJavaScript(js, contentWorld: .page) as? String else {
+                scanError = L("the page script gave no answer", "das Seitenskript gab keine Antwort"); return nil
+            }
+            return try JSONDecoder().decode(Scan.self, from: Data(s.utf8))
+        } catch {
+            scanError = error.localizedDescription
+            return nil
+        }
     }
 
     /// Archives one row through its own menu: "archived", or why not ("pinned", "norow", "nomenu", "noitem", "stuck").
@@ -593,6 +605,14 @@ struct CloudCleanerSection: View {
             }
             .controlSize(.small)
             if let t = cleaner.lastNow { Text(t).font(.caption) }
+            if FileManager.default.fileExists(atPath: CloudCleaner.scanFile.path) {
+                Button(L("Show what the last scan saw", "Zeigen, was der letzte Lauf sah")) {
+                    NSWorkspace.shared.activateFileViewerSelecting([CloudCleaner.scanFile])
+                }
+                .buttonStyle(.link).font(.caption)
+                .help(L("cloud-cleaner-scan.json: helps when sessions are not found (another language, a new page layout).",
+                        "cloud-cleaner-scan.json: hilft, wenn Sitzungen nicht gefunden werden (andere Sprache, neues Seitenlayout)."))
+            }
             let waiting = cleaner.accounts.filter { !cleaner.signedIn($0.id) }.map { cleaner.doneCount($0.id) }.reduce(0, +)
             if waiting > 0 {
                 Text(L("\(waiting) finished cloud sessions wait on accounts whose Deploy Center browser is not signed in. Sign in once per account (“Continue with email”); after that they are archived.",
@@ -610,14 +630,10 @@ struct CloudCleanerSection: View {
     }
 
     private func confirmNow(_ a: DesktopSessionsSnapshot.ClaudeAccount, _ n: Int) {
-        let x = NSAlert()
-        x.messageText = L("Archive \(n) finished cloud sessions of \(Demo.mask(a.label))?", "\(n) fertige Cloud-Sitzungen von \(Demo.mask(a.label)) archivieren?")
-        x.informativeText = L("Now, without the 24-hour wait, also when an answer is unread. Only sessions whose pull requests are all merged or closed; pinned, running or waiting ones and those with an open PR stay. Never deleted. Undo: Claude's Archived list → Restore.",
+        let title = L("Archive \(n) finished cloud sessions of \(Demo.mask(a.label))?", "\(n) fertige Cloud-Sitzungen von \(Demo.mask(a.label)) archivieren?")
+        let text = L("Now, without the 24-hour wait, also when an answer is unread. Only sessions whose pull requests are all merged or closed; pinned, running or waiting ones and those with an open PR stay. Never deleted. Undo: Claude's Archived list → Restore.",
                               "Jetzt, ohne 24-Stunden-Wartezeit, auch mit ungelesener Antwort. Nur Sitzungen, deren PRs alle gemergt oder geschlossen sind; angeheftete, laufende, wartende und solche mit offenem PR bleiben. Nie gelöscht. Rückgängig: Archiv-Liste in Claude → Wiederherstellen.")
-        x.addButton(withTitle: L("Not now", "Jetzt nicht"))
-        x.addButton(withTitle: L("Archive", "Archivieren"))
-        NSApp.activate(ignoringOtherApps: true)
-        guard x.runModal() == .alertSecondButtonReturn else { return }
+        guard SafeAlert.confirm(title, text, action: L("Archive", "Archivieren"), cancel: L("Not now", "Jetzt nicht")) else { return }
         Task { await cleaner.archiveNow(a.id) }
     }
 }

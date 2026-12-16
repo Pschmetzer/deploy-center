@@ -14,6 +14,8 @@ struct FocusRule: Codable, Equatable {
     var maskNames: Bool? = nil
     /// When the Focus turned it on.
     var since: Date
+    /// "Only until 17:00": the rule ends then, before the day is over.
+    var until: Date? = nil
 
     static let defaultsKey = "focusRule"
     /// A Focus that ended while the app could not hear it must not silence the app for good: a rule ends on its own after a day.
@@ -35,7 +37,7 @@ struct FocusRule: Codable, Equatable {
     static func current(_ d: UserDefaults = .standard, now: Date = Date()) -> FocusRule? {
         guard let data = d.data(forKey: defaultsKey), let r = try? JSONDecoder().decode(FocusRule.self, from: data), !r.isEmpty else { return nil }
         // Ran out while the app did not hear the Focus end: the rule goes, and with it the demo mode it turned on.
-        guard now.timeIntervalSince(r.since) < maxAge else { store(nil, d); applyMask(false, d); return nil }
+        guard now.timeIntervalSince(r.since) < maxAge, r.until.map({ now < $0 }) ?? true else { store(nil, d); applyMask(false, d); return nil }
         return r
     }
 
@@ -43,6 +45,16 @@ struct FocusRule: Codable, Equatable {
     static func store(_ r: FocusRule?, _ d: UserDefaults = .standard) {
         guard let r, !r.isEmpty, let data = try? JSONEncoder().encode(r) else { d.removeObject(forKey: defaultsKey); return }
         d.set(data, forKey: defaultsKey)
+        scheduleExpiry(d)
+    }
+
+    /// Ends a rule with a deadline on time, also when nothing asks for it: `current` removes it and its demo mode.
+    /// It reads the stored rule again then, so a rule set meanwhile is judged by its own deadline.
+    static func scheduleExpiry(_ d: UserDefaults = .standard) {
+        guard let data = d.data(forKey: defaultsKey), let until = (try? JSONDecoder().decode(FocusRule.self, from: data))?.until else { return }
+        let wait = max(0, until.timeIntervalSinceNow) + 1
+        nonisolated(unsafe) let defaults = d
+        DispatchQueue.main.asyncAfter(wallDeadline: .now() + wait) { _ = current(defaults) }
     }
 
     /// Turns demo mode on for the Focus and back off after it; a demo mode the person set themselves stays.
@@ -75,7 +87,17 @@ struct DeployFocusFilter: SetFocusFilterIntent {
 
     @Parameter(title: "Hide project names", default: false) var maskNames: Bool
 
-    var rule: FocusRule { FocusRule(keys: (projects ?? []).map(\.id), failuresOnly: failuresOnly, maskNames: maskNames, since: Date()) }
+    @Parameter(title: "Only until this hour (0 to 23)") var untilHour: Int?
+
+    var rule: FocusRule {
+        let now = Date()
+        var r = FocusRule(keys: (projects ?? []).map(\.id), failuresOnly: failuresOnly, maskNames: maskNames, since: now)
+        // The next time the clock shows that hour.
+        if let h = untilHour, (0...23).contains(h) {
+            r.until = Calendar.current.nextDate(after: now, matching: DateComponents(hour: h, minute: 0), matchingPolicy: .nextTime)
+        }
+        return r
+    }
 
     var displayRepresentation: DisplayRepresentation {
         let r = rule

@@ -62,6 +62,28 @@ enum OwnerCheck {
         button?.isEnabled = ok()
     }
     @objc func changed() { button?.isEnabled = ok() }
+    /// Checks again on every keystroke in the field. The observer goes with the gate; keep the gate
+    /// alive while the alert runs (`withExtendedLifetime`).
+    func watch(_ field: NSTextField) {
+        NotificationCenter.default.addObserver(self, selector: #selector(changed), name: NSControl.textDidChangeNotification, object: field)
+    }
+}
+
+/// A question with the safe answer as the default (Return): the action is the second button.
+@MainActor enum SafeAlert {
+    /// True when the person picked the action.
+    static func confirm(_ title: String, _ text: String, action: String, cancel: String) -> Bool {
+        let a = NSAlert()
+        a.messageText = title
+        a.informativeText = text
+        a.addButton(withTitle: cancel)
+        a.addButton(withTitle: action)
+        NSApp.activate(ignoringOtherApps: true)
+        return a.runModal() == .alertSecondButtonReturn
+    }
+    static func confirm(_ title: String, _ text: String, action: String) -> Bool {
+        confirm(title, text, action: action, cancel: L("Cancel", "Abbrechen"))
+    }
 }
 
 /// Projects marked critical (row menu) go live only after their name is typed (FEA-030).
@@ -82,12 +104,11 @@ enum ForceReason {
         a.window.initialFirstResponder = field
         let text = { field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines) }
         let gate = AlertGate(button: a.buttons.first) { !text().isEmpty }
-        let token = NotificationCenter.default.addObserver(forName: NSControl.textDidChangeNotification, object: field, queue: .main) { _ in
-            MainActor.assumeIsolated { gate.changed() }
-        }
-        defer { NotificationCenter.default.removeObserver(token) }
+        gate.watch(field)
         NSApp.activate(ignoringOtherApps: true)
-        guard a.runModal() == .alertFirstButtonReturn, !text().isEmpty else { return nil }
+        let answer = a.runModal()
+        withExtendedLifetime(gate) {}
+        guard answer == .alertFirstButtonReturn, !text().isEmpty else { return nil }
         return text()
     }
 }
@@ -124,12 +145,11 @@ enum NameCheck {
             a.window.initialFirstResponder = field
             // "Deploy" stays grey until the typed text is the name: no round trip through "That was not the name".
             let gate = AlertGate(button: a.buttons.first) { matches(field.stringValue, name) }
-            let token = NotificationCenter.default.addObserver(forName: NSControl.textDidChangeNotification, object: field, queue: .main) { _ in
-                MainActor.assumeIsolated { gate.changed() }
-            }
-            defer { NotificationCenter.default.removeObserver(token) }
+            gate.watch(field)
             NSApp.activate(ignoringOtherApps: true)
-            guard a.runModal() == .alertFirstButtonReturn else { return false }
+            let answer = a.runModal()
+            withExtendedLifetime(gate) {}
+            guard answer == .alertFirstButtonReturn else { return false }
             if matches(field.stringValue, name) { return true }
             wrong = true
         }

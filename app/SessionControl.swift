@@ -1253,7 +1253,7 @@ final class SessionControlStore: ObservableObject {
     }
     /// One test notification (IDEEN-25 7), so the person sees whether macOS shows those of the sessions.
     func testNotification() {
-        guard UserDefaults.standard.object(forKey: "sessionNotifications") as? Bool ?? true else {
+        guard UserDefaults.standard.object(forKey: PrefKeys.sessionNotifications) as? Bool ?? true else {
             message = SessionControlText.testResult(false); return
         }
         Notify.remind(L("Claude Code sessions: test", "Claude-Code-Sitzungen: Test"),
@@ -1316,7 +1316,7 @@ final class SessionControlStore: ObservableObject {
     }
     private var missing = MissingTracker()
     /// True while the sessions window is on screen: then the list is read every 5 seconds (IDEEN-21 6).
-    var windowOpen = false
+    var windowOpen = false { didSet { if windowOpen && !oldValue { unchanged = 0 } } }
 
     /// Live sessions from the last answer that worked; none while reading fails (the window shows them grey).
     var live: [ControlSession] { failed == nil ? SessionControlText.live(sessions) : [] }
@@ -1328,13 +1328,25 @@ final class SessionControlStore: ObservableObject {
     func start() {
         guard task == nil else { return }
         task = Task { [weak self] in
+            var last: [String] = []
             while !Task.isCancelled {
                 await self?.refresh()
-                let secs = SessionControlText.interval(windowOpen: self?.windowOpen ?? false)
+                let open = self?.windowOpen ?? false
+                var secs = SessionControlText.interval(windowOpen: open)
+                // Open window, nothing new: 5, then 10, then 20 seconds. Ages and CPU do not count as news.
+                let now: [String] = (self?.sessions ?? []).map { s in
+                    let ask: String = s.asking?.kind ?? ""
+                    return "\(s.session)|\(s.state)|\(s.tools ?? 0)|\(s.pending)|\(s.stuck)|\(ask)"
+                }
+                if now != last { self?.unchanged = 0 } else if let n = self?.unchanged, n < 2 { self?.unchanged = n + 1 }
+                last = now
+                if open { secs = min(secs << UInt64(self?.unchanged ?? 0), 20) }
                 try? await Task.sleep(nanoseconds: secs * 1_000_000_000)
             }
         }
     }
+    /// Reads in a row without news; opening the window starts at 5 seconds again.
+    private var unchanged = 0
 
     private var generation = 0
 
@@ -1384,9 +1396,11 @@ final class SessionControlStore: ObservableObject {
         let d = UserDefaults.standard
         let first = d.object(forKey: seenKey) == nil
         if !first && blocked(d) { return }   // a hang that lasts is told after them
-        let r = SessionControlText.newlyStuck(s, seen: Set(d.stringArray(forKey: seenKey) ?? []))
-        d.set(Array(r.keep), forKey: seenKey)
-        guard !first, d.object(forKey: "sessionNotifications") as? Bool ?? true, d.object(forKey: Self.notifyKey) as? Bool ?? true else { return }
+        let old = Set(d.stringArray(forKey: seenKey) ?? [])
+        let r = SessionControlText.newlyStuck(s, seen: old)
+        // Written only when it changed: every write wakes the defaults observers.
+        if first || r.keep != old { d.set(Array(r.keep), forKey: seenKey) }
+        guard !first, d.object(forKey: PrefKeys.sessionNotifications) as? Bool ?? true, d.object(forKey: Self.notifyKey) as? Bool ?? true else { return }
         for x in SessionControlText.unmuted(r.announce, muted: muted) {
             Notify.remind(L("A Claude Code session hangs", "Eine Claude-Code-Sitzung hängt"),
                           "\(shownName(x)): \(x.reason.map(SessionControlText.reasonText) ?? SessionControlText.state(x))",
@@ -1403,9 +1417,10 @@ final class SessionControlStore: ObservableObject {
         let d = UserDefaults.standard, key = "sessionControlAskingSeen"
         let first = d.object(forKey: key) == nil
         if !first && blocked(d) { return }
-        let r = SessionControlText.newlyAsking(s, seen: Set(d.stringArray(forKey: key) ?? []))
-        d.set(Array(r.keep), forKey: key)
-        guard !first, d.object(forKey: "sessionNotifications") as? Bool ?? true, d.object(forKey: Self.notifyKey) as? Bool ?? true else { return }
+        let old = Set(d.stringArray(forKey: key) ?? [])
+        let r = SessionControlText.newlyAsking(s, seen: old)
+        if first || r.keep != old { d.set(Array(r.keep), forKey: key) }
+        guard !first, d.object(forKey: PrefKeys.sessionNotifications) as? Bool ?? true, d.object(forKey: Self.notifyKey) as? Bool ?? true else { return }
         for x in SessionControlText.unmuted(r.announce, muted: muted) {
             Notify.remind(L("A Claude Code session waits for your answer", "Eine Claude-Code-Sitzung wartet auf deine Antwort"),
                           L("\(shownName(x)): a permission question is open. Answer it in its terminal.",
@@ -1422,7 +1437,7 @@ final class SessionControlStore: ObservableObject {
         let d = UserDefaults.standard
         if waitSeen != nil && blocked(d) { return }
         waitSeen = r.keep
-        guard !blocked(d), d.bool(forKey: SessionControlText.longWaitNotifyKey), d.object(forKey: "sessionNotifications") as? Bool ?? true else { return }
+        guard !blocked(d), d.bool(forKey: SessionControlText.longWaitNotifyKey), d.object(forKey: PrefKeys.sessionNotifications) as? Bool ?? true else { return }
         for x in r.announce {
             Notify.remind(L("A Claude Code session waits for you", "Eine Claude-Code-Sitzung wartet auf dich"),
                           L("\(shownName(x)) has waited 15 minutes for a message.", "\(shownName(x)) wartet seit 15 Minuten auf eine Nachricht."),
@@ -1438,7 +1453,7 @@ final class SessionControlStore: ObservableObject {
         let d = UserDefaults.standard
         if r.announce && blocked(d) { return }
         memoryWasHeavy = r.heavy
-        guard r.announce, d.bool(forKey: SessionControlText.memoryNotifyKey), d.object(forKey: "sessionNotifications") as? Bool ?? true else { return }
+        guard r.announce, d.bool(forKey: SessionControlText.memoryNotifyKey), d.object(forKey: PrefKeys.sessionNotifications) as? Bool ?? true else { return }
         Notify.remind(L("Claude Code sessions use a lot of memory", "Claude-Code-Sitzungen brauchen viel Speicher"),
                       L("Together over 8 GB. A session you no longer need frees memory.",
                         "Zusammen über 8 GB. Eine Sitzung, die du nicht mehr brauchst, gibt Speicher frei."),
@@ -1453,7 +1468,7 @@ final class SessionControlStore: ObservableObject {
         let d = UserDefaults.standard
         if let seen = liveSeen, blocked(d) { liveSeen = seen.union(r.keep); return }
         liveSeen = r.keep
-        guard !blocked(d), d.bool(forKey: SessionControlText.endedNotifyKey), d.object(forKey: "sessionNotifications") as? Bool ?? true else { return }
+        guard !blocked(d), d.bool(forKey: SessionControlText.endedNotifyKey), d.object(forKey: PrefKeys.sessionNotifications) as? Bool ?? true else { return }
         for x in r.announce {
             Notify.remind(L("A Claude Code session has ended", "Eine Claude-Code-Sitzung ist beendet"),
                           L("\(shownName(x)) is done.", "\(shownName(x)) ist fertig."),

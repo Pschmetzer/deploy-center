@@ -214,14 +214,10 @@ struct AutoDeploySettings: View {
     private func apply(_ c: AutoDeployChoice, skipFailed: Bool) async {
         if c != .off && choice == .off {
             guard await OwnerCheck.confirm(L("deploy changes automatically", "Änderungen automatisch deployen")) else { return }
-            let a = NSAlert()
-            a.messageText = L("Deploy by itself from now on?", "Ab jetzt selbst deployen?")
-            a.informativeText = L("Every project with new commits is deployed to production at these times without asking again. Switch it off here at any time.",
-                                  "Jedes Projekt mit neuen Commits wird zu diesen Zeiten ohne weitere Nachfrage in Produktion deployt. Hier jederzeit ausschaltbar.")
-            // The safe answer is the default (Return): switching on is the second button.
-            a.addButton(withTitle: L("Cancel", "Abbrechen")); a.addButton(withTitle: L("Switch on", "Einschalten"))
-            NSApp.activate(ignoringOtherApps: true)
-            guard a.runModal() == .alertSecondButtonReturn else { return }
+            guard SafeAlert.confirm(L("Deploy by itself from now on?", "Ab jetzt selbst deployen?"),
+                                    L("Every project with new commits is deployed to production at these times without asking again. Switch it off here at any time.",
+                                      "Jedes Projekt mit neuen Commits wird zu diesen Zeiten ohne weitere Nachfrage in Produktion deployt. Hier jederzeit ausschaltbar."),
+                                    action: L("Switch on", "Einschalten")) else { return }
         }
         busy = true; defer { busy = false }
         do {
@@ -321,15 +317,11 @@ struct BackgroundJobsSettings: View {
     private func switchJob(_ j: BackgroundJob, on: Bool) async {
         if on, j.deploys == true || j.merges == true {
             guard await OwnerCheck.confirm(L("switch on a job that runs by itself", "einen selbst laufenden Job einschalten")) else { return }
-            let a = NSAlert()
-            a.messageText = L("Switch on “\(j.title)”?", "„\(j.title)“ einschalten?")
-            a.informativeText = j.deploys == true
+            let text = j.deploys == true
                 ? L("It deploys to production without asking again.", "Er deployt ohne weitere Nachfrage in Produktion.")
                 : L("It merges pull requests without asking again.", "Er mergt Pull Requests ohne weitere Nachfrage.")
-            // The safe answer is the default (Return): switching on is the second button.
-            a.addButton(withTitle: L("Cancel", "Abbrechen")); a.addButton(withTitle: L("Switch on", "Einschalten"))
-            NSApp.activate(ignoringOtherApps: true)
-            guard a.runModal() == .alertSecondButtonReturn else { return }
+            guard SafeAlert.confirm(L("Switch on “\(j.title)”?", "„\(j.title)“ einschalten?"), text,
+                                    action: L("Switch on", "Einschalten")) else { return }
         }
         busy = true; switching = j.name; defer { busy = false; switching = nil }
         do {

@@ -89,7 +89,7 @@ struct Sparkline: View {
         }
         .frame(width: 70, height: 18)
         .accessibilityLabel(L("Build costs, last 7 days", "Build-Kosten, letzte 7 Tage"))
-        .accessibilityValue(values.map { uiMoney($0, code: code == "EUR" ? "EUR" : "USD") }.joined(separator: ", "))
+        .accessibilityValue(values.map { uiMoney($0, code: CostMoney.code(code)) }.joined(separator: ", "))
     }
 }
 

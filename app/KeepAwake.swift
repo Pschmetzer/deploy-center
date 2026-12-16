@@ -24,7 +24,7 @@ import ServiceManagement
     private enum K {
         static let on = "keepAwake", until = "keepAwakeUntil", app = "keepAwakeApp", appName = "keepAwakeAppName"
         static let file = "keepAwakeFile", displayOff = "keepAwakeAllowDisplayOff", saver = "keepAwakeScreenSaverMinutes"
-        static let askedLogin = "keepAwakeAskedForLogin"
+        static let askedLogin = "keepAwakeAskedForLogin", since = "keepAwakeSince"
     }
     private let d = UserDefaults.standard
 
@@ -65,9 +65,10 @@ import ServiceManagement
 
     func begin(_ u: Until) {
         until = u
+        d.removeObject(forKey: K.since)
         d.removeObject(forKey: K.until); d.removeObject(forKey: K.app); d.removeObject(forKey: K.appName); d.removeObject(forKey: K.file)
         switch u {
-        case .forever: break
+        case .forever: d.set(Date().timeIntervalSince1970, forKey: K.since)
         case .date(let t): d.set(t.timeIntervalSince1970, forKey: K.until)
         case .app(let b, let n): d.set(b, forKey: K.app); d.set(n, forKey: K.appName)
         case .download(let p): d.set(p, forKey: K.file); lastSize = nil
@@ -97,7 +98,12 @@ import ServiceManagement
     var statusLine: String {
         guard on else { return L("Off", "Aus") }
         switch until {
-        case .forever: return L("Unlimited", "Unbegrenzt")
+        case .forever:
+            let t = d.double(forKey: K.since)
+            guard t > 0 else { return L("Unlimited", "Unbegrenzt") }
+            let since = Date(timeIntervalSince1970: t)
+            let at = since.formatted(date: Calendar.current.isDateInToday(since) ? .omitted : .abbreviated, time: .shortened)
+            return L("Unlimited (on since \(at))", "Unbegrenzt (an seit \(at))")
         case .date(let t):
             let left = max(0, Int(t.timeIntervalSince(now)))
             let h = left / 3600, m = (left % 3600) / 60, s = left % 60
@@ -318,25 +324,26 @@ struct KeepAwakeMenuItems: View {
                 Button(L("End session", "Sitzung beenden")) { awake.end() }
                 Divider()
             }
-            Text(L("Start a new session:", "Neue Sitzung starten:"))
-            Button(L("Unlimited", "Unbegrenzt")) { awake.begin(.forever) }
-            Menu(L("Minutes", "Minuten")) {
-                ForEach([5, 10, 15, 30, 45], id: \.self) { m in Button(L("\(m) minutes", "\(m) Minuten")) { awake.begin(minutes: m) } }
-            }
-            Menu(L("Hours", "Stunden")) {
-                ForEach([1, 2, 3, 4, 6, 8, 12, 24], id: \.self) { h in Button(L("\(h) h", "\(h) Std.")) { awake.begin(minutes: h * 60) } }
-            }
-            Menu(L("Until", "Bis")) {
-                ForEach(Self.fullHours(), id: \.self) { t in
-                    Button(t.formatted(date: Calendar.current.isDateInToday(t) ? .omitted : .abbreviated, time: .shortened)) { awake.begin(.date(t)) }
+            Section(L("Start a new session", "Neue Sitzung starten")) {
+                Button(L("Unlimited", "Unbegrenzt")) { awake.begin(.forever) }
+                Menu(L("Minutes", "Minuten")) {
+                    ForEach([5, 10, 15, 30, 45], id: \.self) { m in Button(L("\(m) minutes", "\(m) Minuten")) { awake.begin(minutes: m) } }
                 }
-            }
-            Menu(L("While an app runs", "Während die App läuft")) {
-                ForEach(Self.runningApps(), id: \.bundleID) { a in
-                    Button(a.name) { awake.begin(.app(bundleID: a.bundleID, name: a.name)) }
+                Menu(L("Hours", "Stunden")) {
+                    ForEach([1, 2, 3, 4, 6, 8, 12, 24], id: \.self) { h in Button(L("\(h) h", "\(h) Std.")) { awake.begin(minutes: h * 60) } }
                 }
+                Menu(L("Until", "Bis")) {
+                    ForEach(Self.fullHours(), id: \.self) { t in
+                        Button(t.formatted(date: Calendar.current.isDateInToday(t) ? .omitted : .abbreviated, time: .shortened)) { awake.begin(.date(t)) }
+                    }
+                }
+                Menu(L("While an app runs", "Während die App läuft")) {
+                    ForEach(Self.runningApps(), id: \.bundleID) { a in
+                        Button(a.name) { awake.begin(.app(bundleID: a.bundleID, name: a.name)) }
+                    }
+                }
+                Button(L("While a file downloads …", "Während die Datei runterlädt …")) { awake.pickDownload() }
             }
-            Button(L("While a file downloads …", "Während die Datei runterlädt …")) { awake.pickDownload() }
             Divider()
             Toggle(L("Allow the display to turn off", "Ausschalten des Displays erlauben"), isOn: $awake.allowDisplayOff)
             Toggle(L("Stay awake with the lid closed", "Auch zugeklappt wach bleiben"),

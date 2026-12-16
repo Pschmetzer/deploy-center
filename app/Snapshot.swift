@@ -6,6 +6,7 @@ import WidgetKit
 
 extension Store {
     private static var lastSnapshot: DeploySnapshot?
+    private static var writeFailed = false
     /// Watches only the demo switch (KVO on its key), not every write to the defaults.
     private static var demoWatch: NSKeyValueObservation?
 
@@ -49,7 +50,7 @@ extension Store {
         guard let data = try? DeploySnapshot.encoder.encode(snap) else { return }
         Self.lastSnapshot = snap
         // The disk is written off the main thread, in order.
-        Self.snapshotQueue.async {
+        Self.snapshotQueue.async { [weak self] in
             do {
                 try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try PrivateFile.write(data, to: url)
@@ -60,9 +61,22 @@ extension Store {
                 }
                 else { WidgetCenter.shared.reloadAllTimelines() }
                 if #available(macOS 26.0, *) { ControlCenter.shared.reloadControls(ofKind: DeploySnapshot.speedControlKind) }
+                DispatchQueue.main.async { MainActor.assumeIsolated { Self.writeFailed = false } }
             } catch {
                 Log.write("snapshot: \(error.localizedDescription)")
-                DispatchQueue.main.async { MainActor.assumeIsolated { Self.lastSnapshot = nil } }
+                let reason = error.localizedDescription
+                DispatchQueue.main.async { [weak self] in
+                    MainActor.assumeIsolated {
+                        Self.lastSnapshot = nil
+                        // Said once per run of failures: the widgets show old numbers from now on.
+                        if !Self.writeFailed {
+                            // A line in the messages only: no alert that would break quiet hours.
+                            let text = L("Widgets are not updated", "Widgets werden nicht aktualisiert") + " – " + reason
+                            self?.log(Message(date: Date(), text: text, ok: false, project: nil))
+                        }
+                        Self.writeFailed = true
+                    }
+                }
             }
         }
     }
@@ -100,7 +114,7 @@ extension Store {
         }
         let rows = found.map { $0.row }
         // Neutral notifications: no commit text on the widget either (a screen share shows it).
-        let neutral = UserDefaults.standard.bool(forKey: "neutralNotifications")
+        let neutral = UserDefaults.standard.bool(forKey: PrefKeys.neutralNotifications)
         let shown: [DeploySnapshot.Project] = found.prefix(10).map { f in
             let r = f.row
             return DeploySnapshot.Project(name: r.name, platform: r.platform, status: r.status, commits: r.commits, prs: r.prs, since: r.since,

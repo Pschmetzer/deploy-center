@@ -257,9 +257,7 @@ final class DesktopSessionsMonitor: ObservableObject {
 /// Deploy Center only stores it; the user's own scheduled task that nudges idle sessions reads it.
 enum NudgeSetting {
     static var url: URL {
-        let base = ProcessInfo.processInfo.environment["DEPLOYS_CONFIG"].map { URL(fileURLWithPath: $0) }
-            ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/deploys")
-        return base.appendingPathComponent("nudge.json")
+        QuitApps.configDir.appendingPathComponent("nudge.json")
     }
     static var enabled: Bool {
         get {
@@ -309,9 +307,7 @@ enum NudgeSetting {
 /// file the CLI and the MCP server read. The other keys (labels, stoppedMin) are kept as they are.
 enum IdleHoursSetting {
     static var url: URL {
-        let base = ProcessInfo.processInfo.environment["DEPLOYS_CONFIG"].map { URL(fileURLWithPath: $0) }
-            ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/deploys")
-        return base.appendingPathComponent("desktop-sessions.json")
+        QuitApps.configDir.appendingPathComponent("desktop-sessions.json")
     }
     static func parse(_ o: [String: Any]?) -> Int {
         // Shown as saved: the CLI accepts more than 48, so a larger value is not clamped for display (only new picks are 1...48).
@@ -364,6 +360,16 @@ struct DesktopSessionsSettings: View {
 
 /// The lines in the menu: one summary, and per account the done sessions with the archive hint.
 struct DesktopSessionsMenuSection: View {
+    /// The menu has no room for an error text, so a failed write says it in a window.
+    @MainActor private static func notSaved() {
+        let a = NSAlert()
+        a.alertStyle = .warning
+        a.messageText = L("Could not save the setting", "Einstellung nicht gespeichert")
+        a.informativeText = L("nudge.json could not be written, or is not readable JSON. The value stays as it was.",
+                              "nudge.json ließ sich nicht schreiben oder ist kein lesbares JSON. Der Wert bleibt unverändert.")
+        NSApp.activate(ignoringOtherApps: true)
+        a.runModal()
+    }
     @ObservedObject var mon = DesktopSessionsMonitor.shared
     @AppStorage(DesktopSessionsMonitor.stoppedKey) private var stoppedNotify = false
     @State private var nudge = NudgeSetting.enabled
@@ -405,10 +411,10 @@ struct DesktopSessionsMenuSection: View {
                 }.disabled(n == 0)
                 Toggle(L("Keep idle sessions going automatically", "Untätige Sitzungen automatisch weiterlaufen lassen"), isOn: Binding(
                     get: { nudge },
-                    set: { if NudgeSetting.save($0) { nudge = $0 } else { NSSound.beep() } }))
+                    set: { if NudgeSetting.save($0) { nudge = $0 } else { Self.notSaved() } }))
                 Picker(L("  Every", "  Alle"), selection: Binding(
                     get: { nudgeEvery },
-                    set: { if NudgeSetting.set(["everyMin": $0]) { nudgeEvery = $0 } else { NSSound.beep() } })) {
+                    set: { if NudgeSetting.set(["everyMin": $0]) { nudgeEvery = $0 } else { Self.notSaved() } })) {
                     ForEach([15, 30, 45, 60, 120, 240], id: \.self) { m in
                         Text(m < 60 ? L("\(m) minutes", "\(m) Minuten") : L("\(m / 60) h", "\(m / 60) Std.")).tag(m)
                     }
@@ -417,7 +423,7 @@ struct DesktopSessionsMenuSection: View {
                     get: { nudgeWindow },
                     set: { w in
                         let p = w.split(separator: "-").map(String.init)
-                        if p.count == 2, NudgeSetting.set(["from": p[0], "to": p[1]]) { nudgeWindow = w } else { NSSound.beep() }
+                        if p.count == 2, NudgeSetting.set(["from": p[0], "to": p[1]]) { nudgeWindow = w } else { Self.notSaved() }
                     })) {
                     Text(L("Always", "Immer")).tag("00:00-24:00")
                     Text(L("Day 08–22", "Tagsüber 08–22")).tag("08:00-22:00")

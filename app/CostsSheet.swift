@@ -37,10 +37,10 @@ struct CostsSheet: View {
     @AppStorage("costsSpan") private var span = 14
     @State private var editing: String?
     @State private var budgets = ProjectBudgets.all()
-    /// USD or EUR, for everything on the sheet. Budgets are entered in USD.
+    /// The display currency, for everything on the sheet. Budgets are entered in USD.
     @AppStorage(CostMoney.key) private var currency = "USD"
     private var rate: Double { CostMoney.rate(currency, prices: PlatformSwitch.pricesData()) }
-    private func money(_ usd: Double) -> String { uiMoney(usd * rate, code: currency == "EUR" ? "EUR" : "USD") }
+    private func money(_ usd: Double) -> String { uiMoney(usd * rate, code: CostMoney.code(currency)) }
     /// Settings → Costs; 0 = no budget, then neither the line nor the sentence.
     @AppStorage("monthlyBudget") private var budget = 0.0
     private static let dayFormat: DateFormatter = {
@@ -108,12 +108,12 @@ struct CostsSheet: View {
             HStack {
                 Text(L("Costs", "Kosten")).font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
                 Spacer()
-                if currency == "EUR" {
-                    Text(L("1 USD = \(decimal(rate, 2)) EUR (eurPerUsd in prices.json)", "1 USD = \(decimal(rate, 2)) EUR (eurPerUsd aus prices.json)"))
+                if CostMoney.code(currency) != "USD" {
+                    Text(L("1 USD = \(decimal(rate, 2)) \(currency) (\(currency.lowercased())PerUsd in prices.json)", "1 USD = \(decimal(rate, 2)) \(currency) (\(currency.lowercased())PerUsd aus prices.json)"))
                         .font(.caption).foregroundStyle(.secondary)
                 }
-                Picker(L("Currency", "Währung"), selection: $currency) { Text("USD").tag("USD"); Text("EUR").tag("EUR") }
-                    .pickerStyle(.segmented).labelsHidden().frame(width: 100)
+                Picker(L("Currency", "Währung"), selection: $currency) { ForEach(CostMoney.codes, id: \.self) { c in Text(c).tag(c) } }
+                    .pickerStyle(.menu).labelsHidden().frame(width: 90)
             }
             summary
             chart
@@ -283,7 +283,7 @@ struct CostsSheet: View {
                         // The dearest day carries its value, without hovering.
                         .annotation(position: .top) {
                             if d.day == shown.max(by: { $0.build < $1.build })?.day, d.build > 0 {
-                                Text(uiMoney(d.build * rate, code: currency == "EUR" ? "EUR" : "USD", digits: 0)).font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+                                Text(uiMoney(d.build * rate, code: CostMoney.code(currency), digits: 0)).font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
                             }
                         }
                         .opacity(d.day == today ? 0.45 : 1)

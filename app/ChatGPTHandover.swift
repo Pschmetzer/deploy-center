@@ -156,16 +156,30 @@ enum CodexThreads {
         }
     }
 
-    static func list(in dir: URL = home) async -> [Entry] {
+    /// The most messages taken over from one session.
+    static let messageLimit = 300
+
+    static func list(limit: Int = 40, in dir: URL = home) async -> [Entry] {
         guard let db = database("state", in: dir) else { return [] }
-        let sql = "select id, coalesce(nullif(name,''), title) as title, cwd, updated_at as updated from threads where archived = 0 order by updated_at desc limit 40"
+        let sql = "select id, coalesce(nullif(name,''), title) as title, cwd, updated_at as updated from threads where archived = 0 order by updated_at desc limit \(limit)"
         return await query(db, sql)
+    }
+
+    private struct Count: Decodable { let n: Int }
+
+    /// Whether the session holds more messages than are taken over.
+    static func truncated(_ id: String, in dir: URL = home) async -> Bool {
+        guard id.range(of: "^[A-Za-z0-9-]+$", options: .regularExpression) != nil,
+              let db = database("thread_history", in: dir) else { return false }
+        let sql = "select count(*) as n from thread_items where thread_id = '\(id)' and item_type in ('userMessage','agentMessage')"
+        let rows: [Count] = await query(db, sql)
+        return (rows.first?.n ?? 0) > messageLimit
     }
 
     static func messages(_ id: String, in dir: URL = home) async -> [ChatGPTMessage] {
         guard id.range(of: "^[A-Za-z0-9-]+$", options: .regularExpression) != nil,
               let db = database("thread_history", in: dir) else { return [] }
-        let sql = "select item_json from thread_items where thread_id = '\(id)' and item_type in ('userMessage','agentMessage') order by rollout_ordinal desc limit 300"
+        let sql = "select item_json from thread_items where thread_id = '\(id)' and item_type in ('userMessage','agentMessage') order by rollout_ordinal desc limit \(messageLimit)"
         let rows: [Item] = await query(db, sql)
         return rows.reversed().compactMap { message($0.item_json) }
     }

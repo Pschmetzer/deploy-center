@@ -25,9 +25,7 @@ struct DeployWindowConfig: Equatable {
     var deny: [Rule] = []
 
     static var url: URL {
-        let dir = ProcessInfo.processInfo.environment["DEPLOYS_CONFIG"].map { URL(fileURLWithPath: $0) }
-            ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/deploys")
-        return dir.appendingPathComponent("window.json")
+        QuitApps.configDir.appendingPathComponent("window.json")
     }
     /// The file exists but is not a JSON object (a typo by hand): the app does not write over it.
     static func unreadable(_ data: Data?) -> Bool {

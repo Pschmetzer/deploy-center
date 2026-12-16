@@ -42,6 +42,12 @@ struct SearchQuery {
     var pinned = false, auto = false, migration = false, noted = false
     /// `is:stale`: waiting longer than the reminder's days (Settings), 7 without one.
     var stale = false
+    /// Read once per query, not once per row.
+    var staleDays = 7
+    /// `is:unread`: commits that came since the app was last left.
+    var unread = false
+    /// Operators written with "-" or "!" in front: what matches them is left out.
+    var excluded: [SearchQuery] = []
     var color: String?, branch: String?, pr: Int?
     /// `file:migrations`: a file the risk check named in what waits.
     var file: String?
@@ -51,7 +57,25 @@ struct SearchQuery {
     /// A word that looks like an operator but is none (`is:faild`): what it was probably meant to be.
     var typo: (word: String, suggestion: String)?
 
-    static let operators = ["is:failed", "is:waiting", "is:running", "is:pinned", "is:auto", "is:stale", "is:migration", "has:note", "platform:vercel", "platform:render", "host:vercel", "host:render"]
+    static let operators = ["is:failed", "is:waiting", "is:running", "is:pinned", "is:auto", "is:stale", "is:migration", "is:unread", "has:note", "platform:vercel", "platform:render", "host:vercel", "host:render"]
+
+    /// What the word being typed (the last one) could become; empty unless it starts like an operator.
+    static func completions(for raw: String) -> [String] {
+        guard let last = raw.split(separator: " ", omittingEmptySubsequences: false).last else { return [] }
+        var w = last.lowercased()
+        if w.hasPrefix("-") || w.hasPrefix("!") { w = String(w.dropFirst()) }
+        guard w.contains(":") || w == "is" || w == "has" || w == "host" || w == "platform" else { return [] }
+        return operators.filter { $0.hasPrefix(w) && $0 != w }
+    }
+
+    /// `raw` with the word being typed replaced by `op` (its "-" or "!" stays).
+    static func completing(_ raw: String, with op: String) -> String {
+        var words = raw.split(separator: " ", omittingEmptySubsequences: false).map(String.init)
+        let last = words.popLast() ?? ""
+        let sign = last.hasPrefix("-") || last.hasPrefix("!") ? String(last.prefix(1)) : ""
+        words.append(sign + op)
+        return words.joined(separator: " ") + " "
+    }
 
     /// Words split at spaces, except inside double quotes: `"my app" is:failed` is a phrase and an operator.
     /// A quoted word is never an operator (`"is:failed"` looks for that text). An open quote runs to the end.
@@ -97,12 +121,22 @@ struct SearchQuery {
         for (w, quoted) in Self.tokens(raw) {
             let l = w.lowercased()
             if quoted { words.append(w) }
+            else if l.count > 1 && (l.hasPrefix("-") || l.hasPrefix("!")) {
+                let inner = SearchQuery(String(w.dropFirst()))
+                // Only a known operator is excluded; "-api" stays a word to find.
+                if inner.terms.isEmpty { excluded.append(inner) } else { words.append(w) }
+            }
             else if l == "is:failed" { failed = true }
             else if l == "is:waiting" { waiting = true }
             else if l == "is:running" { running = true }
             else if l == "is:pinned" { pinned = true }
             else if l == "is:auto" { auto = true }
-            else if l == "is:stale" { stale = true }
+            else if l == "is:stale" {
+                stale = true
+                let d = UserDefaults.standard.integer(forKey: "staleDays")
+                if d > 0 { staleDays = d }
+            }
+            else if l == "is:unread" { unread = true }
             else if l == "is:migration" { migration = true }
             else if l == "has:note" { noted = true }
             else if l.hasPrefix("color:"), l.count > 6 { color = String(l.dropFirst(6)) }
