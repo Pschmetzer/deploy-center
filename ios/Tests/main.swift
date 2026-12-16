@@ -730,6 +730,46 @@ check(found.matches(NameMask.alias(found.key), masked: true) && !found.matches("
 check(PhoneProject.runningText("service") == PhoneProject.stateWord("service") && PhoneProject.runningText("building").hasSuffix(PhoneProject.stateWord("building"))
       && PhoneProject.runningText("building") != PhoneProject.stateWord("building"), "running: a service action is no deploy")
 
+// Quiet hours, queue alarm, summary, refresh plan, failure note and activity words (NoteRules.swift).
+check(QuietHours.contains(23 * 60, from: 22 * 60, to: 7 * 60) && QuietHours.contains(60, from: 22 * 60, to: 7 * 60)
+      && !QuietHours.contains(12 * 60, from: 22 * 60, to: 7 * 60) && !QuietHours.contains(60, from: 60, to: 60), "quiet hours: across midnight, empty window")
+check(NoteChoice.wanted(id: "failed:a", key: "a", failuresOnly: false, muted: [], quiet: true)
+      && !NoteChoice.wanted(id: "recovered:a", key: "a", failuresOnly: false, muted: [], quiet: true)
+      && !NoteChoice.wanted(id: "queued:a", key: "a", failuresOnly: true, muted: []), "quiet hours let only red builds through")
+let rules = UserDefaults(suiteName: "deploycenter-tests-rules")!
+rules.removePersistentDomain(forName: "deploycenter-tests-rules")
+let rulesT0 = Date(timeIntervalSince1970: 1_800_000_000)
+FocusNotes.store(failuresOnly: true, now: rulesT0, rules)
+check(FocusNotes.failuresOnly(now: rulesT0.addingTimeInterval(60), rules) && !FocusNotes.failuresOnly(now: rulesT0.addingTimeInterval(25 * 3600), rules), "focus: runs out after a day")
+FocusNotes.store(failuresOnly: false, now: rulesT0, rules)
+check(!FocusNotes.failuresOnly(now: rulesT0, rules), "focus: off again")
+check(QueueAlarm.stuck(state: "QUEUED", since: rulesT0, now: rulesT0.addingTimeInterval(1800)) && !QueueAlarm.stuck(state: "QUEUED", since: rulesT0, now: rulesT0.addingTimeInterval(1799))
+      && !QueueAlarm.stuck(state: "BUILDING", since: rulesT0, now: rulesT0.addingTimeInterval(9000)), "queue alarm after 30 minutes")
+check(QueueAlarm.take("dpl_1", rules) && !QueueAlarm.take("dpl_1", rules), "queue alarm once per deploy")
+rules.removePersistentDomain(forName: "deploycenter-tests-rules")
+check(MorningSummary.text(waiting: 0, failed: 0, asOf: "7:00") == nil && MorningSummary.text(waiting: 3, failed: 1, asOf: "7:00")?.contains("3") == true, "summary: nothing to tell, counts")
+check(MorningSummary.next(after: rulesT0, minute: 8 * 60).map { $0 > rulesT0 && $0.timeIntervalSince(rulesT0) <= 25 * 3600 } == true, "summary: next 8 o'clock")
+check(RefreshPlan.delay(hour: 12, building: true, sinceChange: nil) == nil && RefreshPlan.delay(hour: 12, building: false, sinceChange: 60) == 900
+      && RefreshPlan.delay(hour: 12, building: false, sinceChange: 5 * 3600) == 1800 && RefreshPlan.delay(hour: 2, building: false, sinceChange: 0) == 3600, "refresh plan")
+let causeLine = NoteCause.line(lines: ["a", "Error: Cannot find module x " + String(repeating: "y", count: 300)], errorAt: 1, german: false)
+check(causeLine?.hasPrefix("Error: Cannot find module x") == true && causeLine?.contains("…\n") == true, "failure note: error line cut, then the cause")
+check(NoteCause.line(lines: ["all fine"], errorAt: nil, german: false) == nil, "failure note: nothing to say")
+check(ActivityWords.usual(nil) == "" && ActivityWords.usual(41).hasSuffix("40 s") && ActivityWords.usual(200).hasSuffix("3 min"), "usual build time")
+check(ActivityWords.rolledBack(to: "abcdef1234").hasSuffix("abcdef1") && !ActivityWords.rolledBack(to: nil).hasSuffix(" "), "rolled back to the commit")
+// Siri: "is it live?" and the rows of the card under an answer.
+var up = PhoneProject(provider: .vercel, id: "prj_live", name: "harbor")
+up.deployable = true; up.liveState = "READY"; up.latestState = "READY"; up.liveSha = "a"; up.headSha = "a"; up.liveAt = Date(timeIntervalSince1970: 1)
+check(Spoken.isLive(up).live == true && Spoken.isLive(up).text.contains("harbor"), "is live: nothing newer waits")
+check(!Spoken.isLive(up, hideNames: true).text.contains("harbor"), "is live: no name with hidden names")
+var behind = up; behind.headSha = "b"; behind.compareStatus = "ahead"
+check(Spoken.isLive(behind).live == false, "is live: newer changes wait")
+var broken = up; broken.latestState = "ERROR"
+check(Spoken.isLive(broken).live == false, "is live: a failed deploy")
+var unread = up; unread.fetchError = "x"
+check(Spoken.isLive(unread).live == nil, "is live: a read error is not a yes")
+check(Spoken.cardRows([up, behind, broken]).map(\.group) == [.attention, .waiting], "card: failed first, live left out")
+check(Spoken.cardRows([broken], hideNames: true).isEmpty, "card: no rows with hidden names")
+
 print(failures == 0 ? "All checks passed." : "\(failures) check(s) failed.")
 exit(failures == 0 ? 0 : 1)
 

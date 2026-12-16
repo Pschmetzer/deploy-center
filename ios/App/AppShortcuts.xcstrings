@@ -171,6 +171,57 @@
           }
         }
       }
+    },
+    "What waits at ${applicationName}": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Was wartet bei ${applicationName}"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What waits at ${applicationName}"
+          }
+        }
+      }
+    },
+    "Check ${applicationName} now": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prüfe jetzt ${applicationName}"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check ${applicationName} now"
+          }
+        }
+      }
+    },
+    "Is ${project} live in ${applicationName}": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ist ${project} live in ${applicationName}"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Is ${project} live in ${applicationName}"
+          }
+        }
+      }
     }
   }
 }

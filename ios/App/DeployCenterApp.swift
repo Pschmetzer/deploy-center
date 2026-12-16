@@ -10,12 +10,17 @@ struct DeployCenterApp: App {
     @Environment(\.scenePhase) private var phase
 
     var body: some Scene {
-        WindowGroup { RootView(store: delegate.store) }
+        WindowGroup {
+            RootView(store: delegate.store).modifier(LogFromNote(store: delegate.store))
+                // A deploy question handed over from another device: it opens here, a tap and Face ID still start it.
+                .onContinueUserActivity(Spotlight.deployActivity) { a in if let k = Spotlight.key(a) { delegate.store.confirmDeployKey = k } }
+        }
             .backgroundTask(.appRefresh(Background.id)) {
                 await Background.run()
             }
             .onChange(of: phase) { _, p in
                 if p == .background { Background.schedule(); delegate.store.lockIfWanted() }
+                if p == .active { Donations.waiting() }
             }
             // iPad with a keyboard: ⌘R reads everything again, ⌘D deploys the selected project, ⌘, opens Settings.
             .commands { DeployCommands() }
@@ -56,6 +61,11 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         let key = response.notification.request.content.userInfo["project"] as? String
         if response.actionIdentifier == Notes.muteAction { Notes.muteToday(); return }
+        if response.actionIdentifier == Notes.muteProjectAction { if let key { Notes.muteProject(key) }; return }
+        if response.actionIdentifier == Notes.logAction, let key {
+            await MainActor.run { store.logKey = key }
+            return
+        }
         if response.actionIdentifier == Notes.deployAction, let key {
             await MainActor.run { Task { await store.deployFromNote(key: key) } }
             return
@@ -110,7 +120,12 @@ enum Background {
     /// Asked at launch, when the app goes to the background and when Settings change: iOS keeps one.
     @MainActor static func schedule() {
         let r = BGAppRefreshTaskRequest(identifier: id)
-        r.earliestBeginDate = Date().addingTimeInterval(20 * 60)
+        // Sooner while a build runs, later at night and when nothing changed for hours.
+        let changed = UserDefaults.standard.object(forKey: RefreshPlan.changedKey) as? Date
+        r.earliestBeginDate = RefreshPlan.delay(hour: Calendar.current.component(.hour, from: Date()),
+                                                building: PhoneStore.shared.projects.contains(where: \.building),
+                                                sinceChange: changed.map { Date().timeIntervalSince($0) })
+            .map { Date().addingTimeInterval($0) }
         do { try BGTaskScheduler.shared.submit(r); scheduleError = nil }
         catch let e as BGTaskScheduler.Error where e.code == .unavailable {
             scheduleError = L("Background App Refresh is off for Deploy Center (or Low Power Mode is on).",
@@ -145,6 +160,7 @@ enum Background {
         if store.keyRefused { await notifyRefusedKey() }
         guard complete else { return }
         if let before { await store.notifyChanges(from: before) }
+        schedule()      // again, now that it is known whether a build runs
     }
 
     /// When the background check last started, for Settings.

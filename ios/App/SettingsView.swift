@@ -18,6 +18,13 @@ struct SettingsView: View {
     @AppStorage(LockGrace.key) private var lockGrace = 0
     @AppStorage("biometricsOnly") private var biometricsOnly = false
     @AppStorage("noSpotlight") private var noSpotlight = false
+    @AppStorage(QuietHours.onKey) private var quietOn = false
+    @AppStorage(QuietHours.fromKey) private var quietFrom = QuietHours.defaultFrom
+    @AppStorage(QuietHours.toKey) private var quietTo = QuietHours.defaultTo
+    @AppStorage(MorningSummary.onKey) private var summaryOn = false
+    @AppStorage(MorningSummary.timeKey) private var summaryTime = MorningSummary.defaultTime
+    @AppStorage(LiveDeploy.autoKey) private var liveForForeign = false
+    @State private var activitiesOn = LiveDeploy.enabled
     @State private var connect = false
     @State private var notesDenied = false
     @AppStorage(NoteChoice.failuresOnlyKey) private var failuresOnly = false
@@ -37,6 +44,11 @@ struct SettingsView: View {
     private var writeScopes: [String] { (githubScopes ?? []).filter { ["repo", "workflow", "write:packages", "delete_repo", "admin:org"].contains($0) } }
 
     private func field(_ k: Key) -> Binding<String> { Binding(get: { fields[k] ?? "" }, set: { fields[k] = $0 }) }
+    /// Minutes of the day as the time a DatePicker shows.
+    private func clock(_ minutes: Binding<Int>) -> Binding<Date> {
+        Binding(get: { Calendar.current.date(bySettingHour: minutes.wrappedValue / 60, minute: minutes.wrappedValue % 60, second: 0, of: Date()) ?? Date() },
+                set: { let c = Calendar.current.dateComponents([.hour, .minute], from: $0); minutes.wrappedValue = (c.hour ?? 0) * 60 + (c.minute ?? 0) })
+    }
     /// The placeholder says when the Mac's key is in use for an empty field.
     private func prompt(_ k: Key, _ en: String, _ de: String) -> String {
         store.linkedToken(k) != nil && (fields[k] ?? "").isEmpty ? L(en, de) + L(" (from the Mac)", " (vom Mac)") : L(en, de)
@@ -142,6 +154,7 @@ struct SettingsView: View {
                                                  "Mitteilungen sind für Deploy Center in den iOS-Einstellungen aus."))
                                 }
                                 await checkNotes(); await store.updateBadge(); Background.schedule()
+                                await MorningSummaryNote.schedule(store.projects, demo: store.demo)
                             }
                         }
                     if notify {
@@ -179,6 +192,43 @@ struct SettingsView: View {
                             }
                         }
                     }
+                }
+                if notify {
+                    Section {
+                        Toggle(L("Quiet hours", "Ruhezeiten"), isOn: $quietOn)
+                        if quietOn {
+                            DatePicker(L("From", "Von"), selection: clock($quietFrom), displayedComponents: .hourAndMinute)
+                            DatePicker(L("To", "Bis"), selection: clock($quietTo), displayedComponents: .hourAndMinute)
+                        }
+                        Toggle(L("Daily summary", "Tägliche Zusammenfassung"), isOn: $summaryOn)
+                            .onChange(of: summaryOn) { _, _ in Task { await MorningSummaryNote.schedule(store.projects, demo: store.demo) } }
+                        if summaryOn {
+                            DatePicker(L("At", "Um"), selection: clock($summaryTime), displayedComponents: .hourAndMinute)
+                                .onChange(of: summaryTime) { _, _ in Task { await MorningSummaryNote.schedule(store.projects, demo: store.demo) } }
+                        }
+                        if FocusNotes.failuresOnly() {
+                            Text(L("A Focus filter is on: only failures.", "Ein Fokus-Filter ist an: nur Fehler."))
+                        }
+                    } footer: {
+                        Text(L("In quiet hours the background check reports only failed builds. The summary counts what waited and failed at the last check.",
+                               "In den Ruhezeiten meldet die Prüfung im Hintergrund nur fehlgeschlagene Builds. Die Zusammenfassung zählt, was bei der letzten Prüfung wartete und fehlschlug."))
+                    }
+                }
+                Section {
+                    if activitiesOn {
+                        Toggle(L("Show builds started elsewhere", "Fremd gestartete Builds zeigen"), isOn: $liveForForeign)
+                            .onChange(of: liveForForeign) { _, on in if on { store.followForeignBuilds() } }
+                        if let e = LiveDeploy.lastError {
+                            Text(L("The last Live Activity could not start: ", "Die letzte Live-Aktivität ließ sich nicht starten: ") + e)
+                                .font(.footnote).foregroundStyle(Color.warningText)
+                        }
+                    } else {
+                        Text(L("Live Activities are off for Deploy Center in iOS.", "Live-Aktivitäten sind in iOS für Deploy Center ausgeschaltet."))
+                        Button(L("Open iOS Settings …", "iOS-Einstellungen öffnen …")) { openSettings() }
+                    }
+                } header: { Text(L("Live Activities", "Live-Aktivitäten")) } footer: {
+                    Text(L("A running build that a push started gets a Live Activity when you open the app. Starts no build.",
+                           "Ein laufender Build, den ein Push gestartet hat, bekommt beim Öffnen der App eine Live-Aktivität. Startet keinen Build."))
                 }
                 Section {
                     Button(L("Language …", "Sprache …")) { openSettings() }
@@ -229,6 +279,8 @@ struct SettingsView: View {
             }
             .onAppear(perform: loadFields)
             .task { await checkNotes() }
+            // Back from the iOS Settings, where Live Activities are switched.
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in activitiesOn = LiveDeploy.enabled }
             .task(id: store.token(.github)) { githubScopes = await GitHub(token: store.token(.github)).scopes() }
             // A QR code scanned from here writes the keychain: read it again, or "Done" would save the old fields over it.
             .sheet(isPresented: $connect, onDismiss: loadFields) { ConnectMacView(store: store) }

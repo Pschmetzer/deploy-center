@@ -29,6 +29,8 @@ final class PhoneStore: ObservableObject {
     @Published var askNotes = false
     /// A note asked to deploy this project: the window opens the confirmation for it.
     @Published var confirmDeployKey: String?
+    /// A note asked for the build log of this project.
+    @Published var logKey: String?
     /// The iCloud Keychain item was read once (off the main thread); until then "no account" is not sure.
     @Published var booted = false
     @Published var demo: Bool {
@@ -251,12 +253,13 @@ final class PhoneStore: ObservableObject {
         try? FileManager.default.removeItem(at: Background.lastURL)
         if let url = DeploySnapshot.groupURL { try? FileManager.default.removeItem(at: url) }
         let d = UserDefaults.standard
-        for k in [Background.providerTimesKey, Background.lastRunKey, RateGate.key, FollowedRuns.defaultsKey, "widgetReloadAt", Notes.mutedKey, "usedQRCodes", NoteChoice.mutedKey, Snooze.defaultsKey, Pins.defaultsKey] { d.removeObject(forKey: k) }
+        for k in [Background.providerTimesKey, Background.lastRunKey, RateGate.key, FollowedRuns.defaultsKey, "widgetReloadAt", Notes.mutedKey, "usedQRCodes", NoteChoice.mutedKey, Snooze.defaultsKey, Pins.defaultsKey, QueueAlarm.notedKey, RefreshPlan.changedKey, FocusNotes.key] { d.removeObject(forKey: k) }
         WidgetCenter.shared.reloadAllTimelines()
         QuickActions.update([]); Spotlight.index([], demo: demo)
         UNUserNotificationCenter.current().removeAllDeliveredNotifications()
         UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
         LiveDeploy.endAll()
+        MorningSummaryNote.cancel()
         Task { await updateBadge() }
     }
 
@@ -296,6 +299,8 @@ final class PhoneStore: ObservableObject {
             lastLoadComplete = await HTTP.$inBackground.withValue(background) { await load() }
         } while reloadAgain && !Task.isCancelled
         loading = false
+        await MorningSummaryNote.schedule(projects, demo: demo)
+        if !inBackground { followForeignBuilds() }
         return lastLoadComplete
     }
     private var lastLoadComplete = false
@@ -541,33 +546,74 @@ final class PhoneStore: ObservableObject {
             guard await authenticate(L("Deploy \(plural(todo.count, ("project", "Projekt"), ("projects", "Projekte")))", "\(plural(todo.count, ("project", "Projekt"), ("projects", "Projekte"))) deployen")) else { return }
         }
         // One Live Activity for the batch; each project still follows its own build.
-        if todo.count > 1 {
-            batch = Batch(keys: Set(todo.map(\.key)), live: LiveDeploy.startBatch(total: todo.count))
-        }
+        if todo.count > 1 { bundle(Set(todo.map(\.key)), title: L("Deploy all", "Alle deployen")) }
         await withTaskGroup(of: Void.self) { g in
             for p in todo { g.addTask { await self.deploy(p, authenticated: true) } }
         }
-        if let b = batch {
-            batch = nil
-            b.live.finish(b.ok == b.keys.count ? .live : .failed, LiveDeploy.batchWords(live: b.ok, failed: b.keys.count - b.ok, total: b.keys.count))
-        }
+        // A deploy that never got as far as being followed counts as failed.
+        for p in todo where batch?.result[p.key] == nil { batchEnded(p.key, ok: false) }
     }
 
-    /// The running "Deploy all": its projects get no activity of their own.
-    private struct Batch { let keys: Set<String>; let live: LiveDeploy; var ok = 0, failed = 0 }
+    /// Several builds at once share one activity: iOS allows only a few.
+    private struct Batch {
+        var keys: Set<String>; let live: LiveDeploy; var result: [String: Bool] = [:]
+        var ok: Int { result.values.filter { $0 }.count }
+        @MainActor var words: String { LiveDeploy.batchWords(live: ok, failed: result.count - ok, total: keys.count) }
+    }
     private var batch: Batch?
+    /// The runs with an activity of their own.
+    private var solo: [String: LiveDeploy] = [:]
+
+    /// Puts these runs, and every run that has its own activity, into the shared one (made here if there is none).
+    private func bundle(_ keys: Set<String>, title: String) {
+        let all = keys.union(solo.filter(\.value.started).keys)
+        if batch == nil {
+            let live = LiveDeploy.startBatch(total: all.count, title: title)
+            // Not started (off in iOS, or the app is in the background): the own activities stay.
+            guard live.started else { return }
+            batch = Batch(keys: all, live: live)
+        } else {
+            batch?.keys.formUnion(all)
+            for k in keys { batch?.result[k] = nil }
+        }
+        for k in all { solo.removeValue(forKey: k)?.dismiss() }
+        if let b = batch { b.live.update(b.words) }
+    }
 
     /// The Live Activity of one run, or none while it belongs to a batch.
     private func activity(_ p: PhoneProject, rollback: Bool) -> LiveDeploy? {
-        batch?.keys.contains(p.key) == true ? nil : LiveDeploy.start(p, rollback: rollback)
+        if batch != nil || solo.contains(where: { $0.key != p.key && $0.value.started }) {
+            bundle([p.key], title: L("Several builds", "Mehrere Builds"))
+            if batch?.keys.contains(p.key) == true { return nil }
+        }
+        let own = LiveDeploy.start(p, rollback: rollback)
+        solo[p.key] = own
+        return own
     }
 
-    /// One run of the batch ended.
+    /// One run ended. The batch ends with its last one.
     private func batchEnded(_ key: String, ok: Bool) {
+        solo[key] = nil
         guard var b = batch, b.keys.contains(key) else { return }
-        if ok { b.ok += 1 } else { b.failed += 1 }
+        b.result[key] = ok
         batch = b
-        b.live.update(LiveDeploy.batchWords(live: b.ok, failed: b.failed, total: b.keys.count))
+        guard b.result.count == b.keys.count else { b.live.update(b.words); return }
+        batch = nil
+        let good = b.ok == b.keys.count
+        b.live.finish(good ? .live : .failed, b.words, alert: !good && UIApplication.shared.applicationState != .active)
+    }
+
+    /// Settings → "Show builds started elsewhere": the running builds get a Live Activity when the app is open.
+    /// Starting one needs the app on screen (no push). Each build once per launch. Starts no build.
+    private var autoFollowed: Set<String> = []
+    func followForeignBuilds() {
+        guard UserDefaults.standard.bool(forKey: LiveDeploy.autoKey), !demo, LiveDeploy.enabled,
+              UIApplication.shared.applicationState != .background else { return }
+        let resumed = Set(FollowedRuns.fresh().map(\.key))    // resumeFollowed takes those
+        for p in projects where p.building && running[p.key] == nil && !resumed.contains(p.key) {
+            guard let id = p.latestId, autoFollowed.insert(id).inserted else { continue }
+            Task { await followBuild(p) }
+        }
     }
 
     func deploy(_ p: PhoneProject, authenticated: Bool = false) async {
@@ -625,7 +671,7 @@ final class PhoneStore: ObservableObject {
                 defer { running[p.key] = nil; deployIds[p.key] = nil }
                 guard run.rollback == true else { await follow(p, run.id, since: run.started); return }
                 if run.byTarget == true { await followTarget(p, run.id, sha: run.sha, since: run.started) }
-                else { await follow(p, run.id, since: run.started, rollback: true) }
+                else { await follow(p, run.id, since: run.started, rollback: true, sha: run.sha) }
             }
         }
     }
@@ -692,7 +738,7 @@ final class PhoneStore: ObservableObject {
                 let r = Render(key: token(.render) ?? "")
                 let id = try await r.rollback(p, to: target.id)
                 say(L("\(p.shownName) is rolling back.", "\(p.shownName) wird zurückgerollt."))
-                if let id { await follow(p, id, rollback: true) } else {
+                if let id { await follow(p, id, rollback: true, sha: target.sha) } else {
                     // No id to follow: wait for the old commit to be live again (Render builds it anew), at most 5 minutes.
                     await followTarget(p, target.id, sha: target.sha)
                 }
@@ -860,7 +906,7 @@ final class PhoneStore: ObservableObject {
             lastError = nil
             if !rollback { running[p.key] = s }
             keep.update(PhoneProject.stateWord(s), fraction: BuildTime.fraction(elapsed: Date().timeIntervalSince(start), typical: typical))
-            live?.update(rollback ? PhoneProject.stateWord("rollback") : PhoneProject.stateWord(s), expected: typical)
+            live?.update(rollback ? PhoneProject.stateWord("rollback") : PhoneProject.stateWord(s) + ActivityWords.usual(typical), expected: typical)
             if ["ready", "live", "succeeded"].contains(s) {
                 // After an Instant Rollback a ready deploy keeps no domain until one is promoted (Vercel docs).
                 if !rollback, p.provider == .vercel, await stagedOnly(id) {
@@ -896,15 +942,19 @@ final class PhoneStore: ObservableObject {
         say(text, error: !ok && !replaced && !canceledByUser && !canceledByOthers, project: p.key)
         lastOwn[p.key] = (text.replacingOccurrences(of: "\(p.shownName): ", with: ""), ok, Date())
         keep.finish(success: ok || canceledByUser || canceledByOthers)
-        batchEnded(p.key, ok: ok)
+        let away = UIApplication.shared.applicationState != .active
+        // A failed build lights up the lock screen.
         live?.finish(ok ? .live : canceledByUser || canceledByOthers ? .unknown : failed ? .failed : .unknown,
-                    ok ? (rollback ? L("Rolled back", "Zurückgerollt") : L("Live", "Live")) : canceledByUser || canceledByOthers ? L("Canceled", "Abgebrochen")
+                    ok ? (rollback ? ActivityWords.rolledBack(to: sha) : L("Live", "Live")) : canceledByUser || canceledByOthers ? L("Canceled", "Abgebrochen")
                        : failed ? text.replacingOccurrences(of: "\(p.shownName): ", with: "")
-                       : L("No final state", "Kein Endstand"))
+                       : L("No final state", "Kein Endstand"),
+                    alert: failed && away, about: p.shownName)
+        batchEnded(p.key, ok: ok)
         // One note per project replaces the last good news; an end that is not good stays (it has its own id).
         // A cancel the person made themselves needs none.
-        if UIApplication.shared.applicationState != .active && !canceledByUser {
-            await Notes.post(text, project: p.key, projectName: p.shownName, id: ok || replaced || canceledByOthers ? nil : (failed ? "failed:" : "deploy-") + "\(p.key)-\(Int(Date().timeIntervalSince1970))")
+        if away && !canceledByUser {
+            let cause = failed && !rollback ? await noteCause(p, DeployRecord(id: id, state: "ERROR", at: start, finishedAt: Date()), until: Date().addingTimeInterval(5)) : nil
+            await Notes.post(text, project: p.key, projectName: p.shownName, id: ok || replaced || canceledByOthers ? nil : (failed ? "failed:" : "deploy-") + "\(p.key)-\(Int(Date().timeIntervalSince1970))", detail: cause)
         }
         await reload()
     }
@@ -918,6 +968,23 @@ final class PhoneStore: ObservableObject {
             if s.uppercased() != "STAGED" { return false }
         }
         return true
+    }
+
+    /// The first error line and the likely cause, for a failure note. Nil when names are hidden (a log names
+    /// things), when the log has nothing to say or does not come before `until` (the background time is short).
+    private func noteCause(_ p: PhoneProject, _ record: DeployRecord?, until: Date) async -> String? {
+        let left = until.timeIntervalSinceNow
+        guard !Self.hideNames, left > 0 else { return nil }
+        return await withTaskGroup(of: String?.self) { g in
+            g.addTask {
+                let log = await self.buildLog(p, record)    // masked, or no lines at all
+                return NoteCause.line(lines: log.lines, errorAt: log.errorAt, german: appIsGerman)
+            }
+            g.addTask { try? await Task.sleep(for: .seconds(left)); return nil }
+            let first = await g.next() ?? nil
+            g.cancelAll()
+            return first
+        }
     }
 
     private func simulate(_ p: PhoneProject, _ start: String, _ done: String) async {
@@ -1014,14 +1081,27 @@ final class PhoneStore: ObservableObject {
             }
             else if p.group == .waiting && o?.group != .waiting { events.append(("waiting:" + p.key, p.key, L("\(p.shownName) is waiting", "\(p.shownName) wartet"))) }
         }
+        for p in projects where seen.contains(p.provider) && !stale.contains(p.provider) && QueueAlarm.stuck(state: p.latestState, since: p.latestAt) {
+            events.append(("queued:" + p.key, p.key, L("\(p.shownName) has been queued for 30 minutes", "\(p.shownName) ist seit 30 Minuten in der Warteschlange")))
+        }
         let d = UserDefaults.standard
-        let failuresOnly = d.bool(forKey: NoteChoice.failuresOnlyKey), muted = d.stringArray(forKey: NoteChoice.mutedKey) ?? [], hidden = Snooze.active()
-        events.removeAll { !NoteChoice.wanted(id: $0.id, key: $0.key, failuresOnly: failuresOnly, muted: muted, hidden: hidden[$0.key] != nil) }
+        if !events.isEmpty { d.set(Date(), forKey: RefreshPlan.changedKey) }
+        let failuresOnly = d.bool(forKey: NoteChoice.failuresOnlyKey) || FocusNotes.failuresOnly()
+        let muted = d.stringArray(forKey: NoteChoice.mutedKey) ?? [], hidden = Snooze.active(), quiet = QuietHours.active()
+        events.removeAll { !NoteChoice.wanted(id: $0.id, key: $0.key, failuresOnly: failuresOnly, muted: muted, hidden: hidden[$0.key] != nil, quiet: quiet) }
+        // Once per deploy, marked only when it is really told.
+        events.removeAll { e in e.id.hasPrefix("queued:") && (Notes.muted || !QueueAlarm.take(projects.first { $0.key == e.key }?.latestId ?? e.key)) }
         guard !events.isEmpty else { return }
         // A few: one note each, with a fixed id, so the same news replaces itself instead of piling up.
         // Many: one summary that says how many more there are.
         if events.count <= 3 {
-            for e in events { await Notes.post(e.text, project: e.key, projectName: projects.first { $0.key == e.key }?.shownName, id: e.id, news: true) }
+            let causeBy = Date().addingTimeInterval(5)    // for all of them together
+            for e in events {
+                let p = projects.first { $0.key == e.key }
+                var cause: String?
+                if let p, e.id.hasPrefix("failed:"), !Notes.muted { cause = await HTTP.$inBackground.withValue(true) { await noteCause(p, nil, until: causeBy) } }
+                await Notes.post(e.text, project: e.key, projectName: p?.shownName, id: e.id, news: true, detail: cause)
+            }
         } else {
             let more = events.count - 3
             await Notes.post(events.prefix(3).map(\.text).joined(separator: " · ") + " · " + L("+\(more) more", "+\(more) weitere"),
