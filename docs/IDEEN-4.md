@@ -205,7 +205,7 @@ Keine Projektnamen aus dem Screenshot, weil das Repo öffentlich ist.
 
 ## Empfohlene Reihenfolge
 
-1. **A1, A2, A4:** App in der Menüleiste zeigt sonst veraltete Kosten, Störungen und Stände.
+1. ✅ **A1, A2, A4:** App in der Menüleiste zeigt sonst veraltete Kosten, Störungen und Stände.
 2. **A3, A12, A13:** Warteschlange und Doppelstart – kostet direkt Geld.
 3. **D59–D62:** Plural-Fehler, Zeilen nach Repo gruppieren, weniger Abzeichen. Sieht man sofort im Screenshot.
 4. **B23, B37:** Rate-Limits und verständliche Fehler.
