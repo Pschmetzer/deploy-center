@@ -234,7 +234,8 @@ final class AppQuitter: ObservableObject {
         let when = (a?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
         let stamp = "\(when)/\((a?[.size] as? NSNumber)?.intValue ?? -1)"
         guard stamp != confStamp else { return }
-        confStamp = stamp
+        // A file that cannot be read now is asked again at the next tick: permissions do not change the stamp.
+        confStamp = a != nil && !FileManager.default.isReadableFile(atPath: QuitApps.confFile.path) ? nil : stamp
         config = QuitApps.load()
     }
 

@@ -34,11 +34,11 @@ struct FirstStartView: View {
     private var pickedNames: String { picked.map { Demo.mask($0.name) }.joined(separator: ", ") }
     /// The builds Vercel counted for the ticked projects (the cost data's days); nil without data.
     private var pickedBuilds: Int? {
-        guard let rows = store.costs?.projects else { return nil }
+        guard let rows = store.costs?.projects, store.costs?.buildsComplete == true else { return nil }
         let names = Set(picked.filter { $0.platform == .vercel }.map(\.name))
         guard !names.isEmpty else { return nil }
         var n = 0
-        for r in rows where names.contains(r.name) { n += r.builds ?? 0 }
+        for r in rows where names.contains(r.name) { guard let b = r.builds else { return nil }; n += b }
         return n
     }
 

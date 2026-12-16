@@ -131,6 +131,10 @@ struct LogSearchView: View {
     @State private var sources: [Item] = []
     @State private var opened: Opened?
     private struct Opened: Identifiable { let item: Item; let line: Int; var id: String { "\(item.id)|\(line)" } }
+    /// The hits, searched off the main thread (a pattern can backtrack for a long time), and what they were for.
+    @State private var found: [LogGroups.Hit] = []
+    @State private var foundFor = ""
+    private var searchKey: String { "\(query)|\(regex)|\(everyProject)|\(readAt?.timeIntervalSince1970 ?? 0)" }
     private func shown(_ s: String) -> String { Demo.scrub(LogTools.maskSecrets(s), items: failed) }
 
     var body: some View {
@@ -162,6 +166,11 @@ struct LogSearchView: View {
             }.padding(.horizontal, 16).padding(.bottom, 8)
             if regex && !query.isEmpty && (try? NSRegularExpression(pattern: query)) == nil {
                 Text(L("This is not a regular expression.", "Das ist kein regulärer Ausdruck.")).font(.caption).foregroundStyle(Color.warningText).padding(.horizontal, 16)
+            }
+            Color.clear.frame(height: 0).task(id: searchKey) {
+                let key = searchKey, text = query, all = logs, pattern = regex
+                let hits = await Task.detached(priority: .userInitiated) { LogGroups.search(text, in: all, regex: pattern) }.value
+                if !Task.isCancelled { found = hits; foundFor = key }
             }
             Divider()
             if loading {
@@ -199,8 +208,9 @@ struct LogSearchView: View {
                             .accessibilityElement(children: .contain)
                         }
                     } else {
-                        let hits = LogGroups.search(query, in: logs, regex: regex).filter(inWindow)
-                        if hits.isEmpty { Text(L("Nothing found.", "Nichts gefunden.")).foregroundStyle(.secondary) }
+                        let hits = (foundFor == searchKey ? found : []).filter(inWindow)
+                        if foundFor != searchKey { ProgressView(L("Searching …", "Suche läuft …")).controlSize(.small) }
+                        else if hits.isEmpty { Text(L("Nothing found.", "Nichts gefunden.")).foregroundStyle(.secondary) }
                         if Dictionary(grouping: hits, by: \.project).values.contains(where: { $0.count >= 20 }) {
                             Text(L("Showing at most 20 lines per project; narrow the search to see more.", "Es werden höchstens 20 Zeilen je Projekt gezeigt; Suche eingrenzen für mehr."))
                                 .font(.caption).foregroundStyle(.secondary)

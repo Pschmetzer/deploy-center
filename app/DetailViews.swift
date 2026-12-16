@@ -186,7 +186,7 @@ struct BuildLog: View {
                     Button(L("Build again without the cache", "Ohne Cache nochmal bauen")) {
                         guard !store.observer else { return }
                         let j = rebuildJob
-                        store.deployOne(live, preview: j?.preview ?? false, sha: j?.sha, clearCache: true, force: j?.force)
+                        store.deployOne(live, preview: j?.preview ?? false, sha: j?.sha, clearCache: true)
                     }
                 }
                 Button(L("Cancel", "Abbrechen"), role: .cancel) {}

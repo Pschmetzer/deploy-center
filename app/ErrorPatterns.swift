@@ -329,7 +329,7 @@ struct ErrorHintCard: View {
             }
             card
         }
-        .task(id: project + "|" + String(log.utf8.count)) { lookUp() }
+        .task(id: project + "|" + String(log.hashValue)) { lookUp() }
     }
 
     @ViewBuilder private var card: some View {

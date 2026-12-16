@@ -219,6 +219,7 @@ struct CoolingCard: View {
                     let samples = (try? String(contentsOf: file, encoding: .utf8)).map(CoolingLog.load(text:)) ?? []
                     return (CoolingCompare.compare(samples), CoolingCompare.forgotten(samples, switched: since, now: now))
                 }.value
+                guard !Task.isCancelled else { return }
                 bands = read.0
                 forgotten = read.1
                 try? await Task.sleep(nanoseconds: 180_000_000_000)

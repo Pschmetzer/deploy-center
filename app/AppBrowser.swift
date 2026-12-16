@@ -211,9 +211,15 @@ import Combine
 
     /// How many sessions the list asks for; "Load older" raises it.
     @Published var threadLimit = 40
+    private var threadRequest = 0
 
     func loadThreads() async {
-        threads = await CodexThreads.list(limit: threadLimit)
+        threadRequest += 1
+        let mine = threadRequest
+        let list = await CodexThreads.list(limit: threadLimit)
+        // An older request that answers late must not overwrite a newer, longer list.
+        guard mine == threadRequest else { return }
+        threads = list
         threadsLoaded = true
     }
 

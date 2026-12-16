@@ -282,7 +282,7 @@ struct ContentView: View {
             all = all.filter { $0.name == exact }
         } else if !appliedSearch.isEmpty {
             let q = SearchQuery(appliedSearch)
-            let journal = q.pr == nil ? [] : SearchJournal.recent()
+            let journal = q.pr == nil && !q.excluded.contains(where: { $0.pr != nil }) ? [] : SearchJournal.recent()
             all = all.filter { SearchFilter.matches($0, q, note: store.note($0), marks: store.searchMarks($0, journal)) }
         }
         // Pinned first, then what waits to go live (most commits first), then the rest by name.
@@ -1725,7 +1725,7 @@ struct ContentView: View {
                 }
             }
             .listStyle(.inset)
-            .modifier(StateRotors(rows: visible))
+            .modifier(StateRotors(rows: shownRows))
             .focused($listFocused)
             .onKeyPress(.space) { keyTick() }
             .onKeyPress(.return) { keyOpen() }
@@ -2018,8 +2018,8 @@ struct ContentView: View {
         // Each with how many rows it would show now (IDEEN-21 9), with "Changed only" as it is.
         let base = listable
         // Counted once per state of the list, not on every redraw (and twice under ViewThatFits).
-        let counts = savedCounts.counts(savedSearches, key: "\(store.itemsVersion)|\(onlyChanged)|\(showsAll)|\(scopes)|\(store.hidden.count)|\(Demo.on)") {
-            SearchFilter.count(base, query: $0, note: { store.note($0) }, marks: { store.searchMarks($0, []) })
+        let counts = savedCounts.counts(savedSearches, key: "\(store.itemsVersion)|\(onlyChanged)|\(showsAll)|\(scopes)|\(store.hidden.count)|\(Demo.on)|\(SeenHeads.revision)") {
+            SearchFilter.count(base, query: $0, note: { store.note($0) }, marks: { store.searchMarks($0, SearchJournal.recent()) })
         }
         ForEach(Array(savedSearches.enumerated()), id: \.element) { n, q in
             Button(SearchFilter.title(q, count: counts[q] ?? 0) + (n < 9 ? "   ⌃⌘\(n + 1)" : "")) { search = q }
@@ -2391,7 +2391,7 @@ struct ContentView: View {
         .accessibilityLabel(L("More actions", "Weitere Aktionen"))
         .accessibilityValue(store.unreadFailures > 0 ? L("\(plural(store.unreadFailures, "unread failure", "unread failures"))", "\(plural(store.unreadFailures, "ungelesener Fehler", "ungelesene Fehler"))") : "")
         .onChange(of: showMessages) { _, on in if on { store.markMessagesSeen() } }
-        .background { Color.clear.sheet(isPresented: $showPlanned) { PlannedDeploysSheet() } }
+        .background { Color.clear.sheet(isPresented: $showPlanned) { PlannedDeploysSheet(observer: store.observer) } }
         .popover(isPresented: $showMessages) {
             MessagesPopover(store: store, item: messageItem, openLog: { showMessages = false; logItem = $0 }, close: { showMessages = false })
         }
@@ -2418,6 +2418,11 @@ private struct BannerStyle: ViewModifier {
 }
 
 /// VoiceOver rotors: from failed row to failed row, waiting to waiting, running to running.
+private extension Item {
+    /// The name as VoiceOver's rotor says it: stand-ins in demo mode, as on the rows.
+    var rotorName: String { Demo.mask(name) }
+}
+
 private struct StateRotors: ViewModifier {
     let rows: [Item]
     func body(content: Content) -> some View {
@@ -2425,9 +2430,9 @@ private struct StateRotors: ViewModifier {
         let waiting = rows.filter { $0.hasNewCommits }
         let running = rows.filter { $0.state.isActive }
         return content
-            .accessibilityRotor(L("Failed", "Fehlgeschlagen"), entries: failed, entryLabel: \.name)
-            .accessibilityRotor(L("Waiting", "Wartend"), entries: waiting, entryLabel: \.name)
-            .accessibilityRotor(L("Running", "Laufend"), entries: running, entryLabel: \.name)
+            .accessibilityRotor(L("Failed", "Fehlgeschlagen"), entries: failed, entryLabel: \.rotorName)
+            .accessibilityRotor(L("Waiting", "Wartend"), entries: waiting, entryLabel: \.rotorName)
+            .accessibilityRotor(L("Running", "Laufend"), entries: running, entryLabel: \.rotorName)
     }
 }
 
@@ -2450,6 +2455,7 @@ private struct ReadStamp: View {
 
 /// The one-off deploys planned with `deploys deploy-at`, each with Cancel. Nothing is planned or started here.
 private struct PlannedDeploysSheet: View {
+    let observer: Bool
     @Environment(\.dismiss) private var dismiss
     @State private var list: [PlannedDeploy]?
     @State private var error: String?
@@ -2488,7 +2494,7 @@ private struct PlannedDeploysSheet: View {
             Text(Demo.mask(p.name) + " (\(p.platform))").lineLimit(1)
             Spacer()
             Text(uiTimeOrDay(Date(timeIntervalSince1970: p.at))).foregroundStyle(.secondary).monospacedDigit()
-            Button(L("Cancel the plan", "Plan abbrechen")) { cancel(p) }.controlSize(.small)
+            if !observer { Button(L("Cancel the plan", "Plan abbrechen")) { cancel(p) }.controlSize(.small) }
         }
     }
 
@@ -2500,7 +2506,7 @@ private struct PlannedDeploysSheet: View {
     }
 
     private func cancel(_ p: PlannedDeploy) {
-        guard Store.safeArg(p.name) else { return }
+        guard !observer, Store.safeArg(p.name) else { return }
         Task {
             do {
                 _ = try await Tool.run(["deploy-at", "cancel", p.key], timeout: 30)

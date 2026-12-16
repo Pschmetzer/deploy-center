@@ -45,6 +45,16 @@ struct FocusRule: Codable, Equatable {
     static func store(_ r: FocusRule?, _ d: UserDefaults = .standard) {
         guard let r, !r.isEmpty, let data = try? JSONEncoder().encode(r) else { d.removeObject(forKey: defaultsKey); return }
         d.set(data, forKey: defaultsKey)
+        scheduleExpiry(d)
+    }
+
+    /// Ends a rule with a deadline on time, also when nothing asks for it: `current` removes it and its demo mode.
+    /// It reads the stored rule again then, so a rule set meanwhile is judged by its own deadline.
+    static func scheduleExpiry(_ d: UserDefaults = .standard) {
+        guard let data = d.data(forKey: defaultsKey), let until = (try? JSONDecoder().decode(FocusRule.self, from: data))?.until else { return }
+        let wait = max(0, until.timeIntervalSinceNow) + 1
+        nonisolated(unsafe) let defaults = d
+        DispatchQueue.main.asyncAfter(wallDeadline: .now() + wait) { _ = current(defaults) }
     }
 
     /// Turns demo mode on for the Focus and back off after it; a demo mode the person set themselves stays.

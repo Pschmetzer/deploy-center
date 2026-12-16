@@ -300,6 +300,8 @@ enum Journal {
         cacheLock.lock()
         // Lists of an older state of the files are of no use any more.
         loadCache = loadCache.filter { $0.value.key == key }
+        // "Load older" asks for ever longer lists that overlap: only a few stay.
+        if loadCache.count >= 3 { loadCache = [:] }
         loadCache[limit] = (key, list)
         cacheLock.unlock()
         return list

@@ -78,7 +78,7 @@ enum CleanBackup {
             let count = lost
             await MainActor.run {
                 Notify.post(L("Backup incomplete", "Sicherung unvollständig"),
-                            L("\(count) files could not be written; see the log.", "\(count) Dateien ließen sich nicht schreiben; siehe Log."))
+                            L("\(count) files could not be written; see the log.", "\(count) Dateien ließen sich nicht schreiben; siehe Log."), failed: true)
             }
         }
         return n > 0 ? (root, n) : nil

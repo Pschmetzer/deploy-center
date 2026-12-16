@@ -8,7 +8,7 @@ extension ContentView {
     static func ticket(_ i: Item, error: String, journal: [JournalEntry]) -> String {
         var lines = [error]
         if !Demo.on {
-            if let sha = i.headSha, !sha.isEmpty { lines.append("Commit: " + String(sha.prefix(7))) }
+            if let sha = i.headSha, !sha.isEmpty { lines.append("Branch head: " + String(sha.prefix(7))) }
             if let u = i.dashboardURL { lines.append("Log: " + u.absoluteString) }
         }
         let mine = journal.filter { $0.name == i.name && $0.platform.lowercased() == i.platform.cli }

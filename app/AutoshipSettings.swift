@@ -135,7 +135,7 @@ struct AutoshipPatternTest: View {
         return await Task.detached(priority: .userInitiated) { () -> Bool? in
             let p = Process(), out = Pipe()
             p.executableURL = URL(fileURLWithPath: jq)
-            p.arguments = ["-n", "--arg", "m", message, "--argjson", "pats", json, "any($pats[]; . as $p | $m | test($p))"]
+            p.arguments = ["-n", "--arg", "m", message, "--argjson", "pats", json, "[$pats[] as $p | $m | test($p)] | any"]
             p.standardOutput = out; p.standardError = FileHandle.nullDevice
             do { try p.run() } catch { return nil }
             let data = out.fileHandleForReading.readDataToEndOfFile()

@@ -1901,13 +1901,19 @@ final class Store: ObservableObject {
             let n = undoSeconds
             // More than one row: one click stops the whole run instead of one click per row.
             let keys = queuedKeys, ticked = keys.filter { item(key: $0)?.selected == true }   // read before the ticks go
+            let stamps = Dictionary(queue.filter { keys.contains(Self.key($0.item)) }.map { (Self.key($0.item), $0.readyAt) }, uniquingKeysWith: { _, b in b })
             let text = added > 1 ? L("Starting \(added) deploys in \(n) s", "\(added) Deploys starten in \(n) s")
                                  : L("Starting in \(n) s", "Startet in \(n) s")
             show(Toast(text: text, ok: true,
                        undoLabel: added > 1 ? L("Cancel all", "Alle abbrechen") : L("Cancel", "Abbrechen"),
                        undo: { [weak self] in
                            guard let self else { return }
-                           for k in keys { if let i = self.item(key: k) { self.cancel(i) } }; self.retick(ticked)
+                           // Only the attempts this toast announced: a newer one of the same project stays.
+                           for k in keys {
+                               guard case .deploy(let j)? = self.lastAttempts[k], j.readyAt == stamps[k] else { continue }
+                               if let i = self.item(key: k) { self.cancel(i) }
+                           }
+                           self.retick(ticked)
                        }, until: Date().addingTimeInterval(Double(n))))
             Task { try? await Task.sleep(nanoseconds: UInt64(n) * 1_000_000_000 + 300_000_000); pump() }
         }
