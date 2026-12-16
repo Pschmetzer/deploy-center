@@ -1,0 +1,107 @@
+// Deploy Center for iPhone — When and what a note or a Live Activity says. Pure logic (no UIKit, no
+// UserNotifications), so ios/Tests can check it.
+
+import Foundation
+
+/// A time window (minutes of the day) in which only failed builds are reported. It may cross midnight.
+enum QuietHours {
+    static let onKey = "quietOn", fromKey = "quietFrom", toKey = "quietTo"
+    static let defaultFrom = 22 * 60, defaultTo = 7 * 60
+    static func contains(_ minute: Int, from: Int, to: Int) -> Bool {
+        from == to ? false : from < to ? minute >= from && minute < to : minute >= from || minute < to
+    }
+    static func active(now: Date = Date(), _ d: UserDefaults = .standard, calendar: Calendar = .current) -> Bool {
+        guard d.bool(forKey: onKey) else { return false }
+        let c = calendar.dateComponents([.hour, .minute], from: now)
+        return contains((c.hour ?? 0) * 60 + (c.minute ?? 0), from: d.object(forKey: fromKey) as? Int ?? defaultFrom,
+                        to: d.object(forKey: toKey) as? Int ?? defaultTo)
+    }
+}
+
+/// What the Focus filter asked for. A Focus that ended while the app could not hear it runs out after a day.
+enum FocusNotes {
+    static let key = "focusFailuresOnlySince"
+    static let maxAge: TimeInterval = 24 * 3600
+    static func store(failuresOnly: Bool, now: Date = Date(), _ d: UserDefaults = .standard) {
+        if failuresOnly { d.set(now, forKey: key) } else { d.removeObject(forKey: key) }
+    }
+    static func failuresOnly(now: Date = Date(), _ d: UserDefaults = .standard) -> Bool {
+        (d.object(forKey: key) as? Date).map { now.timeIntervalSince($0) < maxAge } ?? false
+    }
+}
+
+/// A build that has waited in the queue for too long: reported once per deploy.
+enum QueueAlarm {
+    static let after: TimeInterval = 30 * 60
+    static let notedKey = "queueNoted"
+    static func stuck(state: String?, since: Date?, now: Date = Date()) -> Bool {
+        guard let since, ["queued", "initializing", "created"].contains(state?.lowercased() ?? "") else { return false }
+        return now.timeIntervalSince(since) >= after
+    }
+    /// True the first time for this deploy.
+    static func take(_ id: String, _ d: UserDefaults = .standard) -> Bool {
+        var seen = d.stringArray(forKey: notedKey) ?? []
+        if seen.contains(id) { return false }
+        seen.append(id)
+        d.set(Array(seen.suffix(50)), forKey: notedKey)
+        return true
+    }
+}
+
+/// One note at a fixed time with the counts, instead of one note for everything.
+enum MorningSummary {
+    static let onKey = "summaryOn", timeKey = "summaryTime", id = "morning-summary"
+    static let defaultTime = 8 * 60
+    /// Nil when there is nothing to tell. Counts only: no project names.
+    static func text(waiting: Int, failed: Int, asOf: String) -> String? {
+        var parts: [String] = []
+        if waiting > 0 { parts.append(L("\(waiting) waiting", "\(waiting) warten")) }
+        if failed > 0 { parts.append(L("\(failed) failed", "\(failed) fehlgeschlagen")) }
+        guard !parts.isEmpty else { return nil }
+        return parts.joined(separator: ", ") + " " + L("(as of \(asOf))", "(Stand \(asOf))")
+    }
+    /// The next time the clock shows `minute` (of the day), after `now`.
+    static func next(after now: Date, minute: Int, calendar: Calendar = .current) -> Date? {
+        calendar.nextDate(after: now, matching: DateComponents(hour: minute / 60, minute: minute % 60), matchingPolicy: .nextTime)
+    }
+}
+
+/// How soon iOS is asked for the next background check. Nil: as soon as it allows (a build runs).
+enum RefreshPlan {
+    static let changedKey = "lastChangeAt"
+    static func delay(hour: Int, building: Bool, sinceChange: TimeInterval?) -> TimeInterval? {
+        if building { return nil }
+        if hour >= 22 || hour < 6 { return 60 * 60 }
+        return (sinceChange ?? 0) > 4 * 3600 ? 30 * 60 : 15 * 60
+    }
+}
+
+/// The second line of a failure note: the first error line of the masked log and the likely cause.
+enum NoteCause {
+    static let maxLine = 140
+    /// `lines` must already be masked (LogMask).
+    static func line(lines: [String], errorAt: Int?, german: Bool) -> String? {
+        var parts: [String] = []
+        if let i = errorAt, lines.indices.contains(i) {
+            let l = lines[i].trimmingCharacters(in: .whitespacesAndNewlines)
+            if !l.isEmpty { parts.append(l.count > maxLine ? String(l.prefix(maxLine - 1)) + "…" : l) }
+        }
+        if let h = FailureHint.hint(lines: lines, errorAt: errorAt) { parts.append(h.text(german: german)) }
+        return parts.isEmpty ? nil : parts.joined(separator: "\n")
+    }
+}
+
+/// Words of a Live Activity.
+enum ActivityWords {
+    /// " · usually 40 s": the median build time of this project; empty when it is not known.
+    static func usual(_ typical: TimeInterval?) -> String {
+        guard let t = typical, t >= 5 else { return "" }
+        let v = t < 90 ? "\(Int((t / 5).rounded()) * 5) s" : "\(Int((t / 60).rounded())) min"
+        return " · " + L("usually \(v)", "meist \(v)")
+    }
+    static func rolledBack(to sha: String?) -> String {
+        guard let s = sha, !s.isEmpty else { return L("Rolled back", "Zurückgerollt") }
+        let short = String(s.prefix(7))
+        return L("Rolled back to \(short)", "Zurückgerollt auf \(short)")
+    }
+}

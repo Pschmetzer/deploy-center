@@ -11,6 +11,27 @@ final class LiveDeploy {
     private var lastUpdate = Date.distantPast
     /// The same words are sent again after this long, so the activity does not go stale while the app follows it.
     static let refreshEvery: TimeInterval = 60
+    /// Settings: running builds that were started elsewhere get an activity too.
+    static let autoKey = "liveForForeignBuilds"
+    /// Why iOS refused the last activity, for Settings.
+    static var lastError: String?
+    static var enabled: Bool { ActivityAuthorizationInfo().areActivitiesEnabled }
+    var started: Bool { activity != nil }
+
+    private static func request(_ attrs: DeployActivity, _ words: String) -> Activity<DeployActivity>? {
+        do {
+            let a = try Activity.request(attributes: attrs, content: content(.running, words), pushType: nil)
+            lastError = nil
+            return a
+        } catch { lastError = error.localizedDescription; return nil }
+    }
+
+    /// Ends the activity at once: its run is shown in the shared one now.
+    func dismiss() {
+        guard let a = activity else { return }
+        activity = nil
+        Task { await a.end(nil, dismissalPolicy: .immediate) }
+    }
 
     static func start(_ p: PhoneProject, rollback: Bool) -> LiveDeploy {
         let l = LiveDeploy()
@@ -23,17 +44,17 @@ final class LiveDeploy {
         // With "Unlock on open" the lock screen must not show the project name: the title is neutral (the link still opens the project).
         let shown = PhoneStore.hideNames ? L("A deploy", "Ein Deploy") : p.name
         let attrs = DeployActivity(project: shown, platform: p.provider.rawValue, started: Date(), rollback: rollback, german: appIsGerman, key: p.key, domain: PhoneStore.hideNames ? nil : p.domain)
-        l.activity = try? Activity.request(attributes: attrs, content: content(.running, PhoneProject.stateWord("queued")), pushType: nil)
+        l.activity = request(attrs, PhoneProject.stateWord("queued"))
         return l
     }
 
-    /// "Deploy all": one activity for the whole batch ("3 of 7 live") instead of one per project. No names, no key:
+    /// "Deploy all" or several builds: one activity for all of them ("3 of 7 live") instead of one per project. No names, no key:
     /// a tap opens the app.
-    static func startBatch(total: Int) -> LiveDeploy {
+    static func startBatch(total: Int, title: String) -> LiveDeploy {
         let l = LiveDeploy()
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return l }
-        let attrs = DeployActivity(project: L("Deploy all", "Alle deployen"), platform: "", started: Date(), rollback: false, german: appIsGerman, key: nil, domain: nil)
-        l.activity = try? Activity.request(attributes: attrs, content: content(.running, batchWords(live: 0, failed: 0, total: total)), pushType: nil)
+        let attrs = DeployActivity(project: title, platform: "", started: Date(), rollback: false, german: appIsGerman, key: nil, domain: nil)
+        l.activity = request(attrs, batchWords(live: 0, failed: 0, total: total))
         return l
     }
 
@@ -82,10 +103,22 @@ final class LiveDeploy {
         Task { await a.update(Self.content(.running, words, expected: expected)) }
     }
 
-    /// The end: shown for a quarter of an hour on the lock screen, then gone.
-    func finish(_ phase: DeployActivity.ContentState.Phase, _ words: String) {
-        guard let a = activity else { return }
+    /// The end: shown for a quarter of an hour on the lock screen, then gone. With `alert` it lights up and
+    /// sounds; true when there was an activity to do that.
+    @discardableResult
+    func finish(_ phase: DeployActivity.ContentState.Phase, _ words: String, alert: Bool = false, about name: String? = nil) -> Bool {
+        guard let a = activity else { return false }
         activity = nil
-        Task { await a.end(Self.content(phase, words, final: true), dismissalPolicy: .after(Date().addingTimeInterval(15 * 60))) }
+        func text(_ s: String) -> LocalizedStringResource { LocalizedStringResource(String.LocalizationValue(s)) }
+        // The lock screen names no project when names are hidden.
+        let body = PhoneStore.hideNames ? nil : name
+        let config = alert ? AlertConfiguration(title: text(L("Build failed", "Build fehlgeschlagen")),
+                                                body: text(body ?? L("Open Deploy Center.", "Deploy Center öffnen.")), sound: .default) : nil
+        Task {
+            let content = Self.content(phase, words, final: true)
+            if let config { await a.update(content, alertConfiguration: config) }
+            await a.end(content, dismissalPolicy: .after(Date().addingTimeInterval(15 * 60)))
+        }
+        return alert
     }
 }

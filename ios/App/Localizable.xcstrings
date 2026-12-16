@@ -205,6 +205,91 @@
           }
         }
       }
+    },
+    "Deploy Center notifications": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mitteilungen von Deploy Center"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deploy Center notifications"
+          }
+        }
+      }
+    },
+    "While this Focus is on, only failed builds are reported.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solange dieser Fokus an ist, werden nur fehlgeschlagene Builds gemeldet."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "While this Focus is on, only failed builds are reported."
+          }
+        }
+      }
+    },
+    "Only failures": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur Fehler"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only failures"
+          }
+        }
+      }
+    },
+    "Follow a build": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Build verfolgen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Follow a build"
+          }
+        }
+      }
+    },
+    "Shows a running build as a Live Activity. Starts nothing.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeigt einen laufenden Build als Live-Aktivität. Startet nichts."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shows a running build as a Live Activity. Starts nothing."
+          }
+        }
+      }
     }
   }
 }

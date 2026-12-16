@@ -1,0 +1,30 @@
+// Deploy Center for iPhone — Schedules the daily summary as a local notification. Its text is fixed when it is
+// scheduled, so every load replaces it. Counts only, no project names.
+
+import Foundation
+import UserNotifications
+
+enum MorningSummaryNote {
+    static func cancel() { UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [MorningSummary.id]) }
+
+    @MainActor static func schedule(_ projects: [PhoneProject], demo: Bool) async {
+        cancel()
+        let d = UserDefaults.standard
+        guard d.bool(forKey: "notify"), d.bool(forKey: MorningSummary.onKey), !demo else { return }
+        let muted = Set(d.stringArray(forKey: NoteChoice.mutedKey) ?? []), snoozed = Snooze.active()
+        let mine = projects.filter { !muted.contains($0.key) }
+        let asOf = (PhoneStore.shared.loadedAt ?? Date()).formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(appLocale))
+        guard let text = MorningSummary.text(waiting: mine.filter { $0.group == .waiting && snoozed[$0.key] == nil }.count,
+                                             failed: mine.filter(\.failed).count, asOf: asOf),
+              let at = MorningSummary.next(after: Date(), minute: d.object(forKey: MorningSummary.timeKey) as? Int ?? MorningSummary.defaultTime)
+        else { return }
+        // "Mute for today" also holds for a summary due today.
+        if let until = d.object(forKey: Notes.mutedKey) as? Date, at < until { return }
+        let c = UNMutableNotificationContent()
+        c.title = "Deploy Center"; c.body = text; c.sound = .default
+        c.categoryIdentifier = Notes.generalCategory
+        let when = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: at)
+        try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: MorningSummary.id, content: c,
+                                                          trigger: UNCalendarNotificationTrigger(dateMatching: when, repeats: false)))
+    }
+}

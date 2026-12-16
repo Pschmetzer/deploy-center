@@ -42,10 +42,11 @@ struct NotePlan: Equatable {
 enum NoteChoice {
     static let failuresOnlyKey = "notifyFailuresOnly", mutedKey = "notifyMutedProjects"
     /// `id` as in `NotePlan.make`. "Failures only" keeps failures and their recovery.
-    static func wanted(id: String, key: String, failuresOnly: Bool, muted: [String], hidden: Bool = false) -> Bool {
+    static func wanted(id: String, key: String, failuresOnly: Bool, muted: [String], hidden: Bool = false, quiet: Bool = false) -> Bool {
         if muted.contains(key) { return false }
         let kind = id.split(separator: ":").first.map(String.init) ?? ""
         if hidden && kind == "waiting" { return false }
+        if quiet { return kind == "failed" }    // quiet hours: only red builds
         return !failuresOnly || kind == "failed" || kind == "recovered"
     }
 }
