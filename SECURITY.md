@@ -179,8 +179,8 @@ The iPhone app has no login of its own. It gets keys from the Mac in one of two 
   the switch off deletes it there too (`PhoneLink.remove`); deleting the app does not.
 - **QR code** (*Show a QR code for the iPhone …*): the same keys, as base64 JSON behind
   `deploycenter-link:1:`. They are not encrypted: anyone who sees or photographs the code has the
-  keys. The window closes after 60 seconds, and the iPhone app refuses a code made more than five
-  minutes ago, but the keys in it do not expire.
+  keys. The window closes after 60 seconds, and the iPhone app refuses a code made more than 90
+  seconds ago, but the keys in it do not expire.
 
 Use a Vercel token made only for the phone, and a Render key you can revoke. If a code may have
 been seen, or a device is lost, revoke the keys at Vercel, Render and GitHub; removing the link
