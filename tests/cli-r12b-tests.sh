@@ -290,4 +290,8 @@ eval "$(sed -n '/^notes_of() {/,/^}/p' release.sh)"
 ( cd "$tmp" && printf '# Changelog\n\n## v0.7.0 - 2026-01-01\n\n- a fix\n\n## 0.6.0\n\n- old\n' > CHANGELOG.md )
 expect "release.sh notes_of: '## v0.7.0' is found" "$( cd "$tmp" && VERSION=0.7.0 notes_of | grep -c 'a fix')" "1"
 
+# #421: the INT and TERM traps of the caller are back after http_call.
+expect "http_call: the caller's INT and TERM traps are restored" "$( ( export HTTP_LOG="$hlog" HTTP_MODE=ok; : > "$hlog"; . ./lib/http.sh; HTTP_AUTH="Authorization: Bearer k"
+  trap 'echo mine' INT; trap 'echo yours' TERM; b="$(trap -p INT; trap -p TERM)"; http_call X GET https://a.test/ >/dev/null 2>&1; a="$(trap -p INT; trap -p TERM)"; [ "$a" = "$b" ] && echo same || echo "differ: $a" ) )" same
+
 [ "$fails" = 0 ] && echo "All tests passed." || { echo "$fails failed."; exit 1; }

@@ -44,7 +44,7 @@ x_follow_main() {
   for p in ${PROVIDERS[@]+"${PROVIDERS[@]}"}; do
     ids="$(jq -c --arg l "$(meta_str "$p" label 2>/dev/null || true)" --arg p "$p" 'if $l == "" then . else . + {($l): $p} end' <<<"$ids")"
   done
-  list="$(follow_starts "$now" "$since" "$ids" < "$(journal_file)" 2>/dev/null)" || list=""
+  list="$(follow_starts "$now" "$since" "$ids" 2>/dev/null < "$(journal_file)")" || list=""
   if [ -z "$list" ]; then
     if [ "${json:-0}" = 1 ]; then echo '{"projects":[],"live":0,"failed":0,"canceled":0,"building":0,"other":0}'; else echo "Nothing was started in the last $((since / 60)) minutes."; fi
     return 0
