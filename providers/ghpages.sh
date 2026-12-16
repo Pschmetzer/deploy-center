@@ -5,11 +5,11 @@
 # A Pages site built with GitHub Actions deploys when its workflow runs. This provider lists the
 # repositories you name, shows the newest run of each one's workflow, and starts a deploy by
 # dispatching that workflow on its branch (`workflow_dispatch`: the workflow must have that trigger).
-# GitHub offers no way to turn a workflow's push trigger off from the API, and no rollback of
-# a Pages site, so those are refused; re-run an older run in GitHub instead.
+# GitHub offers no way to turn a workflow's push trigger off from the API, so that is refused. A rollback runs an
+# older successful run of the workflow again (POST …/rerun).
 #
 # Contract (docs/PROVIDERS.md): ghpages_meta, _ready, _json, _has, _off, _deploy_json, _status,
-# _latest, _cancel, _rollback, _logs, _url, _set_key, _doctor. Phases: queued | building | ready | failed | canceled.
+# _latest, _cancel, _rollback, _rollback_target, _logs, _url, _set_key, _doctor. Phases: queued | building | ready | failed | canceled.
 # A deploy id is a workflow run id.
 #
 # Sites: DEPLOYS_GHPAGES_SITES="owner/repo[:workflow.yml[@branch]] …" (space separated), and/or
@@ -120,7 +120,7 @@ ghpages_runs() {  # ghpages_runs <site json> [n] [event]
 }
 
 ghpages_meta() {
-  printf '{"id":"ghpages","label":"GitHub Pages","noun":"site","defaultOn":false,"keyEnv":["GITHUB_PAGES_TOKEN","GH_TOKEN","GITHUB_TOKEN"],"keychain":"%s","caps":{"off":false,"sha":false,"cancel":true,"rollback":false,"logs":false,"preview":false}}\n' "$GHPAGES_KEYCHAIN"
+  printf '{"id":"ghpages","label":"GitHub Pages","noun":"site","defaultOn":false,"keyEnv":["GITHUB_PAGES_TOKEN","GH_TOKEN","GITHUB_TOKEN"],"keychain":"%s","caps":{"off":false,"sha":false,"cancel":true,"rollback":true,"logs":false,"preview":false}}\n' "$GHPAGES_KEYCHAIN"
 }
 
 ghpages_ready() {
@@ -185,7 +185,31 @@ ghpages_json() {
 }
 
 ghpages_off() { die "GitHub Pages cannot turn auto-deploy off from here: remove the push trigger from the workflow file"; }
-ghpages_rollback() { die "GitHub Pages cannot roll back from here: re-run an older successful run of the workflow in GitHub (Actions)"; }
+# ghpages_rollback_target <site>: the run a rollback runs again (reads only), {id, sha, createdAt (epoch s), wasLive, liveId}:
+# the newest successful run before the newest successful one (the live one). Out of the last 100 runs on the branch.
+ghpages_rollback_target() {
+  local site runs t
+  site="$(ghpages_site "$1")" || die "GitHub Pages: \"$1\" is not one of your sites"
+  runs="$(ghpages_runs "$site" 100)" || die "GitHub: could not read the runs of $1"
+  t="$(printf '%s' "$runs" | jq -c "$GHPAGES_JQ"'[.[] | select(.conclusion == "success")] as $ok
+    | if ($ok | length) < 2 then empty else $ok[1] | {id:(.id | tostring), sha:(.head_sha // null), createdAt:(.created_at | t), wasLive:true, liveId:($ok[0].id | tostring)} end')" || t=""
+  [ -n "$t" ] || die "GitHub Pages: $1 has no earlier successful run to go back to (the last 100 runs on its branch were read)"
+  printf '%s\n' "$t"
+}
+
+# ghpages_rollback <site> [<run id>]: GitHub runs that run again (POST …/rerun), with its own commit and, for
+# Pages, its own artifact. The artifact is kept for 90 days by default: an older run may fail at once, and says so.
+# GitHub keeps the run's own date, so the list may still call the newest run "live" until the next deploy.
+ghpages_rollback() {
+  local name="$1" id="${2:-}" site repo
+  site="$(ghpages_site "$name")" || die "GitHub Pages: \"$name\" is not one of your sites"
+  repo="$(printf '%s' "$site" | jq -r .repo)"
+  if [ -z "$id" ]; then id="$(ghpages_rollback_target "$name" | jq -r .id)" || exit 1; fi
+  case "$id" in ''|*[!0-9]*) die "GitHub Pages: \"$id\" is not a run id" ;; esac
+  ghpages_call POST "/repos/$repo/actions/runs/$id/rerun" >/dev/null \
+    || die "GitHub did not run $id again (its logs or artifacts may have expired, or the token lacks Actions: write)"
+  jq -nc --arg d "$id" --arg r "$repo" '{id:$d, state:"queued", phase:"queued", message:"GitHub: run \($d) of \($r) runs again (the Pages artifact of that run is used)"}'
+}
 ghpages_logs() { die "GitHub Pages cannot show logs from here: open the run in GitHub (deploys ghpages url $1 --dashboard)"; }
 
 # ghpages_deploy_json <site>: dispatch the workflow on the site's branch, then look for the new run.

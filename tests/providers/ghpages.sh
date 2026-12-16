@@ -42,7 +42,7 @@ export DEPLOYS_GHPAGES_SITES="example/alpha:pages.yml@main example/beta:deploy.y
 . ./providers/ghpages.sh
 
 R=5000000002
-expect "meta: no push switch, rollback and logs refused, cancel yes" "$(ghpages_meta | jq -c '[.id, .keyEnv, .caps.off, .caps.rollback, .caps.logs, .caps.cancel]')" '["ghpages",["GITHUB_PAGES_TOKEN","GH_TOKEN","GITHUB_TOKEN"],false,false,false,true]'
+expect "meta: no push switch, rollback and cancel yes, logs refused" "$(ghpages_meta | jq -c '[.id, .keyEnv, .caps.off, .caps.rollback, .caps.logs, .caps.cancel]')" '["ghpages",["GITHUB_PAGES_TOKEN","GH_TOKEN","GITHUB_TOKEN"],false,true,false,true]'
 expect "sites: defaults for workflow and branch" "$(ghpages_sites | jq -c '[.[] | [.repo, .workflow, .ref]]')" '[["example/alpha","pages.yml","main"],["example/beta","deploy.yml","main"],["example/gamma","pages.yml","main"],["example/delta","pages.yml","main"]]'
 expect "sites: a bad entry is skipped, with a word" "$(DEPLOYS_GHPAGES_SITES='nope example/ok:x.yml@-bad example/fine:a.yml@dev' ghpages_sites 2>&1 | tr '\n' ' ')" 'GitHub Pages: "nope" in DEPLOYS_GHPAGES_SITES is not owner/name; skipped [{"repo":"example/fine","workflow":"a.yml","ref":"dev"}] '
 
@@ -101,11 +101,21 @@ expect "deploy: a refused dispatch says what to check" "$( (ghpages_deploy_json 
 expect "cancel" "$(ghpages_cancel beta 5000000010 | jq -c '[.id, .phase]')" '["5000000010","canceled"]'
 expect "cancel: a POST on the run" "$(grep -c '^curl POST .*/actions/runs/5000000010/cancel' "$CALLS")" "1"
 expect "cancel: an odd run id is refused" "$( (ghpages_cancel beta 'x;y') >/dev/null 2>&1; echo $?)" "1"
-for f in "ghpages_off alpha" "ghpages_rollback alpha" "ghpages_logs alpha 10"; do
+for f in "ghpages_off alpha" "ghpages_logs alpha 10"; do
   : > "$CALLS"; msg="$( ($f) 2>&1 )"; rc=$?
   expect "$f is refused: $rc, nothing sent" "$rc:$(grep -c '^curl' "$CALLS")" "1:0"
   has "$f says so" "$msg" "GitHub Pages cannot"
 done
+
+# rollback: the newest successful run before the live one runs again (IDEEN-72 #507)
+: > "$CALLS"
+expect "rollback target: the run before the live one" "$(ghpages_rollback_target beta | jq -c '[.id, .liveId, .wasLive, (.sha | .[0:7])]')" '["5000000010","5000000020",true,"6a6a6a6"]'
+expect "rollback target: reads only" "$(grep -c '^args.* -X POST' "$CALLS")" "0"
+: > "$CALLS"
+expect "rollback: runs the target again" "$(ghpages_rollback beta | jq -c '[.id, .phase]')" '["5000000010","queued"]'
+expect "rollback: one POST on the rerun of that run" "$(grep -c "^curl POST .*actions/runs/5000000010/rerun" "$CALLS")" "1"
+expect "rollback: an odd run id is refused" "$( (ghpages_rollback beta 'x;y') >/dev/null 2>&1; echo $?)" "1"
+expect "rollback: a site with one good run has no way back" "$( (ghpages_rollback_target alpha) 2>&1 | grep -c 'no earlier successful run')" "1"
 
 # add / remove
 rm -rf "$tmp/config"; unset DEPLOYS_GHPAGES_SITES

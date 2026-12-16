@@ -291,7 +291,7 @@ netlify_rule_in_repo() {
 # noun, defaultOn, keyEnv (an array), keychain, caps (docs/PROVIDERS.md). Off by default.
 netlify_meta() {
   # printf, not jq: deploys reads it without jq (doctor, meta_str, key_of).
-  printf '{"id":"netlify","label":"Netlify","noun":"site","defaultOn":false,"keyEnv":["NETLIFY_AUTH_TOKEN"],"keychain":"%s","onDryRun":true,"caps":{"off":true,"sha":false,"cancel":true,"rollback":true,"logs":false,"preview":false}}\n' "$NETLIFY_KEYCHAIN"
+  printf '{"id":"netlify","label":"Netlify","noun":"site","defaultOn":false,"keyEnv":["NETLIFY_AUTH_TOKEN"],"keychain":"%s","onDryRun":true,"caps":{"off":true,"sha":false,"cancel":true,"rollback":true,"logs":false,"preview":true}}\n' "$NETLIFY_KEYCHAIN"
 }
 
 # Usable without asking anyone: tools there and a token found (not checked against Netlify).
@@ -484,19 +484,28 @@ EOF
   esac
 }
 
-# netlify_deploy_json <site> [--preview] [--sha <commit>] — post to the hook, then find the deploy it started.
+# netlify_deploy_json <site> [--no-cache] [--preview --branch <b>] — post to the hook, then find the deploy it started.
+# A branch deploy is the hook's own `?trigger_branch=<b>&trigger_title=…` (the site needs Branch deploys on for that branch).
 netlify_deploy_json() {
-  local site="$1" id hk before list new lock="" i polls hurl nocache=""
+  local site="$1" id hk before list new lock="" i polls hurl nocache="" preview="" branch="" enc="" sep="?"
   shift || true
   while [ $# -gt 0 ]; do
     case "$1" in
-      --preview) die "Netlify cannot deploy a preview from here (the build hook deploys the production branch)" ;;
+      --preview|preview) preview=1 ;;
+      --branch) branch="${2:-}"; [ $# -ge 2 ] || die "--branch needs a branch name"; shift ;;
       --sha) die "Netlify cannot deploy a given commit: a build hook always builds the newest commit of the branch" ;;
       --no-cache) nocache=1 ;;
       "") ;;
-      *) die "Unknown option $1. Usage: deploy-json <site> [--no-cache]" ;;
+      *) die "Unknown option $1. Usage: deploy-json <site> [--no-cache] [--preview --branch <b>]" ;;
     esac; shift
   done
+  [ -z "$preview" ] || [ -n "$branch" ] || die "Netlify: a preview is a branch deploy; say which branch: --preview --branch <b> (the site needs Branch deploys on for it)"
+  [ -z "$branch" ] || [ -n "$preview" ] || die "Netlify: --branch starts a branch deploy, not a production deploy; add --preview"
+  if [ -n "$branch" ]; then
+    # What goes into the hook's URL: no option look-alike, no character that needs more than %-escaping of "/".
+    [[ "$branch" =~ ^[A-Za-z0-9_][A-Za-z0-9_./-]*$ ]] || die "Netlify: \"$branch\" is not a branch name"
+    enc="${branch//\//%2F}"
+  fi
   id="$(netlify_id_of "$site")" || die "Netlify site $site not found"
   hk="$(jq -c --arg id "$id" '.[$id] // empty' "$(netlify_hooks_file)")"
   [ -n "$hk" ] && [ "$(echo "$hk" | jq -r '.url // empty')" != "" ] \
@@ -515,7 +524,8 @@ netlify_deploy_json() {
   before="$(echo "$before" | jq -c '[.[].id]')"
   hurl="$(echo "$hk" | jq -r '.url')"
   # clear_cache=true: the build hook starts the build without the cached dependencies.
-  if [ -n "$nocache" ]; then case "$hurl" in *\?*) hurl="$hurl&clear_cache=true" ;; *) hurl="$hurl?clear_cache=true" ;; esac; fi
+  if [ -n "$nocache" ]; then hurl="$hurl${sep}clear_cache=true"; sep="&"; fi
+  if [ -n "$enc" ]; then hurl="$hurl${sep}trigger_branch=$enc&trigger_title=deploy-center"; fi
   netlify_call POST "$hurl" '{"source":"deploy-center"}' >/dev/null \
     || { rm -f "$lock"; die "Netlify: the build hook of $site did not take the deploy"; }
   polls="${DEPLOYS_NETLIFY_POLLS:-15}"
