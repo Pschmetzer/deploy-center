@@ -170,6 +170,7 @@ deploys prs claude plan [--probe] [--json]          # every account: week used, 
 deploys prs claude auto on|off|status               # switch to the Claude account with room whose week resets soonest
 deploys cloud-move [--yes] | on|off                   # ask sessions that need nothing of this Mac to continue in the cloud
 deploys idle-archive [--yes] [--minutes 60] | on|off   # end Claude sessions that only wait and queue them for archiving
+deploys login-items [--json] | off|on <label> [--yes]  # what starts with the Mac, with a switch for your agents
 deploys mcp-shared on|off|status                     # one MCP server for all Claude Code sessions instead of a node process each
 deploys git-tune [--yes]                             # faster git status in repos over 200 MB (also done by the weekly upkeep)
 deploys cpuhog [--json]                              # processes that keep a core busy for 15 min or more (also in perf status)
@@ -252,6 +253,8 @@ deploys snooze my-project 2d            # leave it out of changed / deploy-chang
 deploys snooze my-project --until 2026-12-14T07:30   # the same until a fixed local time (a day alone: 00:00)
 deploys list                            # every project on every provider that is on
 ```
+`login-items` lists the launch agents and daemons, the agents inside apps and the app login items, with memory and CPU while they run. `off` runs `launchctl disable` and `bootout` for your user and remembers the entry in `login-items.json`; `on` undoes it. System daemons and app login items are switched in System Settings → General → Login Items & Extensions. Apple's own jobs are left out, and `sudo` is never used.
+
 
 `freeze` writes only the `deny` list of `window.json` (its `tz` and other keys stay) and starts nothing. In observer mode `freeze add` and `import` are allowed, since they only close times; `freeze clear` and `remove`, `unlock` and `limit <project> off` open one again and are refused. A `window.json` that cannot be read is never overwritten.
 `--json` is on every command that lists something: `list`, `idle`, `certs`, `creds`, `plan`, `history`, `providers`, `window`, `freeze`, `digest`, `timeline`, `recovery`, `outages`, `quiet-days`, `journal-check`, `failing`, `pairs`, `bursts`, `by-platform`, `after-hours`, `heatmap`, `trend`, `shortcuts`, `handover`, `flaky`, `besttime`, `slo`, `overdue`, `buildtimes`, `slowbuilds`, `when`, `health`, `weeks`, `export --format json`, `streak`, `doctor --fix`, `ignore --list`, `team list`, `scan list` and `autofix list`.
