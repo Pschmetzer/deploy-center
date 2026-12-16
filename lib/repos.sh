@@ -6,7 +6,7 @@
 #   deploys repos unpushed [--json]              local branches whose commits are on no remote (changes nothing)
 #   deploys repos last [--json]                  the result of the last run (repos-last.json), no git, no network
 #   deploys repos schedule on|off|status         a LaunchAgent: `repos sync --yes` every 30 minutes and at login
-#   deploys repos clean [--yes] [--json]         merged worktrees and branches (the weekly cleanup, below); schedule on|off
+#   deploys repos clean [--yes] [--json]         merged worktrees and branches (the daily cleanup, below); schedule on|off
 #
 # When sessions work in worktrees or in the cloud and merge through pull requests, the main checkout stays
 # on an old branch and falls hundreds of commits behind. Per repo, after `git fetch origin` (stale refs are pruned once a sync has decided):
@@ -429,7 +429,7 @@ repos_schedule() {
   esac
 }
 
-# ---- The weekly cleanup: deploys repos clean [--yes] [--json] | repos clean schedule on|off|status ------------------
+# ---- The daily cleanup: deploys repos clean [--yes] [--json] | repos clean schedule on|off|status ------------------
 # What `repos sync` leaves: worktrees under .claude/worktrees (sync never touches them), merged local branches nobody
 # has checked out. Per repo, after a fetch (no prune: a stale remote-tracking ref is what shows a gone branch was pushed):
 #   a linked worktree goes (git worktree remove, no --force) when its branch is merged into origin/<default> or gone on
@@ -511,11 +511,10 @@ repos_clean() {
   local yes=0 sched=0 a
   case "${1:-}" in schedule) shift; repos_clean_schedule "$@"; return ;; esac
   for a in "$@"; do case "$a" in --yes) yes=1 ;; --json) json=1 ;; --scheduled) sched=1 ;; *) die "Usage: deploys repos clean [--yes] [--json] | repos clean schedule on|off|status" ;; esac; done
-  local stamp="$CONFIG_DIR/repos-clean.stamp" now wd; now="$(date +%s)"; wd="$(date +%u)"
-  # Tests set the weekday (1 Monday … 7 Sunday), so both cases run on any day.
-  if [ "${DEPLOYS_TESTING:-}" = 1 ] && [ -n "${DEPLOYS_TEST_WEEKDAY:-}" ]; then wd="$DEPLOYS_TEST_WEEKDAY"; fi
-  if [ "$sched" = 1 ] && [ "$wd" != 7 ] && [ -f "$stamp" ] && [ $(( now - $(cat "$stamp" 2>/dev/null || echo 0) )) -lt 518400 ]; then
-    echo "Not today: the weekly cleanup runs on Sundays (or when the last one is a week old)."; return 0
+  local stamp="$CONFIG_DIR/repos-clean.stamp" now; now="$(date +%s)"
+  # Once a day: a second start of the job within 20 hours does nothing.
+  if [ "$sched" = 1 ] && [ -f "$stamp" ] && [ $(( now - $(cat "$stamp" 2>/dev/null || echo 0) )) -lt 72000 ]; then
+    echo "Not now: the daily cleanup ran within the last 20 hours."; return 0
   fi
   local rescued=0 rj
   if [ "$yes" = 1 ] && declare -F stranded_auto >/dev/null && [ "$(stranded_cfg .auto 2>/dev/null)" = true ]; then
@@ -557,7 +556,7 @@ repos_clean() {
   local sum; sum="$(jq -r '.summary | "\(.worktrees) worktrees and \(.branches) merged branches, \(.kb / 1048576 * 10 | round / 10) GB; \(.kept) worktrees kept"' <<<"$res")"
   if [ "$yes" = 1 ]; then
     echo "$now" > "$stamp"
-    journal_add cli repos live "Weekly cleanup: removed $sum$([ "${rescued:-0}" = 0 ] || echo "; $rescued rescued first")" 2>/dev/null || true
+    journal_add cli repos live "Daily cleanup: removed $sum$([ "${rescued:-0}" = 0 ] || echo "; $rescued rescued first")" 2>/dev/null || true
   fi
   if [ "${json:-0}" = 1 ]; then printf '%s\n' "$res"; return 0; fi
   jq -r '
@@ -570,10 +569,10 @@ repos_clean() {
 repos_clean_schedule() {
   case "${1:-status}" in
     on) job_on "$REPOS_CLEAN_LABEL" @04:00 deploys-repos-clean repos clean --yes --scheduled
-        echo "The weekly cleanup runs on Sundays at 04:00 (or the next day the Mac is on). Log: ~/Library/Logs/deploys-repos-clean.log" ;;
-    off) job_off "$REPOS_CLEAN_LABEL"; echo "The weekly cleanup is off." ;;
+        echo "The daily cleanup runs at 04:00. Log: ~/Library/Logs/deploys-repos-clean.log" ;;
+    off) job_off "$REPOS_CLEAN_LABEL"; echo "The daily cleanup is off." ;;
     status)
-      if [ -f "$(job_plist "$REPOS_CLEAN_LABEL")" ]; then echo "on (Sundays at 04:00)"; else echo "off"; fi
+      if [ -f "$(job_plist "$REPOS_CLEAN_LABEL")" ]; then echo "on (daily at 04:00)"; else echo "off"; fi
       [ ! -f "$CONFIG_DIR/repos-clean-last.json" ] || jq -r '"last run \(.ranAt)\(if .applied then "" else " (dry run)" end): \(.summary.worktrees) worktrees, \(.summary.branches) branches"' "$CONFIG_DIR/repos-clean-last.json" 2>/dev/null || true ;;
     *) die "Usage: deploys repos clean schedule on|off|status" ;;
   esac
