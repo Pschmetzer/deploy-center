@@ -25,4 +25,6 @@ expect "enable and load" "$(cut -d' ' -f1 "$fx/calls" | tr '\n' ' ')" "enable bo
 expect "state cleared" "$(jq -r '.off|length' "$DEPLOYS_CONFIG/login-items.json")" 0
 expect "an alert names the switch" "$(bash -c '. lib/x-login-items.sh; loginitems_hint 77; loginitems_hint 5')" \
   " Starts with the Mac; switch that off: Settings → General → Starts with the Mac, or deploys login-items off com.example.sync --yes"
+printf 'PID\tStatus\tLabel\n88\t0\tcom.example.bundled\n' > "$fx/list"
+expect "a job without a plist gets the hint too" "$(bash -c '. lib/x-login-items.sh; loginitems_hint 88' | grep -c 'off com.example.bundled')" 1
 exit "$fails"

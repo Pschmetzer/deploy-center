@@ -168,6 +168,7 @@ select(type == "object" and .isArchived != true)
      prs: [(.prs // [] | if type == "array" then .[] else empty end) | select(type == "object")
            | {state: (.state // "" | tostring | ascii_upcase), number: .prNumber, repo: (.repo // null), url: (.url // null)}],
      lastActivity: (if (.lastActivityAt | type) == "number" then (.lastActivityAt / 1000 | floor) else null end),
+     scheduled: ((.scheduledTaskId // null) != null),
      parent: (.spawnedFrom | if type == "object" then (.sessionId // null) else null end),
      pinned: (.isPinned == true or .pinned == true or (.pinnedAt // null) != null),
      awaiting: (.interruptedAwaitingPerson as $a | $a != null and $a != false and $a != ""),
