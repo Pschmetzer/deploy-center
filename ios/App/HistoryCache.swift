@@ -34,6 +34,8 @@ enum HistoryCache {
         writer.async { if let d = try? JSONEncoder().encode(snapshot) { UserDefaults.standard.set(d, forKey: key) } }
     }
     static func load(_ project: String) -> [DeployRecord]? { lock.lock(); defer { lock.unlock() }; return all()[project]?.records }
+    /// How many projects have a cached history, for "Data of this app".
+    static var count: Int { lock.lock(); defer { lock.unlock() }; return all().count }
     static func clear() {
         lock.lock(); defer { lock.unlock() }
         memory = [:]

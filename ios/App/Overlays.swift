@@ -79,18 +79,22 @@ struct Welcome: View {
     @ObservedObject var store: PhoneStore
     @Binding var settings: Bool
     @Binding var connect: Bool
+    /// The guide goes on once there is an account. Set by a tap, not on appear: the page also shows for a
+    /// moment to someone who is connected already, while the Mac's keys are still being read.
+    private func startGuide() { UserDefaults.standard.set(true, forKey: SetupStep.pendingKey) }
     var body: some View {
         ContentUnavailableView {
             Label(L("Your deploys, on the go", "Deine Deploys, unterwegs"), systemImage: "paperplane.fill")
         } description: {
+            Text(L("Step 1 of \(SetupStep.count): connect.", "Schritt 1 von \(SetupStep.count): verbinden.")).font(.headline)
             Text(L("Connect to Deploy Center on your Mac, or add a Vercel token or a Render API key. Keys go only to Vercel, Render and GitHub.",
                    "Verbinde dich mit Deploy Center auf deinem Mac, oder füge ein Vercel-Token oder einen Render-API-Key hinzu. Schlüssel gehen nur an Vercel, Render und GitHub."))
             Text(L("A Vercel token needs the scope of the team whose projects you want to see. A Render API key sees every workspace of its account.",
                    "Ein Vercel-Token braucht als Bereich das Team, dessen Projekte du sehen willst. Ein Render-API-Key sieht alle Workspaces seines Kontos."))
                 .font(.footnote)
         } actions: {
-            Button(L("Connect to the Mac", "Mit dem Mac verbinden")) { connect = true }.buttonStyle(.borderedProminent)
-            Button(L("Enter a token", "Token eingeben")) { settings = true }
+            Button(L("Connect to the Mac", "Mit dem Mac verbinden")) { startGuide(); connect = true }.buttonStyle(.borderedProminent)
+            Button(L("Enter a token", "Token eingeben")) { startGuide(); settings = true }
             Link(L("Create a Vercel token", "Vercel-Token anlegen"), destination: URL(string: "https://vercel.com/account/tokens")!)
             Link(L("Create a Render API key", "Render-API-Key anlegen"), destination: URL(string: "https://dashboard.render.com/u/settings#api-keys")!)
             Button(L("Try the demo", "Demo ausprobieren")) { store.demo = true }

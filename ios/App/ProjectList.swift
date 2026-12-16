@@ -61,6 +61,7 @@ struct ProjectList: View {
                     Button { scope = .all } label: { Label(L("Show all projects", "Alle Projekte zeigen"), systemImage: "line.3.horizontal.decrease.circle.fill") }
                 }
                 PhoneHealthCard(store: store)
+                GuideCards(store: store, selection: $selection)
                 AutopilotCard(store: store)
                 let ready = store.projects.filter { $0.group == .waiting && hidden[$0.key] == nil && asks.canDeploy($0, store) }
                 if ready.count >= 2 {
@@ -144,6 +145,11 @@ struct ProjectList: View {
             Text("Render").tag(Scope.render)
         }
         .searchFocused($searchFocus)
+        // ⌘1–4 and ⌘P (Shortcuts.swift).
+        .focusedSceneValue(\.listActions, ListActions(filter: { pick($0) }, pin: selected.map { p in { togglePin(p) } }))
+        // VoiceOver's rotor: from one failed project to the next.
+        .accessibilityRotor(L("Failed projects", "Fehlgeschlagene Projekte"), entries: store.projects.filter { $0.failed && matches($0) },
+                            entryLabel: \.shownName)
         // ⌘F, for a keyboard on the iPad.
         .background { Button("") { searchFocus = true }.keyboardShortcut("f").opacity(0).accessibilityHidden(true) }
         .refreshable { await store.refreshByHand() }
@@ -187,6 +193,16 @@ struct ProjectList: View {
         }
     }
 
+    private var selected: PhoneProject? { store.projects.first { $0.key == selection } }
+    private func pick(_ s: ListShortcut) {
+        switch s {
+        case .all: scope = .all
+        case .waiting: scope = .waiting
+        case .building: scope = .building
+        case .failed: scope = .failed
+        }
+    }
+
     /// One row with its menu, swipes and VoiceOver actions: the same in "Pinned" and in its group.
     private func row(_ p: PhoneProject) -> some View {
         Row(p: p, running: store.running[p.key]).tag(p.key)
@@ -199,7 +215,8 @@ struct ProjectList: View {
                 if asks.canDeploy(p, store) {
                     Button { asks.deploy = p } label: { Label(L("Deploy", "Deployen"), systemImage: "paperplane") }
                         .tint(.accentColor)
-                        .accessibilityInputLabels([L("Deploy", "Deployen")])
+                        // Voice Control: "Tap Deploy Atlas" as well as "Tap Deploy".
+                        .accessibilityInputLabels([L("Deploy \(p.shownName)", "\(p.shownName) deployen"), L("Deploy", "Deployen")])
                 }
             }
             // VoiceOver: the same actions as the detail view, without opening it.
@@ -219,7 +236,7 @@ struct ProjectList: View {
     @ViewBuilder private func menu(_ p: PhoneProject) -> some View {
         Button { asks.deploy = p } label: { Label(L("Deploy …", "Deployen …"), systemImage: "paperplane") }
             .disabled(!asks.canDeploy(p, store))
-            .accessibilityInputLabels([L("Deploy", "Deployen")])
+            .accessibilityInputLabels([L("Deploy \(p.shownName)", "\(p.shownName) deployen"), L("Deploy", "Deployen")])
         Button(role: .destructive) { asks.askRollback(p, store) } label: { Label(L("Roll back …", "Zurückrollen …"), systemImage: "arrow.uturn.backward") }
             .disabled(!asks.canRollBack(p, store))
             .accessibilityInputLabels([L("Roll back", "Zurückrollen")])

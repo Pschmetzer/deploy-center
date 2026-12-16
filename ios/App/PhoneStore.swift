@@ -285,6 +285,8 @@ final class PhoneStore: ObservableObject {
     func reload(inBackground: Bool = false) async -> Bool {
         // A person waiting for the list (not the background run) wants the foreground timeouts, also when a background
         // run started the load; a background run that joins a foreground load gets its own, shorter pass afterwards.
+        // "Strict protection": the keys are for the unlocked, open app only, so nothing is read in the background.
+        if inBackground && Keychain.strict { return false }
         if !inBackground { wantsForeground = true }
         if loading {
             reloadAgain = true
@@ -624,6 +626,7 @@ final class PhoneStore: ObservableObject {
         if demo { await simulate(p, L("Deploy started (demo).", "Deploy gestartet (Demo)."), L("\(p.shownName) is live (demo).", "\(p.shownName) ist live (Demo).")); return }
         guard requireOnline() else { return }
         if !authenticated { guard await authenticate(L("Deploy \(p.shownName)", "\(p.shownName) deployen")) else { return } }
+        Haptics.play(.deploy)
         let started = Date()
         do {
             let id: String
@@ -727,6 +730,7 @@ final class PhoneStore: ObservableObject {
         if demo { await simulate(p, L("Rolling back (demo).", "Wird zurückgerollt (Demo)."), L("Rolled back (demo).", "Zurückgerollt (Demo).")); return }
         guard requireOnline() else { return }
         guard await authenticate(L("Roll back \(p.shownName)", "\(p.shownName) zurückrollen")) else { return }
+        Haptics.play(.rollback)
         do {
             switch p.provider {
             case .vercel:

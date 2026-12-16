@@ -825,8 +825,6 @@ let used = try? await pv.buildTime(since: Date(timeIntervalSince1970: 0))
 check(used?.totalMinutes == 2 && used?.builds == 2 && used?.partial == false, "build time from the deploys")
 }
 
-print(failures == 0 ? "All checks passed." : "\(failures) check(s) failed.")
-exit(failures == 0 ? 0 : 1)
 
 // Healthy projects in the snapshot: the count and the newest go-live round-trip, and an old snapshot has neither.
 var healthy = DeploySnapshot.sample
@@ -834,3 +832,49 @@ healthy.upToDate = 12; healthy.liveAt = Date(timeIntervalSince1970: 1_800_000_00
 let healthyBack = try? DeploySnapshot.decoder.decode(DeploySnapshot.self, from: DeploySnapshot.encoder.encode(healthy))
 check(healthyBack?.upToDate == 12 && healthyBack?.liveAt == healthy.liveAt, "upToDate and liveAt survive the snapshot file")
 check(oldSnap?.upToDate == nil && oldSnap?.liveAt == nil, "an old snapshot has no healthy count")
+
+// LogMask, randomly: made-up keys of every shape in random text; none may survive. Seeded, so a failure repeats.
+// The keys are put together here, so no literal that looks like a real one stands in the repository.
+struct SplitMix64: RandomNumberGenerator {
+    var state: UInt64
+    mutating func next() -> UInt64 {
+        state &+= 0x9E3779B97F4A7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58476D1CE4E5B9
+        z = (z ^ (z >> 27)) &* 0x94D049BB133111EB
+        return z ^ (z >> 31)
+    }
+}
+var dice = SplitMix64(state: 0xDEC0DE)
+let alnum = Array("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")
+func randomBody(_ n: Int) -> String { String((0..<n).map { _ in alnum.randomElement(using: &dice)! }) }
+/// (prefix, length of the random part)
+let keyShapes: [(String, Int)] = [("vcp_", 24), ("vci_", 24), ("vca_", 24), ("vcr_", 24), ("vck_", 24), ("rnd_", 28), ("github" + "_pat_", 40),
+                                  ("gh" + "p_", 36), ("rk" + "_live_", 24), ("rk" + "_test_", 24), ("sk" + "_live_", 24), ("sk" + "-", 32), ("glpat" + "-", 20), ("npm" + "_", 36)]
+let words = ["Deploying", "npm run build", "exit 1", "Cloning", "in 4s", "Umlaut ärger", "->", "{}", "200 OK", ""]
+/// Ways a key sits in a line; each has a separator before it.
+let frames: [(String, String)] = [("", ""), (" ", " "), ("key is ", "."), ("\"", "\""), ("'", "'"), ("=", ""), ("(", ")"), ("\t", ", next"), ("VALUE: ", ";"), ("https://example.com/?k=", "&x=1")]
+var survivors: [String] = []
+for _ in 0..<3000 {
+    let (prefix, length) = keyShapes.randomElement(using: &dice)!
+    let body = randomBody(length)
+    let (open, close) = frames.randomElement(using: &dice)!
+    let line = words.randomElement(using: &dice)! + " " + open + prefix + body + close + " " + words.randomElement(using: &dice)!
+    let out = LogMask.mask([line])?.joined() ?? line
+    if out.contains(body) { survivors.append(prefix) }
+}
+check(survivors.isEmpty, "log mask, random: no key survives (\(Set(survivors).sorted().joined(separator: ", ")))")
+
+// Guided start, keyboard filters, strict keys (SetupPlan.swift, Keychain.swift).
+check(SetupStep.count == 4 && SetupStep.connect.next == .test && SetupStep.notifications.next == nil, "setup: four steps in order")
+check(SetupStep.isDue(pending: true, hasAccount: true, demo: false, sheetOpen: false), "setup: due after the first connection")
+check(!SetupStep.isDue(pending: false, hasAccount: true, demo: false, sheetOpen: false) && !SetupStep.isDue(pending: true, hasAccount: false, demo: false, sheetOpen: false)
+      && !SetupStep.isDue(pending: true, hasAccount: true, demo: true, sheetOpen: false) && !SetupStep.isDue(pending: true, hasAccount: true, demo: false, sheetOpen: true),
+      "setup: not for existing users, without account, in the demo or over a sheet")
+check(ListShortcut.allCases.map(\.rawValue) == [1, 2, 3, 4] && ListShortcut(rawValue: 4) == .failed, "keyboard: ⌘1 to ⌘4")
+check(Screenshots.running(["app", "-settings"]) && !Screenshots.running(["app"]), "demo tour: not in screenshot runs")
+check(Keychain.protection(strict: false) == kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+      && Keychain.protection(strict: true) == kSecAttrAccessibleWhenUnlockedThisDeviceOnly, "keychain: strict is for the unlocked device only")
+
+print(failures == 0 ? "All checks passed." : "\(failures) check(s) failed.")
+exit(failures == 0 ? 0 : 1)

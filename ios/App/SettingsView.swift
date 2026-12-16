@@ -18,6 +18,9 @@ struct SettingsView: View {
     @AppStorage(LockGrace.key) private var lockGrace = 0
     @AppStorage("biometricsOnly") private var biometricsOnly = false
     @AppStorage("noSpotlight") private var noSpotlight = false
+    @AppStorage(Keychain.strictKey) private var strictKeys = false
+    @AppStorage("showTips") private var showTips = true
+    @State private var guide = false
     @AppStorage(QuietHours.onKey) private var quietOn = false
     @AppStorage(QuietHours.fromKey) private var quietFrom = QuietHours.defaultFrom
     @AppStorage(QuietHours.toKey) private var quietTo = QuietHours.defaultTo
@@ -132,11 +135,17 @@ struct SettingsView: View {
                         }
                     }
                     Toggle(L("Face ID or Touch ID only (no passcode) to deploy", "Zum Deployen nur Face ID oder Touch ID (kein Code)"), isOn: guarded($biometricsOnly, L("Allow the passcode to deploy", "Code zum Deployen erlauben")))
+                    Toggle(L("Strict protection of the keys", "Strenger Schutz der Schlüssel"), isOn: guarded($strictKeys, L("Turn off strict protection", "Strengen Schutz ausschalten")))
+                        .onChange(of: strictKeys) { _, _ in rewriteKeys() }
                     Toggle(L("Keep projects out of Spotlight", "Projekte nicht in Spotlight zeigen"), isOn: $noSpotlight)
                         .onChange(of: noSpotlight) { _, _ in Spotlight.index(store.projects, demo: store.demo) }
                 } footer: {
-                    Text(L("Asks for \(store.unlockName) when Deploy Center opens, and hides the list in the app switcher.",
-                           "Fragt beim Öffnen nach \(store.unlockName) und verdeckt die Liste im App-Umschalter."))
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(L("Asks for \(store.unlockName) when Deploy Center opens, and hides the list in the app switcher.",
+                               "Fragt beim Öffnen nach \(store.unlockName) und verdeckt die Liste im App-Umschalter."))
+                        Text(L("Strict protection: keys typed or scanned here can be read only while the iPhone is unlocked, and nothing is checked in the background (no notifications). It does not cover keys that come from the Mac.",
+                               "Strenger Schutz: Hier eingetragene oder gescannte Schlüssel sind nur bei entsperrtem iPhone lesbar, und im Hintergrund wird nichts geprüft (keine Mitteilungen). Für Schlüssel vom Mac gilt er nicht."))
+                    }
                 }
                 Section {
                     // Turning it on replaces the real list with made-up projects: with keys in place, ask first.
@@ -231,6 +240,14 @@ struct SettingsView: View {
                            "Ein laufender Build, den ein Push gestartet hat, bekommt beim Öffnen der App eine Live-Aktivität. Startet keinen Build."))
                 }
                 Section {
+                    Toggle(L("Tips", "Tipps"), isOn: $showTips)
+                    Button(L("Setup guide …", "Einrichtungshilfe …")) { guide = true }.disabled(store.demo || !store.hasAccount)
+                    if UIDevice.current.userInterfaceIdiom == .pad {
+                        NavigationLink(L("Keyboard shortcuts", "Tastaturkürzel")) { ShortcutsView() }
+                    }
+                    NavigationLink(L("Data of this app", "Daten dieser App")) { AppDataView() }
+                }
+                Section {
                     Button(L("Language …", "Sprache …")) { openSettings() }
                 } footer: {
                     Text(L("The app follows your iPhone's language. To pick another one for this app only: Settings → Deploy Center → Language.",
@@ -284,6 +301,7 @@ struct SettingsView: View {
             .task(id: store.token(.github)) { githubScopes = await GitHub(token: store.token(.github)).scopes() }
             // A QR code scanned from here writes the keychain: read it again, or "Done" would save the old fields over it.
             .sheet(isPresented: $connect, onDismiss: loadFields) { ConnectMacView(store: store) }
+            .sheet(isPresented: $guide) { SetupGuideView(store: store) }
             .confirmationDialog(L("Switch to demo data?", "Zu Demodaten wechseln?"), isPresented: $confirmDemo, titleVisibility: .visible) {
                 Button(L("Show demo projects", "Demo-Projekte zeigen")) { store.demo = true }
                 Button(L("Cancel", "Abbrechen"), role: .cancel) {}
@@ -312,6 +330,12 @@ struct SettingsView: View {
             if on { b.wrappedValue = true; return }
             Task { if await store.authenticate(reason) { b.wrappedValue = false } }
         })
+    }
+
+    /// The protection of a key is set when it is written: write each one again.
+    private func rewriteKeys() {
+        let ok = Key.allCases.compactMap { k in store.ownToken(k).map { store.setOwnToken(k, $0) } }.allSatisfy { $0 }
+        if !ok { saveFailed = true }
     }
 
     private func loadFields() {
