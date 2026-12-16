@@ -281,6 +281,27 @@ enum NudgeSetting {
                 o = x
             }
             o["enabled"] = on
+            return write(o)
+    }
+    /// The interval and window the nudge task honours (`deploys desktop-sessions nudge due`): every 30 min, always, when missing.
+    static var object: [String: Any] {
+        guard let d = try? Data(contentsOf: url), let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return [:] }
+        return o
+    }
+    static var everyMin: Int { (object["everyMin"] as? NSNumber)?.intValue ?? 30 }
+    static var window: String { "\(object["from"] as? String ?? "00:00")-\(object["to"] as? String ?? "24:00")" }
+    /// Sets keys and keeps the others; false when the file is not readable JSON or could not be written.
+    @discardableResult static func set(_ kv: [String: Any]) -> Bool {
+            var o: [String: Any] = [:]
+            if FileManager.default.fileExists(atPath: url.path) {
+                guard let d = try? Data(contentsOf: url),
+                      let x = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return false }
+                o = x
+            }
+            for (k, v) in kv { o[k] = v }
+            return write(o)
+    }
+    private static func write(_ o: [String: Any]) -> Bool {
             guard let d = try? JSONSerialization.data(withJSONObject: o, options: [.prettyPrinted, .sortedKeys]) else { return false }
             try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             return (try? d.write(to: url, options: .atomic)) != nil
@@ -349,6 +370,8 @@ struct DesktopSessionsMenuSection: View {
     @ObservedObject var mon = DesktopSessionsMonitor.shared
     @AppStorage(DesktopSessionsMonitor.stoppedKey) private var stoppedNotify = false
     @State private var nudge = NudgeSetting.enabled
+    @State private var nudgeEvery = NudgeSetting.everyMin
+    @State private var nudgeWindow = NudgeSetting.window
 
     var body: some View {
         if let s = mon.snapshot, s.totals.accounts > 0 {
@@ -386,6 +409,24 @@ struct DesktopSessionsMenuSection: View {
                 Toggle(L("Keep idle sessions going automatically", "Untätige Sitzungen automatisch weiterlaufen lassen"), isOn: Binding(
                     get: { nudge },
                     set: { if NudgeSetting.save($0) { nudge = $0 } else { NSSound.beep() } }))
+                Picker(L("  Every", "  Alle"), selection: Binding(
+                    get: { nudgeEvery },
+                    set: { if NudgeSetting.set(["everyMin": $0]) { nudgeEvery = $0 } else { NSSound.beep() } })) {
+                    ForEach([15, 30, 45, 60, 120, 240], id: \.self) { m in
+                        Text(m < 60 ? L("\(m) minutes", "\(m) Minuten") : L("\(m / 60) h", "\(m / 60) Std.")).tag(m)
+                    }
+                }.disabled(!nudge)
+                Picker(L("  When", "  Wann"), selection: Binding(
+                    get: { nudgeWindow },
+                    set: { w in
+                        let p = w.split(separator: "-").map(String.init)
+                        if p.count == 2, NudgeSetting.set(["from": p[0], "to": p[1]]) { nudgeWindow = w } else { NSSound.beep() }
+                    })) {
+                    Text(L("Always", "Immer")).tag("00:00-24:00")
+                    Text(L("Day 08–22", "Tagsüber 08–22")).tag("08:00-22:00")
+                    Text(L("Night 22–08", "Nachts 22–08")).tag("22:00-08:00")
+                    if !["00:00-24:00", "08:00-22:00", "22:00-08:00"].contains(nudgeWindow) { Text(nudgeWindow).tag(nudgeWindow) }
+                }.disabled(!nudge)
                 Toggle(L("Notify when a session stopped (limit, error, cut off)", "Melden, wenn eine Sitzung stehen bleibt (Limit, Fehler, Abbruch)"), isOn: $stoppedNotify)
                 Text(L("Deploy Center ends a session's process only after you confirm and resumes nothing. Archiving: the Claude capsule in the main window queues it, Claude archives.", "Deploy Center beendet den Prozess einer Sitzung nur nach deiner Bestätigung und setzt nichts fort. Archivieren: die Claude-Kapsel im Hauptfenster merkt vor, Claude archiviert."))
             }

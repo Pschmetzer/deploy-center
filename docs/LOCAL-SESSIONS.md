@@ -168,10 +168,13 @@ Accounts are labelled "Account N (first 8 hex characters)", never by email. Your
 {"labels": {"<account folder id>": "Work"}, "idleHours": 24, "stoppedMin": 10}
 ```
 
-**Keep idle sessions going: a switch.** `deploys desktop-sessions nudge on|off|status` (and a toggle in the menu)
-stores `{"enabled": true|false}` in `~/.config/deploys/nudge.json`, on when the file is missing. Deploy Center only
-keeps the switch and nudges nothing itself: whatever you use to send "keep going" to idle sessions (for example a
-scheduled task in the Claude app) reads the file first and does nothing while it is off.
+**Keep idle sessions going: a switch, an interval and a window.** `deploys desktop-sessions nudge on|off|status`,
+`nudge every <minutes>` (10–1440) and `nudge window HH:MM HH:MM|always` (a window may run past midnight), also in the
+menu under the toggle (Every, When), store `{"enabled", "everyMin", "from", "to"}` in `~/.config/deploys/nudge.json`:
+on, every 30 minutes and always when the file is missing. Deploy Center only keeps the settings and nudges nothing
+itself: whatever sends "keep going" to idle sessions (for example a scheduled task in the Claude app that fires every
+15 minutes) runs `deploys desktop-sessions nudge due` first and goes on only when it prints `due` (exit 0). `due`
+remembers the time (`lastRun`), so the interval set here holds whatever the task's own schedule is.
 
 **Wake stopped sessions.** `deploys desktop-sessions wake on|off|status` (also `deploys jobs wake on`, and the row
 "Wake stopped Claude sessions after the limit resets" among the background jobs in Settings) installs a job that runs
