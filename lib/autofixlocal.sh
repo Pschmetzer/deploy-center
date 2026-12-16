@@ -128,7 +128,8 @@ af_local_run() {
   # A bisect hand-over builds nothing on this Mac (the preview builds found the commit): no build commands.
   # A busy Mac: wait for it like every other heavy run (lib/perf.sh), but never give the build up.
   [ "${DEPLOYS_TESTING:-}" = 1 ] || ! declare -F perf_wait_main >/dev/null || perf_wait_main --max-wait 10m --fail-open --quiet || true
-  report="$(af_local_full || af_local_tools; if [ "$(echo "$f" | jq -r '.bisect // false')" = true ]; then SCAN_TOOLS=(Read Grep Glob Edit Write MultiEdit TodoWrite "Bash(git status*)" "Bash(git diff*)" "Bash(git log*)" "Bash(git show*)" "Bash(ls *)" "Bash(npx vitest run *)" "Bash(npx vitest related *)"); fi
+  report="$(if [ "$(echo "$f" | jq -r '.bisect // false')" = true ]; then SCAN_TOOLS=(Read Grep Glob Edit Write MultiEdit TodoWrite "Bash(git status*)" "Bash(git diff*)" "Bash(git log*)" "Bash(git show*)" "Bash(ls *)" "Bash(npx vitest run *)" "Bash(npx vitest related *)"); fi
+    af_local_full || af_local_tools
     SCAN_MODEL="$(claude_model autofix "${DEPLOYS_SCAN_MODEL:-sonnet}")" SC_RAW="$dir/$did.json" sc_claude "$work" "$(af_local_prompt)" "$AFL_PAY" 2>>"$dir/$did.err")" || true
   # What the allow list refused: kept, so a build Claude could not run can be allowed next time.
   jq -r '.permission_denials[]? | "denied: " + ((.tool_input.command // .tool_name) | tostring | .[0:200])' "$dir/$did.json" >> "$dir/$did.err" 2>/dev/null || true
