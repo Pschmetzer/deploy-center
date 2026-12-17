@@ -353,6 +353,12 @@ struct CloudCleanerRow: Decodable, Equatable {
             } else {
                 try PrivateFile.write(Data(lines.utf8), to: Self.journalFile)
             }
+            // Past 512 KB the file is cut to the last 500 lines (the ones `load` shows), so reading it stays cheap.
+            let size = (try? FileManager.default.attributesOfItem(atPath: Self.journalFile.path))?[.size] as? NSNumber
+            if (size?.intValue ?? 0) > 512_000 {
+                let kept = journal.compactMap { try? JSONEncoder().encode($0) }.compactMap { String(data: $0, encoding: .utf8) }.joined(separator: "\n") + "\n"
+                try PrivateFile.write(Data(kept.utf8), to: Self.journalFile)
+            }
         } catch { Log.write("cloud cleaner: journal not written: \(error.localizedDescription)") }
     }
 }

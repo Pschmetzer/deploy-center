@@ -99,28 +99,31 @@ enum QuitApps {
     }
 
     /// RSS in MB of each pid with everything below it (one ps). Shared pages count twice: enough to sort by.
-    static func treeMB(_ pids: [pid_t]) -> [pid_t: Int] { treeSum(pids, "rss=").mapValues { Int($0) / 1024 } }
+    static func treeMB(_ pids: [pid_t]) -> [pid_t: Int] { treeUsage(pids).mb }
 
     /// The CPU percent of each process with everything below it.
-    static func treeCPU(_ pids: [pid_t]) -> [pid_t: Double] { treeSum(pids, "%cpu=") }
+    static func treeCPU(_ pids: [pid_t]) -> [pid_t: Double] { treeUsage(pids).cpu }
 
-    private static func treeSum(_ pids: [pid_t], _ column: String) -> [pid_t: Double] {
-        let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/ps"); p.arguments = ["-axo", "pid=,ppid=," + column]
+    /// Memory (MB) and CPU percent of each pid with everything below it, from one `ps` call.
+    static func treeUsage(_ pids: [pid_t]) -> (mb: [pid_t: Int], cpu: [pid_t: Double]) {
+        let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/ps"); p.arguments = ["-axo", "pid=,ppid=,rss=,%cpu="]
         let pipe = Pipe(); p.standardOutput = pipe; p.standardError = FileHandle.nullDevice
-        guard (try? p.run()) != nil else { return [:] }
+        guard (try? p.run()) != nil else { return ([:], [:]) }
         let data = pipe.fileHandleForReading.readDataToEndOfFile(); p.waitUntilExit()
-        var kids: [pid_t: [pid_t]] = [:], rss: [pid_t: Double] = [:]
+        var kids: [pid_t: [pid_t]] = [:], rss: [pid_t: Double] = [:], cpu: [pid_t: Double] = [:]
         for line in String(decoding: data, as: UTF8.self).split(separator: "\n") {
             let f = line.split(separator: " ", omittingEmptySubsequences: true)
-            guard f.count >= 3, let pid = pid_t(f[0]), let pp = pid_t(f[1]), let r = Double(f[2].replacingOccurrences(of: ",", with: ".")) else { continue }
-            kids[pp, default: []].append(pid); rss[pid] = r
+            guard f.count >= 4, let pid = pid_t(f[0]), let pp = pid_t(f[1]),
+                  let r = Double(f[2].replacingOccurrences(of: ",", with: ".")),
+                  let c = Double(f[3].replacingOccurrences(of: ",", with: ".")) else { continue }
+            kids[pp, default: []].append(pid); rss[pid] = r; cpu[pid] = c
         }
-        func sum(_ x: pid_t, _ depth: Int) -> Double {
-            depth > 40 ? 0 : (rss[x] ?? 0) + (kids[x] ?? []).reduce(0) { $0 + sum($1, depth + 1) }
+        func sum(_ x: pid_t, _ depth: Int, _ col: [pid_t: Double]) -> Double {
+            depth > 40 ? 0 : (col[x] ?? 0) + (kids[x] ?? []).reduce(0) { $0 + sum($1, depth + 1, col) }
         }
-        var out: [pid_t: Double] = [:]
-        for x in pids { out[x] = sum(x, 0) }
-        return out
+        var outMB: [pid_t: Int] = [:], outCPU: [pid_t: Double] = [:]
+        for x in pids { outMB[x] = Int(sum(x, 0, rss)) / 1024; outCPU[x] = sum(x, 0, cpu) }
+        return (outMB, outCPU)
     }
 
     /// This user's processes: pid → (parent, start time as ps prints it, executable path).
@@ -258,7 +261,7 @@ final class AppQuitter: ObservableObject {
     func refreshApps() async {
         let running = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular && $0.bundleIdentifier != nil }
         let pids = running.map(\.processIdentifier)
-        let (mb, cpu) = await Task.detached { (QuitApps.treeMB(pids), QuitApps.treeCPU(pids)) }.value
+        let (mb, cpu) = await Task.detached { QuitApps.treeUsage(pids) }.value
         let now = Date()
         let list = running.map { a -> RunningAppInfo in
             let id = a.bundleIdentifier ?? ""
