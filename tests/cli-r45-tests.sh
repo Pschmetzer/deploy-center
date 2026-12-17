@@ -16,7 +16,7 @@ export DEPLOYS_CONFIG="$tmp/config" HOME="$tmp/home" NO_COLOR=1 DEPLOYS_TESTING=
 mkdir -p "$HOME" "$DEPLOYS_CONFIG" "$tmp/bin"
 
 # confirm_live: no terminal, no question; with a terminal the question goes to stderr (stdout stays clean for pipes and --json).
-cl() { ( DEPLOYS_LIB=1; . ./deploys; confirm_live "Go?" "$1" "deploys x" ); }
+cl() { ( export DEPLOYS_LIB=1; . ./deploys; confirm_live "Go?" "$1" "deploys x" ); }
 out="$(cl "" 2>&1)"; rc=$?
 expect "confirm_live: no terminal is refused" "$rc" 1
 has "confirm_live: the refusal says how to go ahead" "$out" "deploys x --yes"
@@ -40,7 +40,7 @@ while time.time() - t0 < 20:
 print(out.decode(errors="replace").replace("\r", ""))
 PY
 if python3 -I -c 'import pty' 2>/dev/null; then
-  pc='cd "$1"; DEPLOYS_LIB=1; . ./deploys; set +e; confirm_live "Go?" "" "deploys x" | cat; echo "rc=${PIPESTATUS[0]}"'
+  pc='cd "$1"; export DEPLOYS_LIB=1; . ./deploys; set +e; confirm_live "Go?" "" "deploys x" | cat; echo "rc=${PIPESTATUS[0]}"'
   got="$(python3 -I "$tmp/pty.py" "set -- $PWD; $pc" $'y\n' 2>&1)"
   has "confirm_live: a yes on the terminal goes ahead, also when stdout is a pipe" "$got" "rc=0"
   got="$(python3 -I "$tmp/pty.py" "set -- $PWD; $pc" $'n\n' 2>&1)"
@@ -50,7 +50,7 @@ if python3 -I -c 'import pty' 2>/dev/null; then
 fi
 
 # http_call: Retry-After in the date forms, and http only for this machine.
-ra() { ( DEPLOYS_LIB=1; . ./deploys; printf 'HTTP/1.1 429\r\nRetry-After: %s\r\n\r\n' "$1" > "$tmp/h"; http_retry_after "$tmp/h" ); }
+ra() { ( export DEPLOYS_LIB=1; . ./deploys; printf 'HTTP/1.1 429\r\nRetry-After: %s\r\n\r\n' "$1" > "$tmp/h"; http_retry_after "$tmp/h" ); }
 fut="$(LC_ALL=C date -u -d '+30 seconds' '+%a, %d %b %Y %H:%M:%S' 2>/dev/null || LC_ALL=C date -u -v+30S '+%a, %d %b %Y %H:%M:%S')"
 for z in GMT UTC; do
   w="$(ra "$fut $z")"; [ "${w:-0}" -ge 20 ] && [ "${w:-0}" -le 31 ] && ok "Retry-After: date with $z waits about 30 s" || fail "Retry-After: date with $z" "[$w]"

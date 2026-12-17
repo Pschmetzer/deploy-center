@@ -13,7 +13,7 @@ has() { case "$2" in *"$3"*) ok "$1" ;; *) fail "$1" "[$2] lacks [$3]" ;; esac; 
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 export DEPLOYS_CONFIG="$tmp/config" HOME="$tmp/home" NO_COLOR=1 DEPLOYS_TESTING=1 DEPLOYS_JOURNAL="$tmp/journal.jsonl" TZ=UTC DEPLOYS_NOTIFY=0
 mkdir -p "$HOME" "$DEPLOYS_CONFIG"
-lib() { ( DEPLOYS_LIB=1; . ./deploys; "$@" ); }
+lib() { ( export DEPLOYS_LIB=1; . ./deploys; "$@" ); }
 
 # proc_descendants: all levels, deepest first, and not the process itself.
 bash -c 'bash -c "sleep 30 & wait" & wait' & top=$!
@@ -37,7 +37,7 @@ has "script_dir: a link loop ends" "$out" "rc="
 cat > "$tmp/keycmd.sh" <<'SH'
 printf 'sk-first-line\nsecond line\n'
 SH
-out="$( ( DEPLOYS_LIB=1; . ./deploys; RENDER_API_KEY_CMD="bash $tmp/keycmd.sh" key_of render ) 2>&1 )"
+out="$( ( export DEPLOYS_LIB=1; . ./deploys; RENDER_API_KEY_CMD="bash $tmp/keycmd.sh" key_of render ) 2>&1 )"
 has "key command: more than one line is said" "$out" "printed 2 lines; only the first is used"
 case "$out" in *"second line"*) fail "key command: the extra lines are not echoed" "$out" ;; *) ok "key command: the extra lines are not echoed" ;; esac
 

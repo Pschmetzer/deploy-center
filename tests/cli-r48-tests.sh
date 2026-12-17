@@ -16,7 +16,7 @@ mkdir -p "$HOME" "$DEPLOYS_CONFIG"
 
 # site_check_cleanup: the folder goes and the running checks end.
 d="$tmp/sc"; mkdir -p "$d"; : > "$d/x"
-out="$( ( DEPLOYS_LIB=1; . ./deploys; sleep 30 & site_check_cleanup "$d"; sleep 0.3; kill -0 $! 2>/dev/null && echo alive || echo ended ) )"
+out="$( ( export DEPLOYS_LIB=1; . ./deploys; sleep 30 & site_check_cleanup "$d"; sleep 0.3; kill -0 $! 2>/dev/null && echo alive || echo ended ) )"
 expect "site_check_cleanup: the running check ends" "$out" ended
 expect "site_check_cleanup: the folder is gone" "$([ -e "$d" ] && echo left || echo gone)" gone
 
@@ -30,7 +30,7 @@ case "$1" in
 esac
 SH
 chmod +x "$tmp/fakeself"
-out="$( ( DEPLOYS_LIB=1; . ./deploys; SELF="$tmp/fakeself"; x_site_check_main --exit-zero 2>&1 >/dev/null ) )"
+out="$( ( export DEPLOYS_LIB=1; . ./deploys; export SELF="$tmp/fakeself"; x_site_check_main --exit-zero 2>&1 >/dev/null ) )"
 has "site-check: a check without an answer is named, with its error" "$out" "dns-check gave no answer: Error: dig is not installed"
 has "site-check: also one that said nothing at all" "$out" "tls-check gave no answer"
 case "$out" in *"seo-check gave no answer"*) fail "site-check: an answering check is not named" "$out" ;; *) ok "site-check: an answering check is not named" ;; esac

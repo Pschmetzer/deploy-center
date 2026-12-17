@@ -463,10 +463,10 @@ cli_limit() {  # cli_limit <program> <args...>
   case "$s" in ''|*[!0-9]*|0) command "$@"; return ;; esac
   # What was asked, in the message (the path without its query: that can hold a token): "gh: api repos/o/r: no answer ...".
   # A --paginate reads many pages: three times the time, so a big list is not cut in the middle.
-  local w="" a what=""
+  local wmsg="" a what=""
   for a in "${@:2}"; do case "$a" in --paginate) s=$((s * 3)) ;; -*) ;; *) a="${a%%\?*}"; case "$a" in *[!A-Za-z0-9_./-]*) ;; *) [ ${#what} -ge 60 ] || what="$what${what:+ }$a" ;; esac ;; esac; done
-  [ -z "$what" ] || w="$what: "
-  if type -P perl >/dev/null 2>&1; then limit_run "$s" "${w}no answer after ${s}s (DEPLOYS_CLI_TIMEOUT)" "$@"
+  [ -z "$what" ] || wmsg="$what: "
+  if type -P perl >/dev/null 2>&1; then limit_run "$s" "${wmsg}no answer after ${s}s (DEPLOYS_CLI_TIMEOUT)" "$@"
   elif type -P timeout >/dev/null 2>&1; then timeout "$s" "$@"
   elif type -P gtimeout >/dev/null 2>&1; then gtimeout "$s" "$@"
   else command "$@"; fi

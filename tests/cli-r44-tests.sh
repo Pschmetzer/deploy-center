@@ -33,15 +33,15 @@ f="$(ls "$et"/*.cache)"; printf '"abc"\n' > "$f"
 expect "gh_etag: 304 with an empty kept body asks again" "$(run)" '{"sha":"fresh"}'
 
 # remember_names: parallel providers keep each other's entries; a name of only spaces and punctuation is no candidate.
-rn() { ( DEPLOYS_LIB=1; . ./deploys; printf '%s' "$2" | remember_names "$1" ); }
+rn() { ( export DEPLOYS_LIB=1; . ./deploys; printf '%s' "$2" | remember_names "$1" ); }
 for i in 1 2 3 4 5 6; do rn "p$i" '[{"name":"proj-'"$i"'","id":"1"},{"name":" : ","id":"2"}]' & done; wait
 expect "remember_names: six parallel providers all kept" "$(jq -r '[.[].platform] | unique | length' "$DEPLOYS_CONFIG/names.json")" 6
 expect "remember_names: a name without a letter or digit is dropped" "$(grep -c '^ : $' "$DEPLOYS_CONFIG/names" || true)" 0
 
 # file_lock names its holder; a living holder keeps a lock past the limit, and file_unlock leaves a lock that is now another run's.
-fl() { ( DEPLOYS_LIB=1; . ./deploys; "$@" ); }
+fl() { ( export DEPLOYS_LIB=1; . ./deploys; "$@" ); }
 lf="$tmp/some.json"
-( DEPLOYS_LIB=1; . ./deploys; file_lock "$lf" && echo "$$" > "$tmp/mypid" )
+( export DEPLOYS_LIB=1; . ./deploys; file_lock "$lf" && echo "$$" > "$tmp/mypid" )
 expect "file_lock: the holder's pid is in the lock" "$(cat "$lf.lock")" "$(cat "$tmp/mypid")"
 sleep 60 & other=$!
 rm -f "$lf.lock"; echo "$other" > "$lf.lock"; touch -t 202001010000 "$lf.lock"
@@ -57,7 +57,7 @@ expect "file_unlock: another run's lock stays" "$([ -e "$lf.lock" ] && echo kept
 expect "file_unlock: a lock without a pid goes" "$([ -e "$lf.lock" ] && echo kept || echo gone)" gone
 
 # perf queue: names with a blank are no word-split, and a ticket of a reused pid does not hold the line.
-pq() { ( DEPLOYS_LIB=1; . ./deploys; PERF_DIR="$tmp/perf"; "$@" ); }
+pq() { ( export DEPLOYS_LIB=1; . ./deploys; export PERF_DIR="$tmp/perf"; "$@" ); }
 mkdir -p "$tmp/perf/queue"; : > "$tmp/perf/queue/my file"; : > "$tmp/perf/queue/0000000001.$$"
 expect "perf_queue_head: a stray file with a blank is removed, the live ticket is the head" "$(pq perf_queue_head)" "0000000001.$$"
 echo "Thu Jan  1 00:00:00 1970" > "$tmp/perf/queue/0000000001.$$"
