@@ -744,6 +744,7 @@ private struct PaletteQuestions: ViewModifier {
     @Binding var noteText: String
     /// Deploy was clicked: handed to the window once the question is gone.
     @State private var confirmed: Item?
+    @State private var rollbackLine = ""
     @State private var lastGreen: Store.Job?
 
     private func shown(_ i: Item?) -> String { Demo.mask(i?.name ?? "") }
@@ -769,7 +770,12 @@ private struct PaletteQuestions: ViewModifier {
                 Button(L("Roll back", "Zurückrollen"), role: .destructive) { if let i = rollbackItem, !store.observer { store.rollback(i) }; rollbackItem = nil }
             } message: {
                 Text(Pins.rollbackMessage(L("\(shown(rollbackItem)) goes back to the deploy that was live before this one.",
-                                            "\(shown(rollbackItem)) geht zurück auf den Stand, der davor live war."), item: rollbackItem))
+                                            "\(shown(rollbackItem)) geht zurück auf den Stand, der davor live war."), item: rollbackItem)
+                    + (rollbackLine.isEmpty ? "" : "\n\n" + rollbackLine))
+            }
+            .task(id: rollbackItem?.name) {
+                rollbackLine = ""
+                if let i = rollbackItem { rollbackLine = await RollbackPreview.load(i) ?? "" }
             }
             .alert(L("Note", "Notiz"), isPresented: binding($noteItem)) {
                 TextField(L("e.g. only after the release mail", "z. B. erst nach der Release-Mail"), text: $noteText)

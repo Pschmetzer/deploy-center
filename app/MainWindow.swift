@@ -76,6 +76,7 @@ struct ContentView: View {
         nonmutating set { savedShowAll = newValue; showAllNow = nil }
     }
     @State var rollbackItem: Item?
+    @State private var rollbackLine = ""
     @FocusState private var searchFocused: Bool
     @State var unchangedItem: Item?
     @State var detailItem: Item?
@@ -829,7 +830,12 @@ struct ContentView: View {
             Button(L("Roll back", "Zurückrollen"), role: .destructive) { if let i = rollbackItem { store.rollback(i) }; rollbackItem = nil }
         } message: {
             Text(Pins.rollbackMessage(L("\(shown(rollbackItem?.name)) goes back to the deploy that was live before this one.",
-                                        "\(shown(rollbackItem?.name)) geht zurück auf den Stand, der davor live war."), item: rollbackItem))
+                                        "\(shown(rollbackItem?.name)) geht zurück auf den Stand, der davor live war."), item: rollbackItem)
+                + (rollbackLine.isEmpty ? "" : "\n\n" + rollbackLine))
+        }
+        .task(id: rollbackItem?.name) {
+            rollbackLine = ""
+            if let i = rollbackItem { rollbackLine = await RollbackPreview.load(i) ?? "" }
         }
         .alert(L("Turn off auto-deploy?", "Auto-Deploy ausschalten?"), isPresented: $confirmingOff) {
             Button(L("Cancel", "Abbrechen"), role: .cancel) {}

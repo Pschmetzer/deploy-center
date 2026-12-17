@@ -66,3 +66,11 @@ import Foundation
     let n = NightlyReport(scheduled: true, at: "03:00", fix: false, skip: [], review: nil, reviewDay: nil, maxScans: 1, pathMissing: [], lastRun: 5, failing: ["o/shop"], repos: [])
     expect("33 nightly: the failed repo is named", NightlySettings.summary(n, at: 5).contains("o/shop"), true)
 }
+
+@MainActor func suite_rollback_preview() {
+    let j = #"{"known":true,"started":false,"target":{"id":"d1","sha":"0123456789abcdef","ageSeconds":7200}}"#
+    let l = RollbackPreview.line(Data(j.utf8)) ?? ""
+    expect("51 rollback preview: commit, deploy and age", l.contains("0123456") && l.contains("d1") && (l.contains("2 h") || l.contains("2 Std.")), true)
+    expect("51 rollback preview: a host that cannot say ahead has none", RollbackPreview.line(Data(#"{"known":false,"target":null}"#.utf8)) == nil, true)
+    expect("51 rollback preview: garbage is nil", RollbackPreview.line(Data("x".utf8)) == nil && RollbackPreview.line(nil) == nil, true)
+}
