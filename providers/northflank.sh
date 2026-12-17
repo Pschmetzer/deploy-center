@@ -65,7 +65,9 @@ northflank_pages() {
     pages="$pages$(printf '%s' "$out" | jq -c --arg k "$key" '.data[$k]')"$'\n'  # joined through stdin below: --argjson is capped near 128 KiB
     next="$(printf '%s' "$out" | jq -r '(.pagination // .data.pagination // {}) | if .hasNextPage == true then (.cursor // "") else "" end')"
     [ -n "$next" ] || break
-    case "$next" in *[!A-Za-z0-9._=-]*) echo "Northflank sent a cursor that cannot be used" >&2; return 1 ;; esac
+    # A cursor may be base64 (+ / =): sent percent-encoded. Control characters and spaces are not a cursor.
+    case "$next" in *[[:cntrl:][:space:]]*|*[!A-Za-z0-9._=+/~-]*) echo "Northflank sent a cursor that cannot be used" >&2; return 1 ;; esac
+    next="$(printf '%s' "$next" | jq -Rr '@uri')"
     [ "$next" != "$cursor" ] || { echo "Northflank repeats a cursor; not all of the $key were read" >&2; return 1; }
     cursor="$next"
   done
@@ -196,7 +198,7 @@ northflank_deploy_json() {
     case "$1" in
       --preview) die "Northflank cannot deploy a preview from here" ;;
       --no-cache) die "Northflank cannot build without a cache from here" ;;
-      --sha) shift; sha="${1:-}"; case "$sha" in ''|*[!0-9a-fA-F]*) die "Northflank: --sha needs a commit hash" ;; esac ;;
+      --sha) shift; sha="${1:-}"; [[ "$sha" =~ ^[0-9a-fA-F]{4,40}$ ]] || die "Northflank: --sha needs a commit hash (4 to 40 hex characters)" ;;
       "") ;;
       *) die "Unknown option $1. Usage: deploy-json <project/service> [--sha S]" ;;
     esac; shift

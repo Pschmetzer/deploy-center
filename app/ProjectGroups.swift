@@ -12,6 +12,11 @@ enum ProjectGroups {
         String(raw.trimmingCharacters(in: .whitespacesAndNewlines).split(whereSeparator: \.isWhitespace).joined(separator: "-").prefix(30))
     }
 
+    /// A typed name takes the spelling the group already has ("team-a" joins "Team-A"), so the list never shows one group twice.
+    nonisolated static func canonical(_ name: String, among existing: some Sequence<String>) -> String {
+        existing.first { $0.caseInsensitiveCompare(name) == .orderedSame } ?? name
+    }
+
     static func table(_ d: UserDefaults = .standard) -> [String: String] { (d.dictionary(forKey: key) as? [String: String]) ?? [:] }
     @MainActor static func of(_ i: Item, _ d: UserDefaults = .standard) -> String? { table(d)[Store.key(i)] }
     /// The group names in use, sorted.
@@ -19,13 +24,13 @@ enum ProjectGroups {
 
     /// The same by `Store.key`, for a row dropped on a group chip.
     nonisolated static func setKey(_ key: String, _ name: String, _ d: UserDefaults = .standard) {
-        var t = table(d); let n = clean(name)
+        var t = table(d); let n = canonical(clean(name), among: t.values.sorted())
         if n.isEmpty { t[key] = nil } else { t[key] = n }
         d.set(t, forKey: Self.key)
     }
 
     @MainActor static func set(_ i: Item, _ name: String, _ d: UserDefaults = .standard) {
-        var t = table(d); let n = clean(name)
+        var t = table(d); let n = canonical(clean(name), among: t.values.sorted())
         if n.isEmpty { t[Store.key(i)] = nil } else { t[Store.key(i)] = n }
         d.set(t, forKey: key)
     }

@@ -62,7 +62,7 @@ struct RepoCareView: View {
             HStack {
                 Button(L("Check again", "Neu prüfen")) { Task { await load(fetch: true) } }.disabled(busy)
                 Spacer()
-                if busy { ProgressView().controlSize(.small) }
+                if busy { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                 Button(L("Sync now", "Jetzt pflegen")) { Task { await sync() } }
                     .buttonStyle(.borderedProminent).disabled(busy)
             }

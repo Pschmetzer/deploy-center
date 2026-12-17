@@ -78,6 +78,7 @@ enum StatusAlerts {
                 await w.poll()
             }
         }
+        timer?.tolerance = 12
         Task { try? await Task.sleep(for: .seconds(30)); await poll() }
     }
 

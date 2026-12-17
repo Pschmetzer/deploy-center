@@ -349,7 +349,12 @@ enum Tool {
                 let msg = String(data: errText, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
                 // With --json a newer script also says the error on stdout ({"error":…,"exit":N}):
                 // that is the message; the log keeps stderr too, where the detail usually is.
-                let plain = msg.isEmpty ? "Exit code \(p.terminationStatus)" : msg
+                // A process the system ended (SIGKILL under memory pressure) has no message: say so.
+                let killed = p.terminationReason == .uncaughtSignal
+                let plain = !msg.isEmpty ? msg
+                    : killed ? L("The command was ended by the system (signal \(p.terminationStatus)), often for lack of memory.",
+                                 "Der Befehl wurde vom System beendet (Signal \(p.terminationStatus)), oft wegen Speichermangel.")
+                    : "Exit code \(p.terminationStatus)"
                 let json = jsonError(data)
                 let text = json ?? plain
                 Log.write("deploys \(Tool.loggable(args)): \(json.map { $0 + (msg.isEmpty ? "" : " | " + msg) } ?? plain)")

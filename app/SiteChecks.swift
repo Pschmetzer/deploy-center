@@ -125,7 +125,7 @@ struct SiteChecksCard: View {
                      : L("\(results.reduce(0) { $0 + $1.rows.count }) things to look at.", "\(results.reduce(0) { $0 + $1.rows.count }) Dinge zum Ansehen."))
                     .font(.callout).foregroundStyle(results.isEmpty ? .secondary : .primary)
                 Spacer()
-                if checking { ProgressView().controlSize(.small) }
+                if checking { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                 Button(L("Check all", "Alle prüfen")) { Task { await checkAll() } }.disabled(checking)
             }
             ForEach(results) { r in

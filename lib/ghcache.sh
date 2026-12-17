@@ -10,7 +10,9 @@ gh_etag() {
   local d="${DEPLOYS_ETAG_DIR:-}" f et="" out st code l tag="" body="" rc=0
   if [ -z "$d" ] || [ ! -d "$d" ]; then gh api "$1"; return; fi
   cache_name_v f "$1"; f="$d/$f"
-  if [ -s "$f.body" ] && [ -s "$f.etag" ]; then IFS= read -r et < "$f.etag" || true; fi
+  # One file per answer: the ETag on the first line, the body after it, written with one mv (two files could pair an old body
+  # with a new ETag when two runs overtook each other, and every 304 then gave the old answer).
+  if [ -s "$f.cache" ]; then IFS= read -r et < "$f.cache" || true; fi
   # The raw answer and gh's stderr in files of this process (the app and a command of yours can read one path at the same
   # moment: with one file, a half body and its ETag could land in .body); both are read into variables and removed below.
   out="$f.out.$$"
@@ -37,13 +39,15 @@ gh_etag() {
   rm -f "$out" "$out.e"
   case "$code" in
     304)
-      # Unchanged: the answer kept from last time.
-      IFS= read -r -d '' body < "$f.body" || true; printf '%s' "$body"; return 0 ;;
+      # Unchanged: the answer kept from last time. When the file went in between (the weekly clean-up), or holds no body,
+      # nothing is known: ask again without the ETag instead of answering with an empty body.
+      { IFS= read -r l || true; IFS= read -r -d '' body || true; } < "$f.cache" 2>/dev/null || body=""
+      if [ -z "$body" ]; then rm -f "$f.cache"; gh api "$1"; return; fi
+      printf '%s' "$body"; return 0 ;;
     2??)
       printf '%s' "$body"
       if [ -n "$tag" ]; then
-        printf '%s' "$body" > "$f.body.$$" && printf '%s\n' "$tag" > "$f.etag.$$" \
-          && mv -f "$f.body.$$" "$f.body" && mv -f "$f.etag.$$" "$f.etag" || rm -f "$f.body.$$" "$f.etag.$$"
+        { printf '%s\n' "$tag"; printf '%s' "$body"; } > "$f.cache.$$" 2>/dev/null && mv -f "$f.cache.$$" "$f.cache" 2>/dev/null || rm -f "$f.cache.$$"
       fi
       return 0 ;;
   esac

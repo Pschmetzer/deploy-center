@@ -18,6 +18,9 @@ expect "no savings asked" "$(jq -c '[.savings, .savingsAsked]' <<<"$j")" "[null,
 m="$(cli report --month --no-savings --json)"
 expect "month counts 30 days" "$(jq -c '[.period, .days, .deploys]' <<<"$m")" '["month",30,8]'
 expect "month: the 30 days before" "$(jq .previous.deploys <<<"$m")" "1"
+q="$(cli report --quarter --no-savings --json)"
+expect "quarter counts 90 days" "$(jq -c '[.period, .days, .deploys]' <<<"$q")" '["quarter",90,9]'
+has "quarter: text heading" "$(cli report --quarter --no-savings)" "Report of the last quarter"
 t="$(cli report --no-savings)"
 has "text: heading" "$t" "Report of the last week"
 has "text: deploys against before" "$t" "Deploys: 5 (+3 against the 7 days before)"

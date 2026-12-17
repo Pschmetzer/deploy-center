@@ -59,6 +59,8 @@ d="$(northflank_deploy_json demo/alpha)"
 expect "deploy: starts a build" "$(echo "$d" | jq -c '[.id, .phase]')" '["bld-alpha-4","queued"]'
 expect "deploy: one POST, the build of the service" "$(grep -c '^curl POST .*/projects/demo/services/alpha/build$' "$CALLS")" "1"
 expect "deploy: a bad id sends no POST" "$(: > "$CALLS"; ( northflank_deploy_json "a/b/c" ) >/dev/null 2>&1; ( northflank_deploy_json "alpha" ) >/dev/null 2>&1; grep -c '^curl' "$CALLS")" "0"
+expect "deploy: a one-character hash is refused like on the other hosts" "$(: > "$CALLS"; ( northflank_deploy_json demo/alpha --sha a ) >/dev/null 2>&1; echo $?:"$(grep -c '^curl' "$CALLS")")" "1:0"
+expect "deploy: a 41-character hash is refused" "$(( northflank_deploy_json demo/alpha --sha aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ) 2>&1 | grep -c '4 to 40')" "1"
 expect "deploy: a bad sha sends nothing" "$(: > "$CALLS"; ( northflank_deploy_json demo/alpha --sha 'x;y' ) >/dev/null 2>&1; echo $?:"$(grep -c '^curl' "$CALLS")")" "1:0"
 : > "$CALLS"; northflank_deploy_json demo/alpha --sha abc1234 >/dev/null
 expect "deploy --sha: the commit is in the body" "$(grep -c '^curl POST' "$CALLS")" "1"
@@ -124,6 +126,22 @@ expect "cli deploy-json: an unknown name fails, nothing sent" "$?:$(grep -c '^cu
 has "cli deploy-json: and says so" "$out" 'No Northflank service named "nope"'
 out="$(cli deploy-json '../x')"
 expect "cli: .. stays refused" "$?:$(grep -c '^curl' "$CALLS")" "1:0"
+
+# A base64 cursor (+ / =) is followed percent-encoded; a cursor with a space or quote is refused.
+res="$(
+northflank_call() {
+  echo "call $2" >> "$CALLS"
+  case "$2" in
+    *cursor=ab%2Bc%2Fd%3D*) echo '{"data":{"items":[{"id":"two"}]}}' ;;
+    *) echo '{"data":{"items":[{"id":"one"}],"pagination":{"hasNextPage":true,"cursor":"'"${NFCUR:-ab+c/d=}"'"}}}' ;;
+  esac
+}
+: > "$CALLS"
+expect "pages: a base64 cursor is encoded and the next page read" "$(northflank_pages /v1/x items | jq -c 'map(.id)')" '["one","two"]'
+expect "pages: the encoded cursor is in the call" "$(grep -c 'cursor=ab%2Bc%2Fd%3D' "$CALLS")" "1"
+expect "pages: a cursor with a space is refused" "$(NFCUR='a b' northflank_pages /v1/x items 2>&1 | grep -c 'cannot be used')" "1"
+)"
+printf '%s\n' "$res"; fails=$((fails + $(printf '%s\n' "$res" | grep -c '^FAIL')))
 
 echo
 [ "$fails" = 0 ] && echo "All Northflank tests passed." || { echo "$fails failed."; exit 1; }

@@ -66,7 +66,10 @@ enum HealthScore {
         }
         let rows = keys.map { score(platform: $0.0, name: $0.1, entries: entries, now: now, days: days, ci: ci[$0.0 + "/" + $0.1] ?? ci[$0.0.lowercased() + "/" + $0.1]) }
             .sorted { ($0.score ?? 101) != ($1.score ?? 101) ? ($0.score ?? 101) < ($1.score ?? 101) : $0.name < $1.name }
-        let s = rows.compactMap(\.score)
+        // A project with one or two deploys says little: it does not pull the average as much as one with many.
+        // Only when none has three, they all count.
+        let solid = rows.filter { $0.deploys >= 3 }.compactMap(\.score)
+        let s = solid.isEmpty ? rows.compactMap(\.score) : solid
         return (rows, s.isEmpty ? nil : Int((Double(s.reduce(0, +)) / Double(s.count)).rounded()))
     }
 }

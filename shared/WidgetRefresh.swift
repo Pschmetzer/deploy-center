@@ -34,9 +34,9 @@ enum WidgetRefresh {
     }
 
     /// The moment "out of date" should show without the app: a second entry in the timeline, only while that moment is ahead.
-    static func staleEntryDate(snapshotAt: Date?, now: Date) -> Date? {
+    static func staleEntryDate(snapshotAt: Date?, building: Int = 0, now: Date) -> Date? {
         guard let at = snapshotAt else { return nil }
-        let d = at.addingTimeInterval(Words.staleAfter)
+        let d = at.addingTimeInterval(Words.staleLimit(building: building))
         return d > now ? d : nil
     }
 }
