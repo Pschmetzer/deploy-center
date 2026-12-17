@@ -7,6 +7,8 @@ the release notes. Three checks, each a single command, tell you the zip is that
 
 Here, `<version>` stands for the version you downloaded, for example `0.9.1`.
 
+In the repo, `scripts/verify-app.sh <zip or app> --sha256 <hex>` runs all three on a Mac in one go (and the architectures and entitlements too).
+
 ## 1. The checksum matches the release notes
 
 ```bash

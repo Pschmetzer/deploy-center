@@ -150,16 +150,6 @@ expect "bump: and changes nothing" "$(cat "$d/VERSION")" 1.2.0
 d="$(bump_repo 1.2.0 1.2.0)"; printf '%s\n' '- nothing' > "$d/CHANGELOG.md"
 bash "$d/scripts/bump.sh" patch >/dev/null 2>&1; expect "bump: no Unreleased section fails" "$?" 1
 
-# --- release.sh: public_notes_of leaves out the lines for contributors ------------------------
-pn="$tmp/pn"; mkdir -p "$pn"
-printf '# Changelog\n\n## 1.0.0 - 2026-01-01\n\n- Mac app: a user change.\n- Tests: a suite got faster.\n- Repo checks: a new check.\n' > "$pn/CHANGELOG.md"
-printf '## 0.9.0\n\n- Repo: only internal.\n' >> "$pn/CHANGELOG.md"
-pub_of() { ( cd "$pn" && VERSION="$1"; eval "$(sed -n '/^notes_of() {/,/^}/p;/^public_notes_of() {/,/^}/p' "$OLDPWD/release.sh")"; public_notes_of ); }
-out="$(pub_of 1.0.0)"
-expect "release notes: a user line stays" "$(printf '%s\n' "$out" | grep -c '^- Mac app')" 1
-expect "release notes: Tests and Repo checks lines go" "$(printf '%s\n' "$out" | grep -c '^- Tests\|^- Repo')" 0
-expect "release notes: a section of only internal lines is kept" "$(pub_of 0.9.0 | grep -c '^- Repo')" 1
-
 # --- check-site.py and check-links.py: a broken page is caught -----------------------------
 site="$tmp/site"; mkdir -p "$site/docs/a"
 page() {  # $1 file, $2 canonical path, $3 extra body
@@ -489,6 +479,36 @@ out="$(python3 -I scripts/appcast.py --appcast "$tmp/ac.xml" --remove 1.2.3 2>&1
 case "$(cat "$tmp/ac.xml")" in *"<sparkle:version>1.2.3<"*) fail "appcast: the removed version is still in the feed" ;; *) ok "appcast: the removed version is gone from the feed" ;; esac
 contains "appcast: the channel itself stays" "$(cat "$tmp/ac.xml")" "<title>Deploy Center</title>"
 rm -f "$tmp/ac.xml"
+
+# appcast.py --prune N and --short-notes: a feed that does not grow, notes that are the Highlights and a link.
+rm -f "$tmp/ac.xml"
+for v in 1.2.1 1.2.2 1.2.3 1.10.0; do python3 -I scripts/appcast.py --appcast "$tmp/ac.xml" --version "$v" --url "https://example.com/rel.zip" --length "$(wc -c < "$tmp/rel.zip" | tr -d ' ')" --signature "$sig" --notes "$tmp/notes.md" >/dev/null 2>&1; done
+out="$(python3 -I scripts/appcast.py --appcast "$tmp/ac.xml" --prune 2 2>&1)"; expect "appcast: --prune N works" "$?" 0
+expect "appcast: --prune keeps the newest by version, not by text" "$(grep -o '<sparkle:version>[^<]*' "$tmp/ac.xml" | sed 's/.*>//' | tr '\n' ' ')" "1.10.0 1.2.3 "
+out="$(python3 -I scripts/appcast.py --appcast "$tmp/ac.xml" --prune 0 2>&1)"; expect "appcast: --prune 0 is refused" "$?" 1
+printf '### Highlights\n\n- one big thing\n\n### All changes\n\n- a small thing\n' > "$tmp/long-notes.md"
+rm -f "$tmp/ac.xml"
+python3 -I scripts/appcast.py --appcast "$tmp/ac.xml" --version 1.2.3 --url https://example.com/rel.zip --length "$(wc -c < "$tmp/rel.zip" | tr -d ' ')" --signature "$sig" --notes "$tmp/long-notes.md" --short-notes --release-page https://example.com/page >/dev/null 2>&1
+feed="$(cat "$tmp/ac.xml")"
+contains "appcast: --short-notes keeps the Highlights" "$feed" "one big thing"
+contains "appcast: --short-notes links the full notes" "$feed" "[All changes](https://example.com/page)"
+case "$feed" in *"a small thing"*) fail "appcast: --short-notes leaves the long list out" "still there" ;; *) ok "appcast: --short-notes leaves the long list out" ;; esac
+rm -f "$tmp/ac.xml"
+
+# scripts/verify-app.sh: the checks of VERIFY.md in one command (the checks themselves need a Mac; the calls are checked here).
+out="$(bash scripts/verify-app.sh 2>&1)"; expect "verify-app: no argument is a usage error" "$?" 2
+out="$(bash scripts/verify-app.sh "$tmp/none.zip" 2>&1)"; expect "verify-app: a missing file is refused" "$?" 2
+out="$(bash scripts/verify-app.sh "$tmp/rel.zip" --sha256 xyz 2>&1)"; expect "verify-app: a short checksum is refused" "$?" 2
+out="$(bash scripts/verify-app.sh --help 2>&1)"; expect "verify-app: --help works" "$?" 0
+contains "verify-app: says what it checks" "$out" "Hardened Runtime"
+
+# release.sh: --open-prs belongs to publishing, a deadline is a number of time, the pre-upload check is verify-app.sh.
+out="$(./release.sh --open-prs --dry-run 2>&1)"; expect "release: --open-prs without --publish is refused" "$?" 1
+out="$(NOTARY_DEADLINE=soon ./release.sh --dry-run 2>&1)"; expect "release: a wrong NOTARY_DEADLINE is refused" "$?" 1
+contains "release: says what a deadline looks like" "$out" "NOTARY_DEADLINE must be like"
+contains "release: the pre-upload check is verify-app.sh" "$(cat release.sh)" 'scripts/verify-app.sh "$ZIP"'
+contains "release: the app is smoke-tested before the upload" "$(cat release.sh)" "deploys --version fails inside the app"
+contains "release: the stable zip name is an asset" "$(cat release.sh)" "DeployCenter-universal.zip"
 
 # verify-feed.py: the newest item of the live feed, its size and its version (IDEEN-72 #543). The download is faked.
 mkdir -p "$tmp/vf"; printf 'zipdata' > "$tmp/vf/r.zip"
