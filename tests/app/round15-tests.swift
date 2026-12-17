@@ -8,7 +8,7 @@ final class FakeSecrets: SecretStore {
     var store: [String: String] = [:]
     func read(service: String, account: String) -> String? { store[service + "|" + account] }
     func write(_ secret: String, service: String, account: String) -> Bool { store[service + "|" + account] = secret; return true }
-    func delete(service: String, account: String) { store[service + "|" + account] = nil }
+    func delete(service: String, account: String) -> Bool { store[service + "|" + account] = nil; return true }
 }
 
 @MainActor func suite_round15_tests() {

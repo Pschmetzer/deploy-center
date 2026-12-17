@@ -9,12 +9,19 @@ import Security
 protocol SecretStore {
     func read(service: String, account: String) -> String?
     func write(_ secret: String, service: String, account: String) -> Bool
-    func delete(service: String, account: String)
+    /// True when the key is gone (or was never there).
+    func delete(service: String, account: String) -> Bool
 }
 
 struct KeychainSecrets: SecretStore {
     /// The last keychain answer that was not success, in words (the code and what it usually means); nil after a success.
-    nonisolated(unsafe) static var lastFailure: String?
+    /// Behind a lock: saves can run on several threads at once.
+    private static let failureLock = NSLock()
+    nonisolated(unsafe) private static var failureText: String?
+    static var lastFailure: String? {
+        get { failureLock.lock(); defer { failureLock.unlock() }; return failureText }
+        set { failureLock.lock(); defer { failureLock.unlock() }; failureText = newValue }
+    }
     static func describe(_ s: OSStatus) -> String {
         let text = (SecCopyErrorMessageString(s, nil) as String?) ?? "OSStatus \(s)"
         return "\(text) (\(s))"
@@ -42,7 +49,13 @@ struct KeychainSecrets: SecretStore {
         Log.write("keychain: could not save a key for \(service): \(Self.lastFailure ?? "")")
         return false
     }
-    func delete(service: String, account: String) { SecItemDelete(query(service, account) as CFDictionary) }
+    func delete(service: String, account: String) -> Bool {
+        let status = SecItemDelete(query(service, account) as CFDictionary)
+        if status == errSecSuccess || status == errSecItemNotFound { return true }
+        Self.lastFailure = Self.describe(status)
+        Log.write("keychain: could not delete a key for \(service): \(Self.lastFailure ?? "")")
+        return false
+    }
 }
 
 enum Accounts {
@@ -52,7 +65,12 @@ enum Accounts {
 
     /// A label: letters, digits, spaces, dots, dashes, at most 40 characters; no key can sneak in as a name.
     static func cleanLabel(_ s: String) -> String? {
-        let t = s.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Precomposed ("ä" is one character), and no Latin mixed with Cyrillic or Greek: a Cyrillic "а" in "Arbeit" would be a second, look-alike account.
+        let t = s.trimmingCharacters(in: .whitespacesAndNewlines).precomposedStringWithCanonicalMapping
+        let scalars = t.unicodeScalars
+        let foreign = scalars.contains { (0x370...0x52F).contains($0.value) }
+        let latin = scalars.contains { $0.isASCII && CharacterSet.letters.contains($0) || (0xC0...0x24F).contains($0.value) }
+        guard !(foreign && latin) else { return nil }
         guard !t.isEmpty, t.count <= 40, t.unicodeScalars.allSatisfy({ CharacterSet.alphanumerics.contains($0) || " .-_".unicodeScalars.contains($0) }) else { return nil }
         return t
     }
@@ -90,10 +108,13 @@ enum Accounts {
         return true
     }
 
-    static func remove(host: String, label: String, secrets: SecretStore = KeychainSecrets(), _ d: UserDefaults = .standard) {
-        secrets.delete(service: service(host), account: label)
+    /// False when the keychain refused to delete the key: the name then stays, so the key is not left behind unseen.
+    @discardableResult
+    static func remove(host: String, label: String, secrets: SecretStore = KeychainSecrets(), _ d: UserDefaults = .standard) -> Bool {
+        guard secrets.delete(service: service(host), account: label) else { return false }
         d.set(names(host, d).filter { $0 != label }, forKey: namesKey(host))
         if active(host, d) == label { d.removeObject(forKey: activeKey(host)); d.set(label, forKey: staleKey(host)) }
+        return true
     }
 
     /// The key of an account, for the hand-over only.
@@ -209,7 +230,10 @@ struct AccountsCard: View {
                 Button(L("Remove \(r.label)", "\(r.label) entfernen"), role: .destructive) {
                     Task {
                         guard await OwnerCheck.confirm(L("remove the \(r.host) account \(r.label)", "das \(r.host)-Konto \(r.label) entfernen")) else { return }
-                        Accounts.remove(host: r.host, label: r.label); tick += 1
+                        if !Accounts.remove(host: r.host, label: r.label) {
+                            message = L("The keychain did not delete the key of \(r.label): ", "Der Schlüsselbund hat den Schlüssel von \(r.label) nicht gelöscht: ") + (KeychainSecrets.lastFailure ?? "")
+                        }
+                        tick += 1
                     }
                 }
                 Button(L("Cancel", "Abbrechen"), role: .cancel) {}
