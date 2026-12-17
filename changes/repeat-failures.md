@@ -1,0 +1,1 @@
+- `deploys repeat-failures` lists the projects whose newest builds failed the same way three times in a row (same failure text, no success between), so you do not pay for a fourth identical build. Exit 1 when there is one. Reads only.

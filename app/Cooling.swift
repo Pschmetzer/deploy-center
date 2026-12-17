@@ -37,11 +37,19 @@ enum CoolingLog {
         let n = countedLines(f, added: line.count + 1)
         if n > 12_000, let text = try? String(contentsOf: f, encoding: .utf8) {
             let cut = s.t - 7 * 86_400
-            let keep = load(text: text).filter { $0.t >= cut }
-            let out = keep.compactMap { try? JSONEncoder().encode($0) }.map { String(decoding: $0, as: UTF8.self) }.joined(separator: "\n") + "\n"
+            // The time stamp comes first in every line (`{"t":…`): lines are cut by it without decoding 12 000 samples.
+            let keep = text.split(separator: "\n").filter { lineTime($0).map { $0 >= cut } ?? false }
+            let out = keep.joined(separator: "\n") + "\n"
             try? out.write(to: f, atomically: true, encoding: .utf8)
             counts[f.path] = (keep.count, fileSize(f))
         }
+    }
+
+    /// The `t` of a line that starts with `{"t":`, or nil for anything else.
+    static func lineTime(_ line: Substring) -> Int? {
+        let head = "{\"t\":"
+        guard line.hasPrefix(head) else { return nil }
+        return Int(line.dropFirst(head.count).prefix { $0.isNumber })
     }
 
     private static func fileSize(_ f: URL) -> Int {

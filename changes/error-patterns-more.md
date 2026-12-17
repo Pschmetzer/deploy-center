@@ -1,0 +1,1 @@
+- Known build failures: new hints for dropped connections (ECONNRESET/ETIMEDOUT), EACCES/EPERM, node-gyp, OpenSSL 3 (ERR_OSSL_EVP_UNSUPPORTED), Next.js page-data errors, Docker "failed to solve", Go, Rust and Gradle/Maven.

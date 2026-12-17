@@ -1,0 +1,1 @@
+- Menu bar: the counter can show only failed critical projects ("Menu bar shows" → "Failed critical projects").
