@@ -126,7 +126,7 @@
 #   deploys is-live <commit>|'#<pr>' [--repo <owner/name>] [--json]   is it live yet, on which projects, since when; exit 1 while one waits
 #   deploys pr-lead '#<n>'|<owner/name>#<n> [--markdown] [--json]   one pull request's way: opened, merged, live on each project, the waits between
 #   deploys handover [--hours 24] [--no-budget]   for the next person on duty: still failing, notes, counts, when the window closes, a budget near its end
-#   deploys report [--week|--month] [--json|--csv|--md]   the week or the month: deploys, failures, build minutes, savings (journal)
+#   deploys report [--week|--month|--quarter] [--json|--csv|--md]   the week or the month: deploys, failures, build minutes, savings (journal)
 #   deploys dora [--days 30] [--project <p>] [--offline] [--markdown]   the four DORA metrics: deploy frequency, lead time, change failure rate, time to restore
 #   deploys flaky [--days 30] [--within 30m] [--min 2]   projects whose builds fail and pass again within minutes
 #   deploys besttime [--days 90] [--min 5] [--next]   when deploys went best and worst; the next good slot the window leaves open
