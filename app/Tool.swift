@@ -573,6 +573,29 @@ enum AppDirs {
     }
 }
 
+/// An uncaught Objective-C exception ends the app; this writes one line about it to the log first.
+/// It runs while the app is dying, so it writes straight to the file (the log's queue would never get to run) and masks keys.
+enum CrashLog {
+    /// The line that goes into the log: name, reason (masked) and the first frames of the call stack.
+    static func line(name: String, reason: String?, stack: [String]) -> String {
+        let top = stack.prefix(12).joined(separator: "\n")
+        return "\(Date().formatted(.iso8601))  CRASH uncaught exception \(name): \(LogTools.maskSecrets(reason ?? "no reason"))\n    "
+            + LogTools.maskSecrets(top).replacingOccurrences(of: "\n", with: "\n    ") + "\n"
+    }
+    /// Appends to the log file, created private if it is not there yet.
+    static func writeNow(_ text: String) {
+        let url = Log.url
+        if let h = try? FileHandle(forWritingTo: url) { _ = try? h.seekToEnd(); try? h.write(contentsOf: Data(text.utf8)); try? h.close() }
+        else { FileManager.default.createFile(atPath: url.path, contents: Data(text.utf8), attributes: [.posixPermissions: 0o600]) }
+    }
+    /// Once, at launch. Keeps an earlier handler (a framework's) and calls it afterwards.
+    static func install() {
+        NSSetUncaughtExceptionHandler { e in
+            CrashLog.writeNow(CrashLog.line(name: e.name.rawValue, reason: e.reason, stack: e.callStackSymbols))
+        }
+    }
+}
+
 /// Errors go to ~/Library/Logs/DeployCenter.log, so one can be attached to an issue.
 /// What the script said and when, with keys and tokens masked: a CLI's error can quote one.
 enum Log {

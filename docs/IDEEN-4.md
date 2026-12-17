@@ -188,7 +188,7 @@ Keine Projektnamen aus dem Screenshot, weil das Repo öffentlich ist.
 154. **Lokalisierungs-Linter:** prüft, dass jeder `L(en, de)` beide Texte hat und die gleichen Platzhalter.
 155. ✅ **Release: `release.sh` prüft CHANGELOG-Eintrag** und lehnt ab, wenn „Unreleased“ leer ist oder die VERSION schon getaggt ist.
 156. **Reproduzierbarer Build:** `build.sh` schreibt die Compiler-Version und Commit-Hash in `Info.plist` (Über-Dialog und „Diagnose kopieren“ zeigen sie).
-157. **Abstürze abfangen:** `NSSetUncaughtExceptionHandler` schreibt in `DeployCenter.log` (Log gibt es, aber nur für Skriptfehler, nicht für App-Abstürze).
+157. ✅ **Abstürze abfangen:** `NSSetUncaughtExceptionHandler` schreibt in `DeployCenter.log` (Log gibt es, aber nur für Skriptfehler, nicht für App-Abstürze).
 158. **Datenschutz-Test:** Ein CI-Schritt, der `grep`t, dass kein Projektname, keine Team-ID und kein Pfad aus dem eigenen Konto im Repo steht (das steht meist fest, wird aber leicht vergessen; Docs wie diese hier zählen mit).
 159. ✅ **Dokumentation: „Wie die App zählt“.** Eine Seite, die `CHANGED_RULE`, Gruppen pro Repo, „wartet“, „offen“ erklärt; die Zahlen sind das Vertrauenskapital der App, und sie sind aus dem Code nicht leicht abzulesen.
 160. **Beispielkonfigurationen** für drei Setups (nur Vercel, nur Render, beides + Monorepo) in `docs/`, jeweils mit erwarteter Ausgabe von `changed`.
