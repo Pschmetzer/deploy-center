@@ -230,6 +230,8 @@ jobs:
         run: /bin/bash tests/apple-tests.sh
       - name: Test runner tests (tests/all.sh, fixture age)
         run: /bin/bash tests/testtools-tests.sh
+      - name: Mutation test of the waiting rule (CHANGED_RULE)
+        run: /bin/bash tests/mutate-rule-tests.sh
       - name: Claude browser tests (deploys claude, a made-up app answers the inbox)
         run: /bin/bash tests/cli/claude-browser.sh
       - name: Nightly check tests (new findings only, scan limit, leaks reported)
